@@ -9,8 +9,9 @@ use crate::unit::BattleUnit;
 
 impl Battle {
     /// What one attack of `attacker` on `target` is expected to do, ranged or in melee: the
-    /// attacker's thrown or breath attack and its blows. Nothing when the target is immune to
-    /// what the attack is made of. A hasted shooter's second volley is not counted.
+    /// attacker's thrown or breath attack and its blows, the touches, gazes and poison that go with
+    /// them, and a hasted attacker's second volley or swing. Nothing when the target is immune to
+    /// what the attack is made of.
     pub fn attack_preview(
         &self,
         attacker: &BattleUnit,
@@ -21,20 +22,35 @@ impl Battle {
         let (att, def) = (attacker.id, target.id);
         if ranged {
             let (shooter, state) = self.shot_of(att, def);
-            return preview_attack(rules, &shooter, self.units[att].figures, &state);
+            let once = preview_attack(rules, &shooter, self.units[att].figures, &state);
+            // A gaze is made once, whatever the haste.
+            let times = if attacker.is_hasted() && !shooter.special.has_gaze() {
+                2
+            } else {
+                1
+            };
+            return once.times(times, state.figures, state.hit_points());
         }
         let (a, d) = self.melee_fighters(att, def);
-        let blows = preview_attack(rules, &a.melee, a.state.figures, &d.state);
-        let thrown = a
-            .thrown
-            .as_ref()
-            .map(|t| preview_attack(rules, t, a.state.figures, &d.state))
-            .unwrap_or_default();
-        AttackPreview {
-            hits: blows.hits + thrown.hits,
-            blocked: blows.blocked + thrown.blocked,
-            damage: blows.damage + thrown.damage,
-            wasted: blows.wasted && (a.thrown.is_none() || thrown.wasted),
-        }
+        let (figures, points) = (d.state.figures, d.state.hit_points());
+        // The thrown or breath attack comes first, with every figure the attacker has.
+        let first = a.thrown.as_ref().map(|thrown| {
+            let times = if a.hasted && !thrown.special.has_gaze() {
+                2
+            } else {
+                1
+            };
+            preview_attack(rules, thrown, a.state.figures, &d.state).times(times, figures, points)
+        });
+        // The blows are the attacker's with every figure it has: the defender's counter-attack and the
+        // first strike's order are not part of the preview.
+        let swings = if a.hasted { 2 } else { 1 };
+        let blows = preview_attack(rules, &a.melee, a.state.figures, &d.state)
+            .times(swings, figures, points);
+        let Some(first) = first else {
+            return blows;
+        };
+        // What the thrown attack kills the blows do not meet: the sum is held to what the target has.
+        first.plus(blows, figures, points)
     }
 }

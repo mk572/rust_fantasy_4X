@@ -320,7 +320,7 @@ name that is no lever's, are reported on stderr and ignored. What is a rule of t
 as the battle does (`fissure_one_in` for Cracks Call). The AI never works out the odds of an attack
 itself: `Battle::attack_preview` (`f4x-battle/src/preview.rs`) sets the attack up as `melee` and `shoot` do
 (`melee_fighters`, `shot_of`) and reads it with `attack::preview_attack`, which takes the steps of
-`process_attack` with odds for dice; `expected_damage` adds only the AI's own judgements (a wasted attack is
+`process_attack` with odds for dice (the blows, the touches, gazes, poison, life steal and immolation, the figures killed, and Haste's second volley; not the defender's counter-attack, fear, Power Drain's mana or the damage a dying figure passes on; `tests/it/c13_battle.rs` compares it with `process_attack` itself for a unit of each); `expected_damage` adds only the AI's own judgements (a wasted attack is
 worth nothing, and the lever `least_hit_share`).
 
 ### 6.2 A brain with the game (step 9)

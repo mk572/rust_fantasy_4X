@@ -23,6 +23,17 @@ pub fn failure_chance(rules: &BattleRules, resistance: i32, modifier: i32) -> f3
     rules.resistance_failure_chance(resistance, modifier)
 }
 
+/// How far [`resistance_failure`] fails on average: the mean of the roll's excess over the resistance (what a life steal
+/// takes), worked out from the same die.
+pub fn mean_failure(rules: &BattleRules, resistance: i32, modifier: i32) -> f32 {
+    let die = rules.resistance_die.max(1);
+    let against = resistance.saturating_add(modifier);
+    (1..=die)
+        .map(|roll| roll.saturating_sub(against).max(0) as f32)
+        .sum::<f32>()
+        / die as f32
+}
+
 /// Whether a dispel of `strength` beats something of `difficulty`: a roll of 1 to `dispel_die` at or
 /// under `dispel_die * strength / (strength + difficulty)`.
 pub fn dispel_roll(rules: &BattleRules, strength: u32, difficulty: u32, rng: &mut dyn Rng) -> bool {

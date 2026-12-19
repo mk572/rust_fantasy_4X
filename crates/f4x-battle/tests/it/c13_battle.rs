@@ -1254,6 +1254,73 @@ fn the_preview_of_a_melee_attack_is_what_the_attack_does_on_average() -> TestRes
     Ok(())
 }
 
+/// The same for the special attacks: a touch of death or stone, a gaze, poison, a life steal, a
+/// dispelling of evil and immolation, and the figures the attack kills. The attack is `process_attack`
+/// itself, with the figures and the defender the preview reads (no counter-attack comes between).
+#[test]
+fn the_preview_counts_the_special_attacks_and_the_figures_they_kill() -> TestResult {
+    use rand::SeedableRng;
+    let pairs = [
+        (181 /* cockatrices */, 104 /* high_men_spearmen */),
+        (186 /* gorgons */, 104),
+        (167 /* night_stalker */, 104),
+        (14 /* assassin */, 104),
+        (170 /* wraiths */, 104),
+        (177 /* angel */, 155 /* hell_hounds */),
+        (161 /* doom_bat */, 104),
+        (181, 113 /* high_men_paladins */),
+        (170, 113),
+        (14, 113),
+        (161, 113),
+        (186, 113),
+        (104, 104),
+    ];
+    let rules = &f4x_battle::testutil::content().rules.battle;
+    for (att, def) in pairs {
+        let start = battle_of(&[(att, (9, 10))], &[(def, (10, 10))], 1);
+        let want = start.attack_preview(&start.units[0], &start.units[1], false);
+        let (a, d) = start.melee_fighters(0, 1);
+        let runs = 1500;
+        let (mut points, mut kills) = (0, 0);
+        for seed in 0..runs {
+            let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(seed);
+            // The thrown or breath attack first, then the blows, on the one defender.
+            let mut state = d.state.clone();
+            let mut total = f4x_battle::attack::Damage::default();
+            if let Some(thrown) = &a.thrown {
+                total += f4x_battle::attack::process_attack(
+                    rules,
+                    thrown,
+                    a.state.figures,
+                    &mut state,
+                    &mut rng,
+                );
+            }
+            total += f4x_battle::attack::process_attack(
+                rules,
+                &a.melee,
+                a.state.figures,
+                &mut state,
+                &mut rng,
+            );
+            points += total.points;
+            kills += total.kills;
+        }
+        let (mean, killed) = (points as f32 / runs as f32, kills as f32 / runs as f32);
+        assert!(
+            (mean - want.damage).abs() <= 0.2 * want.damage.max(1.0) + 0.3,
+            "{att} on {def}: the attack did {mean} on average, the preview said {}",
+            want.damage
+        );
+        assert!(
+            (killed - want.kills).abs() <= 0.2 * want.kills.max(1.0) + 0.2,
+            "{att} on {def}: the attack killed {killed} figures on average, the preview said {}",
+            want.kills
+        );
+    }
+    Ok(())
+}
+
 /// The same for a shot: a near one and a far one (the distance takes from the chance to hit).
 #[test]
 fn the_preview_of_a_shot_is_what_the_shot_does_on_average_and_falls_with_distance() -> TestResult {

@@ -374,14 +374,44 @@ pub struct AttackPreview {
     pub hits: f32,
     /// The hit points the target's defence is expected to block.
     pub blocked: f32,
-    /// The hit points the blows are expected to deal: each figure's hits less its blocks, never
-    /// below nothing (a blow that is all blocked deals none, but never takes one back), no more
-    /// than the target has.
+    /// The hit points the attack is expected to deal: each figure's blows less its blocks, never
+    /// below nothing (a blow that is all blocked deals none, but never takes one back), and what the
+    /// touches, gazes and poison take; no more than the target has.
     pub damage: f32,
+    /// The figures the attack is expected to kill, by its damage and by its touches and gazes;
+    /// no more than the target has.
+    pub kills: f32,
     /// The target has a rule against what the attack is made of (an immunity, a floor to its
     /// defence such as weapon immunity, an illusion it sees through): what a planner counts as a
     /// wasted attack, whatever the dice might still do.
     pub wasted: bool,
+}
+
+impl AttackPreview {
+    /// The same attack made `times` over (Haste), against a target of `figures` figures and
+    /// `hit_points`: the second volley is taken as the first's, and the totals are held to what the
+    /// target has.
+    pub fn times(self, times: u32, figures: u32, hit_points: i32) -> AttackPreview {
+        let t = times as f32;
+        AttackPreview {
+            hits: self.hits * t,
+            blocked: self.blocked * t,
+            damage: (self.damage * t).min(hit_points.max(0) as f32),
+            kills: (self.kills * t).min(figures as f32),
+            wasted: self.wasted,
+        }
+    }
+
+    /// This attack and then `other`, held to what the target has.
+    pub fn plus(self, other: AttackPreview, figures: u32, hit_points: i32) -> AttackPreview {
+        AttackPreview {
+            hits: self.hits + other.hits,
+            blocked: self.blocked + other.blocked,
+            damage: (self.damage + other.damage).min(hit_points.max(0) as f32),
+            kills: (self.kills + other.kills).min(figures as f32),
+            wasted: self.wasted && other.wasted,
+        }
+    }
 }
 
 /// The chances of 0, 1, ... `dice` successes of dice that each succeed with `p`.
@@ -398,37 +428,62 @@ fn successes_pmf(dice: i32, p: f32) -> Vec<f32> {
     pmf
 }
 
-/// What `process_attack` is expected to do with its blows, worked out from the same steps it
-/// takes (`strength_against`, `defense_versus`, the bonus to hit and to block, the misses of an
-/// unseen target, `block_dice`, the blocks Invulnerability adds) with their odds in place of their
-/// dice, and nothing applied. The touches, gazes, poison and the damage a dying figure passes on are
-/// not counted.
-pub fn preview_attack(
+/// The chances of each total of two independent counts.
+fn convolve(a: &[f32], b: &[f32]) -> Vec<f32> {
+    let mut out = vec![0.0; a.len() + b.len() - 1];
+    for (i, &qa) in a.iter().enumerate() {
+        for (j, &qb) in b.iter().enumerate() {
+            out[i + j] += qa * qb;
+        }
+    }
+    out
+}
+
+fn mean_of(pmf: &[f32]) -> f32 {
+    pmf.iter().enumerate().map(|(k, &q)| k as f32 * q).sum()
+}
+
+/// What the steps of an attack have taken so far, in expectation.
+struct Tally {
+    standing: f32,
+    points: f32,
+    kills: f32,
+    hits_of: f32,
+}
+
+impl Tally {
+    /// `times` checks that each kill a whole figure with the chance `p`, one after the other.
+    fn kill(&mut self, times: f32, p: f32) {
+        let removed = (times * p).min(self.standing);
+        self.standing -= removed;
+        self.kills += removed;
+        self.points += removed * self.hits_of;
+    }
+}
+
+/// What one figure's swing does, by the steps `process_attack` takes with their odds in place of
+/// their dice: the chances of each number of hit points left after the blocks, the hits it makes and
+/// the blocks it meets on average.
+struct Swing {
+    net: Vec<f32>,
+    hits: f32,
+    blocks: f32,
+}
+
+fn swing(
     rules: &BattleRules,
     attacker: &Combatant,
-    figures: u32,
     def: &DefenderState,
-) -> AttackPreview {
-    let wasted = def.immunities.meets(attacker.types());
-    let nothing = AttackPreview {
-        wasted,
-        ..Default::default()
-    };
-    let strength = attacker.strength_against(&def.immunities);
-    if strength <= 0 || def.figures == 0 {
-        return nothing;
-    }
-    let Some(defense) = def.defense_versus(attacker, rules) else {
-        return nothing;
-    };
-    let swings = figures as f32;
+    defense: i32,
+    strength: i32,
+) -> Swing {
     if def.takes_doom(attacker) {
-        let all = swings * strength as f32;
-        return AttackPreview {
-            hits: all,
-            blocked: 0.0,
-            damage: all.min(def.hit_points() as f32),
-            wasted,
+        let mut net = vec![0.0; strength.max(0) as usize + 1];
+        net[strength.max(0) as usize] = 1.0;
+        return Swing {
+            net,
+            hits: strength as f32,
+            blocks: 0.0,
         };
     }
     let die = rules.combat_die;
@@ -446,38 +501,177 @@ pub fn preview_attack(
         0
     };
     let hits_pmf = successes_pmf(strength, p_hit);
-    let blocks_a = successes_pmf(bonus_dice, p_bonus);
-    let blocks_b = successes_pmf(base_dice, p_base);
-    let mean = |pmf: &[f32]| {
-        pmf.iter()
-            .enumerate()
-            .map(|(k, &q)| k as f32 * q)
-            .sum::<f32>()
-    };
-    // The blocks of one figure's swing, its dice and the free ones.
-    let mut blocks = vec![0.0; blocks_a.len() + blocks_b.len() - 1];
-    for (i, &qa) in blocks_a.iter().enumerate() {
-        for (j, &qb) in blocks_b.iter().enumerate() {
-            blocks[i + j] += qa * qb;
+    let blocks_pmf = convolve(
+        &successes_pmf(bonus_dice, p_bonus),
+        &successes_pmf(base_dice, p_base),
+    );
+    let mut net = vec![0.0; hits_pmf.len()];
+    for (h, &qh) in hits_pmf.iter().enumerate() {
+        for (b, &qb) in blocks_pmf.iter().enumerate() {
+            net[(h as i32 - b as i32 - free).max(0) as usize] += qh * qb;
         }
     }
-    let one: f32 = hits_pmf
-        .iter()
-        .enumerate()
-        .map(|(h, &qh)| {
-            qh * blocks
+    Swing {
+        net,
+        hits: mean_of(&hits_pmf),
+        blocks: mean_of(&blocks_pmf) + free as f32,
+    }
+}
+
+/// What `process_attack` is expected to do, worked out from the same steps it takes
+/// (`strength_against`, `defense_versus`, the bonus to hit and to block, the misses of an unseen
+/// target, `block_dice`, the blocks Invulnerability adds, the resistance checks of the touches, gazes
+/// and poison by `BattleRules::resistance_failure_chance`) with their odds in place of their dice,
+/// and nothing applied. A figure the touches and gazes kill is counted whole and taken off the
+/// figures the blows meet; the damage a dying figure passes on meets its own defence roll in the
+/// attack, and here goes on with the damage that is left (the preview is the roll's mean within a
+/// fifth). Power Drain takes mana, not hit points, and is not counted.
+pub fn preview_attack(
+    rules: &BattleRules,
+    attacker: &Combatant,
+    figures: u32,
+    def: &DefenderState,
+) -> AttackPreview {
+    let wasted = def.immunities.meets(attacker.types());
+    let mut out = AttackPreview {
+        wasted,
+        ..Default::default()
+    };
+    if def.figures == 0 {
+        return out;
+    }
+    let sp = &attacker.special;
+    let hits_of = def.hits.max(1) as f32;
+    let touchable = !def.immunities.has(DamageType::Magic);
+    let n = figures as f32;
+    // The figures still standing and the hit points still there, as the steps below take them.
+    let mut t = Tally {
+        standing: def.figures as f32,
+        points: 0.0,
+        kills: 0.0,
+        hits_of,
+    };
+    let fails = |realm: Option<Realm>, modifier: i32| {
+        f4x_def::rules::resistance::failure_chance(
+            rules,
+            effective_resistance(def.resistance, &def.immunities, realm),
+            modifier,
+        )
+    };
+    if attacker.immolation && attacker.mode == Mode::Melee && touchable {
+        let fire = Combatant {
+            strength: rules.immolation_strength,
+            mode: Mode::Ranged,
+            nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
+            ..Combatant::default()
+        };
+        let strength = fire.strength_against(&def.immunities);
+        if let Some(defense) = def.defense_versus(&fire, rules).filter(|_| strength > 0) {
+            // Every figure is hit on its own; none loses more than one.
+            let one = swing(rules, &fire, def, defense, strength);
+            let per_figure = |cap: f32| {
+                one.net
+                    .iter()
+                    .enumerate()
+                    .map(|(d, &q)| q * (d as f32).min(cap))
+                    .sum::<f32>()
+            };
+            let dies: f32 = one
+                .net
                 .iter()
                 .enumerate()
-                .map(|(b, &qb)| qb * (h as i32 - b as i32 - free).max(0) as f32)
-                .sum::<f32>()
-        })
-        .sum();
-    AttackPreview {
-        hits: swings * mean(&hits_pmf),
-        blocked: swings.min(def.figures as f32) * (mean(&blocks) + free as f32),
-        damage: (swings * one).min(def.hit_points() as f32),
-        wasted,
+                .filter(|(d, _)| *d as f32 >= hits_of)
+                .map(|(_, &q)| q)
+                .sum();
+            t.points += t.standing * per_figure(hits_of);
+            t.kills += t.standing * dies;
+            t.standing -= t.standing * dies;
+        }
     }
+    if attacker.mode == Mode::ThrownOrBreath && sp.has_gaze() && touchable {
+        let gazed = def.figures as f32;
+        if sp.stoning_gaze && !def.immunities.has(DamageType::Stoning) {
+            t.kill(gazed, fails(Some(Realm::Nature), -sp.penalty));
+        }
+        if sp.death_gaze && !def.immunities.has(DamageType::Death) {
+            t.kill(gazed, fails(Some(Realm::Death), -sp.penalty));
+        }
+    }
+    if touchable {
+        if sp.dispel_evil && matches!(def.realm, Some(Realm::Chaos | Realm::Death)) {
+            let modifier = if def.undead {
+                rules.touches.dispel_evil_undead_modifier
+            } else {
+                rules.touches.dispel_evil_modifier
+            };
+            t.kill(n, fails(Some(Realm::Life), modifier));
+        }
+        if sp.exorcise && (def.realm.is_some() || def.undead) {
+            let mut modifier = if rules.touches.exorcise_by_level && sp.penalty > 0 {
+                -sp.penalty
+            } else {
+                rules.touches.exorcise_modifier
+            };
+            if def.undead {
+                modifier += rules.touches.exorcise_undead_modifier;
+            }
+            t.kill(n, fails(Some(Realm::Life), modifier));
+        }
+        if sp.stoning_touch && !def.immunities.has(DamageType::Stoning) {
+            let modifier = -sp.penalty - sp.stoning_extra(rules);
+            t.kill(n, fails(Some(Realm::Nature), modifier));
+        }
+        if sp.death_touch && !def.immunities.has(DamageType::Death) {
+            let modifier = -sp.penalty - sp.death_extra(rules);
+            t.kill(n, fails(Some(Realm::Death), modifier));
+        }
+        if sp.life_steal && !def.immunities.has(DamageType::Death) {
+            let resistance =
+                effective_resistance(def.resistance, &def.immunities, Some(Realm::Death));
+            let stolen =
+                n * f4x_def::rules::resistance::mean_failure(rules, resistance, -sp.penalty);
+            let taken = stolen.min(t.standing * hits_of);
+            t.points += taken;
+            t.kills += taken / hits_of;
+            t.standing -= taken / hits_of;
+        }
+        if sp.destruction {
+            t.kill(n, fails(Some(Realm::Chaos), 0));
+        }
+    }
+    // The blows: the swings of every figure, on the figures the touches left.
+    let strength = attacker.strength_against(&def.immunities);
+    let defense = def.defense_versus(attacker, rules).filter(|_| strength > 0);
+    if let (Some(defense), true) = (defense, t.standing > 0.0) {
+        let one = swing(rules, attacker, def, defense, strength);
+        let mut all = vec![1.0];
+        for _ in 0..figures {
+            all = convolve(&all, &one.net);
+        }
+        let left = (t.standing * hits_of - def.front_damage.max(0) as f32).max(0.0);
+        let front = def.front_damage.max(0) as f32;
+        let (mut dealt, mut killed) = (0.0, 0.0);
+        for (d, &q) in all.iter().enumerate() {
+            let d = d as f32;
+            dealt += q * d.min(left);
+            killed += q * ((front + d) / hits_of).floor().min(t.standing);
+        }
+        t.points += dealt;
+        t.kills += killed;
+        out.hits = n * one.hits;
+        out.blocked = n.min(def.figures as f32) * one.blocks;
+    }
+    // Poison: every figure's poison points, each a resistance check, a point no defence blocks.
+    if sp.poison > 0 && !def.immunities.has(DamageType::Poison) {
+        let each = fails(None, 0);
+        let taken =
+            (n * sp.poison as f32 * each).min((def.hit_points() as f32 - t.points).max(0.0));
+        t.points += taken;
+        t.kills += taken / hits_of;
+    }
+    out.damage = t.points.min(def.hit_points() as f32);
+    out.kills = t.kills.min(def.figures as f32);
+    out
 }
 
 /// Resolve one attack by `figures` attacking figures against `def`, which is updated.
