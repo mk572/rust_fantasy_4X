@@ -362,7 +362,7 @@ impl Battle {
                             y.side == mine
                                 && y.is_active()
                                 && y.race() == Some(r)
-                                && !y.is_reinforcement(rules)
+                                && !y.is_reinforcement()
                         })
                         .count() as i32;
                     (units * h.percent_per_unit).min(h.most_percent)

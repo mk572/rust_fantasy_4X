@@ -2,7 +2,7 @@
 //! kind the spell names, made from its definition with what the host has for good (its
 //! enchantments and what its spells gave it) and none of what it earned or carries; it has the
 //! host's share of wounds and never more hit points than the host; it is a reinforcement
-//! (`AbilityDef::reinforcement`): it exists in this battle only, and a Warboss's horde does not
+//! (`BattleUnit::is_reinforcement`: it has no overland unit, `source`): it exists in this battle only, and a Warboss's horde does not
 //! count it. `COSpell.CAS` from line 29 is the source; its branch for a unit's own cast (a level 3
 //! unit with a random Chaos Channels mark) reads as a leftover of the test of the spell, the help
 //! text and the item branch (`-999999`) are what we follow.

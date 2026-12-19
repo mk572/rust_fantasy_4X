@@ -63,7 +63,7 @@ impl BattleUnit {
     /// A bud of this unit (Warlord's Budding, `COSpell.CAS` from line 29): a fresh unit of `unit`
     /// that keeps what the host has for good, its enchantments and the bonuses and abilities its
     /// spells gave, and leaves what it earned or carries (its experience, its items, its hero's
-    /// abilities). It is marked as a reinforcement, for this battle only. Its wounds are for the
+    /// abilities). It has no overland unit behind it, so it is a reinforcement, for this battle only. Its wounds are for the
     /// caller, who can tell the hit points once the unit is bound (`bud_wounds`).
     pub fn bud_of(&self, rules: &Rules, unit: UnitId, side: Side) -> BattleUnit {
         let mut bud = BattleUnit::from_def(rules, unit, side);
@@ -85,12 +85,6 @@ impl BattleUnit {
             }
         }
         sheet.enchantments = host.enchantments.clone();
-        if let Some(mark) = rules.abilities.defs().iter().find(|a| a.reinforcement) {
-            let mark = f4x_def::rules::Ability::new(mark.num);
-            if !sheet.abilities.contains(&mark) {
-                sheet.abilities.push(mark);
-            }
-        }
         bud
     }
 
@@ -104,11 +98,10 @@ impl BattleUnit {
         share.max(cap).clamp(0, (whole - 1).max(0))
     }
 
-    /// Whether the unit serves this battle only (the reinforcement mark): it is not counted by a
-    /// Warboss's horde.
-    pub fn is_reinforcement(&self, rules: &Rules) -> bool {
-        self.abilities
-            .iter()
-            .any(|&a| rules.abilities.try_get(a).is_some_and(|d| d.reinforcement))
+    /// Whether the unit was made in this battle (a bud, a creature a spell called) and so has no
+    /// overland unit behind it: a reinforcement, for this battle only. A Warboss's horde does not
+    /// count it.
+    pub fn is_reinforcement(&self) -> bool {
+        self.source.is_none()
     }
 }

@@ -327,6 +327,10 @@ fn a_warboss_gives_its_race_to_hit_and_to_defend_by_their_number() -> TestResult
         ),
         &content,
     );
+    // Units from the map have an overland unit behind them; the horde does not count those made in the battle.
+    for (i, u) in battle.units.iter_mut().enumerate() {
+        u.source = Some(i);
+    }
     let bonus = |b: &Battle, unit: usize| {
         let x = b.field_bonus_for(&b.units[unit]);
         (x.hit_sides, x.block_sides)

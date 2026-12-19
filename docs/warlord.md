@@ -251,10 +251,11 @@ Spells 257 to 260 (`budding_spearmen`, `_swordsmen`, `_hobgoblins`, `_arsonists`
 bud is (`SpellType::Bud`, `battlemagic/bud.rs`); the target is a free square of the caster's own half (the summoning rule). The Goblin Spearmen, Swordsmen, Hobgoblins and Arsonists (310, 311, 313, 319) have
 the cast, one charge and no recharge. The bud (`BattleUnit::bud_of`) is a fresh unit of its kind that keeps what the host has for good: its enchantments (`Sheet::enchantments`) and the modifiers and abilities
 its spells gave it, and none of its experience, items or hero abilities. It has the host's share of wounds, never more hit points than the host and at least one left (`bud_wounds`,
-`TRANSFERDAMAGE` of `COSpell.CAS`). It carries ability 187 (`reinforcement_unit`, `AbilityDef::reinforcement`): it exists in this battle only, as every creature a battle makes, and the Warboss's
+`TRANSFERDAMAGE` of `COSpell.CAS`). Reinforcement Unit (the mark that a unit serves for this battle only) is no stored flag: a unit made in the battle has no overland unit behind it (`BattleUnit::source` is `None`,
+`is_reinforcement`), which is true of every creature a battle makes, and the Warboss's
 horde does not count it (the help text says "not budding"; the script's count takes every goblin, task 1056 had counted all). Warlord's script also has a branch for a unit's own cast (a level 3 unit with a random
 Chaos Channels mark) before the host-copy branch; it reads as a test leftover and is not followed. Not done: the transfer of Warp Creature and of Chaos Channels' marks of the host (the battle's own curses
-are not part of the sheet), and the mark on the units other spells call (the help text says they may carry it).
+are not part of the sheet), and the "Reinforcement Unit" line on the unit sheet, which has no flag to show it from.
 
 ### Sapping Wall (as built, task 1122)
 

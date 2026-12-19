@@ -43,6 +43,10 @@ fn budder() -> Battle {
         unit.bind(&content);
         units.push(unit.at(cell));
     }
+    // Units that come from the map have an overland unit behind them; only a bud has none.
+    for (i, u) in units.iter_mut().enumerate() {
+        u.source = Some(i);
+    }
     let mut b = Battle::new(content, A, D, open_map(), units, 3);
     for side in [Side::Attacker, Side::Defender] {
         b.set_caster(side, rich_caster());
@@ -98,10 +102,8 @@ fn a_unit_buds_a_copy_of_itself_on_a_free_square() {
 fn a_bud_is_a_reinforcement_a_warboss_does_not_count() {
     let mut b = budder();
     let id = budded(&bud(&mut b, FREE).expect("it casts"));
-    let content = content();
-    let rules = &content.rules;
-    assert!(b.units[id].is_reinforcement(rules));
-    assert!(!b.units[0].is_reinforcement(rules));
+    assert!(b.units[id].is_reinforcement());
+    assert!(!b.units[0].is_reinforcement());
 }
 
 #[test]

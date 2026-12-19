@@ -223,5 +223,4 @@
     (num: 184, id: "lord_of_storm", sheet_line: Some(97), help: Some(3577), description: "A natural inhabitant of stormy places: no Hurricane touches it.", unmeasured: true, effects: []),
     (num: 185, id: "counter_immunity", sheet_line: Some(98), help: Some(3578), description: "The spells it casts from its charges cannot be countered.", unmeasured: true, uncounterable: true, effects: []),
     (num: 186, id: "trap_immunity", sheet_line: Some(99), help: Some(3579), description: "A trap on the square it ends its turn on does not spring.", unmeasured: true, trap_immune: true, effects: []),
-    (num: 187, id: "reinforcement_unit", sheet_line: Some(100), help: Some(3581), description: "It serves for this battle only and leaves at its end.", unmeasured: true, reinforcement: true, effects: []),
 ]
