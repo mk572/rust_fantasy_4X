@@ -30,8 +30,8 @@ Warlord has the Wild Boars ("Boars"), Water Elemental and Great Lizard: these ar
 
 Warlord renames and changes seven of the original's heroes (`UNITS.INI` 0, 1, 6, 19, 30, 33, 34). They are added as units 343 to 349 (Master
 Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar: stats from `UNITS.INI`, hero records from `herodata.ini`,
-names from `Heronames.INI`) and the seven they replace (Dwarf, Barbarian, Orc Warrior, Golden One, Elven Archer, Chaos Warrior, Chosen) are
-off in Warlord; every other version has them the other way round. Their pictures are the replaced hero's until Warlord's own are copied. Not
+names from `Heronames.INI`) and the seven originals they are based on (Dwarf, Barbarian, Orc Warrior, Golden One, Elven Archer, Chaos Warrior, Chosen) stay on in Warlord
+(decided 19 December 2026: heroes with a picture of their own are new heroes, not replacements); the other versions do not have 343 to 349. Not
 yet in the game: the new hero abilities they carry (task 1045), spell charges (1044), the Bronze Sentinel's missing weapon slot, and
 Warlord's own race for a hero; Caster of Magic's hero values (for the 28 other heroes) stand until task 1035.
 

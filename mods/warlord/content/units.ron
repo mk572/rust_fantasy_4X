@@ -97,9 +97,9 @@
         (num: 145 /* orc_settlers */, founding_leaves: Some(138)),
         (num: 151 /* troll_settlers */, founding_leaves: Some(148)),
     ],
-    // The seven heroes Warlord renames (and changes) are replaced by units 343 to 349: the originals are off.
+    // The seven heroes Warlord renames (and changes) are new heroes, units 343 to 349, next to the originals, which stay on.
     // Units that are not in Warlord's `UNITS.INI` stay off (settlers aside): the Basilisk, Caster of Magic's units 327 to 333 (Carrack,
     // Dark Elf Apprentices, Draconian Saints, Orc Horde, Halfling Magicians, Barbarian Spellzerkers, Troll Magicians, drawn differently from
-    // Warlord's units of the same places), and its heroes 337 to 342 (Warlord's hero slots 6 and 30 are the Centurion and the Arcane Archer).
-    disable: [0 /* dwarf */, 1 /* barbarian */, 6 /* orc_warrior */, 19 /* golden_one */, 30 /* elven_archer */, 33 /* chaos_warrior */, 34 /* chosen */, 182 /* basilisk */, 327 /* carrack */, 328 /* dark_elf_apprentices */, 329 /* draconian_saints */, 330 /* orc_horde */, 331 /* halfling_magicians */, 332 /* barbarian_spellzerkers */, 333 /* troll_magicians */, 337 /* beast_hunter */, 338 /* orc_archer */, 339 /* spellsword */, 340 /* templar */, 341 /* arcane_archer */, 342 /* death_lord */],
+    // Warlord's units of the same places), and its heroes 337 to 342.
+    disable: [182 /* basilisk */, 327 /* carrack */, 328 /* dark_elf_apprentices */, 329 /* draconian_saints */, 330 /* orc_horde */, 331 /* halfling_magicians */, 332 /* barbarian_spellzerkers */, 333 /* troll_magicians */, 337 /* beast_hunter */, 338 /* orc_archer */, 339 /* spellsword */, 340 /* templar */, 341 /* arcane_archer */, 342 /* death_lord */],
 )
