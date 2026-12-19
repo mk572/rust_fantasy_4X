@@ -143,7 +143,8 @@ Xuanyuan, Rakhshasa and Goblin are Myrran, Hawkmen Arcanian; numbers 14 to 17 (X
 - **Growth** of city and outpost: `races.ini` for all 18 races (the base 14 took them here too).
 - **Goblin specialists** need a city of 2000 and the land the mycelium script asks (`EnterGame.CAS`), as fields of the unit; Warlord places a free building for it.
 - **Settlers** are Warlord's generic settlers with the racial change of `settler.CAS` and the race's cost.
-- **Left out:** the battle abilities (1056), pictures of their own (1057), heroes (War Monk, Warrior Mage and Bronze Sentinel are Xuanyuan's; 1035), and what tasks 1128 to 1134 lists.
+- **Pictures** (task 1057): the farmers, workers and rebels are Warlord's own (`farmer22.png` to `25`, copied by `scripts/warlord_mod_art.py` to `assets-local/townsfolk/`, named by `citizens` in `race_art.ron`; where the files are missing the borrowed set shows). The Goblins' houses are the mounds (house type 2), and Warlord draws no settlers or Manticores of its own for the races (one generic row each), so those borrow unit pictures as Warlord's do.
+- **Left out:** the battle abilities (1056), heroes (War Monk, Warrior Mage and Bronze Sentinel are Xuanyuan's; 1035), and what tasks 1128 to 1134 lists.
 
 ## Item powers
 

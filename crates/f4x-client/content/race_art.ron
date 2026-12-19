@@ -17,8 +17,8 @@
     (num: 11 /* nomad */, townsfolk: 11, score_icon: Some(26), portrait: Some("neutral/nomad/portrait"), gem: Some("neutral/nomad/gem"), hall: Some("neutral/nomad/hall")),
     (num: 12 /* orc */, townsfolk: 12, score_icon: Some(27), portrait: Some("neutral/orc/portrait"), gem: Some("neutral/orc/gem"), hall: Some("neutral/orc/hall")),
     (num: 13 /* troll */, townsfolk: 13, score_icon: Some(28), portrait: Some("neutral/troll/portrait"), gem: Some("neutral/troll/gem"), hall: Some("neutral/troll/hall")),
-    (num: 14 /* xuanyuan */, townsfolk: 8, score_icon: Some(23), portrait: Some("neutral/xuanyuan/portrait"), gem: Some("neutral/xuanyuan/gem"), hall: Some("neutral/xuanyuan/hall")),
-    (num: 15 /* rakhshasa */, townsfolk: 1, score_icon: Some(16), portrait: Some("neutral/rakhshasa/portrait"), gem: Some("neutral/rakhshasa/gem"), hall: Some("neutral/rakhshasa/hall")),
-    (num: 16 /* hawkmen */, townsfolk: 3, score_icon: Some(18), portrait: Some("neutral/hawkmen/portrait"), gem: Some("neutral/hawkmen/gem"), hall: Some("neutral/hawkmen/hall")),
-    (num: 17 /* goblin */, townsfolk: 5, score_icon: Some(20), portrait: Some("neutral/goblin/portrait"), gem: Some("neutral/goblin/gem"), hall: Some("neutral/goblin/hall")),
+    (num: 14 /* xuanyuan */, citizens: Some("townsfolk/xuanyuan"), townsfolk: 8, score_icon: Some(23), portrait: Some("neutral/xuanyuan/portrait"), gem: Some("neutral/xuanyuan/gem"), hall: Some("neutral/xuanyuan/hall")),
+    (num: 15 /* rakhshasa */, citizens: Some("townsfolk/rakhshasa"), townsfolk: 1, score_icon: Some(16), portrait: Some("neutral/rakhshasa/portrait"), gem: Some("neutral/rakhshasa/gem"), hall: Some("neutral/rakhshasa/hall")),
+    (num: 16 /* hawkmen */, citizens: Some("townsfolk/hawkmen"), townsfolk: 3, score_icon: Some(18), portrait: Some("neutral/hawkmen/portrait"), gem: Some("neutral/hawkmen/gem"), hall: Some("neutral/hawkmen/hall")),
+    (num: 17 /* goblin */, citizens: Some("townsfolk/goblin"), townsfolk: 5, score_icon: Some(20), portrait: Some("neutral/goblin/portrait"), gem: Some("neutral/goblin/gem"), hall: Some("neutral/goblin/hall")),
 ]

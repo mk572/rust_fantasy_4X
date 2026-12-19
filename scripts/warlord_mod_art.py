@@ -6,7 +6,7 @@ this script touches no settings. Monument and Linking Towers come from Caster of
 (`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
-    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes]
+    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes] [--townsfolk]
 """
 import argparse
 import shutil
@@ -198,6 +198,26 @@ def framed(source, target):
     canvas.save(target)
 
 
+# Warlord's picture number (`farmer22.png`, `worker22.png`, `rebel22.png`) of the four new races' townsfolk, by the
+# name `race_art.ron` gives (`citizens`).
+TOWNSFOLK = {"xuanyuan": 22, "rakhshasa": 23, "hawkmen": 24, "goblin": 25}
+
+
+def copy_townsfolk(source, assets):
+    """The farmers, workers and rebels of the four new races, to `assets/townsfolk/<race>_<job>_00.png`."""
+    target = assets / "townsfolk"
+    target.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for race, number in TOWNSFOLK.items():
+        for job in ("farmer", "worker", "rebel"):
+            found = [p for p in source.glob(f"{job}{number}.png")] or list(source.glob(f"{job.capitalize()}{number}.png"))
+            if not found:
+                raise SystemExit(f"no picture {job}{number}.png ({race}) in {source}")
+            shutil.copyfile(found[0], target / f"{race}_{job}_00.png")
+            count += 1
+    return count
+
+
 def copy_art(source, game_dir, windows):
     assets = BASE
     # Only what this script writes is replaced: the tree also holds the original's art and Caster of Magic's.
@@ -219,7 +239,7 @@ def copy_art(source, game_dir, windows):
             shutil.copyfile(path, buildings / f"{name}_{frame:02}.png")
             count += 1
     framed(source / "ux207.png", spell / "global_00.png")
-    count += 1 + copy_units(source, assets) + copy_units(windows, assets, WINDOWS_UNITS) + copy_heroes(source, windows)
+    count += 1 + copy_townsfolk(source, assets) + copy_units(source, assets) + copy_units(windows, assets, WINDOWS_UNITS) + copy_heroes(source, windows)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
@@ -249,9 +269,14 @@ def main():
     ap.add_argument("--windows", type=Path,
                     default=REPO / "reference/com-windows/Master of Magic Caster Windows/Data",
                     help="the Data folder of Caster of Magic for Windows")
+    ap.add_argument("--townsfolk", action="store_true",
+                    help="copy only the townsfolk of the four new races")
     ap.add_argument("--heroes", action="store_true",
                     help="copy only the heroes' pictures (the twelve new and the seven renamed), not the rest")
     args = ap.parse_args()
+    if args.townsfolk:
+        print(f"copied {copy_townsfolk(args.mod_source, BASE)} townsfolk pictures to {BASE}")
+        return
     if args.heroes:
         print(f"copied {copy_heroes(args.mod_source, args.windows)} hero pictures to {BASE}")
         return

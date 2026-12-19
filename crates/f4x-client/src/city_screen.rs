@@ -344,6 +344,43 @@ impl App {
             .collect()
     }
 
+    /// A townsfolk of a race at a place: the race's own picture of the job (0 farmer, 1 worker, 2
+    /// rebel) if its row names one, else the picture of its set in `backgrnd.lbx` (`base` is the
+    /// job's first entry there). False if there is none.
+    pub(crate) fn townsfolk_pic(
+        &mut self,
+        lay: Layout,
+        race: Option<u16>,
+        (job, base): (usize, usize),
+        x: f32,
+        y: f32,
+    ) -> bool {
+        let Some(art) = race.and_then(|r| self.art.race(r)) else {
+            return false;
+        };
+        let (set, own) = (art.townsfolk, art.citizens.clone());
+        let Some(own) = own else {
+            return self.city_pic(lay, "backgrnd", base + usize::from(set), 0, x, y);
+        };
+        let file = format!("{own}_{}", ["farmer", "worker", "rebel"][job.min(2)]);
+        let Some(tex) = self.art.file_picture(&file, 0).cloned() else {
+            // Not in the player's tree: the borrowed set.
+            return self.city_pic(lay, "backgrnd", base + usize::from(set), 0, x, y);
+        };
+        let at = lay.rect(x, y, 0.0, 0.0);
+        draw_texture_ex(
+            &tex,
+            at.x,
+            at.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(crate::resolution::logical_size(&tex) * lay.scale),
+                ..Default::default()
+            },
+        );
+        true
+    }
+
     pub(crate) fn city_pic(
         &mut self,
         lay: Layout,
@@ -513,7 +550,7 @@ impl App {
         let name = self.city_name(city);
         let race = self.game.city_race(city);
         let race_name = race.map_or_else(String::new, |r| self.names.race(r.num()).to_string());
-        let race_picture = race.and_then(|r| Some(self.art.race(r.num())?.townsfolk));
+        let race_num = race.map(|r| r.num());
         let Some(eco) = self.game.economy().city_economy(city) else {
             return;
         };
@@ -568,9 +605,7 @@ impl App {
         let jobs = [(eco.farmers, 45usize), (eco.workers, 59), (eco.rebels, 74)];
         for (job, (count, base)) in jobs.into_iter().enumerate() {
             for _ in 0..count {
-                let drawn = race_picture.is_some_and(|p| {
-                    self.city_pic(lay, "backgrnd", base + usize::from(p), 0, x, 26.0)
-                });
+                let drawn = self.townsfolk_pic(lay, race_num, (job, base), x, 26.0);
                 if !drawn {
                     let r = lay.rect(x, 27.0, 8.0, 12.0);
                     draw_rectangle(r.x, r.y, r.w, r.h, [GREEN, ORANGE, RED][job]);

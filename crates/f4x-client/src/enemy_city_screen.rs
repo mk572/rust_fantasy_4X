@@ -97,7 +97,7 @@ impl Page for EnemyCityPage {
         app.draw_styled(view, &Style::sh_set(5, 5).center(), &title, X + 106.0, 3.0);
         let race = report.race;
         let race_name = race.map_or_else(String::new, |r| app.names.race(r.num()).to_string());
-        let race_picture = race.and_then(|r| Some(app.art.race(r.num())?.townsfolk));
+        let race_num = race.map(|r| r.num());
         app.draw_styled(view, &Style::city_figures(), &race_name, X + 6.0, 19.0);
         let heading = crate::city_screen::heading_style();
         for (key, x, y) in [
@@ -113,14 +113,13 @@ impl Page for EnemyCityPage {
         let total = (report.farmers + report.workers + report.rebels).max(1) as f32;
         let step = 11.0f32.min(196.0 / total);
         let mut x = X + 4.0;
-        for (count, base) in [report.farmers, report.workers, report.rebels]
+        for (job, (count, base)) in [report.farmers, report.workers, report.rebels]
             .into_iter()
             .zip(JOBS)
+            .enumerate()
         {
             for _ in 0..count {
-                if let Some(picture) = race_picture {
-                    app.city_pic(lay, "backgrnd", base + usize::from(picture), 0, x, 27.0);
-                }
+                app.townsfolk_pic(lay, race_num, (job, *base), x, 27.0);
                 x += step;
             }
         }

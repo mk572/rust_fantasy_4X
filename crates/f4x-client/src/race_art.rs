@@ -14,6 +14,10 @@ pub struct RaceArt {
     pub num: u16,
     /// The set of the city's townsfolk (`backgrnd.lbx`).
     pub townsfolk: u8,
+    /// The race's own townsfolk, in place of the set above: a file under the asset root without
+    /// `_farmer_00.png`, `_worker_00.png` and `_rebel_00.png` (the pictures of Warlord's races).
+    #[serde(default)]
+    pub citizens: Option<String>,
     /// The race's citizens on the score screen (`halofam.lbx`).
     #[serde(default)]
     pub score_icon: Option<usize>,
