@@ -77,7 +77,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1118 | Medium | Client / Battle | Show the human player a preview of an attack (hit chance, expected damage), from `Battle::attack_preview` |
 | 1131 | Low | Rules / Mod | Warlord: the To Defend percent of four units (40%) and of the goblins (20%) |
 | 1133 | Medium | Rules / Mod | Warlord: the growth a race has by the terrain of its city square and area (`EcoGrowth.CAS`), and Dwarf farmers |
-| 1134 | Low | Rules / Battle | Warlord: units with two levels of special attack (Sirens: poison and death gaze, Poxbearers: poison and death touch) |
 | 1135 | Medium | Rules / Mod | Warlord: the random events Raising Island and Monster Outbreak (`MASTER.CAS` `EvRaisingIsland` 19, `EvMonsterOutbreak` 20) |
 | 1136 | Medium | Mod / Research | Community patch: the lair routines of `MAGIC.EXE`, the monsters' and raiders' extra rules, the neutral cities' size by level |
 | 1137 | Low | Mod / Research | Community patch: its five land sizes and five magic strengths |
@@ -112,6 +111,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1166 | Low | Rules / Mod | Warlord: the Pleasantville scoring option (`ProdCost.CAS`): no cut of the settlers' cost for each city owned |
 | 1167 | Medium | Rules / Mod | Warlord: the Elementalist's second thrown attack (fire breath 14 and lightning breath 8; a unit has one `Thrown` today) |
 | 1168 | Low | Mod | Warlord: the Nomad Dervish hero (unit 3) with its thrown attack, as the Dervish unit has it |
+| 1169 | Low | Mod | Warlord: the Sirens' stoning touch (`UNITS.INI` says `StoningTouch=0`; our unit has it at the level of its gaze) |
+| 1170 | Low | Mod | Warlord: the Swarm Queen's Holy Bonus 1 (`UNITS.INI` 280: poison 3 and `HolyBonus=1`) |
 
 ## Descriptions
 
@@ -429,8 +430,6 @@ units. *Needs:* nothing.
 
 **1133. Warlord: growth by terrain.** `EcoGrowth.CAS` (lines 296 to 620): the growth of a city depends on its race and on the terrain of its own square and of its area (Klackon, Dwarf, Xuanyuan, Goblin and the others have their own tables), and Dwarf farmers. Read the script, find what the game's growth rule (`city/growth.rs`) already holds, and put the rest in data per race and terrain. Plan: [`warlord.md`](warlord.md).
 
-**1134. Warlord: two levels of special attack.** Sirens have poison and a death gaze, Poxbearers poison and a death touch (`UNITS.INI`, two `SpecialLevel` values); the game has one `SpecialLevel` per unit. Give the unit a level for each special attack (or per attack), and set the units. Plan: [`warlord.md`](warlord.md).
-
 **1135. Warlord: the random events Raising Island and Monster Outbreak.** Task 1055 checked the mod's event table: Warlord names two events the game has not (`MASTER.CAS` `EvRaisingIsland` = 19, `EvMonsterOutbreak` = 20; no script reads them, the engine draws them, and the manual does not describe them). Find out from the game's files or play what they do, add them as event kinds, and list them in `events.table` of the mod. Plan: [`warlord.md`](warlord.md).
 
 **1136. Community patch: the lair routines and the extra rules of monsters and raiders.** Task 1083 gave the mod its levels; the figures it could not read stay the base's by name (`lair_guard_percent`, `lair_treasure_percent`, `stronger_guard_percent`, `neutral_city_size_bonus`, `monster_start_turn` of the levels). Read what the program does: the lair routines of `MAGIC.EXE` overlay 51 (rewritten: guard budget and hoard by level, the monster cost table of `M001`, the treasure budget fixes `M780`, `M781`), the neutral cities' size by level (`IW005`, `W522`, `City_Growth_Rate`), and in `WIZARDS.EXE` overlay 164 what `Make_Monsters` and `Make_Raiders` add: raiders cut by the turn over 80 until turn 80 and halved on Myrror until turn 200, the flag that adds two to the party and sets the clock to 12, monsters from turn 40 under a condition not yet understood. Set what the engine has a field for in the mod, file the rest. *Needs:* 1083.
@@ -495,7 +494,10 @@ units. *Needs:* nothing.
 
 **1166. Warlord: the Pleasantville option.** `ProdCost.CAS` skips the settlers' cut of 5% for each city owned (`settler_cut_per_city_percent`, task 1128) when the scoring option `SPleasantville` is on. The game has no such scoring option: find what it does in the script's other files (`SCORINGOPTION`), add it to the scoring settings in `f4x-def` (with its Custom screen row and texts) and make `World::unit_cost_percent` read it. Plan: [`warlord.md`](warlord.md).
 
-
 **1167. Warlord: the Elementalist's second thrown attack.** The Elementalist (361) has a fire breath of 14 and a lightning breath of 8 in `UNITS.INI`, besides its bolt; a unit has one `Thrown` and one `thrown_attack` ability today (`docs/combat.md`, "The two ranged attacks"), so the mod gives it the fire breath only. Decide how a unit holds two thrown attacks (a second strength stat, or the best of them, or both made one after the other), build it as the one default for all versions, check the abilities 14, 19, 36, 45, 63 and 68 and the spells and items that touch the thrown attack, give it to the Elementalist and add its tests. Plan: [`warlord.md`](warlord.md).
 
 **1168. Warlord: the Nomad Dervish hero.** The Dervish unit has a thrown attack (task 1130); the hero version (unit 3) was not changed. Compare `UNITS.INI` for the hero, give it `Thrown` and the ability if the script has them, or note in `warlord.md` that it has none. Plan: [`warlord.md`](warlord.md).
+
+**1169. Warlord: the Sirens' stoning touch.** The Sirens (308) have `Poison=3`, `DeathGaze=-2` and `StoningTouch=0` in `UNITS.INI`. Task 1134 split the poison off, so the unit now has a special level of 2 for its gaze and its stoning touch. Find out what `StoningTouch=0` means in the script (no touch, or a touch with no penalty) and set the unit and the ability to match. Plan: [`warlord.md`](warlord.md).
+
+**1170. Warlord: the Swarm Queen's Holy Bonus.** `UNITS.INI` 280 (Swarm Queen) has `Poison=3` and `HolyBonus=1`; our unit (357) has the poison but no Holy Bonus. Give it the ability with its level (`SpecialLevel` 1, as the poison is now a stat of its own, task 1134) and check what the army bonus does for the units around it. Plan: [`warlord.md`](warlord.md).

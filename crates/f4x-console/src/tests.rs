@@ -1280,7 +1280,7 @@ fn battle_units_carry_the_numbers_of_their_special_attacks() -> TestResult {
             .expect("it is there");
         (
             u.special_level,
-            SpecialAttacks::of_unit(&u.abilities, &u.granted, u.special_level),
+            SpecialAttacks::of_unit(&u.abilities, &u.granted, u.special_level, u.poison),
             u.ranged_kind,
         )
     };

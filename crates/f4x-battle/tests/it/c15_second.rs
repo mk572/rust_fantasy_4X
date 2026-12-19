@@ -116,3 +116,33 @@ fn what_adds_to_the_ranged_attack_adds_to_the_thrown_attack_of_a_unit_that_has_o
         assert_eq!(u.own_thrown, before + 2, "{}", def.id);
     }
 }
+
+#[test]
+fn the_poison_of_a_unit_is_its_poison_stat_and_the_penalty_of_its_other_special_attacks_its_special_level(
+) {
+    let (mut poisoners, mut apart) = (0, 0);
+    for content in contents() {
+        let rules = &content.rules;
+        for (_, def) in rules.units.iter() {
+            let u = unit(&content, def);
+            let sp = u.special_attacks();
+            assert_eq!(sp.poison, def.stat(Stat::Poison) as i32, "{}", def.id);
+            if sp.poison > 0 {
+                poisoners += 1;
+                // The loader keeps the stat and the ability together; the level is the other attacks'.
+                assert_eq!(
+                    sp.penalty,
+                    def.stat(Stat::SpecialLevel) as i32,
+                    "{}",
+                    def.id
+                );
+                apart += usize::from(sp.poison != sp.penalty && sp.penalty > 0);
+            }
+        }
+    }
+    assert!(poisoners > 0, "no unit poisons");
+    assert!(
+        apart > 0,
+        "no unit has a poison apart from the level of its other special attacks"
+    );
+}

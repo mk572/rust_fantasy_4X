@@ -213,17 +213,16 @@ fn a_warboss_does_not_count_the_buds_of_its_side() {
 }
 
 #[test]
-fn a_poison_bonus_strengthens_the_poison_touch_and_not_the_gaze() {
+fn the_poison_strength_is_its_own_stat_and_not_the_special_level() {
     use f4x_battle::special::SpecialAttacks;
     use f4x_def::rules::Ability;
     let touch = Ability::new(52 /* poison_touch */);
     let gaze = Ability::new(14 /* death_gaze */);
-    let plain = SpecialAttacks::of_unit_with(&[touch, gaze], &[], 2, 0);
-    let more = SpecialAttacks::of_unit_with(&[touch, gaze], &[], 2, 1);
-    assert_eq!(more.poison, plain.poison + 1);
-    assert_eq!(more.penalty, plain.penalty);
-    // A unit with no poison of its own has the bonus as its strength once it has the touch.
-    assert_eq!(SpecialAttacks::of_unit_with(&[touch], &[], 0, 1).poison, 1);
-    // Without the touch the bonus is nothing.
-    assert_eq!(SpecialAttacks::of_unit_with(&[gaze], &[], 2, 1).poison, 0);
+    // The strength of the poison and the penalty of the gaze are two numbers.
+    let both = SpecialAttacks::of_unit(&[touch, gaze], &[], 2, 5);
+    assert_eq!((both.poison, both.penalty), (5, 2));
+    // Without the touch there is no poison, whatever the stat says.
+    assert_eq!(SpecialAttacks::of_unit(&[gaze], &[], 2, 5).poison, 0);
+    // The touch alone has no penalty to give.
+    assert_eq!(SpecialAttacks::of_unit(&[touch], &[], 0, 3).poison, 3);
 }

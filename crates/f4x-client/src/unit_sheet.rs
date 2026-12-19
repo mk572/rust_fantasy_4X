@@ -288,8 +288,8 @@ pub(crate) struct SpecialsInput<'a> {
     /// The unit's special level (poison strength, the penalty of its touches and gazes) and its
     /// ranged strength, which the abilities that have a number show.
     pub special_level: i32,
-    /// What the poison touch alone has more (`Stat::PoisonBonus`).
-    pub poison_bonus: i32,
+    /// The strength of the poison touch (`Stat::Poison`).
+    pub poison: i32,
     /// The strength of the thrown, breath or gaze attack (`Stat::Thrown`), which the abilities that
     /// give it show.
     pub thrown: i32,
@@ -451,11 +451,11 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     // Some abilities show a number: poison strength, the strength of a thrown weapon or a
     // breath, and what a touch or a gaze takes off the target's save (Life Steal and Death
     // Touch since 1.50).
-    let special = f4x_battle::special::SpecialAttacks::of_unit_with(
+    let special = f4x_battle::special::SpecialAttacks::of_unit(
         input.abilities,
         input.granted,
         input.special_level,
-        input.poison_bonus,
+        input.poison,
     );
     let number = |id: Ability| -> Option<i32> {
         match id.num() {
@@ -733,7 +733,7 @@ impl App {
             rules: &content.rules,
             enchantments,
             special_level: stat(Stat::SpecialLevel),
-            poison_bonus: stat(Stat::PoisonBonus),
+            poison: stat(Stat::Poison),
             thrown: stat(Stat::Thrown),
             granted: &granted,
             hero_level: def.hero.is_some().then(|| units.unit_level(unit)),
@@ -911,7 +911,7 @@ impl App {
             rules: &content.rules,
             enchantments: Vec::new(),
             special_level: stat(Stat::SpecialLevel),
-            poison_bonus: stat(Stat::PoisonBonus),
+            poison: stat(Stat::Poison),
             thrown: stat(Stat::Thrown),
             granted: &[],
             hero_level: None,
@@ -1007,7 +1007,7 @@ impl App {
             rules: &content.rules,
             enchantments,
             special_level: u.special_level,
-            poison_bonus: u.poison_bonus,
+            poison: u.poison,
             thrown: now.thrown(),
             granted: &u.granted,
             hero_level: def.hero.is_some().then(|| {
@@ -1168,7 +1168,7 @@ mod tests {
             rules: formulas(),
             enchantments: Vec::new(),
             special_level: 0,
-            poison_bonus: 0,
+            poison: 0,
             thrown: 0,
             granted: &[],
             hero_level: None,
@@ -1210,7 +1210,7 @@ mod tests {
             rules: formulas(),
             enchantments: Vec::new(),
             special_level: 0,
-            poison_bonus: 0,
+            poison: 0,
             thrown: 0,
             granted: &[],
             hero_level: None,
@@ -1243,7 +1243,7 @@ mod tests {
             rules: formulas(),
             enchantments: Vec::new(),
             special_level: 0,
-            poison_bonus: 0,
+            poison: 0,
             thrown: 0,
             granted: &[],
             hero_level: None,
@@ -1291,7 +1291,7 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level: 2,
-            poison_bonus: 0,
+            poison: 0,
             thrown: 0,
             granted: &granted,
             hero_level: None,
@@ -1332,7 +1332,8 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level,
-            poison_bonus: 0,
+            // (the helper gives a poison touch the same number, to show it)
+            poison: special_level,
             thrown,
             granted: &[],
             hero_level: hero,
@@ -1436,7 +1437,7 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level: 0,
-            poison_bonus: 0,
+            poison: 0,
             thrown: 0,
             granted: &[],
             hero_level: None,

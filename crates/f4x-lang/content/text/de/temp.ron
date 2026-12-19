@@ -22,7 +22,7 @@
     "temp.stat_ranged_to_hit": "Trefferchance im Fernkampf",
     "temp.stat_ammo": "Munition",
     "temp.stat_special_level": "Besondere Stufe",
-    "temp.stat_poison_bonus": "Giftstärke",
+    "temp.stat_poison": "Giftstärke",
     "temp.stat_caster_mana": "Zaubermana",
     "temp.stat_charges": "Zauberladungen",
     "temp.stat_thrown": "Wurf- oder Atemangriff",

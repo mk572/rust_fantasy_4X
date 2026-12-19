@@ -924,6 +924,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1129 | Rules / Mod | Warlord: what the scripts give a race by itself (Dwarf and Klackon workers, Dwarf taxes and minerals, Goblin tax avoidance) | (done)
 | 1130 | Rules / Mod | Warlord: units with both a ranged and a thrown or breath attack | (done)
 | 1132 | Rules / Mod | Warlord: Xuanyuan room (a quarter more, at least one: `EcoMaxPop.CAS`) (done) |
+| 1134 | Rules / Battle | Warlord: units with two levels of special attack (Sirens: poison and death gaze, Poxbearers: poison and death touch) (done) |
 
 ## Descriptions
 
@@ -2514,3 +2515,5 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1130. Warlord: a ranged attack and a thrown or breath attack on one unit (done).** 19 units (Bowmen with Thrown, Musketeers, Steam Tank, ...) have both in `UNITS.INI`; the game keeps only the ranged one (one ranged attack per unit). Decide how a unit holds both (a second attack kind on the sheet, used in melee for the thrown and breath ones as the original's Thrown and Fire Breath are) and give them to the 19 units. Plan: [`warlord.md`](warlord.md).
 
 **1132. Warlord: Xuanyuan room (done).** `EcoMaxPop.CAS`: a Xuanyuan city has a quarter more room and at least one citizen more (`XYBONUS = max(MP / 4, 4)` in the script's quarters), after the land and the race's terrain room. It is `RaceDef::room_bonus` (`percent`, `least`), set for Xuanyuan in `races.ron` and applied in `size_limit` (`city/economy.rs`), before the spells and the buildings. Plan: [`warlord.md`](warlord.md).
+
+**1134. Warlord: two levels of special attack (done).** Sirens have poison and a death gaze, Poxbearers poison and a death touch (`UNITS.INI`, two numbers); the game had one `SpecialLevel` per unit. Poison is now its own stat, `Stat::Poison` (`PoisonBonus` is gone), in every version; `SpecialLevel` stays the penalty of the gazes, touches and life steal. Plan: [`warlord.md`](warlord.md).

@@ -1056,11 +1056,11 @@ impl BattleUnit {
     }
 
     pub fn special_attacks(&self) -> SpecialAttacks {
-        SpecialAttacks::of_unit_with(
+        SpecialAttacks::of_unit(
             &self.abilities,
             &self.granted,
             self.special_level,
-            self.poison_bonus,
+            self.poison,
         )
     }
 
@@ -1098,12 +1098,8 @@ impl BattleUnit {
             }
         }
         let has = |n: u16| abilities.contains(&Ability::new(n));
-        let mut special = SpecialAttacks::of_unit_with(
-            &abilities,
-            &self.granted,
-            self.special_level,
-            self.poison_bonus,
-        );
+        let mut special =
+            SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level, self.poison);
         special.wound = abilities
             .iter()
             .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.wound));

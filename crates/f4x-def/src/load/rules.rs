@@ -1569,6 +1569,16 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 "it has a thrown or breath strength but no ability that gives it that attack",
             );
         }
+        if (stat(Stat::Poison) > 0)
+            != u.abilities
+                .contains(&crate::rules::Ability::new(52 /* poison_touch */))
+        {
+            p.conflict(
+                F,
+                &who,
+                "its poison strength and its poison touch go together",
+            );
+        }
         if stat(Stat::CasterMana) > 0
             && !u
                 .abilities

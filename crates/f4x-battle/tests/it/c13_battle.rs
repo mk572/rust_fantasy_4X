@@ -776,11 +776,12 @@ fn flame_blade_and_the_flaming_power_add_fire_dice() {
 #[test]
 fn an_item_gives_life_steal_no_extra_penalty() {
     let level = 3;
-    let innate = SpecialAttacks::of_unit(&[Ability::new(34 /* life_steal */)], &[], level);
+    let innate = SpecialAttacks::of_unit(&[Ability::new(34 /* life_steal */)], &[], level, 0);
     let given = SpecialAttacks::of_unit(
         &[Ability::new(34 /* life_steal */)],
         &[Ability::new(34 /* life_steal */)],
         level,
+        0,
     );
     assert_eq!(given.penalty, innate.penalty, "the same penalty");
     assert_eq!(given.penalty, level, "the unit's own level, nothing more");

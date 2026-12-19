@@ -286,7 +286,7 @@ Submerge, Torpedo Missile and Gigantic Submerger are tasks 1154 and 1155.
 `BuildingDef::trained` lists `UnitGift`s: a change of a stat (`Modify`, with `needs`: only a unit whose own record has that stat above 0) or an ability (`Grant`) that every unit finished in a city with the
 building starts with, for good (`World::give_trained_gifts` in `city/production.rs`, after the ore abilities). They are temporary effects of the unit (`TempKind::Modifier` now keeps the building it came from, `from`,
 as the modifier's `Source::Building`). The Mother Fungus (61; `CreateUnit.CAS` "Mother Fungus", label 12) gives +1 to block (Warlord's +10 to defend), +2 melee, +2 ranged for a unit that has one, +100 percent `Stat::Charges`
-and Poison Touch with +1 `PoisonBonus` (a stat of its own, added to the strength of the poison touch alone, so a gaze is not stronger for it; the script's "poison +1, or 1 if it had none"). `Stat::Charges` is a new stat: `UnitView::unit_cast`
+and Poison Touch with +1 `Poison` (`Stat::Poison`, the strength of the poison touch, a stat of its own so a gaze is not stronger for it; the script's "poison +1, or 1 if it had none"). `Stat::Charges` is a new stat: `UnitView::unit_cast`
 is the unit's own `cast` with its modifiers applied, and the battle takes the charges from it. A bud (`bud_of`) keeps the modifiers of buildings that have gifts, and its charges follow them (`COSpell.CAS`: "check if
 original unit has Children of the Mother bonus"). A global enchantment of the unit's wizard gives gifts the same way (`SpellDef::trained`, the modifier's source is the spell), and `UnitGift::ByOre` counts the mineral veins in the city's range:
 the Warlord version of Survival Instinct (spell 228, a `change` in the mod's `spells.ron`) gives `BlockPercent` as the script has it: 3 for a silver, 5 for a gold and 7 for a gem vein, the sum halved and rounded down (`divide: 2`; `CreateUnit.CAS` `7*gems/2 + 5*gold/2 + 3*silver/2`; the help text's 3, 5 and 7 percent are twice that, and the mod's help says the halves). `Stat::BlockPercent` is a percent more to block, in sides of the combat die (`battlemagic/field.rs`). A bud keeps the gifts of a spell too
@@ -332,3 +332,10 @@ version now has its old `Ranged` as `Thrown` and no dummy ammunition. Warlord ad
 Horsebowmen, Cataphracts and Sipahis, Lizardman Javelineers, Gnoll Hunters, Draconian Monks and Disciples, Dwarven Arquebusiers, Musketeers and Steam Tank, Troll Rock Throwers, Barbarian Longships, Fire Galley,
 Xuanyuan Autocrossbowmen and Dragon Ship, Hawkmen Sky Lantern and Harpies, Sagittarius and the Elementalist. Follow-ups: the Elementalist's lightning breath of 8 (task 1167); the Chaos Lords, the Aether Lords and the
 Aerial Support Drones get `Thrown` with their units (tasks 1161, 1160, 1158); the Dervish hero (task 1168).
+
+## Poison apart from the special level (as built, task 1134)
+
+Warlord's `UNITS.INI` has a number for the poison and one for each other special attack. The game now does too, in every version: `Stat::Poison` is the strength of the poison touch (every unit with the ability
+has it, the loader checks the two go together), and `Stat::SpecialLevel` is the penalty of the gazes, touches and life steal and the level of Holy Bonus and Resist All. The poison units of all versions were
+moved to `Poison` (the `SpecialLevel` stays where another special attack uses it). The Warlord mod gives the Sirens poison 3 and a special level of 2, the Poxbearers poison 5 and a level of 1. Follow-ups: the
+Sirens' stoning touch (task 1169) and the Swarm Queen's Holy Bonus (task 1170).

@@ -182,9 +182,11 @@ to roll against each attack (`attack::process_attack`).
 ### 2.2 Special attacks (task 36)
 
 `battle/special.rs` and `attack::process_attack`, following the original's
-`Battle_Unit_Process_Attack`. The unit's `Stat::SpecialLevel` (the original's special attack
-number, kept positive) is poison strength, or the resistance penalty of its gaze, touch and
-life steal. Every attack of the unit (melee, thrown, ranged) carries its special attacks, as in
+`Battle_Unit_Process_Attack`. The unit's `Stat::Poison` is the strength of its poison touch, and its
+`Stat::SpecialLevel` (the original's special attack number, kept positive) is the resistance penalty of
+its gaze, touch and life steal (task 1134: the two are separate numbers, as in Warlord's `UNITS.INI`;
+the poison is `SpecialAttacks::poison`, `Stat::Poison` needs the Poison Touch ability and the ability
+needs the stat, which the loader checks). Every attack of the unit (melee, thrown, ranged) carries its special attacks, as in
 the original; a gaze only counts in the thrown and breath step.
 
 Per attack, in order:

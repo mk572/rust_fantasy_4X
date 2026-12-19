@@ -18,7 +18,7 @@
 //!
 //! Magic immunity protects against all of these but poison, and each of the others is stopped
 //! by its own immunity (stoning, death, poison). The penalty is the size of the unit's special
-//! level (`Stat::SpecialLevel`). Not here: power drain (it needs the mana of battle spells), and the extra penalty of
+//! level (`Stat::SpecialLevel`); the strength of the poison is `Stat::Poison`. Not here: power drain (it needs the mana of battle spells), and the extra penalty of
 //! touches that come from an item or spell rather than the unit itself.
 //!
 //! Tests: `tests/it/c7_dice.rs`, `c13_attack.rs`.
@@ -60,27 +60,20 @@ pub struct SpecialAttacks {
 }
 
 impl SpecialAttacks {
-    /// The special attacks among a unit's abilities, with its special level.
+    /// The special attacks among a unit's abilities, with its special level (the resistance penalty
+    /// of its gazes, touches and life steal) and its poison strength (`Stat::Poison`, for the
+    /// poison touch).
     pub fn of_unit(
         abilities: &[Ability],
         granted: &[Ability],
         special_level: i32,
-    ) -> SpecialAttacks {
-        Self::of_unit_with(abilities, granted, special_level, 0)
-    }
-
-    /// [`Self::of_unit`], with `poison_bonus` more strength for the poison touch (`Stat::PoisonBonus`).
-    pub fn of_unit_with(
-        abilities: &[Ability],
-        granted: &[Ability],
-        special_level: i32,
-        poison_bonus: i32,
+        poison: i32,
     ) -> SpecialAttacks {
         let has = |name: Ability| abilities.contains(&name);
         let level = special_level.abs();
         SpecialAttacks {
             poison: if has(Ability::new(52 /* poison_touch */)) {
-                level + poison_bonus.max(0)
+                poison.max(0)
             } else {
                 0
             },

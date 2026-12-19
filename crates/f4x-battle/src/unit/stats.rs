@@ -60,7 +60,7 @@ pub struct Stats {
     pub hits: i32,
     pub moves: HalfInt,
     pub special_level: i32,
-    pub poison_bonus: i32,
+    pub poison: i32,
     pub ranged_kind: RangedKind,
     pub flags: UnitFlags,
     pub abilities: Vec<Ability>,
@@ -399,7 +399,7 @@ impl BattleUnit {
         };
         s.hits = stat(Stat::MaxHp).max(1);
         s.special_level = stat(Stat::SpecialLevel);
-        s.poison_bonus = stat(Stat::PoisonBonus);
+        s.poison = stat(Stat::Poison);
         s.ranged_kind = sheet.ranged_kind;
         s.abilities = sheet.abilities.clone();
         s.granted = sheet.granted.clone();

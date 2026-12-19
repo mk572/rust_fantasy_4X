@@ -37,14 +37,14 @@ pub enum Stat {
     /// Pluses to hit that count for the ranged attack only (a bow's).
     RangedToHit,
     Ammo,
-    /// The number that goes with a unit's special attack or ability: poison strength, or the
-    /// resistance penalty of its gaze, touch or life steal (only the size counts, so it is kept
-    /// positive), or the level of a bonus such as Holy Bonus. Zero when it has none.
+    /// The number that goes with a unit's special attack or ability: the resistance penalty of its
+    /// gaze, touch or life steal (only the size counts, so it is kept positive), or the level of a
+    /// bonus such as Holy Bonus. Zero when it has none. Poison has its own stat, `Poison`.
     SpecialLevel,
-    /// Added to the strength of the unit's poison touch alone, whatever its `SpecialLevel` is
-    /// (a gaze does not get stronger with it); a unit with no poison of its own has the bonus as
-    /// its strength.
-    PoisonBonus,
+    /// The strength of the unit's poison touch (resistance checks per attacking figure): its own
+    /// stat, apart from the `SpecialLevel` of its other special attacks (a gaze does not get
+    /// stronger with it). It counts for a unit that has the Poison Touch ability.
+    Poison,
     /// Percent added to the chance that a unit blocks, on top of its `ToBlock` (Warlord's to-defend
     /// bonuses are percents).
     BlockPercent,
