@@ -315,8 +315,15 @@ impl Battle {
             mana: paid,
         }];
         // The enemy's Counter Magic tries to stop it (not the Web an ability casts).
+        // Nor what a unit with Counter Immunity casts from its charges.
         let exempt = source == SpellSource::Ability
-            && f4x_def::rules::unit_effect::UnitEffect::Web.is_in(&def);
+            && (f4x_def::rules::unit_effect::UnitEffect::Web.is_in(&def)
+                || self.units[unit]
+                    .sheet()
+                    .abilities
+                    .iter()
+                    .filter_map(|&a| self.content.rules.abilities.try_get(a))
+                    .any(|a| a.uncounterable));
         let difficulty = pool as u32 * self.dispel_percent_of(side, def.realm) / 100;
         let stopped = !exempt && self.spell_stopped(side, Some(def.realm), difficulty);
         if stopped {

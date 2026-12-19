@@ -610,11 +610,14 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     same("wizard", c.wizards.defs(), w.wizards.defs(), |d| d.num, &[]);
     same("item", c.items.defs(), w.items.defs(), |d| d.num, &[]);
     // Heroes and summoned creatures are not in Warlord's unit tables yet, but for the spells
-    // Warlord's tables give them to cast and the Ignore Pact they carry.
+    // Warlord's tables give them to cast and the abilities only Warlord's creatures carry (Ignore
+    // Pact, Mariner, Echo of the Deep, Lord of Storm, Counter Immunity).
     let ignore: Vec<f4x_def::rules::Ability> = w
         .abilities
         .iter()
-        .filter(|(_, d)| d.ignores_pact)
+        .filter(|(_, d)| {
+            d.ignores_pact || d.uncounterable || d.on_ground.is_some() || d.id == "lord_of_storm"
+        })
         .map(|(id, _)| id)
         .collect();
     let creatures = |defs: &[UnitDef]| -> Vec<UnitDef> {

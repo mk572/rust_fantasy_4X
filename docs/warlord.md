@@ -129,7 +129,7 @@ What the import leaves out:
 - A unit with a ranged attack and also a thrown or breath attack keeps only the ranged one (19 units, such as Bowmen with Thrown, Musketeers, Steam Tank): the game has one ranged attack per unit (tasks 1128 to 1134).
 - `ToDefend` 40% (Minotaurs, Golem, Stag Beetle, Dragon Turtle): no such stat (tasks 1128 to 1134).
 - `Spellability`, `Spellcharges` and `Custom16`: `UnitDef::cast` (task 1044); Warlord's own unit-ability spells: tasks 1120 to 1123.
-- `Custom1`, `Custom17`, `CounterImmunity`: task 1051. `Custom19` 1 (mechanical) is the `mechanical` ability; 2 and 3 wait for 1041. `Ignorepact`: task 1049.
+- `Custom1`, `Custom17`, `CounterImmunity`: task 1051 (done). `Custom19` 1 (mechanical) is the `mechanical` ability; 2 and 3 wait for 1041. `Ignorepact`: task 1049.
 - A `Caster` below 30 is the game's Spellcaster (20 mana), whatever the number.
 - Sea Hags require a building number (110) that `buildings.ini` does not have; only their other requirement is kept.
 
@@ -178,7 +178,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Sapping Wall | 0 | 1122 |
 | Submerge, Tactical Retreat | 0 | 1124 |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 (done: `UnitDef::cast`; the units whose spell is Warlord's own: 1120 to 1123) |
-| Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`) | 1 to 51 | decoded below |
+| Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Counter Immunity (185) | 1 to 51 | decoded below; 1051 done |
 | Ignorepact (ability 181 `ignore_pact`) | 41 | 1049 (done) |
 | The 12 new heroes' abilities (`heroabil.ini` 24 to 37: Powershot, Rampage, the Chosen ones, Mechanical and Elemental Master, Irresistible Charge, the Wards, Chaos Boon, Death Ascension) | heroes | 1045 |
 
@@ -186,12 +186,13 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 
 | Field | Meaning | Where it goes |
 |---|---|---|
-| `Custom1` | 1 Mariner, 2 Echo of Abyss | with the units' sea rules (1051) |
-| `Custom2` | Lord of Storm | 1051 |
+| `Custom1` | 1 Mariner, 2 Echo of Abyss | abilities 182 and 183 (1051, done; `on_ground`) |
+| `Custom2` | Lord of Storm | ability 184, the mark only until Hurricane exists (1051, 1117) |
 | `Custom13` | a label only scripts read (14: a humanoid summon) | nothing until a rule needs it |
 | `Custom16` | spell recharge, in turns | 1044 (done) |
-| `Custom17` | Rage | 1051 |
+| `Custom17` | Rage | ability 179 (done) |
 | `Custom19` | 1 mechanical, 2 clergy, 3 tangling root | 1 is the `mechanical` ability (done), 1041 |
+| `CounterImmunity` | a charge cast of the unit cannot be countered | ability 185 (1051, done) |
 | `Ignorepact` | the unit's presence breaks no Wizard's Pact (settlers, engineers, clergy) | 1049 (done: ability 181) |
 
 Stealth hides a unit from other players on the map, also from those who see the invisible; in Warlord Invisibility gives it too.

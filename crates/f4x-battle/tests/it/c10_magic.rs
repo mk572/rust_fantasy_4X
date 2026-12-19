@@ -458,6 +458,51 @@ fn every_battle_spell_does_what_its_kind_says_at_every_aim_the_battle_accepts() 
 }
 
 #[test]
+fn counter_magic_stops_a_units_charge_cast_unless_the_unit_cannot_be_countered() {
+    let c = content();
+    let immune = c
+        .rules
+        .abilities
+        .iter()
+        .find(|(_, a)| a.uncounterable)
+        .map(|(_, a)| f4x_def::rules::Ability::new(a.num))
+        .expect("an ability that cannot be countered");
+    let stops = |events: &[BattleEvent]| {
+        events
+            .iter()
+            .any(|e| matches!(e, BattleEvent::SpellCountered { .. }))
+    };
+    let mut stopped_plain = 0;
+    for (what, b, _world) in situations() {
+        for u in b.active_units(b.active) {
+            for ability in u.casting.abilities.iter().filter(|a| a.left > 0) {
+                for aim in aim_candidates(&b) {
+                    let mut plain = b.clone();
+                    plain.counter_magic[b.active.other().index()] = 1_000_000;
+                    let mut spared = plain.clone();
+                    spared.units[u.id].sheet_mut().abilities.push(immune);
+                    let Ok(first) = plain.unit_cast(u.id, ability.spell, aim, 0) else {
+                        continue;
+                    };
+                    let second = spared
+                        .unit_cast(u.id, ability.spell, aim, 0)
+                        .expect("the same cast of the immune unit");
+                    if stops(&first.events) {
+                        stopped_plain += 1;
+                        assert!(!stops(&second.events), "{what}: countered anyway");
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    assert!(
+        stopped_plain > 0,
+        "no situation had a countered charge cast"
+    );
+}
+
+#[test]
 fn a_units_cast_pays_and_ends_its_turn() {
     let mut found = Vec::new();
     let mut casts = 0;

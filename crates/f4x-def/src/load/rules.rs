@@ -960,7 +960,7 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
             );
         }
     }
-    if l.second_spread - l.max_first_guards < 1 {
+    if l.second_spread <= l.max_first_guards {
         p.out_of_range(
             F,
             "",

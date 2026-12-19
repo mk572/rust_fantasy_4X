@@ -273,6 +273,40 @@ impl BattleFacts {
         }
     }
 
+    /// What the abilities of a unit give it on this ground (`AbilityDef::on_ground`): on the sea
+    /// (`ocean`) or on the site of a node of the realm they name.
+    fn give_ground_gifts(&self, unit: &mut BattleUnit, ocean: bool) {
+        use f4x_def::rules::effects::Effect;
+        use f4x_def::rules::stats::{passive_modifiers, Source};
+        let abilities = &self.content.rules.abilities;
+        let gifts: Vec<_> = unit
+            .sheet()
+            .abilities
+            .iter()
+            .filter_map(|&a| Some((a, abilities.try_get(a)?.on_ground.clone()?)))
+            .filter(|(_, g)| {
+                (g.sea && ocean) || (g.node.is_some() && g.node == self.ground.node_site)
+            })
+            .collect();
+        if gifts.is_empty() {
+            return;
+        }
+        let sheet = unit.sheet_mut();
+        for (a, gift) in gifts {
+            sheet
+                .modifiers
+                .extend(passive_modifiers(&gift.effects, Source::Ability(a)));
+            for rule in &gift.effects {
+                if let Effect::GrantAbility(granted) = rule.effect {
+                    let granted = f4x_def::rules::Ability::new(granted.num());
+                    if !sheet.abilities.contains(&granted) {
+                        sheet.abilities.push(granted);
+                    }
+                }
+            }
+        }
+    }
+
     /// Whether a fight is on the sea: no city, and the square's terrain is the ocean.
     fn at_sea(&self) -> bool {
         self.ground.city.is_none() && self.ground.terrain == Some(TerrainClass::Ocean)
@@ -410,6 +444,7 @@ impl Battle {
                 .iter()
                 .map(|&i| {
                     let mut bu = group[i].build(side, &facts.content);
+                    facts.give_ground_gifts(&mut bu, ocean);
                     // Wind Walking carries the whole stack through the air.
                     if carried {
                         bu.sheet_mut()

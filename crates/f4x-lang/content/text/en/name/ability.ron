@@ -182,4 +182,8 @@
     179: "Rage",  // rage
     180: "Junk Repair",  // junk_repair
     181: "Ignore Pact",  // ignore_pact
+    182: "Mariner",  // mariner
+    183: "Echo of the Deep",  // echo_of_the_deep
+    184: "Lord of Storm",  // lord_of_storm
+    185: "Counter Immunity",  // counter_immunity
 }

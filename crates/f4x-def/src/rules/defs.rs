@@ -27,6 +27,18 @@ pub struct PlaneWeight {
     pub myrror: u32,
 }
 
+/// What an ability gives its bearer in a battle fought on certain ground: on the sea, or on the
+/// site of a node of a realm. It gives it when either ground fits. `effects` are passive: a
+/// `Modify` changes a stat, a `GrantAbility` adds an ability for the fight.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroundGift {
+    #[serde(default)]
+    pub sea: bool,
+    #[serde(default)]
+    pub node: Option<Realm>,
+    pub effects: Vec<EffectRule>,
+}
+
 /// The room a race's cities have beyond the land's and the terrain's: `percent` of it, at least `least`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomBonus {
@@ -551,6 +563,12 @@ pub struct AbilityDef {
     /// (settlers, engineers, clergy).
     #[serde(default)]
     pub ignores_pact: bool,
+    /// Counter Immunity (Warlord): the spells the unit casts from its charges cannot be countered.
+    #[serde(default)]
+    pub uncounterable: bool,
+    /// Mariner, Echo of the Deep (Warlord): what the unit gets in a fight on this ground.
+    #[serde(default)]
+    pub on_ground: Option<GroundGift>,
     /// Stealth: other players do not see the unit on the map.
     #[serde(default)]
     pub unseen_overland: bool,

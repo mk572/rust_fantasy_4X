@@ -469,3 +469,74 @@ fn evil_omens_raises_what_a_unit_pays_only_for_the_sides_the_facts_name() {
     assert_eq!(b.unit_spell_cost(def, Side::Attacker), def.cost as i32);
     assert!(b.unit_spell_cost(def, Side::Defender) > def.cost as i32);
 }
+
+/// What an ability with a ground gift gives, as the stats and abilities it adds to a unit.
+fn gift_of(
+    ability: &f4x_def::rules::AbilityDef,
+) -> (Vec<f4x_def::rules::stats::Modifier>, Vec<u16>) {
+    use f4x_def::rules::effects::Effect;
+    let gift = ability.on_ground.as_ref().expect("a gift");
+    let mods = f4x_def::rules::stats::passive_modifiers(
+        &gift.effects,
+        f4x_def::rules::stats::Source::Ability(f4x_def::rules::Ability::new(ability.num)),
+    );
+    let grants = gift
+        .effects
+        .iter()
+        .filter_map(|r| match r.effect {
+            Effect::GrantAbility(a) => Some(a.num()),
+            _ => None,
+        })
+        .collect();
+    (mods, grants)
+}
+
+#[test]
+fn an_ability_with_a_ground_gift_gives_it_on_that_ground_only() {
+    let c = content();
+    let n = numbers();
+    for (_, ability) in c
+        .rules
+        .abilities
+        .iter()
+        .filter(|(_, a)| a.on_ground.is_some())
+    {
+        let gift = ability.on_ground.as_ref().expect("a gift");
+        let (mods, grants) = gift_of(ability);
+        let mark = f4x_def::rules::Ability::new(ability.num);
+        let fight = |sea: bool, node: Option<f4x_def::rules::Realm>| {
+            let mut f = facts(&[n[0]], &[n[2]]);
+            f.attackers.units[0].sheet.abilities.push(mark);
+            f.attackers.units[0].fights_at_sea = true;
+            f.defenders.units[0].fights_at_sea = true;
+            if sea {
+                f.ground.terrain = Some(TerrainClass::Ocean);
+            }
+            f.ground.node_site = node;
+            let built = Battle::from_facts(&f);
+            built.battle.units[0].sheet().clone()
+        };
+        let plain = fight(false, None);
+        let gets = |sheet: &f4x_battle::Sheet| {
+            mods.iter().all(|m| sheet.modifiers.contains(m))
+                && grants
+                    .iter()
+                    .all(|&g| sheet.abilities.contains(&f4x_def::rules::Ability::new(g)))
+        };
+        assert!(
+            mods.is_empty() || !gets(&plain),
+            "{}: the gift is given on open land",
+            ability.id
+        );
+        if gift.sea {
+            assert!(gets(&fight(true, None)), "{}: no gift at sea", ability.id);
+        }
+        if let Some(realm) = gift.node {
+            assert!(
+                gets(&fight(false, Some(realm))),
+                "{}: no gift at its node",
+                ability.id
+            );
+        }
+    }
+}

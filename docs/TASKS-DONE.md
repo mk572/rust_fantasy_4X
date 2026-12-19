@@ -856,6 +856,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1047 | Mod | Warlord: the building table (done) |
 | 1049 | Rules / Diplomacy | Warlord: units that break no pact, and stealthy units scouting sites (done) |
 | 1050 | Mod / Rules | Warlord: unit and race rules the unit tables do not hold (done) |
+| 1051 | Battle / Rules | Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Counter Immunity (done) |
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
 | 1054 | Mod / Rules | Caster of Magic and Warlord: neutral cities' starting buildings and garrisons (done) |
 | 1056 | Battle / Mod | ~~Warlord goblin abilities: Goblin Horde, Pox Host, Night Vision~~ (done) |
@@ -2348,6 +2349,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1049. Warlord: units that break no pact, and stealthy units scouting sites (done).** The ability Ignore Pact (181, `ignores_pact`; `UNITS.INI` `Ignorepact`) and Stealth make a unit no trespasser (`World::unit_can_trespass`, with settlers and engineers); the Warlord mod gives Ignore Pact to the clergy (shamans, priests, monks, saints, war monks, blood priests, Holy Mother, dervishes), the Pioneers and the Floating Island. A unit with Stealth that has a site in its sight tells its owner exactly what guards it (`lair_guards_known_to`, `stealth_scouts`). What a pact breach is stays the players' and the AI's decision. Not done, tracked in task 1125: the Refugees units (`UNITS.INI` 53, 73, 100, 125, 151, 333 to 345) that carry Ignore Pact too. Plan: [`warlord.md`](warlord.md).
 
 **1050. Warlord: unit and race rules the unit tables do not hold (done).** Split into tasks 1128 to 1134. The rules it listed are tasks 1128 to 1134 (the ore and the ship cost are one), each with its script. Plan: [`warlord.md`](warlord.md), "Units".
+
+**1051. Warlord unit attributes: Mariner, Echo of Abyss, Lord of Storm, Counter Immunity (done).** Rage was done before. Now in: abilities 182 `mariner` (in a sea battle +2 moves and Fire Immunity), 183 `echo_of_the_deep` (sea or Sorcery node: also invisible and +10% to defend), 184 `lord_of_storm` (the mark only: it does something when Hurricane exists, task 1117 item 7) and 185 `counter_immunity` (a charge cast is not countered). `AbilityDef::on_ground` (`GroundGift`: sea, node realm, passive effects) is applied by `BattleFacts::give_ground_gifts` when the battle is built; `AbilityDef::uncounterable` is read in `Battle::unit_cast`. The Warlord mod gives them to Marines 122, Nagas 197, Sea Hags 218, the Sea Lord 358, Storm Giant 193, Air Elemental 194, Combat Engineers 78, Giant Spiders 183, Spider Riders 315, Centurion 345, Warmaster 350 and Sagittarius 356. The units the game lacks (Kraken, Thunderbird, Great Aether Lord, Sea Serpent) are in task 1125 with these abilities; the Mariner that the Baray, Mariner Mastery and the training of the Outlanders give by script goes with the buildings and spells that give it. Plan: [`warlord.md`](warlord.md), "The custom attributes".
 
 **1053. Caster of Magic: its random events (done).** AEther Flux and Stroke of Genius in place of Mana Short and Disjunction, and the extra effects of the moons and conjunctions (`docs/events.md`, last section).
 

@@ -733,4 +733,8 @@ To change a key, copy its line from hotkeys.ron into settings/hotkeys.ron."),
     (index: 3572, title: "Rage", text: "In a battle the unit gains melee and ranged attack equal to the figures it has lost."),
     (index: 3573, title: "Junk Repair", text: "At the end of its side's turn each machine of the side that has lost over half its hit points heals 1; each unit with Junk Repair adds one more."),
     (index: 3574, title: "Ignore Pact", text: "The unit's presence next to another wizard's city is no trespass against a pact."),
+    (index: 3575, title: "Mariner", text: "These warriors are excellent mariners: in a battle on the sea they move 2 faster and fire does nothing to them."),
+    (index: 3576, title: "Echo of the Deep", text: "The hunting ground of this creature is the water. In a battle on the sea or at a Sorcery node it is invisible, moves 2 faster, defends 10% better and fire does nothing to it."),
+    (index: 3577, title: "Lord of Storm", text: "A natural inhabitant of stormy places, completely immune to the effects of Hurricane."),
+    (index: 3578, title: "Counter Immunity", text: "The spells this unit casts from its charges cannot be countered."),
 ]
