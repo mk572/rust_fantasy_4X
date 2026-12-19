@@ -814,3 +814,97 @@ fn a_building_that_cuts_the_cost_of_units_changes_the_cut_of_its_city() {
     }
     assert!(checked > 0, "no building cuts the cost of units");
 }
+
+#[test]
+fn a_race_that_avoids_taxes_pays_them_in_full_only_for_a_wizard_of_its_own_race() {
+    let (mut strict, mut tried) = (0, 0);
+    for (name, mut w, wizard, _) in games() {
+        let races: Vec<_> = w
+            .content()
+            .rules
+            .races
+            .iter()
+            .filter(|(_, r)| r.tax_cut_percent > 0)
+            .map(|(id, _)| id)
+            .collect();
+        let other = w
+            .content()
+            .rules
+            .races
+            .iter()
+            .map(|(id, _)| id)
+            .find(|id| !races.contains(id));
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        for race in races {
+            let site = (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .flat_map(|(x, y)| Plane::all().map(move |plane| Position { plane, x, y }))
+                .find(|&at| w.can_found_city(at).is_ok())
+                .expect("a site");
+            let city = w.scenario_found_city(wizard, site, "Test", Some(race), 6);
+            w.scenario_set_capital_race(wizard, Some(race));
+            let home = w.economy().city_economy(city).expect("an economy").gold;
+            w.scenario_set_capital_race(wizard, other);
+            let away = w.economy().city_economy(city).expect("an economy").gold;
+            assert!(
+                away <= home,
+                "{name}: race {}: {away:?} at {home:?}",
+                race.num()
+            );
+            strict += usize::from(away < home);
+            tried += 1;
+        }
+    }
+    assert!(tried > 0, "no race avoids taxes");
+    assert!(strict > 0, "the cut took nothing off");
+}
+
+#[test]
+fn the_player_of_a_race_that_avoids_taxes_pays_them_in_full_and_a_foreign_wizard_does_not() {
+    use f4x_core::city::economy::{Item, Resource};
+    let (mut tried, mut cut) = (0, 0);
+    for (name, mut w, wizard, _) in games() {
+        let races: Vec<_> = w
+            .content()
+            .rules
+            .races
+            .iter()
+            .filter(|(_, r)| r.tax_cut_percent > 0)
+            .map(|(id, _)| id)
+            .collect();
+        let site = |w: &World| {
+            let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+            (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .flat_map(|(x, y)| Plane::all().map(move |plane| Position { plane, x, y }))
+                .find(|&at| w.can_found_city(at).is_ok())
+                .expect("a site")
+        };
+        let taxes_line = |w: &World, city| {
+            w.economy()
+                .city_breakdown(city, Resource::Gold)
+                .expect("a breakdown")
+                .lines
+                .iter()
+                .filter(|l| l.item == Item::Dwarves)
+                .map(|l| l.amount)
+                .sum::<HalfInt>()
+        };
+        for race in races {
+            let own = f4x_core::player::race_player::race_player_id(race);
+            let at = site(&w);
+            let theirs = w.scenario_found_city(own, at, "Test", Some(race), 6);
+            assert!(
+                taxes_line(&w, theirs) >= HalfInt::ZERO,
+                "{name}: race player"
+            );
+            let at = site(&w);
+            let foreign = w.scenario_found_city(wizard, at, "Test", Some(race), 6);
+            w.scenario_set_capital_race(wizard, None);
+            cut += usize::from(taxes_line(&w, foreign) < HalfInt::ZERO);
+            tried += 1;
+        }
+    }
+    assert!(tried > 0, "no race avoids taxes");
+    assert!(cut > 0, "a foreign wizard's city lost no taxes");
+}

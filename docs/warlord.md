@@ -315,3 +315,12 @@ script's 60 off), or `unit_cost_floor_ai_percent` (20, the script's 80) for a wi
 percent of the cost off by Crysx and Quork, outside the floor. Nothing costs less than `unit_cost_least_percent` (5, the script's 95 off). The script's unit numbers are Warlord's own; the rows use ours (Ballista 227, Fire Galley 260,
 Doom Wheels 323, Midget Submarine 325). The ore's cut with `miners_guild_half_ore` (Warlord) adds up as the script does: the ore's cut, plus half of it for the Miner's Guild, plus all of it for Dwarves (2.5 times for both). Not done: the five
 spells (Standardization, Conscription, Advanced Mining, Explosive Mining, Strategic Logistics) are task 1165, the Pleasantville option task 1166.
+
+## What the scripts give a race (as built, task 1129)
+
+Dwarf and Klackon workers (3 production each, `worker_production`) and the Dwarf taxes (150%, `tax_percent`) were in the data already. New: with `miners_guild_half_ore` (Warlord) the gold and mana of a mine
+add up as the script has them (`EcoGold.CAS`, `EcoPower.CAS`): the mine's own yield, all of it again for Dwarves, half of it for the Miner's Guild (2.5 times for both; before, the Dwarf doubling was multiplied
+by the guild's half: 3 times). `RaceDef::tax_cut_percent` is the Goblin tax avoidance: the race's cities lose half their taxes unless the owner's capital is of that race too (`RaceDef::tax_percent_for`); the player of a race
+counts as having its capital in a city of its race (`capital_race` in `city/economy.rs`), so the Goblin player pays in full (the script's neutral player 0 pays the cut; we do not follow it). The task named `EcoUnrest.CAS` 143 as the same rule, but it is the list of raider races of Warlord's Hold: Goblin is now on the
+`garrison_hall` races of the building. Not done: the script skips the Goblin cut in a city with a Necropolis (a city enchantment the game does not have).
+

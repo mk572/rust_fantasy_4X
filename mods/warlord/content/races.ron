@@ -8,7 +8,9 @@
         (num: 10 /* lizardman */, units: [125,120,121,219,228,124,122,198,235,123,218,261,126]),
         (num: 12 /* orc */, units: [139,145,137,138,140,141,142,144,246,202,237,250,225,143,211,146]),
         (num: 13 /* troll */, units: [151,147,148,254,149,150,238,152,153,209]),
-        // What the scripts give a race by itself is task 1050; until then Caster of Magic's: Dwarf taxes, Halfling research.
+        // What the scripts give a race by itself: Dwarf taxes (`EcoGold.CAS`); Dwarf and Klackon workers are the base's.
         (num: 4 /* dwarven */, tax_percent: Some(150)),
+        // Goblin cities pay half the taxes unless the wizard's capital is Goblin too (`EcoGold.CAS`).
+        (num: 17 /* goblin */, tax_cut_percent: 50),
     ],
 )

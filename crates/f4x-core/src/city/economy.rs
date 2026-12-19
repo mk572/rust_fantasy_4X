@@ -406,6 +406,12 @@ impl<'a> Economy<'a> {
                 return Some(r);
             }
         }
+        // The player of a race has its fortress, as it were, in a city of its race.
+        if let Some(crate::player::PlayerKind::Race(r)) =
+            crate::player::component::<crate::player::PlayerKind>(self.ecs, player).map(|k| *k)
+        {
+            return Some(r);
+        }
         crate::wizard::entity::find(self.ecs, player).and_then(|w| w.capital_race())
     }
 
@@ -1129,11 +1135,23 @@ impl<'a> Economy<'a> {
         {
             let b = f.city;
             let scale = |mut v: HalfInt, miners_factor: (i64, i64)| {
-                if ctx.dwarf {
-                    v = v * 2;
-                }
-                if ctx.miners {
-                    v = v.scaled(miners_factor.0, miners_factor.1);
+                if ctx.half_ore {
+                    // Warlord adds them up: the ore's own yield, all of it again for Dwarves and
+                    // the guild's share of it (`EcoGold.CAS`, `EcoPower.CAS`).
+                    let own = v;
+                    if ctx.dwarf {
+                        v += own;
+                    }
+                    if ctx.miners {
+                        v += own.scaled(miners_factor.0 - miners_factor.1, miners_factor.1);
+                    }
+                } else {
+                    if ctx.dwarf {
+                        v = v * 2;
+                    }
+                    if ctx.miners {
+                        v = v.scaled(miners_factor.0, miners_factor.1);
+                    }
                 }
                 if shared {
                     v = v / 2;
@@ -1790,7 +1808,7 @@ impl<'a> Economy<'a> {
 
         // Gold: taxes, trade bonus, mines, then percentage buildings.
         let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
-        let gold = Self::race_taxes(taxes, race) + mine_gold;
+        let gold = Self::race_taxes(taxes, race, self.capital_race(owner) == race_id) + mine_gold;
         let site_bonus = self.site_trade_percent(city, at, race_id, figures);
         let mut gold_mods = mods.clone();
         gold_mods.push(Modifier::new(
@@ -1939,9 +1957,12 @@ impl<'a> Economy<'a> {
         HalfInt::HALF * (citizens * quarters / 2) as i32
     }
 
-    /// `taxes` as a city of `race` collects them.
-    pub(crate) fn race_taxes(taxes: HalfInt, race: Option<&RaceDef>) -> HalfInt {
-        taxes.scaled(i64::from(race.map_or(100, RaceDef::tax_percent)), 100)
+    /// `taxes` as a city of `race` collects them; `home`: the owner's capital is of that race too.
+    pub(crate) fn race_taxes(taxes: HalfInt, race: Option<&RaceDef>, home: bool) -> HalfInt {
+        taxes.scaled(
+            i64::from(race.map_or(100, |r| r.tax_percent_for(home))),
+            100,
+        )
     }
 
     /// The research the citizens of a city of `race` make by themselves.

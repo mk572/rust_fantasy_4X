@@ -196,7 +196,7 @@ impl Economy<'_> {
                 let tax_rate = crate::player::component::<crate::player::Tax>(self.ecs, owner)
                     .map_or(1, |t| t.0) as usize;
                 let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
-                let collected = Self::race_taxes(taxes, race);
+                let collected = Self::race_taxes(taxes, race, self.capital_race(owner) == race_id);
                 put(&mut lines, Item::Taxes, taxes);
                 put(&mut lines, Item::Dwarves, collected - taxes);
                 put(&mut lines, Item::Mines, land.mine_gold);

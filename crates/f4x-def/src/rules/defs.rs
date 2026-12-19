@@ -103,6 +103,10 @@ pub struct RaceDef {
     /// `double_mining`.
     #[serde(default)]
     pub tax_percent: Option<i32>,
+    /// Percent of its taxes the race's cities lose unless the owner's capital is of this race
+    /// too (Warlord's Goblins: their tax avoidance).
+    #[serde(default)]
+    pub tax_cut_percent: i32,
     /// Research each citizen makes.
     #[serde(default)]
     pub research_per_citizen: i32,
@@ -128,6 +132,11 @@ pub struct RaceDef {
 }
 
 impl RaceDef {
+    /// [`RaceDef::tax_percent`] less `tax_cut_percent` where the owner's capital is of another race.
+    pub fn tax_percent_for(&self, home: bool) -> i32 {
+        self.tax_percent() - if home { 0 } else { self.tax_cut_percent }
+    }
+
     /// The taxes of the race's cities in percent of the rate's (`tax_percent`).
     pub fn tax_percent(&self) -> i32 {
         self.tax_percent

@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 2127d9e1634a4c3d
+// f4x save, version 7, game 0.2.0, checksum c5837ea2e68cfb6e
 (
     version: 7,
     game_version: "0.2.0",
@@ -49,8 +49,8 @@
         ),
         tally: Some((
             round: 41,
-            cities: [((plane: Arcanus, x: 35, y: 11), (owner: (0), figures: 5, made_halves: 57, growth_tens: 4)), ((plane: Arcanus, x: 56, y: 17), (owner: (1), figures: 8, made_halves: 83, growth_tens: 10)), ((plane: Arcanus, x: 39, y: 9), (owner: (106), figures: 6, made_halves: 38, growth_tens: 4)), ((plane: Arcanus, x: 20, y: 7), (owner: (110), figures: 4, made_halves: 25, growth_tens: 4)), ((plane: Arcanus, x: 37, y: 15), (owner: (111), figures: 4, made_halves: 38, growth_tens: 0)), ((plane: Arcanus, x: 26, y: 17), (owner: (107), figures: 3, made_halves: 24, growth_tens: 2)), ((plane: Arcanus, x: 31, y: 15), (owner: (106), figures: 5, made_halves: 36, growth_tens: 5)), ((plane: Arcanus, x: 7, y: 26), (owner: (111), figures: 3, made_halves: 24, growth_tens: 0)), ((plane: Arcanus, x: 49, y: 29), (owner: (112), figures: 6, made_halves: 33, growth_tens: 4)), ((plane: Arcanus, x: 11, y: 16), (owner: (109), figures: 6, made_halves: 43, growth_tens: 4)), ((plane: Arcanus, x: 8, y: 30), (owner: (108), figures: 6, made_halves: 29, growth_tens: 2)), ((plane: Arcanus, x: 53, y: 29), (owner: (110), figures: 5, made_halves: 24, growth_tens: 4)), ((plane: Arcanus, x: 12, y: 21), (owner: (109), figures: 5, made_halves: 33, growth_tens: 3)), ((plane: Arcanus, x: 14, y: 32), (owner: (100), figures: 6, made_halves: 29, growth_tens: 4)), ((plane: Arcanus, x: 49, y: 24), (owner: (107), figures: 5, made_halves: 29, growth_tens: 2)), ((plane: Arcanus, x: 44, y: 10), (owner: (107), figures: 4, made_halves: 29, growth_tens: 4)), ((plane: Arcanus, x: 45, y: 33), (owner: (100), figures: 6, made_halves: 26, growth_tens: 0)), ((plane: Myrror, x: 50, y: 7), (owner: (101), figures: 8, made_halves: 50, growth_tens: 6)), ((plane: Myrror, x: 40, y: 23), (owner: (113), figures: 7, made_halves: 36, growth_tens: 3)), ((plane: Myrror, x: 38, y: 31), (owner: (101), figures: 5, made_halves: 37, growth_tens: 5)), ((plane: Myrror, x: 27, y: 27), (owner: (102), figures: 8, made_halves: 73, growth_tens: 5)), ((plane: Myrror, x: 46, y: 13), (owner: (103), figures: 2, made_halves: 17, growth_tens: 0)), ((plane: Myrror, x: 47, y: 28), (owner: (104), figures: 6, made_halves: 75, growth_tens: 1)), ((plane: Myrror, x: 45, y: 18), (owner: (102), figures: 6, made_halves: 39, growth_tens: 0)), ((plane: Myrror, x: 39, y: 27), (owner: (101), figures: 6, made_halves: 52, growth_tens: 6)), ((plane: Myrror, x: 20, y: 20), (owner: (103), figures: 3, made_halves: 28, growth_tens: 1)), ((plane: Myrror, x: 8, y: 13), (owner: (101), figures: 5, made_halves: 32, growth_tens: 3)), ((plane: Myrror, x: 33, y: 27), (owner: (102), figures: 5, made_halves: 34, growth_tens: 2)), ((plane: Myrror, x: 21, y: 15), (owner: (102), figures: 6, made_halves: 39, growth_tens: 2)), ((plane: Myrror, x: 41, y: 4), (owner: (113), figures: 3, made_halves: 18, growth_tens: 0)), ((plane: Myrror, x: 39, y: 13), (owner: (104), figures: 5, made_halves: 34, growth_tens: 0)), ((plane: Myrror, x: 7, y: 5), (owner: (102), figures: 3, made_halves: 24, growth_tens: 0))],
-            players: [((0), (army_tenths: 55, cities: 1, made_halves: 57, military_tenths: 340, mastery_turns: Some(23443))), ((1), (army_tenths: 64, cities: 1, made_halves: 83, military_tenths: 479, mastery_turns: Some(27505))), ((100), (army_tenths: 0, cities: 2, made_halves: 55, military_tenths: 275, mastery_turns: None)), ((101), (army_tenths: 71, cities: 4, made_halves: 171, military_tenths: 926, mastery_turns: None)), ((102), (army_tenths: 130, cities: 5, made_halves: 209, military_tenths: 1175, mastery_turns: None)), ((103), (army_tenths: 0, cities: 2, made_halves: 45, military_tenths: 225, mastery_turns: None)), ((104), (army_tenths: 86, cities: 2, made_halves: 109, military_tenths: 631, mastery_turns: None)), ((105), (army_tenths: 0, cities: 0, made_halves: 0, military_tenths: 0, mastery_turns: None)), ((106), (army_tenths: 47, cities: 2, made_halves: 74, military_tenths: 417, mastery_turns: None)), ((107), (army_tenths: 33, cities: 3, made_halves: 82, military_tenths: 443, mastery_turns: None)), ((108), (army_tenths: 0, cities: 1, made_halves: 29, military_tenths: 145, mastery_turns: None)), ((109), (army_tenths: 88, cities: 2, made_halves: 76, military_tenths: 468, mastery_turns: None)), ((110), (army_tenths: 54, cities: 2, made_halves: 49, military_tenths: 299, mastery_turns: None)), ((111), (army_tenths: 24, cities: 2, made_halves: 62, military_tenths: 334, mastery_turns: None)), ((112), (army_tenths: 0, cities: 1, made_halves: 33, military_tenths: 165, mastery_turns: None)), ((113), (army_tenths: 89, cities: 2, made_halves: 54, military_tenths: 359, mastery_turns: None))],
+            cities: [((plane: Arcanus, x: 35, y: 11), (owner: (0), figures: 5, made_halves: 57, growth_tens: 4)), ((plane: Arcanus, x: 56, y: 17), (owner: (1), figures: 8, made_halves: 83, growth_tens: 10)), ((plane: Arcanus, x: 39, y: 9), (owner: (106), figures: 6, made_halves: 38, growth_tens: 4)), ((plane: Arcanus, x: 20, y: 7), (owner: (110), figures: 4, made_halves: 25, growth_tens: 4)), ((plane: Arcanus, x: 37, y: 15), (owner: (111), figures: 4, made_halves: 38, growth_tens: 0)), ((plane: Arcanus, x: 26, y: 17), (owner: (107), figures: 3, made_halves: 24, growth_tens: 2)), ((plane: Arcanus, x: 31, y: 15), (owner: (106), figures: 5, made_halves: 36, growth_tens: 5)), ((plane: Arcanus, x: 7, y: 26), (owner: (111), figures: 3, made_halves: 24, growth_tens: 0)), ((plane: Arcanus, x: 49, y: 29), (owner: (112), figures: 6, made_halves: 33, growth_tens: 4)), ((plane: Arcanus, x: 11, y: 16), (owner: (109), figures: 6, made_halves: 52, growth_tens: 5)), ((plane: Arcanus, x: 8, y: 30), (owner: (108), figures: 6, made_halves: 29, growth_tens: 2)), ((plane: Arcanus, x: 53, y: 29), (owner: (110), figures: 5, made_halves: 24, growth_tens: 4)), ((plane: Arcanus, x: 12, y: 21), (owner: (109), figures: 6, made_halves: 43, growth_tens: 3)), ((plane: Arcanus, x: 14, y: 32), (owner: (100), figures: 6, made_halves: 29, growth_tens: 4)), ((plane: Arcanus, x: 49, y: 24), (owner: (107), figures: 5, made_halves: 29, growth_tens: 2)), ((plane: Arcanus, x: 44, y: 10), (owner: (107), figures: 4, made_halves: 29, growth_tens: 4)), ((plane: Arcanus, x: 45, y: 33), (owner: (100), figures: 6, made_halves: 26, growth_tens: 0)), ((plane: Myrror, x: 50, y: 7), (owner: (101), figures: 8, made_halves: 50, growth_tens: 6)), ((plane: Myrror, x: 40, y: 23), (owner: (113), figures: 7, made_halves: 36, growth_tens: 3)), ((plane: Myrror, x: 38, y: 31), (owner: (101), figures: 5, made_halves: 37, growth_tens: 5)), ((plane: Myrror, x: 27, y: 27), (owner: (102), figures: 8, made_halves: 73, growth_tens: 5)), ((plane: Myrror, x: 46, y: 13), (owner: (103), figures: 2, made_halves: 17, growth_tens: 0)), ((plane: Myrror, x: 47, y: 28), (owner: (104), figures: 6, made_halves: 75, growth_tens: 1)), ((plane: Myrror, x: 45, y: 18), (owner: (102), figures: 6, made_halves: 39, growth_tens: 0)), ((plane: Myrror, x: 39, y: 27), (owner: (101), figures: 6, made_halves: 52, growth_tens: 6)), ((plane: Myrror, x: 20, y: 20), (owner: (103), figures: 3, made_halves: 28, growth_tens: 1)), ((plane: Myrror, x: 8, y: 13), (owner: (101), figures: 5, made_halves: 32, growth_tens: 3)), ((plane: Myrror, x: 33, y: 27), (owner: (102), figures: 5, made_halves: 34, growth_tens: 2)), ((plane: Myrror, x: 21, y: 15), (owner: (102), figures: 6, made_halves: 39, growth_tens: 2)), ((plane: Myrror, x: 41, y: 4), (owner: (113), figures: 3, made_halves: 18, growth_tens: 0)), ((plane: Myrror, x: 39, y: 13), (owner: (104), figures: 5, made_halves: 34, growth_tens: 0)), ((plane: Myrror, x: 7, y: 5), (owner: (102), figures: 3, made_halves: 24, growth_tens: 0))],
+            players: [((0), (army_tenths: 55, cities: 1, made_halves: 57, military_tenths: 340, mastery_turns: Some(23443))), ((1), (army_tenths: 64, cities: 1, made_halves: 83, military_tenths: 479, mastery_turns: Some(27505))), ((100), (army_tenths: 0, cities: 2, made_halves: 55, military_tenths: 275, mastery_turns: None)), ((101), (army_tenths: 71, cities: 4, made_halves: 171, military_tenths: 926, mastery_turns: None)), ((102), (army_tenths: 130, cities: 5, made_halves: 209, military_tenths: 1175, mastery_turns: None)), ((103), (army_tenths: 0, cities: 2, made_halves: 45, military_tenths: 225, mastery_turns: None)), ((104), (army_tenths: 86, cities: 2, made_halves: 109, military_tenths: 631, mastery_turns: None)), ((105), (army_tenths: 0, cities: 0, made_halves: 0, military_tenths: 0, mastery_turns: None)), ((106), (army_tenths: 47, cities: 2, made_halves: 74, military_tenths: 417, mastery_turns: None)), ((107), (army_tenths: 33, cities: 3, made_halves: 82, military_tenths: 443, mastery_turns: None)), ((108), (army_tenths: 0, cities: 1, made_halves: 29, military_tenths: 145, mastery_turns: None)), ((109), (army_tenths: 40, cities: 2, made_halves: 95, military_tenths: 515, mastery_turns: None)), ((110), (army_tenths: 54, cities: 2, made_halves: 49, military_tenths: 299, mastery_turns: None)), ((111), (army_tenths: 24, cities: 2, made_halves: 62, military_tenths: 334, mastery_turns: None)), ((112), (army_tenths: 0, cities: 1, made_halves: 33, military_tenths: 165, mastery_turns: None)), ((113), (army_tenths: 89, cities: 2, made_halves: 54, military_tenths: 359, mastery_turns: None))],
         )),
         extras: (
             struck_outposts: [],
@@ -201,7 +201,7 @@
             departed: [(serial: 459, unit: Some(105), how: LetGo, at: (plane: Arcanus, x: 8, y: 30)), (serial: 458, unit: Some(105), how: LetGo, at: (plane: Arcanus, x: 8, y: 30))],
         ), (
             id: 109,
-            gold: 226.5,
+            gold: 317.5,
             mana: 0,
             tax_rate: 2,
             grand_vizier: false,
@@ -210,7 +210,7 @@
             offers: [],
             defeated: false,
             defeated_by: None,
-            departed: [(serial: 456, unit: Some(115), how: LetGo, at: (plane: Arcanus, x: 11, y: 16)), (serial: 455, unit: Some(115), how: LetGo, at: (plane: Arcanus, x: 11, y: 16)), (serial: 465, unit: Some(116), how: LetGo, at: (plane: Arcanus, x: 12, y: 21))],
+            departed: [(serial: 456, unit: Some(115), how: LetGo, at: (plane: Arcanus, x: 11, y: 16)), (serial: 455, unit: Some(115), how: LetGo, at: (plane: Arcanus, x: 11, y: 16)), (serial: 465, unit: Some(116), how: LetGo, at: (plane: Arcanus, x: 12, y: 21)), (serial: 464, unit: Some(116), xp: 34, how: LetGo, at: (plane: Arcanus, x: 12, y: 21))],
         ), (
             id: 110,
             gold: 325,
@@ -3260,13 +3260,6 @@
             xp: 40,
             moves: 1,
         ), (
-            serial: 464,
-            unit: 116,
-            owner: 109,
-            pos: (plane: Arcanus, x: 12, y: 21),
-            xp: 40,
-            moves: 1,
-        ), (
             serial: 470,
             unit: 96,
             owner: 107,
@@ -3484,7 +3477,7 @@
             owner: 109,
             pos: (plane: Arcanus, x: 11, y: 16),
             figures: 6,
-            tens: 37,
+            tens: 58,
             farmers: 2,
             race: Some(9),
             buildings: [0, 5, 29],
@@ -3534,8 +3527,8 @@
             name: "klackon_city_12",
             owner: 109,
             pos: (plane: Arcanus, x: 12, y: 21),
-            figures: 5,
-            tens: 90,
+            figures: 6,
+            tens: 20,
             farmers: 3,
             race: Some(9),
             buildings: [0, 5, 29, 1],

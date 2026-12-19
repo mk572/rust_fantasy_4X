@@ -455,6 +455,15 @@ impl World {
         ))
     }
 
+    /// Scenario setup: the race of the wizard's capital, the wizard's home race.
+    pub fn scenario_set_capital_race(
+        &mut self,
+        owner: PlayerId,
+        race: Option<crate::rules::RaceId>,
+    ) {
+        self.wizard_set(owner, crate::wizard::entity::CapitalRace(race));
+    }
+
     /// Set the moves a unit has left.
     pub fn scenario_set_moves_left(&mut self, unit: hecs::Entity, moves: HalfInt) {
         self.put(unit, crate::unit::MovesLeft(moves));
