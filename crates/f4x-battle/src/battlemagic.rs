@@ -14,6 +14,7 @@ pub mod field;
 mod gamble;
 pub mod mutate;
 pub mod sapping;
+pub mod self_destruct;
 pub mod spell;
 pub mod spell_type;
 pub mod trap;

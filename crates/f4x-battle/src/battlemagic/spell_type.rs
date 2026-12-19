@@ -129,6 +129,8 @@ pub enum SpellType {
     Stasis,
     /// A section of the city wall is destroyed (Disrupt).
     Disrupt,
+    /// The casting unit blows itself up, hurting every unit next to it (Warlord's Big Red Button, `self_destruct.rs`).
+    BigRedButton,
     /// Disrupt of a unit (Warlord's Sapping Wall): the units on the section take a blow too.
     SappingWall,
     /// The defender raises a wall at its city for the battle: stone, fire or darkness.
@@ -309,7 +311,10 @@ impl SpellType {
     pub fn unit_only(&self) -> bool {
         matches!(
             self,
-            SpellType::InstallTrap | SpellType::Bud(_) | SpellType::SappingWall
+            SpellType::InstallTrap
+                | SpellType::Bud(_)
+                | SpellType::SappingWall
+                | SpellType::BigRedButton
         )
     }
 
@@ -378,6 +383,7 @@ f4x_def::effect_enum! {
     InstallTrap = "install_trap",
     Bud = "bud",
     SappingWall = "sapping_wall",
+    BigRedButton = "big_red_button",
     Vortex = "vortex",
     Disrupt = "disrupt",
     LifeDrain = "life_drain",
@@ -414,6 +420,7 @@ impl BattleEffect {
             BattleEffect::Vortex => SpellType::Vortex,
             BattleEffect::Disrupt => SpellType::Disrupt,
             BattleEffect::SappingWall => SpellType::SappingWall,
+            BattleEffect::BigRedButton => SpellType::BigRedButton,
             BattleEffect::LifeDrain => SpellType::LifeDrain,
             BattleEffect::WaveOfDespair => SpellType::WaveOfDespair,
             BattleEffect::Apocalypse => SpellType::Apocalypse,

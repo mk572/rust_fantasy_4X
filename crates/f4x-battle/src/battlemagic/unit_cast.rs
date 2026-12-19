@@ -180,6 +180,12 @@ impl Battle {
         if kind == SpellType::InstallTrap && self.has_trap(u.side, u.cell) {
             return Err(err(SpellError::Target(TargetError::TrapThere)));
         }
+        if kind == SpellType::BigRedButton {
+            let most = self.content.rules.battle.self_destruct.at_most_percent;
+            if u.health() * 100.0 > most as f32 {
+                return Err(err(SpellError::Target(TargetError::TooHealthy)));
+            }
+        }
         Ok((def, kind, source, paid, pool))
     }
 

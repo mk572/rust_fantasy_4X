@@ -13,6 +13,9 @@
     trap: (strength_per_move: 5, least_strength: 10, hit_percent_more: 30, trapped_turns: 4),
     // Sapping Wall: each unit of the other side on the destroyed section takes a blow of 10 dice at twice the normal chance.
     sapping: (strength: 10, hit_percent_more: 30),
+    // Big Red Button: the unit blows up, taking 4 hit points from each living figure of every unit next to it (its own side's too);
+    // it can be set off at half its hit points or fewer.
+    self_destruct: (damage_per_figure: 4, at_most_percent: 50),
     // The die a blow and a block roll: it succeeds on success_from or better, one lower for each plus
     // to hit or to block (a plus is ten percentage points: plus_sides), and its highest side always
     // succeeds. A hundred sides count Warlord's finer percents.

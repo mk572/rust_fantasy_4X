@@ -150,6 +150,11 @@
         (num: 311 /* goblin_swordsmen */, cast: Some((spell: 258 /* budding_swordsmen */, charges: 1))),
         (num: 313 /* goblin_hobgoblins */, cast: Some((spell: 259 /* budding_hobgoblins */, charges: 1))),
         (num: 319 /* goblin_arsonists */, cast: Some((spell: 260 /* budding_arsonists */, charges: 1))),
+        // Task 1123: Zeal and Big Red Button.
+        (num: 239 /* high_men_inquisitors */, cast: Some((spell: 262 /* zeal */, charges: 2))),
+        (num: 354 /* grand_inquisitor */, cast: Some((spell: 262 /* zeal */, charges: 9))),
+        (num: 323 /* goblin_doom_wheels */, cast: Some((spell: 263 /* big_red_button */, charges: 1))),
+        (num: 325 /* goblin_midget_submarine */, cast: Some((spell: 263 /* big_red_button */, charges: 1))),
         (num: 321 /* goblin_mechaniacs */, cast: Some((spell: 216 /* construct_catapult */, charges: 1))),
         (num: 343 /* master_engineer */, cast: Some((spell: 216 /* construct_catapult */, charges: 1, recharge: 8))),
         (num: 351 /* gambler */, hero: Some((kind: Warrior, hire_cost: 777, slots: Some((Sword, Misc, Misc)))), cast: Some((spell: 252 /* mystic_surge */, charges: 3))),

@@ -51,5 +51,5 @@ hotkey zoom_out: chords=Minus+KpSubtract
 modal_kinds: count=47 names=FOOD_WARNING,attack,attack_war,breakdown,built,capital_name,cast_anyway,chancellor,charge_menu,city_pick,city_scroll,combat_result,event,extra_mana,fled_notice,global,global_cast,help,language,learned,level_up,mastery,mods,no_target,offer,order_menu,plane_shift_anim,proposal,quit,resign,resurrect,selection,ship_ask,site,site_pick,spell_notice,square_anim,summon_scene,trespass,undead_scene,unit_list,upkeep,vizier,ward,wizard_anim,wizard_pick,wrath_scene
 screens: count=31 names=Map,City,Magic,Wizard,Diplomacy,DiplomacyList,Spellbook,Apprentice,Research,Battle,Create,Options,Settings,GameSettings,Cartographer,History,Astrologer,GameOver,Console,MainMenu,Intro,Slots,UnitSheet,ArmyList,CityList,Outpost,EnemyCity,HallOfFame,Credits,Items,Craft
 switches: count=22 auto_unit_information=true background_music=true city_borders=true city_spell_events=true dim_behind_boxes=true edge_scrolling=false end_of_turn_summary=true end_of_turn_wait=true enemy_moves=true enemy_spells=true event_music=true expanding_help=true left_click_moves=true open_finished_cities=true overland_spell_events=true play_intro=true random_events=true raze_city=true sound_effects=true spell_animations=true strategic_combat_only=false summoning_events=true
-text de: chords=1803
-text en: chords=1881
+text de: chords=1804
+text en: chords=1882

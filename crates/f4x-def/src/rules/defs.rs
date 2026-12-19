@@ -1969,6 +1969,16 @@ pub struct SappingRules {
     pub hit_percent_more: i32,
 }
 
+/// What Big Red Button does (Warlord's self-destruction, `COSpell.CAS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SelfDestructRules {
+    /// The hit points each living figure of every unit on or next to the square loses, defence ignored.
+    pub damage_per_figure: i32,
+    /// The unit can set it off only with this percent of its hit points left or fewer.
+    pub at_most_percent: i32,
+}
+
 /// `rules.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -2021,6 +2031,8 @@ pub struct BattleRules {
     pub trap: TrapRules,
     /// The blow of Sapping Wall.
     pub sapping: SappingRules,
+    /// The blast of Big Red Button.
+    pub self_destruct: SelfDestructRules,
     /// How thick the scenery of the field is.
     pub scenery: SceneryRules,
     /// What the walls of a city do.

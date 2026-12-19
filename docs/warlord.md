@@ -265,6 +265,14 @@ the side that did not cast it standing on the section takes one blow of `sapping
 Engineers cast it (one charge). `EnterCombat.CAS`: when the city has walls (`BattleMap::has_city_walls`), each defender with no charges of its own (`UnitCasting::abilities` empty) gets one charge of it in `Battle::start`
 (if the rules have the spell); a battle unit's charges do not outlive the battle, so nothing is taken away at its end. The AI (`ground_value`) values it as a wall breach for the attacker and `sap_share` of the worth of the enemies on the section.
 
+### Zeal and Big Red Button (as built, task 1123)
+
+Zeal (262; Warlord's 240) is a plain lasting enchantment in the data, two `GrantAbility` effects (First Strike, Negate First Strike), on a friendly unit; the High Men Inquisitors cast it (2 charges) and the Grand Inquisitor (9).
+Big Red Button (263; Warlord's 294, `battle_effect` "big_red_button", target none) is a unit's spell like Install Trap: the unit can set it off only with `self_destruct.at_most_percent` of its hit points or fewer
+(`TargetError::TooHealthy`), then every other active unit on its square or next to it, of either side, loses `damage_per_figure` hit points for each living figure, defence ignored, and the unit is destroyed
+(`battlemagic/self_destruct.rs`; `COSpell.CAS` "Self-destruction protocol"). The Goblin Doom Wheels and the Goblin Midget Submarine cast it (one charge; Warlord's Aerial Support Drones wait for task 1125). The AI
+does not set it off. Both are in `arcane_closed`. The other ten spells of the first plan are tasks 1144 to 1153.
+
 ### Spell charges (as built, task 1044)
 
 `UnitDef::cast` (`spell`, `charges`, `recharge`) is Warlord's `Spellability`, `Spellcharges` and `Custom16`; the mod's `units.ron` has it on 48 units (names from `UNITS.INI`, matched to our units by race and stats, because the numbers differ from 300 on). A battle unit holds each spell it casts for no mana as an `AbilityCast` (`UnitCasting::abilities`: `max`, `left`, `recharge`, `counter`); a `casts_*` ability is the same with one charge, and a `cast` of the same spell replaces it. A spent charge comes back after `recharge` turns (the counter of `CombatEndTurn.CAS`: it runs while a charge is missing, one more turn gives the charge back). Units whose spell the game lacks (Warlord's unit-ability spells) have no `cast` yet: tasks 1120 to 1123. The units the game lacks (creatures, mercenaries): task 1125; more charges from buildings: 1126; the display: 1127. Warlord's Blood Lust and Berserk are not our overland Blood Lust (251) and Death's Berserk (178, dropped by Warlord), so the Warmaster, Ogre Lords, Troll Medicinemen and War Chief wait for task 1123.
