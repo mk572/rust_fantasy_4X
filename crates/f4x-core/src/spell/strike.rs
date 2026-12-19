@@ -572,8 +572,11 @@ mod tests {
     use crate::world::rng::GameRng;
     use crate::world::testutil::{fresh, Table};
 
-    /// The casts each preview is held against.
-    const CASTS: u32 = 400;
+    /// The casts each preview is held against: a hundred in a normal run, 400 in the deep one. The tolerance of
+    /// the comparison follows the count (four standard errors of the casts).
+    fn casts() -> u32 {
+        u32::try_from(f4x_def::testdir::sample(400, 100)).expect("a count of casts")
+    }
 
     const P0: PlayerId = PlayerId(0);
     const P1: PlayerId = PlayerId(1);
@@ -668,7 +671,7 @@ mod tests {
         }
     }
 
-    /// `strike` cast [`CASTS`] times on copies of `w`: the preview of `spell` from `P0` at
+    /// `strike` cast [`casts`] times on copies of `w`: the preview of `spell` from `P0` at
     /// `target` is each mean, within four standard errors of the casts, and of the preview's own
     /// samples where it draws damage rolls (`sampled`).
     fn holds(
@@ -687,7 +690,8 @@ mod tests {
         let want = expected(&w.strike_preview(P0, id, target));
         let snap = w.snapshot();
         let mut runs = Vec::new();
-        for i in 0..CASTS {
+        let casts = casts();
+        for i in 0..casts {
             let mut copy = snap
                 .clone()
                 .restore(w.shared_content())
@@ -703,7 +707,7 @@ mod tests {
             ("citizens", want.citizens, |t| t.citizens),
             ("squares", want.squares, |t| t.squares),
         ];
-        let n = CASTS as f32;
+        let n = casts as f32;
         for (what, preview, of) in parts {
             let mean = runs.iter().map(of).sum::<f32>() / n;
             let var = runs.iter().map(|t| (of(t) - mean).powi(2)).sum::<f32>() / n;
@@ -711,7 +715,7 @@ mod tests {
             let tolerance = 4.0 * (var / n + drawn).sqrt() + 0.02;
             if (preview - mean).abs() > tolerance {
                 return Err(format!(
-                    "spell {spell}, {what}: preview {preview}, mean of {CASTS} casts {mean} (± {tolerance})"
+                    "spell {spell}, {what}: preview {preview}, mean of {casts} casts {mean} (± {tolerance})"
                 ));
             }
         }

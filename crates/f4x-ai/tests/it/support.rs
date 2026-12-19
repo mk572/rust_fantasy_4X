@@ -181,6 +181,9 @@ pub struct Played {
     pub replay: Option<Replay>,
     /// The game at its end ([`end_text`]).
     pub end: String,
+    /// The game at its end as a save, with the plans of its AIs: what a test that goes on from the end loads
+    /// instead of playing the whole record again.
+    pub save: String,
     /// The plans of each AI at the end, as text.
     pub plans: Vec<(PlayerId, String)>,
     /// Every call of a computer player's controller.
@@ -368,6 +371,10 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
         name: spec.name.to_string(),
         replay: game.replay_so_far().ok(),
         end: end_text(&game),
+        save: game
+            .save_file(Ai::plans_of(&ais))
+            .to_text()
+            .expect("the game saves"),
         plans: Ai::plans_of(&ais),
         calls,
         refused,

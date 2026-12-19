@@ -274,13 +274,21 @@ fn damages(original: &str) -> Vec<(&'static str, Vec<u8>)> {
     v
 }
 
+/// In a normal run one damage in this many is tried on a file (`damages`, the deep run tries all).
+const DAMAGE_EVERY: usize = 6;
+
 #[test]
 fn every_file_damaged_in_every_way_is_refused_without_a_panic_and_the_error_names_the_file() {
     let dir = copy_of_shipped("c2-damage");
     let mut failures = Vec::new();
-    for file in shipped_files() {
+    for (at, file) in shipped_files().into_iter().enumerate() {
         let original = read(&dir, &file);
-        for (what, bytes) in damages(&original) {
+        for (n, (what, bytes)) in damages(&original).into_iter().enumerate() {
+            // A normal run tries each file with a part of the damages, each damage on a part of the files (the
+            // files and the damages each go round in turn); the deep run tries every damage on every file.
+            if !f4x_def::testdir::deep() && (at + n) % DAMAGE_EVERY != 0 {
+                continue;
+            }
             std::fs::write(dir.join(&file), &bytes).expect("written");
             match attempt(&dir) {
                 Outcome::Panicked(m) => failures.push(format!("{file} / {what}: PANIC {m}")),
@@ -543,13 +551,13 @@ fn a_language_name_cannot_make_the_help_read_another_folder() {
 
 // ---- every number of every file, made into something else ----
 
-/// How many numbers to try per kind of change: forty in a normal run, 250 in the deep run
+/// How many numbers to try per kind of change: twelve in a normal run, 250 in the deep run
 /// (`F4X_DEEP=1`), `F4X_ATTACKS=n` for any other count.
 fn attack_count() -> usize {
     std::env::var("F4X_ATTACKS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or_else(|| f4x_def::testdir::sample(250, 40))
+        .unwrap_or_else(|| f4x_def::testdir::sample(250, 12))
 }
 
 /// Replace one number at a time by each of `values`; whatever the loader does, it does not panic, it

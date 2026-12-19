@@ -1,5 +1,5 @@
 //! Class 8 (`docs/f4x-ai-test-design.md`): diplomacy answers. Each game of the cut (`support.rs`) is
-//! played again to its end, and there every wizard that has met another is proposed each kind of
+//! loaded at its end (the save its play ended with), and there every wizard that has met another is proposed each kind of
 //! deal by it; the AI of the one asked answers at its own seat, as when the master asks it on the
 //! asker's turn. Only the AI's side is tested here: core tests its own.
 
@@ -14,17 +14,16 @@ use f4x_master::{Game, Seat};
 
 use crate::support::{end_text, played, Played};
 
-/// A game of the cut at its end, played again from its record, with the AIs of its players read
-/// back from their plans. Its first two wizards have met: whether they did in play is a matter of
-/// the map and the length of the game, and what is tested here is what follows a meeting.
+/// A game of the cut at its end, loaded from the save its play ended with (`Played::save`), with the AIs of
+/// its players read back from their plans. Its first two wizards have met: whether they did in play is a matter
+/// of the map and the length of the game, and what is tested here is what follows a meeting.
 fn at_end(game: &Played) -> (Game, Vec<Ai>) {
-    let replay = game
-        .replay
-        .as_ref()
-        .unwrap_or_else(|| panic!("{}: a record", game.name));
-    let (mut again, _) = replay
-        .play(shipped().clone(), usize::MAX)
-        .unwrap_or_else(|e| panic!("{}: the record plays again: {e:?}", game.name));
+    let restored = f4x_master::SaveFile::from_text(&game.save)
+        .unwrap_or_else(|e| panic!("{}: the save reads: {e:?}", game.name))
+        .restore(shipped().clone(), ContentCheck::Strict)
+        .unwrap_or_else(|e| panic!("{}: the save loads: {e:?}", game.name));
+    let mut again = restored.game;
+    again.set_battle_brain(Some(f4x_ai::battle::brain()));
     let mut wizards = again.player_ids();
     wizards.retain(|&p| again.is_wizard(p));
     again.make_contact(wizards[0], wizards[1]);

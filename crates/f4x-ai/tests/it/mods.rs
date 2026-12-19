@@ -56,7 +56,7 @@ fn the_ais_play_on_with_every_mod_of_the_game_on() -> TestResult {
         };
         let mut game = Game::from(new_game(&content, &spec)?);
         let mut ais = computer_ais(&game);
-        for _ in 0..sample(150, 40) {
+        for _ in 0..sample(150, 15) {
             play_round(&mut game, &mut ais);
             let problems = world_problems(&game);
             assert!(
