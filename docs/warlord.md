@@ -324,3 +324,11 @@ by the guild's half: 3 times). `RaceDef::tax_cut_percent` is the Goblin tax avoi
 counts as having its capital in a city of its race (`capital_race` in `city/economy.rs`), so the Goblin player pays in full (the script's neutral player 0 pays the cut; we do not follow it). The task named `EcoUnrest.CAS` 143 as the same rule, but it is the list of raider races of Warlord's Hold: Goblin is now on the
 `garrison_hall` races of the building. Not done: the script skips the Goblin cut in a city with a Necropolis (a city enchantment the game does not have).
 
+## Two ranged attacks on one unit (as built, task 1130)
+
+One rule for every version (`docs/combat.md`, "The two ranged attacks"). A unit has up to two ranged attacks: `Stat::Ranged`, a shot of a bow, a sling, a rock or a spell (it needs ammunition), and `Stat::Thrown`,
+a thrown weapon, a breath or a gaze made first in melee (it needs none). The abilities 14, 19, 36, 45, 63 and 68 give the second kind (`AbilityDef::thrown_attack`), and every unit that had one of them in any
+version now has its old `Ranged` as `Thrown` and no dummy ammunition. Warlord adds `Thrown` to 25 units that also shoot: Barbarian Bowmen and Shaman, Draconian Bowmen, Shaman and Magicians, Nomad Dervishes,
+Horsebowmen, Cataphracts and Sipahis, Lizardman Javelineers, Gnoll Hunters, Draconian Monks and Disciples, Dwarven Arquebusiers, Musketeers and Steam Tank, Troll Rock Throwers, Barbarian Longships, Fire Galley,
+Xuanyuan Autocrossbowmen and Dragon Ship, Hawkmen Sky Lantern and Harpies, Sagittarius and the Elementalist. Follow-ups: the Elementalist's lightning breath of 8 (task 1167); the Chaos Lords, the Aether Lords and the
+Aerial Support Drones get `Thrown` with their units (tasks 1161, 1160, 1158); the Dervish hero (task 1168).

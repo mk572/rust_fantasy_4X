@@ -416,7 +416,7 @@ impl World {
                 .and_then(|p| economy.city_at(p))
                 .is_some_and(|c| economy.city_owner(c) == Some(owner));
         let hero = def.kind == UnitKind::Hero;
-        let has = |s: Stat| def.stats.get(&s).map_or(0, |v| v.floor()) > 0;
+        let has = |s: Stat| def.has_attack(s);
         let mut mods = Vec::new();
         for r in m.retorts() {
             let Some(row) = self.content.rules.retorts.try_get(r) else {

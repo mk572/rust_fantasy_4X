@@ -1,8 +1,6 @@
 //! Class 9, the neutral cities of Caster of Magic and Warlord: how many citizens, which buildings,
 //! and their garrison. The numbers are read from the mods.
 
-use f4x_battle::battle::RangedKind;
-use f4x_core::battle::world::weapon_shot_of;
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
 use f4x_core::rules::{MovementType, RaceId, Stat, UnitId};
@@ -80,9 +78,7 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
                 // Each unit is the dearest of its kind, shooting or not, that the city can build.
                 let shoots = |id: UnitId| {
                     let def = rules.units.get(id);
-                    let ranged = def.stats.get(&Stat::Ranged).map_or(0, |v| v.floor());
-                    let shot = weapon_shot_of(&def.abilities, rules);
-                    ranged > 0 && shot != Some(RangedKind::Short)
+                    def.stats.get(&Stat::Ranged).map_or(0, |v| v.floor()) > 0
                 };
                 let cans: Vec<UnitId> = (rules.races.get(race).units.iter().copied())
                     .filter(|&u| {

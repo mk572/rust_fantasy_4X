@@ -244,13 +244,7 @@ impl World {
             {
                 continue;
             }
-            let shoots = def
-                .stats
-                .get(&crate::rules::Stat::Ranged)
-                .map_or(0, |v| v.floor())
-                > 0
-                && crate::battle::world::weapon_shot_of(&def.abilities, rules)
-                    != Some(crate::battle::RangedKind::Short);
+            let shoots = def.stat(crate::rules::Stat::Ranged) > 0.0;
             let best = if shoots { &mut ranged } else { &mut melee };
             let takes = |held: crate::rules::UnitId| {
                 let held = rules.units.get(held).cost;

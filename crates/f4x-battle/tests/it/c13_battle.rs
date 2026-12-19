@@ -293,7 +293,12 @@ fn a_nodes_aura_helps_its_realms_creatures_on_both_sides() {
     );
     let now = |b: &Battle, i: usize| {
         let u = b.now(i).unwrap();
-        (u.melee(), u.ranged(), u.defense(), u.resistance())
+        (
+            u.melee(),
+            u.ranged() + u.thrown(),
+            u.defense(),
+            u.resistance(),
+        )
     };
     let (melee, ranged, defense, resist) = now(&b, 0);
     let theirs = now(&b, 1);
@@ -900,7 +905,7 @@ fn ranged_abilities_map_to_battle_kinds() {
     );
     assert_eq!(
         ranged_kind_of(&[Ability::new(68 /* thrown */)], rules),
-        RangedKind::Short
+        RangedKind::None
     );
     assert_eq!(
         ranged_kind_of(
@@ -910,7 +915,7 @@ fn ranged_abilities_map_to_battle_kinds() {
             ],
             rules
         ),
-        RangedKind::Short
+        RangedKind::None
     );
     assert_eq!(
         ranged_kind_of(&[Ability::new(28 /* ice_bolt */)], rules),

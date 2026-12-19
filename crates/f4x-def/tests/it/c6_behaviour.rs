@@ -767,9 +767,25 @@ fn the_nature_of_a_unit_attack_is_what_its_abilities_add_for_that_mode() {
             && magical.types.contains(DamageType::Fire)
     );
     let mut seen = [false; 3];
-    for a in rules.abilities.defs().iter().filter(|a| a.attack.is_some()) {
-        let at = a.attack.as_ref().expect("attack");
+    for a in rules
+        .abilities
+        .defs()
+        .iter()
+        .filter(|a| a.attack.is_some() || a.thrown_attack.is_some())
+    {
         for mode in [Mode::Melee, Mode::ThrownOrBreath, Mode::Ranged] {
+            // The thrown, breath or gaze attack is what an ability gives for that mode alone; the
+            // other attacks are for the others.
+            let Some(at) = (if mode == Mode::ThrownOrBreath {
+                a.thrown_attack.as_ref()
+            } else {
+                a.attack.as_ref()
+            }) else {
+                let got =
+                    AttackNature::of_unit_attack(mode, &[Id::new(a.num)], false, false, rules);
+                assert!(!got.types.contains(DamageType::Breath), "{} {mode:?}", a.id);
+                continue;
+            };
             let counts = at.delivery == Delivery::Any || mode != Mode::Melee;
             for exceptions in [false, true] {
                 let got =

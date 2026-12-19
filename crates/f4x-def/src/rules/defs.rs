@@ -466,6 +466,15 @@ impl UnitDef {
         self.stats.get(&stat).map_or(0.0, |v| v.as_f32())
     }
 
+    /// Whether the unit has the attack a stat is the strength of: a melee attack, or a ranged one (its
+    /// shot or its thrown or breath attack). A bonus to the attack counts only for a unit that has it.
+    pub fn has_attack(&self, stat: Stat) -> bool {
+        match stat {
+            Stat::Ranged => self.stat(Stat::Ranged) > 0.0 || self.stat(Stat::Thrown) > 0.0,
+            _ => self.stat(stat) > 0.0,
+        }
+    }
+
     /// Whether the unit can found a city.
     pub fn is_settler(&self) -> bool {
         self.abilities.contains(&Id::new(11 /* create_outpost */))
@@ -516,6 +525,11 @@ pub struct AbilityDef {
     /// The damage the ability adds to its unit's attack.
     #[serde(default)]
     pub attack: Option<super::damage_type::AbilityAttack>,
+    /// The thrown, breath or gaze attack the ability gives: made first in melee, with the unit's
+    /// `Stat::Thrown` (a gaze needs none), needing no ammunition. A unit's shot (`attack`, `Stat::Ranged`)
+    /// and this attack are two attacks, whatever the unit has of either.
+    #[serde(default)]
+    pub thrown_attack: Option<super::damage_type::AbilityAttack>,
     /// The mana a unit with the ability casts spells with in a battle (a spell caster 20, a major
     /// one 40); 0 for an ability that does not make a caster. A caster also shoots its spell
     /// shots with it.
@@ -2707,11 +2721,10 @@ pub struct MutationRules {
     pub thrown_ability: Id<AbilityDef>,
     pub thrown_most: i32,
     /// Defence the demon-skin armour adds; whole moves a unit with wings has at least; strength
-    /// and ammunition of the fire breath.
+    /// of the fire breath (its `Thrown`).
     pub armor_defense: i32,
     pub wings_moves: i32,
     pub breath_strength: i32,
-    pub breath_ammo: i32,
 }
 
 /// What it costs to make an item and how many a wizard may hold and carry.

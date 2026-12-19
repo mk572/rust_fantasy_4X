@@ -8,7 +8,6 @@ use f4x_def::rules::unit_flag::UnitFlag;
 
 use crate::battle::facts::GroundFacts;
 use crate::battle::{Battle, Side};
-use f4x_def::rules::damage_type::RangedKind;
 
 impl Battle {
     pub fn bless_the_ground(&mut self, ground: &GroundFacts) {
@@ -21,7 +20,7 @@ impl Battle {
             if blessed && defends && changes.blessed_defenders != 0 {
                 let amount = changes.blessed_defenders;
                 add.extend([Stat::Melee, Stat::Defense, Stat::Resistance].map(|s| (s, amount)));
-                if unit.ranged_kind != RangedKind::None {
+                if unit.has_ranged_attack() {
                     add.push((Stat::Ranged, amount));
                 }
                 unit.put_flag(UnitFlag::MagicalWeapon);

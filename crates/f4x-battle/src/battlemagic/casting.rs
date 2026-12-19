@@ -283,7 +283,7 @@ impl Battle {
         let Some(def) = unit.unit_id.and_then(|id| rules.units.try_get(id)) else {
             return;
         };
-        let has = |s: Stat| def.stats.get(&s).map_or(0, |v| v.floor()) > 0;
+        let has = |s: Stat| def.has_attack(s);
         let mut sheet = unit.sheet().clone();
         for &r in &self.wizards[side.index()].retorts {
             let Some(row) = rules.retorts.try_get(r) else {

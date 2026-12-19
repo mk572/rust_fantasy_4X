@@ -6,7 +6,7 @@ use f4x_def::rules::effects::Effect;
 use f4x_def::rules::effects::Trigger;
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
-use f4x_def::rules::weapon::has_magic_or_breath;
+use f4x_def::rules::weapon::{focus_turns_thrown, has_magic_or_breath};
 use f4x_def::rules::{Realm, SpellId, SpellSave};
 
 use crate::battle::{Battle, BattleEvent, Side};
@@ -61,7 +61,12 @@ impl Battle {
         let numbers = self.content.rules.config.spell_effects.focus_magic;
         let unit = &self.units[target];
         let magic = has_magic_or_breath(&unit.abilities, &self.content.rules);
-        let (ranged, ammo, kind) = (unit.own_ranged, unit.ammo, unit.ranged_kind);
+        let (ranged, thrown, ammo, kind) = (
+            unit.own_ranged,
+            unit.own_thrown,
+            unit.ammo,
+            unit.ranged_kind,
+        );
         let mut mods = Vec::new();
         let mut add = |stat, amount: i32| {
             if amount > 0 {
@@ -73,16 +78,33 @@ impl Battle {
                 ));
             }
         };
+        let mut turned_thrown = false;
         if magic {
             add(Stat::Ranged, numbers.ranged);
         } else {
-            add(Stat::Ranged, numbers.least - ranged);
+            // A thrown weapon becomes the bolt, of the strength it had.
+            let turned = focus_turns_thrown(&unit.abilities, &self.content.rules);
+            let made = if turned {
+                numbers.least.max(thrown)
+            } else {
+                numbers.least
+            };
+            add(Stat::Ranged, made - ranged);
+            turned_thrown = turned;
             if ammo == 0 {
                 add(Stat::Ammo, numbers.ammo);
             }
             if kind == RangedKind::None {
                 self.units[target].put_ranged_kind(RangedKind::Magic);
             }
+        }
+        if turned_thrown {
+            mods.push(Modifier::new(
+                Stat::Thrown,
+                ModOp::Set,
+                0,
+                Source::Spell(spell),
+            ));
         }
         mods
     }

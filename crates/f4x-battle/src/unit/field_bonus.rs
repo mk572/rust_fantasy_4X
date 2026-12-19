@@ -85,8 +85,20 @@ impl<'a> UnitNow<'a> {
         (self.unit.own_melee + self.bonus.melee).max(0)
     }
 
+    /// The strength of the shot; the bonus to the ranged attack counts only for a unit that has it.
     pub fn ranged(&self) -> i32 {
+        if self.unit.own_ranged <= 0 {
+            return 0;
+        }
         (self.unit.own_ranged + self.bonus.ranged).max(0)
+    }
+
+    /// The strength of the thrown or breath attack, made first in melee.
+    pub fn thrown(&self) -> i32 {
+        if self.unit.own_thrown <= 0 {
+            return 0;
+        }
+        (self.unit.own_thrown + self.bonus.ranged).max(0)
     }
 
     pub fn defense(&self) -> i32 {

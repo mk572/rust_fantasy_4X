@@ -214,7 +214,7 @@ impl Battle {
             } else {
                 step
             };
-            b.ranged += if step > 0 && u.own_ranged <= 0 {
+            b.ranged += if step > 0 && !u.has_ranged_attack() {
                 0
             } else {
                 step
@@ -233,9 +233,9 @@ impl Battle {
         }
         // A gain only helps an attack the creature has.
         if own(Field::HighPrayer) {
-            b.add(fields.high_prayer, u.own_melee > 0, u.own_ranged > 0);
+            b.add(fields.high_prayer, u.own_melee > 0, u.has_ranged_attack());
         } else if own(Field::Prayer) {
-            b.add(fields.prayer, u.own_melee > 0, u.own_ranged > 0);
+            b.add(fields.prayer, u.own_melee > 0, u.has_ranged_attack());
         }
         if own(Field::MetalFires)
             && !u.is_fantastic()
@@ -283,7 +283,7 @@ impl Battle {
         let gain = side.gain(
             f4x_def::rules::side_bonus::Receiver {
                 melee: u.own_melee > 0,
-                ranged: u.own_ranged > 0,
+                ranged: u.has_ranged_attack(),
                 magic_ranged: u.ranged_kind == RangedKind::Magic,
                 led: !u.is_fantastic() && !u.undead,
             },
@@ -301,12 +301,16 @@ impl Battle {
         if self.lit_by_supreme_light(u) {
             let light = self.rules().fields.supreme_light;
             b.melee += if u.own_melee > 0 { light.melee } else { 0 };
-            b.ranged += if u.own_ranged > 0 { light.ranged } else { 0 };
+            b.ranged += if u.has_ranged_attack() {
+                light.ranged
+            } else {
+                0
+            };
             b.defense +=
                 (u.own_resistance + b.resistance).max(0) / light.resistance_per_defense.max(1);
         }
         // The army abilities of the side's heroes, the best of each.
-        if u.own_ranged > 0 {
+        if u.has_ranged_attack() {
             b.ranged += best(|x| x.beacon);
         }
         b.defense += best(|x| x.barrier);
@@ -386,7 +390,7 @@ impl Battle {
                         pox.others
                     };
                     b.melee -= loss.attack;
-                    if u.own_ranged > 0 {
+                    if u.has_ranged_attack() {
                         b.ranged -= loss.attack;
                     }
                     b.defense -= loss.defense;
@@ -420,7 +424,7 @@ impl Battle {
                 let lost = u.figures_start as i32 - u.figures as i32;
                 if lost > 0 {
                     b.melee += lost;
-                    if u.own_ranged > 0 {
+                    if u.has_ranged_attack() {
                         b.ranged += lost;
                     }
                 }
@@ -479,7 +483,7 @@ impl Battle {
             let rage = u.front_damage / factor;
             if rage > 0 {
                 b.melee += rage;
-                if u.own_ranged > 0 {
+                if u.has_ranged_attack() {
                     b.ranged += rage;
                 }
                 b.resistance += rage;
@@ -491,7 +495,7 @@ impl Battle {
         // A node's aura: its own realm's creatures fight harder, on either side.
         if u.realm.is_some() && u.realm == self.node_aura {
             b.melee += self.rules().node_aura_bonus;
-            if u.own_ranged > 0 {
+            if u.has_ranged_attack() {
                 b.ranged += self.rules().node_aura_bonus;
             }
             b.defense += self.rules().node_aura_bonus;

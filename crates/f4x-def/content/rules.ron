@@ -231,7 +231,7 @@
         undead_immunities: [15 /* death */, 9 /* cold */, 51 /* poison */, 30 /* illusion */],
         magic_ranged: [35 /* lightning bolt */, 21 /* fireball */, 59 /* sorcery bolt */, 13 /* death bolt */, 28 /* ice bolt */, 57 /* shaman bolt */, 46 /* nature bolt */],
         armsmaster: 80, super_armsmaster: 81,
-        mutation: (mutated: 97, armor_marker: 102, wings_marker: 103, breath_marker: 104, wings_ability: 23, breath_ability: 19, thrown_ability: 68, thrown_most: 3, armor_defense: 3, wings_moves: 2, breath_strength: 2, breath_ammo: 1),
+        mutation: (mutated: 97, armor_marker: 102, wings_marker: 103, breath_marker: 104, wings_ability: 23, breath_ability: 19, thrown_ability: 68, thrown_most: 3, armor_defense: 3, wings_moves: 2, breath_strength: 2),
     ),
     // Experience and fame: per dead enemy unit and per turn, the dead that cost a point of fame, the cost of a very rare
     // foe, Just Cause and the fortress prize, the level Heroism gives (from 0) and the resistance Charmed adds.

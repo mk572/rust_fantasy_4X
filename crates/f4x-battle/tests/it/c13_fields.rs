@@ -31,23 +31,24 @@ fn what_a_unit_brings_to_the_web_follows_its_attacks() {
             u.web_strength(&shipped().rules, FieldBonus::default()),
             u.own_melee,
             u.own_ranged,
+            u.own_thrown,
         )
     };
-    let (w, melee, _) = web(105 /* high_men_swordsmen */, None);
+    let (w, melee, _, _) = web(105 /* high_men_swordsmen */, None);
     assert_eq!(w, melee, "melee alone");
     // A bow, a sling or a magical shot is the better of the two, and needs a shot left.
-    let (w, melee, ranged) = web(101 /* high_elf_longbowmen */, None);
+    let (w, melee, ranged, _) = web(101 /* high_elf_longbowmen */, None);
     assert_eq!(w, melee.max(ranged));
-    let (w, melee, ranged) = web(103 /* high_elf_pegasai */, None);
+    let (w, melee, ranged, _) = web(103 /* high_elf_pegasai */, None);
     assert_eq!(w, melee.max(ranged), "the better of the two");
-    let (w, melee, _) = web(101, Some(0));
+    let (w, melee, _, _) = web(101, Some(0));
     assert_eq!(w, melee, "no arrows left");
-    let (w, melee, ranged) = web(94 /* halfling_slingers */, None);
+    let (w, melee, ranged, _) = web(94 /* halfling_slingers */, None);
     assert_eq!(w, melee.max(ranged));
-    let (w, melee, ranged) = web(51 /* beastmen_magicians, fireball */, None);
+    let (w, melee, ranged, _) = web(51 /* beastmen_magicians, fireball */, None);
     assert_eq!(w, melee.max(ranged), "a magical attack");
     // A boulder is bodily strength like melee: it does not count.
-    let (w, melee, _) = web(37 /* catapult */, None);
+    let (w, melee, _, _) = web(37 /* catapult */, None);
     assert_eq!(w, melee);
     // Thrown weapons, breath and gazes add to melee.
     for number in [
@@ -56,11 +57,11 @@ fn what_a_unit_brings_to_the_web_follows_its_attacks() {
         196, // sky_drake, lightning breath
         182, // basilisk, stoning gaze
     ] {
-        let (w, melee, ranged) = web(number, None);
-        assert_eq!(w, melee + ranged, "unit {number}");
+        let (w, melee, _, thrown) = web(number, None);
+        assert_eq!(w, melee + thrown, "unit {number}");
     }
     // Immolation burns the web as well.
-    let (w, melee, _) = web(161 /* doom_bat */, None);
+    let (w, melee, _, _) = web(161 /* doom_bat */, None);
     assert_eq!(w, melee + rules().immolation_strength);
 }
 
@@ -434,7 +435,7 @@ fn black_prayer_curses_the_enemy_and_warp_reality_every_unit_but_chaos() {
         155, /* hell_hounds */
     );
     let (ours, enemy) = (b.units[0].clone(), b.units[1].clone());
-    assert!(enemy.own_ranged > 0);
+    assert!(enemy.own_thrown > 0);
     b.raise_field(
         Side::Attacker,
         Field::BlackPrayer,
@@ -444,13 +445,13 @@ fn black_prayer_curses_the_enemy_and_warp_reality_every_unit_but_chaos() {
     assert_eq!(
         (
             b.now_of(e).melee(),
-            b.now_of(e).ranged(),
+            b.now_of(e).thrown(),
             b.now_of(e).defense(),
             b.now_of(e).resistance()
         ),
         (
             enemy.own_melee - 1,
-            enemy.own_ranged - 1,
+            enemy.own_thrown - 1,
             enemy.own_defense - 1,
             enemy.own_resistance - 2
         )

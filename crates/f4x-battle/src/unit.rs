@@ -11,6 +11,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stats::Stat;
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
 use f4x_def::rules::unit_flag::UnitFlag;
+use f4x_def::rules::weapon::{thrown_attack_of, thrown_is_weapon};
 use f4x_def::rules::{Ability, Rules, SpellId, UnitId};
 
 use crate::attack::{self, Combatant, DefenderState, Mode};
@@ -905,8 +906,10 @@ impl BattleUnit {
                     .is_some_and(|a| a.kind == RangedKind::Missile && !a.bodily));
         if shoots {
             strength = strength.max(ranged);
-        } else if self.ranged_kind == RangedKind::Short {
-            strength += ranged;
+        }
+        // A thrown weapon, a breath or a gaze: its strength on top of melee.
+        if self.own_thrown > 0 {
+            strength += (self.own_thrown + bonus.ranged).max(0);
         }
         if self.has(Ability::new(31 /* immolation */)) {
             strength += rules.battle.immolation_strength;
@@ -1046,6 +1049,12 @@ impl BattleUnit {
             .collect()
     }
 
+    /// Whether the unit has a ranged attack of either kind, a shot or a thrown or breath attack
+    /// (what a bonus to the ranged attack needs).
+    pub fn has_ranged_attack(&self) -> bool {
+        self.own_ranged > 0 || self.own_thrown > 0
+    }
+
     pub fn special_attacks(&self) -> SpecialAttacks {
         SpecialAttacks::of_unit_with(
             &self.abilities,
@@ -1116,10 +1125,10 @@ impl BattleUnit {
             least_damage: abilities
                 .iter()
                 .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.least_damage)),
-            parts: if mode == Mode::Melee {
-                self.melee_parts.clone()
-            } else {
-                self.ranged_parts.clone()
+            parts: match mode {
+                Mode::Melee => self.melee_parts.clone(),
+                Mode::ThrownOrBreath => self.thrown_parts.clone(),
+                Mode::Ranged => self.ranged_parts.clone(),
             },
             nature: AttackNature::of_unit_attack(
                 mode,
@@ -1194,10 +1203,16 @@ impl BattleUnit {
     ) -> Option<Combatant> {
         // A gaze needs no attack strength (1.50 note 153): a unit weakened to none still gazes.
         let gazes = self.special_attacks().has_gaze();
-        let ranged = (self.own_ranged + bonus.ranged).max(0);
-        (self.ranged_kind == RangedKind::Short && (ranged > 0 || gazes)).then(|| {
+        let thrown = if self.own_thrown > 0 {
+            (self.own_thrown + bonus.ranged).max(0)
+        } else {
+            0
+        };
+        // The attack is the one the unit's abilities give; a unit that has none throws nothing.
+        let has_attack = thrown_attack_of(&self.abilities, rules).is_some();
+        (has_attack && (thrown > 0 || gazes)).then(|| {
             // Only a thrown weapon gains the plus, not breath or a gaze.
-            let plus = if self.weapon_shot(rules) == Some(RangedKind::Short)
+            let plus = if thrown_is_weapon(&self.abilities, rules)
                 && self.rampage_breath(rules).is_none()
             {
                 self.weapon_plus(rules)
@@ -1206,7 +1221,7 @@ impl BattleUnit {
             };
             self.combatant(
                 Mode::ThrownOrBreath,
-                ranged,
+                thrown,
                 self.own_to_hit + bonus.to_hit + plus + self.ranged_plus,
                 rules,
                 magic_exceptions,

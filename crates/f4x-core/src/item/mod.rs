@@ -325,8 +325,7 @@ pub fn modifiers(
         add_typed(Stat::MeleeToHit, b.to_hit, &[]);
     }
     let kind = ranged_kind_of(abilities, rules);
-    let thrown = crate::battle::world::weapon_shot_of(abilities, rules)
-        == Some(crate::battle::RangedKind::Short);
+    let thrown = f4x_def::rules::weapon::thrown_is_weapon(abilities, rules);
     if has_ranged && item.adds_to_ranged(kind, thrown) {
         let counts =
             |p: &&&ItemPowerDef| p.ranged_kinds.is_empty() || p.ranged_kinds.contains(&item.kind);
@@ -464,7 +463,7 @@ impl<'a> ItemView<'a> {
         let abilities = units.unit_abilities(unit);
         let has_ranged = units
             .unit_def(unit)
-            .is_some_and(|d| d.stats.get(&Stat::Ranged).map_or(0, |v| v.floor()) > 0);
+            .is_some_and(|d| d.has_attack(Stat::Ranged));
         items
             .iter()
             .flat_map(|(slot, item)| {

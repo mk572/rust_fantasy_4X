@@ -56,7 +56,7 @@ fn ranged_icon(u: &BattleUnit) -> Option<char> {
     match u.ranged_kind {
         RangedKind::Missile => Some(stat::BOW),
         RangedKind::Magic => Some(stat::BOLT),
-        RangedKind::None | RangedKind::Short => None,
+        RangedKind::None => None,
     }
 }
 

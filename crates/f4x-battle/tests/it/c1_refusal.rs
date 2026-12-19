@@ -448,7 +448,7 @@ fn every_refusal() -> Vec<Refusal> {
         .into_iter()
         .find(|&n| {
             let u = f4x_battle::testutil::unit_as(n, Side::Attacker);
-            u.ranged_kind == f4x_def::rules::damage_type::RangedKind::Short && u.own_ranged > 0
+            u.own_thrown > 0 && u.own_ranged == 0
         })
         .expect("a shipped unit throws or breathes");
     let (mut throws, _) = Case::new(&[thrower], &[104 /* high_men_spearmen */], 1)

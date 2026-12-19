@@ -41,7 +41,9 @@ use crate::player::{Owner, PlayerId};
 use crate::world::serial::Serial;
 use f4x_def::content::Content;
 
-use crate::rules::stats::{compute, compute_half, passive_modifiers, ModOp, Modifier, Source};
+use crate::rules::stats::{
+    compute, compute_half, passive_modifiers, thrown_modifiers, ModOp, Modifier, Source,
+};
 use crate::rules::SpellId;
 use crate::rules::{LevelPathDef, Stat, UnitDef, UnitId, UnitKind};
 use crate::world::{Event, World};
@@ -533,8 +535,7 @@ impl<'a> UnitView<'a> {
                     passive_modifiers(effects, Source::Level(i as u8))
                         .into_iter()
                         .filter(|m| {
-                            !matches!(m.stat, Stat::Melee | Stat::Ranged)
-                                || def.stats.get(&m.stat).map_or(0, |v| v.floor()) > 0
+                            !matches!(m.stat, Stat::Melee | Stat::Ranged) || def.has_attack(m.stat)
                         }),
                 );
             }
@@ -665,13 +666,30 @@ impl<'a> UnitView<'a> {
                 ));
             }
         };
+        let mut turned_thrown = false;
         if f4x_def::rules::weapon::has_magic_or_breath(&def.abilities, rules) {
             add(Stat::Ranged, numbers.ranged);
         } else {
-            add(Stat::Ranged, numbers.least - value(Stat::Ranged));
+            // A thrown weapon becomes the bolt, of the strength it had.
+            let turned = f4x_def::rules::weapon::focus_turns_thrown(&def.abilities, rules);
+            let made = if turned {
+                numbers.least.max(value(Stat::Thrown))
+            } else {
+                numbers.least
+            };
+            add(Stat::Ranged, made - value(Stat::Ranged));
+            turned_thrown = turned;
             if value(Stat::Ammo) == 0 {
                 add(Stat::Ammo, numbers.ammo);
             }
+        }
+        if turned_thrown {
+            mods.push(Modifier::new(
+                Stat::Thrown,
+                ModOp::Set,
+                0,
+                Source::Spell(spell),
+            ));
         }
     }
 
@@ -718,7 +736,12 @@ impl<'a> UnitView<'a> {
             .unit_def(unit)
             .and_then(|d| d.stats.get(&stat).map(|v| v.floor()))
             .unwrap_or(0);
-        let value = compute(stat, base, &self.modifiers_shared(unit));
+        let mods = self.modifiers_shared(unit);
+        let value = if stat == Stat::Thrown {
+            compute(stat, base, &thrown_modifiers(base, &mods))
+        } else {
+            compute(stat, base, &mods)
+        };
         // Charm of Life comes last, on the hits with all the other bonuses in.
         if stat == Stat::MaxHp
             && self.unit_owner(unit).is_some_and(|o| {

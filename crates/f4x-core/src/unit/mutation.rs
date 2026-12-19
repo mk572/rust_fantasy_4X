@@ -55,9 +55,12 @@ impl World {
         if !flies {
             options.push(Mutation::Wings);
         }
-        let ranged = units.unit_stat(unit, Stat::Ranged);
-        if ranged <= 0
-            || (units.unit_has_ability(unit, rules.thrown_ability) && ranged <= rules.thrown_most)
+        // A unit with no shot, and no thrown or breath attack or only a weak thrown one.
+        let thrown = units.unit_stat(unit, Stat::Thrown);
+        if units.unit_stat(unit, Stat::Ranged) <= 0
+            && (thrown <= 0
+                || (units.unit_has_ability(unit, rules.thrown_ability)
+                    && thrown <= rules.thrown_most))
         {
             options.push(Mutation::Breath);
         }
@@ -97,12 +100,10 @@ impl World {
             }
             Mutation::Breath => {
                 self.grant_temp_ability(who, rules.breath_ability);
-                for (stat, op, value) in [
-                    (Stat::Ranged, ModOp::Set, rules.breath_strength),
-                    (Stat::Ammo, ModOp::Min, rules.breath_ammo),
-                ] {
-                    self.add_temp_modifier(who, Modifier::new(stat, op, value, source));
-                }
+                self.add_temp_modifier(
+                    who,
+                    Modifier::new(Stat::Thrown, ModOp::Set, rules.breath_strength, source),
+                );
             }
         }
         self.grant_temp_ability(who, rules.mutated);

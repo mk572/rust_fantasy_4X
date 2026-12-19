@@ -94,7 +94,7 @@
         (term: Product(LogRanged, Defense), weight: -0.016533718),
         (term: Product(LogRanged, Resistance), weight: 0.011429244),
         (term: Product(LogRanged, Moves), weight: -0.058261972),
-        (term: RangedKind(Short), weight: 0.2170505),
+        (term: Thrown, weight: 0.2170505),
         (term: AttackType(Missile), weight: -0.009548512),
         (term: AttackType(MundaneWeapon), weight: -0.009548512),
         (term: LogCastingSkill, weight: 0.28499565),

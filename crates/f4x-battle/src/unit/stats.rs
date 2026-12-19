@@ -24,7 +24,7 @@ use f4x_def::rules::global_effect::{charm_of_life_hits, GlobalEffect};
 use f4x_def::rules::hook_name::HEROISM;
 use f4x_def::rules::retort_stat::stat_with;
 use f4x_def::rules::stats::{
-    compute, compute_half, passive_modifiers, ModOp, Modifier, Source, Stat,
+    compute, compute_half, passive_modifiers, thrown_modifiers, ModOp, Modifier, Source, Stat,
 };
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use f4x_def::rules::{Ability, MovementType, Rules, SpellId, UnitDef, UnitKind};
@@ -39,6 +39,8 @@ pub struct Stats {
     /// Its own numbers: what the battlefield adds is not in them (`Battle::now`).
     pub own_melee: i32,
     pub own_ranged: i32,
+    /// The thrown, breath or gaze attack (`Stat::Thrown`), made first in melee.
+    pub own_thrown: i32,
     pub own_defense: i32,
     pub own_resistance: i32,
     /// Pluses to hit (each ten percentage points).
@@ -49,6 +51,8 @@ pub struct Stats {
     /// Of the dice of the melee and of the ranged attack, the ones made of damage types.
     pub melee_parts: Vec<(i32, DamageTypes)>,
     pub ranged_parts: Vec<(i32, DamageTypes)>,
+    /// The same for the thrown attack.
+    pub thrown_parts: Vec<(i32, DamageTypes)>,
     pub own_to_block: i32,
     /// Percent more to block, on top of the pluses (`Stat::BlockPercent`).
     pub own_block_percent: i32,
@@ -96,6 +100,11 @@ impl Stats {
         let comp = |stat: Stat, base: i32| compute(stat, base, mods);
         self.own_melee = comp(Stat::Melee, self.own_melee);
         self.own_ranged = comp(Stat::Ranged, self.own_ranged);
+        self.own_thrown = compute(
+            Stat::Thrown,
+            self.own_thrown,
+            &thrown_modifiers(self.own_thrown, mods),
+        );
         self.own_defense = comp(Stat::Defense, self.own_defense);
         self.own_resistance = comp(Stat::Resistance, self.own_resistance);
         self.own_to_hit = comp(Stat::ToHit, self.own_to_hit);
@@ -237,8 +246,7 @@ impl BattleUnit {
                     passive_modifiers(effects, Source::Level(i as u8))
                         .into_iter()
                         .filter(|m| {
-                            !matches!(m.stat, Stat::Melee | Stat::Ranged)
-                                || def.stats.get(&m.stat).map_or(0, |v| v.floor()) > 0
+                            !matches!(m.stat, Stat::Melee | Stat::Ranged) || def.has_attack(m.stat)
                         }),
                 );
             }
@@ -355,6 +363,18 @@ impl BattleUnit {
         } else {
             ranged
         };
+        let thrown_weapon =
+            rules.is_some_and(|r| f4x_def::rules::weapon::thrown_is_weapon(&sheet.abilities, r));
+        let thrown = compute(
+            Stat::Thrown,
+            sheet.number(Stat::Thrown),
+            &thrown_modifiers(sheet.number(Stat::Thrown), &mods),
+        );
+        s.own_thrown = if thrown > 0 && thrown_weapon {
+            thrown + extra
+        } else {
+            thrown
+        };
         s.own_defense = stat(Stat::Defense) + extra;
         s.own_resistance = stat(Stat::Resistance) + lucky.resistance;
         s.own_to_hit = stat(Stat::ToHit) + lucky.to_hit;
@@ -369,6 +389,14 @@ impl BattleUnit {
         } else {
             Vec::new()
         };
+        // A thrown weapon carries the dice too; a breath does not.
+        s.thrown_parts = if thrown_weapon {
+            let mut parts = typed(Stat::Thrown);
+            parts.extend(typed(Stat::Ranged));
+            parts
+        } else {
+            Vec::new()
+        };
         s.hits = stat(Stat::MaxHp).max(1);
         s.special_level = stat(Stat::SpecialLevel);
         s.poison_bonus = stat(Stat::PoisonBonus);
@@ -376,7 +404,7 @@ impl BattleUnit {
         s.abilities = sheet.abilities.clone();
         s.granted = sheet.granted.clone();
         s.weapon_bound = sheet.weapon_bound.clone();
-        // Shadow: a throw at a share of the melee strength, for a unit with no ranged attack; it
+        // Shadow: a throw at a share of the melee strength, for a unit with no thrown attack; it
         // takes the place of a thrown weapon.
         if let Some(rules) = rules {
             let percent = s
@@ -387,9 +415,8 @@ impl BattleUnit {
                 .max()
                 .unwrap_or(0);
             let thrown = Ability::new(68 /* thrown */);
-            if percent > 0 && (s.ranged_kind == RangedKind::None || s.abilities.contains(&thrown)) {
-                s.ranged_kind = RangedKind::Short;
-                s.own_ranged = s.own_melee * percent / 100;
+            if percent > 0 && (s.own_thrown <= 0 || s.abilities.contains(&thrown)) {
+                s.own_thrown = s.own_melee * percent / 100;
                 if !s.abilities.contains(&thrown) {
                     s.abilities.push(thrown);
                 }

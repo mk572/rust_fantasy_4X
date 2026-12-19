@@ -1556,6 +1556,19 @@ fn check_units(r: &Rules, p: &mut Issues) {
         if stat(Stat::Ranged) > 0 && stat(Stat::Ammo) < 1 {
             p.conflict(F, &who, "it has a ranged attack but no ammo");
         }
+        if stat(Stat::Thrown) > 0
+            && !u.abilities.iter().any(|&a| {
+                r.abilities
+                    .try_get(a)
+                    .is_some_and(|d| d.thrown_attack.is_some())
+            })
+        {
+            p.conflict(
+                F,
+                &who,
+                "it has a thrown or breath strength but no ability that gives it that attack",
+            );
+        }
         if stat(Stat::CasterMana) > 0
             && !u
                 .abilities

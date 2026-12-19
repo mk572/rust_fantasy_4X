@@ -28,6 +28,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::PoisonBonus => "temp.stat_poison_bonus",
         Stat::CasterMana => "temp.stat_caster_mana",
         Stat::Charges => "temp.stat_charges",
+        Stat::Thrown => "temp.stat_thrown",
         Stat::BlockPercent => "temp.stat_block_percent",
         Stat::Construction => "temp.stat_construction",
         Stat::Transport => "temp.stat_transport",

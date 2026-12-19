@@ -16,6 +16,7 @@ mod c15_charges;
 mod c15_gifts;
 mod c15_retreat;
 mod c15_sapping;
+mod c15_second;
 mod c15_self_destruct;
 mod c15_trap;
 mod c1_refusal;

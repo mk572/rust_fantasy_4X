@@ -124,7 +124,7 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
                 Mutation::Breath => {
                     assert!(w.units().unit_has_ability(u, m.breath_ability), "{name}");
                     assert_eq!(
-                        w.units().unit_stat(u, Stat::Ranged),
+                        w.units().unit_stat(u, Stat::Thrown),
                         m.breath_strength,
                         "{name}: unit {unit:?}"
                     );

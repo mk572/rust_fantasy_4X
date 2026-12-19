@@ -185,7 +185,6 @@ fn an_elemental_master_gives_its_elementals_hits_that_leave_with_it() -> TestRes
 fn a_super_rampage_hero_that_is_hurt_breathes_lightning_where_it_threw() -> TestResult {
     use f4x_battle::HeroSheet;
     use f4x_def::hero::HeroAbilities;
-    use f4x_def::rules::damage_type::RangedKind;
     use f4x_def::rules::stats::Stat;
     let content = Arc::new(warlord()?);
     let rampage = ability(&content, "super_rampage")?;
@@ -208,10 +207,9 @@ fn a_super_rampage_hero_that_is_hurt_breathes_lightning_where_it_threw() -> Test
         item_spell_skill: 0,
     });
     sheet.abilities.extend([rampage, thrown]);
-    sheet.ranged_kind = RangedKind::Short;
     sheet
         .base
-        .insert(Stat::Ranged, f4x_def::half_int::HalfInt::from_int(5));
+        .insert(Stat::Thrown, f4x_def::half_int::HalfInt::from_int(5));
     battle.units[0].set_sheet(sheet);
     battle.units[0].bind(&content);
     let rules = &content.rules;

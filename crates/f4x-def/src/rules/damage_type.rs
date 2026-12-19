@@ -242,8 +242,6 @@ pub enum RangedKind {
     Missile,
     /// Spell shots: no range penalty, using ammunition (mana).
     Magic,
-    /// Thrown weapons and breath: used just before melee, no ammunition.
-    Short,
 }
 
 /// The damage an ability adds to the attack of its unit (`attack` in `abilities.ron`).

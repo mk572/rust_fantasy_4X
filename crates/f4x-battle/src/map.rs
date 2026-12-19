@@ -734,7 +734,8 @@ pub fn deployment(
 /// forward, until the front is full or few enough shooters are left (`shooters_move_above` and
 /// `front_units` of `battle.ron`).
 pub fn deployment_order(units: &[BattleUnit], rules: &DeploymentRules) -> Vec<usize> {
-    let shoots = |u: &BattleUnit| u.own_ranged > 0 && u.ammo > 0;
+    // A thrower or a breather counts as a shooter, as in the original (it has a ranged attack).
+    let shoots = |u: &BattleUnit| (u.own_ranged > 0 && u.ammo > 0) || u.own_thrown > 0;
     let mut melee: Vec<usize> = (0..units.len()).filter(|&i| !shoots(&units[i])).collect();
     let mut ranged: Vec<usize> = (0..units.len()).filter(|&i| shoots(&units[i])).collect();
     if ranged.len() > rules.shooters_move_above {

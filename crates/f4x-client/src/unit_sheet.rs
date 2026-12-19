@@ -164,6 +164,39 @@ pub(crate) fn melee_icon(quality: u8) -> char {
     }
 }
 
+/// The ranged row of a sheet: the shot (a bow, a sling, a bolt) when the unit has one, else the thrown
+/// or breath attack. A unit with both shows the shot; the strength of the other is on its ability line.
+fn ranged_row(
+    abilities: &[Ability],
+    ranged: i32,
+    thrown: i32,
+    base: impl Fn(Stat) -> i32,
+) -> Option<Row> {
+    if ranged > 0 {
+        let shot: Vec<Ability> = if thrown > 0 {
+            abilities
+                .iter()
+                .copied()
+                .filter(|a| !THROWN_ABILITIES.contains(&a.num()))
+                .collect()
+        } else {
+            abilities.to_vec()
+        };
+        Some(Row::stat(ranged_icon(&shot), ranged, base(Stat::Ranged)))
+    } else if thrown > 0 {
+        Some(Row::stat(
+            ranged_icon(abilities),
+            thrown,
+            base(Stat::Thrown),
+        ))
+    } else {
+        None
+    }
+}
+
+/// The abilities that give a thrown, breath or gaze attack (`AbilityDef::thrown_attack`).
+const THROWN_ABILITIES: [u16; 6] = [14, 19, 36, 45, 63, 68];
+
 /// The symbol of the ranged row for a unit's abilities.
 pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
     let has = |a: Ability| abilities.contains(&a);
@@ -257,7 +290,9 @@ pub(crate) struct SpecialsInput<'a> {
     pub special_level: i32,
     /// What the poison touch alone has more (`Stat::PoisonBonus`).
     pub poison_bonus: i32,
-    pub ranged: i32,
+    /// The strength of the thrown, breath or gaze attack (`Stat::Thrown`), which the abilities that
+    /// give it show.
+    pub thrown: i32,
     /// The abilities an item or a spell gave (their touches cost the target's save more).
     pub granted: &'a [Ability],
     /// The experience level of a hero (0-based): its abilities are listed, with their values.
@@ -425,7 +460,7 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     let number = |id: Ability| -> Option<i32> {
         match id.num() {
             52 => Some(special.poison),
-            68 | 19 | 36 => Some(input.ranged),
+            68 | 19 | 36 => Some(input.thrown),
             34 | 63 | 14 | 45 => Some(-special.penalty),
             98 => Some(-(special.penalty + special.death_extra(&input.rules.battle))),
             65 => Some(-(special.penalty + special.stoning_extra(&input.rules.battle))),
@@ -699,7 +734,7 @@ impl App {
             enchantments,
             special_level: stat(Stat::SpecialLevel),
             poison_bonus: stat(Stat::PoisonBonus),
-            ranged: stat(Stat::Ranged),
+            thrown: stat(Stat::Thrown),
             granted: &granted,
             hero_level: def.hero.is_some().then(|| units.unit_level(unit)),
         });
@@ -764,8 +799,7 @@ impl App {
                 stat(Stat::Melee),
                 base(Stat::Melee),
             ),
-            ranged: (ranged > 0)
-                .then(|| Row::stat(ranged_icon(&abilities), ranged, base(Stat::Ranged))),
+            ranged: ranged_row(&abilities, ranged, stat(Stat::Thrown), base),
             defense: Row::stat(stat::ARMOR, stat(Stat::Defense), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, stat(Stat::Resistance), base(Stat::Resistance)),
             hits: Row {
@@ -856,7 +890,7 @@ impl App {
         };
         let ability_help = |id: Ability| content.rules.abilities.get(id).help;
         let mana = f4x_def::rules::weapon::caster_mana_with(
-            &abilities,
+            abilities,
             stat(Stat::CasterMana),
             &content.rules,
         );
@@ -878,7 +912,7 @@ impl App {
             enchantments: Vec::new(),
             special_level: stat(Stat::SpecialLevel),
             poison_bonus: stat(Stat::PoisonBonus),
-            ranged: stat(Stat::Ranged),
+            thrown: stat(Stat::Thrown),
             granted: &[],
             hero_level: None,
         });
@@ -901,8 +935,7 @@ impl App {
             }),
             damage: None,
             melee: Row::stat(melee_icon(0), stat(Stat::Melee), base(Stat::Melee)),
-            ranged: (ranged > 0)
-                .then(|| Row::stat(ranged_icon(abilities), ranged, base(Stat::Ranged))),
+            ranged: ranged_row(abilities, ranged, stat(Stat::Thrown), base),
             defense: Row::stat(stat::ARMOR, stat(Stat::Defense), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, stat(Stat::Resistance), base(Stat::Resistance)),
             hits: Row {
@@ -975,7 +1008,7 @@ impl App {
             enchantments,
             special_level: u.special_level,
             poison_bonus: u.poison_bonus,
-            ranged: now.ranged(),
+            thrown: now.thrown(),
             granted: &u.granted,
             hero_level: def.hero.is_some().then(|| {
                 self.game
@@ -1029,8 +1062,7 @@ impl App {
             upkeep: None,
             damage: Some(u.front_damage),
             melee: Row::stat(melee_icon(u.weapon_quality), now.melee(), base(Stat::Melee)),
-            ranged: (now.ranged() > 0)
-                .then(|| Row::stat(ranged_icon(&u.abilities), now.ranged(), base(Stat::Ranged))),
+            ranged: ranged_row(&u.abilities, now.ranged(), now.thrown(), base),
             defense: Row::stat(stat::ARMOR, now.defense(), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, now.resistance(), base(Stat::Resistance)),
             hits: Row {
@@ -1137,7 +1169,7 @@ mod tests {
             enchantments: Vec::new(),
             special_level: 0,
             poison_bonus: 0,
-            ranged: 0,
+            thrown: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1179,7 +1211,7 @@ mod tests {
             enchantments: Vec::new(),
             special_level: 0,
             poison_bonus: 0,
-            ranged: 0,
+            thrown: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1212,7 +1244,7 @@ mod tests {
             enchantments: Vec::new(),
             special_level: 0,
             poison_bonus: 0,
-            ranged: 0,
+            thrown: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1260,7 +1292,7 @@ mod tests {
             rules: formulas(),
             special_level: 2,
             poison_bonus: 0,
-            ranged: 0,
+            thrown: 0,
             granted: &granted,
             hero_level: None,
             enchantments: Vec::new(),
@@ -1280,7 +1312,7 @@ mod tests {
     fn listed(
         abilities: &[Ability],
         special_level: i32,
-        ranged: i32,
+        thrown: i32,
         hero: Option<usize>,
     ) -> Vec<Special> {
         let name = |id: Ability| format!("ability {}", id.num());
@@ -1301,7 +1333,7 @@ mod tests {
             rules: formulas(),
             special_level,
             poison_bonus: 0,
-            ranged,
+            thrown,
             granted: &[],
             hero_level: hero,
             enchantments: Vec::new(),
@@ -1405,7 +1437,7 @@ mod tests {
             rules: formulas(),
             special_level: 0,
             poison_bonus: 0,
-            ranged: 0,
+            thrown: 0,
             granted: &[],
             hero_level: None,
             enchantments: Vec::new(),

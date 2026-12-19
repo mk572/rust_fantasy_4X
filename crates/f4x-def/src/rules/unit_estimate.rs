@@ -124,6 +124,8 @@ pub enum Term {
     Ability(Ability),
     /// The unit has a ranged attack of this kind (`AbilityAttack::kind`).
     RangedKind(RangedKind),
+    /// The unit has a thrown, breath or gaze attack (`AbilityDef::thrown_attack`).
+    Thrown,
     /// An attack of the unit is made of this damage type.
     AttackType(DamageType),
     /// An attack of the unit halves the defence it meets.
@@ -209,7 +211,7 @@ impl Rules {
         let melee = s(Stat::Melee).max(0.0)
             * die.odds((s(Stat::ToHit) + s(Stat::MeleeToHit)) as i32)
             * life;
-        let ranged = if s(Stat::Ranged) > 0.0 {
+        let shot = if s(Stat::Ranged) > 0.0 {
             s(Stat::Ranged)
                 * die.odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32)
                 * s(Stat::Ammo).clamp(0.0, e.shot_cap as f32)
@@ -217,6 +219,13 @@ impl Rules {
         } else {
             0.0
         };
+        // A thrown or breath attack is made once, without ammunition.
+        let thrown = if s(Stat::Thrown) > 0.0 {
+            s(Stat::Thrown) * die.odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32) * life
+        } else {
+            0.0
+        };
+        let ranged = shot + thrown;
         let base = |b: Base| match b {
             Base::LogMelee => melee.ln_1p(),
             Base::LogRanged => ranged.ln_1p(),
@@ -269,7 +278,8 @@ impl Rules {
             let Some(def) = self.abilities.try_get(id) else {
                 continue;
             };
-            let parts = def.attack.is_some() || !def.defence.is_empty();
+            let parts =
+                def.attack.is_some() || def.thrown_attack.is_some() || !def.defence.is_empty();
             if let Some(at) = &def.attack {
                 if at.kind != RangedKind::None {
                     add(&mut out, Term::RangedKind(at.kind), 1.0);
@@ -282,6 +292,18 @@ impl Rules {
                 }
                 if at.bodily {
                     add(&mut out, Term::Bodily, 1.0);
+                }
+                if at.magic_immunity_exception {
+                    add(&mut out, Term::PassesMagicImmunity, 1.0);
+                }
+            }
+            if let Some(at) = &def.thrown_attack {
+                add(&mut out, Term::Thrown, 1.0);
+                for &t in &at.types {
+                    add(&mut out, Term::AttackType(t), 1.0);
+                }
+                if at.armor_piercing {
+                    add(&mut out, Term::ArmourPiercing, 1.0);
                 }
                 if at.magic_immunity_exception {
                     add(&mut out, Term::PassesMagicImmunity, 1.0);
@@ -337,7 +359,7 @@ impl Rules {
                             .into_iter()
                             .filter(|m| {
                                 !matches!(m.stat, Stat::Melee | Stat::Ranged)
-                                    || unit.stats.get(&m.stat).map_or(0, |v| v.floor()) > 0
+                                    || unit.has_attack(m.stat)
                             }),
                     );
                 }
@@ -372,9 +394,10 @@ impl Rules {
                 .unwrap_or(RangedKind::None);
             mods.extend(h.modifiers(self, level, kind));
         }
-        const STATS: [Stat; 11] = [
+        const STATS: [Stat; 12] = [
             Stat::Melee,
             Stat::Ranged,
+            Stat::Thrown,
             Stat::Defense,
             Stat::Resistance,
             Stat::MaxHp,
@@ -420,7 +443,7 @@ impl Rules {
         let gain = own.gain(
             Receiver {
                 melee: get(&stats, Stat::Melee) > 0.0,
-                ranged: get(&stats, Stat::Ranged) > 0.0,
+                ranged: get(&stats, Stat::Ranged) > 0.0 || get(&stats, Stat::Thrown) > 0.0,
                 magic_ranged,
                 led: unit.realm.is_none(),
             },
@@ -433,6 +456,7 @@ impl Rules {
             *v += match k {
                 Stat::Melee => gain.melee,
                 Stat::Ranged => gain.ranged,
+                Stat::Thrown => gain.ranged,
                 Stat::Defense => gain.defense,
                 Stat::Resistance => gain.resistance,
                 _ => 0,

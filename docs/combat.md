@@ -282,8 +282,8 @@ Events: `Moved` (with the path), `Attacked` (damage and kills both ways), `Shot`
 `SpellImmune`, `SpellHealed`, `SpellEnchanted`, `SpellDispelled`, `Summoned`, `CounterMagicRaised`. `World::battle_command` wraps them as `Event::Battle(..)` and,
 when the battle ends, adds `Event::BattleEnded` and the results of `finish_battle`. A unit's
 ranged kind comes from its abilities (`ranged_kind_of`): bows, slings and rock throwing are
-`Missile`; thrown weapons and breaths are `Short` (used inside melee, no ammunition); the bolt
-attacks are `Magic`.
+`Missile`; the bolt attacks are `Magic`; thrown weapons, breaths and gazes are not a shot at all but the
+`Thrown` attack (used inside melee, no ammunition, see "The two ranged attacks").
 
 ## 5. Battles against sites (task 8)
 
@@ -375,6 +375,16 @@ Code: `crates/f4x-client/src/battle_screen.rs`.
   passengers of a ship from attacking a land square, and in the original only a coastal city is
   fought with ships in the stack (they sit out). The nine-unit limit counts passengers as before
   (a separate fix of the limit is planned).
+- **The two ranged attacks** (task 1130): `Stat::Ranged` is the strength of a shot (a bow, a sling, a rock,
+  a spell; `RangedKind` is `Missile` or `Magic`; it needs ammunition and spends it). `Stat::Thrown` is
+  the strength of a thrown weapon, a breath or a gaze, made first in melee with no ammunition; the
+  abilities 14, 19, 36, 45, 63 and 68 give it (`AbilityDef::thrown_attack`, its types and its armour
+  piercing; the shot's are `AbilityDef::attack`), and a `Thrown` without such an ability is refused by the
+  loader. A unit has either or both. What changes `Ranged` (levels, retorts, items, spells, field
+  bonuses) changes `Thrown` too for a unit that has one (`thrown_modifiers`); the bonus to a ranged
+  attack counts for a unit that has either. The sheet shows the shot, or else the thrown attack, in the
+  ranged row, and the ability's line shows the strength of the thrown one. Focus Magic turns a thrown
+  weapon into a bolt; Shadow's throw and Chaos Channels' breath are a `Thrown`.
 - **Deployment order** (`deployment_order`): units without a ranged attack take the front squares,
   shooters the squares behind; with more than five shooters the strongest in melee move forward
   until the front has four (the original picks the wrong list for that search; ours picks the

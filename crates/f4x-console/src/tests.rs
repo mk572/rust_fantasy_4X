@@ -1291,7 +1291,7 @@ fn battle_units_carry_the_numbers_of_their_special_attacks() -> TestResult {
     let (_, s, kind) = special(182 /* basilisk */);
     assert_eq!(
         (s.stoning_gaze, s.death_gaze, s.penalty, kind),
-        (true, false, 1, RangedKind::Short)
+        (true, false, 1, RangedKind::None)
     );
     let (_, s, _) = special(170 /* wraiths */);
     assert!(s.life_steal);

@@ -48,6 +48,11 @@ pub enum Stat {
     /// Percent added to the chance that a unit blocks, on top of its `ToBlock` (Warlord's to-defend
     /// bonuses are percents).
     BlockPercent,
+    /// The strength of the unit's thrown or breath attack, made just before melee, with no ammunition
+    /// (a gaze has none of its own). It is the unit's other attack: `Ranged` is its shot (a bow, a
+    /// sling, a spell), and a unit may have either or both. Whatever changes `Ranged` changes
+    /// `Thrown` too, for a unit that has one (`compute`).
+    Thrown,
     /// The charges of the spell a unit casts on its own (`UnitDef::cast`): the unit's own number
     /// is the base, a percent or an add of a building's gift changes it.
     Charges,
@@ -232,6 +237,23 @@ impl Modifier {
     pub fn of_types(self, types: super::damage_type::DamageTypes) -> Self {
         Self { types, ..self }
     }
+}
+
+/// The modifiers for the unit's thrown or breath attack: its own, and those of its ranged attack, which
+/// change both of its attacks. A unit with no thrown attack (a base of 0 and nothing that gives one) has
+/// only its own.
+pub fn thrown_modifiers(base: i32, mods: &[Modifier]) -> Vec<Modifier> {
+    let given = |m: &Modifier| {
+        m.stat == Stat::Thrown && matches!(m.op, ModOp::Add | ModOp::Set) && m.value > HalfInt::ZERO
+    };
+    let has = base > 0 || mods.iter().any(given);
+    mods.iter()
+        .filter(|m| m.stat == Stat::Thrown || (has && m.stat == Stat::Ranged))
+        .map(|m| Modifier {
+            stat: Stat::Thrown,
+            ..*m
+        })
+        .collect()
 }
 
 /// Compute `stat` from its `base` and `mods` (modifiers for other stats are ignored).

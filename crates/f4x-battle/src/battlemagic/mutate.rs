@@ -31,8 +31,10 @@ impl Battle {
         if !flies {
             options.push(Mutation::Wings);
         }
-        let ranged = u.own_ranged;
-        if ranged <= 0 || (u.has(m.thrown_ability) && ranged <= m.thrown_most) {
+        // A unit with no shot, and no thrown or breath attack or only a weak thrown one.
+        if u.own_ranged <= 0
+            && (u.own_thrown <= 0 || (u.has(m.thrown_ability) && u.own_thrown <= m.thrown_most))
+        {
             options.push(Mutation::Breath);
         }
         options
@@ -99,12 +101,12 @@ impl Battle {
             }
             Mutation::Breath => {
                 grant(sheet, m.breath_ability);
-                for (stat, op, value) in [
-                    (Stat::Ranged, ModOp::Set, m.breath_strength),
-                    (Stat::Ammo, ModOp::Min, m.breath_ammo),
-                ] {
-                    sheet.modifiers.push(Modifier::new(stat, op, value, source));
-                }
+                sheet.modifiers.push(Modifier::new(
+                    Stat::Thrown,
+                    ModOp::Set,
+                    m.breath_strength,
+                    source,
+                ));
             }
         }
         grant(sheet, m.mutated);

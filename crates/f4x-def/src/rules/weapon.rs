@@ -32,11 +32,15 @@ pub fn focus_abilities(abilities: &mut Vec<Ability>, rules: &Rules) {
     let numbers = rules.config.spell_effects.focus_magic;
     if !has_magic_or_breath(abilities, rules) {
         abilities.retain(|&a| {
-            rules.abilities.get(a).attack.as_ref().is_none_or(|attack| {
+            let def = rules.abilities.get(a);
+            def.attack.as_ref().is_none_or(|attack| {
                 !(attack.delivery == Delivery::Ranged
                     && (attack.kind == RangedKind::Missile
                         || attack.types.contains(&DamageType::Missile)))
-            })
+            }) && def
+                .thrown_attack
+                .as_ref()
+                .is_none_or(|attack| !attack.types.contains(&DamageType::Missile))
         });
         abilities.extend(numbers.bolt);
     }
@@ -45,17 +49,23 @@ pub fn focus_abilities(abilities: &mut Vec<Ability>, rules: &Rules) {
     }
 }
 
+/// Whether Focus Magic turns the unit's thrown weapon into a bolt: it has one and neither shoots magic
+/// nor breathes (the weapon of a unit that does stays).
+pub fn focus_turns_thrown(abilities: &[Ability], rules: &Rules) -> bool {
+    !has_magic_or_breath(abilities, rules) && thrown_is_weapon(abilities, rules)
+}
+
 /// Whether the unit shoots magic or breathes.
 pub fn has_magic_or_breath(abilities: &[Ability], rules: &Rules) -> bool {
     abilities.iter().any(|&a| {
-        rules
-            .abilities
-            .get(a)
-            .attack
+        let def = rules.abilities.get(a);
+        def.attack
             .as_ref()
-            .is_some_and(|attack| {
-                attack.kind == RangedKind::Magic || attack.types.contains(&DamageType::Breath)
-            })
+            .is_some_and(|attack| attack.kind == RangedKind::Magic)
+            || def
+                .thrown_attack
+                .as_ref()
+                .is_some_and(|attack| attack.types.contains(&DamageType::Breath))
     })
 }
 
@@ -65,10 +75,23 @@ pub fn has_breath(abilities: &[Ability], rules: &Rules) -> bool {
         rules
             .abilities
             .get(a)
-            .attack
+            .thrown_attack
             .as_ref()
             .is_some_and(|attack| attack.types.contains(&DamageType::Breath))
     })
+}
+
+/// The unit's thrown, breath or gaze attack: the first ability that gives one.
+pub fn thrown_attack_of<'a>(abilities: &[Ability], rules: &'a Rules) -> Option<&'a AbilityAttack> {
+    abilities
+        .iter()
+        .find_map(|&a| rules.abilities.get(a).thrown_attack.as_ref())
+}
+
+/// Whether the unit's thrown attack is a weapon (a thrown spear, not a breath or a gaze).
+pub fn thrown_is_weapon(abilities: &[Ability], rules: &Rules) -> bool {
+    thrown_attack_of(abilities, rules)
+        .is_some_and(|attack| attack.types.contains(&DamageType::MundaneWeapon))
 }
 
 /// The mana the abilities make a spell caster of: the most any of them gives, 0 for none.
@@ -94,8 +117,9 @@ pub fn caster_mana_with(abilities: &[Ability], own: i32, rules: &Rules) -> i32 {
         .sum::<i32>()
 }
 
-/// The kind of ranged attack the abilities give: a missile weapon, a short-range one (breath, gaze)
-/// or magic, in that order of what the unit has; `None` for no ranged attack.
+/// The kind of ranged attack the abilities give: a missile weapon or magic, in that order of what
+/// the unit has; `None` for no ranged attack. A thrown, breath or gaze attack is not one: it is the
+/// unit's other attack (`AbilityDef::thrown_attack`).
 pub fn shoots_own_ammo(abilities: &[Ability], rules: &Rules) -> bool {
     abilities
         .iter()
@@ -108,7 +132,7 @@ pub fn ranged_kind_of(abilities: &[Ability], rules: &Rules) -> RangedKind {
         .iter()
         .filter_map(|&a| rules.abilities.get(a).attack.as_ref())
         .map(|attack| attack.kind);
-    [RangedKind::Missile, RangedKind::Short, RangedKind::Magic]
+    [RangedKind::Missile, RangedKind::Magic]
         .into_iter()
         .find(|k| kinds.clone().any(|have| have == *k))
         .unwrap_or(RangedKind::None)

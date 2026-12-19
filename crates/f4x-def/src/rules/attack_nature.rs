@@ -90,10 +90,18 @@ impl AttackNature {
         if mode == Mode::Melee {
             nature.types.insert(DamageType::MundaneWeapon);
         }
+        // The attack a unit throws or breathes with is its abilities' `thrown_attack`; its shot and
+        // its weapon are their `attack`.
         for attack in abilities
             .iter()
             .filter_map(|&a| rules.abilities.try_get(a))
-            .filter_map(|def| def.attack.as_ref())
+            .filter_map(|def| {
+                if mode == Mode::ThrownOrBreath {
+                    def.thrown_attack.as_ref()
+                } else {
+                    def.attack.as_ref()
+                }
+            })
             .filter(|a| a.delivery == Delivery::Any || mode != Mode::Melee)
         {
             nature.types.union(DamageTypes::of(&attack.types));

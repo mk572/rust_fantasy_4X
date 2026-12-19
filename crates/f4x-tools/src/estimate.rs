@@ -378,6 +378,7 @@ fn term_text(t: Term) -> String {
         Term::Product(a, b) => format!("Product({a:?}, {b:?})"),
         Term::Ability(a) => format!("Ability({})", a.num()),
         Term::RangedKind(k) => format!("RangedKind({k:?})"),
+        Term::Thrown => "Thrown".to_string(),
         Term::AttackType(d) => format!("AttackType({d:?})"),
         Term::Immune(d) => format!("Immune({d:?})"),
         Term::SeesThrough(d) => format!("SeesThrough({d:?})"),
