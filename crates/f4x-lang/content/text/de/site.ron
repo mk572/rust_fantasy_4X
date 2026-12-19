@@ -24,9 +24,13 @@
     "site.found.8": /* fallen_temple */ "Du hast einen gefallenen Tempel gefunden.",
     "site.name.8": /* fallen_temple */ "Gefallener Tempel",
 
-    "site.ask": (count: "figures",
-        one: "{found}  Späher haben eine einzelne Einheit vom Typ {unit} gesichtet ({site}).  Willst du eintreten?",
-        other: "{found}  Späher haben {unit} gesichtet ({site}).  Willst du eintreten?"),
+    "site.ask": (pick: "wording", lines: [
+        (count: "figures",
+            one: "{found}  Späher haben eine einzelne Einheit vom Typ {unit} gesichtet ({site}).  Willst du eintreten?",
+            other: "{found}  Späher haben {unit} gesichtet ({site}).  Willst du eintreten?"),
+        "{found}  Späher haben einige {unit} gesehen ({site}).  Willst du eintreten?",
+        "{found}  Der Ort wird von vielen {unit} bewacht ({site}).  Willst du eintreten?",
+    ]),
 
     "site.treasure": "Im Inneren findest du {things}.",
     "site.nothing": "Im Inneren findest du absolut nichts.",

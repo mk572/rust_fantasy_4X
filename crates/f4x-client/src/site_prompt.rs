@@ -54,7 +54,12 @@ impl Modal for SiteNotice {
 
 /// The question of the box: "You have found a mysterious cave." and, for a guarded site, what the
 /// scouts saw and "Do you wish to enter?".
-pub(crate) fn found_text(texts: &Texts, site: u16, guards: Option<(Term, u32)>) -> String {
+pub(crate) fn found_text(
+    texts: &Texts,
+    site: u16,
+    guards: Option<(Term, u32)>,
+    wording: u32,
+) -> String {
     let found = texts.get(&format!("site.found.{site}"), &Args::new());
     let Some((unit, figures)) = guards else {
         return found;
@@ -66,7 +71,8 @@ pub(crate) fn found_text(texts: &Texts, site: u16, guards: Option<(Term, u32)>) 
             "site",
             texts.get(&format!("site.name.{site}"), &Args::new()),
         )
-        .count("figures", figures);
+        .count("figures", figures)
+        .count("wording", wording);
     texts.get("site.ask", &args)
 }
 
@@ -142,6 +148,13 @@ const TEXT_WIDTH: f32 = 166.0;
 const PICTURE_CLEAR: (f32, f32) = (49.0, 45.0);
 
 impl App {
+    /// Which wording of the question the guards call for (`wording_from` of `lairs.ron`).
+    fn lair_wording(&self, guards: &Option<(Term, u32)>) -> u32 {
+        guards.as_ref().map_or(0, |(_, figures)| {
+            self.game.content().rules.lairs.wording(*figures)
+        })
+    }
+
     /// The news of a site event, for the log and the boxes.
     pub(crate) fn site_encounter(&mut self, units: Vec<hecs::Entity>, to: Position) {
         let Some(lair) = self.game.economy().lair_at(to) else {
@@ -156,7 +169,8 @@ impl App {
                 .map(|v| v.floor());
             (self.names.unit_term(unit.num), figures.unwrap_or(1) as u32)
         });
-        let text = found_text(&self.texts, site, first);
+        let wording = self.lair_wording(&first);
+        let text = found_text(&self.texts, site, first, wording);
         self.modals.enqueue(SiteNotice::Ask {
             units,
             to,
@@ -175,7 +189,7 @@ impl App {
         let kind = site.num();
         if !guarded {
             self.modals.enqueue(SiteNotice::Found {
-                text: found_text(&self.texts, kind, None),
+                text: found_text(&self.texts, kind, None, 0),
                 site: kind,
             });
         }
@@ -228,7 +242,8 @@ impl App {
                         1,
                     )
                 });
-                let text = found_text(&self.texts, site, first);
+                let wording = self.lair_wording(&first);
+                let text = found_text(&self.texts, site, first, wording);
                 self.modals.enqueue(SiteNotice::Ask {
                     units: Vec::new(),
                     to,
@@ -237,7 +252,7 @@ impl App {
                 });
             }
             "found" => self.modals.enqueue(SiteNotice::Found {
-                text: found_text(&self.texts, site, None),
+                text: found_text(&self.texts, site, None, 0),
                 site,
             }),
             _ => {
@@ -486,22 +501,38 @@ mod tests {
     }
 
     #[test]
+    fn the_question_has_a_wording_for_each_count_the_rules_name() {
+        let t = texts();
+        let rules = &crate::test_app::shipped::content().rules.lairs;
+        let ask = |figures| {
+            let wording = rules.wording(figures);
+            found_text(t, 7, Some((Term::plain("Skeletons"), figures)), wording)
+        };
+        let words = rules.wording_from.len() as u32;
+        let most = rules.wording_from.iter().copied().max().unwrap_or(1);
+        let all: std::collections::BTreeSet<String> = (1..=most + 1).map(ask).collect();
+        // Every wording the rules can pick has its own words (a one-guard question reads differently, so
+        // from the second count on).
+        assert!(all.len() as u32 > words, "{all:?}");
+    }
+
+    #[test]
     fn the_question_names_the_site_and_the_scouts_report() {
         let t = texts();
         assert_eq!(
-            found_text(t, 14 /* mysterious_cave */, Some((Term::plain("Efreet"), 1))),
+            found_text(t, 14 /* mysterious_cave */, Some((Term::plain("Efreet"), 1)), 0),
             "You have found a mysterious cave.  Scouts have spotted a single Efreet within the mysterious cave.  Do you wish to enter?"
         );
         assert_eq!(
-            found_text(t, 7 /* dungeon */, Some((Term::plain("Skeletons"), 6))),
+            found_text(t, 7 /* dungeon */, Some((Term::plain("Skeletons"), 6)), 0),
             "You have found a dungeon.  Scouts have spotted Skeletons within the dungeon.  Do you wish to enter?"
         );
         assert_eq!(
-            found_text(t, 18 /* ruins */, None),
+            found_text(t, 18 /* ruins */, None, 0),
             "You have found some ruins."
         );
         assert_eq!(
-            found_text(t, 3 /* ancient_temple */, None),
+            found_text(t, 3 /* ancient_temple */, None, 0),
             "You have found an ancient temple."
         );
     }

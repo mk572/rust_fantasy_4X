@@ -4,6 +4,9 @@
 // The guards come from the summoned units of `units.ron`; a realm weight list is a roll over
 // the sum of its weights. Leave the file out to use these values.
 (
+    // The guard counts from which the question changes its words (Caster of Magic and the community patch; the original
+    // always says spotted): 3 and 4 guards are a few, 5 or more many.
+    wording_from: [3, 5],
     // Guards in all, and of the first kind.
     max_guards: 9,
     max_first_guards: 8,

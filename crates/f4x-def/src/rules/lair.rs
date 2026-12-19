@@ -147,6 +147,11 @@ pub struct Patch150Rules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct LairRules {
+    /// The guard counts from which the question at a lair changes its words: with `[3, 5]` up to 2 guards are
+    /// "spotted", 3 and 4 "a few" and 5 or more "many" (the wording is the number of entries at or below the
+    /// count: text `site.ask`). Empty: always the first wording.
+    #[serde(default)]
+    pub wording_from: Vec<u32>,
     /// Guards in all, and of the first kind.
     pub max_guards: u32,
     pub max_first_guards: i32,
@@ -256,6 +261,14 @@ pub struct LairRules {
 }
 
 impl LairRules {
+    /// The wording of the question for `guards` figures (`wording_from`): 0 is the first.
+    pub fn wording(&self, guards: u32) -> u32 {
+        self.wording_from
+            .iter()
+            .filter(|&&from| guards >= from)
+            .count() as u32
+    }
+
     /// The realm a roll of `weights` picks, given `roll` in `1..=total`.
     pub fn realm_for(weights: &RealmWeights, roll: u32) -> super::Realm {
         let mut left = roll;

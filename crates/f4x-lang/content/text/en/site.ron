@@ -24,10 +24,15 @@
     "site.found.8": /* fallen_temple */ "You have found a fallen temple.",
     "site.name.8": /* fallen_temple */ "fallen temple",
 
-    // What the scouts saw, and the question. `figures` is how many of the unit stand guard.
-    "site.ask": (count: "figures",
-        one: "{found}  Scouts have spotted a single {unit} within the {site}.  Do you wish to enter?",
-        other: "{found}  Scouts have spotted {unit} within the {site}.  Do you wish to enter?"),
+    // What the scouts saw, and the question. `figures` is how many of the unit stand guard; `wording` (0 to 2) is where the guard count falls in
+    // `wording_from` of `lairs.ron`.
+    "site.ask": (pick: "wording", lines: [
+        (count: "figures",
+            one: "{found}  Scouts have spotted a single {unit} within the {site}.  Do you wish to enter?",
+            other: "{found}  Scouts have spotted {unit} within the {site}.  Do you wish to enter?"),
+        "{found}  Scouts have seen a few {unit} within the {site}.  Do you wish to enter?",
+        "{found}  The site is guarded by many {unit}.  Do you wish to enter?",
+    ]),
 
     // The treasure box: a list of what was found.
     "site.treasure": "Inside you find {things}.",

@@ -1,0 +1,5 @@
+// The original always asks "Scouts have spotted ..." at a lair, whatever the guards: the base's other wordings
+// (a few, many) are Caster of Magic's and the community patch's.
+Patch(
+    wording_from: [],
+)
