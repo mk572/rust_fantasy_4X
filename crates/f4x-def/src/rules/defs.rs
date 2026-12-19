@@ -719,6 +719,18 @@ pub struct HeroAura {
 pub struct Rampage {
     pub base: i32,
     pub least: i32,
+    /// Super Rampage: once the damage taken is more than `above_percent` of the hero's hit points, its `from` attack
+    /// (Thrown) is its `to` attack (Lightning Breath) of the same strength.
+    #[serde(default)]
+    pub breath: Option<RampageBreath>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RampageBreath {
+    pub from: Id<AbilityDef>,
+    pub to: Id<AbilityDef>,
+    pub above_percent: i32,
 }
 
 /// A thing a hero gets once its ability's value has reached `at`.

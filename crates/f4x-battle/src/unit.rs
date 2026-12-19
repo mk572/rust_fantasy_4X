@@ -1041,6 +1041,18 @@ impl BattleUnit {
         SpecialAttacks::of_unit(&self.abilities, &self.granted, self.special_level)
     }
 
+    /// The attack Super Rampage has turned into another, `(from, to)`: the hero has taken more than its share of its
+    /// hit points and has the attack.
+    pub fn rampage_breath(&self, rules: &Rules) -> Option<(Ability, Ability)> {
+        self.hero_values.iter().find_map(|&(a, _)| {
+            let breath = rules.abilities.try_get(a)?.rampage?.breath?;
+            let (from, to) = (Ability::from(breath.from), Ability::from(breath.to));
+            (self.abilities.contains(&from)
+                && self.lost * 100 > breath.above_percent * self.max_hit_points())
+            .then_some((from, to))
+        })
+    }
+
     /// A combatant for one of the unit's attacks.
     pub fn combatant(
         &self,
@@ -1051,7 +1063,17 @@ impl BattleUnit {
         magic_exceptions: bool,
         bonus: FieldBonus,
     ) -> Combatant {
-        let abilities = self.abilities_for(mode);
+        let mut abilities = self.abilities_for(mode);
+        // Super Rampage: a hero that has taken enough damage breathes lightning where it threw.
+        if mode == Mode::ThrownOrBreath {
+            if let Some((from, to)) = self.rampage_breath(rules) {
+                for a in &mut abilities {
+                    if *a == from {
+                        *a = to;
+                    }
+                }
+            }
+        }
         let has = |n: u16| abilities.contains(&Ability::new(n));
         let mut special = SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level);
         special.wound = abilities
@@ -1156,7 +1178,9 @@ impl BattleUnit {
         let ranged = (self.own_ranged + bonus.ranged).max(0);
         (self.ranged_kind == RangedKind::Short && (ranged > 0 || gazes)).then(|| {
             // Only a thrown weapon gains the plus, not breath or a gaze.
-            let plus = if self.weapon_shot(rules) == Some(RangedKind::Short) {
+            let plus = if self.weapon_shot(rules) == Some(RangedKind::Short)
+                && self.rampage_breath(rules).is_none()
+            {
                 self.weapon_plus(rules)
             } else {
                 0

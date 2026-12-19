@@ -182,6 +182,63 @@ fn an_elemental_master_gives_its_elementals_hits_that_leave_with_it() -> TestRes
 }
 
 #[test]
+fn a_super_rampage_hero_that_is_hurt_breathes_lightning_where_it_threw() -> TestResult {
+    use f4x_battle::HeroSheet;
+    use f4x_def::hero::HeroAbilities;
+    use f4x_def::rules::damage_type::RangedKind;
+    use f4x_def::rules::stats::Stat;
+    let content = Arc::new(warlord()?);
+    let rampage = ability(&content, "super_rampage")?;
+    let thrown = ability(&content, "thrown")?;
+    let breath = ability(&content, "lightning_breath")?;
+    let mut battle = playing(
+        battle_of(
+            &[(104 /* high_men_spearmen */, (10, 10))],
+            &[(104, (14, 10))],
+            1,
+        ),
+        &content,
+    );
+    let mut sheet = battle.units[0].sheet().clone();
+    sheet.xp = 100_000;
+    sheet.hero = Some(HeroSheet {
+        abilities: HeroAbilities::default(),
+        casting_skill: 0,
+        mana_base: 0,
+        item_spell_skill: 0,
+    });
+    sheet.abilities.extend([rampage, thrown]);
+    sheet.ranged_kind = RangedKind::Short;
+    sheet
+        .base
+        .insert(Stat::Ranged, f4x_def::half_int::HalfInt::from_int(5));
+    battle.units[0].set_sheet(sheet);
+    battle.units[0].bind(&content);
+    let rules = &content.rules;
+    let nature = |b: &Battle| {
+        let u = &b.units[0];
+        u.thrown_combatant(rules, false, b.field_bonus_for(u))
+            .map(|c| format!("{:?}", c.nature))
+    };
+    assert_eq!(battle.units[0].rampage_breath(rules), None);
+    let thrown_nature = nature(&battle).ok_or("no thrown attack")?;
+    let half = battle.units[0].max_hit_points() / 2;
+    battle.units[0].set_lost(half);
+    assert_eq!(
+        battle.units[0].rampage_breath(rules),
+        None,
+        "half is not more than half"
+    );
+    battle.units[0].set_lost(half + 1);
+    assert_eq!(
+        battle.units[0].rampage_breath(rules),
+        Some((thrown, breath))
+    );
+    assert_ne!(nature(&battle).ok_or("no attack")?, thrown_nature);
+    Ok(())
+}
+
+#[test]
 fn a_unit_that_lost_figures_attacks_harder_by_what_it_lost() -> TestResult {
     let content = Arc::new(warlord()?);
     let rage = ability(&content, "rage")?;
