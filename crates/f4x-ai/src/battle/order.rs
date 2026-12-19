@@ -204,9 +204,8 @@ pub fn expected_damage(
     if strength <= 0 {
         return 0.0;
     }
-    let die = rules.battle.combat_die;
-    let p_hit = die.odds_by(attacker.to_hit() * die.plus_sides + attacker.bonus().hit_sides);
-    let p_block = die.odds_by(target.to_block() * die.plus_sides + target.bonus().block_sides);
+    let p_hit = attacker.hit_chance(rules.battle.combat_die);
+    let p_block = target.block_chance(rules.battle.combat_die);
     // An invisible target loses a part of the hits.
     let p_lands = 1.0
         - if target.is_invisible() && !attacker.has(Ability::new(30 /* illusion_immunity */)) {

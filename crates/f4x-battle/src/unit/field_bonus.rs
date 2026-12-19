@@ -103,6 +103,17 @@ impl<'a> UnitNow<'a> {
         self.unit.own_to_block + self.bonus.to_block
     }
 
+    /// The chance that one die of the unit's attack hits, finer bonuses counted
+    /// (`CombatDie::odds_by`); the battle's rolls and the AI's estimates both read it here.
+    pub fn hit_chance(&self, die: f4x_def::rules::CombatDie) -> f32 {
+        die.odds_by(self.to_hit() * die.plus_sides + self.bonus.hit_sides)
+    }
+
+    /// The chance that one die of the unit's defence blocks.
+    pub fn block_chance(&self, die: f4x_def::rules::CombatDie) -> f32 {
+        die.odds_by(self.to_block() * die.plus_sides + self.bonus.block_sides)
+    }
+
     /// Whether the unit has the battle flag; Metal Fires makes the weapons magical.
     pub fn flag(&self, flag: UnitFlag) -> bool {
         self.unit.flag(flag) || (flag == UnitFlag::MagicalWeapon && self.bonus.magical)
