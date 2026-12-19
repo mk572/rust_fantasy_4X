@@ -5,10 +5,12 @@ Reads the spell table (`SPELLDAT.LBX`, byte 30 of a record: the cast sound, posi
 entry and negative a `NEWSOUND.LBX` entry, and byte 32: the music of a global enchantment) from the
 author's own copy of the game, and the units' sound bytes (high nibble the move sound, low nibble the
 melee sound) from the ReMoM clone (`NEXTTURN.c`, which sets them at start-up). The numbers come from the
-committed `crates/f4x-def/content/spells.ron` and `crates/f4x-def/content/units.ron`. What plays when is `docs/sound.md`.
+committed `crates/f4x-def/content/spells.ron` and `crates/f4x-def/content/units.ron`. A spell added after the
+original takes the cast sound of the Caster of Magic DLC's row of the same name (`--dlc`; the DLC adds no unit
+sounds); Warlord's Tree of Knowledge has no row there and stays silent. What plays when is `docs/sound.md`.
 
 Usage:
-    python3 -I scripts/sound_table.py [--game DIR] [--remom DIR] [--out FILE]
+    python3 -I scripts/sound_table.py [--game DIR] [--dlc DIR] [--remom DIR] [--out FILE]
 """
 
 import argparse
@@ -19,6 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_GAME = REPO / "reference/mom-classic/Master of Magic Official Release"
+DEFAULT_DLC = REPO / "reference/mom-classic/Master of Magic Caster of Magic DLC"
 DEFAULT_REMOM = Path.home() / "projects/ReMoM"
 
 # Global enchantments whose music is entry 19 + the spell row's byte 32 (`WIZ_GlobalSpellAnim`).
@@ -90,6 +93,12 @@ def read_lbx(path):
     return [data[offsets[i]:offsets[i + 1]] for i in range(count)]
 
 
+def spell_name_texts():
+    """The English names of the spells by number (`name/spell.ron`)."""
+    text = (REPO / "crates/f4x-lang/content/text/en/name/spell.ron").read_text(encoding="utf-8")
+    return {int(n): name for n, name in re.findall(r'^\s*(\d+):\s*(?:\(text: )?"([^"]+)"', text, re.M)}
+
+
 def numbered(path):
     """The (number, name) of each row, in the order of the file."""
     return [(int(n), i) for n, i in re.findall(r'\(num: (\d+), id: "(\w+)"', path.read_text(encoding="utf-8"))]
@@ -98,6 +107,7 @@ def numbered(path):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n", 2)[2])
     ap.add_argument("--game", type=Path, default=DEFAULT_GAME, help="the original game folder")
+    ap.add_argument("--dlc", type=Path, default=DEFAULT_DLC, help="the Caster of Magic DLC folder")
     ap.add_argument("--remom", type=Path, default=DEFAULT_REMOM, help="the ReMoM clone")
     ap.add_argument("--out", type=Path, default=REPO / "crates/f4x-client/content/sound.ron", help="file to write")
     args = ap.parse_args(argv)
@@ -127,6 +137,19 @@ def main(argv):
             spells[spell_nums[i]] = sound
         if spell_nums[i] in global_nums:
             music[spell_nums[i]] = 19 + row[32]
+    # The spells added after the original take the cast sound of the DLC's row of the same name (its SPELLDAT.LBX),
+    # compared without regard to case; the DLC lacks Tree of Knowledge (Warlord's), which stays silent.
+    dlc_entry = read_lbx(args.dlc / "SPELLDAT.LBX")[0]
+    dlc_count, dlc_size = struct.unpack_from("<HH", dlc_entry, 0)
+    dlc_sound = {}
+    for i in range(dlc_count):
+        row = dlc_entry[4 + i * dlc_size:4 + (i + 1) * dlc_size]
+        dlc_sound[row[:19].split(b"\0")[0].decode("latin1").lower()] = struct.unpack_from("<b", row, 30)[0]
+    names = spell_name_texts()
+    for n in spell_nums[count - 1:]:
+        sound = dlc_sound.get(names.get(n, "").lower(), 0)
+        if sound:
+            spells[n] = sound
     for spell, entry_no in BORROWED.items():
         music[spell_by_id[spell]] = entry_no
     missing = [s for s in global_nums if s not in music]
