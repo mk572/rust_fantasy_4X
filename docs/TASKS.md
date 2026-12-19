@@ -56,7 +56,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1023 | Low | Rules | Mark the undead creatures (skeletons, ghouls, zombies, wraiths, death knights) as undead in the unit data |
 | 1026 | Low | Mod / Client | Warlord: the music |
 | 1029 | Medium | Rules / Mod | Warlord: the penalty by distance from the fortress |
-| 1030 | Medium | Rules / Mod | Warlord: what a new unit gets from its city |
 | 1031 | Medium | Battle / Mod | Warlord: city defences and buildings that act in a battle |
 | 1035 | Medium | Mod | Warlord: the heroes |
 | 1036 | Low | Mod / Legal | Warlord: check the rights to the Civizard map tiles, then decide whether to copy them |
@@ -379,8 +378,6 @@ units. *Needs:* nothing.
 **1026. Warlord: the music.** `WARLORD/Music` holds ten `.wav` files that `WARLORD.ini` lists by the Windows program's sound numbers (`File1=Music/124.wav`, `File5023=...`). Find which event or song of ours each one is (with `CoMWin1511`), and copy them in `scripts/warlord_mod_art.py`. The pictures are done. Plan: [`warlord.md`](warlord.md).
 
 **1029. Warlord: the penalty by distance from the fortress.** `EcoProd.CAS` and its sisters ("Corruption"): gold, food, production and power of a city fall with its distance, capped at 30, the other plane at the cap. Off in the base game. Plan: [`warlord.md`](warlord.md).
-
-**1030. Warlord: what a new unit gets from its city.** `CreateUnit.CAS`: bonuses from racial unique buildings, the Alchemist's Guild and ores, permanent on the unit. Plan: [`warlord.md`](warlord.md). `CreateUnit.CAS` also gives starting levels from Barracks and War College; the mod keeps the base thresholds for now.
 
 **1031. Warlord: city defences and buildings that act in a battle.** City Walls, Fortification, Hillfort and the buildings that enchant the defence (manual, "Defensive Structures"; `EnterCombat.CAS`). Plan: [`warlord.md`](warlord.md). Also: Fortification has no picture in the city and no drawn walls (its Warlord picture is a wall strip).
 

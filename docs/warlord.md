@@ -355,3 +355,7 @@ Beastmen +1 attack and hit point; Dark Elf +2 resistance and a drow bolt for the
 defence, +2 resistance; Gnoll +2 attack, +1 move; Halfling -1 attack and Lucky; High Elf forester, +1 to hit, +2 resistance; High Men -1 resistance; Klackon +2 defence; Lizardman -1 resistance, +1 hit point; Nomad +2 ammunition,
 +3 resistance and +1 move for the machines; Orc a Tactical Retreat; Troll +3 attack, +3 hit points, +1 resistance; Xuanyuan -1 defence, +5 hit points; Rakhshasa forester, +1 defence, +1 move; Hawkmen mountaineer; Goblin -20%
 attack and ranged attack, -10 to defend, +2 figures, -50% hit points. Follow-ups: the unit's own race (task 1171) and the Goblin rounding (task 1172).
+
+## Starting levels of new units (as built, task 1030)
+
+`CreateUnit.CAS` "Unit bonus as unit's veterancy" sets a new unit's level to 2 with a Barracks, 3 with a War College and 4 with an Altar of Battle, and none under Evil Presence. The game already did this by experience, not by level: `Stat::StartingXp` (a `Min` modifier of the building or city enchantment, `city_starting_xp`) is the experience the unit starts with, and the Warlord mod's `level_paths.ron` puts its levels 2, 3 and 4 at 30, 80 and 180, the same numbers the buildings give (Barracks 30, War College 80, Altar of Battle 180 in the mod's `spells.ron`). Evil Presence stops the training (`evil_presence_calm`). The test `a_unit_starts_at_the_level_its_city_trains_it_to` (`c9_warlord.rs`) builds a unit under each training building and checks its experience and that each building raises its level.

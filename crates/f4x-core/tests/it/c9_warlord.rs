@@ -926,7 +926,6 @@ fn a_new_game_has_a_neutral_player_for_each_race_that_is_on_and_for_no_other() {
 
 #[test]
 fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
-    use f4x_def::rules::stats::{compute, Modifier, Source};
     let (mut units, mut gifts_seen) = (0, 0);
     for (name, mut w, _, _) in games() {
         w.add_race_players();
@@ -987,21 +986,6 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                     .collect();
                 gifts_seen += meant.len();
                 let abilities = w.units().unit_abilities(made);
-                let mods: Vec<Modifier> = meant
-                    .iter()
-                    .filter_map(|g| match g {
-                        UnitGift::Modify {
-                            stat, op, value, ..
-                        } => Some(Modifier::amount(*stat, *op, *value, Source::Race(race))),
-                        UnitGift::Cast { charges, .. } => Some(Modifier::new(
-                            Stat::Charges,
-                            ModOp::Add,
-                            *charges,
-                            Source::Race(race),
-                        )),
-                        _ => None,
-                    })
-                    .collect();
                 for g in &meant {
                     match g {
                         UnitGift::Grant(a) => assert!(
@@ -1036,18 +1020,104 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                     Stat::BlockPercent,
                 ] {
                     let own = def.stats.get(&stat).map_or(0, |v| v.floor());
-                    let own_mods: Vec<Modifier> =
-                        mods.iter().filter(|m| m.stat == stat).copied().collect();
-                    assert_eq!(
-                        w.units().unit_stat(made, stat),
-                        compute(stat, own, &own_mods),
-                        "{name} {} {} {stat:?}",
-                        race_def.id,
-                        def.id
-                    );
+                    let changes: Vec<(ModOp, i32)> = meant
+                        .iter()
+                        .filter_map(|g| match g {
+                            UnitGift::Modify {
+                                stat: s, op, value, ..
+                            } if *s == stat => Some((*op, value.floor())),
+                            UnitGift::Cast { charges, .. } if stat == Stat::Charges => {
+                                Some((ModOp::Add, *charges))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    let now = w.units().unit_stat(made, stat);
+                    let at = format!("{name} {} {} {stat:?}", race_def.id, def.id);
+                    if let Some(&(_, set)) = changes.iter().rev().find(|&&(op, _)| op == ModOp::Set)
+                    {
+                        assert_eq!(now, set, "{at}");
+                    } else if changes.iter().all(|&(op, _)| op == ModOp::Add) {
+                        let sum: i32 = changes.iter().map(|&(_, v)| v).sum();
+                        assert_eq!(now, (own + sum).max(0), "{at}");
+                    } else if own > 0 {
+                        let net: i32 = changes.iter().map(|&(_, v)| v.signum()).sum();
+                        assert_eq!(now.cmp(&own), net.cmp(&0), "{at}");
+                    }
                 }
             }
         }
     }
     assert!(units > 0 && gifts_seen > 0, "{units} {gifts_seen}");
+}
+
+#[test]
+fn a_unit_starts_at_the_level_its_city_trains_it_to() {
+    use f4x_def::rules::effects::Effect;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let race = w.economy().city_race(city).expect("a race");
+        let unit = rules
+            .units
+            .iter()
+            .find(|(u, d)| {
+                d.race.is_some()
+                    && d.level_path.is_some()
+                    && !d.is_settler()
+                    && w.economy()
+                        .can_build(city, ProductionItem::Unit(*u))
+                        .is_ok()
+            })
+            .map(|(u, _)| u)
+            .expect("a unit with a level path");
+        let mut trains: Vec<(BuildingId, u32)> = rules
+            .buildings
+            .iter()
+            .filter(|(_, d)| d.buildable_by(race))
+            .filter_map(|(b, d)| {
+                d.effects.iter().find_map(|r| match r.effect {
+                    Effect::Modify {
+                        stat: Stat::StartingXp,
+                        value,
+                        ..
+                    } => Some((b, value.floor() as u32)),
+                    _ => None,
+                })
+            })
+            .collect();
+        trains.sort_by_key(|&(_, xp)| xp);
+        assert!(!trains.is_empty(), "{name}");
+        let mut level = 0;
+        for (b, xp) in trains {
+            for need in rules.buildings.get(b).requires.clone() {
+                w.cheat_add_building(city, need);
+            }
+            w.cheat_add_building(city, b);
+            assert_eq!(w.economy().city_starting_xp(city), xp, "{name} {b:?}");
+            let item = ProductionItem::Unit(unit);
+            w.apply(Command::SetBuildQueue {
+                city,
+                items: vec![item],
+            });
+            let at = w.city_position(city).expect("a position");
+            let before = w.units().units_at(at);
+            let cost = w.economy().item_cost(city, item);
+            w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                .expect("finished");
+            let made = w
+                .units()
+                .units_at(at)
+                .into_iter()
+                .find(|e| !before.contains(e))
+                .expect("a new unit");
+            assert_eq!(w.units().unit_experience(made), xp, "{name} {b:?}");
+            let now = w.units().unit_xp_level(made);
+            assert!(now > level, "{name} {b:?}: level {now} after {level}");
+            level = now;
+            checked += 1;
+        }
+        let _ = p;
+    }
+    assert!(checked > 0);
 }
