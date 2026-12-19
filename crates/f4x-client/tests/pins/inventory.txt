@@ -52,4 +52,4 @@ modal_kinds: count=47 names=FOOD_WARNING,attack,attack_war,breakdown,built,capit
 screens: count=31 names=Map,City,Magic,Wizard,Diplomacy,DiplomacyList,Spellbook,Apprentice,Research,Battle,Create,Options,Settings,GameSettings,Cartographer,History,Astrologer,GameOver,Console,MainMenu,Intro,Slots,UnitSheet,ArmyList,CityList,Outpost,EnemyCity,HallOfFame,Credits,Items,Craft
 switches: count=22 auto_unit_information=true background_music=true city_borders=true city_spell_events=true dim_behind_boxes=true edge_scrolling=false end_of_turn_summary=true end_of_turn_wait=true enemy_moves=true enemy_spells=true event_music=true expanding_help=true left_click_moves=true open_finished_cities=true overland_spell_events=true play_intro=true random_events=true raze_city=true sound_effects=true spell_animations=true strategic_combat_only=false summoning_events=true
 text de: chords=1800
-text en: chords=1876
+text en: chords=1878

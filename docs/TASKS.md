@@ -66,7 +66,6 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1046 | Low | Mod / Research | Warlord: find out whether the six item powers without an item type can be crafted |
 | 1048 | Low | Mod / Art | Warlord: find the missing building pictures |
 | 1052 | Low | Client | The text of a world event can spill out of its box |
-| 1069 | Low | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod *Needs:* 1064 |
 | 1071 | Low | Mod / Rules | Rebuild MK's mod (the options its author wants) on the rules of the Warlord mod, as a version or a small mod *Needs:* 1066 |
 | 1073 | Low | Map / Def | Terrain rework: fold `table.rs` into the `TerrainClass` enum, and make magic nodes terrain features (room for Life and Death nodes) |
 | 1083 | Medium | Mod / Research | Community patch: its difficulty levels and lair budgets from its `MAGIC.EXE` and `WIZARDS.EXE` |
@@ -389,8 +388,6 @@ units. *Needs:* nothing.
 **1048. Warlord: find the missing building pictures.** Monument and Linking Towers (they borrow the Amplifying Tower's) and Fortification (none; Warlord's `Building41` is a wall strip) have no picture in the mod's folder or the DOS Caster of Magic DLC. They are possibly only in Caster of Magic for Windows (its own graphics data, buildings 35, 36 and 41): look there, and add them to `scripts/warlord_mod_art.py`. Magic Market and Amplifying Tower, taken from the DLC now, may have redrawn pictures there too. Plan: [`warlord.md`](warlord.md).
 
 **1052. The text of a world event can spill out of its box.** Seen with the Conjunction of Chaos: its five lines run below the box (`f4x-client --seed 3 --turns 43 --shot FILE` with the Warlord mod).
-
-**1069. Start menu for the sandbox.** The base alone is the union; the start menu says so and a new game suggests a version mod. *Needs:* 1064.
 
 **1071. Rebuild MK's mod.** The set `mk_mod` (the author's own options: two-pick Myrran, extended tiny islands, sea raids, river roads, no Spell of Return, half melee against fliers, combat forecast, colour-wheel relations, and what 1.6 has) was deprecated and removed with the presets on 17 December 2026. Build it again on the rules of the Warlord mod, once Warlord is the base (task 1066), as a mod of its own. *Needs:* 1066.
 

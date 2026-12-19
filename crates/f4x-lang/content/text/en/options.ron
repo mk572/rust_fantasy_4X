@@ -22,6 +22,7 @@
     "options.seven": "Seven",
     "options.eight": "Eight",
     "options.nine": "Nine",
+    "options.sandbox": "Sandbox: every version's content at once. For a normal game turn on a version mod (Mods, start menu).",
     "options.crowded": "Only {n} squares for each wizard: there may not be room to expand.",
     "options.magic_weak": "Weak",
     "options.magic_normal": "Normal",

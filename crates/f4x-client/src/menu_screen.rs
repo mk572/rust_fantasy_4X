@@ -157,6 +157,9 @@ pub struct MenuState {
     pub settings_from_menu: bool,
     /// What went wrong, shown at the bottom.
     pub message: String,
+    /// No version mod is on, so the game is the union of every version (`docs/mod-versions.md`);
+    /// worked out when the start menu or the new-game screen opens.
+    pub sandbox: bool,
 }
 
 /// A row of the start menu.
@@ -179,6 +182,7 @@ impl App {
             .map(|n| Slot::read(&self.player_dir.join(slot_path(n))))
             .collect();
         self.menu.message.clear();
+        self.menu.sandbox = self.plays_the_sandbox();
         self.open_page(Screen::MainMenu, MainMenuPage);
     }
 
@@ -277,6 +281,19 @@ impl Page for MainMenuPage {
             chosen = Some(Entry::Quit);
         }
 
+        if app.menu.message.is_empty() && app.menu.sandbox {
+            let view = (lay.origin.x, lay.origin.y, lay.scale);
+            let note = app.text("menu.sandbox");
+            for (i, line) in app.bm_wrap(1, &note, 250.0).iter().enumerate() {
+                app.draw_styled(
+                    view,
+                    &Style::nearest(1, GOLD).align(crate::frame::Align::Center),
+                    line,
+                    160.0,
+                    124.0 + 8.0 * i as f32,
+                );
+            }
+        }
         if !app.menu.message.is_empty() {
             let view = (lay.origin.x, lay.origin.y, lay.scale);
             let msg = app.menu.message.clone();

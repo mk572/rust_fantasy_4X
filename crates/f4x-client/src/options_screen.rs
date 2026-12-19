@@ -196,6 +196,7 @@ impl App {
     }
 
     pub fn open_options(&mut self) {
+        self.menu.sandbox = self.plays_the_sandbox();
         self.open_page(Screen::Options, OptionsPage);
     }
 }
@@ -291,6 +292,12 @@ impl Page for OptionsPage {
                 .config
                 .magic_level_count();
             app.options.click(button, &settings, levels);
+        }
+        if app.menu.sandbox {
+            let note = app.text("options.sandbox");
+            for (i, line) in app.bm_wrap(1, &note, 120.0).iter().enumerate() {
+                app.draw_styled(view, &ng_ink(1, 201), line, 82.0, 166.0 + 8.0 * i as f32);
+            }
         }
         if app.options.custom.is_some() {
             let text = app.text("custom.active");

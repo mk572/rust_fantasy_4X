@@ -872,6 +872,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1066 | Mod / Content | (done) `caster_of_magic` and `warlord` become patches over the new base: `change` for values, `disable` for what a version lacks *Needs:* 1065 |
 | 1067 | Mod / Rules | (done) `original_1_3` and `community_patch`, remaining work: the content rows where 1.31 and the patch differ become `change` patches of one of the two mods *Needs:* 1062, 1064 |
 | 1068 | Mod / Tests | (done) Version mods: each loads, plays, and sets every value the old mod set; pins, hashes, `modding.md` and `warlord.md` brought up to date *Needs:* 1065, 1066, 1067 |
+| 1069 | Mod / Client | The start menu says the base alone is the union sandbox; a new game asks for a version mod (done) |
 | 1070 | Mod / Def | (done) `disable` cascade for the other lists that name rows: lair costs, wizard races and retorts, garrison halls, spell and item references, events *Needs:* 1063 |
 | 1075 | Mod / Rules | (done) Caster of Magic: find out from `MAGIC.EXE` whether Famine adds unrest, then match the mod |
 | 1076 | Rules / Mod | (done) Caster of Magic: node power as the program computes it, and its levels of magic power and land size |
@@ -2386,6 +2387,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1067. `original_1_3` and `community_patch`, remaining work (done).** The two mods exist and hold the rule sets (see [`mod-versions.md`](mod-versions.md), "Built so far"); the presets are out of the base. Left: the rows where 1.31 and the community patch differ (`docs/divergences.md`: volcano and mountain costs, the Mountaineer, the patch's bugfixes the base takes) become `change` patches of one of the two mods, so that the base holds one value and the other mod overrides it. *Needs:* 1062, 1064.
 
 **1068. Tests and records of the version mods (done).** Each version mod loads over the base, plays (the AI test `mods.rs`) and holds every value the old mod set (`c12_shipped_mods.rs`); `scripts/ron_hashes.py --update`, `scripts/refresh_records.sh`, then `modding.md` and `warlord.md`. Also: *Needs:* 1065, 1066, 1067.
+
+**1069. Start menu for the sandbox (done).** The base alone is the union; the start menu says so (`menu.sandbox`) and the new-game screen suggests a version mod (`options.sandbox`) while no active mod has `version_of` (`App::plays_the_sandbox`). *Needs:* 1064.
 
 **1070. `disable` cascade for the other lists (done).** Task 1063 cleans the tables' own relations (race unit, army and building lists, building races and requires, hero templates) and the building and race lists of `rules.ron` (`autobuild_order`, `starting_buildings`, `limited_ai_races`, the religious, nightshade and Uranus buildings). Still naming switched-off rows after a mod: lair costs and guards (`lairs.ron`), wizard and garrison-hall race and retort lists, spell `not_with` and `already_able`, item and item-power references, the events' lists, `spell_library`. A list that names a switched-off row skips it; where a single id names one (`city_walls`, `trireme_unit`) switching it off is an issue. Find each by a test that switches off every row of each table in turn and checks nothing on offer names it.
 

@@ -15,6 +15,7 @@
     "menu.settings": "Settings",
     "menu.language": "Language",
     "menu.mods": "Mods",
+    "menu.sandbox": "Sandbox: no version mod is on, so the game holds the content of every version at once. Turn one on under Mods.",
     "menu.language_failed": "Could not switch the language: {why}",
     "menu.slot_empty": "{slot}.  (empty)",
     "menu.slot_damaged": "{slot}.  (damaged save)",

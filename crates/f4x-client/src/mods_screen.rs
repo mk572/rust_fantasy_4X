@@ -180,6 +180,17 @@ pub(crate) fn report(
 }
 
 impl App {
+    /// Whether no version mod is on (`version_of` in a manifest): the game is then the union of the
+    /// versions, the sandbox of `docs/mod-versions.md`.
+    pub(crate) fn plays_the_sandbox(&self) -> bool {
+        !self.active_mods.iter().any(|dir| {
+            std::fs::read_to_string(dir.join("mod.ron"))
+                .ok()
+                .and_then(|text| ron::from_str::<f4x_def::modding::ModManifest>(&text).ok())
+                .is_some_and(|m| m.version_of.is_some())
+        })
+    }
+
     /// Open the screen of the mods over the start menu.
     pub(crate) fn open_mods_screen(&mut self) {
         let root = self.mods_root.clone();
@@ -573,6 +584,23 @@ mod tests {
         assert_eq!(found[1].name(), "broken");
         let dirs = dirs_of(&found, &["zeta".into(), "gone".into(), "alpha".into()]);
         assert_eq!(dirs, [found[2].dir.clone(), found[0].dir.clone()]);
+        Ok(())
+    }
+
+    #[test]
+    fn the_sandbox_is_the_game_with_no_version_mod_on() -> TestResult {
+        let root = TestDir::new("mods_sandbox");
+        make(&root, "v_a", ", version_of: Some(\"A\")")?;
+        make(&root, "plain", "")?;
+        let mut app = App::for_test();
+        app.active_mods.clear();
+        assert!(app.plays_the_sandbox());
+        app.active_mods = vec![root.join("plain")];
+        assert!(app.plays_the_sandbox());
+        app.active_mods = vec![root.join("plain"), root.join("v_a")];
+        assert!(!app.plays_the_sandbox());
+        app.open_main_menu();
+        assert!(!app.menu.sandbox);
         Ok(())
     }
 
