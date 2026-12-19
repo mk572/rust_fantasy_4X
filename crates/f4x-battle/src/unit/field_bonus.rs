@@ -18,6 +18,8 @@ pub struct FieldBonus {
     pub ranged: i32,
     pub defense: i32,
     pub resistance: i32,
+    /// Hit points more for each figure (a hero's aura); the damage the unit has taken stays, as when an enchantment that gave hits ends.
+    pub hits: i32,
     pub to_hit: i32,
     pub to_block: i32,
     /// Finer bonuses than a plus, counted in sides of the combat die (Warlord's percents).

@@ -797,8 +797,21 @@ impl BattleUnit {
 
     /// The unit's body without its defence rules: all that hit points and healing need.
     pub fn body_state(&self, bonus: FieldBonus) -> DefenderState {
+        // Hits the battlefield adds: what the unit has lost stays, so its figures follow the hits it has now.
+        let hits = self.per_figure() + bonus.hits.max(0);
+        let (figures, front_damage) = if bonus.hits > 0 {
+            let left = (self.figures_start as i32 * hits - self.lost).max(0);
+            if left == 0 || hits == 0 {
+                (0, 0)
+            } else {
+                let figures = (((left + hits - 1) / hits) as u32).min(self.figures_start);
+                (figures, figures as i32 * hits - left)
+            }
+        } else {
+            (self.figures, self.front_damage)
+        };
         DefenderState {
-            hits: self.per_figure(),
+            hits,
             extra_hits: self.extra_hits,
             defense: (self.own_defense + bonus.defense).max(0),
             immunities: Immunities::default(),
@@ -810,8 +823,8 @@ impl BattleUnit {
             figures_max: self.figures_start,
             to_block: self.own_to_block + bonus.to_block,
             block_sides: bonus.block_sides,
-            figures: self.figures,
-            front_damage: self.front_damage,
+            figures,
+            front_damage,
             lucky: self.has(Ability::new(38 /* lucky */)),
         }
     }

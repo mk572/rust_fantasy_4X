@@ -692,7 +692,7 @@ pub struct Repair {
 
 /// What a hero ability gives the units of its side that carry the ability `mark` or are creatures of
 /// `realm`: to hit and to block in percent for each point of the ability's value (`per_level`),
-/// and one resistance for each `resistance_div` points of it (0: none). The best bearer counts,
+/// and one resistance for each `resistance_div` points of it and one hit point for each `hits_div` (0: none). The best bearer counts,
 /// bonuses are not added up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -707,6 +707,9 @@ pub struct HeroAura {
     pub to_block: i32,
     #[serde(default)]
     pub resistance_div: i32,
+    /// One hit point per figure for each `hits_div` points of the value (0: none).
+    #[serde(default)]
+    pub hits_div: i32,
 }
 
 /// Rampage: for each `base - x` damage taken (x the ability's value divided by the hero's level,

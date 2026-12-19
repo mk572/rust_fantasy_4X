@@ -134,6 +134,54 @@ fn a_mechanical_expert_helps_the_machines_of_its_side_once() -> TestResult {
 }
 
 #[test]
+fn an_elemental_master_gives_its_elementals_hits_that_leave_with_it() -> TestResult {
+    use f4x_battle::HeroSheet;
+    use f4x_def::hero::HeroAbilities;
+    let content = Arc::new(warlord()?);
+    let mark = ability(&content, "elemental")?;
+    let master = ability(&content, "elemental_master")?;
+    let mut battle = playing(
+        battle_of(
+            &[(104 /* high_men_spearmen */, (10, 10)), (104, (10, 12))],
+            &[(104, (14, 10))],
+            1,
+        ),
+        &content,
+    );
+    battle.units[1].grant(mark);
+    let hits = |b: &Battle| b.field_bonus_for(&b.units[1]).hits;
+    assert_eq!(hits(&battle), 0, "no master yet");
+    let mut sheet = battle.units[0].sheet().clone();
+    sheet.xp = 100_000;
+    sheet.hero = Some(HeroSheet {
+        abilities: HeroAbilities::default(),
+        casting_skill: 0,
+        mana_base: 0,
+        item_spell_skill: 0,
+    });
+    sheet.abilities.push(master);
+    battle.units[0].set_sheet(sheet);
+    battle.units[0].bind(&content);
+    let more = hits(&battle);
+    assert!(more > 0, "the master gives hits");
+    // The body stands more, and the damage it has taken stays when the master is gone.
+    let body = battle.units[1].body_state(battle.field_bonus_for(&battle.units[1]));
+    assert_eq!(body.hits, battle.units[1].per_figure() + more);
+    let own = battle.units[1].max_hit_points();
+    battle.units[1].set_front_damage(1);
+    let lost = battle.units[1].lost();
+    let body = battle.units[1].body_state(battle.field_bonus_for(&battle.units[1]));
+    assert_eq!(
+        body.figures as i32 * body.hits - body.front_damage,
+        own + more * battle.units[1].figures_start as i32 - lost
+    );
+    battle.units[0].strip(master);
+    assert_eq!(hits(&battle), 0);
+    assert_eq!(battle.units[1].hit_points(), own - lost);
+    Ok(())
+}
+
+#[test]
 fn a_unit_that_lost_figures_attacks_harder_by_what_it_lost() -> TestResult {
     let content = Arc::new(warlord()?);
     let rage = ability(&content, "rage")?;

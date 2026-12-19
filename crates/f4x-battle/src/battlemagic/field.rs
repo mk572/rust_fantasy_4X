@@ -444,6 +444,9 @@ impl Battle {
                     if aura.resistance_div > 0 {
                         b.resistance += v / aura.resistance_div;
                     }
+                    if aura.hits_div > 0 {
+                        b.hits += v / aura.hits_div;
+                    }
                 }
             }
             // Irresistible Charge: a normal unit hits harder for each move it has spent.
