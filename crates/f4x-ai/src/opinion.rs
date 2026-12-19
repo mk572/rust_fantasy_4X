@@ -463,7 +463,10 @@ impl Memory {
                 self.conquest(view, me, winner, loser, k.wizard_destroyed, round);
             }
             Event::Diplomacy(DiplomacyEvent::EnchantmentCast { caster, spell }) if caster != me => {
-                if let Some((value, action)) = enchantment_reaction(view, spell.num(), me) {
+                let feeling = self.slot(view, me, caster).friendship;
+                if let Some((value, action, _)) =
+                    enchantment_reaction(view, spell.num(), me, feeling)
+                {
                     self.change(view, me, caster, value, action, round);
                 }
             }
@@ -581,8 +584,18 @@ impl Memory {
                     }
                 }
                 for (spell, divisor) in active {
-                    if let Some((value, action)) = enchantment_reaction(view, spell, me) {
-                        self.change(view, me, other, value / divisor, action, round);
+                    let feeling = self.slot(view, me, other).friendship;
+                    if let Some((value, action, own)) =
+                        enchantment_reaction(view, spell, me, feeling)
+                    {
+                        self.change(
+                            view,
+                            me,
+                            other,
+                            value / own.unwrap_or(divisor),
+                            action,
+                            round,
+                        );
                     }
                 }
             }
@@ -672,7 +685,14 @@ impl Memory {
 /// What the overland enchantment `spell` (by number) does to `me`'s feeling for its caster
 /// (`Change_Relations_For_Enchantments`; the table is `opinion.enchantments`): some are disliked
 /// only by wizards of certain books.
-fn enchantment_reaction(view: &PlayerView, spell: u16, me: PlayerId) -> Option<(i32, Action)> {
+/// `feeling` is `me`'s feeling for the caster now (a value that follows it); the divisor is the spell's own, if
+/// the table has one.
+fn enchantment_reaction(
+    view: &PlayerView,
+    spell: u16,
+    me: PlayerId,
+    feeling: i32,
+) -> Option<(i32, Action, Option<i32>)> {
     let has_books = |realms: &[Realm]| {
         realms
             .iter()
@@ -692,7 +712,15 @@ fn enchantment_reaction(view: &PlayerView, spell: u16, me: PlayerId) -> Option<(
     } else {
         Action::Enchantment
     };
-    Some((found.value, action))
+    Some((feeling_value(found, feeling), action, found.ongoing_divisor))
+}
+
+/// The value of an enchantment's entry for a wizard whose feeling for the caster is `feeling`.
+fn feeling_value(entry: &f4x_def::rules::ai_strategy::EnchantmentFeeling, feeling: i32) -> i32 {
+    match entry.by_feeling {
+        Some(scale) => ((scale.from - feeling) / scale.step.max(1)).max(0),
+        None => entry.value,
+    }
 }
 
 /// What a curse on a city costs its owner's feeling for the caster
@@ -731,6 +759,25 @@ mod tests {
     use f4x_core::diplomacy::{Goods, Proposal};
     use f4x_core::world::{Command, World};
     use f4x_master::Game;
+
+    #[test]
+    fn a_value_by_feeling_falls_with_the_feeling_and_stops_at_nothing() {
+        use f4x_def::rules::ai_strategy::{EnchantmentFeeling, FeelingScale};
+        let (from, step) = (60, 20);
+        let entry = |by_feeling| EnchantmentFeeling {
+            spell: f4x_def::rules::Id::new(1),
+            value: -7,
+            by_feeling,
+            ongoing_divisor: None,
+            with_books: Vec::new(),
+            without_books: Vec::new(),
+        };
+        let scaled = entry(Some(FeelingScale { from, step }));
+        assert_eq!(feeling_value(&scaled, from - 3 * step), 3);
+        assert_eq!(feeling_value(&scaled, from), 0);
+        assert_eq!(feeling_value(&scaled, 100), 0);
+        assert_eq!(feeling_value(&entry(None), 50), -7);
+    }
 
     fn levers(w: &World) -> &OpinionLevers {
         &w.levers().opinion

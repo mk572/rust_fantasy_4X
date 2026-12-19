@@ -1,0 +1,34 @@
+// What an overland enchantment and a curse on a city do to a wizard's feeling for the caster, as the program's
+// `Change_Relations_For_Enchantments` and `Change_Relations_For_Bad_City_Spell` have them (task 1086; the spell numbers
+// of the program are ours plus one). Compared with the base: Evil Omens is minded by every wizard, Suppress Magic is -10,
+// Death Wish and Great Unsummoning are new, the Aura of Majesty follows the feeling (`max(0, (59 - feeling) / 30)`, the whole
+// of it each turn), and the spells the program no longer lists do nothing: Zombie Mastery, Wind Mastery, Doom Mastery, Life
+// Force, Tranquility, Crusade, Holy Arms and Nature's Wrath (its block was rewritten and jumped over: the program wins over the manual).
+Patch(
+    opinion: (
+        enchantments: [
+            (spell: 212 /* spell_of_mastery */, value: -50),
+            (spell: 196 /* eternal_night */, value: -12),
+            (spell: 197 /* evil_omens */, value: -20),
+            (spell: 58 /* aura_of_majesty */, value: 0, by_feeling: Some((from: 59, step: 30)), ongoing_divisor: Some(1)),
+            (spell: 78 /* suppress_magic */, value: -10),
+            (spell: 115 /* chaos_surge */, value: -10, without_books: [Chaos]),
+            (spell: 113 /* great_wasting */, value: -20),
+            (spell: 112 /* meteor_storm */, value: -15),
+            (spell: 119 /* armageddon */, value: -25),
+            (spell: 198 /* death_wish */, value: -12),
+            (spell: 74 /* great_unsummoning */, value: -6),
+        ],
+        city_spells: [
+            (25 /* earthquake */, -9),
+            (84 /* corruption */, -5),
+            (97 /* raise_volcano */, -10),
+            (109 /* chaos_rift */, -9),
+            (118 /* call_the_void */, -40),
+            (182 /* evil_presence */, -9),
+            (188 /* famine */, -9),
+            (189 /* cursed_lands */, -9),
+            (195 /* pestilence */, -12),
+        ],
+    ),
+)

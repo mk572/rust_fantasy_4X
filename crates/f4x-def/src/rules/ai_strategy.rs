@@ -632,6 +632,14 @@ pub enum ArmyScope {
     ShipsAndFliers,
 }
 
+/// A value that falls as the feeling rises: `max(0, (from - feeling) / step)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeelingScale {
+    pub from: i32,
+    pub step: i32,
+}
+
 /// What an overland enchantment does to a wizard's feeling for its caster.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -639,6 +647,14 @@ pub struct EnchantmentFeeling {
     /// The spell's number.
     pub spell: Id<SpellDef>,
     pub value: i32,
+    /// The value follows the feeling the wizard has for the caster instead of being fixed (Aura of Majesty in Caster of
+    /// Magic): `max(0, (from - feeling) / step)`; `value` is then not read.
+    #[serde(default)]
+    pub by_feeling: Option<FeelingScale>,
+    /// The divisor of this spell's value each turn it stays in force, where the list's `ongoing_divisor` does not
+    /// fit (1: the whole value each turn).
+    #[serde(default)]
+    pub ongoing_divisor: Option<i32>,
     /// Only a wizard with a book of one of these realms minds (any wizard when empty).
     #[serde(default)]
     pub with_books: Vec<super::Realm>,
