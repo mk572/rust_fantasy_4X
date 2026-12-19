@@ -609,10 +609,15 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     );
     same("wizard", c.wizards.defs(), w.wizards.defs(), |d| d.num, &[]);
     same("item", c.items.defs(), w.items.defs(), |d| d.num, &[]);
-    // Heroes and summoned creatures are not in Warlord's unit tables yet.
+    // Heroes and summoned creatures are not in Warlord's unit tables yet, but for the spells
+    // Warlord's tables give them to cast.
     let creatures = |defs: &[UnitDef]| -> Vec<UnitDef> {
         let wanted = |u: &&UnitDef| matches!(u.kind, UnitKind::Hero | UnitKind::Summoned);
-        defs.iter().filter(wanted).cloned().collect()
+        let mut found: Vec<UnitDef> = defs.iter().filter(wanted).cloned().collect();
+        for u in &mut found {
+            u.cast = None;
+        }
+        found
     };
     same(
         "unit",

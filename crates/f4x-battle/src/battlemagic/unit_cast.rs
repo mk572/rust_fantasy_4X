@@ -78,8 +78,8 @@ impl Battle {
                 add(c.spell, SpellSource::Item(c.item));
             }
         }
-        for &spell in abilities {
-            add(spell, SpellSource::Ability);
+        for a in abilities.iter().filter(|a| a.left > 0) {
+            add(a.spell, SpellSource::Ability);
         }
         for &spell in innate {
             add(spell, SpellSource::Mana);
@@ -265,7 +265,11 @@ impl Battle {
                     u.casting.item_charges[i].charges -= 1;
                 }
             }
-            SpellSource::Ability => u.casting.abilities.retain(|s| *s != spell),
+            SpellSource::Ability => {
+                if let Some(a) = u.casting.abilities.iter_mut().find(|a| a.spell == spell) {
+                    a.left = a.left.saturating_sub(1);
+                }
+            }
         }
         u.casting.spell_save
     }

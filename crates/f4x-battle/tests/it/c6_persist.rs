@@ -255,7 +255,10 @@ fn a_save_that_breaks_the_battle_rules_is_refused() {
         Err(BattleLoadError::UnknownSpell(u16::MAX))
     );
     let mut ability = b.clone();
-    ability.units[1].casting.abilities.push(unknown);
+    ability.units[1]
+        .casting
+        .abilities
+        .push(f4x_battle::unit::AbilityCast::once(unknown));
     assert_eq!(
         refused(&ability).0,
         Err(BattleLoadError::UnknownSpell(u16::MAX))

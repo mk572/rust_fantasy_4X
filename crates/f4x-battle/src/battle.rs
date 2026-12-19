@@ -758,6 +758,13 @@ impl Battle {
         events.extend(self.side_turn_effects(side));
         events.extend(self.healing_auras(side));
         events.extend(self.junk_repairs(side));
+        for u in self
+            .units
+            .iter_mut()
+            .filter(|u| u.side == side && u.is_active())
+        {
+            u.casting.recharge();
+        }
         // A new turn begins with the attacker: each of its units inside the city hurts it.
         if side == Side::Attacker && self.map.is_city() {
             let inside = self

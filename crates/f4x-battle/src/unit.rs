@@ -227,9 +227,9 @@ pub struct UnitCasting {
     /// The spells of a hero's items, with the item (the entity it was copied from) and the
     /// charges left: they cost no mana.
     pub item_charges: Vec<ItemCharge>,
-    /// The spells its abilities cast (`casts_healing`, `casts_fireball`, ...): once a battle
-    /// each, for no mana.
-    pub abilities: Vec<SpellId>,
+    /// The spells its abilities and its definition cast (`casts_healing`, `casts_fireball`,
+    /// `UnitDef::cast`): a number of times a battle, for no mana.
+    pub abilities: Vec<AbilityCast>,
     /// The penalty to the resistance of what its spells hit (its items' spell save).
     pub spell_save: i32,
     /// Demons it can still summon this battle (`summon_demon`: three for a Demon Lord).
@@ -256,9 +256,73 @@ impl UnitCasting {
                 6 => SpellId::new(4),   /* web */
                 _ => continue,
             };
-            casting.abilities.push(spell);
+            casting.abilities.push(AbilityCast::once(spell));
         }
         casting
+    }
+
+    /// Add what the unit's definition casts: its spell with its charges. A spell an ability casts
+    /// once is replaced by it.
+    pub fn with_cast(mut self, cast: Option<f4x_def::rules::UnitCast>) -> Self {
+        if let Some(cast) = cast {
+            self.abilities.retain(|a| a.spell != cast.spell);
+            self.abilities.push(AbilityCast {
+                spell: cast.spell,
+                max: cast.charges,
+                left: cast.charges,
+                recharge: cast.recharge,
+                counter: cast.recharge,
+            });
+        }
+        self
+    }
+
+    /// The end of a turn of the unit's side: a spent charge comes back after its recharge turns
+    /// (the original's `CombatEndTurn`: the counter runs while a charge is missing, and a charge
+    /// returns when it has run out and one more turn has passed). Whether anything came back.
+    pub fn recharge(&mut self) -> bool {
+        let mut back = false;
+        for a in &mut self.abilities {
+            if a.recharge == 0 {
+                continue;
+            }
+            if a.left >= a.max {
+                a.counter = a.recharge;
+            } else if a.counter > 0 {
+                a.counter -= 1;
+            } else {
+                a.counter = a.recharge;
+                a.left += 1;
+                back = true;
+            }
+        }
+        back
+    }
+}
+
+/// A spell a unit casts on its own, and the charges it has left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AbilityCast {
+    pub spell: SpellId,
+    /// The charges at the start of a battle.
+    pub max: u32,
+    pub left: u32,
+    /// Turns to win a charge back (0: never).
+    pub recharge: u32,
+    /// Turns left until the next charge comes back.
+    pub counter: u32,
+}
+
+impl AbilityCast {
+    /// A spell cast once a battle.
+    pub fn once(spell: SpellId) -> Self {
+        Self {
+            spell,
+            max: 1,
+            left: 1,
+            recharge: 0,
+            counter: 0,
+        }
     }
 }
 

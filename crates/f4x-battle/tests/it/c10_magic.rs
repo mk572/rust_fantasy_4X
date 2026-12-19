@@ -467,7 +467,7 @@ fn a_units_cast_pays_and_ends_its_turn() {
                 .casting
                 .abilities
                 .iter()
-                .copied()
+                .map(|a| a.spell)
                 .chain(
                     u.casting
                         .item_charges
@@ -498,9 +498,11 @@ fn a_units_cast_pays_and_ends_its_turn() {
                             .map(|c| i64::from(c.charges))
                             .sum()
                     };
-                    let paid = now.mana < was.mana
-                        || charges(now) < charges(was)
-                        || now.casting.abilities.len() < was.casting.abilities.len();
+                    let left = |x: &f4x_battle::BattleUnit| -> u32 {
+                        x.casting.abilities.iter().map(|a| a.left).sum()
+                    };
+                    let paid =
+                        now.mana < was.mana || charges(now) < charges(was) || left(now) < left(was);
                     if !paid {
                         found.push(format!("{what}: unit {} cast {spell:?} for nothing", u.id));
                     }

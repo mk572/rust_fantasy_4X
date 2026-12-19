@@ -111,7 +111,7 @@ fn an_ability_that_casts_a_spell_casts_the_one_its_name_says() {
         let named: Vec<String> = casting
             .abilities
             .iter()
-            .map(|&s| c.rules.spells.get(s).id.clone())
+            .map(|a| c.rules.spells.get(a.spell).id.clone())
             .collect();
         assert_eq!(named, [spell.to_string()], "{}", def.id);
     }

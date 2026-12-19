@@ -32,7 +32,7 @@ Warlord renames and changes seven of the original's heroes (`UNITS.INI` 0, 1, 6,
 Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer, Everchosen, Avatar: stats from `UNITS.INI`, hero records from `herodata.ini`,
 names from `Heronames.INI`) and the seven originals they are based on (Dwarf, Barbarian, Orc Warrior, Golden One, Elven Archer, Chaos Warrior, Chosen) stay on in Warlord
 (decided 19 December 2026: heroes with a picture of their own are new heroes, not replacements); the other versions do not have 343 to 349. Not
-yet in the game: the new hero abilities they carry (task 1045), spell charges (1044), the Bronze Sentinel's missing weapon slot, and
+yet in the game: the new hero abilities they carry (task 1045), spell charges (done, 1044), the Bronze Sentinel's missing weapon slot, and
 Warlord's own race for a hero; Caster of Magic's hero values (for the 28 other heroes) stand until task 1035.
 
 ## Decisions (14 December 2026)
@@ -128,7 +128,7 @@ What the import leaves out:
 
 - A unit with a ranged attack and also a thrown or breath attack keeps only the ranged one (19 units, such as Bowmen with Thrown, Musketeers, Steam Tank): the game has one ranged attack per unit (task 1050).
 - `ToDefend` 40% (Minotaurs, Golem, Stag Beetle, Dragon Turtle): no such stat (1050).
-- `Spellability` and `Spellcharges`, and `Custom16` recharge: task 1044.
+- `Spellability`, `Spellcharges` and `Custom16`: `UnitDef::cast` (task 1044); Warlord's own unit-ability spells: tasks 1120 to 1123.
 - `Custom1`, `Custom17`, `CounterImmunity`: task 1051. `Custom19` 1 (mechanical) is the `mechanical` ability; 2 and 3 wait for 1041. `Ignorepact`: task 1049.
 - A `Caster` below 30 is the game's Spellcaster (20 mana), whatever the number.
 - Sea Hags require a building number (110) that `buildings.ini` does not have; only their other requirement is kept.
@@ -172,8 +172,12 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Destruction, Death Touch, Exorcise with a value | 1, 1, 6 | 1042 (done: the value is the unit\'s special level) |
 | Mechanical Expert, Primal Lord | 0 | 1043 (done: `side_skill` and `power`; the engineers carry the first) |
 | Goblin Horde, Pox Host, Night Vision | goblins only | 1056 |
-| Budding Clones, Install Trap, Sapping Wall, Construct Catapult, Submerge, Junk Repair, Reinforcement Unit, Tactical Retreat | 0 | 1044 |
-| Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 |
+| Construct Catapult, Junk Repair | 0 | done (1044, 1056) |
+| Install Trap | 0 | 1120 |
+| Budding Clones, Reinforcement Unit | 0 | 1121 |
+| Sapping Wall | 0 | 1122 |
+| Submerge, Tactical Retreat | 0 | 1124 |
+| Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 (done: `UnitDef::cast`; the units whose spell is Warlord's own: 1120 to 1123) |
 | Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Ignorepact | 1 to 51 | decoded below |
 | The 12 new heroes' abilities (`heroabil.ini` 24 to 37: Powershot, Rampage, the Chosen ones, Mechanical and Elemental Master, Irresistible Charge, the Wards, Chaos Boon, Death Ascension) | heroes | 1045 |
 
@@ -184,7 +188,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | `Custom1` | 1 Mariner, 2 Echo of Abyss | with the units' sea rules (1051) |
 | `Custom2` | Lord of Storm | 1051 |
 | `Custom13` | a label only scripts read (14: a humanoid summon) | nothing until a rule needs it |
-| `Custom16` | spell recharge, in turns | 1044, with the spell charges |
+| `Custom16` | spell recharge, in turns | 1044 (done) |
 | `Custom17` | Rage | 1051 |
 | `Custom19` | 1 mechanical, 2 clergy, 3 tangling root | 1 is the `mechanical` ability (done), 1041 |
 | `Ignorepact` | the unit's presence breaks no Wizard's Pact (settlers, engineers, clergy) | 1049 |
@@ -216,3 +220,7 @@ our own words) say what the port does now, not what Warlord's manual says: keep 
 - Hero abilities 149 to 175 (`abilities.ron`): data-driven through `hero_aura`, `rampage`, `charge` and `grants_by_level`; the side effects are in `Battle::field_bonus_for`. The combat die is a d100 (`combat_die`: a plus is `plus_sides` = 10 sides), so a percent bonus of Warlord is exact (`FieldBonus.hit_sides`, `block_sides`).
 - Unit abilities 176 to 180: Goblin Horde (`horde`), Pox Host (`pox`), Night Vision (`night_vision`), Rage (`rage`) and Junk Repair (`repair`). The race that Horde and Pox tell "their own" by is the bearer's `UnitDef.race`, not a number written in code.
 - Twelve new heroes, units 350 to 361 (templates in `heroes.ron`); the other versions disable them. The seven renamed heroes keep 343 to 349 and now have their own art (`scripts/warlord_mod_art.py --heroes`).
+
+### Spell charges (as built, task 1044)
+
+`UnitDef::cast` (`spell`, `charges`, `recharge`) is Warlord's `Spellability`, `Spellcharges` and `Custom16`; the mod's `units.ron` has it on 48 units (names from `UNITS.INI`, matched to our units by race and stats, because the numbers differ from 300 on). A battle unit holds each spell it casts for no mana as an `AbilityCast` (`UnitCasting::abilities`: `max`, `left`, `recharge`, `counter`); a `casts_*` ability is the same with one charge, and a `cast` of the same spell replaces it. A spent charge comes back after `recharge` turns (the counter of `CombatEndTurn.CAS`: it runs while a charge is missing, one more turn gives the charge back). Units whose spell the game lacks (Warlord's unit-ability spells) have no `cast` yet: tasks 1120 to 1123. Warlord's Blood Lust and Berserk are not our overland Blood Lust (251) and Death's Berserk (178, dropped by Warlord), so the Warmaster, Ogre Lords, Troll Medicinemen and War Chief wait for task 1123.

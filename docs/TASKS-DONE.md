@@ -851,6 +851,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1038 | Mod / Rules | Warlord: item powers the content and the hit point bonus can say (done) |
 | 1042 | Battle / Rules | Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes (done) |
 | 1043 | Battle / Rules | Warlord unit abilities that change a whole side: Mechanical Expert, Primal Lord (done) |
+| 1044 | Battle / Rules | Warlord unit spell charges and their recharge (done) |
 | 1045 | Mod / Rules | ~~Warlord: the new hero abilities~~ (done) |
 | 1047 | Mod | Warlord: the building table (done) |
 | 1053 | Mod / Rules | Caster of Magic: its random events (done) |
@@ -2334,6 +2335,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1042. Warlord unit abilities: Stealth, Bloodsucker, Healing Aura, Create Power, the touch attacks, custom attributes (done).** The abilities are rows of the mod (`wound`, `side_healing`, `unseen_overland`, `power`); Exorcise takes its unit's special level; the custom attributes are decoded in [`warlord.md`](warlord.md).
 
 **1043. Warlord unit abilities that change a whole side: Mechanical Expert, Primal Lord (done).** `side_skill` on an ability row; engineers carry Mechanical Expert, machines the `mechanical` mark. The goblin abilities went to task 1034. Plan: [`warlord.md`](warlord.md).
+
+**1044. Warlord unit spell charges and their recharge (done).** `Spellability`, `Spellcharges` and `Custom16` of `UNITS.INI` are `UnitDef::cast` (`UnitCast`: spell, charges, recharge turns). In a battle the unit holds it as an `AbilityCast` in `UnitCasting::abilities` (the casts of `casts_healing` and the like are the same, with one charge): each cast spends a charge, a spent one comes back `recharge` turns later (`UnitCasting::recharge`, at the start of the side's turn, the counter of `CombatEndTurn.CAS`), and a `cast` replaces the once-a-battle cast of the same spell. The Warlord mod gives it to 48 units whose spell the game has and the battle plays (`mods/warlord/content/units.ron`; the other versions keep what they had); the units whose spell is one of Warlord's own unit abilities wait for tasks 1120 to 1124. Not done: the doubling of charges by Children of the Mother and a Guild, the extra charge of Tutition (`CreateUnit.CAS`), and the free Disrupt of walled-city defenders (task 1122). Plan: [`warlord.md`](warlord.md).
 
 **1045. ~~Warlord: the new hero abilities~~ (done).** `heroabil.ini` 24 to 37 and `UnitCalcPre.CAS`; used by the heroes of task 1035. Plan: [`warlord.md`](warlord.md).
 

@@ -10,6 +10,7 @@ use f4x_core::rules::Ability;
 use f4x_def::content::Content;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
+use f4x_def::rules::UnitId;
 use f4x_def::testdir::{mods_dir, shipped_dir};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -298,5 +299,63 @@ fn junk_repair_mends_a_machine_that_lost_over_half_and_each_bearer_adds_a_repair
     let before = battle.units[0].hit_points();
     battle.begin_side_turn();
     assert_eq!(battle.units[0].hit_points() - before, 2 * repair.heals);
+    Ok(())
+}
+
+#[test]
+fn a_unit_that_casts_by_charges_has_them_and_a_spent_one_returns_after_its_recharge() -> TestResult
+{
+    let content = Arc::new(warlord()?);
+    let (charges, recharge) = (3, 2);
+    let spell = content.rules.spells.defs()[0].num;
+    let cast = f4x_def::rules::UnitCast {
+        spell: f4x_def::rules::SpellId::new(spell),
+        charges,
+        recharge,
+    };
+    let mut casting =
+        f4x_battle::UnitCasting::of_abilities(&[], &content.rules).with_cast(Some(cast));
+    assert_eq!(casting.abilities[0].left, charges);
+    casting.abilities[0].left -= 1;
+    // It comes back on the turn after the recharge ran out, and not before.
+    for turn in 1..=recharge {
+        assert!(!casting.recharge(), "turn {turn}");
+        assert_eq!(casting.abilities[0].left, charges - 1);
+    }
+    assert!(casting.recharge());
+    assert_eq!(casting.abilities[0].left, charges);
+    // With all of them there, nothing comes back, and the count starts afresh.
+    assert!(!casting.recharge());
+    Ok(())
+}
+
+#[test]
+fn every_spell_a_unit_casts_by_charges_is_one_the_battle_plays() -> TestResult {
+    let content = Arc::new(warlord()?);
+    let mut with = 0;
+    for def in content.rules.units.defs() {
+        let Some(cast) = def.cast else { continue };
+        with += 1;
+        assert!(cast.charges >= 1, "{}", def.id);
+        assert!(
+            content.rules.spells.id_numbered(cast.spell.num()).is_some(),
+            "{} casts spell {}, which the mod has not",
+            def.id,
+            cast.spell.num()
+        );
+        // The battle is made on the shipped rules; the unit of the mod's rules gives it what it casts.
+        let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+        battle.units[0].casting =
+            f4x_battle::BattleUnit::from_def(&content.rules, UnitId::new(def.num), Side::Attacker)
+                .casting;
+        let listed = battle.unit_spells(0);
+        assert!(
+            listed.iter().any(|s| s.spell == cast.spell),
+            "{} cannot cast spell {}",
+            def.id,
+            cast.spell.num()
+        );
+    }
+    assert!(with > 0, "the mod gives units spells to cast");
     Ok(())
 }

@@ -48,7 +48,7 @@ impl BattleUnit {
         }
         let figures =
             compute(Stat::Figures, sheet.number(Stat::Figures), &level_mods).max(1) as u32;
-        let casting = UnitCasting::of_abilities(&sheet.abilities, rules);
+        let casting = UnitCasting::of_abilities(&sheet.abilities, rules).with_cast(def.cast);
         let mut built = BattleUnit::from_sheet(side, sheet, figures);
         built.unit_id = Some(unit);
         built.casting = casting;

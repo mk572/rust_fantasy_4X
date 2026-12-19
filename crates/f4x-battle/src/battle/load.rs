@@ -81,7 +81,11 @@ fn check_unit_spells(
     check: &mut impl FnMut(SpellId) -> Result<SpellId, BattleLoadError>,
 ) -> Result<(), BattleLoadError> {
     let casting = &unit.casting;
-    for &spell in casting.innate.iter().chain(&casting.abilities) {
+    for &spell in casting
+        .innate
+        .iter()
+        .chain(casting.abilities.iter().map(|a| &a.spell))
+    {
         check(spell)?;
     }
     for c in &casting.item_charges {

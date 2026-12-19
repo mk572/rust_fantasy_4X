@@ -383,6 +383,23 @@ pub struct UnitDef {
     /// `width + width + 1 + length <= 20`.
     #[serde(default)]
     pub deck: Option<(u8, u8)>,
+    /// The spell the unit casts on its own in a battle, a number of times (Warlord's `Spellability`,
+    /// `Spellcharges` and `Custom16`). One that an ability of the unit casts once (`casts_healing`)
+    /// is replaced by this when it is the same spell.
+    #[serde(default)]
+    pub cast: Option<UnitCast>,
+}
+
+/// A spell a unit casts on its own: how many times in a battle, and how fast a used charge comes back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitCast {
+    /// The spell (its number in `spells.ron`).
+    pub spell: Id<SpellDef>,
+    /// The charges the unit has at the start of a battle (at least 1).
+    pub charges: u32,
+    /// Turns it takes to win a used charge back (0: none comes back).
+    #[serde(default)]
+    pub recharge: u32,
 }
 
 impl UnitDef {
