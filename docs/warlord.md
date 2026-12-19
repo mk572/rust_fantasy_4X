@@ -181,7 +181,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Construct Catapult, Junk Repair | 0 | done (1044, 1056) |
 | Install Trap, Trap Immunity | 0 (immunity: 6 units) | 1120 (done) |
 | Budding Clones, Reinforcement Unit | 0 | 1121 (done) |
-| Sapping Wall | 0 | 1122 |
+| Sapping Wall | 0 | 1122 (done) |
 | Submerge, Tactical Retreat | 0 | 1124 |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 (done: `UnitDef::cast`; the units whose spell is Warlord's own: 1120 to 1123) |
 | Custom attributes (`Custom1`, `2`, `13`, `16`, `17`, `19`), Counter Immunity (185) | 1 to 51 | decoded below; 1051 done |
@@ -255,6 +255,14 @@ its spells gave it, and none of its experience, items or hero abilities. It has 
 horde does not count it (the help text says "not budding"; the script's count takes every goblin, task 1056 had counted all). Warlord's script also has a branch for a unit's own cast (a level 3 unit with a random
 Chaos Channels mark) before the host-copy branch; it reads as a test leftover and is not followed. Not done: the transfer of Warp Creature and of Chaos Channels' marks of the host (the battle's own curses
 are not part of the sheet), and the mark on the units other spells call (the help text says they may carry it).
+
+### Sapping Wall (as built, task 1122)
+
+Spell 261 (`sapping_wall`, Arcane, cost 100, `battle_effect` "sapping_wall", target a wall section; Warlord's number is 82, the slot of the original's Disrupt, whose script branch gives the blow) is a unit's spell only
+(`arcane_closed`, `SpellType::unit_only`, disabled in the original and community-patch versions). Our Disrupt (81) is unchanged. The cast (`battlemagic/sapping.rs`) breaks the section as Disrupt does, then each active unit of
+the side that did not cast it standing on the section takes one blow of `sapping.strength` dice at `hit_percent_more` more to hit (`battle.ron`), rolled against its defence, not magical. The Beastmen, High Men, Klackon, Orc and Xuanyuan
+Engineers cast it (one charge). `EnterCombat.CAS`: when the city has walls (`BattleMap::has_city_walls`), each defender with no charges of its own (`UnitCasting::abilities` empty) gets one charge of it in `Battle::start`
+(if the rules have the spell); a battle unit's charges do not outlive the battle, so nothing is taken away at its end. The AI (`ground_value`) values it as a wall breach for the attacker and `sap_share` of the worth of the enemies on the section.
 
 ### Spell charges (as built, task 1044)
 

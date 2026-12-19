@@ -95,6 +95,7 @@ levers!(
         vortex_landing_share: f32,
         trap_share: f32,
         trap_reach: u32,
+        sap_share: f32,
     }
 );
 

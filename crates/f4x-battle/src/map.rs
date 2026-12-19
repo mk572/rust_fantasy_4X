@@ -313,6 +313,13 @@ impl BattleMap {
             .is_some_and(|w| w.contains(&Wall::Broken))
     }
 
+    /// Whether the city has walls: any site holds a wall, whole or broken.
+    pub fn has_city_walls(&self) -> bool {
+        self.walls
+            .as_ref()
+            .is_some_and(|w| w.iter().any(|&x| x != Wall::None))
+    }
+
     /// A standing wall that can be attacked.
     pub fn has_wall(&self, pos: Pos) -> bool {
         self.wall(pos) == Wall::Standing

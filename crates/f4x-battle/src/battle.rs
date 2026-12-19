@@ -628,6 +628,7 @@ impl Battle {
     /// Begin the first turn of a battle that is set up: what acts as the attacker's turn begins
     /// (regeneration, fields) and the end of a fight with a side that has no one to fight.
     pub fn start(&mut self) -> Vec<BattleEvent> {
+        self.grant_sapping_wall();
         let mut events = self.begin_side_turn();
         events.extend(self.check_winner());
         events

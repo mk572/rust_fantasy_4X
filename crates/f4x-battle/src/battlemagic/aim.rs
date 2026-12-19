@@ -106,7 +106,9 @@ impl Battle {
                 }
                 _ => Err(SpellError::Unsupported),
             },
-            (SpellTarget::Tile, SpellAim::Tile(cell)) if matches!(kind, SpellType::Disrupt) => {
+            (SpellTarget::Tile, SpellAim::Tile(cell))
+                if matches!(kind, SpellType::Disrupt | SpellType::SappingWall) =>
+            {
                 if self.map.has_wall(cell) {
                     Ok(())
                 } else {

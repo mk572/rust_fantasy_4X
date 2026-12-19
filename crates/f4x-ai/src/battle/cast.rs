@@ -392,6 +392,10 @@ impl Scene<'_> {
                 let odds = battle.content.rules.battle.fissure_odds();
                 (odds * (over(self.enemies) - over(self.friends)) + breach).max(0.0)
             }
+            BattleEffect::SappingWall => {
+                let struck = self.sum(self.enemies, |u| u.cell == cell);
+                g.sap_share * struck + breach
+            }
             _ => breach,
         }
     }
@@ -680,6 +684,7 @@ impl Scene<'_> {
                             BattleEffect::EarthToMud
                                 | BattleEffect::CracksCall
                                 | BattleEffect::Disrupt
+                                | BattleEffect::SappingWall
                         )
                     ) =>
                 {
@@ -1374,6 +1379,63 @@ mod tests {
             .min()
             .ok_or("no square")?;
         assert_eq!(map::distance(cell, foe), best);
+        Ok(())
+    }
+
+    /// Sapping Wall (task 1122): an attacker's unit with a charge uses it on a section of a standing wall.
+    #[test]
+    fn an_attacker_saps_a_wall_section() -> TestResult {
+        use f4x_battle::battle::BattleCommand;
+        use f4x_battle::testutil::{rich_caster, A, D};
+        use f4x_battle::unit::AbilityCast;
+        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let spell = content
+            .rules
+            .spells
+            .id_numbered(261 /* sapping_wall */)
+            .ok_or("no sapping_wall")?;
+        let walker = content
+            .rules
+            .units
+            .id_numbered(104 /* high_men_spearmen */)
+            .ok_or("no spearmen")?;
+        let make = |side, cell| {
+            let mut u = BattleUnit::from_def(&content.rules, walker, side);
+            u.bind(&content);
+            u.at(cell)
+        };
+        let mut ours = make(Side::Attacker, (3, 10));
+        ours.casting.abilities.push(AbilityCast {
+            spell,
+            max: 1,
+            left: 1,
+            recharge: 0,
+            counter: 0,
+        });
+        let map = f4x_battle::map::BattleMap::open(content.rules.battle.movement)
+            .with_city(true, content.rules.battle.city_wall);
+        let mut battle = Battle::new(
+            content.clone(),
+            A,
+            D,
+            map,
+            vec![ours, make(Side::Defender, (12, 10))],
+            3,
+        );
+        for side in [Side::Attacker, Side::Defender] {
+            battle.set_caster(side, rich_caster());
+        }
+        let _ = battle.start();
+        let Some(BattleCommand::UnitCast {
+            spell: cast,
+            aim: SpellAim::Tile(cell),
+            ..
+        }) = unit_cast_choice(&battle)
+        else {
+            return Err("the unit does not sap".into());
+        };
+        assert_eq!(cast, spell);
+        assert!(battle.map.has_wall(cell));
         Ok(())
     }
 

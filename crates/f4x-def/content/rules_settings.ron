@@ -455,7 +455,7 @@
         },
         // Arcane spells nobody may research at the start. (Spell of Mastery is offered last, when
         // nothing else is left to research; Spell of Return is known; Install Trap is a unit's ability, no wizard's spell.)
-        arcane_closed: [212, 213, 256, 257, 258, 259, 260],
+        arcane_closed: [212, 213, 256, 257, 258, 259, 260, 261],
         // A computer wizard also knows this spell of its main realm (the realm with most books;
         // the first of the realms on a tie). Leave it empty for no such spell.
         ai_main_realm_known: {

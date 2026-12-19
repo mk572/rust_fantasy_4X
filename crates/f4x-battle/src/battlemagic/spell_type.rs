@@ -129,6 +129,8 @@ pub enum SpellType {
     Stasis,
     /// A section of the city wall is destroyed (Disrupt).
     Disrupt,
+    /// Disrupt of a unit (Warlord's Sapping Wall): the units on the section take a blow too.
+    SappingWall,
     /// The defender raises a wall at its city for the battle: stone, fire or darkness.
     CityWall(CityWall),
     /// Life from the target to the caster (Life Drain); extra mana makes it harder to resist.
@@ -305,7 +307,10 @@ impl SpellType {
 
     /// A spell only a unit casts, by an ability or a charge: no wizard knows or casts it (Install Trap).
     pub fn unit_only(&self) -> bool {
-        matches!(self, SpellType::InstallTrap | SpellType::Bud(_))
+        matches!(
+            self,
+            SpellType::InstallTrap | SpellType::Bud(_) | SpellType::SappingWall
+        )
     }
 
     /// Whether extra mana makes the spell stronger.
@@ -372,6 +377,7 @@ f4x_def::effect_enum! {
     CracksCall = "cracks_call",
     InstallTrap = "install_trap",
     Bud = "bud",
+    SappingWall = "sapping_wall",
     Vortex = "vortex",
     Disrupt = "disrupt",
     LifeDrain = "life_drain",
@@ -407,6 +413,7 @@ impl BattleEffect {
             BattleEffect::InstallTrap => SpellType::InstallTrap,
             BattleEffect::Vortex => SpellType::Vortex,
             BattleEffect::Disrupt => SpellType::Disrupt,
+            BattleEffect::SappingWall => SpellType::SappingWall,
             BattleEffect::LifeDrain => SpellType::LifeDrain,
             BattleEffect::WaveOfDespair => SpellType::WaveOfDespair,
             BattleEffect::Apocalypse => SpellType::Apocalypse,

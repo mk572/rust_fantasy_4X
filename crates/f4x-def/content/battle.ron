@@ -11,6 +11,8 @@
     // Install Trap: the attack of a trap is 5 dice for each of the most moves of the unit that set it (at least 10), twice the
     // normal chance to hit (30 percent more); what it hurts cannot move or act for 4 turns.
     trap: (strength_per_move: 5, least_strength: 10, hit_percent_more: 30, trapped_turns: 4),
+    // Sapping Wall: each unit of the other side on the destroyed section takes a blow of 10 dice at twice the normal chance.
+    sapping: (strength: 10, hit_percent_more: 30),
     // The die a blow and a block roll: it succeeds on success_from or better, one lower for each plus
     // to hit or to block (a plus is ten percentage points: plus_sides), and its highest side always
     // succeeds. A hundred sides count Warlord's finer percents.

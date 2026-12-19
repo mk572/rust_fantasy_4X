@@ -74,6 +74,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("battle_effect", "apocalypse"),
                 ("battle_effect", "install_trap"),
                 ("battle_effect", "bud"),
+                ("battle_effect", "sapping_wall"),
                 ("city_effect", "uranus_blessing"),
                 ("city_effect", "drought"),
                 ("city_effect", "dark_ritual"),

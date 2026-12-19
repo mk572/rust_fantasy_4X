@@ -1963,6 +1963,16 @@ pub struct TrapRules {
     pub trapped_turns: u32,
 }
 
+/// What Sapping Wall does to the units on the section it destroys (Warlord's `COSpell.CAS`, Disrupt).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SappingRules {
+    /// The dice of the blow, each unit of the other side on the section takes it once.
+    pub strength: i32,
+    /// The chance to hit of each die, in percent more than the usual (the normal chance doubled).
+    pub hit_percent_more: i32,
+}
+
 /// `rules.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -2013,6 +2023,8 @@ pub struct BattleRules {
     pub vortex_city_damage: u32,
     /// The trap of Install Trap and the state it leaves.
     pub trap: TrapRules,
+    /// The blow of Sapping Wall.
+    pub sapping: SappingRules,
     /// How thick the scenery of the field is.
     pub scenery: SceneryRules,
     /// What the walls of a city do.

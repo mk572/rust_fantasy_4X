@@ -338,6 +338,7 @@ impl Battle {
                 self.map.break_wall(cell);
                 vec![BattleEvent::WallDestroyed { cell }]
             }
+            (SpellType::SappingWall, SpellAim::Tile(cell)) => self.sap_wall(side, cell),
             (SpellType::CracksCall, SpellAim::Tile(cell)) => self.open_fissure(spell, cell),
             (SpellType::Bud(kind), SpellAim::Tile(cell)) => match self.spell_caster {
                 Some(host) => self.bud(host, *kind, cell),

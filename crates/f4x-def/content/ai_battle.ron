@@ -132,5 +132,8 @@
         // may well end a turn on its square.
         trap_share: 0.2,
         trap_reach: 3,
+        // Sapping Wall: this share of the worth of the enemy units standing on the section, which take its blow, on top
+        // of the breach it makes for the attacker.
+        sap_share: 0.3,
     ),
 )
