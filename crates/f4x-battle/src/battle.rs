@@ -1494,7 +1494,10 @@ impl Battle {
         strength * rules.config.spell_effects.blood_lust_percent / 100
     }
 
-    pub fn melee(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
+    /// The two fighters of a melee between `att` and `def` as the exchange starts: with the
+    /// walls, the unseen and the blood lust worked in. `melee` fights with them, and
+    /// `attack_preview` reads them.
+    pub fn melee_fighters(&self, att: usize, def: usize) -> (Fighter, Fighter) {
         let reach_blocked =
             self.units[def].flag(UnitFlag::Flies) && !self.units[att].flag(UnitFlag::Flies);
         let mut a = self.fighter(att, reach_blocked);
@@ -1513,6 +1516,11 @@ impl Battle {
         }
         a.melee.strength = self.bloodlust_strength(att, def, a.melee.strength);
         d.melee.strength = self.bloodlust_strength(def, att, d.melee.strength);
+        (a, d)
+    }
+
+    pub fn melee(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
+        let (mut a, mut d) = self.melee_fighters(att, def);
         // Which immunity, if any, will stop the blows of each side (for the log).
         let stopped_def = d.state.immunities.stopped_by(a.melee.types());
         let stopped_att = a.state.immunities.stopped_by(d.melee.types());
@@ -1568,7 +1576,10 @@ impl Battle {
         events
     }
 
-    pub fn shoot(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
+    /// What a shot of `att` at `def` is made of as it is taken: the shooter with the distance, the
+    /// unseen and the weapon worked in, and the target with the walls. `shoot` rolls with them,
+    /// and `attack_preview` reads them.
+    pub fn shot_of(&self, att: usize, def: usize) -> (attack::Combatant, attack::DefenderState) {
         let penalty = {
             let a = &self.units[att];
             if a.ranged_kind == RangedKind::Missile
@@ -1599,13 +1610,19 @@ impl Battle {
             a.bonus(),
         );
         shooter.miss_percent = miss;
-        let figures = a.figures;
-        let volleys = if a.is_hasted() { 2 } else { 1 };
-        let shot_mana = self.rules().shot_mana;
         let mut state = self
             .now_of(&self.units[def])
             .defender_state(&self.content.rules);
         state.defense += self.city_defense_bonus(def, att) + self.garrison_defense_bonus(def);
+        (shooter, state)
+    }
+
+    pub fn shoot(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
+        let (shooter, mut state) = self.shot_of(att, def);
+        let a = self.now_of(&self.units[att]);
+        let figures = a.figures;
+        let volleys = if a.is_hasted() { 2 } else { 1 };
+        let shot_mana = self.rules().shot_mana;
         let stopped = state.immunities.stopped_by(shooter.types());
         let mut dmg = Damage::default();
         // Haste: a second volley while there is ammunition (or mana) for it and the target stands.

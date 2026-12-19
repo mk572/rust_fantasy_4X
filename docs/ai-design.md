@@ -318,8 +318,10 @@ lever for a run (`AIK_FLEE_STRENGTH_RATIO=3`; the strategic AI's levers are `AIS
 variables are read once, at the battle AI's first decision; a value the lever cannot take, and a
 name that is no lever's, are reported on stderr and ignored. What is a rule of the game is not a lever: the AI reads it from `battle.ron`
 as the battle does (`fissure_one_in` for Cracks Call). The AI never works out the odds of an attack
-itself: `Battle::attack_preview` (`f4x-battle/src/preview.rs`) gives the hits and the blocks the dice are
-expected to make, and `expected_damage` only adds the AI's lever `least_hit_share`.
+itself: `Battle::attack_preview` (`f4x-battle/src/preview.rs`) sets the attack up as `melee` and `shoot` do
+(`melee_fighters`, `shot_of`) and reads it with `attack::preview_attack`, which takes the steps of
+`process_attack` with odds for dice; `expected_damage` adds only the AI's own judgements (a wasted attack is
+worth nothing, and the lever `least_hit_share`).
 
 ### 6.2 A brain with the game (step 9)
 

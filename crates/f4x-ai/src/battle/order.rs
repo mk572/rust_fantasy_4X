@@ -14,7 +14,6 @@ use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
 use f4x_battle::map::{distance, Pos};
 use f4x_battle::{BattleUnit, Side};
 use f4x_core::rules::Rules;
-use f4x_core::world::setting::MeleeVsFliers;
 use f4x_def::half_int::HalfInt;
 
 /// The nearest active enemy the unit's side can see (lowest id on ties).
@@ -164,12 +163,15 @@ pub fn expected_damage(
     attacker: &BattleUnit,
     target: &BattleUnit,
     ranged: bool,
-    vs_fliers: MeleeVsFliers,
-    magic_exceptions: bool,
 ) -> f32 {
-    battle
-        .attack_preview(attacker, target, ranged, vs_fliers, magic_exceptions)
-        .damage(levers(rules).orders.least_hit_share)
+    let preview = battle.attack_preview(attacker, target, ranged);
+    // An attack the target has a rule against is not worth making, whatever the dice might do.
+    if preview.wasted {
+        return 0.0;
+    }
+    preview
+        .damage
+        .max(preview.hits * levers(rules).orders.least_hit_share)
 }
 
 /// What an attack is worth: how much of the target it takes (a kill is worth all of it) times
@@ -180,20 +182,9 @@ fn attack_value(
     attacker: &BattleUnit,
     target: &BattleUnit,
     ranged: bool,
-    vs_fliers: MeleeVsFliers,
-    magic_exceptions: bool,
 ) -> f32 {
     let left = target.hit_points().max(1) as f32;
-    let taken = (expected_damage(
-        battle,
-        rules,
-        attacker,
-        target,
-        ranged,
-        vs_fliers,
-        magic_exceptions,
-    ) / left)
-        .min(1.0);
+    let taken = (expected_damage(battle, rules, attacker, target, ranged) / left).min(1.0);
     let threat = if can_shoot(battle, target) {
         levers(rules).orders.shooter_threat
     } else {
@@ -230,15 +221,8 @@ pub fn merge_order(battle: &Battle) -> Option<BattleCommand> {
             let left = u.health();
             let threatened = battle.active_units(side.other()).any(|e| {
                 distance(u.cell, e.cell) <= orders.merge_reach
-                    && expected_damage(
-                        battle,
-                        &battle.content.rules,
-                        e,
-                        u,
-                        can_shoot(battle, e),
-                        battle.melee_vs_fliers,
-                        battle.magic_immunity_exceptions,
-                    ) > 0.0
+                    && expected_damage(battle, &battle.content.rules, e, u, can_shoot(battle, e))
+                        > 0.0
             });
             let alone = on_field <= 1;
             threatened
@@ -282,17 +266,7 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
                 .collect();
             let blow = near
                 .iter()
-                .map(|e| {
-                    attack_value(
-                        battle,
-                        &battle.content.rules,
-                        &at,
-                        e,
-                        false,
-                        battle.melee_vs_fliers,
-                        battle.magic_immunity_exceptions,
-                    )
-                })
+                .map(|e| attack_value(battle, &battle.content.rules, &at, e, false))
                 .fold(0.0, f32::max);
             let key = (blow, std::cmp::Reverse(near.len()), p);
             if blow > 0.0 && best.as_ref().is_none_or(|b| (key.0, key.1) > (b.0, b.1)) {
@@ -369,15 +343,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                 .filter(|e| distance(unit.cell, e.cell) == 1)
                 .map(|e| {
                     (
-                        attack_value(
-                            battle,
-                            &battle.content.rules,
-                            unit,
-                            e,
-                            false,
-                            battle.melee_vs_fliers,
-                            battle.magic_immunity_exceptions,
-                        ),
+                        attack_value(battle, &battle.content.rules, unit, e, false),
                         e.id,
                     )
                 })
@@ -388,15 +354,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                     .filter(|e| !battle.blocked_by_darkness(unit.id, e.id))
                     .map(|e| {
                         (
-                            attack_value(
-                                battle,
-                                &battle.content.rules,
-                                unit,
-                                e,
-                                true,
-                                battle.melee_vs_fliers,
-                                battle.magic_immunity_exceptions,
-                            ),
+                            attack_value(battle, &battle.content.rules, unit, e, true),
                             e.id,
                         )
                     })
@@ -443,17 +401,8 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         // A unit that can hurt none of them (walkers against fliers, with the melee rule that
         // gives them nothing against fliers) does not walk into them when its side is outmatched:
         // it holds its place instead of dying for nothing.
-        let hurts = |e: &&BattleUnit| {
-            attack_value(
-                battle,
-                &battle.content.rules,
-                unit,
-                e,
-                false,
-                battle.melee_vs_fliers,
-                battle.magic_immunity_exceptions,
-            ) > 0.0
-        };
+        let hurts =
+            |e: &&BattleUnit| attack_value(battle, &battle.content.rules, unit, e, false) > 0.0;
         if !enemies.iter().any(hurts)
             && field_worth(battle, side.other()) > field_worth(battle, side)
         {
@@ -464,15 +413,8 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
             .iter()
             .max_by(|a, b| {
                 let value = |e: &&BattleUnit| {
-                    attack_value(
-                        battle,
-                        &battle.content.rules,
-                        unit,
-                        e,
-                        false,
-                        battle.melee_vs_fliers,
-                        battle.magic_immunity_exceptions,
-                    ) / (1.0 + distance(unit.cell, e.cell) as f32)
+                    attack_value(battle, &battle.content.rules, unit, e, false)
+                        / (1.0 + distance(unit.cell, e.cell) as f32)
                 };
                 value(a).rank_cmp(&value(b)).then(b.id.cmp(&a.id))
             })
@@ -511,6 +453,7 @@ mod tests {
     use f4x_battle::map::BattleMap;
     use f4x_battle::Side;
     use f4x_core::rules::unit_flag::UnitFlag;
+    use f4x_core::world::setting::MeleeVsFliers;
     use f4x_def::testdir::TestResult;
 
     fn duel(a: Pos, d: Pos) -> Battle {
@@ -546,9 +489,10 @@ mod tests {
     }
 
     #[test]
-    fn a_unit_hits_the_enemy_it_can_finish_rather_than_the_first_one() {
-        // Two enemies stand next to the attacker: a full-strength unit and a nearly dead one of
-        // the same kind. The wounded one gives the bigger share of a kill.
+    fn a_unit_does_not_spend_its_attack_on_overkill() {
+        // Two enemies stand next to the attacker: a full-strength unit and one with a single hit
+        // point left. An attack is worth the hit points it is expected to take, and a unit with
+        // one left can give no more than that: the healthy one is the better target.
         let mut b = real_battle(
             &[(105 /* high_men_swordsmen */, (5, 5))],
             &[
@@ -560,13 +504,14 @@ mod tests {
         b.units[2].set_figures(1);
         let damage = b.units[2].per_figure() - 1;
         b.units[2].set_front_damage(damage);
+        let rules = &b.content.rules;
+        let (healthy, wounded) = (&b.units[1], &b.units[2]);
+        assert!(
+            expected_damage(&b, rules, &b.units[0], healthy, false)
+                > expected_damage(&b, rules, &b.units[0], wounded, false)
+        );
         assert_eq!(
             next_command(&b),
-            BattleCommand::Attack { unit: 0, target: 2 }
-        );
-        // The plain AI takes the lowest id of the nearest.
-        assert_eq!(
-            baseline_command(&b),
             BattleCommand::Attack { unit: 0, target: 1 }
         );
     }
@@ -684,7 +629,11 @@ mod tests {
         );
         let (walker, bat) = (&b.units[0], &b.units[1]);
         assert!(bat.flag(UnitFlag::Flies));
-        let expect = |rule| expected_damage(&b, &b.content.rules, walker, bat, false, rule, false);
+        let expect = |rule| {
+            let mut b = b.clone();
+            b.melee_vs_fliers = rule;
+            expected_damage(&b, &b.content.rules, walker, bat, false)
+        };
         assert_eq!(expect(MeleeVsFliers::Zero), 0.0);
         assert!(expect(MeleeVsFliers::Half) > 0.0);
         assert!(expect(MeleeVsFliers::Full) > expect(MeleeVsFliers::Half));
@@ -705,18 +654,15 @@ mod tests {
         );
         let (a, soft, hard, stone) = (&b.units[0], &b.units[1], &b.units[2], &b.units[3]);
         assert!(soft.own_defense < hard.own_defense);
-        let rule = MeleeVsFliers::default();
         assert!(
-            expected_damage(&b, &b.content.rules, a, soft, false, rule, false)
-                > expected_damage(&b, &b.content.rules, a, hard, false, rule, false)
+            expected_damage(&b, &b.content.rules, a, soft, false)
+                > expected_damage(&b, &b.content.rules, a, hard, false)
         );
-        assert_eq!(
-            expected_damage(&b, &b.content.rules, a, stone, false, rule, false),
-            0.0
-        );
-        let mut magic = a.clone();
-        magic.put_flag(UnitFlag::MagicalWeapon);
-        assert!(expected_damage(&b, &b.content.rules, &magic, stone, false, rule, false) > 0.0);
+        assert_eq!(expected_damage(&b, &b.content.rules, a, stone, false), 0.0);
+        let mut armed = b.clone();
+        armed.units[0].put_flag(UnitFlag::MagicalWeapon);
+        let (magic, stone) = (&armed.units[0], &armed.units[3]);
+        assert!(expected_damage(&armed, &armed.content.rules, magic, stone, false) > 0.0);
     }
 
     #[test]

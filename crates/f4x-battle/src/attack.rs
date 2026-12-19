@@ -155,26 +155,40 @@ impl DefenderState {
         rng: &mut dyn Rng,
     ) -> i32 {
         let invulnerable = self.effects.contains(UnitEffect::Invulnerability);
-        let eldritch = if attacker.eldritch {
-            rules.to_hit.eldritch_block_penalty
-        } else {
-            0
-        };
-        let sides = (self.to_block - eldritch - attacker.block_penalty)
-            .saturating_mul(rules.combat_die.plus_sides)
-            + self.block_sides;
-        // The dice past `block_bonus_dice` roll at the base chance.
-        let (bonus_dice, base_dice) = match rules.changes.block_bonus_dice {
-            Some(cap) => (defense.min(cap.max(0)), (defense - cap.max(0)).max(0)),
-            None => (defense, 0),
-        };
-        roll_successes_by(rules.combat_die, bonus_dice, sides, rng)
-            + roll_successes_by(rules.combat_die, base_dice, 0, rng)
+        let (bonus_dice, base_dice) = self.block_dice(defense, rules);
+        roll_successes_by(
+            rules.combat_die,
+            bonus_dice,
+            self.block_sides_against(attacker, rules),
+            rng,
+        ) + roll_successes_by(rules.combat_die, base_dice, 0, rng)
             + if invulnerable {
                 rules.invulnerability_block
             } else {
                 0
             }
+    }
+
+    /// The bonus to block against `attacker`, in sides of the die: the pluses with the eldritch
+    /// and Mystic Surge penalties taken off, and the finer sides.
+    fn block_sides_against(&self, attacker: &Combatant, rules: &BattleRules) -> i32 {
+        let eldritch = if attacker.eldritch {
+            rules.to_hit.eldritch_block_penalty
+        } else {
+            0
+        };
+        (self.to_block - eldritch - attacker.block_penalty)
+            .saturating_mul(rules.combat_die.plus_sides)
+            + self.block_sides
+    }
+
+    /// Of `defense` dice, those that roll with the bonus to block and those past
+    /// `block_bonus_dice` that roll at the base chance.
+    fn block_dice(&self, defense: i32, rules: &BattleRules) -> (i32, i32) {
+        match rules.changes.block_bonus_dice {
+            Some(cap) => (defense.min(cap.max(0)), (defense - cap.max(0)).max(0)),
+            None => (defense, 0),
+        }
     }
 
     /// Hit points left over all figures.
@@ -350,6 +364,119 @@ impl std::ops::AddAssign for Damage {
         self.drained += other.drained;
         self.gone += other.gone;
         self.mana_lost += other.mana_lost;
+    }
+}
+
+/// The expected result of one attack.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct AttackPreview {
+    /// The hit points the dice that hit would take (an invisible target's misses counted).
+    pub hits: f32,
+    /// The hit points the target's defence is expected to block.
+    pub blocked: f32,
+    /// The hit points the blows are expected to deal: each figure's hits less its blocks, never
+    /// below nothing (a blow that is all blocked deals none, but never takes one back), no more
+    /// than the target has.
+    pub damage: f32,
+    /// The target has a rule against what the attack is made of (an immunity, a floor to its
+    /// defence such as weapon immunity, an illusion it sees through): what a planner counts as a
+    /// wasted attack, whatever the dice might still do.
+    pub wasted: bool,
+}
+
+/// The chances of 0, 1, ... `dice` successes of dice that each succeed with `p`.
+fn successes_pmf(dice: i32, p: f32) -> Vec<f32> {
+    let mut pmf = vec![1.0];
+    for _ in 0..dice.max(0) {
+        let mut next = vec![0.0; pmf.len() + 1];
+        for (k, &q) in pmf.iter().enumerate() {
+            next[k] += q * (1.0 - p);
+            next[k + 1] += q * p;
+        }
+        pmf = next;
+    }
+    pmf
+}
+
+/// What `process_attack` is expected to do with its blows, worked out from the same steps it
+/// takes (`strength_against`, `defense_versus`, the bonus to hit and to block, the misses of an
+/// unseen target, `block_dice`, the blocks Invulnerability adds) with their odds in place of their
+/// dice, and nothing applied. The touches, gazes, poison and the damage a dying figure passes on are
+/// not counted.
+pub fn preview_attack(
+    rules: &BattleRules,
+    attacker: &Combatant,
+    figures: u32,
+    def: &DefenderState,
+) -> AttackPreview {
+    let wasted = def.immunities.meets(attacker.types());
+    let nothing = AttackPreview {
+        wasted,
+        ..Default::default()
+    };
+    let strength = attacker.strength_against(&def.immunities);
+    if strength <= 0 || def.figures == 0 {
+        return nothing;
+    }
+    let Some(defense) = def.defense_versus(attacker, rules) else {
+        return nothing;
+    };
+    let swings = figures as f32;
+    if def.takes_doom(attacker) {
+        let all = swings * strength as f32;
+        return AttackPreview {
+            hits: all,
+            blocked: 0.0,
+            damage: all.min(def.hit_points() as f32),
+            wasted,
+        };
+    }
+    let die = rules.combat_die;
+    // A die that hit and was not unseen: the hits are rolled, then each is lost with the miss chance.
+    let p_hit = die.odds_by(attacker.hit_sides_total(def.luck_against(rules), rules))
+        * (1.0 - attacker.miss_percent.clamp(0, 100) as f32 / 100.0);
+    let (bonus_dice, base_dice) = def.block_dice(defense, rules);
+    let (p_bonus, p_base) = (
+        die.odds_by(def.block_sides_against(attacker, rules)),
+        die.odds_by(0),
+    );
+    let free = if def.effects.contains(UnitEffect::Invulnerability) {
+        rules.invulnerability_block
+    } else {
+        0
+    };
+    let hits_pmf = successes_pmf(strength, p_hit);
+    let blocks_a = successes_pmf(bonus_dice, p_bonus);
+    let blocks_b = successes_pmf(base_dice, p_base);
+    let mean = |pmf: &[f32]| {
+        pmf.iter()
+            .enumerate()
+            .map(|(k, &q)| k as f32 * q)
+            .sum::<f32>()
+    };
+    // The blocks of one figure's swing, its dice and the free ones.
+    let mut blocks = vec![0.0; blocks_a.len() + blocks_b.len() - 1];
+    for (i, &qa) in blocks_a.iter().enumerate() {
+        for (j, &qb) in blocks_b.iter().enumerate() {
+            blocks[i + j] += qa * qb;
+        }
+    }
+    let one: f32 = hits_pmf
+        .iter()
+        .enumerate()
+        .map(|(h, &qh)| {
+            qh * blocks
+                .iter()
+                .enumerate()
+                .map(|(b, &qb)| qb * (h as i32 - b as i32 - free).max(0) as f32)
+                .sum::<f32>()
+        })
+        .sum();
+    AttackPreview {
+        hits: swings * mean(&hits_pmf),
+        blocked: swings.min(def.figures as f32) * (mean(&blocks) + free as f32),
+        damage: (swings * one).min(def.hit_points() as f32),
+        wasted,
     }
 }
 

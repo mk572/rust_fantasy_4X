@@ -1217,3 +1217,74 @@ fn a_unit_brought_in_stasis_neither_moves_nor_acts_on_any_turn_of_the_battle() {
     b.apply(BattleCommand::EndTurn).expect("the turn ends");
     assert!(b.apply(BattleCommand::Move { unit: 1, to }).is_ok());
 }
+
+/// The preview of a melee attack is what the attack does on average (it is worked out by the
+/// same steps with odds for dice), for every unit pairing tried.
+#[test]
+fn the_preview_of_a_melee_attack_is_what_the_attack_does_on_average() -> TestResult {
+    let pairs = [
+        (104 /* high_men_spearmen */, 104),
+        (113 /* high_men_paladins */, 104),
+        (104, 113),
+    ];
+    for (att, def) in pairs {
+        let start = battle_of(&[(att, (9, 10))], &[(def, (10, 10))], 1);
+        let want = start.attack_preview(&start.units[0], &start.units[1], false);
+        let runs = 600;
+        let mut total = 0;
+        for seed in 0..runs {
+            let mut b = reseeded(&start, seed);
+            let events = b
+                .apply(BattleCommand::Attack { unit: 0, target: 1 })
+                .map_err(|e| format!("{e:?}"))?;
+            let BattleEvent::Attacked { dealt, .. } = events[0] else {
+                return Err(format!("{events:?}").into());
+            };
+            total += dealt;
+        }
+        let mean = total as f32 / runs as f32;
+        // The preview leaves out the damage a figure that dies passes on, and the hits that a
+        // kill leaves unused: it is the roll's mean, within a fifth.
+        let expected = want.damage;
+        assert!(
+            (mean - expected).abs() <= 0.2 * expected.max(1.0) + 0.3,
+            "{att} on {def}: the attack did {mean} on average, the preview said {expected}"
+        );
+    }
+    Ok(())
+}
+
+/// The same for a shot: a near one and a far one (the distance takes from the chance to hit).
+#[test]
+fn the_preview_of_a_shot_is_what_the_shot_does_on_average_and_falls_with_distance() -> TestResult {
+    let mut previews = Vec::new();
+    for gap in [2, 8] {
+        let start = battle_of(
+            &[(106 /* high_men_bowmen */, (4, 10))],
+            &[(104 /* high_men_spearmen */, (4 + gap, 10))],
+            1,
+        );
+        let want = start.attack_preview(&start.units[0], &start.units[1], true);
+        let runs = 600;
+        let mut total = 0;
+        for seed in 0..runs {
+            let mut b = reseeded(&start, seed);
+            let events = b
+                .apply(BattleCommand::Shoot { unit: 0, target: 1 })
+                .map_err(|e| format!("{e:?}"))?;
+            let BattleEvent::Shot { dealt, .. } = events[0] else {
+                return Err(format!("{events:?}").into());
+            };
+            total += dealt;
+        }
+        let mean = total as f32 / runs as f32;
+        assert!(
+            (mean - want.damage).abs() <= 0.2 * want.damage.max(1.0) + 0.3,
+            "gap {gap}: the shot did {mean} on average, the preview said {}",
+            want.damage
+        );
+        previews.push(want.damage);
+    }
+    assert!(previews[1] < previews[0], "{previews:?}");
+    Ok(())
+}
