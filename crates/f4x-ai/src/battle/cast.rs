@@ -30,7 +30,7 @@ use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::battlemagic::field::Field;
 use f4x_battle::map::{self, Pos};
 use f4x_battle::{BattleUnit, Side};
-use f4x_core::battle::spell::{slay_allows, BattleEffect};
+use f4x_core::battle::spell::{slay_allows, BattleEffect, SpellType};
 use f4x_core::rules::effects::{Effect, EffectRule, TargetSel};
 use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_core::rules::{ModOp, SpellDef, SpellId};
@@ -555,6 +555,26 @@ impl Scene<'_> {
                         })
                         .sum();
                     (v, v)
+                }
+                // A bud is a fresh unit of its kind on a free square, as a creature summoned: a share
+                // of its worth, the more the nearer the square is to the enemy.
+                Effect::Custom { .. } if own == Some(BattleEffect::Bud) => {
+                    match (aim, SpellType::of(spell, def)) {
+                        (SpellAim::Tile(cell), Some(SpellType::Bud(kind))) => {
+                            let rules = &self.battle.content.rules;
+                            let near = self
+                                .enemies
+                                .iter()
+                                .map(|e| map::distance(e.cell, cell))
+                                .min()
+                                .unwrap_or(0);
+                            let v = spells.summon_share
+                                * rules.unit_worth(rules.units.get(kind), 0)
+                                / (1 + near) as f32;
+                            (v, 0.0)
+                        }
+                        _ => (0.0, 0.0),
+                    }
                 }
                 Effect::Custom { .. } if own == Some(BattleEffect::Vortex) => match aim {
                     SpellAim::Tile(cell) => {
@@ -1294,6 +1314,66 @@ mod tests {
             );
             assert_eq!(cast, sets, "an enemy {gap} squares away: {chosen:?}");
         }
+        Ok(())
+    }
+
+    /// Budding (task 1121): a unit with a charge of it buds, on the free square nearest the enemy.
+    #[test]
+    fn a_unit_buds_on_the_square_nearest_the_enemy() -> TestResult {
+        use f4x_battle::battle::BattleCommand;
+        use f4x_battle::testutil::{open_map, rich_caster, A, D};
+        use f4x_battle::unit::AbilityCast;
+        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let budding = content
+            .rules
+            .spells
+            .id_numbered(257 /* budding_spearmen */)
+            .ok_or("no budding_spearmen")?;
+        let goblin = content
+            .rules
+            .units
+            .id_numbered(310 /* goblin_spearmen */)
+            .ok_or("no goblin spearmen")?;
+        let make = |side, cell| {
+            let mut u = BattleUnit::from_def(&content.rules, goblin, side);
+            u.bind(&content);
+            u.at(cell)
+        };
+        let mut ours = make(Side::Attacker, (4, 10));
+        ours.casting.abilities.push(AbilityCast {
+            spell: budding,
+            max: 1,
+            left: 1,
+            recharge: 0,
+            counter: 0,
+        });
+        let foe = (9, 10);
+        let units = vec![ours, make(Side::Defender, foe)];
+        let mut battle = Battle::new(content.clone(), A, D, open_map(), units, 3);
+        for side in [Side::Attacker, Side::Defender] {
+            battle.set_caster(side, rich_caster());
+        }
+        let _ = battle.start();
+        let Some(BattleCommand::UnitCast {
+            spell,
+            aim: SpellAim::Tile(cell),
+            ..
+        }) = unit_cast_choice(&battle)
+        else {
+            return Err("the unit does not bud".into());
+        };
+        assert_eq!(spell, budding);
+        let best = battle
+            .legal_unit_casts()
+            .into_iter()
+            .flat_map(|(_, c)| c.aims)
+            .filter_map(|a| match a {
+                SpellAim::Tile(t) => Some(map::distance(t, foe)),
+                _ => None,
+            })
+            .min()
+            .ok_or("no square")?;
+        assert_eq!(map::distance(cell, foe), best);
         Ok(())
     }
 

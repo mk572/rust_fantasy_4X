@@ -58,3 +58,57 @@ impl BattleUnit {
         built
     }
 }
+
+impl BattleUnit {
+    /// A bud of this unit (Warlord's Budding, `COSpell.CAS` from line 29): a fresh unit of `unit`
+    /// that keeps what the host has for good, its enchantments and the bonuses and abilities its
+    /// spells gave, and leaves what it earned or carries (its experience, its items, its hero's
+    /// abilities). It is marked as a reinforcement, for this battle only. Its wounds are for the
+    /// caller, who can tell the hit points once the unit is bound (`bud_wounds`).
+    pub fn bud_of(&self, rules: &Rules, unit: UnitId, side: Side) -> BattleUnit {
+        let mut bud = BattleUnit::from_def(rules, unit, side);
+        let host = self.sheet();
+        let sheet = bud.sheet_mut();
+        sheet
+            .modifiers
+            .extend(host.modifiers.iter().copied().filter(|m| match m.source {
+                Source::Spell(_) => true,
+                Source::Ability(a) => host.granted.contains(&a),
+                _ => false,
+            }));
+        for &a in &host.granted {
+            if !sheet.granted.contains(&a) {
+                sheet.granted.push(a);
+            }
+            if !sheet.abilities.contains(&a) {
+                sheet.abilities.push(a);
+            }
+        }
+        sheet.enchantments = host.enchantments.clone();
+        if let Some(mark) = rules.abilities.defs().iter().find(|a| a.reinforcement) {
+            let mark = f4x_def::rules::Ability::new(mark.num);
+            if !sheet.abilities.contains(&mark) {
+                sheet.abilities.push(mark);
+            }
+        }
+        bud
+    }
+
+    /// The hit points a bud loses at once, over all figures: the host's share of wounds, and
+    /// never more hit points left than the host has (`TRANSFERDAMAGE` of the script, which leaves
+    /// at least one). Needs both units bound.
+    pub fn bud_wounds(&self, bud: &BattleUnit) -> i32 {
+        let whole = bud.max_hit_points();
+        let share = whole * self.lost() / self.max_hit_points().max(1);
+        let cap = whole - self.hit_points().max(1);
+        share.max(cap).clamp(0, (whole - 1).max(0))
+    }
+
+    /// Whether the unit serves this battle only (the reinforcement mark): it is not counted by a
+    /// Warboss's horde.
+    pub fn is_reinforcement(&self, rules: &Rules) -> bool {
+        self.abilities
+            .iter()
+            .any(|&a| rules.abilities.try_get(a).is_some_and(|d| d.reinforcement))
+    }
+}

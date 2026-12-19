@@ -339,6 +339,10 @@ impl Battle {
                 vec![BattleEvent::WallDestroyed { cell }]
             }
             (SpellType::CracksCall, SpellAim::Tile(cell)) => self.open_fissure(spell, cell),
+            (SpellType::Bud(kind), SpellAim::Tile(cell)) => match self.spell_caster {
+                Some(host) => self.bud(host, *kind, cell),
+                None => Vec::new(),
+            },
             (SpellType::InstallTrap, _) => match self.spell_caster {
                 Some(unit) => vec![self.set_trap(unit)],
                 None => Vec::new(),

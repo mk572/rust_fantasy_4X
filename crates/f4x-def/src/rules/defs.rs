@@ -577,6 +577,10 @@ pub struct AbilityDef {
     /// Trap Immunity (Warlord): a trap on the square the unit ends its turn on does not spring.
     #[serde(default)]
     pub trap_immune: bool,
+    /// Reinforcement Unit (Warlord): the unit serves for this battle only, a bud or a creature
+    /// called to it; a Warboss's horde does not count it.
+    #[serde(default)]
+    pub reinforcement: bool,
     /// Mariner, Echo of the Deep (Warlord): what the unit gets in a fight on this ground.
     #[serde(default)]
     pub on_ground: Option<GroundGift>,

@@ -121,6 +121,9 @@ pub enum SpellType {
     CracksCall,
     /// A trap on the square under the unit (Install Trap, `trap.rs`).
     InstallTrap,
+    /// The casting unit buds a copy of itself, a unit of this kind, on a free square (Warlord's
+    /// Budding, `bud.rs`).
+    Bud(UnitId),
     /// After a resistance check the target sleeps through the rest of the battle
     /// (`changes.stasis_in_battle`).
     Stasis,
@@ -272,7 +275,7 @@ impl SpellType {
                 Field::of(def).map(SpellType::Field)
             }
             Effect::Custom { name, .. } if name == BATTLE_EFFECT => {
-                BattleEffect::of(def).map(BattleEffect::kind)
+                BattleEffect::of(def).and_then(|e| e.kind(def))
             }
             Effect::Custom { name, .. } if name == UNIT_EFFECT => match UnitEffect::of(def) {
                 Some(UnitEffect::ChaosChannels) => Some(SpellType::Channel),
@@ -302,7 +305,7 @@ impl SpellType {
 
     /// A spell only a unit casts, by an ability or a charge: no wizard knows or casts it (Install Trap).
     pub fn unit_only(&self) -> bool {
-        matches!(self, SpellType::InstallTrap)
+        matches!(self, SpellType::InstallTrap | SpellType::Bud(_))
     }
 
     /// Whether extra mana makes the spell stronger.
@@ -368,6 +371,7 @@ f4x_def::effect_enum! {
     EarthToMud = "earth_to_mud",
     CracksCall = "cracks_call",
     InstallTrap = "install_trap",
+    Bud = "bud",
     Vortex = "vortex",
     Disrupt = "disrupt",
     LifeDrain = "life_drain",
@@ -381,7 +385,18 @@ impl BattleEffect {
         BattleEffect::named(def.hook_args(BATTLE_EFFECT)?.first()?)
     }
 
-    pub fn kind(self) -> SpellType {
+    /// What the effect does; a bud names the unit it makes in the second argument of the hook.
+    pub fn kind(self, def: &SpellDef) -> Option<SpellType> {
+        Some(match self {
+            BattleEffect::Bud => {
+                let num = def.hook_args(BATTLE_EFFECT)?.get(1)?.parse().ok()?;
+                SpellType::Bud(UnitId::new(num))
+            }
+            other => other.plain_kind(),
+        })
+    }
+
+    fn plain_kind(self) -> SpellType {
         match self {
             BattleEffect::CallChaos => SpellType::CallChaos,
             BattleEffect::Animate => SpellType::Animate,
@@ -395,6 +410,7 @@ impl BattleEffect {
             BattleEffect::LifeDrain => SpellType::LifeDrain,
             BattleEffect::WaveOfDespair => SpellType::WaveOfDespair,
             BattleEffect::Apocalypse => SpellType::Apocalypse,
+            BattleEffect::Bud => unreachable!("a bud names its unit"),
         }
     }
 }

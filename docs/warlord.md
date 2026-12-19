@@ -180,7 +180,7 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 | Goblin Horde, Pox Host, Night Vision | goblins only | 1056 |
 | Construct Catapult, Junk Repair | 0 | done (1044, 1056) |
 | Install Trap, Trap Immunity | 0 (immunity: 6 units) | 1120 (done) |
-| Budding Clones, Reinforcement Unit | 0 | 1121 |
+| Budding Clones, Reinforcement Unit | 0 | 1121 (done) |
 | Sapping Wall | 0 | 1122 |
 | Submerge, Tactical Retreat | 0 | 1124 |
 | Spell charges on units (`Spellability`, `Spellcharges`) and their recharge | 96 | 1044 (done: `UnitDef::cast`; the units whose spell is Warlord's own: 1120 to 1123) |
@@ -243,6 +243,18 @@ these, the AI reads these; a spell cast is public as in the original), so the en
 The Huntress, the Ranger, the High Elf Rangers, the Gnoll Hunters and the Goblin Tricksters cast it (one charge, recharge 3, 5, 5, 7 and 2 turns); the Nomad Rangers do not cast it but are immune.
 A hero's item spell takes the place of the spell its definition casts (`f4x-core` `battle/facts.rs`). A trapped unit is held (`is_held`), so it is lost if its side flees. Not done: a flier made to land by
 a trap (`UnitCalc.CAS` takes its flight away) is not modelled, as a flier does not spring the trap.
+
+### Budding and Reinforcement Unit (as built, task 1121)
+
+Spells 257 to 260 (`budding_spearmen`, `_swordsmen`, `_hobgoblins`, `_arsonists`; Warlord's are 286 to 289) are unit spells like Install Trap: Arcane, in `arcane_closed`, refused to a wizard
+(`SpellType::unit_only`), disabled in the original and community-patch versions. The effect is `Custom(name: "battle_effect", args: ["bud", "310"])`: the second argument is the number of the unit the
+bud is (`SpellType::Bud`, `battlemagic/bud.rs`); the target is a free square of the caster's own half (the summoning rule). The Goblin Spearmen, Swordsmen, Hobgoblins and Arsonists (310, 311, 313, 319) have
+the cast, one charge and no recharge. The bud (`BattleUnit::bud_of`) is a fresh unit of its kind that keeps what the host has for good: its enchantments (`Sheet::enchantments`) and the modifiers and abilities
+its spells gave it, and none of its experience, items or hero abilities. It has the host's share of wounds, never more hit points than the host and at least one left (`bud_wounds`,
+`TRANSFERDAMAGE` of `COSpell.CAS`). It carries ability 187 (`reinforcement_unit`, `AbilityDef::reinforcement`): it exists in this battle only, as every creature a battle makes, and the Warboss's
+horde does not count it (the help text says "not budding"; the script's count takes every goblin, task 1056 had counted all). Warlord's script also has a branch for a unit's own cast (a level 3 unit with a random
+Chaos Channels mark) before the host-copy branch; it reads as a test leftover and is not followed. Not done: the transfer of Warp Creature and of Chaos Channels' marks of the host (the battle's own curses
+are not part of the sheet), and the mark on the units other spells call (the help text says they may carry it).
 
 ### Spell charges (as built, task 1044)
 

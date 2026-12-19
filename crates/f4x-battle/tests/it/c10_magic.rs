@@ -334,7 +334,7 @@ fn effect_problems(
         }
         SpellType::Stasis => {}
         // Only a unit casts it (`unit_only`): the wizard's checks refuse it.
-        SpellType::InstallTrap => fail("a wizard cast Install Trap".into()),
+        SpellType::InstallTrap | SpellType::Bud(_) => fail("a wizard cast a unit spell".into()),
     }
     out
 }

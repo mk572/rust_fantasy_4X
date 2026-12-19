@@ -87,7 +87,7 @@ pub const CUSTOM_HOOKS: &[Hook] = &[
         name: crate::battle::spell::BATTLE_EFFECT,
         args: crate::battle::spell::BattleEffect::NAMES,
         several: false,
-        number: false,
+        /* a bud names the unit it makes */ number: true,
     },
     Hook {
         name: crate::spell::special::RECALL,

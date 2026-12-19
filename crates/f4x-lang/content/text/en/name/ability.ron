@@ -187,4 +187,5 @@
     184: "Lord of Storm",  // lord_of_storm
     185: "Counter Immunity",  // counter_immunity
     186: "Trap Immunity",  // trap_immunity
+    187: "Reinforcement Unit",  // reinforcement_unit
 }

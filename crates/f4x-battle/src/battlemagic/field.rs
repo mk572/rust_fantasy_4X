@@ -357,7 +357,13 @@ impl Battle {
                     let units = self
                         .units
                         .iter()
-                        .filter(|y| y.side == mine && y.is_active() && y.race() == Some(r))
+                        // Budded units are not counted (their help text: "not budding during combat").
+                        .filter(|y| {
+                            y.side == mine
+                                && y.is_active()
+                                && y.race() == Some(r)
+                                && !y.is_reinforcement(rules)
+                        })
                         .count() as i32;
                     (units * h.percent_per_unit).min(h.most_percent)
                 })
