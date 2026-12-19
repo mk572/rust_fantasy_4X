@@ -7,9 +7,11 @@ What it does:
   * A change in a f4x-core module runs that module's tests and the tests of the modules that
     mention it (`crate::module` in their source), not the other core modules.
   * The slow tests (SLOW below, seconds each in a debug build) run only when their area changed.
-  * Content (`crates/f4x-def/content/`), `Cargo.toml` and `Cargo.lock` run everything; docs and scripts alone run
-    only the checks that read them (version and method-count tests).
-  * `--all` is the whole `cargo test --workspace` plus the slow tests: run it before a commit.
+  * Content (`crates/f4x-def/content/`), a mod's own files (`mods/`), `Cargo.toml` and `Cargo.lock` run everything;
+    the example mod (`mods-example/`) runs `f4x-def` and `f4x-client`; docs and scripts alone run only the tests that
+    read them (the version the saves carry, the mod hooks list).
+  * The plan is one `cargo nextest run` with a filter, so everything selected runs in parallel in one pass.
+  * `--all` is the whole workspace plus the slow tests: run it before a commit.
 The module graph of f4x-core is tightly connected (game, rules, map, unit, wizard, player and city
 are used nearly everywhere), so a change there still selects most of the core tests. The saving is
 mainly the slow tests of f4x-console, and the crates the change cannot reach. The tools under `tools/`
@@ -39,7 +41,10 @@ SLOW = {
     ],
 }
 
-EVERYTHING = ("crates/f4x-def/content/", "Cargo.toml", "Cargo.lock")
+EVERYTHING = ("crates/f4x-def/content/", "mods/", "Cargo.toml", "Cargo.lock")
+# What reads the example mod: its rows are loaded with the game and its pictures and sounds are checked.
+EXAMPLE_MOD = ("mods-example/",)
+EXAMPLE_MOD_CRATES = ("f4x-def", "f4x-client")
 DOC_CHECKS = ("docs/", "README.md", "CLAUDE.md")
 
 
@@ -61,19 +66,6 @@ def crate_graph():
         p["name"]: {d["name"] for d in p["dependencies"] if d["name"] in names}
         for p in meta["packages"]
     }
-
-
-def target_flags(crate):
-    """The `cargo test` target flags `crate` accepts: `--lib` fails on a binary-only crate
-    (f4x-client, f4x-tools) and `--bins` on a library-only one (f4x-def, f4x-console)."""
-    meta = json.loads(sh(["cargo", "metadata", "--format-version", "1", "--no-deps"]))
-    kinds = {k for p in meta["packages"] if p["name"] == crate for t in p["targets"] for k in t["kind"]}
-    flags = []
-    if "lib" in kinds:
-        flags.append("--lib")
-    if "bin" in kinds:
-        flags.append("--bins")
-    return flags + ["--tests"]
 
 
 def dependents(graph, crate):
@@ -123,16 +115,19 @@ def core_referrers(mods):
 
 
 def plan(files, run_all, with_slow):
-    """The cargo commands to run, as (label, argv)."""
+    """The nextest command to run, as a list of (label, argv): one command, a filter that unites what the changes reach."""
     graph = crate_graph()
-    cmds = []
     if run_all or any(f.startswith(EVERYTHING) for f in files):
-        return [("everything", ["cargo", "test", "--workspace"])]
+        return [("everything", ["cargo", "nextest", "run", "--workspace", "--no-fail-fast"])]
 
     crates, areas, core_mods = set(), set(), set()
     unmapped = False
     mods = core_modules()
     for f in files:
+        if f.startswith(EXAMPLE_MOD):
+            crates |= set(EXAMPLE_MOD_CRATES)  # what reads it, not what depends on those crates
+            areas |= set(EXAMPLE_MOD_CRATES)
+            continue
         m = re.match(r"crates/([^/]+)/", f)
         if not m:
             continue
@@ -149,30 +144,44 @@ def plan(files, run_all, with_slow):
         elif crate == "f4x-core":
             crates.add("f4x-core")  # tests/ files or Cargo changes in core
 
-    if any(f.startswith(DOC_CHECKS) or f.startswith("scripts/") for f in files):
-        crates.add("f4x-core")  # the version and method-count tests read docs and README
+    docs_read = any(f.startswith(DOC_CHECKS) or f.startswith("scripts/") for f in files)
 
+    parts, labels = [], []
+    if docs_read:
+        # Only these tests read the docs: the version the saves carry (README, CLAUDE.md, ecs-structure.md) and the mod hooks
+        # `docs/modding-reference.md` lists.
+        parts.append("(package(f4x-core) & test(the_docs_state_the_version_the_saves_carry))")
+        parts.append("package(f4x-tools)")
+        labels.append("the tests that read the docs")
     if "f4x-core" in crates:
         refs = core_referrers(mods)
         wanted = set(core_mods)
         for m in core_mods:
             wanted |= refs[m]
-        filters = [] if unmapped or not core_mods else sorted(f"{m}::" for m in wanted)
-        if core_mods or unmapped or any(f.startswith("crates/f4x-core/") for f in files) or len(crates) > 1:
-            cmds.append(
-                ("f4x-core " + (" ".join(filters) if filters else "(all)"), ["cargo", "test", "-p", "f4x-core", "--lib", "--"] + filters)
-            )
-        cmds.append(("f4x-core tests/", ["cargo", "test", "-p", "f4x-core", "--test", "it"]))
+        narrowed = bool(core_mods) and not unmapped
+        if narrowed:
+            names = "|".join(sorted(re.escape(m) for m in wanted))
+            parts.append(f"(package(f4x-core) & kind(lib) & test(/^({names})::/))")
+            labels.append("f4x-core " + " ".join(sorted(f"{m}::" for m in wanted)))
+        else:
+            parts.append("(package(f4x-core) & kind(lib))")
+            labels.append("f4x-core (all)")
+        # Its integration tests, and the other targets of the crate (bins), whole.
+        parts.append("(package(f4x-core) & not kind(lib))")
+        labels.append("f4x-core tests/")
         crates.discard("f4x-core")
 
     for crate in sorted(crates):
-        skip = []
-        for name, triggers in SLOW.get(crate, []):
-            if with_slow or areas & triggers:
-                continue
-            skip += ["--skip", name]
-        cmds.append((crate + (" (slow tests skipped)" if skip else ""), ["cargo", "test", "-p", crate] + target_flags(crate) + ["--"] + skip))
-    return cmds
+        skip = [name for name, triggers in SLOW.get(crate, []) if not (with_slow or areas & triggers)]
+        expr = f"package({crate})"
+        if skip:
+            expr = f"({expr} & not (" + " | ".join(f"test(={n})" for n in skip) + "))"
+        parts.append(expr)
+        labels.append(crate + (" (slow tests skipped)" if skip else ""))
+    if not parts:
+        return []
+    argv = ["cargo", "nextest", "run", "--no-fail-fast", "-E", " | ".join(parts)]
+    return [(", ".join(labels), argv)]
 
 
 def main():
