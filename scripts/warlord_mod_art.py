@@ -3,7 +3,7 @@
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
-(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; Fortification has no picture in any source. A unit's figures and map picture get a mask of
+(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; `--music` makes the ogg files of the mod's `Music` folder alone (needs `oggenc`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
     .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes] [--townsfolk]
@@ -263,6 +263,32 @@ def copy_art(source, game_dir, windows):
     return count
 
 
+# The mod's `Music/NNN.wav` (the Windows program's music numbers, task 1026) and the file of ours it is, under
+# `mods/warlord/assets-local/audio/`. 13, 14, 15: the three overland tracks (`Sound.OverlandBGM` of `Caster.exe` plays 13 when
+# the wizard's power is under 42% of the best other's, 15 when it is over 110%, else 14), so they take the place of
+# our `Bkgrnd_Negative`, `Bkgrnd_Neutral`, `Bkrgnd_Good`. 123: the bad diplomacy piece of the wizard in row 7 of the
+# program's table (Sss'ra's, Druk'gyalpo in the mod); its good piece 50 is the program's own and not in the mod's
+# files. 124 to 128: the scenes of added global enchantments (`CustomSound` in `spells.ini`), named by `sound.ron`.
+MUSIC = {
+    13: "music/101_bkgrnd_negative", 14: "music/100_bkgrnd_neutral", 15: "music/099_bkrgnd_good",
+    123: "music/056_sssra_bad",
+    124: "warlord/124", 125: "warlord/125", 126: "warlord/126", 127: "warlord/127", 128: "warlord/128",
+}
+
+
+def copy_music(source):
+    """Make an ogg of each of the mod's music files that is its own (the others of its list are the program's).
+    Returns how many."""
+    count = 0
+    for number, name in MUSIC.items():
+        wav = source / "Music" / f"{number}.wav"
+        target = MOD / "assets-local/audio" / f"{name}.ogg"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["oggenc", "--quiet", "-q", "5", "-o", str(target), str(wav)], check=True)
+        count += 1
+    return count
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--mod-source", type=Path,
@@ -277,7 +303,12 @@ def main():
                     help="copy only the townsfolk of the four new races")
     ap.add_argument("--heroes", action="store_true",
                     help="copy only the heroes' pictures (the twelve new and the seven renamed), not the rest")
+    ap.add_argument("--music", action="store_true",
+                    help="make the ogg files of the mod's music only (needs oggenc)")
     args = ap.parse_args()
+    if args.music:
+        print(f"made {copy_music(args.mod_source)} music files in {MOD / 'assets-local/audio'}")
+        return
     if args.townsfolk:
         print(f"copied {copy_townsfolk(args.mod_source, BASE)} townsfolk pictures to {BASE}")
         return

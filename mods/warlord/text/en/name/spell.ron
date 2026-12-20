@@ -1,17 +1,69 @@
 // The names of Warlord's own spells, by the spell's number.
 {
     300: "Clockwork Factory",  // clockwork_factory
+    301: "Death Reckoning",  // death_reckoning
+    302: "Great Unbinding",  // great_unbinding
+    303: "Ice Age",  // ice_age
+    304: "Wargs",  // wargs
+    305: "Seraph",  // seraph
+    306: "Arch Demon Lord",  // arch_demon_lord
+    307: "Lesser AEther Lord",  // lesser_aether_lord
+    308: "Great AEther Lord",  // great_aether_lord
+    309: "Lesser Gaia Lord",  // lesser_gaia_lord
+    310: "Great Gaia Lord",  // great_gaia_lord
+    311: "Lesser Chaos Lord",  // lesser_chaos_lord
+    312: "Great Chaos Lord",  // great_chaos_lord
+    313: "Ghost Ship",  // ghost_ship
+    316: "Werewolves",  // werewolves
+    317: "Philosopher's Stone",  // philosophers_stone
     318: "Education Reform",  // education_reform
+    319: "Arcane Conference",  // arcane_conference
     320: "Gaia Mastery",  // gaia_mastery
     321: "AEther Mastery",  // aether_mastery
     322: "Chaos Mastery",  // chaos_mastery
     323: "Life Mastery",  // life_mastery
     324: "Death Mastery",  // death_mastery
+    326: "Mark of Conqueror",  // mark_of_conqueror
+    328: "Tactical Recall",  // tactical_recall
+    329: "Marionette",  // marionette
+    330: "Marionette Ascension",  // marionette_ascension
     331: "Lord Liberator",  // lord_liberator
     332: "Lord Protector",  // lord_protector
+    333: "Archmage's Tutition",  // archmages_tutition
     334: "Archmage's Guidance",  // archmages_guidance
+    335: "Bountiful Festivity",  // bountiful_festivity
+    336: "Gospel of Evangelism",  // gospel_of_evangelism
+    337: "Clockwork Tinmen",  // clockwork_tinmen
+    338: "Rebuild",  // rebuild
+    340: "Sabotage",  // sabotage
+    341: "Lucky Star",  // lucky_star
+    342: "Dishearten Prophesy",  // dishearten_prophesy
+    343: "Conjuring Pact",  // conjuring_pact
+    344: "Spirit Link",  // spirit_link
+    345: "Rally",  // rally
+    346: "Whispering Echo",  // whispering_echo
     347: "Tattoo Magic",  // tattoo_magic
     348: "Domain of Enchanter",  // domain_of_enchanter
+    349: "Strategic Recall",  // strategic_recall
+    350: "Nature Book Found",  // nature_book_found
+    351: "Sorcery Book Found",  // sorcery_book_found
+    352: "Chaos Book Found",  // chaos_book_found
+    353: "Life Book Found",  // life_book_found
+    354: "Death Book Found",  // death_book_found
+    355: "Specialist Retort Learned",  // specialist_retort_learned
+    356: "Divine Judgement",  // divine_judgement
+    357: "Denoucement",  // denoucement
+    358: "Tabula Rasa",  // tabula_rasa
+    359: "Force of Nature",  // force_of_nature
+    360: "Mystery of Sorcery",  // mystery_of_sorcery
+    361: "Conduit of Chaos",  // conduit_of_chaos
+    362: "Day of Life",  // day_of_life
+    363: "Night of Death",  // night_of_death
+    364: "Power of Nature",  // power_of_nature
+    365: "Power of Sorcery",  // power_of_sorcery
+    366: "Power of Chaos",  // power_of_chaos
+    367: "Power of Life",  // power_of_life
+    368: "Power of Death",  // power_of_death
     369: "Crop Rotation",  // crop_rotation
     370: "Fertilizer",  // fertilizer
     371: "Concrete Construction",  // concrete_construction
@@ -23,6 +75,7 @@
     377: "Xenopsychology",  // xenopsychology
     378: "Scientific Process",  // scientific_process
     379: "Radio",  // radio
+    380: "Air Support Doctrine",  // air_support_doctrine
     381: "Sanitation Reform",  // sanitation_reform
     382: "Hospital & Surgery",  // hospital_and_surgery
     383: "Strategic Logistic",  // strategic_logistic
@@ -43,4 +96,88 @@
     398: "Energy Beam Weapons",  // energy_beam_weapons
     399: "Psycho Converter",  // psycho_converter
     400: "Pneuma Reactor",  // pneuma_reactor
+    403: "Nature's Witness",  // natures_witness
+    409: "Killer Wasps",  // killer_wasps
+    416: "Nature Link",  // nature_link
+    434: "Planetary Mastery",  // planetary_mastery
+    435: "Lightning Storm",  // lightning_storm
+    437: "Town Portal",  // town_portal
+    455: "Coatl",  // coatl
+    465: "Cloud Giant",  // cloud_giant
+    479: "Rune Formation Array",  // rune_formation_array
+    481: "Animate Ammo",  // animate_ammo
+    486: "Fiery Fury",  // fiery_fury
+    488: "Rust",  // rust
+    501: "Lightning Rage",  // lightning_rage
+    539: "Altar of Duality",  // altar_of_duality
+    553: "Spirit of Chivalry",  // spirit_of_chivalry
+    591: "Demon",  // demon
+    616: "Abundance",  // abundance
+    617: "Magic Perimeter",  // magic_perimeter
+    618: "Darkest Hour",  // darkest_hour
+    619: "Dance of Death",  // dance_of_death
+    620: "Clairvoyance",  // clairvoyance
+    621: "Tactical Drill",  // tactical_drill
+    623: "Nature Embrace",  // nature_embrace
+    624: "Reinforce Magic",  // reinforce_magic
+    625: "Ruler of Underworld",  // ruler_of_underworld
+    626: "Roots of Genesis",  // roots_of_genesis
+    627: "Chaos Embrace",  // chaos_embrace
+    628: "Inner Power",  // inner_power
+    629: "Apotheosis",  // apotheosis
+    630: "Liability",  // liability
+    631: "Vampire Lord",  // vampire_lord
+    632: "Phoenix",  // phoenix
+    633: "Disillusionise",  // disillusionise
+    634: "Ruler of Heaven",  // ruler_of_heaven
+    635: "Chain Lightning",  // chain_lightning
+    636: "Breakthrough",  // breakthrough
+    638: "Dissolution",  // dissolution
+    639: "Hierophany",  // hierophany
+    641: "Spirit of Community",  // spirit_of_community
+    642: "Heart of Solidarity",  // heart_of_solidarity
+    643: "Valkyries",  // valkyries
+    644: "Venom",  // venom
+    645: "Sacred Ancient",  // sacred_ancient
+    646: "Colossal Strength",  // colossal_strength
+    647: "Hurricane",  // hurricane
+    648: "Mariner Mastery",  // mariner_mastery
+    649: "Magocracy",  // magocracy
+    650: "Kraken",  // kraken
+    651: "AEther Sink",  // aether_sink
+    652: "Insulation",  // insulation
+    653: "Blaze of Glory",  // blaze_of_glory
+    654: "Beat of Swiftness",  // beat_of_swiftness
+    655: "Shadow Strike",  // shadow_strike
+    656: "Revenant",  // revenant
+    657: "Vampirism",  // vampirism
+    658: "Chaos' Blessing",  // chaos_blessing
+    659: "Natural Selection",  // natural_selection
+    661: "Angelic Guardians",  // angelic_guardians
+    662: "Inquisition",  // inquisition
+    663: "Thunderbird",  // thunderbird
+    664: "Transmute Equipment",  // transmute_equipment
+    665: "Planewalking",  // planewalking
+    666: "AEther Surge",  // aether_surge
+    667: "Blood and Iron",  // blood_and_iron
+    668: "Soul Flay",  // soul_flay
+    669: "State of Rot",  // state_of_rot
+    671: "Discipline",  // discipline
+    673: "Temporal Twist",  // temporal_twist
+    675: "Elixir of Vitality",  // elixir_of_vitality
+    677: "Pillar of Faith",  // pillar_of_faith
+    678: "Divine Protection",  // divine_protection
+    679: "Eye of Heaven",  // eye_of_heaven
+    682: "Plague",  // plague
+    684: "Freezing Rain",  // freezing_rain
+    685: "Corrosive Blast",  // corrosive_blast
+    690: "Fire Drake",  // fire_drake
+    691: "Cloud Elephant",  // cloud_elephant
+    692: "Simurgh",  // simurgh
+    693: "Sea Serpent",  // sea_serpent
+    695: "Goblin Pox",  // goblin_pox
+    696: "Ice Comet",  // ice_comet
+    697: "Incinerate",  // incinerate
+    698: "Arch Liches",  // arch_liches
+    699: "Necropolis",  // necropolis
 }

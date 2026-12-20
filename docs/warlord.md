@@ -148,6 +148,8 @@ Xuanyuan, Rakhshasa and Goblin are Myrran, Hawkmen Arcanian; numbers 14 to 17 (X
 - **Goblin specialists** need a city of 2000 and the land the mycelium script asks (`EnterGame.CAS`), as fields of the unit; Warlord places a free building for it.
 - **Settlers** are Warlord's generic settlers with the racial change of `settler.CAS` and the race's cost.
 - **Pictures** (task 1057): the farmers, workers and rebels are Warlord's own (`farmer22.png` to `25`, copied by `scripts/warlord_mod_art.py` to `assets-local/townsfolk/`, named by `citizens` in `race_art.ron`; where the files are missing the borrowed set shows). The Goblins' houses are the mounds (house type 2), and Warlord draws no settlers or Manticores of its own for the races (one generic row each), so those borrow unit pictures as Warlord's do.
+- **Spells** (task 1237): `spells.ini` has 400 sections; the 137 the game had no row for are placeholders in the mod's `spells.ron` (number = the script's from 300, the script's + 400 below; all in `disable`, so none is on offer); 1238 builds the 70 no other task has.
+- **Music** (task 1026): the mod's ten `Music` files are the Windows program's numbers; the overland tracks and Sss'ra's bad diplomacy piece replace ours, the scenes of Great Unsummoning and Survival Instinct are named in `client/sound.ron`; `scripts/warlord_mod_art.py --music` makes them. The other global enchantments' pieces are in against the placeholders of task 1237 (1138 is the Windows program's own pieces).
 - **Left out:** the battle abilities (1056), heroes (War Monk, Warrior Mage and Bronze Sentinel are Xuanyuan's; 1035), and what tasks 1128 to 1134 lists.
 
 ## Item powers

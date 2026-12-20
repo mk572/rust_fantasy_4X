@@ -420,40 +420,6 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         }
     }
 
-    // `disable` switches a row off, `enable` back on (a later layer's); the row stays in the file.
-    if !keying.numbered && (!disable.is_empty() || !enable.is_empty()) {
-        issues.conflict(
-            file,
-            "disable",
-            "this table has no numbers to switch off by",
-        );
-    } else {
-        for (part, on) in [("disable", false), ("enable", true)] {
-            let list = if on { &enable } else { &disable };
-            let mut named: Vec<String> = Vec::new();
-            for text in list {
-                let id = (keying.canon)(text);
-                let at = format!("{part}[{}]", id.as_deref().unwrap_or(text));
-                let Some(id) = id else {
-                    issues.out_of_range(file, &at, part, text, "the number of a row");
-                    continue;
-                };
-                if named.contains(&id) {
-                    issues.duplicate(file, &at, &format!("row in {part}"), &id);
-                } else if rows.iter().any(|r| r.id == id) {
-                    if on {
-                        off.remove(&id);
-                    } else {
-                        off.insert(id.clone());
-                    }
-                    named.push(id);
-                } else {
-                    issues.dangling(file, &at, part, "row", &id);
-                }
-            }
-        }
-    }
-
     for text in &add {
         let (name, mut given) = match fields(text) {
             Ok(f) => f,
@@ -493,6 +459,41 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
             text: text.clone(),
         });
         rows.push(Row { id, num, text });
+    }
+
+    // `disable` switches a row off, `enable` back on (a later layer's); the row stays in the file. After `add`, so that a
+    // layer can park a row it adds itself (a placeholder that holds a number).
+    if !keying.numbered && (!disable.is_empty() || !enable.is_empty()) {
+        issues.conflict(
+            file,
+            "disable",
+            "this table has no numbers to switch off by",
+        );
+    } else {
+        for (part, on) in [("disable", false), ("enable", true)] {
+            let list = if on { &enable } else { &disable };
+            let mut named: Vec<String> = Vec::new();
+            for text in list {
+                let id = (keying.canon)(text);
+                let at = format!("{part}[{}]", id.as_deref().unwrap_or(text));
+                let Some(id) = id else {
+                    issues.out_of_range(file, &at, part, text, "the number of a row");
+                    continue;
+                };
+                if named.contains(&id) {
+                    issues.duplicate(file, &at, &format!("row in {part}"), &id);
+                } else if rows.iter().any(|r| r.id == id) {
+                    if on {
+                        off.remove(&id);
+                    } else {
+                        off.insert(id.clone());
+                    }
+                    named.push(id);
+                } else {
+                    issues.dangling(file, &at, part, "row", &id);
+                }
+            }
+        }
     }
 }
 

@@ -763,6 +763,29 @@ fn a_later_layer_can_switch_a_disabled_row_on_again() {
 }
 
 #[test]
+fn a_layer_can_switch_off_a_row_it_adds_and_a_later_one_can_switch_it_on() {
+    let root = TestDir::new("c10-park");
+    let number = free(3);
+    let patch = format!(
+        "(add: [{}], disable: [{number}])",
+        row_as(number, "parked", model_unit())
+    );
+    let a = layer(&root, "a", &[("units.ron", &patch)]);
+    let c = load(&[&a]).expect("loads");
+    assert!(!c.rules.units.is_on(number));
+    assert_eq!(c.rules.units.len(), shipped().rules.units.len());
+    assert!(c.rules.units.by_num(number).is_some());
+    let b = layer(
+        &root,
+        "b",
+        &[("units.ron", &format!("(enable: [{number}])"))],
+    );
+    let c = load(&[&a, &b]).expect("loads");
+    assert!(c.rules.units.is_on(number));
+    assert_eq!(c.rules.units.len(), shipped().rules.units.len() + 1);
+}
+
+#[test]
 fn disabling_a_row_nothing_has_is_an_issue_naming_the_part() {
     let root = TestDir::new("c10-disable-missing");
     let free = free(0);

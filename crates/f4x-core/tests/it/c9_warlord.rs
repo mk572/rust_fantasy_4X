@@ -2810,3 +2810,25 @@ fn a_technology_that_needs_books_waits_for_them() {
         }
     }
 }
+
+#[test]
+fn a_spell_that_only_holds_its_number_is_switched_off_and_still_found_by_it() {
+    for (name, w, _, _) in games() {
+        let spells = &w.content().rules.spells;
+        // Nothing on offer is a spell that cannot be cast and has no effect, but a reform (which has none and is researched).
+        for (_, def) in spells.iter() {
+            assert!(
+                def.reform || !def.contexts.is_empty() || !def.effects.is_empty(),
+                "{name}: {} is on and does nothing",
+                def.id
+            );
+        }
+        // The placeholders are the rows that are off; each is found by its number.
+        let off: Vec<u16> = spells.off_nums().collect();
+        assert!(!off.is_empty(), "{name}: placeholders that hold numbers");
+        for num in off {
+            assert!(spells.by_num(num).is_some(), "{name}: {num}");
+            assert!(!spells.is_on(num), "{name}: {num}");
+        }
+    }
+}

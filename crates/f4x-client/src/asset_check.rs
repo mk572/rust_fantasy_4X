@@ -412,6 +412,45 @@ mod asset_tests {
     }
 
     #[test]
+    fn the_sound_table_of_every_shipped_mod_names_only_spells_and_units_of_its_own_content(
+    ) -> TestResult {
+        use f4x_def::load::load_content_layers;
+        use f4x_def::modding::Part;
+        use f4x_def::testdir::{mods_dir, shipped_dir};
+        let mut seen = 0;
+        for entry in std::fs::read_dir(mods_dir())? {
+            let dir = entry?.path();
+            let Ok(text) = std::fs::read_to_string(dir.join("client/sound.ron")) else {
+                continue;
+            };
+            let table = sound::parse_sound(&text)?;
+            assert!(
+                f4x_extract::sound::validate_sound(&table).is_empty(),
+                "{}",
+                dir.display()
+            );
+            let list = ModList::load(std::slice::from_ref(&dir), GAME_VERSION)?;
+            let layers = list.layers(Part::Content);
+            let shipped = shipped_dir();
+            let dirs: Vec<&Path> = layers
+                .iter()
+                .map(|p| p.as_path())
+                .chain([shipped.as_path()])
+                .collect();
+            let content = load_content_layers(&dirs)?;
+            assert_eq!(check_sound(&table, &content.rules), Vec::<String>::new());
+            // A global enchantment's piece is for a spell that is one.
+            for num in table.global_music.keys() {
+                let spell = content.rules.spells.id_numbered(*num);
+                assert!(spell.is_some(), "{}: spell {num}", dir.display());
+            }
+            seen += 1;
+        }
+        assert!(seen > 0, "a shipped mod with a sound table");
+        Ok(())
+    }
+
+    #[test]
     fn a_sound_of_the_mods_own_is_found_by_its_path() -> TestResult {
         let root = TestDir::new("own_sound");
         let m = root.join("m");

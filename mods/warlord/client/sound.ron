@@ -1,0 +1,16 @@
+// The scenes of the global enchantments that Warlord gives a piece of music of its own (`CustomSound` in `spells.ini`; the file
+// is `Music/NNN.wav` of the mod, made into `assets-local/audio/warlord/NNN.ogg` by `scripts/warlord_mod_art.py --music`, task 1026).
+// The other pieces the mod's spells name are the Windows program's own (task 1138). The spells of 302 and up are placeholders
+// that hold their numbers for now (task 1237); the Windows-only ones below 300 are numbered the script's + 400.
+(
+    global_music: {
+        74 /* great_unsummoning */: "warlord/125",
+        228 /* survival_instinct */: "warlord/124",
+        302 /* great_unbinding */: "warlord/125",
+        303 /* ice_age */: "warlord/126",
+        356 /* divine_judgement */: "warlord/127",
+        357 /* denoucement */: "warlord/128",
+        623 /* nature_embrace */: "warlord/124",
+        659 /* natural_selection */: "warlord/124",
+    },
+)
