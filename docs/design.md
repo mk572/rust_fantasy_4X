@@ -30,7 +30,7 @@ crates/f4x-console/  the text console: every action as a line of text (`console.
 crates/f4x-client/   rendering, input, UI (macroquad); `extract/` reads the original's art
 crates/f4x-setup/    the setup program: finds the player's copy of the original and extracts its pictures (later sound and music) into the data folder; depends on `f4x-extract` and `f4x-lang` only (`installer-design.md`)
 crates/f4x-tools/    validator, map preview, soak runner, other tools
-crates/f4x-ai-ref/   a frozen copy of the AI, outside the workspace, for AI battles (`ai-design.md` 8.1a)
+crates/f4x-ai-ref/   a frozen copy of the AI, outside the workspace, for AI battles (`ai-design.md` section 11)
 scripts/             helper scripts (table in `scripts.md`)
 docs/                design and reference documents
 ```

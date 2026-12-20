@@ -1,4 +1,4 @@
-//! Ships: how the AI reaches an enemy city on another land mass (`docs/ai-design.md` 11.3). A
+//! Ships: how the AI reaches an enemy city on another land mass (`docs/ai-design.md` section 4). A
 //! plan names the target, a landing (a land square and a sea square beside it) and the port to
 //! sail from.
 

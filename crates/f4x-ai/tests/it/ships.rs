@@ -1,6 +1,6 @@
 //! The shipped ships (trireme, galley, warship) in a small world of two islands: what they
 //! carry, what they need to be built, how troops board, sail, land and drown
-//! (`docs/ai-design.md` 11.3).
+//! (`docs/ai-design.md` section 4).
 
 use crate::testworld::{
     at, build, game, plant_forest, spawn, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0,

@@ -1,4 +1,4 @@
-//! The scripted battle AI against its own starting point (`docs/ai-design.md` section 8.2):
+//! The scripted battle AI against its own starting point (`docs/ai-design.md` section 11):
 //! the same random armies are fought twice, the smarter AI (unit orders and wizard spells, as
 //! `World::next_battle_command` plays a wizard) on each side in turn against the plain one
 //! (`ai::baseline_command`, which casts nothing), and it must win more of them than it loses.

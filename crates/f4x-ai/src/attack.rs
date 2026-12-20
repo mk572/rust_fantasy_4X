@@ -1,4 +1,4 @@
-//! The attack job (task 836, `docs/ai-design.md` "Attacks"): the one place an AI player decides to
+//! The attack job (task 836, `docs/ai-design.md` section 4): the one place an AI player decides to
 //! attack on the map, and carries the attack out. The other jobs gather their units and walk them to
 //! a square beside the target; here a stack standing beside something its roles let it attack does
 //! so when it is at least `attack_force` times as strong as the defence. (The roaming monsters have

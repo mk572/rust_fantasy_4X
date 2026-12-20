@@ -4,7 +4,7 @@
 //! two role lists), so nothing is left standing on a tower or a road with no purpose.
 //!
 //! The roles live in the lists of [`Ai`] (`scouts`, `raiders`, `marching`, ...), and [`derive`]
-//! reads them back as one table. The design is in `docs/ai-design.md`.
+//! reads them back as one table. The design is in `docs/ai-design.md` section 3.
 
 use crate::view::{is_fighter, is_ship};
 use crate::Ai;

@@ -1,4 +1,4 @@
-//! Gathering a force (task 837, `docs/ai-design.md` "Gathering a force"): how long units need to a
+//! Gathering a force (task 837, `docs/ai-design.md` section 4): how long units need to a
 //! square, on foot or through a gate; the one square beside each target that everything sent against
 //! it goes to; the rally point on the way of the unit that arrives last; and the walk there. The
 //! campaign (`war.rs`), the raids (`raid.rs`), the perimeter and the check of the missions

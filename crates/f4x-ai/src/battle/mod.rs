@@ -1,4 +1,4 @@
-//! The scripted battle player (`docs/ai-design.md` section 6): [`order`] moves and attacks with the
+//! The scripted battle player (`docs/ai-design.md` section 9): [`order`] moves and attacks with the
 //! units, [`cast`] chooses the wizard's spell once a turn and falls back on the orders. The game
 //! asks for the next command through [`brain`], which the host gives its `Game` for the sides
 //! nobody sits for (`Game::set_battle_brain`); a seat plays its own side with [`play_side`].

@@ -1,6 +1,6 @@
 //! Enchant Road (task 642): the AI casts it to make its armies and settlers fast along the roads
 //! between the places that matter. The rule (what is joined to what, in which order, and where
-//! the cast square lies) is in `docs/ai-design.md` section 16. The roads are the ones the
+//! the cast square lies) is in `docs/archive/ai-design.md` section 16. The roads are the ones the
 //! engineers have built (`road.rs`); this only enchants what is there.
 //!
 //! Tests: at the end of this file, on the shipped rules.

@@ -1,4 +1,4 @@
-//! Whether to keep or raze a city just taken (`docs/ai-design.md`). The decision is the AI's: the
+//! Whether to keep or raze a city just taken (`docs/ai-design.md` section 4). The decision is the AI's: the
 //! core only offers the window (`Command::RazeCity`) to the taker until its turn ends. The AI weighs
 //! the wizard's temper, how the two races get on, what the land is worth, the city's people and
 //! buildings, how well it can be held and the soldiers there are to hold it; nothing is left to

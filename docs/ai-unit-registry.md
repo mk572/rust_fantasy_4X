@@ -1,7 +1,7 @@
 # The AI unit registry
 
 How the scripted AI (`crates/f4x-ai`) keeps track of what each of its units is for. Part of the AI
-design ([`ai-design.md`](ai-design.md) section 13). Code: the records are
+design ([`ai-design.md`](ai-design.md) section 3). Code: the records are
 `crates/f4x-core/src/unit/task.rs`, the movement that carries them out `unit/task_walk.rs` and
 `unit/travel.rs` (core), the rules that fill them `crates/f4x-ai/src/roles.rs`; the routines that take
 and give roles are named below.
@@ -171,7 +171,7 @@ A walk the AI orders is walked at once and then at the end of each of its turns 
 moves unspent. The end-of-turn walk never attacks; the AI sends the unit into a fight itself.
 A ship whose passengers have no moves left to step ashore keeps them booked until they have gone.
 
-Since task 645 (`docs/ai-design.md` section 14) a unit with nothing to do **awaits orders where it
+Since task 645 (`docs/ai-design.md` section 3) a unit with nothing to do **awaits orders where it
 stands**, and the turn is run by the dispatcher (`dispatch.rs`):
 
 1. **Register** (`roles::register`, also at the very start of the AI's turn): units built, hired or
@@ -322,7 +322,7 @@ A party is assembled before it sets off. The registry holds one record per muste
 kind, rally square, objective, start turn) and the members hold `Muster` with the record's id as
 their `party` and the rally as `to`.
 
-Where a party gathers is `assembly.rs`'s (`ai-design.md`, "Gathering a force"): on the way of
+Where a party gathers is `assembly.rs`'s (`ai-design.md` section 4): on the way of
 the unit that arrives last, never in a city.
 
 - `MusterKind::Raid` (`raid::form`): when the free soldiers within range of a site are enough for it

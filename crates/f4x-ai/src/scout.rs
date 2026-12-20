@@ -1,5 +1,5 @@
 //! Scouts: one or more units whose job is to find the rest of the world (`docs/ai-design.md`
-//! section 5.1).
+//! section 3).
 //!
 //! A scout walks to the reachable square from which it will see the most unexplored ground,
 //! nearer squares first, and takes a new target when it arrives or stops. Scouts keep apart:

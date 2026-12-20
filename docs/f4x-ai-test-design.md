@@ -160,7 +160,7 @@ uses only `PlayerView` and `send`, that change is behind the interface and does 
 ## Why an AI needs its own kind of testing
 
 An AI has no rule of its own to be right about. A wrong choice still makes a legal game, and the soaks measure
-whether it plays well (`ai-design.md` section 8, `docs/testing.md` "Soaks and AI comparisons"). So the tests do
+whether it plays well (`ai-design.md` section 11, `docs/testing.md` "Soaks and AI comparisons"). So the tests do
 not judge how well it plays. They guard the things it must never do, whatever it chooses:
 
 - **reach past its seat.** It sees more than a player sees, or changes the game other than by a command a
@@ -310,7 +310,7 @@ the score is finite), and a source check flags a `total_cmp` or `partial_cmp` an
 
 ### 4. The same inputs give another play
 
-The soaks, the replays, `soak-versus` and the saved plans all rely on this (`ai-design.md` section 1, rule 5).
+The soaks, the replays, `soak-versus` and the saved plans all rely on this (`ai-design.md` section 1, rule 3).
 
 **Guard:**
 

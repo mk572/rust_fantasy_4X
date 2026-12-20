@@ -1,4 +1,4 @@
-//! The war plan (task 648, `docs/ai-design.md` section 15): the layer between the diplomacy that
+//! The war plan (task 648, `docs/ai-design.md` section 4): the layer between the diplomacy that
 //! decides on a war and the army that fights it. It rates every known enemy town twice, as the
 //! war goal (the prize, changed rarely) and as the next target (the step now), keeps each choice
 //! until something is clearly better (`goal_hold`, `next_hold`), and names the recon: the towns

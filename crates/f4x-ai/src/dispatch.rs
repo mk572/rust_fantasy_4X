@@ -1,4 +1,4 @@
-//! The job board (task 645, `docs/ai-design.md` section 14). A unit with nothing to do awaits
+//! The job board (task 645, `docs/ai-design.md` section 3). A unit with nothing to do awaits
 //! orders where it stands; the dispatcher, once at the end of the wizard's turn, goes through the
 //! open jobs in a fixed order and hands each the waiting units it needs. What no job takes stays
 //! waiting.

@@ -1,4 +1,4 @@
-//! The spells that pay only in a narrow situation (`docs/ai-design.md` section 17): Transmute,
+//! The spells that pay only in a narrow situation (`docs/archive/ai-design.md` section 18): Transmute,
 //! Dark Rituals, Spell Lock and Planar Seal. `wizardry.rs` decides when each is cast.
 //!
 //! Tests: at the end of this file, on the shipped rules.

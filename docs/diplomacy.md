@@ -470,7 +470,7 @@ has seen, the treaties and the proposals.
    plus 100 a city) is 130 percent of the next best's. The weaker wizards ask each other for a pact, then an alliance
    (one turn in six per wizard met; one it is not on good enough terms with for a pact gets a gift of gold first, no oftener
    than once in 20 turns), and two wizards that fear the same leader are 30 points more
-   willing to say yes (`goodwill`). When the leader no longer leads, the asking stops; the switch `AIS_DIPLO_COALITION_END` broke the alliance instead (task 597, measured in `ai-design.md` 12.2; gone with system A). Breaking a treaty costs the
+   willing to say yes (`goodwill`). When the leader no longer leads, the asking stops; the switch `AIS_DIPLO_COALITION_END` broke the alliance instead (task 597, measured in `archive/ai-design.md` 12.2; gone with system A). Breaking a treaty costs the
    breaker standing with every wizard (`break_treaties`).
 4. *War and peace.* A war that is lost (it lost more cities than it took and has under 80 percent of the other's army, or
    two cities more than it took, or under 60 percent of the other's power), or the more dangerous of two fronts, is offered

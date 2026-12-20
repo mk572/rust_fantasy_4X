@@ -1,5 +1,5 @@
 //! The wizard's side of the AI: how power is split, what is researched and what is cast
-//! (`docs/ai-design.md` sections 5.3 and 7). Every choice is a function of what the AI sees, so a
+//! (`docs/ai-design.md` sections 6 and 7). Every choice is a function of what the AI sees, so a
 //! game replays exactly. The order of wants each turn: the Spell of Mastery when it is known, a
 //! summoning spell, a buff for the strongest units, a buff for a city, a lasting spell on the
 //! whole wizard.

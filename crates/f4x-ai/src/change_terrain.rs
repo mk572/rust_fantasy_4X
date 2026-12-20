@@ -1,6 +1,6 @@
 //! Change Terrain (task 642): the AI casts it to put out another wizard's volcano on its land and
 //! to feed its cities. The rule (which square first, which squares are left alone) is in
-//! `docs/ai-design.md` section 17.
+//! `docs/archive/ai-design.md` section 17.
 //!
 //! Tests: at the end of this file, on the shipped rules.
 

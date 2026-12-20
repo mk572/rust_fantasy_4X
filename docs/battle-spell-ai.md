@@ -101,7 +101,7 @@ Task 600. Step 1 and 2 (14 November 2026): every spell with a Battle context in 
 
 ## After step 4 (14 November 2026)
 
-The table above is how the AI valued each spell before the review. Now (`f4x-ai/src/battle/cast.rs`, `docs/ai-design.md` 6.5):
+The table above is how the AI valued each spell before the review. Now (`f4x-ai/src/battle/cast.rs`, `docs/ai-design.md` section 9):
 
 - **Valued for the first time:** Earth to Mud, Cracks Call, Disrupt, the 14 battlefield spells, the 3 walls, Counter Magic, both dispels, both recalls, Heroism, Raise Dead, Animate Dead and Life Drain.
 - **Refined:** slays (the odds that the enemy fails its save, and the creatures the spell can destroy), curses with a save (the odds they land), Shatter (a cap is a curse), holds (Web, Confusion, Black Sleep: `hold_share` of the unit) and takeovers (Possession, Creature Binding: `steal_share` of it, as the enemy loses it and we gain it).

@@ -1,4 +1,4 @@
-//! The war job (task 646, `docs/ai-design.md` sections 14, 15 and "Gathering a force"): the target
+//! The war job (task 646, `docs/ai-design.md` sections 3 and 4): the target
 //! the war plan names, the soldiers it needs, gathered on the way of the one that arrives last, and
 //! the march on the square beside the target. How a force gathers is `assembly.rs`'s, the attack is
 //! `attack.rs`'s, and `military.rs` keeps what the war jobs share: the stacks, the battle and the

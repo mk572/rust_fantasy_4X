@@ -1,4 +1,4 @@
-//! The scripted wizard in a battle (`docs/ai-design.md` section 6.5): once a turn it casts the
+//! The scripted wizard in a battle (`docs/ai-design.md` section 9): once a turn it casts the
 //! best cast it can pay for, then the units act (`ai::next_command`), or the side runs when the
 //! fight is lost (`ai::retreat`).
 //!

@@ -299,7 +299,7 @@ Where the item rules differ from the original's code or are read from ReMoM with
   for anyone with the experience it has, and a dead one can be raised by any wizard with
   Resurrection. A hero's name is the first of the original's five. The roll comes last in `new_game`,
   after the map and the starting cities, so those stay as they were; every later draw of a seed
-  moves once, and the soak numbers in `ai-design.md` were not regenerated.
+  moves once, and the soak numbers in `archive/ai-design.md` were not regenerated.
 - **A hero that flees and is lost, or is killed by a spell, is `Dead`** and can be resurrected
   (the design doc's open question 4: whether the original makes the fled ones revivable is not
   settled). Unpaid upkeep and dismissal make a hero `Free` (hireable again with its experience),
@@ -562,7 +562,7 @@ Decided 16 October 2026, from ReMoM's `AdvsrScr.c`, `Surveyor.c`, `REPORT.c`, `S
   `Event::MasteryStarted`, a text notice for the human and a log line; the animation is task 287.
 - The original's AI only reads that a wizard is casting it (hostility +50, peace no protection).
   Here the AI also reads how much mana the caster has left and weighs a race against a war
-  (`ai-design.md` section 7, step 4). That is a deliberate extension.
+  (`ai-design.md` section 7). That is a deliberate extension.
 
 ## 21. Lo Pan's starting books
 

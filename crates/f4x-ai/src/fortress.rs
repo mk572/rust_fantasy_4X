@@ -1,4 +1,4 @@
-//! Where the fortress and the summoning circle go (`docs/ai-design.md` section 18): Move Fortress
+//! Where the fortress and the summoning circle go (`docs/archive/ai-design.md` section 18): Move Fortress
 //! and Summoning Circle. `wizardry.rs` decides when each is cast.
 //!
 //! Tests: at the end of this file, on the shipped rules.
