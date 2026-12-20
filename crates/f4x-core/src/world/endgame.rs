@@ -152,10 +152,22 @@ impl World {
     /// Whether the Spell of Mastery is open to the wizard (`RuleSettings::spell_of_mastery`):
     /// to research it and to cast it.
     pub fn mastery_open_to(&self, player: PlayerId) -> bool {
+        // A retort may ask for books first (Warlord's Outlander: four).
+        let books_needed = self.wizard(player).map_or(0, |w| {
+            w.retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .map(|d| i32::from(d.mastery_books))
+                .max()
+                .unwrap_or(0)
+        });
         self.settings()
             .rules
             .spell_of_mastery
             .allows(self.human() == Some(player))
+            && self
+                .wizard(player)
+                .is_none_or(|w| w.total_books() >= books_needed)
     }
 
     /// Whether the wizard may cast the Spell of Return when banished

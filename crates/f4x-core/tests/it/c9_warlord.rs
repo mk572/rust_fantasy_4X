@@ -1886,3 +1886,813 @@ fn a_reform_makes_the_wizards_enchantments_of_a_realm_harder_to_dispel() {
         assert!(tried > 0, "{name}: a reform that resists dispels");
     }
 }
+
+#[test]
+fn a_wizard_who_knows_a_sealing_reform_keeps_its_sealable_unit_enchantments_for_good() {
+    use f4x_core::rules::exec::Target;
+    use f4x_core::spell::instance::SpellTarget as On;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let at = w.city_position(city).expect("a city");
+        let unit_def = rules
+            .rules
+            .units
+            .iter()
+            .find(|(_, u)| u.kind.is_normal())
+            .map(|(id, _)| id)
+            .expect("a unit");
+        let sealing = reforms(&w).into_iter().find(|(_, d)| {
+            d.effects.iter().any(|e| {
+                matches!(
+                    e.effect,
+                    Effect::Modify {
+                        stat: Stat::SealsEnchantments,
+                        ..
+                    }
+                )
+            })
+        });
+        let (reform, _) = sealing.expect("a reform that seals");
+        let sealable: Vec<(SpellId, String)> = rules
+            .rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.sealable)
+            .map(|(s, d)| (s, d.id.clone()))
+            .collect();
+        assert!(!sealable.is_empty(), "{name}: a sealable spell");
+        // Cast before the reform: kept as any enchantment is.
+        let before: Vec<hecs::Entity> = sealable
+            .iter()
+            .map(|&(spell, _)| {
+                let unit = w.spawn_unit(p, at, unit_def);
+                w.attach_enchantment(Target::Unit(unit), spell, p);
+                unit
+            })
+            .collect();
+        w.scenario_learn(p, reform);
+        let upkeep = w.mana_upkeep(p);
+        for (&unit, (_, id)) in before.iter().zip(&sealable) {
+            let held = w.spells().on(On::Unit(unit));
+            assert_eq!(held.len(), 1, "{name}: {id}");
+            assert!(!w.spells().is_sealed(held[0]), "{name}: {id}");
+            assert_eq!(w.spells().dispellable_on(On::Unit(unit)).len(), 1);
+        }
+        // Cast after it: permanent, and it costs nothing to keep.
+        for (spell, id) in &sealable {
+            let unit = w.spawn_unit(p, at, unit_def);
+            w.attach_enchantment(Target::Unit(unit), *spell, p);
+            let held = w.spells().on(On::Unit(unit));
+            assert_eq!(held.len(), 1, "{name}: {id}");
+            assert!(w.spells().is_sealed(held[0]), "{name}: {id}");
+            assert!(
+                w.spells().dispellable_on(On::Unit(unit)).is_empty(),
+                "{name}: {id}"
+            );
+            assert_eq!(w.mana_upkeep(p), upkeep, "{name}: {id}");
+        }
+    }
+}
+
+#[test]
+fn a_spell_that_is_not_sealable_stays_as_it_was_for_a_wizard_who_seals() {
+    use f4x_core::rules::exec::Target;
+    use f4x_core::spell::instance::SpellTarget as On;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let at = w.city_position(city).expect("a city");
+        let unit_def = rules
+            .rules
+            .units
+            .iter()
+            .find(|(_, u)| u.kind.is_normal())
+            .map(|(id, _)| id)
+            .expect("a unit");
+        let (reform, _) = reforms(&w)
+            .into_iter()
+            .find(|(_, d)| {
+                d.effects.iter().any(|e| {
+                    matches!(
+                        e.effect,
+                        Effect::Modify {
+                            stat: Stat::SealsEnchantments,
+                            ..
+                        }
+                    )
+                })
+            })
+            .expect("a reform that seals");
+        w.scenario_learn(p, reform);
+        let plain = rules
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| {
+                !d.sealable
+                    && !d.reform
+                    && d.target == f4x_def::rules::SpellTarget::OwnUnit
+                    && d.duration == f4x_def::rules::Duration::Permanent
+            })
+            .map(|(s, _)| s)
+            .expect("a unit enchantment that is not sealable");
+        let unit = w.spawn_unit(p, at, unit_def);
+        w.attach_enchantment(Target::Unit(unit), plain, p);
+        assert_eq!(w.spells().dispellable_on(On::Unit(unit)).len(), 1, "{name}");
+    }
+}
+
+#[test]
+fn a_global_enchantment_that_multiplies_the_dispel_resistance_does_it_for_its_caster_alone() {
+    use f4x_core::rules::exec::Target;
+    for (name, mut w, p, _) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let others: Vec<_> = w.wizards().into_iter().filter(|&o| o != p).collect();
+        let held = rules
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| d.duration == f4x_def::rules::Duration::Permanent && d.cost > 0)
+            .map(|(s, _)| s)
+            .expect("a lasting spell");
+        let mut tried = 0;
+        for (spell, def) in rules.rules.spells.iter().filter(|(_, d)| {
+            d.target == f4x_def::rules::SpellTarget::None
+                && !d.reform
+                && d.effects.iter().any(|e| {
+                    e.when == f4x_core::rules::effects::Trigger::Passive
+                        && matches!(
+                            e.effect,
+                            Effect::Modify {
+                                stat: Stat::DispelMultiplier,
+                                ..
+                            }
+                        )
+                })
+        }) {
+            let Some(Effect::Modify { value, .. }) =
+                def.effects.iter().map(|e| e.effect.clone()).find(|e| {
+                    matches!(
+                        e,
+                        Effect::Modify {
+                            stat: Stat::DispelMultiplier,
+                            ..
+                        }
+                    )
+                })
+            else {
+                unreachable!("found by its stat")
+            };
+            let mine = |w: &Table| w.dispel_percent(None, Some(p));
+            let theirs = |w: &Table| -> Vec<u32> {
+                others
+                    .iter()
+                    .map(|&o| w.dispel_percent(None, Some(o)))
+                    .collect()
+            };
+            let (a, b) = (mine(&w), theirs(&w));
+            let difficulty = w.dispel_difficulty(held, Some(p));
+            w.attach_enchantment(Target::Player(p), spell, p);
+            // One more times the whole of the resistance: a hundred plus what the wizard's retorts add.
+            let base = 100
+                + w.wizard(p)
+                    .expect("a wizard")
+                    .dispel_resist_percent(&rules.rules, None);
+            assert_eq!(
+                mine(&w),
+                a + value.floor() as u32 * base,
+                "{name}: {}",
+                def.id
+            );
+            assert!(w.dispel_difficulty(held, Some(p)) > difficulty, "{name}");
+            assert_eq!(theirs(&w), b, "{name}: {}", def.id);
+            tried += 1;
+        }
+        assert!(
+            tried > 0,
+            "{name}: a global enchantment that multiplies the resistance"
+        );
+    }
+}
+
+/// The stat of a battle unit that a rule's `Modify` of `stat` changes.
+fn battle_stat(unit: &f4x_battle::unit::BattleUnit, stat: Stat) -> i32 {
+    match stat {
+        Stat::ToHit => unit.own_to_hit,
+        Stat::BlockPercent => unit.own_block_percent,
+        Stat::Resistance => unit.own_resistance,
+        Stat::Melee => unit.own_melee,
+        Stat::Ranged => unit.own_ranged,
+        Stat::Defense => unit.own_defense,
+        other => panic!("a stat the test does not read: {other:?}"),
+    }
+}
+
+/// A free land square beside the square `at`, with the squares round it; the rival's unit is put
+/// on one and the wizard's on the other.
+fn two_squares_beside(
+    w: &mut Table,
+    city: hecs::Entity,
+    kind: f4x_core::rules::UnitId,
+    other: PlayerId,
+) -> (Position, Position) {
+    let at = w.city_position(city).expect("a position");
+    let around = |from: Position| -> Vec<Position> {
+        (-1i32..=1)
+            .flat_map(|dy| (-1i32..=1).map(move |dx| (dx, dy)))
+            .filter(|&d| d != (0, 0))
+            .map(|(dx, dy)| Position {
+                x: (from.x as i32 + dx) as _,
+                y: (from.y as i32 + dy) as _,
+                ..from
+            })
+            .collect()
+    };
+    let free = |w: &mut Table, to: Position| {
+        w.units().units_at(to).is_empty()
+            && w.economy().city_at(to).is_none()
+            && w.economy().terrain_class_at(to) != Some(f4x_core::map::terrain::TerrainClass::Ocean)
+            && w.apply(Command::CreateUnit {
+                owner: other,
+                pos: to,
+                unit: kind,
+            })
+            .iter()
+            .all(|e| !matches!(e, f4x_core::world::Event::Rejected(_)))
+    };
+    for first in around(at) {
+        if !free(w, first) {
+            continue;
+        }
+        let spot = w.units().units_at(first)[0];
+        w.scenario_remove_unit(spot);
+        for second in around(first) {
+            if second != at && free(w, second) {
+                let spot = w.units().units_at(second)[0];
+                w.scenario_remove_unit(spot);
+                return (first, second);
+            }
+        }
+    }
+    panic!("two free squares beside the city");
+}
+
+/// A new unit of `owner` on `pos`, made as the game makes one.
+fn make_unit(
+    w: &mut Table,
+    owner: PlayerId,
+    pos: Position,
+    unit: f4x_core::rules::UnitId,
+) -> hecs::Entity {
+    let before = w.units().units_at(pos);
+    w.apply(Command::CreateUnit { owner, pos, unit });
+    w.units()
+        .units_at(pos)
+        .into_iter()
+        .find(|u| !before.contains(u))
+        .expect("the new unit")
+}
+
+/// The stats the rules of a reform change, of each unit of the battle the stacks would fight, with
+/// the side it is on, defenders and attackers in the order the battle holds them.
+fn reformed_stats(
+    w: &Table,
+    attackers: &[hecs::Entity],
+    defenders: &[hecs::Entity],
+    reform: &f4x_def::rules::SpellDef,
+) -> Vec<(f4x_battle::Side, Vec<i32>)> {
+    let facts = w.battle_facts(attackers, defenders).expect("facts");
+    let built = f4x_battle::battle::Battle::from_facts(&facts);
+    built
+        .fighters
+        .iter()
+        .enumerate()
+        .map(|(i, &(side, _))| {
+            let stats = reform
+                .effects
+                .iter()
+                .map(|e| match e.effect {
+                    Effect::Modify { stat, .. } => battle_stat(&built.battle.units[i], stat),
+                    _ => 0,
+                })
+                .collect();
+            (side, stats)
+        })
+        .collect()
+}
+
+/// What a reform's rules add, one number for each.
+fn rule_values(reform: &f4x_def::rules::SpellDef) -> Vec<i32> {
+    reform
+        .effects
+        .iter()
+        .map(|e| match e.effect {
+            Effect::Modify { value, .. } => value.floor(),
+            _ => 0,
+        })
+        .collect()
+}
+
+fn gained(
+    before: &[(f4x_battle::Side, Vec<i32>)],
+    after: &[(f4x_battle::Side, Vec<i32>)],
+) -> Vec<(f4x_battle::Side, Vec<i32>)> {
+    before
+        .iter()
+        .zip(after)
+        .map(|((side, b), (_, a))| (*side, a.iter().zip(b).map(|(a, b)| a - b).collect()))
+        .collect()
+}
+
+#[test]
+fn a_reform_for_the_defending_units_of_the_home_race_helps_them_outside_its_cities_only() {
+    use f4x_def::rules::effects::Condition;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let rules = &rules.rules;
+        let home = w
+            .wizard(p)
+            .expect("a wizard")
+            .capital_race()
+            .expect("a home race");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let fighter = |own: bool| {
+            rules
+                .units
+                .iter()
+                .find(|(_, d)| {
+                    d.is_fighter()
+                        && !d.is_settler()
+                        && d.movement == f4x_core::rules::MovementType::Walking
+                        && d.race.is_some()
+                        && (d.race == Some(home)) == own
+                })
+                .map(|(u, _)| u)
+                .expect("a unit")
+        };
+        let (mine, alien) = (fighter(true), fighter(false));
+        let (here, there) = two_squares_beside(&mut w, city, alien, other);
+        let (reform, def) = reforms(&w)
+            .into_iter()
+            .find(|(_, d)| {
+                d.effects.iter().any(|e| {
+                    matches!(&e.condition, Condition::All(all) if all.contains(&Condition::OfHomeRace))
+                })
+            })
+            .expect("a reform for the units of the home race");
+        // The wizard's stack of both kinds is attacked in the open.
+        let home_unit = make_unit(&mut w, p, here, mine);
+        let alien_unit = make_unit(&mut w, p, here, alien);
+        let attacker = make_unit(&mut w, other, there, alien);
+        let stack = [home_unit, alien_unit];
+        let before = reformed_stats(&w, &[attacker], &stack, &def);
+        w.scenario_learn(p, reform);
+        let change = gained(&before, &reformed_stats(&w, &[attacker], &stack, &def));
+        let zero = vec![0; def.effects.len()];
+        let mut helped = 0;
+        for (i, (_, by)) in change.iter().enumerate() {
+            if *by == rule_values(&def) {
+                helped += 1;
+            } else {
+                assert_eq!(by, &zero, "{name}: {} unit {i}", def.id);
+            }
+        }
+        assert_eq!(helped, 1, "{name}: {}: one unit of the home race", def.id);
+        // In the city of the home race the wizard defends, the reform adds nothing: the same
+        // fight in a game where the wizard does not know it.
+        let at = w.city_position(city).expect("a position");
+        let inside = make_unit(&mut w, p, at, mine);
+        let foe = make_unit(&mut w, other, here, alien);
+        let known = reformed_stats(&w, &[foe], &[inside], &def);
+        let mut fresh = games()
+            .into_iter()
+            .find(|(n, _, _, _)| *n == name)
+            .expect("the same game");
+        let (_, w2, p2, city2) = (&mut fresh.0, &mut fresh.1, fresh.2, fresh.3);
+        let at2 = w2.city_position(city2).expect("a position");
+        let other2 = w2
+            .wizards()
+            .into_iter()
+            .find(|&q| q != p2)
+            .expect("a rival");
+        let (here2, _) = two_squares_beside(w2, city2, alien, other2);
+        let foe2 = make_unit(w2, other2, here2, alien);
+        let inside2 = make_unit(w2, p2, at2, mine);
+        let unknown = reformed_stats(w2, &[foe2], &[inside2], &def);
+        assert_eq!(
+            known, unknown,
+            "{name}: {} in the city of its home race",
+            def.id
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
+#[test]
+fn a_reform_for_the_attacker_weakens_the_defenders_of_a_city_of_a_race_it_holds_only() {
+    use f4x_battle::Side;
+    use f4x_def::rules::effects::{CombatRole, Condition, TargetSel};
+    let mut checked = 0;
+    for (name, mut w, p, pcity) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let rules = &rules.rules;
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let (ocity, _) = w.economy().cities_of(other)[0];
+        let opos = w.city_position(ocity).expect("a position");
+        let city_race = w.economy().city_race(ocity).expect("a race");
+        let held = w.economy().city_race(pcity).expect("a race");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| {
+                d.is_fighter()
+                    && !d.is_settler()
+                    && d.movement == f4x_core::rules::MovementType::Walking
+                    && d.race.is_some()
+            })
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (reform, def) = reforms(&w)
+            .into_iter()
+            .find(|(_, d)| {
+                d.effects.iter().any(|e| {
+                    e.target == TargetSel::AllEnemyUnits
+                        && matches!(&e.condition, Condition::All(all)
+                            if all.contains(&Condition::Fights(CombatRole::Attacker)))
+                })
+            })
+            .expect("a reform that weakens the defenders");
+        // The attacker beside the rival's city, and a lone unit of the rival on the open ground beside it.
+        let (beside, open) = two_squares_beside(&mut w, ocity, kind, p);
+        let attacker = make_unit(&mut w, p, beside, kind);
+        make_unit(&mut w, other, opos, kind);
+        let lone = make_unit(&mut w, other, open, kind);
+        let defenders = w.units().units_at(opos);
+        let at_city = |w: &Table| reformed_stats(w, &[attacker], &defenders, &def);
+        let in_open = |w: &Table| reformed_stats(w, &[attacker], &[lone], &def);
+        let (plain, plain_open) = (at_city(&w), in_open(&w));
+        w.scenario_learn(p, reform);
+        // A wizard whose home race and cities have nothing of the city's race.
+        let stranger = rules
+            .races
+            .iter()
+            .map(|(r, _)| r)
+            .find(|&r| r != city_race && r != held);
+        if let Some(stranger) = stranger.filter(|_| held != city_race) {
+            w.scenario_set_capital_race(p, Some(stranger));
+            assert_eq!(
+                at_city(&w),
+                plain,
+                "{name}: {} a city of a foreign race",
+                def.id
+            );
+        }
+        // The home race is the city's: the defenders fight with less.
+        w.scenario_set_capital_race(p, Some(city_race));
+        let weakened = gained(&plain, &at_city(&w));
+        let by = rule_values(&def);
+        let mut cut = 0;
+        for ((side, change), (_, base)) in weakened.iter().zip(&plain) {
+            if *side == Side::Attacker {
+                assert!(change.iter().all(|&c| c == 0), "{name}: {}", def.id);
+                continue;
+            }
+            let wanted: Vec<i32> = base
+                .iter()
+                .zip(&by)
+                .map(|(&b, &v)| (b + v).max(0) - b)
+                .collect();
+            assert_eq!(change, &wanted, "{name}: {}", def.id);
+            cut += 1;
+        }
+        assert!(cut > 0, "{name}: a defender");
+        assert!(
+            weakened
+                .iter()
+                .any(|(side, c)| *side == Side::Defender && c.iter().any(|&x| x != 0)),
+            "{name}: {} changed nothing",
+            def.id
+        );
+        // Outside a city the reform does nothing, whatever the wizard's race.
+        assert_eq!(in_open(&w), plain_open, "{name}: {} in the open", def.id);
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
+// ---- the Outlander (task 1207) ----
+
+fn outlander_of(w: &World) -> f4x_core::wizard::magic::Retort {
+    w.content()
+        .rules
+        .config
+        .wizard
+        .outlander
+        .expect("Warlord has an Outlander")
+}
+
+/// The realm and the number of books a wizard of one book has.
+fn one_book() -> Vec<(f4x_core::rules::Realm, u8)> {
+    vec![(f4x_core::rules::BOOK_REALMS[0], 1)]
+}
+
+#[test]
+fn an_outlander_has_no_book_and_knows_only_what_its_retort_gives() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        assert_eq!(w.make_outlander(p, &[]), Ok(true), "{name}");
+        let wizard = w.wizard(p).expect("a wizard");
+        assert!(wizard.retorts().contains(&outlander), "{name}");
+        assert_eq!(wizard.total_books(), 0, "{name}");
+        assert_eq!(wizard.skill_points(), 0, "{name}");
+        // What the retorts it was made with start a wizard with, its own included.
+        let library = &rules.settings.spell_library;
+        assert!(
+            library.retort_known.contains_key(&outlander),
+            "{name}: the Outlander starts with a spell"
+        );
+        let given: std::collections::BTreeSet<SpellId> = library
+            .retort_known
+            .iter()
+            .filter(|(r, _)| wizard.retorts().contains(r))
+            .flat_map(|(_, spells)| spells.iter().copied())
+            .collect();
+        assert_eq!(wizard.known(), given, "{name}");
+        // Nothing but its own technologies is open to research, and not what its books will open.
+        let opened: Vec<SpellId> = rules
+            .rules
+            .retorts
+            .get(outlander)
+            .opens_with_books
+            .iter()
+            .flat_map(|o| o.spells.iter().copied())
+            .collect();
+        for spell in wizard.researchable() {
+            let def = rules.rules.spells.get(spell);
+            // Its own technologies, or a spell of a retort it was made with.
+            assert!(
+                def.retorts.iter().any(|r| wizard.retorts().contains(r)),
+                "{name}: {}",
+                def.id
+            );
+            assert!(!opened.contains(&spell), "{name}: {}", def.id);
+        }
+        assert!(
+            !wizard.researchable().is_empty(),
+            "{name}: technologies to research"
+        );
+    }
+}
+
+#[test]
+fn a_book_opens_the_arcane_spells_an_outlander_lacks_and_no_other() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let opened: Vec<SpellId> = rules
+            .rules
+            .retorts
+            .get(outlander)
+            .opens_with_books
+            .iter()
+            .flat_map(|o| o.spells.iter().copied())
+            .collect();
+        assert!(!opened.is_empty(), "{name}");
+        // The arcane spells a plain wizard of one book can research.
+        w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
+        let plain = w.wizard(p).expect("a wizard");
+        let arcane: Vec<SpellId> = plain
+            .researchable()
+            .into_iter()
+            .chain(plain.known())
+            .filter(|&s| rules.rules.spells.get(s).realm == f4x_core::rules::Realm::Arcane)
+            .collect();
+        assert!(
+            arcane.len() > opened.len(),
+            "{name}: more arcane spells than the opened ones"
+        );
+        w.init_wizard(p, &one_book(), &[outlander], None)
+            .expect("a wizard");
+        let wizard = w.wizard(p).expect("a wizard");
+        let mine: std::collections::BTreeSet<SpellId> = wizard
+            .researchable()
+            .into_iter()
+            .chain(wizard.known())
+            .collect();
+        for &s in &arcane {
+            let def = rules.rules.spells.get(s);
+            let open = opened.contains(&s)
+                && !(rules.settings.spell_library.heroes_off && def.needs_heroes);
+            let given = rules
+                .settings
+                .spell_library
+                .retort_known
+                .get(&outlander)
+                .is_some_and(|g| g.contains(&s));
+            if !def.retorts.contains(&outlander) && !given {
+                assert_eq!(mine.contains(&s), open, "{name}: {}", def.id);
+            }
+        }
+    }
+}
+
+#[test]
+fn an_outlander_casts_the_spell_its_library_starts_with_for_nothing_and_pays_for_the_rest() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let free: Vec<SpellId> = rules
+            .rules
+            .retorts
+            .get(outlander)
+            .effects
+            .iter()
+            .filter_map(|e| match &e.condition {
+                f4x_def::rules::effects::Condition::Spell(s) => Some(*s),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            !free.is_empty(),
+            "{name}: the Outlander has a spell it casts for nothing"
+        );
+        let costs = |w: &Table| -> Vec<(SpellId, i32)> {
+            rules
+                .rules
+                .spells
+                .iter()
+                .filter(|(_, d)| d.cost > 0 && !d.reform)
+                .map(|(s, _)| (s, w.casting_cost(p, s, false)))
+                .collect()
+        };
+        w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
+        let plain = costs(&w);
+        w.init_wizard(p, &one_book(), &[outlander], None)
+            .expect("a wizard");
+        let mine = costs(&w);
+        assert!(plain.len() > free.len(), "{name}");
+        for ((s, was), (_, is)) in plain.iter().zip(&mine) {
+            let id = &rules.rules.spells.get(*s).id;
+            if free.contains(s) {
+                assert!(*was > 0, "{name}: {id} costs a plain wizard");
+                assert_eq!(*is, 0, "{name}: {id} for the Outlander");
+            } else {
+                assert_eq!(is, was, "{name}: {id}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_outlanders_casting_skill_grows_at_half_the_rate_and_only_once_it_has_a_book() {
+    use f4x_core::wizard::magic::PowerShares;
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let shares = PowerShares {
+            skill: 20,
+            ..PowerShares::default()
+        };
+        let gain = |w: &mut Table, books: &[(f4x_core::rules::Realm, u8)], retorts: &[_]| {
+            w.init_wizard(p, books, retorts, None).expect("a wizard");
+            let before = w.wizard(p).expect("a wizard").skill_points();
+            w.wizard_mut(p)
+                .expect("a wizard")
+                .take_power(&rules.rules, &shares, 0, 1);
+            w.wizard(p).expect("a wizard").skill_points() - before
+        };
+        let plain = gain(&mut w, &one_book(), &[]);
+        let half = gain(&mut w, &one_book(), &[outlander]);
+        let none = gain(&mut w, &[], &[outlander]);
+        assert!(plain > 0, "{name}");
+        assert_eq!(half, plain / 2, "{name}");
+        assert_eq!(none, 0, "{name}: no book, no skill");
+    }
+}
+
+#[test]
+fn the_spell_of_mastery_is_open_to_an_outlander_with_enough_books_only() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let needed = w.content().rules.retorts.get(outlander).mastery_books;
+        assert!(needed > 1, "{name}: the Outlander needs books for it");
+        let realms = f4x_core::rules::BOOK_REALMS;
+        let books = |n: u8| -> Vec<(f4x_core::rules::Realm, u8)> {
+            (0..n)
+                .map(|i| (realms[usize::from(i) % realms.len()], 1))
+                .collect()
+        };
+        w.init_wizard(p, &books(needed), &[], None)
+            .expect("a wizard");
+        let open_to_plain = w.mastery_open_to(p);
+        w.init_wizard(p, &books(needed - 1), &[outlander], None)
+            .expect("a wizard");
+        assert!(!w.mastery_open_to(p), "{name}: one book short");
+        w.init_wizard(p, &books(needed), &[outlander], None)
+            .expect("a wizard");
+        assert_eq!(
+            w.mastery_open_to(p),
+            open_to_plain,
+            "{name}: with enough books"
+        );
+    }
+}
+
+#[test]
+fn a_technology_is_a_reform_of_the_outlander_alone_and_it_starts_in_its_offer() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let techs: Vec<SpellId> = rules
+            .rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.reform && d.retorts == [outlander])
+            .map(|(s, _)| s)
+            .collect();
+        assert!(!techs.is_empty(), "{name}: the Outlander has technologies");
+        assert_eq!(w.make_outlander(p, &[]), Ok(true));
+        let wizard = w.wizard(p).expect("a wizard");
+        for t in techs {
+            assert!(
+                wizard.researchable().contains(&t),
+                "{name}: {}",
+                rules.rules.spells.get(t).id
+            );
+        }
+        // A wizard of a realm has none of them.
+        w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
+        let wizard = w.wizard(p).expect("a wizard");
+        assert!(wizard.researchable().into_iter().all(|s| !rules
+            .rules
+            .spells
+            .get(s)
+            .retorts
+            .contains(&outlander)));
+    }
+}
+
+#[test]
+fn a_reform_that_cuts_the_price_of_units_cheapens_every_unit_the_cities_train() {
+    let mut seen = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let cutting = rules.rules.spells.iter().filter(|(_, d)| {
+            d.reform
+                && d.effects.iter().any(|e| {
+                    matches!(
+                        e.effect,
+                        Effect::Modify {
+                            stat: Stat::UnitCostPercent,
+                            ..
+                        }
+                    )
+                })
+        });
+        for (spell, def) in cutting {
+            let before = w.economy().city_economy(city).expect("a city").unit_cut;
+            w.scenario_learn(p, spell);
+            let after = w.economy().city_economy(city).expect("a city").unit_cut;
+            let cut: i32 = def
+                .effects
+                .iter()
+                .filter_map(|e| match e.effect {
+                    Effect::Modify {
+                        stat: Stat::UnitCostPercent,
+                        value,
+                        ..
+                    } => Some(-value.floor()),
+                    _ => None,
+                })
+                .sum();
+            assert!(cut > 0, "{name}: {}", def.id);
+            assert_eq!(after - before, cut, "{name}: {}", def.id);
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "no reform cuts the price of units");
+}
+
+#[test]
+fn an_outlander_with_no_skill_and_no_mana_casts_the_spell_it_casts_for_nothing() {
+    for (name, mut w, p, _) in games() {
+        let tree = tree(&w);
+        assert_eq!(w.make_outlander(p, &[]), Ok(true), "{name}");
+        assert_eq!(
+            w.wizard(p)
+                .expect("a wizard")
+                .casting_skill(&w.content().rules),
+            0
+        );
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::ZERO;
+        assert!(w.wizard(p).expect("a wizard").knows(tree), "{name}");
+        assert_eq!(w.casting_cost(p, tree, false), 0, "{name}");
+        let started = w.start_cast(p, tree, None);
+        assert!(started.is_ok(), "{name}: {started:?}");
+        let kept = w.wizard(p).expect("a wizard").has_global(tree)
+            || w.wizard(p).expect("a wizard").casting().is_some();
+        assert!(kept, "{name}: the cast is under way or done");
+    }
+}

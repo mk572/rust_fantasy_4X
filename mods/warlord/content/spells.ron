@@ -1,16 +1,17 @@
 // Spells: Caster of Magic's (Warlord is on top of it), but for Warlord's Tree of Knowledge, which stays.
 (
     change: [
+        // `sealable: true`: the common unit enchantments that Tattoo Magic makes permanent when cast on the map (`OLSpell.CAS`, task 1181).
         // Survival Instinct also makes the units trained afterwards harder to hit by the ores around the city (`CreateUnit.CAS`:
         // 7 * gems / 2 + 5 * gold / 2 + 3 * silver / 2, whole; the help says 7, 5 and 3 percent a vein, `HELP.TXT`; task 1126).
         // Focus Magic also gives a unit that casts a spell of its own one more charge (`UnitCalc.CAS` "Modified Focus Magic").
         (num: 250 /* focus_magic */, effects: [(effect: Custom(name: "unit_effect", args: ["focus_magic"])), (effect: Modify(stat: Charges, op: Add, value: 1))]),
         (num: 228 /* survival_instinct */, trained: [ByOre(stat: BlockPercent, op: Add, per: [(19 /* silver_ore */, 3), (10 /* gold_ore */, 5), (9 /* gem */, 7)], divide: 2)]),
         (num: 0 /* earth_to_mud */, cost: 20, research_cost: 380),
-        (num: 1 /* resist_elements */, upkeep: 0, defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(4)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(4))], research_cost: 440),
+        (num: 1 /* resist_elements */, sealable: true, upkeep: 0, defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(4)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(4))], research_cost: 440),
         (num: 4 /* web */, research_cost: 480),
         (num: 5 /* war_bears */, cost: 55, research_cost: 320),
-        (num: 7 /* water_walking */, upkeep: 0, cost: 20, research_cost: 260),
+        (num: 7 /* water_walking */, sealable: true, upkeep: 0, cost: 20, research_cost: 260),
         (num: 8 /* sprites */, cost: 80, research_cost: 320),
         (num: 9 /* earth_lore */, cost: 40, research_cost: 160),
         (num: 10 /* cracks_call */, cost: 25, research_cost: 1280),
@@ -41,9 +42,9 @@
         (num: 36 /* earth_gate */, upkeep: 1, cost: 125, research_cost: 6000),
         (num: 37 /* herb_mastery */, upkeep: 12, research_cost: 15000),
         (num: 38 /* great_wyrm */, cost: 500, research_cost: 15000),
-        (num: 40 /* resist_magic */, upkeep: 0, cost: 8, research_cost: 320),
+        (num: 40 /* resist_magic */, sealable: true, upkeep: 0, cost: 8, research_cost: 320),
         (num: 42 /* floating_island */, cost: 45, research_cost: 160),
-        (num: 43 /* guardian_wind */, upkeep: 1, cost: 6, research_cost: 200),
+        (num: 43 /* guardian_wind */, sealable: true, upkeep: 1, cost: 6, research_cost: 200),
         (num: 44 /* phantom_warriors */, cost: 14, research_cost: 320),
         (num: 45 /* confusion */, save: Some((modifier: -2, types: [Illusion])), cost: 18, research_cost: 320),
         (num: 47 /* counter_magic */, cost: 50, research_cost: 1280, rarity: Uncommon),
@@ -110,15 +111,15 @@
         (num: 117 /* great_drake */, cost: 500, research_cost: 15000),
         (num: 118 /* call_the_void */, research_cost: 18000),
         (num: 119 /* armageddon */, upkeep: 40, research_cost: 24000),
-        (num: 120 /* bless */, upkeep: 0, defence: [(against: [ChaosRealm, DeathRealm], effect: DefenceBonus(5)), (against: [ChaosRealm, DeathRealm], effect: ResistanceBonus(5))], cost: 7, research_cost: 320),
+        (num: 120 /* bless */, sealable: true, upkeep: 0, defence: [(against: [ChaosRealm, DeathRealm], effect: DefenceBonus(5)), (against: [ChaosRealm, DeathRealm], effect: ResistanceBonus(5))], cost: 7, research_cost: 320),
         (num: 121 /* star_fires */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 23, types: [Magic, LifeRealm], resistible: false))], cost: 12, research_cost: 160, only_against: [Nature, Sorcery, Chaos, Life, Death, Arcane]),
         (num: 122 /* endurance */, effects: [(effect: Modify(stat: Moves, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 2))], cost: 60, research_cost: 380),
-        (num: 123 /* holy_weapon */, upkeep: 0, cost: 8, research_cost: 260),
+        (num: 123 /* holy_weapon */, sealable: true, upkeep: 0, cost: 8, research_cost: 260),
         (num: 124 /* healing */, research_cost: 320),
-        (num: 125 /* holy_armor */, upkeep: 0, cost: 50, research_cost: 320, effects: [(effect: Custom(name: "unit_effect", args: ["holy_armor"]))]),
+        (num: 125 /* holy_armor */, sealable: true, upkeep: 0, cost: 50, research_cost: 320, effects: [(effect: Custom(name: "unit_effect", args: ["holy_armor"]))]),
         (num: 126 /* just_cause */, research_cost: 480),
         (num: 128 /* guardian_spirit */, cost: 60, research_cost: 200),
-        (num: 129 /* heroism */, upkeep: 1, cost: 15, research_cost: 320),
+        (num: 129 /* heroism */, sealable: true, upkeep: 1, cost: 15, research_cost: 320),
         (num: 130 /* true_sight */, upkeep: 0, cost: 15, research_cost: 420),
         (num: 131 /* plane_shift */, cost: 120, research_cost: 8000),
         (num: 132 /* resurrection */, cost: 325, research_cost: 1600),
@@ -146,7 +147,7 @@
         (num: 160 /* skeletons */, research_cost: 160),
         (num: 161 /* weakness */, save: Some((modifier: -7, types: [Death])), effects: [(effect: Modify(stat: Melee, op: Add, value: -3)), (effect: Modify(stat: Ranged, op: Add, value: -3))], cost: 7, research_cost: 200),
         (num: 162 /* dark_rituals */, cost: 150, research_cost: 4000, rarity: Rare),
-        (num: 163 /* cloak_of_fear */, research_cost: 260),
+        (num: 163 /* cloak_of_fear */, sealable: true, research_cost: 260),
         (num: 164 /* black_sleep */, research_cost: 320),
         (num: 165 /* ghouls */, cost: 88, research_cost: 380),
         (num: 166 /* life_drain */, research_cost: 320, save: Some((modifier: -5))),
@@ -160,7 +161,7 @@
         (num: 175 /* night_stalker */, cost: 225, research_cost: 1920),
         (num: 177 /* wall_of_darkness */, upkeep: 1, cost: 30, research_cost: 1280, overland_factor: Some(3)),
         (num: 179 /* shadow_demons */, cost: 175, research_cost: 2140),
-        (num: 180 /* wraith_form */, upkeep: 2, cost: 13, research_cost: 440, rarity: Common),
+        (num: 180 /* wraith_form */, sealable: true, upkeep: 2, cost: 13, research_cost: 440, rarity: Common),
         (num: 182 /* evil_presence */, upkeep: 3, cost: 180, research_cost: 2500),
         (num: 183 /* wraiths */, cost: 350, research_cost: 4500),
         (num: 184 /* cloud_of_shadow */, upkeep: 4, cost: 200, research_cost: 3500),
@@ -194,6 +195,29 @@
         // The Archmage's Guidance (task 1196; `MASTER.CAS` calls it Mentorship): every hero of the wizard has 40 more mana (`UnitCalc.CAS`).
         (num: 334, id: "archmages_guidance", help: Some(3707), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 15000, retorts: [10 /* archmage */], reform: true, contexts: [], target: None, duration: Permanent,
             effects: [(condition: KindIs(Hero), target: AllOwnUnits, effect: Modify(stat: CasterMana, op: Add, value: 40))]),
+        // The Guardian's reforms (task 1198; battle rules, `UnitCalcPre.CAS`). Lord Liberator: the Guardian attacking a city of its
+        // home race or of a race it already holds a city of makes the defenders -1 attack, ranged attack, armor and resistance.
+        (num: 331, id: "lord_liberator", help: Some(3710), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 1400, retorts: [21 /* guardian */], reform: true, contexts: [], target: None, duration: Permanent,
+            effects: [(condition: All([Fights(Attacker), AtCityOfHeldRace]), target: AllEnemyUnits, effect: Modify(stat: Melee, op: Add, value: -1)),
+            (condition: All([Fights(Attacker), AtCityOfHeldRace]), target: AllEnemyUnits, effect: Modify(stat: Ranged, op: Add, value: -1)),
+            (condition: All([Fights(Attacker), AtCityOfHeldRace]), target: AllEnemyUnits, effect: Modify(stat: Defense, op: Add, value: -1)),
+            (condition: All([Fights(Attacker), AtCityOfHeldRace]), target: AllEnemyUnits, effect: Modify(stat: Resistance, op: Add, value: -1))]),
+        // Lord Protector: when the Guardian defends, wherever (but not in a city of its home race, where the Guardian's own bonus is),
+        // its units of the home race have +10% to hit, +10% to defend and +1 resistance.
+        (num: 332, id: "lord_protector", help: Some(3711), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 20000, retorts: [21 /* guardian */], reform: true, contexts: [], target: None, duration: Permanent,
+            effects: [(condition: All([Fights(Defender), OfHomeRace, Not(AtCityOfHomeRace)]), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
+            (condition: All([Fights(Defender), OfHomeRace, Not(AtCityOfHomeRace)]), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
+            (condition: All([Fights(Defender), OfHomeRace, Not(AtCityOfHomeRace)]), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 1))]),
+        // The Outlander's technologies (task 1200; `MASTER.CAS` 369 to 400, `OverlandEndTurn.CAS`): reforms of the Outlander alone, the
+        // first six offered from the start. Conscription: units cost a fifth less to train (`ProdCost.CAS`).
+        (num: 388, id: "conscription", help: Some(3713), realm: Arcane, rarity: Rare, cost: 0, research_cost: 1100, retorts: [300 /* outlander */], reform: true, contexts: [], target: None, duration: Permanent,
+            effects: [(effect: Modify(stat: UnitCostPercent, op: Add, value: -20))]),
+        // The Enchanter's Tattoo Magic (task 1181; a reform): the sealable unit enchantments it casts on the map stay for good (`OLSpell.CAS`).
+        (num: 347, id: "tattoo_magic", help: Some(3708), realm: Arcane, rarity: Rare, cost: 0, research_cost: 3500, retorts: [19 /* spellweaver, Warlord's Enchanter */], reform: true, contexts: [], target: None, duration: Permanent,
+            effects: [(effect: Modify(stat: SealsEnchantments, op: Add, value: 1))]),
+        // The Enchanter's Domain of Enchanter (task 1181): every enchantment of the wizard resists a dispel twice as strongly (`DResist.CAS`: the whole of the resistance, so one more times of `DispelMultiplier`).
+        (num: 348, id: "domain_of_enchanter", help: Some(3709), realm: Arcane, rarity: VeryRare, cost: 800, research_cost: 15000, retorts: [19 /* spellweaver, Warlord's Enchanter */], contexts: [Overland], target: None, duration: Permanent, upkeep: 10, dispel_difficulty: 800,
+            effects: [(effect: Modify(stat: DispelMultiplier, op: Add, value: 1))]),
         // The Specialist's reforms (task 1190; a reform is researched and never cast, `SpellDef::reform`): half the cost of the
         // spells of the realm, +100% dispel resistance for its enchantments (`DResist.CAS`), and +10% to hit, +10% to defend and
         // +2 resistance for the wizard's creatures of the realm (`UnitCalcPre.CAS`; the rule aimed at units: `AllOwnUnits`);

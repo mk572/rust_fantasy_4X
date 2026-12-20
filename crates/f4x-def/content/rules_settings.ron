@@ -77,6 +77,7 @@
                 picks: (human: 11, ai: 11),
                 max_books_per_realm: 11,
                 max_books_total: 12,
+                outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 100,
@@ -129,6 +130,7 @@
                 picks: (human: 11, ai: 11),
                 max_books_per_realm: 11,
                 max_books_total: 12,
+                outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 100,
@@ -181,6 +183,7 @@
                 picks: (human: 11, ai: 11),
                 max_books_per_realm: 11,
                 max_books_total: 12,
+                outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 150,
@@ -233,6 +236,7 @@
                 picks: (human: 11, ai: 13),
                 max_books_per_realm: 11,
                 max_books_total: 12,
+                outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 200,
@@ -288,6 +292,7 @@
                 picks: (human: 11, ai: 14),
                 max_books_per_realm: 11,
                 max_books_total: 12,
+                outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 300,
@@ -340,6 +345,7 @@
                 picks: (human: 11, ai: 15),
                 max_books_per_realm: 11,
                 max_books_total: 12,
+                outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 400,

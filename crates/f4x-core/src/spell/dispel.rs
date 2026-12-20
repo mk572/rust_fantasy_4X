@@ -102,14 +102,20 @@ impl World {
             realm,
             ..Default::default()
         };
-        let times = crate::wizard::retort::stat_with(
+        // The retorts and reforms, and the global enchantments the wizard keeps (Domain of Enchanter).
+        let mut changes = f4x_def::rules::retort_stat::stat_modifiers(
             &self.content.rules,
-            &m.retorts(),
-            &m.known(),
-            crate::rules::Stat::DispelMultiplier,
-            1,
+            m.retorts().iter().copied(),
+            m.known().iter().copied(),
             &facts,
         );
+        changes.extend(f4x_def::rules::retort_stat::kept_modifiers(
+            &self.content.rules,
+            m.global_instances().into_iter().map(|(s, _)| s),
+            &facts,
+        ));
+        let times =
+            f4x_def::rules::stats::compute(crate::rules::Stat::DispelMultiplier, 1, &changes);
         let extra = m.dispel_resist_percent(&self.content.rules, realm);
         u32::try_from(times).unwrap_or(1) * (100 + extra)
     }
@@ -337,7 +343,7 @@ impl World {
         } else {
             DispelSite::City
         };
-        let mut list = self.spells().enchantments_on(target);
+        let mut list = self.spells().dispellable_on(target);
         if of_the_square && self.area_dispel_spares_blessings() {
             let owner = self.target_owner(target);
             list.retain(|&(_, caster)| Some(caster) != owner);
@@ -581,7 +587,7 @@ impl World {
                 .then(|| self.target_owner(t))
                 .flatten();
             self.spells()
-                .enchantments_on(t)
+                .dispellable_on(t)
                 .iter()
                 .any(|&(_, caster)| caster != by && Some(caster) != owner)
         };

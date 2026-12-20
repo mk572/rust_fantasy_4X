@@ -26,6 +26,7 @@ fn facts(def: &SpellDef, in_battle: bool) -> Facts {
     }
     Facts {
         realm: Some(def.realm),
+        spell: Some(SpellId::new(def.num)),
         spell_tags,
         in_battle,
         ..Facts::default()

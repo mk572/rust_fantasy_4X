@@ -7,5 +7,10 @@
     322: "Chaos Mastery",  // chaos_mastery
     323: "Life Mastery",  // life_mastery
     324: "Death Mastery",  // death_mastery
+    331: "Lord Liberator",  // lord_liberator
+    332: "Lord Protector",  // lord_protector
     334: "Archmage's Guidance",  // archmages_guidance
+    347: "Tattoo Magic",  // tattoo_magic
+    348: "Domain of Enchanter",  // domain_of_enchanter
+    388: "Conscription",  // conscription
 }

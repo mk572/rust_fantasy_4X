@@ -8,7 +8,9 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::help::{Help, HelpField, HelpScreen, HelpTopic};
 use f4x_def::map::{Plane, TerrainClass};
 use f4x_def::rules::damage_type::{DamageType, DamageTypes, DefenceEffect};
-use f4x_def::rules::effects::{Condition, Effect, EffectRule, SpellTag, TargetSel, Trigger};
+use f4x_def::rules::effects::{
+    CombatRole, Condition, Effect, EffectRule, SpellTag, TargetSel, Trigger,
+};
 use f4x_def::rules::facts::{eval, Facts};
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::stacking::{stacking_refusal, unit_only_refusal, Carrier, Stacking};
@@ -132,9 +134,26 @@ fn a_condition_is_true_of_the_facts_it_names() {
         kind: Some(UnitKind::Hero),
         spell_tags: vec![SpellTag::Summoning],
         abilities: vec![],
+        spell: None,
         in_battle: true,
+        role: Some(CombatRole::Defender),
+        of_home_race: true,
+        at_city_of_home_race: false,
+        at_city_of_held_race: true,
     };
     let none = Facts::default();
+    // The side a wizard fights, and the race of its people and of the city.
+    assert!(
+        eval(&Condition::Fights(CombatRole::Defender), &facts)
+            && !eval(&Condition::Fights(CombatRole::Attacker), &facts)
+            && !eval(&Condition::Fights(CombatRole::Defender), &none)
+    );
+    assert!(eval(&Condition::OfHomeRace, &facts) && !eval(&Condition::OfHomeRace, &none));
+    assert!(
+        !eval(&Condition::AtCityOfHomeRace, &facts)
+            && eval(&Condition::AtCityOfHeldRace, &facts)
+            && !eval(&Condition::AtCityOfHeldRace, &none)
+    );
     assert!(eval(&Condition::InBattle, &facts) && !eval(&Condition::InBattle, &none));
     assert!(eval(&Condition::Always, &facts) && eval(&Condition::Always, &none));
     assert!(

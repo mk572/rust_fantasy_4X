@@ -541,6 +541,9 @@ pub struct SpellSave {
     /// The extra mana put into that cast, when any (saves from before it have none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extra: Option<i32>,
+    /// Made permanent (`Sealed`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sealed: bool,
 }
 
 /// What a spell is on: a player id for a wizard, a creation number for the other entities.
@@ -982,6 +985,7 @@ impl World {
                     target,
                     owed: self.ecs.get::<&Owed>(i).ok().map(|o| o.0),
                     extra: self.ecs.get::<&Extra>(i).ok().map(|e| e.0),
+                    sealed: spells.is_sealed(i),
                 })
             })
             .collect()
@@ -2284,6 +2288,9 @@ impl Snapshot {
             };
             let instance =
                 crate::spell::instance::spawn_instance(&mut world.ecs, def, caster, target, serial);
+            if i.sealed {
+                world.put(instance, crate::spell::instance::Sealed);
+            }
             if let Some(owed) = i.owed {
                 if target != SpellTarget::Wizard(caster) || !owing.insert(caster) {
                     return Err(LoadError::Inconsistent(

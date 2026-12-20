@@ -5,6 +5,7 @@ mod c3_levels;
 mod c3_map;
 mod c4_dlc_wizards;
 mod c4_next_game;
+mod c4_outlander;
 mod c4_pick_rules;
 mod c4_start;
 mod c4_start_units;

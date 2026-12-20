@@ -18,7 +18,7 @@ use std::sync::{Arc, OnceLock};
 use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::damage_type::{DamageTypes, RangedKind};
-use f4x_def::rules::effects::{Effect, Trigger};
+use f4x_def::rules::effects::{CombatRole, Effect, Trigger};
 use f4x_def::rules::facts::{eval, Facts};
 use f4x_def::rules::global_effect::{charm_of_life_hits, GlobalEffect};
 use f4x_def::rules::hook_name::HEROISM;
@@ -31,6 +31,7 @@ use f4x_def::rules::{Ability, MovementType, Rules, SpellId, UnitDef, UnitKind};
 
 use super::sheet::WizardSheet;
 use super::BattleUnit;
+use crate::Side;
 use f4x_def::rules::weapon::{caster_mana_of, caster_mana_with, ranged_kind_of, weapon_shot_of};
 
 /// What a unit fights with now.
@@ -266,38 +267,66 @@ impl BattleUnit {
     /// meets.
     fn global_modifiers(&self, rules: &Rules, def: Option<&UnitDef>) -> Vec<Modifier> {
         let owner = self.owner();
-        // The reforms the wizard knows act on its units through the rules aimed at them.
-        let reforms: Vec<SpellId> = owner
-            .known
-            .iter()
-            .copied()
-            .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform))
-            .collect();
-        if owner.globals.is_empty() && reforms.is_empty() {
+        let opponent = &self.wizards[self.sheet.home.other().index()];
+        let reforms_of = |w: &WizardSheet| -> Vec<SpellId> {
+            w.known
+                .iter()
+                .copied()
+                .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform))
+                .collect()
+        };
+        // The reforms the wizard knows act on its units through the rules aimed at them, and the
+        // ones its opponent knows through the rules aimed at their enemies'.
+        let reforms = reforms_of(owner);
+        let enemy_reforms = reforms_of(opponent);
+        if owner.globals.is_empty() && reforms.is_empty() && enemy_reforms.is_empty() {
             return Vec::new();
         }
-        let facts = Facts {
-            abilities: self.sheet.abilities.clone(),
-            realm: self.realm,
-            // The undead are not normal units: Holy Arms and Crusade pass them by.
-            kind: def.map(|d| {
-                if self.undead {
-                    UnitKind::Undead
-                } else {
-                    d.kind
-                }
-            }),
-            ..Facts::default()
+        // The facts of a rule are about its own wizard: the side it fights, its home race, the
+        // city of the fight against the races it holds.
+        let facts_for = |w: &WizardSheet, side: Side| {
+            let city = w.site_race;
+            Facts {
+                abilities: self.sheet.abilities.clone(),
+                realm: self.realm,
+                // The undead are not normal units: Holy Arms and Crusade pass them by.
+                kind: def.map(|d| {
+                    if self.undead {
+                        UnitKind::Undead
+                    } else {
+                        d.kind
+                    }
+                }),
+                role: Some(match side {
+                    Side::Attacker => CombatRole::Attacker,
+                    Side::Defender => CombatRole::Defender,
+                }),
+                of_home_race: w.home_race.is_some() && def.is_some_and(|d| d.race == w.home_race),
+                at_city_of_home_race: city.is_some() && city == w.home_race,
+                at_city_of_held_race: city.is_some()
+                    && (city == w.home_race || city.is_some_and(|c| w.races.contains(&c))),
+                ..Facts::default()
+            }
         };
+        let own_facts = facts_for(owner, self.sheet.home);
+        let enemy_facts = facts_for(opponent, self.sheet.home.other());
         let mut mods = Vec::new();
-        let of_globals = owner.globals.iter().map(|&s| (s, false));
-        for (spell, reform) in of_globals.chain(reforms.iter().map(|&s| (s, true))) {
+        let of_globals = owner.globals.iter().map(|&s| (s, false, false));
+        let of_reforms = reforms.iter().map(|&s| (s, true, false));
+        let of_enemy = enemy_reforms.iter().map(|&s| (s, true, true));
+        for (spell, reform, enemy) in of_globals.chain(of_reforms).chain(of_enemy) {
             let spell_def = rules.spells.get(spell);
+            let facts = if enemy { &enemy_facts } else { &own_facts };
+            let aimed = if enemy {
+                f4x_def::rules::effects::TargetSel::AllEnemyUnits
+            } else {
+                f4x_def::rules::effects::TargetSel::AllOwnUnits
+            };
             for rule in &spell_def.effects {
-                if rule.when != Trigger::Passive || !eval(&rule.condition, &facts) {
+                if rule.when != Trigger::Passive || !eval(&rule.condition, facts) {
                     continue;
                 }
-                if reform && rule.target != f4x_def::rules::effects::TargetSel::AllOwnUnits {
+                if reform && rule.target != aimed {
                     continue;
                 }
                 if let Effect::Modify {

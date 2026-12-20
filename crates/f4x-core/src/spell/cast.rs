@@ -976,6 +976,10 @@ impl World {
             }
             Target::Unit(u) => {
                 self.add_unit_enchantment(u, spell, caster);
+                if self.content.rules.spells.get(spell).sealable && self.seals_enchantments(caster)
+                {
+                    self.seal_unit_enchantment(u, spell, caster);
+                }
                 let def = self.content.rules.spells.get(spell);
                 // Blood Lust leaves its unit undead for good, its other spells on it.
                 if crate::spell::unit_effect::UnitEffect::of(def)
@@ -1212,6 +1216,10 @@ impl World {
                 else {
                     continue;
                 };
+                // A permanent enchantment costs nothing to keep.
+                if lasting.is_sealed(instance) {
+                    continue;
+                }
                 if only_time_stop
                     && !(target == Placed::Global && s == crate::rules::SpellId::new(79)/* time_stop */)
                 {

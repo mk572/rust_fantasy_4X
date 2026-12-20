@@ -1248,6 +1248,36 @@ pub struct RetortDef {
     /// (Warlord's Artificer: its machines). `only`, `except` and `kinds` pick the units.
     #[serde(default)]
     pub trained: Vec<GenericGift>,
+    /// Not a pick: the creation screen, a lair's treasure and a computer wizard's picks never
+    /// give it; a game setting does (Warlord's Outlander, `WizardSettings::outlanders`).
+    #[serde(default)]
+    pub granted: bool,
+    /// The wizard's spell library starts closed: no arcane spell is open to it for being arcane
+    /// and none is known to it for being known to everyone (`always_known`). What is open is what
+    /// its books open, what a retort gives (`retort_known`, the spells of `retorts`) and the
+    /// arcane spells of `opens_with_books`, once the books are there.
+    #[serde(default)]
+    pub closed_library: bool,
+    /// Spells that open for research once the wizard has this many books in all the realms (the
+    /// Outlander's arcane spells come with its first book). Checked every turn.
+    #[serde(default)]
+    pub opens_with_books: Vec<BookOpening>,
+    /// Books in all the realms that the wizard needs before the Spell of Mastery is open to it (0:
+    /// none).
+    #[serde(default)]
+    pub mastery_books: u8,
+    /// Books in all the realms that the wizard needs before its casting skill grows at all (0:
+    /// none).
+    #[serde(default)]
+    pub skill_books: u8,
+}
+
+/// Spells that open to a wizard of a retort when it has enough books (`RetortDef::opens_with_books`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BookOpening {
+    pub books: u8,
+    pub spells: Vec<Id<SpellDef>>,
 }
 
 /// Each turn one roll of `1..=turn` (held to `roll_min..=roll_max`) names a hero type, which gains
@@ -1360,12 +1390,13 @@ pub fn primary_realm(books: impl Fn(Realm) -> u32) -> Option<Realm> {
 impl RetortDef {
     /// Do these books (per realm) meet every need?
     pub fn available(&self, books: &std::collections::BTreeMap<Realm, u8>) -> bool {
-        self.requires.iter().all(|need| match need {
-            RetortNeed::Books(realm, min) => books.get(realm).copied().unwrap_or(0) >= *min,
-            RetortNeed::Realms(count, min) => {
-                books.values().filter(|&&n| n >= *min).count() >= usize::from(*count)
-            }
-        })
+        !self.granted
+            && self.requires.iter().all(|need| match need {
+                RetortNeed::Books(realm, min) => books.get(realm).copied().unwrap_or(0) >= *min,
+                RetortNeed::Realms(count, min) => {
+                    books.values().filter(|&&n| n >= *min).count() >= usize::from(*count)
+                }
+            })
     }
 }
 
@@ -1587,6 +1618,10 @@ pub struct SpellDef {
     /// change the wizard's own stats, as a retort's do (`retort_stat`). Task 1190.
     #[serde(default)]
     pub reform: bool,
+    /// A unit enchantment that a wizard whose `Stat::SealsEnchantments` is above 0 makes permanent
+    /// when it casts it on the map: no upkeep, and no dispel ends it (Tattoo Magic, task 1181).
+    #[serde(default)]
+    pub sealable: bool,
     /// The original's spell number (`SPELLDAT.LBX` record), the id the game passes around.
     pub num: u16,
     /// What every unit trained while the wizard has it as a global enchantment starts with, for
@@ -3000,6 +3035,10 @@ pub struct WizardRules {
     /// The share of its mana a hero standing on the fortress adds to the wizard's casting skill: one
     /// part in `hero_fortress_share` (2 is half).
     pub hero_fortress_share: i32,
+    /// The retort the setting `WizardSettings::outlanders` gives (a `granted` one); none: the
+    /// setting does nothing in this content.
+    #[serde(default)]
+    pub outlander: Option<Id<RetortDef>>,
 }
 
 /// What a good is worth to a wizard in a trade, in percent (`worth` = cost * percent / 100).

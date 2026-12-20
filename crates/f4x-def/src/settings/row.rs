@@ -517,6 +517,20 @@ pub fn rows() -> Vec<Row> {
         ),
         flag(
             Tab::Wizard,
+            "custom.outlander_human",
+            |s| s.wizards.outlanders.human.into(),
+            |s, v| s.wizards.outlanders.human = u8::from(v != 0),
+        ),
+        num(
+            Tab::Wizard,
+            "custom.outlanders_ai",
+            (0, 9, 1),
+            "",
+            |s| s.wizards.outlanders.ai.into(),
+            |s, v| s.wizards.outlanders.ai = v as u8,
+        ),
+        flag(
+            Tab::Wizard,
             "custom.ban_life_and_death",
             |s| s.rules.ban_life_and_death.into(),
             |s, v| s.rules.ban_life_and_death = v != 0,

@@ -98,6 +98,13 @@ impl World {
             .economy()
             .city_at(site)
             .is_some_and(|c| self.economy().city_owner(c) == Some(d_owner));
+        // The race of the city the fight is at, for the rules that ask whose people it holds.
+        let site_race = self
+            .economy()
+            .city_at(site)
+            .and_then(|c| self.economy().city_race(c));
+        facts.attackers.wizard.site_race = site_race;
+        facts.defenders.wizard.site_race = site_race;
         let human = self.human() == Some(a_owner);
         facts.attackers_flee_safely = self.settings.rules.safe_flee.of(human);
         self.gather_revivals(&mut facts, &attackers, &defenders);
@@ -342,7 +349,9 @@ impl World {
         group: &[hecs::Entity],
         lock: Option<SpellId>,
     ) -> Option<Box<Overland>> {
-        let list = self.spells().unit_enchantments(entity);
+        let list = self
+            .spells()
+            .dispellable_on(crate::spell::instance::SpellTarget::Unit(entity));
         if list.is_empty() || list.len() > 4 {
             return None;
         }
@@ -421,6 +430,19 @@ impl World {
                 retorts: m.retorts().into_iter().collect(),
                 known: m.known().into_iter().collect(),
                 at_home: false,
+                home_race: m.capital_race(),
+                races: {
+                    let economy = self.economy();
+                    let mut races: Vec<_> = economy
+                        .cities_of(player)
+                        .into_iter()
+                        .filter_map(|(c, _)| economy.city_race(c))
+                        .collect();
+                    races.sort();
+                    races.dedup();
+                    races
+                },
+                site_race: None,
             })
             .unwrap_or_default()
     }

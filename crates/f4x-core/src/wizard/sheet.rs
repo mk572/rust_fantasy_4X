@@ -784,6 +784,12 @@ impl<'a> WizardMut<'a> {
                 available.extend(more);
             }
         }
+        // A retort may close the library: no arcane spell is open for being arcane (the retort
+        // opens its own, `opens_with_books`) and none is known for being known to everyone.
+        let closed = retorts
+            .iter()
+            .filter_map(|&r| content.rules.retorts.try_get(r))
+            .any(|d| d.closed_library);
         // Arcane spells are open to everyone, but the closed ones.
         let arcane: Vec<SpellId> = content
             .rules
@@ -791,6 +797,7 @@ impl<'a> WizardMut<'a> {
             .iter()
             .filter(|&(id, d)| {
                 d.realm == (Realm::Arcane)
+                    && !closed
                     && !library.arcane_closed.contains(&id)
                     && library.is_open(d)
             })
@@ -811,13 +818,18 @@ impl<'a> WizardMut<'a> {
                 .map(|(id, _)| id),
         );
         // What everyone, or a retort, starts with.
-        let given = library.always_known.iter().copied().chain(
-            library
-                .retort_known
-                .iter()
-                .filter(|(r, _)| retorts.contains(r))
-                .flat_map(|(_, spells)| spells.iter().copied()),
-        );
+        let given = library
+            .always_known
+            .iter()
+            .copied()
+            .filter(|_| !closed)
+            .chain(
+                library
+                    .retort_known
+                    .iter()
+                    .filter(|(r, _)| retorts.contains(r))
+                    .flat_map(|(_, spells)| spells.iter().copied()),
+            );
         known.extend(given);
         *self.get_mut::<KnownSpells>() = KnownSpells {
             researchable: available.difference(&known).copied().collect(),
@@ -850,6 +862,33 @@ impl<'a> WizardMut<'a> {
             let more = pick_spells(rng, &pool, &taken, usize::from(limit).saturating_sub(have));
             taken.extend(&more);
             self.get_mut::<KnownSpells>().researchable.extend(more);
+        }
+    }
+
+    /// The spells the wizard's retorts open once its books are enough (`opens_with_books`: the
+    /// Outlander's first book opens its arcane spells) become researchable, unless known.
+    /// Called with every refill of the offer.
+    pub fn open_with_books(&mut self, content: &Content) {
+        let (total, retorts) = {
+            let w = self.view();
+            (w.total_books(), w.retorts())
+        };
+        let opened: Vec<SpellId> = retorts
+            .iter()
+            .filter_map(|&r| content.rules.retorts.try_get(r))
+            .flat_map(|d| d.opens_with_books.iter())
+            .filter(|o| total >= i32::from(o.books))
+            .flat_map(|o| o.spells.iter().copied())
+            .filter(|&s| {
+                let def = content.rules.spells.get(s);
+                !(content.settings.spell_library.heroes_off && def.needs_heroes)
+            })
+            .collect();
+        let mut spells = self.get_mut::<KnownSpells>();
+        for spell in opened {
+            if !spells.known.contains(&spell) {
+                spells.researchable.insert(spell);
+            }
         }
     }
 
@@ -898,6 +937,7 @@ impl<'a> WizardMut<'a> {
         mastery_open: bool,
     ) {
         let slots = content.rules.config.wizard.research_slots;
+        self.open_with_books(content);
         let researchable = self.view().researchable();
         let mut candidates: Vec<SpellId> = self
             .view()
@@ -1004,7 +1044,20 @@ impl<'a> WizardMut<'a> {
             .view()
             .stat(rules, crate::rules::Stat::SkillGainPercent, 100);
         self.add_research(research);
-        let skill = split.skill.max(0) * skill_times;
+        // A retort may hold the casting skill back until the books are there (the Outlander).
+        let books_needed = self
+            .view()
+            .retorts()
+            .iter()
+            .filter_map(|&r| rules.retorts.try_get(r))
+            .map(|d| i32::from(d.skill_books))
+            .max()
+            .unwrap_or(0);
+        let skill = if self.view().total_books() < books_needed {
+            0
+        } else {
+            split.skill.max(0) * skill_times
+        };
         self.get_mut::<Skill>().points += skill * percent / 100;
         split.mana.max(HalfInt::ZERO)
     }

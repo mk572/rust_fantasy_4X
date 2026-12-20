@@ -45,6 +45,31 @@ impl World {
         Ok(())
     }
 
+    /// Make `player` the Outlander the content names (`WizardRules::outlander`): no book and so
+    /// no spell of a realm, the retorts it had (but `drop`ped ones) and the Outlander's own, a
+    /// library as that retort opens it. Meant for the start of a game: the sheet is made anew.
+    /// Returns whether the content has an Outlander.
+    pub fn make_outlander(
+        &mut self,
+        player: PlayerId,
+        drop: &[Retort],
+        rng: &mut GameRng,
+    ) -> Result<bool, MagicError> {
+        let Some(outlander) = self.content.rules.config.wizard.outlander else {
+            return Ok(false);
+        };
+        let held = self
+            .wizard(player)
+            .ok_or(MagicError::UnknownPlayer)?
+            .retorts();
+        let mut retorts: Vec<Retort> = held.into_iter().filter(|r| !drop.contains(r)).collect();
+        if !retorts.contains(&outlander) {
+            retorts.push(outlander);
+        }
+        self.init_wizard(player, &[], &retorts, Some(&[]), rng)?;
+        Ok(true)
+    }
+
     // ---- power -------------------------------------------------------------------
 
     /// Is the wizard casting the Spell of Return? Then they get no income of any kind.

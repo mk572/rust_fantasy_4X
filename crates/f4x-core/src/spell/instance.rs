@@ -54,6 +54,11 @@ impl SpellTarget {
     }
 }
 
+/// On a unit enchantment that was made permanent (`SpellDef::sealable`, `Stat::SealsEnchantments`):
+/// it costs no upkeep and no dispel reaches it. It goes with its unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sealed;
+
 /// On a cast in progress: the mana still owed. A cast in progress is an instance of this kind,
 /// targeted at its caster, until it is paid and resolved; it is no enchantment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,6 +205,20 @@ impl<'a> Spells<'a> {
     /// Is the spell on the unit, whoever cast it?
     pub fn unit_has(&self, unit: hecs::Entity, spell: SpellId) -> bool {
         self.has(SpellTarget::Unit(unit), spell)
+    }
+
+    /// Is the instance permanent ([`Sealed`])?
+    pub fn is_sealed(&self, instance: hecs::Entity) -> bool {
+        self.ecs.satisfies::<&Sealed>(instance)
+    }
+
+    /// [`Spells::enchantments_on`] without the permanent ones: what a dispel can meet.
+    pub fn dispellable_on(&self, target: SpellTarget) -> Vec<(SpellId, PlayerId)> {
+        self.on(target)
+            .into_iter()
+            .filter(|&i| !self.is_sealed(i))
+            .filter_map(|i| Some((self.def(i)?, self.caster_player(i)?)))
+            .collect()
     }
 
     pub fn enchantments_on(&self, target: SpellTarget) -> Vec<(SpellId, PlayerId)> {
@@ -399,6 +418,34 @@ impl World {
         caster: PlayerId,
     ) {
         self.remove_enchantment(SpellTarget::Unit(unit), spell, caster);
+    }
+
+    /// Does the wizard's every unit enchantment of a `sealable` kind stay for good (Tattoo Magic)?
+    pub(crate) fn seals_enchantments(&self, player: PlayerId) -> bool {
+        self.wizard(player).is_some_and(|w| {
+            w.stat(
+                &self.content.rules,
+                crate::rules::Stat::SealsEnchantments,
+                0,
+            ) > 0
+        })
+    }
+
+    /// Make `caster`'s `spell` on a unit permanent: no upkeep, no dispel.
+    pub(crate) fn seal_unit_enchantment(
+        &mut self,
+        unit: hecs::Entity,
+        spell: SpellId,
+        caster: PlayerId,
+    ) {
+        let spells = self.spells();
+        let held = spells
+            .on(SpellTarget::Unit(unit))
+            .into_iter()
+            .find(|&i| spells.def(i) == Some(spell) && spells.caster_player(i) == Some(caster));
+        if let Some(instance) = held {
+            self.put(instance, Sealed);
+        }
     }
 
     pub(crate) fn add_enchantment(

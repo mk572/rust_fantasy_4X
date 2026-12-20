@@ -833,6 +833,19 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
+            // What a wizard's reforms do to the price of every unit its cities train (Warlord's
+            // Conscription).
+            let unit_cost = owner
+                .and_then(|o| self.wizard(o))
+                .map_or(0, |m| m.stat(&self.content.rules, Stat::UnitCostPercent, 0));
+            if unit_cost != 0 {
+                mods.push(Modifier::new(
+                    Stat::UnitCostPercent,
+                    crate::rules::ModOp::Add,
+                    unit_cost,
+                    Source::Other,
+                ));
+            }
             // Great Wasting adds one.
             if armageddon || wasting {
                 mods.push(Modifier::new(

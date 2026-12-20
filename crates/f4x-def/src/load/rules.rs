@@ -1424,17 +1424,20 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     }
     for spell in r.spells.defs().iter().filter(|s| s.reform) {
         for rule in &spell.effects {
-            // A rule aimed at the wizard's units is any change of a unit's stat (`check_rule`); the
-            // others change the wizard's own.
+            // A rule aimed at the wizard's units, or at its enemies' in a battle, is any change of a
+            // unit's stat (`check_rule`); the others change the wizard's own.
             let fine = rule.when == crate::rules::effects::Trigger::Passive
                 && matches!(rule.effect, Effect::Modify { stat, .. }
-                    if rule.target == crate::rules::effects::TargetSel::AllOwnUnits
-                        || (wizard_stat(stat) && !reform_excluded(stat)));
+                    if matches!(
+                        rule.target,
+                        crate::rules::effects::TargetSel::AllOwnUnits
+                            | crate::rules::effects::TargetSel::AllEnemyUnits
+                    ) || (wizard_stat(stat) && !reform_excluded(stat)));
             if !fine {
                 p.conflict(
                     "spells.ron",
                     format!("spell {:?}", spell.id),
-                    "a reform may only change, passively, a wizard stat that is read while the game goes on (not the picks of a new wizard), or a stat of the wizard's units by a rule aimed at them (`AllOwnUnits`)",
+                    "a reform may only change, passively, a wizard stat that is read while the game goes on (not the picks of a new wizard), or a stat of the wizard's units or its enemies' by a rule aimed at them (`AllOwnUnits`, `AllEnemyUnits`)",
                 );
             }
         }
@@ -1876,7 +1879,9 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::ReligiousPacifyPercent
             | Stat::RemotePenaltyPercent
             | Stat::DispelResistPercent
+            | Stat::SealsEnchantments
             | Stat::CityUnrest
+            | Stat::UnitCostPercent
     )
 }
 

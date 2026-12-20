@@ -32,6 +32,21 @@
         (num: 20 /* astrologer */, cost: 2, node_power_per_step: 2),
         (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)]),
     ],
+    add: [
+        // The Outlander (task 1207; `EnterGame.CAS`, `OverlandEndTurn.CAS`, the manual's Wizard of Oz and Among Us): a wizard with no
+        // book and no spell, who keeps its retorts. Not a pick: `wizards.outlanders` in the settings gives it. Its casting skill grows at
+        // half the rate and only once it has a book, the Tree of Knowledge costs it nothing, a book opens the arcane spells that every
+        // other wizard has from the start (Magic Spirit, Dispel Magic, Summoning Circle, Heroic Heart, Enchant Item), and the Spell of
+        // Mastery needs four books. The six retorts that are a wizard's magic are the ones the computer's Outlander cannot have.
+        (num: 300, id: "outlander", help: Some(3712), cost: 0, requires: [], granted: true, closed_library: true,
+            excludes: [0 /* alchemy */, 10 /* archmage */, 14 /* runemaster */, 19 /* spellweaver, Warlord's Enchanter */, 20 /* astrologer */, 23 /* specialist */],
+            effects: [
+                (effect: Modify(stat: SkillGainPercent, op: Percent, value: -50)),
+                (condition: Spell(214 /* tree_of_knowledge */), effect: Modify(stat: SpellCostPercent, op: Add, value: -100)),
+            ],
+            opens_with_books: [(books: 1, spells: [200 /* magic_spirit */, 201 /* dispel_magic */, 202 /* summoning_circle */, 229 /* heroic_heart */, 206 /* enchant_item */])],
+            mastery_books: 4, skill_books: 1),
+    ],
     // The retorts the program's list no longer holds: its slots 2 to 6, 11 and 12 went to the DLC's own retorts
     // (Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer, Spellweaver; names of `WIZARDS.EXE`).
     disable: [

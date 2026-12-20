@@ -307,6 +307,11 @@ pub struct WizardSettings {
     /// reaches one over it.
     #[serde(default = "fb_max_books_total")]
     pub max_books_total: u8,
+    /// Outlanders (a wizard of a `granted` retort that starts with no book and no spell, Warlord's
+    /// Wizard of Oz and Among Us): for the human, 1 makes their wizard one (the picks of the books
+    /// are lost, the retorts stay); for the computer, how many of the computer wizards are.
+    #[serde(default = "fb_outlanders")]
+    pub outlanders: Split<u8>,
 }
 
 /// The most books in one realm, and the setting's default.
@@ -317,6 +322,10 @@ pub const DEFAULT_MAX_BOOKS_TOTAL: u8 = 12;
 pub const BOOKS_TOTAL_RANGE: std::ops::RangeInclusive<u8> = 12..=65;
 /// The range of `WizardSettings::max_books_per_realm`.
 pub const BOOKS_PER_REALM_RANGE: std::ops::RangeInclusive<u8> = 5..=13;
+
+fn fb_outlanders() -> Split<u8> {
+    fallback("outlanders", |g| g.wizards.outlanders)
+}
 
 fn fb_max_books_total() -> u8 {
     fallback("max_books_total", |g| g.wizards.max_books_total)
@@ -1712,6 +1721,18 @@ impl GameSettings {
             check((0..=2000).contains(&gold), name, &gold, "0 to 2000".into());
         }
         check(
+            w.outlanders.human <= 1,
+            "wizards.outlanders.human",
+            &w.outlanders.human,
+            "0 or 1".into(),
+        );
+        check(
+            w.outlanders.ai <= MAX_OPPONENTS,
+            "wizards.outlanders.ai",
+            &w.outlanders.ai,
+            format!("at most {MAX_OPPONENTS}"),
+        );
+        check(
             BOOKS_PER_REALM_RANGE.contains(&w.max_books_per_realm),
             "wizards.max_books_per_realm",
             &w.max_books_per_realm,
@@ -1878,6 +1899,8 @@ impl GameSettings {
         w.max_books_total = w
             .max_books_total
             .clamp(*BOOKS_TOTAL_RANGE.start(), *BOOKS_TOTAL_RANGE.end());
+        w.outlanders.human = w.outlanders.human.min(1);
+        w.outlanders.ai = w.outlanders.ai.min(MAX_OPPONENTS);
         w.max_books_per_realm = w
             .max_books_per_realm
             .clamp(*BOOKS_PER_REALM_RANGE.start(), *BOOKS_PER_REALM_RANGE.end());

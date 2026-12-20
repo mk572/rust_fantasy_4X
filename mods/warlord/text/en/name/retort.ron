@@ -1,0 +1,4 @@
+// The names of Warlord's own retorts, by the retort's number.
+{
+    300: (text: "Outlander", an: true),  // outlander
+}

@@ -121,6 +121,9 @@ pub enum Stat {
     /// Percent more the wizard's enchantments of the realm in question resist a dispel (a retort's
     /// `dispel_resist_percent` is the same for every realm; this one asks for the realm, Warlord's Masteries).
     DispelResistPercent,
+    /// Above 0: the wizard's `sealable` unit enchantments cast on the map stay for good, with no
+    /// upkeep, and no dispel reaches them (Warlord's Tattoo Magic).
+    SealsEnchantments,
     // Cities
     CityFood,
     /// Food added after the farmland cap is applied (granaries, markets).
@@ -179,7 +182,8 @@ impl Stat {
             | Stat::UnitCostPercent
             | Stat::CityShrinkPercent
             | Stat::RemotePenaltyPercent
-            | Stat::DispelResistPercent => None,
+            | Stat::DispelResistPercent
+            | Stat::SealsEnchantments => None,
             _ => Some(0),
         }
     }

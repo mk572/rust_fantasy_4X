@@ -633,6 +633,8 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         own.first_percent = war.first_percent;
         own.options = war.options.clone();
     }
+    // Warlord has the Outlander wizard (task 1207).
+    config.wizard.outlander = war.rules.config.wizard.outlander;
     // Warlord's hero abilities are its own to draw (`heroabil.ini`).
     config.hero_picks = war.rules.config.hero_picks.clone();
     assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
@@ -672,12 +674,14 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     );
     let tree = num_of("tree_of_knowledge", w.spells.defs());
     // What a spell gives the units trained afterwards, or a unit's spell charges (task 1126), is
-    // Warlord's own to add to a spell Caster of Magic has: the rows are compared without it.
+    // Warlord's own to add to a spell Caster of Magic has: the rows are compared without it. So is
+    // the Enchanter's Tattoo Magic, which makes some of them permanent (`sealable`, task 1181).
     let plain = |defs: &[f4x_def::rules::SpellDef]| -> Vec<f4x_def::rules::SpellDef> {
         defs.iter()
             .cloned()
             .map(|mut d| {
                 d.trained.clear();
+                d.sealable = false;
                 d.effects.retain(|e| {
                     !matches!(
                         e.effect,

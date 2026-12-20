@@ -344,6 +344,7 @@ macro_rules! drawing_ops {
             destroy_city(city: $crate::world::testutil::Entity) -> Result<Vec<$crate::world::Event>, $crate::wizard::fortress::FortressError>;
             init_wizard(player: $crate::player::PlayerId, books: &[($crate::rules::Realm, u8)], retorts: &[$crate::wizard::magic::Retort], start_spells: Option<&[$crate::rules::SpellId]>) -> Result<(), $crate::wizard::magic::MagicError>;
             refill_research(player: $crate::player::PlayerId) -> ();
+            make_outlander(player: $crate::player::PlayerId, drop: &[$crate::wizard::magic::Retort]) -> Result<bool, $crate::wizard::magic::MagicError>;
             start_cast(player: $crate::player::PlayerId, spell: $crate::rules::SpellId, target: Option<$crate::rules::exec::Target>) -> Result<Vec<$crate::world::Event>, $crate::wizard::magic::MagicError>;
             start_cast_with(player: $crate::player::PlayerId, spell: $crate::rules::SpellId, target: Option<$crate::rules::exec::Target>, extra: i32) -> Result<Vec<$crate::world::Event>, $crate::wizard::magic::MagicError>;
             finish_cast_with_target(player: $crate::player::PlayerId, target: $crate::rules::exec::Target) -> Result<Vec<$crate::world::Event>, $crate::wizard::magic::MagicError>;

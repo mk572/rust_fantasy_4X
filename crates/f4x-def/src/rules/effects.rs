@@ -21,11 +21,31 @@ pub enum Condition {
     /// The spell in question is of this kind (for a wizard's retorts: what a spell costs and how
     /// fast it is researched).
     SpellIs(SpellTag),
+    /// The spell in question is this one (by number): what a retort cuts for one spell alone
+    /// (Warlord's Outlander casts the Tree of Knowledge for nothing).
+    Spell(crate::rules::SpellId),
     /// The spell in question is cast in a battle (`Not(InBattle)`: on the map). Only a wizard's
     /// casting cost knows it; everything else asks from outside a battle.
     InBattle,
+    /// The wizard whose rule it is fights this side of the battle in question (a reform of
+    /// Warlord's Guardian). Never true outside a battle.
+    Fights(CombatRole),
+    /// The subject is a unit of the home race of the wizard whose rule it is.
+    OfHomeRace,
+    /// The battle is at a city of the home race of the wizard whose rule it is.
+    AtCityOfHomeRace,
+    /// The battle is at a city of the home race of the wizard whose rule it is, or of a race the
+    /// wizard has a city of.
+    AtCityOfHeldRace,
     Not(Box<Condition>),
     All(Vec<Condition>),
+}
+
+/// A side of a battle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CombatRole {
+    Attacker,
+    Defender,
 }
 
 /// A kind of spell a retort's rule can single out.

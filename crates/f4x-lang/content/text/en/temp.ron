@@ -53,6 +53,7 @@
     "temp.stat_offer_chance_percent": "Offer chance %",
     "temp.stat_remote_penalty_percent": "Loss of far or cut-off cities",
     "temp.stat_dispel_resist_percent": "Dispel resistance of its realm's enchantments %",
+    "temp.stat_seals_enchantments": "Unit enchantments cast on the map are permanent",
     "temp.stat_offer_levels": "Levels of those who offer to join",
     "temp.stat_node_power_doublings": "Node power doublings",
     "temp.stat_religious_percent": "Religious buildings %",

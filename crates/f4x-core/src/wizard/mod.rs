@@ -83,10 +83,14 @@ pub fn retort_cost(rules: &Rules, retort: Retort) -> u8 {
     rules.retorts.get(retort).cost
 }
 
-/// Every retort, in numeric order: the creation screen, the AI and every loop over the retorts go
+/// Every retort that can be picked (not a `granted` one), in numeric order: the creation screen, the AI and every loop over the retorts go
 /// in this order.
 pub fn all_retorts(rules: &Rules) -> impl Iterator<Item = Retort> + '_ {
-    rules.retorts.iter().map(|(id, _)| id)
+    rules
+        .retorts
+        .iter()
+        .filter(|(_, d)| !d.granted)
+        .map(|(id, _)| id)
 }
 
 /// Whether the retort is in a game with heroes and items, or without them (`heroes`).

@@ -120,4 +120,12 @@ pub struct WizardSheet {
     /// It defends one of its own cities.
     #[serde(default)]
     pub at_home: bool,
+    /// The race of its fortress, and the races it has cities of.
+    #[serde(default)]
+    pub home_race: Option<f4x_def::rules::RaceId>,
+    #[serde(default)]
+    pub races: Vec<f4x_def::rules::RaceId>,
+    /// The race of the city the fight is at (the same on both sides).
+    #[serde(default)]
+    pub site_race: Option<f4x_def::rules::RaceId>,
 }

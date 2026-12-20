@@ -344,6 +344,8 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         }
     }
     world.set_human((!spec.all_ai).then_some(HUMAN));
+    let human = world.human();
+    crate::outlander::make_outlanders(&mut world, human, &mut rng);
     world.apply_wizard_settings();
     for k in 0..wizards {
         crate::main_realm_spell::give_main_realm_spell(&mut world, PlayerId(k), &mut rng);

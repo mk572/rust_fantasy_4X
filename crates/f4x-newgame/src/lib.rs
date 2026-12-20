@@ -13,6 +13,7 @@ pub mod main_realm_spell;
 pub mod mapgen;
 pub mod neutral;
 pub mod node;
+pub mod outlander;
 pub mod place;
 pub mod setup;
 pub mod temperament;
