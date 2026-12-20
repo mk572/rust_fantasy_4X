@@ -79,6 +79,21 @@ fn food_with(
     ((food + flat + wild_food - eaten).max(HalfInt::ZERO), flat)
 }
 
+/// What a city loses of `amount` at `percent` of remoteness (`Economy::remote_penalty`), rounded down.
+pub(crate) fn remote_loss(amount: HalfInt, percent: i32) -> HalfInt {
+    if amount > HalfInt::ZERO && percent > 0 {
+        amount.scaled(i64::from(percent), 100)
+    } else {
+        HalfInt::ZERO
+    }
+}
+
+/// The food of a city after its remoteness took its share of what it has beyond what its
+/// `figures` citizens eat.
+pub(crate) fn food_after_remote(food: HalfInt, figures: u32, percent: i32) -> HalfInt {
+    food - remote_loss(food - HalfInt::from_int(figures as i32), percent)
+}
+
 /// The part of a city's economy that does not depend on its farmers, kept to work out its food
 /// for many numbers of them (`World::balance_farmers`).
 pub struct FoodBasis {
@@ -93,6 +108,8 @@ pub struct FoodBasis {
     built: Vec<crate::rules::BuildingId>,
     /// The difficulty bonus on food of a computer wizard, in percent (100: none).
     food_bonus: i32,
+    /// The percent its remoteness takes (`Economy::remote_penalty`).
+    remote: i32,
 }
 
 impl Population {
@@ -1688,6 +1705,7 @@ impl<'a> Economy<'a> {
             food_bonus: crate::player::component::<crate::player::Bonus>(self.ecs, owner)
                 .map_or_else(crate::player::Bonus::default, |b| *b)
                 .food,
+            remote: self.remote_penalty(city),
         })
     }
 
@@ -1714,7 +1732,61 @@ impl<'a> Economy<'a> {
             basis.wild_food,
             farmers,
         );
+        let food = food_after_remote(food, basis.figures, basis.remote);
         crate::player::Bonus::of_half(basis.food_bonus, food)
+    }
+
+    /// The percent of its gold, surplus food, production, power and research a city loses for its
+    /// distance from the fortress of its wizard, or for the wizard's banishment (`DistancePenalty`).
+    /// Nothing in a game without the rule, in the fortress city, and for a player with no wizard
+    /// or whose wizard has no fortress yet.
+    pub fn remote_penalty(&self, city: hecs::Entity) -> i32 {
+        let rules = &self.content.rules;
+        let Some(rule) = rules.config.city.distance_penalty else {
+            return 0;
+        };
+        let (Some(owner), Ok(at)) = (self.city_owner(city), self.ecs.get::<&Position>(city)) else {
+            return 0;
+        };
+        let at = *at;
+        let Some(wizard) = self.wizard(owner) else {
+            return 0;
+        };
+        let percent = if wizard.is_banished() {
+            rule.banished
+        } else if let Some(fortress) = wizard.fortress() {
+            if fortress == at {
+                return 0;
+            }
+            let Some(map) = self.map else {
+                return 0;
+            };
+            if fortress.plane != at.plane {
+                rule.cap
+            } else {
+                let dx = wrap_distance(map.width(), fortress.x, at.x);
+                let dy = fortress.y.abs_diff(at.y);
+                let far = (dx * dx + dy * dy).isqrt();
+                (far as i32).min(rule.cap)
+            }
+        } else {
+            return 0;
+        };
+        let more = wizard.stat(rules, Stat::RemotePenaltyPercent, 0);
+        (percent * (100 + more) / 100).max(0)
+    }
+
+    /// [`Self::remote_penalty`] on `resource`: a wizard who keeps Power Link loses no power by distance.
+    pub fn remote_penalty_on(&self, city: hecs::Entity, resource: Resource) -> i32 {
+        let linked = resource == Resource::Power
+            && self
+                .city_owner(city)
+                .is_some_and(|o| self.keeps_global(o, GlobalEffect::PowerLink));
+        if linked {
+            0
+        } else {
+            self.remote_penalty(city)
+        }
     }
 
     /// Compute the city's yields as if `farmers` citizens farmed.
@@ -1799,6 +1871,8 @@ impl<'a> Economy<'a> {
             wild_food,
             farmers,
         );
+        let remote = self.remote_penalty(city);
+        let food = food_after_remote(food, figures, remote);
 
         // Production.
         let per_worker = self.worker_production(race);
@@ -1817,6 +1891,7 @@ impl<'a> Economy<'a> {
                 .retain(|m| m.stat != Stat::CityProduction || m.op != crate::rules::ModOp::Percent);
         }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
+        let production = production - remote_loss(production, remote);
 
         // Gold: taxes, trade bonus, mines, then percentage buildings.
         let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
@@ -1844,6 +1919,7 @@ impl<'a> Economy<'a> {
                 gold += production;
             }
         }
+        let gold = gold - remote_loss(gold, remote);
 
         let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let research = compute(
@@ -1851,8 +1927,10 @@ impl<'a> Economy<'a> {
             Self::citizen_research(race, figures),
             &mods,
         );
+        let research = research - remote_loss(HalfInt::from_int(research), remote).floor();
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
+        let mana = mana - remote_loss(mana, self.remote_penalty_on(city, Resource::Power));
 
         // Growth, with a bonus while the city builds housing.
         let building_housing = self

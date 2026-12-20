@@ -56,6 +56,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::OfferLevels => "temp.stat_offer_levels",
         Stat::NodePowerDoublings => "temp.stat_node_power_doublings",
         Stat::ReligiousPercent => "temp.stat_religious_percent",
+        Stat::RemotePenaltyPercent => "temp.stat_remote_penalty_percent",
         Stat::ReligiousPacifyPercent => "temp.stat_religious_pacify_percent",
         Stat::CityFood => "temp.stat_city_food",
         Stat::CityFoodFlat => "temp.stat_city_food_flat",

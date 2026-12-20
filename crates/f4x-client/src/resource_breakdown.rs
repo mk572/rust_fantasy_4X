@@ -87,6 +87,7 @@ impl App {
             Item::TradeGoods => self.text("breakdown.trade_goods"),
             Item::BeyondLand => self.text("breakdown.beyond_land"),
             Item::Other => self.text("breakdown.other"),
+            Item::Remote => self.text("breakdown.remote"),
             Item::Adjustment => self.text("breakdown.adjustment"),
             Item::Race(r) => self.names.race(rules.races.get(r).num).to_string(),
             Item::Building(b) => self.names.building(rules.buildings.get(b).num).to_string(),

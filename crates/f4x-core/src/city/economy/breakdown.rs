@@ -42,6 +42,9 @@ pub enum Item {
     Spell(SpellId),
     /// A modifier with no source of its own (a moon, a religious bonus).
     Other,
+    /// What the city loses for its distance from the fortress of its wizard, or for the
+    /// wizard's banishment (`DistancePenalty`).
+    Remote,
     /// What the lines above do not explain: a difficulty bonus, a cap.
     Adjustment,
 }
@@ -247,6 +250,16 @@ impl Economy<'_> {
                 });
             }
             Resource::Mana | Resource::Skill => return None,
+        }
+        let remote = self.remote_penalty_on(city, resource);
+        let before: HalfInt = lines.iter().map(|l| l.amount).sum();
+        let lost = match resource {
+            Resource::Food => before - food_after_remote(before, figures, remote),
+            Resource::Research => HalfInt::from_int(remote_loss(before, remote).floor()),
+            _ => remote_loss(before, remote),
+        };
+        if lost != HalfInt::ZERO {
+            put(&mut lines, Item::Remote, HalfInt::ZERO - lost);
         }
         let total = match resource {
             Resource::Food => eco.food,

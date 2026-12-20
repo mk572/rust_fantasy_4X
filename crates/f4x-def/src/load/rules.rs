@@ -1434,6 +1434,7 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
                             | Stat::NodePowerDoublings
                             | Stat::ReligiousPercent
                             | Stat::ReligiousPacifyPercent
+                            | Stat::RemotePenaltyPercent
                             | Stat::CityUnrest,
                         ..
                     }

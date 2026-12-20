@@ -611,6 +611,7 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.city.unit_cost_floor_ai_percent = war.rules.config.city.unit_cost_floor_ai_percent;
     config.city.unit_cost_least_percent = war.rules.config.city.unit_cost_least_percent;
     config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
+    config.city.distance_penalty = war.rules.config.city.distance_penalty;
     config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
     // Warlord weakens AEther Flux and the moons (its manual's change list).
     config.events.flux_cost_cut = war.rules.config.events.flux_cost_cut;

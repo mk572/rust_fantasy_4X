@@ -1,7 +1,7 @@
 //! Class 9, Warlord's building rules (`mods/warlord`): the building tree's gate, the discounts,
 //! the garrison hall and the casting skill buildings give. The numbers are read from the mod.
 
-use f4x_core::city::economy::CityEconomy;
+use f4x_core::city::economy::{CityEconomy, Item};
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
@@ -11,7 +11,7 @@ use f4x_core::wizard::magic::base_casting_skill;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, World};
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::{Ability, BuildingDef, Discount, ModOp, RoomBonus, UnitGift};
+use f4x_def::rules::{Ability, BuildingDef, Discount, ModOp, Resource, RoomBonus, UnitGift};
 
 use crate::support::mod_worlds;
 
@@ -1445,4 +1445,176 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
         }
     }
     assert!(seen > 0, "no wizard may research a spell of its retort");
+}
+
+/// A site a city can be founded on at `from_x` squares east of `fortress` and as many rows
+/// south as `dy` (on its plane), for the nearest `from_x` at or beyond the given.
+fn site_apart(w: &World, fortress: Position, dx: u32, dy: u32) -> Option<Position> {
+    let map = w.map()?;
+    let at = Position {
+        plane: fortress.plane,
+        x: (fortress.x + dx) % map.width(),
+        y: fortress.y + dy,
+    };
+    (at.y < map.height() && w.can_found_city(at).is_ok()).then_some(at)
+}
+
+#[test]
+fn a_city_far_from_the_fortress_loses_a_share_of_what_it_makes_up_to_the_cap() {
+    let mut tried = 0;
+    for (name, mut w, p, fortress_city) in games() {
+        let rule = w
+            .content()
+            .rules
+            .config
+            .city
+            .distance_penalty
+            .expect("a penalty by distance");
+        let fortress = w.city_position(fortress_city).expect("a place");
+        assert_eq!(w.economy().remote_penalty(fortress_city), 0, "{name}");
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        // The nearest ring of sites that makes each distance, found by walking away along a row.
+        let mut last = 0;
+        for dx in 1..width.min(height) {
+            let Some(at) = site_apart(&w, fortress, dx, 0) else {
+                continue;
+            };
+            let far = w.scenario_found_city(p, at, "Far", None, 6);
+            let percent = w.economy().remote_penalty(far);
+            let wrap = dx.min(width - dx) as i32;
+            assert_eq!(percent, wrap.min(rule.cap), "{name}: {dx} squares");
+            assert!(
+                percent >= last || wrap < last,
+                "{name}: it falls with distance"
+            );
+            last = percent;
+            tried += 1;
+            if percent == rule.cap {
+                break;
+            }
+        }
+    }
+    assert!(tried > 0, "no site apart from the fortress");
+}
+
+#[test]
+fn a_city_pays_the_penalty_of_its_distance_on_what_it_makes() {
+    let mut paid = 0;
+    for (name, mut w, p, fortress_city) in games() {
+        let rule = w
+            .content()
+            .rules
+            .config
+            .city
+            .distance_penalty
+            .expect("a penalty");
+        let fortress = w.city_position(fortress_city).expect("a place");
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let Some(at) = (rule.cap as u32..width)
+            .flat_map(|dx| (0..height).map(move |dy| (dx, dy)))
+            .find_map(|(dx, dy)| site_apart(&w, fortress, dx, dy))
+        else {
+            continue;
+        };
+        let far = w.scenario_found_city(p, at, "Far", None, 8);
+        let percent = w.economy().remote_penalty(far);
+        assert!(percent > 0, "{name}");
+        // Each resource's lines show what the distance took: that share of what the rest made.
+        for resource in [Resource::Gold, Resource::Production, Resource::Power] {
+            let b = w
+                .economy()
+                .city_breakdown(far, resource)
+                .expect("a breakdown");
+            let rest: HalfInt = b
+                .lines
+                .iter()
+                .filter(|l| l.item != Item::Remote && l.item != Item::Adjustment)
+                .map(|l| l.amount)
+                .sum();
+            let took = b.lines.iter().find(|l| l.item == Item::Remote);
+            let want = rest.scaled(i64::from(percent), 100);
+            match took {
+                Some(l) => {
+                    assert_eq!(l.amount, HalfInt::ZERO - want, "{name}: {resource:?}");
+                    paid += 1;
+                }
+                None => assert_eq!(want, HalfInt::ZERO, "{name}: {resource:?}"),
+            }
+        }
+    }
+    assert!(paid > 0, "the penalty took nothing off");
+}
+
+#[test]
+fn the_cities_of_a_banished_wizard_pay_the_penalty_of_banishment() {
+    let mut banished = 0;
+    for (name, mut w, p, fortress_city) in games() {
+        let rule = w
+            .content()
+            .rules
+            .config
+            .city
+            .distance_penalty
+            .expect("a penalty");
+        let Some(&taker) = w.wizards().iter().find(|&&q| q != p) else {
+            continue;
+        };
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let fortress = w.city_position(fortress_city).expect("a place");
+        let Some(at) = (1..width)
+            .flat_map(|dx| (0..height).map(move |dy| (dx, dy)))
+            .find_map(|(dx, dy)| site_apart(&w, fortress, dx, dy))
+        else {
+            continue;
+        };
+        let town = w.scenario_found_city(p, at, "Town", None, 6);
+        // A wizard that can pay for the Spell of Return stays banished instead of falling.
+        let need = w.content().rules.config.wizard.resign_below_skill;
+        w.scenario_set_casting_skill(p, need);
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(1000);
+        w.capture_city(fortress_city, taker);
+        if w.economy().city_owner(town) == Some(p) && w.wizard(p).is_some_and(|m| m.is_banished()) {
+            assert_eq!(w.economy().remote_penalty(town), rule.banished, "{name}");
+            banished += 1;
+        }
+    }
+    assert!(banished > 0, "no wizard was banished with a city left");
+}
+
+#[test]
+fn a_wizard_who_keeps_power_link_loses_no_power_by_distance_but_the_rest_still() {
+    let mut linked = 0;
+    for (name, mut w, p, fortress_city) in games() {
+        let rule = w
+            .content()
+            .rules
+            .config
+            .city
+            .distance_penalty
+            .expect("a penalty");
+        let fortress = w.city_position(fortress_city).expect("a place");
+        let height = w.map().map(|m| m.height()).expect("a map");
+        let width = w.map().map(|m| m.width()).expect("a map");
+        let Some(at) = (rule.cap as u32..width)
+            .flat_map(|dx| (0..height).map(move |dy| (dx, dy)))
+            .find_map(|(dx, dy)| site_apart(&w, fortress, dx, dy))
+        else {
+            continue;
+        };
+        let far = w.scenario_found_city(p, at, "Far", None, 8);
+        let spell = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .find(|(_, d)| d.id == "power_link")
+            .expect("the spell")
+            .0;
+        w.scenario_add_global(p, spell);
+        let e = w.economy();
+        assert_eq!(e.remote_penalty_on(far, Resource::Power), 0, "{name}");
+        assert!(e.remote_penalty_on(far, Resource::Gold) > 0, "{name}");
+        linked += 1;
+    }
+    assert!(linked > 0, "no far site");
 }

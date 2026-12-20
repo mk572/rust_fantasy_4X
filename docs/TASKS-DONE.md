@@ -844,6 +844,7 @@ original task numbers. Newest work is merged in ascending order by number.
 | 1025 | AI | The computer wizard's retreat does not weigh the chances of fleeing (done) |
 | 1027 | Mod / Rules | Warlord: list the unit and hero abilities the game lacks (done) |
 | 1028 | Rules / Mod | Warlord: city output per farmer, worker, citizen, resource and maximum population (done) |
+| 1029 | Rules / Mod | Warlord: the penalty by distance from the fortress (done) |
 | 1030 | Rules / Mod | Warlord: what a new unit gets from its city (done) |
 | 1031 | Battle / Mod | Warlord: city defences and buildings that act in a battle (done) |
 | 1032 | Rules / Mod | Warlord: the other building rules (done) |
@@ -2360,6 +2361,8 @@ core rolls: by speed or by the two shares, sure for a held unit, none for a merg
 **1027. Warlord: list the unit and hero abilities the game lacks (done).** From `UNITS.INI`, `heroabil.ini` and the unit scripts: every ability, what it does (from the script or `HELP.TXT`), which units have it, data or engine. The list goes into `warlord.md`; each engine ability or group of them gets its own task. Plan: [`warlord.md`](warlord.md).
 
 **1028. Warlord: city output per farmer, worker, citizen, resource and maximum population (done).** Buildings give by what their city has (`scaled` in `buildings.ron`), Caravanserai counts the trade bonus twice, and maximum population grows with the race's terrain and the Undercity Hive Network (`EcoProd`, `EcoFood`, `EcoGold`, `EcoPower`, `EcoRes`, `EcoUnrest`, `EcoMaxPop`).
+
+**1029. Warlord: the penalty by distance from the fortress (done).** `EcoProd.CAS` and its sisters ("Corruption"): gold, food, production and power of a city fall with its distance, capped at 30, the other plane at the cap. Off in the base game. Plan: [`warlord.md`](warlord.md). Done: `CityRules::distance_penalty` (cap 30, banished 50 in Warlord; off in the base game): a city loses as many percent of its gold, the food it grows beyond what its citizens eat, production, power and research as it is squares from the fortress (the map wraps sideways), at most the cap, the cap on the other plane; the fortress city, a wizard without a fortress and cities without a wizard pay nothing; a banished wizard's cities pay the banished share; `Stat::RemotePenaltyPercent` scales it; Power Link frees the power; the breakdown shows the line (`Item::Remote`). What is left is tasks 1193 and 1194.
 
 **1030. Warlord: what a new unit gets from its city (done).** `CreateUnit.CAS`: bonuses from racial unique buildings, the Alchemist's Guild and ores, permanent on the unit. Plan: [`warlord.md`](warlord.md). `CreateUnit.CAS` also gives starting levels from Barracks and War College; the mod keeps the base thresholds for now.
 

@@ -3196,6 +3196,19 @@ impl HousingFormula {
     }
 }
 
+/// The share of its gold, surplus food, production, power and research a city loses for its
+/// distance from the fortress of its wizard. The fortress city pays nothing, nor does a wizard who
+/// has none yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DistancePenalty {
+    /// The percent for a city as many squares from the fortress as this (and further), and for a
+    /// city on the other plane.
+    pub cap: i32,
+    /// The percent a banished wizard's cities pay.
+    pub banished: i32,
+}
+
 /// The numbers of a city's economy, of buying and selling, of a conquest and of a neutral city.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -3224,6 +3237,10 @@ pub struct CityRules {
     pub unit_cost_least_percent: i32,
     /// Percent off a settlers' cost for each city its wizard owns (Warlord: 5).
     pub settler_cut_per_city_percent: i32,
+    /// What a city far from its wizard's fortress loses (`docs/warlord.md`, "City economy").
+    /// None: nothing.
+    #[serde(default)]
+    pub distance_penalty: Option<DistancePenalty>,
     /// The growth bonus (percent) while a city builds housing: for a city of one; and what these
     /// buildings add (`BuildingDef::housing_percent`).
     pub housing_one_citizen: i32,

@@ -115,6 +115,9 @@ pub enum Stat {
     ReligiousPercent,
     /// Added to `ReligiousPercent` for the pacifying alone (Caster of Magic's Cult Leader).
     ReligiousPacifyPercent,
+    /// Percent more (negative: less) of what a city loses for its distance from the fortress or its
+    /// wizard's banishment (0 normally; the Procurator -25).
+    RemotePenaltyPercent,
     // Cities
     CityFood,
     /// Food added after the farmland cap is applied (granaries, markets).
@@ -171,7 +174,8 @@ impl Stat {
             | Stat::SpellUpkeepPercent
             | Stat::UnitManaUpkeepPercent
             | Stat::UnitCostPercent
-            | Stat::CityShrinkPercent => None,
+            | Stat::CityShrinkPercent
+            | Stat::RemotePenaltyPercent => None,
             _ => Some(0),
         }
     }

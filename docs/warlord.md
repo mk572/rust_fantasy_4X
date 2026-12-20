@@ -91,7 +91,7 @@ The rules inside Caster of Magic for Windows' own program are not visible; where
 |---|---|
 | Racial unrest table, growth, outpost growth, farmer food, worker production, mana per citizen | Data |
 | 18 races in the unrest table (base 14) | Data; check that no array is sized 14: Engine |
-| Penalty on gold, food, production and power by distance from the fortress | Engine |
+| Penalty on gold, food, production, power and research by distance from the fortress (task 1029, done; Merit of Bureaucracy and Radio: 1193) | Engine |
 | Trade bonus capped at 2% per citizen; road-like trade bonus for Nomads | Data or Engine (check) |
 | Maximum population from terrain per race; percentage and building bonuses | Engine |
 | Food upkeep and unit upkeep numbers | Data |
