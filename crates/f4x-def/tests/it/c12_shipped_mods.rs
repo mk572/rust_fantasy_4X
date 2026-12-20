@@ -617,8 +617,7 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.city.unit_cost_least_percent = war.rules.config.city.unit_cost_least_percent;
     config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
     config.city.distance_penalty = war.rules.config.city.distance_penalty;
-    // `TERRAIN.INI`'s river mouth and `ore.ini`'s volcano (task 1242).
-    config.city.river_mouth_food = war.rules.config.city.river_mouth_food;
+    // `ore.ini`'s volcano: Warlord's mineral comes one time in ten (task 1242).
     config.spell_effects.mineral_percent = war.rules.config.spell_effects.mineral_percent;
     config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
     // Warlord weakens AEther Flux and the moons (its manual's change list).

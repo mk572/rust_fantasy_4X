@@ -719,7 +719,17 @@ fn start_player(
         .filter_map(|p| world.wizard(p)?.fortress())
         .filter(|f| f.plane == plane)
         .collect();
-    let need = 8 - u32::from(player.0) / 3;
+    // The food a start must feed: the climate's own where the content has it (Caster of Magic),
+    // else the original's, one less for every third wizard.
+    let wizard_rules = &world.content().rules.config.wizard;
+    let climate = usize::from(world.settings().world.climate);
+    let need = wizard_rules
+        .start_food
+        .get(climate)
+        .or(wizard_rules.start_food.last())
+        .copied()
+        .unwrap_or(8 - u32::from(player.0) / 3);
+    let ore_max = wizard_rules.start_ore_max;
     // Each pass relaxes the last: fortress distance, site distance, the size the land must feed.
     let passes: &[(u32, u32, u32)] = if site.is_some() {
         &[(0, 0, 0)]
@@ -746,6 +756,8 @@ fn start_player(
                 || world.can_found_city(pos).is_err()
                 || !crate::neutral::clear_of_sites(world, pos, clear)
                 || world.economy().site_max_size(pos) < size
+                || (size >= need
+                    && ore_max.is_some_and(|m| world.economy().site_ore_value(pos) > m))
             {
                 continue;
             }

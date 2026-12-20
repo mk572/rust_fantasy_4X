@@ -14,6 +14,11 @@ pub trait Ground {
     fn is_corrupted(&self, x: i32, y: i32) -> bool;
     fn has_river(&self, x: i32, y: i32) -> bool;
     fn is_lake(&self, x: i32, y: i32) -> bool;
+    /// What a supposed change says of the volcano on a square: `Some(owner)` where it sets one
+    /// (`Some(None)`: none), `None` where the ground says nothing and the world's volcanoes stand.
+    fn volcano_change(&self, _x: i32, _y: i32) -> Option<Option<PlayerId>> {
+        None
+    }
 }
 
 impl Ground for Grid {
@@ -135,6 +140,9 @@ impl Ground for Changed<'_> {
     fn is_lake(&self, x: i32, y: i32) -> bool {
         // A lake raised to land is no lake.
         self.here(x, y).is_none_or(|c| c.terrain.is_none()) && self.grid.is_lake(x, y)
+    }
+    fn volcano_change(&self, x: i32, y: i32) -> Option<Option<PlayerId>> {
+        self.here(x, y).and_then(|c| c.volcano)
     }
 }
 

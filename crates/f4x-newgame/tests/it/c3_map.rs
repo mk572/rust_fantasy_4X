@@ -986,3 +986,47 @@ fn every_size_the_settings_allow_makes_a_map_that_keeps_the_rules() {
         }
     }
 }
+
+#[test]
+fn a_mod_that_rolls_minerals_in_blocks_keeps_the_placement_rules_and_never_rolls_more_than_it_may()
+{
+    let content = with_mod("warlord");
+    let blocks = content
+        .rules
+        .config
+        .ore_blocks
+        .clone()
+        .expect("the mod rolls its minerals in blocks");
+    let level = content.rules.config.mineral_level(1);
+    for seed in [1, 2, 3, 0xDEAD_BEEF] {
+        let case = WorldCase { seed, ..standard() };
+        let mut settings = content
+            .settings
+            .default_game()
+            .unwrap_or_else(|| case.settings());
+        settings.basic.opponents = case.settings().basic.opponents;
+        let p = f4x_newgame::setup::gen_params(&settings);
+        let g = f4x_newgame::mapgen::generate(seed, &p, &content)
+            .unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        assert_eq!(
+            map_problems(&g, &content, &p, true),
+            Vec::<String>::new(),
+            "seed {seed}"
+        );
+        for plane in Plane::all() {
+            let grid = g.map.plane(plane);
+            let blocks_across = grid.width().div_ceil(blocks.block);
+            let blocks_down = grid.height().div_ceil(blocks.block);
+            let rate = blocks.rolls[plane.index()][usize::from(level)];
+            let most = blocks_across * blocks_down * rate.div_ceil(100);
+            let ores = (0..grid.height())
+                .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
+                .filter(|&(x, y)| grid.mineral(x as i32, y as i32).is_some())
+                .count() as u32;
+            assert!(
+                ores > 0 && ores <= most,
+                "seed {seed} {plane:?}: {ores} of at most {most}"
+            );
+        }
+    }
+}

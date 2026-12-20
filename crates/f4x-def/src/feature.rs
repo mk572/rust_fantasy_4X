@@ -76,6 +76,9 @@ pub struct FeatureDef {
     /// The mineral Transmute makes of this one (its number).
     #[serde(default)]
     pub transmute: Option<u16>,
+    /// What the mineral counts for in the area of a start (`WizardRules::start_ore_max`).
+    #[serde(default)]
+    pub start_value: u32,
     #[serde(default)]
     pub city: CityBonus,
     /// Empty for towers, which are placed by dedicated rules.

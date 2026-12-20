@@ -1960,6 +1960,32 @@ pub struct MineralBonus {
     pub one_in: Vec<u32>,
 }
 
+/// How the minerals of a plane are rolled in blocks of land, as Caster of Magic's generator does
+/// (`ore.ini`, task 1244): the plane is cut in blocks `block` squares apart, each of
+/// 2 x `block` squares each way, and each block rolls `rolls` percent of an ore on a random square
+/// of it, whatever the square is: sea and rivers lose it; grassland becomes one of the terrains
+/// of `grassland` first; a forest holds wild game one time in so many and becomes one of `bare`
+/// if not; a swamp likewise holds nightshade; hills, mountains and desert hold what the
+/// mineral spawn rules of the level say (and `mineral_bonus`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OreBlocks {
+    pub block: u32,
+    /// Percents of an ore a block rolls, for each plane and then each level of the mineral
+    /// setting.
+    pub rolls: Vec<Vec<u32>>,
+    /// The feature numbers of wild game and nightshade, and their chances in a hundred on a
+    /// forest and on a swamp.
+    pub wild_game: u16,
+    pub wild_game_percent: u32,
+    pub nightshade: u16,
+    pub nightshade_percent: u32,
+    /// What grassland that is rolled becomes, by weight.
+    pub grassland: Vec<(TerrainClass, u32)>,
+    /// What a forest or swamp that holds no food or herb becomes, by weight.
+    pub bare: Vec<(TerrainClass, u32)>,
+}
+
 /// One level of the climate setting: how much of the land it makes, as percents of the normal
 /// climate's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -2067,6 +2093,10 @@ pub struct RulesConfig {
     /// adamantium on Myrror).
     #[serde(default)]
     pub mineral_bonus: Vec<MineralBonus>,
+    /// Minerals rolled in blocks of land (Caster of Magic); None: the share of the squares that
+    /// can hold one, `world.mineral_percent_*` of the settings.
+    #[serde(default)]
+    pub ore_blocks: Option<OreBlocks>,
     /// The levels of the climate setting (dry, normal, wet), as the mineral levels are.
     #[serde(default)]
     pub climates: Vec<Climate>,
@@ -3009,6 +3039,13 @@ pub struct WizardRules {
     /// The least maximum population of a fortress's land when the map is made, kept through every
     /// pass of the search for a start but the last.
     pub min_start_size: u32,
+    /// The food a start must feed, by level of the climate setting (dry, normal, wet), instead of
+    /// the size for the wizard's place (`TERRAIN.INI` `MinFood*`); empty: that size. And the most
+    /// the minerals of its area may be worth (`FeatureDef::start_value`; `MaxOreQuality`).
+    #[serde(default)]
+    pub start_food: Vec<u32>,
+    #[serde(default)]
+    pub start_ore_max: Option<u32>,
     /// The Spell of Mastery costs this percent of the research cost of every spell gained since the
     /// start less.
     pub mastery_gained_percent: i32,
@@ -3301,6 +3338,17 @@ pub struct DistancePenalty {
     pub banished: i32,
 }
 
+/// What a volcano's square gives the production of a city that works it, in percent, instead of
+/// the terrain's own (`VolcanoOwnerProduction` of Warlord's `TERRAIN.INI`; task 1243).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VolcanoProduction {
+    /// For a city of the wizard whose volcano it is.
+    pub owner: i32,
+    /// For any other city.
+    pub other: i32,
+}
+
 /// The numbers of a city's economy, of buying and selling, of a conquest and of a neutral city.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -3333,6 +3381,9 @@ pub struct CityRules {
     /// None: nothing.
     #[serde(default)]
     pub distance_penalty: Option<DistancePenalty>,
+    /// What a volcano's square gives a city's production. None: the terrain's own (mountains).
+    #[serde(default)]
+    pub volcano_production: Option<VolcanoProduction>,
     /// The growth bonus (percent) while a city builds housing: for a city of one; and what these
     /// buildings add (`BuildingDef::housing_percent`).
     pub housing_one_citizen: i32,

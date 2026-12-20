@@ -380,6 +380,30 @@ fn check_feature_references(
             );
         }
     }
+    if let Some(ore) = &config.ore_blocks {
+        for (field, n) in [("wild_game", ore.wild_game), ("nightshade", ore.nightshade)] {
+            if !features.defs().iter().any(|f| f.num == n) {
+                problems.dangling("rules.ron", "ore_blocks", field, "feature", n);
+            }
+        }
+        if ore.block == 0 {
+            problems.out_of_range("rules.ron", "ore_blocks", "block", 0, "at least 1");
+        }
+        if ore.rolls.len() != 2 || ore.rolls.iter().any(|r| r.len() != levels) {
+            problems.out_of_range(
+                "rules.ron",
+                "ore_blocks",
+                "rolls",
+                ore.rolls.len(),
+                "a row for each plane with a number for each level of the mineral setting",
+            );
+        }
+        for (field, list) in [("grassland", &ore.grassland), ("bare", &ore.bare)] {
+            if list.iter().map(|&(_, w)| w).sum::<u32>() == 0 {
+                problems.out_of_range("rules.ron", "ore_blocks", field, 0, "a weight above 0");
+            }
+        }
+    }
     problems.into_result(())
 }
 

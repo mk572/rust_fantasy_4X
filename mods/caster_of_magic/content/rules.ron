@@ -1,7 +1,8 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
-    city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
+    // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI` of Caster of Magic: `River Mouth`, `VolcanoOwnerProduction`; tasks 1242, 1243).
+    city: (volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
         food_buildings_raise_size: false,
@@ -49,7 +50,8 @@ Patch(
             raider_first_turn: 26, clocks_keep_count: true, monster_lairs_over: 3,
             monster_budget: Some((2, -24, 16)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
-    wizard: (noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
+    // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`, task 1244).
+    wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
         cost_cuts_multiply: true,
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
@@ -149,6 +151,12 @@ Patch(
     mineral_amount_percent: [40, 100, 160],
     // Hills and mountains of Myrror turn adamantium one time in 40, 20 and 10 (the program leaves out the
     // mountains at Rich, which looks like a slip of its own).
+    // The minerals are rolled in blocks of land (`ore.ini`, task 1244): blocks 5 apart, each a ten by ten of squares, rolling
+    // the percent of an ore of `OreAmount` (Arcanus 50, 125 and 200, Myrror 75, 187 and 300 for a poor, fair and rich setting);
+    // wild game on half the forests and nightshade on every swamp that is rolled, hills or mountains on the rest, and grassland
+    // becomes a forest, swamp, desert, hills or mountains (1, 1, 2, 4 and 2 of ten) first.
+    ore_blocks: Some((block: 5, rolls: [[50, 125, 200], [75, 187, 300]], wild_game: 22, wild_game_percent: 50, nightshade: 16, nightshade_percent: 100,
+        grassland: [(Forest, 1), (Swamp, 1), (Desert, 2), (Hills, 4), (Mountains, 2)], bare: [(Hills, 1), (Mountains, 1)])),
     mineral_bonus: [(feature: 2 /* adamantium_ore */, terrain: [Hills, Mountains], planes: [Myrror], one_in: [40, 20, 10])],
     // Deserts 24, 8 and 1 patches, swamps 1, 8 and 22, and 3, 10 and 20 rivers on a plane, dry, normal and wet.
     climates: [(desert_percent: 300, swamp_percent: 13, river_percent: 30), (desert_percent: 100, swamp_percent: 100, river_percent: 100), (desert_percent: 13, swamp_percent: 275, river_percent: 200)],

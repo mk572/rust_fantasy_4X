@@ -101,6 +101,10 @@ pub fn place_features(
     for plane in Plane::all() {
         let pp = params.planes[plane.index()];
         let grid = map.plane_mut(plane);
+        if let Some(blocks) = &content.rules.config.ore_blocks {
+            roll_ore_blocks(rng, plane, level, blocks, content, grid, &mut placed);
+            continue;
+        }
         let mineral_tiles = candidates(grid, &placed, plane, content, |c| {
             !content
                 .features
@@ -467,6 +471,108 @@ fn place_weighted(
             layer.set(plane, x, y, id);
             placed += 1;
         }
+    }
+}
+
+/// A weighted pick among terrain classes.
+fn pick_class(rng: &mut Pcg64Mcg, list: &[(TerrainClass, u32)]) -> Option<TerrainClass> {
+    let total: u32 = list.iter().map(|&(_, w)| w).sum();
+    if total == 0 {
+        return None;
+    }
+    let mut roll = rng.random_range(0..total);
+    for &(class, w) in list {
+        if roll < w {
+            return Some(class);
+        }
+        roll -= w;
+    }
+    None
+}
+
+/// The minerals of a plane rolled in blocks of land (`OreBlocks`, Caster of Magic's generator):
+/// each block rolls its share of an ore on a random square of the block and the one beside it.
+/// A square that is sea, a river or a lake, or holds a site or an ore already, loses the roll;
+/// grassland becomes another terrain first, a forest wild game or hills or mountains, a swamp
+/// nightshade or hills or mountains, and hills, mountains and desert an ore by the spawn rules.
+fn roll_ore_blocks(
+    rng: &mut Pcg64Mcg,
+    plane: Plane,
+    level: u8,
+    blocks: &f4x_def::rules::OreBlocks,
+    content: &Content,
+    grid: &mut Grid,
+    layer: &mut Placed,
+) {
+    let rate = blocks
+        .rolls
+        .get(plane.index())
+        .and_then(|r| r.get(usize::from(level)).or(r.last()))
+        .copied()
+        .unwrap_or(0);
+    let (width, height, size) = (grid.width(), grid.height(), blocks.block.max(1));
+    let terrain_of = |grid: &Grid, x: u32, y: u32| {
+        grid.get(x as i32, y as i32)
+            .and_then(|t| content.terrains.get(t))
+            .map(|d| d.class)
+    };
+    let mut top = 0;
+    while top < height {
+        let mut left = 0;
+        while left < width {
+            let rolls = rate / 100 + u32::from(rng.random_range(0..100) < rate % 100);
+            for _ in 0..rolls {
+                let x = left + rng.random_range(0..2 * size);
+                let y = top + rng.random_range(0..2 * size);
+                if x + 1 >= width
+                    || y + 1 >= height
+                    || layer.get(plane, x as i32, y as i32).is_some()
+                {
+                    continue;
+                }
+                if grid.has_river(x as i32, y as i32) || grid.is_lake(x as i32, y as i32) {
+                    continue;
+                }
+                let Some(mut class) = terrain_of(grid, x, y) else {
+                    continue;
+                };
+                let change = |grid: &mut Grid, to: TerrainClass| {
+                    if let Some(t) = content.terrains.first_of_class(to, plane) {
+                        grid.set(x, y, t);
+                        return to;
+                    }
+                    to
+                };
+                if class == TerrainClass::Grassland {
+                    if let Some(to) = pick_class(rng, &blocks.grassland) {
+                        class = change(grid, to);
+                    }
+                }
+                let food = match class {
+                    TerrainClass::Forest => Some((blocks.wild_game, blocks.wild_game_percent)),
+                    TerrainClass::Swamp => Some((blocks.nightshade, blocks.nightshade_percent)),
+                    _ => None,
+                };
+                if let Some((feature, percent)) = food {
+                    if rng.random_range(0..100) < percent {
+                        layer.set(plane, x, y, FeatureId::new(feature));
+                        continue;
+                    }
+                    if let Some(to) = pick_class(rng, &blocks.bare) {
+                        class = change(grid, to);
+                    }
+                }
+                let weights = content
+                    .features
+                    .weighted(FeatureKind::Mineral, class, plane, level);
+                if let Some(mut id) = pick(rng, &weights) {
+                    id = bonus_mineral(rng, content, (class, plane, level)).unwrap_or(id);
+                    layer.set(plane, x, y, id);
+                }
+            }
+            left += size;
+        }
+        top += size;
     }
 }
 

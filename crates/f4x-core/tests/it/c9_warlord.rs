@@ -2957,3 +2957,102 @@ fn sea_where_a_river_runs_in_gives_what_a_river_mouth_gives_and_a_lake_what_a_ri
     }
     assert!(mouths > 0, "no river mouth in the generated worlds");
 }
+
+#[test]
+fn a_volcano_gives_production_to_the_cities_of_its_owner_and_the_other_amount_to_the_rest() {
+    use f4x_core::map::terrain::TerrainClass;
+    use f4x_core::rules::exec::Target;
+    for (name, mut w, p, city) in games() {
+        let Some(rule) = w.content().rules.config.city.volcano_production else {
+            continue;
+        };
+        let other = w.wizards()[1];
+        let at = w.economy().cities_of(p)[0].1;
+        let squares: Vec<Position> = w
+            .economy()
+            .city_area(at)
+            .into_iter()
+            .filter(|&(s, shared)| {
+                let map = w.map().expect("a map");
+                !shared
+                    && s != at
+                    && !map.plane(s.plane).has_river(s.x as i32, s.y as i32)
+                    && w.economy().feature_entity_at(s).is_none()
+                    && w.units().units_at(s).is_empty()
+                    && w.economy()
+                        .terrain_class_at(s)
+                        .is_some_and(|c| c != TerrainClass::Ocean && !c.is_node())
+            })
+            .map(|(s, _)| s)
+            .take(2)
+            .collect();
+        assert_eq!(squares.len(), 2, "{name}: two bare squares");
+        let grass = w
+            .content()
+            .terrains
+            .first_of_class(TerrainClass::Grassland, at.plane)
+            .expect("grassland");
+        for (&s, owner) in squares.iter().zip([p, other]) {
+            w.scenario_set_terrain(s, grass);
+            let spell = SpellId::new(97); // raise_volcano
+            w.cheat_learn_spell(owner, spell);
+            w.treasury_mut(owner).expect("a treasury").mana = HalfInt::from_int(100_000);
+            w.scenario_casting_with(owner, spell, 0, 0);
+            w.apply(Command::ResolveCast {
+                player: owner,
+                target: Target::Tile(s),
+            });
+            assert_eq!(w.economy().volcano_at(s), Some(owner), "{name}: {s:?}");
+        }
+        let ctx = w.economy().square_ctx(city).expect("a context");
+        let grid = w.map().expect("a map").plane(at.plane);
+        let production = |s: Position| {
+            w.economy()
+                .square_yield(grid, s.x as i32, s.y as i32, false, ctx)
+                .production
+        };
+        assert_eq!(production(squares[0]), rule.owner, "{name}: its own");
+        assert_eq!(production(squares[1]), rule.other, "{name}: another's");
+    }
+}
+
+#[test]
+fn the_minerals_in_the_area_of_a_start_count_for_what_each_is_worth() {
+    for (name, w, p, _) in games() {
+        let (_, at) = w.economy().cities_of(p)[0];
+        let features = &w.content().features;
+        let grid = w.map().expect("a map").plane(at.plane);
+        let area: Vec<Position> = w
+            .economy()
+            .city_area(at)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        let by_hand: u32 = area
+            .iter()
+            .filter_map(|s| grid.mineral(s.x as i32, s.y as i32))
+            .map(|f| features.get(f).start_value)
+            .sum();
+        assert_eq!(w.economy().site_ore_value(at), by_hand, "{name}");
+    }
+}
+
+#[test]
+fn the_survey_of_a_square_reads_what_the_city_on_it_gets() {
+    for (name, w, p, city) in games() {
+        let at = w.economy().cities_of(p)[0].1;
+        let grid = w.map().expect("a map").plane(at.plane);
+        let ctx = w.economy().square_ctx(city).expect("a context");
+        for (s, shared) in w.economy().city_area(at) {
+            let own = w
+                .economy()
+                .square_yield(grid, s.x as i32, s.y as i32, shared, ctx);
+            let site = w.economy().site_square(p, s);
+            if shared {
+                continue;
+            }
+            assert_eq!(site.production, own.production, "{name}: {s:?}");
+            assert_eq!(site.terrain_food, own.terrain_food, "{name}: {s:?}");
+        }
+    }
+}

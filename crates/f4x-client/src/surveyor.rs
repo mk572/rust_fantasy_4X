@@ -11,7 +11,6 @@ use f4x_core::city::FoundCityError;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_def::feature::FeatureKind;
-use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
 use macroquad::prelude::*;
 
@@ -82,15 +81,10 @@ impl App {
             ..Default::default()
         };
         let survey = self.game.site_survey(HUMAN, pos);
-        let food = self
-            .game
-            .economy()
-            .square_food(grid, pos.x as i32, pos.y as i32);
-        text.effects[0] = food_text(self.texts(), QuarterInt::from_half(food.max(HalfInt::ZERO)));
-        let production =
-            self.game
-                .economy()
-                .square_production(grid, pos.x as i32, pos.y as i32, false);
+        // What a city of the player's would get from the square: the economy's own reading.
+        let square = self.game.economy().site_square(HUMAN, pos);
+        text.effects[0] = food_text(self.texts(), square.terrain_food.max(QuarterInt::ZERO));
+        let production = square.production;
         if production != 0 {
             text.effects[1] =
                 self.text_with("surveyor.production", &Args::new().count("n", production));

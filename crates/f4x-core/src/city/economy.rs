@@ -142,6 +142,8 @@ pub struct SquareCtx {
     /// The setting `miners_guild_half_ore`: a miners' guild adds half to the saving of iron and
     /// coal, not double.
     pub half_ore: bool,
+    /// The city's wizard and plane, to tell a volcano that is theirs (`volcano_production`).
+    pub owner: Option<(PlayerId, crate::map::Plane)>,
 }
 
 /// What one square gives a city that works it, from `Economy::square_yield`.
@@ -171,6 +173,7 @@ impl SquareCtx {
         miners: false,
         half_ore: false,
         dwarf: false,
+        owner: None,
     };
 }
 
@@ -1146,6 +1149,11 @@ impl<'a> Economy<'a> {
             miners: self.city_has_building(city, self.content.rules.config.targets.miners_guild),
             dwarf: race.is_some_and(|r| r.double_mining),
             half_ore: self.miners_half_ore || self.content.rules.config.city.miners_guild_half_ore,
+            owner: self
+                .ecs
+                .get::<&Position>(city)
+                .ok()
+                .map(|p| (owner, p.plane)),
         })
     }
 
@@ -1176,6 +1184,9 @@ impl<'a> Economy<'a> {
         }
         out.terrain_food = QuarterInt::from_half(self.square_food(grid, x, y));
         out.production = self.square_production(grid, x, y, ctx.gaia);
+        if let Some(own) = self.volcano_production(grid, x, y, ctx) {
+            out.production = own;
+        }
         if shared {
             out.terrain_food = QuarterInt::half_of(self.square_food(grid, x, y));
             out.production /= 2;
@@ -1245,7 +1256,7 @@ impl<'a> Economy<'a> {
     /// original's `Square_Production_Bonus`): the terrain's own, a magic node's square having
     /// its own terrain. A river square adds nothing, being a river and not the land it crosses.
     /// Gaia's Blessing doubles forests and nature nodes.
-    pub fn square_production(&self, grid: &impl Ground, x: i32, y: i32, gaia: bool) -> i32 {
+    pub(crate) fn square_production(&self, grid: &impl Ground, x: i32, y: i32, gaia: bool) -> i32 {
         let Some(def) = grid.get(x, y).and_then(|t| self.content.terrains.get(t)) else {
             return 0;
         };
@@ -1268,6 +1279,48 @@ impl<'a> Economy<'a> {
         }
     }
 
+    /// What a square would give a city of `player` founded on `at`'s plane: the same
+    /// `square_yield` the city's economy adds up (a site has no buildings, race or enchantments),
+    /// so a survey and the game cannot differ.
+    pub fn site_square(&self, player: PlayerId, at: Position) -> SquareYield {
+        let Some(map) = self.map else {
+            return SquareYield::default();
+        };
+        let grid = &self.ground(map, at.plane);
+        let ctx = SquareCtx {
+            owner: Some((player, at.plane)),
+            ..SquareCtx::SITE
+        };
+        self.square_yield(grid, at.x as i32, at.y as i32, false, ctx)
+    }
+
+    /// What the volcano on a square gives the production of a city of `ctx` (`volcano_production`
+    /// of the city rules): its owner's city one amount, any other the other. None: the square has
+    /// no volcano, the rule is off, or the city is not known.
+    fn volcano_production(
+        &self,
+        grid: &impl Ground,
+        x: i32,
+        y: i32,
+        ctx: SquareCtx,
+    ) -> Option<i32> {
+        let rule = self.content.rules.config.city.volcano_production?;
+        let (city_owner, plane) = ctx.owner?;
+        let volcano = match grid.volcano_change(x, y) {
+            Some(changed) => changed,
+            None => self.volcano_at(Position {
+                plane,
+                x: x.rem_euclid(self.map?.width() as i32) as u32,
+                y: u32::try_from(y).ok()?,
+            }),
+        }?;
+        Some(if volcano == city_owner {
+            rule.owner
+        } else {
+            rule.other
+        })
+    }
+
     /// What a city at `at` could grow to on its land alone, with no buildings, race or
     /// enchantments: the estimate the original's new-game placement judges a home site by.
     pub fn site_max_size(&self, at: Position) -> u32 {
@@ -1283,6 +1336,21 @@ impl<'a> Economy<'a> {
             wild_food += sq.wild_food;
         }
         ((food + wild_food).floor().max(0) as u32).min(self.max_city_size)
+    }
+
+    /// What the minerals of the area of a city at `at` count for when a start is judged
+    /// (`FeatureDef::start_value`, `WizardRules::start_ore_max`).
+    pub fn site_ore_value(&self, at: Position) -> u32 {
+        let Some(map) = self.map else {
+            return 0;
+        };
+        let grid = map.plane(at.plane);
+        self.city_area(at)
+            .iter()
+            .filter_map(|(p, _)| grid.mineral(p.x as i32, p.y as i32))
+            .filter_map(|f| self.content.features.try_get(f))
+            .map(|f| f.start_value)
+            .sum()
     }
 
     /// Citizens needed on farms so the city feeds itself (all of them if it cannot). The food of
@@ -1836,6 +1904,7 @@ impl<'a> Economy<'a> {
             miners: _,
             dwarf: _,
             half_ore: _,
+            owner: _,
         } = ctx;
 
         // Worked tiles: food, production bonus, mines.

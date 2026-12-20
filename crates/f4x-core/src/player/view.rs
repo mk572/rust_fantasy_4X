@@ -1318,9 +1318,7 @@ impl<'a> PlayerView<'a> {
                 out.rivers += 1;
             }
             out.terrain_production +=
-                self.world
-                    .economy()
-                    .square_production(grid, p.x as i32, p.y as i32, false) as f32;
+                self.world.economy().site_square(self.me, p).production as f32;
             let Some(id) = grid.mineral(p.x as i32, p.y as i32) else {
                 continue;
             };

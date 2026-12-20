@@ -217,6 +217,10 @@ generator).
 4. **Minerals.** `mineral_percent` (times `rules.mineral_amount_percent` of the mineral level) of the
    free land tiles whose class has any mineral that can spawn there at that level, drawn by weight
    (`SpawnRule::levels`); a site then turns into a `rules.mineral_bonus` mineral by its chance.
+   Where `rules.ore_blocks` is set (Caster of Magic, Warlord; task 1244) they are rolled in blocks
+   of land instead, as the program does: each block of ten by ten squares, five apart, rolls its
+   percent of an ore on a random square of it; grassland, forests and swamps change or hold wild
+   game and nightshade first (`place::roll_ore_blocks`).
 
 Placement scans candidates in a fixed order and shuffles them with the seeded generator, so
 results are reproducible. Anything impossible (no free tile for another node, say) is
