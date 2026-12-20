@@ -783,7 +783,7 @@ numbers are from `f4x-tools soak` on the shipped content, release build.
   world for the unit's abilities and for hostile units and guarded sites at every one of eight
   neighbours of every square. They take the unit's `StepProfile` once and remember the squares that
   stop the walk. The same game now takes 25 s; eight seeds of 300 turns take about two minutes.
-- **Objectives and personalities steer the AI** (`objective.rs`, `ai-objectives.md` section 0, on-hold
+- **Objectives and personalities steer the AI** (`objective.rs`, `archive/ai-objectives.md` section 0, on-hold
   task 64). Cities wanted (Expansionist 10, Pragmatist 7, Militarist 6, Theurgist 6, Perfectionist 5), the
   strike army (Militarist 6 beyond the guard, Pragmatist and Expansionist 4, Theurgist and Perfectionist
   3), the focus of a city, the power split (Militarist favours mana; Theurgist and Perfectionist run
@@ -1176,7 +1176,7 @@ A stack beside a target attacks when the units that may attack it are at least `
 
 ## Gathering a force (task 837, 27 November 2026)
 
-The jobs only **build up a force** that can take a target; whether it attacks is `attack.rs`'s. `assembly.rs` holds how a force gets there, for the campaign (`war.rs`), the raids (`raid.rs`) and the perimeter. The way and the walk through doors are core's (`f4x_core::unit::travel`), used by the movement helper of the unit tasks (`ai-unit-registry.md`, "Orders"). Where the idea came from and what is left for later: [`ai-strike-force.md`](ai-strike-force.md).
+The jobs only **build up a force** that can take a target; whether it attacks is `attack.rs`'s. `assembly.rs` holds how a force gets there, for the campaign (`war.rs`), the raids (`raid.rs`) and the perimeter. The way and the walk through doors are core's (`f4x_core::unit::travel`), used by the movement helper of the unit tasks (`ai-unit-registry.md`, "Orders"). Where the idea came from and what is left for later: [`archive/ai-strike-force.md`](archive/ai-strike-force.md).
 
 **Travel time** to a square is the shorter of the walk and the way through a door: from an own Earth Gate city to another on the same plane, through an own Astral Gate city, a tower the player has cleared and seen (task 898) or the campaign's crossing to the other plane, or where the units stand when all of them travel between the planes by themselves. Going through counts as a turn. A unit whose way through a door is the shorter one takes it (`Travel::step`); one standing on a crossing that is not open yet (a Plane Shift not yet cast) waits there. The walk from a square a unit does not stand on is `PlayerView::way`.
 

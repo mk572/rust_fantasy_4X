@@ -3660,7 +3660,7 @@ pub struct ThreatRules {
     #[serde(default)]
     pub sea_raid: SeaRaidRules,
     /// The other way of keeping the clocks and the budget that the Caster of Magic DLC has
-    /// (`docs/caster_of_magic_gaps.md`, "Difficulty levels"); the default is the original's.
+    /// (`docs/archive/caster_of_magic_gaps.md`, "Difficulty levels"); the default is the original's.
     #[serde(default)]
     pub clocks: ClockRules,
 }

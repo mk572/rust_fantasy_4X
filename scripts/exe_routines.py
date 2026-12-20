@@ -16,7 +16,7 @@ Subcommands:
 The names of ReMoM (`~/projects/ReMoM`, `// WZD o133p02` above a function) are printed beside the
 entry numbers. They are one slot off in several overlays: tell a routine by its content.
 Needs capstone (the project `.venv`, `requirements.txt`). Task 1101, 1108, 1109;
-method in `docs/caster_of_magic_gaps.md`, "Spell routines".
+method in `docs/archive/caster_of_magic_gaps.md`, "Spell routines".
 """
 
 import argparse

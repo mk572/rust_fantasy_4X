@@ -22,7 +22,7 @@ and are not played together because their numbers collide. The change turns this
    A thing two versions share under the same name is one row (rule 1 of the content rules).
 2. **The numbers are refreshed and the gaps closed** (owner, 17 December 2026): every table is renumbered once, without gaps, in a
    fixed order, by one throw-away script that also rewrites every reference by number (rows, `.ron` content, client files, name
-   and help tables, art tables, mods, the example mod). This is the one time the "a shipped row keeps its number" rule is set aside;
+   and help tables, art tables, mods). This is the one time the "a shipped row keeps its number" rule is set aside;
    afterwards it holds again. The script is not kept (`docs/KNOWLEDGE.md` on one-time importers).
 3. **`disable`, a new part of a table patch**, beside `change`, `remove` and `add`: `disable: [ 34 /* bard */ ]`. A disabled row stays in
    the table with its number and its name, and the game treats it as not existing:
@@ -51,7 +51,7 @@ and are not played together because their numbers collide. The change turns this
 9. **Mods keep adding.** `add` stays as it is in `docs/modding.md`: any mod, a version mod too, may add units, buildings, spells, races
    and the rest with new numbers. The version mods use `change` and `disable` because their content is already in the base, but nothing
    in the mechanism limits what another mod adds. After the renumbering the numbers a mod may pick are the ones no row of the table has had;
-   the example mod's range (1000 and up) stays clear of the base.
+   a mod's range (Warlord's starts at 300 and 1000) stays clear of the base.
 
 ## Built so far: the two original versions (task 1067)
 
@@ -82,7 +82,7 @@ is what the tests of the patch machinery read. A name, art or sound table may ho
 
 ## Order of work
 
-1. The mechanism (`disable`, cascade, `Registry::is_on`, `version_of`), tested on `mods-example/example`.
+1. The mechanism (`disable`, cascade, `Registry::is_on`, `version_of`), tested on the shipped mods.
 2. The base becomes Warlord's rows (with the original's and Caster of Magic's things Warlord lacks added), renumbered without gaps.
 3. `warlord` becomes nearly empty; `caster_of_magic` becomes its patches (`change`, `disable`).
 4. `original_1_3` and `community_patch` mods, the rule-set presets moved out of `rules_settings.ron`.

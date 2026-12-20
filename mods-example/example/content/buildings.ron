@@ -1,4 +1,0 @@
-// Takes a building out of the game: nothing in the shipped content needs it.
-(
-    remove: [25 /* merchants_guild */],
-)

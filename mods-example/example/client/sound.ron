@@ -1,6 +1,0 @@
-// The sounds of the new unit are the swordsmen's. A sound is a file under the audio folder without its
-// extension: `soundfx/005` is the extracted `soundfx/005_*.ogg`; a sound of the mod's own would be
-// `assets/audio/example/zap.ogg`, named `example/zap`.
-(
-    units: {1000 /* dwarven_slingers */: (move: "soundfx/005", melee: "cmbtsnd/006")},
-)

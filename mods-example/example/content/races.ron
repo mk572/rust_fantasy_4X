@@ -1,7 +1,0 @@
-// The new unit joins the race's list (a list is replaced whole, so the shipped numbers are written out; a number the
-// game version in play has switched off is skipped).
-(
-    change: [
-        (num: 4 /* dwarven */, units: [77, 82, 76, 252, 79, 248, 78, 80, 253, 251, 81, 213, 1000 /* dwarven_slingers */]),
-    ],
-)

@@ -2,7 +2,7 @@
 
 Status: built (tasks 996 to 1005 in `docs/TASKS-DONE.md`; they replaced the old task 788, whose scripting question is answered: none),
 decided by the owner on 12 December 2026; the game is version 0.1.0 from this work. The list of what a mod may use, the files and
-the hooks, is `docs/modding-reference.md`; a working mod is `mods-example/example/`.
+the hooks, is `docs/modding-reference.md`; working mods are the ones in `mods/` (the smallest is `mods/half_upkeep`).
 
 ## Goal
 
@@ -148,7 +148,7 @@ Rows are referred to by number in the game (`abilities: [9, 45]`, saves, `docs/K
 
 - A shipped row keeps its number whatever the mods do.
 - A row a mod adds says its own `num`. It must be one no row of the table has had, shipped, added or removed, or the load is
-  refused; so two mods that are played together pick different numbers (the example mod uses 1000 and up). The version mods are exclusive
+  refused; so two mods that are played together pick different numbers (Warlord's own rows start at 300 or 1000, `docs/warlord.md`). The version mods are exclusive
   and hold no rows of their own to number; they switch off or change the base's rows.
 - Everything refers to a row **by its number**, a mod's rows too, with the name as a comment (`abilities: [9 /* flying */]`).
   A name where a number belongs is refused. `change` and `remove` name a row by its number.
@@ -260,10 +260,7 @@ is told in the list, with nothing more offered. A save that does not load after 
 - `f4x-tools validate --mod DIR ...` takes mod folders in load order and prints the issues of the merged result and the fields two
   mods set (`modcmd.rs`).
 - `f4x-tools mod new <id>` makes the folder and a manifest; `f4x-tools mod hooks` lists the hooks a spell may name.
-- The example mod lives in `mods-example/example/` and is a test: it changes a unit, adds a unit (with a picture, a sound and a name
-  in two languages) and takes a building out; it is loaded on top of the shipped content, a game is played, a save is loaded
-  back with the mod and refused without it (`crates/f4x-ai/tests/it/mod_example.rs`, and the tables and names in
-  `asset_check.rs`). Each decision above has tests in the crate that does it (`c9_modding`, the patch tests of `f4x-def`, the layer
+- The shipped mods are tests too: each one is loaded on top of the shipped content, a game is played with a small one (`mods/half_upkeep`), saved, loaded back with the mod and refused without it (`crates/f4x-ai/tests/it/mod_small.rs`; the pictures, sounds and names of a mod in `asset_check.rs`). Each decision above has tests in the crate that does it (`c9_modding`, the patch tests of `f4x-def`, the layer
   tests of the client and `f4x-lang`, `c4_persist`). A name of a row a mod removed is no problem (`Content::removed`).
 - The existing tests of `f4x-def` keep reading the shipped content alone (a test never reads a mod).
 - A mod can break the AI's assumptions (design.md section 8: the AI plays like a human with the same data); every unit, the shipped ones too, is rated by the

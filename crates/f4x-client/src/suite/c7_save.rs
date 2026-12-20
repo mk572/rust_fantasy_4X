@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use f4x_def::testdir::{deep, evenly, example_mod_dir, sample, TestDir};
+use f4x_def::testdir::{deep, evenly, sample, small_mod_dir, TestDir};
 
 use crate::hall_of_fame::{self, Entry};
 use crate::view::App;
@@ -138,7 +138,7 @@ fn a_save_that_cannot_be_written_says_so_in_the_log() {
 fn a_save_made_with_a_mod_is_not_loaded_without_it() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TestDir::new("client-save-mod");
     let mut app = app();
-    app.apply_mods(vec![example_mod_dir()])?;
+    app.apply_mods(vec![small_mod_dir()])?;
     let file = dir.join("modded.save");
     app.save_to(&file);
     assert!(
@@ -160,9 +160,9 @@ fn a_save_made_with_a_mod_is_not_loaded_without_it() -> Result<(), Box<dyn std::
     );
     assert_eq!(state(&mut other, &dir), before);
     // With the mod at hand it loads, and the mod is on.
-    other.mod_pool = vec![example_mod_dir()];
+    other.mod_pool = vec![small_mod_dir()];
     other.load_with_saved_mods(&file)?;
-    assert_eq!(other.active_mods, [example_mod_dir()]);
+    assert_eq!(other.active_mods, [small_mod_dir()]);
     Ok(())
 }
 

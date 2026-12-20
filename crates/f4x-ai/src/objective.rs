@@ -1,4 +1,4 @@
-//! What a wizard's objective and personality change in the scripted AI (`docs/ai-objectives.md`).
+//! What a wizard's objective and personality change in the scripted AI (`docs/archive/ai-objectives.md`).
 //!
 //! An objective changes emphasis, not capability: one row of numbers each, read where the AI
 //! decides how many cities to settle, how big an army to keep, what its cities build, how it

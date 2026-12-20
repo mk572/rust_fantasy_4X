@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use f4x_def::testdir::{example_mod_dir, mods_dir, TestDir};
+use f4x_def::testdir::{mods_dir, small_mod_dir, TestDir};
 
 use crate::startup::{load, Env};
 use crate::view::App;
@@ -109,7 +109,7 @@ fn the_shipped_folders_start_with_nothing_left_out() {
 #[test]
 fn every_mod_at_hand_loads() {
     let app = app();
-    let mut mods = vec![example_mod_dir()];
+    let mut mods = vec![small_mod_dir()];
     if let Ok(read) = std::fs::read_dir(mods_dir()) {
         mods.extend(
             read.filter_map(|e| e.ok().map(|e| e.path()))
@@ -236,14 +236,14 @@ fn damaged_texts_never_start_the_game_unreported() {
 #[test]
 fn the_same_mods_applied_twice_leave_the_same_game() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = app();
-    app.apply_mods(vec![example_mod_dir()])?;
+    app.apply_mods(vec![small_mod_dir()])?;
     let units = |a: &App| a.game.content().rules.units.defs().len();
     let first = (
         units(&app),
         app.game.content().mods.len(),
         app.texts.language().to_string(),
     );
-    app.apply_mods(vec![example_mod_dir()])?;
+    app.apply_mods(vec![small_mod_dir()])?;
     let second = (
         units(&app),
         app.game.content().mods.len(),

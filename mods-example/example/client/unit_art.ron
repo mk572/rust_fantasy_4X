@@ -1,4 +1,0 @@
-// The picture of the new unit: the mod's own file `assets/art/example/dwarven_slingers_00.png`.
-[
-    (num: 1000 /* dwarven_slingers */, picture: Some("art/example/dwarven_slingers"), figure: None, portrait: None),
-]

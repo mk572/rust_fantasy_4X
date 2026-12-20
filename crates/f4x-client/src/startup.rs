@@ -311,16 +311,13 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use f4x_def::testdir::{example_mod_dir, TestDir, TestResult};
+    use f4x_def::testdir::{small_mod_dir, TestDir, TestResult};
 
-    fn has_unit(app: &App, id: &str) -> bool {
-        app.game
-            .content()
-            .rules
-            .units
-            .defs()
-            .iter()
-            .any(|u| u.id == id)
+    /// The upkeep of the unit with this alias (the mod Half upkeep changes it for the basic troops).
+    fn upkeep_of(app: &App, id: &str) -> Option<f4x_def::rules::Upkeep> {
+        let units = &app.game.content().rules.units;
+        let unit = units.defs().iter().find(|u| u.id == id)?;
+        Some(unit.upkeep)
     }
 
     #[test]
@@ -328,36 +325,18 @@ mod tests {
     {
         let mut app = App::for_test();
         let language = app.texts.language().to_string();
-        let slingers = |app: &App| {
-            let id = app
-                .game
-                .content()
-                .rules
-                .units
-                .defs()
-                .iter()
-                .find(|u| u.id == "dwarven_slingers")
-                .map(|u| u.num);
-            id.map(|n| app.names.unit(n).to_string())
-        };
-        assert!(!has_unit(&app, "dwarven_slingers") && app.active_mods.is_empty());
-        app.apply_mods(vec![example_mod_dir()])?;
-        assert!(
-            has_unit(&app, "dwarven_slingers"),
-            "the mod's unit is in the game"
-        );
+        let before = upkeep_of(&app, "dwarven_swordsmen").ok_or("no swordsmen")?;
+        assert!(app.active_mods.is_empty());
+        app.apply_mods(vec![small_mod_dir()])?;
+        let halved = upkeep_of(&app, "dwarven_swordsmen").ok_or("no swordsmen")?;
+        assert_ne!(halved, before, "the mod's change is in the game");
         assert_eq!(app.game.content().mods.len(), 1, "the game records the mod");
-        assert_eq!(app.active_mods, [example_mod_dir()]);
-        assert_eq!(
-            slingers(&app).as_deref(),
-            Some("Dwarven Slingers"),
-            "the mod's names are loaded with it"
-        );
+        assert_eq!(app.active_mods, [small_mod_dir()]);
         // Without the mod everything is the game's again.
         app.apply_mods(Vec::new())?;
-        assert!(!has_unit(&app, "dwarven_slingers"));
+        // (The game without mods is the plain base, not the test app's version mod.)
+        assert_ne!(upkeep_of(&app, "dwarven_swordsmen"), Some(halved));
         assert!(app.game.content().mods.is_empty() && app.active_mods.is_empty());
-        assert_eq!(slingers(&app), None);
         assert_eq!(app.texts.language(), language);
         Ok(())
     }
@@ -365,20 +344,22 @@ mod tests {
     #[test]
     fn a_list_that_does_not_load_changes_nothing_and_says_which_mod_is_wrong() -> TestResult {
         let mut app = App::for_test();
-        app.apply_mods(vec![example_mod_dir()])?;
+        let before = upkeep_of(&app, "dwarven_swordsmen");
+        app.apply_mods(vec![small_mod_dir()])?;
         let root = TestDir::new("startup_bad_mod");
         let bad = root.join("broken");
         std::fs::create_dir_all(&bad)?;
         std::fs::write(bad.join("mod.ron"), "(id:")?;
         let error = app
-            .apply_mods(vec![example_mod_dir(), bad.clone()])
+            .apply_mods(vec![small_mod_dir(), bad.clone()])
             .expect_err("a manifest that does not read");
         assert!(error.contains("broken"), "{error}");
-        assert!(
-            has_unit(&app, "dwarven_slingers"),
+        assert_ne!(
+            upkeep_of(&app, "dwarven_swordsmen"),
+            before,
             "the mods that were on stay on"
         );
-        assert_eq!(app.active_mods, [example_mod_dir()]);
+        assert_eq!(app.active_mods, [small_mod_dir()]);
         Ok(())
     }
 }

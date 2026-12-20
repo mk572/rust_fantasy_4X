@@ -15,7 +15,7 @@ the game's code and is not a mod (`docs/modding.md` "Not in this work").
 | `f4x-client --mod DIR` | plays with a mod without turning it on in the mods screen (after the screen's mods); `--mods-anyway` accepts mods that do not say they go together (also for `validate`) |
 
 The mods screen of the start menu turns mods on and orders them (`settings/mods.ron`); a change applies when the game starts again.
-`mods-example/example/` is a working mod, loaded by a test (`crates/f4x-ai/tests/it/mod_example.rs`), the best place to start.
+The mods in `mods/` are working mods; Half upkeep (`mods/half_upkeep`) is the smallest, Caster of Magic and Warlord (`mods/caster_of_magic`, `mods/warlord`) use most of what is here: the best places to start.
 
 ## Where each kind of file goes
 
@@ -54,7 +54,7 @@ A **record** file (one struct) is patched with `Patch(field: value, ...)`.
 Every struct says in its doc comments what each field means; a field that does not exist, or has the wrong type, is an issue that
 names the file and the field. Rows refer to other rows by number, with the name as a comment (`abilities: [9 /* flying */]`), and a list
 that holds the numbers of the shipped rows keeps them (`units: [76, 77, "my_unit"]`). A race lists its units, so a new unit of a
-race is also a `change` of that race's `units` (see the example mod).
+race is also a `change` of that race's `units` (see `mods/warlord/content/races.ron`).
 
 ### The vocabulary of effects
 

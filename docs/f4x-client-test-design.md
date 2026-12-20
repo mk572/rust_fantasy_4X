@@ -291,7 +291,7 @@ that does not load and the game starts in a blank state; an asset a row names th
 developer's machine has it, the player's does not); a second start in the same process (the mods screen applies
 mods at once) that keeps state of the first.
 
-Guard: the start is called with each of: the shipped content; each of the shipped example mods (`mods-example/example`); a
+Guard: the start is called with each of: the shipped content; each of the shipped mods (`mods/`); a
 copy of the content with one row broken the way `f4x-def`'s attacks do it (the damaged-content copy helper is shared
 through `f4x_def::testdir`); a mod that adds a row, one that removes the row a default save needs, one that changes
 the language; no art folder; an empty art folder; an art folder with a wrong-sized file. Each gives either a started

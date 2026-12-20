@@ -23,9 +23,10 @@ pub fn mods_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods")
 }
 
-/// The example mod (`mods-example/example` at the root of the workspace), which the tests load.
-pub fn example_mod_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods-example/example")
+/// A small mod the tests load to have one on: Half upkeep (`mods/half_upkeep`), which changes the upkeep of
+/// the basic troops and adds nothing.
+pub fn small_mod_dir() -> PathBuf {
+    mods_dir().join("half_upkeep")
 }
 
 /// The folder of the version mod the tests play: the original game, 1.31 (`docs/mod-versions.md`).

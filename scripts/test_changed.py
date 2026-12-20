@@ -8,7 +8,7 @@ What it does:
     mention it (`crate::module` in their source), not the other core modules.
   * The slow tests (SLOW below, seconds each in a debug build) run only when their area changed.
   * Content (`crates/f4x-def/content/`), a mod's own files (`mods/`), `Cargo.toml` and `Cargo.lock` run everything;
-    the example mod (`mods-example/`) runs `f4x-def` and `f4x-client`; docs and scripts alone run only the tests that
+    docs and scripts alone run only the tests that
     read them (the version the saves carry, the mod hooks list).
   * The plan is one `cargo nextest run` with a filter, so everything selected runs in parallel in one pass.
   * `--all` is the whole workspace plus the slow tests: run it before a commit.
@@ -42,9 +42,6 @@ SLOW = {
 }
 
 EVERYTHING = ("crates/f4x-def/content/", "mods/", "Cargo.toml", "Cargo.lock")
-# What reads the example mod: its rows are loaded with the game and its pictures and sounds are checked.
-EXAMPLE_MOD = ("mods-example/",)
-EXAMPLE_MOD_CRATES = ("f4x-def", "f4x-client")
 DOC_CHECKS = ("docs/", "README.md", "CLAUDE.md")
 
 
@@ -124,10 +121,6 @@ def plan(files, run_all, with_slow):
     unmapped = False
     mods = core_modules()
     for f in files:
-        if f.startswith(EXAMPLE_MOD):
-            crates |= set(EXAMPLE_MOD_CRATES)  # what reads it, not what depends on those crates
-            areas |= set(EXAMPLE_MOD_CRATES)
-            continue
         m = re.match(r"crates/([^/]+)/", f)
         if not m:
             continue
