@@ -12,5 +12,35 @@
     334: "Archmage's Guidance",  // archmages_guidance
     347: "Tattoo Magic",  // tattoo_magic
     348: "Domain of Enchanter",  // domain_of_enchanter
+    369: "Crop Rotation",  // crop_rotation
+    370: "Fertilizer",  // fertilizer
+    371: "Concrete Construction",  // concrete_construction
+    372: "Standardization",  // standardization
+    373: "Advanced Mining",  // advanced_mining
+    374: "Industrialization",  // industrialization
+    375: "Printing Press",  // printing_press
+    376: "Bureaucratic Reform",  // bureaucratic_reform
+    377: "Xenopsychology",  // xenopsychology
+    378: "Scientific Process",  // scientific_process
+    379: "Radio",  // radio
+    381: "Sanitation Reform",  // sanitation_reform
+    382: "Hospital & Surgery",  // hospital_and_surgery
+    383: "Strategic Logistic",  // strategic_logistic
+    384: "Upgrade & Retrain",  // upgrade_and_retrain
+    385: "Heat Power Engine",  // heat_power_engine
+    386: "Explosive",  // explosive
+    387: "Ballistics Training",  // ballistics_training
     388: "Conscription",  // conscription
+    389: "Military Drilling",  // military_drilling
+    390: "Rocketry",  // rocketry
+    391: "Armorclad",  // armorclad
+    392: "Magical Physics",  // magical_physics
+    393: "Techno-Geomancy",  // techno_geomancy
+    394: "Magitek Science",  // magitek_science
+    395: "Magitek Engineering",  // magitek_engineering
+    396: "Xenoveterinary",  // xenoveterinary
+    397: "Temporal Engineering",  // temporal_engineering
+    398: "Energy Beam Weapons",  // energy_beam_weapons
+    399: "Psycho Converter",  // psycho_converter
+    400: "Pneuma Reactor",  // pneuma_reactor
 }

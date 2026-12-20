@@ -2601,7 +2601,7 @@ fn the_spell_of_mastery_is_open_to_an_outlander_with_enough_books_only() {
 }
 
 #[test]
-fn a_technology_is_a_reform_of_the_outlander_alone_and_it_starts_in_its_offer() {
+fn a_technology_is_a_reform_of_the_outlander_alone_and_a_wizard_of_none_has_it_open() {
     for (name, mut w, p, _) in games() {
         let outlander = outlander_of(&w);
         let rules = std::sync::Arc::clone(&w.shared_content());
@@ -2615,13 +2615,22 @@ fn a_technology_is_a_reform_of_the_outlander_alone_and_it_starts_in_its_offer() 
         assert!(!techs.is_empty(), "{name}: the Outlander has technologies");
         assert_eq!(w.make_outlander(p, &[]), Ok(true));
         let wizard = w.wizard(p).expect("a wizard");
-        for t in techs {
-            assert!(
-                wizard.researchable().contains(&t),
+        for &t in &techs {
+            let def = rules.rules.spells.get(t);
+            // Open from the start when nothing is needed first, and not otherwise.
+            assert_eq!(
+                wizard.researchable().contains(&t) || wizard.known().contains(&t),
+                def.needs.is_empty(),
                 "{name}: {}",
-                rules.rules.spells.get(t).id
+                def.id
             );
         }
+        assert!(
+            techs
+                .iter()
+                .any(|&t| rules.rules.spells.get(t).needs.is_empty()),
+            "{name}: a technology to begin with"
+        );
         // A wizard of a realm has none of them.
         w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
         let wizard = w.wizard(p).expect("a wizard");
@@ -2631,6 +2640,63 @@ fn a_technology_is_a_reform_of_the_outlander_alone_and_it_starts_in_its_offer() 
             .get(s)
             .retorts
             .contains(&outlander)));
+    }
+}
+
+#[test]
+fn the_technologies_are_researched_each_after_those_it_needs_until_all_are_known() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let techs: Vec<SpellId> = rules
+            .rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.reform && d.retorts == [outlander])
+            .map(|(s, _)| s)
+            .collect();
+        // Books in every realm, so that no need of books stands in the way.
+        let books: Vec<_> = f4x_core::rules::BOOK_REALMS
+            .iter()
+            .map(|&r| (r, 2))
+            .collect();
+        w.init_wizard(p, &books, &[outlander], None)
+            .expect("a wizard");
+        loop {
+            let open: Vec<SpellId> = w
+                .wizard(p)
+                .expect("a wizard")
+                .researchable()
+                .into_iter()
+                .filter(|t| techs.contains(t))
+                .collect();
+            if open.is_empty() {
+                break;
+            }
+            for t in open {
+                // Everything it needs is known when it is offered.
+                let known = w.wizard(p).expect("a wizard").known();
+                for need in &rules.rules.spells.get(t).needs {
+                    if let f4x_def::rules::SpellNeed::Known(n) = need {
+                        assert!(
+                            known.contains(n),
+                            "{name}: {}",
+                            rules.rules.spells.get(t).id
+                        );
+                    }
+                }
+                w.scenario_learn(p, t);
+            }
+            w.refill_research(p);
+        }
+        let known = w.wizard(p).expect("a wizard").known();
+        for t in techs {
+            assert!(
+                known.contains(&t),
+                "{name}: {} is never offered",
+                rules.rules.spells.get(t).id
+            );
+        }
     }
 }
 
@@ -2694,5 +2760,53 @@ fn an_outlander_with_no_skill_and_no_mana_casts_the_spell_it_casts_for_nothing()
         let kept = w.wizard(p).expect("a wizard").has_global(tree)
             || w.wizard(p).expect("a wizard").casting().is_some();
         assert!(kept, "{name}: the cast is under way or done");
+    }
+}
+
+#[test]
+fn a_technology_that_needs_books_waits_for_them() {
+    use f4x_def::rules::SpellNeed;
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let booked: Vec<SpellId> = rules
+            .rules
+            .spells
+            .iter()
+            .filter(|(_, d)| {
+                d.retorts == [outlander]
+                    && d.needs
+                        .iter()
+                        .any(|n| matches!(n, SpellNeed::Books(_) | SpellNeed::BooksIn(..)))
+            })
+            .map(|(s, _)| s)
+            .collect();
+        assert!(!booked.is_empty(), "{name}");
+        // Every technology that is open without books is learned: still none of these is offered.
+        assert_eq!(w.make_outlander(p, &[]), Ok(true));
+        loop {
+            let open: Vec<SpellId> = w
+                .wizard(p)
+                .expect("a wizard")
+                .researchable()
+                .into_iter()
+                .filter(|&t| rules.rules.spells.get(t).retorts == [outlander])
+                .collect();
+            if open.is_empty() {
+                break;
+            }
+            for t in open {
+                w.scenario_learn(p, t);
+            }
+            w.refill_research(p);
+        }
+        let wizard = w.wizard(p).expect("a wizard");
+        for t in booked {
+            assert!(
+                !wizard.known().contains(&t),
+                "{name}: {}",
+                rules.rules.spells.get(t).id
+            );
+        }
     }
 }

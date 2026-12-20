@@ -1272,6 +1272,34 @@ pub struct RetortDef {
     pub skill_books: u8,
 }
 
+/// What a wizard must have before a spell of its retort is offered for research (`SpellDef::needs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpellNeed {
+    /// The spell is known.
+    Known(Id<SpellDef>),
+    /// At least this many books in the realm.
+    BooksIn(Realm, u8),
+    /// At least this many books in all the realms.
+    Books(u8),
+}
+
+impl SpellNeed {
+    /// Do the wizard's books and spells meet this need?
+    pub fn holds(
+        &self,
+        books: &std::collections::BTreeMap<Realm, u8>,
+        known: &std::collections::BTreeSet<Id<SpellDef>>,
+    ) -> bool {
+        match self {
+            SpellNeed::Known(spell) => known.contains(spell),
+            SpellNeed::BooksIn(realm, min) => books.get(realm).copied().unwrap_or(0) >= *min,
+            SpellNeed::Books(min) => {
+                books.values().map(|&n| u32::from(n)).sum::<u32>() >= u32::from(*min)
+            }
+        }
+    }
+}
+
 /// Spells that open to a wizard of a retort when it has enough books (`RetortDef::opens_with_books`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1613,6 +1641,10 @@ pub struct SpellDef {
     /// researches it (a Specialist's Mastery).
     #[serde(default)]
     pub primary_only: bool,
+    /// What the wizard needs before the spell is offered for research, all of it: only for a spell of
+    /// a retort's alone (`retorts`). Warlord's technologies come after two others.
+    #[serde(default)]
+    pub needs: Vec<SpellNeed>,
     /// A reform (Warlord): a spell that is researched and never cast. It has no `contexts`, costs
     /// nothing to cast and has no target; once the wizard knows it, its `Passive` `Modify` effects
     /// change the wizard's own stats, as a retort's do (`retort_stat`). Task 1190.

@@ -813,6 +813,7 @@ impl<'a> WizardMut<'a> {
                 .filter(|&(_, d)| {
                     !(library.heroes_off && d.needs_heroes)
                         && d.retorts.iter().any(|r| retorts.contains(r))
+                        && d.needs.is_empty()
                         && (!d.primary_only || primary == Some(d.realm))
                 })
                 .map(|(id, _)| id),
@@ -884,8 +885,24 @@ impl<'a> WizardMut<'a> {
                 !(content.settings.spell_library.heroes_off && def.needs_heroes)
             })
             .collect();
+        // The spells of its retorts that wait for others or for books.
+        let (books, known) = {
+            let w = self.view();
+            (w.books(), w.known())
+        };
+        let waiting: Vec<SpellId> = content
+            .rules
+            .spells
+            .iter()
+            .filter(|(_, d)| {
+                !d.needs.is_empty()
+                    && d.retorts.iter().any(|r| retorts.contains(r))
+                    && d.needs.iter().all(|n| n.holds(&books, &known))
+            })
+            .map(|(id, _)| id)
+            .collect();
         let mut spells = self.get_mut::<KnownSpells>();
-        for spell in opened {
+        for spell in opened.into_iter().chain(waiting) {
             if !spells.known.contains(&spell) {
                 spells.researchable.insert(spell);
             }

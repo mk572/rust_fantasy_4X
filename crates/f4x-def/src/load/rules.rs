@@ -1926,6 +1926,20 @@ fn check_spells(r: &Rules, p: &mut Issues) {
                 }
             }
         }
+        for need in &s.needs {
+            if let crate::rules::SpellNeed::Known(other) = need {
+                if r.spells.try_get(*other).is_none() {
+                    p.dangling(F, &who, "needs", "spell", other.num());
+                }
+            }
+        }
+        if !s.needs.is_empty() && s.retorts.is_empty() {
+            p.conflict(
+                F,
+                &who,
+                "needs are for a spell of a retort's alone (`retorts`)",
+            );
+        }
         for other in &s.not_with {
             if r.spells.try_get(*other).is_none() {
                 p.dangling(F, &who, "not_with", "spell", other.num());
