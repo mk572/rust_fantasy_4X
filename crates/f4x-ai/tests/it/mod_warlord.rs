@@ -517,3 +517,68 @@ fn an_amplifier_adds_one_to_the_spells_of_its_side_that_hurt_or_heal() -> TestRe
     );
     Ok(())
 }
+
+#[test]
+fn shadow_strike_in_a_battle_gives_the_thrown_attack_of_one_and_a_third_of_the_melee() -> TestResult
+{
+    use f4x_def::rules::stats::{ModOp, Stat};
+    let content = Arc::new(warlord()?);
+    let spell = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| {
+            d.hook_args("unit_effect")
+                .is_some_and(|a| a.iter().any(|x| x == "shadow_strike"))
+        })
+        .map(|(s, _)| s)
+        .ok_or("no spell")?;
+    let battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    let melee = battle.units[0].own_melee;
+    assert!(melee > 0);
+    let thrown: Vec<i32> = battle
+        .extra_mods(spell, 0)
+        .iter()
+        .filter(|m| m.stat == Stat::Thrown && m.op == ModOp::Add)
+        .map(|m| m.value.floor())
+        .collect();
+    assert_eq!(thrown, vec![1 + melee / 3]);
+    Ok(())
+}
+
+#[test]
+fn animate_ammo_takes_the_ranged_and_thrown_attacks_of_the_unit_it_is_cast_on() -> TestResult {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    use f4x_def::rules::stats::Stat;
+    let content = Arc::new(warlord()?);
+    let spell = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| d.id == "animate_ammo")
+        .map(|(s, _)| s)
+        .ok_or("no spell")?;
+    let shooter = content
+        .rules
+        .units
+        .iter()
+        .find(|(_, d)| {
+            d.kind == f4x_def::rules::UnitKind::Normal
+                && d.stats.get(&Stat::Ranged).is_some_and(|v| v.floor() > 0)
+                && d.stats.get(&Stat::Ammo).is_some_and(|v| v.floor() > 0)
+        })
+        .map(|(u, _)| u.num())
+        .ok_or("no shooter")?;
+    let mut battle = playing(face_to_face(shooter, shooter, 1), &content);
+    assert!(battle.units[1].ammo > 0);
+    let Some(SpellType::Enchant { mods, grants, .. }) =
+        SpellType::of(spell, content.rules.spells.get(spell))
+    else {
+        return Err("not a lasting spell".into());
+    };
+    let caster = battle.player_of(Side::Attacker);
+    battle.enchant_unit(1, spell, caster, &mods, &grants);
+    assert!(battle.units[0].has_ranged_attack());
+    assert!(!battle.units[1].has_ranged_attack());
+    Ok(())
+}

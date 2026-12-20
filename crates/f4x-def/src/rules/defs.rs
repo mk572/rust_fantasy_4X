@@ -3928,6 +3928,29 @@ impl Def for BuildingDef {
 }
 
 impl SpellDef {
+    /// The bonuses of the spell that a unit gets for its experience level (`Condition::LevelAtLeast`),
+    /// for a unit of `level`.
+    pub fn level_modifiers(&self, spell: SpellId, level: usize) -> Vec<Modifier> {
+        self.effects
+            .iter()
+            .filter(|r| r.when == Trigger::Passive)
+            .filter_map(|r| match (&r.condition, &r.effect) {
+                (
+                    Condition::LevelAtLeast(least),
+                    Effect::Modify {
+                        stat,
+                        op,
+                        value,
+                        types,
+                    },
+                ) if level >= *least => Some(
+                    Modifier::amount(*stat, *op, *value, Source::Spell(spell)).of_types(*types),
+                ),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Drop from `mods`, which this spell gives, the bonuses to attacks the unit cannot take
     /// them with (see `arms_only`): `melee` and `shot` say which it has.
     pub fn fit_to_arms(&self, mods: &mut Vec<Modifier>, melee: bool, shot: bool) {

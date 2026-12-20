@@ -3122,3 +3122,77 @@ fn a_spell_of_units_alone_is_open_to_no_wizard_and_a_hero_of_the_mod_may_know_it
         assert!(found > 0, "{name}: a spell of units alone");
     }
 }
+
+#[test]
+fn shadow_strike_adds_a_thrown_attack_of_one_and_a_third_of_the_melee() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let at = w.city_position(city).expect("a position");
+        let spell = rules
+            .spells
+            .iter()
+            .find(|(_, d)| {
+                d.hook_args("unit_effect")
+                    .is_some_and(|a| a.iter().any(|x| x == "shadow_strike"))
+            })
+            .map(|(s, _)| s)
+            .expect("the spell");
+        for (u, def) in rules.units.iter().filter(|(_, d)| {
+            d.kind == f4x_def::rules::UnitKind::Normal && d.stats.contains_key(&Stat::Melee)
+        }) {
+            let unit = w.spawn_unit(p, at, u);
+            let melee = w.units().unit_stat(unit, Stat::Melee);
+            let before = w.units().unit_stat(unit, Stat::Thrown);
+            w.scenario_enchant_unit(unit, spell, p);
+            assert_eq!(
+                w.units().unit_stat(unit, Stat::Thrown),
+                before + 1 + melee / 3,
+                "{name}: {}",
+                def.id
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+}
+
+#[test]
+fn discipline_gives_more_for_each_level_the_unit_has_reached() {
+    for (name, w, _, _) in games() {
+        let rules = &w.content().rules;
+        let (spell, def) = rules
+            .spells
+            .iter()
+            .find(|(_, d)| {
+                d.effects.iter().any(|e| {
+                    matches!(
+                        e.condition,
+                        f4x_def::rules::effects::Condition::LevelAtLeast(_)
+                    )
+                })
+            })
+            .expect("a spell with bonuses by level");
+        let levels = rules
+            .level_paths
+            .defs()
+            .iter()
+            .map(|p| p.level_count())
+            .max()
+            .unwrap_or(0);
+        let mut last = 0;
+        for level in 0..levels {
+            let now = def.level_modifiers(spell, level).len();
+            assert!(
+                now >= last,
+                "{name}: level {level} gives less than the one before"
+            );
+            last = now;
+        }
+        assert!(last > 0, "{name}: the higher levels give something");
+        assert!(
+            def.level_modifiers(spell, 0).is_empty(),
+            "{name}: the first level gives nothing"
+        );
+    }
+}

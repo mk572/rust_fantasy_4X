@@ -37,6 +37,10 @@ pub enum Condition {
     /// The battle is at a city of the home race of the wizard whose rule it is, or of a race the
     /// wizard has a city of.
     AtCityOfHeldRace,
+    /// The unit the effect is on has reached this experience level (Discipline). Read where a unit's
+    /// stats are worked out, from the spell on it (`SpellDef::level_modifiers`), so a level gained
+    /// in a battle counts at once.
+    LevelAtLeast(usize),
     Not(Box<Condition>),
     All(Vec<Condition>),
 }

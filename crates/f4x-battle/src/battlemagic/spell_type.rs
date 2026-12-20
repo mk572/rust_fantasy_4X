@@ -183,6 +183,10 @@ impl SpellType {
             let mut mods = Vec::new();
             let mut grants = Vec::new();
             for r in &def.effects {
+                // What a unit's level gives is read where its stats are worked out.
+                if matches!(r.condition, Condition::LevelAtLeast(_)) {
+                    continue;
+                }
                 if r.when != Trigger::Passive || r.condition != Condition::Always {
                     return None;
                 }

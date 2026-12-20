@@ -43,6 +43,8 @@ crate::effect_enum! {
     MysticSurge = "mystic_surge",
     // One more face to block; a unit of little defence gets defence in its place (`changes.holy_armor`).
     HolyArmor = "holy_armor",
+    // A thrown attack of 1 and a third of the melee attack, added to the unit's own (`changes.shadow_strike`).
+    ShadowStrike = "shadow_strike",
 }
 
 impl UnitEffect {

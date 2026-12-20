@@ -39,6 +39,9 @@
         (unit: 341 /* arcane_archer */, casting_skill: 7, mana_base: 8),
         (unit: 342 /* death_lord */, casting_skill: 10, mana_base: 10),
         // Arachne's four (`herodata.ini` 41): Life Drain, Syphon Life, Reaper Slash and Venom.
+        (unit: 348 /* everchosen */, spells: [481 /* animate_ammo */, 88 /* warp_creature */, 100 /* warp_lightning */, 107 /* warp_reality */]),
+        (unit: 352 /* dreamwalker */, spells: [164 /* black_sleep */, 655 /* shadow_strike */, 49 /* psionic_blast */, 59 /* phantom_beast */]),
+        (unit: 357 /* swarm_queen */, spells: [671 /* discipline */, 129 /* heroism */, 486 /* fiery_fury */, 644 /* venom */]),
         (unit: 355 /* crone */, spells: [166 /* life_drain */, 239 /* syphon_life */, 225 /* reaper_slash */, 644 /* venom */]),
     ],
 )

@@ -590,6 +590,7 @@ impl<'a> UnitView<'a> {
             }
             let def = rules.spells.get(spell);
             let mut found = passive_modifiers(&def.effects, Source::Spell(spell));
+            found.extend(def.level_modifiers(spell, self.unit_level(unit)));
             if def.arms_only {
                 let melee = self
                     .unit_def(unit)
@@ -611,6 +612,18 @@ impl<'a> UnitView<'a> {
                         .and_then(|d| d.stats.get(&Stat::Defense))
                         .map_or(0, |v| v.floor());
                     found.extend(holy_armor_bonus(&self.content.rules, spell, defense));
+                }
+                Some(f4x_def::rules::unit_effect::UnitEffect::ShadowStrike) => {
+                    let melee = self
+                        .unit_def(unit)
+                        .and_then(|d| d.stats.get(&Stat::Melee))
+                        .map_or(0, |v| v.floor());
+                    found.push(Modifier::new(
+                        Stat::Thrown,
+                        ModOp::Add,
+                        1 + melee / 3,
+                        Source::Spell(spell),
+                    ));
                 }
                 _ => {}
             }

@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum cbeb76f9d353dfc6
+// f4x save, version 7, game 0.2.0, checksum 31c56f4b170a211b
 (
     version: 7,
     game_version: "0.2.0",
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "82cf084c437298912e27373cde104cab9379a3cabbd4b255122a18c6eeda3495",
+    content: "8d365e371530537640e50c53147a24966bb7f95ef21551ba933f6b72178657ea",
     human: None,
     diplomacy: (
         pairs: [],
@@ -293,10 +293,10 @@
         research_pct: 34,
         skill_pct: 33,
         known: [160, 161, 163, 164, 165, 166, 168, 169, 180, 200, 213],
-        researchable: [167, 170, 171, 172, 173, 175, 177, 179, 182, 183, 184, 185, 187, 192, 194, 195, 196, 197, 199, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 224, 225, 226, 229, 231, 232, 233, 235, 236, 239, 240, 241, 251, 347, 348],
+        researchable: [167, 170, 171, 172, 173, 175, 177, 179, 182, 183, 184, 185, 187, 192, 194, 195, 196, 197, 199, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 224, 225, 226, 229, 231, 232, 233, 235, 236, 239, 240, 241, 251, 347, 348, 655],
         starting_spells: [160, 161, 163, 164, 165, 166, 168, 169, 180, 200, 213],
         starting_primary: Some(Death),
-        candidates: [202, 224, 205, 229, 201, 171, 175, 214],
+        candidates: [202, 224, 172, 229, 201, 177, 655, 239],
         researching: None,
         research_remaining: 0,
         fortress: Some((plane: Arcanus, x: 43, y: 10)),
@@ -319,10 +319,10 @@
         research_pct: 34,
         skill_pct: 33,
         known: [4, 5, 7, 8, 42, 44, 45, 48, 49, 200, 201, 213],
-        researchable: [1, 9, 10, 11, 14, 18, 21, 26, 29, 35, 40, 43, 50, 52, 55, 57, 58, 59, 61, 63, 64, 65, 69, 70, 74, 79, 202, 203, 205, 206, 207, 209, 210, 211, 214, 216, 228, 229, 242, 243, 244, 249, 250, 255, 665],
+        researchable: [1, 9, 11, 14, 17, 18, 23, 26, 30, 43, 50, 52, 53, 57, 58, 61, 64, 65, 68, 70, 75, 76, 79, 202, 203, 205, 206, 207, 209, 210, 211, 214, 217, 218, 219, 220, 228, 229, 242, 243, 244, 245, 250, 255, 644],
         starting_spells: [4, 5, 7, 8, 42, 44, 45, 48, 49, 200, 201, 213],
         starting_primary: Some(Sorcery),
-        candidates: [9, 11, 43, 229, 255, 40, 250, 50],
+        candidates: [202, 9, 43, 11, 229, 250, 1, 50],
         researching: None,
         research_remaining: 0,
         fortress: Some((plane: Arcanus, x: 32, y: 29)),
@@ -533,7 +533,7 @@
     ), (
         serial: 739,
         state: Free,
-        hero: (kind: 40, name: "everchosen", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: Normal, might: r#None, arcane_power: Normal, prayermaster: r#None, agility: r#None, sage: r#None, divine_barrier: r#None, soul_linker: r#None, guiding_beacon: r#None, logistics: r#None, supply_commander: r#None, capacity: r#None, battlemage: r#None, ritual_master: r#None, aether_master: r#None, powershot: r#None, rampage: Normal, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: Normal, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: Normal, death_ascension: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 7, spells: [88, 100, 107]),
+        hero: (kind: 40, name: "everchosen", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: Normal, might: r#None, arcane_power: Normal, prayermaster: r#None, agility: r#None, sage: r#None, divine_barrier: r#None, soul_linker: r#None, guiding_beacon: r#None, logistics: r#None, supply_commander: r#None, capacity: r#None, battlemage: r#None, ritual_master: r#None, aether_master: r#None, powershot: r#None, rampage: Normal, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: Normal, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: Normal, death_ascension: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 7, spells: [481, 88, 100, 107]),
         xp: 0,
     ), (
         serial: 740,
@@ -553,7 +553,7 @@
     ), (
         serial: 743,
         state: Free,
-        hero: (kind: 44, name: "dreamwalker", abilities: (leadership: r#None, legendary: Normal, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: Normal, prayermaster: r#None, agility: Normal, sage: r#None, divine_barrier: r#None, soul_linker: r#None, guiding_beacon: r#None, logistics: r#None, supply_commander: r#None, capacity: r#None, battlemage: r#None, ritual_master: Normal, aether_master: r#None, powershot: r#None, rampage: r#None, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: r#None, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: r#None, death_ascension: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 6, spells: [164, 49, 59]),
+        hero: (kind: 44, name: "dreamwalker", abilities: (leadership: r#None, legendary: Normal, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: Normal, prayermaster: r#None, agility: Normal, sage: r#None, divine_barrier: r#None, soul_linker: r#None, guiding_beacon: r#None, logistics: r#None, supply_commander: r#None, capacity: r#None, battlemage: r#None, ritual_master: Normal, aether_master: r#None, powershot: r#None, rampage: r#None, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: r#None, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: r#None, death_ascension: r#None, lucky: true, charmed: false, noble: false, female: false), casting_skill: 6, spells: [164, 655, 49, 59]),
         xp: 0,
     ), (
         serial: 744,
@@ -578,7 +578,7 @@
     ), (
         serial: 748,
         state: Free,
-        hero: (kind: 49, name: "swarm_queen", abilities: (leadership: Normal, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: Normal, agility: r#None, sage: r#None, divine_barrier: Super, soul_linker: Normal, guiding_beacon: Normal, logistics: r#None, supply_commander: Normal, capacity: r#None, battlemage: Normal, ritual_master: r#None, aether_master: r#None, powershot: r#None, rampage: r#None, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: r#None, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: r#None, death_ascension: r#None, lucky: false, charmed: true, noble: true, female: false), casting_skill: 5, spells: [129]),
+        hero: (kind: 49, name: "swarm_queen", abilities: (leadership: Normal, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: Normal, agility: r#None, sage: r#None, divine_barrier: Super, soul_linker: Normal, guiding_beacon: Normal, logistics: r#None, supply_commander: Normal, capacity: r#None, battlemage: Normal, ritual_master: r#None, aether_master: r#None, powershot: r#None, rampage: r#None, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: r#None, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: r#None, death_ascension: r#None, lucky: false, charmed: true, noble: true, female: false), casting_skill: 5, spells: [671, 129, 486, 644]),
         xp: 0,
     ), (
         serial: 749,

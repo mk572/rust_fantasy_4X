@@ -67,6 +67,16 @@ impl Battle {
         {
             mods.extend(self.units[target].heroism.iter().copied());
         }
+        if UnitEffect::of(spells.get(spell)) == Some(UnitEffect::ShadowStrike) {
+            // A thrown attack of 1 and a third of the melee (`World::spell_modifiers` overland).
+            let melee = self.units[target].own_melee;
+            mods.push(Modifier::new(
+                Stat::Thrown,
+                ModOp::Add,
+                1 + melee / 3,
+                Source::Spell(spell),
+            ));
+        }
         mods
     }
 

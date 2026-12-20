@@ -27,6 +27,8 @@ pub struct Facts {
     /// city of (the home race included).
     pub at_city_of_home_race: bool,
     pub at_city_of_held_race: bool,
+    /// The subject's experience level, if it is a unit with one (`Condition::LevelAtLeast`).
+    pub level: Option<usize>,
 }
 
 /// Evaluate a condition against the facts about the subject.
@@ -42,6 +44,7 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
         Condition::OfHomeRace => facts.of_home_race,
         Condition::AtCityOfHomeRace => facts.at_city_of_home_race,
         Condition::AtCityOfHeldRace => facts.at_city_of_held_race,
+        Condition::LevelAtLeast(n) => facts.level.is_some_and(|l| l >= *n),
         Condition::Not(c) => !eval(c, facts),
         Condition::All(all) => all.iter().all(|c| eval(c, facts)),
     }

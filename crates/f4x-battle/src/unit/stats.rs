@@ -561,8 +561,14 @@ impl BattleUnit {
             match rules.map(|r| (r, r.spells.get(l.spell))) {
                 Some((rules, def)) if def.arms_only => {
                     let mut mods = l.mods.clone();
+                    mods.extend(def.level_modifiers(l.spell, level));
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
+                    s.apply(&mods, &l.grants);
+                }
+                Some((_, def)) => {
+                    let mut mods = l.mods.clone();
+                    mods.extend(def.level_modifiers(l.spell, level));
                     s.apply(&mods, &l.grants);
                 }
                 _ => s.apply(&l.mods, &l.grants),

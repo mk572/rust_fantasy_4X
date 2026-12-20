@@ -140,6 +140,7 @@ fn a_condition_is_true_of_the_facts_it_names() {
         of_home_race: true,
         at_city_of_home_race: false,
         at_city_of_held_race: true,
+        level: Some(2),
     };
     let none = Facts::default();
     // The side a wizard fights, and the race of its people and of the city.
@@ -155,6 +156,11 @@ fn a_condition_is_true_of_the_facts_it_names() {
             && !eval(&Condition::AtCityOfHeldRace, &none)
     );
     assert!(eval(&Condition::InBattle, &facts) && !eval(&Condition::InBattle, &none));
+    assert!(
+        eval(&Condition::LevelAtLeast(2), &facts)
+            && !eval(&Condition::LevelAtLeast(3), &facts)
+            && !eval(&Condition::LevelAtLeast(0), &none)
+    );
     assert!(eval(&Condition::Always, &facts) && eval(&Condition::Always, &none));
     assert!(
         eval(&Condition::RealmIs(realm), &facts)
@@ -988,6 +994,7 @@ fn a_unit_effect_is_in_exactly_the_spells_that_name_it() {
                 | UnitEffect::FocusMagic
                 | UnitEffect::BloodLust
                 | UnitEffect::MysticSurge
+                | UnitEffect::ShadowStrike
         );
         assert!(carriers >= 1 || modded, "{name}");
         assert!(carriers < spells.len(), "{name} is not in every spell");
