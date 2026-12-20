@@ -105,6 +105,7 @@ impl World {
             let doublings = crate::wizard::retort::stat_with(
                 &self.content.rules,
                 &m.retorts(),
+                &m.known(),
                 crate::rules::Stat::NodePowerDoublings,
                 0,
                 &facts,

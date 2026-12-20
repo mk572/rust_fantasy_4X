@@ -1407,43 +1407,26 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     for retort in r.retorts.defs() {
         for rule in &retort.effects {
             let fine = rule.when == crate::rules::effects::Trigger::Passive
-                && matches!(
-                    rule.effect,
-                    Effect::Modify {
-                        stat: Stat::SpellCostPercent
-                            | Stat::SpellUpkeepPercent
-                            | Stat::UnitManaUpkeepPercent
-                            | Stat::ManaIncome
-                            | Stat::ResearchIncome
-                            | Stat::CastingSkill
-                            | Stat::StartingSkill
-                            | Stat::SkillGainPercent
-                            | Stat::DispelMultiplier
-                            | Stat::DispelPower
-                            | Stat::NodeImmunity
-                            | Stat::CastingDistance
-                            | Stat::UnitLevels
-                            | Stat::AlchemyPercent
-                            | Stat::StartingWeapons
-                            | Stat::StartingFame
-                            | Stat::DiplomacyGainPercent
-                            | Stat::DiplomacyLossPercent
-                            | Stat::HireCostPercent
-                            | Stat::OfferChancePercent
-                            | Stat::OfferLevels
-                            | Stat::NodePowerDoublings
-                            | Stat::ReligiousPercent
-                            | Stat::ReligiousPacifyPercent
-                            | Stat::RemotePenaltyPercent
-                            | Stat::CityUnrest,
-                        ..
-                    }
-                );
+                && matches!(rule.effect, Effect::Modify { stat, .. } if wizard_stat(stat));
             if !fine {
                 p.conflict(
                     "retorts.ron",
                     format!("retort {:?}", retort.id),
                     "only passive changes to the wizard stats (SpellCostPercent, SpellUpkeepPercent, UnitManaUpkeepPercent, ManaIncome, ResearchIncome, CastingSkill and the others a wizard has) are understood",
+                );
+            }
+        }
+    }
+    for spell in r.spells.defs().iter().filter(|s| s.reform) {
+        for rule in &spell.effects {
+            let fine = rule.when == crate::rules::effects::Trigger::Passive
+                && matches!(rule.effect, Effect::Modify { stat, .. }
+                    if wizard_stat(stat) && !reform_excluded(stat));
+            if !fine {
+                p.conflict(
+                    "spells.ron",
+                    format!("spell {:?}", spell.id),
+                    "a reform may only change a wizard stat, passively, that is read while the game goes on (not the picks of a new wizard)",
                 );
             }
         }
@@ -1850,6 +1833,48 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
     }
 }
 
+/// The wizard stats a retort's rule may change (`retort_stat`).
+fn wizard_stat(stat: Stat) -> bool {
+    matches!(
+        stat,
+        Stat::SpellCostPercent
+            | Stat::SpellUpkeepPercent
+            | Stat::UnitManaUpkeepPercent
+            | Stat::ManaIncome
+            | Stat::ResearchIncome
+            | Stat::CastingSkill
+            | Stat::StartingSkill
+            | Stat::SkillGainPercent
+            | Stat::DispelMultiplier
+            | Stat::DispelPower
+            | Stat::NodeImmunity
+            | Stat::CastingDistance
+            | Stat::UnitLevels
+            | Stat::AlchemyPercent
+            | Stat::StartingWeapons
+            | Stat::StartingFame
+            | Stat::DiplomacyGainPercent
+            | Stat::DiplomacyLossPercent
+            | Stat::HireCostPercent
+            | Stat::OfferChancePercent
+            | Stat::OfferLevels
+            | Stat::NodePowerDoublings
+            | Stat::ReligiousPercent
+            | Stat::ReligiousPacifyPercent
+            | Stat::RemotePenaltyPercent
+            | Stat::CityUnrest
+    )
+}
+
+/// The wizard stats a reform may not change: the ones read from the retorts alone, at the making
+/// of a wizard.
+fn reform_excluded(stat: Stat) -> bool {
+    matches!(
+        stat,
+        Stat::StartingSkill | Stat::StartingWeapons | Stat::StartingFame
+    )
+}
+
 fn check_spells(r: &Rules, p: &mut Issues) {
     const F: &str = "spells.ron";
     for s in r.spells.defs() {
@@ -1858,7 +1883,19 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         if s.research_cost == 0 {
             p.out_of_range(F, &who, "research_cost", 0, "above 0");
         }
-        if s.contexts.is_empty() {
+        if s.reform {
+            if !s.contexts.is_empty() || s.cost != 0 || s.target != crate::rules::SpellTarget::None
+            {
+                p.conflict(
+                    F,
+                    &who,
+                    "a reform is never cast: no contexts, no cost, no target",
+                );
+            }
+            if s.effects.is_empty() {
+                p.missing(F, &who, "effects (a reform that does nothing)");
+            }
+        } else if s.contexts.is_empty() {
             p.missing(F, &who, "contexts (it can be cast nowhere)");
         }
         // A lasting spell may carry no effects of its own when the engine reads it by number

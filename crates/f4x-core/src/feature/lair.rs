@@ -592,6 +592,7 @@ impl World {
                     let fame = crate::wizard::retort::stat(
                         &self.content.rules,
                         &loot.retorts.iter().copied().collect(),
+                        &std::collections::BTreeSet::new(),
                         crate::rules::Stat::StartingFame,
                         0,
                     );

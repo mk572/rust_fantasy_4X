@@ -1566,6 +1566,11 @@ pub struct SpellDef {
     /// can research it, and it is in no book's pool, no lair's treasure and no trade of unknown spells.
     #[serde(default)]
     pub retorts: Vec<Id<RetortDef>>,
+    /// A reform (Warlord): a spell that is researched and never cast. It has no `contexts`, costs
+    /// nothing to cast and has no target; once the wizard knows it, its `Passive` `Modify` effects
+    /// change the wizard's own stats, as a retort's do (`retort_stat`). Task 1190.
+    #[serde(default)]
+    pub reform: bool,
     /// The original's spell number (`SPELLDAT.LBX` record), the id the game passes around.
     pub num: u16,
     /// What every unit trained while the wizard has it as a global enchantment starts with, for

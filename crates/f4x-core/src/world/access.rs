@@ -356,6 +356,14 @@ impl World {
         self.add_global(player, spell);
     }
 
+    /// Make a spell known to a wizard, as a scenario sets it up (no research, the offer as it is).
+    pub fn scenario_learn(&mut self, player: PlayerId, spell: SpellId) {
+        let content = self.shared_content();
+        if let Some(mut w) = self.wizard_mut(player) {
+            w.learn(&content, spell);
+        }
+    }
+
     /// Set the spell a wizard researches, its whole cost still to pay, as a scenario sets it up
     /// (whatever the offer).
     pub fn scenario_set_research(&mut self, player: PlayerId, spell: SpellId) {

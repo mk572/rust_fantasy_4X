@@ -563,6 +563,28 @@ fn a_spell_that_makes_no_sense_is_refused() {
     });
 }
 
+#[test]
+fn a_reform_that_could_be_cast_or_does_more_than_change_a_wizard_stat_is_refused() {
+    let s = instant_spell();
+    let at = spell_at(&s.id);
+    // Cast somewhere, with a cost or a target: not a reform.
+    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].reform = true);
+    // Made into a reform proper, but with an effect that is not a change of a wizard stat.
+    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| {
+        let d = &mut v[at];
+        d.reform = true;
+        d.contexts.clear();
+        d.cost = 0;
+        d.target = f4x_def::rules::SpellTarget::None;
+        d.effects = vec![EffectRule {
+            when: Trigger::Passive,
+            condition: Condition::Always,
+            target: f4x_def::rules::effects::TargetSel::This,
+            effect: Effect::Heal(1),
+        }];
+    });
+}
+
 // ---- effects ----
 
 fn rule(effect: Effect) -> EffectRule {

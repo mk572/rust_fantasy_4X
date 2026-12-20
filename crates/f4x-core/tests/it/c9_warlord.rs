@@ -1225,7 +1225,9 @@ fn a_retort_cuts_the_cost_of_a_spell_by_where_it_is_cast() {
     for (name, w, _, _) in games() {
         let rules = &w.content().rules;
         let cut = |set: &_, spell: &f4x_def::rules::SpellDef, battle| -> i32 {
-            cost_cuts(rules, set, spell, battle).iter().sum()
+            cost_cuts(rules, set, &Default::default(), spell, battle)
+                .iter()
+                .sum()
         };
         // The Channeler: a cut for what is cast in a battle only.
         let channeler = retort_set(&w, &["channeler"]);
@@ -1617,4 +1619,81 @@ fn a_wizard_who_keeps_power_link_loses_no_power_by_distance_but_the_rest_still()
         linked += 1;
     }
     assert!(linked > 0, "no far site");
+}
+
+/// The reforms of the mod: spells that are researched and never cast.
+fn reforms(w: &World) -> Vec<(SpellId, f4x_def::rules::SpellDef)> {
+    w.content()
+        .rules
+        .spells
+        .iter()
+        .filter(|(_, d)| d.reform)
+        .map(|(s, d)| (s, d.clone()))
+        .collect()
+}
+
+#[test]
+fn a_reform_is_known_by_research_and_cannot_be_cast() {
+    for (name, mut w, p, _) in games() {
+        let found = reforms(&w);
+        assert!(!found.is_empty(), "{name}: the mod has reforms");
+        for (spell, def) in found {
+            assert!(
+                def.contexts.is_empty() && def.cost == 0,
+                "{name}: {}",
+                def.id
+            );
+            // Not a wizard's to research without its retort.
+            assert!(!def.retorts.is_empty(), "{name}: {}", def.id);
+            w.scenario_learn(p, spell);
+            let err = w.start_cast(p, spell, None).expect_err(&def.id);
+            assert_eq!(
+                err,
+                f4x_core::wizard::magic::MagicError::NotOverland,
+                "{name}: {}",
+                def.id
+            );
+        }
+    }
+}
+
+#[test]
+fn a_reform_changes_what_the_wizard_pays_once_it_is_known() {
+    for (name, mut w, p, _) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let rules = &rules.rules;
+        for (spell, reform) in reforms(&w) {
+            let cuts = |w: &Table, def: &f4x_def::rules::SpellDef| -> i32 {
+                w.wizard(p)
+                    .expect("a wizard")
+                    .cost_reduction(rules, def, false)
+            };
+            let realm_spells: Vec<_> = rules
+                .spells
+                .iter()
+                .filter(|(_, d)| !d.reform && d.realm == reform.realm && d.cost > 0)
+                .map(|(_, d)| d.clone())
+                .collect();
+            let other: Vec<_> = rules
+                .spells
+                .iter()
+                .filter(|(_, d)| !d.reform && d.realm != reform.realm && d.cost > 0)
+                .map(|(_, d)| d.clone())
+                .collect();
+            assert!(
+                !realm_spells.is_empty() && !other.is_empty(),
+                "{name}: {}",
+                reform.id
+            );
+            let before: Vec<i32> = realm_spells.iter().map(|d| cuts(&w, d)).collect();
+            let before_other: Vec<i32> = other.iter().map(|d| cuts(&w, d)).collect();
+            w.scenario_learn(p, spell);
+            for (d, was) in realm_spells.iter().zip(before) {
+                assert!(cuts(&w, d) > was, "{name}: {} cuts {}", reform.id, d.id);
+            }
+            for (d, was) in other.iter().zip(before_other) {
+                assert_eq!(cuts(&w, d), was, "{name}: {} leaves {}", reform.id, d.id);
+            }
+        }
+    }
 }

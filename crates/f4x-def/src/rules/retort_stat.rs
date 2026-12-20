@@ -6,16 +6,34 @@
 use super::effects::{Effect, Trigger};
 use super::facts::{eval, Facts};
 use super::stats::{compute, compute_half, Modifier, Source, Stat};
-use super::{RetortDef, Rules};
+use super::{RetortDef, Rules, SpellDef};
 use crate::half_int::HalfInt;
 use crate::rules::Id;
 
-/// The changes the retorts make to wizard-wide stats, the rules whose condition holds for `facts`.
+/// The changes the retorts make to wizard-wide stats, the rules whose condition holds for `facts`,
+/// and those of the reforms among the spells the wizard `known` (`SpellDef::reform`).
 pub fn stat_modifiers(
     rules: &Rules,
     retorts: impl IntoIterator<Item = Id<RetortDef>>,
+    known: impl IntoIterator<Item = Id<SpellDef>>,
     facts: &Facts,
 ) -> Vec<Modifier> {
+    let reforms = known
+        .into_iter()
+        .filter_map(|s| rules.spells.try_get(s).map(|d| (s, d)))
+        .filter(|(_, d)| d.reform)
+        .flat_map(|(s, d)| {
+            d.effects
+                .iter()
+                .filter(|rule| rule.when == Trigger::Passive)
+                .filter(|rule| eval(&rule.condition, facts))
+                .filter_map(move |rule| match rule.effect {
+                    Effect::Modify {
+                        stat, op, value, ..
+                    } => Some(Modifier::amount(stat, op, value, Source::Spell(s))),
+                    _ => None,
+                })
+        });
     retorts
         .into_iter()
         .filter_map(|r| rules.retorts.try_get(r).map(|row| (r, row)))
@@ -31,6 +49,7 @@ pub fn stat_modifiers(
                     _ => None,
                 })
         })
+        .chain(reforms)
         .collect()
 }
 
@@ -39,23 +58,25 @@ pub fn stat_modifiers(
 pub fn stat_with(
     rules: &Rules,
     retorts: impl IntoIterator<Item = Id<RetortDef>>,
+    known: impl IntoIterator<Item = Id<SpellDef>>,
     stat: Stat,
     base: i32,
     facts: &Facts,
 ) -> i32 {
-    compute(stat, base, &stat_modifiers(rules, retorts, facts))
+    compute(stat, base, &stat_modifiers(rules, retorts, known, facts))
 }
 
 /// [`stat_with`] over an amount in halves (the mana income).
 pub fn stat_half(
     rules: &Rules,
     retorts: impl IntoIterator<Item = Id<RetortDef>>,
+    known: impl IntoIterator<Item = Id<SpellDef>>,
     stat: Stat,
     base: HalfInt,
 ) -> HalfInt {
     compute_half(
         stat,
         base,
-        &stat_modifiers(rules, retorts, &Facts::default()),
+        &stat_modifiers(rules, retorts, known, &Facts::default()),
     )
 }

@@ -105,6 +105,7 @@ impl World {
         let times = crate::wizard::retort::stat_with(
             &self.content.rules,
             &m.retorts(),
+            &m.known(),
             crate::rules::Stat::DispelMultiplier,
             1,
             &facts,
@@ -124,6 +125,7 @@ impl World {
         let times = crate::wizard::retort::stat_with(
             &self.content.rules,
             &m.retorts(),
+            &m.known(),
             crate::rules::Stat::DispelPower,
             1,
             &crate::rules::exec::Facts::default(),

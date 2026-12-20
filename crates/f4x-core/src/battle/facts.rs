@@ -419,6 +419,7 @@ impl World {
             .map(|m| WizardSheet {
                 globals: m.global(),
                 retorts: m.retorts().into_iter().collect(),
+                known: m.known().into_iter().collect(),
                 at_home: false,
             })
             .unwrap_or_default()

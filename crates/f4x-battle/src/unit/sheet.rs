@@ -114,6 +114,9 @@ impl Sheet {
 pub struct WizardSheet {
     pub globals: Vec<SpellId>,
     pub retorts: Vec<Id<RetortDef>>,
+    /// The spells it knows (the reforms among them change its stats, `SpellDef::reform`).
+    #[serde(default)]
+    pub known: Vec<SpellId>,
     /// It defends one of its own cities.
     #[serde(default)]
     pub at_home: bool,

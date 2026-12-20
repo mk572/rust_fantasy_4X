@@ -213,6 +213,7 @@ impl BattleUnit {
         level += usize::try_from(stat_with(
             rules,
             owner.retorts.iter().copied(),
+            owner.known.iter().copied(),
             Stat::UnitLevels,
             0,
             &Facts::default(),

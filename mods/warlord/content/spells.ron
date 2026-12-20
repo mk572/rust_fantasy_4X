@@ -189,6 +189,13 @@
     add: [
         // Artificer: "+50 production" (`HELP.TXT`).
         (num: 300, id: "clockwork_factory", help: Some(3700), realm: Arcane, rarity: VeryRare, cost: 200, research_cost: 8000, retorts: [17 /* artificer */], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 4, dispel_difficulty: 200, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 50))]),
+        // The Specialist's reforms (task 1190; a reform is researched and never cast, `SpellDef::reform`): half the cost of the
+        // spells of the realm. Left: the dispel resistance of the realm's enchantments and the bonus of its creatures (tasks below 1190).
+        (num: 320, id: "gaia_mastery", help: Some(3701), realm: Nature, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Nature), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
+        (num: 321, id: "aether_mastery", help: Some(3702), realm: Sorcery, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Sorcery), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
+        (num: 322, id: "chaos_mastery", help: Some(3703), realm: Chaos, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Chaos), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
+        (num: 323, id: "life_mastery", help: Some(3704), realm: Life, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Life), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
+        (num: 324, id: "death_mastery", help: Some(3705), realm: Death, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Death), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
     ],
     // The spells the program's spell table (SPELLDAT.LBX) no longer holds: its slots went to the
     // DLC's own spells, which are rows of their own here (task 1110).

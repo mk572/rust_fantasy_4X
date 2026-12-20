@@ -1,4 +1,9 @@
 // The names of Warlord's own spells, by the spell's number.
 {
     300: "Clockwork Factory",  // clockwork_factory
+    320: "Gaia Mastery",  // gaia_mastery
+    321: "AEther Mastery",  // aether_mastery
+    322: "Chaos Mastery",  // chaos_mastery
+    323: "Life Mastery",  // life_mastery
+    324: "Death Mastery",  // death_mastery
 }

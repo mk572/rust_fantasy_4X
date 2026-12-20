@@ -120,10 +120,7 @@ pub(crate) fn bundle() -> (
 impl<'a> Wizard<'a> {
     /// `base` changed by what the wizard's retorts say about `stat` (`retorts.ron`).
     pub fn stat(&self, rules: &crate::rules::Rules, stat: crate::rules::Stat, base: i32) -> i32 {
-        match self.component::<Retorts>() {
-            Some(r) => crate::wizard::retort::stat(rules, &r.0, stat, base),
-            None => crate::wizard::retort::stat(rules, &BTreeSet::new(), stat, base),
-        }
+        crate::wizard::retort::stat(rules, &self.retorts(), &self.known(), stat, base)
     }
 
     pub fn has(&self, retort: Retort) -> bool {
@@ -281,7 +278,13 @@ impl<'a> Wizard<'a> {
     fn cost_cuts(&self, rules: &Rules, def: &SpellDef, in_battle: bool) -> Vec<i32> {
         let mut cuts = vec![self.extra_books(rules, def) * rules.config.wizard.book_step_percent];
         cuts.extend(self.primary(rules, def.realm).map(|p| p.cost_cut));
-        cuts.extend(retort::cost_cuts(rules, &self.retorts(), def, in_battle));
+        cuts.extend(retort::cost_cuts(
+            rules,
+            &self.retorts(),
+            &self.known(),
+            def,
+            in_battle,
+        ));
         cuts
     }
 
@@ -351,7 +354,7 @@ impl<'a> Wizard<'a> {
     /// Percent added to research of `def`: the books beyond seven in its realm, and the retorts.
     pub fn research_bonus(&self, rules: &Rules, def: &SpellDef) -> i32 {
         self.extra_books(rules, def) * rules.config.wizard.book_step_percent
-            + retort::research_bonus(rules, &self.retorts(), def)
+            + retort::research_bonus(rules, &self.retorts(), &self.known(), def)
             + self
                 .primary(rules, def.realm)
                 .map(|p| p.research_percent)
@@ -387,7 +390,13 @@ impl<'a> Wizard<'a> {
             }
             research = 0;
         }
-        mana = retort::stat_half(rules, &self.retorts(), Stat::ManaIncome, mana);
+        mana = retort::stat_half(
+            rules,
+            &self.retorts(),
+            &self.known(),
+            Stat::ManaIncome,
+            mana,
+        );
         PowerShares {
             mana,
             skill,
@@ -523,12 +532,12 @@ impl<'a> Wizard<'a> {
 
     /// Percent of the spell upkeep the wizard pays: 100, half of it for a Channeler.
     pub fn upkeep_percent(&self, rules: &Rules) -> i32 {
-        retort::stat(rules, &self.retorts(), Stat::SpellUpkeepPercent, 100)
+        self.stat(rules, Stat::SpellUpkeepPercent, 100)
     }
 
     /// The percent of a unit's mana upkeep the wizard pays: 75 for a Conjurer.
     pub fn unit_upkeep_percent(&self, rules: &Rules) -> i32 {
-        retort::stat(rules, &self.retorts(), Stat::UnitManaUpkeepPercent, 100)
+        self.stat(rules, Stat::UnitManaUpkeepPercent, 100)
     }
 }
 
@@ -625,7 +634,8 @@ impl<'a> WizardMut<'a> {
         }
         let total: i32 = sheet.0.values().map(|&n| i32::from(n)).sum();
         let retorts = Retorts(retorts.iter().copied().collect());
-        let stat = |s, base| crate::wizard::retort::stat(rules, &retorts.0, s, base);
+        let stat =
+            |s, base| crate::wizard::retort::stat(rules, &retorts.0, &BTreeSet::new(), s, base);
         let bonus = stat(crate::rules::Stat::CastingSkill, 0);
         let target = stat(
             crate::rules::Stat::StartingSkill,
@@ -655,7 +665,8 @@ impl<'a> WizardMut<'a> {
         let books = Books(books.into_iter().filter(|&(_, n)| n > 0).collect());
         let total: i32 = books.0.values().map(|&n| i32::from(n)).sum();
         let retorts = Retorts(retorts);
-        let stat = |s, base| crate::wizard::retort::stat(rules, &retorts.0, s, base);
+        let stat =
+            |s, base| crate::wizard::retort::stat(rules, &retorts.0, &BTreeSet::new(), s, base);
         let bonus = stat(crate::rules::Stat::CastingSkill, 0);
         let target = stat(
             crate::rules::Stat::StartingSkill,
