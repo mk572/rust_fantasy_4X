@@ -107,6 +107,10 @@ pub struct TerrainDef {
     /// Percent added to a city's production per worked tile of this terrain.
     #[serde(default)]
     pub production_percent: i32,
+    /// Percent added to the trade of a city for each square of its area of this terrain (the
+    /// `Gold` of Warlord's `TERRAIN.INI`; task 1242).
+    #[serde(default)]
+    pub trade_percent: i32,
     pub planes: Vec<Plane>,
 }
 

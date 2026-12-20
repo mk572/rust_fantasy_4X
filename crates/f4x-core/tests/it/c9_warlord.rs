@@ -2853,3 +2853,107 @@ fn the_rows_of_every_table_that_only_hold_a_number_are_off_and_found_by_it() {
         parked!(item_powers);
     }
 }
+
+#[test]
+fn a_terrain_that_adds_trade_adds_it_once_for_each_square_of_the_city_area_that_has_it() {
+    for (name, mut w, p, _) in games() {
+        let (city, at) = w.economy().cities_of(p)[0];
+        let adders: Vec<_> = w
+            .content()
+            .terrains
+            .defs()
+            .iter()
+            .filter(|d| d.trade_percent > 0)
+            .map(|d| (d.num, d.trade_percent))
+            .collect();
+        assert!(!adders.is_empty(), "{name}: no terrain adds trade");
+        let squares: Vec<Position> = w
+            .economy()
+            .city_area(at)
+            .into_iter()
+            .map(|(s, _)| s)
+            .filter(|s| *s != at)
+            .collect();
+        // Enough citizens that the cap does not hide the bonus.
+        let trade = |w: &Table| w.economy().site_trade_percent(city, at, None, 10_000);
+        for (num, percent) in adders {
+            let id = w.content().terrains.id_numbered(num).unwrap();
+            let before = trade(&w);
+            let mut put = Vec::new();
+            for &s in squares.iter().take(2) {
+                let old = w
+                    .map()
+                    .and_then(|m| m.plane(s.plane).get(s.x as i32, s.y as i32))
+                    .ok_or(format!("{name}: {s:?}"))
+                    .unwrap();
+                put.push((s, old));
+                w.scenario_set_terrain(s, id);
+            }
+            assert_eq!(
+                trade(&w) - before,
+                percent * put.len() as i32,
+                "{name}: terrain {num}"
+            );
+            for (s, old) in put {
+                w.scenario_set_terrain(s, old);
+            }
+            assert_eq!(trade(&w), before, "{name}: terrain {num} put back");
+        }
+    }
+}
+
+#[test]
+fn sea_where_a_river_runs_in_gives_what_a_river_mouth_gives_and_a_lake_what_a_river_does() {
+    use f4x_core::map::terrain::TerrainClass;
+    let mut mouths = 0;
+    for (name, w, _, _) in games() {
+        let map = w.map().expect("a map");
+        let mouth = w.content().rules.config.city.river_mouth_food;
+        let river_food = HalfInt::from_int(2);
+        let eco = w.economy();
+        for plane in [Plane::Arcanus, Plane::Myrror] {
+            let grid = map.plane(plane);
+            let class = |x: i32, y: i32| {
+                grid.get(x, y)
+                    .and_then(|t| w.content().terrains.get(t))
+                    .map(|d| d.class)
+            };
+            for y in 1..map.height() as i32 - 1 {
+                for x in 0..map.width() as i32 {
+                    let x = x.rem_euclid(map.width() as i32);
+                    if class(x, y) != Some(TerrainClass::Ocean) {
+                        continue;
+                    }
+                    let (mut land, mut river_in) = (0, false);
+                    for (dx, dy) in [
+                        (-1, -1),
+                        (0, -1),
+                        (1, -1),
+                        (-1, 0),
+                        (1, 0),
+                        (-1, 1),
+                        (0, 1),
+                        (1, 1),
+                    ] {
+                        let nx = (x + dx).rem_euclid(map.width() as i32);
+                        if class(nx, y + dy).is_some_and(|c| c != TerrainClass::Ocean) {
+                            if (dx == 0 || dy == 0) && grid.has_river(nx, y + dy) {
+                                river_in = true;
+                            } else {
+                                land += 1;
+                            }
+                        }
+                    }
+                    let food = eco.square_food(grid, x, y);
+                    if river_in && grid.is_lake(x, y) {
+                        assert!(food >= river_food, "{name}: lake {x},{y}");
+                    } else if river_in && land <= 3 {
+                        mouths += 1;
+                        assert!(food >= mouth, "{name}: mouth {x},{y} gives {food:?}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(mouths > 0, "no river mouth in the generated worlds");
+}

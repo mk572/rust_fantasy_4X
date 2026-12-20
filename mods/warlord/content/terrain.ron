@@ -1,8 +1,9 @@
-// Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
-// Caster of Magic's terrain: mountains and the chaos node add more production.
+// Warlord's terrain (`TERRAIN.INI`, task 1242), on Caster of Magic's: mountains add 5 production, as the game's, the chaos node 10, and
+// the sorcery node gives one food (not two) and adds 4 to the trade of a city with it in its area.
 (
     change: [
-        (num: 6 /* mountains */, production_percent: 7),
+        (num: 6 /* mountains */, production_percent: 5),
         (num: 1 /* chaos_node */, production_percent: 10),
+        (num: 9 /* sorcery_node */, food: 1, trade_percent: 4),
     ],
 )

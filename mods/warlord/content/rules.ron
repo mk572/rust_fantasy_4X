@@ -2,7 +2,7 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
-    city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
+    city: (river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
         food_buildings_raise_size: false,
@@ -86,6 +86,8 @@ Patch(
         chaos_rift_strength: 11, meteor_strength: 6,
         // One time in 200 each turn (the program's `Cool_Off_Volcanoes`, task 1097).
         cool_per_mille: 5,
+        // A new volcano brings a mineral one time in ten (`ore.ini` `[Volcano]`: ores 75 of 750; Caster of Magic's 75 of 375; task 1242).
+        mineral_percent: 10,
         // Stream of Life heals Death creatures but not undead (task 1099).
         stream_heals_death: true,
         // Lycanthropy ends Flame Blade, Holy Weapon, Heroism and Holy Armor on the unit, takes

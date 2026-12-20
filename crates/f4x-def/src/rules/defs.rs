@@ -3344,6 +3344,9 @@ pub struct CityRules {
     pub shore_trade: i32,
     pub river_trade: i32,
     pub river_mouth_trade: i32,
+    /// The food a square of sea gives where a river runs into it with at most three other land
+    /// squares around (`River Mouth` of `TERRAIN.INI`; a lake gives what a river does, two).
+    pub river_mouth_food: HalfInt,
     /// Two of a city's own soldiers in it calm one rebel.
     pub police_per_rebel: i32,
     /// Tens of people that starve for each food the city lacks.

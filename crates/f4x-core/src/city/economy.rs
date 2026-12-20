@@ -1110,8 +1110,11 @@ impl<'a> Economy<'a> {
             // Where a river runs into a lake, or into the sea at a shore with at most three other
             // land squares around it, the water gives two food. A shore hemmed in by four or more
             // takes the plain shore's half food.
-            if river_in && (grid.is_lake(x, y) || shore <= 3) {
+            if river_in && grid.is_lake(x, y) {
                 return food.max(HalfInt::from_int(2));
+            }
+            if river_in && shore <= 3 {
+                return food.max(self.content.rules.config.city.river_mouth_food);
             }
             return food.max(if shore > 0 || river_in {
                 HalfInt::HALF
@@ -2080,9 +2083,9 @@ impl<'a> Economy<'a> {
     }
 
     /// The percent of the gold a site's trade adds: shore, river or river mouth ([`site_trade`],
-    /// `Square_Gold_Bonus` in the original), the roads and the race, at most `trade_cap_percent`
+    /// `Square_Gold_Bonus` in the original), the terrain of its area that adds trade, the roads and the race, at most `trade_cap_percent`
     /// for each citizen, and `trade_pact_cap_percent` more for each trade pact of the owner.
-    pub(crate) fn site_trade_percent(
+    pub fn site_trade_percent(
         &self,
         city: hecs::Entity,
         at: Position,
@@ -2104,7 +2107,17 @@ impl<'a> Economy<'a> {
             })
         });
         let river = grid.has_river(at.x as i32, at.y as i32);
+        // Terrain that adds trade to a city with it in its area (`tilegoldbonus`, task 1242).
+        let land_trade: i32 = self
+            .city_area(at)
+            .iter()
+            .filter_map(|(square, _)| {
+                let t = grid.get(square.x as i32, square.y as i32)?;
+                Some(self.content.terrains.get(t)?.trade_percent)
+            })
+            .sum();
         (site_trade(&self.content.rules.config.city, river, coast)
+            + land_trade
             + self.road_trade(city, at, race_id)
             + race.map_or(0, |r| r.trade_percent))
         .min(figures as i32 * self.trade_cap_per_citizen(city))

@@ -601,7 +601,12 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     settings.spell_library.retort_known = war.settings.spell_library.retort_known.clone();
     assert_eq!(format!("{settings:?}"), format!("{:?}", war.settings));
     assert_eq!(format!("{:?}", com.features), format!("{:?}", war.features));
-    assert_eq!(format!("{:?}", com.terrains), format!("{:?}", war.terrains));
+    // Warlord's own `TERRAIN.INI` sets the mountains and the sorcery node (task 1242).
+    let rest = |t: &f4x_def::map::Terrains| {
+        let keep = |d: &&f4x_def::map::TerrainDef| ![6, 9].contains(&d.num);
+        format!("{:?}", t.defs().iter().filter(keep).collect::<Vec<_>>())
+    };
+    assert_eq!(rest(&com.terrains), rest(&war.terrains));
     // The rules but for the three parts Warlord's own tables set.
     let mut config = com.rules.config.clone();
     config.city.neutral = war.rules.config.city.neutral;
@@ -612,6 +617,9 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.city.unit_cost_least_percent = war.rules.config.city.unit_cost_least_percent;
     config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
     config.city.distance_penalty = war.rules.config.city.distance_penalty;
+    // `TERRAIN.INI`'s river mouth and `ore.ini`'s volcano (task 1242).
+    config.city.river_mouth_food = war.rules.config.city.river_mouth_food;
+    config.spell_effects.mineral_percent = war.rules.config.spell_effects.mineral_percent;
     config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
     // Warlord weakens AEther Flux and the moons (its manual's change list).
     config.events.flux_cost_cut = war.rules.config.events.flux_cost_cut;
