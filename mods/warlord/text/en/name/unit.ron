@@ -1,0 +1,49 @@
+// The names of Warlord's placeholder units (task 1239), by number.
+{
+    1053: "Refugees",  // beastmen_refugees
+    1073: "Refugees",  // draconian_refugees
+    1100: "Refugees",  // high_elf_refugees
+    1125: "Refugees",  // lizardmen_refugees
+    1151: "Refugees",  // troll_refugees
+    1199: "Vampire Lord",  // vampire_lord
+    1200: "Phoenix",  // phoenix
+    1208: "Coatl",  // coatl
+    1211: "Ethereal Knight",  // ethereal_knight
+    1251: "Cloud Giant",  // cloud_giant
+    1252: "Killer Wasps",  // killer_wasps
+    1253: "Ghost Ship",  // ghost_ship
+    1258: "Lesser Chaos Lord",  // lesser_chaos_lord
+    1259: "Great Chaos Lord",  // great_chaos_lord
+    1260: "Lesser Gaia Lord",  // lesser_gaia_lord
+    1261: "Great Gaia Lord",  // great_gaia_lord
+    1262: "Lesser Aether Lord",  // lesser_aether_lord
+    1263: "Great Aether Lord",  // great_aether_lord
+    1269: "Valkyries",  // valkyries
+    1270: "Sacred Ancient",  // sacred_ancient
+    1271: "Kraken",  // kraken
+    1279: "Thunderbird",  // thunderbird
+    1282: "Arch Demon Lord",  // arch_demon_lord
+    1286: "Seraph",  // seraph
+    1326: "Wargs",  // wargs
+    1327: "Simurgh",  // simurgh
+    1328: "Cloud Elephant",  // cloud_elephant
+    1329: "Fire Drake",  // fire_drake
+    1330: "Arch Liches",  // arch_liches
+    1331: "Sea Serpent",  // sea_serpent
+    1333: "Refugees",  // barbarian_refugees
+    1334: "Refugees",  // dark_elf_refugees
+    1335: "Refugees",  // dwarf_refugees
+    1336: "Refugees",  // gnoll_refugees
+    1337: "Refugees",  // halfling_refugees
+    1338: "Refugees",  // high_men_refugees
+    1339: "Refugees",  // klackon_refugees
+    1340: "Refugees",  // nomad_refugees
+    1341: "Refugees",  // orc_refugees
+    1342: "Refugees",  // xuanyuan_refugees
+    1343: "Refugees",  // rakhshasa_refugees
+    1344: "Refugees",  // hawkmen_refugees
+    1345: "Refugees",  // goblin_refugees
+    1362: "Wanderer",  // wanderer
+    1363: "Clockwork Tinmen",  // clockwork_tinmen
+    1364: "Aerial Support Drones",  // aerial_support_drones
+}

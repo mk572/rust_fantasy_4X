@@ -1,0 +1,13 @@
+// The names of Warlord's placeholder buildings (task 1239), by number.
+{
+    1038: "Mercenary Camp",  // mercenary_camp
+    1066: "Trickster Mycelium",  // trickster_mycelium
+    1067: "Rabblerouser Mycelium",  // rabblerouser_mycelium
+    1068: "Hexer Mycelium",  // hexer_mycelium
+    1069: "Arsonist Mycelium",  // arsonist_mycelium
+    1070: "Night Goblin Mycelium",  // night_goblin_mycelium
+    1071: "Mechaniac Mycelium",  // mechaniac_mycelium
+    1072: "Poxbearer Mycelium",  // poxbearer_mycelium
+    1073: "Glider Mycelium",  // glider_mycelium
+    1074: "Spider Rider Mycelium",  // spider_rider_mycelium
+}

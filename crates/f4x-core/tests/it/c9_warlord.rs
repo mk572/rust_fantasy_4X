@@ -2832,3 +2832,24 @@ fn a_spell_that_only_holds_its_number_is_switched_off_and_still_found_by_it() {
         }
     }
 }
+
+#[test]
+fn the_rows_of_every_table_that_only_hold_a_number_are_off_and_found_by_it() {
+    for (name, w, _, _) in games() {
+        let r = &w.content().rules;
+        macro_rules! parked {
+            ($table:ident) => {{
+                let off: Vec<u16> = r.$table.off_nums().collect();
+                assert!(!off.is_empty(), "{name}: {}", stringify!($table));
+                for num in off {
+                    assert!(r.$table.by_num(num).is_some(), "{name}: {num}");
+                    assert!(!r.$table.is_on(num), "{name}: {num}");
+                }
+            }};
+        }
+        parked!(units);
+        parked!(buildings);
+        parked!(items);
+        parked!(item_powers);
+    }
+}

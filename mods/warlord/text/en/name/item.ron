@@ -1,0 +1,35 @@
+// The names of Warlord's placeholder items (task 1239), by number.
+{
+    1007: "Master Sword",  // master_sword
+    1019: "Orb of Steaming",  // orb_of_steaming
+    1025: "Scyth of the Reaper",  // scyth_of_the_reaper
+    1032: "Fire Extinguisher",  // fire_extinguisher
+    1034: "Bow of the Goddess",  // bow_of_the_goddess
+    1044: "Key to the Unknown",  // key_to_the_unknown
+    1047: "Staff of Darkness",  // staff_of_darkness
+    1050: "Brain Blaster",  // brain_blaster
+    1060: "Banisher of Evil",  // banisher_of_evil
+    1061: "Holy Priestess Robe",  // holy_priestess_robe
+    1063: "The Forceful Healer",  // the_forceful_healer
+    1071: "The Dark Pact",  // the_dark_pact
+    1073: "Shield of the Lover",  // shield_of_the_lover
+    1075: "Nurse Wand",  // nurse_wand
+    1079: "The Decline",  // the_decline
+    1081: "Diamond Egg",  // diamond_egg
+    1082: "Wood Egg",  // wood_egg
+    1083: "Sky Egg",  // sky_egg
+    1084: "Heart Egg",  // heart_egg
+    1086: "Ninth Orb of the Fairy",  // ninth_orb_of_the_fairy
+    1087: "Rod of Freezing",  // rod_of_freezing
+    1095: "Plate from Hell",  // plate_from_hell
+    1098: "Hairpin of Stalking",  // hairpin_of_stalking
+    1102: "Robe of Witches",  // robe_of_witches
+    1136: "The Lone Wolf",  // the_lone_wolf
+    1156: "Katana of the Half-Ghost",  // katana_of_the_half_ghost
+    1161: "Queen of Death",  // queen_of_death
+    1162: "The Lurking Evil",  // the_lurking_evil
+    1209: "Irresistable Material",  // irresistable_material
+    1210: "Gem of Greed",  // gem_of_greed
+    1211: "Fallen Angel Plate",  // fallen_angel_plate
+    1246: "Gungnir",  // gungnir
+}
