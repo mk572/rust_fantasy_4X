@@ -333,6 +333,18 @@ impl App {
                         );
                     }
                 }
+                // The moat and the flooded city of a building: water over the land's ground.
+                if !water && battle.map.is_flooded(core_pos(cgx, cgy)) {
+                    let n = ((cgx + cgy) & 3) as usize;
+                    match plane {
+                        Plane::Arcanus => {
+                            self.draw_native("cmbtcity", WATER + n, anim, (sx, sy), scale)
+                        }
+                        Plane::Myrror => {
+                            self.draw_native("chriver", MYRROR_WATER + n, anim, (sx, sy), scale)
+                        }
+                    }
+                }
                 // Mud (Earth to Mud) covers whatever the ground was.
                 if battle.map.is_mud(core_pos(cgx, cgy)) {
                     let frame = (cgx + cgy) as usize + anim;

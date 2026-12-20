@@ -148,6 +148,7 @@ fn a_condition_is_true_of_the_facts_it_names() {
     assert!(
         eval(&Condition::SpellIs(SpellTag::Summoning), &facts)
             && !eval(&Condition::SpellIs(SpellTag::Crafting), &facts)
+            && !eval(&Condition::SpellIs(SpellTag::Enchantment), &facts)
             && !eval(&Condition::SpellIs(SpellTag::Summoning), &none)
     );
     for c in [

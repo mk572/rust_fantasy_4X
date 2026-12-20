@@ -710,6 +710,7 @@ impl BattleUnit {
                 || self.moves_instantly()
                 || self.flag(UnitFlag::NonCorporeal),
             ignores_mud: self.flag(UnitFlag::NonCorporeal),
+            passes_rock: self.flag(UnitFlag::NonCorporeal),
         }
     }
 

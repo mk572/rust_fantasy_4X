@@ -1176,7 +1176,7 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
                     .try_get(s)
                     .is_some_and(|d| d.hook_args(f4x_def::rules::hook_name::WALL).is_some())
             });
-            if spells.is_empty() && def.cover.is_empty() && !makes_wall {
+            if spells.is_empty() && def.cover.is_empty() && def.ground.is_empty() && !makes_wall {
                 continue;
             }
             for need in def.requires.clone() {
@@ -1194,6 +1194,9 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
             }
             for c in &def.cover {
                 assert!(city_facts.cover.contains(c), "{name} {}", def.id);
+            }
+            for g in &def.ground {
+                assert!(city_facts.ground.contains(g), "{name} {}", def.id);
             }
             if makes_wall {
                 assert!(city_facts.wall_of_fire, "{name} {}", def.id);

@@ -21,6 +21,9 @@ fn facts(def: &SpellDef) -> Facts {
     if is_crafting(def) {
         spell_tags.push(SpellTag::Crafting);
     }
+    if def.duration == f4x_def::rules::Duration::Permanent {
+        spell_tags.push(SpellTag::Enchantment);
+    }
     Facts {
         realm: Some(def.realm),
         spell_tags,

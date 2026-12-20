@@ -202,9 +202,19 @@ Names as in `UNITS.INI` and the scripts. "Units" is the number of rows of `UNITS
 
 Stealth hides a unit from other players on the map, also from those who see the invisible; in Warlord Invisibility gives it too.
 
+## Retorts (task 1178)
+
+Warlord has 18 retorts (`retorts.ini`, the manual): the game's 25 less the seven the Caster of Magic DLC's own retorts replaced (switched off in `retorts.ron`, as in Caster of Magic: Chaos, Nature and Sorcery Mastery, Infernal and Divine Power, Mana Focusing, Node Mastery). Three have another name: Famous is Benefactor, Omniscient Procurator, Spellweaver Enchanter. The mod's `retorts.ron` sets what the manual and `retorts.ini` say where the game's rows differ:
+
+- pick costs: Alchemist 2, Runemaster 1, Astrologer 2, Tactician 2 (the rest as the DLC's);
+- Sage Master +33% research; Cult Leader +100% religious power and +50% unrest relief; Enchanter -25% on the cost of enchantments and curses (`SpellTag::Enchantment`, any spell with `duration: Permanent`), +150% dispel resistance, no longer exclusive with the Archmage; Tactician +1 armor for every unit, no bonus for heroes; Benefactor 30 starting fame and +2 melee and ranged attack, +1 armor, +1 resistance for heroes.
+- Ready-made wizards of Caster of Magic whose retort now costs another number of picks hold one book more or less (12 picks each): Lo Pan, Oberic, Ariel.
+
+What each retort still lacks is in tasks 1179 to 1191 (Procurator's whole effect, the Benefactor's yearly visits, the Tactician's sneak attack, the Runemaster's cost cuts, the Channeler's combat cut, the Charismatic's unrest, the Artificer's mechanical units, the Warlord's level limit, the Astrologer's yearly power, the retort spells, the reforms, Warlord's own wizards). The help text of a retort (`help.ron`) still says what Caster of Magic's does.
+
 ## Deferred: decided after the first cut is played
 
-Book picks, starting power and skill; retorts and their exclusive spells; the spell lists of the five realms (about 400 sections in `spells.ini`); premade items; difficulty levels; rampaging lords and new summons; score.
+Book picks, starting power and skill; the exclusive spells and reforms of the retorts (tasks 1179 to 1191); the spell lists of the five realms (about 400 sections in `spells.ini`); premade items; difficulty levels; rampaging lords and new summons; score.
 
 ## Order
 
@@ -366,6 +376,7 @@ A battle at a city starts from what its buildings say (`BuildingDef`, read by `W
 
 - `siege_spells`: the spells the city casts for its defender at the start. A battlefield enchantment (hook `battlefield`) is raised for the defender, and a wall (hook `wall`) is the city's. Altar of Storm: Call Lightning; Altar of the Sun: High Prayer; Sancta Basilica: True Light; Lava Smelter: Wall of Fire. Warlord has switched True Light off as a spell, but the Basilica raises its field all the same: a switched-off row is still the spell's data (`try_get`; the dispel and the sparing of units read it).
 - `cover`: abilities the defenders have in a battle at the city (`SiegeCover`): `inside: true` only while a defender stands in the city area (Hillfort: Missile Immunity; Fortification: Large Shield, and Missile Immunity for a unit that has one already, `instead`); otherwise on every defender from the start (Undercity Hive Network: Merging). The inside ones are worked out when an attack meets the defender (`Battle::apply_city_cover`), since the unit moves.
+- `ground` (task 1173, `CityGround`, laid by `BattleMap::lay_city_ground`): a `Ring` of `Cliff` or `Water` round the city area, one outside the other by `layer` (Hillfort's cliff is the first ring out from the walls, Fortification's moat the first, or the second where there is a Hillfort), whole except for its `gaps`: `Gate`, the square outside the gate, and `Opposite`, on the far side on the row that mirrors the gate's (`EnterCombat.CAS` and `UnitCalc.CAS` set the tiles at the same places; Fortification's bridges are the two gaps). `Inside` floods the city area, but not the square of the structure (Baray). Walkers cannot enter a cliff or the water. Fliers cross both, the non-corporeal cross both (`Mover::passes_rock`), swimmers and water walkers cross the water. The cliff is drawn with rocks (`Look::rocks`), the water with the sea's picture over the ground. Baray's defenders all walk on water (`cover`: Water Walking, the manual's "Amphibious"), and the ones inside the city area are immune to fire (script). The manual says the Hillfort's cliff has four ways in on each side; the script leaves one (its `CTrock` tile at the gate), and the script is what is built. Warlord's Ice Age turns the water to ice; the game has no Ice Age, so the water stays water.
 - City Walls' +3 defence (+1 where the section has fallen) is the base game's (`wall_defence`, `city_defence` in `battle.ron`).
 
-Not built, with a task each: the ground (cliffs, moat, bridges, Baray's water) 1173; the curses of the Witches' Convent and the Altar of the Moon 1174; Disrupt for the defenders 1175; Regeneration with a strength and the Tree of Life 1176.
+Not built, with a task each: the curses of the Witches' Convent and the Altar of the Moon 1174; Disrupt for the defenders 1175; Regeneration with a strength and the Tree of Life 1176.

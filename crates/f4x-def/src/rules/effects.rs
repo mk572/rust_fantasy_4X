@@ -32,6 +32,8 @@ pub enum SpellTag {
     Summoning,
     /// Enchant Item and Create Artifact.
     Crafting,
+    /// An enchantment or a curse: a spell that stays until it is dispelled.
+    Enchantment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

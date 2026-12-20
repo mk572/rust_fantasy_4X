@@ -87,6 +87,7 @@ fn city() -> CityFacts {
         counter_magic: 0,
         siege_fields: Vec::new(),
         cover: Vec::new(),
+        ground: Vec::new(),
     }
 }
 
@@ -639,4 +640,43 @@ fn the_buildings_of_a_city_put_up_their_spells_and_cover_for_its_defender() {
         fields > 0 && everyone > 0 && inside > 0,
         "{fields} {everyone} {inside}"
     );
+}
+
+#[test]
+fn the_ground_of_a_city_battle_is_what_its_buildings_make_of_it() {
+    let content = f4x_def::testdir::shipped_base();
+    let n: Vec<u16> = f4x_battle::testutil::every_unit()
+        .into_iter()
+        .filter(|&u| content.rules.units.id_numbered(u).is_some())
+        .take(2)
+        .collect();
+    let mut turned = 0;
+    for (_, def) in content.rules.buildings.iter() {
+        if def.ground.is_empty() {
+            continue;
+        }
+        let mut f = facts(&[n[0]], &[n[1]]);
+        f.ground.city = Some(city());
+        let plain = Battle::from_facts(&f).battle;
+        f.ground.city = Some(CityFacts {
+            ground: def.ground.clone(),
+            ..city()
+        });
+        let b = Battle::from_facts(&f).battle;
+        let mut laid = plain.map.clone();
+        laid.lay_city_ground(&def.ground);
+        let (x0, y0, size) = b.map.city_bounds();
+        let squares =
+            (y0 - 3..y0 + size + 3).flat_map(|y| (x0 - 3..x0 + size + 3).map(move |x| (x, y)));
+        for p in squares {
+            assert_eq!(
+                (b.map.is_cliff(p), b.map.is_flooded(p)),
+                (laid.is_cliff(p), laid.is_flooded(p)),
+                "{} {p:?}",
+                def.id
+            );
+            turned += usize::from(b.map.is_cliff(p) || b.map.is_flooded(p));
+        }
+    }
+    assert!(turned > 0, "the content turns some ground");
 }

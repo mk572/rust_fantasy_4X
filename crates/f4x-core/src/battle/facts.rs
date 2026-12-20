@@ -160,6 +160,7 @@ impl World {
                     .map(|&(s, _)| SpellId::new(s.num()))
                     .collect(),
                 cover: built.iter().flat_map(|d| d.cover.clone()).collect(),
+                ground: built.iter().flat_map(|d| d.ground.clone()).collect(),
                 counter_magic: if economy.city_has_effect(c, CityEffect::UranusBlessing) {
                     self.content.rules.config.spell_effects.uranus.counter_magic
                 } else {

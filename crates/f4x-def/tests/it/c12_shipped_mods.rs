@@ -679,7 +679,34 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         |d| d.num,
         &[tree],
     );
-    same("retort", c.retorts.defs(), w.retorts.defs(), |d| d.num, &[]);
+    // Warlord sets the pick costs and values of these retorts itself (`retorts.ini`, its manual; task 1178).
+    let own: Vec<u16> = [
+        "alchemy",
+        "sage_master",
+        "famous",
+        "runemaster",
+        "cult_leader",
+        "spellweaver",
+        "astrologer",
+        "tactician",
+    ]
+    .iter()
+    .map(|id| {
+        c.retorts
+            .defs()
+            .iter()
+            .find(|d| d.id == *id)
+            .map(|d| d.num)
+            .expect(id)
+    })
+    .collect();
+    same(
+        "retort",
+        c.retorts.defs(),
+        w.retorts.defs(),
+        |d| d.num,
+        &own,
+    );
     same(
         "level path",
         c.level_paths.defs(),
@@ -687,7 +714,25 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         |d| d.num,
         &[],
     );
-    same("wizard", c.wizards.defs(), w.wizards.defs(), |d| d.num, &[]);
+    // The ready-made wizards whose retort now costs another number of picks hold fewer books (12 picks each).
+    let repicked: Vec<u16> = ["lo_pan", "oberic", "ariel"]
+        .iter()
+        .map(|id| {
+            c.wizards
+                .defs()
+                .iter()
+                .find(|d| d.id == *id)
+                .map(|d| d.num)
+                .expect(id)
+        })
+        .collect();
+    same(
+        "wizard",
+        c.wizards.defs(),
+        w.wizards.defs(),
+        |d| d.num,
+        &repicked,
+    );
     same("item", c.items.defs(), w.items.defs(), |d| d.num, &[]);
     // Heroes and summoned creatures are not in Warlord's unit tables yet, but for the spells
     // Warlord's tables give them to cast and the abilities only Warlord's creatures carry (Ignore

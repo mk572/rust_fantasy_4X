@@ -2,17 +2,22 @@
 // Retorts: Caster of Magic's pick costs, without book requirements; then its own.
 (
     change: [
-        (num: 0 /* alchemy */, cost: 1, requires: []),
+        (num: 0 /* alchemy */, cost: 2, requires: []),
         (num: 1 /* warlord */, cost: 2, requires: []),
-        (num: 7 /* sage_master */, cost: 1, requires: [], research_per_turn: 15),
+        (num: 7 /* sage_master */, cost: 1, requires: [], effects: [(condition: Always, effect: Modify(stat: ResearchIncome, op: Percent, value: 33))], research_per_turn: 15),
         (num: 8 /* channeler */, cost: 2, requires: [], library_favors: Some((spells: CombatOnly, weight: 4))),
         (num: 9 /* myrran */, cost: 1, requires: []),
         (num: 10 /* archmage */, cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50)), (effect: Modify(stat: StartingSkill, op: Percent, value: 50))]),
-        (num: 13 /* famous */, cost: 1, requires: [], mercenary_percent: Some(200), unknown_hero_reject_percent: 50, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75))),
-        (num: 14 /* runemaster */, cost: 2, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
+        (num: 13 /* famous */, cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), unknown_hero_reject_percent: 50, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75))),
+        (num: 14 /* runemaster */, cost: 1, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
         (num: 15 /* conjurer */, cost: 1, requires: []),
         (num: 16 /* charismatic */, cost: 1, requires: []),
         (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)), (condition: All([RealmIs(Arcane), Not(SpellIs(Crafting))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))]),
+        // The seven retorts the DLC added (Warlord's manual and `retorts.ini`).
+        (num: 18 /* cult_leader */, effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 100)), (effect: Modify(stat: ReligiousPacifyPercent, op: Add, value: -50))]),
+        (num: 19 /* spellweaver, Warlord's Enchanter */, cost: 2, excludes: [], overland_cost_cut: 0, effects: [(condition: SpellIs(Enchantment), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150),
+        (num: 20 /* astrologer */, cost: 2),
+        (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)]),
     ],
     // The retorts the program's list no longer holds: its slots 2 to 6, 11 and 12 went to the DLC's own retorts
     // (Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer, Spellweaver; names of `WIZARDS.EXE`).

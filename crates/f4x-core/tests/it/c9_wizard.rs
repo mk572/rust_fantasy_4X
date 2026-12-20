@@ -458,6 +458,9 @@ fn holds(condition: &Condition, def: &SpellDef) -> bool {
             .iter()
             .any(|r| matches!(r.effect, Effect::Summon { .. })),
         Condition::SpellIs(SpellTag::Crafting) => def.has_hook(CRAFT_ITEM),
+        Condition::SpellIs(SpellTag::Enchantment) => {
+            def.duration == f4x_def::rules::Duration::Permanent
+        }
         other => panic!("a retort condition the test does not know: {other:?}"),
     }
 }

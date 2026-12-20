@@ -96,6 +96,9 @@ pub struct Mover {
     pub through_walls: bool,
     /// Mud does not slow it: the non-corporeal (fliers pass over it anyway).
     pub ignores_mud: bool,
+    /// The cliffs of a city's ground do not stop it: the non-corporeal (fliers pass over them
+    /// anyway).
+    pub passes_rock: bool,
 }
 
 impl Mover {
@@ -124,6 +127,9 @@ pub struct BattleMap {
     /// The squares of a ship's deck in a sea battle.
     #[serde(default)]
     ship_deck: Vec<bool>,
+    /// Cliffs a building made round the city (`BuildingDef::ground`): no walker enters them.
+    #[serde(default)]
+    cliff: Vec<bool>,
     /// What the walls do and where they stand (`city_wall` of `battle.ron`); `None` outside a city.
     #[serde(default)]
     wall_rules: Option<f4x_def::rules::CityWallRules>,
@@ -143,6 +149,7 @@ impl BattleMap {
             fortress: false,
             mud: vec![false; (GRID_W * GRID_H) as usize],
             ship_deck: vec![false; (GRID_W * GRID_H) as usize],
+            cliff: vec![false; (GRID_W * GRID_H) as usize],
             wall_rules: None,
             movement,
         }
@@ -231,6 +238,128 @@ impl BattleMap {
                 .get(Self::index(pos))
                 .copied()
                 .unwrap_or(false)
+    }
+
+    /// Whether the square is a cliff a building made.
+    pub fn is_cliff(&self, pos: Pos) -> bool {
+        Self::in_bounds(pos) && self.cliff.get(Self::index(pos)).copied().unwrap_or(false)
+    }
+
+    /// Whether the square is water that walkers cannot enter, though it is not the sea of a sea
+    /// battle: a moat or the flooded city of a building.
+    pub fn is_flooded(&self, pos: Pos) -> bool {
+        Self::in_bounds(pos)
+            && !self.is_ship_deck(pos)
+            && self.get(pos) == Some(Cell::Blocked)
+            && self.sail[Self::index(pos)].is_some()
+    }
+
+    /// Turn the squares a city's buildings change (`BuildingDef::ground`): the cliffs and the
+    /// moat in rings round the city area, one outside the other by layer, with the squares in line
+    /// with the gate left as they were where a ring has a gap, and the water in the city area. Does
+    /// nothing outside a city.
+    pub fn lay_city_ground(&mut self, grounds: &[f4x_def::rules::CityGround]) {
+        use f4x_def::rules::{GroundShape, RingGap};
+        let Some(gate) = self.gate() else {
+            return;
+        };
+        let (x0, y0, size) = self.city_bounds();
+        let (x1, y1) = (x0 + size - 1, y0 + size - 1);
+        let mut rings: Vec<_> = grounds
+            .iter()
+            .filter_map(|g| match &g.shape {
+                GroundShape::Ring { layer, gaps } => Some((*layer, g.kind, gaps)),
+                GroundShape::Inside => None,
+            })
+            .collect();
+        rings.sort_by_key(|r| r.0);
+        for (k, (_, kind, gaps)) in rings.into_iter().enumerate() {
+            let out = k as i32 + 1;
+            let (a, b, c, d) = (x0 - out, x1 + out, y0 - out, y1 + out);
+            // The gate is on one side of the city area; its square outside the ring, and the one on
+            // the mirrored row of the far side.
+            let on_x = gate.0 == x0 || gate.0 == x1;
+            let (near, far) = if on_x {
+                let side = |x: i32, y: i32| (x, y);
+                let near_x = if gate.0 == x0 { a } else { b };
+                let far_x = if gate.0 == x0 { b } else { a };
+                (side(near_x, gate.1), side(far_x, y0 + y1 - gate.1))
+            } else {
+                let near_y = if gate.1 == y0 { c } else { d };
+                let far_y = if gate.1 == y0 { d } else { c };
+                ((gate.0, near_y), (x0 + x1 - gate.0, far_y))
+            };
+            let open: Vec<Pos> = gaps
+                .iter()
+                .map(|g| match g {
+                    RingGap::Gate => near,
+                    RingGap::Opposite => far,
+                })
+                .collect();
+            for y in c..=d {
+                for x in a..=b {
+                    if (x == a || x == b || y == c || y == d) && !open.contains(&(x, y)) {
+                        self.turn_ground((x, y), kind);
+                    }
+                }
+            }
+        }
+        if grounds
+            .iter()
+            .any(|g| matches!(g.shape, GroundShape::Inside))
+        {
+            let kinds: Vec<_> = grounds
+                .iter()
+                .filter(|g| matches!(g.shape, GroundShape::Inside))
+                .map(|g| g.kind)
+                .collect();
+            let centre = STRUCTURE;
+            let squares: Vec<Pos> = self.city_squares().filter(|&p| p != centre).collect();
+            for kind in kinds {
+                for &p in &squares {
+                    self.turn_ground(p, kind);
+                }
+            }
+        }
+    }
+
+    /// Turn a square into a cliff or into water that walkers cannot enter. Squares outside the
+    /// playable band stay shut.
+    fn turn_ground(&mut self, pos: Pos, kind: f4x_def::rules::GroundKind) {
+        use f4x_def::rules::GroundKind;
+        if !self.is_playable(pos) {
+            return;
+        }
+        let i = Self::index(pos);
+        self.cells[i] = Cell::Blocked;
+        self.costs[i] = None;
+        match kind {
+            GroundKind::Cliff => {
+                self.sail[i] = None;
+                self.cliff[i] = true;
+                self.add_rocks(pos);
+            }
+            GroundKind::Water => {
+                self.sail[i] = Some(self.movement.sail);
+                self.cliff[i] = false;
+            }
+        }
+    }
+
+    /// Show a cliff square with rocks on it (the field's rocks, in the picture only).
+    fn add_rocks(&mut self, pos: Pos) {
+        let cell = cg_of(pos);
+        let Some(look) = self.look.as_mut() else {
+            return;
+        };
+        let at = (cell.0 + cell.1) as u8;
+        for k in 0..2u8 {
+            look.rocks.push(layout::Prop {
+                cell,
+                sub: (1 + 3 * k, 1 + 2 * ((at + k) % 2)),
+                variant: (at + k) % 5,
+            });
+        }
     }
 
     /// Whether the square is mud.
@@ -478,6 +607,9 @@ impl BattleMap {
             return Some(self.movement.flying);
         }
         let i = Self::index(pos);
+        if self.is_cliff(pos) {
+            return mover.passes_rock.then_some(self.movement.open);
+        }
         let (walk, sail) = (self.costs[i], self.sail[i]);
         if mover.swims {
             // The lesser of the two ways; a way that is shut does not count.

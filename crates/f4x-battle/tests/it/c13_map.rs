@@ -580,3 +580,139 @@ fn a_walker_jumps_to_a_deck_two_squares_off_in_every_direction_and_back() {
         );
     }
 }
+
+/// What every building of the shipped content does to the ground of its city (`BuildingDef::ground`):
+/// cliffs and moats are shut to walkers except at the gaps in line with the gate, fliers cross
+/// both, the non-corporeal cross the cliffs and the water, swimmers cross the water, and a flooded
+/// city area is water everywhere but on the square of the structure.
+#[test]
+fn the_ground_of_a_city_is_turned_by_the_buildings_that_say_so() {
+    use f4x_def::rules::{GroundKind, GroundShape};
+    let content = f4x_def::testdir::shipped_base();
+    let wall = content.rules.battle.city_wall;
+    let flying = Mover {
+        flying: true,
+        through_walls: true,
+        ..Mover::default()
+    };
+    let ghost = Mover {
+        swims: true,
+        passes_rock: true,
+        through_walls: true,
+        ignores_mud: true,
+        ..Mover::default()
+    };
+    let swimmer = Mover {
+        swims: true,
+        ..Mover::default()
+    };
+    let (mut rings, mut insides) = (0, 0);
+    for (_, def) in content.rules.buildings.iter() {
+        if def.ground.is_empty() {
+            continue;
+        }
+        let mut map = open_map().with_city(true, wall);
+        map.lay_city_ground(&def.ground);
+        let (x0, y0, size) = map.city_bounds();
+        let (x1, y1) = (x0 + size - 1, y0 + size - 1);
+        let gate = map.gate().expect("a city has a gate");
+        for (k, g) in def.ground.iter().enumerate() {
+            let shut = |p: Pos| match g.kind {
+                GroundKind::Cliff => map.is_cliff(p),
+                GroundKind::Water => map.is_flooded(p),
+            };
+            let walk = |p: Pos| map.enter_cost_as(p, walker());
+            match &g.shape {
+                GroundShape::Ring { gaps, .. } => {
+                    rings += 1;
+                    // The ring is one square out from the walls, whole but for its gaps.
+                    let ring: Vec<Pos> = (y0 - 1..=y1 + 1)
+                        .flat_map(|y| (x0 - 1..=x1 + 1).map(move |x| (x, y)))
+                        .filter(|&(x, y)| x == x0 - 1 || x == x1 + 1 || y == y0 - 1 || y == y1 + 1)
+                        .collect();
+                    let open: Vec<&Pos> = ring.iter().filter(|&&p| !shut(p)).collect();
+                    assert_eq!(open.len(), gaps.len(), "{} ring {k}", def.id);
+                    let outside_gate = if gate.0 == x0 {
+                        (x0 - 1, gate.1)
+                    } else {
+                        (x1 + 1, gate.1)
+                    };
+                    assert!(
+                        open.contains(&&outside_gate),
+                        "{}: the gate has its gap",
+                        def.id
+                    );
+                    for &p in &ring {
+                        if shut(p) {
+                            assert_eq!(walk(p), None, "{} {p:?}", def.id);
+                            assert!(map.enter_cost_as(p, flying).is_some(), "{} {p:?}", def.id);
+                            assert!(map.enter_cost_as(p, ghost).is_some(), "{} {p:?}", def.id);
+                            assert_eq!(
+                                map.enter_cost_as(p, swimmer).is_some(),
+                                g.kind == GroundKind::Water,
+                                "{} {p:?}",
+                                def.id
+                            );
+                        } else {
+                            assert!(walk(p).is_some(), "{} {p:?} is a gap", def.id);
+                        }
+                    }
+                }
+                GroundShape::Inside => {
+                    insides += 1;
+                    for p in map.city_squares() {
+                        assert_eq!(shut(p), p != STRUCTURE, "{} {p:?}", def.id);
+                        if shut(p) {
+                            assert_eq!(walk(p), None, "{} {p:?}", def.id);
+                            assert!(map.enter_cost_as(p, swimmer).is_some(), "{} {p:?}", def.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(rings > 0 && insides > 0, "the content turns some ground");
+}
+
+/// Rings lie one outside the other by layer: the second is two squares out from the walls, and its
+/// gaps are in line with the first one's.
+#[test]
+fn the_rings_of_a_city_lie_one_outside_the_other() {
+    let content = f4x_def::testdir::shipped_base();
+    let all: Vec<_> = content
+        .rules
+        .buildings
+        .iter()
+        .flat_map(|(_, d)| d.ground.clone())
+        .filter(|g| matches!(g.shape, f4x_def::rules::GroundShape::Ring { .. }))
+        .collect();
+    assert!(all.len() > 1, "the content has more than one ring");
+    let mut map = open_map().with_city(true, content.rules.battle.city_wall);
+    map.lay_city_ground(&all);
+    let (x0, y0, size) = map.city_bounds();
+    let gate = map.gate().expect("a gate");
+    let squares = |out: i32| {
+        (y0 - out..y0 + size + out)
+            .flat_map(move |y| (x0 - out..x0 + size + out).map(move |x| (x, y)))
+            .filter(move |&(x, y)| {
+                x == x0 - out
+                    || x == x0 + size - 1 + out
+                    || y == y0 - out
+                    || y == y0 + size - 1 + out
+            })
+            .filter(|&p| !map.is_playable(p) || map.enter_cost_as(p, walker()).is_none())
+            .count()
+    };
+    for out in 1..=all.len() as i32 {
+        assert!(squares(out) > 0, "ring {out} is laid");
+    }
+    assert_eq!(squares(all.len() as i32 + 1), 0, "no ring beyond them");
+    // The way in through every ring is the line of the gate.
+    let line = (1..=all.len() as i32).map(|out| (gate.0 - out, gate.1));
+    for p in line {
+        assert!(
+            map.enter_cost_as(p, walker()).is_some(),
+            "{p:?} on the way in"
+        );
+    }
+}

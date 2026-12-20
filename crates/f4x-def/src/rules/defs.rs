@@ -903,6 +903,9 @@ pub struct BuildingDef {
     /// What the defenders of its city have in a battle at it ([`SiegeCover`]).
     #[serde(default)]
     pub cover: Vec<SiegeCover>,
+    /// What it makes of the ground of a battle at its city ([`CityGround`]).
+    #[serde(default)]
+    pub ground: Vec<CityGround>,
     /// How much the city's builder wants it for each focus, 0 to 3, in the order of the focuses
     /// (`city/autobuild.rs`). `None`: what the builder's own table says, which names the base
     /// game's buildings.
@@ -1025,6 +1028,45 @@ pub struct SiegeCover {
     /// Only a unit standing in the city area has it; otherwise every defender has it.
     #[serde(default)]
     pub inside: bool,
+}
+
+/// What a building makes of the ground of a battle at its city: a ring of ground round the walls or
+/// the whole city area turned into something.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CityGround {
+    pub kind: GroundKind,
+    pub shape: GroundShape,
+}
+
+/// What the ground is turned into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GroundKind {
+    /// A cliff: walkers cannot enter it. Fliers and the non-corporeal cross it.
+    Cliff,
+    /// Water: walkers cannot enter it. Fliers, swimmers and water walkers cross it, and the
+    /// non-corporeal.
+    Water,
+}
+
+/// Where the ground is turned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GroundShape {
+    /// A ring round the city area, walls included. The rings of a city lie one outside the other, by
+    /// `layer` (the lowest is the first ring out from the walls), each with its `gaps`: squares of the
+    /// ring that stay as they were.
+    Ring { layer: u8, gaps: Vec<RingGap> },
+    /// The squares of the city area, but not the one a structure stands on.
+    Inside,
+}
+
+/// A square of a ring that is left open, in line with the gate of the wall.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RingGap {
+    /// Outside the gate.
+    Gate,
+    /// On the far side of the city, on the row that mirrors the gate's.
+    Opposite,
 }
 
 /// A lasting gift of a building (or of a global enchantment of the unit's wizard) to the units

@@ -147,6 +147,8 @@ pub struct CityFacts {
     pub siege_fields: Vec<SpellId>,
     /// What its buildings give the defenders (`BuildingDef::cover`).
     pub cover: Vec<f4x_def::rules::SiegeCover>,
+    /// What its buildings make of the ground (`BuildingDef::ground`).
+    pub ground: Vec<f4x_def::rules::CityGround>,
 }
 
 /// The ground of a fight.
@@ -522,6 +524,7 @@ impl Battle {
         }
         if let Some(c) = city {
             map = map.with_city(c.walled, facts.content.rules.battle.city_wall);
+            map.lay_city_ground(&c.ground);
             if c.flying_fortress {
                 map = map.with_flying_fortress();
             }
