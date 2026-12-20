@@ -107,6 +107,8 @@ pub enum Stat {
     HireCostPercent,
     /// Percent of the chance that a hero, a mercenary company or an item merchant comes to the wizard (100 normally).
     OfferChancePercent,
+    /// Levels above their own that the heroes and mercenaries who offer to join come with, at the price of their own level (0 normally).
+    OfferLevels,
     /// Times a node the wizard holds doubles its power (0 normally; the condition is the node's realm).
     NodePowerDoublings,
     /// Percent of the power and pacifying of the religious buildings (100 normally).
@@ -130,7 +132,7 @@ pub enum Stat {
     CityGrowthPercent,
     /// People gained per turn (a city "figure" is 1000 people); may be negative.
     CityGrowth,
-    /// Unrest points; negative values make the city happier.
+    /// Unrest points; negative values make the city happier. A wizard's retort may give it to every city of the wizard.
     CityUnrest,
     /// Percent change to the cost of units built in the city.
     UnitCostPercent,

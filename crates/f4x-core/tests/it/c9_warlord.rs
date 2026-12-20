@@ -1207,3 +1207,242 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
     }
     assert!(seen > 0 && walls > 0);
 }
+
+/// The retorts of the game by their id.
+fn retort_set(
+    w: &World,
+    ids: &[&str],
+) -> std::collections::BTreeSet<f4x_core::wizard::magic::Retort> {
+    let all = w.content().rules.retorts.iter();
+    all.filter(|(_, d)| ids.contains(&d.id.as_str()))
+        .map(|(r, _)| r)
+        .collect()
+}
+
+#[test]
+fn a_retort_cuts_the_cost_of_a_spell_by_where_it_is_cast() {
+    use f4x_core::wizard::retort::cost_cuts;
+    for (name, w, _, _) in games() {
+        let rules = &w.content().rules;
+        let cut = |set: &_, spell: &f4x_def::rules::SpellDef, battle| -> i32 {
+            cost_cuts(rules, set, spell, battle).iter().sum()
+        };
+        // The Channeler: a cut for what is cast in a battle only.
+        let channeler = retort_set(&w, &["channeler"]);
+        assert_eq!(channeler.len(), 1, "{name}");
+        let mut in_battle = 0;
+        for (_, def) in rules.spells.iter() {
+            assert_eq!(cut(&channeler, def, false), 0, "{name}: {}", def.id);
+            in_battle += cut(&channeler, def, true);
+        }
+        assert!(in_battle > 0, "{name}: the Channeler's combat cut");
+        // The Runemaster: its Arcane spells cost less overland than in a battle, and some
+        // other spell is cut overland only.
+        let runemaster = retort_set(&w, &["runemaster"]);
+        let (mut arcane_map, mut arcane_battle, mut other_map, mut other_battle) = (0, 0, 0, 0);
+        for (_, def) in rules.spells.iter() {
+            let (map, battle) = (cut(&runemaster, def, false), cut(&runemaster, def, true));
+            if def.realm == f4x_def::rules::Realm::Arcane {
+                arcane_map = arcane_map.max(map);
+                arcane_battle = arcane_battle.max(battle);
+            } else {
+                other_map = other_map.max(map);
+                other_battle = other_battle.max(battle);
+            }
+        }
+        assert!(arcane_battle > 0 && arcane_map > arcane_battle, "{name}");
+        assert!(other_map > 0 && other_battle == 0, "{name}");
+    }
+}
+
+#[test]
+fn a_retort_that_calms_every_city_takes_that_much_unrest_off_each() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let calming: Vec<_> = rules
+            .retorts
+            .iter()
+            .filter(|(_, d)| {
+                d.effects.iter().any(|r| {
+                    matches!(
+                        r.effect,
+                        Effect::Modify {
+                            stat: Stat::CityUnrest,
+                            ..
+                        }
+                    )
+                })
+            })
+            .map(|(r, _)| r)
+            .collect();
+        assert!(!calming.is_empty(), "{name}: no retort calms the cities");
+        for retort in calming {
+            let unrest = |w: &Table| {
+                f4x_def::rules::stats::compute(
+                    Stat::CityUnrest,
+                    0,
+                    &w.economy().city_modifiers(city),
+                )
+            };
+            w.cheat_set_retort(p, retort, false);
+            let without = unrest(&w);
+            w.cheat_set_retort(p, retort, true);
+            let with = unrest(&w);
+            assert!(with < without, "{name}: {}", rules.retorts.get(retort).id);
+            w.cheat_set_retort(p, retort, false);
+        }
+    }
+}
+
+#[test]
+fn a_unit_the_wizard_trains_has_what_the_wizards_retorts_give_it() {
+    let mut tested = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let at = w.city_position(city).expect("a city on the map");
+        w.cheat_set_citizens(city, 3);
+        for (retort, row) in rules.retorts.iter().filter(|(_, d)| !d.trained.is_empty()) {
+            for (u, def) in rules.units.iter().filter(|(_, d)| d.is_fighter()) {
+                let item = ProductionItem::Unit(u);
+                let id = f4x_def::rules::Id::new(def.num);
+                let meant: Vec<_> = row
+                    .trained
+                    .iter()
+                    .filter(|g| {
+                        (g.only.is_empty() || g.only.contains(&id))
+                            && !g.except.contains(&id)
+                            && (g.kinds.is_empty() || g.kinds.contains(&def.kind))
+                            && g.needs.is_none_or(|n| def.stat(n) > 0.0)
+                            && g.with
+                                .is_none_or(|a| def.abilities.contains(&Ability::new(a.num())))
+                    })
+                    .map(|g| &g.gift)
+                    .collect();
+                if meant.is_empty() || def.is_settler() {
+                    continue;
+                }
+                for &needed in &def.requires {
+                    w.cheat_add_building(city, needed);
+                }
+                if w.economy().can_build(city, item).is_err() {
+                    continue;
+                }
+                let mut made = Vec::new();
+                for has in [false, true] {
+                    w.cheat_set_retort(p, retort, has);
+                    w.apply(Command::SetBuildQueue {
+                        city,
+                        items: vec![item],
+                    });
+                    let before = w.units().units_at(at);
+                    let cost = w.economy().item_cost(city, item);
+                    w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                        .expect("finished");
+                    made.push(
+                        w.units()
+                            .units_at(at)
+                            .into_iter()
+                            .find(|e| !before.contains(e))
+                            .expect("a new unit"),
+                    );
+                }
+                w.cheat_set_retort(p, retort, false);
+                tested += 1;
+                let (plain, trained) = (made[0], made[1]);
+                for g in meant {
+                    match g {
+                        UnitGift::Grant(a) => {
+                            let ability = Ability::new(a.num());
+                            assert!(
+                                w.units().unit_abilities(trained).contains(&ability),
+                                "{name} {}",
+                                def.id
+                            );
+                        }
+                        UnitGift::Modify {
+                            stat,
+                            op: ModOp::Add,
+                            value,
+                            ..
+                        } => assert_eq!(
+                            w.units().unit_stat(trained, *stat),
+                            w.units().unit_stat(plain, *stat) + value.floor(),
+                            "{name} {} {stat:?}",
+                            def.id
+                        ),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    assert!(tested > 0, "no unit has a gift of a retort");
+}
+
+#[test]
+fn a_hero_that_joins_a_wizard_of_higher_offers_comes_a_level_up_at_the_same_price() {
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        let (retort, levels) = rules
+            .retorts
+            .iter()
+            .find_map(|(r, d)| {
+                d.effects.iter().find_map(|e| match e.effect {
+                    Effect::Modify {
+                        stat: Stat::OfferLevels,
+                        value,
+                        ..
+                    } => Some((r, value.floor() as usize)),
+                    _ => None,
+                })
+            })
+            .expect("a retort that raises the levels of those who offer");
+        w.cheat_set_retort(p, retort, false);
+        let price = w.units().hero_hire_price(p, 0).expect("a price");
+        w.cheat_set_retort(p, retort, true);
+        assert_eq!(w.units().hero_hire_price(p, 0), Some(price), "{name}");
+        w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(price);
+        let hero = w.hire_hero(p, 0).expect("hired");
+        assert_eq!(w.units().unit_xp_level(hero), levels, "{name}");
+    }
+}
+
+#[test]
+fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_one_else() {
+    use f4x_core::rules::BOOK_REALMS;
+    use f4x_core::wizard::WizardBuild;
+    let mut seen = 0;
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        for (spell, def) in rules.spells.iter().filter(|(_, d)| !d.retorts.is_empty()) {
+            for (retort, row) in rules.retorts.iter() {
+                let books = rules.config.wizard.creation_picks - row.cost;
+                let build = WizardBuild {
+                    books: [
+                        (BOOK_REALMS[0], books.div_ceil(2)),
+                        (BOOK_REALMS[1], books / 2),
+                    ]
+                    .into_iter()
+                    .collect(),
+                    retorts: [retort].into_iter().collect(),
+                    ..WizardBuild::default()
+                };
+                if w.check_wizard_build(&build).is_err() {
+                    continue;
+                }
+                w.create_wizard(p, &build).expect("a wizard");
+                let wizard = w.wizard(p).expect("a wizard");
+                let may = wizard.researchable().contains(&spell) || wizard.known().contains(&spell);
+                assert_eq!(
+                    may,
+                    def.retorts.contains(&retort),
+                    "{name}: {} {}",
+                    def.id,
+                    row.id
+                );
+                seen += usize::from(may);
+            }
+        }
+    }
+    assert!(seen > 0, "no wizard may research a spell of its retort");
+}

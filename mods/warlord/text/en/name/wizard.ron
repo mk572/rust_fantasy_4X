@@ -1,0 +1,17 @@
+// The names of Warlord's ready-made wizards (`Wizardnames.txt`), by the wizard's number (`num` in wizards.ron).
+{
+    0: "Merlin",  // merlin
+    1: "Tadodaho",  // raven
+    2: "Iansa",  // sharee
+    3: "Kongming",  // lo_pan
+    4: "Jafar",  // jafar
+    5: "Oberic",  // oberic
+    6: "Resheph",  // rjak
+    7: "Druk'gyalpo",  // sssra
+    8: "Idris",  // tauron
+    9: "Freya",  // freya
+    10: "Hadriex",  // horus
+    11: "Ariel",  // ariel
+    12: "Tlaloc",  // tlaloc
+    13: "Grimhildr",  // kali
+}

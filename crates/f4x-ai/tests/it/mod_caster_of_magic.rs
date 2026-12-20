@@ -1275,7 +1275,7 @@ fn cut(w: &Table, player: PlayerId, spell: &str) -> Result<i32, String> {
     let spell = added_spell(w.content(), spell)?;
     let rules = &w.content().rules;
     let magic = w.wizard(player).ok_or("a wizard")?;
-    Ok(magic.cost_reduction(rules, rules.spells.get(spell)))
+    Ok(magic.cost_reduction(rules, rules.spells.get(spell), false))
 }
 
 #[test]

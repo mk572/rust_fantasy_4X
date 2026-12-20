@@ -400,7 +400,7 @@ impl World {
                 .map(|&spell| KnownSpell {
                     spell,
                     cost: self.casting_cost(player, spell, true),
-                    cut: magic.cost_reduction(rules, rules.spells.get(spell)),
+                    cut: magic.cost_reduction(rules, rules.spells.get(spell), true),
                 })
                 .collect(),
             dispel_percent,

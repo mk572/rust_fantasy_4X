@@ -13,7 +13,7 @@ use crate::wizard::magic::{is_crafting, is_summoning, Retort};
 use f4x_def::half_int::HalfInt;
 
 /// What the retort conditions can ask about `def`.
-fn facts(def: &SpellDef) -> Facts {
+fn facts(def: &SpellDef, in_battle: bool) -> Facts {
     let mut spell_tags = Vec::new();
     if is_summoning(def) {
         spell_tags.push(SpellTag::Summoning);
@@ -27,13 +27,19 @@ fn facts(def: &SpellDef) -> Facts {
     Facts {
         realm: Some(def.realm),
         spell_tags,
+        in_battle,
         ..Facts::default()
     }
 }
 
 /// The changes the retorts make that apply to `def`.
-fn modifiers(rules: &Rules, retorts: &BTreeSet<Retort>, def: &SpellDef) -> Vec<Modifier> {
-    let facts = facts(def);
+fn modifiers(
+    rules: &Rules,
+    retorts: &BTreeSet<Retort>,
+    def: &SpellDef,
+    in_battle: bool,
+) -> Vec<Modifier> {
+    let facts = facts(def, in_battle);
     let mut out = Vec::new();
     for &retort in retorts {
         let Some(row) = rules.retorts.try_get(retort) else {
@@ -75,9 +81,15 @@ pub fn stat(rules: &Rules, retorts: &BTreeSet<Retort>, stat: Stat, base: i32) ->
     stat_with(rules, retorts, stat, base, &Facts::default())
 }
 
-/// Each percent off the mana cost of `def` that the retorts give, one for each rule.
-pub fn cost_cuts(rules: &Rules, retorts: &BTreeSet<Retort>, def: &SpellDef) -> Vec<i32> {
-    modifiers(rules, retorts, def)
+/// Each percent off the mana cost of `def` that the retorts give, one for each rule (`in_battle`:
+/// cast in a battle, not on the map).
+pub fn cost_cuts(
+    rules: &Rules,
+    retorts: &BTreeSet<Retort>,
+    def: &SpellDef,
+    in_battle: bool,
+) -> Vec<i32> {
+    modifiers(rules, retorts, def, in_battle)
         .iter()
         .filter(|m| m.stat == Stat::SpellCostPercent)
         .map(|m| -compute(Stat::SpellCostPercent, 0, std::slice::from_ref(m)))
@@ -86,7 +98,7 @@ pub fn cost_cuts(rules: &Rules, retorts: &BTreeSet<Retort>, def: &SpellDef) -> V
 
 /// Percent the retorts add to the research of `def`.
 pub fn research_bonus(rules: &Rules, retorts: &BTreeSet<Retort>, def: &SpellDef) -> i32 {
-    let mods = modifiers(rules, retorts, def);
+    let mods = modifiers(rules, retorts, def, false);
     debug_assert!(mods
         .iter()
         .all(|m| m.stat != Stat::ResearchIncome || m.op != ModOp::Set));

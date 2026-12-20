@@ -471,6 +471,11 @@ impl World {
         let level = mercenary_level(offer, rng.roll(100) as i32, fame);
         let count = mercenary_count(offer, rng.roll(100) as i32, fame);
         let price = mercenary_price(offer, cost, level, count, percent);
+        // What a Benefactor's mercenaries have more than they are paid for.
+        let more = self
+            .wizard(player)
+            .map_or(0, |m| m.stat(&self.content.rules, Stat::OfferLevels, 0));
+        let level = level.saturating_add(u8::try_from(more).unwrap_or(0));
         self.summon_point(player)?;
         (HalfInt::from_int(price) <= gold).then_some(Offer::Mercenaries {
             unit: id,

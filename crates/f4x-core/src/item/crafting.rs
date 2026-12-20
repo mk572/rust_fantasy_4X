@@ -564,7 +564,9 @@ impl crate::world::World {
         let value = value as i32;
         let def = self.content.rules.spells.get(spell);
         match self.wizard(player) {
-            Some(magic) => value - value * magic.cost_reduction(&self.content.rules, def) / 100,
+            Some(magic) => {
+                value - value * magic.cost_reduction(&self.content.rules, def, false) / 100
+            }
             None => value,
         }
     }

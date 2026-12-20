@@ -6,6 +6,15 @@ Patch(
     event_pressure_percent: Some(100),
     event_start_turn: Some(5),
     neutral_cities_per_plane: 7,
+    // The spells a retort starts a wizard with (`EnterGame.CAS`; Warlord's manual): Heroic Heart for the Benefactor,
+    // Dispel Magic for the Runemaster, Summoning Circle for the Conjurer and Enchant Item for the Artificer, whose
+    // Create Artifact is researched like any other spell.
+    spell_library: (retort_known: {
+        13: [229 /* heroic_heart */],
+        14: [201 /* dispel_magic */],
+        15: [202 /* summoning_circle */],
+        17: [206 /* enchant_item */],
+    }),
     // The fortress adds no power for standing on Myrror.
     myrror_fortress_power: 0,
     // The five sizes of land (MAGIC.EXE: Tiny, Small, Fair, Large, Huge). Its landmass loop asks for 150, 250, 400,

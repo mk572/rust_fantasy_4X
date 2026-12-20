@@ -273,15 +273,15 @@ impl<'a> Wizard<'a> {
     }
 
     /// Percent off the cost of `def`: the books beyond seven in its realm, and the retorts.
-    pub fn cost_reduction(&self, rules: &Rules, def: &SpellDef) -> i32 {
-        combined_cut(rules, &self.cost_cuts(rules, def))
+    pub fn cost_reduction(&self, rules: &Rules, def: &SpellDef, in_battle: bool) -> i32 {
+        combined_cut(rules, &self.cost_cuts(rules, def, in_battle))
     }
 
     /// Each percent off the cost of `def` by itself: the books, then each retort.
-    fn cost_cuts(&self, rules: &Rules, def: &SpellDef) -> Vec<i32> {
+    fn cost_cuts(&self, rules: &Rules, def: &SpellDef, in_battle: bool) -> Vec<i32> {
         let mut cuts = vec![self.extra_books(rules, def) * rules.config.wizard.book_step_percent];
         cuts.extend(self.primary(rules, def.realm).map(|p| p.cost_cut));
-        cuts.extend(retort::cost_cuts(rules, &self.retorts(), def));
+        cuts.extend(retort::cost_cuts(rules, &self.retorts(), def, in_battle));
         cuts
     }
 
@@ -550,7 +550,7 @@ pub fn casting_cost(
         return cost;
     }
     if let Some(w) = wizard {
-        let mut cuts = w.cost_cuts(rules, def);
+        let mut cuts = w.cost_cuts(rules, def, in_battle);
         // Spellweaver: overland, and not for summoning or making items.
         if !in_battle && !is_summoning(def) && !is_crafting(def) {
             cuts.extend(
@@ -771,6 +771,18 @@ impl<'a> WizardMut<'a> {
             .map(|(id, _)| id)
             .collect();
         available.extend(arcane);
+        // The spells only a retort opens, for the retorts the wizard has.
+        available.extend(
+            content
+                .rules
+                .spells
+                .iter()
+                .filter(|&(_, d)| {
+                    !(library.heroes_off && d.needs_heroes)
+                        && d.retorts.iter().any(|r| retorts.contains(r))
+                })
+                .map(|(id, _)| id),
+        );
         // What everyone, or a retort, starts with.
         let given = library.always_known.iter().copied().chain(
             library

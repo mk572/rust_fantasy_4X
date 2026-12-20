@@ -190,6 +190,20 @@ impl UnitView<'_> {
         kept.max(reached.map_or(0, |l| l.xp))
     }
 
+    /// The experience of a hero of this type that has `xp` and is `levels` levels higher.
+    pub fn raised_xp(&self, kind: usize, xp: u32, levels: usize) -> u32 {
+        let rules = &self.content.rules;
+        let Some(path) = kind::unit_of(rules, kind)
+            .and_then(|u| rules.units.get(u).level_path)
+            .map(|p| rules.level_paths.get(p))
+        else {
+            return xp;
+        };
+        let level = path.levels.iter().rposition(|l| l.xp <= xp).unwrap_or(0) + levels;
+        let reached = path.levels.get(level).or_else(|| path.levels.last());
+        xp.max(reached.map_or(0, |l| l.xp))
+    }
+
     /// The level a hero type would have if hired now.
     pub fn hero_kept_level(&self, kind: usize) -> usize {
         let rules = &self.content.rules;

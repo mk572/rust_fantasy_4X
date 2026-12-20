@@ -1430,9 +1430,11 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
                             | Stat::DiplomacyLossPercent
                             | Stat::HireCostPercent
                             | Stat::OfferChancePercent
+                            | Stat::OfferLevels
                             | Stat::NodePowerDoublings
                             | Stat::ReligiousPercent
-                            | Stat::ReligiousPacifyPercent,
+                            | Stat::ReligiousPacifyPercent
+                            | Stat::CityUnrest,
                         ..
                     }
                 );

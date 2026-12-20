@@ -132,8 +132,10 @@ fn a_condition_is_true_of_the_facts_it_names() {
         kind: Some(UnitKind::Hero),
         spell_tags: vec![SpellTag::Summoning],
         abilities: vec![],
+        in_battle: true,
     };
     let none = Facts::default();
+    assert!(eval(&Condition::InBattle, &facts) && !eval(&Condition::InBattle, &none));
     assert!(eval(&Condition::Always, &facts) && eval(&Condition::Always, &none));
     assert!(
         eval(&Condition::RealmIs(realm), &facts)

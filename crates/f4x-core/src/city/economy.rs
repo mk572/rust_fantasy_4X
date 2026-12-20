@@ -798,6 +798,18 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
+            // The wizard's retorts that calm or stir every city (Charismatic: one rebel less).
+            let calm = owner
+                .and_then(|o| self.wizard(o))
+                .map_or(0, |m| m.stat(&self.content.rules, Stat::CityUnrest, 0));
+            if calm != 0 {
+                mods.push(Modifier::new(
+                    Stat::CityUnrest,
+                    crate::rules::ModOp::Add,
+                    calm,
+                    Source::Other,
+                ));
+            }
             // Great Wasting adds one.
             if armageddon || wasting {
                 mods.push(Modifier::new(

@@ -1122,6 +1122,9 @@ pub struct GenericGift {
     /// Only a unit whose own record has this stat above 0 gets it.
     #[serde(default)]
     pub needs: Option<Stat>,
+    /// Only a unit that has this ability in its record gets it (a retort's gift to the machines).
+    #[serde(default)]
+    pub with: Option<Id<AbilityDef>>,
 }
 
 /// A city with such a building counts each garrison unit twice. A wizard whose capital is of one
@@ -1229,6 +1232,10 @@ pub struct RetortDef {
     /// Spells the wizard's starting library is more likely to hold.
     #[serde(default)]
     pub library_favors: Option<LibraryFavor>,
+    /// What the units the wizard has trained have for good, as a building's `trained` gifts do
+    /// (Warlord's Artificer: its machines). `only`, `except` and `kinds` pick the units.
+    #[serde(default)]
+    pub trained: Vec<GenericGift>,
 }
 
 /// Each turn one roll of `1..=turn` (held to `roll_min..=roll_max`) names a hero type, which gains
@@ -1555,6 +1562,10 @@ pub struct SpellDef {
     /// Brings a hero or makes an item: not in a game with heroes and items off.
     #[serde(default)]
     pub needs_heroes: bool,
+    /// A spell of these retorts alone (Warlord's signature spells): only a wizard who has one of them
+    /// can research it, and it is in no book's pool, no lair's treasure and no trade of unknown spells.
+    #[serde(default)]
+    pub retorts: Vec<Id<RetortDef>>,
     /// The original's spell number (`SPELLDAT.LBX` record), the id the game passes around.
     pub num: u16,
     /// What every unit trained while the wizard has it as a global enchantment starts with, for

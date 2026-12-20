@@ -1,0 +1,4 @@
+// The names of Warlord's own spells, by the spell's number.
+{
+    300: "Clockwork Factory",  // clockwork_factory
+}

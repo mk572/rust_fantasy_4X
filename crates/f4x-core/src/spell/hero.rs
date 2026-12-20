@@ -150,6 +150,15 @@ impl World {
         if let Some(t) = self.treasury_mut(player) {
             t.gold -= price;
         }
+        // A wizard whom heroes join at a higher level (the price was the lower level's).
+        let levels = self.wizard(player).map_or(0, |m| {
+            m.stat(&self.content.rules, crate::rules::Stat::OfferLevels, 0)
+        });
+        if levels > 0 {
+            let xp = self.units().hero_xp(unit);
+            let raised = self.units().raised_xp(kind, xp, levels as usize);
+            self.put(unit, crate::unit::Experience(raised));
+        }
         Ok(unit)
     }
 

@@ -1080,6 +1080,30 @@ impl World {
                 givers.push((Source::Race(race), gifts));
             }
         }
+        // What the wizard's retorts give the units trained for them (`RetortDef::trained`).
+        if let (Some(def), Some(wizard)) = (self.units().unit_def(unit), self.wizard(owner)) {
+            for retort in wizard.retorts() {
+                let gifts: Vec<UnitGift> = content
+                    .rules
+                    .retorts
+                    .get(retort)
+                    .trained
+                    .iter()
+                    .filter(|g| {
+                        let id = f4x_def::rules::Id::new(def.num);
+                        (g.only.is_empty() || g.only.contains(&id))
+                            && !g.except.contains(&id)
+                            && (g.kinds.is_empty() || g.kinds.contains(&def.kind))
+                            && g.needs.is_none_or(|n| def.stat(n) > 0.0)
+                            && g.with.is_none_or(|a| {
+                                def.abilities.contains(&crate::rules::Ability::new(a.num()))
+                            })
+                    })
+                    .map(|g| g.gift.clone())
+                    .collect();
+                givers.push((Source::Retort(retort), gifts));
+            }
+        }
         for (from, gifts) in givers {
             for gift in &gifts {
                 let change: Option<(Stat, ModOp, i32)> = match gift {

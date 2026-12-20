@@ -597,6 +597,8 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     for (level, own) in settings.levels.iter_mut().zip(&war.settings.levels) {
         level.ai.unit_cost_cut_percent = own.ai.unit_cost_cut_percent;
     }
+    // The spells a retort starts a wizard with are Warlord's own (`EnterGame.CAS`).
+    settings.spell_library.retort_known = war.settings.spell_library.retort_known.clone();
     assert_eq!(format!("{settings:?}"), format!("{:?}", war.settings));
     assert_eq!(format!("{:?}", com.features), format!("{:?}", war.features));
     assert_eq!(format!("{:?}", com.terrains), format!("{:?}", war.terrains));
@@ -614,6 +616,22 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.events.flux_cost_cut = war.rules.config.events.flux_cost_cut;
     config.events.moon_gain_percent = war.rules.config.events.moon_gain_percent;
     config.events.moon_loss_percent = war.rules.config.events.moon_loss_percent;
+    // A year of Warlord's calendar is twelve turns (an Astrologer's node gains by the year).
+    config.node.node_power_step = war.rules.config.node.node_power_step;
+    // Warlord picks the retorts of a computer wizard by its own table (`airetort.ini`).
+    for (own, war) in [
+        (
+            &mut config.scratch_wizards.focused,
+            &war.rules.config.scratch_wizards.focused,
+        ),
+        (
+            &mut config.scratch_wizards.paired,
+            &war.rules.config.scratch_wizards.paired,
+        ),
+    ] {
+        own.first_percent = war.first_percent;
+        own.options = war.options.clone();
+    }
     // Warlord's hero abilities are its own to draw (`heroabil.ini`).
     config.hero_picks = war.rules.config.hero_picks.clone();
     assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
@@ -683,7 +701,10 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     let own: Vec<u16> = [
         "alchemy",
         "sage_master",
+        "channeler",
         "famous",
+        "charismatic",
+        "artificer",
         "runemaster",
         "cult_leader",
         "spellweaver",
@@ -714,25 +735,14 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         |d| d.num,
         &[],
     );
-    // The ready-made wizards whose retort now costs another number of picks hold fewer books (12 picks each).
-    let repicked: Vec<u16> = ["lo_pan", "oberic", "ariel"]
-        .iter()
-        .map(|id| {
-            c.wizards
-                .defs()
-                .iter()
-                .find(|d| d.id == *id)
-                .map(|d| d.num)
-                .expect(id)
-        })
-        .collect();
-    same(
-        "wizard",
-        c.wizards.defs(),
-        w.wizards.defs(),
-        |d| d.num,
-        &repicked,
-    );
+    // The ready-made wizards are Warlord's own (`wizards.ini`): the same portraits and help, other books and retorts.
+    let portraits = |wizards: &[f4x_def::rules::WizardDef]| -> Vec<String> {
+        wizards
+            .iter()
+            .map(|d| format!("{} {} {:?} {:?}", d.num, d.id, d.help, d.gender))
+            .collect()
+    };
+    assert_eq!(portraits(c.wizards.defs()), portraits(w.wizards.defs()));
     same("item", c.items.defs(), w.items.defs(), |d| d.num, &[]);
     // Heroes and summoned creatures are not in Warlord's unit tables yet, but for the spells
     // Warlord's tables give them to cast and the abilities only Warlord's creatures carry (Ignore

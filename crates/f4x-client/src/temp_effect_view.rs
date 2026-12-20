@@ -53,6 +53,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::DiplomacyLossPercent => "temp.stat_diplomacy_loss_percent",
         Stat::HireCostPercent => "temp.stat_hire_cost_percent",
         Stat::OfferChancePercent => "temp.stat_offer_chance_percent",
+        Stat::OfferLevels => "temp.stat_offer_levels",
         Stat::NodePowerDoublings => "temp.stat_node_power_doublings",
         Stat::ReligiousPercent => "temp.stat_religious_percent",
         Stat::ReligiousPacifyPercent => "temp.stat_religious_pacify_percent",

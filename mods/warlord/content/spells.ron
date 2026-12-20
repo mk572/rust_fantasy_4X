@@ -184,6 +184,12 @@
         (num: 212 /* spell_of_mastery */, cost: 15000, research_cost: 440000, ai_cost_exempt: true),
         (num: 213 /* spell_of_return */, ai_cost_exempt: true),
     ],
+    // Warlord's own spells, from number 300. A retort's signature spell has `retorts`: only a wizard with it researches it
+    // (`spells.ini`'s `Unobtainable`); it is researched like any other Arcane spell.
+    add: [
+        // Artificer: "+50 production" (`HELP.TXT`).
+        (num: 300, id: "clockwork_factory", help: Some(3700), realm: Arcane, rarity: VeryRare, cost: 200, research_cost: 8000, retorts: [17 /* artificer */], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 4, dispel_difficulty: 200, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 50))]),
+    ],
     // The spells the program's spell table (SPELLDAT.LBX) no longer holds: its slots went to the
     // DLC's own spells, which are rows of their own here (task 1110).
     disable: [

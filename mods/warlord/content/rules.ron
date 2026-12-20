@@ -129,11 +129,42 @@ Patch(
         flux_cost_cut: 33, moon_gain_percent: 50, moon_loss_percent: 33, stroke_mastery_research: 10000,
         good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
         sorcery_skill_times: 3),
+    // How a computer wizard of the levels that make one from nothing picks its retorts (`airetort.ini`: for each mix of books a
+    // primary and a secondary retort, the primary with a chance of `AIPrimaryRetortChance` 50 percent). The numbers are
+    // Warlord's retort numbers turned into ours: 22 tactician, 15 conjurer, 10 archmage, 14 runemaster, 8 channeler, 20 astrologer,
+    // 19 enchanter, 13 benefactor, 18 cult leader, 21 guardian, 1 warlord, 7 sage master, 0 alchemist.
+    scratch_wizards: (
+        focused: (
+            first_percent: 50,
+            options: [
+                (realms: [Nature], first: Some(22), second: Some(15)),
+                (realms: [Sorcery], first: Some(10), second: Some(14)),
+                (realms: [Chaos], first: Some(8), second: Some(20)),
+                (realms: [Life], first: Some(19), second: Some(13)),
+                (realms: [Death], first: Some(18), second: Some(21)),
+            ],
+        ),
+        paired: (
+            first_percent: 50,
+            options: [
+                (realms: [Nature, Sorcery], first: Some(15), second: Some(10)),
+                (realms: [Nature, Chaos], first: Some(1), second: Some(7)),
+                (realms: [Nature, Life], first: Some(22), second: Some(19)),
+                (realms: [Nature, Death], first: Some(15), second: Some(20)),
+                (realms: [Sorcery, Chaos], first: Some(15), second: Some(8)),
+                (realms: [Sorcery, Life], first: Some(0), second: Some(19)),
+                (realms: [Sorcery, Death], first: Some(8), second: Some(14)),
+                (realms: [Chaos, Life], first: Some(1), second: Some(19)),
+                (realms: [Chaos, Death], first: Some(10), second: Some(15)),
+                (realms: [Life, Death], first: Some(18), second: Some(21)),
+            ],
+        ),
+    ),
     // Which spell adds an item power is the power's own `artifact_only` (Warlord), so `item` is the base's.
     abilities: (mutation: (breath_strength: 4)),
     // The five levels of the magic power setting (the program's Min, Low, Fair, High and Max) and the node power
     // `(power + 8) * (level + 2) / 4` of `Players_Update_Magic_Power` (WIZARDS.EXE): the percents are (level + 2) / 4.
-    node: (power_add: 8),
+    node: (power_add: 8, node_power_step: 12 /* a year of twelve turns: an Astrologer's node makes two more power each year */),
     magic_levels: [(id: "min", percent: 50), (id: "low", percent: 75), (id: "fair", percent: 100), (id: "high", percent: 125), (id: "max", percent: 150)],
     // The settings Poor and Rich minerals and Dry and Wet climate (`NEWG` of MAGIC.EXE). The program tries a
     // mineral 0.5, 1.25 and 2 times for each 5 by 5 squares on Arcanus (0.75, 1.9 and 3 on Myrror): 40, 100 and

@@ -21,6 +21,9 @@ pub enum Condition {
     /// The spell in question is of this kind (for a wizard's retorts: what a spell costs and how
     /// fast it is researched).
     SpellIs(SpellTag),
+    /// The spell in question is cast in a battle (`Not(InBattle)`: on the map). Only a wizard's
+    /// casting cost knows it; everything else asks from outside a battle.
+    InBattle,
     Not(Box<Condition>),
     All(Vec<Condition>),
 }
