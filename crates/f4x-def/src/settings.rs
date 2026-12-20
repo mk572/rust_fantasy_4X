@@ -1237,9 +1237,9 @@ pub struct SpellLibraryDef {
 }
 
 impl SpellLibraryDef {
-    /// Whether the spell is in this game at all and open to every wizard (a spell of a retort is not).
+    /// Whether the spell is in this game at all and open to every wizard (a spell of a retort or of units alone is not).
     pub fn is_open(&self, spell: &crate::rules::SpellDef) -> bool {
-        !(self.heroes_off && spell.needs_heroes) && spell.retorts.is_empty()
+        !(self.heroes_off && spell.needs_heroes) && !spell.of_units && spell.retorts.is_empty()
     }
 
     /// Most books in a realm; the tables have one row more.

@@ -1642,6 +1642,11 @@ pub struct SpellDef {
     /// can research it, and it is in no book's pool, no lair's treasure and no trade of unknown spells.
     #[serde(default)]
     pub retorts: Vec<Id<RetortDef>>,
+    /// A spell of units alone (a hero's or a creature's own, `Disabled` in Warlord's `spells.ini`):
+    /// no wizard researches it, and it is in no book's pool, no lair's treasure and no trade. A unit
+    /// has it from its row (`cast`) or its record (a hero's `spells`).
+    #[serde(default)]
+    pub of_units: bool,
     /// Of those retorts, only a wizard whose primary realm (the most books) is the spell's own
     /// researches it (a Specialist's Mastery).
     #[serde(default)]

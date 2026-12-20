@@ -24,7 +24,7 @@
         (unit: 20, picks: 3, paths: [Warrior, Leader], spells: [], abilities: [78 /* blademaster */], casting_skill: 0),
         (unit: 21, picks: 1, paths: [Leader], spells: [], abilities: [74 /* leadership */, 77 /* super_legendary */], casting_skill: 0),
         (unit: 22, picks: 2, paths: [Warrior], spells: [], abilities: [78 /* blademaster */, 82 /* constitution */, 84 /* might */, 94 /* charmed */, 96 /* female */], casting_skill: 0),
-        (unit: 23, picks: 2, paths: [Mage], spells: [90 /* lightning_bolt */, 103 /* doom_bolt */], abilities: [87 /* super_arcane_power */], casting_skill: 8, mana_base: 18),
+        (unit: 23, picks: 2, paths: [Mage], spells: [90 /* lightning_bolt */, 501 /* lightning_rage */, 103 /* doom_bolt */], abilities: [87 /* super_arcane_power */], casting_skill: 8, mana_base: 18),
         (unit: 24, picks: 5, paths: [Warrior, Mage, Leader], spells: [], abilities: [], casting_skill: 6, mana_base: 9),
         (unit: 25, picks: 2, paths: [Mage], spells: [44 /* phantom_warriors */, 45 /* confusion */, 66 /* mind_storm */], abilities: [96 /* female */], casting_skill: 14),
         (unit: 26, picks: 2, paths: [Warrior], spells: [124 /* healing */, 136 /* raise_dead */], abilities: [78 /* blademaster */, 82 /* constitution */, 92 /* agility */, 80 /* armsmaster */], casting_skill: 5, mana_base: 5),
@@ -38,5 +38,7 @@
         (unit: 340 /* templar */, casting_skill: 5, mana_base: 5),
         (unit: 341 /* arcane_archer */, casting_skill: 7, mana_base: 8),
         (unit: 342 /* death_lord */, casting_skill: 10, mana_base: 10),
+        // Arachne's four (`herodata.ini` 41): Life Drain, Syphon Life, Reaper Slash and Venom.
+        (unit: 355 /* crone */, spells: [166 /* life_drain */, 239 /* syphon_life */, 225 /* reaper_slash */, 644 /* venom */]),
     ],
 )
