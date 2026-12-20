@@ -785,6 +785,8 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
             // but for the thrown attack.
             // Warlord's to-defend percents (task 1131) are its own.
             u.stats.remove(&f4x_def::rules::Stat::BlockPercent);
+            // Warlord's casting pools are its own (`Caster` of `UNITS.INI`, task 1247).
+            u.stats.remove(&f4x_def::rules::Stat::CasterMana);
             if u.stat(f4x_def::rules::Stat::Thrown) > 0.0
                 && u.stat(f4x_def::rules::Stat::Ranged) > 0.0
             {

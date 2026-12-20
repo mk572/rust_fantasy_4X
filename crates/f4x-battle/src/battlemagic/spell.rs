@@ -133,6 +133,7 @@ impl Battle {
     /// Hit units with a damage spell; each gets its own events.
     pub fn strike(
         &mut self,
+        side: Side,
         targets: &[usize],
         strength: i32,
         types: DamageTypes,
@@ -145,9 +146,41 @@ impl Battle {
         let mut events = Vec::new();
         for &t in targets {
             let dmg = self.spell_damage(t, strength, traits, nature);
+            let dmg = dmg.map(|d| self.amplified_damage(side, t, d));
             events.extend(self.spell_events_for_damage(t, dmg, nature.types));
         }
         events
+    }
+
+    /// Whether a unit of `side` that is standing bears the Amplifier.
+    pub fn amplified(&self, side: Side) -> bool {
+        let rules = &self.content.rules;
+        self.active_units(side)
+            .flat_map(|u| u.abilities.iter())
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .any(|a| a.amplifies_spells)
+    }
+
+    /// What a damage spell of `side` did to `target`, and one hit point more when it did any and the side is amplified.
+    fn amplified_damage(
+        &mut self,
+        side: Side,
+        target: usize,
+        dealt: crate::attack::Damage,
+    ) -> crate::attack::Damage {
+        if dealt.points <= 0 || !self.units[target].is_active() || !self.amplified(side) {
+            return dealt;
+        }
+        let u = &self.units[target];
+        let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
+        let more = crate::attack::unblockable(&mut state, 1);
+        self.units[target].set_from(&state);
+        self.units[target].record(more);
+        crate::attack::Damage {
+            points: dealt.points + more.points,
+            kills: dealt.kills + more.kills,
+            ..dealt
+        }
     }
 
     /// The side `player` fights on.
@@ -238,7 +271,7 @@ impl Battle {
                     _ => return Vec::new(),
                 };
                 let strength = self.boosted(strength + extra);
-                self.strike(&targets, strength, *types, traits)
+                self.strike(side, &targets, strength, *types, traits)
             }
             (
                 SpellType::Heal {

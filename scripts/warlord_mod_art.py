@@ -24,7 +24,7 @@ BASE = REPO / "assets-local"
 WARLORD = {
     "barracks": 3, "colosseum": 4, "fighters_guild": 5, "war_college": 7, "ship_wrights_guild": 12,
     "maritime_guild": 14, "parthenon": 24, "builders_hall": 32, "armory": 39, "temple": 40,
-    "ship_yard": 42, "hangar": 43, "brewery": 44, "lava_smelter": 45, "tree_of_life": 46,
+    "mercenary_camp": 38, "ship_yard": 42, "hangar": 43, "brewery": 44, "lava_smelter": 45, "tree_of_life": 46,
     "caravanserai": 47, "undercity_hive_network": 48, "baray": 49, "hillfort": 50, "warlords_hold": 51,
     "witches_convent": 52, "academy": 53, "military_workshop": 54, "idol_of_divine_bull": 55,
     "tree_of_magic": 56, "pool_of_repentance": 57, "dragon_mound": 58, "altar_of_storm": 59,

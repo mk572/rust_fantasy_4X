@@ -480,7 +480,12 @@ impl Battle {
 
     /// Heal a unit by `points`, bringing dead figures back; returns the hit points it gained.
     pub fn spell_heal(&mut self, target: usize, points: i32) -> i32 {
-        self.units[target].heal_points(points, false)
+        let healed = self.units[target].heal_points(points, false);
+        if healed > 0 && self.amplified(self.units[target].side) {
+            healed + self.units[target].heal_points(1, false)
+        } else {
+            healed
+        }
     }
 
     /// Put a unit on `to`'s side for the rest of the battle (Creature Binding, Possession). It

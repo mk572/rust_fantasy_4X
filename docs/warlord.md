@@ -115,7 +115,7 @@ Base stats, to-hit 40%, level gains and the 12 new heroes are data; their new ab
 
 ## Buildings
 
-The buildings of the base (`crates/f4x-def/content/buildings.ron`): 33 base buildings take Warlord's values and 29 are new, for the 14 base races, their lists widened to the four new ones (Mother Fungus is the goblins'; the nine myceliums are not buildings here; Mercenary Camp is a dummy). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
+The buildings of the base (`crates/f4x-def/content/buildings.ron`): 33 base buildings take Warlord's values and 29 are new, for the 14 base races, their lists widened to the four new ones (Mother Fungus is the goblins'; the nine myceliums are not buildings here; Mercenary Camp is a mark no race builds: the Halberdiers of the Dwarves and Klackons, the Nomad Monks and the Refugees need it and so come only in mercenary contracts (task 1241)). Warlord's Dock and Shipyard are the base game's first two shipyards, its Mill, Monastery and City Hall the Sawmill, Parthenon and Builder's Hall. A race that cannot build a prerequisite is not listed for what needs it.
 
 In: cost, upkeep, prerequisites, what replaces what, terrain, river and coast, race lists, sight, and the flat production, gold, research, power, food, growth, unrest and unit cost of the economy scripts (the scripts win over the manual).
 
@@ -162,7 +162,7 @@ Xuanyuan, Rakhshasa and Goblin are Myrran, Hawkmen Arcanian; numbers 14 to 17 (X
 | Costs, item kinds, realms and books of the powers the game has; the Caster of Magic ones Warlord has too | in the mod |
 | +1 to +6 Health, Zeal, Immolation, Insulation, Mystic Power, Nature Link | in the mod (task 1038) |
 | Colossal Power, Sacred, Vampiric | task 1039 |
-| Egoism, Dark Force, Amplifier, Recharge, Stealth (also on Invisibility), Healing Aura, Binder | task 1040 |
+| Egoism, Dark Force, Amplifier (the unit ability is done: 188, task 1247), Recharge, Stealth (also on Invisibility), Healing Aura, Binder | task 1040 |
 | Chaos Conduit, Plague Lord, Eye of Storm | task 1041 |
 
 Powers of the base game that Warlord's table lacks (holy avenger, chaos, power drain, giant strength, righteousness, endurance, planar travel, +4 movement) stay. The table's `Artifact` column means that only Create Artifact adds the power (`artifact_only`); Enchant Item's limit of cost is lifted, so the column alone decides. Six powers have no item type at all (+5 and +6 Defense, +5 and +6 Resistance, Life Steal, Lionheart): neither spell adds them (`found_only`). The file says so of Life Steal ("disable"); for Lionheart, which the manual once priced for crafting, this is not confirmed in the game. +1 to +3 Health come from the manual's item costs and `itempow.ini`; their effect is in the program, taken to be the hit points they name.

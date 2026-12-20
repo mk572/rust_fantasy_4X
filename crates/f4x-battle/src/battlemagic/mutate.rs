@@ -178,7 +178,13 @@ impl Battle {
                         _ => (SpellId::new(103) /* doom_bolt */, None),
                     };
                     if let Some((base, types, traits)) = self.damage_of(id) {
-                        events.extend(self.strike(&[t], strength.unwrap_or(base), types, &traits));
+                        events.extend(self.strike(
+                            side,
+                            &[t],
+                            strength.unwrap_or(base),
+                            types,
+                            &traits,
+                        ));
                     }
                 }
                 8 => {

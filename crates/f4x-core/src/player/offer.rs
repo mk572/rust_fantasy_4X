@@ -198,7 +198,8 @@ pub fn ai_accepts_mercenaries(rules: &OfferRules, turn: u32, price: i32, gold: H
     turn >= rules.ai_first_turn && HalfInt::from_int(price) * 2 <= gold
 }
 
-/// Which units a company can be drawn from: ordinary race units, not settlers or boats and not
+/// Which units a company can be drawn from: ordinary race units, not settlers (but for the ones no city builds, Warlord's
+/// Refugees, which come only this way) or boats and not
 /// the Draconian engineers (Draconians fly and need no roads), and only of the races that live
 /// on a plane the wizard has a city or unit on (`Generate_Mercenaries`).
 pub fn mercenary_pool(rules: &Rules, arcanus: bool, myrror: bool) -> Vec<&UnitDef> {
@@ -209,7 +210,7 @@ pub fn mercenary_pool(rules: &Rules, arcanus: bool, myrror: bool) -> Vec<&UnitDe
         .filter(|u| {
             u.kind.is_normal()
                 && u.movement != MovementType::Sailing
-                && !u.is_settler()
+                && (!u.is_settler() || u.never_built)
                 && u.hireable
                 && u.race.map(|r| rules.races.get(r)).is_some_and(|race| {
                     if race.myrror {

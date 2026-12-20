@@ -13,7 +13,7 @@
     ],
     // Placeholders (task 1239): rows of Warlord's `buildings.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
     add: [
-        (num: 1038, id: "mercenary_camp", cost: 75, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
+        (num: 1038, id: "mercenary_camp", help: Some(3591), cost: 75, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
         (num: 1066, id: "trickster_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
         (num: 1067, id: "rabblerouser_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
         (num: 1068, id: "hexer_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
@@ -25,7 +25,7 @@
         (num: 1074, id: "spider_rider_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
     ],
     disable: [
-        1038 /* mercenary_camp */, 1066 /* trickster_mycelium */, 1067 /* rabblerouser_mycelium */, 1068 /* hexer_mycelium */,
+        1066 /* trickster_mycelium */, 1067 /* rabblerouser_mycelium */, 1068 /* hexer_mycelium */,
         1069 /* arsonist_mycelium */, 1070 /* night_goblin_mycelium */, 1071 /* mechaniac_mycelium */,
         1072 /* poxbearer_mycelium */, 1073 /* glider_mycelium */, 1074 /* spider_rider_mycelium */,
     ],

@@ -223,4 +223,6 @@
     (num: 184, id: "lord_of_storm", sheet_line: Some(97), help: Some(3577), description: "A natural inhabitant of stormy places: no Hurricane touches it.", unmeasured: true, effects: []),
     (num: 185, id: "counter_immunity", sheet_line: Some(98), help: Some(3578), description: "The spells it casts from its charges cannot be countered.", unmeasured: true, uncounterable: true, effects: []),
     (num: 186, id: "trap_immunity", sheet_line: Some(99), help: Some(3579), description: "A trap on the square it ends its turn on does not spring.", unmeasured: true, trap_immune: true, effects: []),
+    (num: 187, id: "regeneration_5", help: Some(1136), description: "Regeneration heals 5 hit points a turn.", regeneration_heals: Some(5), effects: []),
+    (num: 188, id: "amplifier", help: Some(3590), description: "The spells of its side deal or heal one more in a battle where it stands.", unmeasured: true, amplifies_spells: true, effects: []),
 ]

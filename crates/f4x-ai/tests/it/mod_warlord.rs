@@ -10,7 +10,7 @@ use f4x_core::rules::Ability;
 use f4x_def::content::Content;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
-use f4x_def::rules::UnitId;
+use f4x_def::rules::{Id, UnitId};
 use f4x_def::testdir::{mods_dir, shipped_dir};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -464,5 +464,56 @@ fn every_spell_a_unit_casts_by_charges_is_one_the_battle_plays() -> TestResult {
         );
     }
     assert!(with > 0, "the mod gives units spells to cast");
+    Ok(())
+}
+
+#[test]
+fn an_amplifier_adds_one_to_the_spells_of_its_side_that_hurt_or_heal() -> TestResult {
+    let content = Arc::new(warlord()?);
+    let amplifier = ability(&content, "amplifier")?;
+    let mut plain = playing(
+        face_to_face(
+            104, /* high_men_spearmen */
+            104, /* high_men_spearmen */
+            1,
+        ),
+        &content,
+    );
+    plain.units[0].set_front_damage(3);
+    let mut with = plain.clone();
+    with.units[0].grant(amplifier);
+    // A heal: what the spell heals, and one more with an Amplifier standing on the healed one's side.
+    let healed = |battle: &mut Battle| battle.spell_heal(0, 2);
+    let (a, b) = (healed(&mut plain.clone()), healed(&mut with.clone()));
+    assert_eq!(a, 2);
+    assert_eq!(b, 3, "heals one more");
+    // A unit with nothing to heal gets nothing from it.
+    assert_eq!(with.clone().spell_heal(1, 2), 0);
+    // A damage spell, the same dice on both: one more hit point where it did any.
+    let (_, types, traits) = content
+        .rules
+        .spells
+        .defs()
+        .iter()
+        .find_map(|s| with.damage_of(Id::new(s.num)))
+        .ok_or("no damage spell")?;
+    let mut hurt = (0, 0);
+    for seed in 0..20 {
+        for (battle, sum) in [(&plain, &mut hurt.0), (&with, &mut hurt.1)] {
+            let mut b = reseeded(battle, seed);
+            b.strike(Side::Attacker, &[1], 3, types, &traits);
+            *sum += b.units[1].max_hit_points() - b.units[1].hit_points();
+        }
+    }
+    assert!(hurt.1 > hurt.0, "{hurt:?}");
+    // Not the other side's.
+    let mut theirs = plain.clone();
+    theirs.units[1].grant(amplifier);
+    let mut b = reseeded(&theirs, 1);
+    let mut c = reseeded(&plain, 1);
+    assert_eq!(
+        b.strike(Side::Attacker, &[0], 3, types, &traits),
+        c.strike(Side::Attacker, &[0], 3, types, &traits)
+    );
     Ok(())
 }

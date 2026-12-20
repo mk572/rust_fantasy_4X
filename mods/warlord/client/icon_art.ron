@@ -1,0 +1,8 @@
+// The picture of the buildings Warlord has that the game lacks (copied by `scripts/warlord_mod_art.py`).
+(
+    items: [],
+    battle_info: {},
+    buildings: {
+        1038 /* mercenary_camp */: "buildings/mercenary_camp",
+    },
+)

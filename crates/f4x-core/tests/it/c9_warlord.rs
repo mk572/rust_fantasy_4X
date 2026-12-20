@@ -3056,3 +3056,41 @@ fn the_survey_of_a_square_reads_what_the_city_on_it_gets() {
         }
     }
 }
+
+#[test]
+fn the_mercenary_camp_is_a_mark_that_no_race_builds_and_its_units_come_only_as_mercenaries() {
+    for (name, w, _, _) in games() {
+        let r = &w.content().rules;
+        let camp = building(&w, "mercenary_camp");
+        assert!(r.buildings.is_on(camp.num()), "{name}: the camp is on");
+        assert!(
+            r.buildings.get(camp).races.is_empty(),
+            "{name}: built by none"
+        );
+        let needing: Vec<_> = r
+            .units
+            .defs()
+            .iter()
+            .filter(|u| u.requires.contains(&camp))
+            .collect();
+        assert!(!needing.is_empty(), "{name}: units that need the camp");
+        let pool = f4x_core::player::offer::mercenary_pool(r, true, true);
+        for u in &needing {
+            assert!(u.never_built, "{name}: {} is never built", u.id);
+        }
+        // The Refugees are settlers that no city builds: they are drawn into a company all the same.
+        let refugees: Vec<_> = needing.iter().filter(|u| u.is_settler()).collect();
+        assert!(!refugees.is_empty(), "{name}: Refugees");
+        for u in refugees {
+            assert!(
+                pool.iter().any(|p| p.num == u.num),
+                "{name}: {} is on offer",
+                u.id
+            );
+        }
+        // Another settler is not.
+        for u in pool {
+            assert!(!u.is_settler() || u.never_built, "{name}: {}", u.id);
+        }
+    }
+}

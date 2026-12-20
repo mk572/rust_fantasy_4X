@@ -559,6 +559,10 @@ pub struct AbilityDef {
     /// Healing Aura: hit points healed among the side's normal units each of its turns.
     #[serde(default)]
     pub side_healing: i32,
+    /// Amplifier (Warlord): the friendly spells of a battle in which a standing bearer is present deal one hit point more
+    /// damage, or heal one more, when they deal or heal any (the bearers do not add up).
+    #[serde(default)]
+    pub amplifies_spells: bool,
     /// Mechanical Expert: what a standing bearer gives the units of its side that carry a mark,
     /// once however many bear it.
     #[serde(default)]
@@ -1063,6 +1067,7 @@ pub enum GroundKind {
 
 /// Where the ground is turned.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum GroundShape {
     /// A ring round the city area, walls included. The rings of a city lie one outside the other, by
     /// `layer` (the lowest is the first ring out from the walls), each with its `gaps`: squares of the

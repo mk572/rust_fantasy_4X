@@ -184,7 +184,7 @@ impl Battle {
                         _ => SpellId::new(108), /* flame_strike */
                     };
                     if let Some((strength, types, traits)) = self.damage_of(id) {
-                        events.extend(self.strike(&[t], strength, types, &traits));
+                        events.extend(self.strike(side, &[t], strength, types, &traits));
                     }
                 }
                 7 => {
