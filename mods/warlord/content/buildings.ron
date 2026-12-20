@@ -1,9 +1,11 @@
 (
+    // Education Reform (task 1195): `EcoGold.CAS` gives a University 1 gold, a Sage's Guild 2 and a Wizard's Guild 3, the
+    // upkeep of each, and `EcoRes.CAS` a Wizard's Guild 2 research (its line says "War College"; the check is the Wizard's Guild).
     change: [
-        (num: 14 /* sages_guild */, races: [1,2,3,6,7,8,9,10,11,12,14,15,16,17]),
+        (num: 14 /* sages_guild */, races: [1,2,3,6,7,8,9,10,11,12,14,15,16,17], reformed: [(reform: 318 /* education_reform */, effects: [(effect: Modify(stat: CityGold, op: Add, value: 2))])]),
         (num: 16 /* alchemists_guild */, races: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]),
-        (num: 17 /* university */, races: [0,1,2,3,4,6,7,8,9,10,11,12,14,15,16,17]),
-        (num: 18 /* wizards_guild */, races: [1,2,3,6,7,8,9,10,11,12,14,15,16]),
+        (num: 17 /* university */, races: [0,1,2,3,4,6,7,8,9,10,11,12,14,15,16,17], reformed: [(reform: 318 /* education_reform */, effects: [(effect: Modify(stat: CityGold, op: Add, value: 1))])]),
+        (num: 18 /* wizards_guild */, races: [1,2,3,6,7,8,9,10,11,12,14,15,16], reformed: [(reform: 318 /* education_reform */, effects: [(effect: Modify(stat: CityGold, op: Add, value: 3)), (effect: Modify(stat: CityResearch, op: Add, value: 2))])]),
         // The auto-builder knows the Colosseum, Magic Market and Amplifying Tower, and Uranus' Blessing finds the last two (Caster of Magic).
         (num: 33 /* colosseum */, autobuild_rank: Some(280)),
         (num: 34 /* magic_market */, tags: [UranusPower], autobuild_rank: Some(290)),

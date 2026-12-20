@@ -26,6 +26,8 @@ pub fn stat_modifiers(
             d.effects
                 .iter()
                 .filter(|rule| rule.when == Trigger::Passive)
+                // A rule aimed at the wizard's units is read by the units' own stats.
+                .filter(|rule| rule.target != super::effects::TargetSel::AllOwnUnits)
                 .filter(|rule| eval(&rule.condition, facts))
                 .filter_map(move |rule| match rule.effect {
                     Effect::Modify {

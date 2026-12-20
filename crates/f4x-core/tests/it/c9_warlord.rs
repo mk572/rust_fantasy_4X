@@ -1437,7 +1437,12 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
                 let may = wizard.researchable().contains(&spell) || wizard.known().contains(&spell);
                 assert_eq!(
                     may,
-                    def.retorts.contains(&retort),
+                    def.retorts.contains(&retort)
+                        && (!def.primary_only
+                            || Some(def.realm)
+                                == f4x_def::rules::primary_realm(|r| u32::from(
+                                    build.books.get(&r).copied().unwrap_or(0)
+                                ))),
                     "{name}: {} {}",
                     def.id,
                     row.id
@@ -1662,7 +1667,18 @@ fn a_reform_changes_what_the_wizard_pays_once_it_is_known() {
     for (name, mut w, p, _) in games() {
         let rules = std::sync::Arc::clone(&w.shared_content());
         let rules = &rules.rules;
-        for (spell, reform) in reforms(&w) {
+        let cutting = |d: &f4x_def::rules::SpellDef| {
+            d.effects.iter().any(|e| {
+                matches!(
+                    e.effect,
+                    Effect::Modify {
+                        stat: Stat::SpellCostPercent,
+                        ..
+                    }
+                )
+            })
+        };
+        for (spell, reform) in reforms(&w).into_iter().filter(|(_, d)| cutting(d)) {
             let cuts = |w: &Table, def: &f4x_def::rules::SpellDef| -> i32 {
                 w.wizard(p)
                     .expect("a wizard")
@@ -1695,5 +1711,178 @@ fn a_reform_changes_what_the_wizard_pays_once_it_is_known() {
                 assert_eq!(cuts(&w, d), was, "{name}: {} leaves {}", reform.id, d.id);
             }
         }
+    }
+}
+
+#[test]
+fn a_building_gives_more_to_the_city_of_a_wizard_who_knows_its_reform() {
+    use f4x_def::rules::stats::Source;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let mut tried = Vec::new();
+        for (b, def) in rules.rules.buildings.iter() {
+            for re in &def.reformed {
+                tried.push((b, re.reform, def.id.clone()));
+            }
+        }
+        assert!(!tried.is_empty(), "{name}: a building with a reform");
+        let mut learned = std::collections::BTreeSet::new();
+        for (b, reform, id) in tried {
+            let from = |w: &Table| -> usize {
+                w.economy()
+                    .city_modifiers(city)
+                    .iter()
+                    .filter(|m| m.source == Source::Spell(reform))
+                    .count()
+            };
+            w.scenario_set_building(city, b, true);
+            if learned.insert(reform) {
+                assert_eq!(from(&w), 0, "{name}: {id} before the reform");
+                w.scenario_learn(p, reform);
+            }
+            assert!(from(&w) > 0, "{name}: {id} after the reform");
+            w.scenario_set_building(city, b, false);
+            assert_eq!(from(&w), 0, "{name}: {id} gone");
+        }
+    }
+}
+
+#[test]
+fn the_heroes_of_a_wizard_who_knows_a_reform_aimed_at_them_change_with_it() {
+    for (name, mut w, p, _) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let aimed: Vec<_> = rules
+            .rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.reform)
+            .flat_map(|(s, d)| {
+                d.effects
+                    .iter()
+                    .filter(|e| e.target == f4x_def::rules::effects::TargetSel::AllOwnUnits)
+                    // What a hero meets whatever its realm.
+                    .filter(|e| {
+                        matches!(e.condition, f4x_def::rules::effects::Condition::KindIs(_))
+                    })
+                    .filter_map(move |e| match e.effect {
+                        Effect::Modify { stat, value, .. } => Some((s, stat, value.floor())),
+                        _ => None,
+                    })
+            })
+            .collect();
+        assert!(!aimed.is_empty(), "{name}: a reform for the units");
+        w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(100_000);
+        let hero = w.hire_hero(p, 0).expect("hired");
+        for (spell, stat, change) in aimed {
+            let before = w.units().unit_stat(hero, stat);
+            w.scenario_learn(p, spell);
+            assert_eq!(
+                w.units().unit_stat(hero, stat),
+                before + change,
+                "{name}: {}",
+                rules.rules.spells.get(spell).id
+            );
+        }
+    }
+}
+
+#[test]
+fn a_mastery_strengthens_the_wizards_creatures_of_its_realm_and_no_others() {
+    use f4x_def::rules::effects::{Condition, TargetSel};
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let at = w.city_position(city).expect("a city");
+        let mut tried = 0;
+        for (spell, def) in rules.rules.spells.iter().filter(|(_, d)| d.reform) {
+            // What the reform does to the units of a realm, by the unit's realm.
+            let mut changes = Vec::new();
+            for rule in def
+                .effects
+                .iter()
+                .filter(|e| e.target == TargetSel::AllOwnUnits)
+            {
+                if let (Condition::RealmIs(realm), Effect::Modify { stat, value, .. }) =
+                    (&rule.condition, &rule.effect)
+                {
+                    changes.push((*realm, *stat, value.floor()));
+                }
+            }
+            let Some(&(realm, _, _)) = changes.first() else {
+                continue;
+            };
+            let of = |in_realm: bool| {
+                rules
+                    .rules
+                    .units
+                    .iter()
+                    .find(|(_, u)| (u.realm == Some(realm)) == in_realm)
+                    .map(|(id, _)| id)
+                    .expect("a unit")
+            };
+            let inside = w.spawn_unit(p, at, of(true));
+            let outside = w.spawn_unit(p, at, of(false));
+            let stats = |w: &Table, unit| -> Vec<i32> {
+                changes
+                    .iter()
+                    .map(|&(_, s, _)| w.units().unit_stat(unit, s))
+                    .collect()
+            };
+            let (before_in, before_out) = (stats(&w, inside), stats(&w, outside));
+            w.scenario_learn(p, spell);
+            let moved: Vec<i32> = before_in
+                .iter()
+                .zip(&changes)
+                .map(|(b, c)| b + c.2)
+                .collect();
+            assert_eq!(stats(&w, inside), moved, "{name}: {}", def.id);
+            assert_eq!(stats(&w, outside), before_out, "{name}: {}", def.id);
+            tried += 1;
+        }
+        assert!(tried > 0, "{name}: a reform for the creatures of a realm");
+    }
+}
+
+#[test]
+fn a_reform_makes_the_wizards_enchantments_of_a_realm_harder_to_dispel() {
+    use f4x_def::rules::effects::Condition;
+    for (name, mut w, p, _) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let mut tried = 0;
+        for (spell, def) in rules.rules.spells.iter().filter(|(_, d)| d.reform) {
+            for rule in &def.effects {
+                let (
+                    Condition::RealmIs(realm),
+                    Effect::Modify {
+                        stat: Stat::DispelResistPercent,
+                        value,
+                        ..
+                    },
+                ) = (&rule.condition, &rule.effect)
+                else {
+                    continue;
+                };
+                let resist = |w: &Table, r| {
+                    w.wizard(p)
+                        .expect("a wizard")
+                        .dispel_resist_percent(&rules.rules, Some(r))
+                };
+                let other = f4x_core::rules::BOOK_REALMS
+                    .iter()
+                    .copied()
+                    .find(|r| r != realm)
+                    .expect("another realm");
+                let (a, b) = (resist(&w, *realm), resist(&w, other));
+                w.scenario_learn(p, spell);
+                assert_eq!(
+                    resist(&w, *realm),
+                    a + value.floor() as u32,
+                    "{name}: {}",
+                    def.id
+                );
+                assert_eq!(resist(&w, other), b, "{name}: {}", def.id);
+                tried += 1;
+            }
+        }
+        assert!(tried > 0, "{name}: a reform that resists dispels");
     }
 }

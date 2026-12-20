@@ -1386,6 +1386,11 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
             .iter()
             .map(|d| (format!("building {:?}", d.id), &d.effects[..])),
     );
+    for b in r.buildings.defs() {
+        for (i, re) in b.reformed.iter().enumerate() {
+            carriers.push((format!("building {:?} reform {i}", b.id), &re.effects[..]));
+        }
+    }
     carriers.extend(
         r.retorts
             .defs()
@@ -1419,14 +1424,17 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     }
     for spell in r.spells.defs().iter().filter(|s| s.reform) {
         for rule in &spell.effects {
+            // A rule aimed at the wizard's units is any change of a unit's stat (`check_rule`); the
+            // others change the wizard's own.
             let fine = rule.when == crate::rules::effects::Trigger::Passive
                 && matches!(rule.effect, Effect::Modify { stat, .. }
-                    if wizard_stat(stat) && !reform_excluded(stat));
+                    if rule.target == crate::rules::effects::TargetSel::AllOwnUnits
+                        || (wizard_stat(stat) && !reform_excluded(stat)));
             if !fine {
                 p.conflict(
                     "spells.ron",
                     format!("spell {:?}", spell.id),
-                    "a reform may only change a wizard stat, passively, that is read while the game goes on (not the picks of a new wizard)",
+                    "a reform may only change, passively, a wizard stat that is read while the game goes on (not the picks of a new wizard), or a stat of the wizard's units by a rule aimed at them (`AllOwnUnits`)",
                 );
             }
         }
@@ -1767,6 +1775,11 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
                 }
             }
         }
+        for re in &b.reformed {
+            if !r.spells.try_get(re.reform).is_some_and(|d| d.reform) {
+                p.dangling(F, &at, "reformed", "reform", re.reform.num());
+            }
+        }
         for spell in &b.siege_spells {
             match r.spells.try_get(*spell) {
                 None => p.dangling(F, &at, "siege_spells", "spell", spell.num()),
@@ -1862,6 +1875,7 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::ReligiousPercent
             | Stat::ReligiousPacifyPercent
             | Stat::RemotePenaltyPercent
+            | Stat::DispelResistPercent
             | Stat::CityUnrest
     )
 }
@@ -1891,9 +1905,6 @@ fn check_spells(r: &Rules, p: &mut Issues) {
                     &who,
                     "a reform is never cast: no contexts, no cost, no target",
                 );
-            }
-            if s.effects.is_empty() {
-                p.missing(F, &who, "effects (a reform that does nothing)");
             }
         } else if s.contexts.is_empty() {
             p.missing(F, &who, "contexts (it can be cast nowhere)");

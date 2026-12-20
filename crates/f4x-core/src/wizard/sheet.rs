@@ -339,7 +339,22 @@ impl<'a> Wizard<'a> {
                 .map(|p| p.dispel_resist_percent)
                 .sum()
         });
-        all + primary
+        // What the reforms the wizard knows add for the realm (Warlord's Masteries).
+        let by_realm = realm.map_or(0, |realm| {
+            let facts = crate::rules::exec::Facts {
+                realm: Some(realm),
+                ..Default::default()
+            };
+            retort::stat_with(
+                rules,
+                &BTreeSet::new(),
+                &self.known(),
+                Stat::DispelResistPercent,
+                0,
+                &facts,
+            )
+        });
+        all + primary + u32::try_from(by_realm).unwrap_or(0)
     }
 
     /// Books beyond the seventh in the realm of `def` (none for the arcane spells).
@@ -791,6 +806,7 @@ impl<'a> WizardMut<'a> {
                 .filter(|&(_, d)| {
                     !(library.heroes_off && d.needs_heroes)
                         && d.retorts.iter().any(|r| retorts.contains(r))
+                        && (!d.primary_only || primary == Some(d.realm))
                 })
                 .map(|(id, _)| id),
         );

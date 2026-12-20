@@ -290,7 +290,19 @@ impl UnitView<'_> {
             }
         }
         let globals = magic.global();
-        if globals.is_empty() {
+        // The reforms the wizard knows act on its units through the rules aimed at them.
+        let reforms: Vec<_> = magic
+            .known()
+            .into_iter()
+            .filter(|&s| {
+                self.content
+                    .rules
+                    .spells
+                    .try_get(s)
+                    .is_some_and(|d| d.reform)
+            })
+            .collect();
+        if globals.is_empty() && reforms.is_empty() {
             return mods;
         }
         let facts = Facts {
@@ -304,10 +316,14 @@ impl UnitView<'_> {
             }),
             ..Facts::default()
         };
-        for &spell in &globals {
+        let of_globals = globals.iter().map(|&s| (s, false));
+        for (spell, reform) in of_globals.chain(reforms.iter().map(|&s| (s, true))) {
             let sdef = self.content.rules.spells.get(spell);
             for rule in &sdef.effects {
                 if rule.when != Trigger::Passive || !eval(&rule.condition, &facts) {
+                    continue;
+                }
+                if reform && rule.target != crate::rules::effects::TargetSel::AllOwnUnits {
                     continue;
                 }
                 if let Effect::Modify {

@@ -751,6 +751,12 @@ impl<'a> Economy<'a> {
             for &b in &buildings.0 {
                 let def = rules.buildings.get(b);
                 let mut found = passive_modifiers(&def.effects, Source::Building(b));
+                // What the building gives while its owner knows a reform.
+                if let Some(m) = owner.and_then(|o| self.wizard(o)) {
+                    for re in def.reformed.iter().filter(|re| m.knows(re.reform)) {
+                        found.extend(passive_modifiers(&re.effects, Source::Spell(re.reform)));
+                    }
+                }
                 found.extend(self.scaled_modifiers(&buildings.0, b, |per| match per {
                     CityCount::Citizens => {
                         Some(self.ecs.get::<&Population>(city).map_or(0, |p| p.figures))

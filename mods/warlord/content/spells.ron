@@ -189,13 +189,40 @@
     add: [
         // Artificer: "+50 production" (`HELP.TXT`).
         (num: 300, id: "clockwork_factory", help: Some(3700), realm: Arcane, rarity: VeryRare, cost: 200, research_cost: 8000, retorts: [17 /* artificer */], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 4, dispel_difficulty: 200, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 50))]),
+        // The Sage Master's Education Reform (task 1195): it changes buildings (`BuildingDef::reformed`), no wizard stat.
+        (num: 318, id: "education_reform", help: Some(3706), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 1800, retorts: [7 /* sage_master */], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
+        // The Archmage's Guidance (task 1196; `MASTER.CAS` calls it Mentorship): every hero of the wizard has 40 more mana (`UnitCalc.CAS`).
+        (num: 334, id: "archmages_guidance", help: Some(3707), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 15000, retorts: [10 /* archmage */], reform: true, contexts: [], target: None, duration: Permanent,
+            effects: [(condition: KindIs(Hero), target: AllOwnUnits, effect: Modify(stat: CasterMana, op: Add, value: 40))]),
         // The Specialist's reforms (task 1190; a reform is researched and never cast, `SpellDef::reform`): half the cost of the
-        // spells of the realm. Left: the dispel resistance of the realm's enchantments and the bonus of its creatures (tasks below 1190).
-        (num: 320, id: "gaia_mastery", help: Some(3701), realm: Nature, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Nature), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
-        (num: 321, id: "aether_mastery", help: Some(3702), realm: Sorcery, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Sorcery), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
-        (num: 322, id: "chaos_mastery", help: Some(3703), realm: Chaos, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Chaos), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
-        (num: 323, id: "life_mastery", help: Some(3704), realm: Life, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Life), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
-        (num: 324, id: "death_mastery", help: Some(3705), realm: Death, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Death), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))]),
+        // spells of the realm, +100% dispel resistance for its enchantments (`DResist.CAS`), and +10% to hit, +10% to defend and
+        // +2 resistance for the wizard's creatures of the realm (`UnitCalcPre.CAS`; the rule aimed at units: `AllOwnUnits`);
+        // a Specialist researches the one of its primary realm only (`primary_only`, `EnterGame.CAS`).
+        (num: 320, id: "gaia_mastery", help: Some(3701), realm: Nature, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], primary_only: true, reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Nature), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
+            (condition: RealmIs(Nature), effect: Modify(stat: DispelResistPercent, op: Add, value: 100)),
+            (condition: RealmIs(Nature), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
+            (condition: RealmIs(Nature), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
+            (condition: RealmIs(Nature), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
+        (num: 321, id: "aether_mastery", help: Some(3702), realm: Sorcery, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], primary_only: true, reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Sorcery), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
+            (condition: RealmIs(Sorcery), effect: Modify(stat: DispelResistPercent, op: Add, value: 100)),
+            (condition: RealmIs(Sorcery), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
+            (condition: RealmIs(Sorcery), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
+            (condition: RealmIs(Sorcery), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
+        (num: 322, id: "chaos_mastery", help: Some(3703), realm: Chaos, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], primary_only: true, reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Chaos), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
+            (condition: RealmIs(Chaos), effect: Modify(stat: DispelResistPercent, op: Add, value: 100)),
+            (condition: RealmIs(Chaos), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
+            (condition: RealmIs(Chaos), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
+            (condition: RealmIs(Chaos), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
+        (num: 323, id: "life_mastery", help: Some(3704), realm: Life, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], primary_only: true, reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Life), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
+            (condition: RealmIs(Life), effect: Modify(stat: DispelResistPercent, op: Add, value: 100)),
+            (condition: RealmIs(Life), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
+            (condition: RealmIs(Life), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
+            (condition: RealmIs(Life), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
+        (num: 324, id: "death_mastery", help: Some(3705), realm: Death, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [23 /* specialist */], primary_only: true, reform: true, contexts: [], target: None, duration: Permanent, effects: [(condition: RealmIs(Death), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
+            (condition: RealmIs(Death), effect: Modify(stat: DispelResistPercent, op: Add, value: 100)),
+            (condition: RealmIs(Death), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
+            (condition: RealmIs(Death), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
+            (condition: RealmIs(Death), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
     ],
     // The spells the program's spell table (SPELLDAT.LBX) no longer holds: its slots went to the
     // DLC's own spells, which are rows of their own here (task 1110).

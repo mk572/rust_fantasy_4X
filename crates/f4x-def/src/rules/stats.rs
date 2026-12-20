@@ -118,6 +118,9 @@ pub enum Stat {
     /// Percent more (negative: less) of what a city loses for its distance from the fortress or its
     /// wizard's banishment (0 normally; the Procurator -25).
     RemotePenaltyPercent,
+    /// Percent more the wizard's enchantments of the realm in question resist a dispel (a retort's
+    /// `dispel_resist_percent` is the same for every realm; this one asks for the realm, Warlord's Masteries).
+    DispelResistPercent,
     // Cities
     CityFood,
     /// Food added after the farmland cap is applied (granaries, markets).
@@ -175,7 +178,8 @@ impl Stat {
             | Stat::UnitManaUpkeepPercent
             | Stat::UnitCostPercent
             | Stat::CityShrinkPercent
-            | Stat::RemotePenaltyPercent => None,
+            | Stat::RemotePenaltyPercent
+            | Stat::DispelResistPercent => None,
             _ => Some(0),
         }
     }

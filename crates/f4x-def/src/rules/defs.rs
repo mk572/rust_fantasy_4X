@@ -895,6 +895,10 @@ pub struct BuildingDef {
     /// the Children of the Mother). Not what a unit gets from a spell; see [`UnitGift`].
     #[serde(default)]
     pub trained: Vec<UnitGift>,
+    /// What it gives its city besides `effects` while the city's owner knows a reform
+    /// (Warlord's Education Reform, task 1195).
+    #[serde(default)]
+    pub reformed: Vec<ReformEffects>,
     /// The spells the city casts for its defender at the start of a battle at it, as if its owner
     /// had cast them: a battlefield enchantment (Call Lightning, High Prayer, True Light) or a
     /// wall (Wall of Fire). Not what a spell does to the city (`SpellDef::city`).
@@ -932,6 +936,14 @@ pub struct BuildingDef {
     /// that a mod's building fits between two.
     #[serde(default)]
     pub autobuild_rank: Option<u32>,
+}
+
+/// The effects a building has while its owner knows a reform ([`BuildingDef::reformed`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReformEffects {
+    pub reform: Id<SpellDef>,
+    pub effects: Vec<EffectRule>,
 }
 
 /// A mark on a building that a rule of the game looks for.
@@ -1566,6 +1578,10 @@ pub struct SpellDef {
     /// can research it, and it is in no book's pool, no lair's treasure and no trade of unknown spells.
     #[serde(default)]
     pub retorts: Vec<Id<RetortDef>>,
+    /// Of those retorts, only a wizard whose primary realm (the most books) is the spell's own
+    /// researches it (a Specialist's Mastery).
+    #[serde(default)]
+    pub primary_only: bool,
     /// A reform (Warlord): a spell that is researched and never cast. It has no `contexts`, costs
     /// nothing to cast and has no target; once the wizard knows it, its `Passive` `Modify` effects
     /// change the wizard's own stats, as a retort's do (`retort_stat`). Task 1190.

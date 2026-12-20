@@ -124,11 +124,8 @@ Finished tasks are moved to [`TASKS-DONE.md`](TASKS-DONE.md) with
 | 1192 | Medium | Rules / Mod / AI | Warlord: the rerolls and book changes of `AICustomWizard.CAS` for computer wizards (no Warlord on mono Death, no Cult Leader on mono Sorcery, no Conjurer on mono Life, a Specialist for 9 or more books of one realm, a Procurator for three realms or more) |
 | 1193 | Medium | Rules / Mod | Warlord: Merit of Bureaucracy and Radio ease the penalty by distance *Needs:* 1200 (technology spells) |
 | 1194 | Medium | Rules / Mod | Warlord: the siege penalty on a city's gold, food, production and power |
-| 1195 | Medium | Rules / Mod | Warlord: the Sage Master's reform Education Reform |
-| 1196 | Medium | Rules / Mod | Warlord: the Archmage's reform Archmage's Guidance (spell 334: casting skill for the heroes) |
 | 1197 | Low | Rules / Mod | Warlord: the Channeler's reform Marionette Ascension *Needs:* 1140 (the Wanderer, the Marionette) |
 | 1198 | Medium | Rules / Mod | Warlord: the Guardian's reforms Lord Liberator and Lord Protector |
-| 1199 | Medium | Rules / Mod | Warlord: the rest of the Specialist's Masteries (dispel resistance, creature bonus, only the primary realm's) |
 | 1200 | Medium | Rules / Mod | Warlord: the Outlander wizard's technology spells (the tree that brings Merit of Bureaucracy and Radio) *Needs:* 1164 |
 
 ## Descriptions
@@ -541,14 +538,8 @@ units. *Needs:* nothing.
 
 **1194. Warlord: the siege penalty.** The same scripts take a share off a city's gold, food, production and power for each of the eight squares around it that holds an army of someone who is at war with the owner (or a neutral): 100 times the number of such squares over 8, in percent, off the sum before the penalty by distance. The game has no such rule. Add it as a city rule in `f4x-def` (`CityRules`, Warlord only), read it in `Economy::city_economy_with` and `city_breakdown` (a line `Item::Siege` with its text) and test it with an enemy army next to a city. Read `EcoFood.CAS` for the food, which takes it from what the city grows beyond its eating. *Needs:* nothing.
 
-**1195. Warlord: Education Reform.** Spell 318 (Arcane Uncommon, 1800 research, the Sage Master's reform; `HELP.TXT`): in the wizard's cities a University gives 1 gold, a Sage's Guild 2 and a Wizard's Guild 3 (the amount of their upkeep, `EcoGold.CAS`), and a Wizard's Guild ("War College") 2 research (`EcoRes.CAS`). The reform is a `SpellDef::reform` (task 1190); a rule that depends on the buildings of a city needs more than a wizard stat: find how (a retort effect with a condition on a building of the city, or a `BuildingDef` field that a known spell opens). Only the Sage Master researches it (`retorts`).
-
-**1196. Warlord: Archmage's Guidance.** Spell 334 (`spells.ini` "Archmage's Guidance", `SArchmagesMentorship` in `MASTER.CAS`; Arcane Very Rare, the Archmage's second reform; `HELP.TXT`: "All heroes under the Archmage wizard get casting skill +40 no matter that hero is originally capable or not"). A reform of task 1190; the heroes' casting skill is not a wizard stat, so the effect needs a place (a gift to heroes as `UnitGift` does). Task 1164 is the Tutition.
-
 **1197. Warlord: Marionette Ascension.** Spell 330 (Arcane Rare, the Channeler's reform): the Marionette (task 1140) "develops more ability of its own". Needs the Marionette. A reform of task 1190. *Needs:* 1140.
 
 **1198. Warlord: Lord Liberator and Lord Protector.** The Guardian's reforms (`HELP.TXT`): Lord Liberator (Arcane Uncommon): in a combat, if the Guardian attacks a city of its home race's race or of a race it already has a city of, the opponent's units have -1 attack, armor and resistance. Lord Protector (Arcane Very Rare): in all combats on an opponent's turn, the Guardian retort's siege defence bonus reaches all units of the home race wherever the combat is. Spells 331 and 332. Both are reforms of task 1190 and need rules in the battle, not a wizard stat; find them in the scripts.
-
-**1199. Warlord: the rest of the Masteries.** Done in task 1190: half the cost of the spells of the realm. Left (`HELP.TXT`): +100% resistance to dispels for the realm's enchantments (the retort's `dispel_resist_percent` is a plain number by realm of the primary; a reform needs it by realm); the creatures of the realm that the wizard controls have +10% to hit, +10% to defend and +2 resistance in a battle; and a Specialist researches only the Mastery of its primary realm (`EnterGame.CAS`, `OverlandEndTurn.CAS`: the other four are taken away when one is chosen).
 
 **1200. Warlord: the Outlander wizard's technology spells.** Spells 370 to 400 of `spells.ini` (`STFertilizer` to `STMagitekPneumaReactor` in `MASTER.CAS`: "Bureaucratic Reform", "Radio", "Sanitation Reform", "Standardization", "Printing Press", "Industrialization", ...): the Outlander wizard's technology tree, each a spell the script offers (state 1) when the two before it are known (`OverlandEndTurn.CAS`, from "Merit of Bureaucracy"). They are reforms in the sense of task 1190 (researched, never cast), with effects each. The game has no Outlander wizard (`docs/warlord.md`, "left out"); task 1164 is the first of its reforms. Find what the wizard is and what the tree is, then make a task for each technology. *Needs:* 1164.

@@ -266,7 +266,14 @@ impl BattleUnit {
     /// meets.
     fn global_modifiers(&self, rules: &Rules, def: Option<&UnitDef>) -> Vec<Modifier> {
         let owner = self.owner();
-        if owner.globals.is_empty() {
+        // The reforms the wizard knows act on its units through the rules aimed at them.
+        let reforms: Vec<SpellId> = owner
+            .known
+            .iter()
+            .copied()
+            .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform))
+            .collect();
+        if owner.globals.is_empty() && reforms.is_empty() {
             return Vec::new();
         }
         let facts = Facts {
@@ -283,10 +290,14 @@ impl BattleUnit {
             ..Facts::default()
         };
         let mut mods = Vec::new();
-        for &spell in &owner.globals {
+        let of_globals = owner.globals.iter().map(|&s| (s, false));
+        for (spell, reform) in of_globals.chain(reforms.iter().map(|&s| (s, true))) {
             let spell_def = rules.spells.get(spell);
             for rule in &spell_def.effects {
                 if rule.when != Trigger::Passive || !eval(&rule.condition, &facts) {
+                    continue;
+                }
+                if reform && rule.target != f4x_def::rules::effects::TargetSel::AllOwnUnits {
                     continue;
                 }
                 if let Effect::Modify {
