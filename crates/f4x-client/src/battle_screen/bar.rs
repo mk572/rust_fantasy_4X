@@ -89,7 +89,14 @@ fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static
             Field::HighPrayer => (7, BATTLEFIELD, field.name()),
             Field::SupremeLight => (7, BATTLEFIELD, field.name()),
             Field::Terror => (8, BATTLEFIELD, field.name()),
-            Field::CallLightning | Field::LightningStorm => (9, BATTLEFIELD, field.name()),
+            Field::CallLightning
+            | Field::LightningStorm
+            | Field::Hurricane
+            | Field::FreezingRain => (9, BATTLEFIELD, field.name()),
+            Field::Rally | Field::Breakthrough | Field::BeatOfSwiftness => {
+                (6, BATTLEFIELD, field.name())
+            }
+            Field::TemporalTwist => (12, BATTLEFIELD, field.name()),
             Field::MassInvisibility => (11, BATTLEFIELD, field.name()),
             Field::Entangle => (12, BATTLEFIELD, field.name()),
             Field::ManaLeak => (13, BATTLEFIELD, field.name()),

@@ -66,6 +66,9 @@ pub struct BattleUnit {
     pub source: Option<usize>,
     #[serde(default)]
     pub heroism: Vec<f4x_def::rules::stats::Modifier>,
+    /// What the battlefield enchantments take from the unit while they are up.
+    #[serde(default)]
+    pub lost_to_fields: f4x_def::rules::unit_flag::UnitFlags,
     #[serde(default)]
     pub resurrected: Option<Resurrection>,
     #[serde(default)]
@@ -318,6 +321,7 @@ impl BattleUnit {
             side,
             source: None,
             heroism: Vec::new(),
+            lost_to_fields: Default::default(),
             resurrected: None,
             surged: false,
             mutation: None,
@@ -675,7 +679,7 @@ impl BattleUnit {
     }
 
     pub fn flag(&self, flag: UnitFlag) -> bool {
-        self.flags.contains(flag)
+        self.flags.contains(flag) && !self.lost_to_fields.contains(flag)
     }
 
     pub fn has(&self, ability: Ability) -> bool {
@@ -1035,6 +1039,11 @@ impl BattleUnit {
             let weapon = attacks
                 .iter()
                 .any(|(_, a)| a.types.contains(&DamageType::MundaneWeapon));
+            let weather = if weapon {
+                bonus.shot_to_hit
+            } else {
+                bonus.breath_to_hit
+            };
             let plus = if weapon && self.rampage_breath(rules).is_none() {
                 self.weapon_plus(rules)
             } else {
@@ -1044,7 +1053,7 @@ impl BattleUnit {
                 Mode::ThrownOrBreath,
                 slot,
                 thrown,
-                self.own_to_hit + bonus.to_hit + plus + self.ranged_plus,
+                self.own_to_hit + bonus.to_hit + weather + plus + self.ranged_plus,
                 rules,
                 magic_exceptions,
                 bonus,

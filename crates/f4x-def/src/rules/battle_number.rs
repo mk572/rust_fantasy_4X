@@ -111,6 +111,12 @@ pub struct FieldRules {
     pub call_lightning: LightningRules,
     pub lightning_storm: LightningRules,
     pub lightning_storm_strength: i32,
+    pub rally_resistance: i32,
+    pub breakthrough_melee: i32,
+    pub swiftness: SwiftnessRules,
+    pub temporal_twist: TwistRules,
+    pub hurricane: HurricaneRules,
+    pub freezing_rain: RainRules,
     #[serde(default)]
     pub fortress_lightning: Option<FortressLightningRules>,
     pub wrack_modifier: i32,
@@ -122,6 +128,43 @@ pub struct FieldRules {
     pub terror_to_hit: i32,
     pub entangle_moves: HalfInt,
     pub entangle_fliers: bool,
+}
+
+/// Beat of Swiftness: the moves its side gains (more for a unit with no ranged attack) and the defense
+/// every unit loses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SwiftnessRules {
+    pub moves: HalfInt,
+    pub melee_moves: HalfInt,
+    pub defense_percent: i32,
+}
+
+/// Temporal Twist: the moves the other side loses each turn, a creature more, never below `least_moves`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct TwistRules {
+    pub moves: HalfInt,
+    pub creature_moves: HalfInt,
+    pub least_moves: HalfInt,
+}
+
+/// Hurricane: the to-hit steps of shots and breath, and the part of their moves ships keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct HurricaneRules {
+    pub shot_to_hit: i32,
+    pub breath_to_hit: i32,
+    pub sailing_moves_percent: i32,
+}
+
+/// Freezing Rain: the cold blow on each unit of the other side and the chance it is frozen for its turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct RainRules {
+    pub strength: i32,
+    pub to_hit: i32,
+    pub freeze_percent: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

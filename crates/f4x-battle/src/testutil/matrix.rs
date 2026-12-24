@@ -65,6 +65,12 @@ pub fn matrix() -> Vec<Case> {
                     | Field::SupremeLight
                     // Warlord's own: no spell of the base raises it.
                     | Field::LightningStorm
+                    | Field::Rally
+                    | Field::Breakthrough
+                    | Field::BeatOfSwiftness
+                    | Field::TemporalTwist
+                    | Field::Hurricane
+                    | Field::FreezingRain
             )
         })
         .enumerate()

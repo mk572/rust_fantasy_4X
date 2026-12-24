@@ -256,6 +256,18 @@ impl Scene<'_> {
                 (0.0, f.wrack_share * self.sum(foe, |u| !spared(u)))
             }
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),
+            Field::Rally => (f.prayer_share * self.sum(own, all), 0.0),
+            Field::Breakthrough => (f.blazing_march_share * self.sum(own, all), 0.0),
+            Field::BeatOfSwiftness => (f.prayer_share * self.sum(own, all), 0.0),
+            Field::TemporalTwist => (0.0, f.entangle_share * self.sum(foe, all)),
+            Field::Hurricane => {
+                // Both sides lose: worth it when the other side shoots and flies more.
+                let hit =
+                    |u: &BattleUnit| u.ranged_kind != RangedKind::None || u.flag(UnitFlag::Flies);
+                let foes = f.blur_share * self.sum(foe, hit);
+                (foes - f.blur_share * self.sum(own, hit), foes)
+            }
+            Field::FreezingRain => (0.0, f.lightning_share * self.sum(foe, |u| !spared(u))),
             Field::LightningStorm => {
                 // The same storm as Call Lightning, worth as much less as its bolts are weaker.
                 let rules = &self.battle.content.rules.battle;

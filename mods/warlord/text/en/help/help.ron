@@ -113,4 +113,10 @@
     (index: 3787, title: "Dissolution", text: "Each figure of the unit takes 9 damage that nothing blocks. It is never healed and the dead are not raised."),
     (index: 3788, title: "Corrosive Blast", text: "A blast of corrosive chemicals of strength 20, hitting twice as often. It is no magic attack, so immunity to magic does not help, and its damage is never healed."),
     (index: 3789, title: "Incinerate", text: "A magical fire of strength 18, hitting twice as often, strikes the target; then an ordinary fire of the same strength strikes it and every unit next to it, friend or foe."),
+    (index: 3790, title: "Rally", text: "Rousing words: every unit of the caster gains +2 resistance until the battle ends."),
+    (index: 3791, title: "Breakthrough", text: "The units of the caster gain +1 melee attack, and those without a body +1 defense as well. Not in effect yet: its regular units do not break down walls."),
+    (index: 3792, title: "Beat of Swiftness", text: "The units of the caster gain 2 movement a turn, those with no ranged attack 3. Every unit on the field loses a tenth of its defense."),
+    (index: 3793, title: "Temporal Twist", text: "Enemy units lose first strike, negate first strike and teleport. Each turn a regular enemy loses 1 movement and a creature 2, though never below a half."),
+    (index: 3794, title: "Hurricane", text: "A storm over the whole field: nothing flies, shots and thrown weapons hit 20% less often and breath 30% less, and ships move half as far. It does not spare the caster."),
+    (index: 3795, title: "Freezing Rain", text: "As the enemy's turn begins each of its units takes a cold blow of strength 4, hitting twice as often; half of those not proof against cold are frozen for the turn."),
 ]

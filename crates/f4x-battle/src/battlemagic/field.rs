@@ -3,11 +3,11 @@
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::battle_number::LightningRules;
-use f4x_def::rules::damage_type::{DamageType, RangedKind};
+use f4x_def::rules::damage_type::{DamageType, DamageTypes, RangedKind};
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
-use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::{Ability, SpellDef, SpellId};
+use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
+use f4x_def::rules::{Ability, MovementType, SpellDef, SpellId};
 use rand::{Rng, RngExt};
 
 use crate::attack::{unblockable, Damage};
@@ -41,6 +41,12 @@ pub enum Field {
     GateOfHades,
     SupremeLight,
     LightningStorm,
+    Rally,
+    Breakthrough,
+    BeatOfSwiftness,
+    TemporalTwist,
+    Hurricane,
+    FreezingRain,
 }
 
 impl Field {
@@ -63,6 +69,12 @@ impl Field {
         "gate_of_hades",
         "supreme_light",
         "lightning_storm",
+        "rally",
+        "breakthrough",
+        "beat_of_swiftness",
+        "temporal_twist",
+        "hurricane",
+        "freezing_rain",
     ];
 
     pub fn name(self) -> &'static str {
@@ -85,6 +97,12 @@ impl Field {
             Field::GateOfHades => "gate_of_hades",
             Field::SupremeLight => "supreme_light",
             Field::LightningStorm => "lightning_storm",
+            Field::Rally => "rally",
+            Field::Breakthrough => "breakthrough",
+            Field::BeatOfSwiftness => "beat_of_swiftness",
+            Field::TemporalTwist => "temporal_twist",
+            Field::Hurricane => "hurricane",
+            Field::FreezingRain => "freezing_rain",
         }
     }
 
@@ -108,6 +126,12 @@ impl Field {
             "gate_of_hades" => Some(Field::GateOfHades),
             "supreme_light" => Some(Field::SupremeLight),
             "lightning_storm" => Some(Field::LightningStorm),
+            "rally" => Some(Field::Rally),
+            "breakthrough" => Some(Field::Breakthrough),
+            "beat_of_swiftness" => Some(Field::BeatOfSwiftness),
+            "temporal_twist" => Some(Field::TemporalTwist),
+            "hurricane" => Some(Field::Hurricane),
+            "freezing_rain" => Some(Field::FreezingRain),
             _ => None,
         }
     }
@@ -472,6 +496,24 @@ impl Battle {
             b.defense += self.rules().node_aura_bonus;
             b.resistance += self.rules().node_aura_bonus;
         }
+        if own(Field::Rally) {
+            b.resistance += fields.rally_resistance;
+        }
+        if own(Field::Breakthrough) {
+            if u.own_melee > 0 {
+                b.melee += fields.breakthrough_melee;
+            }
+            if u.flag(UnitFlag::NonCorporeal) {
+                b.defense += fields.breakthrough_melee;
+            }
+        }
+        if self.has_field_either(Field::BeatOfSwiftness) {
+            b.defense -= u.own_defense * fields.swiftness.defense_percent / 100;
+        }
+        if self.has_field_either(Field::Hurricane) {
+            b.shot_to_hit += fields.hurricane.shot_to_hit;
+            b.breath_to_hit += fields.hurricane.breath_to_hit;
+        }
         b.invisible = own(Field::MassInvisibility);
         b.blur = own(Field::Blur);
         b
@@ -485,8 +527,27 @@ impl Battle {
         UnitNow::new(unit, self.field_bonus_for(unit))
     }
 
+    /// The abilities the enchantments take from a unit while they are up.
+    fn lost_to_fields(&self, side: Side) -> UnitFlags {
+        let mut lost = UnitFlags::NONE;
+        if self.has_field_either(Field::Hurricane) {
+            lost.insert(UnitFlag::Flies);
+        }
+        if self.has_field(side.other(), Field::TemporalTwist) {
+            lost.union(UnitFlags::of(&[
+                UnitFlag::FirstStrike,
+                UnitFlag::NegatesFirstStrike,
+                UnitFlag::Teleports,
+            ]));
+        }
+        lost
+    }
+
+    /// Brings what each unit shows up to date with the enchantments: what it loses and whether it is seen.
     pub fn note_invisibility(&mut self) {
         for i in 0..self.units.len() {
+            let lost = self.lost_to_fields(self.units[i].side);
+            self.units[i].lost_to_fields = lost;
             let invisible = self.now_of(&self.units[i]).is_invisible();
             let u = &mut self.units[i];
             if invisible && !u.was_invisible {
@@ -521,6 +582,69 @@ impl Battle {
             }
         }
         events.extend(self.vortex_round());
+        events
+    }
+
+    /// What the enchantments add to or take from the moves of a unit whose side's turn begins.
+    fn field_moves(&mut self, id: usize) {
+        let fields = self.rules().fields;
+        let side = self.units[id].side;
+        if self.has_field(side, Field::BeatOfSwiftness) {
+            let u = &self.units[id];
+            let more = if u.has_ranged_attack() {
+                fields.swiftness.moves
+            } else {
+                fields.swiftness.melee_moves
+            };
+            let left = u.moves_left + more;
+            self.units[id].set_moves_left(left);
+        }
+        if self.has_field(side.other(), Field::TemporalTwist) {
+            let u = &self.units[id];
+            let loss = if u.is_fantastic() {
+                fields.temporal_twist.creature_moves
+            } else {
+                fields.temporal_twist.moves
+            };
+            let spare = (u.moves_left - fields.temporal_twist.least_moves).max(HalfInt::ZERO);
+            self.units[id].spend_moves(loss.min(spare));
+        }
+        let sails = self.units[id]
+            .unit_id
+            .is_some_and(|k| self.content.rules.units.get(k).movement == MovementType::Sailing);
+        if sails && self.has_field_either(Field::Hurricane) {
+            let left = self.units[id]
+                .moves_left
+                .percent(fields.hurricane.sailing_moves_percent);
+            self.units[id].set_moves_left(left);
+        }
+    }
+
+    /// The rain of `caster` on one unit of the other side: a cold blow, and a chance to be frozen for the turn.
+    pub fn freezing_rain(&mut self, caster: Side, id: usize) -> Vec<BattleEvent> {
+        let rain = self.rules().fields.freezing_rain;
+        let u = &self.units[id];
+        if !u.is_active() || self.field_spares(u, Field::FreezingRain) {
+            return Vec::new();
+        }
+        let proof = u.is_immune_to(&[DamageType::Cold], &self.content.rules)
+            || u.flag(UnitFlag::NonCorporeal);
+        let traits = DamageTraits {
+            to_hit: rain.to_hit,
+            ..Default::default()
+        };
+        let events = self.strike(
+            caster,
+            &[id],
+            rain.strength,
+            DamageTypes::of(&[DamageType::Cold, DamageType::Magic, DamageType::NatureRealm]),
+            &traits,
+        );
+        if !proof && self.units[id].is_active() && self.roll(100) <= rain.freeze_percent {
+            let u = &mut self.units[id];
+            u.end_moves();
+            u.attacked = true;
+        }
         events
     }
 
@@ -742,6 +866,10 @@ impl Battle {
                     dealt,
                     broken: u.web_hits == 0,
                 });
+            }
+            self.field_moves(id);
+            if self.has_field(side.other(), Field::FreezingRain) {
+                events.extend(self.freezing_rain(side.other(), id));
             }
             events.extend(self.regenerate(id));
             events.extend(self.herbal_healing(id));

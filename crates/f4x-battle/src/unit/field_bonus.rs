@@ -21,6 +21,9 @@ pub struct FieldBonus {
     pub magical: bool,
     pub invisible: bool,
     pub blur: bool,
+    /// Added to the to-hit of shots and thrown weapons, and of breath, alone.
+    pub shot_to_hit: i32,
+    pub breath_to_hit: i32,
 }
 
 impl FieldBonus {

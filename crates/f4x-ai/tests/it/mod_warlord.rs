@@ -675,3 +675,93 @@ fn a_blow_that_destroys_a_kind_of_unit_leaves_nothing_of_it() -> TestResult {
     assert!(!battle.units[1].is_active());
     Ok(())
 }
+
+/// A battle of two spearmen under the warlord spell that raises `field` for the attacker.
+fn under(
+    field: f4x_battle::battlemagic::field::Field,
+) -> Result<(Arc<Content>, Battle), Box<dyn std::error::Error>> {
+    use f4x_battle::battlemagic::field::Field;
+    let content = Arc::new(warlord()?);
+    let (spell, _) = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| Field::of(d) == Some(field))
+        .ok_or("no spell raises the field")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    assert!(battle.raise_field(Side::Attacker, field, spell));
+    Ok((content, battle))
+}
+
+#[test]
+fn rally_and_breakthrough_help_their_own_side_alone() -> TestResult {
+    use f4x_battle::battlemagic::field::Field;
+    let (content, battle) = under(Field::Rally)?;
+    let fields = content.rules.battle.fields;
+    let bonus = |b: &Battle, u: usize| b.field_bonus_for(&b.units[u]);
+    assert_eq!(bonus(&battle, 0).resistance, fields.rally_resistance);
+    assert_eq!(bonus(&battle, 1).resistance, 0);
+    let (content, battle) = under(Field::Breakthrough)?;
+    let melee = content.rules.battle.fields.breakthrough_melee;
+    assert_eq!(bonus(&battle, 0).melee, melee);
+    assert_eq!(bonus(&battle, 1).melee, 0);
+    Ok(())
+}
+
+#[test]
+fn a_hurricane_grounds_the_fliers_of_both_sides() -> TestResult {
+    use f4x_battle::battlemagic::field::Field;
+    use f4x_def::rules::unit_flag::UnitFlag;
+    let content = Arc::new(warlord()?);
+    let flight = ability(&content, "flying")?;
+    let (storm, _) = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| Field::of(d) == Some(Field::Hurricane))
+        .ok_or("no spell")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    for unit in &mut battle.units {
+        unit.grant(flight);
+    }
+    assert!(battle.units.iter().all(|u| u.flag(UnitFlag::Flies)));
+    battle.raise_field(Side::Attacker, Field::Hurricane, storm);
+    assert!(battle.units.iter().all(|u| !u.flag(UnitFlag::Flies)));
+    battle.take_down_field(Side::Attacker, Field::Hurricane);
+    assert!(battle.units.iter().all(|u| u.flag(UnitFlag::Flies)));
+    Ok(())
+}
+
+#[test]
+fn temporal_twist_and_beat_of_swiftness_change_the_moves_of_a_turn() -> TestResult {
+    use f4x_battle::battlemagic::field::Field;
+    let (content, mut battle) = under(Field::TemporalTwist)?;
+    let twist = content.rules.battle.fields.temporal_twist;
+    let before = battle.units[1].moves_left;
+    battle.side_turn_effects(Side::Defender);
+    assert_eq!(
+        battle.units[1].moves_left,
+        (before - twist.moves).max(twist.least_moves)
+    );
+    let (content, mut battle) = under(Field::BeatOfSwiftness)?;
+    let swift = content.rules.battle.fields.swiftness;
+    let before = battle.units[0].moves_left;
+    battle.side_turn_effects(Side::Attacker);
+    assert_eq!(battle.units[0].moves_left, before + swift.melee_moves);
+    Ok(())
+}
+
+#[test]
+fn freezing_rain_hurts_the_other_side_as_its_turn_begins() -> TestResult {
+    use f4x_battle::battle::BattleEvent;
+    use f4x_battle::battlemagic::field::Field;
+    let (_, mut battle) = under(Field::FreezingRain)?;
+    let struck = |events: &[BattleEvent], unit: usize| {
+        events
+            .iter()
+            .any(|e| matches!(e, BattleEvent::SpellDamaged { unit: u, .. } if *u == unit))
+    };
+    assert!(struck(&battle.side_turn_effects(Side::Defender), 1));
+    assert!(!struck(&battle.side_turn_effects(Side::Attacker), 0));
+    Ok(())
+}
