@@ -2012,6 +2012,18 @@ impl<'a> Economy<'a> {
         );
         let farmers = farmers.min(figures - rebels.min(figures));
         let workers = figures - farmers - rebels;
+        let mods = {
+            let mut mods = mods;
+            let built = self
+                .ecs
+                .get::<&Buildings>(city)
+                .map(|b| b.0.clone())
+                .unwrap_or_default();
+            mods.extend(self.spell_scaled(city, &built, |per| {
+                (per == CityCount::Rebels).then_some(rebels)
+            }));
+            mods
+        };
 
         let (_, flat) = food_with(
             &mods,

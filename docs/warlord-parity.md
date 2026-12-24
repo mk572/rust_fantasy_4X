@@ -31,6 +31,9 @@ never by the number in a script.
 
 From their help texts ("Not in effect yet"):
 
+- 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
+- 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
+- 627 `chaos_embrace`: no Doom Gaze, no damage to others' garrisons.
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
 - 397 `temporal_engineering`: the units they carry are not hidden.
@@ -71,9 +74,8 @@ From their help texts ("Not in effect yet"):
 ## Still switched off
 
 - **Spells** (`disable` in `spells.ron`): 301 death_reckoning, 303 ice_age, 326
-  mark_of_conqueror, 328 tactical_recall, 329 marionette, 336 gospel_of_evangelism,
-  357 denouncement, 380 air_support_doctrine, 434 planetary_mastery, 479 rune_formation_array,
-  539 altar_of_duality, 626 roots_of_genesis, 627 chaos_embrace, 664 transmute_equipment, 695 goblin_pox. 350 to 355 are
+  mark_of_conqueror, 328 tactical_recall, 329 marionette, 380 air_support_doctrine, 434 planetary_mastery, 479 rune_formation_array,
+  539 altar_of_duality, 626 roots_of_genesis, 664 transmute_equipment, 695 goblin_pox. 350 to 355 are
   messages. Off in the original too: 330, 340, 675, 682.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
 - **Units:** 1362 wanderer, 1364 drones.

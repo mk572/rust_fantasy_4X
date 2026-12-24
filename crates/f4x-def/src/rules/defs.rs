@@ -699,6 +699,8 @@ pub enum CityCount {
     Volcanoes,
     /// The citizens, for a wizard with that retort.
     RetortCitizens(Id<RetortDef>),
+    /// The unhappy citizens. Only what is counted after them can use it (mana, not food or unrest).
+    Rebels,
     ReligiousBuildings,
     /// Power of the religious buildings beyond this much.
     ReligiousPower(u32),

@@ -198,4 +198,7 @@
     (index: 3854, title: "Nature Embrace", text: "Units trained where you have an Animists Guild are born with Resist Elements. Not in effect yet: rampaging monsters do not spare you, lairs keep all their monsters and nodes loose none."),
     (index: 3855, title: "Magocracy", text: "Magic rules your cities: they make mana for their citizens with a Magic Market (15%), Wizards Guild (35%), Tree of Magic (30%) and for an Archmage (20%). Magic Markets also give 4 gold and Wizards Guilds 12."),
     (index: 3856, title: "Chaos' Blessing", text: "The city makes 1 mana for each mountain and 3 for each volcano in its land, its new units are changed by Chaos Channels and it is besieged under Warp Reality."),
+    (index: 3857, title: "Gospel of Evangelism", text: "A mission in another wizard's city: it loses 1 mana for each unhappy citizen. Not in effect yet: you gain no religious power from it and its defenders fight no worse."),
+    (index: 3858, title: "Denouncement", text: "You denounce a wizard: everyone who knows them thinks less of them, as after Subversion. Not in effect yet: their reputation does not suffer."),
+    (index: 3859, title: "Chaos Embrace", text: "Your cities make 1 mana for each unhappy citizen. Not in effect yet: Chaos creatures gain no Doom Gaze and the garrisons of others are not hurt."),
 ]
