@@ -103,4 +103,4 @@ switched off. Own spells are numbered from 300.
 ## Deferred
 
 Book picks and starting power, retort extras, the realms' spell lists, premade items, difficulty levels,
-rampaging lords, new summons and score are decided after playing. Open work is in `TASKS.md`.
+rampaging lords, new summons and score are decided after playing.

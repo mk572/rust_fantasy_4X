@@ -1,8 +1,7 @@
 # Lessons of this code base
 
 Non-obvious findings, one rule up front in bold. General lessons (shell, tools) are in
-`~/projects/KNOWLEDGE_BASE.md`; the design is in `ecs-structure.md`; the history of each task is in
-`TASKS-DONE.md` and git.
+`~/projects/KNOWLEDGE_BASE.md`; the design is in `ecs-structure.md`; the history of each task is in git.
 
 ## Tests
 

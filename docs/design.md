@@ -6,7 +6,7 @@ Topic docs: [`game-flow.md`](game-flow.md), [`turn-structure.md`](turn-structure
 [`ecs-structure.md`](ecs-structure.md), [`combat.md`](combat.md), [`magic.md`](magic.md),
 [`diplomacy.md`](diplomacy.md), [`ai-design.md`](ai-design.md), [`game-settings.md`](game-settings.md),
 [`divergences.md`](divergences.md), [`modding.md`](modding.md), [`sound.md`](sound.md),
-[`screen_list.md`](screen_list.md). Open tasks: `TASKS.md`.
+[`screen_list.md`](screen_list.md).
 
 ## 1. Goals and constraints
 

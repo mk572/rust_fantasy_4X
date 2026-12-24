@@ -1,17 +1,9 @@
 # Fantasy 4X
 
-A Master of Magic-style 4X game in Rust (see `README.md`; design in `docs/design.md`, tasks in
-`docs/TASKS.md`).
+A Master of Magic-style 4X game in Rust (see `README.md`; design in `docs/design.md`).
 
 **Version: 0.2.0** (the one number is `[workspace.package] version` in `Cargo.toml`; a test keeps this line,
 the README and `docs/ecs-structure.md` equal to it).
-
-
-## Current work
-
-For the open tasks and their priorities (High, Medium, Low) see `docs/TASKS.md`
-
-Long-term ideas are Low-priority tasks in the same file.
 
 
 ## Where things are
@@ -75,5 +67,3 @@ Refer to `docs/ecs-structure.md`
 
 - **Log every script in `docs/scripts.md`**, a table with the script's name and what it does. Add the
   row in the same change that adds or changes the script.
-
-- **Never move finished tasks by hand** between `docs/TASKS.md` and `docs/TASKS-DONE.md`. Follow the instructions in these documents.
