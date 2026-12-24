@@ -129,4 +129,7 @@
     (index: 3803, title: "Reinforce Magic", text: "Every unit of the wizard has +2 resistance, and those with a magic ranged attack +2 to it."),
     (index: 3804, title: "Inner Power", text: "Units of the wizard proof against fire or resisting lightning have +3 attack, +2 defense and +2 resistance. Not in effect yet: they learn no new way of moving."),
     (index: 3805, title: "Ruler of Heaven", text: "The enchantments of the wizard are twice as hard to dispel. Not in effect yet: religious buildings give no more power or casting skill."),
+    (index: 3806, title: "Soul Flay", text: "A curse on an enemy regular unit: for each level of experience it has -1 attack, -2 armor and -2 resistance, for as long as the battle lasts."),
+    (index: 3807, title: "Revenant", text: "A unit of the caster gets Death Touch and regenerates 1 hit point a turn until the battle ends. Not in effect yet: it does not become Undead."),
+    (index: 3808, title: "Vampirism", text: "A regular unit of the caster becomes a lesser vampire: a Bloodsucker, immune to death, illusion and cold. Not in effect yet: it does not become Undead, keeps its experience and thrown attack, and the spell can be dispelled."),
 ]
