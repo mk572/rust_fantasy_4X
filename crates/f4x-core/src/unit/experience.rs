@@ -42,6 +42,13 @@ impl UnitView<'_> {
             .and_then(|p| p.levels.last())
             .map(|l| l.xp)?;
         let xp = self.ecs.get::<&Experience>(unit).map_or(0, |x| x.0);
+        let more: u32 = self
+            .unit_abilities(unit)
+            .into_iter()
+            .filter_map(|a| self.content.rules.abilities.try_get(a))
+            .map(|d| d.xp_percent)
+            .sum();
+        let amount = amount + amount * more / 100;
         (xp < cap).then(|| (xp + amount).min(cap))
     }
 }

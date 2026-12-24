@@ -370,6 +370,9 @@ pub struct AbilityDef {
     /// Battlefield spells that stand in every battle of a unit with the ability.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,
+    /// Percent more experience a unit with the ability gets.
+    #[serde(default)]
+    pub xp_percent: u32,
     pub num: u16,
     pub id: String,
     #[serde(default)]

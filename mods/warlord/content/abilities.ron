@@ -9,6 +9,8 @@
         (num: 193, id: "energy_cannon", description: "Beams of pure energy ignore defence.", attack: Some((delivery: Ranged, magic_immunity_exception: true, types: [Magic, Doom])), effects: []),
         (num: 194, id: "battle_armor", description: "Wears armour made with engines.", effects: []),
         (num: 195, id: "self_repair", description: "Mends itself when badly damaged.", repair: Some((mark: 141 /* mechanical */, below_percent: 50, heals: 3, own: true)), effects: []),
+        (num: 202, id: "egoism", description: "Doubles the experience it gains.", xp_percent: 100, effects: []),
+        (num: 203, id: "dark_force", description: "Darkness strengthens its blows and its guard.", effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: ToBlock, op: Add, value: 1))]),
         (num: 201, id: "mariner_mastery", description: "In a battle on the sea it moves 1 faster.", on_ground: Some((sea: true, effects: [(effect: Modify(stat: Moves, op: Add, value: 1))])), effects: []),
         // The abilities of Warlord's item powers (`itempow.ini`).
         (num: 196, id: "recharge", description: "Four more shots.", effects: [(effect: Modify(stat: Ammo, op: Add, value: 4))]),
