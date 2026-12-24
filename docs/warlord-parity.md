@@ -31,6 +31,9 @@ never by the number in a script.
 
 From their help texts ("Not in effect yet"):
 
+- 301 `death_reckoning`: Wrack stands in for its own damage; no Soul Flay or Weakness.
+- 303 `ice_age`: no tundra conversion, no tundra effects, ships not slowed.
+- 434 `planetary_mastery`: node power and earthquakes missing.
 - 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
 - 627 `chaos_embrace`: no Doom Gaze, no damage to others' garrisons.
@@ -73,8 +76,8 @@ From their help texts ("Not in effect yet"):
 
 ## Still switched off
 
-- **Spells** (`disable` in `spells.ron`): 301 death_reckoning, 303 ice_age, 326
-  mark_of_conqueror, 328 tactical_recall, 329 marionette, 380 air_support_doctrine, 434 planetary_mastery, 479 rune_formation_array,
+- **Spells** (`disable` in `spells.ron`): 326
+  mark_of_conqueror, 328 tactical_recall, 329 marionette, 380 air_support_doctrine, 479 rune_formation_array,
   539 altar_of_duality, 626 roots_of_genesis, 664 transmute_equipment, 695 goblin_pox. 350 to 355 are
   messages. Off in the original too: 330, 340, 675, 682.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).

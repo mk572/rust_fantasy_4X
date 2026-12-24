@@ -940,7 +940,14 @@ fn an_enchantment_over_the_world_gives_and_takes_abilities_in_its_battles() -> T
     let content = Arc::new(warlord()?);
     let (mut gave, mut took) = (false, false);
     for (spell, def) in content.rules.spells.iter().filter(|(_, d)| !d.reform) {
+        // The face-off has plain swordsmen, who are of no realm.
         for rule in &def.effects {
+            if matches!(
+                rule.condition,
+                f4x_def::rules::effects::Condition::RealmIs(_)
+            ) {
+                continue;
+            }
             let (ability, gift, caster) = match (&rule.effect, rule.target) {
                 (Effect::GrantAbility(a), TargetSel::AllOwnUnits) => (*a, true, Side::Attacker),
                 (Effect::RevokeAbility(a), TargetSel::AllEnemyUnits) => (*a, false, Side::Defender),

@@ -71,6 +71,8 @@ pub struct SideFacts {
     pub magic: crate::battlemagic::wizard_cast::WizardMagic,
     pub summon_circles: Vec<Position>,
     pub caster: Option<CasterFacts>,
+    /// The battlefield spells the side's wizard brings to every battle.
+    pub war_fields: Vec<SpellId>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -499,6 +501,19 @@ impl Battle {
         if let Some(night) = facts.eternal_night {
             if !city.is_some_and(|c| c.heavenly_light.is_some()) {
                 battle.raise_field(Side::Defender, Field::Darkness, night);
+            }
+        }
+        for side in [Side::Attacker, Side::Defender] {
+            for &spell in &facts.side(side).war_fields {
+                if let Some(field) = battle
+                    .content
+                    .rules
+                    .spells
+                    .try_get(spell)
+                    .and_then(Field::of)
+                {
+                    battle.raise_field(side, field, spell);
+                }
             }
         }
         for side in [Side::Attacker, Side::Defender] {

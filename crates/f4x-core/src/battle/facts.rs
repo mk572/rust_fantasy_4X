@@ -58,6 +58,7 @@ impl World {
                 magic: self.wizard_magic(owner),
                 summon_circles: self.summon_circles(owner),
                 caster: self.caster_facts(owner, site),
+                war_fields: self.war_fields(owner),
             })
         };
         let mut facts = BattleFacts {
@@ -101,6 +102,19 @@ impl World {
             defenders,
             benched,
         })
+    }
+
+    fn war_fields(&self, owner: PlayerId) -> Vec<SpellId> {
+        let Some(wizard) = self.wizard(owner) else {
+            return Vec::new();
+        };
+        let spells = &self.content.rules.spells;
+        wizard
+            .global()
+            .into_iter()
+            .flat_map(|s| spells.get(s).war_spells.iter())
+            .map(|s| SpellId::new(s.num()))
+            .collect()
     }
 
     fn ground_facts(&self, site: Position) -> GroundFacts {

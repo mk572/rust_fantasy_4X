@@ -51,6 +51,7 @@ fn side(player: f4x_def::id::PlayerId, which: Side, numbers: &[u16]) -> SideFact
         magic: Default::default(),
         summon_circles: Vec::new(),
         caster: None,
+        war_fields: Vec::new(),
     }
 }
 

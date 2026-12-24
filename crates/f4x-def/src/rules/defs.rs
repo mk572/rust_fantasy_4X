@@ -1328,6 +1328,9 @@ pub struct SpellDef {
     /// Battle spells that guard the city the enchantment lies on.
     #[serde(default)]
     pub siege_spells: Vec<Id<SpellDef>>,
+    /// Battlefield spells that stand for the enchantment's wizard as each of their battles begins.
+    #[serde(default)]
+    pub war_spells: Vec<Id<SpellDef>>,
     /// Gifts every unit of the reform's wizard gets as a turn passes.
     #[serde(default)]
     pub each_turn: Vec<UnitGift>,

@@ -91,7 +91,7 @@ fn food_with(
         let back = compute(Stat::OverfarmingReturnPercent, 0, mods).max(0);
         food = terrain_food + kept + (over - kept).percent(back);
     }
-    food = food + food.percent(compute(Stat::CityFoodAfterPercent, 0, mods).max(0));
+    food = food + food.percent(compute(Stat::CityFoodAfterPercent, 0, mods).max(-100));
     let flat = compute_half(Stat::CityFoodFlat, HalfInt::ZERO, mods);
     let eaten = compute_half(Stat::CityFoodEaten, HalfInt::ZERO, mods);
     ((food + flat + wild_food - eaten).max(HalfInt::ZERO), flat)

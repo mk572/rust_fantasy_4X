@@ -250,9 +250,9 @@
         // set. Number = the script's from 300 on, the script's + 400 below (Windows Caster of Magic's own spells, which the
         // game's DOS-based list lacks); realm, rarity, cost and research cost from `spells.ini`; no effect, no cast; all of them
         // in `disable` below, so that nothing offers them. A task that builds one changes its row and takes it out of `disable`.
-        (num: 301, id: "death_reckoning", realm: Death, rarity: VeryRare, cost: 1000, research_cost: 20000, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 301, id: "death_reckoning", help: Some(3860), realm: Death, rarity: VeryRare, cost: 1000, research_cost: 20000, contexts: [Overland], target: None, duration: Permanent, upkeep: 30, dispel_difficulty: 1000, war_spells: [181 /* wrack */], effects: []),
         (num: 302, id: "great_unbinding", help: Some(3810), realm: Sorcery, rarity: VeryRare, cost: 1000, research_cost: 10000, contexts: [Overland], target: None, duration: Permanent, upkeep: 50, dispel_difficulty: 1000, effects: [(condition: KindIs(Summoned), target: AllEnemyUnits, effect: Modify(stat: ToHit, op: Add, value: -2)), (condition: KindIs(Summoned), target: AllEnemyUnits, effect: Modify(stat: BlockPercent, op: Add, value: -20)), (condition: KindIs(Summoned), target: AllEnemyUnits, effect: Modify(stat: Resistance, op: Add, value: -2))]),
-        (num: 303, id: "ice_age", realm: Nature, rarity: VeryRare, cost: 1200, research_cost: 10000, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 303, id: "ice_age", help: Some(3861), realm: Nature, rarity: VeryRare, cost: 1200, research_cost: 10000, contexts: [Overland], target: None, duration: Permanent, upkeep: 100, dispel_difficulty: 1200, war_spells: [684 /* freezing_rain */], scaled: [(stat: CityFood, per: Volcanoes)], effects: [(target: AllEnemyCities, effect: Modify(stat: CityFoodAfterPercent, op: Add, value: -10)), (condition: RealmIs(Nature), target: AllOwnUnits, effect: GrantAbility(9 /* cold_immunity */))]),
         (num: 304, id: "wargs", help: Some(3751), realm: Nature, rarity: Common, cost: 64, research_cost: 360, retorts: [15 /* conjurer */], contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1326, count: 1))]),
         (num: 305, id: "seraph", help: Some(3752), realm: Life, rarity: VeryRare, cost: 999, research_cost: 60000, retorts: [15 /* conjurer */], contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1286, count: 1))]),
         (num: 306, id: "arch_demon_lord", help: Some(3753), realm: Death, rarity: VeryRare, cost: 999, research_cost: 60000, retorts: [15 /* conjurer */], contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1282, count: 1))]),
@@ -306,7 +306,7 @@
         (num: 403, id: "natures_witness", help: Some(3796), realm: Nature, rarity: Common, cost: 35, research_cost: 200, scaled: [(stat: CityMana, per: Mineral(16 /* nightshade */), times: Some(4)), (stat: CityUnrest, per: Mineral(16 /* nightshade */), times: Some(-1), cap: Some(1))], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 0, dispel_difficulty: 35, effects: [(effect: Modify(stat: CitySight, op: Min, value: 5)), (effect: Modify(stat: CityResearch, op: Add, value: 4))]),
         (num: 409, id: "killer_wasps", help: Some(3762), realm: Nature, rarity: Common, cost: 55, research_cost: 280, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1252, count: 1))]),
         (num: 416, id: "nature_link", help: Some(3779), realm: Nature, rarity: Uncommon, cost: 13, research_cost: 500, contexts: [Battle, Overland], overland_x5: true, target: OwnUnit, duration: Permanent, upkeep: 1, dispel_difficulty: 13, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: GrantAbility(49 /* pathfinding */)), (condition: KindIs(Summoned), effect: Modify(stat: Defense, op: Add, value: 2)), (condition: KindIs(Summoned), effect: Modify(stat: Melee, op: Add, value: 2)), (condition: KindIs(Summoned), effect: Modify(stat: Thrown, op: Add, value: 2))]),
-        (num: 434, id: "planetary_mastery", realm: Nature, rarity: VeryRare, cost: 1000, research_cost: 18000, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 434, id: "planetary_mastery", help: Some(3862), realm: Nature, rarity: VeryRare, cost: 1000, research_cost: 18000, contexts: [Overland], target: None, duration: Permanent, upkeep: 30, dispel_difficulty: 1000, effects: [(effect: Modify(stat: MineralPowerPercent, op: Add, value: 100)), (effect: Modify(stat: MineralBonusPercent, op: Add, value: 100))]),
         (num: 435, id: "lightning_storm", help: Some(3776), realm: Nature, rarity: VeryRare, cost: 65, research_cost: 15000, contexts: [Battle], target: Battlefield, duration: Permanent, dispel_difficulty: 65, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battlefield", args: ["lightning_storm"]))]),
         (num: 437, id: "town_portal", help: Some(3814), realm: Arcane, rarity: VeryRare, cost: 125, research_cost: 10000, retorts: [24 /* omniscient */], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 1, dispel_difficulty: 125, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "gate", args: ["earth"]))]),
         (num: 455, id: "coatl", help: Some(3763), realm: Sorcery, rarity: Uncommon, cost: 150, research_cost: 1280, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1208, count: 1))]),
@@ -438,14 +438,14 @@
         198 /* death_wish */, 204 /* recall_hero */, 208 /* awareness */,
     // The placeholders above: rows that only hold a number, and spells built for a unit that is not yet in (Sabotage).
         340 /* sabotage */,
-        301 /* death_reckoning */, 303 /* ice_age */,
+        
         326 /* mark_of_conqueror */,
         328 /* tactical_recall */, 329 /* marionette */, 330 /* marionette_ascension */,
         
         350 /* nature_book_found */, 351 /* sorcery_book_found */, 352 /* chaos_book_found */, 353 /* life_book_found */,
         354 /* death_book_found */, 355 /* specialist_retort_learned */, 
         380 /* air_support_doctrine */,
-        434 /* planetary_mastery */,
+        
         479 /* rune_formation_array */,
         539 /* altar_of_duality */,
         
