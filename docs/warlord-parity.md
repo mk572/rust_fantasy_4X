@@ -77,12 +77,12 @@ From their help texts ("Not in effect yet"):
 ## Still switched off
 
 - **Spells** (`disable` in `spells.ron`): 326
-  mark_of_conqueror, 328 tactical_recall, 329 marionette, 380 air_support_doctrine, 479 rune_formation_array,
+  mark_of_conqueror, 328 tactical_recall (a unit ability the game has as Tactical Retreat), 329 marionette, 380 air_support_doctrine, 479 rune_formation_array,
   539 altar_of_duality, 626 roots_of_genesis, 664 transmute_equipment, 695 goblin_pox. 350 to 355 are
   messages. Off in the original too: 330, 340, 675, 682.
+- The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
 - **Units:** 1362 wanderer, 1364 drones.
-- **Buildings:** the nine myceliums of the goblins (1066 to 1074).
 - **Item powers** (tasks 1039 to 1041): recharge, egoism, dark_force, amplifier, stealth, healing_aura, binder,
   sacred, colossal_power, chaos_conduit, plague_lord, eye_of_storm; and the items that carry them.
 
