@@ -84,6 +84,7 @@ Patch(
         (gain: Ability(95 /* noble */)),
     ],
     spell_effects: (
+        roots_squares: 2, roots_width_divisor: 20, roots_forest_power: 1,
         earthquake_building_percent: 40, earthquake_unit_percent: 4,
         void_building_percent: 66, void_unit_damage: 12, void_citizen_percent: 66,
         chaos_rift_strength: 11, meteor_strength: 6,

@@ -2066,6 +2066,15 @@ pub struct SpellEffectRules {
     pub scatter_tries: u32,
     pub stream_heals_death: bool,
     pub armageddon_per_land_size: u32,
+    /// Squares a turn that Roots of Genesis turns to forest: this many, and one more for each
+    /// `roots_width_divisor` columns of the two planes together.
+    #[serde(default)]
+    pub roots_squares: u32,
+    #[serde(default)]
+    pub roots_width_divisor: u32,
+    /// Power its caster has from each forest square of the world.
+    #[serde(default)]
+    pub roots_forest_power: i32,
     pub doomsday_per_land_size: u32,
     pub sea_percent: u32,
     pub sanctify_power: i32,

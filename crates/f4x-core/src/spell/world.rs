@@ -33,6 +33,12 @@ impl World {
             }
             if self.has_global_effect(
                 player,
+                crate::spell::global_enchantment::GlobalEffect::RootsOfGenesis,
+            ) {
+                events.extend(self.roots_of_genesis(player, rng));
+            }
+            if self.has_global_effect(
+                player,
                 crate::spell::global_enchantment::GlobalEffect::Armageddon,
             ) {
                 events.extend(self.armageddon(player, rng));
@@ -146,6 +152,58 @@ impl World {
             .into_iter()
             .flat_map(|at| self.corrupt(at))
             .collect()
+    }
+
+    /// Land turns to forest. The tundra, rivers, volcanoes and the caster's own grasslands stay.
+    fn roots_of_genesis(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
+        use crate::map::terrain::TerrainClass;
+        let spells = &self.content.rules.config.spell_effects;
+        let width = self.map.as_ref().map_or(0, |m| m.width());
+        let count = spells.roots_squares
+            + (2 * width)
+                .checked_div(spells.roots_width_divisor)
+                .unwrap_or(0);
+        let squares = self.pick_squares(
+            player,
+            false,
+            (0, count, 1),
+            0,
+            |w, at| {
+                let economy = w.economy();
+                let river = w
+                    .map
+                    .as_ref()
+                    .is_some_and(|m| m.plane(at.plane).has_river(at.x as i32, at.y as i32));
+                !river
+                    && economy.volcano_at(at).is_none()
+                    && match economy.terrain_class_at(at) {
+                        Some(TerrainClass::Grassland) => !w.near_city_of(player, at),
+                        Some(
+                            TerrainClass::Desert
+                            | TerrainClass::Hills
+                            | TerrainClass::Swamp
+                            | TerrainClass::Mountains,
+                        ) => true,
+                        _ => false,
+                    }
+            },
+            rng,
+        );
+        let mut events = Vec::new();
+        for at in squares {
+            let Some(id) = self
+                .content
+                .terrains
+                .first_of_class(TerrainClass::Forest, at.plane)
+            else {
+                continue;
+            };
+            if let Some(map) = self.map.as_mut() {
+                map.plane_mut(at.plane).set(at.x, at.y, id);
+                events.push(Event::TerrainChanged { pos: at });
+            }
+        }
+        events
     }
 
     fn armageddon(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {

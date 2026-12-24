@@ -77,6 +77,7 @@ fn every_global_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect
             effect,
             GlobalEffect::Enlightenment
                 | GlobalEffect::Doomsday
+                | GlobalEffect::RootsOfGenesis
                 | GlobalEffect::AetherBinding
                 | GlobalEffect::SeismicMastery
                 | GlobalEffect::FairyRing

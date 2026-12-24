@@ -595,6 +595,9 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.hero_picks = war.rules.config.hero_picks.clone();
     config.city.hungry_recruits = war.rules.config.city.hungry_recruits.clone();
     config.city.siege_squares = war.rules.config.city.siege_squares;
+    config.spell_effects.roots_squares = war.rules.config.spell_effects.roots_squares;
+    config.spell_effects.roots_width_divisor = war.rules.config.spell_effects.roots_width_divisor;
+    config.spell_effects.roots_forest_power = war.rules.config.spell_effects.roots_forest_power;
     config.city.idle_research_gold_percent = war.rules.config.city.idle_research_gold_percent;
     assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
     fn same<T: std::fmt::Debug>(

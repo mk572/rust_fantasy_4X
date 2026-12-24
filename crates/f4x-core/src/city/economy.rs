@@ -1353,6 +1353,26 @@ impl<'a> Economy<'a> {
         self.city_economy_with(city, farmers)
     }
 
+    /// Power from each forest square of the world, for a wizard with Roots of Genesis.
+    pub fn forest_power(&self, owner: PlayerId) -> i32 {
+        let each = self.content.rules.config.spell_effects.roots_forest_power;
+        let kept = each != 0 && self.keeps_global(owner, GlobalEffect::RootsOfGenesis);
+        let Some(map) = self.map.filter(|_| kept) else {
+            return 0;
+        };
+        let mut forests = 0;
+        for plane in [Plane::Arcanus, Plane::Myrror] {
+            let grid = map.plane(plane);
+            for y in 0..grid.height() {
+                for x in 0..grid.width() {
+                    let at = Position { plane, x, y };
+                    forests += i32::from(self.terrain_class_at(at) == Some(TerrainClass::Forest));
+                }
+            }
+        }
+        forests * each
+    }
+
     pub fn blight_power(&self, owner: PlayerId) -> i32 {
         let kept = self.keeps_global(owner, GlobalEffect::GreatWasting);
         let Some(map) = self.map.filter(|_| kept) else {

@@ -95,6 +95,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("city_effect", "dark_ritual"),
                 ("global_effect", "enlightenment"),
                 ("global_effect", "doomsday"),
+                ("global_effect", "roots_of_genesis"),
                 ("unit_effect", "sanctify"),
                 ("recall", "refreshed"),
             ];

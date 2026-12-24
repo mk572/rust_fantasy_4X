@@ -62,6 +62,7 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         | E::GreatWasting
         | E::Armageddon
         | E::Doomsday
+        | E::RootsOfGenesis
         | E::SuppressMagic => GlobalUse::War,
         E::NaturesWrath => GlobalUse::Against(&realms.natures_wrath_realms, &[]),
         E::LifeForce => GlobalUse::Against(&realms.life_force_realms, &[]),

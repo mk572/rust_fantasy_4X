@@ -243,7 +243,7 @@ impl IncomeView for WorldIncome<'_> {
     }
 
     fn blight_power(&self, player: PlayerId) -> i32 {
-        self.0.economy().blight_power(player)
+        self.0.economy().blight_power(player) + self.0.economy().forest_power(player)
     }
 
     fn mana_is_short(&self) -> bool {

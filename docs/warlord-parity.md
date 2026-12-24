@@ -66,10 +66,12 @@ From their help texts ("Not in effect yet"):
 
 - 326 `mark_of_conqueror`: a destroyed hold is not raised again.
 
+- 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
+
 ## Still switched off
 
 - **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat), 329 marionette, 380 air_support_doctrine, 479 rune_formation_array,
-  539 altar_of_duality, 626 roots_of_genesis, 695 goblin_pox. 350 to 355 are
+  539 altar_of_duality, 695 goblin_pox. 350 to 355 are
   messages. Off in the original too: 330, 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
