@@ -87,6 +87,10 @@ pub enum Stat {
     OverfarmingReturnPercent,
     /// Percent added to a city's food after the overfarming penalty.
     CityFoodAfterPercent,
+    /// Saving rolls against spells beyond the first; every one must succeed.
+    SaveRolls,
+    /// Above 0, the city's race bears no grudge against the capital's.
+    NoRacialUnrest,
 }
 
 impl Stat {

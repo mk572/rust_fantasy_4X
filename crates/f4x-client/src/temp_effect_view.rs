@@ -82,6 +82,8 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::BuildingDiscountPercent => "temp.stat_building_discount_percent",
         Stat::OverfarmingReturnPercent => "temp.stat_overfarming_return_percent",
         Stat::CityFoodAfterPercent => "temp.stat_city_food_after_percent",
+        Stat::SaveRolls => "temp.stat_save_rolls",
+        Stat::NoRacialUnrest => "temp.stat_no_racial_unrest",
     }
 }
 

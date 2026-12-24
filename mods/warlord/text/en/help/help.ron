@@ -162,4 +162,10 @@
     (index: 3836, title: "Magic Perimeter", text: "Units trained in the city have magic weapons at least. Not in effect yet: the towers of the city give no more, and no counter magic guards it in battle."),
     (index: 3837, title: "Pillar of Faith", text: "Units trained in the city have +1 resistance for each religious building there. Not in effect yet: they are not Lucky by chance, and the pillar gives no casting skill."),
     (index: 3838, title: "Necropolis", text: "The city has no rebels and loses no people, and units trained there are wraiths: bodiless and proof against plain weapons. Not in effect yet: they are not Undead, famine still starves, growth stays as it was and no Gate of Hades guards the city."),
+    (index: 3839, title: "Ruler of Underworld", text: "In combat every unit of the wizard is a ghost: bodiless and proof against plain weapons. Not in effect yet: finer weapons still go through, and oracles give no religious power."),
+    (index: 3840, title: "Heart of Solidarity", text: "No city of the wizard is restless because of its race. Not in effect yet: the cities are not kept in order as if garrisoned."),
+    (index: 3841, title: "Dance of Death", text: "In combat the units of the other wizards must save twice to resist a spell. Not in effect yet: no meteors strike them."),
+    (index: 3842, title: "State of Rot", text: "In combat the living units of the other wizards lose regeneration. Not in effect yet: the units of the caster that cannot heal do not mend, and others can still be healed."),
+    (index: 3843, title: "Whispering Echo", text: "Every unit of the other side saves or comes over to the caster. Not in effect yet: no second save against confusion, and no harder save."),
+    (index: 3844, title: "Conjuring Pact", text: "An enemy unit saves or falls to the caster: a creature changes sides, any other unit has -10% to hit and to defend. Not in effect yet: the creature is not learned for summoning."),
 ]

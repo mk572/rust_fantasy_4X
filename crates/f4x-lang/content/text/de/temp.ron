@@ -80,6 +80,8 @@
     "temp.stat_city_land_size_percent": "Platz im Umland",
     "temp.stat_city_shrink_percent": "Bevölkerungsschwund",
     "temp.stat_overfarming_return_percent": "Ausgleich der Überbauung",
+    "temp.stat_save_rolls": "Zusätzliche Widerstandswürfe",
+    "temp.stat_no_racial_unrest": "Keine Unruhe zwischen Völkern",
     "temp.stat_city_food_after_percent": "Nahrungszuschlag",
     "temp.stat_building_discount_percent": "Gebäudekosten-Nachlass",
 }

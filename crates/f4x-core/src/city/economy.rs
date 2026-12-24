@@ -1299,7 +1299,7 @@ impl<'a> Economy<'a> {
         let tax_rate = self.tax_rate(owner);
         let capital = self.capital_race(owner);
         let racial = match (capital, race_id) {
-            (Some(c), Some(r)) => {
+            (Some(c), Some(r)) if compute(Stat::NoRacialUnrest, 0, mods) <= 0 => {
                 rules
                     .config
                     .unrest_between(c.num(), r.num())

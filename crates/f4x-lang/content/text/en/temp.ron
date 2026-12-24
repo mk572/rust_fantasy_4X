@@ -80,6 +80,8 @@
     "temp.stat_city_land_size_percent": "Room on the land",
     "temp.stat_city_shrink_percent": "People lost",
     "temp.stat_overfarming_return_percent": "Overfarming made good",
+    "temp.stat_save_rolls": "Extra saving rolls",
+    "temp.stat_no_racial_unrest": "No racial unrest",
     "temp.stat_city_food_after_percent": "Food from surplus",
     "temp.stat_building_discount_percent": "Building cost cut",
 }

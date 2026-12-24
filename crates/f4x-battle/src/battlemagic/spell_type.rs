@@ -48,6 +48,8 @@ pub enum CityWall {
 pub enum SpellType {
     Composite,
     AetherSurge,
+    WhisperingEcho,
+    ConjuringPact,
     Rust,
     IceComet,
     Damage {
@@ -345,6 +347,8 @@ f4x_def::effect_enum! {
     Rust = "rust",
     IceComet = "ice_comet",
     AetherSurge = "aether_surge",
+    WhisperingEcho = "whispering_echo",
+    ConjuringPact = "conjuring_pact",
 }
 
 impl BattleEffect {
@@ -382,6 +386,8 @@ impl BattleEffect {
             BattleEffect::Rust => SpellType::Rust,
             BattleEffect::IceComet => SpellType::IceComet,
             BattleEffect::AetherSurge => SpellType::AetherSurge,
+            BattleEffect::WhisperingEcho => SpellType::WhisperingEcho,
+            BattleEffect::ConjuringPact => SpellType::ConjuringPact,
             BattleEffect::Bud => unreachable!("a bud names its unit"),
         }
     }

@@ -62,6 +62,16 @@ pub struct Stats {
     pub moves_left: HalfInt,
     pub ammo: i32,
     pub mana: i32,
+    /// Saving rolls a spell asks of the unit beyond the first, all of which must succeed.
+    pub save_rolls: i32,
+}
+
+/// What the global enchantments and reforms of both sides do to a unit.
+#[derive(Default)]
+struct OfGlobals {
+    mods: Vec<Modifier>,
+    gained: Vec<Ability>,
+    lost: Vec<Ability>,
 }
 
 impl Stats {
@@ -253,7 +263,7 @@ impl BattleUnit {
         mods
     }
 
-    fn global_modifiers(&self, rules: &Rules, def: Option<&UnitDef>) -> Vec<Modifier> {
+    fn global_modifiers(&self, rules: &Rules, def: Option<&UnitDef>) -> OfGlobals {
         let owner = self.owner();
         let opponent = &self.wizards[self.sheet.home.other().index()];
         let reforms_of = |w: &WizardSheet| -> Vec<SpellId> {
@@ -270,7 +280,7 @@ impl BattleUnit {
             && reforms.is_empty()
             && enemy_reforms.is_empty()
         {
-            return Vec::new();
+            return OfGlobals::default();
         }
         let facts_for = |w: &WizardSheet, side: Side| {
             let city = w.site_race;
@@ -297,7 +307,7 @@ impl BattleUnit {
         };
         let own_facts = facts_for(owner, self.sheet.home);
         let enemy_facts = facts_for(opponent, self.sheet.home.other());
-        let mut mods = Vec::new();
+        let mut out = OfGlobals::default();
         let of_globals = owner.globals.iter().map(|&s| (s, false, false));
         let of_reforms = reforms.iter().map(|&s| (s, true, false));
         let of_enemy = enemy_reforms.iter().map(|&s| (s, true, true));
@@ -324,20 +334,22 @@ impl BattleUnit {
                 if (reform && rule.target != aimed) || at_the_others {
                     continue;
                 }
-                if let Effect::Modify {
-                    stat,
-                    op,
-                    value,
-                    types,
-                } = rule.effect
-                {
-                    mods.push(
+                match rule.effect {
+                    Effect::Modify {
+                        stat,
+                        op,
+                        value,
+                        types,
+                    } => out.mods.push(
                         Modifier::amount(stat, op, value, Source::Spell(spell)).of_types(types),
-                    );
+                    ),
+                    Effect::GrantAbility(a) => out.gained.push(a),
+                    Effect::RevokeAbility(a) => out.lost.push(a),
+                    _ => {}
                 }
             }
         }
-        mods
+        out
     }
 
     fn owner_has(&self, rules: &Rules, effect: GlobalEffect) -> bool {
@@ -378,9 +390,8 @@ impl BattleUnit {
             }
             mods.extend(Self::level_modifiers(def, rules, 0..level + 1));
         }
-        if let Some(rules) = rules {
-            mods.extend(self.global_modifiers(rules, def));
-        }
+        let of_globals = rules.map_or_else(OfGlobals::default, |r| self.global_modifiers(r, def));
+        mods.extend(of_globals.mods.iter().cloned());
         let stat = |s: Stat| compute(s, sheet.number(s), &mods);
         let typed = |s: Stat| {
             mods.iter()
@@ -561,6 +572,13 @@ impl BattleUnit {
                 _ => s.apply(&l.mods, &l.grants),
             }
         }
+        for &a in &of_globals.gained {
+            if !s.abilities.contains(&a) {
+                s.abilities.push(a);
+            }
+        }
+        s.abilities.retain(|a| !of_globals.lost.contains(a));
+        s.save_rolls = compute(Stat::SaveRolls, 0, &mods).max(0);
         if let Some(rules) = rules {
             s.blaze(rules);
         }

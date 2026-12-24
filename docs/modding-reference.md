@@ -84,7 +84,7 @@ city_effect: one or more of: gaias_blessing, stream_of_life, pestilence, famine,
 battlefield: one of: true_light, darkness, warp_reality, black_prayer, wrack, metal_fires, blazing_march, prayer, high_prayer, terror, call_lightning, mass_invisibility, entangle, mana_leak, blur, gate_of_hades, supreme_light, lightning_storm, rally, breakthrough, beat_of_swiftness, temporal_twist, hurricane, freezing_rain
 terrain_effect: one of: change_terrain, raise_volcano, corruption, enchant_road, warp_node, transmute, earth_lore, floating_island
 global_effect: one or more of: nature_awareness, herb_mastery, natures_wrath, wind_mastery, aura_of_majesty, suppress_magic, time_stop, meteor_storm, great_wasting, chaos_surge, doom_mastery, armageddon, just_cause, planar_seal, holy_arms, life_force, tranquility, crusade, charm_of_life, zombie_mastery, eternal_night, evil_omens, detect_magic, awareness, enlightenment, doomsday, aether_binding, seismic_mastery, fairy_ring, power_link, divine_order, building_tree
-battle_effect: one of: call_chaos, animate, raise, warp_wood, earth_to_mud, cracks_call, install_trap, bud, sapping_wall, big_red_button, tactical_retreat, vortex, disrupt, life_drain, wave_of_despair, apocalypse, rust, ice_comet, aether_surge, then a number
+battle_effect: one of: call_chaos, animate, raise, warp_wood, earth_to_mud, cracks_call, install_trap, bud, sapping_wall, big_red_button, tactical_retreat, vortex, disrupt, life_drain, wave_of_despair, apocalypse, rust, ice_comet, aether_surge, whispering_echo, conjuring_pact, then a number
 recall: one of: anyone, hero
 plane_shift: no arguments
 move_building: one of: fortress, summoning_circle

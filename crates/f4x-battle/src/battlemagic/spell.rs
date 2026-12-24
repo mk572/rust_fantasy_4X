@@ -256,7 +256,9 @@ impl Battle {
         );
         let rng: &mut dyn rand::Rng = &mut self.rng;
         let rules = &self.content.rules.battle;
-        state.resistance_failure(rules, realm, modifier - self.save_penalty, rng) > 0
+        let rolls = 1 + self.units[target].save_rolls.max(0);
+        (0..rolls)
+            .any(|_| state.resistance_failure(rules, realm, modifier - self.save_penalty, rng) > 0)
     }
 
     fn boosted(&self, strength: i32) -> i32 {
@@ -374,6 +376,10 @@ impl Battle {
             (SpellType::Rust, SpellAim::Unit(t)) => self.rust(spell, def, t, player),
             (SpellType::IceComet, SpellAim::Unit(t)) => self.ice_comet(side, t),
             (SpellType::AetherSurge, _) => self.aether_surge(side),
+            (SpellType::WhisperingEcho, _) => self.whispering_echo(spell, def, side),
+            (SpellType::ConjuringPact, SpellAim::Unit(t)) => {
+                self.conjuring_pact(spell, def, t, side, player)
+            }
             (SpellType::Composite, _) => self.composite(cast),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
@@ -759,6 +765,46 @@ impl Battle {
             }
         }
         events
+    }
+
+    /// Every unit of the other side that fails its save changes sides.
+    fn whispering_echo(&mut self, spell: SpellId, def: &SpellDef, side: Side) -> Vec<BattleEvent> {
+        let mut events = Vec::new();
+        for target in self.enemies_of(side) {
+            if self.resist_fails(target, Some(def.realm), 0) {
+                self.change_sides(target, side);
+                events.push(BattleEvent::SpellEnchanted {
+                    unit: target,
+                    spell,
+                });
+            }
+        }
+        events
+    }
+
+    /// A creature that fails its save comes over; any other unit fights worse.
+    fn conjuring_pact(
+        &mut self,
+        spell: SpellId,
+        def: &SpellDef,
+        target: usize,
+        side: Side,
+        player: PlayerId,
+    ) -> Vec<BattleEvent> {
+        if !self.resist_fails(target, Some(def.realm), 0) {
+            return vec![BattleEvent::SpellResisted { unit: target }];
+        }
+        if self.units[target].is_fantastic() {
+            self.change_sides(target, side);
+        } else {
+            let less = |stat, by| Modifier::new(stat, ModOp::Add, by, Source::Spell(spell));
+            let mods = [less(Stat::ToHit, -1), less(Stat::BlockPercent, -10)];
+            self.enchant_unit(target, spell, player, &mods, &[]);
+        }
+        vec![BattleEvent::SpellEnchanted {
+            unit: target,
+            spell,
+        }]
     }
 
     fn aether_surge(&mut self, side: Side) -> Vec<BattleEvent> {

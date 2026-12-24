@@ -71,6 +71,8 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("battle_effect", "rust"),
                 ("battle_effect", "ice_comet"),
                 ("battle_effect", "aether_surge"),
+                ("battle_effect", "whispering_echo"),
+                ("battle_effect", "conjuring_pact"),
                 ("city_strike", "divine_judgement"),
                 ("city_strike", "disillusion"),
                 ("battlefield", "supreme_light"),

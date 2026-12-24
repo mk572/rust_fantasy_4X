@@ -933,3 +933,34 @@ fn every_spell_cast_together_with_others_is_one_a_battle_does_something_with() -
     assert!(combined > 0);
     Ok(())
 }
+
+#[test]
+fn an_enchantment_over_the_world_gives_and_takes_abilities_in_its_battles() -> TestResult {
+    use f4x_def::rules::effects::{Effect, TargetSel};
+    let content = Arc::new(warlord()?);
+    let (mut gave, mut took) = (false, false);
+    for (spell, def) in content.rules.spells.iter().filter(|(_, d)| !d.reform) {
+        for rule in &def.effects {
+            let (ability, gift, caster) = match (&rule.effect, rule.target) {
+                (Effect::GrantAbility(a), TargetSel::AllOwnUnits) => (*a, true, Side::Attacker),
+                (Effect::RevokeAbility(a), TargetSel::AllEnemyUnits) => (*a, false, Side::Defender),
+                _ => continue,
+            };
+            let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+            if !gift {
+                battle.units[0].grant(ability);
+            }
+            battle.wizards[caster.index()].globals.push(spell);
+            let wizards = battle.wizards.clone();
+            for unit in &mut battle.units {
+                unit.set_wizards(wizards.clone());
+            }
+            let has = battle.units[0].abilities.contains(&ability);
+            assert_eq!(has, gift, "{}", def.id);
+            gave |= gift;
+            took |= !gift;
+        }
+    }
+    assert!(gave && took, "{gave} {took}");
+    Ok(())
+}
