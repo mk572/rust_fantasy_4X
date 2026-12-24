@@ -1,15 +1,6 @@
-//! `f4x-music`: render the original's songs to OGG with the MT-32 emulation. Started by `f4x-setup`;
-//! it can also be run by hand. Several songs are rendered at once. Progress goes to the standard
-//! output, one line for each finished song: `rendered N/M NAME`, and `done M` at the end. Problems go
-//! to the standard error and the exit status is not zero. Warnings (a timbre the library lacks, a
-//! controller ignored: something replaced by the unit's own sound or dropped) go to the standard
-//! error as `NAME: warning: ...` lines, with a count at the end; `--report FILE` also writes every
-//! song's summary and warnings there, and `--strict` makes a warning an error. Every song is played
-//! after the game's startup setup (`startup`); what it sets up is printed once, its warnings as
-//! `startup: warning: ...`.
-//!
-//! LGPL-2.1-or-later, like `mt32-rs` which it links (this folder is its own workspace, apart from
-//! the game's: `docs/installer-design.md` 3.3).
+//! `f4x-music`: renders the original's songs to OGG; started by `f4x-setup`. Prints
+//! `rendered N/M NAME` and `done M`; `--report FILE`, `--strict`. LGPL like `mt32-rs`, its own
+//! workspace (`docs/installer-design.md` 3.3).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -80,10 +71,8 @@ fn parse(args: &[String]) -> Result<Options, String> {
     })
 }
 
-/// A song's summary line and its warnings.
 type SongReport = (String, Vec<String>);
 
-/// Render one song to OGG; returns its report.
 fn render_one(unit: &Unit, song: &Path, out: &Path) -> Result<SongReport, String> {
     let rendered = render::render(unit, song, render::Options::default())?;
     let name = song.file_stem().unwrap_or_default();
@@ -115,7 +104,6 @@ fn run(args: &[String]) -> Result<(), String> {
     let next = AtomicUsize::new(0);
     let finished = AtomicUsize::new(0);
     let failure: Mutex<Option<String>> = Mutex::new(None);
-    // Each song's summary and warnings, by its place in the list.
     let reports: Mutex<Vec<Option<SongReport>>> = Mutex::new(vec![None; songs.len()]);
     std::thread::scope(|scope| {
         for _ in 0..options.jobs.min(songs.len()) {

@@ -1,5 +1,4 @@
-//! A turn waits for the answers to its proposals (`docs/turn-structure.md` 10.4): the master asks
-//! the controller of whoever a proposal waits for before the turn ends.
+//! A turn waits for the answers to its proposals (`docs/turn-structure.md` 10.4).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -11,19 +10,15 @@ use f4x_master::{Controller, Game, Master, Phase, PlayerSeat, Seat, Status, Stop
 
 use crate::support::games;
 
-/// What the two controllers of a test did, in order.
 type Log = Rc<RefCell<Vec<String>>>;
 
-/// How a controller answers a proposal it is asked about.
 #[derive(Clone, Copy, PartialEq)]
 enum Answer {
-    /// It needs more input: the turn waits.
     Wait,
     Leave,
     Refuse,
 }
 
-/// Proposes peace to `to` on its turns, when it has someone to propose to.
 struct Talker {
     log: Log,
     to: Option<PlayerId>,
@@ -81,8 +76,6 @@ impl Controller for Talker {
     }
 }
 
-/// A game of two wizards who have met, with the first proposing to the second, and its master at
-/// the start of the first one's turn.
 struct Table {
     game: Game,
     master: Master<'static>,
@@ -96,7 +89,6 @@ fn table(answer: Answer) -> Table {
     seated(answer, true)
 }
 
-/// [`table`], where the first wizard proposes nothing when `proposes` is false.
 fn seated(answer: Answer, proposes: bool) -> Table {
     let (_, mut game) = games().remove(0);
     let wizards: Vec<PlayerId> = game
@@ -154,7 +146,6 @@ fn a_turn_does_not_end_while_its_proposal_waits_for_an_answer() {
 #[test]
 fn a_proposal_that_is_left_does_not_hold_the_turn() {
     let mut t = table(Answer::Leave);
-    // The turn's start, its play and its end.
     for _ in 0..3 {
         t.master.step(&mut t.game);
     }

@@ -1,11 +1,4 @@
-//! Gathering a force (task 837, `docs/ai-design.md` section 4): how long units need to a
-//! square, on foot or through a gate; the one square beside each target that everything sent against
-//! it goes to; the rally point on the way of the unit that arrives last; and the walk there. The
-//! campaign (`war.rs`), the raids (`raid.rs`), the perimeter and the check of the missions
-//! (`dispatch.rs`) use it. The way itself is core's (`f4x_core::unit::travel`). The attack is
-//! `attack.rs`'s.
-//!
-//! Tests: below, on shipped units.
+//! Gathering a force (`docs/ai-design.md` 4).
 
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
@@ -20,24 +13,15 @@ use crate::view::distance;
 use crate::{Ai, SendError};
 use f4x_core::unit::task::{Assembly, Tasks};
 
-/// Why units could not be sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MarchError {
-    /// There is no party.
     NoUnits,
-    /// No square next to the target is free of enemies, lairs and cities, with room.
     NoOpenSquare,
-    /// There is no way there, on foot or through a gate.
     Unreachable,
-    /// The planner found a way, but the game found none when the walk was ordered (task 981):
-    /// the planner is wrong about these units, and asking it again this turn changes nothing.
     NoWay,
-    /// A way exists but the game refused the order, for the reason given.
     Refused(MoveError),
 }
 
-/// Walk units, whose tasks send them to `square`, their next step there. The movement helper
-/// finds the way, and refuses the walk when there is none or the next square has no room.
 pub(crate) fn send(
     ai: &Ai,
     game: &mut Seat,
@@ -62,7 +46,6 @@ pub(crate) fn send(
     }
 }
 
-/// The units on each square, in the order the squares first appear.
 pub(crate) fn by_square(
     view: &PlayerView,
     units: &[hecs::Entity],
@@ -80,7 +63,6 @@ pub(crate) fn by_square(
     found
 }
 
-/// `units` and the units the registry has bound for `target` already.
 fn force_for(view: &PlayerView, target: Position, units: &[hecs::Entity]) -> Vec<hecs::Entity> {
     let mut force = units.to_vec();
     let tasks = view.tasks();
@@ -100,8 +82,6 @@ fn force_for(view: &PlayerView, target: Position, units: &[hecs::Entity]) -> Vec
     force
 }
 
-/// Whether a force may gather on `square`: no enemy, lair, tower or city on it, and room for the
-/// force beside what else of the AI's stands there.
 fn open(view: &PlayerView, square: Position, force: &[hecs::Entity]) -> bool {
     if view.hostile_at(square).is_some_and(|u| !u.is_empty())
         || view.city_at(square).is_some()
@@ -118,7 +98,6 @@ fn open(view: &PlayerView, square: Position, force: &[hecs::Entity]) -> bool {
     others + force.len().min(view.max_tile()) <= view.max_tile()
 }
 
-/// Change the gathering kept against the target, which is made when there is none.
 fn record(ai: &Ai, game: &mut Seat, target: Position, change: impl FnOnce(&mut Assembly)) {
     let mut assembly = ai
         .tasks(game)
@@ -135,7 +114,6 @@ fn record(ai: &Ai, game: &mut Seat, target: Position, change: impl FnOnce(&mut A
     ai.write(game).set_assembly(assembly);
 }
 
-/// The rally point of the force against `target`, when one is chosen.
 pub(crate) fn rally_of(tasks: &Tasks, target: Position) -> Option<Position> {
     tasks
         .assemblies
@@ -144,12 +122,10 @@ pub(crate) fn rally_of(tasks: &Tasks, target: Position) -> Option<Position> {
         .and_then(|a| a.rally)
 }
 
-/// Make `square` the one the force against `target` attacks from (a landing).
 pub(crate) fn set_beside(ai: &Ai, game: &mut Seat, target: Position, square: Position) {
     record(ai, game, target, |a| a.beside = Some(square));
 }
 
-/// Forget the targets nothing is bound for any more.
 pub(crate) fn tidy(ai: &Ai, game: &mut Seat) {
     let gone: Vec<Position> = {
         let tasks = ai.tasks(game);
@@ -174,9 +150,6 @@ pub(crate) fn tidy(ai: &Ai, game: &mut Seat) {
     ai.write(game).drop_assemblies(gone);
 }
 
-/// The square beside `target` that everything sent against it goes to: the one chosen before,
-/// while it is open; else the last square before the target on the way of the unit of `units` that
-/// arrives last, or the open square nearest to that (to the one chosen before).
 pub(crate) fn beside(
     ai: &mut Ai,
     game: &mut Seat,
@@ -187,8 +160,6 @@ pub(crate) fn beside(
     beside_skipping(ai, game, travel, target, units, &[])
 }
 
-/// [`beside`] without the squares in `full`: the ones the game refused for room (units on them
-/// that the AI cannot see, task 914).
 fn beside_skipping(
     ai: &mut Ai,
     game: &mut Seat,
@@ -221,7 +192,6 @@ fn beside_skipping(
     if !travel.any_gets_to(&view, units, &candidates) {
         return Err(MarchError::Unreachable);
     }
-    // The last unit to arrive, and the square it would step to the target from.
     let slowest = units
         .iter()
         .filter_map(|&u| Some((travel.trip(&view, &[u], target)?, view.serial_of(u))))
@@ -236,7 +206,6 @@ fn beside_skipping(
     let from = view.own_position(units[0]).unwrap_or(target);
     let near = wanted.unwrap_or(from);
     candidates.sort_by_key(|&p| (distance(&view, near, p), p.y, p.x));
-    // A square every unit that can get to the target can get to; else the first any of them can.
     let able: Vec<hecs::Entity> = units
         .iter()
         .copied()
@@ -265,11 +234,6 @@ fn beside_skipping(
     Ok(square)
 }
 
-/// Where the force `units` gathers on its way to `target`, which it attacks from `beside`: the
-/// point chosen before, while it can still be used; else the first square on the way of the unit
-/// that arrives last that every unit stands on no later than that one. Never a city, a lair, a
-/// tower, a square with an enemy or without room, or one beside the target. `None` when no square
-/// serves: the force then goes straight to `beside`.
 pub(crate) fn rally(
     ai: &mut Ai,
     game: &mut Seat,
@@ -308,9 +272,6 @@ pub(crate) fn rally(
     point
 }
 
-/// Send a party against `target`: each unit takes `role` with the square beside the target that
-/// everything bound for it goes to, and walks there. Units that stand there stay. `Ok` when any
-/// unit is there or on its way; else those that took the role for this give it back.
 pub(crate) fn march(
     ai: &mut Ai,
     game: &mut Seat,
@@ -320,8 +281,6 @@ pub(crate) fn march(
     events: &mut Vec<Event>,
 ) -> Result<(), MarchError> {
     let mut travel = Travel::of(&game.view(), ai.crossing);
-    // The squares the game refused for room: units of another wizard stand on them, out of sight.
-    // The march goes to another square beside the target, as a player would after the refusal.
     let mut full: Vec<Position> = Vec::new();
     let mut newly_all: Vec<Serial> = Vec::new();
     loop {
@@ -360,8 +319,6 @@ pub(crate) fn march(
     }
 }
 
-/// Record `role` for each of the units that may take it: to `square`, against `target`. Returns
-/// the ones that did not hold the role before, and the units that hold it now.
 pub(crate) fn take(
     ai: &Ai,
     game: &mut Seat,
@@ -389,8 +346,6 @@ pub(crate) fn take(
     (newly, holders)
 }
 
-/// The facts of a march the game refused for want of room: how many the party is and how full
-/// each square beside the target is.
 pub(crate) fn march_detail(view: &PlayerView, units: &[hecs::Entity], target: Position) -> String {
     let squares: Vec<String> = crate::military::neighbours(view, target)
         .into_iter()
@@ -411,8 +366,6 @@ pub(crate) fn march_detail(view: &PlayerView, units: &[hecs::Entity], target: Po
     )
 }
 
-/// The muster of the campaign against `target` on `rally`: begun, or joined by the units. Musters
-/// for other targets, or on squares not in `rallies`, end.
 pub(crate) fn campaign_muster(
     ai: &Ai,
     game: &mut Seat,
@@ -445,7 +398,7 @@ pub(crate) fn campaign_muster(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, spawn_site, COAST_CITY, INLAND_CITY, P0};
@@ -458,7 +411,6 @@ mod tests {
         at(4, 4)
     }
 
-    /// The west wizard on its island with a site at the target.
     fn world() -> Result<Game, Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
@@ -478,8 +430,6 @@ mod tests {
         Ok(())
     }
 
-    /// The rally point lies on the way of the unit that arrives last, every other unit is there
-    /// no later than it, and it is no city and not beside the target.
     #[test]
     fn the_rally_point_lies_on_the_way_of_the_last_to_arrive_and_is_no_city() -> TestResult {
         let mut w = world()?;
@@ -533,7 +483,6 @@ mod tests {
         assert!(view.city_at(point).is_none());
         assert!(distance(&view, point, target()).is_some_and(|d| d > 1));
         assert_eq!(rally_of(&ai.tasks(&w), target()), Some(point), "it is kept");
-        // Other units do not move it while it can be used.
         let more = spawn(&mut w, P0, at(3, 9), 113 /* high_men_paladins */, 1);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
         assert_eq!(
@@ -547,7 +496,6 @@ mod tests {
             ),
             Some(point)
         );
-        // No room on it: another is chosen.
         let full = w.max_tile();
         spawn(&mut w, P0, point, 104 /* high_men_spearmen */, full);
         let mut travel = Travel::new(&w, ai.player, ai.crossing);
@@ -565,9 +513,6 @@ mod tests {
         Ok(())
     }
 
-    /// The square chosen for a target fills with another wizard's units out of sight: the game
-    /// refuses the walk for room, and the party takes another square beside the target the same
-    /// turn (task 914: the party was refused, and refused again next turn).
     #[test]
     fn a_chosen_square_filled_out_of_sight_is_given_up_for_another() -> TestResult {
         use crate::testworld::P1;
@@ -593,7 +538,6 @@ mod tests {
         )
         .map_err(|e| format!("{e:?}"))?;
         let first = chosen_for(&ai, &w).ok_or("a square")?;
-        // Another wizard's stack fills it, where the AI does not see.
         let full = w.max_tile();
         spawn(&mut w, P1, first, 104 /* high_men_spearmen */, full);
         assert!(
@@ -614,8 +558,6 @@ mod tests {
         Ok(())
     }
 
-    /// Everything sent against a target goes to one square beside it, wherever it comes from;
-    /// when other units fill the square the nearest open one takes its place.
     #[test]
     fn all_units_sent_against_a_target_use_one_square_until_it_is_blocked() -> TestResult {
         let mut w = world()?;
@@ -670,8 +612,6 @@ mod tests {
         Ok(())
     }
 
-    /// A unit by an Earth Gate city takes the gate when that is shorter, and so is no longer the
-    /// last to arrive.
     #[test]
     fn a_gate_changes_who_arrives_last() -> TestResult {
         let mut w = world()?;
@@ -712,7 +652,6 @@ mod tests {
             Some(seat),
             "walked from the exit"
         );
-        // Sent there, it steps through the gate.
         take(
             &ai,
             &mut Seat::new(&mut w, P0),
@@ -733,8 +672,6 @@ mod tests {
         Ok(())
     }
 
-    /// A tower the wizard has cleared is a door to the other plane for any of its units; a
-    /// guarded one is not (task 898).
     #[test]
     fn a_cleared_tower_is_a_way_to_the_other_plane_and_a_guarded_one_is_not() -> TestResult {
         use crate::testworld::spawn_tower;
@@ -765,7 +702,6 @@ mod tests {
         Ok(())
     }
 
-    /// No square serves as a rally point when the only way is over squares beside the target.
     #[test]
     fn units_beside_the_target_have_no_rally_point() -> TestResult {
         let mut w = world()?;

@@ -1,22 +1,13 @@
-//! Whose command it is: the player a [`Command`] acts for, read from the command itself (the
-//! player or owner it names, the owner of the units or the city it names, or the side to play
-//! in the battle). `f4x-master` uses it to refuse a command its sender may not give.
-//!
-//! Tests: `tests/it/c9_world.rs`, and `f4x-master`, `tests/it/sender.rs`.
+//! Whose command it is.
 
 use crate::player::PlayerId;
 use crate::world::{Command, World};
 
 impl World {
-    /// The player a command acts for, or `None` when it names nobody: the units or the city it
-    /// orders are gone, or it is a battle order and no battle is being fought. The world
-    /// refuses such a command with its reason.
     pub fn command_actor(&self, command: &Command) -> Option<PlayerId> {
         self.command_actor_in(None, command)
     }
 
-    /// [`World::command_actor`] with the battle being fought, which says who a battle order is
-    /// for: the side to play.
     pub fn command_actor_in(
         &self,
         battle: Option<&crate::battle::Battle>,
@@ -83,14 +74,10 @@ impl World {
         }
     }
 
-    /// Whether `command` is `player`'s to give: it acts for no other player, and every unit it
-    /// orders is that player's. What names nobody ([`World::command_actor`]) is left to the
-    /// world to refuse.
     pub fn may_command(&self, player: PlayerId, command: &Command) -> bool {
         self.may_command_in(None, player, command)
     }
 
-    /// [`World::may_command`] with the battle being fought.
     pub fn may_command_in(
         &self,
         battle: Option<&crate::battle::Battle>,
@@ -105,9 +92,6 @@ impl World {
     }
 }
 
-/// The units a command orders about as a group (the enemies it names are not among them).
-/// Commands that name their player as well (`ReleaseTroops`) are left to the world, which
-/// checks each unit against that player.
 fn ordered_units(command: &Command) -> &[hecs::Entity] {
     match command {
         Command::Anyway(inner) => ordered_units(inner),

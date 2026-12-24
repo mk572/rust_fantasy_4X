@@ -1,6 +1,6 @@
-//! The spell help (task 595): a right-click on a spell in a book opens a scroll (the help
-//! pop-up's) with its name and picture, what the wizard can know about it
-//! (`World::spell_facts`) and the text of its help topic.
+//! The spell help (task 595): a right-click on a spell in a book opens a scroll (the help pop-up's)
+//! with its name and picture, what the wizard can know about it (`World::spell_facts`) and the text
+//! of its help topic.
 
 use crate::gfx::draw_texture_ex;
 use crate::spell_art::Role;
@@ -14,27 +14,19 @@ use crate::frame::Layout;
 use crate::text::Args;
 use crate::view::{App, HUMAN};
 
-/// The box of the picture on the scroll, in the original's pixels.
 pub(crate) const FIGURE: (f32, f32) = (48.0, 48.0);
-/// Frames of a spell's animation shown each second.
 const FRAMES_PER_SECOND: f64 = 8.0;
 
-/// A spell listed on a screen, under the pointer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SpellHit {
     pub spell: SpellId,
-    /// Its place on the screen: left, top, width, height.
     pub area: (f32, f32, f32, f32),
-    /// What it costs the caster of the combat book here and now.
     pub cost_here: Option<i32>,
 }
 
-/// The picture that stands for a spell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SpellPicture {
-    /// The creature it summons.
     Unit { row: usize },
-    /// A picture of the spell itself or of its realm; its frames play in turn.
     Frames { lbx: String, entry: usize },
 }
 
@@ -88,7 +80,6 @@ fn target_key(aimed_at: SpellAimedAt) -> &'static str {
 }
 
 impl App {
-    /// The lines of facts on the spell's scroll, one paragraph each.
     pub(crate) fn spell_fact_lines(&self, spell: SpellId, cost_here: Option<i32>) -> Vec<String> {
         let Some(facts) = self.game.spell_facts(HUMAN, spell) else {
             return Vec::new();
@@ -152,8 +143,6 @@ impl App {
         lines
     }
 
-    /// What casting costs: one line, or one with both prices when the map and battle differ, and
-    /// the combat book's price when it is another.
     fn spell_cost_lines(&self, facts: &SpellFacts, cost_here: Option<i32>) -> Vec<String> {
         let mut lines = Vec::new();
         if facts.priced_by_item {
@@ -176,7 +165,6 @@ impl App {
         lines
     }
 
-    /// The picture of a spell: the creature it summons, else its own, else its realm's.
     pub(crate) fn spell_figure(&self, spell: SpellId) -> Option<SpellPicture> {
         let rules = &self.game.content().rules;
         let def = rules.spells.get(spell);
@@ -197,8 +185,6 @@ impl App {
             .map(|(lbx, entry)| SpellPicture::Frames { lbx, entry })
     }
 
-    /// Draw `picture` in the box at `(x, y)` of the scroll, `age` seconds after it opened. Nothing
-    /// is drawn without the art.
     pub(crate) fn draw_spell_figure(
         &mut self,
         lay: &Layout,
@@ -211,7 +197,6 @@ impl App {
                 let banner = self
                     .banner_index(HUMAN.0)
                     .min(f4x_core::player::NEUTRAL_BANNER);
-                // A unit's picture is small: it may be shown twice its size.
                 (self.art.unit_picture(*row, banner).cloned(), 2.0)
             }
             SpellPicture::Frames { lbx, entry } => {
@@ -243,7 +228,6 @@ impl App {
 mod tests {
     use super::*;
 
-    /// Every spell of the shipped content has its facts in words: no key is left unwritten.
     #[test]
     fn every_spell_has_a_scroll_of_written_facts() {
         let app = App::for_test();

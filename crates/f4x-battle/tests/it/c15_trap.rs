@@ -1,6 +1,4 @@
-//! Class 15: Install Trap and the Trapped state (task 1120, `docs/warlord.md`): a unit sets a trap on its
-//! own square that only its side sees, the first enemy that ends its turn on it is attacked and held,
-//! and the units that cannot spring it are left alone.
+//! Class 15: Install Trap (`docs/warlord.md`).
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::SpellAim;
@@ -19,8 +17,6 @@ use std::sync::{Arc, OnceLock};
 const TRAPPER: (u16, (i32, i32)) = (104 /* high_men_spearmen */, (10, 10));
 const SPRUNG_ON: (i32, i32) = (10, 10);
 
-/// The content of the sandbox: Install Trap is a Warlord spell, which the original's version (the
-/// tests' usual content) does not have.
 fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     Arc::clone(CONTENT.get_or_init(|| Arc::new(f4x_def::testdir::shipped_base().clone())))
@@ -34,7 +30,6 @@ fn install_trap() -> SpellId {
         .expect("Install Trap")
 }
 
-/// A battle of the sandbox's units on an open field, ours (the attacker's) first; the first turn has begun.
 fn battle_of(ours: &[(u16, (i32, i32))], theirs: &[(u16, (i32, i32))], seed: u64) -> Battle {
     let content = content();
     let mut units = Vec::new();
@@ -54,7 +49,6 @@ fn battle_of(ours: &[(u16, (i32, i32))], theirs: &[(u16, (i32, i32))], seed: u64
     battle
 }
 
-/// The attacker's unit 0 has the spell as an ability with `charges`; the defender's unit 1 stands far away.
 fn trapper(charges: u32) -> Battle {
     let mut b = battle_of(&[TRAPPER], &[(104 /* high_men_spearmen */, (16, 10))], 3);
     b.units[0].casting.abilities.push(AbilityCast {
@@ -81,15 +75,12 @@ fn set_trap(b: &mut Battle) -> Result<Vec<BattleEvent>, BattleError> {
     )
 }
 
-/// A victim the trap cannot fail to hurt and cannot kill: no defence, many moves (so many dice) and
-/// more hit points than they can take.
 fn soft_victim(b: &mut Battle) {
     b.units[1].force(Stat::Defense, 0);
     b.units[1].force(Stat::MaxHp, 10_000);
     b.units[1].force_moves(f4x_def::half_int::HalfInt::from_int(20));
 }
 
-/// Play the attacker's turn out and move the defender's unit 1 onto `SPRUNG_ON`, then end its turn.
 fn defender_ends_on_the_trap(b: &mut Battle) -> Vec<BattleEvent> {
     b.apply(BattleCommand::EndTurn).expect("the attacker ends");
     b.units[0].cell = (5, 10);
@@ -183,7 +174,6 @@ fn a_trapped_unit_cannot_move_or_act_for_the_turns_the_rules_say_and_then_is_fre
     set_trap(&mut b).expect("it casts");
     defender_ends_on_the_trap(&mut b);
     for turn in 0..turns {
-        // The attacker's turn, then the defender's begins.
         b.apply(BattleCommand::EndTurn).expect("the attacker ends");
         let u = &b.units[1];
         assert_eq!(b.active, Side::Defender);
@@ -226,12 +216,10 @@ fn units_that_cannot_spring_a_trap_leave_it_standing() {
 
 #[test]
 fn a_trap_stays_while_no_enemy_ends_its_turn_on_it() {
-    // The owner's own unit ends its turn on it.
     let mut b = trapper(1);
     set_trap(&mut b).expect("it casts");
     b.apply(BattleCommand::EndTurn).expect("the attacker ends");
     assert_eq!(b.traps.len(), 1);
-    // The enemy does not end its turn there.
     b.apply(BattleCommand::EndTurn).expect("the defender ends");
     assert_eq!(b.traps.len(), 1);
 }

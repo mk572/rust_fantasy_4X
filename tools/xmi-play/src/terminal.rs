@@ -1,6 +1,4 @@
-//! Raw keyboard input without a dependency: `stty` switches the terminal, reads time out after 0.1 s.
-//!
-//! Tests: none, because it switches the real terminal with `stty`.
+//! Raw keyboard input through `stty`.
 
 use std::io::Read;
 use std::process::Command;
@@ -13,10 +11,8 @@ pub enum Key {
     PageDown,
     Enter,
     Esc,
-    /// `q` or Ctrl-C.
     Quit,
     Other,
-    /// Nothing pressed within the time-out.
     None,
 }
 
@@ -31,7 +27,6 @@ fn stty(args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// Raw mode while alive; the saved settings come back on drop.
 pub struct Raw(String);
 
 impl Raw {
@@ -66,7 +61,6 @@ pub fn key() -> Key {
     }
 }
 
-/// Terminal height in lines.
 pub fn rows() -> usize {
     stty(&["size"])
         .and_then(|s| s.split_whitespace().next().and_then(|r| r.parse().ok()))

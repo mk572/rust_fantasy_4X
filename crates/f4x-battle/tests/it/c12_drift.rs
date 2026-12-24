@@ -1,10 +1,4 @@
-//! Class 12: a change moves the battle without being seen. Seeded random plays of a fixed set of cases
-//! (every ground, a full stack, the fields) are digested (the saved battle cut at its fields, each
-//! hashed) at their start, after a few commands and at their end, and pinned in
-//! `tests/pins/battle_drift.txt`. A rule change that moves a battle fails here, naming the plays and the
-//! fields that moved; the start's `map` pins the fields the generator makes. The pins are no rule: they
-//! record what the battle does today. When a move is meant, regenerate the pins and review the diff:
-//!
+//! Class 12: digests of seeded plays, pinned in `tests/pins/battle_drift.txt`. When a move is meant:
 //! `F4X_REFRESH_PINS=1 cargo test -p f4x-battle --features testutil --test it c12_`
 
 use std::collections::BTreeMap;
@@ -19,7 +13,6 @@ const PINS: &str = "tests/pins/battle_drift.txt";
 const REFRESH: &str =
     "F4X_REFRESH_PINS=1 cargo test -p f4x-battle --features testutil --test it c12_";
 
-/// The battle saved as text, cut at its fields, each hashed (FNV-1a): `(field, hash)`.
 fn digest(b: &Battle) -> Vec<(String, String)> {
     let text =
         ron::ser::to_string_pretty(b, ron::ser::PrettyConfig::default()).expect("a battle writes");
@@ -60,7 +53,6 @@ fn line(b: &Battle) -> String {
     parts.join(" ")
 }
 
-/// The pinned cases: every ground with a mixed stack, a full stack, and a field on each side.
 fn cases() -> Vec<(String, Case)> {
     let mixed = [
         104, /* high_men_spearmen */
@@ -102,7 +94,6 @@ fn cases() -> Vec<(String, Case)> {
     out
 }
 
-/// Every pinned play, as `case play@checkpoint` and its line.
 fn today() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for (name, case) in cases() {
@@ -147,7 +138,6 @@ fn the_digest_is_the_same_for_the_same_battle_and_names_what_differs() {
             "the digest has no {wanted}: {names:?}"
         );
     }
-    // Other dice: the generator moves, the field does not.
     let other = f4x_battle::testutil::reseeded(&b, 99);
     let (a, o) = (digest(&b), digest(&other));
     let moved: Vec<&String> = a

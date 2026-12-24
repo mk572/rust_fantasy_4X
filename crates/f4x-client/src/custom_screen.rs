@@ -1,10 +1,5 @@
 //! The Custom screen (task 576): every gameplay setting of `GameSettings`, a tab for each group,
-//! changed one by one. The settings themselves are the rows of `f4x_def::settings::row`; here is
-//! where they are on the screen. The same screen edits the next game's settings and the default
-//! ones, and shows a running game's, read-only.
-//!
-//! A game's settings are three layers: the difficulty level, a setting set on top of it (the
-//! Version tab) and the player's own changes on top of that, which are shown red.
+//! changed one by one.
 
 use std::path::PathBuf;
 
@@ -25,7 +20,6 @@ use f4x_core::world::setting::{GameSettings, SettingsDef};
 use f4x_def::half_int::HalfInt;
 use macroquad::prelude::*;
 
-/// The text key of a tab's name.
 fn tab_key(tab: Tab) -> &'static str {
     match tab {
         Tab::Version => "custom.tab_version",
@@ -41,14 +35,12 @@ fn tab_key(tab: Tab) -> &'static str {
     }
 }
 
-/// The tab of a name given on the command line (`--custom-tab`).
 pub(crate) fn tab_named(name: &str) -> Option<Tab> {
     Tab::ALL
         .into_iter()
         .find(|t| format!("{t:?}").eq_ignore_ascii_case(name))
 }
 
-/// The value after (or, going back, before) `v`, wrapping from the last to the first.
 pub(crate) fn stepped(kind: Kind, v: i32, back: bool) -> i32 {
     let (min, max, step) = match kind {
         Kind::Num { min, max, step, .. } => (min, max, step),
@@ -66,7 +58,6 @@ pub(crate) fn stepped(kind: Kind, v: i32, back: bool) -> i32 {
     }
 }
 
-/// A value in words: the number, On or Off, or the choice's word.
 pub(crate) fn value_text(texts: &Texts, kind: Kind, v: i32) -> String {
     let word = |key: &str| texts.get(key, &Args::new());
     match kind {
@@ -83,18 +74,14 @@ pub(crate) fn value_text(texts: &Texts, kind: Kind, v: i32) -> String {
     }
 }
 
-/// The text key of a shipped set's name, by its id (`custom.set_<id>`): the words come with the mod
-/// that brings the set. A set a language has no words for shows as its key.
 fn shipped_set_key(id: &str) -> String {
     if id.is_empty() {
-        // No version mod: the base game, every version of the original at once.
         "custom.set_none".to_string()
     } else {
         format!("custom.set_{id}")
     }
 }
 
-/// A set's name: a shipped set's words, a player's own as they named it.
 pub(crate) fn set_name(texts: &Texts, set: &SettingSet) -> String {
     if !set.name.is_empty() {
         return set.name.clone();
@@ -107,16 +94,13 @@ pub(crate) fn set_name(texts: &Texts, set: &SettingSet) -> String {
     }
 }
 
-/// One line of a tab.
 #[derive(Clone, Copy)]
 pub(crate) enum Line {
-    /// The difficulty dropdown.
     Difficulty,
     Heading(&'static str),
     Row(Row),
 }
 
-/// The heading that goes above the setting `id`.
 fn heading_before(id: &str) -> Option<&'static str> {
     match id {
         "gold_you" => Some("custom.h_wizards"),
@@ -127,10 +111,8 @@ fn heading_before(id: &str) -> Option<&'static str> {
     }
 }
 
-/// The settings a second column starts with, on the tabs too long for one.
 const SECOND_COLUMN: &[&str] = &["ai_growth", "nodes_arcanus", "ai_way"];
 
-/// The lines of a tab, column by column: one column across the box, or two side by side.
 pub(crate) fn columns(tab: Tab) -> Vec<Vec<Line>> {
     let mut out = vec![Vec::new()];
     if tab == Tab::Difficulty {
@@ -149,19 +131,13 @@ pub(crate) fn columns(tab: Tab) -> Vec<Vec<Line>> {
     out
 }
 
-/// What the screen is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
-    /// The settings of the next game.
     NewGame,
-    /// The default game settings, from the Settings screen.
     Defaults,
-    /// A running game's, read-only.
     Running,
 }
 
-/// How a row is marked: green when applying a set or choosing a difficulty changed it, red when
-/// it is the player's own change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mark {
     None,
@@ -173,35 +149,23 @@ const GREEN: Color = rgb(110, 230, 110);
 const RED: Color = rgb(255, 96, 84);
 const GREY: Color = rgb(150, 140, 125);
 
-/// The working copy of the settings; OK keeps it, Back drops it.
 pub(crate) struct CustomPage {
     pub(crate) work: GameSettings,
-    /// The set applied last: what the player's own changes are measured against.
     pub(crate) active: SettingSet,
-    /// A set read from a file, listed beside the shipped ones.
     loaded: Option<SettingSet>,
-    /// The set the Version tab's buttons act on, an index into [`CustomPage::sets`].
     pub(crate) selected: usize,
     pub(crate) tab: Tab,
-    /// The rows the last set or difficulty changed.
     green: Vec<&'static str>,
-    /// Whether the difficulty dropdown is open.
     open: bool,
-    /// The Load or Save box over the screen.
     pub(crate) boxed: Option<SetBox>,
     mode: Mode,
-    /// Where the player's own sets are.
     pub(crate) dir: PathBuf,
-    /// The digits of the next game's map seed (task 818); empty: a fresh seed.
     pub(crate) seed: String,
-    /// Whether typing goes into the seed field.
     seed_focus: bool,
 }
 
-/// The most digits a seed takes: every number this long fits a `u64`.
 const SEED_DIGITS: usize = 18;
 
-/// The rows whose values differ between two records.
 fn differing(a: &GameSettings, b: &GameSettings) -> Vec<&'static str> {
     rows()
         .into_iter()
@@ -235,8 +199,6 @@ impl CustomPage {
         page
     }
 
-    /// The sets the Version tab lists: the shipped ones, then the applied and the loaded one
-    /// when they are not among them.
     pub(crate) fn sets(&self, def: &SettingsDef) -> Vec<SettingSet> {
         let mut out = def.setting_sets.clone();
         for own in std::iter::once(&self.active).chain(self.loaded.as_ref()) {
@@ -251,18 +213,15 @@ impl CustomPage {
         self.selected = self.sets(def).iter().position(|s| s == set).unwrap_or(0);
     }
 
-    /// A set read from a file: listed and selected, not yet applied.
     pub(crate) fn offer(&mut self, set: SettingSet, def: &SettingsDef) {
         self.loaded = Some(set.clone());
         self.select(def, &set);
     }
 
-    /// What the player's own changes are measured against: the applied set at the difficulty.
     fn reference(&self, def: &SettingsDef) -> GameSettings {
         self.active.settings(def, self.work.basic.difficulty)
     }
 
-    /// The settings the player changed by hand; none in a running game.
     pub(crate) fn own_changes(&self, def: &SettingsDef) -> Vec<&'static str> {
         if self.mode == Mode::Running {
             return Vec::new();
@@ -275,7 +234,6 @@ impl CustomPage {
         self.work = new;
     }
 
-    /// Apply a set: the player's own changes stay on top, or go with `override_own`.
     pub(crate) fn apply(&mut self, set: SettingSet, override_own: bool, def: &SettingsDef) {
         let level = self.work.basic.difficulty;
         let new = set.settings(def, level);
@@ -289,7 +247,6 @@ impl CustomPage {
         self.select(def, &self.active.clone());
     }
 
-    /// Choose a difficulty: its figures under the applied set, the player's own changes on top.
     pub(crate) fn set_difficulty(&mut self, level: u8, def: &SettingsDef) {
         let new = rebased(
             &self.work,
@@ -299,14 +256,12 @@ impl CustomPage {
         self.take(new);
     }
 
-    /// Step the value of a row of `kind` (`Row::kind_in`: the content may set its highest value).
     pub(crate) fn change(&mut self, row: &Row, kind: Kind, back: bool) {
         let v = stepped(kind, (row.get)(&self.work), back);
         (row.set)(&mut self.work, v);
         self.green.retain(|&id| id != row.id);
     }
 
-    /// Save the settings as a set named `name`; it becomes the applied one.
     pub(crate) fn save_set(&mut self, name: &str, def: &SettingsDef) -> Result<(), String> {
         let set = SettingSet::from_settings(name, &self.work, def);
         set.save(&self.dir)?;
@@ -317,18 +272,14 @@ impl CustomPage {
         Ok(())
     }
 
-    /// The seed asked for, or `None` for a fresh one.
     pub(crate) fn chosen_seed(&self) -> Option<u64> {
         self.seed.parse().ok()
     }
 
-    /// Ask for a seed, or (`None`) for a fresh one.
     pub(crate) fn show_seed(&mut self, seed: Option<u64>) {
         self.seed = seed.map(|s| s.to_string()).unwrap_or_default();
     }
 
-    /// The digits typed or pasted go on the seed, Backspace takes one off; anything else is
-    /// dropped, so a pasted "seed 1234" gives 1234.
     pub(crate) fn type_seed(&mut self, input: &Input) {
         let pasted = input.pasted().unwrap_or_default().chars();
         for c in input.typed().chain(pasted) {
@@ -353,7 +304,6 @@ impl CustomPage {
 }
 
 impl App {
-    /// The Custom screen of the next game's settings.
     pub fn open_custom(&mut self) {
         let def = &self.game.content().as_loaded().settings;
         let work = self
@@ -365,8 +315,6 @@ impl App {
         self.open_page(Screen::Options, page);
     }
 
-    /// The same screen for the default game settings (the Settings screen's button): OK keeps
-    /// them for every new game, Back drops the changes.
     pub fn open_default_game(&mut self) {
         let def = &self.game.content().as_loaded().settings;
         let set = self.default_game.current_set(def);
@@ -374,7 +322,6 @@ impl App {
         self.open_page(Screen::GameSettings, page);
     }
 
-    /// What the running game is played with, read-only.
     pub(crate) fn open_running_settings(&mut self) {
         let def = &self.game.content().as_loaded().settings;
         let work = *self.game.settings();
@@ -382,8 +329,6 @@ impl App {
         self.open_page(Screen::GameSettings, page);
     }
 
-    /// For screenshots: the Custom screen (or the running game's) on a tab, or with the Load or
-    /// Save box over it.
     pub(crate) fn open_test_custom(&mut self, running: bool, what: &str) {
         let def = self.game.content().as_loaded().settings.clone();
         let mut page = if running {
@@ -413,29 +358,20 @@ impl App {
     }
 }
 
-/// The width of a tab marker, and the gap between it and the box.
 const TAB_WIDTH: f32 = 70.0;
 const TAB_GAP: f32 = 2.0;
-/// The space left of the tabs and right of the box.
 const MARGIN: f32 = 3.0;
 const TAB_HEIGHT: f32 = 17.0;
-/// Lines in a column.
 pub(crate) const COLUMN: usize = 15;
 const ROW: f32 = 9.0;
-/// Where the first line is, below the top of the box.
 const TOP: f32 = 17.0;
-/// Height of the box: the summary line, the settings and the buttons under them.
 const BOX_HEIGHT: f32 = TOP + COLUMN as f32 * ROW + 4.0 + 12.0 + 14.0;
-/// Where the headline above the box is.
 const HEADLINE_Y: f32 = 1.0;
-/// Height of an entry of a list: a set, a difficulty.
 const ENTRY: f32 = 11.0;
 
-/// Where things are on this screen.
 #[derive(Clone, Copy)]
 struct Place {
     lay: Layout,
-    /// The box's left edge, top and width.
     x: f32,
     y: f32,
     width: f32,
@@ -448,7 +384,6 @@ impl Place {
 }
 
 impl App {
-    /// A framed entry of a list or a dropdown; true when clicked.
     fn list_entry(
         &mut self,
         at: &Place,
@@ -471,8 +406,6 @@ impl App {
         state.clicked()
     }
 
-    /// The tab markers on the left of the box, each with the number of the player's own changes
-    /// on it. Returns the tab clicked.
     fn custom_tabs(
         &mut self,
         at: &Place,
@@ -485,7 +418,6 @@ impl App {
         for (i, tab) in Tab::ALL.into_iter().enumerate() {
             let y = at.y + 2.0 + i as f32 * (TAB_HEIGHT + 1.0);
             let on = tab == current;
-            // The open tab reaches into the box.
             let w = TAB_WIDTH + if on { TAB_GAP + 3.0 } else { 0.0 };
             let r = at.lay.rect((MARGIN, y, w, TAB_HEIGHT));
             let state = ui::hit(r, true, input);
@@ -532,8 +464,6 @@ impl App {
         clicked
     }
 
-    /// One setting on a line `w` wide; a click on an open one of a screen that changes things
-    /// gives the direction (true: back).
     #[allow(clippy::too_many_arguments)]
     fn custom_row(
         &mut self,
@@ -586,7 +516,6 @@ impl App {
 }
 
 impl CustomPage {
-    /// The lines of the open tab.
     fn draw_lines(&mut self, app: &mut App, at: &Place, own: &[&'static str], input: &Input) {
         let all = columns(self.tab);
         let width = at.width / all.len() as f32;
@@ -626,7 +555,6 @@ impl CustomPage {
         }
     }
 
-    /// The difficulty and, when open, the list of the levels.
     fn dropdown(
         &mut self,
         app: &mut App,
@@ -676,7 +604,6 @@ impl CustomPage {
         }
     }
 
-    /// The Version tab: the sets and what to do with one on top, the settings of no group below.
     fn draw_version(&mut self, app: &mut App, at: &Place, own: &[&'static str], input: &Input) {
         let def = app.game.content().as_loaded().settings.clone();
         let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
@@ -753,7 +680,6 @@ impl CustomPage {
         }
     }
 
-    /// The next game's map seed: a field to type or paste it in, and a button for a fresh one.
     fn draw_seed(&mut self, app: &mut App, at: &Place, input: &Input) {
         let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
         let light = Ink::Set(font_ramp::DIALOG_TEXT);
@@ -788,7 +714,6 @@ impl CustomPage {
         app.stone_text(view, 1, light, &hint, at.x + 9.0, y, Align::Left);
     }
 
-    /// Up or Left to the tab before, Down or Right to the one after.
     fn tab_keys(&mut self, input: &Input) {
         let n = Tab::ALL.len();
         let at = Tab::ALL.iter().position(|&t| t == self.tab).unwrap_or(0);
@@ -805,7 +730,6 @@ impl CustomPage {
         self.open = false;
     }
 
-    /// OK: keep the working copy for what the screen edits.
     fn keep(&self, app: &mut App) {
         if self.mode == Mode::Defaults {
             let rec = f4x_def::settings::DefaultGame {
@@ -835,7 +759,6 @@ impl CustomPage {
 }
 
 impl Page for CustomPage {
-    /// The tab markers on the left, one wide stone box for the open tab.
     fn frame(&mut self, app: &mut App, input: &Input) {
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
         let bw = app
@@ -845,12 +768,10 @@ impl Page for CustomPage {
         let at = Place {
             lay: Layout::with_width(MARGIN + TAB_WIDTH + TAB_GAP + width + MARGIN),
             x: MARGIN + TAB_WIDTH + TAB_GAP,
-            // At the foot of the screen, the headline above it.
             y: crate::resolution::DESIGN_H - BOX_HEIGHT - 1.0,
             width,
         };
         let def = app.game.content().as_loaded().settings.clone();
-        // With a box open, the screen under it takes no input.
         let under = if self.boxed.is_some() {
             Input::default()
         } else {
@@ -867,7 +788,6 @@ impl Page for CustomPage {
         let tab = app.text(tab_key(self.tab));
         let title = app.text_with(key, &Args::new().text("tab", tab));
         let middle = at.x + at.width / 2.0;
-        // The headline names the tab open at the start of the frame; a click changes it next frame.
         app.draw_styled(
             at.view(),
             &Style::sh_nearest(5, ui::GOLD).center(),
@@ -880,7 +800,6 @@ impl Page for CustomPage {
             crate::options_screen::level_key(def, self.work.basic.difficulty)
         };
         let level = app.text(&level);
-        // The set and the level stay in sight on every tab.
         let summary = if self.mode == Mode::Running {
             app.text_with("custom.running", &Args::new().text("level", level))
         } else {
@@ -953,7 +872,6 @@ impl Page for CustomPage {
             }
             return;
         }
-        // The box a button opened this frame waits for the next one.
         if self.boxed.is_some() {
             return;
         }
@@ -977,7 +895,6 @@ mod tests {
     use super::*;
     use f4x_def::testdir::TestDir;
 
-    /// The shipped settings with the sets of the version mods side by side.
     fn def() -> &'static SettingsDef {
         crate::test_app::shipped::version_settings()
     }
@@ -994,7 +911,6 @@ mod tests {
             .unwrap_or_else(|| panic!("no row {id}"))
     }
 
-    /// A shipped set that changes something, other than the one a new game starts with.
     fn other_set() -> SettingSet {
         def()
             .setting_sets
@@ -1005,8 +921,6 @@ mod tests {
             .clone()
     }
 
-    /// A number row the set changes (a step of the player on it does not land on the set's value, as a
-    /// switch does).
     fn row_changed_by(set: &SettingSet) -> Row {
         let found = rows()
             .into_iter()
@@ -1057,7 +971,6 @@ mod tests {
             maps[0], maps[1],
             "the same seed and settings make the same game"
         );
-        // A fresh seed asked for on the screen also ends one fixed by `--seed`.
         app.seed_fixed = true;
         app.choose_seed(None);
         assert_eq!(app.chosen_seed(), None);
@@ -1117,7 +1030,6 @@ mod tests {
         seen.sort_unstable();
         all.sort_unstable();
         assert_eq!(seen, all);
-        // The Version tab shows its own settings in the two lines at its foot.
         assert!(rows().iter().filter(|r| r.tab == Tab::Version).count() <= 2);
     }
 
@@ -1195,7 +1107,6 @@ mod tests {
                 assert!(own_changes.contains(&"gold_you") && own_changes.contains(&mine.id));
             }
         }
-        // What the set changes and the player did not is the set's, and marked as the set's.
         let mut p = page();
         p.apply(set.clone(), false, def());
         assert_eq!(p.work, set.settings(def(), p.work.basic.difficulty));
@@ -1250,7 +1161,6 @@ mod tests {
         assert_eq!(p.active.name, "My Rules");
         assert!(p.own_changes(def()).is_empty(), "they are the set's now");
         assert_eq!(p.sets(def()).len(), def().setting_sets.len() + 1);
-        // On another screen: load it, then apply it.
         let set = SettingSet::load(&SettingSet::path(&p.dir, "My Rules"))?;
         let mut other = page();
         other.offer(set.clone(), def());

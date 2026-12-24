@@ -1,9 +1,4 @@
-//! The players of the tests (`docs/f4x-battle-test-design.md`): [`random_play`], which picks each
-//! command from what the battle lists as legal (and now and then a spell of the wizard or of a unit
-//! that the stub world lets it aim) with its own seeded generator, and [`scripted`], which plays a
-//! list. Both go through [`act`], which plays a spell the way the game does on the battle's side:
-//! the checks, the price, the enemy's Counter Magic and the node, the effect, the winner. The fighting
-//! player of the crates above (core, master) is [`battle_policy`].
+//! The players of the tests: random, scripted, and [`battle_policy`] for the crates above.
 
 use f4x_def::rules::defs::CastContext;
 use f4x_def::rules::unit_effect::UnitEffect;
@@ -20,7 +15,6 @@ use crate::battlemagic::spell_type::SpellType;
 use crate::battlemagic::unit_cast::SpellSource;
 use crate::map::{distance, GRID_H, GRID_W};
 
-/// The spell of the shipped content that raises `field`.
 pub fn spell_for(field: Field) -> SpellId {
     super::content()
         .rules
@@ -31,9 +25,6 @@ pub fn spell_for(field: Field) -> SpellId {
         .expect("a shipped spell raises the field")
 }
 
-/// Carry out a command as the game would, with `world` for what a spell asks of it: the plain
-/// commands through [`Battle::apply`], the spells and the demon on the battle's side of the game's
-/// cast. Evil Omens is not in play.
 pub fn act(
     b: &mut Battle,
     world: &StubWorld,
@@ -57,9 +48,6 @@ pub fn act(
     }
 }
 
-/// The wizard's checks of a cast that do not depend on the aim, as the game makes them with a
-/// wizard who knows every spell: the caster, the spell, the price (the cost, or the mana put in for
-/// a spell that takes more) and the ward. Gives what it does and the mana it works with.
 pub fn check_wizard_spell(
     b: &Battle,
     spell: SpellId,
@@ -74,8 +62,6 @@ pub fn check_wizard_spell(
     let kind = SpellType::of(spell, def)
         .filter(|kind| !kind.unit_only())
         .ok_or(err(SpellError::Unsupported))?;
-    // As core's check: no mana named is the cost; less than the cost is refused (a mana past
-    // `i32::MAX` wraps below it there too: the design's open questions).
     let pool = if !kind.takes_extra_mana(&b.content.rules.battle) || mana == 0 {
         def.cost as i32
     } else {
@@ -177,7 +163,6 @@ fn unit_cast(
     Ok(events)
 }
 
-/// Every aim a spell could be given in the battle: none, each unit, each square that can be played.
 pub fn aim_candidates(b: &Battle) -> Vec<SpellAim> {
     let mut out = vec![SpellAim::None];
     out.extend(b.units.iter().map(|u| SpellAim::Unit(u.id)));
@@ -191,7 +176,6 @@ pub fn aim_candidates(b: &Battle) -> Vec<SpellAim> {
     out
 }
 
-/// The aims the active wizard may give `spell` now (empty when it cannot cast it).
 pub fn wizard_aims(b: &Battle, world: &StubWorld, spell: SpellId) -> Vec<SpellAim> {
     let mut b = b.clone();
     world.install(&mut b);
@@ -206,28 +190,19 @@ pub fn wizard_aims(b: &Battle, world: &StubWorld, spell: SpellId) -> Vec<SpellAi
         .collect()
 }
 
-/// One command of a play, and what came of it.
 #[derive(Debug, Clone)]
 pub struct Step {
     pub command: BattleCommand,
     pub result: Result<Vec<BattleEvent>, BattleError>,
 }
 
-/// What a random play did.
 #[derive(Debug, Clone, Default)]
 pub struct Play {
-    /// Commands given (each was legal when it was picked).
     pub steps: usize,
-    /// `EndTurn`s given.
     pub turns_ended: usize,
-    /// Spells cast, by the wizards and by the units.
     pub casts: usize,
 }
 
-/// Play the battle with commands picked at random by a generator of its own seeded `seed`, until it
-/// is over or `limit` commands were given. Each command is one the battle lists as legal, or a
-/// spell the stub world lets the wizard or a unit aim; most are moves towards the enemy and attacks,
-/// so that fights end. `each` sees the battle before, the command, its result and the battle after.
 pub fn random_play(
     b: &mut Battle,
     world: &StubWorld,
@@ -260,9 +235,7 @@ pub fn random_play(
     play
 }
 
-/// A command for the side to play, picked at random.
 fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -> BattleCommand {
-    // Now and then a spell of the wizard.
     if rng.random_ratio(1, 8) && b.check_caster().is_ok() {
         let spell = *spells.choose(rng).expect("the content has battle spells");
         let aims = wizard_aims(b, world, spell);
@@ -271,7 +244,6 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
             return BattleCommand::Cast { spell, aim, mana };
         }
     }
-    // Now and then a spell of a unit, or a demon.
     if rng.random_ratio(1, 6) {
         let casts = b.legal_unit_casts();
         if let Some((unit, cast)) = casts.choose(rng) {
@@ -317,7 +289,6 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
         .filter(|c| matches!(c, BattleCommand::Move { .. }))
         .collect();
     if !moves.is_empty() && rng.random_ratio(2, 3) {
-        // Mostly the move that comes nearest an enemy.
         if rng.random_ratio(3, 4) {
             let enemies: Vec<_> = b.active_units(b.active.other()).map(|u| u.cell).collect();
             let near = |c: &&BattleCommand| match *c {
@@ -336,14 +307,12 @@ fn pick(b: &Battle, world: &StubWorld, spells: &[SpellId], rng: &mut Pcg64Mcg) -
         .iter()
         .filter(|c| !matches!(c, BattleCommand::Flee))
         .collect();
-    // The turn ends when the side has nothing better to do, or by chance.
     if rng.random_ratio(1, 3) || rest.len() <= 1 {
         return BattleCommand::EndTurn;
     }
     (*rest.choose(rng).expect("not empty")).clone()
 }
 
-/// Play the commands in order; each result, the refusals too.
 pub fn scripted(
     b: &mut Battle,
     world: &StubWorld,
@@ -353,7 +322,6 @@ pub fn scripted(
     commands.iter().map(|c| act(b, world, c.clone())).collect()
 }
 
-/// End `n` turns of sides, each with its events.
 pub fn end_turns(b: &mut Battle, n: usize) -> Vec<BattleEvent> {
     let mut all = Vec::new();
     for _ in 0..n {
@@ -365,10 +333,6 @@ pub fn end_turns(b: &mut Battle, n: usize) -> Vec<BattleEvent> {
     all
 }
 
-/// The fighting player of the tests below the AI (core's and master's): every unit hits what is next
-/// to it, shoots what it can or walks at the nearest enemy, with no walls and no spells. It stands
-/// in for the scripted battle AI (`f4x_ai::battle`), which those crates cannot use, wherever a test
-/// only needs a fight to get played to the end. A test that needs units to fight well uses the AI.
 pub fn battle_policy(battle: &Battle) -> Option<BattleCommand> {
     use crate::battle::RangedKind;
     let side = battle.active;

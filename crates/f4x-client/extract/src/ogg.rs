@@ -1,5 +1,5 @@
 //! Writing OGG Vorbis in this process (libvorbis through `vorbis_rs`), so that nobody needs
-//! `oggenc` or `ffmpeg`. The quality is `oggenc`'s `-q 5` (0.5).
+//! `oggenc` or `ffmpeg`.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -8,10 +8,8 @@ use std::path::Path;
 
 use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisEncoderBuilder};
 
-/// Frames handed to the encoder at a time.
 const BLOCK: usize = 8192;
 
-/// Encode 8-bit unsigned mono PCM (the original's effects) to the OGG file `dest`.
 pub fn encode_mono_u8(rate: u32, samples: &[u8], dest: &Path) -> Result<(), String> {
     let pcm: Vec<f32> = samples
         .iter()
@@ -20,7 +18,6 @@ pub fn encode_mono_u8(rate: u32, samples: &[u8], dest: &Path) -> Result<(), Stri
     encode(rate, &[pcm], dest)
 }
 
-/// Encode planar `f32` channels (each in -1 to 1) to the OGG file `dest`.
 pub fn encode(rate: u32, channels: &[Vec<f32>], dest: &Path) -> Result<(), String> {
     let rate = NonZeroU32::new(rate).ok_or("a sound with no sample rate")?;
     let count = u8::try_from(channels.len())
@@ -57,8 +54,6 @@ mod tests {
         std::env::temp_dir().join(format!("f4x_ogg_{name}_{}.ogg", std::process::id()))
     }
 
-    /// Decode a file with `lewton`, the decoder family the game's sound library uses:
-    /// `(rate, channels, samples per channel, peak)`.
     fn decode(path: &Path) -> (u32, u8, usize, i16) {
         let file = File::open(path).unwrap();
         let mut reader = lewton::inside_ogg::OggStreamReader::new(file).unwrap();
@@ -85,7 +80,6 @@ mod tests {
         let (got_rate, channels, frames, peak) = decode(&path);
         assert_eq!((got_rate, channels), (rate, 1));
         assert!(frames.abs_diff(tone.len()) < 2_048, "{frames}");
-        // Half scale is 16384 of 32768, give or take what the encoder does.
         assert!((13_000..20_000).contains(&peak), "{peak}");
         let _ = std::fs::remove_file(path);
     }

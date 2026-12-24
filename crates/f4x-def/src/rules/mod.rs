@@ -1,7 +1,4 @@
-//! The rules framework: definitions, registries, stats and effects.
-//! See `docs/ecs-structure.md` 4.
-//!
-//! Tests: none, because it only declares modules.
+//! Definitions, registries, stats and effects (`docs/ecs-structure.md` 4).
 
 pub mod ai_battle;
 pub mod ai_strategy;
@@ -42,8 +39,6 @@ pub use ids::Id;
 pub use realm::{read_realms_by_number, Realm};
 pub use resource::Resource;
 
-/// A unit ability: the number of its row in `abilities.ron` (the numbers are frozen; the
-/// alias in the file is for people, and `Registry::id_of` turns it into the number).
 pub type Ability = Id<AbilityDef>;
 pub use registry::{Def, Registry};
 pub use stats::{ModOp, Modifier, Source, Stat};

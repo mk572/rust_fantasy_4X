@@ -1,11 +1,9 @@
-//! A game changes its own copy of the content by its settings; a game started or loaded from that
-//! copy must not take the changes along.
+//! A game's setting changes to its content must not carry into the next game.
 
 use f4x_core::world::World;
 use f4x_def::testdir::{shipped, TestResult};
 use f4x_newgame::setup::{new_game, NewGame};
 
-/// Every setting that writes into the content, set away from its default.
 fn changing() -> NewGame {
     let mut spec = NewGame {
         seed: 3,

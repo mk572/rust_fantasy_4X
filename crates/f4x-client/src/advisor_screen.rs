@@ -1,12 +1,6 @@
 //! The Historian (`Powergraph_Screen` in `AdvsrScr.c`), the Astrologer (`Status_Screen`) and the
 //! Cartographer: full pictures from `reload.lbx` with the map or the wizards' figures drawn over
-//! them; Esc or a click leaves. The Astrologer is a subscreen of the Historian (task 881): a link on
-//! each goes to the other (in the History header, under the Astrologer's picture). It shows what the AI weighs a wizard by (the round's
-//! tally, `docs/diplomacy.md` 8), not the original's three scores
-//! (`docs/divergences.md`); its place in the advisor list, F5, is the Diplomat
-//! (`diplomacy_list_screen.rs`).
-//!
-//! Tests: none, because it only draws and needs a window.
+//! them; Esc or a click leaves (`docs/diplomacy.md`).
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
@@ -21,13 +15,9 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// The shadow of the Advisor screens' text: `Set_Outline_Color(254)`, an entry of the screens' own palette.
 const EDGE: Color = rgb(0x18, 0x18, 0x2C);
-/// The banner colours of the wizards' names: `banner_colors[]` of `Powergraph_Screen_Draw`.
 const BANNERS: &[u8] = &[172, 216, 124, 201, 211];
-/// The banner colours of the city names on the Cartographer map: `banner_colors[]` there.
 const CART_BANNERS: &[u8] = &[172, 216, 123, 201, 179, 50];
-/// The outline of those names: `Set_Outline_Color(1)`.
 const CART_EDGE: Color = rgb(0x08, 0x04, 0x04);
 
 const MONTHS: &[&str] = &[
@@ -46,7 +36,6 @@ const MONTHS: &[&str] = &[
 ];
 
 impl App {
-    /// The wizards the player knows of, and the player: the ones the two screens list.
     pub(crate) fn known_wizards(&self) -> Vec<f4x_core::player::PlayerId> {
         let view = self.human_view();
         self.game
@@ -56,7 +45,6 @@ impl App {
             .collect()
     }
 
-    /// What the human knows (`docs/game-flow.md` 15): the screens of the others draw from it.
     pub(crate) fn human_view(&self) -> f4x_core::player::view::PlayerView<'_> {
         f4x_core::player::view::PlayerView::new(&self.game, HUMAN)
     }
@@ -72,8 +60,6 @@ impl App {
 }
 
 impl App {
-    /// For a screenshot (`--astrologer`): the Astrologer, every rival met and the round's tally
-    /// taken.
     pub fn open_test_astrologer(&mut self) {
         let others: Vec<_> = self
             .game
@@ -90,11 +76,9 @@ impl App {
     }
 }
 
-/// Where the Cartographer's map starts, and the size of a square on it.
 const CART_AT: (f32, f32) = (16.0, 27.0);
 const CART_SQUARE: f32 = 4.0;
 
-/// "History Of Wizards Power": a line for each wizard met, one point to the turn.
 pub(crate) struct HistoryPage;
 
 impl Page for HistoryPage {
@@ -134,7 +118,6 @@ impl Page for HistoryPage {
             11.0,
         );
 
-        // The time line, with a tick every year and the year written every fifth.
         let thick = lay.scale;
         let line = |a: (f32, f32), b: (f32, f32), c: Color| {
             let (p, q) = (lay.point(a.0, a.1), lay.point(b.0, b.1));
@@ -168,7 +151,6 @@ impl Page for HistoryPage {
             }
         }
 
-        // Each wizard's power, a point a turn, from the left edge.
         let wizards = app.known_wizards();
         for (row, &id) in wizards.iter().enumerate() {
             let known = app.human_view();
@@ -204,13 +186,9 @@ impl Page for HistoryPage {
     }
 }
 
-/// Where the link to the Astrologer is written on the Historian: in the header, left of the title.
 const HISTORY_LINK: (f32, f32) = (12.0, 12.0);
-/// Where the link back to the Historian is written on the Astrologer: under its picture.
 const ASTROLOGER_LINK: (f32, f32) = (22.0, 193.0);
 
-/// The link to the other of the two screens, brighter under the mouse; true on the frame it is
-/// clicked.
 fn link(app: &mut App, lay: &Layout, input: &Input, key: &str, (x, y): (f32, f32)) -> bool {
     let view = (lay.origin.x, lay.origin.y, lay.scale);
     let text = app.text(key);
@@ -226,14 +204,9 @@ fn link(app: &mut App, lay: &Layout, input: &Input, key: &str, (x, y): (f32, f32
     hit.clicked()
 }
 
-/// Where the Astrologer's picture is drawn.
 const STATUS_AT: (f32, f32) = (20.0, 11.0);
-/// The longest bar, in pixels.
 const BAR: f32 = 170.0;
 
-/// "Current Status Of Wizards" (task 881): for each wizard met, its military (the army, and the
-/// cities' share in a lighter shade), its army alone, and its turns to the Spell of Mastery (the
-/// nearest has the longest bar), each with its figure.
 pub(crate) struct AstrologerPage;
 
 impl Page for AstrologerPage {
@@ -343,11 +316,7 @@ impl Page for AstrologerPage {
     }
 }
 
-/// The Cartographer (F2): the whole of one plane, four pixels to the square, with the
-/// nodes, lairs and towers seen, the units and the cities. N flips the plane, a click on
-/// the map takes the main map there, C, Esc or the Close corner leave.
 pub(crate) struct CartographerPage {
-    /// The plane shown; N flips it.
     pub plane: f4x_core::map::Plane,
 }
 
@@ -404,7 +373,6 @@ impl Page for CartographerPage {
                 }
             }
         }
-        // Units: the player's, and those of others where they can be seen.
         let seen = app.cache.visibility(&app.game, HUMAN, plane);
         for u in app.game.units().all_units() {
             let (Some(at), Some(owner)) = (
@@ -429,7 +397,6 @@ impl Page for CartographerPage {
             let (sx, sy) = px(at.x, at.y);
             square(sx + 2.0, sy + 1.0, 1.0, app.art.banner_color(banner));
         }
-        // Cities: a banner-coloured block with a black shadow (the neutral players' banner is grey).
         let mut hovered = None;
         let mouse: Vec2 = input.mouse_position().into();
         for (_, city, at) in app.game.economy().cities() {
@@ -473,7 +440,6 @@ impl Page for CartographerPage {
             160.0,
             12.0,
         );
-        // The legend: a flag and name for each wizard met, then the independents.
         let mut row = 0.0;
         for id in app.known_wizards() {
             let Some((banner, name)) = app.game.wizard(id).map(|w| (w.banner(), w.name())) else {
@@ -504,7 +470,6 @@ impl Page for CartographerPage {
             82.0 + row * 9.0,
         );
 
-        // Keys and clicks.
         let pressed = input.mouse_pressed(MouseButton::Left);
         let in_map = ui::hit(
             lay.rect((ox, oy, w as f32 * CART_SQUARE, h as f32 * CART_SQUARE)),

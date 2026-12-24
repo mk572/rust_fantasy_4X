@@ -1,13 +1,10 @@
-//! Mods: the manifest, the list in load order and its checks (`docs/modding.md`, task 996).
-//! Assertions are on what an issue names (file, place, kind), never on a sentence.
+//! Mods: manifest, list and checks (`docs/modding.md`).
 
 use f4x_def::issue::{ContentError, IssueKind};
 use f4x_def::modding::{untested, ModList, Part, Version, VersionReq, GAME_VERSION, MANIFEST};
 use f4x_def::testdir::TestDir;
 use std::path::PathBuf;
 
-/// A mod's folder `id` under `root` with a manifest made of `fields` (what goes between the
-/// brackets after the id, name and version it always has).
 fn make(root: &TestDir, id: &str, fields: &str) -> PathBuf {
     let dir = root.join(id);
     std::fs::create_dir_all(&dir).expect("the folder");
@@ -23,7 +20,6 @@ fn load(dirs: &[PathBuf]) -> Result<ModList, ContentError> {
     ModList::load_accepting(dirs, GAME_VERSION, &untested(dirs))
 }
 
-/// The places and kinds of the issues, as `at:kind`.
 fn found(r: Result<ModList, ContentError>) -> Vec<String> {
     r.expect_err("refused")
         .issues
@@ -223,7 +219,6 @@ fn a_mod_for_other_versions_of_the_game_is_refused_with_both_versions() {
     assert!(
         i.detail.contains(&GAME_VERSION.to_string()) && i.detail.contains(&">=99.0.0".to_string())
     );
-    // The same mod is fine for a game it was made for.
     assert!(ModList::load(&[dir], "99.1.0").is_ok());
 }
 
@@ -284,10 +279,8 @@ fn two_mods_go_together_only_when_one_says_so_or_the_player_accepts() {
             ModList::load_accepting(&both, GAME_VERSION, &f4x_def::modding::pairs(&ids)).is_ok()
         );
     }
-    // Either side may say it, whatever the order.
     assert!(ModList::load(&[light.clone(), friend.clone()], GAME_VERSION).is_ok());
     assert!(ModList::load(&[friend, light.clone()], GAME_VERSION).is_ok());
-    // A requirement is such a word too.
     assert!(ModList::load(&[light, needy], GAME_VERSION).is_ok());
 }
 
@@ -303,7 +296,6 @@ fn two_versions_of_the_game_are_never_played_together_even_when_accepted() {
     let plain = make(&root, "plain", "compatible: [\"one\", \"two\"]");
     assert!(ModList::load(&[a.clone(), plain.clone()], GAME_VERSION).is_ok());
     assert!(ModList::load(&[b.clone(), plain], GAME_VERSION).is_ok());
-    // Written to go together, accepted anyway: still refused, at the manifest of the second.
     let both = [a, b];
     let ids = ["one".to_string(), "two".to_string()];
     for result in [
@@ -350,7 +342,6 @@ fn the_records_of_a_list_follow_its_order_and_the_hash_follows_the_files() {
     assert_eq!(after[0], before[0], "the other mod is the same");
     assert_ne!(after[1].hash, before[1].hash, "a new file is another hash");
     assert_eq!(after[1].version, before[1].version);
-    // Pictures and sounds do not play.
     let art = root.join("aa").join("assets");
     std::fs::create_dir_all(&art).expect("folder");
     std::fs::write(art.join("x.png"), "x").expect("file");
@@ -390,7 +381,6 @@ fn what_differs_between_the_saved_mods_and_the_active_ones_is_told_by_mod() {
         differences(&[a.clone(), b.clone()], &[b.clone(), a.clone()]),
         [D::Order]
     );
-    // A missing mod and the order of the others are both told.
     assert_eq!(
         differences(&[a.clone(), b.clone(), c.clone()], &[c, a]),
         [D::Missing("b".into()), D::Order]

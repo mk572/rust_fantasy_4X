@@ -1,17 +1,5 @@
 //! The Diplomacy screen (task 489): everyone the human can talk to in one list, a row for each
-//! rival wizard and each neutral race met. A row says how the contact feels about you (the
-//! relation as a word, coloured red, yellow or green) and the treaty between you (war, no
-//! treaty or peace, pact, alliance). The panel at the bottom of the screen shows the contact
-//! under the mouse: its picture and the treaties it holds with the other contacts. A left-click
-//! on a row opens the talk (`diplomacy_screen.rs`), a right-click on a wizard its sheet.
-//!
-//! The list is made for up to nine rival wizards and a dozen neutral races: wizards first, a
-//! heading, then the neutral races, nine rows to a page on the city list's picture (`reload.lbx`),
-//! scrolled like it. Only contacts met are listed, so the screen shows nothing that the map did
-//! not already tell; a last line counts the wizards not met yet. A wizard that is gone is listed
-//! last, greyed and not to be talked to.
-//!
-//! Tests: the rows and the colours, in this file.
+//! rival wizard and each neutral race met.
 
 use crate::font::{rgb, Ink, Style};
 use crate::gfx::{clear_background, draw_rectangle};
@@ -30,58 +18,40 @@ use crate::city_list_screen::scrolled;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// Rows on the screen (the city list's).
 const ROWS: usize = 9;
-/// Where the columns start: the banner square, the name, the attitude, the treaty; the centres of
-/// the three ranks (army, magic, research, as the Astrologer's three bars).
 const BANNER_X: f32 = 31.0;
 const NAME_X: f32 = 43.0;
-/// The tint of a treaty symbol of a neutral race (the yellow picture, greyed).
 const NEUTRAL_ICON: Color = Color::new(0.75, 0.75, 0.75, 1.0);
 const ATTITUDE_X: f32 = 104.0;
 const TREATY_X: f32 = 150.0;
 const RANK_X: [f32; 3] = [226.0, 255.0, 284.0];
-/// The picture of the contact under the mouse, and the treaties it holds with the others.
 const GEM_AT: (f32, f32) = (46.0, 157.0);
 const TREATIES_PER_COLUMN: usize = 4;
 
-/// The text colours of the attitude and of the treaty.
 const RED: Color = rgb(0xFF, 0x70, 0x70);
 const YELLOW: Color = rgb(0xFF, 0xE0, 0x60);
 const GREEN: Color = rgb(0x70, 0xF0, 0x70);
 const GREY: Color = rgb(0x98, 0x98, 0xA8);
 
-/// What the list remembers while it is open.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct DiplomacyListUi {
-    /// The first row shown.
     pub first: usize,
-    /// The row under the mouse, kept when the mouse is elsewhere.
     pub scanned: usize,
 }
 
-/// One contact: a rival wizard or the neutral player of a race.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Contact {
     pub id: PlayerId,
-    /// The name in the list: a neutral race is just its people ("Barbarians").
     pub name: String,
-    /// The name in the talk: "Independent Barbarians".
     pub full_name: String,
-    /// Place among the wizards known (the player's included) by army, magic and research as the
-    /// Astrologer screen counts them, 1 for the highest; `None` for a neutral race, which has
-    /// no magic and no research.
     pub ranks: Option<[usize; 3]>,
-    /// How the contact feels about you, -100 to 100.
     pub relation: i32,
     pub treaty: Treaty,
-    /// No treaty, but the contact has promised not to attack for a while (a peace made).
     pub peace: bool,
     pub gone: bool,
     pub banner: u8,
 }
 
-/// One line of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Row {
     Heading(String),
@@ -89,8 +59,6 @@ pub(crate) enum Row {
     Note(String),
 }
 
-/// The colour of the word for a relation level: red up to restless, yellow up to relaxed,
-/// green above (the original's colours of the gems' scale, `docs/diplomacy.md`).
 pub(crate) fn attitude_colour(level: usize) -> Color {
     match level {
         0..=3 => RED,
@@ -99,7 +67,6 @@ pub(crate) fn attitude_colour(level: usize) -> Color {
     }
 }
 
-/// The text key of the treaty between you and a contact, and its colour (`None`: the list's own).
 fn treaty_words(c: &Contact) -> (&'static str, Option<Color>) {
     match c.treaty {
         Treaty::War => ("treaty.war", Some(RED)),
@@ -110,9 +77,6 @@ fn treaty_words(c: &Contact) -> (&'static str, Option<Color>) {
     }
 }
 
-/// The symbol of the treaty with a contact in the `magic` pictures (0 the scroll of a pact or an
-/// alliance, 1 the peace sign, 2 the crossed swords of war); none for no treaty and no peace, where
-/// the row shows the banner's square.
 fn treaty_icon(c: &Contact) -> Option<usize> {
     match c.treaty {
         Treaty::War => Some(2),
@@ -129,9 +93,6 @@ fn flat(colour: Color) -> Style {
 }
 
 impl App {
-    /// The treaty symbol `n` (see [`treaty_icon`]) in the colour of `banner`, with its top left at
-    /// (`x`, `y`); the wizards' banners have the pictures, a neutral race's is the yellow one in
-    /// a grey tint.
     fn draw_treaty_icon(&mut self, lay: &Layout, n: usize, banner: u8, x: f32, y: f32) {
         if banner < f4x_core::player::NEUTRAL_BANNER {
             let entry = 60 + n + usize::from(banner) * 3;
@@ -146,8 +107,6 @@ impl App {
         self.open_page(Screen::DiplomacyList, DiplomacyListUi::default());
     }
 
-    /// The contacts the human has met: rival wizards in the order of their numbers, then the
-    /// neutral races; the wizards that are gone after the others of their kind.
     pub(crate) fn contacts(&self) -> Vec<Contact> {
         let ranks = self.wizard_ranks();
         let mut found: Vec<Contact> = self
@@ -180,7 +139,6 @@ impl App {
         found
     }
 
-    /// A place as a word: "1st", "2nd".
     pub(crate) fn rank_text(&self, place: usize) -> String {
         match place {
             1 => self.text("diplomacy.rank_1"),
@@ -190,15 +148,12 @@ impl App {
         }
     }
 
-    /// The people of a neutral player's race, "Barbarians".
     fn race_name(&self, id: PlayerId) -> Option<String> {
         let race = self.game.race_of_player(id)?;
         let num = self.game.content().rules.races.get(race).num;
         Some(self.names.race_plural(num).to_string())
     }
 
-    /// Where each wizard known stands by army strength, magic power and spell research, the
-    /// scores of the Astrologer screen: 1 for the highest, a tie shares the better place.
     pub(crate) fn wizard_ranks(&self) -> std::collections::HashMap<PlayerId, [usize; 3]> {
         let table = self.human_view().astrology();
         let known = self.known_wizards();
@@ -218,8 +173,6 @@ impl App {
             .collect()
     }
 
-    /// The list as rows: the wizards, the heading of the neutral races and them, and the line
-    /// that counts the wizards not met.
     pub(crate) fn diplomacy_rows(&self) -> Vec<Row> {
         let contacts = self.contacts();
         let mut rows = Vec::new();
@@ -247,7 +200,6 @@ impl App {
         rows
     }
 
-    /// The contact's picture: a wizard's gem in its banner colour, a race's own picture.
     fn draw_contact_gem(&mut self, lay: &Layout, c: &Contact) {
         let (x, y) = GEM_AT;
         if let Some(race) = self.game.race_of_player(c.id) {
@@ -258,8 +210,6 @@ impl App {
         }
     }
 
-    /// The treaties `c` holds with the other contacts of the human, as an icon and a name, in
-    /// two columns of four (the city list's place for the enchantments).
     fn draw_contact_treaties(
         &mut self,
         lay: &Layout,
@@ -291,7 +241,6 @@ impl App {
                 Treaty::Alliance => 1,
                 Treaty::War => 2,
             };
-            // The wizards' banners have the icons of the treaties; a neutral race has none.
             if o.banner < f4x_core::player::NEUTRAL_BANNER {
                 let entry = 60 + n + usize::from(o.banner) * 3;
                 self.draw_pic(lay, "magic", entry, 0, x, y - 1.0);
@@ -317,8 +266,6 @@ impl App {
         }
     }
 
-    /// For screenshots (`--diplomacy`): every rival and every neutral race met, with relations
-    /// from hate to harmony and a war, an alliance and a pact among them, and the list opened.
     pub fn open_test_diplomacy_list(&mut self) {
         let others: Vec<PlayerId> = self
             .game
@@ -351,7 +298,6 @@ impl App {
         self.open_diplomacy_list();
     }
 
-    /// Open the talk with `with` from this list, to come back to it.
     fn open_talk_from_list(&mut self, with: PlayerId) {
         self.try_open_diplomacy_from(with, Screen::DiplomacyList);
     }
@@ -408,7 +354,6 @@ impl Page for DiplomacyListUi {
             app.draw_styled(view, &Style::city_list_text(1).center(), &head, x, 17.0);
         }
 
-        // Scrolling: the arrows, U and D, the wheel (as the city list does).
         let mut scroll = 0i32;
         if count > ROWS {
             for x in [11.0, 299.0] {
@@ -429,7 +374,6 @@ impl Page for DiplomacyListUi {
         scroll -= input.mouse_wheel().1.signum() as i32;
         ui.first = scrolled(ui.first, scroll.signum(), count);
 
-        // The rows.
         let contacts: Vec<Contact> = rows
             .iter()
             .filter_map(|r| match r {
@@ -507,7 +451,6 @@ impl Page for DiplomacyListUi {
             }
         }
 
-        // The contact under the mouse: its picture, its name and the treaties it holds.
         let under = rows.get(ui.first + ui.scanned).and_then(|r| match r {
             Row::Contact(c) => Some(c.clone()),
             _ => None,
@@ -526,7 +469,6 @@ impl Page for DiplomacyListUi {
             }
         }
 
-        // Your reserves, where the city list shows them.
         let (gold, mana) = app.game.player(HUMAN).map_or(
             (
                 f4x_def::half_int::HalfInt::ZERO,

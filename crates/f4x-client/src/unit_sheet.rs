@@ -1,10 +1,5 @@
-//! The unit statistics sheet: what the original's `Unit_Statistics_Popup` shows about
-//! one unit, built from the game (this file) and drawn by `unit_screen.rs`.
-//!
-//! The layout, the icon rows and the order of the abilities list follow ReMoM (`UnitStat.c`
-//! `Thing_View_Draw`, `UV_Draw_Stat_Icons`, `UV_Draw_Hits_Icons`; `UnitView.c`
-//! `USW_Build_Effect_List`). The numbers in the tables below are picture indexes into the
-//! original's `special.lbx` (and `special2.lbx` from 111 on), not art.
+//! The unit statistics sheet: what the original's `Unit_Statistics_Popup` shows about one unit,
+//! built from the game (this file) and drawn by `unit_screen.rs`.
 use crate::text::{Args, Term, Texts};
 use f4x_battle::battle::{Battle, RangedKind};
 use f4x_battle::BattleUnit;
@@ -16,20 +11,15 @@ use f4x_lang::symbol::stat;
 
 use crate::view::App;
 
-/// Where a sheet's unit lives, for Dismiss.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Source {
     Overland(hecs::Entity),
     Battle(usize),
-    /// A hero or a company of mercenaries on offer: not a unit yet.
     Offer,
 }
 
-/// One row of stat icons: `value` icons, of which the last `gold` are bonus ones, plus `grey`
-/// icons for what a curse took away (drawn darkened).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Row {
-    /// The figure symbol of the row (`f4x_lang::symbol::stat`).
     pub icon: char,
     pub value: i32,
     pub gold: i32,
@@ -37,7 +27,6 @@ pub(crate) struct Row {
 }
 
 impl Row {
-    /// A stat now `value` that was `base` before bonuses and curses.
     pub fn stat(icon: char, value: i32, base: i32) -> Self {
         Self {
             icon,
@@ -48,49 +37,31 @@ impl Row {
     }
 }
 
-/// The picture of an item line of a hero's list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ItemIcon {
-    /// The file of the item's own picture.
     Held(String),
-    /// An empty slot: the key of the picture of the kind of item it takes.
     Empty(&'static str),
-    /// The key of the picture of an item power (Merging).
     Power(&'static str),
 }
 
-/// What a hero's sheet shows in place of the unit on its diamond.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct HeroView {
-    /// The unit's row of the art table, whose portrait is drawn.
     pub portrait: usize,
-    /// The hero's own name; the unit type's name goes under it ("The Dwarf").
     pub name: String,
 }
 
-/// One line of the abilities list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Special {
     pub name: String,
-    /// The key of the line's picture (`icon_art.ron`, `lines`) when it is no ability or spell;
-    /// `None` draws no icon of its own.
     pub icon: Option<&'static str>,
-    /// The ability this line is, when it is one: a picture of its own (`ability/<id>.png` in an
-    /// art folder) is drawn instead of `icon`.
     pub ability: Option<Ability>,
-    /// The lasting spell this line is, when it is one.
     pub spell: Option<f4x_def::rules::SpellId>,
-    /// A click on the line turns the spell off: it is the viewer's own and not in a battle.
     pub removable: bool,
-    /// The help topic a right-click on the line opens: the `help` of its ability or spell.
     pub help: Option<u16>,
-    /// The line is one of a hero's item slots, drawn with this picture instead of `icon`.
     pub item: Option<ItemIcon>,
-    /// The item this line is, for its card (a right-click) and the item screen (a click).
     pub card: Option<f4x_core::item::Item>,
 }
 
-/// What a unit costs each turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SheetUpkeep {
     pub gold: f4x_def::half_int::HalfInt,
@@ -101,41 +72,30 @@ pub(crate) struct SheetUpkeep {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Sheet {
     pub source: Source,
-    /// The unit's whole name, its race included ("Dwarven Swordsmen"): a language words it as it likes.
     pub name: String,
-    /// The same name as a term, for the messages that need a form of it.
     pub term: Term,
-    /// The unit's row of the art table, which the figure pictures use, and the owner's banner.
     pub unit_type: Option<usize>,
     pub banner: u8,
     pub figures: u32,
     pub water: bool,
     pub moves: u32,
     pub move_icon: char,
-    /// Gold, mana and food upkeep (the map sheet).
     pub upkeep: Option<SheetUpkeep>,
-    /// Damage on the front figure (the battle sheet).
     pub damage: Option<i32>,
     pub melee: Row,
     pub ranged: Option<Row>,
     pub defense: Row,
     pub resist: Row,
-    /// Hit points of one figure; `grey` is not used. `damage` is on the front figure.
     pub hits: Row,
     pub hurt: i32,
     pub specials: Vec<Special>,
-    /// The rank and experience line: drawn in the top right corner of the sheet.
     pub level: Option<Special>,
     pub can_dismiss: bool,
-    /// A hero: its portrait and name, and its item slots head the list.
     pub hero: Option<HeroView>,
 }
 
-/// The picture key of each experience level, lowest first.
 const RANK_LINES: [&str; 6] = ["rank_0", "rank_1", "rank_2", "rank_3", "rank_4", "rank_5"];
 
-/// The picture keys the lines of a unit's list use, beside the abilities' and spells' own
-/// pictures and the empty slots'.
 #[cfg(test)]
 pub(crate) const LIST_LINES: &[&str] = &[
     "quiver",
@@ -153,8 +113,6 @@ pub(crate) fn rank_lines() -> &'static [&'static str] {
     &RANK_LINES
 }
 
-/// The symbol of the melee row for a weapon quality (0 normal, 1 magic, 2 mithril,
-/// 3 adamantium).
 pub(crate) fn melee_icon(quality: u8) -> char {
     match quality {
         1 => stat::MELEE_MAGIC,
@@ -164,8 +122,6 @@ pub(crate) fn melee_icon(quality: u8) -> char {
     }
 }
 
-/// The ranged row of a sheet: the shot (a bow, a sling, a bolt) when the unit has one, else the thrown
-/// or breath attack. A unit with both shows the shot; the strength of the other is on its ability line.
 fn ranged_row(
     abilities: &[Ability],
     ranged: i32,
@@ -194,10 +150,8 @@ fn ranged_row(
     }
 }
 
-/// The abilities that give a thrown, breath or gaze attack (`AbilityDef::thrown_attack`).
 const THROWN_ABILITIES: [u16; 6] = [14, 19, 36, 45, 63, 68];
 
-/// The symbol of the ranged row for a unit's abilities.
 pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
     let has = |a: Ability| abilities.contains(&a);
     if has(Ability::new(19 /* fire_breath */))
@@ -234,7 +188,6 @@ pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
     }
 }
 
-/// The quiver line ("Arrows x8", "Spells x3") for a ranged unit that is not a spell caster.
 pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Option<String> {
     let has = |a: Ability| abilities.contains(&a);
     let caster = has(Ability::new(60 /* spellcaster */))
@@ -253,9 +206,6 @@ pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Op
     Some(texts.get(key, &Args::new().count("n", ammo)))
 }
 
-/// The spell whose curse shows over a unit with these lasting spells in a battle, the first of
-/// `curses` it has (`spell_art.ron`). Black Sleep has none, as in the original, which only greys the
-/// figure.
 pub(crate) fn curse_spell(curses: &[u16], spells: &[SpellId]) -> Option<SpellId> {
     curses
         .iter()
@@ -263,48 +213,29 @@ pub(crate) fn curse_spell(curses: &[u16], spells: &[SpellId]) -> Option<SpellId>
         .find(|s| spells.contains(s))
 }
 
-/// What the abilities list is built from.
 pub(crate) struct SpecialsInput<'a> {
     pub abilities: &'a [Ability],
-    /// The unit is held in stasis (a line of its own, not an ability).
     pub stasis_held: bool,
     pub ammo: i32,
     pub to_hit: i32,
     pub construction: bool,
-    /// The scouting level: how far the unit sees, when that is more than one square.
     pub scouting: i32,
-    /// The mana of a spell caster unit.
     pub mana: i32,
     pub undead: bool,
-    /// How many land units a ship carries (0 for everything else).
     pub transport: i32,
-    /// Display name of an ability.
     pub ability_name: &'a dyn Fn(Ability) -> String,
-    /// The help topic of an ability (its `help`).
     pub ability_help: &'a dyn Fn(Ability) -> Option<u16>,
     pub texts: &'a Texts,
-    /// The rules, for what a hero's abilities give per level (`abilities.ron`).
     pub rules: &'a f4x_def::rules::Rules,
-    /// The unit's special level (poison strength, the penalty of its touches and gazes) and its
-    /// ranged strength, which the abilities that have a number show.
     pub special_level: i32,
-    /// The strength of the poison touch (`Stat::Poison`).
     pub poison: i32,
-    /// The strength of the thrown, breath or gaze attack (`Stat::Thrown`), which the abilities that
-    /// give it show.
     pub thrown: i32,
-    /// The strength of the second thrown or breath attack (`Stat::ThrownSecond`).
     pub thrown_second: i32,
-    /// The abilities an item or a spell gave (their touches cost the target's save more).
     pub granted: &'a [Ability],
-    /// The experience level of a hero (0-based): its abilities are listed, with their values.
     pub hero_level: Option<usize>,
-    /// Lasting spells on the unit: spell, id, name, and whether the viewer may turn it off.
     pub enchantments: Vec<(f4x_def::rules::SpellId, String, bool, Option<u16>)>,
 }
 
-/// The unit's rank and experience ("Veteran (65 ep)") with the picture of its level; the sheet
-/// draws it in the top right corner, not in the list.
 pub(crate) fn level_special(level: Option<(&str, u32, usize)>, texts: &Texts) -> Option<Special> {
     let (name, xp, level) = level?;
     let args = Args::new().text("name", name).count("xp", xp);
@@ -320,8 +251,6 @@ pub(crate) fn level_special(level: Option<(&str, u32, usize)>, texts: &Texts) ->
     })
 }
 
-/// A hero's abilities with their values for its level (`f4x_def::hero`); the doubled ability is
-/// the number after the plain one's. Lucky, Charmed and Noble have no value.
 fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
     use f4x_def::hero::{self, HeroAbilities, Tier};
     let abilities = HeroAbilities::from_ids(input.abilities);
@@ -352,7 +281,6 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
         };
         let id = Ability::new(hero::tiered_number(name) + u16::from(tier == Tier::Super));
         let shown = (input.ability_name)(id);
-        // Logistics counts in half moves, which the name does not say.
         let n = match name {
             "logistics" => 0,
             _ => input.rules.hero_value(name, tier, level),
@@ -382,7 +310,6 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
     ] {
         if on {
             let id = Ability::new(id);
-            // A hero's Lucky has another picture than a unit's, which is the ability's in the table.
             let own = (id == Ability::new(38 /* lucky */)).then_some("hero_lucky");
             out.push(Special {
                 name: (input.ability_name)(id),
@@ -450,9 +377,6 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
             ..plain((input.ability_name)(Ability::new(42 /* merging */)), None)
         });
     }
-    // Some abilities show a number: poison strength, the strength of a thrown weapon or a
-    // breath, and what a touch or a gaze takes off the target's save (Life Steal and Death
-    // Touch since 1.50).
     let special = f4x_battle::special::SpecialAttacks::of_unit(
         input.abilities,
         input.granted,
@@ -463,7 +387,6 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         match id.num() {
             52 => Some(special.poison),
             68 | 19 | 36 => {
-                // The second thrown or breath ability of a unit shows the strength of the second attack.
                 let second = f4x_def::rules::weapon::thrown_slot(input.abilities, input.rules, 1)
                     .iter()
                     .any(|(a, _)| *a == id);
@@ -480,7 +403,6 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         }
         .filter(|&n| n != 0)
     };
-    // The abilities that have a line, in the order of their `sheet_line` (`abilities.ron`).
     let mut listed: Vec<_> = input
         .rules
         .abilities
@@ -492,11 +414,9 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         if !has(id) {
             continue;
         }
-        // A hero's Lucky is one of its hero abilities, listed with them.
         if id == Ability::new(38 /* lucky */) && input.hero_level.is_some() {
             continue;
         }
-        // Pathfinding replaces the forester and mountaineer lines it contains.
         if has(Ability::new(49 /* pathfinding */))
             && (id == Ability::new(24 /* forester */)
                 || id == Ability::new(44 /* mountaineer */))
@@ -567,7 +487,6 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     out
 }
 
-/// One icon of a row: where it goes (pixels from the row's start), and how it looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Cell {
     pub x: i32,
@@ -576,8 +495,6 @@ pub(crate) struct Cell {
     pub dark: bool,
 }
 
-/// The icons of a stat row (`UV_Draw_Stat_Icons`): icons ten pixels apart, a gap after every
-/// fifth, at most two rows of `row_length`, the second row a little to the right and below.
 pub(crate) fn stat_cells(row: Row, row_length: i32) -> Vec<Cell> {
     let mut total = row.value + row.grey;
     let mut grey = row.grey;
@@ -598,7 +515,6 @@ pub(crate) fn stat_cells(row: Row, row_length: i32) -> Vec<Cell> {
     })
 }
 
-/// The hearts of the hits row (`UV_Draw_Hits_Icons`): the last `damage` are darkened.
 pub(crate) fn hit_cells(per_figure: i32, bonus: i32, damage: i32, row_length: i32) -> Vec<Cell> {
     if per_figure < 1 {
         return Vec::new();
@@ -627,8 +543,6 @@ fn cells(total: i32, row_length: i32, look: impl Fn(i32) -> (bool, bool)) -> Vec
         .collect()
 }
 
-/// Where figure `index` of `count` stands on the sheet's diamond, from the figure's top left
-/// (`Unit_Figure_Position`).
 pub(crate) fn figure_spot(count: usize, index: usize) -> (i32, i32) {
     const TABLE: &[&[(i32, i32)]] = &[
         &[(1, 8)],
@@ -653,7 +567,6 @@ pub(crate) fn figure_spot(count: usize, index: usize) -> (i32, i32) {
     row[index.min(row.len() - 1)]
 }
 
-/// The movement symbol for a unit's movement type.
 fn move_icon_of(movement: MovementType) -> char {
     match movement {
         MovementType::Walking => stat::WALK,
@@ -663,7 +576,6 @@ fn move_icon_of(movement: MovementType) -> char {
 }
 
 impl App {
-    /// The sheet of a unit on the map.
     pub(crate) fn overland_sheet(&self, unit: hecs::Entity) -> Option<Sheet> {
         let game = &self.game;
         let units = game.units();
@@ -702,8 +614,6 @@ impl App {
                 .to_string()
         };
         let ability_help = |id: Ability| content.rules.abilities.get(id).help;
-        // The lasting spells the unit's items put on it come after its own (`USW_Item_UEs`); they
-        // go with the item and cannot be turned off.
         let from_items = game
             .items()
             .spells(unit)
@@ -751,7 +661,6 @@ impl App {
             granted: &granted,
             hero_level: def.hero.is_some().then(|| units.unit_level(unit)),
         });
-        // What temporary effects do to the unit, after its own abilities.
         specials.extend(
             self.temp_effect_lines(unit)
                 .into_iter()
@@ -766,7 +675,6 @@ impl App {
                     card: None,
                 }),
         );
-        // The spell it casts by charges in a battle, and the turns a spent charge takes to come back.
         if let Some(cast) = units.unit_cast(unit) {
             let spell = content.rules.spells.get(cast.spell);
             let line = |name: String| Special {
@@ -827,8 +735,6 @@ impl App {
         })
     }
 
-    /// A hero's portrait and name, with its three item slots put at the head of `specials` (the
-    /// original lists the items first, then the abilities); `None` for any other unit.
     fn hero_view(&self, unit: hecs::Entity, specials: &mut Vec<Special>) -> Option<HeroView> {
         let units = self.game.units();
         let def = units.unit_def(unit)?;
@@ -858,8 +764,6 @@ impl App {
         })
     }
 
-    /// The sheet of a unit that is only offered (a hero for hire, mercenaries): the unit type's
-    /// own numbers, with what its level adds when it has one (`level` is 0-based).
     pub(crate) fn offer_sheet(
         &self,
         def: &f4x_def::rules::UnitDef,
@@ -873,7 +777,6 @@ impl App {
         let mut level_line = None;
         let path = def.level_path.map(|p| content.rules.level_paths.get(p));
         if let (Some(path), Some(level)) = (path, level) {
-            // Every level up to this one adds its bonuses.
             for l in path.levels.iter().take(level + 1) {
                 for rule in &l.effects {
                     if let Effect::Modify {
@@ -915,7 +818,6 @@ impl App {
             construction: stat(Stat::Construction) > 0,
             scouting: stats.get(&Stat::Sight).map_or(0, |v| v.floor().max(0)),
             mana,
-            // No unit definition lists "undead" among its abilities: an offered unit is never undead.
             undead: false,
             transport: stat(Stat::Transport),
             ability_name: &ability_name,
@@ -964,8 +866,6 @@ impl App {
         }
     }
 
-    /// The portrait of a hero type for a sheet that does not belong to an overland unit; `name`
-    /// is the hero's own name when one is known, else empty. `None` for any other unit.
     pub(crate) fn hero_portrait_view(
         &self,
         def: &f4x_def::rules::UnitDef,
@@ -978,7 +878,6 @@ impl App {
         })
     }
 
-    /// The sheet of a unit in the battle on screen.
     pub(crate) fn battle_sheet(&self, battle: &Battle, id: usize) -> Option<Sheet> {
         let u: &BattleUnit = battle.unit(id)?;
         let now = battle.now_of(u);
@@ -1031,7 +930,6 @@ impl App {
                     .map_or(0, |e| self.game.units().unit_level(e))
             }),
         });
-        // The spells it casts by charges: how many are left, and when the next is back.
         for c in self.game.battle_unit_charges(id) {
             let spell = content.rules.spells.get(c.spell);
             let args = Args::new()
@@ -1053,8 +951,6 @@ impl App {
                 card: None,
             });
         }
-        // A hero's three item slots head the list, as on the overland sheet; the portrait and
-        // the name come from the battle unit, which kept the name when the battle began.
         if let Some(unit) = self.game.battle_unit_source(id) {
             let _ = self.hero_view(unit, &mut specials);
         }
@@ -1109,12 +1005,10 @@ mod tests {
         assert_eq!(curse_spell(curses, &[s(69) /* haste */]), None);
     }
 
-    /// The English messages of the shipped content.
     fn en() -> &'static Texts {
         crate::test_app::shipped::texts()
     }
 
-    /// What the heroes' abilities give, from the shipped content.
     fn formulas() -> &'static f4x_def::rules::Rules {
         &f4x_def::testdir::shipped().rules
     }
@@ -1130,7 +1024,6 @@ mod tests {
         assert_eq!(cells.len(), 7);
         assert_eq!(cells[0].x, 0);
         assert_eq!(cells[4].x, 40);
-        // The sixth icon follows the gap.
         assert_eq!(cells[5].x, 52);
         assert!(!cells[4].gold && cells[5].gold && cells[6].gold);
     }
@@ -1144,7 +1037,6 @@ mod tests {
         let long = stat_cells(Row::stat(stat::MELEE, 20, 20), 15);
         assert_eq!(long.len(), 20);
         assert_eq!((long[15].x, long[15].y), (3, 2));
-        // More than two rows are cut off.
         assert_eq!(stat_cells(Row::stat(stat::MELEE, 40, 40), 15).len(), 30);
     }
 
@@ -1159,7 +1051,6 @@ mod tests {
 
     #[test]
     fn the_list_runs_level_quiver_to_hit_abilities_then_spells() {
-        // bow, first strike, poison immunity
         let abilities = [
             Ability::new(2 /* bow */),
             Ability::new(22 /* first_strike */),
@@ -1193,7 +1084,6 @@ mod tests {
             names(&list),
             ["Arrows x8", "+1 To Hit", "ability 51", "ability 22"]
         );
-        // The rank is no line of the list: the sheet draws it in its top right corner.
         let rank = level_special(Some(("Veteran", 65, 2)), en()).expect("a level has a line");
         assert_eq!(rank.name, "Veteran (65 ep)");
         assert_eq!(rank.icon, Some("rank_2"));
@@ -1202,7 +1092,6 @@ mod tests {
 
     #[test]
     fn pathfinding_stands_in_for_forester_and_mountaineer() {
-        // forester, mountaineer, pathfinding
         let abilities = [
             Ability::new(24 /* forester */),
             Ability::new(44 /* mountaineer */),
@@ -1237,7 +1126,6 @@ mod tests {
 
     #[test]
     fn spell_casters_show_their_mana_and_no_quiver() {
-        // spellcaster, fireball attack
         let abilities = [
             Ability::new(60 /* spellcaster */),
             Ability::new(21 /* fireball_attack */),
@@ -1266,8 +1154,6 @@ mod tests {
             granted: &[],
             hero_level: None,
         });
-        // The caster's row is the message with the unit's mana, and the message carries the
-        // language's abbreviation of mana, whatever the two are worded.
         let caster = en().get("unit.caster", &Args::new().count("n", 20));
         assert_eq!(names(&list), [caster.as_str()]);
         let short = crate::test_app::shipped::names()
@@ -1284,7 +1170,6 @@ mod tests {
             n => format!("ability {n}"),
         };
         let no_help = |_: Ability| None;
-        // Life steal, destruction, death touch, power drain and doom damage.
         let abilities = [
             Ability::new(101 /* power_drain */),
             Ability::new(98 /* death_touch */),
@@ -1292,7 +1177,6 @@ mod tests {
             Ability::new(100 /* doom_damage */),
             Ability::new(34 /* life_steal */),
         ];
-        // Special level 2; the unit's own life steal costs 2, a death touch an item gave 2 + 3.
         let granted = [Ability::new(98 /* death_touch */)];
         let list = specials(&SpecialsInput {
             abilities: &abilities,
@@ -1351,7 +1235,6 @@ mod tests {
             texts: en(),
             rules: formulas(),
             special_level,
-            // (the helper gives a poison touch the same number, to show it)
             poison: special_level,
             thrown,
             thrown_second: 0,
@@ -1363,8 +1246,6 @@ mod tests {
 
     #[test]
     fn a_hero_lists_its_abilities_with_their_values_for_its_level() {
-        // Super Might (85), Leadership (74), Armsmaster (80), Sage (88), Lucky (38), Charmed (94),
-        // Noble (95), at level 2 (the third): x = 3.
         let abilities = [
             Ability::new(85 /* super_might */),
             Ability::new(74 /* leadership */),
@@ -1389,7 +1270,6 @@ mod tests {
         );
         assert_eq!(list[5].ability, Some(Ability::new(94 /* charmed */)));
         assert_eq!(list[6].ability, Some(Ability::new(95 /* noble */)));
-        // A unit that is no hero lists none of them (they are not its abilities).
         assert_eq!(listed(&abilities, 0, 0, None).len(), 1, "only Lucky");
     }
 
@@ -1410,7 +1290,6 @@ mod tests {
 
     #[test]
     fn strengths_and_saves_follow_the_name_of_the_ability_that_has_one() {
-        // Poison touch 4, thrown 3, fire breath 5, a stoning gaze -2 and a stoning touch -1.
         assert_eq!(
             names(&listed(&[Ability::new(52 /* poison_touch */)], 4, 0, None)),
             ["ability 52 4"]
@@ -1431,7 +1310,6 @@ mod tests {
             names(&listed(&[Ability::new(65 /* stoning_touch */)], 1, 0, None)),
             ["ability 65 -1"]
         );
-        // Nothing to show: a touch with no penalty stays plain.
         assert_eq!(
             names(&listed(&[Ability::new(65 /* stoning_touch */)], 0, 0, None)),
             ["ability 65"]
@@ -1482,7 +1360,6 @@ mod tests {
     fn the_weapon_and_ranged_icons_follow_the_unit() {
         assert_eq!(melee_icon(0), stat::MELEE);
         assert_eq!(melee_icon(2), stat::MELEE_MITHRIL);
-        // bow, fire breath, rock throwing, ice bolt
         assert_eq!(ranged_icon(&[Ability::new(2 /* bow */)]), stat::BOW);
         assert_eq!(
             ranged_icon(&[Ability::new(19 /* fire_breath */)]),
@@ -1541,7 +1418,6 @@ mod tests {
             .units()
             .unit_position(app.selection[0])
             .ok_or("the stack has no position")?;
-        // Hero type 0 (Brax) has Constitution as a fixed ability; at level 0 it is worth +1.
         let hero = app
             .game
             .spawn_hero(crate::view::HUMAN, at, 0)
@@ -1591,7 +1467,6 @@ mod tests {
             .map_err(|e| format!("{e:?}"))?;
         let name = app.game.units().hero_name(hero).ok_or("no hero name")?;
         app.open_test_battle();
-        // Renaming afterwards changes nothing in the battle: the name was stored at the start.
         let battle = app.game.battle().cloned().ok_or("no battle")?;
         let id = battle
             .units

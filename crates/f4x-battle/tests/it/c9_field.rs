@@ -1,9 +1,4 @@
-//! Class 9: the field (`docs/combat.md` sections 3 and 7). The deployment squares of every field are
-//! open ground and as many as a side may bring; a walker from either side can reach the other's; the
-//! squares a unit can reach are those its moves pay for, step by step (a diagonal its extra, mud all
-//! that is left, the last step on any move left), and no more or fewer; a teleporter goes to every
-//! free square; the towers of a wall are shut to everyone, at a Flying Fortress too.
-//! (The same draws as the original's generator: `c12_drift` pins the fields.)
+//! Class 9: the field (`docs/combat.md` sections 3 and 7).
 
 use std::collections::HashMap;
 
@@ -56,7 +51,6 @@ fn every_field_gives_each_side_its_full_count_of_open_squares_and_the_sides_can_
                     }
                 }
             }
-            // A Flying Fortress is shut to walkers: that is its rule.
             if matches!(ground, Ground::City { flying: true, .. }) {
                 continue;
             }
@@ -65,7 +59,6 @@ fn every_field_gives_each_side_its_full_count_of_open_squares_and_the_sides_can_
                     b.map
                         .reachable_as(from, HalfInt::from_int(1000), Mover::walker(), &|_| false);
                 for &to in &sides[1] {
-                    // A unit on a standing wall section is met from beside it.
                     let beside = b.map.has_wall(to) && reach.keys().any(|&p| distance(p, to) == 1);
                     if !reach.contains_key(&to) && !beside {
                         wrong.push(format!(
@@ -80,7 +73,6 @@ fn every_field_gives_each_side_its_full_count_of_open_squares_and_the_sides_can_
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// What is wrong with the squares unit `id` of `b` can reach.
 fn reach_problems(b: &Battle, id: usize) -> Vec<String> {
     let mut out = Vec::new();
     let u = &b.units[id];
@@ -120,8 +112,6 @@ fn reach_problems(b: &Battle, id: usize) -> Vec<String> {
             search.get(&p).map(|c| c.0)
         }
     };
-    // The cost of one step from `q` to `p`: what `p` costs to enter, a diagonal's extra, or mud's
-    // all; a jump between decks.
     let step = |q: Pos, p: Pos| -> Option<HalfInt> {
         if distance(q, p) == 2 {
             return Some(moves.jump);
@@ -181,7 +171,6 @@ fn reach_problems(b: &Battle, id: usize) -> Vec<String> {
             search.len()
         ));
     }
-    // None missing, where no wall decides: every free neighbour of a square with moves left.
     if !b.map.is_city() {
         let mut from: Vec<(Pos, HalfInt)> = search.iter().map(|(&p, &(c, _))| (p, c)).collect();
         from.push((u.cell, HalfInt::ZERO));
@@ -258,7 +247,6 @@ fn the_towers_of_a_wall_are_shut_to_every_unit_at_a_flying_fortress_too() {
         assert!(!towers.is_empty(), "{ground:?} has towers");
         for side in [f4x_battle::Side::Attacker, f4x_battle::Side::Defender] {
             for u in b.active_units(side) {
-                // Moves enough to cross the field.
                 let reach = b
                     .map
                     .reachable_as(u.cell, HalfInt::from_int(100), u.mover(), &|_| false);
@@ -289,7 +277,6 @@ fn the_playable_squares_are_the_original_band_or_the_whole_field_as_the_setting_
                 for y in 0..GRID_H {
                     for x in 0..GRID_W {
                         let (cgx, cgy) = cg_of((x, y));
-                        // The square of a node's or a fortress's structure is shut always.
                         let structure = (cgx, cgy) == layout::STRUCTURE
                             && matches!(
                                 ground,

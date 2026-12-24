@@ -1,21 +1,14 @@
-//! The ground a city's land is read from (task 888, `docs/ai-design.md` 14): a
-//! plane of the map as it is ([`Grid`]), or as it would be with one square changed by a land spell
-//! ([`Changed`]), so the economy can preview the spell on the one square without a copy of the
-//! world.
-//! Tests: the previews at the end of `spell/suppose.rs`.
+//! A plane as it is or with one square changed, to preview land spells (`docs/ai-design.md` 14).
 
 use super::{FeatureId, Grid, Position, TerrainId};
 use crate::player::PlayerId;
 
-/// What the economy reads of a square: its terrain, mineral, corruption, river and lake.
 pub trait Ground {
     fn get(&self, x: i32, y: i32) -> Option<TerrainId>;
     fn mineral(&self, x: i32, y: i32) -> Option<FeatureId>;
     fn is_corrupted(&self, x: i32, y: i32) -> bool;
     fn has_river(&self, x: i32, y: i32) -> bool;
     fn is_lake(&self, x: i32, y: i32) -> bool;
-    /// What a supposed change says of the volcano on a square: `Some(owner)` where it sets one
-    /// (`Some(None)`: none), `None` where the ground says nothing and the world's volcanoes stand.
     fn volcano_change(&self, _x: i32, _y: i32) -> Option<Option<PlayerId>> {
         None
     }
@@ -39,27 +32,17 @@ impl Ground for Grid {
     }
 }
 
-/// What a land spell does to its one square (`World::square_change`): each field `None` (or
-/// `false`) where the spell leaves it as it is. Rivers stay: no land spell is cast on a river but
-/// Change Terrain, which keeps it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SquareChange {
     pub at: Position,
-    /// The new terrain (Change Terrain, Raise Volcano).
     pub terrain: Option<TerrainId>,
-    /// The new mineral (Transmute; Raise Volcano destroys the old one).
     pub mineral: Option<Option<FeatureId>>,
-    /// The square becomes corrupted (Corruption).
     pub corrupted: bool,
-    /// The volcano's new owner (Raise Volcano), or `Some(None)` where it goes out (Change Terrain
-    /// on a volcano).
     pub volcano: Option<Option<PlayerId>>,
-    /// The node on the square is warped (Warp Node).
     pub warped: bool,
 }
 
 impl SquareChange {
-    /// No change yet on `at`.
     pub fn at(at: Position) -> Self {
         SquareChange {
             at,
@@ -71,8 +54,6 @@ impl SquareChange {
         }
     }
 
-    /// Whether the change reaches what a city at `city` makes: the city works the square, or, for
-    /// a new terrain, a square next to it (a shore's food reads the land around it).
     pub fn reaches(&self, width: u32, city: Position) -> bool {
         use crate::city::economy::works;
         if works(width, city, self.at) {
@@ -96,21 +77,17 @@ impl SquareChange {
             })
     }
 
-    /// Whether the square spoils the land of a city that works it: corrupted, or a volcano rises.
     pub fn spoils(&self) -> bool {
         self.corrupted || matches!(self.volcano, Some(Some(_)))
     }
 }
 
-/// A plane of the map with a supposed change of one square (none when the change is on the
-/// other plane).
 pub struct Changed<'a> {
     pub(crate) grid: &'a Grid,
     pub(crate) change: Option<SquareChange>,
 }
 
 impl Changed<'_> {
-    /// The change, where `(x, y)` is its square (x wraps).
     fn here(&self, x: i32, y: i32) -> Option<&SquareChange> {
         self.change
             .as_ref()
@@ -138,7 +115,6 @@ impl Ground for Changed<'_> {
         self.grid.has_river(x, y)
     }
     fn is_lake(&self, x: i32, y: i32) -> bool {
-        // A lake raised to land is no lake.
         self.here(x, y).is_none_or(|c| c.terrain.is_none()) && self.grid.is_lake(x, y)
     }
     fn volcano_change(&self, x: i32, y: i32) -> Option<Option<PlayerId>> {
@@ -152,8 +128,6 @@ mod tests {
     use crate::city::economy::{area_offsets, works};
     use crate::map::Plane;
 
-    /// A new terrain reaches a city one square beyond its area (the shore around it); a
-    /// corruption only the cities that work the square.
     #[test]
     fn a_new_terrain_reaches_one_square_beyond_the_area() {
         let width = 60;

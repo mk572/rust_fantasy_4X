@@ -5,14 +5,12 @@ use crate::gfx::{headless, Draw};
 use crate::input::Input;
 use crate::view::App;
 
-/// A new game on the shipped content, headless, with nothing drawn yet.
 pub(super) fn app() -> App {
     let app = App::for_test();
     headless::take_draws();
     app
 }
 
-/// A new game with `rivals` computer wizards (the default has one), headless.
 pub(super) fn app_with_rivals(rivals: u8) -> App {
     let mut app = app();
     let mut options =
@@ -34,8 +32,6 @@ pub(super) fn app_with_rivals(rivals: u8) -> App {
     app
 }
 
-/// A new game with the author's extracted art, or `None` (and a line saying the test was skipped) where
-/// `assets-local/` is not there.
 pub(super) fn app_with_art(test: &str) -> Option<App> {
     let app = App::for_test_with_art();
     if app.is_none() {
@@ -45,15 +41,12 @@ pub(super) fn app_with_art(test: &str) -> Option<App> {
     app
 }
 
-/// One frame with `input`; what it drew.
 pub(super) fn frame(app: &mut App, input: &Input) -> Vec<Draw> {
     headless::take_draws();
     app.frame(input);
     headless::take_draws()
 }
 
-/// Whether every number a draw carries is finite: a NaN or an infinity is a rectangle that is
-/// nowhere.
 pub(super) fn finite(draws: &[Draw]) -> bool {
     let ok = |v: f32| v.is_finite();
     draws.iter().all(|d| match d {
@@ -66,7 +59,6 @@ pub(super) fn finite(draws: &[Draw]) -> bool {
     })
 }
 
-/// A screen or a prompt the client can open, by the function the screenshot flags use.
 pub(super) struct Opener {
     pub name: &'static str,
     pub open: fn(&mut App),
@@ -78,7 +70,6 @@ macro_rules! openers {
     };
 }
 
-/// Every screen and prompt that opens with no argument or with one the flags give by default.
 pub(super) const OPENERS: &[Opener] = openers![
     "city" => |a| a.open_first_city(),
     "magic" => |a| a.open_magic(),

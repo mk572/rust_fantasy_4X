@@ -1,6 +1,4 @@
-//! Class 9, the threats of the neutral world: the raiding parties of the independent cities and
-//! from the sea, and the monsters that leave their lairs, settle and sack cities. The clocks, the
-//! parties and the budgets are the content's (`threat` of `rules.ron`) and the world settings'.
+//! Class 9: raiders and monsters.
 
 use crate::support::{around, content, text, worlds, WORLDS};
 use f4x_battle::battle::{BattleCommand, Side};
@@ -18,18 +16,15 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::testdir::{deep, sample};
 use std::collections::BTreeSet;
 
-/// A round starts as the game starts it: the world is tidied up after, as after a command.
 fn start_round(w: &mut Table, round: u32) -> Vec<Event> {
     let (world, rng) = w.world_and_rng();
     world.advance(|world| world.start_round(round, rng))
 }
 
-/// The worlds with the threats and events a test does not ask for switched off.
 fn quiet(raiders: bool, monsters: bool) -> Vec<(String, Table)> {
     quiet_in(worlds(), raiders, monsters)
 }
 
-/// [`quiet`] for the given worlds.
 fn quiet_in(worlds: Vec<(String, Table)>, raiders: bool, monsters: bool) -> Vec<(String, Table)> {
     worlds
         .into_iter()
@@ -72,7 +67,6 @@ fn all_units(w: &World) -> BTreeSet<hecs::Entity> {
     w.units().all_units().into_iter().collect()
 }
 
-/// A raid of one round: what was raised and by whom.
 struct Raid {
     round: u32,
     city: hecs::Entity,
@@ -80,7 +74,6 @@ struct Raid {
     units: Vec<hecs::Entity>,
 }
 
-/// Run rounds from `from` until a city raises a party.
 fn next_raid(w: &mut Table, from: u32, name: &str) -> Raid {
     for round in from..from + 200 {
         let before = all_units(w);
@@ -102,8 +95,6 @@ fn next_raid(w: &mut Table, from: u32, name: &str) -> Raid {
     }
     panic!("{name}: no raid in 200 rounds");
 }
-
-// ---- raiders ----
 
 #[test]
 fn the_raider_clock_runs_to_its_limit_and_starts_again() {
@@ -145,7 +136,6 @@ fn a_raiding_party_is_new_free_troops_of_its_citys_own_kinds() {
         for _ in 0..sample(6, 3) {
             let upkeep =
                 |w: &World, city| w.economy().city_economy(city).expect("a city").gold_upkeep;
-            // What each neutral city has before the party comes.
             let before: Vec<(hecs::Entity, BTreeSet<UnitId>, HalfInt)> = w
                 .economy()
                 .cities()
@@ -198,7 +188,6 @@ fn a_raiding_party_is_new_free_troops_of_its_citys_own_kinds() {
 
 #[test]
 fn the_raider_setting_sizes_the_party() {
-    // The same draws in the same world: only the setting differs.
     let size = |percent: u16| {
         quiet(true, false)
             .into_iter()
@@ -244,7 +233,6 @@ fn later_raiders_are_the_more_experienced() {
 #[test]
 fn cities_with_nobody_fit_to_raid_raise_no_party_and_feed_the_monsters_clock() {
     for (name, mut w) in quiet(true, false) {
-        // The neutral cities hold settlers and nothing else.
         let neutral: Vec<(PlayerId, Position)> = w
             .economy()
             .cities()
@@ -298,7 +286,6 @@ fn the_clocks_and_the_free_troops_survive_a_save() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-/// Whether a wizard has a city on the landmass of `at`, on its plane.
 fn player_on_land(w: &World, at: Position) -> bool {
     let mass = w.landmass_of(at);
     w.economy().cities().into_iter().any(|(_, c, p)| {
@@ -322,9 +309,6 @@ fn a_party_is_raised_only_on_a_landmass_with_a_players_city() {
     }
 }
 
-// ---- raiders from the sea ----
-
-/// A landing of one round.
 struct Landing {
     round: u32,
     owner: PlayerId,
@@ -367,7 +351,6 @@ fn landings(skip: usize, from: u32, most: usize) -> (Table, Vec<Landing>) {
 
 #[test]
 fn a_sea_raid_lands_fighters_and_a_settler_with_a_ship_beside_them_all_free() {
-    // Early, middle and late: each step of the content's parties.
     let mut planes = BTreeSet::new();
     for from in [2, 130, 300] {
         for skip in 0..sample(30, 6) {
@@ -415,7 +398,6 @@ fn a_sea_raid_lands_fighters_and_a_settler_with_a_ship_beside_them_all_free() {
                         settlers += 1;
                         continue;
                     }
-                    // Among the cheapest of the race's fighters the step allows.
                     let mut fighters: Vec<u32> = rules
                         .races
                         .get(race)
@@ -467,9 +449,6 @@ fn with_sea_raids_off_none_lands() {
     }
 }
 
-// ---- monsters ----
-
-/// Every unit of `side` falls, and the next command lets the battle see it.
 fn wipe_out(w: &mut Table, side: Side) -> Vec<Event> {
     w.scenario_edit_battle(|b| {
         for u in b.units.iter_mut().filter(|u| u.side == side) {
@@ -480,10 +459,8 @@ fn wipe_out(w: &mut Table, side: Side) -> Vec<Event> {
     w.apply(Command::Battle(BattleCommand::EndTurn))
 }
 
-/// The turn from which monsters move in a world.
 fn first_turn(w: &World) -> u32 {
     let setting = w.settings().world.monster_start_turn;
-    // On the easier levels the original's turn holds, whatever the setting says.
     if w.difficulty() >= 2 {
         u32::from(setting)
     } else {
@@ -541,14 +518,12 @@ fn a_raid_appears_beside_a_lair_near_a_players_city_and_leaves_its_guards_be() {
                 "{what}: its monsters stay home"
             );
             assert!(count > 0 && count as usize <= w.max_battle_side(), "{what}");
-            // Nobody is driven out: the guards still hide, where they were.
             assert!(
                 hiding_before
                     .iter()
                     .all(|&u| w.units().unit_is_hiding(u) && w.units().unit_position(u).is_some()),
                 "{what}"
             );
-            // The raiders stand beside the lair, of its realm, awaiting orders.
             let raiders = new_units(&w, &units);
             assert_eq!(raiders.len() as u32, count, "{what}");
             for u in raiders {
@@ -576,7 +551,6 @@ fn all_squares(w: &World) -> impl Iterator<Item = Position> {
     })
 }
 
-/// Dry land with nothing on it.
 fn open_land(w: &World, q: Position) -> bool {
     w.economy()
         .terrain_class_at(q)
@@ -600,7 +574,6 @@ fn monsters_settle_only_on_a_landmass_with_a_players_city() {
     }
 }
 
-/// Units of the monsters beside a square, ready to walk, and the square they stand on.
 fn monsters_beside(w: &mut Table, to: Position, kinds: &[u16]) -> Option<Vec<hecs::Entity>> {
     let from = around(w, to).into_iter().find(|&q| open_land(w, q))?;
     Some(
@@ -615,7 +588,6 @@ fn monsters_beside(w: &mut Table, to: Position, kinds: &[u16]) -> Option<Vec<hec
     )
 }
 
-/// The monsters walk onto `to`; what they settled there, if they did.
 fn walk_on(w: &mut Table, to: Position, name: &str) -> Option<u32> {
     let monsters = monsters_beside(
         w,
@@ -636,7 +608,6 @@ fn walk_on(w: &mut Table, to: Position, name: &str) -> Option<u32> {
         _ => None,
     });
     if settled.is_some() {
-        // The units stay, hiding, on the site.
         assert!(
             monsters
                 .iter()
@@ -654,7 +625,6 @@ fn holds_treasure(lair: &LairInfo) -> bool {
 #[test]
 fn roaming_monsters_settle_in_a_lair_that_stands_empty() {
     for (name, mut w) in quiet(false, false) {
-        // A site made with no guards: nobody holds it.
         w.scenario_change_settings(|g| {
             g.rules.stronger_lairs = false;
             g.world.lair_guard_percent = 0;
@@ -683,7 +653,6 @@ fn roaming_monsters_settle_in_a_lair_that_stands_empty() {
     }
 }
 
-/// A node the wizard's army has taken from its guards and left again.
 fn cleared_node(w: &mut Table, p: PlayerId, name: &str) -> Position {
     let node = w
         .economy()
@@ -748,7 +717,6 @@ fn roaming_monsters_settle_in_a_cleared_node_nobody_holds() {
     }
 }
 
-/// A city of a computer wizard or a neutral one, emptied, and monsters beside it.
 fn sack(
     w: &mut Table,
     fortress: bool,
@@ -864,7 +832,6 @@ fn monsters_that_beat_the_defenders_sack_the_city() {
                 .any(|e| matches!(e, Event::CityRampaged { pos, .. } if *pos == at)),
             "{name}: {events:?}"
         );
-        // A fortress city stands, in its wizard's hands.
         assert_eq!(w.economy().city_owner(city), Some(p), "{name}");
         assert!(
             w.units()
@@ -876,9 +843,6 @@ fn monsters_that_beat_the_defenders_sack_the_city() {
     }
 }
 
-// ---- without lairs ----
-
-/// Without lairs no monsters roam, whatever their own setting says.
 #[test]
 fn without_lairs_no_monsters_leave_a_site() {
     for (name, mut w) in quiet(false, true) {
@@ -935,7 +899,6 @@ fn the_monsters_are_at_war_with_everyone_and_pay_no_upkeep() {
             assert_eq!(w.treaty(MONSTERS, q), Treaty::War, "{name}");
         }
         assert!(!w.takes_part_in_diplomacy(MONSTERS), "{name}");
-        // The same soldier costs its wizard food and gold and the monsters neither.
         let square = all_squares(&w)
             .find(|&q| open_land(&w, q) && w.units().units_at(q).is_empty())
             .expect("open land");
@@ -950,7 +913,6 @@ fn the_monsters_are_at_war_with_everyone_and_pay_no_upkeep() {
 
 #[test]
 fn a_sea_raid_lands_on_the_coast_whichever_square_the_dice_pick() {
-    // Many games, so that the dice pick squares of the whole coast list, its first and its last too.
     let games = sample(150, 40);
     let mut landed = 0;
     for skip in 0..games {
@@ -969,10 +931,6 @@ fn a_sea_raid_lands_on_the_coast_whichever_square_the_dice_pick() {
     assert!(landed > 0, "no sea raid landed in {games} games");
 }
 
-// ---- the clocks of the Caster of Magic DLC ----
-
-/// The worlds playing Caster of Magic on its hardest level, with the threats a test does not ask
-/// for switched off.
 fn dlc_worlds(raiders: bool, monsters: bool) -> Vec<(String, Table)> {
     let content = crate::support::with_mod("caster_of_magic");
     let hardest = content.settings.last_level();
@@ -1020,7 +978,6 @@ fn the_dlcs_monster_clock_keeps_its_count_until_the_first_turn_and_goes_off_by_t
             }
             let (low, high) = (1 + offset + rank, i64::from(sides) + offset + rank);
             if now == 0 && before != 0 {
-                // It went off: with what it counted, at the limit and from the first turn.
                 assert!(round >= first, "{name}: went off at round {round}");
                 assert!(
                     i64::from(before) + high >= i64::from(limit),
@@ -1060,7 +1017,6 @@ fn the_dlcs_raiders_come_from_their_first_turn_and_the_clock_keeps_its_count_unt
                 "{name}: a raid at round {round}, before {first}"
             );
         }
-        // The count kept grows past the limit before the first turn: the first turn sets it off.
         assert!(
             w.threat().raider_clock >= limit || w.threat().raider_clock > 0,
             "{name}: the clock lost its count"

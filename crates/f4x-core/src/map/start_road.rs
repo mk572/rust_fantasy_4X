@@ -1,27 +1,11 @@
-//! The roads a new world starts with (`Generate_Roads` of the original, wiki "Roads", section
-//! "Worldgen Roads"): neutral cities on one landmass, at most ten squares apart, get a road
-//! between them, as a straight line plotted by `Path_Wrap`, unless it crosses water. Every city
-//! stands on a road. On Myrror the roads between cities are enchanted. Where it differs from the
-//! original: the range between two cities counts the short way round the map (the original's
-//! `Range` has no wrap, ReMoM marks it an OGBUG), and the squares under the cities are plain
-//! roads on both planes (the original's attempt to enchant them on Myrror hits the wrong
-//! squares).
-//!
-//! Called once for each plane after the neutral cities are made, when the setting
-//! `rules.roads_at_start` is on (`f4x_newgame::setup`).
-//!
-//! Tests: `tests/it/c9_map.rs`.
+//! The roads a new world starts with (`Generate_Roads`; wiki "Roads").
 
 use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
 use crate::world::World;
 
-/// Cities at a range of this much or more get no road between them.
 const MAX_ROAD_RANGE: u32 = 10;
 
-/// The squares of a straight line from `(x1, y1)` to `(x2, y2)` on a map `width` wide, the start
-/// left out and the end in (`Path_Wrap`, a Bresenham-style line that takes the short way round
-/// the wrap).
 pub fn path_wrap(x1: i32, y1: i32, mut x2: i32, y2: i32, width: i32) -> Vec<(i32, i32)> {
     if (width - x2 + x1).abs() < (x2 - x1).abs() {
         x2 -= width;
@@ -77,7 +61,6 @@ pub fn path_wrap(x1: i32, y1: i32, mut x2: i32, y2: i32, width: i32) -> Vec<(i32
 }
 
 impl World {
-    /// Lay the roads a new world starts with on `plane` (see the module).
     pub fn lay_start_roads(&mut self, plane: Plane) {
         let Some(width) = self.map.as_ref().map(|m| m.plane(plane).width()) else {
             return;
@@ -109,7 +92,6 @@ impl World {
                     to.y as i32,
                     width as i32,
                 );
-                // The last square is the city at the end: neither tested nor laid here.
                 let steps = &line[..line.len().saturating_sub(1)];
                 let wet = steps.iter().any(|&(x, y)| {
                     self.economy().terrain_class_at(Position {

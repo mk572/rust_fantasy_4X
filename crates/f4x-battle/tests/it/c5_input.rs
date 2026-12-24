@@ -1,7 +1,4 @@
-//! Class 5: a battle does not end, or panics. Every random play of the matrix ends by the turn limit
-//! at the latest; ending turns alone ends a battle; a fuzz of commands from the whole range of their
-//! fields, at random points of played battles, is refused or played and never panics, and the checker
-//! holds after each; extreme units fight without breaking anything.
+//! Class 5: every battle ends and no input panics.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -27,7 +24,6 @@ fn every_random_play_of_the_matrix_ends_by_the_turn_limit() {
         let limit = b.rules().turn_limit;
         let steps = play_limit(&b);
         let play = random_play(&mut b, &world, case.seed ^ 0x5, steps, |_, _, _| {});
-        // Two sides end a turn each round; the last round is the one past the limit.
         if b.winner.is_none() || play.turns_ended > 2 * limit as usize + 2 {
             endless.push(format!(
                 "{}: winner {:?} after {} commands and {} ends of turn",
@@ -63,7 +59,6 @@ fn ending_turns_alone_ends_every_battle_of_the_matrix_in_time() {
     }
 }
 
-/// A command built from the whole range of its fields.
 fn fuzzed(b: &Battle, rng: &mut Pcg64Mcg, spells: &[SpellId]) -> BattleCommand {
     let units = b.units.len();
     let unit = |rng: &mut Pcg64Mcg| -> usize {
@@ -209,7 +204,6 @@ fn no_command_from_the_whole_range_of_its_fields_panics_or_breaks_a_battle() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// The highest value of `stat` among the shipped units.
 fn highest(stat: Stat) -> i32 {
     let c = f4x_battle::testutil::content();
     c.rules
@@ -240,16 +234,12 @@ fn units_at_the_extremes_fight_without_breaking_a_battle() {
             let (mut b, _) = case.build();
             for u in b.units.iter_mut() {
                 match variant {
-                    // Every ability the content has.
                     0 => abilities.iter().for_each(|&a| u.grant(a)),
-                    // No moves, no shots, no mana.
                     1 => {
                         u.force_moves(HalfInt::ZERO);
                         u.set_ammo(0);
                         u.set_mana(0);
                     }
-                    // The highest numbers a unit may carry.
-                    // Twice the highest numbers of any shipped unit.
                     2 => {
                         for stat in [
                             Stat::Melee,
@@ -261,7 +251,6 @@ fn units_at_the_extremes_fight_without_breaking_a_battle() {
                             u.force(stat, 2 * highest(stat));
                         }
                     }
-                    // Nothing at all to fight with.
                     _ => {
                         for stat in [Stat::Melee, Stat::Ranged, Stat::Defense, Stat::Resistance] {
                             u.force(stat, 0);

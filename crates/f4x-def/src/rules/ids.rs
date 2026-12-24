@@ -1,6 +1,4 @@
-//! Typed ids: the number of a definition in a [`super::registry::Registry`] of one definition type
-//! (the number kept in the content file).
-//! A content file writes an id as that number, never as a name.
+//! Typed ids: a definition's number from its content file.
 
 use std::marker::PhantomData;
 
@@ -19,7 +17,6 @@ impl<T> Id<T> {
         }
     }
 
-    /// The definition's number.
     pub fn num(self) -> u16 {
         self.num
     }

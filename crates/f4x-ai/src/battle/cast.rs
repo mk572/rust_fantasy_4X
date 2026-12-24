@@ -1,27 +1,4 @@
-//! The scripted wizard in a battle (`docs/ai-design.md` section 9): once a turn it casts the
-//! best cast it can pay for, then the units act (`ai::next_command`), or the side runs when the
-//! fight is lost (`ai::retreat`).
-//!
-//! A cast is scored from the spell's data, not by name: damage and slaying by how much of an
-//! enemy unit they take (and the odds that it fails its save), healing by how much of a hurt
-//! unit they restore, a summon by the strength of what appears, a blessing or a curse by a share
-//! of the worth of the unit it falls on, Call Chaos by an average hit on every enemy unit, a
-//! Magic Vortex by the enemy and friendly units near the square it is raised on, the battlefield
-//! spells, walls, dispels, counter magic, recalls and the ground spells by the units they act on
-//! (`docs/ai-design.md` 15 lists every spell). Every spell has a value; one that has none in
-//! a fight waits for what it needs (a hurt unit, a lasting spell to dispel, a shooter, a creature
-//! of a realm, an enemy walker on the square).
-//!
-//! The wizard has no worth floor: it spends what it may, the best cast first. What it may spend
-//! is bounded by the casting skill of the battle, the reserve less the upkeep, and the budget of
-//! the strategic AI (`budget.rs`); the units' own casts (a hero's spell, a charge) keep a floor
-//! (`worth_floor`), because a unit that casts gives up its attack and a scratch is not worth that.
-//! The numbers of the values are the levers of `ai_battle.ron`.
-//!
-//! A vortex of the side that has not moved yet is steered one square toward the enemy
-//! ([`steer_choice`]), as a human may (the original's computer never does).
-//!
-//! Tests: at the end of this file.
+//! The scripted battle wizard (`docs/ai-design.md` 9).
 
 use super::lever::levers;
 use super::order::{self as ai, worth};
@@ -39,10 +16,8 @@ use f4x_def::rules::ai_battle::BattleAiRules;
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 
-/// The next command for the side to play: a cast if one is worth it, else a unit order.
 pub fn next_command(battle: &Battle) -> Option<BattleCommand> {
     Some(
-        // Coming up from the ground costs nothing: first.
         ai::surface_order(battle)
             .or_else(|| cast_choice(battle))
             .or_else(|| unit_cast_choice(battle))
@@ -53,9 +28,6 @@ pub fn next_command(battle: &Battle) -> Option<BattleCommand> {
     )
 }
 
-/// The cast a unit of the side to play should make now, if one is worth it (a hero's spell, an
-/// item's charge, a creature caster, an ability): scored as the wizard's casts are, against
-/// the unit's own mana. A free cast (a charge, an ability) costs nothing.
 pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let enemies: Vec<&BattleUnit> = battle
@@ -65,7 +37,6 @@ pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
     let friends: Vec<&BattleUnit> = battle.active_units(side).collect();
     let choice = levers(&battle.content.rules).choice;
     let floor = enemies.iter().map(|e| worth(battle, e)).fold(0.0, f32::max) * choice.worth_floor;
-    // A demon is worth calling whenever the unit can: it is free and strong.
     if let Some(unit) = friends
         .iter()
         .map(|u| u.id)
@@ -119,7 +90,6 @@ pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
     best.map(|(_, _, c)| c)
 }
 
-/// The cast the wizard of the side to play should make now, if there is one.
 pub fn cast_choice(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let reserve = battle.mana_of(side).map_or(0, |m| m.floor());
@@ -141,13 +111,10 @@ pub fn cast_choice(battle: &Battle) -> Option<BattleCommand> {
     for cast in battle.legal_casts() {
         let def = battle.content.rules.spells.get(cast.spell);
         for &aim in &cast.aims {
-            // Mana beyond the cost only from what the upkeep leaves in the reserve.
             let spare = u32::try_from(reserve - upkeep).unwrap_or(0);
             let most = cast.most_mana.min(spare).max(cast.least_mana);
             let judged = scene.judge(cast.spell, def, aim, cast.least_mana, most);
             let mana = judged.mana;
-            // The wizard spends what it may, the best cast first, whatever it is worth: a battle
-            // is where the mana is for. Only a cast of no worth is left alone.
             if (reserve - mana as i32) < upkeep || judged.value <= 0.0 {
                 continue;
             }
@@ -172,7 +139,6 @@ pub fn cast_choice(battle: &Battle) -> Option<BattleCommand> {
     best.map(|(_, _, c)| c)
 }
 
-/// The fight a cast is judged in.
 struct Scene<'a> {
     battle: &'a Battle,
     side: Side,
@@ -180,37 +146,25 @@ struct Scene<'a> {
     enemies: &'a [&'a BattleUnit],
 }
 
-/// How a cast ranks against the others: the decision tree. A cast that kills comes first, then
-/// one that hurts the enemy enough to matter; failing both, the wizard strengthens or mends its
-/// own units (the fallback); a blow that barely scratches comes last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Tier {
     Scratch,
     Support,
     Wound,
     Kill,
-    /// Magical weapons for units that cannot hurt the weapon-immune enemies in the fight: before
-    /// anything else, as the fight cannot be won without them (`Scene::blocked`).
     Arm,
 }
 
-/// What one cast is worth, and of that how much harms the enemy.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Judged {
-    /// In the units of [`worth`].
     value: f32,
-    /// The part of the value that is harm to the enemy.
     harm: f32,
-    /// A damage or slaying spell that is likely to destroy the unit it is aimed at.
     kills: bool,
-    /// The mana to put in (more than the cost when that makes a kill).
     mana: u32,
-    /// The cast gives magical weapons to units that need them against weapon-immune enemies.
     arms: bool,
 }
 
 impl Judged {
-    /// `wound_from`: the harm from which a cast counts as a wound.
     fn tier(&self, wound_from: f32) -> Tier {
         if self.arms {
             Tier::Arm
@@ -231,8 +185,6 @@ impl Scene<'_> {
         levers(&self.battle.content.rules)
     }
 
-    /// The least a cast must be worth: for a blow, a share of the dearest enemy; for a gift to
-    /// our own units (the fallback when no blow is worth it), a share of our dearest unit.
     fn floor_for(&self, judged: &Judged, blow_floor: f32) -> f32 {
         let choice = self.levers().choice;
         if judged.harm >= choice.blow_share * judged.value {
@@ -247,9 +199,6 @@ impl Scene<'_> {
         }
     }
 
-    /// Our units that cannot hurt the enemy: normal weapons against a side with weapon immunity
-    /// (a defence floor against the weapon type) in it, where a unit's weapons are magical for fantastic creatures,
-    /// heroes and what a spell armed (`magical_weapon`, 40). None when no enemy is immune.
     fn blocked(&self) -> Vec<&BattleUnit> {
         let rules = &self.battle.content.rules;
         let immune = self.enemies.iter().any(|u| {
@@ -266,7 +215,6 @@ impl Scene<'_> {
             .collect()
     }
 
-    /// The worth of the units of one side that `keep` picks.
     fn sum(&self, units: &[&BattleUnit], keep: impl Fn(&BattleUnit) -> bool) -> f32 {
         units
             .iter()
@@ -275,12 +223,9 @@ impl Scene<'_> {
             .sum()
     }
 
-    /// What a battlefield enchantment is worth to the side that casts it, and the part of that
-    /// which is harm to the enemy: a share of the worth of the units it falls on.
     fn field_value(&self, field: Field) -> (f32, f32) {
         let (own, foe) = (self.friends, self.enemies);
         let all = |_: &BattleUnit| true;
-        // The units the enchantment cannot harm: those immune to what it harms with.
         let spared = |u: &BattleUnit| self.battle.field_spares(u, field);
         let realm = |r: Realm| move |u: &BattleUnit| u.realm == Some(r);
         let levers = self.levers();
@@ -300,7 +245,6 @@ impl Scene<'_> {
                 0.0,
             ),
             Field::MassInvisibility => (f.mass_invisibility_share * self.sum(own, all), 0.0),
-            // Blur only matters against shooters: scaled by their share of the enemy's worth.
             Field::Blur => {
                 let shooters = self.sum(foe, |u| u.ranged_kind != RangedKind::None);
                 let total = self.sum(foe, all).max(1.0);
@@ -312,7 +256,6 @@ impl Scene<'_> {
                 (0.0, f.wrack_share * self.sum(foe, |u| !spared(u)))
             }
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),
-            // The lit units gain about what a High Prayer gives.
             Field::SupremeLight => (
                 f.high_prayer_share
                     * self.sum(own, |u| {
@@ -321,7 +264,6 @@ impl Scene<'_> {
                 0.0,
             ),
             Field::ManaLeak => {
-                // The enemy's reserve is not seen: a wizard on the other side is taken to have mana.
                 let has_mana = self.battle.caster(self.side.other()).is_some();
                 let dearest = foe
                     .iter()
@@ -336,7 +278,6 @@ impl Scene<'_> {
                     },
                 )
             }
-            // Light helps the creatures of life and hurts those of death, Darkness the reverse.
             Field::TrueLight | Field::Darkness => {
                 let (good, bad) = if field == Field::TrueLight {
                     (Realm::Life, Realm::Death)
@@ -348,7 +289,6 @@ impl Scene<'_> {
                 let hurt = f.light_share * self.sum(foe, realm(bad));
                 (f.light_share * (up - down), hurt)
             }
-            // Warp Reality weakens every unit but the chaos creatures.
             Field::WarpReality => {
                 let hit = |u: &BattleUnit| u.realm != Some(Realm::Chaos);
                 let foes = f.warp_reality_share * self.sum(foe, hit);
@@ -359,9 +299,6 @@ impl Scene<'_> {
         (value.max(0.0), harm.min(value.max(0.0)))
     }
 
-    /// What the spells that act on a square of the ground are worth there: mud holds back the
-    /// enemy walkers near it, a fissure may take the walker over it and opens a wall, Disrupt
-    /// opens a wall section for the side that attacks the city.
     fn ground_value(&self, effect: BattleEffect, cell: Pos) -> f32 {
         let battle = self.battle;
         let walks = BattleUnit::on_the_ground;
@@ -370,7 +307,6 @@ impl Scene<'_> {
         let theirs = |reach: u32| self.sum(self.enemies, |u| walks(u) && near(&u, reach));
         let own_worth: f32 = self.friends.iter().map(|u| worth(self.battle, u)).sum();
         let g = self.levers().ground_spells;
-        // A section of wall comes down: the attacker's gain, more with the enemy at the gap.
         let breach = if self.side == Side::Attacker && battle.map.has_wall(cell) {
             let gap = if self.enemies.iter().any(|u| near(u, g.breach_reach)) {
                 1.0
@@ -400,8 +336,6 @@ impl Scene<'_> {
         }
     }
 
-    /// Install Trap: the enemy walkers near the unit may end a turn on its square, which the trap
-    /// hurts and holds; the enemy does not know of it. A trap already there is no legal cast.
     fn trap_judged(&self, unit: usize, mana: u32) -> Judged {
         let g = self.levers().ground_spells;
         let value = self.unit(unit).map_or(0.0, |u| {
@@ -419,9 +353,7 @@ impl Scene<'_> {
         }
     }
 
-    /// Counter Magic: worth something while the enemy wizard has mana to cast with.
     fn counter_value(&self) -> f32 {
-        // The enemy's reserve is not seen: a wizard on the other side is taken to have mana.
         if self.battle.caster(self.side.other()).is_some() {
             self.levers().unit_spells.counter_share
                 * self
@@ -442,8 +374,6 @@ impl Scene<'_> {
             .copied()
     }
 
-    /// What a damage spell does to one enemy: the value, and whether it kills. With mana to
-    /// spare the spell may be fed until it kills.
     fn damage_value(
         &self,
         spell: SpellId,
@@ -459,7 +389,6 @@ impl Scene<'_> {
         if odds.kill_chance >= choice.kill_odds {
             return Some((killed(), true, least));
         }
-        // Not enough: more mana, if the spell takes it, until it is.
         let mut extra = 1;
         while least + extra <= most {
             if let Some(more) = self.battle.preview_spell_damage(spell, target.id, extra) {
@@ -486,8 +415,6 @@ impl Scene<'_> {
         };
         let own = BattleEffect::of(def);
         let spells = self.levers().unit_spells;
-        // A curse the enemy may resist is worth what it is likely to take: a unit with a high
-        // resistance is left alone (a spell that also damages is judged by its own odds).
         let landing = match aimed {
             Some(u)
                 if def.save.is_some()
@@ -508,8 +435,6 @@ impl Scene<'_> {
             mana: least,
             arms: false,
         };
-        // A lasting spell that only gives the unit defence rules (a blessing, Elemental Armor,
-        // Righteousness): a share of the unit's worth, as any other lasting spell on a unit.
         if def.effects.is_empty() && !def.defence.is_empty() {
             out.value +=
                 aimed.map_or(0.0, |u| spells.lasting_share * worth(self.battle, u)) * landing;
@@ -545,7 +470,6 @@ impl Scene<'_> {
                         .sum();
                     (v, v)
                 }
-                // The hits it is likely to score on each enemy, as a share of its life.
                 Effect::Custom { .. } if own == Some(BattleEffect::WaveOfDespair) => {
                     let die = self.battle.content.rules.battle.combat_die;
                     let chance = die.odds(0);
@@ -560,8 +484,6 @@ impl Scene<'_> {
                         .sum();
                     (v, v)
                 }
-                // A bud is a fresh unit of its kind on a free square, as a creature summoned: a share
-                // of its worth, the more the nearer the square is to the enemy.
                 Effect::Custom { .. } if own == Some(BattleEffect::Bud) => {
                     match (aim, SpellType::of(spell, def)) {
                         (SpellAim::Tile(cell), Some(SpellType::Bud(kind))) => {
@@ -587,8 +509,6 @@ impl Scene<'_> {
                     }
                     _ => (0.0, 0.0),
                 },
-                // Warp Wood: only worth anything against a missile unit that still has arrows;
-                // it takes away what the unit shoots with, a share of its worth.
                 Effect::Custom { .. } if own == Some(BattleEffect::WarpWood) => {
                     let v = aimed
                         .filter(|u| {
@@ -609,7 +529,6 @@ impl Scene<'_> {
                     }
                     Field::of(def).map_or((0.0, 0.0), |f| self.field_value(f))
                 }
-                // Magical weapons for a unit that cannot hurt the weapon-immune enemies.
                 Effect::GrantAbility(a)
                     if self
                         .battle
@@ -658,8 +577,6 @@ impl Scene<'_> {
                         _ => (0.0, 0.0),
                     }
                 }
-                // Word of Recall and Recall Hero: a unit that is nearly dead is taken out of the
-                // fight whole.
                 Effect::Custom { name, .. } if name == "recall" => {
                     let v = aimed.filter(|u| u.side == self.side).map_or(0.0, |u| {
                         let left = u.health();
@@ -694,7 +611,6 @@ impl Scene<'_> {
                     };
                     (v, v)
                 }
-                // The dead come back on our side: the unit that fell, at a share of its worth.
                 Effect::Custom { .. }
                     if matches!(own, Some(BattleEffect::Raise | BattleEffect::Animate)) =>
                 {
@@ -712,10 +628,6 @@ impl Scene<'_> {
                     };
                     (v, 0.0)
                 }
-                // A lasting spell on a unit (a blessing, a web, a weakness): a share of the unit's
-                // worth, a gain on one of ours and harm on an enemy. The game refuses the spells
-                // the unit already carries or cannot take. One that holds a unit or takes it
-                // over is worth more.
                 Effect::Custom { name, args } if name == "unit_effect" || name == "heroism" => {
                     let share = if args
                         .iter()
@@ -758,8 +670,6 @@ impl Scene<'_> {
     }
 }
 
-/// What a vortex raised on `cell` is worth: a share of the worth of each enemy unit within reach,
-/// less the same for ours (it strikes whoever it comes to).
 fn vortex_reach_value(
     battle: &Battle,
     cell: Pos,
@@ -777,8 +687,6 @@ fn vortex_reach_value(
     ground.vortex_share * (sum(enemies) - sum(friends))
 }
 
-/// The move of a vortex of the side to play that costs the enemy most, if any move is worth
-/// making: one square, onto a free square, scored as a vortex raised there is.
 pub fn steer_choice(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let enemies: Vec<&BattleUnit> = battle
@@ -803,7 +711,6 @@ pub fn steer_choice(battle: &Battle) -> Option<BattleCommand> {
                 {
                     continue;
                 }
-                // Landing on a unit strikes it for certain: weigh that square's unit again.
                 let on_square = battle.unit_at(to).map_or(0.0, |u| {
                     let sign = if u.side == side { -1.0 } else { 1.0 };
                     sign * worth(battle, u)
@@ -819,7 +726,6 @@ pub fn steer_choice(battle: &Battle) -> Option<BattleCommand> {
     best.map(|(_, c)| c)
 }
 
-/// The units a rule falls on, given the spell's aim.
 fn victims<'a>(
     rule: &EffectRule,
     aimed: Option<&'a BattleUnit>,
@@ -829,7 +735,6 @@ fn victims<'a>(
     match rule.target {
         TargetSel::AllEnemyUnits => enemies.to_vec(),
         TargetSel::AllOwnUnits => friends.to_vec(),
-        // A rule without a target falls on the unit the spell is aimed at (a web, a blessing).
         TargetSel::Chosen | TargetSel::This => aimed.into_iter().collect(),
         _ => Vec::new(),
     }
@@ -847,8 +752,6 @@ fn rule_value(
     let ours = |u: &BattleUnit| u.side == side;
     let spells = levers(&battle.content.rules).unit_spells;
     match &rule.effect {
-        // A slaying spell: a share of the worth of each enemy it can touch, by the odds that
-        // the enemy fails its resistance check.
         Effect::Slay {
             types,
             realm,
@@ -862,8 +765,9 @@ fn rule_value(
                 !ours(u)
                     && !u.is_immune_to(types, &battle.content.rules)
                     && slay_allows(*only, u)
-                    // Spell Lock keeps a unit from the spells that sever or burn it.
-                    && !u.effects(&battle.content.rules).contains(UnitEffect::SpellLock)
+                    && !u
+                        .effects(&battle.content.rules)
+                        .contains(UnitEffect::SpellLock)
             })
             .map(|u| {
                 let extra = if u.is_fantastic() {
@@ -875,8 +779,6 @@ fn rule_value(
                 spells.slay_share * worth(battle, u) * chance
             })
             .sum(),
-        // Healing is kept for a unit that has lost half its hit points or more: a cast for a
-        // scratch wastes the mana.
         Effect::Heal(points) => on
             .iter()
             .filter(|u| ours(u) && u.health() <= spells.heal_health)
@@ -885,7 +787,6 @@ fn rule_value(
                 (missing.min(*points as f32) / u.max_hit_points().max(1) as f32) * worth(battle, u)
             })
             .sum(),
-        // Extra hit points are worth having for an unhurt unit too.
         Effect::Exalt(points) => on
             .iter()
             .filter(|u| ours(u))
@@ -897,16 +798,10 @@ fn rule_value(
             unit: id, count, ..
         } => {
             let rules = &battle.content.rules;
-            // Fresh units fight at once but are an extra target: a share of their worth, on the
-            // footing of `worth` (a fresh unit at its first level, at full health).
             spells.summon_share * rules.unit_worth(rules.units.get(*id), 0) * f32::from(*count)
         }
         Effect::Modify { op, value, .. } => {
-            // A blessing on the strongest of ours is worth a share of its strength; a curse on
-            // an enemy likewise. The sign of the change says which it is; a stat set to nothing
-            // (a web holds a unit still) is a curse.
             let zero = f4x_def::half_int::HalfInt::ZERO;
-            // A cap (Shatter lets a unit hit for one at most) is a curse whatever its figure.
             let good =
                 *value >= zero && !(*op == ModOp::Set && *value == zero) && *op != ModOp::Max;
             on.iter()
@@ -914,7 +809,6 @@ fn rule_value(
                 .map(|u| spells.lasting_share * worth(battle, u))
                 .sum()
         }
-        // A gift of an ability the unit already has is worth nothing.
         Effect::GrantAbility(a) => on
             .iter()
             .filter(|u| ours(u) && !u.has(*a))
@@ -925,7 +819,7 @@ fn rule_value(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, shipped, COAST_CITY, P0, P1};
@@ -938,8 +832,6 @@ mod tests {
     use f4x_master::Game;
     use f4x_master::Seat;
 
-    /// A battle of player 0's cavalry against `foes` more, in which player 0's wizard knows
-    /// `spell`, has `mana` of casting skill and `reserve` in the battle's reserve.
     fn spell_duel(
         spell: u16,
         foes: usize,
@@ -949,7 +841,6 @@ mod tests {
         spell_duel_hurt(spell, foes, mana, reserve, 0)
     }
 
-    /// [`spell_duel`] with our cavalry wounded by `hurt` hit points before the battle.
     fn spell_duel_hurt(
         spell: u16,
         foes: usize,
@@ -1079,7 +970,6 @@ mod tests {
             next_command(w.battle().expect("a battle")),
             Some(BattleCommand::Cast { .. })
         ));
-        // Mana in the reserve, but the upkeep takes it: the upkeep comes first.
         let mut w = spell_duel(82 /* fire_bolt */, 2, 50, 50)?;
         w.scenario_edit_battle(|b| {
             let mut caster = f4x_battle::battlemagic::caster::BattleCaster::new(50, 50, 10);
@@ -1130,8 +1020,6 @@ mod tests {
         Ok(())
     }
 
-    /// A fight of player 0's wizard (who knows `spells`, with `mana` in the reserve) against a
-    /// stack of walkers: the game, the attackers and the defenders, before the battle.
     #[allow(clippy::type_complexity)]
     fn strategic_setup(
         spells: &[u16],
@@ -1164,14 +1052,11 @@ mod tests {
         Ok((w, ours, theirs))
     }
 
-    /// The mana player 0 has spent once the fight is over.
     fn spent(w: &mut Game, mana: i32) -> Result<i32, Box<dyn std::error::Error>> {
         assert!(!w.in_battle());
         Ok(mana - w.treasury_mut(P0).ok_or("no treasury")?.mana.floor())
     }
 
-    /// A fight of player 0's wizard left to the battle AI, with the command's own budget (or
-    /// none); returns the mana spent.
     fn strategic_fight(
         spells: &[u16],
         mana: i32,
@@ -1186,8 +1071,6 @@ mod tests {
         spent(&mut w, mana)
     }
 
-    /// The same fight as the strategic AI starts it (`military::engage`, which sets the budget
-    /// by the stake and the odds, `budget.rs`); returns the budget it set and the mana spent.
     fn strategic_ai_fight(
         spells: &[u16],
         mana: i32,
@@ -1213,8 +1096,6 @@ mod tests {
             6,   /* stone_skin */
             120, /* bless */
         ];
-        // Three against six in the open, far from home: an even fight of little stake, so a
-        // part of what is spare, and the battle spends no more than it.
         let mana = 40;
         let free = strategic_fight(&spells, mana, None)?;
         let (budget, used) = strategic_ai_fight(&spells, mana)?;
@@ -1273,8 +1154,6 @@ mod tests {
         Ok(())
     }
 
-    /// Install Trap (task 1120): the unit sets the trap with an enemy walker near and leaves it with none
-    /// in reach, as the lever `trap_reach` says. The sandbox's content has the spell.
     #[test]
     fn a_unit_sets_a_trap_only_with_an_enemy_walker_in_reach() -> TestResult {
         use f4x_battle::battle::BattleCommand;
@@ -1322,7 +1201,6 @@ mod tests {
         Ok(())
     }
 
-    /// Budding (task 1121): a unit with a charge of it buds, on the free square nearest the enemy.
     #[test]
     fn a_unit_buds_on_the_square_nearest_the_enemy() -> TestResult {
         use f4x_battle::battle::BattleCommand;
@@ -1382,8 +1260,6 @@ mod tests {
         Ok(())
     }
 
-    /// Spell charges (task 1127): a unit that has spent all the charges of a spell casts nothing,
-    /// and casts it again once a charge has come back.
     #[test]
     fn a_unit_casts_again_when_a_charge_has_come_back() -> TestResult {
         use f4x_battle::battle::BattleCommand;
@@ -1437,7 +1313,6 @@ mod tests {
         Ok(())
     }
 
-    /// Sapping Wall (task 1122): an attacker's unit with a charge uses it on a section of a standing wall.
     #[test]
     fn an_attacker_saps_a_wall_section() -> TestResult {
         use f4x_battle::battle::BattleCommand;
@@ -1494,8 +1369,6 @@ mod tests {
         Ok(())
     }
 
-    /// Player 0's wizard (knowing `spells`, with 100 mana in the battle) against one `foe` of
-    /// player 1's, a single walker of ours at its side.
     fn duel_with(
         spells: &[u16],
         foe: f4x_core::rules::UnitId,
@@ -1503,8 +1376,6 @@ mod tests {
         duel_prepared(spells, foe, |_, _, _| {})
     }
 
-    /// [`duel_with`], with `prepare(game, ours, theirs)` run on the two units before the battle
-    /// begins (a wound, a lasting spell: whatever a spell is conditional on).
     fn duel_prepared(
         spells: &[u16],
         foe: f4x_core::rules::UnitId,
@@ -1536,8 +1407,6 @@ mod tests {
         Ok(w)
     }
 
-    /// The most player 0's wizard finds `spell` worth in the duel `g`, over every aim there is
-    /// (no aim, the square of each unit, each unit).
     fn best_worth(w: &Game, spell: u16) -> Result<f32, Box<dyn std::error::Error>> {
         let battle = w.battle().ok_or("no battle")?;
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
@@ -1565,8 +1434,6 @@ mod tests {
             .fold(0.0, f32::max))
     }
 
-    /// `spell` is worth nothing in the plain duel against `foe` and something once `prepare` has
-    /// given the fight what the spell needs.
     fn needs(
         spell: u16,
         foe: f4x_core::rules::UnitId,
@@ -1585,7 +1452,6 @@ mod tests {
         Ok(())
     }
 
-    /// The hit points of the cavalry over all its figures.
     fn cavalry_hit_points() -> Result<u32, Box<dyn std::error::Error>> {
         let def = shipped().rules.units.get(cavalry()?);
         let stat = |s: Stat| def.stats.get(&s).map_or(0, |v| v.floor()).max(1) as u32;
@@ -1610,9 +1476,6 @@ mod tests {
 
     #[test]
     fn magical_weapons_come_first_against_an_enemy_that_normal_weapons_barely_hurt() -> TestResult {
-        // The enemy has weapon immunity and our cavalry has normal weapons: Flame Blade on the
-        // cavalry goes before everything, a bolt that would be worth more at any other time
-        // included. Against an enemy that has no such immunity it is no more than a blessing.
         let flame_blade = shipped()
             .rules
             .spells
@@ -1657,7 +1520,6 @@ mod tests {
             "nothing worth casting: {:?}",
             next_command(w.battle().expect("a battle"))
         );
-        // With a blessing known, the wizard falls back on strengthening its own unit.
         let w = duel_with(&[82 /* fire_bolt */, 120 /* bless */], foe)?;
         let bless = shipped().rules.spells.id_numbered(120).ok_or("no bless")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
@@ -1680,7 +1542,6 @@ mod tests {
         Ok(())
     }
 
-    /// What a cast of `spell` at the one enemy unit of a duel is worth.
     fn curse_value(
         spell: u16,
         foe: f4x_core::rules::UnitId,
@@ -1733,10 +1594,6 @@ mod tests {
         Ok(())
     }
 
-    /// The value properties of class 7 (`docs/f4x-ai-test-design.md`) for the spells of a battle, by
-    /// every spell against every unit of the content as the one enemy: the worth of an aim is finite and
-    /// never negative, and an enemy immune to what a damage or slaying spell is made of gets none of
-    /// its worth.
     #[test]
     fn the_worth_of_every_battle_spell_on_every_unit_is_finite_and_nothing_for_the_immune(
     ) -> TestResult {
@@ -1752,7 +1609,6 @@ mod tests {
         let (mut immune_cases, mut fought) = (0, 0);
         for foe in rules.units.defs().iter().filter(|d| d.num != 107) {
             let w = duel_with(&[], f4x_core::rules::UnitId::new(foe.num))?;
-            // A unit that cannot be fought on the land of the duel (a ship) makes no battle.
             let Some(battle) = w.battle() else { continue };
             fought += 1;
             let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
@@ -1780,9 +1636,6 @@ mod tests {
                         foe.id
                     );
                 }
-                // A spell that only does harm to the target is worth nothing when the harm cannot
-                // land: the damage engine stops it (the preview has no odds), or the unit is immune
-                // to what a slaying spell is made of.
                 let harm_only = def.effects.len() == 1;
                 let stopped = def.effects.iter().any(|r| match &r.effect {
                     Effect::Damage { .. } => {
@@ -1805,7 +1658,6 @@ mod tests {
         Ok(())
     }
 
-    /// The battle spells the plain duel gives no worth: the ones that need something in the fight.
     fn unvalued_in_a_plain_duel() -> Result<Vec<String>, Box<dyn std::error::Error>> {
         use f4x_core::rules::defs::CastContext;
         let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
@@ -1840,12 +1692,6 @@ mod tests {
 
     #[test]
     fn every_battle_spell_has_a_value_or_waits_for_what_it_needs() -> TestResult {
-        // In a plain duel of two walkers, these have no worth:
-        // each needs something the duel lacks (a hurt unit, a lasting spell to dispel, a unit
-        // that is nearly dead, a missile unit, a creature of the realm, an enemy walker on the
-        // square, a wall to break). The tests above each prove the spell
-        // gains its worth when the need is met; Disrupt needs a walled city under attack and
-        // Magic Vortex a square near the enemy, which the plain duel has none of.
         let mut waits = unvalued_in_a_plain_duel()?;
         waits.sort();
         let mut expected = vec![
@@ -1881,7 +1727,6 @@ mod tests {
             needs(spell, cavalry()?, |w, ours, _| {
                 w.scenario_set_hurt(ours, half)
             })?;
-            // A scratch, or a unit with more than half its hit points, is not worth the mana.
             let scratched = best_worth(
                 &duel_prepared(&[], cavalry()?, |w, ours, _| {
                     w.scenario_set_hurt(ours, half - 1)
@@ -1893,7 +1738,6 @@ mod tests {
         Ok(())
     }
 
-    /// A hero that knows Healing, with a cavalry friend hurt by `hurt`, against one enemy cavalry.
     fn healer_hero_battle(hurt: u32) -> Result<Game, Box<dyn std::error::Error>> {
         use f4x_core::hero::{Hero, HeroAbilities};
         let rules = &shipped().rules;
@@ -1997,10 +1841,8 @@ mod tests {
         let rules = &shipped().rules;
         let skeletons = rules.units.id_numbered(165).ok_or("no skeletons")?;
         let angel = rules.units.id_numbered(177).ok_or("no angel")?;
-        // True Light hurts the dead, Darkness the creatures of life.
         needs_foe(127 /* true_light */, skeletons)?;
         needs_foe(168 /* darkness */, angel)?;
-        // Banish, Holy Word and Dispel Evil slay only what they are meant for.
         for spell in [
             63,  /* banish */
             149, /* holy_word */
@@ -2011,8 +1853,6 @@ mod tests {
         Ok(())
     }
 
-    /// [`needs`] where the need is a foe of a realm the spell is meant for (the plain duel is
-    /// against cavalry).
     fn needs_foe(spell: u16, foe: f4x_core::rules::UnitId) -> TestResult {
         let plain = best_worth(&duel_with(&[], cavalry()?)?, spell)?;
         assert_eq!(
@@ -2030,7 +1870,6 @@ mod tests {
     #[test]
     fn the_ground_spells_are_worth_something_only_against_an_enemy_walker_on_the_square(
     ) -> TestResult {
-        // A dearer walker of theirs than ours, so that mud and a vortex near both do net good.
         let mammoth = shipped().rules.units.id_numbered(153).ok_or("no mammoth")?;
         for spell in [
             0,   /* earth_to_mud */
@@ -2121,7 +1960,6 @@ mod tests {
             .id_numbered(80)
             .ok_or("no warp wood")?;
         let def = w.content().rules.spells.get(wood);
-        // Longbowmen of the other side, numbered 7 for the aim.
         let mut archer = crate::testworld::real_battle(
             &[(107 /* high_men_cavalry */, (3, 10))],
             &[(101 /* high_elf_longbowmen */, (10, 10))],
@@ -2166,10 +2004,6 @@ mod tests {
         assert!(j(20.0, 0.0, false).tier(wound_from) > j(5.0, 5.0, false).tier(wound_from));
     }
 
-    /// Rows 138, 148, 467, 683 and 684 of the 1.50 notes (zero-health units, repeated death,
-    /// lists that run out of bounds after a removal): in many fights of mixed stacks whose
-    /// wizards know every battle spell, after every order no unit that is alive has no figures
-    /// or no hit points, nothing dead comes back, and a unit dies in the events at most once.
     #[test]
     fn death_is_one_way_and_no_live_unit_has_no_hit_points_in_fights_with_every_spell() -> TestResult
     {
@@ -2193,7 +2027,6 @@ mod tests {
             .collect();
         let mut orders = 0;
         for seed in 0..40u64 {
-            // A small generator of the test's own, so the stacks differ from seed to seed.
             let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
             let mut below = |n: usize| {
                 state ^= state << 13;

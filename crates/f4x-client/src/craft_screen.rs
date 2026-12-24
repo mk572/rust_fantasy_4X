@@ -1,10 +1,5 @@
-//! The item crafting screen, the original's `Item_Make_Screen` (`ItemMake.c`): the
-//! wizard designs the item that Enchant Item or Create Artifact makes. Ten buttons for the kind,
-//! the picture with its two arrows, the name box, the powers in three columns (the plain powers
-//! in two, the special ones in the third), the cost and the OK button. Spell Charges opens the
-//! list of spells that can be put in the item and then asks for one to four charges. The rules
-//! are the core's (`item::crafting`: what may be chosen, what it costs, `Command::CraftItem`);
-//! this file holds the choices. Positions are the original's.
+//! The item crafting screen, the original's `Item_Make_Screen` (`ItemMake.c`): the wizard designs
+//! the item that Enchant Item or Create Artifact makes.
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
@@ -26,7 +21,6 @@ use crate::craft_art::TAB_KEYS;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// The kinds in the order of the buttons (`SPELLSCR.LBX` entries 14 to 23).
 pub(crate) const KINDS: &[ItemKind] = &[
     ItemKind::Sword,
     ItemKind::Mace,
@@ -39,13 +33,9 @@ pub(crate) const KINDS: &[ItemKind] = &[
     ItemKind::Chainmail,
     ItemKind::Platemail,
 ];
-/// Letters in an item's name (`LEN_ITEM_MAKE_NAME`).
-/// The shadow of the spell page: `Set_Outline_Color(192)`, and of the picked spell `186`.
 const EDGE_SPELL: Color = rgb(0x8E, 0x5D, 0x24);
 const EDGE_PICKED: Color = rgb(0x49, 0x38, 0x24);
 
-/// A power's label: gold when picked, grey when not, with the upper-left shadow of
-/// `Set_Font_Style_Shadow_Up(3, 15)` and `Set_Outline_Color(18)`.
 fn power_style(picked: bool) -> Style {
     let ramp = if picked {
         font_ramp::CRAFT_POWER_ON
@@ -58,45 +48,31 @@ fn power_style(picked: bool) -> Style {
 }
 
 const NAME_LEN: usize = 29;
-/// Rows in one column of the plain powers.
 const COLUMN_ROWS: usize = 16;
-/// Spells on one page of the spell list: two columns of fourteen.
 const SPELLS_PER_PAGE: usize = 28;
 
-/// What the screen remembers while it is open.
 #[derive(Debug, Clone)]
 pub(crate) struct CraftUi {
     pub craft: Craft,
     pub design: ItemDesign,
-    /// The name box has the keyboard.
     pub typing: bool,
-    /// The spell list for Spell Charges, while it is open.
     pub spells: Option<SpellPick>,
-    /// The question whether to give up a design with no power.
     pub give_up: bool,
-    /// The last refusal, shown until the next click.
     pub message: Option<String>,
 }
 
-/// The list of spells to put in an item.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SpellPick {
     pub page: usize,
-    /// The spell chosen, waiting for its number of charges.
     pub chosen: Option<(usize, SpellId)>,
 }
 
-/// One entry of the power columns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Row {
     Power(ItemPowerId),
-    /// A gap between two groups.
     Gap,
 }
 
-/// The three columns of the screen for the powers on offer, given in the table's order: the
-/// plain powers in groups with a gap between them, split in two columns of at most
-/// [`COLUMN_ROWS`] rows, and the special powers in the third.
 pub(crate) fn columns(powers: &[&ItemPowerDef]) -> [Vec<Row>; 3] {
     let mut plain: Vec<Row> = Vec::new();
     let mut last_group = None;
@@ -110,7 +86,6 @@ pub(crate) fn columns(powers: &[&ItemPowerDef]) -> [Vec<Row>; 3] {
     let mut first = plain.len();
     let mut second = Vec::new();
     if plain.len() > COLUMN_ROWS {
-        // Break after the last whole group that fits.
         first = plain[..=COLUMN_ROWS]
             .iter()
             .rposition(|r| *r == Row::Gap)
@@ -148,13 +123,10 @@ impl CraftUi {
         }
     }
 
-    /// How many of the four places the design uses (the charges take one).
     pub(crate) fn used(&self) -> usize {
         self.design.powers.len() + usize::from(self.design.charges.is_some())
     }
 
-    /// Choose a kind: the picture is the kind's first, and the powers the new kind cannot
-    /// have go.
     pub(crate) fn set_kind(&mut self, kind: ItemKind, allowed: &[ItemPowerId], rules: &Rules) {
         self.design.kind = kind;
         self.design.icon = kind.icon_range().0;
@@ -164,7 +136,6 @@ impl CraftUi {
         }
     }
 
-    /// Step the picture through the kind's range, round at both ends.
     pub(crate) fn step_icon(&mut self, forward: bool) {
         let (first, last) = self.design.kind.icon_range();
         let at = self.design.picture();
@@ -177,8 +148,6 @@ impl CraftUi {
     }
 }
 
-/// Choose or drop the power `id`. A plain power replaces the one of its group; `Err` names the
-/// text of the reason it could not be chosen.
 pub(crate) fn toggle_power(
     design: &mut ItemDesign,
     power: &ItemPowerDef,
@@ -193,7 +162,6 @@ pub(crate) fn toggle_power(
         design.powers.remove(at);
         return Ok(());
     }
-    // A power of the same group (but the special powers) goes out for this one.
     let same = (power.group != rules.free_group)
         .then(|| {
             design
@@ -213,12 +181,10 @@ pub(crate) fn toggle_power(
 }
 
 impl App {
-    /// Open the screen for Enchant Item or Create Artifact.
     pub(crate) fn open_craft(&mut self, craft: Craft) {
         self.open_page(Screen::Craft, CraftUi::new(craft));
     }
 
-    /// The ids of the powers the wizard may put on an item of `kind`.
     fn craft_allowed(&self, craft: Craft, kind: ItemKind) -> Vec<ItemPowerId> {
         let rules = &self.game.content().rules;
         self.game
@@ -232,7 +198,6 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// The spells that can be put in an item: those the wizard knows and can cast in battle.
     fn charge_spells(&self) -> Vec<(SpellId, String)> {
         let rules = &self.game.content().rules;
         let Some(m) = self.game.wizard(HUMAN) else {
@@ -246,7 +211,6 @@ impl App {
             .collect()
     }
 
-    /// What the cast costs the wizard: the item's value less the reduction for the spell.
     fn craft_price(&self, ui: &CraftUi) -> i32 {
         let rules = &self.game.content().rules;
         let value = cost(&ui.design, rules) as i32;
@@ -258,7 +222,6 @@ impl App {
         value - value * reduction / 100
     }
 
-    /// The name the box shows: the one typed, else the default one.
     fn craft_name(&self, ui: &CraftUi) -> String {
         if ui.typing || !ui.design.name.is_empty() {
             return ui.design.name.clone();
@@ -269,8 +232,6 @@ impl App {
         )
     }
 
-    /// The name box lets go: a name left as the default one goes back to being made from the
-    /// parts, in the language of the texts.
     fn leave_name(&self, ui: &mut CraftUi) {
         ui.typing = false;
         let default = {
@@ -284,7 +245,6 @@ impl App {
         }
     }
 
-    /// OK with a design: ask the core to start casting. A refusal stays on the screen.
     fn finish_craft(&mut self, ui: &mut CraftUi) {
         let rules = self.game.content().rules.clone();
         let wizard_ok = self
@@ -317,7 +277,6 @@ impl App {
         }
     }
 
-    /// The list of spells for Spell Charges, over the screen (`Item_Make_Screen_Spellbook_Popup`).
     fn craft_spell_list(&mut self, lay: &Layout, ui: &mut CraftUi, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (bx, by) = (28.0, 12.0);
@@ -383,7 +342,6 @@ impl App {
         if chosen.is_some() {
             pick.chosen = chosen;
         }
-        // The click that is none of the spells and is not on the charges closes the list.
         let mut done = None;
         if let Some((at, id)) = pick.chosen {
             let (col, row) = (at / 14, (at % 14) as f32);
@@ -434,7 +392,6 @@ impl Page for CraftUi {
         let click = input.mouse_pressed(MouseButton::Left) && !busy;
         let allowed = app.craft_allowed(ui.craft, ui.design.kind);
 
-        // The ten kinds.
         for (i, kind) in KINDS.iter().copied().enumerate() {
             let (x, y) = (156.0 + 33.0 * (i % 5) as f32, 3.0 + 15.0 * (i / 5) as f32);
             let on = kind == ui.design.kind;
@@ -449,7 +406,6 @@ impl Page for CraftUi {
             }
         }
 
-        // The picture and its arrows.
         let file = app.art.item_type_file(ui.design.picture());
         app.draw_pic(&lay, &file, 0, 0, 4.0, 5.0);
         for (forward, x, entry) in [(false, 4.0, 35), (true, 17.0, 36)] {
@@ -459,7 +415,6 @@ impl Page for CraftUi {
             }
         }
 
-        // The name box.
         let name_box = lay.rect((30.0, 13.0, 118.0, 10.0));
         if input.mouse_pressed(MouseButton::Left) && !busy {
             let inside = ui::hit(name_box, true, input).hovered();
@@ -496,7 +451,6 @@ impl Page for CraftUi {
             15.0,
         );
 
-        // The powers.
         let rules = app.game.content().rules.clone();
         let on_offer: Vec<&ItemPowerDef> = rules
             .item_powers
@@ -539,7 +493,6 @@ impl Page for CraftUi {
                     let shown = app.names.item_power(power.num).to_string();
                     app.draw_styled(view, &power_style(chosen), &shown, x, y);
                 } else {
-                    // "+2 Attack": the number right-aligned, the rest after it.
                     let shown = app.names.item_power(power.num).to_string();
                     let (num, rest) = shown.split_once(' ').unwrap_or(("", &shown));
                     app.draw_styled(view, &power_style(chosen).right(), num, x + 10.0, y);
@@ -566,7 +519,6 @@ impl Page for CraftUi {
             }
         }
 
-        // The cost and the OK button.
         let price = app.craft_price(ui);
         let cost_label = app.text("craft.cost");
         let cost = Style::inked(3, Ink::Set(font_ramp::CRAFT_COST))
@@ -599,8 +551,6 @@ impl Page for CraftUi {
         if ui.spells.is_some() {
             app.craft_spell_list(&lay, ui, input);
         }
-        // (A question asked by this very frame waits for the next: Escape asks it, and the same key
-        // would answer it No.)
         if ui.give_up && busy {
             let question = app.text("craft.give_up");
             match app.confirm_box(&question, input) {
@@ -683,7 +633,6 @@ mod tests {
         let rules = item_rules();
         let mut ui = CraftUi::new(Craft::CreateArtifact);
         ui.design.charges = Some((SpellId::new(82) /* fire_bolt */, 2));
-        // The special powers combine freely, so only the places limit them.
         let special: Vec<u16> = shipped::content()
             .rules
             .item_powers

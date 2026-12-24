@@ -1,5 +1,4 @@
-//! What a hero's items do by themselves in a battle: Pandora's Box calls creatures, Necromancy
-//! raises the side's fallen once the battle is won.
+//! What a hero's items do by themselves: Pandora's Box and Necromancy.
 
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::effects::Effect;
@@ -10,7 +9,6 @@ use super::{Battle, BattleEvent};
 use crate::unit::{BattleUnit, Fate, Status};
 use crate::Side;
 
-/// The most a unit's abilities say for `field`, times the levels of the unit.
 fn budget(u: &BattleUnit, rules: &Rules, field: fn(&AbilityDef) -> i32) -> i32 {
     let per_level = u
         .abilities
@@ -22,7 +20,6 @@ fn budget(u: &BattleUnit, rules: &Rules, field: fn(&AbilityDef) -> i32) -> i32 {
     per_level * (u.level() as i32 + 1)
 }
 
-/// What is left of the budget of the unit's box, `None` without a box.
 fn box_left(u: &BattleUnit, rules: &Rules) -> Option<i32> {
     let budgets = u
         .abilities
@@ -43,7 +40,6 @@ fn surcharge(u: &BattleUnit, rules: &Rules) -> i32 {
         .unwrap_or(0)
 }
 
-/// The creatures a box may call with `left` of its budget, with their casting cost.
 fn box_creatures(rules: &Rules, left: i32) -> Vec<(u16, i32)> {
     let summoned: std::collections::BTreeSet<u16> = rules
         .spells
@@ -65,8 +61,6 @@ fn box_creatures(rules: &Rules, left: i32) -> Vec<(u16, i32)> {
 }
 
 impl Battle {
-    /// Each carrier of Pandora's Box on `side` calls a random creature that some spell summons
-    /// (no transport) and that what is left of its budget can pay.
     pub(super) fn open_boxes(&mut self, side: Side) -> Vec<BattleEvent> {
         let content = self.content.arc();
         let rules = &content.rules;
@@ -92,8 +86,6 @@ impl Battle {
         events
     }
 
-    /// The fallen of the winner that its best Necromancy raises: the costliest first, as far as
-    /// its budget goes. No hero, nothing destroyed for good, nothing undead or immune to death.
     pub(super) fn raised_by_necromancy(&self, rules: &Rules) -> Vec<usize> {
         let Some(winner) = self.winner else {
             return Vec::new();

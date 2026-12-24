@@ -1,11 +1,4 @@
-//! What a spell does to a battle: the damage it deals, what it would do to a unit, the chance a unit
-//! resists it, and the effect of a cast that needs nothing outside the battle
-//! ([`Battle::apply_spell`]). Casting a spell (the wizard, the mana, the events) and the effects that
-//! reach the overland units (Animate and Raise Dead, Chaos Channels, Dispel) are in `f4x-core`'s
-//! `battle/spell.rs`.
-//!
-//! Tests: at the end of this file (the fissure), `tests/it/c10_magic.rs`; `f4x-core`'s
-//! `c9_battle.rs` on a whole battle.
+//! What a spell does to a battle: damage, resistance, and effects needing nothing outside it.
 
 use f4x_def::id::PlayerId;
 use f4x_def::rules::attack_nature::AttackNature;
@@ -28,7 +21,6 @@ use crate::battle::{Battle, BattleEvent, WarpKind};
 use crate::side::Side;
 use crate::unit::{BattleUnit, Status};
 
-/// One cast, as the battle needs it: what is cast, by whom, at what, with how much mana.
 pub struct Cast<'a> {
     pub spell: SpellId,
     pub def: &'a SpellDef,
@@ -36,20 +28,14 @@ pub struct Cast<'a> {
     pub side: Side,
     pub player: PlayerId,
     pub aim: SpellAim,
-    /// The mana put in (the strength a dispel or Counter Magic works with).
     pub pool: i32,
 }
 
 impl Battle {
-    /// For an Enchant on a unit: what its overland state adds to the spell's bonuses. The spells
-    /// it already has give way to the new one (Iron Skin cast on a unit with Stone Skin leaves +5,
-    /// not +6; only added bonuses are taken back), and Heroism raises it to the level the spell
-    /// gives (the unit was made without it).
     pub fn extra_mods(&self, spell: SpellId, target: usize) -> Vec<Modifier> {
         self.extra_mods_over(spell, &self.units[target].enchantments, target)
     }
 
-    /// [`Battle::extra_mods`] as if the unit `target` had the spells `present` on it.
     pub fn extra_mods_over(
         &self,
         spell: SpellId,
@@ -68,7 +54,6 @@ impl Battle {
             mods.extend(self.units[target].heroism.iter().copied());
         }
         if UnitEffect::of(spells.get(spell)) == Some(UnitEffect::ShadowStrike) {
-            // A thrown attack of 1 and a third of the melee (`World::spell_modifiers` overland).
             let melee = self.units[target].own_melee;
             mods.push(Modifier::new(
                 Stat::Thrown,
@@ -80,7 +65,6 @@ impl Battle {
         mods
     }
 
-    /// The damage a spell does, by its id: strength, its types and traits.
     pub fn damage_of(&self, spell: SpellId) -> Option<(i32, DamageTypes, DamageTraits)> {
         match SpellType::of(spell, self.content.rules.spells.get(spell))? {
             SpellType::Damage {
@@ -93,11 +77,6 @@ impl Battle {
         }
     }
 
-    /// What a damage spell would do to one unit of the battle, tried on copies of the unit with
-    /// the game's own damage code (defence, immunities, realm, area or chain): the average hit
-    /// points taken and the share of the tries that destroy the unit. `extra_mana` is mana beyond
-    /// the cost, for a spell that turns it into strength. `None` if the spell does not damage, or
-    /// the unit is immune to it.
     pub fn preview_spell_damage(
         &self,
         spell: SpellId,
@@ -140,7 +119,6 @@ impl Battle {
         })
     }
 
-    /// Hit units with a damage spell; each gets its own events.
     pub fn strike(
         &mut self,
         side: Side,
@@ -162,7 +140,6 @@ impl Battle {
         events
     }
 
-    /// Whether a unit of `side` that is standing bears the Amplifier.
     pub fn amplified(&self, side: Side) -> bool {
         let rules = &self.content.rules;
         self.active_units(side)
@@ -171,7 +148,6 @@ impl Battle {
             .any(|a| a.amplifies_spells)
     }
 
-    /// What a damage spell of `side` did to `target`, and one hit point more when it did any and the side is amplified.
     fn amplified_damage(
         &mut self,
         side: Side,
@@ -193,16 +169,12 @@ impl Battle {
         }
     }
 
-    /// The side `player` fights on.
     pub fn side_of(&self, player: PlayerId) -> Option<Side> {
         [Side::Attacker, Side::Defender]
             .into_iter()
             .find(|&s| self.player_of(s) == player)
     }
 
-    /// The chance that a unit of the battle fails the resistance check of a spell with a save
-    /// (a curse, Possession, a banishment): 1 for a spell with no save or no such unit. The
-    /// check is the one `resist_fails` rolls, the resistance die over the resistance.
     pub fn save_failure_chance(&self, spell: &SpellDef, target: usize) -> f32 {
         match &spell.save {
             Some(save) => self.failure_chance(target, Some(spell.realm), save.modifier),
@@ -210,8 +182,6 @@ impl Battle {
         }
     }
 
-    /// The chance that a unit of the battle fails a resistance check of `realm` with `modifier`
-    /// (negative for a spell that is hard to resist); 1 for a unit that is not there.
     pub fn failure_chance(&self, target: usize, realm: Option<Realm>, modifier: i32) -> f32 {
         let Some(unit) = self.units.get(target) else {
             return 1.0;
@@ -225,7 +195,6 @@ impl Battle {
         )
     }
 
-    /// A resistance check of one unit against a realm: whether it *fails*.
     pub fn resist_fails(&mut self, target: usize, realm: Option<Realm>, modifier: i32) -> bool {
         let state = self.units[target].defender_state(
             &self.content.rules,
@@ -236,19 +205,14 @@ impl Battle {
         state.resistance_failure(rules, realm, modifier - self.save_penalty, rng) > 0
     }
 
-    /// The strength of a direct damage spell under the Chaos Conjunction.
     fn boosted(&self, strength: i32) -> i32 {
         strength + strength * self.sky.damage_percent / 100
     }
 
-    /// The active units of the side that is not `side`, by id.
     pub(super) fn enemies_of(&self, side: Side) -> Vec<usize> {
         self.active_units(side.other()).map(|u| u.id).collect()
     }
 
-    /// What a cast does to the battle, for every spell whose effect needs nothing but the battle
-    /// and the rules. The effect that reaches the overland units (Dispel) is the game's and give no events here. The events come in
-    /// the order the effect made them; the random rolls are the battle's own stream.
     pub fn apply_spell(&mut self, cast: &Cast) -> Vec<BattleEvent> {
         let Cast {
             spell,
@@ -327,7 +291,6 @@ impl Battle {
                         events.extend(self.dispel_fields(side, strength));
                         events
                     }
-                    // Every unit's spells; the battlefield's enchantments stay.
                     SpellAim::None if *all => {
                         let units: Vec<usize> = self
                             .units
@@ -422,11 +385,9 @@ impl Battle {
                         points: d.points,
                     });
                     match self.spell_caster {
-                        // A hero or creature that cast it takes the life as hit points.
                         Some(c) => {
                             self.units[c].heal_points(d.points, true);
                         }
-                        // A wizard turns it into mana.
                         None => {
                             let per_point = self.rules().spells.life_drain_mana_per_point;
                             if let Some(caster) = self.casters[side.index()].as_mut() {
@@ -504,7 +465,6 @@ impl Battle {
                     (false, SpellAim::Unit(t)) => vec![t],
                     _ => return Vec::new(),
                 };
-                // Word of Death has `death_immunity_exception`: with the rule on, nothing stops it.
                 let immune_types = if def.death_immunity_exception && self.death_immunity_exceptions
                 {
                     Vec::new()
@@ -513,7 +473,6 @@ impl Battle {
                 };
                 let mut events = Vec::new();
                 for t in targets {
-                    // Spell Lock keeps a unit from the spells that sever or burn it.
                     let locked = self.units[t]
                         .effects(&self.content.rules)
                         .contains(UnitEffect::SpellLock);
@@ -546,7 +505,6 @@ impl Battle {
                 events
             }
             (SpellType::Summon(unit_id), SpellAim::Tile(cell)) => {
-                // The creature exists only in this battle: it is made from its definition.
                 let unit = BattleUnit::from_def(&self.content.rules, *unit_id, side);
                 let id = self.add_summoned(side, unit, cell);
                 vec![BattleEvent::Summoned { unit: id }]
@@ -555,9 +513,6 @@ impl Battle {
         }
     }
 
-    /// The fissure a Cracks Call opens at `cell`: a walker or crawler over it falls in one time in
-    /// `fissure_one_in`, whatever its defence; fliers, the bodiless and merging units (which pass through the
-    /// ground) stand clear. A wall on the square breaks.
     fn open_fissure(&mut self, spell: SpellId, cell: crate::map::Pos) -> Vec<BattleEvent> {
         let mut events = vec![BattleEvent::FissureOpened { cell }];
         let over = self
@@ -581,14 +536,12 @@ impl Battle {
         events
     }
 
-    /// The defence Holy Armor gives a unit of little defence (`changes.holy_armor`).
     fn holy_armor_mod(&self, spell: SpellId, def: &SpellDef, target: usize) -> Option<Modifier> {
         let (low, bonus) = self.rules().changes.holy_armor?;
         (UnitEffect::HolyArmor.is_in(def) && self.units[target].own_base_defense() <= low)
             .then(|| Modifier::new(Stat::Defense, ModOp::Add, bonus, Source::Spell(spell)))
     }
 
-    /// Stasis cast in battle on a unit: one that fails to resist sleeps through the rest.
     fn stasis(&mut self, realm: Realm, target: usize) -> Vec<BattleEvent> {
         let Some(modifier) = self.rules().changes.stasis_in_battle else {
             return Vec::new();
@@ -603,7 +556,6 @@ impl Battle {
         Vec::new()
     }
 
-    /// The greater of `total` and `a_figure` for each figure, taken from the unit for good.
     fn damage_for_good(&mut self, id: usize, total: i32, a_figure: u32) -> crate::attack::Damage {
         let u = &self.units[id];
         let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
@@ -614,8 +566,6 @@ impl Battle {
         dmg
     }
 
-    /// The resistance check of a spell with a `save` (a curse): the events of a refusal when the
-    /// target is immune or resists, `None` when the spell goes on to work (or has no save).
     fn curse_refusal(
         &mut self,
         def: &SpellDef,
@@ -637,7 +587,6 @@ impl Battle {
         None
     }
 
-    /// Warp Creature on a unit: after its resistance check (`save`), one of three lasting harms.
     pub fn warp_creature(
         &mut self,
         spell: SpellId,
@@ -652,7 +601,6 @@ impl Battle {
         let mut kinds = vec![WarpKind::Attack, WarpKind::Defense, WarpKind::Resistance];
         let mut mods = Vec::new();
         if self.rules().changes.warp_never_repeats {
-            // What it has already stays, and is not drawn again.
             let had = self.units[target].warped.clone();
             for &kind in &had {
                 mods.extend(warp_mods(kind, spell, self.rules()));

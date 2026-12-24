@@ -1,13 +1,7 @@
-//! Nature's Wrath striking a wizard who cast a death or chaos spell (`Call_Forth_The_Force_Of_Nature`,
-//! `Spells129.c`): the mirror's frame over the map with the spell's picture in it, "Nature's Wrath
-//! strikes you" under it, the screen shaking for the first stages, and the original's music entry 27
-//! (`Force_of_Nature`). The original never names a spell "Force of Nature"; that is this scene's
-//! name in the sound table (`docs/sound.md`).
-//!
-//! It shows for the human when Nature's Wrath strikes them, and for a rival's strike with Enemy
-//! Spells on; Overland Spell Events off hides both (the original plays it every time).
-//!
-//! Tests: below. The drawing is left to the screenshots (`--wrath`).
+//! Nature's Wrath striking a wizard who cast a death or chaos spell
+//! (`Call_Forth_The_Force_Of_Nature`, `Spells129.c`): the mirror's frame over the map with the
+//! spell's picture in it, "Nature's Wrath strikes you" under it, the screen shaking for the first
+//! stages, and the original's music entry 27 (`Force_of_Nature`) (`docs/sound.md`).
 
 use crate::audio::{music, Track};
 use crate::font::{rgb, Effect, Style};
@@ -23,22 +17,16 @@ use crate::view::{App, HUMAN};
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
-/// Where the mirror's frame goes (`FLIC_Draw(58, 33, ...)`); the picture sits 10 and 8 in.
 const MIRROR: (f32, f32) = (58.0, 33.0);
-/// The paragraph's left edge, top and width (`Print_Paragraph(45, 166, 152, ...)`).
 const PARAGRAPH: (f32, f32, f32) = (45.0, 166.0, 152.0);
 const STAGE: f64 = 0.11;
-/// The scene ends by itself after 120 stages; the first 16 shake.
 const STAGES: usize = 120;
 const SHAKING: usize = 16;
 
-/// A strike and not yet shown.
 #[derive(Debug, Clone)]
 pub(crate) struct WrathScene {
-    /// The picture in the frame (`Role::Global` of Nature's Wrath).
     picture: (String, usize),
     text: String,
-    /// When it began, once it has.
     started: Option<f64>,
 }
 
@@ -54,7 +42,6 @@ impl Modal for WrathScene {
     }
 }
 
-/// How far the frame is pushed at a shaking stage: one to four across and one to three down.
 fn shake(stage: usize) -> (f32, f32) {
     if stage >= SHAKING {
         return (0.0, 0.0);
@@ -63,7 +50,6 @@ fn shake(stage: usize) -> (f32, f32) {
 }
 
 impl App {
-    /// Remember a strike of Nature's Wrath on `victim` to show.
     pub(crate) fn announce_wrath(&mut self, victim: PlayerId) {
         if (victim != HUMAN && !self.prefs.get(Pref::EnemySpells))
             || !self.prefs.get(Pref::OverlandSpellEvents)
@@ -95,7 +81,6 @@ impl App {
         });
     }
 
-    /// For screenshots: the strike on player `victim`, `seconds` into the scene.
     pub fn open_test_wrath(&mut self, victim: u8, seconds: f64) {
         self.enqueue_wrath(PlayerId(victim), Some(get_time() - seconds));
     }

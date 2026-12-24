@@ -1,10 +1,7 @@
-//! Class 6: a rule setting holds over the turns. What a setting does to one operation of the world is
-//! in core (`c6_setting.rs`).
+//! Class 6: a rule setting holds over the turns.
 
 use crate::support::games;
 
-/// `max_city_size`: whatever the setting, a city that starts at its edge never grows past it over the
-/// turns, and the world still holds together (the checker has the same rule).
 #[test]
 fn a_city_stops_growing_at_its_setting() {
     for setting in f4x_def::settings::MAX_CITY_SIZE_RANGE {

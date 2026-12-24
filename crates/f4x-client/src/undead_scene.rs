@@ -1,8 +1,6 @@
 //! The scene of undead rising after a battle (`Undead_Animation`, `SPLMASTR.c`): a full-screen
 //! graveyard (`cmbtfx` 27) with a mist (29) and two layers of earth (30, 31), the figure of the
-//! raised unit climbing out of the ground over 40 stages, and a message under it. It is shown
-//! for the human's battles, once for the zombies of Zombie Mastery and once for the units drained
-//! to death; Esc or a click leaves it (`Combat.c` near line 14680).
+//! raised unit climbing out of the ground over 40 stages, and a message under it.
 
 use crate::font::{rgb, Style};
 use crate::frame::Layout;
@@ -15,21 +13,15 @@ use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_def::rules::UnitId;
 use macroquad::prelude::*;
 
-/// Where the picture goes (`start_x`, `y_start`).
 const FRAME: (f32, f32) = (70.0, 14.0);
 const STAGE: f64 = 0.11;
-/// The figure rises for this many stages; the scene lasts 100.
 const RISE: usize = 40;
 const STAGES: usize = 100;
-/// The width of the message under the picture.
 const TEXT_WIDTH: f32 = 165.0;
-/// The `MONSTER.LBX` entry of the blank picture, for a creator that has no figure of its own.
 const BLANK_FIGURE: usize = 47;
 
-/// The raised units to show.
 #[derive(Debug, Clone)]
 pub(crate) struct UndeadScene {
-    /// `MONSTER.LBX` entry of the figure that rises.
     figure: usize,
     label: String,
     started: Option<f64>,
@@ -45,14 +37,11 @@ impl Modal for UndeadScene {
 }
 
 impl App {
-    /// The figure of a unit that rises, or of the units a creator made: its own picture if it has
-    /// one, the blank one if not.
     fn rising_figure(&self, unit: Option<UnitId>) -> usize {
         unit.and_then(|unit| self.art.summon_figure(unit.num()))
             .unwrap_or(BLANK_FIGURE)
     }
 
-    /// Show the units raised for `player`: zombies (`zombies`) or undead made by `creator`.
     pub(crate) fn announce_undead(
         &mut self,
         player: PlayerId,
@@ -96,8 +85,6 @@ impl App {
         }
     }
 
-    /// For screenshots: the scene of `units` zombies (or the undead of a creator, `figure`
-    /// being its `MONSTER.LBX` entry) `seconds` in.
     pub fn open_test_undead(&mut self, zombies: bool, units: u32, seconds: f64) {
         let creator = (!zombies).then(|| UnitId::new(163 /* doom_bat */));
         let scene = self.undead_scene_for(

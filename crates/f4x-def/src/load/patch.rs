@@ -1,33 +1,4 @@
-//! Row patches: a mod's file of a table lists the rows it changes, adds and removes, by number
-//! (`docs/modding.md`, "The patch"; task 997).
-//!
-//! The merge works on the text of the rows, not on typed values: a row is cut into its fields without
-//! reading them, the fields a patch gives replace the row's, and the result is read as the row's own type
-//! like any other row. A generic tree (`ron::Value`) would lose the enum variants of the rows.
-//!
-//! A layer's file is a complete file when it begins with `[` (its rows replace all the rows so far, as a
-//! mod's whole file always did) and a patch when it begins with `(`:
-//!
-//! ```ron
-//! (
-//!     change: [ (num: 0, cost: 120) ],          // the fields given replace the row's, whole
-//!     remove: [ 34 ],                            // the row goes; its number is never used again
-//!     disable: [ 35 ],                           // the row stays, switched off: no list offers it
-//!     enable: [ 36 ],                            // a row a layer below switched off, on again
-//!     add:    [ (num: 300, id: "ogre", ...) ],   // a complete row, with a number no row has had
-//! )
-//! ```
-//!
-//! The parts apply in the order change, remove, disable and enable, add. Layers apply from the lowest (the game's file)
-//! to the highest.
-//!
-//! A file that is one record (`rules.ron`, `battle.ron`, `lairs.ron`, the AI files, `rules_settings.ron`,
-//! `unit_estimate.ron`) is patched by a file that begins with the word `Patch`: the fields it gives are
-//! merged into the record, a field that is a struct on both sides (`casting_range: (base: 12)`) field by
-//! field, anything else (a number, a list, a map, an option, a tuple) replaced whole. A file of a higher
-//! layer that does not begin with `Patch` is a complete file and replaces the record.
-//!
-//! Tests: `tests/it/c10_patch.rs`.
+//! Row patches of a mod's table files (`docs/modding.md`, "The patch"); the merge works on row text.
 
 use super::rules::is_there;
 use crate::issue::{ContentError, IssueKind, Issues};
@@ -35,10 +6,8 @@ use serde::de::DeserializeOwned;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// The keys of a struct's fields with the text of each value.
 type Fields<'a> = Vec<(&'a str, &'a str)>;
 
-/// A row of a table, cut out of its file.
 #[derive(Debug, Clone)]
 struct Row {
     id: String,
@@ -46,7 +15,6 @@ struct Row {
     text: String,
 }
 
-/// A row a patch changed or added, to be read as its own type once the aliases are known.
 #[derive(Debug, Clone)]
 struct Touched {
     file: String,
@@ -54,18 +22,14 @@ struct Touched {
     text: String,
 }
 
-/// The text of a table file merged over its layers, and the rows its patches touched.
 #[derive(Debug, Clone)]
 pub(super) struct Merged {
-    /// The complete file: `[` the rows `]`.
     pub text: String,
     touched: Vec<Touched>,
-    /// The numbers of the rows a mod switched off (`disable`), rising: still rows of the file, not offered.
     pub disabled: Vec<u16>,
 }
 
 impl Merged {
-    /// A file with no rows.
     pub(super) fn empty() -> Self {
         Merged {
             text: "[]".into(),
@@ -74,7 +38,6 @@ impl Merged {
         }
     }
 
-    /// Read each touched row as `T`: a mistake names the patch file and `change[id]` or `add[id]`.
     pub(super) fn check<T: DeserializeOwned>(&self) -> Result<(), ContentError> {
         let mut issues = Issues::new();
         for t in &self.touched {
@@ -90,34 +53,22 @@ impl Merged {
     }
 }
 
-/// How the rows of a file are told apart: the field that names a row and what is given to it.
-/// A table of definitions is keyed by `num`. `heroes.ron` is keyed by `unit`
-/// and `realms.ron` by `realm`: those rows have no number of their own.
 pub(super) struct Keying<'a> {
-    /// The field that names the row.
     pub field: &'a str,
-    /// Whether the rows carry a `num`, which is then the key.
     pub numbered: bool,
-    /// The key as the text of the value is written; `None` when the text names nothing.
     pub canon: &'a dyn Fn(&str) -> Option<String>,
 }
 
-/// The keying of the tables of definitions: the `num`.
 pub(super) const BY_NUM: Keying<'static> = Keying {
     field: "num",
     numbered: true,
     canon: &|t| t.trim().parse::<u16>().ok().map(|n| n.to_string()),
 };
 
-/// The text of a table file, merged over its layers (`dirs`, the highest first): the file of the
-/// lowest layer, then what each higher layer replaces or patches. With one layer that is the file
-/// as it is. The rows are not read as their type yet ([`Merged::check`]): an id in a row may be an
-/// alias of a row of another file.
 pub(super) fn merge_table(dirs: &[&Path], name: &str) -> Result<Merged, ContentError> {
     merge_keyed(dirs, name, &BY_NUM)
 }
 
-/// [`merge_table`] for a file whose rows are keyed another way.
 pub(super) fn merge_keyed(
     dirs: &[&Path],
     name: &str,
@@ -150,11 +101,8 @@ pub(super) fn merge_keyed(
     let mut issues = Issues::new();
     let mut rows: Vec<Row> = Vec::new();
     let mut touched: Vec<Touched> = Vec::new();
-    // Who last set a field of a row, to tell the player when two mods set the same one.
     let mut last: HashMap<(String, String), String> = HashMap::new();
-    // Every number a row ever had, so that a removed one is not used again.
     let mut used: HashSet<u16> = HashSet::new();
-    // The keys of the rows switched off by `disable`.
     let mut off: HashSet<String> = HashSet::new();
     for (i, path) in layers.iter().enumerate() {
         let file = path.display().to_string();
@@ -194,8 +142,6 @@ pub(super) fn merge_keyed(
     if !issues.is_empty() {
         return Err(ContentError::new(issues.into_vec()));
     }
-    // A table's rows rise by number, and a mod's numbers need not rise in load order. (Rows
-    // without a number all have 0 and keep their order.)
     rows.sort_by_key(|r| r.num);
     let body: Vec<&str> = rows.iter().map(|r| r.text.as_str()).collect();
     let mut disabled: Vec<u16> = rows
@@ -211,8 +157,6 @@ pub(super) fn merge_keyed(
     })
 }
 
-/// The text of a table file merged over its layers and checked as rows of type `T`, for the files
-/// whose rows name no other file's rows.
 pub(super) fn read_table<T: DeserializeOwned>(
     dirs: &[&Path],
     name: &str,
@@ -230,7 +174,6 @@ pub(super) fn read_table<T: DeserializeOwned>(
     Ok(merged.text)
 }
 
-/// [`read_table`] for a table whose rows can be switched off: the text and the numbers `disable` left off.
 pub(super) fn read_table_with_off<T: DeserializeOwned>(
     dirs: &[&Path],
     name: &str,
@@ -240,44 +183,32 @@ pub(super) fn read_table_with_off<T: DeserializeOwned>(
     Ok((merged.text, merged.disabled))
 }
 
-// ---- what two mods did to the same field ----
-
-/// A field two mods set: the later one wins, and the earlier one is named so that the player can see it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentNote {
-    /// The content file (`units.ron`).
     pub file: String,
-    /// Where: `row_id.field` of a table, the path of the field of a record.
     pub at: String,
-    /// The layer's file that set it first, as a path.
     pub earlier: String,
-    /// The layer's file that set it after, which wins.
     pub later: String,
 }
 
 thread_local! {
-    /// The rows taken out by `remove`: the table's file and the number.
     static REMOVED: std::cell::RefCell<Vec<(String, u16)>> = const { std::cell::RefCell::new(Vec::new()) };
     static NOTES: std::cell::RefCell<Vec<ContentNote>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Forget the notes of an earlier load.
 pub(super) fn clear_notes() {
     NOTES.with(|n| n.borrow_mut().clear());
     REMOVED.with(|n| n.borrow_mut().clear());
 }
 
-/// The rows this load took out (`Content::removed`).
 pub(super) fn take_removed() -> Vec<(String, u16)> {
     REMOVED.with(|n| std::mem::take(&mut *n.borrow_mut()))
 }
 
-/// The notes this load made.
 pub(super) fn take_notes() -> Vec<ContentNote> {
     NOTES.with(|n| std::mem::take(&mut *n.borrow_mut()))
 }
 
-/// Note that `later` set `at` of `name`, when another file set it before.
 fn note_set(last: &mut HashMap<(String, String), String>, name: &str, at: String, later: &str) {
     if let Some(earlier) = last.insert((name.to_string(), at.clone()), later.to_string()) {
         if earlier != later {
@@ -293,7 +224,6 @@ fn note_set(last: &mut HashMap<(String, String), String>, name: &str, at: String
     }
 }
 
-/// What a patch works on.
 struct Done<'a> {
     rows: &'a mut Vec<Row>,
     used: &'a mut HashSet<u16>,
@@ -381,7 +311,6 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         };
         for (key, value) in given {
             if key == keying.field {
-                // The row is named by it: a patch names the row the way it likes (a unit by number or id).
                 continue;
             }
             note_set(last, file_name, format!("{id}.{key}"), file);
@@ -440,7 +369,6 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         let mut num = 0;
         let mut all = Vec::new();
         if keying.numbered {
-            // The number is what saves and other rows know the row by.
             let Ok(n) = id.parse::<u16>() else {
                 continue;
             };
@@ -461,8 +389,6 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
         rows.push(Row { id, num, text });
     }
 
-    // `disable` switches a row off, `enable` back on (a later layer's); the row stays in the file. After `add`, so that a
-    // layer can park a row it adds itself (a placeholder that holds a number).
     if !keying.numbered && (!disable.is_empty() || !enable.is_empty()) {
         issues.conflict(
             file,
@@ -497,8 +423,6 @@ fn apply(text: &str, file: &str, done: &mut Done<'_>) {
     }
 }
 
-/// The key of a row out of its fields; `None` when there is none or it names nothing. The `num`
-/// is taken out of the fields (the loader writes it again); another key stays in the row.
 fn take_key<'a>(given: &mut Vec<(&'a str, &'a str)>, keying: &Keying<'_>) -> Option<String> {
     let at = given.iter().position(|(k, _)| *k == keying.field)?;
     let key = (keying.canon)(given[at].1);
@@ -522,7 +446,6 @@ fn build_owned(name: &str, given: &[(&str, String)]) -> String {
     out
 }
 
-/// The rows of a complete file.
 fn complete_rows(text: &str, keying: &Keying<'_>) -> Result<Vec<Row>, String> {
     let (_, list) = elements(text)?;
     list.into_iter()
@@ -548,16 +471,11 @@ fn complete_rows(text: &str, keying: &Keying<'_>) -> Result<Vec<Row>, String> {
         .collect()
 }
 
-/// Whether the text is a patch: a complete table begins with `[`.
 fn is_patch(text: &str) -> bool {
     let b = text.as_bytes();
     b.get(skip_trivia(b, 0)) != Some(&b'[')
 }
 
-// ---- cutting RON text without reading it ----
-
-/// The text inside the outer brackets of `text` cut at the commas of the top level: the name before
-/// the opening bracket (a struct's), and each element as it is written, trimmed.
 fn elements(text: &str) -> Result<(&str, Vec<&str>), String> {
     let b = text.as_bytes();
     let mut i = skip_trivia(b, 0);
@@ -618,8 +536,6 @@ fn elements(text: &str) -> Result<(&str, Vec<&str>), String> {
     Ok((name, out))
 }
 
-/// The fields of a struct written as `Name(key: value, ...)`: the name and each key with the text of
-/// its value.
 fn fields(text: &str) -> Result<(&str, Fields<'_>), String> {
     let (name, list) = elements(text)?;
     let fields = list
@@ -642,7 +558,6 @@ fn fields(text: &str) -> Result<(&str, Fields<'_>), String> {
     Ok((name, fields))
 }
 
-/// The position of the first byte at or after `i` that is not a blank or part of a comment.
 fn skip_trivia(b: &[u8], mut i: usize) -> usize {
     loop {
         match (b.get(i), b.get(i + 1)) {
@@ -698,7 +613,6 @@ fn skip_char(b: &[u8], mut i: usize) -> Result<usize, String> {
     Err("a character is never closed".into())
 }
 
-/// `r"..."` or `r#"..."#`, and `r` is not the end of a longer word.
 fn raw_string_at(b: &[u8], i: usize) -> bool {
     let word_before = i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_');
     if word_before {
@@ -727,12 +641,6 @@ fn skip_raw_string(b: &[u8], i: usize) -> Result<usize, String> {
         .ok_or_else(|| "a raw string is never closed".into())
 }
 
-// ---- records ----
-
-/// The text of a record file, merged over its layers (`dirs`, the highest first): the file of the
-/// lowest layer, then each higher layer's file when it is complete, or its fields merged in when it
-/// is a `Patch(..)`. With one layer that is the file as it is. `check` reads a text as the record's
-/// own type, to find which field of a patch is wrong.
 pub(super) fn read_record(
     dirs: &[&Path],
     name: &str,
@@ -827,7 +735,6 @@ pub(super) fn read_record(
     issues.into_result(text)
 }
 
-/// Whether the file is a patch of a record: it begins with the word `Patch`.
 fn is_record_patch(text: &str) -> bool {
     let b = text.as_bytes();
     let at = skip_trivia(b, 0);
@@ -836,9 +743,6 @@ fn is_record_patch(text: &str) -> bool {
             .is_none_or(|c| !c.is_ascii_alphanumeric() && *c != b'_')
 }
 
-/// `patch` laid over `base`: field by field when both are structs of the same name, else `patch`.
-/// `set` collects the paths (`casting_range.base`) of the fields the patch gave, `path` being where
-/// `base` is.
 fn merge_value(base: &str, patch: &str, path: &str, set: &mut Vec<String>) -> String {
     let (Ok((bn, bf)), Ok((pn, pf))) = (fields(base), fields(patch)) else {
         set.push(path.to_string());
@@ -859,7 +763,6 @@ fn merge_value(base: &str, patch: &str, path: &str, set: &mut Vec<String>) -> St
         }
     }
     let built = build_owned(bn, &out);
-    // A keyed table stays one: it is written with its own brackets, not a struct's.
     match base[skip_trivia(base.as_bytes(), 0)..].strip_prefix('{') {
         Some(_) => format!("{{{}}}", &built[1..built.len() - 1]),
         None => built,

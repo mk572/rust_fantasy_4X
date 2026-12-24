@@ -1,10 +1,4 @@
 //! `f4x-extract art`: decode every picture in the original game's `.lbx` files to PNG.
-//!
-//! The output is for local development only (it goes in the gitignored
-//! `assets-local/`). A `manifest.tsv` lists `lbx  entry  frames  width  height`
-//! so the client can find what it needs. A picture that belongs to one screen alone
-//! (`screens.tsv`) goes to `assets-local/screens/<screen>/` instead of `art/<lbx>/`, unit art
-//! to `art/units/<unit id>/`, and `assets-local/index.tsv` says where each such `lbx  entry` went.
 
 use std::fs;
 use std::path::Path;
@@ -16,7 +10,6 @@ use crate::spell_art::SpellArt;
 use crate::unit_art::UnitArt;
 use crate::wizard_art::WizardArt;
 
-/// FONTS.LBX entry 2 starts with the 256-colour base palette (6-bit RGB).
 const PALETTE_ENTRY: usize = 2;
 
 fn base_palette(game_dir: &Path) -> Result<Vec<u8>, String> {
@@ -29,9 +22,6 @@ fn base_palette(game_dir: &Path) -> Result<Vec<u8>, String> {
     Ok(lbx.entry(PALETTE_ENTRY)[..768].to_vec())
 }
 
-/// The mouse pointers: sixteen 16 by 16 pictures that follow the colours in the palette entry
-/// (`mouse_palette` in `Fonts.c`, 1280 bytes in), a column at a time. `cursors/NN.png`, NN from 1
-/// as `crsr_Finger`, `crsr_RedCross`... number them.
 fn extract_cursors(game_dir: &Path, out_dir: &Path, pal: &[u8]) -> Result<usize, String> {
     const FIRST: usize = 1280;
     const SIZE: usize = 16;
@@ -63,20 +53,11 @@ fn extract_cursors(game_dir: &Path, out_dir: &Path, pal: &[u8]) -> Result<usize,
     Ok(n)
 }
 
-/// The pieces of the selection box's frame in `resource.lbx` (left, bottom left, right, bottom
-/// and bottom right): their glass indexes are opaque stone ([`to_rgba_stone`]).
 const SELECTION_FRAME: [usize; 5] = [5, 6, 8, 9, 10];
 
-/// The picture frames of the notify boxes in `resource.lbx` (green, red and blue-grey boxes, the
-/// plain frame and the gem frame of each) and the strip each is drawn with. A frame has no
-/// palette of its own: it uses the colours 224 to 243 the strip's palette set when it was loaded
-/// (`Notify_Load` loads the strip first), the marble band that runs around the picture.
 const NOTIFY_FRAME: [(usize, usize); 6] =
     [(41, 40), (42, 40), (44, 43), (45, 43), (47, 46), (48, 46)];
 
-/// The glass table: 24 colours (6-bit red, green, blue and a percent) at 5376 bytes into the base
-/// palette's entry, which pixels from index 232 on tint the picture under them with. Block 0, the
-/// shadow, is black at 50 percent.
 fn glass_colours(game_dir: &Path) -> Vec<[u8; 4]> {
     const FIRST: usize = 5376;
     let entry = find(game_dir, "FONTS.LBX")
@@ -94,9 +75,6 @@ fn glass_colours(game_dir: &Path) -> Vec<[u8; 4]> {
     table
 }
 
-/// `Load_Palette(n)` reads FONTS.LBX entry `n + 2`. The original loads these while it shows:
-/// 0 the game, 1 the load / save screen, 2 the start menu, 3 the conquest animation, 4 the
-/// Spell of Mastery, 5 the win animation and 6 the lose animation.
 const PALETTE_LOAD_SAVE: usize = 3;
 const PALETTE_MENU: usize = 4;
 const PALETTE_CONQUEST: usize = 5;
@@ -114,9 +92,6 @@ fn fonts_palette(game_dir: &Path, entry: usize) -> Result<Vec<u8>, String> {
     Ok(lbx.entry(entry)[..768].to_vec())
 }
 
-/// The FONTS.LBX palette entry the original has loaded while it shows pictures of this file,
-/// if it is not the base palette. Pictures that carry their own colours (`Load_Palette_From_
-/// Animation`) overlay them on whichever palette this gives.
 fn palette_entry_for(stem: &str) -> Option<usize> {
     match stem {
         "load" => Some(PALETTE_LOAD_SAVE),
@@ -129,32 +104,19 @@ fn palette_entry_for(stem: &str) -> Option<usize> {
     }
 }
 
-/// The entry of a file whose own colours (`Load_Palette_From_Animation`) the original's screen
-/// keeps loaded while it draws the file's other pictures, which have none of their own: the
-/// Magic screen's background gives the Alchemy and OK buttons their colours, the Load and Save
-/// screen's the buttons below the slots, the start menu's title its castle and menu items, the army list's background its Items and OK buttons.
 fn screen_palette_entry(stem: &str) -> Option<usize> {
     match stem {
         "magic" | "load" | "mainscrn" | "armylist" => Some(0),
-        // `Spell_Of_Mastery_Lose_Load` loads the lab's palette from entry 28 and draws the
-        // wizards, spheres and familiars with it.
         "spellose" => Some(28),
-        // The lab's background (entry 19) carries the colours the lab's other pictures are drawn
-        // in: the conquest palette (`Load_Palette(3)`, "WILZAB") is the same but for 17 colours.
         "wizlab" => Some(19),
         _ => None,
     }
 }
 
-/// Files whose scene loads a whole palette (`Load_Palette`, the table above) and draws every
-/// picture with `FLIC_Draw`, which shows palette entries as they are: the indexes from 232 on are
-/// the scene's own colours (the conquest and lose palettes put a grey ramp there), not the glass
-/// tints of the base palette. The win animation's pictures bring palettes of their own.
 fn scene_palette_is_raw(stem: &str) -> bool {
     matches!(stem, "conquest" | "splmastr" | "lose")
 }
 
-/// Case-insensitive file lookup, since the game files are upper case on disk.
 fn find(dir: &Path, name: &str) -> Option<std::path::PathBuf> {
     fs::read_dir(dir)
         .ok()?
@@ -182,18 +144,9 @@ pub(crate) fn write_png(path: &Path, w: usize, h: usize, rgba: &[u8]) -> Result<
 const TILE_W: usize = 20;
 const TILE_H: usize = 18;
 const TILE_HEADER: usize = 16;
-/// Tiles are 16-byte header + 20x18 column-major pixels + 8 bytes padding.
 const TILE_STRIDE: usize = 384;
-/// TERRAIN.LBX entry 0 starts with 192 bytes before the first tile.
 const TILE_START: usize = 192;
 
-/// `types.tsv` rows from TERRAIN.LBX entry 1: for each terrain type (Arcanus types
-/// first, then Myrror), the index of its first tile in entry 0 and whether it
-/// animates (the following three tiles are the other frames).
-///
-/// Entry 1 holds a (page, index) byte pair per type. The tile sits at
-/// `page * 16384 + index * 384 - 0x240` bytes into entry 0 (the game addressed the
-/// whole file in 16 KiB expanded-memory pages), or `0xC0 + (index - 2) * 384` on page 0.
 fn terrain_type_map(entry1: &[u8]) -> Vec<(usize, bool)> {
     entry1
         .as_chunks::<2>()
@@ -214,7 +167,6 @@ fn terrain_type_map(entry1: &[u8]) -> Vec<(usize, bool)> {
         .collect()
 }
 
-/// Terrain tiles from TERRAIN.LBX entry 0, as column-major palette indices.
 fn terrain_tiles(entry: &[u8]) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     let mut at = TILE_START;
@@ -228,7 +180,6 @@ fn terrain_tiles(entry: &[u8]) -> Vec<Vec<u8>> {
             break;
         }
         let cols = &t[TILE_HEADER..TILE_HEADER + TILE_W * TILE_H];
-        // column-major -> row-major
         let mut px = vec![0u8; TILE_W * TILE_H];
         for x in 0..TILE_W {
             for y in 0..TILE_H {
@@ -241,11 +192,8 @@ fn terrain_tiles(entry: &[u8]) -> Vec<Vec<u8>> {
     out
 }
 
-/// Terrain types per plane (`TerType_Count`); Myrror's types follow Arcanus's.
 const TYPES_PER_PLANE: usize = 762;
 
-/// What kind of ground a terrain type number is, from the ranges of `TerrType.h` (ReMoM): the
-/// folder its tiles go to under `map/tiles/<plane>/`. Edge and shore pieces go with their kind.
 fn terrain_kind(ty: usize) -> &'static str {
     match ty % TYPES_PER_PLANE {
         0 | 0x259 => "ocean",
@@ -265,8 +213,6 @@ fn terrain_kind(ty: usize) -> &'static str {
     }
 }
 
-/// The folder (`arcanus/shore`) of every tile a terrain type uses (an animated type's four
-/// tiles); a tile two types share stays with the first.
 fn tile_folders(map: &[(usize, bool)]) -> std::collections::HashMap<usize, String> {
     let mut folders = std::collections::HashMap::new();
     for (ty, &(tile, animated)) in map.iter().enumerate() {
@@ -310,7 +256,6 @@ fn extract_terrain(
     };
     let folders = tile_folders(&map);
     if !map.is_empty() {
-        // `type  first tile  animated  folder under map/tiles/`
         let rows: String = map
             .iter()
             .enumerate()
@@ -325,7 +270,6 @@ fn extract_terrain(
         write_minimap_colours(&dir, lbx.entry(2), pal, combat_pal, glass)?;
     }
     for (i, px) in tiles.iter().enumerate() {
-        // Terrain tiles are opaque: colour 0 is a real colour here.
         let mut rgba = to_rgba(px, pal);
         for (k, &v) in px.iter().enumerate() {
             if v == 0 {
@@ -341,7 +285,6 @@ fn extract_terrain(
             &rgba,
         )?;
     }
-    // One sheet of every tile (40 per row) for quick browsing.
     let cols = 40;
     let rows = tiles.len().div_ceil(cols);
     let (sw, sh) = (cols * TILE_W, rows * TILE_H);
@@ -360,12 +303,6 @@ fn extract_terrain(
     Ok(tiles.len())
 }
 
-/// `minimap.tsv`: the colour of each terrain type on the minimap (one palette index a type in
-/// TERRAIN.LBX entry 2), and the palette indexes the original's minimap uses for the banners
-/// of the cities, the neutral cities, the box round the map window and the marked stack
-/// (`COL_MinimapBanners`, `COL_MinimapNeutral`, `REDUCED_MAP_BOX_COLOR`, `MINIMAP_MARK_COLOR`),
-/// the colour of the gold and mana reserve text, and the battle screen's text and damage bar.
-/// Rows are `kind  number  red  green  blue`.
 fn write_minimap_colours(
     dir: &Path,
     entry2: &[u8],
@@ -390,9 +327,7 @@ fn write_minimap_colours(
     out.push_str(&row("neutral", 0, 50));
     out.push_str(&row("box", 0, 13));
     out.push_str(&row("mark", 0, 15));
-    // The colour of the gold and mana reserve figures (`ST_GRAY`, index 8).
     out.push_str(&row("reserve_text", 0, 8));
-    // The colours of the running world event's name under the minimap (`MainScr.c`).
     for (name, index) in [
         ("event_sorcery", 172u8),
         ("event_chaos", 201),
@@ -403,15 +338,11 @@ fn write_minimap_colours(
     ] {
         out.push_str(&row(name, 0, index));
     }
-    // Glass block 1, the colour a revealed invisible unit is drawn in: colour and percent (a sixth
-    // field, out of 255).
     if let Some(&[r, g, b, percent]) = glass.get(1) {
         let [r, g, b] = [r, g, b].map(vga_to_rgb8);
         let alpha = u32::from(percent.min(100)) * 255 / 100;
         out.push_str(&format!("glass_1\t0\t{r}\t{g}\t{b}\t{alpha}\n"));
     }
-    // The glow round an enchanted unit's figures, for each realm the eight colours of the
-    // animation's first step (`enchantment_outline_colors`); the later steps rotate them.
     for (realm, colours) in [
         ("chaos", [45u8, 44, 43, 42, 41, 42, 43, 44]),
         ("death", [36, 35, 34, 33, 32, 33, 34, 35]),
@@ -423,8 +354,6 @@ fn write_minimap_colours(
             out.push_str(&row(&format!("outline_{realm}_{i}"), 0, index));
         }
     }
-    // The battle screen's text and outline and the colours of its unit damage bar. Its panel
-    // picture carries a palette of its own, which the text colours come from.
     for (kind, index) in [
         ("combat_text", 243u8),
         ("combat_outline", 227),
@@ -438,9 +367,6 @@ fn write_minimap_colours(
     fs::write(dir.join("minimap.tsv"), out).map_err(|e| e.to_string())
 }
 
-/// `autotile.tsv` rows `table, mask, terrain type` from TERRTYPE.LBX: five tables of 256
-/// entries, indexed by a bit mask of the eight neighbours (NW 1, N 2, NE 4, E 8, SE 16, S 32,
-/// SW 64, W 128). Table 0 turns the land neighbours of an ocean tile into its shore type.
 fn extract_autotile(game_dir: &Path, dir: &Path) -> Result<(), String> {
     let Some(path) = find(game_dir, "TERRTYPE.LBX") else {
         return Ok(());
@@ -450,7 +376,6 @@ fn extract_autotile(game_dir: &Path, dir: &Path) -> Result<(), String> {
     if lbx.is_empty() {
         return Ok(());
     }
-    // A 4-byte header (record count, record size) precedes the tables.
     let body = lbx.entry(0).get(4..).unwrap_or(&[]);
     let rows: String = body
         .as_chunks::<2>()
@@ -502,13 +427,8 @@ fn extract_font_atlases(game_dir: &Path, out_dir: &Path, pal: &[u8]) -> Result<(
     Ok(())
 }
 
-/// First palette index the original recolours to a banner's shades on combat figures
-/// (`Combat_Figure_Banner_Color`: indexes 214 to 218).
 const FIGURE_BANNER_FIRST: u8 = 214;
 
-/// For a figure frame, a picture the size of the frame that marks the banner-coloured pixels:
-/// red is the shade (1 to 5), alpha 255; every other pixel is transparent. The client paints
-/// those pixels in the owner's banner shades (`map/banners.tsv`).
 fn banner_mask(pixels: &[u8]) -> Vec<u8> {
     let mut out = vec![0u8; pixels.len() * 4];
     for (k, &p) in pixels.iter().enumerate() {
@@ -520,14 +440,10 @@ fn banner_mask(pixels: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `backgrnd.lbx` entry of the battle screen's bottom panel, whose palette the battle uses.
 const COMBAT_BOTTOM_ENTRY: usize = 3;
 
-/// The palette index the original cycles through colours (`Cycle_Palette_Color`).
 const CYCLE_INDEX: u8 = 198;
 
-/// For a frame, a white picture of the pixels that use the cycling palette index, if it has any;
-/// the client tints it with the colour of the moment.
 fn cycle_mask(pixels: &[u8]) -> Option<Vec<u8>> {
     if !pixels.contains(&CYCLE_INDEX) {
         return None;
@@ -539,15 +455,9 @@ fn cycle_mask(pixels: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The palette entries the original slides in a node's question box (`VGA_SlideColors(247, 8,
-/// cycle)` in `Lair_Confirm`'s draw): the first and how many.
 const SLIDE_FIRST: u8 = 247;
 const SLIDE_COUNT: u8 = 8;
 
-/// For a picture with its own palette, the pixels in the sliding range painted with the colours
-/// the slide has put there after `step` calls (entry `i` shows the colour of entry `i + step`,
-/// wrapping inside the range); everything else is transparent. `None` when no pixel is in the
-/// range.
 fn slide_frame(pixels: &[u8], palette: &[u8], step: u8) -> Option<Vec<u8>> {
     let last = SLIDE_FIRST + SLIDE_COUNT;
     if !pixels.iter().any(|p| (SLIDE_FIRST..last).contains(p)) {
@@ -570,19 +480,12 @@ fn slide_frame(pixels: &[u8], palette: &[u8], step: u8) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// `SPELLSCR.LBX` entries 61 to 66 are 1x1 pictures that only carry a palette (colours 224 to
-/// 255): grey for an arcane creature, a hero, a champion or an item, then the colours of nature,
-/// sorcery, chaos, life and death. `Summon_Animation_Load` loads the one of the creature's race
-/// type (46 + the type) before it draws the scene.
 const SUMMON_PALETTES: std::ops::RangeInclusive<usize> = 61..=66;
 
-/// The pictures of the summon scene that use the colours from 224 on: the frame (9), the two
-/// flames (10, 11) and the caster's figures (46 to 59). The creature's figure uses none.
 fn summon_recoloured(entry: usize) -> bool {
     matches!(entry, 9..=11 | 46..=59)
 }
 
-/// `base` (256 six-bit RGB triples) with `colours` written from colour `start` on.
 fn with_colours(base: &[u8], start: usize, colours: &[u8]) -> Vec<u8> {
     let mut palette = base.to_vec();
     palette[start * 3..start * 3 + colours.len()].copy_from_slice(colours);
@@ -599,8 +502,6 @@ pub fn extract(
     extract_with(game_dir, out_dir, units, spell_art, wizards, false)
 }
 
-/// Like [`extract`]; with `skip_unused` the pictures of `unused.tsv` (which the game never draws)
-/// are not written at all, instead of going to `assets-unused/`. The player's setup does that.
 pub fn extract_with(
     game_dir: &Path,
     out_dir: &Path,
@@ -624,7 +525,6 @@ pub fn extract_with(
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let placer = Placer::new(screens::rules()?, units, spell_art, wizards);
     let root = out_dir.with_file_name("");
-    // An earlier version kept the index in `screens/`.
     let _ = fs::remove_file(root.join("screens/index.tsv"));
     let mut index = String::new();
     let mut manifest = String::new();
@@ -644,11 +544,9 @@ pub fn extract_with(
             Some(entry) => fonts_palette(game_dir, entry)?,
             None => base.clone(),
         };
-        // The colours the screen's background sets for the pictures drawn over it.
         let screen_palette = screen_palette_entry(&stem)
             .and_then(|entry| decode(lbx.entry(entry)))
             .and_then(|pic| pic.palette);
-        // The palettes the summon scene is drawn in, by `SPELLSCR` entry.
         let summon_palettes: Vec<(usize, (usize, Vec<u8>))> = if stem == "spellscr" {
             SUMMON_PALETTES
                 .filter_map(|e| Some((e, decode(lbx.entry(e))?.palette?)))
@@ -660,9 +558,6 @@ pub fn extract_with(
             let Some(mut pic) = decode(lbx.entry(i)) else {
                 continue;
             };
-            // `MONSTER.LBX` has 1x1 stubs for the creatures whose summoning shows no figure
-            // (Floating Island, Phantom Beast, Phantom Warriors, Air Elemental) and one more:
-            // nothing to import.
             if stem == "monster" && pic.width <= 1 && pic.height <= 1 {
                 continue;
             }
@@ -675,8 +570,6 @@ pub fn extract_with(
             {
                 pic.palette = decode(lbx.entry(strip)).and_then(|strip| strip.palette);
             }
-            // A picture with a place of its own goes there; a copy left in `art/` by an earlier
-            // run is removed.
             if skip_unused && placer.is_unused(&stem, i) {
                 continue;
             }
@@ -698,7 +591,6 @@ pub fn extract_with(
                 combat_pal = pal.clone();
             }
             for (f, frame) in pic.frames.iter().enumerate() {
-                // A picture that brings its own palette uses the top indexes for colours.
                 let rgba = if pic.palette.is_some() || scene_palette_is_raw(&stem) {
                     to_rgba(&frame.pixels, &pal)
                 } else if stem == "resource" && SELECTION_FRAME.contains(&i) {
@@ -768,7 +660,6 @@ pub fn extract_with(
         }
     }
     for path in &lbx_files {
-        // Drop `art/<lbx>/` when every picture in it has moved out.
         if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
             let _ = fs::remove_dir(out_dir.join(stem.to_lowercase()));
         }
@@ -819,7 +710,6 @@ mod tests {
         assert_eq!(terrain_kind(0xA4), "mountains");
         assert_eq!(terrain_kind(0x124), "desert");
         assert_eq!(terrain_kind(0x2F9), "tundra");
-        // Myrror's types are Arcanus's plus 762.
         assert_eq!(terrain_kind(762 + 0xA3), "forest");
         let folders = tile_folders(&[(5, true), (9, false), (5, false)]);
         assert_eq!(folders[&5], "arcanus/ocean");
@@ -858,7 +748,6 @@ mod tests {
         for stem in ["win", "wizlab", "monster", "spellscr"] {
             assert!(!scene_palette_is_raw(stem), "{stem}");
         }
-        // The lab's small pictures take the colours of its background, entry 19.
         assert_eq!(screen_palette_entry("wizlab"), Some(19));
     }
 
@@ -884,7 +773,6 @@ mod tests {
 
     #[test]
     fn type_map_matches_the_games_formula() {
-        // type 0: page 0, index 2 -> first tile; type 1: page 6, index 19 -> (6*16384 + 19*384 - 576 - 192) / 384
         let entry = [0u8, 2, 6, 19, 0x80 | 6, 19];
         let map = terrain_type_map(&entry);
         assert_eq!(map[0], (0, false));

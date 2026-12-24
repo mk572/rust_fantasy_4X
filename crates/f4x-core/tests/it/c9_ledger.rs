@@ -1,5 +1,4 @@
-//! Class 9, the army ledger: the units a player is said to have are those that name the player as
-//! their owner, however they came, changed sides or left.
+//! Class 9: the army ledger.
 
 use crate::c9_unit::ships_by_a_full_shore;
 use crate::support::{around, content, worlds};
@@ -20,7 +19,6 @@ fn players(w: &World) -> Vec<PlayerId> {
     players
 }
 
-/// Every player's list and count against what asking each unit whose it is gives.
 fn check(w: &World, when: &str) {
     for p in players(w) {
         let owned: Vec<hecs::Entity> = w
@@ -48,7 +46,6 @@ fn create(w: &mut Table, owner: PlayerId) -> hecs::Entity {
     create_at(w, owner, pos, UnitId::new(104 /* high_men_spearmen */))
 }
 
-/// The last record in a player's ledger.
 fn last(w: &World, player: PlayerId) -> DepartedUnit {
     *w.units()
         .departed_units(player)
@@ -56,7 +53,6 @@ fn last(w: &World, player: PlayerId) -> DepartedUnit {
         .expect("a record of a unit that left")
 }
 
-/// Hire the first hero type that is free.
 fn hire(w: &mut Table, player: PlayerId) -> (usize, hecs::Entity) {
     let kind = w
         .units()
@@ -93,7 +89,6 @@ fn a_unit_that_changes_sides_moves_to_the_other_list() {
         let Some(case) = ships_by_a_full_shore(&mut w) else {
             continue;
         };
-        // A loaded ship let go at sea turns neutral.
         w.apply(Command::ReleaseTroops {
             player: case.owner,
             units: vec![case.ship],
@@ -274,7 +269,6 @@ fn a_unit_that_changes_sides_is_recorded_by_the_old_owner_only() {
             (serial, Departure::ChangedSides),
             "{name}"
         );
-        // The monsters' player keeps records like any other (task 829): a guard that dies.
         let guard = *w
             .units()
             .player_units(MONSTERS)
@@ -331,7 +325,6 @@ fn a_loaded_game_lists_the_same_units() -> Result<(), Box<dyn std::error::Error>
         let back = Snapshot::from_text(&w.snapshot().to_text()?)?.restore(content())?;
         assert_eq!(lists(&back), lists(&w), "{name}");
         check(&back, &name);
-        // The records come back as they were; a hero's points at the loaded hero entry.
         for player in players(&w) {
             let records = |w: &World| -> Vec<_> {
                 w.units()
@@ -361,7 +354,6 @@ fn an_order_is_saved_with_the_game_and_ends_when_the_unit_changes_sides(
         let Some(case) = ships_by_a_full_shore(&mut w) else {
             continue;
         };
-        // A ship with no moves left keeps the order it is given.
         w.scenario_set_moves_left(case.ship, HalfInt::ZERO);
         let here = w.units().unit_position(case.ship).expect("a square");
         let to = around(&w, here).into_iter().find(|&to| {
@@ -376,7 +368,6 @@ fn an_order_is_saved_with_the_game_and_ends_when_the_unit_changes_sides(
         let back = Snapshot::from_text(&w.snapshot().to_text()?)?.restore(content())?;
         let loaded = back.units().entity_of_serial(serial).ok_or("the ship")?;
         assert_eq!(back.unit_destination(loaded), Some(to), "{name}");
-        // A loaded ship let go at sea turns neutral: the order was its old owner's.
         w.apply(Command::ReleaseTroops {
             player: case.owner,
             units: vec![case.ship],

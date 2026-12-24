@@ -1,6 +1,4 @@
 //! An `App` for the tests of click flows: the real content and a game, no window and no pictures.
-//! Anything that draws needs a window; the tests call what decides (`Input`, the modal stack, the
-//! events a screen turns into notices) and leave the drawing to the screenshots.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -15,22 +13,16 @@ use crate::wizard_art::WizardArt;
 use crate::art::Art;
 use crate::view::App;
 
-/// The mods of the game (`mods/`).
 pub(crate) const MODS: &str = "../../mods";
 pub(crate) const CONTENT: &str = "../f4x-def/content";
-/// The client's own tables (`crates/f4x-client/content`).
 pub(crate) const CLIENT_CONTENT: &str = "content";
-/// The language files (`crates/f4x-lang/content`).
 pub(crate) const LANG_CONTENT: &str = "../f4x-lang/content";
 
-/// The files of `content/`, each parsed once for the whole test run.
 pub(crate) mod shipped {
     use super::*;
 
     pub(crate) use f4x_def::testdir::shipped as content;
 
-    /// The folder of the version mod the shipped game is played with (`f4x_def::testdir::shipped`): its
-    /// texts say what the base's say not, for the rows that version has otherwise.
     fn version_mod() -> PathBuf {
         f4x_def::testdir::shipped_version_dir()
             .parent()
@@ -54,12 +46,10 @@ pub(crate) mod shipped {
         })
     }
 
-    /// The shipped settings with the sets of the version mods side by side (`f4x_def::testdir`).
     pub(crate) fn version_settings() -> &'static SettingsDef {
         f4x_def::testdir::version_settings()
     }
 
-    /// The shipped texts and those of every version mod.
     pub(crate) fn version_texts() -> &'static Texts {
         static CELL: OnceLock<Texts> = OnceLock::new();
         CELL.get_or_init(|| {
@@ -143,27 +133,20 @@ pub(crate) mod shipped {
 }
 
 impl App {
-    /// A new game on the shipped content, silent, with an art folder that is not there; its
-    /// autosave goes to the tests' folder.
     pub(crate) fn for_test() -> App {
         Self::for_test_with(shipped::content().clone())
     }
 
-    /// [`App::for_test`] on other content (the shipped content with some mods, say).
     pub(crate) fn for_test_with(content: f4x_def::content::Content) -> App {
         Self::for_test_in(content, PathBuf::from("no-art-in-tests"))
     }
 
-    /// [`App::for_test`] with the author's extracted art (`assets-local/art`, git-ignored), whose
-    /// pictures give the screens the rectangles their buttons have. `None` where the art is not
-    /// there, and the test says it was skipped.
     pub(crate) fn for_test_with_art() -> Option<App> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets-local/art");
         dir.is_dir()
             .then(|| Self::for_test_in(shipped::content().clone(), dir))
     }
 
-    /// [`App::for_test`] with the art in `dir` (a folder with nothing in it, or with files that are no pictures).
     pub(crate) fn for_test_with_art_dir(dir: PathBuf) -> App {
         Self::for_test_in(shipped::content().clone(), dir)
     }
@@ -191,7 +174,6 @@ impl App {
         app.client_dir = PathBuf::from(CLIENT_CONTENT);
         app.lang_dir = PathBuf::from(LANG_CONTENT);
         app.autosave = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/saves/autosave.save");
-        // Every file of the player's goes to a folder of the test's own, never the working folder.
         let dir = f4x_def::testdir::TestDir::new("client-player");
         app.player_dir = dir.to_path_buf();
         app.test_dir = Some(dir);

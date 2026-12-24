@@ -1,6 +1,4 @@
-//! Class 9, the spell: the instant spells cast on a unit (`spell/special.rs`, `unit/mutation.rs`,
-//! `spell/temp_effect.rs`): Chaos Channels and the lasting changes it leaves, Nature's Cures, Plane Shift,
-//! Black Wind and Stasis.
+//! Class 9: instant unit spells.
 
 use crate::support::{around, content, text, worlds};
 use f4x_core::map::{Plane, Position};
@@ -15,7 +13,6 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 
-/// The first wizard of each world, with plenty of mana.
 fn casters() -> Vec<(String, Table, PlayerId)> {
     worlds()
         .into_iter()
@@ -27,7 +24,6 @@ fn casters() -> Vec<(String, Table, PlayerId)> {
         .collect()
 }
 
-/// `player` casts spell `number` on `target`, paid at once.
 fn cast_at(w: &mut Table, player: PlayerId, number: u16, target: Target) -> Vec<Event> {
     let spell = SpellId::new(number);
     w.cheat_learn_spell(player, spell);
@@ -42,7 +38,6 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
     })
 }
 
-/// A unit of `unit` for `owner` on `at`, or `None` when the game takes it nowhere there.
 fn create(w: &mut Table, owner: PlayerId, at: Position, unit: UnitId) -> Option<hecs::Entity> {
     w.apply(Command::CreateUnit {
         owner,
@@ -56,7 +51,6 @@ fn create(w: &mut Table, owner: PlayerId, at: Position, unit: UnitId) -> Option<
     })
 }
 
-/// The normal units of the content (no realm).
 fn normals(w: &World) -> Vec<UnitId> {
     w.content()
         .rules
@@ -68,7 +62,6 @@ fn normals(w: &World) -> Vec<UnitId> {
         .collect()
 }
 
-/// A square beside the wizard's first city where `unit` can stand, and the unit made there.
 fn beside_home(w: &mut Table, p: PlayerId, unit: UnitId) -> Option<(Position, hecs::Entity)> {
     let home = w.economy().cities_of(p)[0].1;
     let empty: Vec<Position> = around(w, home)
@@ -84,7 +77,6 @@ fn beside_home(w: &mut Table, p: PlayerId, unit: UnitId) -> Option<(Position, he
 fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once() {
     for (name, mut w, p) in casters() {
         let home = w.economy().cities_of(p)[0].1;
-        // `abilities.mutation`: what each mutation gives.
         let m = w.content().rules.config.abilities.mutation.clone();
         let mut seen = Vec::new();
         for unit in normals(&w) {
@@ -92,7 +84,6 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
                 continue;
             };
             let defense = w.units().unit_stat(u, Stat::Defense);
-            // Spell 92, chaos_channels.
             let events = cast_at(&mut w, p, 92, Target::Unit(u));
             assert_eq!(refusal(&events), None, "{name}: unit {unit:?}: {events:?}");
             let mutation = events
@@ -148,7 +139,6 @@ fn chaos_channels_leaves_a_lasting_mutation_the_content_describes_and_works_once
         }
         assert!(!seen.is_empty(), "{name}: nothing was mutated");
 
-        // The changes are kept by a save and a turn.
         let Some(u) = normals(&w)
             .into_iter()
             .find_map(|unit| create(&mut w, p, home, unit))
@@ -186,7 +176,6 @@ fn natures_cures_heals_every_unit_on_the_square_but_the_creatures_of_death() {
                 .take(2)
                 .filter_map(|&u| create(&mut w, p, q, u)),
         );
-        // A creature of death, which the cure leaves alone.
         let dead: Vec<UnitId> = w
             .content()
             .rules
@@ -203,7 +192,6 @@ fn natures_cures_heals_every_unit_on_the_square_but_the_creatures_of_death() {
         for &u in stack.iter().chain([&ghoul]) {
             w.scenario_set_hurt(u, 1);
         }
-        // Spell 18, natures_cures, aimed at one unit of the stack.
         let events = cast_at(&mut w, p, 18, Target::Unit(first));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         for &u in &stack {
@@ -220,7 +208,6 @@ fn plane_shift_takes_the_whole_stack_across_unless_an_enemy_holds_the_other_side
     for (name, mut w, p) in casters() {
         let other = w.wizards()[1];
         let units = normals(&w);
-        // A stack on land whose square on the other plane it can stand on.
         let found = units.iter().find_map(|&unit| {
             let (q, u) = beside_home(&mut w, p, unit)?;
             if w.plane_shift_destination(u).is_ok() {
@@ -239,9 +226,7 @@ fn plane_shift_takes_the_whole_stack_across_unless_an_enemy_holds_the_other_side
             },
             ..q
         };
-        // An enemy on the other side.
         let foe = create(&mut w, other, across, kind).expect("an enemy across");
-        // Spell 131, plane_shift.
         let events = cast_at(&mut w, p, 131, Target::Unit(u));
         assert_eq!(
             refusal(&events),
@@ -290,7 +275,6 @@ fn black_wind_strikes_only_the_square_and_takes_whole_figures() {
         let hits = |w: &World, u| w.units().unit_hits(u).0;
         let before: Vec<u32> = struck.iter().map(|&u| hits(&w, u)).collect();
         let kept: Vec<u32> = elsewhere.iter().map(|&u| hits(&w, u)).collect();
-        // Spell 186, black_wind.
         let events = cast_at(&mut w, p, 186, Target::Tile(q));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         for (&u, &was) in struck.iter().zip(&before) {
@@ -309,9 +293,6 @@ fn black_wind_strikes_only_the_square_and_takes_whole_figures() {
     }
 }
 
-// ---- Stasis ---------------------------------------------------------------------------------------
-
-/// The chance a unit with `resistance` breaks free of Stasis at a turn change.
 fn freeing_chance(w: &World, resistance: i32) -> f32 {
     let battle = &w.content().rules.battle;
     1.0 - battle.resistance_failure_chance(resistance, battle.freeing_modifier)
@@ -321,9 +302,7 @@ fn freeing_chance(w: &World, resistance: i32) -> f32 {
 fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_resistance_says() {
     let (name, mut w, p) = casters().remove(0);
     let other = w.wizards()[1];
-    // Spell 67, stasis.
     let stasis = 67;
-    // Of the units that can be held, the one whose chance to break free is nearest an even one.
     let mut best: Option<(f32, Position, hecs::Entity)> = None;
     let units: Vec<UnitId> = w
         .content()
@@ -356,7 +335,6 @@ fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_re
         let events = cast_at(&mut w, p, stasis, Target::Tile(at));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(w.unit_in_stasis(unit), "{name}: not held");
-        // The turn after the cast holds it whatever it rolls, with no moves.
         let events = w.start_player_turn(other, 1);
         assert!(w.unit_in_stasis(unit), "{name}: freed at once: {events:?}");
         assert_eq!(w.units().unit_moves_left(unit), HalfInt::ZERO, "{name}");
@@ -365,7 +343,6 @@ fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_re
             to: w.economy().cities_of(other)[0].1,
         });
         assert!(refusal(&refused).is_some(), "{name}: a held unit moved");
-        // Then it rolls each turn; once free it moves in that same turn.
         loop {
             rolls += 1;
             let events = w.start_player_turn(other, 1);
@@ -388,7 +365,6 @@ fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_re
         }
     }
     let rate = freed as f32 / rolls as f32;
-    // Within a margin a fair draw leaves only once in many thousand runs.
     let margin = 4.0 * (chance * (1.0 - chance) / rolls as f32).sqrt();
     assert!(
         (rate - chance).abs() < margin,
@@ -423,7 +399,6 @@ fn stasis_passes_over_a_unit_with_magic_immunity_and_holds_the_others_on_its_squ
         .iter()
         .find_map(|&k| create(&mut w, other, at, k))
         .expect("an immune unit on the same square");
-    // Spell 67, stasis.
     let events = cast_at(&mut w, p, 67, Target::Tile(at));
     assert_eq!(refusal(&events), None, "{name}: {events:?}");
     assert!(w.unit_in_stasis(held), "{name}: the plain unit is not held");

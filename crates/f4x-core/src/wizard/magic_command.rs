@@ -1,16 +1,9 @@
-//! The magic commands that need no world, as functions: alchemy and giving up the
-//! spell being cast. `World` finds the wizard and passes what it alone knows (whether the Spell of
-//! Return is cast).
-//!
-//! Tests: `tests/it/c9_player.rs` (alchemy), `tests/it/c9_spell.rs` (giving up a cast).
+//! Alchemy and abandoning a spell.
 
 use crate::player::Treasury;
 use crate::wizard::magic::MagicError;
 use crate::wizard::sheet::WizardMut;
 
-/// Convert gold to mana or mana to gold (alchemy): `percent` of the amount comes back (half
-/// normally, all of it with the retort; `Stat::AlchemyPercent`). `gold_to_mana` converts that much
-/// gold; otherwise that much mana becomes gold.
 pub(crate) fn alchemy(
     percent: i32,
     treasury: &mut Treasury,
@@ -34,8 +27,6 @@ pub(crate) fn alchemy(
     Ok(())
 }
 
-/// Give up the spell being cast; the mana already paid is lost. Not while the Spell of Return
-/// is being cast.
 pub(crate) fn cancel_cast(wizard: &mut WizardMut, casting_return: bool) -> Result<(), MagicError> {
     if casting_return {
         return Err(MagicError::NotAvailable);

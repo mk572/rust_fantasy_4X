@@ -1,6 +1,4 @@
-//! Talking to the other wizards: what is known of them, proposals, answers, gifts, treaties.
-//!
-//! Tests: in `tests.rs`, through the console.
+//! Diplomacy commands: proposals, answers, gifts, treaties.
 
 use f4x_core::diplomacy::{Deal, DiplomacyCommand, DiplomacyError, Goods, ProposalKind, Treaty};
 use f4x_core::player::PlayerId;
@@ -75,8 +73,6 @@ pub const TABLE: &[CommandDef] = &[
     },
 ];
 
-/// How a relation reads on the console: the id of its band (`hate`, `neutral`, ...), the part of
-/// the text key after `relation.`.
 pub fn relation_word(relation: i32) -> &'static str {
     let key = f4x_ai::relation_key(relation);
     key.strip_prefix("relation.").unwrap_or(key)
@@ -106,7 +102,6 @@ pub fn error_word(e: DiplomacyError) -> &'static str {
 }
 
 impl Ctx<'_> {
-    /// A wizard other than the console's player.
     fn other_wizard(&self, a: &Args, i: usize) -> Result<PlayerId, ConsoleError> {
         let id = parse_player(a.need(i, "wizard number")?)?;
         if id == self.session.player {
@@ -139,8 +134,7 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
             ctx.say(format!("{} {name}: not met", w.0));
             continue;
         }
-        // The console's rivals do not play, so nothing moves what they feel: a wizard shows the
-        // feeling it starts with.
+        // The console's rivals do not play, so a wizard shows the feeling it starts with.
         let rel =
             f4x_ai::Ai::new(w).feeling(&f4x_core::player::view::PlayerView::new(ctx.game, w), me);
         ctx.say(format!(
@@ -240,7 +234,6 @@ fn propose(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                 get: Goods::spell(get),
             }
         }
-        // `propose <wizard> buy <their spell> <gold>` and `sell <your spell> <gold>`.
         "buy" => {
             let spells = &ctx.game.content().rules.spells;
             let get = resolve(spells, a.need(2, "their spell")?, |d| &d.id, "spell")?;
@@ -291,7 +284,6 @@ fn answer(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     )
 }
 
-/// One side of a counter: gold, a spell or `-` for nothing.
 fn side(ctx: &Ctx, a: &Args, i: usize, name: &str) -> Result<Goods, ConsoleError> {
     let word = a.need(i, name)?;
     if word == "-" {
@@ -320,7 +312,6 @@ fn counter(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         })?;
     let kind = match (waiting.kind, Deal::of(waiting.kind)) {
         (_, Some(deal)) => ProposalKind::Priced { deal, give, get },
-        // The price of joining a war: the caller gives it, the one that answers gives nothing.
         (ProposalKind::WarOn(third), None) if give.is_empty() => {
             ProposalKind::WarPrice { third, price: get }
         }
@@ -371,11 +362,9 @@ fn givespell(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     talk(ctx, DiplomacyCommand::GiveSpell { from, to, spell })
 }
 
-/// Send the command and say why it was turned down in words.
 fn talk(ctx: &mut Ctx, command: DiplomacyCommand) -> Result<(), ConsoleError> {
     match ctx.apply(Command::Diplomacy(command)) {
         Err(ConsoleError::Refused(_)) => {
-            // `apply` has printed the event; find the reason among them.
             let why = ctx.events.iter().rev().find_map(|e| match e {
                 f4x_core::world::Event::Rejected(f4x_core::world::Rejection::Diplomacy(d)) => {
                     Some(*d)

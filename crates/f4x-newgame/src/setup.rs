@@ -1,8 +1,4 @@
-//! Starting a game without the client: a map, the wizards, a fortress for each spread round the map
-//! and a few starting units. The client's new-game screen, the console, the AI soak runs and tests
-//! all start games here.
-//!
-//! Tests: below, and in setup/original.rs for the rolled fortress sites.
+//! Starts a game without the client: map, wizards, fortresses and starting units.
 
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,7 +22,6 @@ use f4x_core::world::{Command, World};
 pub const HUMAN: PlayerId = PlayerId(0);
 pub const RIVAL: PlayerId = PlayerId(1);
 
-/// A retort by name (case and punctuation ignored): `alchemy`, `sage_master`, `sagemaster`.
 pub fn parse_retort(rules: &f4x_core::rules::Rules, text: &str) -> Option<Retort> {
     let squash = |s: &str| -> String {
         s.chars()
@@ -42,38 +37,24 @@ pub fn parse_retort(rules: &f4x_core::rules::Rules, text: &str) -> Option<Retort
         .map(|(id, _)| id)
 }
 
-/// The original's land sizes, as a share of each plane's tiles (`NEWG_CreateLands`: 360, 480 and
-/// 720 of 2400).
 pub use f4x_core::world::setting::{LAND_LARGE, LAND_MEDIUM, LAND_SMALL};
 
-/// What a new game is made from. Everything but the seed is optional.
 #[derive(Debug, Clone, Default)]
 pub struct NewGame {
     pub seed: u64,
-    /// Every wizard is a ready-made one for an AI to play (no human): `human` stays unset.
     pub all_ai: bool,
-    /// A ready-made wizard's number for player 0; the default is a fixed sorcery and nature wizard.
     pub preset: Option<u16>,
-    /// A custom wizard for player 0 (used when no preset is given).
     pub name: Option<String>,
     pub gender: f4x_def::text::Gender,
     pub books: BTreeMap<Realm, u8>,
     pub retorts: BTreeSet<Retort>,
-    /// Player 0's race number; the default is the first race.
     pub race: Option<u16>,
-    /// A finished wizard for player 0 (name, books, retorts, spells, banner); it wins over
-    /// `preset`, `name`, `books` and `retorts`.
     pub build: Option<WizardBuild>,
-    /// The settings the game is played with: difficulty, the number of opponents (2 to 5
-    /// wizards play in all, the first is player 0), land size, node strength and the rest.
     pub settings: GameSettings,
-    /// The name lists for the cities, heroes and rival wizards (the client's; empty gives
-    /// `<race id>_city_00`, the unit's alias and `rival_1`).
     pub names: f4x_def::names::NameBundle,
 }
 
 impl NewGame {
-    /// A new game with `wizards` playing (2 to 10) and every other choice at its default.
     pub fn with_wizards(wizards: u8) -> Self {
         let mut spec = Self::default();
         spec.settings.basic.opponents = wizards.saturating_sub(1);
@@ -81,9 +62,6 @@ impl NewGame {
     }
 }
 
-/// What the map generator is asked for by a game's settings: the land, the lairs, and the counts of
-/// towers, nodes and encounter sites (which follow the map's area unless the settings name a
-/// number) and the share of minerals.
 pub fn gen_params(settings: &GameSettings) -> GenParams {
     let params = GenParams {
         land_percent: settings.basic.land_percent,
@@ -121,10 +99,7 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
     }
 }
 
-/// A new game's world and the generator that made it, which the game goes on drawing from
-/// (`f4x_master::Game::new`).
 pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), NewGameError> {
-    // The content may be that of the game being played, with its settings written into it.
     let content = content.as_loaded();
     let mut problems = spec.settings.validate();
     problems.extend(f4x_def::settings::difficulty_problem(
@@ -142,13 +117,10 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     if !problems.is_empty() {
         return Err(NewGameError::Settings(problems));
     }
-    // The hooks and special spells the code implements are the only ones the content may name.
     let hooks = f4x_core::hook::problems(&content.rules);
     if !hooks.is_empty() {
         return Err(NewGameError::Content(hooks));
     }
-    // The numbers this crate names (the Myrran retort, the five realms, ...) must lead to the rows
-    // of their aliases, or the wizards would be made with other retorts than the code means.
     let coupling = crate::coupling::problems(&content.rules);
     if !coupling.is_empty() {
         return Err(NewGameError::Content(coupling));
@@ -159,8 +131,7 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
             most: content.settings.max_opponents,
         });
     }
-    // Every wizard of an all-AI game is a ready-made one: the choices for player 0 have nobody to
-    // go to, and one of them (the race) used to be taken while the others were dropped.
+    // An all-AI game has no player 0; its choices (race included) are refused, not half taken.
     if spec.all_ai
         && (spec.preset.is_some()
             || spec.build.is_some()
@@ -184,7 +155,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         map.placements,
     );
     for k in 0..wizards {
-        // A stand-in until the wizard's own name replaces it.
         let name = match (k, spec.all_ai) {
             (0, false) => "player".to_string(),
             _ => format!("wizard_{}", k + 1),
@@ -211,7 +181,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         .collect();
     let mut taken: Vec<u16> = Vec::new();
     let mut builds = Vec::new();
-    // The computer wizards, made together when the settings ask for it (see `ai_wizards`).
     let mut made: Option<std::collections::VecDeque<WizardBuild>> = None;
     let myrran_build = |b: &WizardBuild| b.retorts.contains(&Retort::new(9) /* myrran */);
     for k in 0..wizards as usize {
@@ -226,8 +195,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                 let mut build = world
                     .preset_build(num)
                     .ok_or(NewGameError::NoPreset { num })?;
-                // Over the most books in a realm, it loses the surplus and has picks to spend:
-                // the pick rules then ask for them.
                 build.trim_books(settings.wizards.max_books_per_realm);
                 build
             } else if !spec.books.is_empty() {
@@ -242,8 +209,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                     preset: false,
                 }
             } else {
-                // Nobody said which wizard: one with no books and no retort. A test or a caller
-                // that needs more says so (`books`, `retorts`, `preset`, `build`).
                 fixed()
             }
         } else if let Some(build) = settings
@@ -277,7 +242,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         {
             build
         } else {
-            // The next ready-made wizard nobody has yet, starting from a seed-chosen one.
             let free: Vec<&u16> = preset_ids.iter().filter(|id| !taken.contains(id)).collect();
             let pick = free
                 .get(seed_offset(spec.seed, k) % free.len().max(1))
@@ -293,8 +257,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         };
         builds.push(build);
     }
-    // The wizards are shared between the planes, as evenly as the Myrran retort allows
-    // (`ai::myrran_range`). Computer wizards that were made together are balanced already.
     if !settings.ai.wizards.randomise {
         let first = usize::from(!spec.all_ai);
         let human_myrran = first == 1 && builds.first().is_some_and(myrran_build);
@@ -311,12 +273,10 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     for (k, build) in builds.iter().enumerate() {
         world.create_wizard(PlayerId(k as u8), build, &mut rng)?;
     }
-    // Every wizard has a banner of their own.
     let mut used = BTreeSet::new();
     for k in 0..wizards {
         let id = PlayerId(k);
         let mut banner = world.player(id).map_or(0, |p| p.banner());
-        // Each wizard has a colour of their own while there are colours left.
         while used.len() < usize::from(f4x_core::player::BANNER_CHOICES) && used.contains(&banner) {
             banner = (banner + 1) % f4x_core::player::BANNER_CHOICES;
         }
@@ -325,7 +285,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
             w.put(Some(f4x_core::wizard::entity::Banner(banner)));
         }
     }
-    // And a picture of their own.
     let pictures: Vec<u8> = (world.content().rules.wizards.defs().iter())
         .map(|w| f4x_core::wizard::entity::portrait_of(w.num))
         .collect();
@@ -333,7 +292,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     for k in 0..wizards {
         let id = PlayerId(k);
         let mut portrait = world.player(id).map_or(0, |p| p.portrait());
-        // The next one nobody shows, while there is one.
         while shown.len() < pictures.len() && shown.contains(&portrait) {
             let at = pictures.iter().position(|&p| p == portrait).unwrap_or(0);
             portrait = pictures[(at + 1) % pictures.len()];
@@ -362,8 +320,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
             t.mana = HalfInt::from_int(mana);
         }
     }
-    // Races: player 0's choice, then the others in turn, skipping races already taken. A
-    // Myrran wizard has a Myrror race and starts there; everyone else an Arcanus one.
     let race_defs = world.content().rules.races.defs().to_vec();
     let mut races: Vec<u16> = Vec::new();
     for k in 0..wizards as usize {
@@ -409,8 +365,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         };
         races.push(id);
     }
-    // The original's rolled fortress sites, when the setting asks for them; if no pass finds
-    // them all the wizards start where `start_player` looks for them.
     let rolled = settings.basic.original_map_generator.then(|| {
         let planes: Vec<Plane> = (0..wizards)
             .map(|k| {
@@ -436,38 +390,30 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
         if settings.rules.extend_tiny_islands {
             build_out_start_island(&mut world, PlayerId(k), &mut rng);
         }
-        // After the island is built out: that can turn the water next to a capital into land.
+        // After the island is built out: that can turn water next to a capital into land.
         if settings.starting_units.trireme {
             launch_start_ship(&mut world, PlayerId(k), &mut rng);
         }
         reveal_start(&mut world, PlayerId(k), settings.world.start_reveal_radius);
     }
-    // Independent cities on both planes, once the wizards' fortresses are down.
     for plane in [Plane::Arcanus, Plane::Myrror] {
         crate::neutral::generate_neutral_cities(&mut world, plane, &mut rng);
     }
-    // The roads between them come after every city of the start is down.
     if settings.rules.roads_at_start {
         for plane in [Plane::Arcanus, Plane::Myrror] {
             world.lay_start_roads(plane);
         }
     }
     crate::temperament::assign_temperaments(&mut world, &mut rng);
-    // The heroes' abilities are rolled last, so the map and the wizards' start stay as they were.
+    // Heroes' abilities are rolled last, so the map and start stay as they were.
     init_heroes(&mut world, &mut rng);
     Ok((world, rng))
 }
 
-/// The seed moved on by `k`, as an index to be taken modulo a count. A seed is any `u64`: the sum
-/// wraps at the end of the range instead of overflowing.
 fn seed_offset(seed: u64, k: usize) -> usize {
     seed.wrapping_add(k as u64) as usize
 }
 
-/// The plain build of computer wizard `k` when no ready-made wizard is free: a chaos and death
-/// wizard or a life and nature one, with a name from the lists.
-/// Make the game's heroes (`Init_Heroes`): one of each hero type, in the template order, which is
-/// the order the original draws their abilities in.
 fn init_heroes(world: &mut World, rng: &mut GameRng) {
     for kind in 0..world.content().rules.hero_templates.len() {
         world.add_hero(kind, rng);
@@ -503,9 +449,6 @@ fn plain_computer_build(
     }
 }
 
-/// A name for rival `k` when no ready-made wizards are loaded: one of those in that slot's list
-/// of the bundle, drawn from the game's random stream. With no list,
-/// `rival_k`.
 fn fallback_name(
     names: &f4x_def::names::NameBundle,
     rng: &mut GameRng,
@@ -521,15 +464,13 @@ fn fallback_name(
     list[rand::RngExt::random_range(rng, 0..list.len())].clone()
 }
 
-/// Whether the wizard has the Myrran retort (and so starts on Myrror).
 fn is_myrran(world: &World, player: PlayerId) -> bool {
     world
         .wizard(player)
         .is_some_and(|w| w.has(Retort::new(9) /* myrran */))
 }
 
-/// A sine or cosine that is exactly 0 or +-1 where the angle is a quarter turn: `sin(PI)` is a tiny
-/// number, not 0, and on an odd map size it decided whether a start row of x.5 went up or down.
+/// `sin(PI)` is not exactly 0, which on an odd map size decided the rounding of the start row.
 fn exact(t: f64) -> f64 {
     [-1.0, 0.0, 1.0]
         .into_iter()
@@ -537,9 +478,6 @@ fn exact(t: f64) -> f64 {
         .unwrap_or(t)
 }
 
-/// A value rounded to a whole number, a half going up. Away from a half the usual rounding; the
-/// value is a sum of products of a trigonometric function and a map size, never within a thousandth
-/// of a half unless it is exactly one (`tests::the_start_spot_is_stable_over_every_size`).
 fn round_half_up(v: f64) -> f64 {
     if (v - v.floor() - 0.5).abs() < 1e-9 {
         v.floor() + 1.0
@@ -548,7 +486,6 @@ fn round_half_up(v: f64) -> f64 {
     }
 }
 
-/// Where wizard `k` of `n` starts: spread round the middle of the map.
 fn anchor(width: u32, height: u32, k: u8, n: u8) -> (u32, u32) {
     let (w, h) = (f64::from(width), f64::from(height));
     let angle = std::f64::consts::PI + std::f64::consts::TAU * f64::from(k) / f64::from(n);
@@ -558,10 +495,6 @@ fn anchor(width: u32, height: u32, k: u8, n: u8) -> (u32, u32) {
     )
 }
 
-// The capital's buildings, citizens and farmers at the start are `wizard` in `rules.ron`.
-
-/// A wizard's first view of the world: only the land within `radius` of their fortress (what
-/// founding the capital and creating its army revealed is replaced).
 fn reveal_start(world: &mut World, player: PlayerId, radius: HalfInt) {
     let Some(fortress) = world.wizard(player).and_then(|w| w.fortress()) else {
         return;
@@ -569,9 +502,6 @@ fn reveal_start(world: &mut World, player: PlayerId, radius: HalfInt) {
     world.restrict_view(player, fortress, radius);
 }
 
-/// The setting `starting_units.trireme`: the ship on a water square next to the wizard's
-/// fortress, the one on the largest body of water, free of other players' units and of lairs.
-/// A fortress with no such square (it is not on the coast) gets no ship.
 fn launch_start_ship(world: &mut World, player: PlayerId, rng: &mut GameRng) {
     let Some(at) = world.wizard(player).and_then(|w| w.fortress()) else {
         return;
@@ -601,7 +531,6 @@ fn launch_start_ship(world: &mut World, player: PlayerId, rng: &mut GameRng) {
             if taken {
                 continue;
             }
-            // A land square has no body of water.
             let size = crate::island::water_body(map, world.content(), pos).len();
             if size > best.map_or(0, |(most, _)| most) {
                 best = Some((size, pos));
@@ -626,13 +555,6 @@ fn launch_start_ship(world: &mut World, player: PlayerId, rng: &mut GameRng) {
     }
 }
 
-/// Found a wizard's fortress near their start point, as the original's `Generate_Home_Cities`
-/// does: a capital of four with the race's spearmen and swordsmen (two swordsmen for a race
-/// without spearmen), a smithy, barracks and builders hall, and three citizens on the farms.
-/// The site has to be land that can feed eight (seven for the later wizards), clear of other
-/// fortresses and of nodes, towers and lairs; those distances relax if nothing fits.
-/// A start town on a speck of land gets the island built out (`island::MIN_LAND`), so its wizard
-/// has ground to build on.
 fn build_out_start_island(world: &mut World, player: PlayerId, rng: &mut GameRng) {
     let Some(at) = world.wizard(player).and_then(|w| w.fortress()) else {
         return;
@@ -656,7 +578,6 @@ fn start_player(
     let race_id = rules.races.id_numbered(race_def.num);
     let name = world.names().city(race_def.num, &race_def.id, 0);
     let mut army = race_def.start_army.clone();
-    // A computer wizard's capital has defenders more than a human's by the level (`ai.extra_defenders`).
     if world.human() != Some(player) {
         if let Some(&first) = race_def.start_army.first() {
             army.extend(std::iter::repeat_n(
@@ -696,7 +617,6 @@ fn start_player(
         .map()
         .map(|m| (m.width(), m.height()))
         .ok_or(NewGameError::NoMap)?;
-    // Wizards on the same plane are spread round it, whatever the others do on the other.
     let (mates, index) = {
         let same: Vec<u8> = (0..count)
             .filter(|&k| is_myrran(world, PlayerId(k)) == (plane == Plane::Myrror))
@@ -719,8 +639,6 @@ fn start_player(
         .filter_map(|p| world.wizard(p)?.fortress())
         .filter(|f| f.plane == plane)
         .collect();
-    // The food a start must feed: the climate's own where the content has it (Caster of Magic),
-    // else the original's, one less for every third wizard.
     let wizard_rules = &world.content().rules.config.wizard;
     let climate = usize::from(world.settings().world.climate);
     let need = wizard_rules
@@ -730,7 +648,6 @@ fn start_player(
         .copied()
         .unwrap_or(8 - u32::from(player.0) / 3);
     let ore_max = wizard_rules.start_ore_max;
-    // Each pass relaxes the last: fortress distance, site distance, the size the land must feed.
     let passes: &[(u32, u32, u32)] = if site.is_some() {
         &[(0, 0, 0)]
     } else {
@@ -738,8 +655,7 @@ fn start_player(
             (16, 3, need),
             (10, 3, need),
             (10, 1, need),
-            // Last, any distance but still land that feeds five (1.60: a starting city always
-            // has a maximum population of at least 5); only then anywhere at all.
+            // 1.60: a starting city always has a maximum population of at least 5.
             (0, 0, world.content().rules.config.wizard.min_start_size),
             (0, 0, 0),
         ]
@@ -839,7 +755,6 @@ mod tests {
         let id = race_id(&bare).ok_or("no capital race")?;
         assert_eq!(capital_race(&bare), Some(format!("{id}_city_00")));
         assert_eq!(bare.units().hero_type_name(0).as_deref(), Some("dwarf"));
-        // The same game with name lists for every race and the dwarf hero.
         let mut named = spec(3, 2);
         for race in content.rules.races.defs() {
             named
@@ -908,7 +823,6 @@ mod tests {
     #[test]
     fn a_retort_is_found_by_name_whatever_the_case_and_punctuation() {
         let rules = &shipped().rules;
-        // Each retort's alias in the case and with the separators a player may type.
         for (id, def) in rules.retorts.iter() {
             for typed in [
                 def.id.to_uppercase(),
@@ -926,7 +840,6 @@ mod tests {
         }
     }
 
-    /// The sizes the settings allow and the numbers of wizards the content allows: every case.
     fn every_start_spot_case() -> impl Iterator<Item = (u32, u32, u8, u8)> {
         let most = shipped().settings.max_opponents + 1;
         f4x_def::settings::MAP_WIDTHS.flat_map(move |w| {
@@ -955,13 +868,9 @@ mod tests {
                 }
             }
         }
-        // The first of two starts in the west and the second in the east.
         assert!(anchor(60, 40, 0, 2).0 < anchor(60, 40, 1, 2).0);
     }
 
-    /// The start spot must not depend on the platform's trigonometry. A value is either exactly
-    /// halfway between two whole numbers (a quarter turn: then it rounds up, as stated), or a
-    /// thousandth or more away from it, so that `f32`, `f64` and any maths library agree.
     #[test]
     fn the_start_spot_is_stable_over_every_size() {
         for (w, h, k, n) in every_start_spot_case() {
@@ -978,7 +887,6 @@ mod tests {
                     "{w}x{h} {k}/{n}: {v} is {off} from a half"
                 );
             }
-            // Away from a half, the single-precision answer is the same.
             let a32 = std::f32::consts::PI + std::f32::consts::TAU * f32::from(k) / f32::from(n);
             let (w32, h32) = (w as f32, h as f32);
             let x32 = (w32 / 2.0 + a32.cos() * w32 / 4.0).round() as u32 % w;
@@ -998,8 +906,6 @@ mod tests {
 
     #[test]
     fn a_start_row_that_is_exactly_a_half_goes_up_on_every_odd_height() {
-        // The first of any number of wizards sits at the angle PI: a quarter turn, sine 0, so the
-        // row is the middle of the map, x.5 on an odd height.
         for h in f4x_def::settings::MAP_HEIGHTS
             .map(u32::from)
             .filter(|h| h % 2 == 1)
@@ -1030,7 +936,6 @@ mod tests {
             name(3, 9).starts_with('d'),
             "the last list serves the later slots"
         );
-        // No lists: the slot's number.
         let none = f4x_def::names::NameBundle::default();
         assert_eq!(fallback_name(&none, &mut GameRng::new(5), 2).0, "rival_2");
     }
@@ -1063,7 +968,6 @@ mod tests {
         let mut many = spec(1, 3);
         many.settings.basic.opponents = c.settings.max_opponents + 1;
         let err = new_game(c, &many).err();
-        // The setting's own range refuses it first; the content's most is the second line.
         let refused = match &err {
             Some(NewGameError::TooManyOpponents { .. }) => true,
             Some(NewGameError::Settings(issues)) => issues
@@ -1074,8 +978,6 @@ mod tests {
         assert!(refused, "{err:?}");
     }
 
-    /// With `extend_tiny_islands` on no wizard starts on a speck of land: the town stands on a land
-    /// mass of at least `island::MIN_LAND` squares, whatever the seed puts it on.
     #[test]
     fn with_the_setting_every_start_town_stands_on_land_enough_to_play_on() -> TestResult {
         for seed in 0..40 {
@@ -1099,9 +1001,6 @@ mod tests {
         Ok(())
     }
 
-    /// With `extend_tiny_islands` on no city of the start, a neutral one either, stands on a speck
-    /// of land: its land mass has at least `island::MIN_LAND` squares and at least four squares to
-    /// work lie within two squares of it (a city's work radius).
     #[test]
     fn with_the_setting_no_city_at_the_start_is_cramped() -> TestResult {
         for seed in 0..30 {
@@ -1137,8 +1036,6 @@ mod tests {
         Ok(())
     }
 
-    /// Off, the map is what the generator made: the same game with the setting on differs only
-    /// where an island was built out.
     #[test]
     fn without_the_setting_the_map_is_left_as_generated() -> TestResult {
         let content = shipped();
@@ -1210,7 +1107,6 @@ mod tests {
     fn a_myrran_wizard_starts_on_myrror_and_the_others_on_arcanus() -> TestResult {
         let mut s = spec(2, 3);
         s.retorts.insert(Retort::new(9) /* myrran */);
-        // Player 0 is the human who chose Myrran; the computer's wizards are not rolled into it.
         s.all_ai = false;
         s.books.insert(Realm::Nature, 8);
         s.settings.ai.wizards.randomise = false;

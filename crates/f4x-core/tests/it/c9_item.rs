@@ -1,6 +1,4 @@
-//! Class 9, items: the armory (the vault), the item screen's moves, the slots of a hero,
-//! the price of carrying an item to a hero far away, the anvil and the sale, and the items found (the
-//! merchant's, a lair's, an event's).
+//! Class 9: items.
 
 use crate::support::{around, content, state, text, worlds};
 use f4x_core::item::armory::{ItemError, ItemSpot, Placed, Spot};
@@ -12,7 +10,6 @@ use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::stats::Stat;
 
-/// The shipped items, as items.
 fn items(w: &World) -> Vec<Item> {
     w.content()
         .rules
@@ -88,7 +85,6 @@ fn an_item_moves_between_the_vault_slots_and_a_refusal_changes_nothing() {
         w.give_item(p, all[0].clone());
         w.give_item(p, all[1].clone());
         let before = state(&w);
-        // From and to the same slot, nothing changes; from an empty slot, a slot that is not there, into the award list.
         assert_eq!(
             item_error(&move_item(
                 &mut w,
@@ -123,7 +119,6 @@ fn an_item_moves_between_the_vault_slots_and_a_refusal_changes_nothing() {
             "{name}"
         );
         assert_eq!(state(&w), before, "{name}: a refusal changed the game");
-        // Two items in two slots swap.
         let (a, b) = (
             w.items().armory(p).vault[0].clone(),
             w.items().armory(p).vault[1].clone(),
@@ -148,7 +143,6 @@ fn an_item_moves_between_the_vault_slots_and_a_refusal_changes_nothing() {
     }
 }
 
-/// A free hero in the army of `p` at `pos`, and the kind's slots.
 fn hero_at(w: &mut Table, p: PlayerId, pos: Position) -> Option<hecs::Entity> {
     let kinds = w.content().rules.hero_templates.len();
     (0..kinds).find_map(|k| w.spawn_hero(p, pos, k).ok())
@@ -184,7 +178,6 @@ fn a_heros_slot_takes_the_items_its_kind_fits_and_refuses_the_others() {
                 let events = move_item(&mut w, p, from, ItemSpot::Hero(hero, i), false);
                 let error = item_error(&events);
                 if error.is_none() {
-                    // Back where it came from, so the next try starts from the same armory.
                     move_item(
                         &mut w,
                         p,
@@ -208,7 +201,6 @@ fn a_heros_slot_takes_the_items_its_kind_fits_and_refuses_the_others() {
     assert!(taken > 0 && refused > 0, "{taken} taken, {refused} refused");
 }
 
-/// A hero of `p` on a square next to their fortress, with a sword-slot item in the vault to give it.
 fn far_hero(w: &mut Table, p: PlayerId) -> Option<(hecs::Entity, usize)> {
     let fortress = w.wizard(p)?.fortress()?;
     let pos = around(w, fortress).into_iter().find(|&q| q != fortress)?;
@@ -257,7 +249,6 @@ fn carrying_an_item_to_a_hero_away_from_the_fortress_costs_mana_only_when_the_wi
             "{name}: the price is the rule's"
         );
         assert!(w.items().hero_item_entity(hero, slot).is_some(), "{name}");
-        // Back into the vault is free.
         assert_eq!(
             item_error(&move_item(&mut w, p, to, ItemSpot::Vault(0), false)),
             None,
@@ -346,8 +337,6 @@ fn a_sale_pays_gold_at_once_and_the_item_is_offered_on_or_lost() {
     }
 }
 
-// ---- crafting: Enchant Item and Create Artifact ----
-
 use f4x_core::item::crafting::{self, Craft, CraftError, CraftingError, ItemDesign};
 use f4x_def::rules::ItemKind;
 
@@ -373,7 +362,6 @@ fn design(kind: ItemKind, powers: Vec<f4x_def::rules::ItemPowerId>) -> ItemDesig
     }
 }
 
-/// The powers `crafting::available_powers` lists, with their ids in the registry.
 fn open_powers<'a>(
     kind: ItemKind,
     craft: Craft,
@@ -394,7 +382,6 @@ fn open_powers<'a>(
         .collect()
 }
 
-/// A wizard that knows both spells, with books to spare is not made: `p` as the world gave them.
 fn maker(w: &mut Table) -> PlayerId {
     let p = w.wizards()[0];
     for c in [Craft::EnchantItem, Craft::CreateArtifact] {
@@ -467,7 +454,6 @@ fn enchant_item_refuses_what_create_artifact_takes_and_the_other_rules_of_a_desi
             );
             let artifact = open_powers(kind, Craft::CreateArtifact, &magic, &rules);
             let enchant = open_powers(kind, Craft::EnchantItem, &magic, &rules);
-            // A power that costs too much for Enchant Item.
             if let Some(power) = artifact
                 .iter()
                 .find(|(id, _)| !enchant.iter().any(|(e, _)| e == id))
@@ -489,7 +475,6 @@ fn enchant_item_refuses_what_create_artifact_takes_and_the_other_rules_of_a_desi
                 Err(CraftError::Repeated),
                 "{name}"
             );
-            // Two powers of one group (but the free group).
             if let Some(second) = artifact.iter().find(|d| {
                 d.0 != first
                     && d.1.group == first_def.group
@@ -502,7 +487,6 @@ fn enchant_item_refuses_what_create_artifact_takes_and_the_other_rules_of_a_desi
                 );
                 grouped += 1;
             }
-            // More powers than an item holds.
             let many: Vec<_> = artifact.iter().map(|(id, _)| *id).collect();
             let limit = rules.config.item.max_powers;
             if many.len() > limit {
@@ -607,7 +591,6 @@ fn a_wizard_who_cannot_pay_at_once_pays_over_turns_and_the_item_comes_when_it_is
             n,
             "{name}: the item came before it was paid"
         );
-        // A wizard casts one thing at a time.
         let second = w.apply(Command::CraftItem {
             player: p,
             craft: Craft::EnchantItem,
@@ -678,7 +661,6 @@ fn an_item_that_keeps_a_hero_afloat_cannot_be_taken_away_over_the_sea() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         let rules = w.content().rules.clone();
-        // Items that let their bearer cross the sea (flying, water walking, wind walking).
         let floating: Vec<Item> = items(&w)
             .into_iter()
             .filter(|i| {
@@ -711,7 +693,6 @@ fn an_item_that_keeps_a_hero_afloat_cannot_be_taken_away_over_the_sea() {
         let Some(sea) = sea else {
             continue;
         };
-        // A hero kind with a slot for one of them, and the item.
         let pick = (0..rules.hero_templates.len()).find_map(|k| {
             let entity = w.units().hero_entity(k)?;
             let template = rules.hero_templates.get(k)?;
@@ -769,8 +750,6 @@ fn an_older_saves_award_list_loads_into_the_free_vault_slots_after_the_vault_ite
     for item in all.iter().take(3) {
         w.give_item(p, item.clone());
     }
-    // The oldest item waits on the award list, as an older save could have it, and the next one
-    // is in slot 0: the award item must not take slot 0 before that one is loaded.
     let mut s = Snapshot::from_text(&crate::support::text(&w)).expect("reads");
     s.items.sort_by_key(|i| i.serial);
     s.items[0].held = HeldSave::Award(p.0);
@@ -788,8 +767,6 @@ fn an_older_saves_award_list_loads_into_the_free_vault_slots_after_the_vault_ite
         Vec::<String>::new()
     );
 }
-
-// ---- the items the merchant, the lairs and the events hand out ------------------------------------
 
 #[test]
 fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one_rolled_from_plain_powers(
@@ -809,7 +786,6 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
                 let item = make_item(rng, &rules, grade, value, &mut taken);
                 match item.prefab {
                     Some(id) => {
-                        // A prefab item is given once a game, of the grade and value asked.
                         assert!(prefabs.insert(id), "{id:?} given twice");
                         assert!(taken.contains(&id));
                         let def = rules.items.get(id);
@@ -824,8 +800,6 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
                         }
                     }
                     None => {
-                        // A rolled one: plain powers the kind may carry, of the grade's cost, one
-                        // of each group: each figure at most what one such power gives.
                         let max_cost = match grade {
                             Grade::Enchant => Craft::EnchantItem.max_power_cost(&rules),
                             _ => item_rules.random_max_power_cost,
@@ -858,7 +832,6 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
     }
 }
 
-/// A design of the item's kind and picture, with its powers.
 fn design_of(item: &Item) -> ItemDesign {
     ItemDesign {
         name: String::new(),
@@ -869,7 +842,6 @@ fn design_of(item: &Item) -> ItemDesign {
     }
 }
 
-/// The figures an item adds, in half points.
 fn figures(item: &Item) -> [i32; 7] {
     let b = &item.bonus;
     [

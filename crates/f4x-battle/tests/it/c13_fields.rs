@@ -1,10 +1,4 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
-//! suite's `tests/it/fields.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
-//!
-//! What lasting battle spells do to the units they touch: webs, binding and seizing, the resistance
-//! checks of destroying spells.
-//!
-//! Tests: this is the test file.
+//! Class 13: what lasting battle spells do to units.
 
 use f4x_battle::battle::Battle;
 use f4x_battle::battle::BattleEvent;
@@ -21,7 +15,6 @@ use f4x_def::testdir::{shipped, TestResult};
 
 #[test]
 fn what_a_unit_brings_to_the_web_follows_its_attacks() {
-    // The strength of unit `number` as it ships; `ammo` of 0 for a unit that has shot its last.
     let web = |number: u16, ammo: Option<i32>| {
         let mut u = unit_as(number, Side::Attacker);
         if let Some(ammo) = ammo {
@@ -36,7 +29,6 @@ fn what_a_unit_brings_to_the_web_follows_its_attacks() {
     };
     let (w, melee, _, _) = web(105 /* high_men_swordsmen */, None);
     assert_eq!(w, melee, "melee alone");
-    // A bow, a sling or a magical shot is the better of the two, and needs a shot left.
     let (w, melee, ranged, _) = web(101 /* high_elf_longbowmen */, None);
     assert_eq!(w, melee.max(ranged));
     let (w, melee, ranged, _) = web(103 /* high_elf_pegasai */, None);
@@ -47,20 +39,16 @@ fn what_a_unit_brings_to_the_web_follows_its_attacks() {
     assert_eq!(w, melee.max(ranged));
     let (w, melee, ranged, _) = web(51 /* beastmen_magicians, fireball */, None);
     assert_eq!(w, melee.max(ranged), "a magical attack");
-    // A boulder is bodily strength like melee: it does not count.
     let (w, melee, _, _) = web(37 /* catapult */, None);
     assert_eq!(w, melee);
-    // Thrown weapons, breath and gazes add to melee.
     for number in [
-        40,  // barbarian_swordsmen, thrown
-        74,  // draconian_doom_drakes, fire breath
-        196, // sky_drake, lightning breath
+        40, // barbarian_swordsmen, thrown
+        74, 196, // sky_drake, lightning breath
         182, // basilisk, stoning gaze
     ] {
         let (w, melee, _, thrown) = web(number, None);
         assert_eq!(w, melee + thrown, "unit {number}");
     }
-    // Immolation burns the web as well.
     let (w, melee, _, _) = web(161 /* doom_bat */, None);
     assert_eq!(w, melee + rules().immolation_strength);
 }
@@ -94,7 +82,6 @@ fn a_seized_unit_acts_for_the_enemy_for_a_turn_and_goes_home_when_its_side_has_o
         seen += 1;
         assert!(b.winner.is_none(), "a side with another unit goes on");
         assert!(b.units[1].attacked && b.units[1].seized);
-        // The enemy commands it on their turn, and it goes home after.
         end_turns(&mut b, 1);
         assert_eq!(b.units[1].side, Side::Attacker);
         assert!(b.units[1].moves_left > 0 && !b.units[1].attacked);
@@ -122,8 +109,6 @@ fn figures_that_fail_their_resistance_are_destroyed() -> TestResult {
         .ok_or("spell_slay is missing")?;
     assert_eq!(dmg.kills, figures, "no chance against a penalty of nine");
     assert!(!b.units[1].is_active());
-    // A unit with the right immunity (skeletons) takes no harm; one with enough resistance
-    // resists.
     let mut b = slay(165 /* skeletons */, 30);
     assert!(b
         .spell_slay(
@@ -140,7 +125,6 @@ fn figures_that_fail_their_resistance_are_destroyed() -> TestResult {
             .kills,
         0
     );
-    // Disintegrate: resistance under ten and the whole unit is gone.
     let mut b = slay(104 /* high_men_spearmen */, 9);
     b.spell_slay(1, Realm::Chaos, 0, &[], Some(10))
         .ok_or("spell_slay is missing")?;
@@ -152,7 +136,6 @@ fn figures_that_fail_their_resistance_are_destroyed() -> TestResult {
     Ok(())
 }
 
-/// The defence of unit `i` as the battle has it now.
 fn defense_of(b: &f4x_battle::battle::Battle, i: usize) -> i32 {
     b.now(i).expect("the unit is there").defense()
 }
@@ -172,10 +155,8 @@ fn a_holy_bonus_goes_at_once_when_its_unit_dies_and_comes_with_a_summon() {
     );
     let level = b.units[angel].special_level;
     assert!(level > 0);
-    // Nothing was refreshed: the bonus is there as the summon is.
     assert_eq!(defense_of(&b, 0), plain + level);
     assert_eq!(defense_of(&b, 1), enemy, "the enemy gets none");
-    // Nothing is called after the death: the bonus is gone.
     b.units[angel].status = Status::Dead;
     assert_eq!(defense_of(&b, 0), plain);
 }
@@ -215,8 +196,6 @@ fn a_field_taken_down_takes_its_numbers_with_it_at_once() {
     assert_eq!((defense_of(&b, 0), defense_of(&b, 1)), (life, death));
 }
 
-/// What Wrack did to spearmen (eight figures) with plenty of hit points over ten turns: the
-/// points of each of its strikes.
 fn wrack_strikes(resistance: i32, abilities: &[u16]) -> Vec<i32> {
     let mut b = pair(
         105, /* high_men_swordsmen */
@@ -270,11 +249,9 @@ fn light_helps_life_and_hurts_death_and_darkness_does_the_opposite() {
             death.resistance - 1
         )
     );
-    // Darkness by the other side cancels it, whoever cast either.
     b.raise_field(Side::Defender, Field::Darkness, spell_for(Field::Darkness));
     assert_eq!(b.now(0).unwrap().melee(), life.melee);
     assert_eq!(b.now(1).unwrap().resistance(), death.resistance);
-    // Darkness alone is the reverse.
     let mut b = pair(177 /* angel */, 171 /* shadow_demons */);
     b.raise_field(Side::Attacker, Field::Darkness, spell_for(Field::Darkness));
     assert_eq!(b.now(0).unwrap().defense(), life.defense - 1);
@@ -289,7 +266,6 @@ fn holy_bonus_and_resistance_to_all_help_the_whole_side_and_do_not_add_up() {
     );
     let plain = was(&b, 0);
     let enemy = was(&b, 1);
-    // A unit without a melee attack gets defence and resistance but no attack.
     let settlers = b.add_summoned(
         Side::Attacker,
         unit_as(73 /* draconian_settlers */, Side::Attacker),
@@ -317,7 +293,6 @@ fn holy_bonus_and_resistance_to_all_help_the_whole_side_and_do_not_add_up() {
         (b.now_of(a).melee(), b.now_of(a).defense()),
         (0, settlers_before.defense + level)
     );
-    // The bearer gets it too, as it does on its own: the same numbers as alone.
     assert_eq!(
         b.now(arch_angel).unwrap().melee(),
         pair(178 /* arch_angel */, 104).now(0).unwrap().melee(),
@@ -328,8 +303,6 @@ fn holy_bonus_and_resistance_to_all_help_the_whole_side_and_do_not_add_up() {
         enemy.defense,
         "the enemy gets nothing"
     );
-    // A second, weaker holy unit (an angel) does not add, and Resistance to All (a guardian
-    // spirit, level 1) adds to the resistance only.
     b.add_summoned(
         Side::Attacker,
         unit_as(177 /* angel */, Side::Attacker),
@@ -344,7 +317,6 @@ fn holy_bonus_and_resistance_to_all_help_the_whole_side_and_do_not_add_up() {
     let p = &b.units[0];
     assert_eq!(b.now_of(p).melee(), plain.melee + level);
     assert!(b.now_of(p).resistance() >= plain.resistance + level);
-    // When the bearer falls the bonus goes at the next refresh.
     b.units[arch_angel].status = Status::Dead;
     b.note_invisibility();
     assert_eq!(
@@ -404,7 +376,6 @@ fn refreshing_does_not_pile_the_bonuses_up_and_they_come_off_again() {
         )
     );
     assert_eq!(b.now(1).unwrap().melee(), 1, "the enemy gets nothing");
-    // Prayer is the lesser one and High Prayer wins when both are up.
     b.raise_field(Side::Attacker, Field::Prayer, spell_for(Field::Prayer));
     assert_eq!(b.now(0).unwrap().resistance(), before.own_resistance + 3);
     b.fields[Side::Attacker.index()].clear();
@@ -474,11 +445,8 @@ fn black_prayer_curses_the_enemy_and_warp_reality_every_unit_but_chaos() {
     );
 }
 
-/// A battlefield spell changes a magic-immune unit when the content marks it as an exception
-/// and the rule `magic_immunity_exceptions` is on, and not otherwise.
 #[test]
 fn battlefield_enchantments_change_a_magic_immune_unit_as_the_exceptions_say() {
-    // High Men paladins have magic immunity.
     for (field, exceptions) in [Field::BlackPrayer, Field::WarpReality]
         .into_iter()
         .flat_map(|f| [(f, false), (f, true)])
@@ -518,7 +486,6 @@ fn battlefield_enchantments_change_a_magic_immune_unit_as_the_exceptions_say() {
             "{field:?}, exceptions {exceptions}"
         );
     }
-    // Entangle takes a move from it when the exceptions are on.
     let mut b = pair(
         105, /* high_men_swordsmen */
         113, /* high_men_paladins */
@@ -530,8 +497,6 @@ fn battlefield_enchantments_change_a_magic_immune_unit_as_the_exceptions_say() {
     assert!(b.units[1].moves_left < moves, "Entangle holds it");
 }
 
-/// Task 713: Black Prayer curses the enemy, but not a unit immune to death, unless the
-/// original's exceptions are on.
 #[test]
 fn black_prayer_spares_the_immune_to_death_unless_the_original_exceptions_are_on() {
     for (exceptions, cursed) in [(false, false), (true, true)] {
@@ -551,7 +516,6 @@ fn black_prayer_spares_the_immune_to_death_unless_the_original_exceptions_are_on
     }
 }
 
-/// Task 713: Terror, the same way.
 #[test]
 fn terror_spares_the_immune_to_death_unless_the_original_exceptions_are_on() {
     for exceptions in [false, true] {
@@ -577,7 +541,6 @@ fn terror_spares_the_immune_to_death_unless_the_original_exceptions_are_on() {
 
 #[test]
 fn a_loss_never_takes_a_stat_below_nothing_and_comes_back_whole() {
-    // Settlers have no melee attack at all.
     let mut b = pair(
         105, /* high_men_swordsmen */
         73,  /* draconian_settlers */
@@ -609,14 +572,12 @@ fn entangle_costs_a_move_and_terror_can_freeze_the_enemy() {
         moves - HalfInt::from_int(1),
         "one whole move less"
     );
-    // Fliers (pegasai) and the non-corporeal (wraiths) are not held.
     for free in [103, 170] {
         let mut b = pair(105 /* high_men_swordsmen */, free);
         b.raise_field(Side::Attacker, Field::Entangle, spell_for(Field::Entangle));
         end_turns(&mut b, 1);
         assert_eq!(b.units[1].moves_left, b.units[1].moves, "{free}");
     }
-    // Terror: a unit with no resistance never saves.
     let mut soft = pair(
         105, /* high_men_swordsmen */
         104, /* high_men_spearmen */
@@ -632,7 +593,6 @@ fn entangle_costs_a_move_and_terror_can_freeze_the_enemy() {
         }
     }
     assert!(frozen > 30, "{frozen} of 40 froze");
-    // Death immunity (skeletons) is proof against it.
     let mut deathless = pair(105 /* high_men_swordsmen */, 165 /* skeletons */);
     deathless.units[1].force(f4x_def::rules::stats::Stat::Resistance, 0);
     deathless.raise_field(Side::Attacker, Field::Terror, spell_for(Field::Terror));
@@ -656,7 +616,6 @@ fn wrack_and_call_lightning_hurt_the_casters_enemies_at_the_start_of_each_turn()
     let hurt = b.units[1].max_hit_points() - b.units[1].hit_points();
     assert!(hurt >= 1, "a figure with no resistance feels it");
     assert_eq!(b.units[0].hit_points(), b.units[0].max_hit_points());
-    // Wraith Form is no shelter from it.
     let mut b = pair(
         105, /* high_men_swordsmen */
         104, /* high_men_spearmen */
@@ -666,7 +625,6 @@ fn wrack_and_call_lightning_hurt_the_casters_enemies_at_the_start_of_each_turn()
     b.raise_field(Side::Attacker, Field::Wrack, spell_for(Field::Wrack));
     end_turns(&mut b, 4);
     assert!(b.units[1].hit_points() < b.units[1].max_hit_points());
-    // Call Lightning: bolts of strength eight on the enemy only.
     let mut b = pair(
         105, /* high_men_swordsmen */
         104, /* high_men_spearmen */
@@ -685,7 +643,6 @@ fn wrack_and_call_lightning_hurt_the_casters_enemies_at_the_start_of_each_turn()
         .count();
     assert!(bolts <= 5, "{bolts}");
     assert_eq!(b.units[0].hit_points(), b.units[0].max_hit_points());
-    // Each bolt is an event of its own, on the unit it fell on, ahead of what it did.
     let struck: Vec<usize> = events
         .iter()
         .filter_map(|e| match e {
@@ -702,7 +659,6 @@ fn wrack_and_call_lightning_hurt_the_casters_enemies_at_the_start_of_each_turn()
 
 #[test]
 fn wrack_deals_one_point_for_each_figure_that_fails_its_roll_and_not_the_square_of_that() {
-    // The original deals n x n points when n figures fail (the wiki lists it as a bug).
     let strikes = wrack_strikes(0, &[]);
     assert!(strikes.len() >= 5, "{strikes:?}");
     assert!(strikes.iter().all(|&d| (1..=8).contains(&d)), "{strikes:?}");
@@ -724,7 +680,6 @@ fn wrack_spares_a_resistance_of_nine_and_the_immune_and_hurts_a_resistance_of_ei
 
 #[test]
 fn mana_leak_drains_the_enemy_wizard_and_its_spell_shots() -> TestResult {
-    // Beastmen magicians shoot spells; their wizard has a reserve.
     let mut b = pair(
         105, /* high_men_swordsmen */
         51,  /* beastmen_magicians */
@@ -760,7 +715,6 @@ fn blur_takes_one_off_the_chance_to_hit_unless_the_attacker_sees_through_illusio
         0,
         "only the blurred side's units are harder to hit"
     );
-    // Skeletons see through illusions.
     let mut b = battle_of(
         &[(165 /* skeletons */, (5, 5))],
         &[(104 /* high_men_spearmen */, (9, 5))],
@@ -772,7 +726,6 @@ fn blur_takes_one_off_the_chance_to_hit_unless_the_attacker_sees_through_illusio
 
 #[test]
 fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illusions() {
-    // A night stalker is invisible.
     let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (5, 5))],
         &[(167 /* night_stalker */, (6, 5))],
@@ -788,7 +741,6 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
         3,
     );
     assert_eq!(b.invisibility_penalty(0, 1), 0, "skeletons see through it");
-    // Mass Invisibility does the same for the caster's whole side.
     let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (5, 5))],
         &[(104 /* high_men_spearmen */, (6, 5))],
@@ -802,7 +754,6 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
     assert_eq!(b.invisibility_penalty(0, 1), 1);
 }
 
-/// A battle of shipped units, the sides' first units standing far apart, and the dice seeded 3.
 fn pair(ours: u16, theirs: u16) -> Battle {
     battle_of(&[(ours, (3, 5))], &[(theirs, (17, 5))], 3)
 }
@@ -810,13 +761,11 @@ fn pair(ours: u16, theirs: u16) -> Battle {
 #[test]
 fn flame_blade_strengthens_only_the_arms_a_unit_has() -> Result<(), String> {
     let blade = SpellId::new(93 /* flame_blade */);
-    // Spearmen with a throw, a catapult with a boulder and no melee.
     for (unit, strengthens) in [
         (104 /* high_men_spearmen */, true),
         (37 /* catapult */, false),
     ] {
         let mut b = face_to_face(unit, 104 /* high_men_spearmen */, 1);
-        // A unit made in the battle would count as a conjured creature.
         StubWorld::sourced(&b).install(&mut b);
         let cost = b.content.rules.spells.get(blade).cost as i32;
         b.magic[Side::Attacker.index()].spells = vec![KnownSpell {
@@ -841,9 +790,6 @@ fn flame_blade_strengthens_only_the_arms_a_unit_has() -> Result<(), String> {
     Ok(())
 }
 
-/// A version that gives the fortress a bolt (`fields.fortress_lightning`) has it strike an enemy of
-/// the defender's wizard once a turn for the turns its casting skill gives, and only at a fortress;
-/// a version without the rule has none.
 #[test]
 fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     use f4x_battle::battlemagic::caster::BattleCaster;
@@ -868,8 +814,6 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     for content in contents {
         let rule = content.rules.battle.fields.fortress_lightning;
         let content = std::sync::Arc::new(content);
-        // A computer wizard's bolt grows with the difficulty, never past the cap, and a human's
-        // does not depend on it.
         if let Some(r) = rule {
             for skill in [0, 40, 400] {
                 let mut before = 0;
@@ -917,8 +861,6 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     assert!(seen > 0, "no version has the bolt");
 }
 
-/// The bolts of a computer wizard's fortress last its level's share of the turns a human's do, and
-/// none at 0 percent.
 #[test]
 fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turns() {
     use f4x_battle::battlemagic::caster::BattleCaster;
@@ -938,7 +880,6 @@ fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turn
         .fields
         .fortress_lightning
         .expect("the mod has the bolt");
-    // (A battle ends by itself after a number of turns, so the skills stay low.)
     for skill in [0, 40] {
         for percent in [None, Some(0), Some(100), Some(200), Some(300)] {
             let mut b = pair(
@@ -967,9 +908,6 @@ fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turn
     }
 }
 
-/// Caster of Magic: Call Lightning never picks a Magic Immune unit (and loses no bolt on it), picks
-/// any other unit it can reach, and tries for each bolt up to the mod's `tries`; the shipped rules
-/// pick any unit, one in `one_in` of the tries (task 1108).
 #[test]
 fn call_lightning_in_the_mod_passes_over_magic_immune_units() {
     let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];

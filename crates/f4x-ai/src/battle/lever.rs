@@ -1,7 +1,4 @@
-//! The battle AI's levers as it plays them: those of the content, with the environment's
-//! overrides (`AIK_<NAME>`, read once; one that cannot be taken is reported on stderr).
-//!
-//! Tests: at the end of this file.
+//! The battle AI's levers, with `AIK_<NAME>` overrides.
 
 use std::sync::OnceLock;
 
@@ -18,7 +15,7 @@ pub(super) fn levers(rules: &Rules) -> BattleAiRules {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::overrides::{overridden, sort_out, Sorted};

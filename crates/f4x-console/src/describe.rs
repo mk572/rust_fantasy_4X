@@ -1,6 +1,4 @@
-//! Words for things: units, cities, positions and events, as the console prints them.
-//!
-//! Tests: in `tests.rs`, through the console.
+//! Words for units, cities, positions and events, as the console prints them.
 
 use f4x_core::city::production::ProductionItem;
 use f4x_core::map::{Plane, Position};
@@ -67,7 +65,6 @@ fn units(world: &World, list: &[hecs::Entity]) -> String {
         .join(",")
 }
 
-/// One line for an offer waiting for an answer.
 pub fn offer(world: &World, o: &f4x_core::player::offer::Offer) -> String {
     use f4x_core::player::offer::Offer;
     let rules = &world.content().rules;
@@ -110,7 +107,6 @@ pub fn offer(world: &World, o: &f4x_core::player::offer::Offer) -> String {
     }
 }
 
-/// One line for an event.
 pub fn event(world: &World, e: &Event) -> String {
     match e {
         Event::TurnStarted { turn } => format!("Turn {turn} begins"),
@@ -543,7 +539,6 @@ pub fn event(world: &World, e: &Event) -> String {
     }
 }
 
-/// The spell events of a battle; the other battle events are shown plainly.
 fn battle_event(world: &World, e: &f4x_battle::battle::BattleEvent) -> String {
     use f4x_battle::battle::BattleEvent as B;
     match e {
@@ -637,7 +632,6 @@ fn battle_event(world: &World, e: &f4x_battle::battle::BattleEvent) -> String {
     }
 }
 
-/// A bundle of goods in words: "100 gold, the spell Haste, the item Sword of Doom".
 pub fn goods(world: &World, goods: f4x_core::diplomacy::Goods) -> String {
     let mut parts = Vec::new();
     if goods.gold > 0 {
@@ -663,7 +657,6 @@ pub fn goods(world: &World, goods: f4x_core::diplomacy::Goods) -> String {
     }
 }
 
-/// What a proposal asks, in words.
 pub fn proposal(world: &World, kind: f4x_core::diplomacy::ProposalKind) -> String {
     use f4x_core::diplomacy::ProposalKind as K;
     match kind {
@@ -839,7 +832,6 @@ fn diplomacy(world: &World, d: &f4x_core::diplomacy::DiplomacyEvent) -> String {
     }
 }
 
-/// An item in a line: its name, kind, bonuses, powers and charges.
 pub fn magic_item(world: &World, item: &f4x_core::item::Item) -> String {
     let rules = &world.content().rules;
     let b = item.bonus;
@@ -883,8 +875,6 @@ pub fn magic_item(world: &World, item: &f4x_core::item::Item) -> String {
     )
 }
 
-/// An item as the console shows it: the name it was given, else the alias of the prefab item it
-/// copies, else "made item" (the console shows aliases and numbers; the client names things).
 fn item_label(world: &World, item: &f4x_core::item::Item) -> String {
     if !item.name.is_empty() {
         return item.name.clone();

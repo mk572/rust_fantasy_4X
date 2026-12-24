@@ -1,10 +1,6 @@
 //! The extra-mana slider (`Spellbook_Mana_Adder_Screen`): a spell that gets stronger with mana
 //! (Disenchant Area and True, Disjunction, Disjunction True, Spell Binding; see
-//! `World::spell_takes_extra_mana`) asks how much to put into it before it is cast. The slider
-//! runs from nothing to as much again as the spell costs; "Additional Power: +N" shows the
-//! amount. The keys Left and Right (or Down and Up) change it by one mana, a click or drag on the
-//! bar sets it, OK (Enter) casts and Esc gives the spell up. The amount goes with
-//! `Command::CastSpell`.
+//! `World::spell_takes_extra_mana`) asks how much to put into it before it is cast.
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
@@ -16,16 +12,12 @@ use crate::view::App;
 use f4x_def::rules::SpellId;
 use macroquad::prelude::*;
 
-/// The bar in the box's own coordinates: where it starts, how long it is.
 const BAR_X: f32 = 12.0;
 const BAR_W: f32 = 100.0;
 const BAR_Y: f32 = 22.0;
-/// The arrows of the filled part move this many pixels a second, and the strip repeats every
-/// `ARROW_PERIOD` pixels.
 const ARROW_SPEED: f64 = 24.0;
 const ARROW_PERIOD: i32 = 48;
 
-/// The question: which spell, and how much extra so far.
 pub(crate) struct ExtraMana {
     spell: SpellId,
     extra: i32,
@@ -37,18 +29,15 @@ impl ExtraMana {
     }
 }
 
-/// The most extra mana a spell of `cost` takes: as much again as it costs.
 pub(crate) fn most_extra(cost: i32) -> i32 {
     cost.max(0)
 }
 
-/// The extra mana for a click `along` pixels along a bar `BAR_W` long, for at most `most`.
 pub(crate) fn extra_at(along: f32, most: i32) -> i32 {
     let share = (along / BAR_W).clamp(0.0, 1.0);
     (share * most as f32).round() as i32
 }
 
-/// Where the slider's star sits, in pixels along the bar, for `extra` of at most `most`.
 pub(crate) fn thumb_at(extra: i32, most: i32) -> f32 {
     if most <= 0 {
         0.0
@@ -58,7 +47,6 @@ pub(crate) fn thumb_at(extra: i32, most: i32) -> f32 {
 }
 
 impl App {
-    /// For screenshots: the slider of Disenchant Area, a third of the way along.
     pub(crate) fn open_test_extra_mana(&mut self) {
         let Some(spell) = self.game.content().rules.spells.id_numbered(203)
         /* disenchant_area */
@@ -85,7 +73,6 @@ impl Modal for ExtraMana {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
 
-        // The box, in the middle of the screen.
         let back = app.art_picture("spellscr", 5, 0);
         let (bw, bh) = back.as_ref().map_or((154.0, 48.0), |t| {
             let s = crate::resolution::logical_size(t);
@@ -135,8 +122,6 @@ impl Modal for ExtraMana {
             x + 144.0,
             y + 8.0,
         );
-        // The bar fills up to the star: the original scrolls the strip of arrows (`spellscr` 4,
-        // 111 wide) through the trough, two copies 48 pixels apart, cut off at the star.
         let at = thumb_at(extra, most);
         if app.art_picture("spellscr", 4, 0).is_some() {
             let shift = (get_time() * ARROW_SPEED) as i32 % ARROW_PERIOD;
@@ -160,7 +145,6 @@ impl Modal for ExtraMana {
         }
         app.draw_pic(&lay, "spellscr", 3, 0, x + at + 5.0, y + 22.0);
 
-        // OK on the right, Cancel on the left.
         let ok = app.draw_pic(&lay, "spellscr", 42, 0, x + 123.0, y + 18.0);
         let ok_hit = ok.is_some_and(|r| ui::hit(r, true, input).clicked());
         let cancel_text = app.text("ui.cancel");

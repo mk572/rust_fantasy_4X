@@ -1,19 +1,4 @@
-//! The mana a battle may take from the reserve (task 601).
-//!
-//! The battle AI spends all it may in a fight (`battle/cast.rs`: the casting skill of the battle
-//! and the reserve minus the upkeep). The strategic AI lowers that for a battle it starts, by
-//! three things, the way a player holds back:
-//!
-//! - **the reserve is thin**: a wizard whose income does not cover its upkeep keeps
-//!   `hold_turns` turns of the shortfall;
-//! - **the fight is likely won anyway**: the more the attackers outweigh the defence, the less
-//!   mana they are worth;
-//! - **little is at stake**: a fight in the open away from home, with no hero in it, is worth
-//!   less than one for a city, the fortress, a lair or our own ground.
-//!
-//! The share of what is left that may be spent is the stake times the need; a share this big
-//! or bigger is no limit at all. The human has the same choice in the attack prompt
-//! (`Command::AutoResolve::mana_budget`); the defender of a battle spends what it may.
+//! The mana a battle may take from the reserve.
 
 use f4x_def::rules::ai_strategy::BattleSpendLevers;
 
@@ -23,7 +8,6 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 
-/// What a fight is worth, 0 to 1.
 pub(crate) fn stake(
     view: &PlayerView,
     target: Position,
@@ -44,7 +28,6 @@ pub(crate) fn stake(
     } else {
         levers.stake_open
     };
-    // Heroes put at risk, or an enemy hero or wizard's unit to kill, make any fight matter more.
     let heroes = view.my_heroes();
     let hero_in = attackers.iter().any(|a| heroes.contains(a));
     let enemy_hero = defenders
@@ -57,7 +40,6 @@ pub(crate) fn stake(
     }
 }
 
-/// How much the battle needs its spells, 1 for an even fight to `least_need` for a sure win.
 pub(crate) fn need(levers: &BattleSpendLevers, ratio: f32) -> f32 {
     let least = levers.least_need;
     if !ratio.is_finite() || ratio >= levers.sure_ratio {
@@ -67,9 +49,6 @@ pub(crate) fn need(levers: &BattleSpendLevers, ratio: f32) -> f32 {
     (1.0 - (ratio - levers.even_ratio).max(0.0) / span * (1.0 - least)).clamp(least.min(1.0), 1.0)
 }
 
-/// The mana the battle may take, or `None` for no limit beyond the battle's own: `reserve` is
-/// the mana held, `income` the mana a turn leaves after the upkeep (below 0 when the upkeep is
-/// the bigger), `stake` and `ratio` as above.
 pub(crate) fn allowance(
     levers: &BattleSpendLevers,
     reserve: i32,
@@ -86,13 +65,11 @@ pub(crate) fn allowance(
     Some((spare as f32 * share.min(1.0)).floor() as u32)
 }
 
-/// The limit for an attack by `me` on `defenders` with `attackers`, as `AutoResolve` takes it.
 pub(crate) fn for_attack(
     view: &PlayerView,
     attackers: &[hecs::Entity],
     defenders: &[hecs::Entity],
 ) -> Option<(PlayerId, u32)> {
-    // Only a wizard has a reserve to spend (a monster or a neutral raid has none).
     view.wizard()?;
     let target = view.seen_position(*defenders.first()?)?;
     let theirs = fighting_strength(view, defenders)
@@ -119,7 +96,7 @@ pub(crate) fn for_attack(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
 
@@ -142,7 +119,6 @@ mod tests {
     #[test]
     fn a_fight_that_matters_and_is_not_won_has_no_limit() {
         assert_eq!(allowance(&spend(), 500, 5, 1.0, 1.0), None);
-        // A city taken by a sure winner may use a fifth of what is spare.
         assert_eq!(allowance(&spend(), 500, 5, 1.0, 4.0), Some(100));
     }
 
@@ -150,9 +126,7 @@ mod tests {
     fn little_at_stake_means_a_small_allowance() {
         let k = spend();
         let part = |share: f32| Some((500.0 * share).floor() as u32);
-        // The open field away from home in an even fight: that part of the reserve.
         assert_eq!(allowance(&k, 500, 5, k.stake_open, 1.0), part(k.stake_open));
-        // And a sure win there: less again.
         assert_eq!(
             allowance(&k, 500, 5, k.stake_open, k.sure_ratio),
             part(k.stake_open * k.least_need)
@@ -161,14 +135,12 @@ mod tests {
 
     #[test]
     fn a_wizard_short_of_mana_keeps_the_shortfall_of_ten_turns() {
-        // Upkeep 20 over income: 200 held back, and then a city fight is still limited to the rest.
         assert_eq!(allowance(&spend(), 500, -20, 1.0, 1.0), Some(300));
         assert_eq!(allowance(&spend(), 150, -20, 1.0, 1.0), Some(0));
     }
 
     use crate::testworld::{at, game, spawn, COAST_CITY, ENEMY_CITY, P0, P1};
 
-    /// The limit P0 gets for `n` spearmen against `m` of P1 on `target`, with 500 mana.
     fn limit(w: &mut Game, from: Position, target: Position, n: usize, m: usize) -> Option<u32> {
         w.treasury_mut(P0).expect("a treasury").mana = f4x_def::half_int::HalfInt::from_int(500);
         let ours = spawn(w, P0, from, 104 /* high_men_spearmen */, n);

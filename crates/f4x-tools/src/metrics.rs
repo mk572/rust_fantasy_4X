@@ -1,6 +1,4 @@
-//! What a soak game measures about each wizard: counts taken from the game's events as they
-//! happen, and the standing at a given moment. Used by `soak` (one line per game) and
-//! `soak-versus` (the AI versions side by side).
+//! What a soak game measures about each wizard, from events and standing.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::AddAssign;
@@ -14,27 +12,20 @@ use f4x_core::world::{Event, World};
 use f4x_def::rules::{CastContext, MovementType, Rules, Stat, UnitDef};
 use serde::{Deserialize, Serialize};
 
-/// Whether a unit kind is a ship: it sails and carries land units.
 fn is_ship(def: &UnitDef) -> bool {
     def.movement == MovementType::Sailing && def.stats.get(&Stat::Transport).is_some_and(|&t| t > 0)
 }
 
-/// A war between two wizards is stalled when no battle and no city taken between them is this many
-/// turns old (task 561; the plan clock of task 515 is 100 turns too).
 const STALLED_WAR_TURNS: u32 = 100;
 
-/// What the other side of a battle is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Wizard,
-    /// A neutral city: the player of a race.
     Neutral,
-    /// A lair, tower or node: the monsters.
     Lair,
 }
 
 impl Kind {
-    /// The kind of `player` in `world`, as the world says (task 908).
     fn of(world: &World, player: PlayerId) -> Self {
         use f4x_core::player::PlayerKind;
         match world.player_kind(player) {
@@ -45,12 +36,10 @@ impl Kind {
     }
 }
 
-/// The key of two players in the tables of wars: the lower number first.
 fn pair(a: PlayerId, b: PlayerId) -> (u8, u8) {
     (a.0.min(b.0), a.0.max(b.0))
 }
 
-/// Counts over a whole game for one wizard.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Metrics {
     pub cities_founded: u32,
@@ -59,9 +48,7 @@ pub struct Metrics {
     pub battles_won: u32,
     pub battles_lost: u32,
     pub units_built: u32,
-    /// Units lost outside a battle: no food, no gold, no mana, wounds (`UnitLost`).
     pub units_lost: u32,
-    /// Units of the army that fell in a battle or were lost fleeing from one.
     pub units_lost_in_battle: u32,
     pub buildings_built: u32,
     pub spells_cast: u32,
@@ -72,22 +59,14 @@ pub struct Metrics {
     pub items_sold: u32,
     pub items_scrapped: u32,
     pub wars_declared: u32,
-    /// Wizards the player has met.
     pub contacts_made: u32,
-    /// Diplomatic actions the player started: proposals, warnings, gifts, broken treaties and wars.
     pub diplomacy_started: u32,
-    /// The kinds of diplomatic action, each counted for the wizard that started it
-    /// (`diplomacy_started` is their total, with the wars declared). The answers are counted for
-    /// the proposer; a treaty joined is counted for both wizards.
     pub peace_offers: u32,
     pub pact_offers: u32,
     pub alliance_offers: u32,
     pub war_requests: u32,
     pub alliance_break_requests: u32,
-    /// Trades offered (a spell swap, gold, an item or a unit), and the ones answered yes: all, those
-    /// with gold, and those with an item or a unit.
     pub spell_exchanges: u32,
-    /// Trades answered with a trade of the other's own (a negotiation round).
     pub trade_counters: u32,
     pub trades_done: u32,
     pub trades_gold: u32,
@@ -103,91 +82,48 @@ pub struct Metrics {
     pub proposals_accepted: u32,
     pub proposals_refused: u32,
     pub treaties_joined: u32,
-    /// What the AI said it did and why (`DiplomacyCommand::Remark`), counted for the wizard that
-    /// said it: wars it declared, gifts offered to win a wizard over, peace offered by a wizard
-    /// tired of war.
     pub dominant_wars: u32,
     pub appeasements: u32,
     pub weary_peace_offers: u32,
     pub refused_orders: u32,
-    /// Orders the game refused because of a pact or an alliance (an attack or a move onto a partner): the AI
-    /// declares war first, so this stays at zero (task 776).
     pub treaty_refusals: u32,
     pub ships_built: u32,
     pub ships_lost: u32,
-    /// Land units that stepped from a ship onto land.
     pub troops_landed: u32,
-    /// Cities taken on a landmass where the wizard had landed troops.
     pub cities_by_sea: u32,
-    /// 1 when the wizard landed troops at all.
     pub wizards_landed: u32,
-    /// The turn of the wizard's first landing (summed over wizards, see `first_landing`).
     pub first_landing_turns: u32,
-    /// Land units that changed plane (a tower, a gate or Plane Shift).
     pub plane_crossings: u32,
-    /// Plane Shift casts that carried a stack over.
     pub plane_shifts: u32,
-    /// Sites cleared of their guards or taken empty, and of those, towers of wisdom.
     pub sites_cleared: u32,
     pub towers_cleared: u32,
-    /// Turns the wizard had a spell to research and its research income was nil.
     pub research_stalled: u32,
-    /// Items finished by paying gold (`Command::BuyProduction`), and the gold they cost.
     pub production_rushed: u32,
     pub gold_rushed: u32,
-    /// Rival wizards whose last city this wizard took (`Tally::defeats` says which).
     pub wizards_eliminated: u32,
-    /// Cities taken on the plane the wizard did not start on (`Tally::far_captures` says which).
     pub cities_captured_far_plane: u32,
-    /// Marches the AI sent against a city, the soldiers on them, the marches called off for
-    /// going on too long without a fight, and those dropped because the target changed
-    /// (task 436).
     pub marches_launched: u32,
     pub march_units: u32,
     pub marches_called_off: u32,
     pub marches_dropped: u32,
-    /// Times the war plan swapped its goal, or its next target, for another town.
     pub plan_goal_changes: u32,
     pub plan_next_changes: u32,
-    /// Turns the marches called off for going on too long had run, and the soldiers on them
-    /// (task 436: why a march is called off).
     pub march_called_off_turns: u32,
     pub march_called_off_units: u32,
-    /// Turns at war with a rival wizard (each rival counts), and those of them in which the two
-    /// had fought no battle and taken no city for `STALLED_WAR_TURNS` turns (task 561).
     pub war_turns: u32,
     pub stalled_war_turns: u32,
-    /// Soldiers the end-of-turn audit found with no role (sent home), summed over turns.
     pub units_adrift: u32,
-    /// Ships and other units (settlers, engineers, spirits) with no role, summed over turns.
     pub units_unassigned: u32,
-    /// Units that came into being during the turn with no registry entry (summoned, hired); they
-    /// await orders, and the code that makes them should register them (task 645).
     pub units_unregistered: u32,
-    /// Units whose mission was over (a rival cleared the lair, the order stopped) and that were
-    /// reset to awaiting orders by the dispatcher.
     pub missions_reset: u32,
-    /// Units tagged for a ship that had not yet taken them aboard, summed over turns (unit-turns
-    /// of waiting for a ship, task 647).
     pub waiting_for_ship: u32,
-    /// Ships that held the post of a bridge (on their way to it or parked), summed over turns
-    /// (ship-turns of a bridge, task 738).
     pub bridge_ships: u32,
-    /// Units tagged for a bridge that did not yet lead to their target, summed over turns
-    /// (unit-turns of waiting for a bridge, task 738).
     pub waiting_for_bridge: u32,
-    /// Cities with no unit in them but engineers, settlers, mana spirits and ships, summed over
-    /// rounds (city-turns undefended).
     pub undefended_cities: u32,
-    /// Settlers that left the map without founding a city: killed (in a battle, or otherwise gone
-    /// with no word from the game), let go for lack of food, let go for lack of gold.
     pub settlers_killed: u32,
     pub settlers_starved: u32,
     pub settlers_unpaid: u32,
-    /// Units of any kind let go for lack of food (the settlers among them too).
     pub units_starved: u32,
-    /// Battles by who attacked and who the other side was: a wizard, a neutral city (a race's
-    /// player) or a lair (the monsters). Counted for the wizard on each side.
     pub attack_won_wizard: u32,
     pub attack_lost_wizard: u32,
     pub defense_won_wizard: u32,
@@ -202,14 +138,9 @@ pub struct Metrics {
     pub defense_lost_lair: u32,
 }
 
-/// The counts that mean nothing for a neutral player: it has no magic, so no spells cast or
-/// learned and no research. It follows the wizards' rules for everything else (heroes, items,
-/// diplomacy, trades).
 const WIZARD_ONLY: &[&str] = &["spells cast", "spells learned", "research stalled turns"];
 
 impl Metrics {
-    /// The counts that apply to a neutral player, in the order of [`Metrics::rows`]: all but the
-    /// ones only a wizard has (`WIZARD_ONLY`).
     pub fn neutral_rows(&self) -> Vec<(&'static str, u32)> {
         self.rows()
             .into_iter()
@@ -217,7 +148,6 @@ impl Metrics {
             .collect()
     }
 
-    /// Each count with its name, in the order a report shows them.
     pub fn rows(&self) -> [(&'static str, u32); 93] {
         [
             ("cities founded", self.cities_founded),
@@ -334,38 +264,25 @@ impl Metrics {
         ]
     }
 
-    /// The average turn of the first landing over the wizards who landed.
     pub fn first_landing(&self) -> Option<f64> {
         (self.wizards_landed > 0)
             .then(|| f64::from(self.first_landing_turns) / f64::from(self.wizards_landed))
     }
 }
 
-/// What was done with one spell in one or more games (see [`Tally::spell_rows`]). The first four
-/// counts are in wizards, one per wizard and game; the casts are every cast, each in one of three
-/// columns: on the map, by a wizard in a battle, by a unit in a battle.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SpellRow {
-    /// Wizards whose books let them research it (it was open to research, or they learned it).
     pub could: u32,
-    /// Wizards that got it by research, trade or gift (not a starting spell).
     pub learned: u32,
-    /// Wizards that knew it at the end, a starting spell too.
     pub knew: u32,
-    /// Wizards that cast it, on the map or in a battle.
     pub casters: u32,
-    /// Casts on the map.
     pub map_casts: u32,
-    /// Casts by wizards in battles.
     pub battle_casts: u32,
-    /// Casts by units in battles (a hero, a creature, an item's charge).
     pub unit_casts: u32,
 }
 
 impl SpellRow {
-    /// Casts by wizards per wizard that knew the spell (and per game: a wizard is counted once a
-    /// game).
     pub fn casts_per_knower(&self) -> f64 {
         if self.knew == 0 {
             0.0
@@ -375,7 +292,6 @@ impl SpellRow {
     }
 }
 
-/// The spell rows of several games added up.
 pub fn add_spell_rows<'a>(
     rows: impl IntoIterator<Item = &'a BTreeMap<String, SpellRow>>,
 ) -> BTreeMap<String, SpellRow> {
@@ -395,9 +311,6 @@ pub fn add_spell_rows<'a>(
     sum
 }
 
-/// A table with a row for each spell of the rules: wizards that could research it, learned it,
-/// knew it at the end, cast it; the casts on the map, by wizards in battle and by units; and the
-/// wizards' casts per wizard that knew it.
 pub fn spell_table(rules: &Rules, rows: &BTreeMap<String, SpellRow>) -> String {
     let mut out = format!(
         "{:<28} {:>6} {:>8} {:>6} {:>7} {:>7} {:>7} {:>7} {:>10}\n",
@@ -421,11 +334,8 @@ pub fn spell_table(rules: &Rules, rows: &BTreeMap<String, SpellRow>) -> String {
     out
 }
 
-/// The tries to cast a spell that came to nothing, by the spell's id and then by what stopped it
-/// (see [`Tally::cast_failures`]).
 pub type CastFailures = BTreeMap<String, BTreeMap<String, u32>>;
 
-/// The failures of several games added up.
 pub fn add_failures<'a>(all: impl IntoIterator<Item = &'a CastFailures>) -> CastFailures {
     let mut sum = CastFailures::new();
     for one in all {
@@ -441,8 +351,6 @@ pub fn add_failures<'a>(all: impl IntoIterator<Item = &'a CastFailures>) -> Cast
     sum
 }
 
-/// One line per spell that failed, the most failures first: `spell total: reason n, reason n`,
-/// then one line per reason over all spells.
 pub fn failure_lines(failures: &CastFailures) -> String {
     let mut spells: Vec<(&String, u32, &BTreeMap<String, u32>)> = failures
         .iter()
@@ -478,11 +386,8 @@ pub fn failure_lines(failures: &CastFailures) -> String {
     out
 }
 
-/// The turns wizards had a situation for a kind of spell and knew none of the kind, and how many
-/// wizards (a wizard counts once a game), by the kind's name (`Ai::unmet_spell_wants`).
 pub type UnmetWants = BTreeMap<String, (u32, u32)>;
 
-/// The wants of several games added up.
 pub fn add_unmet<'a>(all: impl IntoIterator<Item = &'a UnmetWants>) -> UnmetWants {
     let mut sum = UnmetWants::new();
     for one in all {
@@ -495,7 +400,6 @@ pub fn add_unmet<'a>(all: impl IntoIterator<Item = &'a UnmetWants>) -> UnmetWant
     sum
 }
 
-/// One line per kind, the most turns first: `kind: turns (wizards)`.
 pub fn unmet_line(unmet: &UnmetWants) -> String {
     let mut all: Vec<_> = unmet.iter().collect();
     all.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.0.cmp(b.0)));
@@ -505,7 +409,6 @@ pub fn unmet_line(unmet: &UnmetWants) -> String {
         .join(", ")
 }
 
-/// The casts of several games added up: `casts` is each tally's [`Tally::casts`].
 pub fn add_casts<'a>(
     casts: impl IntoIterator<Item = &'a BTreeMap<String, u32>>,
 ) -> BTreeMap<String, u32> {
@@ -518,12 +421,10 @@ pub fn add_casts<'a>(
     sum
 }
 
-/// The ids of the spells that can be cast on the map and are not in `casts`.
 pub fn never_cast(rules: &Rules, casts: &BTreeMap<String, u32>) -> Vec<String> {
     never_cast_in(rules, casts, CastContext::Overland)
 }
 
-/// The ids of the spells that can be cast in `context` and are not in `casts`.
 pub fn never_cast_in(
     rules: &Rules,
     casts: &BTreeMap<String, u32>,
@@ -538,9 +439,6 @@ pub fn never_cast_in(
         .collect()
 }
 
-/// The spells some wizard knew and nobody cast, with the number of wizards that knew each, as
-/// `id wizards` pairs in the order of the overland spells of the rules: where a spell never gets
-/// its situation (or no intent), as against a spell nobody learned.
 pub fn known_never_cast(
     rules: &Rules,
     known: &BTreeMap<String, u32>,
@@ -557,7 +455,6 @@ pub fn known_never_cast(
         .join(", ")
 }
 
-/// `id count` pairs, the most cast first.
 pub fn casts_line(casts: &BTreeMap<String, u32>) -> String {
     let mut all: Vec<_> = casts.iter().collect();
     all.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
@@ -762,90 +659,53 @@ impl AddAssign for Metrics {
     }
 }
 
-/// The counts of every player of a game, by player number. The last slot holds whoever has no
-/// number among the players (the monsters that win a battle, say), so the totals add up.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Tally {
     players: Vec<Metrics>,
-    /// The ships each player had when the game began.
     ships_at_start: Vec<u32>,
-    /// The landmasses (plane, number) each player has landed troops on.
     landed_on: Vec<BTreeSet<(usize, u32)>>,
-    /// How often each spell was cast by anyone, by the spell's id.
     #[serde(default)]
     casts: BTreeMap<String, u32>,
-    /// The same for the spells cast in battles, by a wizard or by a unit (a hero, a creature, an
-    /// item's charge): `Event::SpellCast` is the map's, a battle has its own events.
     #[serde(default)]
     battle_casts: BTreeMap<String, u32>,
-    /// The mana a wizard paid from its reserve for each spell cast in battle, by the spell's id
-    /// (a unit's own mana is not counted: it is not the reserve).
     #[serde(default)]
     battle_mana: BTreeMap<String, i64>,
-    /// The casts of `battle_casts` that a unit made (the rest are the wizards').
     #[serde(default)]
     unit_casts: BTreeMap<String, u32>,
-    /// How many wizards know each spell at the end of the game, by the spell's id.
     #[serde(default)]
     known: BTreeMap<String, u32>,
-    /// What each spell's wizards did with it, by the spell's id (see [`Tally::note_known`]).
     #[serde(default)]
     spell_rows: BTreeMap<String, SpellRow>,
-    /// The tries to cast a spell that came to nothing, by the spell's id and then by what stopped
-    /// it, with where it happened (`map` or `battle`): a command the game refused (not enough
-    /// mana, no target, banished), a spell that failed or fizzled when it came to its target, a
-    /// battle spell countered, a map spell suppressed.
     #[serde(default)]
     cast_failures: CastFailures,
-    /// The situations that called for a kind of spell the wizard did not know (see [`UnmetWants`]).
     #[serde(default)]
     unmet_wants: UnmetWants,
-    /// The wizards of one game (player number) that cast each spell (by its id); folded into
-    /// `spell_rows` by `note_known`.
     #[serde(skip)]
     cast_by: BTreeSet<(u8, String)>,
-    /// Per wizard (by player number): the mana spent over the game (net of what Alchemy added),
-    /// and the pool after the last round.
     #[serde(default)]
     mana_spent: Vec<i64>,
     #[serde(default)]
     mana_left: Vec<i64>,
-    /// Who took the last city each player lost, by player number: the taker of a wizard's last
-    /// city is the one who defeated it.
     #[serde(default)]
     last_taker: BTreeMap<u8, u8>,
-    /// The turn of the last battle or city taken between two players (the lower number first),
-    /// and the turn each war between wizards began, for the stalled-war count.
     #[serde(default)]
     last_fight: BTreeMap<(u8, u8), u32>,
-    /// The attacker, the defender and the square of the battle being fought.
     open_battle: Option<(PlayerId, PlayerId, String)>,
-    /// The attacks a wizard lost on something that is no wizard (monsters, a neutral city), by
-    /// wizard and place: the count.
     #[serde(skip)]
     lost_on_others: BTreeMap<(u8, String), u32>,
     #[serde(default)]
     war_since: BTreeMap<(u8, u8), u32>,
-    /// The wizards defeated: the turn, the wizard, and who took its last city (`None` when it
-    /// lost its last city some other way, razed, destroyed or lost to rebels).
     #[serde(default)]
     defeats: Vec<(u32, u8, Option<u8>)>,
-    /// The wars declared: the turn, the wizard who declared and the one it declared on.
     #[serde(default)]
     wars: Vec<(u32, u8, u8)>,
-    /// The plane (index) each wizard started on, by player number.
     #[serde(default)]
     home_plane: Vec<Option<usize>>,
-    /// Cities taken on the plane the taker did not start on: the turn, the taker, the former
-    /// owner and the plane (index).
     #[serde(default)]
     far_captures: Vec<(u32, u8, u8, usize)>,
-    /// Each city (outposts too) found undefended at a sample: the turn, the owner and the city's
-    /// square.
     #[serde(default)]
     undefended: Vec<(u32, u8, f4x_core::map::Position)>,
-    /// The settlers on the map at the last sample, with their owner and square, to see which one
-    /// has gone, and the settlers the game let go of for lack of food or gold since then (by owner).
+    /// To see which settler has gone, and why.
     #[serde(skip)]
     settlers_seen: Vec<(
         f4x_core::world::serial::Serial,
@@ -854,18 +714,15 @@ pub struct Tally {
     )>,
     #[serde(skip)]
     settlers_let_go: Vec<(PlayerId, f4x_core::world::event::LossCause)>,
-    /// The cities founded since the last sample, with their owner and square.
     #[serde(skip)]
     founded_now: Vec<(PlayerId, f4x_core::map::Position)>,
-    /// The kind of each player, as the world says when the game begins: the players are fixed then.
     #[serde(skip)]
     kinds: BTreeMap<PlayerId, Kind>,
 }
 
 impl Tally {
     pub fn new(world: &World) -> Self {
-        // The neutral players of the races are made when their first city turns neutral, so
-        // leave a slot for each of them: they must not be counted with the monsters.
+        // Slots for race players made later, so they are not counted with the monsters.
         let races = f4x_core::player::race_player::FIRST_RACE_PLAYER as usize
             + world.content().rules.races.iter().count();
         let count = world
@@ -922,7 +779,6 @@ impl Tally {
         tally
     }
 
-    /// The ships of each player, by slot.
     fn ships_now(&self, world: &World) -> Vec<u32> {
         let mut ships = vec![0; self.players.len()];
         for p in world.player_ids() {
@@ -937,7 +793,6 @@ impl Tally {
         ships
     }
 
-    /// The mana pool of each player, by slot.
     fn mana_now(&self, world: &World) -> Vec<i64> {
         let mut mana = vec![0; self.players.len()];
         for p in world.player_ids() {
@@ -949,8 +804,6 @@ impl Tally {
         mana
     }
 
-    /// Note the mana of every wizard after a round: what it spent is the pool before, plus the
-    /// income the turn change paid, less the pool now.
     pub fn sample_mana(&mut self, world: &World, round: u32) {
         self.sample_wars(world, round);
         self.sample_settlers(world);
@@ -963,8 +816,7 @@ impl Tally {
             let slot = usize::from(p.0).min(now.len() - 1);
             let income = world.income(p);
             let paid = (income.split.mana - income.mana_upkeep).floor() as i64;
-            // Casting the Spell of Mastery takes all the power by design (the AI's split is
-            // 50/0/50 then): research does not count as stalled.
+            // Casting the Spell of Mastery takes all power by design: research is not stalled then.
             let mastery = world.wizard(p).is_some_and(|w| {
                 w.casting().is_some_and(|c| {
                     world
@@ -975,8 +827,6 @@ impl Tally {
                         .has_hook(f4x_core::spell::special::SPELL_OF_MASTERY)
                 })
             });
-            // No research is no fault of the wizard's split when it is defeated, when the Mana Short
-            // event dries up every source of power, or while it casts the Spell of Return.
             let blameless = world.player(p).is_some_and(|q| q.is_defeated())
                 || world.events().mana_is_short()
                 || world.casting_return(p);
@@ -995,10 +845,6 @@ impl Tally {
         self.mana_left = now;
     }
 
-    /// Count a turn of war for each pair of wizards at war, and a stalled one when neither a
-    /// battle nor a city taken between them is newer than `STALLED_WAR_TURNS` turns.
-    /// A settler that was on the map at the last sample and is not now either founded a city on
-    /// its square, was let go for lack of food or gold (the game said so), or was killed.
     fn sample_settlers(&mut self, world: &World) {
         use f4x_core::world::event::LossCause;
         let now: Vec<(
@@ -1044,11 +890,7 @@ impl Tally {
         self.settlers_seen = now;
     }
 
-    /// Count each city (a neutral one too: it is the neutrals' share) that holds no unit but
-    /// engineers, settlers, mana spirits and ships (the units that cannot defend it), once per round, and keep which city on which turn. An
-    /// outpost is a city, so it counts.
     fn sample_cities(&mut self, world: &World, round: u32) {
-        // A ship defends nothing, and neither do the workers.
         let defends = |u| {
             world
                 .units()
@@ -1094,13 +936,10 @@ impl Tally {
         }
     }
 
-    /// The wizards defeated, in order: the turn, the wizard and who took its last city.
     pub fn defeats(&self) -> &[(u32, u8, Option<u8>)] {
         &self.defeats
     }
 
-    /// The places where each wizard lost the most attacks on what is no wizard (monsters, neutral
-    /// cities): wizard, place, count; at most `n` for each wizard, the worst first.
     pub fn worst_places(&self, n: usize) -> Vec<(u8, String, u32)> {
         let mut by: BTreeMap<u8, Vec<(String, u32)>> = BTreeMap::new();
         for ((p, place), c) in &self.lost_on_others {
@@ -1114,43 +953,34 @@ impl Tally {
         out
     }
 
-    /// The wars declared, in order: the turn, the wizard who declared and the one it declared on.
     pub fn wars(&self) -> &[(u32, u8, u8)] {
         &self.wars
     }
 
-    /// The cities taken on the other plane than the taker started on, in order: the turn, the
-    /// taker, the former owner and the plane (index).
     pub fn far_captures(&self) -> &[(u32, u8, u8, usize)] {
         &self.far_captures
     }
 
-    /// The cities found undefended, in order: the turn, the owner and the city's square.
     pub fn undefended(&self) -> &[(u32, u8, f4x_core::map::Position)] {
         &self.undefended
     }
 
-    /// The mana each wizard spent over the game and holds now, by player number.
     pub fn mana(&self) -> (&[i64], &[i64]) {
         (&self.mana_spent, &self.mana_left)
     }
 
-    /// How often each spell was cast, by the spell's id; a spell never cast is not in it.
     pub fn casts(&self) -> &BTreeMap<String, u32> {
         &self.casts
     }
 
-    /// The reserve mana paid for each spell cast in battle by a wizard, by the spell's id.
     pub fn battle_mana(&self) -> &BTreeMap<String, i64> {
         &self.battle_mana
     }
 
-    /// How many wizards know each spell, by the spell's id (see [`Tally::note_known`]).
     pub fn known(&self) -> &BTreeMap<String, u32> {
         &self.known
     }
 
-    /// Count the wizards of the game that know each spell: call it once, at the end.
     pub fn note_known(&mut self, world: &World) {
         for p in world.player_ids() {
             let Some(w) = world.wizard(p) else { continue };
@@ -1175,7 +1005,7 @@ impl Tally {
                 }
             }
         }
-        // The casts come from the totals, so that none is left out of the table, whoever made it.
+        // The casts come from the totals, so none is left out of the table.
         for (_, id) in &self.cast_by {
             self.spell_rows.entry(id.clone()).or_default().casters += 1;
         }
@@ -1190,13 +1020,10 @@ impl Tally {
         }
     }
 
-    /// What the wizards did with each spell, by the spell's id (filled by [`Tally::note_known`]).
     pub fn spell_rows(&self) -> &BTreeMap<String, SpellRow> {
         &self.spell_rows
     }
 
-    /// Add the count of a wizard whose AI saw situations for a spell it did not know, by the
-    /// kind of spell and the turns.
     pub fn note_unmet(&mut self, wants: &[(&'static str, u32)]) {
         for &(kind, turns) in wants.iter().filter(|(_, n)| *n > 0) {
             let t = self.unmet_wants.entry(kind.to_string()).or_default();
@@ -1205,12 +1032,10 @@ impl Tally {
         }
     }
 
-    /// The situations that called for a kind of spell the wizard did not know.
     pub fn unmet_wants(&self) -> &UnmetWants {
         &self.unmet_wants
     }
 
-    /// The tries to cast a spell that came to nothing, by the spell and the reason.
     pub fn cast_failures(&self) -> &CastFailures {
         &self.cast_failures
     }
@@ -1225,9 +1050,6 @@ impl Tally {
             .or_default() += 1;
     }
 
-    /// Count a command the AI sent and the game refused, when it was a try to cast a spell: the
-    /// refused-order log's `command` and `reason` texts (the command's debug text names the spell
-    /// by its number, `spell: Id(93)`; a `ResolveCast` names none).
     pub fn note_refused_cast(&mut self, world: &World, command: &str, reason: &str) {
         let context = if command.starts_with("CastSpell") || command.starts_with("ResolveCast") {
             "map"
@@ -1258,7 +1080,6 @@ impl Tally {
             .or_default() += 1;
     }
 
-    /// How often each spell was cast in a battle, by the spell's id; a spell never cast is not in it.
     pub fn battle_casts(&self) -> &BTreeMap<String, u32> {
         &self.battle_casts
     }
@@ -1270,7 +1091,6 @@ impl Tally {
             .unwrap_or_default()
     }
 
-    /// The counts of all players together.
     pub fn total(&self) -> Metrics {
         let mut sum = Metrics::default();
         for m in &self.players {
@@ -1279,7 +1099,6 @@ impl Tally {
         sum
     }
 
-    /// The battle just ended, by who attacked and what the other side was.
     fn count_by_role(&mut self, winner: PlayerId, loser: PlayerId) {
         let Some((attacker, _, place)) = self.open_battle.take() else {
             return;
@@ -1315,8 +1134,6 @@ impl Tally {
         self.players.get_mut(usize::from(player.0).min(last))
     }
 
-    /// Count `events`. `source` is the wizard whose orders caused them (a city founded or a
-    /// building finished has no player of its own: its owner counts), none for the turn change.
     pub fn record(
         &mut self,
         world: &World,
@@ -1371,7 +1188,6 @@ impl Tally {
                         m.cities_lost += 1;
                     }
                 }
-                // The taker razes the city it has just won: it is gone from the taker's count.
                 Event::CityRazed { player, .. } => {
                     if let Some(m) = self.at(*player) {
                         m.cities_lost += 1;
@@ -1612,7 +1428,6 @@ impl Tally {
                             ProposalKind::TradePact | ProposalKind::ResearchPact => {
                                 m.economic_offers += 1;
                             }
-                            // Only ever a counter to a call to arms.
                             ProposalKind::WarPrice { .. } => {}
                             ProposalKind::Priced { deal, .. } => match deal {
                                 Deal::Pact => m.pact_offers += 1,
@@ -1684,7 +1499,6 @@ impl Tally {
                     m.production_rushed += 1;
                     m.gold_rushed += *cost;
                 }),
-                // A standing order that stopped on a refused step counts as a refused order.
                 Event::WizardDefeated { player } => {
                     let killer = self.last_taker.get(&player.0).copied();
                     self.defeats.push((round, player.0, killer));
@@ -1716,8 +1530,7 @@ impl Tally {
                 _ => {}
             }
         }
-        // A ship leaves no event of its own when a battle or the sea takes it, so count what is
-        // missing from the fleet: the ones it started with and built, less those still afloat.
+        // A lost ship leaves no event: count what is missing from the fleet.
         let now = self.ships_now(world);
         for (slot, m) in self.players.iter_mut().enumerate() {
             m.ships_lost = (self.ships_at_start[slot] + m.ships_built).saturating_sub(now[slot]);
@@ -1731,7 +1544,6 @@ impl Tally {
     }
 }
 
-/// How a wizard stands at one moment.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Standing {
     pub cities: usize,
@@ -1768,7 +1580,6 @@ impl Standing {
         }
     }
 
-    /// Each value with its name, in the order a report shows them.
     pub fn rows(&self) -> [(&'static str, i64); 9] {
         [
             ("cities", self.cities as i64),
@@ -1792,8 +1603,6 @@ mod tests {
     use f4x_def::testdir::TestResult;
     use f4x_newgame::setup::{new_game, NewGame};
 
-    /// A real two-wizard game: every city a wizard has at the end was there at the start, was
-    /// founded or was taken, and none that was lost is still there.
     #[test]
     fn founded_cities_account_for_the_cities_a_wizard_ends_with() -> TestResult {
         let mut world = f4x_master::Game::from(new_game(
@@ -1838,9 +1647,6 @@ mod tests {
         Ok(())
     }
 
-    /// A settler that leaves the map is counted by what took it: killed when the game says
-    /// nothing, let go for lack of food or gold when the game says so; one that stays or founds
-    /// a city is no failure.
     #[test]
     fn a_settler_that_leaves_the_map_is_counted_by_what_took_it() -> TestResult {
         use f4x_core::world::event::LossCause;
@@ -1881,7 +1687,6 @@ mod tests {
         assert_eq!(made.len(), 3);
         let mut tally = Tally::new(&world);
         tally.sample_settlers(&world);
-        // One vanishes with no word, one is let go for lack of food, one stays.
         world.scenario_remove_unit(made[0]);
         world.scenario_remove_unit(made[1]);
         tally.record(
@@ -1900,10 +1705,8 @@ mod tests {
             (m.settlers_killed, m.settlers_starved, m.settlers_unpaid),
             (1, 1, 0)
         );
-        // Nothing more is counted while the last one stays.
         tally.sample_settlers(&world);
         assert_eq!(tally.of(PlayerId(0)).settlers_killed, 1);
-        // The last one founds a city where it stands: that is no failure.
         let city = world.economy().city_at(home).ok_or("no capital")?;
         world.scenario_remove_unit(made[2]);
         tally.record(
@@ -1917,8 +1720,6 @@ mod tests {
         Ok(())
     }
 
-    /// A city that holds only settlers, engineers and mana spirits is undefended: it is counted
-    /// each time the tally samples; a unit that fights in it ends the count.
     #[test]
     fn a_city_with_no_unit_but_workers_is_counted_as_undefended() -> TestResult {
         let content = shipped();
@@ -1944,7 +1745,6 @@ mod tests {
                 .and_then(|d| content.rules.units.id_numbered(d.num))
                 .ok_or("no such unit in the content")
         };
-        // Empty the city of everything it holds.
         for u in world.units().units_at(home) {
             world.scenario_remove_unit(u);
         }
@@ -1958,7 +1758,6 @@ mod tests {
             "a neutral city with no garrison counts too: {:?}",
             tally.undefended()
         );
-        // A settler is no defender.
         let settler = kind_of(&|d| d.is_settler())?;
         world.command(f4x_core::world::Command::CreateUnit {
             owner: PlayerId(0),
@@ -1967,7 +1766,6 @@ mod tests {
         });
         tally.sample_cities(&world, world.round());
         assert_eq!(tally.of(PlayerId(0)).undefended_cities, 2, "a settler only");
-        // Nor is a ship.
         let ship = kind_of(&|d| is_ship(d))?;
         world.command(f4x_core::world::Command::CreateUnit {
             owner: PlayerId(0),
@@ -1976,7 +1774,6 @@ mod tests {
         });
         tally.sample_cities(&world, world.round());
         assert_eq!(tally.of(PlayerId(0)).undefended_cities, 3, "a ship too");
-        // A soldier is.
         let soldier = kind_of(&|d| d.is_fighter())?;
         world.command(f4x_core::world::Command::CreateUnit {
             owner: PlayerId(0),
@@ -1988,9 +1785,6 @@ mod tests {
         Ok(())
     }
 
-    /// A neutral player is shown all but the magic: no spells or research, but the heroes, the
-    /// diplomacy, the battles, the cities and the city-turns without a defender. Every name in the wizard-only list is a real
-    /// row.
     #[test]
     fn a_neutral_player_is_shown_the_rows_that_apply_to_it() {
         let m = Metrics::default();
@@ -2012,8 +1806,6 @@ mod tests {
         }
     }
 
-    /// A city taken on the plane the taker did not start on is a far capture, with its turn,
-    /// taker, former owner and plane; one taken on the home plane is not.
     #[test]
     fn a_city_taken_on_the_other_plane_is_a_far_capture() -> TestResult {
         let world = f4x_master::Game::from(new_game(
@@ -2052,7 +1844,6 @@ mod tests {
         Ok(())
     }
 
-    /// The AI's role audit is counted per wizard, summed over turns.
     #[test]
     fn the_role_audit_is_counted() -> TestResult {
         let world = f4x_master::Game::from(new_game(
@@ -2088,8 +1879,6 @@ mod tests {
         Ok(())
     }
 
-    /// The AI's march events are counted per wizard: launches with their soldiers, marches called
-    /// off for time, marches dropped for another target.
     #[test]
     fn marches_launched_and_called_off_are_counted() -> TestResult {
         let world = f4x_master::Game::from(new_game(
@@ -2295,8 +2084,6 @@ mod tests {
         assert!(!ships.iter().any(|d| d.id == "spearmen"));
     }
 
-    /// The cast counts add up across games, are listed most-cast first, and a map spell that is
-    /// not among them is reported as never cast.
     #[test]
     fn casts_are_added_listed_and_the_missing_map_spells_reported() {
         let one = BTreeMap::from([("heroism".to_string(), 2), ("bless".to_string(), 1)]);
@@ -2313,8 +2100,6 @@ mod tests {
         );
     }
 
-    /// A refused cast and the failures that come as events are counted by spell and reason; a
-    /// command that is no cast is not counted.
     #[test]
     fn failed_casts_are_counted_by_spell_and_reason() -> TestResult {
         let rules = &shipped().rules;
@@ -2349,8 +2134,6 @@ mod tests {
         Ok(())
     }
 
-    /// A wizard's and a unit's casts in a battle are counted by the spell, apart from the map's
-    /// casts, and a battle spell that is not among them is reported as never cast.
     #[test]
     fn battle_casts_are_counted_apart_from_the_maps() -> TestResult {
         let rules = &shipped().rules;
@@ -2400,7 +2183,6 @@ mod tests {
         assert_eq!(tally.battle_casts()["fire_bolt"], 2);
         assert_eq!(tally.battle_casts()["web"], 1);
         assert!(tally.casts().is_empty(), "a battle cast is not a map cast");
-        // The table keeps the wizard's casts, the unit's and the map's apart.
         tally.record(
             &world,
             world.round(),

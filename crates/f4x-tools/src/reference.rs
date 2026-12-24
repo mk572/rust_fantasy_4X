@@ -1,34 +1,22 @@
-//! The ratings the ladder measured (`crates/f4x-tools/reference/unit_ratings.ron`): what each unit is
-//! worth in a fight in High Men spearmen, per experience level. They are the tool's reference, not game
-//! content: the game rates every unit by the estimate (`unit_estimate.ron`), which `duel ladder
-//! --estimate FILE` fits to these rows, and `duel ladder --efficiency FILE` works the rating per resource
-//! out of them. Written by `duel ladder --combine LO-HI --ratings FILE`.
-//!
-//! Tests: at the end of this file.
+//! The ladder's measured ratings (`reference/unit_ratings.ron`): tool reference, not game content.
+//! The game rates units by `unit_estimate.ron`, fitted to these.
 
 use serde::Deserialize;
 use std::path::Path;
 
-/// Where the measured ratings are kept, from the root of the repository.
 pub const RATINGS: &str = "crates/f4x-tools/reference/unit_ratings.ron";
 
-/// The measured ratings.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ratings {
-    /// One row per unit, in the order of the unit numbers.
     pub units: Vec<Rating>,
 }
 
-/// The rating of one unit at its experience levels.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rating {
-    /// The unit's number.
     pub num: u16,
-    /// The alias for human editing.
     pub id: String,
-    /// The worth at experience level 1, 2, ... (a unit that does not level up has one number).
     pub levels: Vec<f32>,
 }
 
@@ -38,7 +26,6 @@ impl Ratings {
         ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
     }
 
-    /// The row of the unit with this number.
     pub fn row(&self, num: u16) -> Option<&Rating> {
         self.units
             .binary_search_by_key(&num, |r| r.num)
@@ -46,8 +33,6 @@ impl Ratings {
             .map(|i| &self.units[i])
     }
 
-    /// The row of this unit, when the row is for a unit of this `id` (a number a mod gives to another
-    /// unit has no row).
     pub fn row_of(&self, num: u16, id: &str) -> Option<&Rating> {
         self.row(num).filter(|r| r.id == id)
     }

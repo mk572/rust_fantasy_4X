@@ -1,9 +1,6 @@
 //! The scroll of a city spell (`Cast_Spell_City_Enchantment_Animation_1`, `Spells137.c`): the
 //! city's cityscape in a framed window, "<size> of <city>" above it and "You cast <spell>" (or
-//! "<wizard> casts <spell>") below it, with the realm's good or bad music. Earthquake shakes
-//! the window. With Spell Animations off it is a short still. The building the original lets
-//! appear in the cityscape (Move Fortress, Earth Gate and the like) is not drawn: the city's
-//! own buildings are shown as they are.
+//! "<wizard> casts <spell>") below it, with the realm's good or bad music.
 
 use crate::audio::Track;
 use crate::font::{rgb, Effect, Style};
@@ -20,14 +17,11 @@ use f4x_core::player::PlayerId;
 use f4x_def::rules::{Realm, SpellId, SpellTarget};
 use macroquad::prelude::*;
 
-/// Where the scroll goes, and the cityscape inside it.
 const FRAME: (f32, f32) = (53.0, 38.0);
 const CITYSCAPE: (f32, f32) = (58.0, 65.0);
 const STAGE: f64 = 0.11;
 const STAGES_ANIMATED: usize = 40;
 const STAGES_PLAIN: usize = 12;
-/// `MUSIC.LBX`: the good tunes of arcane, chaos, death, life, nature and sorcery; the bad ones
-/// follow six on.
 const GOOD_MUSIC: &[u16] = &[0, 1, 2, 3, 4, 5];
 const BAD_OFFSET: u16 = 6;
 
@@ -38,13 +32,10 @@ pub(crate) struct CityScroll {
     city: hecs::Entity,
     music: Track,
     shakes: bool,
-    /// The magic building the spell puts in the cityscape (`cityscape` index), which fades in
-    /// a little after the scroll opens (`Cast_Spell_City_Enchantment_Animation_2`).
     appears: Option<crate::cityscape::Cell>,
     started: Option<f64>,
 }
 
-/// The stages the scroll shows before the building starts to appear.
 const APPEAR_AFTER: usize = 8;
 
 impl Modal for CityScroll {
@@ -71,7 +62,6 @@ fn realm_slot(realm: Option<Realm>) -> usize {
 }
 
 impl App {
-    /// The cityscape picture a spell brings to the city, if it is one that builds something.
     fn appearing_building(&self, spell: u16) -> Option<crate::cityscape::Cell> {
         use crate::cityscape::Cell;
         self.art
@@ -87,8 +77,6 @@ impl App {
             })
     }
 
-    /// Queue the scroll of a spell that landed on the city at `at`: with City Spell Events on,
-    /// for the human's casts, and for a rival's with Enemy Spells on and the city explored.
     pub(crate) fn announce_city_spell(&mut self, player: PlayerId, spell: SpellId, at: Position) {
         if !self.prefs.get(Pref::CitySpellEvents) {
             return;
@@ -96,7 +84,6 @@ impl App {
         let Some(city) = self.game.economy().city_at(at) else {
             return;
         };
-        // A cast on the human's own city is always shown.
         let own = self.game.economy().city_owner(city) == Some(HUMAN);
         if player != HUMAN && !own && !self.rival_spell_seen(player, Some(at), false) {
             return;
@@ -133,7 +120,6 @@ impl App {
         })
     }
 
-    /// For screenshots: the scroll of `id` cast by player `by` on the first city.
     pub fn open_test_city_scroll(&mut self, id: u16, by: u8, seconds: f64) {
         let Some(spell) = self.game.content().rules.spells.id_numbered(id) else {
             eprintln!("unknown spell {id}");
@@ -165,7 +151,6 @@ impl App {
             return None;
         }
         let mut lay = Layout::new();
-        // Earthquake: the window jumps about for the first thirty stages, less each time.
         if scroll.shakes && animated && stage < 30 {
             let reach = (35 - stage) as f32 / 5.0;
             let wobble = |n: f32| ((get_time() as f32 * 97.0 + n).sin() * reach).round();
@@ -241,7 +226,6 @@ mod tests {
             app.city_scroll_for(HUMAN, spells.id_numbered(id).expect("spell"), city, None)
         };
         let good = scroll(11 /* natures_eye */).expect("a city spell");
-        // The realm's good tune: its slot in the table of tunes.
         let realm = spells.get(spells.id_numbered(11).expect("spell")).realm;
         assert_eq!(
             good.music,

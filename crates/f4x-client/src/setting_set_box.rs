@@ -1,5 +1,5 @@
 //! The Load and Save boxes of the Custom screen's Version tab: the player's own setting sets in
-//! `settings/sets/` (`f4x_def::settings::set`). The screen applies what a box answers.
+//! `settings/sets/` (`f4x_def::settings::set`).
 
 use std::path::{Path, PathBuf};
 
@@ -14,19 +14,14 @@ use crate::view::App;
 use f4x_core::world::setting::set::SettingSet;
 use macroquad::prelude::*;
 
-/// The longest name of a set.
 const NAME_LENGTH: usize = 28;
-/// The files in view at once.
 const VISIBLE: usize = 8;
 
-/// What a box wants after a frame.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Answer {
     Open,
     Closed,
-    /// The player picked this set.
     Loaded(SettingSet),
-    /// Save the settings under this name.
     Save(String),
 }
 
@@ -34,12 +29,10 @@ pub(crate) enum SetBox {
     Load {
         files: Vec<PathBuf>,
         top: usize,
-        /// Why the file picked last could not be read.
         problem: Option<String>,
     },
     Save {
         name: String,
-        /// The name whose file the player was told about: OK again replaces it.
         replace: Option<String>,
         problem: Option<String>,
     },
@@ -62,14 +55,12 @@ impl SetBox {
         }
     }
 
-    /// What the screen could not do with the answer.
     pub(crate) fn failed(&mut self, why: String) {
         match self {
             SetBox::Load { problem, .. } | SetBox::Save { problem, .. } => *problem = Some(why),
         }
     }
 
-    /// Pick the file at `path`: its set, or why it cannot be read.
     fn pick(&mut self, path: &Path) -> Answer {
         match SettingSet::load(path) {
             Ok(set) => Answer::Loaded(set),
@@ -80,7 +71,6 @@ impl SetBox {
         }
     }
 
-    /// The characters typed this frame go on the name; Backspace takes one off.
     fn type_name(&mut self, input: &Input) {
         let SetBox::Save { name, .. } = self else {
             return;
@@ -95,8 +85,6 @@ impl SetBox {
         }
     }
 
-    /// OK of the Save box: a name is needed, and a file that is there is replaced only after
-    /// a second OK.
     fn confirm(&mut self, dir: &Path) -> Answer {
         let SetBox::Save { name, replace, .. } = self else {
             return Answer::Open;
@@ -112,7 +100,6 @@ impl SetBox {
         Answer::Save(wanted)
     }
 
-    /// Draw the box over the screen and take the input.
     pub(crate) fn frame(
         &mut self,
         app: &mut App,
@@ -132,7 +119,6 @@ impl SetBox {
             screen.y * 2.0 + screen.h,
             Color::new(0.0, 0.0, 0.0, 0.55),
         );
-        // In the middle of the window.
         let x = ((screen_width() / 2.0 - lay.origin.x) / lay.scale - bw / 2.0).floor();
         let y = ((crate::resolution::DESIGN_H - HEIGHT) / 2.0).floor();
         let view = (lay.origin.x, lay.origin.y, lay.scale);

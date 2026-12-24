@@ -1,12 +1,5 @@
-//! Questions the city screen asks in the original's confirmation box: selling a building from
-//! the city picture and turning off one of the player's spells on the city.
-//! Selling A click on a building asks "Do you wish
-//! to sell back the ... for ... gold?" (`CityScr.c`, help topic 303); a building another one
-//! needs is refused with a notice. Yes sends `Command::SellBuilding`.
-//!
-//! Tests: below. What a click or key answers is `Buttons::answer`, what the answer sends is
-//! `settle_sell`, which question a click on a building asks is `start_sale`; the drawing of the
-//! boxes is left to the screenshots.
+//! Questions the city screen asks in the original's confirmation box: selling a building from the
+//! city picture and turning off one of the player's spells on the city.
 
 use crate::font::Style;
 use crate::input::Input;
@@ -20,11 +13,8 @@ use crate::frame::Layout;
 use crate::ui::Hit;
 use crate::view::App;
 
-/// What the box says.
 #[derive(Debug, Clone)]
 pub(crate) enum SellPrompt {
-    /// The question: the building, its name, the gold it brings, and the name of the item whose
-    /// production the sale ends, if any.
     Ask {
         city: hecs::Entity,
         building: BuildingId,
@@ -32,15 +22,12 @@ pub(crate) enum SellPrompt {
         gold: u32,
         stops: Option<Term>,
     },
-    /// The sale is refused, with the reason.
     Refused(String),
-    /// "Do you wish to spend N Gold by purchasing a ...?", for the city's production.
     Buy {
         city: hecs::Entity,
         name: Term,
         price: f4x_def::half_int::HalfInt,
     },
-    /// "Do you wish to turn off the ... spell?", for a spell of the player's on the city.
     TurnOff {
         city: hecs::Entity,
         spell: f4x_def::rules::SpellId,
@@ -48,27 +35,21 @@ pub(crate) enum SellPrompt {
     },
 }
 
-/// The two buttons of a question box and what answers it besides a click on them.
 pub(crate) struct Buttons {
-    /// The slab of each button (`Slab`) and the text key of its label.
     right: (Slab, &'static str),
     left: (Slab, &'static str),
     right_key: KeyCode,
     left_key: KeyCode,
-    /// Whether a click elsewhere answers (as the left button).
     elsewhere: bool,
-    /// What Esc answers; none when it answers nothing.
     escape: Option<bool>,
 }
 
-/// A third button of a box, in a row of its own above the other two.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Third {
     pub(crate) button: (Slab, &'static str),
     pub(crate) key: KeyCode,
 }
 
-/// Which button of a box answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pick {
     Right,
@@ -76,8 +57,6 @@ pub(crate) enum Pick {
     Third,
 }
 
-/// A partner's units near the cities after the last warning: break the treaty (right, B) or
-/// overlook it (left, O, Esc); a click elsewhere does nothing. The third button declares war.
 pub(crate) const BREAK_OR_OVERLOOK: Buttons = Buttons {
     right: (Slab::Yes, "diplomacy.button_break"),
     left: (Slab::No, "diplomacy.button_overlook"),
@@ -87,8 +66,6 @@ pub(crate) const BREAK_OR_OVERLOOK: Buttons = Buttons {
     escape: Some(false),
 };
 
-/// An ally's call to arms: join the war (right, J) or end the alliance (left, B). Neither Esc nor a
-/// click elsewhere answers: an alliance does not end by a slip.
 pub(crate) const JOIN_OR_BREAK: Buttons = Buttons {
     right: (Slab::Yes, "diplomacy.button_join"),
     left: (Slab::No, "diplomacy.button_break"),
@@ -98,8 +75,6 @@ pub(crate) const JOIN_OR_BREAK: Buttons = Buttons {
     escape: None,
 };
 
-/// Yes (right, Y) or No (left, N), answered by nothing else: for an answer that cannot be taken
-/// back.
 pub(crate) const YES_OR_NO_ONLY: Buttons = Buttons {
     right: (Slab::Yes, "ui.yes"),
     left: (Slab::No, "ui.no"),
@@ -109,7 +84,6 @@ pub(crate) const YES_OR_NO_ONLY: Buttons = Buttons {
     escape: None,
 };
 
-/// Yes (right) and No (left): `resource.lbx` 3 and 4.
 pub(crate) const YES_NO: Buttons = Buttons {
     right: (Slab::Yes, "ui.yes"),
     left: (Slab::No, "ui.no"),
@@ -119,8 +93,6 @@ pub(crate) const YES_NO: Buttons = Buttons {
     escape: Some(false),
 };
 
-/// `Raze_City_Prompt`: "Do you wish to completely destroy this city?" Yes (right, Y) razes it and
-/// No (left, N) spares it. Esc spares it; a click elsewhere does nothing.
 pub(crate) const RAZE_OR_SPARE: Buttons = Buttons {
     right: (Slab::Yes, "ui.yes"),
     left: (Slab::No, "ui.no"),
@@ -130,20 +102,13 @@ pub(crate) const RAZE_OR_SPARE: Buttons = Buttons {
     escape: Some(false),
 };
 
-/// What the city screen and the outpost screen share: the question box over them and the
-/// first row of the enchantment list.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CityPanel {
     pub(crate) sell: Option<SellPrompt>,
-    /// The first enchantment shown on the list.
     pub(crate) spell_first: usize,
 }
 
 impl Buttons {
-    /// What the frame answers, given the mouse on the right and the left button: the right one
-    /// answers `Some(true)`, the left one `Some(false)`. Either mouse button answers on a
-    /// button, a key answers as its button, Esc and (if `elsewhere`) a click elsewhere answer
-    /// `escape`.
     fn answer(&self, right: Hit, left: Hit, input: &Input) -> Option<bool> {
         let right_click = input.mouse_pressed(MouseButton::Right);
         let clicked = input.mouse_pressed(MouseButton::Left) || right_click;
@@ -162,7 +127,6 @@ impl Buttons {
         }
     }
 
-    /// [`Buttons::answer`] for a box that may have a third button, which a click or its key picks.
     fn pick(
         &self,
         right: Hit,
@@ -182,7 +146,6 @@ impl Buttons {
 }
 
 impl App {
-    /// A click on a building of the city picture: the question, or the refusal.
     pub(crate) fn start_sale(&mut self, panel: &mut CityPanel, city: hecs::Entity, num: u16) {
         let rules = &self.game.content().rules;
         let Some(def) = rules.buildings.by_num(num) else {
@@ -223,7 +186,6 @@ impl App {
         panel.sell = Some(prompt);
     }
 
-    /// For screenshots: the question for the first building of the open city.
     pub fn open_test_sale(&mut self) {
         let crate::view::Screen::City(city) = self.screen else {
             return;
@@ -236,7 +198,6 @@ impl App {
         }
     }
 
-    /// Draw the box and take the answer.
     pub(crate) fn draw_sell_prompt(&mut self, panel: &mut CityPanel, input: &Input) {
         let Some(prompt) = panel.sell.take() else {
             return;
@@ -274,8 +235,6 @@ impl App {
         panel.sell = self.settle_sell(prompt, answer);
     }
 
-    /// What an answer does to the question: Yes sends the command the question was about, No
-    /// and a closed notice send nothing. The question stays (`Some`) until it is answered.
     pub(crate) fn settle_sell(
         &mut self,
         prompt: SellPrompt,
@@ -304,9 +263,6 @@ impl App {
         None
     }
 
-    /// `Confirmation_Box`: the text, a Yes and a No (`resource.lbx` 0, 1, 3 and 4), 166 wide
-    /// in the box font, the box in the middle of the screen. A right-click counts as a left
-    /// one, a click elsewhere or Esc as No. `Some` once answered.
     pub(crate) fn confirmation_box(
         &mut self,
         lay: &Layout,
@@ -316,8 +272,6 @@ impl App {
         self.question_box(lay, text, &YES_NO, input)
     }
 
-    /// The box of `confirmation_box` with other buttons: the right one answers `Some(true)`,
-    /// the left one `Some(false)`.
     pub(crate) fn question_box(
         &mut self,
         lay: &Layout,
@@ -329,7 +283,6 @@ impl App {
             .map(|pick| pick == Pick::Right)
     }
 
-    /// `question_box` with room for a third button over the other two.
     pub(crate) fn choice_box(
         &mut self,
         lay: &Layout,
@@ -367,8 +320,6 @@ impl App {
         buttons.pick(right, left, third, input)
     }
 
-    /// `Warn0`: the red box (`resource.lbx` 38 and 39) with the text centred; any click or key
-    /// closes it. Returns whether it was closed.
     pub(crate) fn warning_box(&mut self, lay: &Layout, text: &str, input: &Input) -> bool {
         self.audio.note_warning();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
@@ -385,7 +336,6 @@ impl App {
         for (i, l) in lines.iter().enumerate() {
             let at = y + 10.0 + line * i as f32;
             let cx = x + 10.0 + 83.0;
-            // `Warn_Draw`: colour set 4 over copies in the box's dark red.
             self.draw_styled(
                 view,
                 &Style::set(4, 4).shadow().edge(shadow).center(),
@@ -520,7 +470,6 @@ mod tests {
         );
     }
 
-    /// The human's first city, and a building of it that nothing built needs.
     fn city_and_free_building(app: &App) -> Result<(hecs::Entity, BuildingId), &'static str> {
         let (city, _, _) = *app
             .game
@@ -606,7 +555,6 @@ mod tests {
         Ok(())
     }
 
-    /// The human's first city with a smithy and a marketplace (which needs the smithy).
     fn city_with_smithy_and_market(
         app: &mut App,
     ) -> Result<(hecs::Entity, BuildingId, BuildingId), &'static str> {
@@ -674,7 +622,6 @@ mod tests {
         let mut app = App::for_test();
         let (city, _, _) = city_with_smithy_and_market(&mut app)?;
         let mut panel = CityPanel::default();
-        // A number no building of the content has: a click that is on no building of the table.
         let table = &app.game.content().rules.buildings;
         let none = table
             .defs()

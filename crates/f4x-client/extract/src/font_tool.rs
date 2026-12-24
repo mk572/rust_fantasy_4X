@@ -1,6 +1,6 @@
-//! Font tools: which characters a font has, which characters the game's text uses, and a
-//! TrueType or OpenType font rasterised at one size into an AngelCode text BMFont (`.fnt` and
-//! `.png`, the format `macroquad_bitmap_font_engine` draws). See `docs/fonts.md`.
+//! Font tools: which characters a font has, which characters the game's text uses, and a TrueType
+//! or OpenType font rasterised at one size into an AngelCode text BMFont (`.fnt` and `.png`, the
+//! format `macroquad_bitmap_font_engine` draws) (`docs/fonts.md`).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,6 @@ use fontdue::{Font, FontSettings, Metrics};
 use crate::bdf::{self, BdfFont};
 
 const COLUMNS: usize = 16;
-/// Up to this coverage (0 to 255) a pixel counts as covered when the font is not smoothed.
 const THRESHOLD: u8 = 128;
 
 pub const USAGE: &str = "  f4x-extract font-chars [text-dir]             the characters the game's text uses, on one line
@@ -40,7 +39,6 @@ pub fn run(command: &str, args: &[String]) -> Result<(), String> {
     }
 }
 
-/// Basic Latin, Latin-1 Supplement and Latin Extended-A, without controls.
 fn default_charset() -> BTreeSet<char> {
     (32u32..=126)
         .chain(160..=383)
@@ -48,12 +46,10 @@ fn default_charset() -> BTreeSet<char> {
         .collect()
 }
 
-/// The characters of a text, without control characters.
 fn characters_of(text: &str) -> BTreeSet<char> {
     text.chars().filter(|c| !c.is_control()).collect()
 }
 
-/// Every character in the `.ron` files under `dir` (any language folder).
 fn used_characters(dir: &Path) -> Result<BTreeSet<char>, String> {
     let mut chars = BTreeSet::new();
     let mut folders = vec![dir.to_path_buf()];
@@ -74,8 +70,6 @@ fn used_characters(dir: &Path) -> Result<BTreeSet<char>, String> {
     Ok(chars)
 }
 
-/// A font to read: an outline font (TrueType, OpenType) drawn at a size, or a BDF bitmap font
-/// that has only its own size.
 enum Source {
     Outline(Font),
     Bitmap(BdfFont),
@@ -109,7 +103,6 @@ impl Source {
         }
     }
 
-    /// The size a bitmap font was drawn for: its ascent plus descent.
     fn own_size(&self) -> Option<f32> {
         match self {
             Self::Outline(_) => None,
@@ -117,7 +110,6 @@ impl Source {
         }
     }
 
-    /// `(line height, base)` in whole pixels at `px`.
     fn line(&self, px: f32) -> Option<(i32, i32)> {
         match self {
             Self::Outline(font) => font
@@ -128,13 +120,11 @@ impl Source {
     }
 }
 
-/// The value after `--flag`, if given.
 fn option<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     let at = args.iter().position(|a| a == flag)?;
     args.get(at + 1).map(String::as_str)
 }
 
-/// The default characters plus those of the `--chars` file.
 fn wanted_characters(args: &[String]) -> Result<BTreeSet<char>, String> {
     let mut chars = default_charset();
     if let Some(file) = option(args, "--chars") {
@@ -144,7 +134,6 @@ fn wanted_characters(args: &[String]) -> Result<BTreeSet<char>, String> {
     Ok(chars)
 }
 
-/// The characters the font has no glyph for.
 fn missing(font: &Source, chars: &BTreeSet<char>) -> Vec<char> {
     chars.iter().copied().filter(|&c| !font.has(c)).collect()
 }
@@ -166,16 +155,12 @@ fn coverage(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// One glyph of the font at the chosen size.
 struct Raster {
     ch: char,
     metrics: Metrics,
-    /// Coverage 0 to 255, `metrics.width` by `metrics.height`.
     alpha: Vec<u8>,
 }
 
-/// Every wanted character the font has, drawn at `px` (a bitmap font ignores it); unsmoothed
-/// outline glyphs are on or off.
 fn rasterise(font: &Source, chars: &BTreeSet<char>, px: f32, smooth: bool) -> Vec<Raster> {
     chars
         .iter()
@@ -214,13 +199,10 @@ fn threshold(alpha: &mut [u8]) {
     }
 }
 
-/// `yoffset` of a glyph: the distance from the top of the line to the top of its bitmap, given
-/// the baseline `base` pixels below the top (`ymin` is the bitmap's bottom above the baseline).
 fn y_offset(metrics: &Metrics, base: i32) -> i32 {
     base - (metrics.ymin + metrics.height as i32)
 }
 
-/// The atlas `(width, height, RGBA)` and the `.fnt` text for the glyphs.
 fn bmfont(
     face: &str,
     page: &str,
@@ -272,9 +254,7 @@ fn bmfont(
     ((aw, ah, rgba), fnt)
 }
 
-/// The kerning pairs, in whole pixels, between the rasterised glyphs (those that round to 0 are left out).
 fn kerning_pairs(font: &Source, rasters: &[Raster], px: f32) -> Vec<(char, char, i32)> {
-    // A bitmap font has no kerning table.
     let Source::Outline(font) = font else {
         return Vec::new();
     };
@@ -292,7 +272,6 @@ fn kerning_pairs(font: &Source, rasters: &[Raster], px: f32) -> Vec<(char, char,
     pairs
 }
 
-/// A file name for a font and size: `Jersey10-Regular.ttf` at 10 px is `jersey10_regular_10`.
 fn default_name(path: &str, px: f32) -> String {
     let stem = Path::new(path)
         .file_stem()
@@ -307,7 +286,6 @@ fn default_name(path: &str, px: f32) -> String {
 fn bmfont_command(args: &[String]) -> Result<(), String> {
     let path = args.first().ok_or(USAGE)?;
     let font = Source::load(path)?;
-    // An outline font needs a size; a bitmap font has its own, and a number only checks it.
     let given: Option<f32> = args.get(1).and_then(|s| s.parse().ok());
     let px = match (given, font.own_size()) {
         (Some(px), None) if px >= 1.0 => px,
@@ -385,8 +363,6 @@ mod tests {
 
     #[test]
     fn a_glyph_sits_above_the_baseline_by_its_ymin() {
-        // Base 8 below the line top: a 5 high glyph resting on the baseline starts 3 down; one
-        // whose bottom hangs 2 below the baseline (a descender) starts 5 down.
         assert_eq!(y_offset(&metrics(0, 0, 4, 5, 5.0), 8), 3);
         assert_eq!(y_offset(&metrics(0, -2, 4, 5, 5.0), 8), 5);
     }
@@ -412,7 +388,6 @@ mod tests {
         assert!(fnt.contains("char id=65 x=0 y=0 width=2 height=2 xoffset=1 yoffset=6 xadvance=4"));
         assert!(fnt.contains("char id=86 x=4 y=0 width=3 height=2 xoffset=0 yoffset=6 xadvance=4"));
         assert!(fnt.contains("kerning first=65 second=86 amount=-1"));
-        // 'A' draws its top left and bottom right pixels only, in white.
         let pixel = |x: usize, y: usize| rgba[(y * aw + x) * 4..(y * aw + x) * 4 + 4].to_vec();
         assert_eq!(pixel(0, 0), [255, 255, 255, 255]);
         assert_eq!(pixel(1, 0), [255, 255, 255, 0]);
@@ -470,7 +445,6 @@ mod tests {
             (m.xmin, m.ymin, m.width, m.height, m.advance_width),
             (1, -1, 3, 2, 4.0)
         );
-        // Base 6: a 2 high glyph whose bottom is 1 below the baseline starts 5 down.
         assert_eq!(y_offset(m, 6), 5);
         assert_eq!(rasters[0].alpha, vec![255, 0, 255, 0, 255, 0]);
     }

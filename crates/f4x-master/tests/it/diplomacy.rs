@@ -1,4 +1,4 @@
-//! The game never starts or ends a war by itself, however many turns pass (`docs/diplomacy.md` 9.2).
+//! The game never starts or ends a war by itself (`docs/diplomacy.md` 9.2).
 
 use f4x_core::diplomacy::Treaty;
 use f4x_core::player::PlayerId;
@@ -6,7 +6,6 @@ use f4x_master::Game;
 
 use crate::support::games;
 
-/// Every world with its wizards, that have all met.
 fn met() -> Vec<(String, Game, Vec<PlayerId>)> {
     games()
         .into_iter()
@@ -24,7 +23,6 @@ fn met() -> Vec<(String, Game, Vec<PlayerId>)> {
 
 #[test]
 fn the_game_never_changes_a_treaty_by_itself() {
-    // Taking a city costs the winner standing but starts no war (`docs/diplomacy.md` 9.2).
     for (name, mut w, ids) in met() {
         let (a, b) = (ids[0], ids[1]);
         let city = w
@@ -40,7 +38,6 @@ fn the_game_never_changes_a_treaty_by_itself() {
             Treaty::None,
             "{name}: a city taken is no war"
         );
-        // Nor do the turns that follow start one: a pact is ended only by a player.
         w.start_treaty(a, b, Treaty::Pact);
         for _ in 0..6 {
             w.play_round();

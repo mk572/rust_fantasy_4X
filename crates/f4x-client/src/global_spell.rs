@@ -1,8 +1,6 @@
 //! The animation of a global enchantment being cast (`WIZ_GlobalSpellAnim`, `OVL_DrawGlobalAnim`,
-//! `Spells137.c`): the caster's face in the diplomacy mirror, a swirl clearing the glass, then
-//! the face dissolving into the spell's own picture, over the map. It plays for every wizard's
-//! cast. With Spell Animations off the mirror shows the spell's picture at once, with the line
-//! "You have completed casting..." under it.
+//! `Spells137.c`): the caster's face in the diplomacy mirror, a swirl clearing the glass, then the
+//! face dissolving into the spell's own picture, over the map.
 
 use crate::font::{rgb, Effect, Style};
 use crate::gfx::{draw_texture_ex, get_time};
@@ -19,23 +17,16 @@ use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::view::App;
 
-/// Where the mirror's frame goes (`start_x`, `start_y`); the face sits 12 in, the spell's
-/// picture 10 and 8 in.
 const MIRROR: (f32, f32) = (58.0, 28.0);
 const STAGE: f64 = 0.11;
-/// The animation ends by itself after 120 stages.
 const STAGES: usize = 120;
 
-/// A global spell cast and not yet shown.
 #[derive(Debug, Clone)]
 pub(crate) struct GlobalCast {
     player: PlayerId,
     spell: SpellId,
-    /// The picture in the mirror (`Role::Global` of the spell in `crates/f4x-client/content/spell_art.ron`).
     picture: (String, usize),
-    /// The spell's own piece of music, when it has one.
     music: Option<Track>,
-    /// When it began, once it has.
     started: Option<f64>,
 }
 
@@ -52,11 +43,6 @@ impl Modal for GlobalCast {
 }
 
 impl App {
-    /// Remember a cast to show, if the spell is a global enchantment with a picture.
-    ///
-    /// Overland Spell Events off shows no mirror at all; a rival's cast also needs Enemy Spells
-    /// (the original reads `enemy_spells` for every other wizard's spell animation and never
-    /// reads its own overland switch, so the pairing is ours; see `divergences.md`).
     pub(crate) fn announce_global_cast(&mut self, player: PlayerId, spell: SpellId) {
         let rival_hidden = player != crate::view::HUMAN && !self.prefs.get(Pref::EnemySpells);
         if rival_hidden || !self.prefs.get(Pref::OverlandSpellEvents) {
@@ -85,7 +71,6 @@ impl App {
         });
     }
 
-    /// For screenshots: show `id` cast by player `by`, `seconds` into the animation.
     pub fn open_test_global(&mut self, id: u16, by: u8, seconds: f64) {
         let Some(spell) = self.game.content().rules.spells.id_numbered(id) else {
             eprintln!("unknown spell {id}");
@@ -94,7 +79,6 @@ impl App {
         self.enqueue_global_cast(PlayerId(by), spell, Some(get_time() - seconds));
     }
 
-    /// A global cast over the screen until it ends.
     pub(crate) fn global_cast_frame(
         &mut self,
         mut cast: GlobalCast,
@@ -163,8 +147,6 @@ impl App {
         }
         let inside = (x + 12.0, y + 12.0);
         if stage < 14 {
-            // The wizard, under the glass pane that a swirl clears away: the first mask's ten
-            // frames, then the second's.
             self.draw_pic(lay, &face, 0, 0, inside.0, inside.1);
             let (mask, frame) = if stage < 10 {
                 (1, stage)
@@ -178,8 +160,6 @@ impl App {
             self.draw_pic(lay, &face, 0, 0, inside.0, inside.1);
             self.draw_pic(lay, "backgrnd", 18, 0, x, y);
         } else if stage < 34 {
-            // The face dissolves in a swirl (the second mask over and over, restarted at 30)
-            // out of the spell's picture.
             self.draw_pic(lay, &cast.picture.0, cast.picture.1, 0, x + 10.0, y + 8.0);
             let frame = if stage < 30 {
                 (stage - 20) % 4
@@ -204,7 +184,6 @@ impl App {
         }
     }
 
-    /// Draw frame 0 of a picture through a frame of the first or second mask picture.
     fn draw_masked(
         &mut self,
         lay: &Layout,

@@ -1,7 +1,4 @@
-//! Class 9 (`docs/f4x-ai-test-design.md`): whole-game capabilities. The scripted AI plays real
-//! content for dozens of rounds and must be able to do a thing at all: each test asserts only that
-//! it happens within a bound read from the game, never how well. Slow, so ignored by default: run
-//! them with `cargo test -p f4x-ai --test it c9_ -- --ignored` when the AI changes.
+//! Class 9: whole-game capabilities (`docs/f4x-ai-test-design.md`).
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::player::PlayerId;
@@ -36,7 +33,6 @@ fn play(game: &mut Game, rounds: u32) {
     }
 }
 
-/// Where `player`'s first city stands.
 fn capital(game: &Game, player: PlayerId) -> Option<Position> {
     game.economy()
         .cities()
@@ -121,8 +117,6 @@ fn a_wizard_that_knows_earth_lore_casts_it_and_sees_far_more() -> TestResult {
 #[test]
 #[ignore = "plays whole games; run with --ignored when the AI changes"]
 fn a_wizard_alone_on_an_island_builds_a_ship_and_finds_the_world() -> TestResult {
-    // Of the first ten games, the one whose first wizard starts on the smallest land of its own
-    // (no other wizard's city on it; a neutral town may be).
     let home_land = |w: &Game, home: Position| {
         let land = w.landmass_of(home);
         let alone = w.economy().cities().iter().all(|&(_, ref c, at)| {
@@ -149,7 +143,6 @@ fn a_wizard_alone_on_an_island_builds_a_ship_and_finds_the_world() -> TestResult
     let land = w.landmass_of(home);
     let marks = w.landmasses(home.plane);
     let width = w.map().ok_or("a map")?.plane(home.plane).width();
-    // Has a unit of player 0 stood on land of another landmass of its plane?
     let landed = |w: &Game| {
         w.units_of(P0).iter().any(|u| {
             u.pos.plane == home.plane

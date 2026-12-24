@@ -1,8 +1,4 @@
-//! Making items for the heroes: Enchant Item and Create Artifact. When a hero has an empty slot
-//! and no item in the armory fits it, the wizard designs an item for that slot, with the
-//! dearest powers its books and mana allow (a power's mana cost is the table's measure of its
-//! worth), and starts casting it. The finished item goes to the armory, and `offer::equip` puts it
-//! on the hero.
+//! Making items for the heroes.
 
 use crate::lever::Levered;
 use f4x_core::item::crafting::{self, Craft, ItemDesign};
@@ -13,7 +9,6 @@ use f4x_def::rules::{ItemKind, PowerBonus, SlotKind};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The kind of item the slot takes that suits the hero's trade.
 fn kind_for(slot: SlotKind) -> ItemKind {
     match slot {
         SlotKind::Sword | SlotKind::SwordOrStaff => ItemKind::Sword,
@@ -24,20 +19,16 @@ fn kind_for(slot: SlotKind) -> ItemKind {
     }
 }
 
-/// Is the power worth putting on a hero's item? The bonuses to casting and to the save against
-/// spells need a caster, the rest all help whoever carries them.
 fn useful(bonus: Option<PowerBonus>) -> bool {
     !matches!(bonus, Some(PowerBonus::SpellSkill | PowerBonus::SpellSave))
 }
 
-/// The item to make for an empty slot, for at most `budget` mana of value.
 fn design(view: &PlayerView, craft: Craft, slot: SlotKind, budget: i32) -> Option<ItemDesign> {
     let rules = &view.content().rules;
     let magic = view.wizard()?;
     let kind = kind_for(slot);
     let mut powers = crafting::available_powers(kind, craft, &magic, rules);
     powers.retain(|p| !p.holds_spell && useful(p.bonus.map(|b| b.0)));
-    // The dearest first.
     powers.sort_by_key(|p| std::cmp::Reverse(p.cost));
     let mut design = ItemDesign {
         name: String::new(),
@@ -51,7 +42,6 @@ fn design(view: &PlayerView, craft: Craft, slot: SlotKind, budget: i32) -> Optio
         if design.powers.len() == view.levers().items.craft_powers {
             break;
         }
-        // The free group (the special powers) combines; the others take one power each.
         if p.group != rules.config.item.free_group && groups.contains(&p.group) {
             continue;
         }
@@ -68,7 +58,6 @@ fn design(view: &PlayerView, craft: Craft, slot: SlotKind, budget: i32) -> Optio
     (!design.powers.is_empty()).then_some(design)
 }
 
-/// Start an item for a hero that has an empty slot, if the armory has nothing for it.
 pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let choice = {
@@ -80,7 +69,6 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             return;
         }
         let rules = &game.content().rules;
-        // Create Artifact takes any power; Enchant Item the cheap ones.
         let Some(craft) = [Craft::CreateArtifact, Craft::EnchantItem]
             .into_iter()
             .find(|c| magic.knows(c.spell()))
@@ -93,7 +81,6 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         if budget <= 0 {
             return;
         }
-        // The slots still empty, less the items in the armory that wait for a hero.
         let waiting = {
             let armory = view.armory();
             armory.vault.iter().flatten().count()
@@ -124,7 +111,7 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{fresh_game, P1};
@@ -152,7 +139,6 @@ mod tests {
             let armory = PlayerView::new(w, P1).armory();
             armory.vault.iter().flatten().count()
         };
-        // Not known: nothing.
         let mut events = Vec::new();
         run(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert_eq!(items(&w), 0, "{events:?}");

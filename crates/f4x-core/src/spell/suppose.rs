@@ -1,15 +1,4 @@
-//! What a land spell or Move Fortress would change, without casting it (task 888,
-//! `docs/ai-design.md` 14). A land spell changes one square
-//! ([`SquareChange`], from the spell's own rule); the economy reads the land through that change
-//! (`economy::Supposed::Square`, `map::ground::Changed`), so a preview recomputes only the cities
-//! that work the square, and no copy of the world is made. Move Fortress changes the capital race
-//! (`Supposed::Fortress`). The power a change gives or takes (a volcano, a warped node, a
-//! corrupted square under Great Wasting, the fortress on Myrror) is [`World::power_change`].
-//!
-//! Not previewed: Raise Volcano's new mineral (one time in `mineral_percent`; the preview counts
-//! none) and the buildings of a city on the square that collapse.
-//!
-//! Tests: at the end of this file.
+//! What a land spell or Move Fortress would change, without casting it.
 
 use crate::city::economy::Supposed;
 use crate::map::ground::SquareChange;
@@ -22,8 +11,6 @@ use crate::spell::terraform::TerrainEffect;
 use crate::world::World;
 
 impl World {
-    /// What `spell` cast by `caster` would do to the square `at`; `None` for a spell that changes
-    /// no square or may not be cast there.
     pub fn square_change(
         &self,
         caster: PlayerId,
@@ -62,9 +49,6 @@ impl World {
         Some(change)
     }
 
-    /// The fortress of `player` moved by `spell` to its `city`: the city's race (if it has one)
-    /// becomes the capital race (`World::move_fortress`). `None` where the spell may not be cast
-    /// at the city.
     pub fn fortress_change(
         &self,
         player: PlayerId,
@@ -81,8 +65,6 @@ impl World {
         })
     }
 
-    /// The squares of enchanted road Enchant Road would add at `at` (`World::enchant_roads`): the
-    /// roads within its radius not enchanted yet (none on Myrror, where every road is one).
     pub fn roads_to_enchant(&self, at: Position) -> usize {
         let Some(map) = self
             .map
@@ -115,7 +97,6 @@ mod tests {
             .ok_or(format!("spell {num}"))
     }
 
-    /// Every city of `P0`'s by its square, with what it makes as it is or with `supposed`.
     fn economies(w: &World, supposed: Option<Supposed>) -> Vec<(Position, Option<CityEconomy>)> {
         w.economy()
             .cities_of(P0)
@@ -130,7 +111,6 @@ mod tests {
             .collect()
     }
 
-    /// The power base of `P0`'s, outside what its cities make (the previews give that).
     fn outside_power(w: &World, cities: &[(Position, Option<CityEconomy>)]) -> i64 {
         let mana: i64 = cities
             .iter()
@@ -140,10 +120,6 @@ mod tests {
         w.income(P0).power_base.raw() as i64 - mana
     }
 
-    /// The preview of `supposed` is the world once `num` is cast at `target`: every city of
-    /// `P0`'s (those the change does not reach too) and the power outside them; the preview
-    /// itself touches nothing. `settle` undoes what the preview leaves out on purpose (Raise
-    /// Volcano's mineral).
     fn preview_holds(
         w: &mut Table,
         num: u16,
@@ -166,7 +142,6 @@ mod tests {
         settle(world);
         let after = economies(w, None);
         assert_eq!(previewed, after, "spell {num}");
-        // A city the change does not reach makes what it made.
         if let Supposed::Square(change) = supposed {
             let width = w.map().map_or(0, |m| m.width());
             for ((at, then), (_, now)) in after.iter().zip(&before.0) {
@@ -184,8 +159,6 @@ mod tests {
         Ok(())
     }
 
-    /// A grassland or forest square next to the city, not the city's own, that the spell may be
-    /// cast on: the spells change what it yields.
     fn worked_square(w: &World, num: u16, city: Position) -> Result<Position, String> {
         let id = spell(w, num)?;
         w.economy()
@@ -216,8 +189,6 @@ mod tests {
             let change = w
                 .square_change(P0, spell(&w, num)?, at)
                 .ok_or(format!("no change of {num}"))?;
-            // Raise Volcano's new mineral is not previewed: the test takes it away (only there: the
-            // other spells keep the square's mineral, a forest's wild game say).
             let settle = move |world: &mut World| {
                 if num == 96
                 /* raise_volcano */
@@ -268,7 +239,6 @@ mod tests {
         )
     }
 
-    /// A warped node takes its owner's power (none of its cities' figures change).
     #[test]
     fn a_warped_node_is_previewed_as_it_will_be() -> Result<(), String> {
         let mut w = fresh(2, 7)?;
@@ -302,8 +272,6 @@ mod tests {
     fn a_moved_fortress_is_previewed_as_it_will_be() -> Result<(), String> {
         let mut w = fresh(2, 7)?;
         let (_, home) = *w.economy().cities_of(P0).first().ok_or("a city")?;
-        // A second city, far from the others, of the race that is most restless under the
-        // capital race: the fortress moved there calms it.
         let capital = w
             .wizard(P0)
             .and_then(|m| m.capital_race())

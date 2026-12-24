@@ -1,5 +1,4 @@
-//! Class 9, the world's own doors: whose command a command is, and the override mutators (cheats)
-//! that the console and the tests use.
+//! Class 9: command actors and cheats.
 
 use crate::support::{around, commands, content, text, worlds};
 use f4x_battle::battle::BattleCommand;
@@ -39,7 +38,6 @@ fn open_land(w: &World, q: Position) -> bool {
         && w.economy().feature_entity_at(q).is_none()
 }
 
-/// A square of open land beside the first wizard's fortress.
 fn beside_home(w: &World) -> Position {
     let p = w.wizards()[0];
     let home = w
@@ -52,8 +50,6 @@ fn beside_home(w: &World) -> Position {
         .find(|&q| open_land(w, q))
         .expect("open land")
 }
-
-// ---- whose command ----
 
 #[test]
 fn a_command_that_acts_for_a_player_is_nobody_elses_to_give() {
@@ -68,12 +64,9 @@ fn a_command_that_acts_for_a_player_is_nobody_elses_to_give() {
                 match actor {
                     Some(a) if a != p => assert!(!may, "{what}: {p:?} for {a:?}"),
                     Some(_) => acting += 1,
-                    // A command that names nobody is left to the world to refuse; it is barred
-                    // only to who orders another's units with it.
                     None => nameless += i32::from(may),
                 }
             }
-            // A command repeated "anyway" is the same player's.
             let anyway = Command::Anyway(Box::new(command.clone()));
             assert_eq!(w.command_actor(&anyway), actor, "{what}");
             for &p in &everybody {
@@ -123,7 +116,6 @@ fn a_command_is_for_the_owner_of_what_it_orders_and_a_mixed_stack_is_nobodys() {
                 assert!(!w.may_command(player, &mixed), "{name}: {mixed:?}");
             }
         }
-        // With the unit gone, the order names nobody and the world refuses it.
         w.cheat_remove_unit(mine);
         assert_eq!(w.command_actor(&walk(vec![mine])), None, "{name}");
         assert!(w.may_command(q, &walk(vec![mine])), "{name}");
@@ -167,8 +159,6 @@ fn a_battle_order_is_for_the_side_whose_turn_it_is() {
         );
     }
 }
-
-// ---- cheats ----
 
 #[test]
 fn an_override_marks_the_game_for_good_and_is_saved() -> Result<(), Box<dyn std::error::Error>> {
@@ -325,7 +315,6 @@ fn a_lair_is_put_with_guards_and_taken_away_again() {
         );
         assert!(world.cheat_remove_lair(at), "{name}");
         assert!(world.economy().lair_at(at).is_none(), "{name}");
-        // A mineral is a feature with no lair to remove.
         world.cheat_set_feature(at, Some(mineral));
         assert!(!world.cheat_remove_lair(at), "{name}");
     }
@@ -366,7 +355,6 @@ fn spells_books_and_retorts_are_given_and_taken_from_a_wizard() {
             .into_iter()
             .find(|&n| w.is_neutral_player(n) && w.wizard(n).is_none())
             .expect("a neutral player");
-        // A spell the wizard could research.
         let spell = w
             .wizard(p)
             .expect("a wizard")
@@ -386,7 +374,6 @@ fn spells_books_and_retorts_are_given_and_taken_from_a_wizard() {
         assert!(knows(&w) && !open(&w), "{name}");
         assert!(w.cheat_forget_spell(p, spell), "{name}");
         assert!(!knows(&w) && open(&w), "{name}");
-        // Without the books for it, a forgotten spell is not there to research.
         let realm = w.content().rules.spells.get(spell).realm;
         w.cheat_learn_spell(p, spell);
         assert!(w.cheat_set_books(p, realm, 0), "{name}");
@@ -471,14 +458,12 @@ fn a_map_location_is_kept_only_on_the_map_in_a_slot_there_is() {
             y,
             plane: Plane::Arcanus,
         };
-        // The last square is on the map; one past it, in either direction, is not.
         assert!(
             w.save_location(player, 0, at(width - 1, height - 1)),
             "{name}"
         );
         assert!(!w.save_location(player, 1, at(width, 0)), "{name}");
         assert!(!w.save_location(player, 1, at(0, height)), "{name}");
-        // The slots are 0 to MAP_LOCATIONS - 1.
         assert!(
             w.save_location(player, MAP_LOCATIONS - 1, at(0, 0)),
             "{name}"

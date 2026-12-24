@@ -1,9 +1,4 @@
-//! Class 9, the sites: lairs, magic nodes and towers. Who guards a site and what it holds, what a
-//! fight for it changes, melding and node power, and who owns a tower (`docs/game-flow.md` 12). The
-//! numbers are the content's (`lairs.ron`, `units.ron`, `features.ron`).
-//!
-//! The sites are put on the fresh worlds by `cheat_add_lair`, which makes them as a new world does.
-//! Battles are decided by felling a side, so what a test says does not hang on how a battle goes.
+//! Class 9: lairs, nodes and towers.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -28,7 +23,6 @@ use f4x_def::testdir::{deep, sample};
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
-/// A world with an empty field for a site and a square beside it for the army that goes there.
 struct Scene {
     name: String,
     w: Table,
@@ -38,7 +32,6 @@ struct Scene {
     site: Position,
 }
 
-/// Whether a square is open grassland: no unit, city or feature.
 fn open(w: &World, at: Position) -> bool {
     w.economy().terrain_class_at(at) == Some(TerrainClass::Grassland)
         && w.units().units_at(at).is_empty()
@@ -77,7 +70,6 @@ fn scenes() -> Vec<Scene> {
     scenes_in(worlds())
 }
 
-/// [`scenes`] in the given worlds (a mod's, say).
 fn scenes_in(worlds: Vec<(String, Table)>) -> Vec<Scene> {
     let all: Vec<Scene> = worlds
         .into_iter()
@@ -87,8 +79,6 @@ fn scenes_in(worlds: Vec<(String, Table)>) -> Vec<Scene> {
     all
 }
 
-/// The first scene afresh, with the generator moved on `skip` draws so that what is drawn next
-/// differs from one `skip` to another.
 fn scene_at(skip: usize) -> Scene {
     let (wizards, seed) = WORLDS[0];
     let mut w = fresh(wizards, seed).expect("a fresh game");
@@ -98,7 +88,6 @@ fn scene_at(skip: usize) -> Scene {
     scene(format!("{wizards} wizards, seed {seed}, draw {skip}"), w).expect("room for a site")
 }
 
-/// The features of a kind that holds a lair made on demand.
 fn site_features(w: &World, kind: FeatureKind) -> Vec<(FeatureId, bool)> {
     let features = &w.content().features;
     features
@@ -117,7 +106,6 @@ fn tower(w: &World) -> FeatureId {
     site_features(w, FeatureKind::Tower)[0].0
 }
 
-/// The units on a square that are not guards hiding in a lair.
 fn open_units(w: &World, at: Position) -> Vec<hecs::Entity> {
     w.units()
         .units_at(at)
@@ -131,7 +119,6 @@ fn put_lair(w: &mut Table, at: Position, feature: FeatureId, strong: bool) -> La
     w.economy().lair_at(at).expect("the lair put there")
 }
 
-/// What the guards of a lair cost together.
 fn guard_value(w: &World, lair: &LairInfo) -> u32 {
     lair.guards
         .iter()
@@ -143,7 +130,6 @@ fn treasure_value(lair: &LairInfo) -> u32 {
     lair.gold + lair.mana + lair.items.iter().sum::<u32>()
 }
 
-/// The strongest ordinary unit that walks, by price.
 fn soldier(w: &World) -> UnitId {
     w.content()
         .rules
@@ -175,7 +161,6 @@ fn army(s: &mut Scene) -> Vec<hecs::Entity> {
         .collect()
 }
 
-/// Every unit of `side` falls, and the next command lets the battle see it.
 fn wipe_out(w: &mut Table, side: Side) -> Vec<Event> {
     w.scenario_edit_battle(|b| {
         for u in b.units.iter_mut().filter(|u| u.side == side) {
@@ -200,8 +185,6 @@ fn cleared(events: &[Event]) -> Option<(bool, Loot)> {
     })
 }
 
-// ---- what a new site holds ----
-
 #[test]
 fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
     let draws = sample(400, 60);
@@ -216,7 +199,6 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
         } else {
             rules.max_first_guards
         };
-        // The realms seen, by the list of realms the site's kind allows.
         let mut seen: HashMap<&str, BTreeSet<Realm>> = HashMap::new();
         for &(feature, holy) in &features {
             let is_tower =
@@ -296,7 +278,6 @@ fn a_hoard_of_the_first_treasure_rules_that_holds_a_book_or_retort_holds_nothing
     let mut special = 0;
     for i in 0..sample(600, 200) {
         let lair = put_lair(&mut s.w, s.site, tower, true);
-        // A tower always holds a spell, or the book or retort that took its place.
         assert!(lair.special >= 1, "draw {i}: {lair:?}");
         if i32::from(lair.special) > total {
             special += 1;
@@ -365,14 +346,12 @@ fn a_node_budget_grows_with_power_and_magic_up_to_the_cap() {
     let content = w.content();
     let config = &content.rules.config;
     let cap = content.rules.lairs.node_cap;
-    // The levels of the content, weakest first.
     let levels: Vec<i32> = (0..config.magic_level_count())
         .map(|i| config.magic_percent(i as u8) as i32)
         .collect();
     assert!(levels.windows(2).all(|w| w[0] <= w[1]), "{levels:?}");
     let mut capped = false;
     for seed in 0..sample(100, 20) {
-        // The same draw for each power and magic setting.
         let budget = |power: i32, percent: i32| {
             node_budget(
                 &mut Pcg64Mcg::seed_from_u64(seed as u64),
@@ -436,7 +415,6 @@ fn a_version_that_reads_the_node_size_gives_a_budget_the_magic_level_does_not_mo
             }
         }
     }
-    // The tower and the sites keep the ranges of the content's own table.
     let roll = rules.tower_budget;
     for seed in 0..sample(200, 40) {
         let b = f4x_core::feature::lair::create::tower_budget(
@@ -492,7 +470,6 @@ fn an_encounter_budget_stays_in_the_range_of_its_plane_and_strength() {
 #[test]
 fn the_guard_and_treasure_settings_scale_what_new_sites_get() {
     let draws = sample(300, 80);
-    // What `draws` new sites get altogether, the same draws for every setting.
     let total = |guards: u16, treasure: u16| {
         let mut s = scene_at(0);
         s.w.scenario_change_settings(|g| {
@@ -525,8 +502,6 @@ fn the_guard_and_treasure_settings_scale_what_new_sites_get() {
     );
 }
 
-// ---- going in ----
-
 #[test]
 fn entering_is_refused_where_there_is_nothing_to_fight_or_no_step_to_it() {
     for mut s in scenes() {
@@ -546,7 +521,6 @@ fn entering_is_refused_where_there_is_nothing_to_fight_or_no_step_to_it() {
 
         let feature = encounter(&s.w);
         put_lair(&mut s.w, s.site, feature, true);
-        // A square the army does not stand next to.
         let far = around(&s.w, s.from)
             .into_iter()
             .flat_map(|q| around(&s.w, q))
@@ -611,7 +585,6 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
         assert_eq!(refusal(&events), None, "{}: {events:?}", s.name);
         assert!(s.w.in_battle(), "{}", s.name);
         let guards = s.w.units().units_at(s.site);
-        // The guards stand on the site before the fight and after it: all of them, hiding.
         assert_eq!(guards.len(), lair.guard_count() as usize, "{}", s.name);
         for &g in &guards {
             assert_eq!(s.w.units().unit_owner(g), Some(MONSTERS), "{}", s.name);
@@ -627,10 +600,8 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
             "{}",
             s.name
         );
-        // The survivors stop hiding: they garrison the site, visible to all.
         for u in s.w.units().units_at(s.site) {
             assert!(!s.w.units().unit_is_hiding(u), "{}", s.name);
-            // Visible to all, but for a guard that is invisible by its own ability.
             let invisible =
                 s.w.units()
                     .unit_has_ability(u, f4x_def::rules::Ability::new(32 /* invisibility */));
@@ -643,7 +614,6 @@ fn the_guards_stand_for_the_fight_and_a_lost_assault_leaves_the_site() {
         let now = s.w.economy().lair_at(s.site).expect("the site stands");
         assert_eq!(now.guards, lair.guards, "{}", s.name);
         assert_eq!(treasure_value(&now), treasure_value(&lair), "{}", s.name);
-        // Whoever fought knows what is there; nobody else does.
         assert_eq!(
             s.w.economy().lair_guards_known_to(s.site, s.p),
             Some(lair.guards.clone()),
@@ -769,9 +739,6 @@ fn earth_lore_shows_the_guards_of_its_block_only_where_the_rules_say() {
     }
 }
 
-// ---- the treasure ----
-
-/// What a wizard has that a hoard can add to.
 struct Holdings {
     gold: f4x_def::half_int::HalfInt,
     mana: f4x_def::half_int::HalfInt,
@@ -808,7 +775,6 @@ fn holdings(w: &World, p: PlayerId) -> Holdings {
     }
 }
 
-/// A new rich site at the first scene, drawn after `skip` draws.
 fn rich_site(skip: usize, patch: bool) -> (Scene, LairInfo) {
     let mut s = scene_at(skip);
     s.w.scenario_change_settings(|g| {
@@ -821,7 +787,6 @@ fn rich_site(skip: usize, patch: bool) -> (Scene, LairInfo) {
     (s, lair)
 }
 
-/// The wizard's army goes into the site and the guards fall.
 fn win(s: &mut Scene) -> (Holdings, Vec<Event>) {
     let units = army(s);
     let before = holdings(&s.w, s.p);
@@ -833,7 +798,6 @@ fn win(s: &mut Scene) -> (Holdings, Vec<Event>) {
 
 #[test]
 fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
-    // How often each kind of reward turned up.
     let (mut spells, mut books, mut retorts, mut items, mut prisoners) = (0, 0, 0, 0, 0);
     let total = if deep() { 600 } else { 150 };
     for i in 0..total {
@@ -872,7 +836,6 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
             "{name}: a hero from nowhere"
         );
 
-        // A spell only from a hoard of a spell, and one the wizard had not and can use.
         let learned: Vec<SpellId> = after.known.difference(&before.known).copied().collect();
         if let Some(spell) = loot.spell {
             spells += 1;
@@ -894,7 +857,6 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
                 "{name}: a spell of a realm without books"
             );
         }
-        // Books and retorts only from a hoard of them.
         let gained: i32 = after.books.iter().map(|(r, n)| n - before.books[r]).sum();
         assert_eq!(gained as usize, loot.books.len(), "{name}: books");
         assert_eq!(
@@ -902,7 +864,6 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
             loot.retorts.len(),
             "{name}: retorts"
         );
-        // A `special` above the spells' total rarity is that many books, or a retort.
         let spells_up_to = s.w.content().rules.lairs.spell_total;
         if i32::from(lair.special) <= spells_up_to {
             assert!(loot.books.is_empty() && loot.retorts.is_empty(), "{name}");
@@ -939,17 +900,13 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
     );
 }
 
-/// The picks of a hoard that went into books and retorts.
 fn picks_paid(w: &World, loot: &Loot) -> i32 {
     let retorts = &w.content().rules.retorts;
     let spent = loot.retorts.iter().map(|&r| i32::from(retorts.get(r).cost));
     loot.books.len() as i32 + spent.sum::<i32>()
 }
 
-/// The `skip`s of the first `most` rich sites with guards whose `special` is wanted.
 fn rich_sites_with(most: usize, wanted: impl Fn(i32) -> bool) -> Vec<usize> {
-    // The sites one world draws one after the other are those of `rich_site(1)`, `rich_site(2)`
-    // and so on.
     let (mut drawn, _) = rich_site(0, true);
     let feature = encounter(&drawn.w);
     let mut found = Vec::new();
@@ -966,14 +923,12 @@ fn rich_sites_with(most: usize, wanted: impl Fn(i32) -> bool) -> Vec<usize> {
     found
 }
 
-/// Whether the loot holds an item or mana the lair did not.
 fn paid_instead(lair: &LairInfo, loot: &Loot) -> bool {
     loot.items.len() > lair.items.len() || loot.mana > lair.mana
 }
 
 #[test]
 fn a_two_pick_hoard_pays_books_and_retorts_in_every_mix() {
-    // (books, retorts) of the hoards that paid both picks.
     let mut seen = BTreeSet::new();
     let mixed = [(2, 0), (1, 1), (0, 1), (0, 2)];
     let (w, _) = rich_site(0, true);
@@ -1009,7 +964,6 @@ fn a_second_book_over_the_limit_pays_other_treasure() {
         for r in retorts {
             s.w.cheat_set_retort(s.p, r, true);
         }
-        // As many books as still get one more from treasure, none of life or death.
         let per_realm = s.w.settings().wizards.max_books_per_realm;
         let mut left = s.w.settings().wizards.max_books_total;
         for &realm in f4x_core::rules::BOOK_REALMS.iter() {
@@ -1060,14 +1014,10 @@ fn a_spell_reward_with_nothing_dear_enough_left_is_a_cheaper_spell() {
     }
 }
 
-/// A wizard who can take neither a book nor a retort is paid something else for such a hoard: an
-/// item, or mana when the hoard is full of items.
 #[test]
 fn a_book_or_retort_nobody_can_take_pays_an_item_or_mana() {
     let (mut by_item, mut by_mana) = (0, 0);
     let wanted = sample(8, 2);
-    // The sites one world draws one after the other are those of `rich_site(0)`, `rich_site(1)` and
-    // so on: they are looked through in one world, and the few that fit are fought for.
     let (mut drawn, _) = rich_site(0, true);
     let feature = encounter(&drawn.w);
     for i in 1..20_000 {
@@ -1080,7 +1030,6 @@ fn a_book_or_retort_nobody_can_take_pays_an_item_or_mana() {
             continue;
         }
         let full = seen.items.len() == drawn.w.content().rules.lairs.max_items;
-        // A full hoard counts when it has mana too: the mana told must hold both.
         let enough = if full {
             by_mana >= wanted || seen.mana == 0
         } else {
@@ -1135,7 +1084,6 @@ fn a_book_or_retort_nobody_can_take_pays_an_item_or_mana() {
     assert!(by_item > 0 && by_mana > 0, "item {by_item}, mana {by_mana}");
 }
 
-/// A spell the winner has no use for is paid in other treasure.
 #[test]
 fn a_spell_the_winner_knows_already_pays_other_treasure_in_its_place() {
     let mut seen = 0;
@@ -1206,8 +1154,6 @@ fn a_site_nobody_guards_pays_out_to_whoever_walks_in() {
     }
 }
 
-// ---- towers ----
-
 #[test]
 fn a_cleared_tower_stays_and_belongs_to_whoever_last_walked_into_it() {
     for mut s in scenes() {
@@ -1237,7 +1183,6 @@ fn a_cleared_tower_stays_and_belongs_to_whoever_last_walked_into_it() {
             assert!(s.w.is_explored(s.p, at), "{}: {at:?}", s.name);
         }
 
-        // The victors leave and a rival walks in: the tower is the rival's.
         let aside = around(&s.w, s.from)
             .into_iter()
             .find(|&q| q != s.site && open(&s.w, q));
@@ -1267,9 +1212,6 @@ fn a_cleared_tower_stays_and_belongs_to_whoever_last_walked_into_it() {
     }
 }
 
-// ---- nodes ----
-
-/// A node of the world that nobody owns.
 fn free_node(w: &World) -> NodeInfo {
     w.economy()
         .nodes()
@@ -1397,7 +1339,6 @@ fn a_rivals_node_falls_to_a_spirit_unless_a_guardian_holds_it_off() {
             }
         }
         if guarded {
-            // A guardian holds off most of the tries and not all of them.
             assert!(
                 taken > 0 && held_off > taken,
                 "taken {taken}, held off {held_off}"
@@ -1408,8 +1349,6 @@ fn a_rivals_node_falls_to_a_spirit_unless_a_guardian_holds_it_off() {
     }
 }
 
-/// What the nodes of a world yield at each level of its magic power, weakest first, when a wizard owns
-/// one and nothing else adds to it.
 fn node_power_by_level(s: &mut Scene) -> Vec<i32> {
     let node = free_node(&s.w);
     let spirit = create_at(&mut s.w, s.p, node.pos, UnitId::new(154 /* magic_spirit */));
@@ -1451,7 +1390,6 @@ fn a_node_pays_its_owner_more_with_stronger_magic_and_with_node_mastery() {
 
 #[test]
 fn a_node_yields_its_power_plus_the_rules_addition_scaled_by_the_level() {
-    // The shipped game adds nothing to a node's power; Caster of Magic adds some.
     let content = crate::support::with_mod("caster_of_magic");
     let add = content.rules.config.node.power_add;
     assert!(add > 0, "Caster of Magic adds to a node's power");
@@ -1469,10 +1407,8 @@ fn a_node_yields_its_power_plus_the_rules_addition_scaled_by_the_level() {
 
 #[test]
 fn an_astrologers_nodes_make_more_power_as_the_turns_pass() {
-    // The Astrologer is Caster of Magic's.
     let mut seen = 0;
     for mut s in scenes_in(crate::support::mod_worlds("caster_of_magic")) {
-        // The retort that makes more power with the turns, found by its rule.
         let astrologer =
             s.w.content()
                 .rules
@@ -1511,8 +1447,6 @@ fn an_astrologers_nodes_make_more_power_as_the_turns_pass() {
     assert!(seen > 0);
 }
 
-// ---- volcanoes ----
-
 #[test]
 fn a_raised_volcano_gives_its_wizard_power_until_it_goes_out() {
     for mut s in scenes() {
@@ -1539,7 +1473,6 @@ fn a_raised_volcano_gives_its_wizard_power_until_it_goes_out() {
         assert_eq!(power(&s.w, s.other), before.1, "{}", s.name);
         let chance = s.w.content().rules.config.spell_effects.cool_per_mille;
         assert!(chance > 0, "the content lets volcanoes go out");
-        // Far more rounds than the chance asks for.
         let rounds = 20_000 / chance;
         let out = (0..rounds).any(|_| {
             s.w.end_round();
@@ -1571,9 +1504,6 @@ fn the_squares_of_the_sites_are_those_of_every_node_and_lair() {
     }
 }
 
-/// What a new lair looks to be worth is its guards' strength times one of the percentages of
-/// `lairs.ron`: always one of them, the same one for the same guards on the same square, and
-/// different ones over many sites. A save keeps the number.
 #[test]
 fn a_lair_looks_as_strong_as_its_guards_times_one_of_the_listed_percentages() {
     let mut seen: BTreeSet<u32> = BTreeSet::new();
@@ -1632,10 +1562,6 @@ fn a_lair_looks_as_strong_as_its_guards_times_one_of_the_listed_percentages() {
     assert!(seen.len() > 3, "the sites look alike: {seen:?}");
 }
 
-// ---- without heroes and items ----
-
-/// A site made while the game had items and heroes pays their value in other treasure once the
-/// game is without them.
 #[test]
 fn without_heroes_no_site_pays_an_item_or_a_prisoner() {
     let (mut items, mut prisoners) = (0, 0);
@@ -1675,8 +1601,6 @@ fn without_heroes_no_site_pays_an_item_or_a_prisoner() {
     );
 }
 
-/// A site made in a game without heroes holds neither an item nor a prisoner, by either set of
-/// treasure rules.
 #[test]
 fn without_heroes_a_new_site_holds_no_item_and_no_prisoner() {
     let draws = sample(400, 80);
@@ -1723,7 +1647,6 @@ fn the_guards_hide_from_every_player_but_the_monsters_until_a_stack_enters() {
             assert!(!s.w.economy().unit_visible_to(g, s.other), "{}", s.name);
             assert!(s.w.economy().unit_visible_to(g, MONSTERS), "{}", s.name);
         }
-        // Nothing stands on the square for a stack to attack: it meets the site.
         assert_eq!(s.w.economy().hostile_at(s.site, s.p), None, "{}", s.name);
     }
 }
@@ -1756,7 +1679,6 @@ fn a_hiding_guard_is_no_target_for_a_unit_spell_until_a_spell_shows_it() {
             s.name,
             aimed(&s.w)
         );
-        // Nature Awareness shows the units there: the guard can be aimed at, and seen.
         s.w.scenario_add_global(s.p, SpellId::new(33 /* nature_awareness */));
         assert!(s.w.economy().unit_visible_to(guard, s.p), "{}", s.name);
         assert_eq!(aimed(&s.w), Ok(()), "{}", s.name);
@@ -1769,13 +1691,11 @@ fn whoever_beats_the_last_monster_on_a_site_takes_its_treasure_garrison_included
     for mut s in scenes() {
         let feature = encounter(&s.w);
         let lair = put_lair(&mut s.w, s.site, feature, true);
-        // A lost assault leaves the guards in the open, a garrison.
         let units = army(&mut s);
         let events = s.w.apply(Command::EnterSite { units, to: s.site });
         assert_eq!(refusal(&events), None, "{}: {events:?}", s.name);
         wipe_out(&mut s.w, Side::Attacker);
         assert!(s.w.economy().lair_at(s.site).is_some(), "{}", s.name);
-        // A second stack walks up to the garrison, and wins.
         let units = army(&mut s);
         let asked = s.w.apply(Command::MoveStack { units, to: s.site });
         let Some(Event::AttackRequested {

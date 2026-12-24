@@ -1,10 +1,6 @@
 //! The animation of a spell just learned (`Learn_Spell_Animation`, `Spellbook.c`): the wizard in
-//! the lab with the familiar, then the open library at the spell's page, where its entry is
-//! decoded out of glowing text under the sparkle (`Role::Sparkle`). With Spell Animations off the
-//! original shows a box over the map instead: "You have mastered the spell of X".
-//!
-//! Tests: below. When a click or key ends a scene and when the decoding is over is `phase`, the
-//! realm of the familiar is `strongest`; the drawing is left to the screenshots.
+//! the lab with the familiar, then the open library at the spell's page, where its entry is decoded
+//! out of glowing text under the sparkle (`Role::Sparkle`).
 
 use crate::gfx::{clear_background, get_time};
 use crate::input::Input;
@@ -22,34 +18,23 @@ use crate::preferences::Pref;
 use crate::view::{App, HUMAN};
 
 const LAB_STEP: f64 = 0.11;
-/// The lab scene runs 60 loops unless a key or click ends it.
 const LAB_LOOPS: f64 = 60.0;
-/// The decoding runs 45 stages; the pace between them is our own.
 const DECODE_STEP: f64 = 0.08;
 const DECODE_STAGES: usize = 45;
-/// The window that opens on the real entry from stage 22 to 27 (`g_spell_decode_x_r` and
-/// `_l`): the entry shows between the two, the glowing text outside them.
 const WINDOW_LEFT: &[f32] = &[53.0, 45.0, 37.0, 16.0, 6.0, 6.0];
 const WINDOW_RIGHT: &[f32] = &[64.0, 71.0, 79.0, 101.0, 111.0, 111.0];
-/// The colour of palette entry 198, the glowing text, cycles from the first to the second
-/// (6-bit values) by 2 a stage for the first 15 stages (`Cycle_Palette_Color(198, ...)`).
 const GLOW_FROM: &[f32] = &[18.0, 14.0, 9.0];
 const GLOW_TO: &[f32] = &[38.0, 38.0, 53.0];
 
-/// A learn-spell animation in progress.
 #[derive(Debug, Clone)]
 pub(crate) struct LearnAnim {
     started: f64,
-    /// When the lab scene ends, in seconds from the start.
     lab_end: f64,
-    /// The library page of the spell and its place on the page, if the library has it.
     place: Option<(usize, usize)>,
 }
 
-/// A spell the human has just learned, announced until the animation or the box is done.
 pub(crate) struct Learned {
     spell: SpellId,
-    /// The animation once it has started, and the library it plays in.
     anim: Option<LearnAnim>,
     book: BigBookUi,
 }
@@ -63,7 +48,6 @@ impl Learned {
         }
     }
 
-    /// Lay out the library and find the spell's place in it.
     fn start(&mut self, app: &mut App) -> LearnAnim {
         self.book = app.library_book().unwrap_or_default();
         let place = self.book.pages[..self.book.first_research]
@@ -95,7 +79,6 @@ impl Modal for Learned {
     }
 }
 
-/// A left click, Enter, Esc or Space: what hurries the animation on.
 fn any_input(input: &Input) -> bool {
     input.mouse_pressed(MouseButton::Left)
         || input.key_pressed(KeyCode::Enter)
@@ -103,19 +86,13 @@ fn any_input(input: &Input) -> bool {
         || input.key_pressed(KeyCode::Space)
 }
 
-/// Where the animation is `t` seconds in.
 #[derive(Debug, PartialEq)]
 enum Phase {
-    /// The lab scene, ending at this many seconds (now, if a key was pressed).
     Lab(f64),
-    /// The decoding at this stage.
     Decode(usize),
-    /// Over: all stages shown, a key pressed, or the spell has no place in the library.
     Over,
 }
 
-/// The phase at `t` seconds, given when the lab scene ends, the spell's place in the library and
-/// whether a key or click came this frame.
 fn phase(t: f64, lab_end: f64, place: Option<(usize, usize)>, pressed: bool) -> Phase {
     if t < lab_end {
         return Phase::Lab(if pressed { t } else { lab_end });
@@ -128,7 +105,6 @@ fn phase(t: f64, lab_end: f64, place: Option<(usize, usize)>, pressed: bool) -> 
     }
 }
 
-/// The first of `books` with the most (nature, sorcery, chaos, life, death in that order on a tie).
 fn strongest(books: &[i32]) -> usize {
     let mut best = 0;
     for (i, &n) in books.iter().enumerate() {
@@ -140,8 +116,6 @@ fn strongest(books: &[i32]) -> usize {
 }
 
 impl App {
-    /// The realm of the wizard's strongest books, the first of nature, sorcery, chaos, life and
-    /// death on a tie (`Prim_Realm`): it colours the familiar.
     pub(crate) fn primary_realm(&self) -> usize {
         let books = |r: Realm| self.game.wizard(HUMAN).map_or(0, |m| m.books_in(r));
         strongest(
@@ -153,8 +127,6 @@ impl App {
         )
     }
 
-    /// `Learn_Spell_Animation_Draw`: the wizard's lab, the wizard on the podium, the familiar
-    /// and the blue column.
     fn draw_lab(&mut self, lay: &Layout, t: f64) {
         clear_background(BLACK);
         let slot = self.game.wizard(HUMAN).map_or(0, |w| w.portrait());
@@ -171,8 +143,6 @@ impl App {
         });
     }
 
-    /// With animations off: "You have mastered the spell of X" in a box over the map.
-    /// True while the box stays.
     fn learned_box(&mut self, spell: SpellId, input: &Input) -> bool {
         let name_term = self
             .names
@@ -193,7 +163,6 @@ impl App {
     }
 }
 impl App {
-    /// For screenshots: announce a spell as learned, the animation `seconds` in.
     pub fn open_test_learn(&mut self, id: u16, seconds: f64) {
         let Some(spell) = self.game.content().rules.spells.id_numbered(id) else {
             eprintln!("unknown spell {id}");
@@ -208,8 +177,6 @@ impl App {
         self.modals.enqueue(learned);
     }
 
-    /// A spell learned, over the whole screen until its animation is done; what is left of it
-    /// while it plays.
     fn learned_frame(&mut self, mut learned: Learned, input: &Input) -> Option<Learned> {
         let spell = learned.spell;
         if !self.prefs.get(Pref::SpellAnimations) {
@@ -239,9 +206,6 @@ impl App {
 }
 
 impl BigBookUi {
-    /// `Learn_Spell_Animation_Decode_Draw`: the book open at the spell's page with its entry
-    /// hidden, the glowing text over it, the real entry opening through a window, and the
-    /// sparkle on top.
     fn draw_decode(
         &mut self,
         app: &mut App,

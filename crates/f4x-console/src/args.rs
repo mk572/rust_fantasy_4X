@@ -1,7 +1,4 @@
-//! Splitting a line into words and reading the things commands take: positions, unit
-//! lists, targets and definitions by id or name.
-//!
-//! Tests: below for the word and position reading; the rest in `tests.rs`.
+//! Splits a line into words and reads command arguments.
 
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
@@ -14,7 +11,6 @@ use f4x_def::rules::{Def, Registry};
 
 use crate::ConsoleError;
 
-/// Split a line into words; double quotes keep spaces together.
 pub fn tokenize(line: &str) -> Result<Vec<String>, ConsoleError> {
     let mut words = Vec::new();
     let mut cur = String::new();
@@ -46,7 +42,6 @@ pub fn tokenize(line: &str) -> Result<Vec<String>, ConsoleError> {
     Ok(words)
 }
 
-/// The words after the command name.
 pub struct Args<'a> {
     pub words: &'a [String],
 }
@@ -75,12 +70,10 @@ impl<'a> Args<'a> {
             .map_err(|_| ConsoleError::Parse(format!("{what}: {w:?} is not a number")))
     }
 
-    /// Words from `i` on, joined with spaces (a name).
     pub fn rest(&self, i: usize) -> String {
         self.words.get(i..).unwrap_or(&[]).join(" ")
     }
 
-    /// `key=value` words (anywhere) as pairs; the others are returned in order.
     pub fn split_options(&self) -> (Vec<&'a str>, Vec<(&'a str, &'a str)>) {
         let (mut plain, mut opts) = (Vec::new(), Vec::new());
         for w in self.words {
@@ -101,7 +94,6 @@ pub fn parse_plane(text: &str) -> Option<Plane> {
     }
 }
 
-/// `x,y` or `x,y,plane` (`a` or `m`); `default` supplies a missing plane.
 pub fn parse_pos(text: &str, default: Plane) -> Result<Position, ConsoleError> {
     let bad = || ConsoleError::Parse(format!("{text:?} is not a position (x,y or x,y,a|m)"));
     let parts: Vec<&str> = text.split(',').collect();
@@ -117,7 +109,6 @@ pub fn parse_pos(text: &str, default: Plane) -> Result<Position, ConsoleError> {
     Ok(Position { plane, x, y })
 }
 
-/// A position as `parse_pos` reads it: `x,y,a` or `x,y,m`.
 pub fn format_pos(at: Position) -> String {
     let plane = match at.plane {
         Plane::Arcanus => "a",
@@ -148,8 +139,6 @@ pub fn city_by_serial(world: &World, serial: u64) -> Result<hecs::Entity, Consol
         .ok_or_else(|| ConsoleError::NoSuch(format!("city {serial}")))
 }
 
-/// A unit list: creation numbers separated by commas (`12,13`), or `@x,y[,plane]` for every
-/// unit on that square (the owner is checked by the caller).
 pub fn parse_units(world: &World, text: &str) -> Result<Vec<hecs::Entity>, ConsoleError> {
     if let Some(at) = text.strip_prefix('@') {
         let pos = parse_pos(at, Plane::Arcanus)?;
@@ -170,8 +159,6 @@ pub fn parse_units(world: &World, text: &str) -> Result<Vec<hecs::Entity>, Conso
     Ok(units)
 }
 
-/// A spell target: `unit:12` (`unit:12@x,y` with the summoning circle it is recalled to), `city:3`, `ward:3:chaos` (a Spell Ward's city and realm),
-/// `tile:x,y[,plane]` or `player:0`.
 pub fn parse_target(world: &World, text: &str) -> Result<Target, ConsoleError> {
     let (kind, rest) = text.split_once(':').ok_or_else(|| {
         ConsoleError::Parse(
@@ -184,7 +171,6 @@ pub fn parse_target(world: &World, text: &str) -> Result<Target, ConsoleError> {
             .map_err(|_| ConsoleError::Parse(format!("{rest:?} is not a number")))
     };
     Ok(match kind {
-        // `unit:12@x,y[,plane]`: a unit and the summoning circle Word of Recall sends it to.
         "unit" => match rest.split_once('@') {
             Some((n, at)) => Target::UnitAt(
                 unit_by_serial(
@@ -197,7 +183,6 @@ pub fn parse_target(world: &World, text: &str) -> Result<Target, ConsoleError> {
             None => Target::Unit(unit_by_serial(world, num()?)?),
         },
         "city" => Target::City(city_by_serial(world, num()?)?),
-        // A Spell Ward's target: the city and the realm it is set against, as `ward:3:chaos`.
         "ward" => {
             let (city, name) = rest.split_once(':').ok_or_else(|| {
                 ConsoleError::Parse("a ward target is ward:<city>:<realm>".into())
@@ -212,7 +197,6 @@ pub fn parse_target(world: &World, text: &str) -> Result<Target, ConsoleError> {
         }
         "tile" => Target::Tile(parse_pos(rest, Plane::Arcanus)?),
         "player" => Target::Player(parse_player(rest)?),
-        // An enemy wizard's global enchantment: the wizard and the spell, as `global:1:awareness`.
         "global" => {
             let (who, name) = rest.split_once(':').ok_or_else(|| {
                 ConsoleError::Parse("a global target is global:<player>:<spell>".into())
@@ -238,15 +222,10 @@ fn squash(s: &str) -> String {
         .collect()
 }
 
-/// The definition whose alias (the `id` of its entry in the rules files) is exactly `text`. The
-/// console takes aliases as a typing aid; the game itself refers to a definition by its number.
 pub fn alias_id<T: Def>(reg: &Registry<T>, text: &str) -> Option<Id<T>> {
     reg.iter().find(|(_, d)| d.id() == text).map(|(id, _)| id)
 }
 
-/// Find a definition by its id, its display name (spaces, case and punctuation ignored) or a
-/// unique prefix of its id.
-/// The realm `text` names, as [`resolve`] finds it in `realms.ron`.
 pub fn resolve_realm(
     reg: &Registry<f4x_core::rules::RealmDef>,
     text: &str,
@@ -290,8 +269,6 @@ pub fn resolve<T: Def>(
     }
 }
 
-/// A place for an item: `vault:3`, `award:1` (slots count from 1) or `hero:12:2` (the hero's
-/// unit number and its slot).
 pub fn parse_item_spot(
     world: &World,
     text: &str,

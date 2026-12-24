@@ -1,12 +1,4 @@
 //! Reading pictures out of sprite packs (`f4x_extract::pack`, `docs/local-assets.md`).
-//!
-//! `packs.tsv` in the assets folder (the parent of the art folder) says which PNG sheets hold the
-//! pictures of each folder (`f4x_extract::pack`: plain PNGs on a uniform grid). `read` answers a picture's bytes as an image when a pack has it, and
-//! `None` otherwise, so the caller goes on to the loose file. A pack is opened when a picture of its
-//! folder is first asked for; the last few decoded sheets are kept, because a unit's frames are
-//! asked for one after another.
-//!
-//! Tests: the path rule and a pack read end to end, in this file.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -16,19 +8,15 @@ use std::rc::Rc;
 use f4x_extract::pack::{Pack, Sheet};
 use macroquad::prelude::{Image, ImageFormat};
 
-/// Decoded sheets kept at once: a few megabytes each at most.
 const KEPT_SHEETS: usize = 8;
 
 struct PackSet {
     root: PathBuf,
-    /// Folder (relative to the root) to its sheet files.
     folders: HashMap<String, Vec<String>>,
     packs: HashMap<String, Option<Rc<Opened>>>,
-    /// Decoded sheets, oldest first: `(folder, sheet)` and its pixels.
     sheets: Vec<((String, usize), Rc<Image>)>,
 }
 
-/// A folder's sheets: the grids and the PNG bytes, decoded when a picture of it is wanted.
 struct Opened {
     pack: Pack,
     pngs: Vec<Vec<u8>>,
@@ -38,8 +26,6 @@ thread_local! {
     static SETS: RefCell<HashMap<PathBuf, PackSet>> = RefCell::new(HashMap::new());
 }
 
-/// `relative` joined to `base` and cleaned of `.` and `..`, with `/` separators; `None` when it
-/// climbs out of the root.
 fn clean(base: &str, relative: &Path) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
     let joined = format!("{base}/{}", relative.to_string_lossy().replace('\\', "/"));
@@ -125,7 +111,6 @@ impl PackSet {
         Some(image)
     }
 
-    /// The picture at `key` (`art/units/orc_archers/figure_0_00.png`), cut out of its sheet.
     fn read(&mut self, key: &str) -> Option<Image> {
         let (folder, name) = key.rsplit_once('/')?;
         let opened = self.pack(folder)?;
@@ -145,7 +130,6 @@ impl PackSet {
     }
 }
 
-/// The picture `relative` (relative to the art folder `dir`) from a sprite pack, if one has it.
 pub fn read(dir: &Path, relative: &Path) -> Option<Image> {
     let root = dir.parent()?;
     let base = dir.file_name()?.to_str()?;

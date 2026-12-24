@@ -1,4 +1,3 @@
-// Kept by hand (the importer no longer writes this file).
 // The original has no table of unit abilities (most are flag bits, the rest attack-type fields),
 // so `num` is our own. The numbers are frozen: the code, a saved game and the text tables
 // refer to an ability by its number. A new ability is appended with the next free number. `id` is the alias for human editing.
@@ -19,12 +18,12 @@
 // `delivery` (`Ranged`: only its ranged, thrown or breath attack; `Any`: every attack), and
 // `armor_piercing` (halves the defence it meets).
 //
-// `per_level` is what a hero ability gives per level (`docs/heroes-items-design.md` 2.3): a hero
+// `per_level` is what a hero ability gives per level (`docs/magic.md` 17.2): a hero
 // at level L (0 for the first) has x = L + level_offset and the ability gives x * numerator /
 // denominator, whole numbers rounded down. The doubled ("super") ability is its own entry with its
 // own fraction. Sage counts the level itself (offset 0), the others one more. What the value is
 // (melee, hit points, fame, research ...) is the ability's business in the code. The values are
-// ours, checked against the help and the wiki (`docs/help-vs-implementation-conflicts.md` B52 to
+// ours, checked against the help and the wiki (`docs/archive/help-vs-implementation-conflicts.md` B52 to
 // B61), not copied from the original's code, which has bugs (Legendary's fame is commented out).
 [
     (num: 0, id: "armor_piercing", sheet_line: Some(43), help: Some(1000), description: "Halves the target's defence.", attack: Some((armor_piercing: true)), effects: []),
@@ -171,7 +170,7 @@
     (num: 137, id: "nature_link", sheet_line: Some(82), help: Some(3532), description: "Given by an item: Nature Link.", unmeasured: true, effects: [
             (effect: Modify(stat: Resistance, op: Add, value: 1)),
         ]),
-    // Unit abilities (task 1042).
+    // Unit abilities.
         (num: 138, id: "stealth", sheet_line: Some(83), help: Some(3533), description: "Other players do not see this unit on the map.", unmeasured: true, unseen_overland: true, effects: []),
     (num: 139, id: "bloodsucker", sheet_line: Some(84), help: Some(3534), description: "A blow that hurts the enemy deals 3 damage more, which no armor blocks, and gives this unit back 3 hit points.", unmeasured: true, wound: Some((damage: 3, heals: 3)), effects: []),
     (num: 140, id: "healing_aura", sheet_line: Some(85), help: Some(3535), description: "Each turn of a battle it heals up to 10 damage, spread at random among the hurt normal units of its side.", unmeasured: true, side_healing: 10, effects: []),
@@ -183,7 +182,7 @@
     (num: 146, id: "create_power_24", help: Some(3538), description: "Adds 24 to its wizard's power each turn.", unmeasured: true, power: 24, effects: []),
     (num: 147, id: "orihalcon_armor", help: Some(3061), description: "Armor set with Orihalcon crystals: more resistance, and a stronger magical ranged attack.", magic_ranged_bonus: 2, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1))]),
     (num: 148, id: "resist_elements", sheet_line: Some(41), help: Some(3062), description: "Resists Chaos and Nature magic as the spell Resist Elements does.", defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(3)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(3))], effects: []),
-    // Warlord's hero abilities (task 1045): `hero_aura`, `rampage`, `charge` and `grants_by_level` are read by the battle and the unit rules.
+    // Warlord's hero abilities: `hero_aura`, `rampage`, `charge` and `grants_by_level` are read by the battle and the unit rules.
     (num: 149, id: "powershot", help: Some(3542), description: "Hero ability: +1 missile ranged attack for each level.", unmeasured: true, per_level: Some((numerator: 1, denominator: 1, level_offset: 1)), effects: []),
     (num: 150, id: "super_powershot", help: Some(3543), description: "Hero ability: Super Powershot, 50% more ranged attack for each level.", unmeasured: true, per_level: Some((numerator: 3, denominator: 2, level_offset: 1)), effects: []),
     (num: 151, id: "rampage", help: Some(3544), description: "Hero ability: +1 attack, ranged attack and resistance for each 3 damage the hero has taken.", unmeasured: true, per_level: Some((numerator: 2, denominator: 1, level_offset: 1)), rampage: Some((base: 5, least: 2)), effects: []),
@@ -211,7 +210,7 @@
     (num: 173, id: "chaos_boon", help: Some(3566), description: "Hero ability: the hero mutates as it grows: Immolation at level 3, Berserk at 4.", unmeasured: true, per_level: Some((numerator: 1, denominator: 1, level_offset: 1)), grants_by_level: [(at: 3, spell: Some(98)), (at: 4, spell: Some(178))], effects: []),
     (num: 174, id: "death_ascension", help: Some(3567), description: "Hero ability: the hero becomes a lord of death as it grows: Bloodsucker and Poison Immunity at level 2, Death Immunity and Cloak of Fear at 3, Illusion Immunity and Wraith Form at 5, Shadow Strike at 6, Create Undead at 9.", unmeasured: true, per_level: Some((numerator: 1, denominator: 1, level_offset: 1)), grants_by_level: [(at: 2, ability: Some(139)), (at: 2, ability: Some(51)), (at: 3, ability: Some(15)), (at: 3, spell: Some(163)), (at: 5, ability: Some(30)), (at: 5, spell: Some(180)), (at: 6, ability: Some(121)), (at: 9, ability: Some(12))], effects: []),
     (num: 175, id: "elemental", help: Some(3568), description: "A creature of the elements: an Elemental Master helps it.", unmeasured: true, effects: []),
-    // Warlord's unit abilities in battle (tasks 1051 and 1056).
+    // Warlord's unit abilities in battle.
     (num: 176, id: "goblin_horde", sheet_line: Some(89), help: Some(3569), description: "Goblins of its side hit and defend 3% better for each goblin unit on the side, at most 20%. Bosses do not add up.", unmeasured: true, horde: Some((percent_per_unit: 3, most_percent: 20)), effects: []),
     (num: 177, id: "pox_host", sheet_line: Some(90), help: Some(3570), description: "While one stands, every unit in the battle suffers the pox: goblins lose 1 attack and 1 defence, all others 3 attack, 3 defence and 1 resistance.", unmeasured: true, pox: Some((own: (attack: 1, defense: 1), others: (attack: 3, defense: 3, resistance: 1))), effects: []),
     (num: 178, id: "night_vision", sheet_line: Some(91), help: Some(3571), description: "+10% to hit and to defend in Darkness and under Eternal Night.", unmeasured: true, night_vision: 10, effects: []),

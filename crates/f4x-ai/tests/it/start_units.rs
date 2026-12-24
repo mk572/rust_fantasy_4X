@@ -1,6 +1,4 @@
-//! The AI with the extra starting units (settings `starting_units`): it founds a city with the
-//! settlers (or looks for a site where there is none near) and sends the Magic Spirit and the
-//! Trireme away from home.
+//! The AI with extra starting units.
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::map::Position;
@@ -11,7 +9,6 @@ use f4x_def::testdir::{shipped, TestResult};
 use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
 
-/// Long enough for a settler to walk to a site, short enough that none can be built first.
 const TURNS: u32 = 12;
 
 #[test]
@@ -33,7 +30,6 @@ fn the_ai_uses_its_starting_units() -> TestResult {
     };
     let mut game = Game::from(new_game(shipped(), &spec)?);
     let players = [PlayerId(0), PlayerId(1)];
-    // The starting units by serial number, with where they started.
     let tracked =
         |game: &Game, p: PlayerId| -> Vec<(u16, Serial, Position)> {
             let units = game.units();
@@ -54,7 +50,6 @@ fn the_ai_uses_its_starting_units() -> TestResult {
         play_round(&mut game, &mut ais);
         for (&p, start) in players.iter().zip(&before) {
             for &(num, serial, from) in start {
-                // A unit that is gone has founded a city or melded with a node.
                 let gone_or_away = game
                     .units()
                     .entity_of_serial(serial)
@@ -80,8 +75,6 @@ fn the_ai_uses_its_starting_units() -> TestResult {
             .into_iter()
             .filter(|(_, c, _)| c.owner == p)
             .count();
-        // Whether a site is near enough to settle in these turns is up to the world. A player that
-        // founded nothing must have looked for one and been told there was none.
         let no_site = ais[p.0 as usize]
             .settler_failures()
             .into_iter()

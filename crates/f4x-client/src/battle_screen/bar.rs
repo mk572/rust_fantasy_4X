@@ -1,8 +1,8 @@
-//! The battle screen's panel along the bottom, laid out like the original's
-//! (`Combat_Screen_Draw`, `Draw_Active_Unit_Window`, `Tactical_Combat_Draw_Buttons`,
-//! `Draw_Combat_Unit_Display` in `Combat.c`): the two wizards' names, the casting skill, mana and
-//! range, the selected unit with its attacks, moves and damage bar, the six buttons, and a small
-//! window with the stats of the unit under the pointer.
+//! The battle screen's panel along the bottom, laid out like the original's (`Combat_Screen_Draw`,
+//! `Draw_Active_Unit_Window`, `Tactical_Combat_Draw_Buttons`, `Draw_Combat_Unit_Display` in
+//! `Combat.c`): the two wizards' names, the casting skill, mana and range, the selected unit with
+//! its attacks, moves and damage bar, the six buttons, and a small window with the stats of the
+//! unit under the pointer.
 use super::*;
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
@@ -16,18 +16,12 @@ use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_def::half_int::HalfInt;
 use f4x_lang::symbol::stat;
 
-/// Top of the panel (`combat_background_bottom`), and of the buttons and text in it.
 const BAR_Y: f32 = 164.0;
 const BUTTONS_Y: f32 = 168.0;
 const LEFT_BUTTONS_X: f32 = 144.0;
 const RIGHT_BUTTONS_X: f32 = 170.0;
-/// The two turn buttons over the map's bottom left corner (half a gold button each): each press
-/// turns the view of the field a quarter turn the way its arrow points (task 450). The top right
-/// is the box of a unit's abilities, the top left the Game button and the log.
 const TURN_BACK_BUTTON: (f32, f32, f32, f32) = (3.0, 152.0, 13.0, 10.0);
 const TURN_ON_BUTTON: (f32, f32, f32, f32) = (17.0, 152.0, 13.0, 10.0);
-/// An upright half circle with its arrow down at the right end: a quarter turn clockwise. The
-/// other button's arrow is its mirror.
 const TURN_ARROW: [&str; 7] = [
     "...####....",
     "..#....#...",
@@ -37,21 +31,14 @@ const TURN_ARROW: [&str; 7] = [
     ".......###.",
     "........#..",
 ];
-/// The Game button over the map's top left corner: it opens the save slots (task 867).
 const GAME_BUTTON: (f32, f32, f32, f32) = (3.0, 3.0, 26.0, 10.0);
-/// Where the lines of the log start, right of the Game button.
 const LOG_X: f32 = 32.0;
-/// The window of the unit under the pointer (`x1, y1`).
 const SCAN: (f32, f32, f32, f32) = (156.0, 4.0, 68.0, 39.0);
 
-/// The symbol of a unit's melee attack (`Battle_Unit_Melee_Attack_Icon`): the weapon quality
-/// picks the sword, as on the unit sheet.
 fn melee_icon(u: &UnitNow) -> Option<char> {
     (u.melee() > 0).then(|| crate::unit_sheet::melee_icon(u.weapon_quality))
 }
 
-/// The icon for its ranged attack (`Battle_Unit_Ranged_Attack_Icon`): a bow for missiles, the
-/// magic bolt for spell shots; thrown weapons and breath get none.
 fn ranged_icon(u: &BattleUnit) -> Option<char> {
     match u.ranged_kind {
         RangedKind::Missile => Some(stat::BOW),
@@ -60,7 +47,6 @@ fn ranged_icon(u: &BattleUnit) -> Option<char> {
     }
 }
 
-/// The symbol of how it moves: walking, flying, sailing or swimming.
 fn move_mode(u: &BattleUnit) -> char {
     if u.flag(UnitFlag::Flies) {
         stat::FLY
@@ -71,7 +57,6 @@ fn move_mode(u: &BattleUnit) -> char {
     }
 }
 
-/// The length of a unit's damage bar (`Draw_Active_Unit_Damage_Bar`), none when it is dead.
 fn damage_bar(u: &BattleUnit) -> Option<(i32, &'static str)> {
     let max = u.per_figure() * u.figures_start as i32;
     let lost = (u.figures_start - u.figures) as i32 * u.per_figure() + u.front_damage.max(0);
@@ -88,9 +73,6 @@ fn damage_bar(u: &BattleUnit) -> Option<(i32, &'static str)> {
     Some((length, colour))
 }
 
-/// The enchantments on one side's strip, in the original's order
-/// (`combat_enchantment_icon_segs`), by the hook and argument of their spells: the battlefield
-/// spells and Counter Magic.
 fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static str)> {
     use f4x_battle::battlemagic::field::{Field, BATTLEFIELD};
     let mut icons: Vec<(usize, &str, &str)> = battle
@@ -124,7 +106,6 @@ fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static
         .collect()
 }
 
-/// "0.5x", "1x", "1.5x": the range multiplier of casting (`Draw_Spell_Information_Window`).
 fn range_text(tenths: i32) -> String {
     match tenths {
         ..=9 => format!("0.{tenths}x"),
@@ -134,14 +115,9 @@ fn range_text(tenths: i32) -> String {
 }
 
 impl App {
-    /// The view of the field: the scale and the window point of the grid's origin, for the view
-    /// `scroll` native pixels from the field's middle (the middle of the 24 by 24 field is where
-    /// the middle of the original's was).
     pub(super) fn battle_view(scroll: (f32, f32)) -> (f32, f32, f32) {
         let lay = Layout::new();
         let (mx, my) = super::field_middle_shift();
-        // The window's first row shows the cells whose origins are 144 pixels left of the grid's
-        // origin and 72 below it, 8 pixels above the window (`Combat_Screen_Map_Draw`).
         (
             lay.scale,
             lay.origin.x + (144.0 + mx + scroll.0) * lay.scale,
@@ -149,8 +125,6 @@ impl App {
         )
     }
 
-    /// Whether a window point is on the map, not on the panel or the box of the selected unit's
-    /// spells.
     pub(super) fn on_map(&self, ui: &mut BattleUi, point: Vec2) -> bool {
         Layout::new()
             .rect((0.0, 0.0, crate::resolution::DESIGN_W, BAR_Y))
@@ -159,14 +133,12 @@ impl App {
             && !Self::on_field_button(point)
     }
 
-    /// Whether a window point is on one of the buttons over the map (Turn, Game).
     pub(super) fn on_field_button(point: Vec2) -> bool {
         [TURN_BACK_BUTTON, TURN_ON_BUTTON, GAME_BUTTON]
             .into_iter()
             .any(|b| Layout::new().rect(b).contains(point))
     }
 
-    /// Text in the panel's font colours: light, with a dark shadow down and to the right.
     fn bar_text(
         &mut self,
         view: (f32, f32, f32),
@@ -214,14 +186,11 @@ impl App {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         self.draw_pic(&lay, "backgrnd", 3, 0, 0.0, BAR_Y);
 
-        // The two names: the opponent's on the left, yours on the right.
         let mine = Self::human_side(battle).unwrap_or(Side::Attacker);
         let ours = battle.player_of(mine);
         let theirs = battle.player_of(mine.other());
         for (player, x) in [(theirs, 40.0), (ours, 278.0)] {
             let name = self.player_label(player);
-            // `Set_Font_Colors_15(4, ...)` with the four colours of the banner, `Shadow_Down`, and
-            // `Set_Outline_Color(241)` of the combat palette.
             let ramp = font_ramp::BATTLE_NAME_0 + usize::from(self.banner_index(player.0).min(5));
             self.draw_styled(
                 view,
@@ -235,11 +204,9 @@ impl App {
             );
         }
 
-        // The combat turn (1.50 note 109), above the skill, mana and range block.
         let turn = self.text_with("battle.turn", &Args::new().count("turn", battle.turn));
         self.bar_text(view, 0, &turn, (218.0, 167.0), Align::Center);
 
-        // Skill, mana and range (`Draw_Spell_Information_Window`).
         let (skill, mana, range) = Self::my_caster(battle)
             .map_or((0, HalfInt::default(), 10), |c| {
                 (c.skill_left, c.mana, c.range)
@@ -257,8 +224,6 @@ impl App {
             self.bar_text(view, 0, &value, (236.0, y), Align::Right);
         }
 
-        // The enchantments in force, four to a strip: the opponent's at the left, yours at the
-        // right.
         for (side, left) in [(mine.other(), 8.0), (mine, 247.0)] {
             for (i, (hook, arg)) in enchantment_icons(battle, side)
                 .into_iter()
@@ -276,8 +241,6 @@ impl App {
         self.draw_active_unit(ui, battle);
         let sel = ui.selected;
         let mut order = None;
-        // The selected unit casts its own spells when it has any it can cast now (a hero, a
-        // creature caster); otherwise the Spell button is the wizard's.
         let unit_caster = sel.filter(|&u| {
             my_turn
                 && (self.game.battle_unit_spells(u).iter().any(|s| s.castable)
@@ -301,7 +264,6 @@ impl App {
         {
             self.select_next(ui, sel);
         }
-        // Done ends the selected unit's turn; with no unit left that can act it ends the side's.
         if self.battle_button(&lay, "ui.button_done", (rx, row(2.0)), my_turn, input) {
             let active = sel.filter(|&u| battle.unit(u).is_some_and(super::unfinished));
             order = Some(match active {
@@ -309,7 +271,6 @@ impl App {
                 None => BattleCommand::EndTurn,
             });
         }
-        // Auto hands your side to the computer; pressed again, it takes it back.
         let auto = ui.auto;
         if self.battle_button(
             &lay,
@@ -325,8 +286,6 @@ impl App {
             ui.spell_unit = None;
             ui.fallen_list = None;
         }
-        // The two arrows (or R, and Shift+R) turn the view of the field a quarter turn the way they
-        // point: the right one clockwise, the left one back. The turn is only a view.
         let mirrored: Vec<String> = TURN_ARROW
             .iter()
             .map(|r| r.chars().rev().collect())
@@ -341,7 +300,6 @@ impl App {
         if back || on {
             ui.turn = ui.turn.step(back);
         }
-        // Game (or the game menu's key) opens the save slots; OK there comes back to the fight.
         if self.battle_button(
             &lay,
             "battle.button_game",
@@ -352,7 +310,6 @@ impl App {
             self.open_slots(false);
             return;
         }
-        // Info lists the effects in force.
         let has_info = self
             .game
             .battle_info(HUMAN)
@@ -390,7 +347,6 @@ impl App {
             ui.confirm_flee = false;
         }
 
-        // The last lines of the fight, at the top of the map.
         let line = self.art.text_height(1) + 2.0;
         let lines: Vec<String> = ui.log.iter().rev().take(3).rev().cloned().collect();
         for (i, text) in lines.iter().enumerate() {
@@ -409,9 +365,6 @@ impl App {
         }
     }
 
-    /// The selected unit in the middle of the panel (`Draw_Active_Unit_Window`).
-    /// The vortex picked for steering stands where a unit would: its picture, its name and what to
-    /// do with it.
     fn draw_active_vortex(&mut self, ui: &BattleUi, battle: &Battle, lay: &Layout) {
         if !ui
             .steering
@@ -468,7 +421,6 @@ impl App {
             .and_then(|id| self.art.unit_row(units.get(id).num));
         let unit_type = art;
         if let Some(tex) = unit_type.and_then(|t| self.art.figure(t, 2, 0, banner).cloned()) {
-            // Centred in the 32 by 25 box at (84, 173).
             let at = lay.point(
                 84.0 + (32.0 - crate::resolution::logical_w(&tex)) / 2.0,
                 173.0 + (25.0 - crate::resolution::logical_h(&tex)) / 2.0,
@@ -523,7 +475,6 @@ impl App {
         self.draw_damage_bar(&lay, u, (118.0, 195.0));
     }
 
-    /// A one pixel tall bar for what is left of a unit's hit points.
     fn draw_damage_bar(&mut self, lay: &Layout, u: &BattleUnit, (x, y): (f32, f32)) {
         let Some((length, colour)) = damage_bar(u) else {
             return;
@@ -548,8 +499,6 @@ impl App {
         dark
     }
 
-    /// The little window with the stats of the unit under the pointer
-    /// (`Draw_Combat_Unit_Display`), at the top of the map, left of the box of spells and abilities.
     fn draw_scanned_unit(&mut self, battle: &Battle, hovered: Option<Pos>, view: (f32, f32, f32)) {
         if !self
             .prefs

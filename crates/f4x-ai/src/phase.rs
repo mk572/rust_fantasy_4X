@@ -1,24 +1,17 @@
-//! Where the wizard stands in the game, which the other choices follow (task 502): the power
-//! split, how many soldiers go raiding, how bold the armies are. It is read from what the wizard
-//! can see, never from a counter, and it can go back (a lost war that costs cities).
+//! The wizard's stage of the game, read from what it sees.
 
 use crate::lever::Levered;
 use f4x_core::player::view::PlayerView;
 
 use crate::wizardry::{kind, Kind};
 
-/// The three phases of a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Phase {
-    /// Found and grow cities; research and cast little.
     Build,
-    /// Scout, take sites and neutral cities, hold the borders, start casting.
     Secure,
-    /// Win by conquest or by the Spell of Mastery.
     Win,
 }
 
-/// Is the Spell of Mastery known, being researched or being cast?
 fn mastery_under_way(view: &PlayerView) -> bool {
     let Some(w) = view.wizard() else {
         return false;
@@ -29,19 +22,12 @@ fn mastery_under_way(view: &PlayerView) -> bool {
         || w.known().into_iter().any(is_mastery)
 }
 
-/// What the wizard puts its resources into once it has settled: the Spell of Mastery or the
-/// conquest of the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Goal {
-    /// The wizard is on its way to the Spell of Mastery (researching, casting or holding it): gold
-    /// and mana go to its casting, and the buildings that make mana.
     Mastery,
-    /// The wizard wins by taking the rivals' cities: gold and mana go to units, heroes, summons
-    /// and battle spells. This is also the goal when the Spell of Mastery is not open to it.
     Conquest,
 }
 
-/// The goal of the wizard (task 502): Mastery only while it is open to the wizard and under way.
 pub fn goal(view: &PlayerView) -> Goal {
     if view.mastery_open() && mastery_under_way(view) {
         Goal::Mastery
@@ -50,22 +36,17 @@ pub fn goal(view: &PlayerView) -> Goal {
     }
 }
 
-/// How bold the player is late in the game (the user, 11 December 2026): 0 until `early_turn`,
-/// rising to 1 at `late_turn`. The same for wizards and races.
 pub fn boldness(view: &PlayerView, round: u32) -> f32 {
     let k = view.levers().planning;
     let span = k.late_turn.saturating_sub(k.early_turn).max(1) as f32;
     (round.saturating_sub(k.early_turn) as f32 / span).clamp(0.0, 1.0)
 }
 
-/// The force an attack on a player wants, over what it expects to meet: `attack_force`, less
-/// `late_force_cut` of it at full [`boldness`].
 pub fn attack_force(view: &PlayerView, round: u32) -> f32 {
     let cut = view.levers().planning.late_force_cut * boldness(view, round);
     view.levers().attack.attack_force * (1.0 - cut)
 }
 
-/// The phase the wizard is in.
 pub fn phase(view: &PlayerView, round: u32) -> Phase {
     let wanted = crate::objective::traits(view).cities_wanted;
     let cities = view.my_cities().len();
@@ -82,10 +63,6 @@ pub fn phase(view: &PlayerView, round: u32) -> Phase {
     }
 }
 
-/// How the wizard should grow: 0 is all tall (buildings, research, housing, magic), 1 is all wide
-/// (settlers, armies, ships, conquest). It follows the wizard's race, retorts and books, the
-/// phase of the game and the situation: room to settle, and neighbours stronger or weaker than
-/// the wizard.
 pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
     let k = &view.levers().width;
     let mut w: f32 = k.start;
@@ -106,8 +83,6 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
                 w -= k.retort;
             }
         }
-        // The wizard's temper and aim: the aggressive and the militarist and expansionist go
-        // wide, the peaceful, theurgist and perfectionist build up.
         use f4x_core::wizard::objective::{Objective, Personality};
         w += match m.personality() {
             Personality::Maniacal | Personality::Ruthless => k.temper_fierce,
@@ -121,7 +96,6 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
             Some(Objective::Theurgist) | Some(Objective::Perfectionist) => -k.objective,
             Some(Objective::Pragmatist) | None => 0.0,
         };
-        // The books of some realms favour the fighter, the others the builder.
         let books =
             |realms: &[f4x_def::rules::Realm]| realms.iter().map(|&r| m.books_in(r)).sum::<i32>();
         w += k.wide_book * books(&k.wide_realms) as f32;
@@ -134,7 +108,6 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
         Phase::Win => k.phase_win,
     };
     w += if room_for_city { k.room } else { -k.room };
-    // Neighbours: more cities than the wizard hold it back, fewer invite it out.
     let mine = view.my_cities().len() as f32;
     let theirs: Vec<f32> = view
         .foes_at_war()
@@ -158,7 +131,7 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{fresh_game, P1};
@@ -211,7 +184,6 @@ mod tests {
         w.set_round(crate::testworld::levers().planning.late_turn);
         assert_eq!(phase(&PlayerView::new(&w, P1), w.round()), Phase::Win);
         w.set_round(crate::testworld::levers().planning.early_turn);
-        // Not enough cities, but the early turns are over: secure.
         assert_eq!(phase(&PlayerView::new(&w, P1), w.round()), Phase::Secure);
         Ok(())
     }

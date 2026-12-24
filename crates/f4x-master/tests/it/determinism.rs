@@ -1,6 +1,5 @@
-//! Class 3: the same game and the same commands give the same events and the same game, however
-//! and wherever they are run. Two games made from one text hold their `HashMap`s with different
-//! random hashers, so a result that depends on the order of a hash-ordered walk differs between them.
+//! Class 3: same game and commands give the same events. Two games from one text hold `HashMap`s
+//! with different hashers, so hash-order dependence shows.
 
 use crate::support::{busy_round, content, shape, state, text, worlds, State};
 use f4x_core::world::save::Snapshot;
@@ -15,7 +14,6 @@ fn copy(w: &Table) -> Table {
     Table::new(world, w.rng.clone())
 }
 
-/// The events of each round and the state of the game after it.
 fn play(w: Table, rounds: usize) -> Vec<(String, State)> {
     let mut w = Game::from(w);
     (0..rounds)

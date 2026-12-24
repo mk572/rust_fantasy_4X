@@ -1,19 +1,5 @@
-//! The text console (`docs/console.md`): every action of the game as a line of text.
-//!
-//! One [`Console`] drives one [`World`] for one player. A line is looked up in a table of
-//! [`CommandDef`]s, each of a [`Kind`]:
-//!
-//! * **query** commands only read the game;
-//! * **legal** commands are what a player may do in normal play, and go through the same
-//!   `Command` path as the client, with ownership checked;
-//! * **override** commands are cheats (spawn units, remove players, set gold). They run only
-//!   in [`Mode::Override`], and every use is written to the game's saved override log.
-//!
-//! The table ([`commands`]) and [`Console::execute`] are the only hooks a front end needs: the
-//! client's console, the headless runner, an AI player, an MCP server or a remote client all
-//! send lines and read a [`Reply`]. What a front end may do at most is its [`Access`].
-//!
-//! Tests: in `tests.rs`, on the shipped content.
+//! The text console (`docs/console.md`): every action of the game as a line of text, as query,
+//! legal or override (cheat) commands.
 
 pub mod args;
 mod cheat;
@@ -31,26 +17,17 @@ use std::path::PathBuf;
 use args::Args;
 use f4x_master::Game;
 
-/// What a command does to the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
-    /// Reads the game (and the console's own settings).
     Query,
-    /// Something a player may do in normal play.
     Legal,
-    /// Cheating: changes the game in ways the rules never allow.
     Override,
 }
 
-/// What the console accepts right now; the user switches it with `mode`, within the limit set
-/// by the console's [`Access`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mode {
-    /// Queries only: nothing typed can change the game.
     ReadOnly,
-    /// Queries and legal commands.
     Legal,
-    /// Everything, including override commands (cheats).
     Override,
 }
 
@@ -63,7 +40,6 @@ impl Mode {
         }
     }
 
-    /// The mode words `mode` accepts.
     pub fn parse(word: &str) -> Option<Mode> {
         match word {
             "readonly" | "read-only" => Some(Mode::ReadOnly),
@@ -74,14 +50,10 @@ impl Mode {
     }
 }
 
-/// The most a front end may ever do through its console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Access {
-    /// Queries only (a spectator, a read-only remote).
     ReadOnly,
-    /// Queries and legal commands (an AI player, a networked player, hardcore mode).
     Play,
-    /// Everything, if the mode is switched to override.
     Full,
 }
 
@@ -92,9 +64,7 @@ pub enum ConsoleError {
     Usage(String),
     Parse(String),
     NoSuch(String),
-    /// Not yours, or not allowed in this mode or access level.
     NotAllowed(String),
-    /// The game turned the order down.
     Refused(String),
     Failed(String),
 }
@@ -116,18 +86,15 @@ impl std::fmt::Display for ConsoleError {
 
 impl std::error::Error for ConsoleError {}
 
-/// The answer to one line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reply {
     pub ok: bool,
     pub lines: Vec<String>,
-    /// The game events the line caused, for front ends that want more than the text.
     pub events: Vec<Event>,
     pub error: Option<ConsoleError>,
 }
 
 impl Reply {
-    /// The reply as the console prints it.
     pub fn text(&self) -> String {
         let mut out = self.lines.join("\n");
         if let Some(e) = &self.error {
@@ -140,19 +107,16 @@ impl Reply {
     }
 }
 
-/// What a command handler may use.
 pub struct Ctx<'a> {
     pub game: &'a mut Game,
     pub session: &'a mut Session,
     pub out: Vec<String>,
     pub events: Vec<Event>,
-    /// A legal command was run on something that is not the player's (override mode only).
     pub bypassed: bool,
 }
 
 type Run = fn(&mut Ctx, &Args) -> Result<(), ConsoleError>;
 
-/// One entry of the command table.
 pub struct CommandDef {
     pub name: &'static str,
     pub kind: Kind,
@@ -161,33 +125,22 @@ pub struct CommandDef {
     pub run: Run,
 }
 
-/// The console's settings that commands read and change.
 #[derive(Debug, Clone)]
 pub struct Session {
-    /// The player the console plays for.
     pub player: PlayerId,
-    /// The player the console was made for: `player` unless the cheat `as` changed it.
     pub home: PlayerId,
     pub mode: Mode,
     pub access: Access,
-    /// Set by `quit`: the front end should close.
     pub quit: bool,
-    /// The folder `save`, `load`, `record` and `replay` use (`saves` in the game's folder; the
-    /// tests of a crate use its `tests/saves`).
     pub saves_dir: PathBuf,
-    /// The computer players' plans a loaded game carried: saved with it again, since no computer
-    /// player of the console's own replaces them.
     pub plans: f4x_master::Plans,
 }
 
-/// A console for one game.
 pub struct Console {
     pub session: Session,
-    /// Every line given, with whether it worked.
     pub history: Vec<(String, bool)>,
 }
 
-/// All commands, in the order `help` lists them.
 pub fn commands() -> Vec<&'static CommandDef> {
     let mut all: Vec<&'static CommandDef> = Vec::new();
     for table in [
@@ -226,7 +179,6 @@ impl Console {
         }
     }
 
-    /// Command names starting with `prefix`, for completion.
     pub fn complete(&self, prefix: &str) -> Vec<&'static str> {
         commands()
             .into_iter()
@@ -256,13 +208,10 @@ impl Console {
         }
     }
 
-    /// Fit the console to `game`, which a front end may have replaced since the last line: see
-    /// [`Session::sync`].
     pub fn sync(&mut self, game: &Game) -> Option<String> {
         self.session.sync(game)
     }
 
-    /// Run one line against `game`.
     pub fn execute(&mut self, game: &mut Game, line: &str) -> Reply {
         let result = self.run(game, line);
         let (ok, lines, events, error) = match result {
@@ -308,7 +257,6 @@ impl Console {
         let (mut out, mut events, bypassed) = (ctx.out, ctx.events, ctx.bypassed);
         // So may the command itself (`load`, `new`, `replay`).
         out.extend(self.session.sync(game));
-        // A command that changed the world by hand may have decided the game.
         for event in game.check_end() {
             out.push(describe::event(game, &event));
             events.push(event);
@@ -330,9 +278,6 @@ impl Console {
 }
 
 impl Session {
-    /// A game made without console cheats (`GameSettings::console_cheats`) takes the console out
-    /// of the override mode and back to its own player. The line that says why, if the console was
-    /// changed.
     fn sync(&mut self, game: &Game) -> Option<String> {
         if game.settings().console_cheats
             || (self.mode != Mode::Override && self.player == self.home)
@@ -347,7 +292,6 @@ impl Session {
     }
 }
 
-/// Why a game refuses the override mode.
 pub(crate) const NO_CHEATS: &str = "this game was made with console cheats off";
 
 impl Ctx<'_> {
@@ -355,13 +299,10 @@ impl Ctx<'_> {
         self.out.push(line.into());
     }
 
-    /// Whether the console may act on things of any owner.
     pub fn overriding(&self) -> bool {
         self.session.mode == Mode::Override
     }
 
-    /// Set the world up by hand with `command` ([`Command::is_setup`]), which no player may
-    /// send, and print what happened.
     pub fn cheat(&mut self, command: Command) -> Result<(), ConsoleError> {
         let round = self.game.round();
         let (world, rng) = self.game.world_and_rng();
@@ -381,22 +322,16 @@ impl Ctx<'_> {
         }
     }
 
-    /// Carry out a game command as the console's player, print what happened and follow up
-    /// the way the client does: an attack on a hostile stack starts a battle and a move onto
-    /// a guarded site assaults it.
     pub fn apply(&mut self, command: Command) -> Result<(), ConsoleError> {
         let mut queue = vec![command];
         let mut refused = None;
         while let Some(cmd) = queue.pop() {
-            // In override mode the order is given in the name of whoever it acts for.
             let me = self.session.player;
             let sender = match self.overriding() {
                 true => self.game.command_actor(&cmd).unwrap_or(me),
                 false => me,
             };
             let mut events = self.game.apply(sender, cmd.clone());
-            // The game takes no such order from a player whose turn it is not: override mode
-            // gives it by hand, as it does a cheat.
             if self.overriding() && events == [Event::Rejected(Rejection::NotYourTurn)] {
                 let round = self.game.round();
                 let (world, rng) = self.game.world_and_rng();
@@ -437,7 +372,7 @@ impl Ctx<'_> {
             }
             self.events.extend(events);
         }
-        // The console has no way to answer an attack on the human: the computer fights it.
+        // The console cannot answer an attack on the human: the computer fights it.
         while let Some(attack) = self.game.waiting_attack() {
             let events = self.game.leave_attack(&attack);
             for e in &events {

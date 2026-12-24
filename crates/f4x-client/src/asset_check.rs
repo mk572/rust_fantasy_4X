@@ -1,8 +1,6 @@
-//! The client's asset tables (`crates/f4x-client/content/spell_art.ron`, `unit_art.ron`, `sound.ron`) and their check
-//! against the rules: every id they name must be a spell, unit or realm the rules have.
-//!
-//! The tables themselves, and their checks that need no rules, live in `f4x-extract`, which the
-//! extractor shares; only this check needs the game's rules, so it is the client's.
+//! The client's asset tables (`crates/f4x-client/content/spell_art.ron`, `unit_art.ron`,
+//! `sound.ron`) and their check against the rules: every id they name must be a spell, unit or
+//! realm the rules have.
 
 use std::path::Path;
 
@@ -17,7 +15,6 @@ use crate::icon_art::{self, IconArt};
 use crate::names::Names;
 use crate::race_art::{self, RaceArt};
 
-/// The asset tables of the client.
 pub struct Tables {
     pub spells: SpellArt,
     pub units: Vec<UnitArt>,
@@ -28,7 +25,6 @@ pub struct Tables {
     pub names: Names,
 }
 
-/// The tables from the first of `dirs` that has each, checked against `rules`.
 pub fn load_tables(
     dirs: &[&Path],
     lang_dirs: &[&Path],
@@ -65,10 +61,6 @@ pub fn load_tables(
     }
 }
 
-/// What the rows that the mods add or change in `unit_art.ron`, `spell_art.ron` and `sound.ron` name
-/// and no layer has: a picture of the mods' `assets/art` or the player's tree, a sound of the mods'
-/// `assets/audio` or `audio_dir`. Each is an issue of the mod's file that plays on without it
-/// (`Element::Asset`); sounds are not looked for when no sound file is found at all (a silent game).
 pub fn missing_assets(
     mods: &f4x_def::modding::ModList,
     art: &crate::art::Art,
@@ -159,7 +151,6 @@ pub fn missing_assets(
     issues
 }
 
-/// A spell or a realm of the table that the rules do not have.
 pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     let spell = |num: &u16| rules.spells.id_numbered(*num).is_some();
@@ -189,7 +180,6 @@ pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
     problems
 }
 
-/// A unit the rules do not have, or a rules unit with no entry; a hero needs a portrait.
 pub fn check_unit_art(units: &[UnitArt], rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     for u in units
@@ -210,7 +200,6 @@ pub fn check_unit_art(units: &[UnitArt], rules: &Rules) -> Vec<String> {
     problems
 }
 
-/// Every race of the rules has its pictures. (A row of a race a mod removed is left unused.)
 pub fn check_race_art(races: &[RaceArt], rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     for def in rules.races.defs() {
@@ -221,7 +210,6 @@ pub fn check_race_art(races: &[RaceArt], rules: &Rules) -> Vec<String> {
     problems
 }
 
-/// The table has a row for each ready-made wizard of the rules, and no other.
 pub fn check_wizard_art(wizards: &[WizardArt], rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     for w in wizards {
@@ -237,8 +225,6 @@ pub fn check_wizard_art(wizards: &[WizardArt], rules: &Rules) -> Vec<String> {
     problems
 }
 
-/// The items of the table are the rules' items, the battle information lines are lines the window
-/// has, and every ability is one the rules have. (A row of a building a mod removed is left unused.)
 pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     for i in &art.items {
@@ -272,7 +258,6 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
     problems
 }
 
-/// A spell or unit of the table that the rules do not have.
 pub fn check_sound(table: &SoundTable, rules: &Rules) -> Vec<String> {
     let mut problems = Vec::new();
     for &num in table.spells.keys().chain(table.global_music.keys()) {
@@ -304,15 +289,12 @@ mod tests {
             content,
             "en",
         )?;
-        // The tables hold the rows the game version has switched off as well (the base is the union).
         assert_eq!(
             tables.icons.items.len(),
             rules.items.len() + rules.items.off_nums().count()
         );
-        // Every line of the table names a line of the battle information (the check above).
         assert!(!tables.icons.battle_info.is_empty());
         let units = rules.units.len() + rules.units.off_nums().count();
-        // A unit that makes no sound has no row.
         assert!(!tables.sounds.units.is_empty() && tables.sounds.units.len() <= rules.units.len());
         assert_eq!(tables.units.len(), units);
         assert_eq!(tables.wizards.len(), rules.wizards.len());
@@ -381,7 +363,6 @@ mod asset_tests {
             "client/sound.ron",
             br#"(spells: {1: "soundfx/005", 2: "soundfx/006"})"#,
         )?;
-        // The picture of the unit is the mod's; the portrait and one sound are nobody's.
         let png = f4x_extract::pack_build::encode_png(1, 1, &[1, 0, 0, 255], None)?;
         write(&m, "assets/art/units/a/picture_00.png", &png)?;
         let audio = root.join("audio");
@@ -404,7 +385,6 @@ mod asset_tests {
             i.file.starts_with(&m.display().to_string())
                 && i.outcome == f4x_def::issue::Outcome::Degrade(f4x_def::issue::Element::Asset)
         }));
-        // With no sound file anywhere the game is silent and no sound is missed.
         let silent = missing_assets(&mods, &art, &root.join("none"));
         assert_eq!(silent.len(), 1, "{silent:?}");
         Ok(())
@@ -438,7 +418,6 @@ mod asset_tests {
                 .collect();
             let content = load_content_layers(&dirs)?;
             assert_eq!(check_sound(&table, &content.rules), Vec::<String>::new());
-            // A global enchantment's piece is for a spell that is one.
             for num in table.global_music.keys() {
                 let spell = content.rules.spells.id_numbered(*num);
                 assert!(spell.is_some(), "{}: spell {num}", dir.display());

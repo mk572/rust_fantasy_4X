@@ -1,7 +1,4 @@
-//! Where the fortress and the summoning circle go (`docs/archive/ai-design.md` section 18): Move Fortress
-//! and Summoning Circle. `wizardry.rs` decides when each is cast.
-//!
-//! Tests: at the end of this file, on the shipped rules.
+//! Move Fortress and Summoning Circle (`docs/archive/ai-design.md` 18).
 
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
@@ -11,7 +8,6 @@ use f4x_def::rules::{RaceId, SpellId, Stat};
 use crate::lever::Levered;
 use crate::view::{distance, garrison_wanted, is_fighter};
 
-/// The own cities with citizens and no enemy near, by creation.
 fn quiet_cities(view: &PlayerView) -> Vec<(hecs::Entity, Position)> {
     let radius = view.levers().shared.near_city_radius;
     view.my_cities()
@@ -23,8 +19,6 @@ fn quiet_cities(view: &PlayerView) -> Vec<(hecs::Entity, Position)> {
         .collect()
 }
 
-/// Whether the wizard knows a spell that summons creatures to fight (not only the spirits that
-/// meld with nodes).
 fn summons_soldiers(view: &PlayerView) -> bool {
     let rules = &view.content().rules;
     view.wizard().is_some_and(|w| {
@@ -36,10 +30,6 @@ fn summons_soldiers(view: &PlayerView) -> bool {
     })
 }
 
-/// The city to put the Summoning Circle in. With a campaign on and creatures to summon: the quiet
-/// own city on the target's plane nearest the target, when it is `circle_gain` squares nearer
-/// than any circle (or no circle is on that plane). With no campaign and no war: back to the
-/// fortress.
 pub(crate) fn circle_target(
     view: &PlayerView,
     campaign: Option<Position>,
@@ -74,8 +64,6 @@ pub(crate) fn circle_target(
     Some(Target::City(city)).filter(|&t| view.can_aim(spell, Some(t)))
 }
 
-/// The citizens kept from unrest by the racial feelings of the empire with `capital` as the
-/// capital race, in tenths of a citizen (more is more unrest).
 fn racial_unrest(view: &PlayerView, capital: Option<RaceId>) -> i32 {
     let config = &view.content().rules.config;
     view.my_cities()
@@ -88,8 +76,6 @@ fn racial_unrest(view: &PlayerView, capital: Option<RaceId>) -> i32 {
         .sum()
 }
 
-/// What a battle at `goal` costs the wizard to cast in, with the fortress at `from` (tenths of
-/// the spell's cost).
 fn range_cost(view: &PlayerView, from: Position, goal: Position) -> i32 {
     let rules = &view.content().rules;
     f4x_battle::battlemagic::caster::range_percent(
@@ -102,12 +88,6 @@ fn range_cost(view: &PlayerView, from: Position, goal: Position) -> i32 {
     )
 }
 
-/// The city to move the fortress to: one whose race calms `fortress_calm` citizens or more over
-/// the empire without making the campaign's battles dearer to cast in, or one that makes them
-/// `fortress_range_gain` cheaper without stirring unrest. The city must be safe to seat the
-/// wizard in: `fortress_size` citizens, a full garrison, no enemy near and no city of a wizard at
-/// war within `fortress_front`. The fortress does not leave Myrror, with its extra power, for the
-/// calm alone.
 pub(crate) fn move_target(
     view: &PlayerView,
     campaign: Option<Position>,
@@ -144,7 +124,6 @@ pub(crate) fn move_target(
                     .all(|&f| distance(view, p, f).is_none_or(|d| d > magic.fortress_front))
         })
         .filter_map(|(c, p)| {
-            // A city with no race leaves the capital race as it is.
             let race = view.city_race(c).or(capital);
             let calm = (unrest - racial_unrest(view, race)) / 10;
             let cheaper = held_cost - cost(p);
@@ -159,7 +138,7 @@ pub(crate) fn move_target(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, shipped, spawn, COAST_CITY, P0, P1};
@@ -171,7 +150,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// A square of the east island far from the home city, away from the rival's city.
     const FAR: (u32, u32) = (35, 10);
     const NEAR: (u32, u32) = (3, 3);
 
@@ -183,8 +161,6 @@ mod tests {
             .ok_or_else(|| format!("no spell {id}"))
     }
 
-    /// The test world with a second city of `race` at `square`, a full garrison in the home city
-    /// and the fortress and circle in the city at `seat`.
     fn two_cities(
         race: RaceId,
         square: (u32, u32),
@@ -244,7 +220,6 @@ mod tests {
         let feeling = |x: RaceId| {
             (rules.config.unrest_between(x.num(), high_men.num())).expect("the table has the pair")
         };
-        // A capital race that stirs more unrest among high men than their own does.
         let capital = rules
             .races
             .iter()

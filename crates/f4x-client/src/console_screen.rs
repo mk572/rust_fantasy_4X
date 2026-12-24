@@ -1,5 +1,5 @@
-//! The text console in the client (backquote key): the same `f4x_console::Console` every other front end
-//! uses, with an input line, scrollback and a command history.
+//! The text console in the client (backquote key): the same `f4x_console::Console` every other
+//! front end uses, with an input line, scrollback and a command history.
 
 use crate::gfx::{clear_background, draw_rectangle, get_time, screen_height, screen_width};
 use crate::input::Input;
@@ -12,19 +12,14 @@ use crate::view::{App, Screen, HUMAN};
 
 const MAX_LINES: usize = 500;
 
-/// The console's font style: 4, the small blackletter, reads better in long lines than the
-/// headline face 5.
 const FONT: usize = 4;
 
 pub(crate) struct ConsoleUi {
     console: Console,
     input: String,
     lines: Vec<String>,
-    /// Position in the console's history while stepping through it with the arrow keys.
     recall: Option<usize>,
-    /// The screen to go back to.
     back: Screen,
-    /// How many rows the text is scrolled up from its end (0 shows the newest lines).
     scroll: usize,
 }
 
@@ -49,7 +44,6 @@ impl App {
             self.screen = self.console.back;
         } else {
             self.console.back = self.screen;
-            // A game loaded since the console was last open may not allow its cheat mode.
             if let Some(line) = self.console.console.sync(&self.game) {
                 self.console.lines.push(line);
             }
@@ -74,7 +68,6 @@ impl App {
         for l in reply.text().lines() {
             self.console.lines.push(l.to_string());
         }
-        // A command may have replaced the game or moved units about.
         self.selection.clear();
         if self.console.console.session.quit {
             self.console.console.session.quit = false;
@@ -85,14 +78,12 @@ impl App {
     }
 }
 
-/// `line` cut into rows that fit in `width` pixels at `size`, at spaces where it can.
 fn wrap_line(line: &str, width: f32, size: f32) -> Vec<String> {
     wrap_by(line, |text| {
         crate::font::plain_size_in(FONT, text, size).0 <= width
     })
 }
 
-/// `line` cut into rows of which `fits` accepts each, at spaces where it can.
 pub(crate) fn wrap_by(line: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
     let mut rows = Vec::new();
     let mut row = String::new();
@@ -101,7 +92,6 @@ pub(crate) fn wrap_by(line: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
             rows.push(std::mem::take(&mut row));
         }
         row.push_str(word);
-        // A word longer than the row is cut where it overflows.
         while !fits(&row) && row.chars().count() > 1 {
             let cut = (1..row.chars().count())
                 .rev()
@@ -174,7 +164,6 @@ impl Page for ConsolePage {
         draw_rectangle(0.0, 0.0, w, h, PANEL);
         let size = 20.0;
         let rows = (((h - 70.0) / (size * 1.15)) as usize).max(1);
-        // Long lines wrap; the rows are what scrolls.
         let mut shown: Vec<(String, Color)> = Vec::new();
         for line in &app.console.lines {
             let color = if line.starts_with("error:") {

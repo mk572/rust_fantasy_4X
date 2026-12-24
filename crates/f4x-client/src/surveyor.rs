@@ -1,8 +1,4 @@
 //! The Surveyor: `Surveyor_Screen` and `Surveyor_Window_Display` in `Surveyor.c`.
-//! F1 puts the side panel over the right-hand column; the square under the mouse is described:
-//! its terrain, what lies on it, and what a city founded there would get from the land around
-//! it, or why none can be founded. A click on the map centres it there, and Cancel, C or Escape
-//! (or a right-click) leave.
 
 use crate::font::Style;
 use crate::input::Input;
@@ -20,23 +16,16 @@ use crate::view::{App, HUMAN};
 
 const CANCEL_AT: (f32, f32) = (263.0, 181.0);
 
-/// What the panel says about one square.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct SquareText {
-    /// Terrain, and the two lines of what it gives a city.
     pub terrain: String,
     pub effects: [String; 2],
-    /// What lies on it: a mineral, a site, a node or a city, with up to three lines.
     pub special: Vec<String>,
-    /// A line of small text under the special's name.
     pub detail: String,
-    /// What a city there would get: size, production and gold percent.
     pub resources: Option<(u32, i32, i32)>,
-    /// Why no city can be founded.
     pub blocked: Option<String>,
 }
 
-/// The food as words, in quarters: `1/4 food`, `1/2 food`, `1 3/4 food`; nothing for none.
 pub(crate) fn food_text(texts: &Texts, food: QuarterInt) -> String {
     let whole = food.floor().max(0);
     let args = Args::new().count("n", whole);
@@ -54,7 +43,6 @@ pub(crate) fn food_text(texts: &Texts, food: QuarterInt) -> String {
 }
 
 impl App {
-    /// F1: the Surveyor takes over the side column.
     pub(crate) fn start_surveyor(&mut self) {
         self.road_plan = None;
         self.surveyor = true;
@@ -64,7 +52,6 @@ impl App {
         self.surveyor = false;
     }
 
-    /// What the panel says about `pos`, or `None` for land the player has not explored.
     pub(crate) fn describe_square(&self, pos: Position) -> Option<SquareText> {
         if !self.game.is_explored(HUMAN, pos) {
             return None;
@@ -81,7 +68,6 @@ impl App {
             ..Default::default()
         };
         let survey = self.game.site_survey(HUMAN, pos);
-        // What a city of the player's would get from the square: the economy's own reading.
         let square = self.game.economy().site_square(HUMAN, pos);
         text.effects[0] = food_text(self.texts(), square.terrain_food.max(QuarterInt::ZERO));
         let production = square.production;
@@ -213,7 +199,6 @@ impl App {
         Some(text)
     }
 
-    /// Names of the units guarding a site, when the square is in sight now.
     fn guard_names(&self, pos: Position) -> Vec<String> {
         let width = self.game.map().map_or(0, |m| m.width());
         let seen = self
@@ -228,7 +213,6 @@ impl App {
         if !seen {
             return vec![self.text("ui.unexplored")];
         }
-        // The guards are known to whoever has fought for the site once.
         let Some(guards) = self.game.economy().lair_guards_known_to(pos, HUMAN) else {
             return vec![self.text("surveyor.guards_unknown")];
         };
@@ -240,7 +224,6 @@ impl App {
             .collect()
     }
 
-    /// The panel over the side column, and its Cancel button.
     pub(crate) fn surveyor_bar(&mut self, input: &Input) {
         if !self.surveyor {
             return;
@@ -359,7 +342,6 @@ impl App {
         }
     }
 
-    /// The map square under the mouse, if it is over the map.
     pub(crate) fn tile_under_mouse(&self, input: &Input) -> Option<Position> {
         self.survey_probe
             .or_else(|| self.tile_at(input.mouse_position().into()))

@@ -1,7 +1,5 @@
-//! Off: a right click moves; Play Intro; Dim Behind Boxes; Edge Scrolling; Open Finished Cities).
-//! Twenty-two switches that change how the game is shown or asked about, not its rules. They live
-//! outside the saves, in `settings/preferences.txt`, one `name=0|1` line each, so every game shares
-//! them.
+//! Switches for how the game is shown or asked about, not its rules; kept outside the saves in
+//! `settings/preferences.txt`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -58,7 +56,6 @@ pub(crate) const PREFS: &[Pref] = &[
 ];
 
 impl Pref {
-    /// The name in the file.
     pub fn key(self) -> &'static str {
         match self {
             Pref::SoundEffects => "sound_effects",
@@ -86,7 +83,6 @@ impl Pref {
         }
     }
 
-    /// The key of the label on the Settings screen.
     pub fn label(self) -> &'static str {
         match self {
             Pref::SoundEffects => "preferences.sound_effects",
@@ -114,32 +110,22 @@ impl Pref {
         }
     }
 
-    /// The state without a `client_settings.ron`: everything is on except strategic combat and
-    /// edge scrolling.
     fn default_on(self) -> bool {
         !matches!(self, Pref::StrategicCombatOnly | Pref::EdgeScrolling)
     }
 }
 
-/// Where the preferences are kept.
 pub(crate) const FILE: &str = "settings/preferences.txt";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Preferences {
-    /// Whether each preference is on, by `Pref` number (as long as `PREFS`).
     on: Vec<bool>,
-    /// The music and effect volumes, 0 to 100 (the Settings screen's sliders).
     pub music_volume: u8,
     pub effects_volume: u8,
-    /// The scale of the art (1, 2 or 4; `crate::resolution`): 320x200, 640x400 or 1280x800
-    /// pictures for the same screen layout. Read at start-up.
     pub art_scale: u8,
-    /// The `key=value` lines of the file this version does not know (a newer version wrote them):
-    /// kept, and written back, so that going back and forth between versions loses nothing.
     unknown: Vec<String>,
 }
 
-/// The volumes a game starts with.
 const MUSIC_VOLUME: u8 = 70;
 const EFFECTS_VOLUME: u8 = 100;
 
@@ -168,8 +154,6 @@ impl Preferences {
         self.on[p as usize] = !self.on[p as usize];
     }
 
-    /// The switches as `content/client_settings.ron` sets them; one it does not name stays at the
-    /// built-in default. A name that is no switch is an error (a typo would go unnoticed).
     pub fn from_defaults(named: &BTreeMap<String, bool>) -> Result<Self, String> {
         let mut prefs = Self::default();
         for (key, &on) in named {
@@ -181,8 +165,6 @@ impl Preferences {
         Ok(prefs)
     }
 
-    /// Read the file over `base`; a missing or damaged one gives `base`, and a name it does not
-    /// know is skipped.
     pub fn load(path: &Path, base: Self) -> Self {
         let mut prefs = base;
         let Ok(text) = std::fs::read_to_string(path) else {

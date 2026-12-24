@@ -1,8 +1,7 @@
 //! The page turn of the spell books (`SmlBook_PageTurn`, `BigBook_PageTurn`, `Spellbook.c`): four
-//! stages in which the next page's spread shows under the turning leaf, the leaf's paper is one
-//! of the four `book.lbx` frames, and the leaf's text is drawn narrower and bent along a curve
-//! (`Scale_Bitmap` and `Shear_Bitmap_Y`). The leaf is composed in an off-screen picture and
-//! drawn a column at a time, each lifted by the curve.
+//! stages in which the next page's spread shows under the turning leaf, the leaf's paper is one of
+//! the four `book.lbx` frames, and the leaf's text is drawn narrower and bent along a curve
+//! (`Scale_Bitmap` and `Shear_Bitmap_Y`).
 
 use crate::gfx::{
     clear_background, draw_texture_ex, get_time, render_target, set_camera, set_default_camera,
@@ -13,21 +12,16 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::App;
 
-/// How long one of the four stages shows. It is slow enough to see.
 const STAGE_SECONDS: f64 = 0.07;
 
-/// A turn in progress.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct BookTurn {
     pub forward: bool,
     pub(crate) started: f64,
 }
 
-/// One stretch of a curve: the leaf's column `x0` is lifted by `y0`, column `x1` by `y1`, and
-/// those between by steps along the line (`Shear_Bitmap_Y`).
 type Segment = (i32, f32, i32, f32);
 
-/// What a stage draws: the leaf's width in percent, where its left edge goes and the curve.
 struct Stage {
     percent: f32,
     at: (f32, f32),
@@ -144,7 +138,6 @@ const BIG_STAGES: &[Stage] = &[
     },
 ];
 
-/// How far column `x` of the leaf is lifted.
 fn lift(curve: &[Segment], x: i32) -> f32 {
     curve
         .iter()
@@ -158,18 +151,12 @@ fn lift(curve: &[Segment], x: i32) -> f32 {
         })
 }
 
-/// A book the turn engine can turn the pages of: the small spell book and the big library.
 pub(crate) trait Book {
-    /// The big book (the Apprentice's library) rather than the small one.
     const BIG: bool;
-    /// The left page of the spread shown.
     fn left(&self) -> usize;
     fn set_left(&mut self, left: usize);
-    /// The turn in progress.
     fn turn(&self) -> Option<BookTurn>;
     fn set_turn(&mut self, turn: Option<BookTurn>);
-    /// The book picture with pages `left_i` and `right_i` on it, as the turn shows what lies under
-    /// the leaf.
     fn draw_turn_spread(
         &mut self,
         app: &mut App,
@@ -179,10 +166,8 @@ pub(crate) trait Book {
         right_i: usize,
         input: &Input,
     );
-    /// Page `page_i` composed for the leaf, in a layout of its own.
     fn draw_turn_leaf(&mut self, app: &mut App, lay: &Layout, view: (f32, f32, f32), page_i: usize);
 
-    /// Move the book to the next or the previous spread.
     fn move_page(&mut self, forward: bool) {
         let left = self.left();
         self.set_left(if forward {
@@ -192,7 +177,6 @@ pub(crate) trait Book {
         });
     }
 
-    /// For screenshots: a turn already `seconds` in.
     fn start_test_turn(&mut self, app: &mut App, forward: bool, seconds: f64) {
         self.set_left(if forward { 0 } else { 2 });
         app.start_book_turn(self, forward);
@@ -204,12 +188,10 @@ pub(crate) trait Book {
 }
 
 impl App {
-    /// For screenshots: the open book with a turn already `seconds` in.
     pub fn open_test_page_turn(&mut self, forward: bool, seconds: f64) {
         self.with_page(|page, app| page.start_test_turn(app, forward, seconds));
     }
 
-    /// Begin turning a page of `book`, if the art is there to show it.
     pub(crate) fn start_book_turn<B: Book + ?Sized>(&mut self, book: &mut B, forward: bool) {
         let entry = usize::from(B::BIG);
         if self.art_picture("book", entry, 0).is_some() {
@@ -220,7 +202,6 @@ impl App {
         }
     }
 
-    /// Turn a page: with the animation if the art is there, else at once.
     pub(crate) fn turn_book_page<B: Book>(&mut self, book: &mut B, forward: bool, input: &Input) {
         self.start_book_turn(book, forward);
         if book.turn().is_none() {
@@ -230,8 +211,6 @@ impl App {
         }
     }
 
-    /// Draw the turn in progress. Returns true once it is over (the book is on its new spread
-    /// and the turn is cleared), or when none is.
     pub(crate) fn book_turn_frame<B: Book>(&mut self, book: &mut B, input: &Input) -> bool {
         let Some(turn) = book.turn() else {
             return true;
@@ -246,13 +225,11 @@ impl App {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let left = book.left();
-        // The spread under the leaf: the page that stays and the one that is uncovered.
         let (under_left, under_right) = if turn.forward {
             (left, left + 3)
         } else {
             (left.saturating_sub(2), left + 1)
         };
-        // The leaf: the page that lifts, then the one that lands on the other side.
         let leaf_page = match (turn.forward, stage < 2) {
             (true, true) => left + 1,
             (true, false) => left + 2,
@@ -268,8 +245,6 @@ impl App {
         false
     }
 
-    /// The leaf's page composed off screen, then drawn narrowed to `shape.percent` and bent along
-    /// its curve, a column at a time.
     fn draw_leaf<B: Book>(&mut self, book: &mut B, lay: &Layout, page_i: usize, shape: &Stage) {
         let (w, h) = if B::BIG {
             (129.0, 200.0)

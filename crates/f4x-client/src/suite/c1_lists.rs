@@ -1,6 +1,5 @@
-//! Class 1 (`docs/f4x-client-test-design.md`), the two list screens that were found weak by a mutation
-//! pass (`docs/testing.md`): the language box and the hall of fame. A row answers a click on
-//! its own words, the rows keep their order and their spacing, and the table's columns stay in order.
+//! Class 1 (`docs/f4x-client-test-design.md`), the two list screens that were found weak by a
+//! mutation pass (`docs/testing.md`): the language box and the hall of fame.
 
 use super::support::{app, frame};
 use crate::gfx::Draw;
@@ -38,7 +37,6 @@ fn click_on(line: &Line) -> Input {
     click
 }
 
-/// The app with the shipped languages found by absolute path (the cwd of a test is the crate's).
 fn app_with_languages() -> crate::view::App {
     let mut app = app();
     app.lang_dirs =

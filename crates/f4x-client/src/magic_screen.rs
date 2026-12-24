@@ -1,13 +1,5 @@
 //! The magic screen: the wizard overview, laid out like the original's `Magic_Screen`
 //! (`MagicScr.c`) on its 320 by 200 pixels.
-//!
-//! Three staves set how the power base is split between mana, research and casting skill
-//! (drag one; the lock above each holds its share), the panel on the right lists the overland
-//! enchantments of every wizard, and the box under the title "Magic" has the casting skill, the
-//! mana reserve, the power base and what is being cast and researched. The other wizards are on
-//! the Diplomacy screen (`diplomacy_list_screen.rs`). The
-//! Alchemy button opens the gold-and-power exchange. Spells are cast from the spell book
-//! (`spellbook.rs`) and chosen for research in the big book (`bigbook.rs`).
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
@@ -30,24 +22,15 @@ use crate::frame::Layout;
 use crate::ui::button;
 use crate::view::{App, Screen, HUMAN};
 
-/// The staves, in the order the split is kept: mana, research, skill.
-/// The shadow of the power figures and the enchantment names: `Set_Outline_Color(19)` (`MagicScr.c`).
 const EDGE_FIGURES: Color = rgb(0x51, 0x3C, 0x30);
-/// The shadow of the stat rows: `Set_Outline_Color(240)`, an entry of the Magic screen's own palette.
 const EDGE_STATS: Color = rgb(0x28, 0x28, 0x41);
 
-/// The box of facts under the title: left, top, width, height, and its colours (the brown of the
-/// panels below, with a dark edge).
 const INFO_BOX: (f32, f32, f32, f32) = (12.0, 16.0, 296.0, 44.0);
 const INFO_FILL: Color = rgb(0x68, 0x46, 0x1C);
 const INFO_EDGE: Color = rgb(0x14, 0x0C, 0x08);
 
-/// Where the casting and the researching spell are named in the box of facts: one row each, in
-/// its right half.
 const INFO_ROW: f32 = 12.0;
 
-/// The `i`th name of the enchantment list on its page: where it is written, its font style and
-/// its area.
 fn enchantment_slot(i: usize, two_columns: bool) -> (f32, f32, usize, (f32, f32, f32, f32)) {
     if two_columns {
         let (x, y) = (171.0 + 69.0 * (i % 2) as f32, 81.0 + 9.0 * (i / 2) as f32);
@@ -58,31 +41,21 @@ fn enchantment_slot(i: usize, two_columns: bool) -> (f32, f32, usize, (f32, f32,
     }
 }
 
-/// The enchantments on one page of the list, when there are `all`: one column of nine, or two.
 fn enchantment_page(all: usize) -> (bool, usize) {
     let two_columns = all >= 10;
     (two_columns, if two_columns { 18 } else { 9 })
 }
 
 const STAFF_X: &[f32] = &[29.0, 75.0, 122.0];
-/// The picture entries of each staff: empty, full, locked (`magic.lbx`).
 const STAFF_ART: &[(usize, usize, usize)] = &[(7, 8, 15), (9, 10, 16), (11, 12, 17)];
-/// Where each staff's picture goes (empty, full, lock).
 const STAFF_AT: &[[(f32, f32); 3]] = &[
     [(29.0, 83.0), (32.0, 102.0), (27.0, 81.0)],
     [(75.0, 85.0), (79.0, 102.0), (74.0, 81.0)],
     [(122.0, 83.0), (126.0, 102.0), (121.0, 81.0)],
 ];
-/// The bottom of a full staff: a staff at `n` holds `n` pixels up from here.
 const STAFF_FLOOR: f32 = 152.0;
-/// A staff is full at fifty pixels; the split is kept in hundredths, two for each.
 const STAFF_MAX: i32 = 50;
 
-/// Move staff `changed` (0 mana, 1 research, 2 skill) to `new`, taking from or giving to the
-/// others as the original does: nothing moves if the staff is locked or both others are; with
-/// one other locked the free one takes the difference (the staff can only grow by what that
-/// one has); with neither locked they share it, the odd point staying where it was. The three
-/// always add up to fifty.
 pub(crate) fn staff_adjust(pos: [i32; 3], locked: [bool; 3], changed: usize, new: i32) -> [i32; 3] {
     let new = new.clamp(0, STAFF_MAX);
     if locked[changed] {
@@ -113,7 +86,6 @@ pub(crate) fn staff_adjust(pos: [i32; 3], locked: [bool; 3], changed: usize, new
             if d > 0 {
                 let mut from_a = half.min(pos[a]);
                 let from_b = (half + (half - from_a)).min(pos[b]);
-                // What the second could not give comes from the first, if it has it.
                 from_a = (2 * half - from_b).min(pos[a]).max(from_a);
                 out[a] -= from_a;
                 out[b] -= from_b;
@@ -128,14 +100,12 @@ pub(crate) fn staff_adjust(pos: [i32; 3], locked: [bool; 3], changed: usize, new
     out
 }
 
-/// The staves' positions for a split of percentages (mana, research, skill).
 pub(crate) fn staves_from_split(mana: u8, research: u8, skill: u8) -> [i32; 3] {
     let (r, s) = (i32::from(research) / 2, i32::from(skill) / 2);
     let m = (i32::from(mana) / 2).max(STAFF_MAX - r - s);
     [m.clamp(0, STAFF_MAX), r, s]
 }
 
-/// The alchemy window's slider runs from 3 to 53 (`Alchemy_Popup`): gold or power it converts.
 pub(crate) fn alchemy_amount(pool: i32, slider: i32) -> i32 {
     let mut rate = 50;
     if 50 * pool / rate > 999 {
@@ -144,30 +114,23 @@ pub(crate) fn alchemy_amount(pool: i32, slider: i32) -> i32 {
     (pool * (slider - 3) / rate.max(1)).clamp(0, 999)
 }
 
-/// The alchemy window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AlchemyUi {
-    /// Converting gold into power (true) or power into gold.
     pub gold_to_mana: bool,
-    /// The slider, 3 to 53.
     pub slider: i32,
 }
 
-/// What the magic screen remembers while it is open.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MagicUi {
     pub pos: [i32; 3],
     pub locked: [bool; 3],
     pub drag: Option<usize>,
-    /// The first overland enchantment shown, when there are more than eighteen.
     pub first: usize,
     pub alchemy: Option<AlchemyUi>,
-    /// Asking whether to turn off one of the wizard's own enchantments.
     pub turn_off: Option<SpellId>,
 }
 
 impl App {
-    /// The magic screen as it opens: the staves at the wizard's power split.
     fn fresh_magic(&self) -> MagicUi {
         let (m, r, s) = self.game.wizard(HUMAN).map_or((34, 33, 33), |m| {
             let s = m.power_split();
@@ -184,7 +147,6 @@ impl App {
         self.open_page(Screen::Magic, ui);
     }
 
-    /// The magic screen with the alchemy box open (from the item screen's Alchemy button).
     pub(crate) fn open_magic_alchemy(&mut self) {
         let mut ui = self.fresh_magic();
         ui.alchemy = Some(AlchemyUi {
@@ -194,7 +156,6 @@ impl App {
         self.open_page(Screen::Magic, ui);
     }
 
-    /// Every overland enchantment in play, with its wizard.
     fn overland_enchantments(&self) -> Vec<(SpellId, f4x_core::player::PlayerId)> {
         self.game
             .player_ids()
@@ -210,8 +171,6 @@ impl App {
             .collect()
     }
 
-    /// A picture whose rows between `top` and `bottom` (in the original's pixels) are drawn:
-    /// the part of a staff above or below the line its share reaches.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_pic_rows(
         &mut self,
@@ -253,7 +212,6 @@ impl App {
         );
     }
 
-    /// A question with Yes and No (or Y and N); `Some` once the player has answered.
     pub(crate) fn confirm_box(&mut self, text: &str, input: &Input) -> Option<bool> {
         let (w, h) = (screen_width(), screen_height());
         let (bw, bh) = (w.min(560.0), 130.0);
@@ -283,13 +241,10 @@ impl App {
     }
 }
 impl MagicUi {
-    /// The three staves: drawn empty above the line and full below it, locked or not, and
-    /// dragged with the mouse (the share changes as the mouse moves and is kept on release).
     fn magic_staves(&mut self, app: &mut App, lay: &Layout, active: bool, input: &Input) {
         let (_, my) = input.mouse_position();
         let virtual_y = (my - lay.origin.y) / lay.scale;
         if active {
-            // Locks.
             if input.mouse_pressed(MouseButton::Left) {
                 for (i, &sx) in STAFF_X.iter().enumerate() {
                     let lock = lay.rect((sx - 1.0, 82.0, 13.0, 19.0));
@@ -329,7 +284,6 @@ impl MagicUi {
         }
     }
 
-    /// Keep the staves' positions as the power split.
     fn commit_staves(&mut self, app: &mut App) {
         let [m, r, s] = self.pos;
         let events = app.game.apply(
@@ -344,11 +298,9 @@ impl MagicUi {
         app.note(events);
     }
 
-    /// The income under each staff and the block of facts below them.
     fn magic_text(&mut self, app: &mut App, lay: &Layout, view: (f32, f32, f32)) {
         let income = app.cache.income(&app.game, HUMAN);
         let split = if self.drag.is_some() {
-            // While dragging show what the staves would give.
             let base = income.power_base;
             let [m, _, s] = self.pos;
             let mut p = income.split;
@@ -431,8 +383,6 @@ impl MagicUi {
                 summon,
             ),
         ];
-        // The title and, under it, the box with the facts (the rival wizards are on the
-        // Diplomacy screen now): the labels in two columns, each value at the end of its row.
         app.draw_title_stack(
             view,
             4,
@@ -461,11 +411,7 @@ impl MagicUi {
         let _ = lay;
     }
 
-    /// The four headings over the staves and the enchantment list. The background picture has them
-    /// in English.
     fn magic_headings(&self, app: &mut App, lay: &Layout, view: (f32, f32, f32)) {
-        /// A bar: where it starts, its width, the key, the font style, the left edge of the
-        /// lettering.
         struct Bar(f32, f32, &'static str, usize, f32, f32, (u8, u8, u8), usize);
         const BARS: [Bar; 4] = [
             Bar(
@@ -509,7 +455,6 @@ impl MagicUi {
                 5,
             ),
         ];
-        // The bar's brown, row by row (the lettering sits on rows 69 to 75, its shadow on 76).
         let brown = |row: usize| match row {
             0 => Color::from_rgba(105, 73, 36, 255),
             8 => Color::from_rgba(93, 65, 36, 255),
@@ -533,13 +478,9 @@ impl MagicUi {
                 app.draw_styled(view, &style, &text, left, 68.0);
                 continue;
             }
-            // Wider than the original's word: close up one pixel at a few of the gaps, spread
-            // along the word and never in its first `keep` gaps (Overland's first letters were not closed up in the original), until it is as wide.
             let letters: Vec<char> = text.chars().collect();
             let gaps = letters.len().saturating_sub(1);
             let first = keep.min(gaps);
-            // `total` pixels to take out of `room` gaps: the same number from each and the rest
-            // spread evenly (at most one pixel a gap: more and the letters run into each other).
             let room = (gaps - first).max(1);
             let total = ((width - wanted).ceil().max(0.0) as usize).min(room);
             let mut at = left;
@@ -556,8 +497,6 @@ impl MagicUi {
         }
     }
 
-    /// The overland enchantments panel: one column of up to nine, or two of up to eighteen
-    /// with a "More..." that turns the page. A click on one of your own offers to turn it off.
     fn magic_enchantments(
         &mut self,
         app: &mut App,
@@ -602,8 +541,6 @@ impl MagicUi {
         }
     }
 
-    /// The alchemy window at (80, 60): drag the star along the bar to pick how much, the arrow
-    /// button turns the exchange round, OK does it.
     fn alchemy_popup(&mut self, app: &mut App, lay: &Layout, view: (f32, f32, f32), input: &Input) {
         let Some(mut ui) = self.alchemy else {
             return;
@@ -625,7 +562,6 @@ impl MagicUi {
         let amount = alchemy_amount(pool, ui.slider);
         let (mx, _) = input.mouse_position();
         let vx = (mx - lay.origin.x) / lay.scale;
-        // The slider bar.
         let bar = lay.rect((px + 46.0, py + 22.0, 62.0, 12.0));
         if ui::hit(bar, pool > 1, input).held() {
             ui.slider = ((vx - (px + 50.0)).round() as i32 + 3).clamp(3, 53);
@@ -636,7 +572,6 @@ impl MagicUi {
             "magic.alchemy_power_to_gold"
         };
         app.draw_alchemy_frame(lay, title, (px - 5.0, py));
-        // The bar's shaded part up to the star, then the star.
         app.draw_pic_rows(lay, "magic", 57, px + 50.0, py + 25.0, 0.0, 1000.0);
         app.draw_pic(lay, "magic", 58, 0, px + 47.0 + ui.slider as f32, py + 25.0);
         let (gold_amount, power_amount) = if ui.gold_to_mana {
@@ -674,7 +609,6 @@ impl MagicUi {
             px + 142.0,
             py + 26.0,
         );
-        // Cancel, the arrow that turns the exchange, and OK.
         let click = |app: &mut App, entry: usize, x: f32, y: f32| {
             let r = app.draw_pic(lay, "magic", entry, 0, x, y);
             r.is_some_and(|r| ui::hit(r, true, input).clicked())
@@ -713,8 +647,6 @@ impl MagicUi {
 }
 
 impl Page for MagicUi {
-    /// The spells named on the screen: the one being cast, the one being researched and the
-    /// overland enchantments. None under a box.
     fn spell_at(&self, app: &App, x: f32, y: f32) -> Option<SpellHit> {
         if self.alchemy.is_some() || self.turn_off.is_some() {
             return None;
@@ -775,7 +707,6 @@ impl Page for MagicUi {
         self.magic_text(app, &lay, view);
         self.magic_enchantments(app, &lay, view, !modal, input);
 
-        // The Alchemy and OK buttons (drawn while a box is open, but not clickable).
         let alchemy = app.panel_button(
             &lay,
             Panel::BlueAlchemy,
@@ -783,7 +714,6 @@ impl Page for MagicUi {
             (234.0, 183.0),
             input,
         );
-        // The Diplomacy button (ours, task 489) stands left of Alchemy, in the same blue stone.
         let diplomacy = app.panel_button(
             &lay,
             Panel::BlueAlchemy,
@@ -863,7 +793,6 @@ mod tests {
         app.game.world_mut().scenario_add_global(HUMAN, global);
         let mut ui = MagicUi::default();
         let at = |ui: &MagicUi, app: &App, x, y| ui.spell_at(app, x, y).map(|h| h.spell);
-        // The two rows of the box of facts and the first line of the list.
         assert_eq!(at(&ui, &app, 250.0, 25.0), None, "nothing is being cast");
         assert_eq!(at(&ui, &app, 250.0, 37.0), Some(research));
         assert_eq!(at(&ui, &app, 180.0, 83.0), Some(global));
@@ -898,19 +827,14 @@ mod tests {
 
     #[test]
     fn a_free_pair_share_what_a_staff_takes_and_gives() {
-        // Skill up four: research and mana give two each.
         assert_eq!(staff_adjust([17, 17, 16], [false; 3], 2, 20), [15, 15, 20]);
-        // An odd point stays where it was: skill up three moves two.
         assert_eq!(staff_adjust([17, 17, 16], [false; 3], 2, 19), [16, 16, 18]);
-        // Skill down four: research and mana take two each.
         assert_eq!(staff_adjust([17, 17, 16], [false; 3], 2, 12), [19, 19, 12]);
-        // With nothing left in one of them the other pays.
         assert_eq!(staff_adjust([0, 30, 20], [false; 3], 2, 40), [0, 10, 40]);
     }
 
     #[test]
     fn a_locked_staff_holds_and_the_free_one_takes_the_difference() {
-        // Research locked: mana pays for skill, to the last point it has.
         assert_eq!(
             staff_adjust([17, 17, 16], [false, true, false], 2, 20),
             [13, 17, 20]
@@ -919,7 +843,6 @@ mod tests {
             staff_adjust([5, 17, 28], [false, true, false], 2, 40),
             [0, 17, 33]
         );
-        // Both others locked: nothing moves.
         assert_eq!(
             staff_adjust([17, 17, 16], [true, true, false], 2, 30),
             [17, 17, 16]

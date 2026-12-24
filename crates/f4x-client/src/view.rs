@@ -1,5 +1,4 @@
-//! The overworld: map, units, fog, selection and orders. The city screen is in
-//! `city_screen.rs`.
+//! The overworld: map, units, fog, selection and orders.
 
 use f4x_def::rules::Realm;
 use std::collections::HashMap;
@@ -36,7 +35,6 @@ use f4x_master::Game;
 
 pub(crate) const HUMAN: PlayerId = PlayerId(0);
 
-/// Where F10 / Ctrl-L save and load, and where each turn is saved automatically.
 pub const QUICKSAVE: &str = "saves/quick.ron";
 pub const AUTOSAVE: &str = "saves/autosave.ron";
 
@@ -46,65 +44,36 @@ pub enum Screen {
     City(hecs::Entity),
     Magic,
     Wizard,
-    /// Talking to another wizard.
     Diplomacy,
-    /// The list of everyone the human can talk to (`diplomacy_list_screen.rs`).
     DiplomacyList,
-    /// The spell book the wizard casts from.
     Spellbook,
-    /// The Apprentice's library: every spell the wizard can learn.
     Apprentice,
-    /// Choosing what to research next.
     Research,
-    /// A tactical battle is being fought.
     Battle,
-    /// Creating the human wizard before the game begins.
     Create,
-    /// The new-game options (difficulty, opponents, land size, magic power).
     Options,
     Settings,
-    /// The settings of the game being played (read-only), or the options for the next game when
-    /// there is none; opened from the Settings screen's Game button.
     GameSettings,
-    /// The world map of one plane, zoomed out (F2).
     Cartographer,
-    /// "History Of Wizards Power" (F4).
     History,
-    /// "Current Status Of Wizards", reached from History (task 881).
     Astrologer,
-    /// The game has ended: result and score.
     GameOver,
-    /// The text console (backquote key).
     Console,
-    /// The start menu: Continue, Load Game, New Game, Hall of Fame, Quit.
     MainMenu,
     Intro,
-    /// The save slots: load, save, and leave the game.
     Slots,
-    /// One unit's statistics sheet (`unit_screen.rs`).
     UnitSheet,
-    /// The list of the wizard's stacks (`army_screen.rs`).
     ArmyList,
-    /// The list of the wizard's cities (`city_list_screen.rs`).
     CityList,
-    /// An outpost (`outpost_screen.rs`).
     Outpost,
-    /// Another wizard's city (`enemy_city_screen.rs`).
     EnemyCity,
-    /// The table of best games (`hall_of_fame.rs`).
     HallOfFame,
-    /// The credits roll of the start menu (`credits_screen.rs`).
     Credits,
-    /// The heroes' items and the vault (`item_screen.rs`).
     Items,
-    /// Designing an item for Enchant Item or Create Artifact (`craft_screen.rs`).
     Craft,
 }
 
 impl Screen {
-    /// Whether the screen may stand over a battle that is being fought: the battle's own, and the
-    /// game menu's (the save slots and what they lead to, task 867). Any other goes back to the
-    /// battle.
     pub(crate) fn over_battle(self) -> bool {
         matches!(
             self,
@@ -128,207 +97,105 @@ pub struct App {
     pub(crate) game: crate::revised::Revised<Game>,
     pub(crate) art: Art,
     params: GenParams,
-    /// The new-game options chosen before the wizard is made.
     pub(crate) options: OptionsState,
-    /// The player's default game settings (`default_game.rs`).
     pub(crate) default_game: f4x_def::settings::DefaultGame,
-    /// The player's preferences (the Settings screen), shared by every game.
     pub(crate) prefs: crate::preferences::Preferences,
-    /// The sounds and the music (`audio.rs`).
     pub(crate) audio: crate::audio::Audio,
-    /// The levels the human's heroes had at the last turn.
     pub(crate) hero_levels: std::collections::HashMap<hecs::Entity, usize>,
-    /// The turn the heroes' levels were last looked at (`u32::MAX`: not yet).
     pub(crate) levels_turn: u32,
-    /// The news of the last turn change, for the Chancellor to show again.
     pub(crate) last_news: Vec<crate::chancellor::Section>,
     pub(crate) seed: u64,
-    /// The seed was chosen with `--seed`: every new game starts from it.
     pub(crate) seed_fixed: bool,
-    /// The seed was typed on the Custom screen: the next new game starts from it (task 818).
     pub(crate) seed_chosen: bool,
-    /// The list of problems or notes about a load that waits for the player's answer
-    /// (`issue_screen`); while it is there it is all the player sees.
     pub(crate) issue_dialog: Option<crate::issue_screen::Dialog>,
     pub(crate) plane: Plane,
-    /// Top-left visible tile (fractional while panning).
     pub(crate) cam: Vec2,
     zoom: f32,
-    /// Index into `content.rules.races` the human plays.
     pub(crate) race: f4x_core::rules::RaceId,
     pub(crate) screen: Screen,
     pub(crate) selection: Vec<hecs::Entity>,
-    /// Which nine units of a crowded square the unit window shows: the units from `9 * page` on.
     pub(crate) stack_page: usize,
-    /// The first row of the city screen's garrison list that is shown (five units to a row).
     pub(crate) garrison_row: usize,
     pub(crate) log: Vec<String>,
-    /// The production menu is open on the city screen.
     pub(crate) choosing: bool,
-    /// The question or refusal when a building of the city picture is clicked.
-    /// The diplomacy screen's talk.
-    /// Wizards met whose greeting waits for the map: the screen opens for each in turn.
     pub(crate) greetings: std::collections::VecDeque<PlayerId>,
-    /// Wizards met since the turn began: their greeting comes with the next turn.
     pub(crate) greetings_due: Vec<PlayerId>,
-    /// A Summon Hero or Summon Champion cast whose scene waits for the hero it brought (its
-    /// gender picks the figure): the caster and the spell.
     pub(crate) hero_summon_due: Option<(PlayerId, f4x_def::rules::SpellId)>,
-    /// The box that shows the offers made at the turn change.
     pub(crate) offer_ui: crate::offer_prompt::OfferUi,
-    /// The computer players, the rival wizards and the players of the races, each with its own
-    /// AI: they play their turns when the human ends theirs.
     pub(crate) ais: Vec<f4x_ai::Ai>,
-    /// The memories of the rivals and the neutral players, for answering a proposal made to one.
-    /// Budget and income, made again only when the game changed (`frame_cache.rs`).
     pub(crate) cache: crate::frame_cache::FrameCache,
-    /// The borders of the cities' land, kept until a plane's cities change.
     borders: crate::city_border::BorderCache,
-    /// The turn change is under way: the rivals take their turns one after another and the
-    /// human may be defending against one (this holds what happened so far).
     pub(crate) turn_events: Option<Vec<Event>>,
-    /// The file each round is saved to, which Continue loads: [`AUTOSAVE`], except in tests.
     pub(crate) autosave: std::path::PathBuf,
-    /// The folder the player's own files (`settings/`, the hall of fame, the language and mods
-    /// they chose) are read from and written to: the working folder, except in tests, which get
-    /// a folder of their own so that no test writes the player's files (design, class 7).
     pub(crate) player_dir: std::path::PathBuf,
-    /// Keeps the tests' folder until the app is dropped.
     #[cfg(test)]
     pub(crate) test_dir: Option<f4x_def::testdir::TestDir>,
-    /// Where `f4x-master` is in the round (the human's turn, or a rival's, waiting for a defence).
     pub(crate) master_state: f4x_master::State,
-    /// What the seats remember between calls into the master.
     pub(crate) seating: crate::turn_seats::Seating,
-    /// What the small spell book keeps between openings.
     pub(crate) book_prefs: crate::spellbook::BookPrefs,
-    /// A spell to research once the research under way is done (set from the spell book).
     pub(crate) queued_research: Option<f4x_def::rules::SpellId>,
-    /// The help topics (local only), which describe the spells.
     pub(crate) help: f4x_def::help::Help,
-    /// The sentences of the random events (`text/<lang>/message/event_texts.ron`).
     pub(crate) event_texts: Vec<crate::event_message::EventText>,
-    /// The `text/` parents the interface reads, the winner first: the mods' folders, then the shipped
-    /// one. Empty is the shipped one alone.
     pub(crate) lang_dirs: Vec<std::path::PathBuf>,
-    /// The mod folders the player has at hand, to load a save with the mods it was made with
-    /// (`load_with_saved_mods`). The folders of the active mods at least.
     pub(crate) mod_pool: Vec<std::path::PathBuf>,
-    /// The client's own tables, the language files: the folders the mods' layers go over.
     pub(crate) client_dir: std::path::PathBuf,
     pub(crate) lang_dir: std::path::PathBuf,
-    /// The mod folders of the command line (`--mod`), which load after the chosen ones.
     pub(crate) cli_mods: Vec<std::path::PathBuf>,
-    /// The pairs of mods the player accepted to play together (`mods_screen.rs`).
     pub(crate) accepted_mods: Vec<f4x_def::modding::Pair>,
-    /// The mod folders the game is played with now, in load order.
     pub(crate) active_mods: Vec<std::path::PathBuf>,
-    /// Whether sounds are played (`--mute` and the screenshot runs turn them off).
     pub(crate) sound_on: bool,
-    /// The game's own `content/` folder, under the mods' ones.
     pub(crate) content_dir: std::path::PathBuf,
-    /// The player's folder of sounds, under the mods' (`asset_check::missing_assets`).
     pub(crate) audio_dir: std::path::PathBuf,
-    /// The folder the mods are looked for in (`mods_screen.rs`).
     pub(crate) mods_root: std::path::PathBuf,
-    /// Heroes died and their items were awarded: the warning box comes before the item screen.
     pub(crate) item_pool_warning: bool,
-    /// The full-screen scenes waiting to be played, oldest first (`end_scene.rs`), and whether the
-    /// scene of the game's end is among them already.
     pub(crate) end_scenes: std::collections::VecDeque<crate::end_scene::Scene>,
     pub(crate) end_scene_queued: bool,
-    /// The building just announced, which the city screen shows fading in (`built_popup.rs`).
     pub(crate) build_in: Option<crate::built_popup::BuildIn>,
-    /// A spell waiting for a target to be clicked on the map.
     pub(crate) targeting: Option<crate::spellbook::Targeting>,
-    /// The extra mana the player put into the spell being aimed (`extra_mana.rs`).
     pub(crate) cast_extra: i32,
-    /// The turn is ending: 2 until one frame with the hourglass has been drawn, then 1 while
-    /// the computer plays (`pointer.rs`).
     pub(crate) turn_pending: u8,
-    /// Whether a unit of the human waited for orders in the last frame; with End of Turn Wait
-    /// off, the turn ends when the last one is given orders.
     pub(crate) units_waited: bool,
-    /// Whether the selected stack can walk to the square under the pointer, for the boot.
     pub(crate) pointer_walk: Option<(crate::pointer::WalkKey, bool)>,
-    /// A road being planned.
     pub(crate) road_plan: Option<crate::road_plan::RoadPlan>,
-    /// A square being picked for an order of the Order menu (`order_menu.rs`).
     pub(crate) order_target: Option<crate::order_menu::OrderTarget>,
-    /// The city picker in the side panel, while it is open.
     pub(crate) city_select: Option<crate::city_select::CitySelect>,
-    /// The Surveyor is describing the square under the mouse (F1).
     pub(crate) surveyor: bool,
-    /// For screenshots: the square the Surveyor describes instead of the one under the mouse.
     pub(crate) survey_probe: Option<Position>,
-    /// The human wizard chosen on the creation screen; new maps reuse it.
     pub(crate) human_build: Option<f4x_core::wizard::WizardBuild>,
-    /// The ready-made wizard the human picked, an index into the rules' wizards.
     pub(crate) human_preset: Option<u16>,
-    /// The battle screen's state.
-    /// Steps the units on the map are still sliding through.
     pub(crate) slides: Vec<crate::map_slide::Slide>,
-    /// Items have just been awarded to the human wizard: the item screen opens when the boxes
-    /// before it are closed (`Process_Item_Pool`: a lair's treasure, a gift, the merchant's item
-    /// bought, an item made).
     pub(crate) item_pool_pending: bool,
-    /// The human's cities that finished their production at the turn change, whose screens open
-    /// one after the other (`finished_city.rs`).
     pub(crate) finished_cities:
         std::collections::VecDeque<(hecs::Entity, f4x_core::city::production::ProductionItem)>,
-    /// The test battle is fought at sea (`--battle-field sea`).
     pub(crate) test_sea: bool,
-    /// The screens converted to [`Page`](crate::page::Page): one page per kind of screen, kept
-    /// while another screen (a unit sheet, the console) is up over it.
     pub(crate) pages: crate::page::Pages,
-    /// The player chose Quit on the start menu; the frame returns false.
     pub(crate) quit: bool,
-    /// Where the last Find Army / Next City step stopped (`step_view`), so the next one goes on
-    /// from there.
     army_cursor: Option<Position>,
     city_cursor: Option<Position>,
-    /// Save Location or Recall Location was pressed and waits for the digit of the place:
-    /// true to save, false to recall.
     location_pending: Option<bool>,
-    /// How long the pointer has stayed on the edge of the window (`Pref::EdgeScrolling`).
     edge_scroll: crate::edge_scroll::EdgeScroll,
-    /// Where the selected units' lines were drawn last frame: a right-click on one opens the
-    /// unit's sheet instead of sending the stack anywhere.
-    /// The player has seen the game-over screen and chose to look at the map.
     pub(crate) game_over_seen: bool,
     pub(crate) menu: crate::menu_screen::MenuState,
     pub(crate) help_ui: crate::help_popup::HelpUi,
-    /// The keys of the overland map (`crates/f4x-client/content/hotkeys.ron`).
     pub(crate) hotkeys: crate::hotkeys::Hotkeys,
-    /// What the interface calls the things of the rules, by number (`text/<language>/name/`).
     pub(crate) names: crate::names::Names,
-    /// Every player-facing message, in the language chosen in the client settings.
     pub(crate) texts: crate::text::Texts,
-    /// The text console's state (backquote key).
     pub(crate) console: crate::console_screen::ConsoleUi,
-    /// The scroll that tells how a battle went, once it is over.
     pub(crate) combat_results: Option<crate::combat_result::CombatResults>,
-    /// The battle last begun, for the scroll's paper.
     pub(crate) battle_site: Option<crate::combat_result::BattleSite>,
-    /// The questions and notices over the screen below (`modal.rs`).
     pub(crate) modals: crate::modal::ModalStack,
-    /// The screen is being drawn under a modal: a battle only shows itself and does not go on.
     pub(crate) under_modal: bool,
 }
 
-/// A seed for a map nobody has asked a number for: the clock, mixed.
 pub fn fresh_seed() -> u64 {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(1, |d| d.as_nanos() as u64);
-    // Mix it so that two games a moment apart do not get near numbers; kept to six digits.
     (nanos ^ (nanos >> 29)).wrapping_mul(0x9E37_79B9_7F4A_7C15) % 1_000_000
 }
 
-/// How dark the screen below a modal gets (`Pref::DimBehindBoxes`).
 const DIM: f32 = 0.45;
 
-/// The fortress has fallen: resign, or cast the Spell of Return.
 pub(crate) struct Resign;
 
 impl Modal for Resign {
@@ -340,7 +207,6 @@ impl Modal for Resign {
     }
 }
 
-/// Which realm a Spell Ward guards a city against.
 pub(crate) struct Ward {
     pub(crate) spell: f4x_def::rules::SpellId,
     pub(crate) city: hecs::Entity,
@@ -356,7 +222,6 @@ impl Modal for Ward {
     }
 }
 
-/// The cast has nothing to aim at: keep the spell or give it up.
 pub(crate) struct NoTarget(pub(crate) f4x_def::rules::SpellId);
 
 impl Modal for NoTarget {
@@ -369,14 +234,12 @@ impl Modal for NoTarget {
 }
 
 impl App {
-    /// The name of a retort.
     pub(crate) fn retort_name(&self, retort: f4x_core::wizard::magic::Retort) -> String {
         self.names
             .retort(self.game.content().rules.retorts.get(retort).num)
             .to_string()
     }
 
-    /// The same as a term, for a message that needs a form of the name.
     pub(crate) fn retort_term(
         &self,
         retort: f4x_core::wizard::magic::Retort,
@@ -385,7 +248,6 @@ impl App {
             .retort_term(self.game.content().rules.retorts.get(retort).num)
     }
 
-    /// The name of the spell with this id (`suppress_magic`); the id itself if the rules lack it.
     pub(crate) fn spell_term_of(&self, id: &str) -> f4x_lang::text::Term {
         let spells = &self.game.content().rules.spells;
         spells.defs().iter().find(|d| d.id == id).map_or_else(
@@ -394,17 +256,14 @@ impl App {
         )
     }
 
-    /// All the messages, for the code that picks among several.
     pub(crate) fn texts(&self) -> &crate::text::Texts {
         &self.texts
     }
 
-    /// A message without values (`content/text/`).
     pub(crate) fn text(&self, key: &str) -> String {
         self.text_with(key, &Args::new())
     }
 
-    /// A message with its values put in.
     pub(crate) fn text_with(&self, key: &str, args: &Args) -> String {
         self.texts.get(key, args)
     }
@@ -521,7 +380,6 @@ impl App {
         Ok(app)
     }
 
-    /// A game of `world` with a person at it, who may take orders back.
     pub(crate) fn played((world, rng): (World, GameRng)) -> Game {
         let mut game = Game::new(world, rng);
         game.set_undo(true);
@@ -529,12 +387,10 @@ impl App {
         game
     }
 
-    /// The race a new game starts with until one is picked: the lowest numbered.
     pub(crate) fn first_race(content: &Content) -> f4x_core::rules::RaceId {
         f4x_core::rules::RaceId::new(content.rules.races.defs().first().map_or(0, |r| r.num))
     }
 
-    /// A new game from the options and the human wizard; `race` is an index into the races.
     pub(crate) fn new_game(
         seed: u64,
         options: &OptionsState,
@@ -544,7 +400,6 @@ impl App {
         race: f4x_core::rules::RaceId,
         random_events: bool,
     ) -> Result<(World, GameRng), f4x_newgame::error::NewGameError> {
-        // The content may be that of the game being played: its settings are not the defaults.
         let content = content.as_loaded();
         let (human, preset) = human.map_or((None, None), |(b, p)| (Some(b), p));
         let preset = human.filter(|b| b.preset).and(preset);
@@ -555,8 +410,6 @@ impl App {
             race: Some(race.num()),
             settings: {
                 let mut s = options.settings(&content.settings);
-                // The Random Events preference is the default for a new game; a level that
-                // plays without events (Intro) keeps them off.
                 s.events.random_events &= random_events;
                 s
             },
@@ -566,7 +419,6 @@ impl App {
         setup::new_game(content, &spec)
     }
 
-    /// Look at the human wizard's fortress, where the game starts.
     fn start_game(&mut self) {
         self.ais = self.computer_ais();
         self.reset_master();
@@ -582,14 +434,11 @@ impl App {
         }
     }
 
-    /// How friendly the wizard `with` feels about the human: what the screens show as the relation.
     pub(crate) fn feeling(&self, with: PlayerId) -> i32 {
         self.ai_of(with)
             .feeling(&PlayerView::new(&self.game, with), HUMAN)
     }
 
-    /// The AI of the computer player `player`; one that has just begun when it has none (a test
-    /// screen before the game is played).
     pub(crate) fn ai_of(&self, player: PlayerId) -> std::borrow::Cow<'_, f4x_ai::Ai> {
         match self.ais.iter().find(|ai| ai.player == player) {
             Some(ai) => std::borrow::Cow::Borrowed(ai),
@@ -597,8 +446,6 @@ impl App {
         }
     }
 
-    /// The computer player `player` answers the proposals made to it now, by its own AI (a human
-    /// who has put a proposal waits for the answer on the diplomacy screen). Returns the events.
     pub(crate) fn answer_proposals(&mut self, player: PlayerId) -> Vec<Event> {
         match self.ais.iter_mut().find(|ai| ai.player == player) {
             Some(ai) => ai.react(&mut f4x_master::Seat::new(&mut self.game, player)),
@@ -606,13 +453,10 @@ impl App {
         }
     }
 
-    /// The computer players answer the items resold to them now (`f4x_ai::answer_resales`).
     pub(crate) fn answer_resales(&mut self) -> Vec<Event> {
         f4x_ai::answer_resales(&mut self.game, &self.ais)
     }
 
-    /// One AI for each computer player, a rival wizard or the player of a race; the human fights
-    /// battles against them in person.
     fn computer_ais(&self) -> Vec<f4x_ai::Ai> {
         f4x_ai::computer_ais(&self.game)
     }
@@ -626,7 +470,6 @@ impl App {
         );
     }
 
-    /// The banner colour of a player (by number; 255 is the neutral player).
     pub(crate) fn banner_color(&self, owner: u8) -> Color {
         let banner = self
             .game
@@ -635,7 +478,6 @@ impl App {
         self.art.banner_color(banner)
     }
 
-    /// The banner number of a player (by number; 255 is the neutral player).
     pub(crate) fn banner_index(&self, owner: u8) -> u8 {
         self.game
             .wizard(PlayerId(owner))
@@ -648,10 +490,7 @@ impl App {
         self.game.names().city(race.num, &race.id, used)
     }
 
-    /// Turn events into log lines; returns whether a city was founded.
     pub(crate) fn note(&mut self, events: Vec<Event>) -> bool {
-        // The rivals hear what the human's commands did (a battle, a city taken), as they hear what
-        // the other wizards' turns did through the master.
         for ai in &mut self.ais {
             ai.notice(
                 &PlayerView::new(&self.game, ai.player),
@@ -662,7 +501,6 @@ impl App {
         self.note_shown(events)
     }
 
-    /// `note` for events the rivals have heard already (the master told them).
     pub(crate) fn note_shown(&mut self, events: Vec<Event>) -> bool {
         let mut founded = false;
         let mut dispelled = 0;
@@ -736,8 +574,6 @@ impl App {
                             .text("reason", self.text(why.key())),
                     ),
                 ),
-                // Only the human's own orders are reported: the computer players' are theirs.
-                // The square the stack stopped on, so that the player knows which one it is.
                 Event::OrderFailed {
                     player, at, why, ..
                 } if player == HUMAN => Some(
@@ -854,7 +690,6 @@ impl App {
                         .first()
                         .is_some_and(|&u| self.game.units().unit_owner(u) == Some(HUMAN))
                     {
-                        // Asked first: fight, leave it to the computer, or call it off.
                         self.modals.open(crate::attack_prompt::AttackAsk::new(
                             crate::attack_prompt::PendingAttack {
                                 attackers,
@@ -920,7 +755,6 @@ impl App {
                     Some(self.text_with("log.city_razed", &Args::new().count("gold", gold)))
                 }
                 Event::CityDestroyed { .. } => Some(self.text("log.city_destroyed")),
-                // The raiders and the monsters are news where the human has been.
                 Event::RaidersRaised { city, count, .. } => {
                     let seen = self
                         .game
@@ -936,12 +770,10 @@ impl App {
                         self.text_with("log.raiders", &args)
                     })
                 }
-                Event::SeaRaidLanded { at, count, .. } => {
-                    // News where the human has been.
-                    self.game
-                        .is_explored(HUMAN, at)
-                        .then(|| self.text_with("log.sea_raid", &Args::new().count("n", count)))
-                }
+                Event::SeaRaidLanded { at, count, .. } => self
+                    .game
+                    .is_explored(HUMAN, at)
+                    .then(|| self.text_with("log.sea_raid", &Args::new().count("n", count))),
                 Event::MonstersSettled { pos, site, count }
                 | Event::MonstersRaided { pos, site, count } => {
                     self.game.is_explored(HUMAN, pos).then(|| {
@@ -1113,7 +945,6 @@ impl App {
                     Some(self.text_with("log.mastery_started", &args))
                 }
                 Event::StasisEnded { unit } => {
-                    // The box of a dispelled lasting spell, for a unit of the human's (message 20).
                     let stasis = self.game.content().rules.spells.id_numbered(67) /* stasis */;
                     if let Some(spell) = stasis {
                         if self.game.units().unit_owner(unit) == Some(HUMAN) {
@@ -1192,7 +1023,6 @@ impl App {
                     Some(self.text_with("log.spell_ready", &self.spell_arg(Args::new(), spell)))
                 }
                 Event::HeroSummoned { player, kind } => {
-                    // The scene first, then the box that asks to accept the hero.
                     self.announce_hero_summon(player, kind);
                     None
                 }
@@ -1233,8 +1063,6 @@ impl App {
         founded
     }
 
-    /// `args` with the wizard's name, which carries the wizard's gender; a rival the game has no
-    /// record of is "a rival".
     pub(crate) fn wizard_arg(&self, args: Args, name: &'static str, player: PlayerId) -> Args {
         match (self.game.wizard(player), self.player_name(player)) {
             (Some(w), _) => args.named(name, w.name(), w.gender()),
@@ -1243,7 +1071,6 @@ impl App {
         }
     }
 
-    /// `args` with the name of a spell.
     pub(crate) fn spell_arg(&self, args: Args, spell: f4x_def::rules::SpellId) -> Args {
         args.term(
             "spell",
@@ -1252,7 +1079,6 @@ impl App {
         )
     }
 
-    /// One log line for the treasure a cleared site gave.
     fn loot_line(&self, loot: &f4x_core::feature::lair::Loot) -> String {
         let none = Args::new();
         let mut parts = Vec::new();
@@ -1285,7 +1111,6 @@ impl App {
         }
     }
 
-    /// The alias the content gives a realm (what the art and the loot texts are named by).
     pub(crate) fn realm_alias(&self, realm: Realm) -> String {
         realm.alias().to_string()
     }
@@ -1294,7 +1119,6 @@ impl App {
         self.game.city_name(city).unwrap_or_else(|| "?".to_string())
     }
 
-    /// The name of the gift of an event notice, if it has one.
     pub(crate) fn gift_name(&self, notice: &f4x_core::world_event::EventNotice) -> String {
         notice
             .item
@@ -1306,7 +1130,6 @@ impl App {
         self.item_term(item).text
     }
 
-    /// `item_name` where space is tight: the shorter name when the language has one.
     pub(crate) fn item_short_name(
         &self,
         item: f4x_core::city::production::ProductionItem,
@@ -1314,7 +1137,6 @@ impl App {
         self.item_term(item).short().to_string()
     }
 
-    /// What a city produces, as a term for the messages that need a form of its name.
     pub(crate) fn item_term(
         &self,
         item: f4x_core::city::production::ProductionItem,
@@ -1332,7 +1154,6 @@ impl App {
         }
     }
 
-    /// A city's screen, or an outpost's (a city with no figures yet).
     pub(crate) fn open_city_or_outpost(&mut self, city: hecs::Entity) {
         let outpost = self
             .game
@@ -1352,9 +1173,7 @@ impl App {
         }
     }
 
-    /// Write the game to `path`, reporting the outcome in the message log.
     pub fn save_to(&mut self, path: &Path) {
-        // What the autosave collects from the seats: every computer player's.
         let plans = f4x_ai::Ai::plans_of(&self.ais);
         match f4x_master::save_game(path, &self.game, plans) {
             Ok(()) => {
@@ -1370,14 +1189,10 @@ impl App {
         }
     }
 
-    /// Replace the game with the one saved at `path`. On failure the current game is kept.
     pub fn load_from(&mut self, path: &Path) -> Result<(), String> {
         self.load_checked(path, f4x_core::world::save::ContentCheck::Strict)
     }
 
-    /// [`App::load_from`] with the choice of the content check. A save that does not fit the
-    /// content opens the list of what is wrong (`issue_dialog`); one made with other content files
-    /// also offers to load it anyway. A good load that has something to tell opens the list too.
     pub(crate) fn load_checked(
         &mut self,
         path: &Path,
@@ -1387,11 +1202,6 @@ impl App {
         self.load_with_content(path, content, check, true)
     }
 
-    /// Load the save with the mods it was made with, taken from the folders at hand (`mod_pool`): the
-    /// game is played with those mods from now on (`apply_mods`: content, pictures, sounds and text),
-    /// the choice of `settings/mods.ron` stays as it was. What cannot be found or is another version
-    /// is told in the list, with nothing more offered. A save that does not load after all leaves the
-    /// mods as they were.
     pub(crate) fn load_with_saved_mods(&mut self, path: &Path) -> Result<(), String> {
         let wanted = f4x_master::saved_mods(path).map_err(|e| e.to_string())?;
         let dirs: Vec<std::path::PathBuf> = wanted
@@ -1403,7 +1213,6 @@ impl App {
             })
             .cloned()
             .collect();
-        // The game was played with these together: loading it with them accepts them.
         let ids: Vec<String> = wanted.iter().map(|r| r.id.clone()).collect();
         self.accepted_mods.extend(f4x_def::modding::pairs(&ids));
         let before = self.active_mods.clone();
@@ -1431,7 +1240,6 @@ impl App {
         offer: bool,
     ) -> Result<(), String> {
         use f4x_core::world::save::{LoadError, SaveError};
-        // A setting the save does not name is the player's default (`default_game.rs`).
         let loaded = f4x_def::settings::with_fallback(self.default_game.settings, || {
             f4x_master::load_game(path, content, check)
         });
@@ -1453,12 +1261,9 @@ impl App {
         if !notes.is_empty() {
             self.issue_dialog = Some(crate::issue_screen::Dialog::notes(&notes, &self.texts));
         }
-        // The next new game keeps its own seed; a loaded game does not set it.
-        // Keep playing the same race: the human player's capital race.
         if let Some(r) = game.wizard(HUMAN).and_then(|w| w.capital_race()) {
             self.race = r;
         }
-        // The human can take orders back, as in a new game.
         game.set_undo(true);
         game.set_battle_brain(Some(f4x_ai::battle::brain()));
         self.game = crate::revised::Revised::new(game);
@@ -1467,7 +1272,6 @@ impl App {
         self.ais = self.computer_ais();
         f4x_ai::Ai::recall(&plans, &mut self.ais);
         self.reset_master();
-        // A game saved in a battle comes back in it: the frame loop opens the battle screen.
         self.close_page(&Screen::Battle);
         self.game_over_seen = false;
         self.end_scenes.clear();
@@ -1492,8 +1296,6 @@ impl App {
         if integrity != f4x_core::world::save::Integrity::Intact {
             self.log.push(self.text("log.save_edited"));
         }
-        // A game saved at the start of a round, as the autosave is, goes on to the human's turn
-        // now, and the turn's news is told as after any turn.
         if self.master_state.phase != f4x_master::Phase::Acting(HUMAN) {
             self.turn_events = Some(Vec::new());
             self.resume_turn();
@@ -1501,8 +1303,6 @@ impl App {
         Ok(())
     }
 
-    /// Take back the last order (Ctrl or Cmd with Z). Units are rebuilt by an undo, so the
-    /// selection is found again by creation number.
     fn undo_last(&mut self) {
         let serials: Vec<_> = self
             .selection
@@ -1523,16 +1323,12 @@ impl App {
         }
     }
 
-    /// The master goes on where the game says it is (`Game::phase`, saved with the game): a game
-    /// without one, a new game or one saved on the human's turn, waits for the human. Nothing
-    /// else is held up.
     fn reset_master(&mut self) {
         use f4x_master::{Phase, State};
         self.turn_events = None;
         let human = State {
             phase: Phase::Acting(HUMAN),
         };
-        // A turn that no seat of `run_master` would play cannot be gone on with.
         let seated = |p: PlayerId| {
             p == HUMAN
                 || p == f4x_core::player::MONSTERS
@@ -1551,11 +1347,6 @@ impl App {
         self.seating = Default::default();
     }
 
-    /// End the turn. First put more citizens on farms if the army would otherwise go hungry
-    /// (the city screen lets you set farmers by hand; this just protects the troops). Then the
-    /// master takes the round on: the human's turn ends, each computer player plays its turn (an
-    /// attack on the human is answered and fought before the next one plays), the round ends and
-    /// the next begins with the human's turn.
     pub(crate) fn end_turn(&mut self) {
         if self.turn_events.is_some() {
             return;
@@ -1570,10 +1361,6 @@ impl App {
         self.resume_turn();
     }
 
-    /// Let the master go on from where it stopped: a rival's attack on the human has been
-    /// answered and fought, what a rival proposes has been answered, or the turn was just ended.
-    /// Stops again at the next attack on the human or proposal to them, or at the human's next
-    /// turn, when it reports what the rivals and the turn did.
     pub(crate) fn resume_turn(&mut self) {
         if self.modals.has(crate::modal::kind::ATTACK) || self.game.in_battle() {
             return;
@@ -1584,22 +1371,18 @@ impl App {
         let Some(mut events) = self.turn_events.take() else {
             return;
         };
-        // The rivals' commands are not taken back, and undo would snapshot the whole game for each.
         let undo = self.game.undo_enabled();
         self.game.set_undo(false);
         let progress = self.run_master();
         events.extend(progress.events);
         let waits = matches!(progress.stopped, f4x_master::Stopped::Waiting(_));
         let own_turn = self.master_state.phase == f4x_master::Phase::Acting(HUMAN);
-        // The human's turn begins: the movement helper looks their units' tasks over, as it does
-        // in a computer player's turn.
         let helped = if waits && own_turn {
             self.check_unit_tasks()
         } else {
             Vec::new()
         };
         self.game.set_undo(undo);
-        // The rivals hear what the helper did, as they hear the rest of the human's turn.
         for ai in &mut self.ais {
             ai.notice(
                 &PlayerView::new(&self.game, ai.player),
@@ -1609,14 +1392,10 @@ impl App {
         }
         events.extend(helped);
         if waits && !own_turn {
-            // A turn waits for the human: to answer an attack, which is asked at once, or a
-            // proposal (`queue_proposal` asks), or to finish a battle. The frame loop goes on
-            // once that is done.
             self.turn_events = Some(events);
             self.ask_defence();
             return;
         }
-        // What the rivals did out of sight is not shown: only what touches the human.
         let events: Vec<Event> = events
             .into_iter()
             .filter(|e| self.concerns_human(e))
@@ -1630,12 +1409,9 @@ impl App {
             .push(self.text_with("log.turn", &Args::new().count("turn", turn)));
     }
 
-    /// Run the master until it waits: for the human's next turn, or for an attack on the human
-    /// to be fought. The seats are the human, each computer player and the monsters. Two rounds at most, so that a game without a human seat cannot loop for ever.
     fn run_master(&mut self) -> f4x_master::Progress {
         use crate::turn_seats::HumanSeat;
         use f4x_master::{Master, PlayerSeat, Until};
-        // The seats share the small `seating` memory; one acts at a time.
         let seating = std::cell::RefCell::new(std::mem::take(&mut self.seating));
         let mut autosave_failed: Option<String> = None;
         let progress = {
@@ -1649,8 +1425,6 @@ impl App {
                     Box::new(f4x_ai::AiController(ai)),
                 ));
             }
-            // The master stops at the start of every round, and the game is saved there: the one
-            // moment when no seat is half way through its turn.
             let mut master = Master::resume(seats, self.master_state).checkpoints();
             let mut events = Vec::new();
             let progress = loop {
@@ -1677,7 +1451,6 @@ impl App {
         progress
     }
 
-    /// The attack on the human that waits for an answer, as the map asks it.
     pub(crate) fn next_defence(&self) -> Option<crate::attack_prompt::PendingAttack> {
         let attack = self.game.waiting_attack().filter(|a| a.defender == HUMAN)?;
         Some(crate::attack_prompt::PendingAttack {
@@ -1687,7 +1460,6 @@ impl App {
         })
     }
 
-    /// Ask the human about the attack that waits for an answer; false when none does.
     fn ask_defence(&mut self) -> bool {
         let Some(attack) = self.next_defence() else {
             return false;
@@ -1697,17 +1469,14 @@ impl App {
         true
     }
 
-    /// Whether the human is told of this event of a rival's turn (`PlayerView::told`).
     pub(crate) fn concerns_human(&self, event: &Event) -> bool {
         PlayerView::new(&self.game, HUMAN).told(event)
     }
 
-    /// Pass turns without playing them (for screenshots and smoke tests).
     pub fn end_turns(&mut self, turns: u32) {
         self.seating.absent = true;
         for _ in 0..turns {
             self.end_turn();
-            // No one defends in person here: the master has the computer fight the attacks.
             while self.turn_events.is_some() {
                 self.resume_turn();
             }
@@ -1761,14 +1530,10 @@ impl App {
         self.cam.x = self.cam.x.rem_euclid(self.params.width as f32);
     }
 
-    /// The seed the next new game starts from, when one was asked for (`--seed` or the Custom
-    /// screen); `None`: a fresh one.
     pub(crate) fn chosen_seed(&self) -> Option<u64> {
         (self.seed_fixed || self.seed_chosen).then_some(self.seed)
     }
 
-    /// Ask for the next new game's seed, or (`None`) for a fresh one; a fresh one also ends
-    /// `--seed`.
     pub(crate) fn choose_seed(&mut self, seed: Option<u64>) {
         match seed {
             Some(seed) => {
@@ -1784,8 +1549,6 @@ impl App {
         }
     }
 
-    /// Start a new game on `seed`. A refused one leaves the game as it was and answers with the
-    /// reason in the player's language.
     pub(crate) fn new_map(&mut self, seed: u64) -> Result<(), String> {
         let content = self.game.content().clone();
         match Self::new_game(
@@ -1799,8 +1562,6 @@ impl App {
         ) {
             Ok(world) => {
                 self.game = crate::revised::Revised::new(Self::played(world));
-                // The next game gets another seed, unless `--seed` fixed it; a seed typed on the
-                // Custom screen is for one game.
                 self.seed = if self.seed_fixed { seed } else { fresh_seed() };
                 self.seed_chosen = false;
                 self.game_over_seen = false;
@@ -1823,7 +1584,6 @@ impl App {
                 Ok(())
             }
             Err(e) => {
-                // The reason in the player's language, then the line that says the map failed.
                 let reason = e
                     .args()
                     .into_iter()
@@ -1836,7 +1596,6 @@ impl App {
         }
     }
 
-    /// Whether the human's fortress is on a coast: the starting Trireme needs one.
     fn has_coastal_fortress(&self) -> bool {
         let Some(at) = self.game.wizard(HUMAN).and_then(|w| w.fortress()) else {
             return false;
@@ -1847,17 +1606,14 @@ impl App {
             .is_some_and(|city| economy.city_is_coastal(city))
     }
 
-    /// Explore every square on both planes (for screenshots and tests).
     pub fn reveal_all(&mut self) {
         self.game.world_mut().reveal_map(HUMAN);
     }
 
-    /// Put the top-left of the map view on a tile.
     pub fn set_camera(&mut self, x: f32, y: f32) {
         self.cam = vec2(x, y);
     }
 
-    /// For screenshots: warp every magic node, explore the map and show the first node.
     pub fn open_test_warped_nodes(&mut self) {
         let nodes = self.game.economy().nodes();
         for node in &nodes {
@@ -1869,8 +1625,6 @@ impl App {
         }
     }
 
-    /// With End of Turn Wait off: the last unit that waited for orders has just been given them
-    /// (a turn that starts with every unit already settled does not end by itself).
     fn last_order_given(&mut self) -> bool {
         let waits = !self.all_units_moved();
         let was = std::mem::replace(&mut self.units_waited, waits);
@@ -1884,7 +1638,6 @@ impl App {
             && !self.game.in_battle()
     }
 
-    /// Handle input and draw one frame. Returns false when the player quits.
     pub fn frame(&mut self, input: &Input) -> bool {
         self.update_audio(input);
         if self.turn_pending > 0 {
@@ -1904,7 +1657,6 @@ impl App {
         if self.hotkeys.pressed("console", input) {
             self.toggle_console();
         }
-        // The result scroll waits until the last blow of the battle has been played.
         let still_playing = matches!(self.screen, Screen::Battle)
             && self
                 .pages
@@ -1927,7 +1679,6 @@ impl App {
         if self.finished_city_frame() {
             return true;
         }
-        // A wizard just met greets the player on the next turn, on the diplomacy screen.
         if matches!(self.screen, Screen::Map) && !self.game.in_battle() {
             if let Some(w) = self.greetings.pop_front() {
                 self.try_open_diplomacy(w);
@@ -1949,7 +1700,6 @@ impl App {
             && !self.game.in_battle()
             && !matches!(self.screen, Screen::GameOver | Screen::Console)
         {
-            // The victory or the defeat is played before the score.
             if !self.end_scene_queued {
                 self.end_scene_queued = true;
                 self.queue_game_over_scene();
@@ -1966,8 +1716,6 @@ impl App {
         self.screen_frame(input)
     }
 
-    /// One frame of the screen that is open (`self.screen`): its input, then its drawing. A modal
-    /// draws it as the base with an empty `Input`, so it shows no hover and takes no click.
     fn screen_frame(&mut self, input: &Input) -> bool {
         match self.screen {
             Screen::GameOver => self.page_frame(input),
@@ -2006,7 +1754,6 @@ impl App {
             Screen::Map => {
                 if input.key_pressed(KeyCode::Escape) {
                     if self.city_select.is_some() {
-                        // The panel takes the key itself (Cancel).
                     } else if self.targeting.take().is_some() {
                         self.log.push(self.text("log.cast_cancelled"));
                     } else if self.cancel_order_target() {
@@ -2030,7 +1777,6 @@ impl App {
         true
     }
 
-    /// One frame of the top modal, over the screen that is open, dimmed if the player wants it.
     fn modal_frame(&mut self, input: &Input) -> bool {
         let Some((at, modal)) = self.modals.take_top() else {
             return false;
@@ -2054,8 +1800,6 @@ impl App {
         true
     }
 
-    /// The question after aiming a Spell Ward at a city: which realm to ward it against, by the
-    /// first letter of the realm, shown over the map. Realms already warded are not offered.
     fn ward_prompt_frame(&mut self, ward: Ward, input: &Input) -> Option<Ward> {
         let Ward {
             spell,
@@ -2140,9 +1884,6 @@ impl App {
         left
     }
 
-    /// The cast has nothing to aim at: "There are no targets for X. Do you wish to continue
-    /// casting it?" Yes keeps the spell (it is not paid for until a target exists), No gives it
-    /// up.
     fn no_target_frame(&mut self, no_target: NoTarget, input: &Input) -> Option<NoTarget> {
         let NoTarget(spell) = no_target;
         let casting = self.game.wizard(HUMAN).and_then(|m| m.casting());
@@ -2167,7 +1908,6 @@ impl App {
         }
     }
 
-    /// How many turns the Spell of Return still needs at the human's casting skill.
     fn turns_to_return(&self, remaining: i32) -> i32 {
         let skill = self
             .game
@@ -2177,8 +1917,6 @@ impl App {
         (remaining + skill - 1) / skill
     }
 
-    /// A banished human may not throw spells: say so, with the turns left until the return
-    /// (`MagicScr.c`). Returns whether the human is banished.
     pub(crate) fn refuse_banished_spells(&mut self) -> bool {
         let Some(wizard) = self.game.wizard(HUMAN).filter(|w| w.is_banished()) else {
             return false;
@@ -2190,7 +1928,6 @@ impl App {
         true
     }
 
-    /// What the keys answer to the resign question; whether it stays open.
     pub(crate) fn resign_answer(&mut self, input: &Input) -> bool {
         if input.key_pressed(KeyCode::Y) {
             let events = self.game.apply(HUMAN, Command::Resign { player: HUMAN });
@@ -2202,8 +1939,6 @@ impl App {
             || input.key_pressed(KeyCode::Escape))
     }
 
-    /// The question after the human's fortress falls (`Banish_Wizard`): resign (Y) or cast the
-    /// Spell of Return (N, Enter), shown over the map.
     fn resign_prompt_frame(&mut self, input: &Input) -> Option<Resign> {
         let casting = self.game.wizard(HUMAN).and_then(|m| m.casting());
         let casting = casting.filter(|_| self.game.casting_return(HUMAN))?;
@@ -2243,8 +1978,6 @@ impl App {
         };
     }
 
-    /// The numpad digits (and the arrow keys, while they do not scroll) move the selected stack
-    /// one square.
     fn stack_keys(&mut self, input: &Input) {
         let Some(from) = self.selection_position() else {
             return;
@@ -2264,7 +1997,6 @@ impl App {
             ("move_up_right", (1, -1)),
         ]
         .iter()
-        // With Shift held, the keys that scroll the map scroll it.
         .find(|(action, _)| self.hotkeys.pressed_moving(action, shift, input)) else {
             return;
         };
@@ -2283,7 +2015,6 @@ impl App {
         };
         let units = self.units_that_can_move();
         self.send_attack_checked(Command::MoveStack { units, to }, to);
-        // A stack with nothing left to do hands over to the next one waiting for orders.
         let spent = self
             .selection
             .iter()
@@ -2305,7 +2036,6 @@ impl App {
         self.selection = mine;
     }
 
-    /// The human's units on a square, all of them (a square holds more than an army does).
     pub(crate) fn own_units_at(&self, pos: Position) -> Vec<hecs::Entity> {
         self.game
             .economy()
@@ -2315,8 +2045,6 @@ impl App {
             .collect()
     }
 
-    /// Show the next nine units of a crowded square in the unit window (all of them stay
-    /// selected as they were).
     fn next_stack_page(&mut self) {
         let Some(at) = self.selection_position() else {
             return;
@@ -2328,9 +2056,6 @@ impl App {
         }
     }
 
-    /// Whether the selected stack stands on the plane in view: only then do the movement keys
-    /// move it. Nothing selected is not in view.
-    /// Whether a unit at `at` is also on `plane`: a stack in a tower is on both planes.
     pub(crate) fn in_tower_of_plane(&self, at: Position, plane: Plane) -> bool {
         self.game
             .economy()
@@ -2344,7 +2069,6 @@ impl App {
         })
     }
 
-    /// The square at the middle of the map in view.
     fn view_centre(&self) -> Position {
         let (cols, rows) = self.visible_tiles();
         let plane = self.game.map().map(|m| m.plane(self.plane));
@@ -2356,9 +2080,6 @@ impl App {
         }
     }
 
-    /// The keys that step the view through the player's armies and cities (patch 1.60), without
-    /// selecting a stack or entering a city. An army is a stack outside a city. Returns whether
-    /// one was pressed.
     fn view_step_keys(&mut self, input: &Input) -> bool {
         const KEYS: [&str; 4] = [
             "find_previous_army",
@@ -2413,8 +2134,6 @@ impl App {
         false
     }
 
-    /// Save Location and Recall Location: the key, then the digit 1 to 8 of the place; any other
-    /// key calls it off. The places are kept with the game. Returns whether the key was taken.
     fn location_keys(&mut self, input: &Input) -> bool {
         const DIGITS: [KeyCode; 8] = [
             KeyCode::Key1,
@@ -2475,10 +2194,7 @@ impl App {
     fn overworld_input(&mut self, input: &Input) {
         let step = 12.0 * get_frame_time();
         let mut pan = Vec2::ZERO;
-        // They scroll the map when nothing is selected, or with Shift held.
         let shift = input.key_down(KeyCode::LeftShift) || input.key_down(KeyCode::RightShift);
-        // A stack on the other plane than the one in view does not take the keys either
-        // (patch 1.52 note 796): they scroll the map.
         let scrolls = !self.selection_in_view() || shift;
         if scrolls {
             for (action, dir) in [
@@ -2579,7 +2295,6 @@ impl App {
             self.selection.clear();
         }
         if self.hotkeys.pressed("plane_shift", input) {
-            // The plane button: the selected units change plane if they can, else the view does.
             let shifted = !self.selection.is_empty() && {
                 let events = self.command_by_hand(Command::ShiftPlane {
                     units: self.selection.clone(),
@@ -2607,7 +2322,6 @@ impl App {
         if self.hotkeys.pressed("wait", input) && !self.selection.is_empty() {
             self.select_next_idle(true);
         }
-        // The key of the Done button, which does what the button does.
         if self.hotkeys.pressed("done", input) && !self.selection.is_empty() {
             self.stand_by(self.selection.clone(), Standby::Done);
         }
@@ -2641,8 +2355,6 @@ impl App {
             {
                 self.go_to(pos);
             } else if input.mouse_pressed(MouseButton::Right) {
-                // A right-click on one of your stacks shows the sheet of its first unit; the
-                // arrows there step through the others.
                 let stack = self.own_stack_at(pos);
                 if let Some(&first) = stack.first() {
                     self.open_unit_sheet_of(first, stack);
@@ -2651,8 +2363,6 @@ impl App {
         }
     }
 
-    /// The selected units that have moves left: a stack with a spent unit moves without it. If
-    /// none can move the whole selection is returned, so that the game refuses with its reason.
     pub(crate) fn units_that_can_move(&self) -> Vec<hecs::Entity> {
         let able: Vec<_> = self
             .selection
@@ -2667,17 +2377,12 @@ impl App {
         }
     }
 
-    /// Send the selected units to `pos` (the click that moves units is the preference
-    /// `Left Click Moves Units`).
     fn go_to(&mut self, pos: Position) {
         let units = self.units_that_can_move();
         self.send_go_to(units, pos);
     }
 
-    /// Send `units` of the selection to `pos`.
     pub(crate) fn send_go_to(&mut self, units: Vec<hecs::Entity>, pos: Position) {
-        // A stack in a city with an Earth Gate that is sent to another city with one is
-        // teleported there at once, for one move (`MainScr.c`, the Earth Gate branch).
         if self.game.can_use_earth_gate(&self.selection, pos).is_ok() {
             let events = self.command_by_hand(Command::EarthGate {
                 units: self.selection.clone(),
@@ -2712,7 +2417,6 @@ impl App {
             return;
         }
         if self.surveyor {
-            // A click takes the map there.
             let (cols, rows) = self.visible_tiles();
             self.cam = vec2(pos.x as f32 - cols / 2.0, pos.y as f32 - rows / 2.0);
             self.clamp_camera();
@@ -2733,8 +2437,6 @@ impl App {
             if self.game.economy().city_owner(city) == Some(HUMAN) {
                 self.open_city_or_outpost(city);
             } else if self.game.is_explored(HUMAN, pos) {
-                // The city of a neutral player met opens a talk with it (task 522); else, or when
-                // there is none to have, the city is looked at.
                 let neutral = self
                     .game
                     .economy()
@@ -2749,9 +2451,6 @@ impl App {
         }
     }
 
-    /// Whether the square holds units of another wizard or of the neutral player.
-    /// The human's units on a square, all of them (a square can hold more than a stack may walk
-    /// in with: hired or summoned units are put there whatever it holds).
     fn own_stack_at(&self, pos: Position) -> Vec<hecs::Entity> {
         self.game
             .economy()
@@ -2791,7 +2490,6 @@ impl App {
     }
 
     fn settle(&mut self) {
-        // Engineers plan a road (road_plan.rs); settlers found an outpost.
         let builders: Vec<_> = self
             .selection
             .iter()
@@ -2850,7 +2548,6 @@ impl App {
         let cities = self.game.economy().cities();
         let anim = (get_time() * 2.5) as usize;
 
-        // Clip the map to its viewport.
         let dpi = screen_dpi_scale();
         clip(Some((
             (r.x * dpi) as i32,
@@ -2937,7 +2634,6 @@ impl App {
         clip(None);
     }
 
-    /// The cities of `plane`, each with its owner.
     pub(crate) fn cities_with_owners(&self, plane: Plane) -> Vec<(Position, PlayerId)> {
         let economy = self.game.economy();
         economy
@@ -2948,8 +2644,6 @@ impl App {
             .collect()
     }
 
-    /// The borders of the cities' land (`city_border`), on the explored squares, whether or not
-    /// the city itself has been explored.
     fn draw_city_borders(&mut self, screen_of: &dyn Fn(u32, u32) -> Vec2, t: Vec2) {
         let Some(map) = self.game.map() else {
             return;
@@ -2957,7 +2651,6 @@ impl App {
         let (width, height) = (map.width(), map.height());
         let cities = self.cities_with_owners(self.plane);
         let edges = self.borders.get(self.plane, width, height, cities);
-        // One pixel of the 320 by 200 picture.
         let pixel = crate::frame::Layout::new().scale;
         let r = self.map_rect();
         for edge in edges.iter() {
@@ -2974,7 +2667,6 @@ impl App {
                 continue;
             }
             let color = self.banner_color(edge.owner.0);
-            // The dashes are placed from the map's top left corner.
             let origin = at - vec2(x as f32, y as f32) * t;
             for dot in crate::city_border::dashes(edge, t, pixel) {
                 draw_rectangle(origin.x + dot.x, origin.y + dot.y, pixel, pixel, color);
@@ -2982,7 +2674,6 @@ impl App {
         }
     }
 
-    /// One icon per occupied tile (the selected stack's first unit, else the first unit).
     fn draw_units(
         &mut self,
         screen_of: &dyn Fn(u32, u32) -> Vec2,
@@ -3016,7 +2707,6 @@ impl App {
             let at = screen_of(x, y);
             self.draw_stack_icon(at, t, &units, blink);
         }
-        // The stacks on their way from one square to the next.
         let sliding: Vec<(Vec2, Vec<hecs::Entity>)> = self
             .sliding(self.plane)
             .into_iter()
@@ -3029,9 +2719,6 @@ impl App {
         }
     }
 
-    /// One stack as one icon: its top unit (a selected one first) on the background of the
-    /// owner's banner, the count when several stand together, and the blinking frame of the
-    /// selection.
     pub(crate) fn draw_stack_icon(
         &mut self,
         at: Vec2,
@@ -3050,8 +2737,6 @@ impl App {
             .units()
             .unit_def(top)
             .and_then(|d| self.art.unit_row(d.num));
-        // The stack's top unit on the background of its owner's banner
-        // (`art::background_entry`), the figure one pixel in.
         let banner = self
             .banner_index(owner)
             .min(f4x_core::player::NEUTRAL_BANNER);
@@ -3071,12 +2756,10 @@ impl App {
                 },
             );
         }
-        // An enchanted unit glows in its realm's colours; one of yours on patrol is greyed.
         let glow = self.unit_glow_realm(top);
         let patrolling = owner == HUMAN.0
             && self.game.units().unit_standby(top) == Some(f4x_core::unit::Standby::Patrol);
         let tint = if self.game.unit_in_stasis(top) {
-            // A unit held in stasis is drawn pale and bluish.
             Color::new(0.65, 0.8, 1.0, 0.75)
         } else if patrolling {
             Color::new(0.6, 0.6, 0.6, 1.0)
@@ -3116,7 +2799,6 @@ impl App {
             let count = units.len().to_string();
             self.draw_styled(view, &Style::outlined(1).right(), &count, 19.0, 11.0);
         }
-        // A stack with one of your ships on automatic transport carries a T.
         let transport = owner == HUMAN.0
             && units
                 .iter()
@@ -3130,7 +2812,6 @@ impl App {
     pub(crate) fn draw_bars(&mut self, input: &Input) {
         let click = self.draw_frame(input);
         self.unit_window_click(click);
-        // Menu: Game, Spells, Armies, Cities, Magic, Info, Plane.
         match click.menu {
             Some(0) => self.open_slots(false),
             Some(1) => self.open_spellbook(),
@@ -3152,7 +2833,6 @@ impl App {
             self.request_end_turn();
         }
 
-        // Information laid over the map: turn, selection, what is under the mouse, messages.
         let lay = crate::frame::Layout::new();
         let plane = self.text(if self.plane == Plane::Arcanus {
             "ui.arcanus"
@@ -3173,7 +2853,6 @@ impl App {
         }
         self.draw_selection(view, &mut y);
         self.draw_hover(view, &mut y, input);
-        // Messages along the bottom of the map, newest last.
         let line = self.art.text_height(1) + 2.0;
         let bottom = spot::MAP.1 + spot::MAP.3 - 2.0;
         let messages = Color::new(0.95, 0.9, 0.65, 1.0);
@@ -3202,7 +2881,6 @@ impl App {
         }
     }
 
-    /// What is under the mouse, a line each.
     fn hover_lines(&self, input: &Input) -> Vec<(String, Color)> {
         let Some(pos) = self.tile_at(input.mouse_position().into()) else {
             return Vec::new();
@@ -3237,7 +2915,6 @@ impl App {
                 Color::new(0.6, 0.9, 1.0, 1.0),
             ));
         }
-        // What guards a site you have fought for once.
         if let Some(guards) = self.game.economy().lair_guards_known_to(at, HUMAN) {
             for (id, n) in guards {
                 let u = content.rules.units.get(id);
@@ -3275,8 +2952,6 @@ impl App {
     }
 }
 
-/// Whether the movement keys move a stack on plane `stack` while plane `view` is shown: not one
-/// on the plane out of sight (patch 1.52 note 796).
 fn keys_move_stack(stack: Plane, view: Plane) -> bool {
     stack == view
 }
@@ -3288,23 +2963,19 @@ mod tests {
         use f4x_core::world::Command;
         let mut app = App::for_test();
         let r = app.game.revision();
-        // A read and a change of the view only: the revision stays.
         let _ = app.game.economy().cities_of(HUMAN);
         let _ = app.game.units().player_units(HUMAN);
         app.screen = Screen::Map;
         app.selection.clear();
         app.view_step_keys(&press(&[KeyCode::V]));
         assert_eq!(app.game.revision(), r, "a read or a UI change");
-        // A command.
         app.game
             .apply(HUMAN, Command::BalanceFarmers { player: HUMAN });
         let after_command = app.game.revision();
         assert_ne!(after_command, r, "a command");
-        // A direct mutator.
         app.game.set_undo(false);
         let after_direct = app.game.revision();
         assert_ne!(after_direct, after_command, "a direct call");
-        // A load replaces the game.
         let path = std::env::temp_dir().join(format!("f4x-revision-{}.save", std::process::id()));
         app.save_to(&path);
         let saved = app.game.revision();
@@ -3318,7 +2989,6 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         use f4x_core::world::save::ContentCheck;
         let mut app = App::for_test();
-        // The independent players play once: that is when they come to have something in mind.
         let independent: Vec<PlayerId> = app
             .game
             .player_ids()
@@ -3353,7 +3023,6 @@ mod tests {
             .collect();
         let planned: Vec<PlayerId> = first.iter().map(|(p, _)| *p).collect();
         assert_eq!(planned, computer);
-        // Saved again straight after loading, before anyone has played.
         app.load_from(&path)?;
         assert_eq!(saved(&mut app)?, first);
         std::fs::remove_file(&path)?;
@@ -3411,7 +3080,6 @@ mod tests {
         let path = std::env::temp_dir().join(format!("f4x-mods-{}.save", std::process::id()));
         App::for_test_with(content).save_to(&path);
 
-        // A game without the mod refuses the save and offers its mods.
         let mut app = App::for_test();
         let error = app.load_from(&path).expect_err("other mods");
         assert!(error.contains("half_upkeep"), "{error}");
@@ -3419,14 +3087,12 @@ mod tests {
         assert_eq!(dialog.then, Then::LoadWithMods(path.clone()));
         assert_eq!(dialog.view.buttons.len(), 3, "cancel, its mods, anyway");
 
-        // With the mod's folder at hand the save loads with it, and its game has the mod.
         app.mod_pool = vec![mod_dir];
         app.load_with_saved_mods(&path)
             .expect("loads with its mods");
         assert!(app.issue_dialog.is_none(), "nothing to tell");
         assert_eq!(app.game.content().mods, mods.records());
 
-        // Without the folder the list says what is missing and offers nothing more.
         let mut app = App::for_test();
         let error = app.load_with_saved_mods(&path).expect_err("no folder");
         assert!(error.contains("half_upkeep"), "{error}");
@@ -3485,13 +3151,11 @@ mod tests {
             app.selection.is_empty(),
             "the view moves, nothing is selected"
         );
-        // Shift steps back: from the first city round to the last.
         app.view_step_keys(&press(&[KeyCode::LeftShift, KeyCode::V]));
         assert_eq!(
             app.city_cursor,
             crate::step_view::step(&squares, Some(city), false)
         );
-        // An army: a stack of the human's outside a city; none stands in one.
         let armies: Vec<Position> = app
             .game
             .units()
@@ -3520,7 +3184,6 @@ mod tests {
         );
         assert!(app.location_keys(&press(&[KeyCode::Key3])));
         assert_eq!(app.game.locations(HUMAN), vec![(2, centre)]);
-        // Elsewhere, then back: the digit recalls the place; an empty place says so.
         app.center_on(Position {
             plane: Plane::Arcanus,
             x: 2,
@@ -3532,7 +3195,6 @@ mod tests {
         app.location_keys(&press(&[KeyCode::L]));
         app.location_keys(&press(&[KeyCode::Key4]));
         assert!(app.log.last().is_some_and(|l| l.contains("empty")));
-        // Any other key calls it off.
         app.location_keys(&press(&[KeyCode::K]));
         assert!(app.location_keys(&press(&[KeyCode::X])));
         assert!(app.location_pending.is_none());
@@ -3557,7 +3219,6 @@ mod tests {
         app.note(vec![order(HUMAN)]);
         let line = app.log.last().cloned().unwrap_or_default();
         assert!(line.starts_with("Orders cancelled at 12, 7,"), "{line}");
-        // A rival's cancelled order is not the human's news.
         let before = app.log.len();
         app.note(vec![order(f4x_core::player::PlayerId(1))]);
         assert_eq!(app.log.len(), before);

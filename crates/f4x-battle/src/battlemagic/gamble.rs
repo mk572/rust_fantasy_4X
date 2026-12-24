@@ -12,15 +12,9 @@ use f4x_def::rules::{Realm, SpellId, SpellSave};
 use crate::battle::{Battle, BattleEvent, Side};
 use crate::battlemagic::spell_type::SpellType;
 
-/// The outcome of Call Chaos that looks like each of Apocalypse's eight (`ChaosCalled` carries
-/// Call Chaos's numbers): Confusion shows no picture.
 const CHAOS_PICTURE: [u8; 8] = [1, 2, 3, 6, 5, 4, 0, 7];
 
 impl Battle {
-    /// Put the lasting spell `spell` on a unit as a spell of the battle does, with no save: what
-    /// Mystic Surge draws and the Confusion of Apocalypse. A spell the unit carries already does
-    /// nothing. A bonus that is for creatures (Land Linking) is given too: the units it is used
-    /// on here are creatures or become ones.
     pub(crate) fn lay_enchantment(&mut self, target: usize, spell: SpellId, caster: PlayerId) {
         if self.units[target].enchantments.contains(&spell) {
             return;
@@ -55,8 +49,6 @@ impl Battle {
         self.enchant_unit(target, spell, caster, &mods, &grants);
     }
 
-    /// Focus Magic drawn in battle: what it gives overland (`World::focus_bonuses`), on the
-    /// unit as it stands.
     fn focus_mods(&mut self, spell: SpellId, target: usize) -> Vec<Modifier> {
         let numbers = self.content.rules.config.spell_effects.focus_magic;
         let unit = &self.units[target];
@@ -82,7 +74,6 @@ impl Battle {
         if magic {
             add(Stat::Ranged, numbers.ranged);
         } else {
-            // A thrown weapon becomes the bolt, of the strength it had.
             let turned = focus_turns_thrown(&unit.abilities, &self.content.rules);
             let made = if turned {
                 numbers.least.max(thrown)
@@ -106,7 +97,6 @@ impl Battle {
         mods
     }
 
-    /// Mystic Surge takes hold of a unit: it is a creature from now on, and draws enchantments.
     pub(crate) fn surge(&mut self, target: usize, caster: PlayerId) {
         self.units[target].surged = true;
         let numbers = self.content.rules.battle.spells.mystic_surge.clone();
@@ -116,7 +106,6 @@ impl Battle {
             .iter()
             .map(|id| spells.iter().find(|(_, d)| d.id == *id).map(|(s, _)| s))
             .collect();
-        // At most one draw for each outcome: the draws end by chance long before.
         for _ in 0..numbers.outcomes {
             let drawn = self.roll(numbers.outcomes) as usize - 1;
             if let Some(Some(spell)) = pool.get(drawn) {
@@ -128,15 +117,10 @@ impl Battle {
         }
     }
 
-    /// Whether the spell is Mystic Surge: it cannot be dispelled.
     pub(crate) fn is_surge(&self, spell: SpellId) -> bool {
         UnitEffect::of(self.content.rules.spells.get(spell)) == Some(UnitEffect::MysticSurge)
     }
 
-    /// Apocalypse: each enemy unit gets one of eight things at random: Exaltation, Chaos
-    /// Channels, a strong Warp Creature, a Doom Bolt, Warp Lightning, a Flame Strike, a
-    /// Confusion it cannot resist, or Disintegrate (the numbers are `spells.apocalypse` of
-    /// `battle.ron`).
     pub(crate) fn apocalypse(&mut self, side: Side, player: PlayerId) -> Vec<BattleEvent> {
         let numbers = self.content.rules.battle.spells.apocalypse;
         let below = Some(

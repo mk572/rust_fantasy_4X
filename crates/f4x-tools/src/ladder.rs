@@ -1,9 +1,4 @@
-//! `f4x-tools duel ladder`: which unit beats which, as an exchange rate (task 655).
-//!
-//! For every pair of units (A, B) at one experience level the ladder fights real battles on open
-//! ground with the 1.3 rules (`settings`), played by the battle AI with the units' own spells (no
-//! wizard casts), and finds how many of A are worth how many of B, from 4 against 4 down to a
-//! wipeout or a stalemate. The steps and the ratio notation are in `docs/combat.md` 11; tests below.
+//! `f4x-tools duel ladder`: which unit beats which, as an exchange rate (`docs/combat.md` 11).
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -48,16 +43,12 @@ pub const USAGE: &str = "usage: f4x-tools duel ladder [--levels 1-9|N,N,..] [--u
 
 const P0: PlayerId = PlayerId(0);
 const P1: PlayerId = PlayerId(1);
-/// The orders one fight may take before it counts as never ended (a stalemate takes 100 turns).
 const MAX_COMMANDS: usize = 40_000;
-/// Units at the start of a ladder (4 against 4) and the most one side fights with.
-/// The unit that is worth one in the table: High Men spearmen.
 const PAWN: u16 = 104; /* high_men_spearmen */
 const START: u8 = 4;
 const MOST: u8 = 9;
 
-/// The rules the ladder fights by: 1.3, whose death and magic immunity exceptions are on (the
-/// original has them; the shipped default has them off, `docs/game-settings.md`).
+/// 1.3 rules: the death and magic immunity exceptions are on (the shipped default has them off).
 fn settings(w: &mut World) {
     w.scenario_change_settings(|s| {
         s.rules.death_immunity_exceptions = true;
@@ -65,18 +56,13 @@ fn settings(w: &mut World) {
     });
 }
 
-/// How one fight ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     A,
     B,
-    /// The turn limit ran out with both sides standing.
     Draw,
 }
 
-/// The experience level of a unit of this kind at ladder level `level` (1 to 9), as the level
-/// index from 0 on its level path; `None` for a unit that does not level up (fantastic and
-/// summoned creatures, units with no path).
 pub fn path_index(content: &Content, num: u16, level: usize) -> Option<usize> {
     let def = content
         .rules
@@ -91,10 +77,6 @@ pub fn path_index(content: &Content, num: u16, level: usize) -> Option<usize> {
     Some((level.max(1) - 1).min(path.level_count().saturating_sub(1)))
 }
 
-/// Give a unit the experience level the ladder calls `level` (1 to 9): the experience of that level
-/// of its path, and for the levels past the experience ones (Ultra-Elite and Champion) the bonus
-/// levels the game gives its owner (the Warlord retort and the Crusade spell). A unit that does not
-/// level is left as it is.
 pub fn give_level(
     world: &mut World,
     content: &Content,
@@ -124,9 +106,6 @@ pub fn give_level(
     world.scenario_level_bonus(owner, index.saturating_sub(top));
 }
 
-/// A small game on open ground for a duel: two islands, a city of each of two players (the
-/// attacker P0 in the west, the defender P1 in the east), the 1.3 rules (`settings`). The dice
-/// come from `seed`: the generator comes back with the world, for what the duel draws.
 pub fn base_game(content: &Arc<Content>, seed: u64) -> Result<(World, GameRng), String> {
     let ocean = content.terrains.id_numbered(8).ok_or("no ocean")?;
     let grass = content.terrains.id_numbered(4).ok_or("no grassland")?;
@@ -167,8 +146,6 @@ pub fn base_game(content: &Arc<Content>, seed: u64) -> Result<(World, GameRng), 
     Ok((world, rng))
 }
 
-/// One fight: `na` units of A against `nb` units of B on open ground. `a_attacks` says who is the
-/// attacker (the one that moves first). The dice come from `seed`.
 pub fn fight(
     content: &Arc<Content>,
     (a, na): (u16, u8),
@@ -178,7 +155,6 @@ pub fn fight(
     seed: u64,
 ) -> Result<Outcome, String> {
     let (mut world, mut rng) = base_game(content, seed)?;
-    // The attacker is P0, the defender P1.
     let (west, east) = if a_attacks {
         ((a, na, levels.0), (b, nb, levels.1))
     } else {
@@ -199,7 +175,6 @@ pub fn fight(
                 x,
                 y: 4,
             };
-            // A hero is rolled anew for every fight (its random abilities and spells, no items).
             let unit =
                 match rolled_hero(content, num, mix(&[seed, u64::from(owner.0), copy.into()])) {
                     Some(hero) => world
@@ -229,8 +204,6 @@ pub fn fight(
     })
 }
 
-/// The hero of the unit `num` as the game rolls it (`hero::kind::roll_one`), from `seed`; `None`
-/// for a unit that is not a hero type.
 fn rolled_hero(content: &Content, num: u16, seed: u64) -> Option<f4x_core::hero::Hero> {
     let rules = &content.rules;
     let kind = rules
@@ -247,9 +220,6 @@ fn rolled_hero(content: &Content, num: u16, seed: u64) -> Option<f4x_core::hero:
     ))
 }
 
-/// Play the battle that has just begun in `game` to its end on open ground, the battle AI with
-/// the units' own spells (no wizard casts). The winner, or `None` when the turn limit ran out
-/// with both sides standing.
 pub fn play_out(
     world: &mut World,
     slot: &mut Option<ActiveBattle>,
@@ -280,12 +250,10 @@ pub fn play_out(
     Err("never ended".into())
 }
 
-/// The events of a battle command, or the refusal of it as the game words it.
 pub fn battle_events(played: Result<Vec<Event>, f4x_battle::battle::BattleError>) -> Vec<Event> {
     played.unwrap_or_else(|e| vec![Event::Rejected(f4x_core::world::Rejection::Battle(e))])
 }
 
-/// The fights of one step of the ladder.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Step {
     pub a: u32,
@@ -293,14 +261,11 @@ pub struct Step {
     pub draws: u32,
 }
 
-/// Who wins a step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
     A,
     B,
-    /// As many wins each (and not mostly draws).
     Even,
-    /// Mostly fights that ran out of turns.
     Stalemate,
 }
 
@@ -323,8 +288,6 @@ fn mix(parts: &[u64]) -> u64 {
     h
 }
 
-/// `seeds` fights of `na` of A against `nb` of B, each side the attacker half of the time; `early`
-/// is the outcome that ends the step after two fights when both are it.
 fn step(
     content: &Arc<Content>,
     (a, na): (u16, u8),
@@ -336,8 +299,7 @@ fn step(
 ) -> Step {
     let mut s = Step::default();
     for i in 0..seeds {
-        // The first two fights (each side attacking once) that both end as the old result says
-        // settle a wipeout or a stalemate: the other fights are not played.
+        // The first two fights (each side attacking once) can settle a wipeout or stalemate.
         if i == 2 {
             let settled = match early {
                 Some(Outcome::A) => s.a == 2,
@@ -349,7 +311,6 @@ fn step(
                 break;
             }
         }
-        // A side with more than half the fights has won the step whatever the rest bring.
         if u64::from(s.a.max(s.b)) * 2 > seeds {
             break;
         }
@@ -373,33 +334,25 @@ fn step(
     s
 }
 
-/// How a pair's ladder ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// The first loser got the upper hand at these numbers.
     Flip,
-    /// Even at these numbers.
     Even,
-    /// The first winner still wins at 1 against 9.
     Wipeout,
-    /// 4 against 4 never ended.
     Stalemate,
 }
 
-/// The result of the ladder for the pair (A, B): `na` of A are about `nb` of B.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pair {
     pub a: u16,
     pub b: u16,
     pub kind: Kind,
-    /// Who won at 4 against 4 (`Verdict::A` or `B`; the others for an even or a stalemate pair).
     pub first: Verdict,
     pub na: u8,
     pub nb: u8,
 }
 
 impl Pair {
-    /// The pair seen from the other side.
     pub fn flipped(&self) -> Pair {
         Pair {
             a: self.b,
@@ -415,13 +368,10 @@ impl Pair {
         }
     }
 
-    /// The natural log of how many B one A is worth (positive: A is stronger); `None` for a stalemate.
     pub fn log_ratio(&self) -> Option<f64> {
         (self.kind != Kind::Stalemate).then(|| (f64::from(self.nb) / f64::from(self.na)).ln())
     }
 
-    /// Who wins at the cell of the pair: `a` or `b`, `even` (a tie), `draw` (a stalemate). A flip is
-    /// won by the side that lost the 4 against 4; a wipeout by the side that won it.
     pub fn winner_at_cell(&self) -> &'static str {
         let (first_a, first_b) = (self.first == Verdict::A, self.first == Verdict::B);
         match self.kind {
@@ -435,8 +385,6 @@ impl Pair {
         }
     }
 
-    /// The last cell where the first winner still won, as `A:B` (empty when the 4 against 4 itself
-    /// ended it): the exchange rate lies between it and the cell. A wipeout's is its own cell.
     pub fn held_cell(&self) -> String {
         let (first_a, first_b) = (self.first == Verdict::A, self.first == Verdict::B);
         if !(first_a || first_b) || matches!(self.kind, Kind::Stalemate) {
@@ -459,7 +407,6 @@ impl Pair {
         }
     }
 
-    /// The text of a table cell: `4:5` (four of A are worth five of B), `1:9+` for a wipeout.
     pub fn cell(&self) -> String {
         match self.kind {
             Kind::Stalemate => "draw".into(),
@@ -470,7 +417,6 @@ impl Pair {
     }
 }
 
-/// The cells of the ladder in the winner's and the loser's counts, from the first fight on.
 const CELLS: [(u8, u8); 9] = [
     (4, 4),
     (4, 5),
@@ -483,12 +429,10 @@ const CELLS: [(u8, u8); 9] = [
     (1, 9),
 ];
 
-/// The results of an earlier run, to start the ladders of a new one where the old ones ended.
 #[derive(Default)]
 pub struct Prior(HashMap<(u16, u16, usize, usize), Pair>);
 
 impl Prior {
-    /// The `ladder_L.csv` and `cross_A_B.csv` files of `dir`.
     pub fn load(dir: &Path) -> Result<Prior, String> {
         let mut map = HashMap::new();
         let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -517,17 +461,12 @@ impl Prior {
         Ok(Prior(map))
     }
 
-    /// The old result of A at `levels.0` against B at `levels.1`. The old run stopped at level 6
-    /// (a normal unit gains no more), so a higher level starts where level 6 ended.
+    /// The old run stopped at level 6, so a higher level starts where level 6 ended.
     fn get(&self, a: u16, b: u16, levels: (usize, usize)) -> Option<&Pair> {
         self.0.get(&(a, b, levels.0.min(6), levels.1.min(6)))
     }
 }
 
-/// The ladder of one pair, A at its level and B at its (`levels`). With the pair's old result
-/// (`old`) it starts at the cell where that ended and walks to where the ladder ends now (a
-/// wipeout is confirmed in one step, or two fights); a change of order, or the ladder running
-/// out at 4 against 4, goes back to the whole ladder.
 pub fn ladder(
     content: &Arc<Content>,
     a: u16,
@@ -573,9 +512,6 @@ pub fn ladder(
     whole_ladder(content, a, b, levels, seeds, early_first, errors)
 }
 
-/// The pair from its cell at `start` = (the winner is A, the index in [`CELLS`], the outcome
-/// that ends the first step early): up while the old winner still wins, down while it does not.
-/// `None` when the old winner does not win at 4 against 4 either, so that the pair is new.
 fn from_cell(
     content: &Arc<Content>,
     (a, b): (u16, u16),
@@ -593,8 +529,6 @@ fn from_cell(
             (l, w)
         }
     };
-    // The kind of the pair that ends at cell `i`, from the step fought there, or `None` when the
-    // old winner still wins at it.
     let mut fought = |i: usize, early: Option<Outcome>| {
         let (na, nb) = counts(i);
         let s = step(content, (a, na), (b, nb), levels, seeds, early, errors);
@@ -628,7 +562,6 @@ fn from_cell(
         }
         return Some(pair(Kind::Wipeout, at));
     }
-    // It fails here: the pair ends here when the cell before still has the old winner winning.
     while at > 0 {
         let kind = failure?;
         let before = fought(at - 1, None);
@@ -641,7 +574,6 @@ fn from_cell(
     None
 }
 
-/// The ladder from 4 against 4 on; `early` ends the first step after two fights that are both it.
 fn whole_ladder(
     content: &Arc<Content>,
     a: u16,
@@ -675,11 +607,10 @@ fn whole_ladder(
         Verdict::Even => return pair(Kind::Even, Verdict::Even, START, START),
     };
     let first_verdict = if winner_a { Verdict::A } else { Verdict::B };
-    // Counts of the winner and of the loser; the loser gets a unit, then the winner loses one.
     let (mut w, mut l) = (START, START);
     let mut add_to_loser = true;
     loop {
-        // The winner never drops below one unit: from 1:7 on only the loser grows (1:8, 1:9).
+        // The winner never drops below one unit.
         if add_to_loser || w == 1 {
             l += 1;
         } else {
@@ -706,7 +637,6 @@ fn whole_ladder(
     }
 }
 
-/// The units the ladder fights: those that enter a battle (not ships). `leveling_only` keeps those that gain levels.
 pub fn unit_set(
     content: &Arc<Content>,
     chosen: &[u16],
@@ -717,11 +647,9 @@ pub fn unit_set(
         if !chosen.is_empty() && !chosen.contains(&d.num) {
             continue;
         }
-        // The units that gain levels (normal units, settlers and engineers among them, and heroes).
         if leveling_only && !(d.kind.is_normal() || d.kind == UnitKind::Hero) {
             continue;
         }
-        // A unit with no attack is fought too: it loses to anything that can hurt it.
         if fight(content, (d.num, 1), (d.num, 1), (1, 1), true, 1).is_ok() {
             set.push(d.num);
         } else {
@@ -733,8 +661,7 @@ pub fn unit_set(
     (set, left_out)
 }
 
-/// The highest experience level of a unit: nine for a hero, six for a normal unit, one for a
-/// creature (it has none).
+/// A creature has no experience levels.
 fn top_level(content: &Content, num: u16) -> usize {
     match content
         .rules
@@ -753,9 +680,6 @@ fn is_hero(content: &Content, num: u16) -> bool {
     top_level(content, num) == 9
 }
 
-/// Every pair of the set at one level, on `jobs` threads. Returns the pairs (each once, a < b)
-/// and the fights that failed. Past level 6 only a hero still gains anything, so a pair of two
-/// others is the pair of `level_6` (the pairs of level 6).
 pub fn run_level(
     content: &Arc<Content>,
     set: &[u16],
@@ -778,9 +702,6 @@ pub fn run_level(
     (pairs, errors)
 }
 
-/// Every pair of the set with A at level `la` and B at level `lb` (a unit against its own kind
-/// too, and both orders: the levels tell the two apart), on `jobs` threads. A unit has no level
-/// above its top one, so it is left out of the levels it does not reach.
 pub fn run_cross(
     content: &Arc<Content>,
     set: &[u16],
@@ -831,15 +752,9 @@ fn run_todo(
     (pairs, errors)
 }
 
-/// Where the robust fit stops treating a residual as a fit error and starts treating it as a
-/// counter (a log ratio of ln 2: twice as many units as the fit says).
 const HUBER: f64 = std::f64::consts::LN_2;
 
-/// A strength for each unit (the natural log of its worth, the mean 0) that fits the ratios of
-/// the pairs best: for every pair `s[a] - s[b]` should be `ln(nb / na)`. A wipeout only says "at
-/// least that much" and a stalemate has no ratio (`residual`). The fit is robust (Huber, by
-/// iteratively reweighted least squares): a pair the fit misses by more than [`HUBER`] pulls less
-/// the further off it is, so a unit that counters a few stronger ones does not take their rank.
+/// A robust (Huber) fit: a unit that counters a few stronger ones does not take their rank.
 pub fn strengths(set: &[u16], pairs: &[Pair]) -> BTreeMap<u16, f64> {
     let mut s: BTreeMap<u16, f64> = set.iter().map(|&u| (u, 0.0)).collect();
     let mut links: BTreeMap<u16, Vec<Pair>> = BTreeMap::new();
@@ -876,10 +791,6 @@ pub fn strengths(set: &[u16], pairs: &[Pair]) -> BTreeMap<u16, f64> {
     s
 }
 
-/// How well the fit predicts pairs it has not seen: the pairs are split by a hash, the strengths
-/// fitted on four fifths, and for the rest of the pairs with a winner at 4 against 4 the share
-/// where the stronger unit by the fit is the winner, with the mean error of the log ratio of the
-/// flips. Returns (pairs tested, share right, mean absolute log error).
 pub fn holdout(set: &[u16], pairs: &[Pair]) -> (usize, f64, f64) {
     let held = |p: &Pair| mix(&[u64::from(p.a), u64::from(p.b), 99]).is_multiple_of(5);
     let train: Vec<Pair> = pairs.iter().filter(|p| !held(p)).copied().collect();
@@ -945,7 +856,6 @@ fn kind_label(k: Kind) -> &'static str {
     }
 }
 
-/// The CSV of every pair.
 pub fn pairs_csv(content: &Content, pairs: &[Pair]) -> String {
     let mut out = String::from(
         "a,b,a_name,b_name,first_winner,result,a_count,b_count,cell,winner_at_cell,held_cell\n",
@@ -969,9 +879,6 @@ pub fn pairs_csv(content: &Content, pairs: &[Pair]) -> String {
     out
 }
 
-/// How far the fit is from what the ladder saw for this pair: observed minus fitted log ratio
-/// (positive: A did better than the fit says). A wipeout only says "at least", so it counts only
-/// when the fit puts the winner below that bound; a stalemate has no ratio.
 pub fn residual(strength: &BTreeMap<u16, f64>, p: &Pair) -> Option<f64> {
     let d = p.log_ratio()?;
     let r = d - (strength[&p.a] - strength[&p.b]);
@@ -982,8 +889,6 @@ pub fn residual(strength: &BTreeMap<u16, f64>, p: &Pair) -> Option<f64> {
     })
 }
 
-/// The pairs the fit explains worst, the places where who beats whom is not a ranking (a unit
-/// that beats a stronger one, rock, paper, scissors) or where a number may be wrong.
 pub fn misfits_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]) -> String {
     let mut rows: Vec<(f64, &Pair)> = pairs
         .iter()
@@ -1007,8 +912,6 @@ pub fn misfits_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pa
     out
 }
 
-/// The worth in spearmen as a bracket, since the fit is no more exact than that: the nearest of
-/// a coarse scale (1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64 and so on).
 pub fn bracket(spearmen: f64) -> String {
     let mut steps: Vec<f64> = vec![0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0];
     let mut x: f64 = 4.0;
@@ -1028,14 +931,11 @@ pub fn bracket(spearmen: f64) -> String {
     format!("{near}")
 }
 
-/// The CSV of the fitted strengths, strongest first; `worth` is the strength as a multiple of the
-/// weakest unit's, so that 2.0 means two of the weakest are worth one of this.
 pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]) -> String {
     let mut rows: Vec<(u16, f64)> = strength.iter().map(|(&u, &s)| (u, s)).collect();
     rows.sort_by(|x, y| y.1.total_cmp(&x.1));
     let floor = rows.last().map_or(0.0, |r| r.1);
-    // The pawn: the High Men spearmen, as in chess the pawn is one (the other races' basic units
-    // are buffed, so their mean would not be a plain unit).
+    // The pawn is High Men spearmen: other races' basic units are buffed.
     let pawn = strength.get(&PAWN).copied().unwrap_or(0.0);
     let mut out = String::from(
         "rank,unit,name,kind,worth,spearmen,bracket,wins,losses,even,draws,misfit,cost,beats_above_its_rank,loses_below_its_rank\n",
@@ -1073,7 +973,6 @@ pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]
             .collect();
         let misfit = (squares.iter().sum::<f64>() / squares.len().max(1) as f64).sqrt();
         let cost = cost_of(*u);
-        // The opponents the unit does most better and most worse against than its rank says.
         let mut seen: Vec<(f64, u16)> = pairs
             .iter()
             .filter(|p| p.a == *u || p.b == *u)
@@ -1106,8 +1005,6 @@ pub fn rank_csv(content: &Content, strength: &BTreeMap<u16, f64>, pairs: &[Pair]
     out
 }
 
-/// A page with the table of who beats whom: rows and columns strongest first, a cell `4:5` says
-/// four of the row's unit are worth five of the column's, green where the row is stronger.
 pub fn html(
     content: &Content,
     level: usize,
@@ -1172,7 +1069,6 @@ th.row{{text-align:left;position:sticky;left:0;background:var(--bg)}}th.col{{wri
     out + "</table></body></html>\n"
 }
 
-/// The pairs of a `ladder_L.csv` written earlier (`--report` builds the other files from it).
 pub fn read_pairs(text: &str) -> Result<Vec<Pair>, String> {
     let bad = |line: &str| format!("bad ladder line {line:?}");
     text.lines()
@@ -1207,13 +1103,10 @@ pub fn read_pairs(text: &str) -> Result<Vec<Pair>, String> {
         .collect()
 }
 
-/// The node of a unit at a level in the combined fit; a unit that does not level up (a
-/// creature) has the one node, level 0, whatever level it fights at.
 fn node(num: u16, level: usize) -> u16 {
     num * 16 + level as u16
 }
 
-/// Whether the unit gains levels (a normal unit or a hero).
 fn levels_up(content: &Content, num: u16) -> bool {
     content
         .rules
@@ -1223,16 +1116,10 @@ fn levels_up(content: &Content, num: u16) -> bool {
         .is_some_and(|(_, u)| u.kind.is_normal() || u.kind == UnitKind::Hero)
 }
 
-/// The unit's node at the level it fights at.
 fn node_at(content: &Content, num: u16, level: usize) -> u16 {
     node(num, if levels_up(content, num) { level } else { 0 })
 }
 
-/// One strength for every unit at every level of `range`, from the same-level files
-/// (`ladder_L.csv`, every kind of unit) and the cross-level ones (`cross_A_B.csv`, normal units)
-/// of `dir`, in spearmen: the worth as a multiple of a recruit High Men spearman. A creature has
-/// one worth whatever the level (it is fought at each, and the fights all count for its one
-/// node). Writes `ladder_levels.csv`, and with `ratings` the rating file (`unit_ratings.ron`).
 fn combine_levels(
     content: &Arc<Content>,
     content_dir: &Path,
@@ -1249,11 +1136,8 @@ fn combine_levels(
     let mut pairs = Vec::new();
     for (i, &la) in range.iter().enumerate() {
         for p in read(dir.join(format!("ladder_{la}.csv")))? {
-            // Two creatures are the same fight at every level: only the first level's count.
             let both_fixed = !levels_up(content, p.a) && !levels_up(content, p.b);
-            // Past level 6 a normal unit is its level 6 self, whose fights with the heroes are
-            // in the cross files (`cross_6_L`) and with the others in `ladder_6.csv`: not a
-            // second node for it, and not the same fights twice.
+            // Past level 6 a normal unit is its level 6 self: not a second node, nor the same fights twice.
             let capped_normal = |n: u16| top_level(content, n) == 6;
             if la > 6 && (capped_normal(p.a) || capped_normal(p.b)) {
                 continue;
@@ -1276,7 +1160,6 @@ fn combine_levels(
             }
         }
     }
-    // Only the units the files hold (a run of a few units fills few of them).
     let held: std::collections::BTreeSet<u16> = pairs.iter().flat_map(|p| [p.a, p.b]).collect();
     let set: Vec<u16> = set
         .into_iter()
@@ -1329,14 +1212,13 @@ fn combine_levels(
         let mut sorted: Vec<u16> = set;
         sorted.sort_unstable();
         let mut ron = format!(
-            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/combat.md` 11). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items).\n// Reference data of the tool, not game content: the game rates every unit by `unit_estimate.ron`,\n// which `f4x-tools duel ladder --estimate FILE` fits to these rows.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    units: [\n",
+            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (`docs/combat.md` 11). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items).\n// Reference data of the tool, not game content: the game rates every unit by `unit_estimate.ron`,\n// which `f4x-tools duel ladder --estimate FILE` fits to these rows.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    units: [\n",
             range[0],
             range[range.len() - 1],
             made_for(content_dir),
         );
         for u in sorted {
             let values: Vec<String> = if levels_up(content, u) {
-                // Past its top level a unit has no data of its own (a normal unit stops at 6).
                 range
                     .iter()
                     .filter(|&&l| l <= top_level(content, u))
@@ -1358,9 +1240,6 @@ fn combine_levels(
     Ok(())
 }
 
-/// The efficiency file: for every rated unit the rating (averaged over the measured levels, a
-/// hero's with its factor) over the base cost plus `upkeep_turns` turns of upkeep (`RulesConfig`),
-/// gold, food and mana counting alike (the half-upkeep setting of the basic troops is not applied).
 fn write_efficiency(content: &Content, ratings: &Ratings, path: &Path) -> Result<(), String> {
     let rules = &content.rules;
     let turns = rules.config.upkeep_turns;
@@ -1405,11 +1284,6 @@ fn write_efficiency(content: &Content, ratings: &Ratings, path: &Path) -> Result
     Ok(())
 }
 
-/// A number to three significant figures, as RON text.
-/// The rule files the ratings depend on, as the record of the content folder (`content.sha256`
-/// beside it) hashes them, for the header of the rating file: a reference to see whether the
-/// units, abilities, spells, levels or battle numbers have changed since the ratings were made.
-/// Nothing checks it (a changed unit is a reason to run the ladder again, not a failing test).
 const MADE_FOR: [&str; 6] = [
     "abilities.ron",
     "heroes.ron",
@@ -1520,7 +1394,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
             .map_err(|e| e.to_string())?,
     );
-    // `--report`: the pairs are read from the files of an earlier run, nothing is fought.
     let (set, left_out) = if report {
         (Vec::new(), Vec::new())
     } else {
@@ -1550,7 +1423,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
             set.dedup();
             (set, pairs, Vec::new())
         } else {
-            // Past level 6 the pairs without a hero are those of level 6, which must be done.
             let level_6 = if level > 6 {
                 let file = out.join("ladder_6.csv");
                 let text = std::fs::read_to_string(&file)
@@ -1606,7 +1478,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         );
     }
     if report {
-        // The cross-level files are written again too, with every column of the current format.
         for entry in std::fs::read_dir(&out)
             .map_err(|e| e.to_string())?
             .flatten()
@@ -1621,8 +1492,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     if let Some(range) = &cross {
-        // Every normal unit at one level against every normal unit at a higher one; a file of
-        // an earlier run is kept, so that a run that stopped goes on where it left off.
         let (set, _) = unit_set(&content, &units, true);
         for (i, &la) in range.iter().enumerate() {
             for &lb in &range[i + 1..] {
@@ -1689,8 +1558,6 @@ mod tests {
         Arc::new(crate::testutil::shipped().clone())
     }
 
-    /// Action: a unit fights an exact copy of itself, each side moving first in turn. Outcome: it is
-    /// an even fight, so the ladder stops at 4 against 4 (or a stalemate), never a flip further on.
     #[test]
     fn a_unit_against_its_own_kind_is_even_or_a_standoff() {
         let c = content();
@@ -1706,7 +1573,6 @@ mod tests {
         assert!(p.na <= MOST && p.nb <= MOST);
     }
 
-    /// Action: the same pair is fought twice. Outcome: the same result (the dice are seeded).
     #[test]
     fn a_ladder_is_repeatable() {
         let c = content();
@@ -1719,8 +1585,6 @@ mod tests {
         );
     }
 
-    /// Action: a ladder started at the result of an earlier one, for pairs of every kind of result.
-    /// Outcome: it ends at the same result (the dice are seeded), so a prior only saves fights.
     #[test]
     fn a_ladder_started_at_its_old_result_ends_where_the_old_one_did() {
         let c = content();
@@ -1741,8 +1605,6 @@ mod tests {
         );
     }
 
-    /// Action: four copies of a hero fight, each rolled for the fight. Outcome: the fight is played
-    /// to its end with no error, and the same seed gives the same result.
     #[test]
     fn four_heroes_of_one_kind_fight_with_rolls_of_their_own() {
         let c = content();
@@ -1761,8 +1623,6 @@ mod tests {
         assert_eq!(one, fight(&c, (hero, 4), (hero, 4), (3, 3), true, 7));
     }
 
-    /// Action: a step is played with the stop at a majority. Outcome: its verdict is the one of all
-    /// the fights of the step played out (the stop only saves fights).
     #[test]
     fn a_step_that_stops_at_a_majority_has_the_verdict_of_the_whole_step() {
         let c = content();
@@ -1785,8 +1645,6 @@ mod tests {
         }
     }
 
-    /// Action: the rows of a flip won by the weaker side and of a wipeout. Outcome: the winner at the
-    /// cell and the last cell the first winner held are written, from either side of the pair.
     #[test]
     fn a_pair_row_names_the_winner_at_its_cell_and_the_cell_before() {
         let flip = Pair {
@@ -1832,7 +1690,6 @@ mod tests {
         );
     }
 
-    /// Action: a pair seen from either side. Outcome: the two views agree on the exchange rate.
     #[test]
     fn a_pair_seen_from_the_other_side_has_the_opposite_ratio() {
         let p = Pair {
@@ -1848,7 +1705,6 @@ mod tests {
         assert!((p.log_ratio().unwrap_or(0.0) + q.log_ratio().unwrap_or(0.0)).abs() < 1e-9);
     }
 
-    /// Action: the fit over a chain of pairs. Outcome: the unit that wins ranks above the one it beats.
     #[test]
     fn the_fit_ranks_the_winner_above_the_loser() {
         let pairs = [

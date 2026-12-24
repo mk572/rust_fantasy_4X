@@ -1,4 +1,4 @@
-//! Tests of the crate's own files: the record of its content hashes.
+//! Tests of the crate's own files.
 
 mod content_hash;
 mod core_text;

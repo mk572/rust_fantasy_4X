@@ -1,11 +1,5 @@
-//! The battle screen: the combat grid in the original's isometric projection, the units on
-//! it, and the orders a player can give. The fight itself is the core's (`f4x_core::battle`).
-//!
-//! The grid uses the original's 32 by 16 pixel cells and its step of (16, 8) per square
-//! (`Combat_Grid_Screen_Coordinates`), scaled to fit the window. The core's squares are the
-//! original's mirrored (`x = 20 - cgx`), so a square is drawn where the original draws the
-//! mirrored one, and the picture comes out as the original's. Like the original this draws only
-//! the band of 200 squares it plays on (the field generator shuts the rest).
+//! The battle screen: the combat grid in the original's isometric projection, the units on it, and
+//! the orders a player can give.
 use f4x_core::spell::unit_effect::UnitEffect;
 use f4x_def::rules::Ability;
 use std::collections::{HashMap, VecDeque};
@@ -39,27 +33,20 @@ use crate::frame::{Align, Layout};
 use crate::ui::{self, bar, GOLD};
 use crate::view::{App, Screen, HUMAN, QUICKSAVE};
 
-/// Row height and the most rows of the list of the fallen.
 const FALLEN_ROW: f32 = 10.0;
 const FALLEN_SHOWN: usize = 10;
 
-/// Native size of a cell and the step between neighbouring squares.
 const CELL_W: f32 = 32.0;
 const CELL_H: f32 = 16.0;
 const STEP_X: f32 = 16.0;
 const STEP_Y: f32 = 8.0;
-/// Seconds between the opponent's orders.
 const AI_DELAY: f32 = 0.3;
 
-/// How fast the arrow keys move the view, in native pixels a second, and how far it may go from the
-/// field's middle (the field is 24 by 24 squares, bigger than the window).
 const SCROLL_SPEED: f32 = 220.0;
 const SCROLL_LIMIT: (f32, f32) = (230.0, 130.0);
 
-/// How near the window's left or right edge the pointer scrolls the view, in window pixels.
 const EDGE: f32 = 3.0;
 
-/// The scroll that puts the square `cell` in the middle of the view.
 fn scroll_to(cell: Pos, turn: Turn) -> (f32, f32) {
     let (cx, cy) = (
         (f4x_battle::map::layout::W - 1 - f4x_battle::map::layout::EXTRA_X) as f32 / 2.0,
@@ -73,8 +60,6 @@ fn scroll_to(cell: Pos, turn: Turn) -> (f32, f32) {
     )
 }
 
-/// Move the view by the arrow keys, the mouse wheel, a drag with the middle button and the
-/// pointer at the window's left or right edge.
 fn scroll_view(ui: &mut BattleUi, input: &Input, dt: f32) {
     let (mx, my) = input.mouse_position();
     let (scale, ..) = App::battle_view((0.0, 0.0));
@@ -96,7 +81,6 @@ fn scroll_view(ui: &mut BattleUi, input: &Input, dt: f32) {
     let (wheel_x, wheel_y) = input.mouse_wheel();
     let dx = key(KeyCode::Right) - key(KeyCode::Left) + edge;
     let dy = key(KeyCode::Down) - key(KeyCode::Up);
-    // Scrolling moves the view over the field, so the field moves the other way on the screen.
     let (x, y) = ui.scroll;
     ui.scroll = (
         (x - dx * SCROLL_SPEED * dt - wheel_x * 8.0 + drag.0)
@@ -106,99 +90,60 @@ fn scroll_view(ui: &mut BattleUi, input: &Input, dt: f32) {
     );
 }
 
-/// What the screen remembers between frames.
 #[derive(Default)]
 pub(crate) struct BattleUi {
-    /// A unit's statistics sheet over the fight (right-click on a unit) until it is closed.
     sheet: Option<crate::unit_screen::SheetUi>,
-    /// A recall that waits for the wizard to pick the summoning circle it goes to.
     circle_ask: Option<CircleAsk>,
-    /// The combat spell book: its pages are laid out again every frame, the spread and the page
-    /// turn stay.
     book: BookUi,
     selected: Option<usize>,
     ai_timer: f32,
-    /// Where the box of the selected unit's spells and abilities was drawn.
     box_rect: Option<Rect>,
-    /// The square the spell just ordered is aimed at, for its animation.
     cast_target: Option<Pos>,
-    /// What Call Chaos did to each unit in the order just given: the unit and the outcome.
     chaos: Vec<(usize, u8)>,
     log: Vec<String>,
-    /// The fleeing button was pressed once and waits for a second press.
     confirm_flee: bool,
-    /// How far the view is moved from the field's middle, in native pixels (arrow keys, mouse wheel).
     scroll: (f32, f32),
-    /// The unit the view last centred on, and where the mouse was last frame (for the drag).
     followed: Option<usize>,
     last_mouse: Option<(f32, f32)>,
-    /// Unit names by id, kept while the battle exists so the last events can be told after
-    /// the game has dropped the battle.
     names: Vec<f4x_lang::text::Term>,
-    /// The battle as it was before the orders now being played; shown while they animate.
     shown: Option<Battle>,
-    /// The battle as it was last drawn: the picture under the result scroll once the game has
-    /// dropped the battle.
     last_drawn: Option<Battle>,
     queue: VecDeque<Anim>,
-    /// The animation under way and how many seconds it has run.
     playing: Option<(Anim, f32)>,
-    /// Which way each unit looks (0 north, clockwise), by unit id.
     facing: HashMap<usize, u8>,
-    /// The spell list is open: the wizard's, or the unit's when `spell_unit` is set.
     spell_list: bool,
-    /// The unit whose own spells the list shows (a hero, a creature caster).
     spell_unit: Option<usize>,
-    /// A spell chosen and waiting for its target (and the mana put into it).
     aiming: Option<Aiming>,
-    /// Animate Dead or Raise Dead chosen: the list of the fallen to pick from.
     fallen_list: Option<SpellId>,
-    /// A cast the game refused because it would do nothing, waiting for the player to confirm it.
     confirm_cast: Option<BattleCommand>,
-    /// The fallen unit ticked in that list, until OK casts the spell on it.
     fallen_pick: Option<usize>,
-    /// The Auto button is on: the computer plays the human's side too, until the battle ends
-    /// or the button is pressed again.
     auto: bool,
-    /// The Magic Vortex being steered: click it, then a square next to it.
     steering: Option<usize>,
-    /// A merged unit of mine picked to come up: click a free square for it.
     placing: Option<usize>,
-    /// The information window (the Info button) is open.
     info_open: bool,
-    /// How far the view of the field is turned (the two turn arrows, the R key); kept for the battle.
     turn: Turn,
 }
 
-/// A recall waiting for the summoning circle the wizard picks from the list (`city_pick`): the cast
-/// goes on when the list has answered (`Some(None)`: the wizard gave up).
 struct CircleAsk {
     unit: Option<usize>,
     spell: SpellId,
     mana: u32,
-    /// The battle unit that is recalled.
     target: usize,
     answer: std::rc::Rc<std::cell::Cell<Option<Option<f4x_core::map::Position>>>>,
 }
 
-/// A spell the player has picked.
 #[derive(Debug, Clone)]
 struct Aiming {
-    /// The unit casting it, if it is not the wizard.
     unit: Option<usize>,
     spell: SpellId,
-    /// Mana put into it, between its cost and the most the wizard can afford.
     mana: i32,
     most: i32,
     target: SpellTarget,
     takes_extra_mana: bool,
-    /// For a spell aimed at a square: the squares the game accepts.
     tiles: Vec<Pos>,
 }
 
 impl BattleUi {
-    /// The magic wall being raised by the spell that is playing: its kind (0 fire, 1 darkness)
-    /// and the frame it is at.
     pub(crate) fn rising_wall(&self) -> Option<(u8, usize)> {
         match &self.playing {
             Some((Anim::WallRise { wall, .. }, t)) => Some((
@@ -210,7 +155,6 @@ impl BattleUi {
     }
 }
 
-/// The order for a spell cast by the wizard (`unit` none) or by a battle unit.
 fn cast_order(unit: Option<usize>, spell: SpellId, aim: SpellAim, mana: u32) -> BattleCommand {
     match unit {
         Some(unit) => BattleCommand::UnitCast {
@@ -223,8 +167,6 @@ fn cast_order(unit: Option<usize>, spell: SpellId, aim: SpellAim, mana: u32) -> 
     }
 }
 
-/// How far the grid's origin lies from where the original puts it, so that the middle of the 24 by
-/// 24 field is on the spot where the middle of the original's band was (`(10.5, 10.5)`).
 fn field_middle_shift() -> (f32, f32) {
     let (cx, cy) = (
         (f4x_battle::map::layout::W - 1 - f4x_battle::map::layout::EXTRA_X) as f32 / 2.0,
@@ -237,20 +179,15 @@ fn original_origin(cgx: f32, cgy: f32) -> (f32, f32) {
     ((cgx - cgy) * STEP_X, (cgx + cgy) * STEP_Y)
 }
 
-/// Top-left of a square's cell, relative to the grid's origin, in native pixels, in the view
-/// `turn`.
 pub(crate) fn cell_origin(pos: Pos, turn: Turn) -> (f32, f32) {
     cell_origin_f((pos.0 as f32, pos.1 as f32), turn)
 }
 
-/// The same for a position between squares.
 pub(crate) fn cell_origin_f(pos: (f32, f32), turn: Turn) -> (f32, f32) {
     let (x, y) = turn.of_core(pos);
     original_origin(x, y)
 }
 
-/// The square under a native point (relative to the grid's origin), if any, in the view `turn`.
-/// Where cells of tall scenery would overlap the one nearer the viewer (lower on the screen) wins.
 pub(crate) fn cell_at(x: f32, y: f32, turn: Turn) -> Option<Pos> {
     let mut found: Option<(Pos, f32)> = None;
     for gy in 0..GRID_H {
@@ -266,7 +203,6 @@ pub(crate) fn cell_at(x: f32, y: f32, turn: Turn) -> Option<Pos> {
     found.map(|(pos, _)| pos)
 }
 
-/// Tell what a battle event did, in one line.
 pub(crate) fn describe(
     texts: &Texts,
     names: &[f4x_lang::text::Term],
@@ -343,7 +279,6 @@ pub(crate) fn describe(
         BattleEvent::FissureOpened { .. } => say("battle.fissure", Args::new()),
         BattleEvent::VortexMade { .. } => say("battle.vortex", Args::new()),
         BattleEvent::VortexMoved { .. } => None,
-        // The cast says it; the trap itself shows to its owner only.
         BattleEvent::TrapSet { .. } => None,
         BattleEvent::TrapSprung {
             unit: u,
@@ -460,8 +395,6 @@ pub(crate) fn describe(
     }
 }
 
-/// The key of the text that names a damage type, for the log. No wildcard arm: a new type does
-/// not compile until it has its text.
 fn damage_type_key(t: DamageType) -> &'static str {
     match t {
         DamageType::MundaneWeapon => "battle.type_mundane_weapon",
@@ -487,12 +420,10 @@ fn damage_type_key(t: DamageType) -> &'static str {
     }
 }
 
-/// The name of a damage type, as it reads in "immune to {type}".
 fn damage_type_name(texts: &Texts, t: DamageType) -> String {
     texts.get(damage_type_key(t), &Args::new())
 }
 
-/// ", 2 figures lost", or nothing when none was.
 fn kills(texts: &Texts, count: u32) -> String {
     if count == 0 {
         return String::new();
@@ -500,10 +431,6 @@ fn kills(texts: &Texts, count: u32) -> String {
     texts.get("battle.figures_lost", &Args::new().count("n", count))
 }
 
-/// Can the unit still do something this turn?
-/// The missile picture set (`cmbmagic` entries in eights) a unit's ranged attack throws
-/// (the icon table's `missiles`; `msl_*`: 0 lightning, 1 arrow, 2 fireball, 3 illusion, 4 rocks, 5 sling, 6 deathbolt,
-/// 7 icebolt, 9 priest, 10 drow, 11 shimmer).
 pub(crate) fn missile_type(missiles: &[crate::icon_art::Missile], u: &BattleUnit) -> usize {
     missiles
         .iter()
@@ -518,9 +445,6 @@ pub(crate) fn missile_type(missiles: &[crate::icon_art::Missile], u: &BattleUnit
         )
 }
 
-/// The realm of the glow round an enchanted unit (`Combat_Unit_Enchantment_Outline_Set`): the
-/// first of its lasting spells in the original's order (0 chaos, 1 death, 2 life, 3 nature,
-/// 4 sorcery). Invisible units have none.
 fn enchantment_realm(
     glow: &[crate::spell_art::Glow],
     battle: &Battle,
@@ -538,7 +462,6 @@ pub(crate) fn realm_of_spells(glow: &[crate::spell_art::Glow], ids: &[SpellId]) 
     let spell = glow
         .iter()
         .find(|g| ids.iter().any(|e| e.num() == g.spell))?;
-    // The glow pictures are in this order.
     Some(match Realm::from_alias(&spell.realm)? {
         Realm::Chaos => 0,
         Realm::Death => 1,
@@ -564,27 +487,22 @@ mod specials;
 mod spell_anim;
 
 impl App {
-    /// What the interface calls a unit of the battle: the name of its definition.
     pub(crate) fn battle_unit_name(&self, u: &f4x_battle::BattleUnit) -> String {
         u.unit_id
             .map_or_else(String::new, |id| self.names.unit(id.num()).to_string())
     }
 
-    /// The same as a term, for a message that needs a form of the name.
     pub(crate) fn battle_unit_term(&self, u: &f4x_battle::BattleUnit) -> f4x_lang::text::Term {
         u.unit_id
             .map_or_else(Default::default, |id| self.names.unit_term(id.num()))
     }
 
-    /// Which side the human commands in the current battle, if any.
     fn human_side(battle: &Battle) -> Option<Side> {
         [Side::Attacker, Side::Defender]
             .into_iter()
             .find(|&s| battle.player_of(s) == HUMAN)
     }
 
-    /// The unit on a square, as far as the human's side can make it out: an invisible enemy
-    /// that has not given itself away is not there.
     fn seen_unit_at(battle: &Battle, cell: Pos) -> Option<&BattleUnit> {
         let viewer = Self::human_side(battle);
         battle
@@ -592,15 +510,10 @@ impl App {
             .filter(|u| viewer.is_none_or(|v| battle.seen_by(v, u.id)))
     }
 
-    /// Whose name a battle command goes under: the player it acts for. The client gives the
-    /// orders of the other side too, in the battle the human fights
-    /// (`docs/turn-structure.md` 10.4).
     fn battle_sender(&self, command: &Command) -> f4x_core::player::PlayerId {
         self.game.command_actor(command).unwrap_or(HUMAN)
     }
 
-    /// Start a battle for the stack the human just moved, for a site's guards, or in answer to
-    /// a rival's attack on the human.
     pub(crate) fn begin_battle(&mut self, command: Command) {
         let sender = self.battle_sender(&command);
         let events = self.game.apply(sender, command);
@@ -610,8 +523,6 @@ impl App {
         }
     }
 
-    /// Fight a battle to the end without the battle screen (strategic combat only, or an
-    /// attack the player left to the computer).
     pub(crate) fn auto_battle(&mut self, command: Command) {
         let sender = self.battle_sender(&command);
         let events = self.game.apply(sender, command);
@@ -635,7 +546,6 @@ impl App {
         self.note(rest);
     }
 
-    /// The page for the battle in progress (it may have been started by the console).
     fn new_battle_page(&self) -> BattleUi {
         let mut ui = BattleUi::default();
         if let Some(battle) = self.game.battle() {
@@ -648,7 +558,6 @@ impl App {
                 .active_units(battle.active)
                 .find(|u| unfinished(u))
                 .map(|u| u.id);
-            // The attackers look towards low x, the defenders the other way.
             for u in &battle.units {
                 let look = if u.side == Side::Attacker { 7 } else { 3 };
                 ui.facing.insert(u.id, look);
@@ -657,8 +566,6 @@ impl App {
         ui
     }
 
-    /// For the screenshot check: move the human's units three squares east and put the feature
-    /// `id` (a tower, node or encounter site) there, so the battle has its building.
     pub fn set_test_feature(&mut self, id: &str) {
         let Some(pos) = self
             .game
@@ -678,7 +585,6 @@ impl App {
         else {
             return;
         };
-        // Out of the city, which would have the field to itself.
         let to = f4x_core::map::Position {
             x: pos.x + 3,
             ..pos
@@ -689,9 +595,6 @@ impl App {
         self.game.world_mut().cheat_set_feature(to, Some(feature));
     }
 
-    /// For the screenshot check: the kind of field the test battle is fought on. `river` and
-    /// `sea` change the square under it (call this before [`App::open_test_battle`]), `walls` and
-    /// `mud` put the city's magic walls and a patch of mud on the field (after it).
     pub fn set_test_field(&mut self, kind: &str) {
         let Some(pos) = self
             .game
@@ -702,7 +605,6 @@ impl App {
         else {
             return;
         };
-        // `KIND@N` names a view as well (`set_test_effects`).
         let kind = kind.split_once('@').map_or(kind, |(k, _)| k);
         if !matches!(kind, "river" | "river-myrror" | "sea") {
             return;
@@ -735,9 +637,6 @@ impl App {
             {
                 self.game.world_mut().cheat_set_terrain(to, t);
             }
-            // The human sails a warship and a galley and brings a Floating Island, and its
-            // soldiers go aboard from the shore beside them. Sprites fly and lizardmen swim
-            // beside the ships.
             let walkers = self.game.units().player_units(HUMAN);
             let shore = f4x_core::map::Position { x: to.x - 1, ..to };
             if let Some(t) = self.game.content().terrains.id_numbered(4)
@@ -772,10 +671,7 @@ impl App {
         }
     }
 
-    /// After the test battle has begun: the walls of fire and darkness round the city, and
-    /// mud over the middle of the field.
     pub fn set_test_effects(&mut self, kind: &str) {
-        // `KIND@N` turns the view N quarter turns as well.
         let (kind, turn) = kind
             .split_once('@')
             .map_or((kind, None), |(k, n)| (k, Some(n)));
@@ -881,11 +777,7 @@ impl App {
         }
     }
 
-    /// For screenshots: the animation of a spell (`--battle-field fx-fireball`) cast on the first
-    /// defender, a moment in.
     fn test_spell_fx(&mut self, ui: &mut BattleUi, id: u16) {
-        // A Wall of Stone shows the field without walls first and the battle as it stands
-        // (walled) after.
         let unwalled = if id == 2
         /* wall_of_stone */
         {
@@ -901,7 +793,6 @@ impl App {
         } else {
             None
         };
-        // The magic walls too: the flag is set in the battle, not in the one shown first.
         let unwalled = unwalled.or_else(|| {
             let fire = id == 86 /* wall_of_fire */;
             if !fire && id != 177
@@ -929,7 +820,6 @@ impl App {
             .iter()
             .find(|u| u.side == Side::Defender)
             .map(|u| u.cell);
-        // Call Chaos: a different outcome for each of the defenders.
         ui.chaos = battle
             .units
             .iter()
@@ -943,7 +833,6 @@ impl App {
         }
     }
 
-    /// For screenshots: a hero joins the human's first stack, to be in the test battle.
     pub fn add_test_hero(&mut self) {
         self.select_first_stack();
         let Some(&first) = self.selection.first() else {
@@ -954,15 +843,12 @@ impl App {
         }
     }
 
-    /// For screenshots: the first hero joins the human's army at `at`. A hero that cannot come
-    /// (not free) is said on the console, as the other screenshot setups do.
     pub(crate) fn spawn_test_hero(&mut self, at: f4x_core::map::Position) {
         if let Err(e) = self.game.world_mut().spawn_hero(HUMAN, at, 0) {
             eprintln!("cannot bring in a hero: {e:?}");
         }
     }
 
-    /// Pit the human's units against monsters on the same square (for screenshots and tests).
     pub fn open_test_battle(&mut self) {
         let mine = self.game.units().player_units(HUMAN);
         let Some(pos) = mine
@@ -981,7 +867,6 @@ impl App {
             .map(|d| f4x_def::rules::UnitId::new(d.num))
             .collect();
         let mut ids = ids;
-        // A fight at sea needs ships on both sides.
         if self.test_sea {
             ids.extend(
                 ["warship", "trireme"]
@@ -1006,12 +891,10 @@ impl App {
         });
     }
 
-    /// Send one order to the battle and tell what came of it.
     fn battle_order(&mut self, ui: &mut BattleUi, order: BattleCommand) {
         self.battle_order_as(ui, order, false);
     }
 
-    /// `battle_order`, after the player confirmed a cast that would do nothing when `confirmed`.
     fn battle_order_as(&mut self, ui: &mut BattleUi, order: BattleCommand, confirmed: bool) {
         let before = self.game.battle().cloned();
         ui.cast_target = match (&order, &before) {
@@ -1035,7 +918,6 @@ impl App {
             },
         );
         self.record_combat_results(&events);
-        // A summoned creature has a name too.
         if let Some(b) = self.game.battle() {
             if b.units.len() != ui.names.len() {
                 ui.names = b.units.iter().map(|u| self.battle_unit_term(u)).collect();
@@ -1078,7 +960,6 @@ impl App {
                 Event::Rejected(f4x_core::world::Rejection::Battle(
                     f4x_battle::battle::BattleError::Spell(why),
                 )) if why.is_pointless() && !confirmed => {
-                    // The player is asked, not told.
                     ui.confirm_cast = Some(order.clone());
                 }
                 Event::Rejected(why) => {
@@ -1094,7 +975,6 @@ impl App {
             }
             ui.queue.extend(anims);
         }
-        // The overland log gets the rest (a cleared site's treasure and so on).
         let rest: Vec<Event> = events
             .into_iter()
             .filter(|e| !matches!(e, Event::Battle(_) | Event::BattleEnded { .. }))
@@ -1106,8 +986,6 @@ impl App {
         }
     }
 
-    /// Turn one battle event into animations and remember which way units now look.
-    /// `before` is the battle as it stood when the order was given.
     fn animate(
         &mut self,
         ui: &mut BattleUi,
@@ -1126,9 +1004,6 @@ impl App {
                         .unwrap_or(start);
                     ui.facing.insert(*unit, battle_anim::facing(prev, last));
                 }
-                // A teleporter crosses the field in one jump, with its own sound and picture
-                // (`Battle_Unit_Teleport`). A merging unit walks like any other: it goes under
-                // with `Merge` instead.
                 let teleports = before
                     .unit(*unit)
                     .is_some_and(|u| u.flag(f4x_core::rules::unit_flag::UnitFlag::Teleports));
@@ -1176,8 +1051,6 @@ impl App {
                 });
             }
             BattleEvent::UnitDied { unit } => out.push(Anim::Death { unit: *unit }),
-            // The ground opens for a merging unit (`Battle_Unit_Tunnel`'s sound and its descent);
-            // the unit that comes up simply stands there afterwards.
             BattleEvent::Merged { unit } => {
                 out.push(Anim::Sound {
                     cast: crate::audio::fx(12),
@@ -1193,18 +1066,14 @@ impl App {
                     to: *cell,
                 });
             }
-            // The vortex's round sounds like a small flyer (`Vortex_Combat_Round`).
             BattleEvent::VortexMoved { .. } => out.push(Anim::Sound {
                 cast: crate::audio::fx(7),
             }),
-            // Each bolt of Call Lightning is a stroke of its own with its own sound
-            // (`Apply_Call_Lightning` plays `Animate_Lightning_Bolt` for each).
             BattleEvent::LightningStruck { unit } => {
                 if let Some(cell) = cell_of(*unit) {
                     out.extend(self.lightning_bolt(cell));
                 }
             }
-            // A fizzled spell is announced with the standard click (`CMB_CounterMessage`).
             BattleEvent::SpellCountered { .. } => out.push(Anim::Warning),
             BattleEvent::SpellCast { side, spell, .. } => {
                 out.extend(self.spell_cast_sound(*spell));
@@ -1218,7 +1087,6 @@ impl App {
         }
     }
 
-    /// Run the animation clock; when the last one has played, show the real battle again.
     fn advance_animation(&mut self, ui: &mut BattleUi, dt: f32) {
         let mut started = None;
         let mut stepped = None;
@@ -1226,7 +1094,6 @@ impl App {
         if let Some((anim, t)) = ui.playing.as_mut() {
             let before = *t;
             *t += dt;
-            // A spell on several squares sounds as each square's picture starts.
             if let Anim::Spell {
                 fx: crate::spell_fx::SpellFx::Cell { .. } | crate::spell_fx::SpellFx::Chaos,
                 cells,
@@ -1239,7 +1106,6 @@ impl App {
                 }
             }
             if let Anim::Move { unit, .. } = anim {
-                // A sound for each square after the first, which sounded as the walk began.
                 if (*t / battle_anim::STEP_TIME) as usize
                     > (before / battle_anim::STEP_TIME) as usize
                 {
@@ -1268,7 +1134,6 @@ impl App {
         }
     }
 
-    /// The unit of the battle as it is shown now.
     fn shown_unit<'a>(&'a self, ui: &'a BattleUi, id: usize) -> Option<&'a BattleUnit> {
         ui.shown
             .as_ref()
@@ -1282,7 +1147,6 @@ impl App {
         self.audio.table.units.get(&def.num).cloned()
     }
 
-    /// The sound that goes with an animation as it starts.
     fn hear_animation(&mut self, ui: &mut BattleUi, anim: &Anim) {
         let key = match anim {
             Anim::Move { unit, .. } => self
@@ -1313,7 +1177,6 @@ impl App {
         self.audio.effect(key);
     }
 
-    /// The animation that plays the cast sound of a spell, if the table has one.
     fn spell_cast_sound(&self, spell: f4x_def::rules::SpellId) -> Option<Anim> {
         let num = self.game.content().rules.spells.get(spell).num;
         self.audio
@@ -1323,8 +1186,6 @@ impl App {
             .map(|cast| Anim::Sound { cast: cast.clone() })
     }
 
-    /// How a unit of the battle being drawn looks right now.
-    /// The ids of the lasting spells on a unit: those it came with and those cast in the battle.
     fn unit_spell_ids(&self, u: &BattleUnit) -> Vec<SpellId> {
         u.enchantments
             .iter()
@@ -1333,7 +1194,6 @@ impl App {
             .collect()
     }
 
-    /// How the unit bleeds from the blow or shot being played, if it is a party to it.
     fn blood_of(&self, ui: &mut BattleUi, u: &BattleUnit) -> Option<battle_anim::Blood> {
         let (anim, t) = ui.playing.as_ref()?;
         let (damage, landed) = match *anim {
@@ -1390,9 +1250,6 @@ impl App {
         Visual::still(u.cell, base)
     }
 
-    /// Select the next unit of the human's side that can still act.
-    /// Pick the next thing to move: my unfinished units in turn, then my vortices that have not
-    /// moved, then round to the first unit again.
     fn select_next(&mut self, ui: &mut BattleUi, after: Option<usize>) {
         let Some(battle) = self.game.battle() else {
             return;
@@ -1431,7 +1288,6 @@ impl App {
         let dt = get_frame_time();
         self.advance_animation(ui, dt);
         scroll_view(ui, input, dt);
-        // While orders animate, the battle as it was is drawn; afterwards the real one.
         let animating = ui.animating();
         let over = self.modals.has(crate::modal::kind::COMBAT_RESULT);
         let Some(battle) = ui
@@ -1454,7 +1310,6 @@ impl App {
                 .map(|u| self.battle_unit_term(u))
                 .collect();
         }
-        // A unit's sheet over the fight: the field stays as it is and takes no clicks.
         if let Some(mut sheet) = ui.sheet.take() {
             self.draw_battle(ui, &battle, false, None, &Input::default());
             crate::page::Page::frame(&mut sheet, self, input);
@@ -1463,12 +1318,10 @@ impl App {
             }
             return;
         }
-        // A box over the fight (a dispel's notices) stops it until it is clicked away.
         if self.under_modal {
             self.draw_battle(ui, &battle, false, None, input);
             return;
         }
-        // The map's keys of the game menu and the quick save work here too (task 867).
         if self.battle_game_keys(input) {
             return self.draw_battle(ui, &battle, false, None, &Input::default());
         }
@@ -1477,7 +1330,6 @@ impl App {
         let mine = Self::human_side(&battle);
         let auto = ui.auto;
         let my_turn = mine == Some(battle.active) && !animating && !auto;
-        // The other side plays by itself, once nothing is moving; so does yours under Auto.
         if !animating
             && (auto || mine != Some(battle.active))
             && ui.ai_timer <= 0.0
@@ -1491,14 +1343,12 @@ impl App {
             return self.draw_battle(ui, &battle, my_turn, None, input);
         }
 
-        // The view goes to a unit when it is picked.
         if ui.selected != ui.followed {
             ui.followed = ui.selected;
             if let Some(unit) = ui.selected.and_then(|i| battle.unit(i)) {
                 ui.scroll = scroll_to(unit.cell, ui.turn);
             }
         }
-        // Where the pointer is.
         let (scale, ox, oy) = Self::battle_view(ui.scroll);
         let mouse: Vec2 = input.mouse_position().into();
         let hovered = cell_at((mouse.x - ox) / scale, (mouse.y - oy) / scale, ui.turn)
@@ -1526,8 +1376,6 @@ impl App {
         }
     }
 
-    /// The keys of the game that a fight takes from the map: the game menu, quick save and quick
-    /// load. True when the battle screen is left (the slots, or a loaded game).
     fn battle_game_keys(&mut self, input: &Input) -> bool {
         if self.hotkeys.pressed("quick_save", input) {
             self.save_to(&self.player_dir.join(QUICKSAVE));
@@ -1597,7 +1445,6 @@ impl App {
             return;
         }
         if input.mouse_pressed(MouseButton::Right) {
-            // A right-click on a unit opens its statistics sheet.
             if let Some(u) = hovered.and_then(|cell| Self::seen_unit_at(battle, cell)) {
                 let id = u.id;
                 ui.sheet = self.battle_sheet_over(battle, id);
@@ -1614,8 +1461,6 @@ impl App {
         }
     }
 
-    /// A merged unit is coming up: a click on a free square puts it there, Escape or a
-    /// right-click leaves it under the ground for now.
     fn placing_input(
         &mut self,
         ui: &mut BattleUi,
@@ -1642,7 +1487,6 @@ impl App {
 
     fn battle_click(&mut self, ui: &mut BattleUi, battle: &Battle, cell: Pos) {
         let selected = ui.selected;
-        // A vortex of mine is picked, then steered one square.
         if let Some(i) = battle.vortex_at(cell) {
             if battle.vortices[i].owner == battle.active && !battle.vortices[i].steered {
                 ui.steering = Some(i);
@@ -1663,12 +1507,10 @@ impl App {
             .and_then(|i| battle.unit(i))
             .filter(|u| unfinished(u));
         match (target, sel) {
-            // Pick one of my own units.
             (Some((id, side)), _) if side == battle.active => {
                 ui.selected = Some(id);
                 ui.steering = None;
             }
-            // Hit an enemy: in melee when next to it, otherwise shoot.
             (Some((id, _)), Some(u)) if u.can_attack() => {
                 let order = if distance(u.cell, cell) == 1 {
                     BattleCommand::Attack {
@@ -1686,7 +1528,6 @@ impl App {
                 self.battle_order(ui, order);
                 self.after_order(ui, u.id);
             }
-            // A wall crusher strikes a wall section: with its blows next to it, or by shooting.
             (None, Some(u))
                 if battle.map.has_wall(cell)
                     && u.has(Ability::new(69 /* wall_crusher */))
@@ -1717,13 +1558,10 @@ impl App {
         }
     }
 
-    /// The human wizard's casting in the battle.
     fn my_caster(battle: &Battle) -> Option<f4x_battle::battle::BattleCaster> {
         battle.caster(Self::human_side(battle)?).copied()
     }
 
-    /// Choose a spell from the list: cast it at once if it needs no target and no extra mana,
-    /// otherwise wait for the target (and the amount of mana).
     fn pick_spell(&mut self, ui: &mut BattleUi, spell: &f4x_core::battle::spell::BattleSpell) {
         ui.spell_list = false;
         let cost = self.game.content().rules.spells.get(spell.spell).cost as i32;
@@ -1734,11 +1572,9 @@ impl App {
             ui.selected = None;
             return;
         }
-        // Animate Dead and Raise Dead choose among the fallen, who are not on the field to click.
         if [194, 136].contains(&spell.spell.num())
         /* animate_dead, raise_dead */
         {
-            // Only the wizard raises the fallen.
             if unit.is_none() {
                 ui.fallen_list = Some(spell.spell);
                 ui.fallen_pick = None;
@@ -1793,7 +1629,6 @@ impl App {
         });
     }
 
-    /// Keys and clicks while the spell list is open or a spell waits for its target.
     fn spell_input(
         &mut self,
         ui: &mut BattleUi,
@@ -1812,7 +1647,6 @@ impl App {
         let Some(mut aim) = ui.aiming.clone() else {
             return;
         };
-        // More or less mana: Up/Down by one, Page Up/Down by five.
         let cost = self.game.content().rules.spells.get(aim.spell).cost as i32;
         let step = |up: KeyCode, down: KeyCode, by: i32| {
             i32::from(input.key_pressed(up)) * by - i32::from(input.key_pressed(down)) * by
@@ -1840,7 +1674,6 @@ impl App {
         };
         if let Some(target) = target {
             ui.aiming = None;
-            // A recall with several summoning circles asks which one the unit goes to.
             if let SpellAim::Unit(unit) = target {
                 if self.ask_recall_circle(ui, battle, &aim, unit) {
                     return;
@@ -1863,8 +1696,6 @@ impl App {
         }
     }
 
-    /// A recall of the battle unit `target` when the wizard has several summoning circles: open the
-    /// list of the circles it may go to (not the one the fight is at). Whether it was opened.
     fn ask_recall_circle(
         &mut self,
         ui: &mut BattleUi,
@@ -1906,7 +1737,6 @@ impl App {
         true
     }
 
-    /// Whether the spell may be aimed at the unit or square (for the markers).
     fn spell_aim_ok(&self, battle: &Battle, aim: &Aiming, cell: Pos) -> bool {
         let Some(side) = Self::human_side(battle) else {
             return false;
@@ -1921,17 +1751,12 @@ impl App {
         }
     }
 
-    /// The spells the wizard (or the unit whose list is open) can cast, in the small spell book
-    /// over the field (`Combat_Spellbook_Screen`): each spell with what it costs now and a
-    /// realm symbol for every time it could be paid for this turn; one that cannot be cast is
-    /// greyed. A click on a spell picks it, the ribbon or Escape closes the book.
     fn draw_spell_list(&mut self, ui: &mut BattleUi, battle: &Battle, input: &Input) {
         let mut book = std::mem::take(&mut ui.book);
         self.spell_list_in(ui, &mut book, battle, input);
         ui.book = book;
     }
 
-    /// The combat book of `draw_spell_list`, with the book state taken out of the battle's.
     fn spell_list_in(
         &mut self,
         ui: &mut BattleUi,
@@ -1956,8 +1781,6 @@ impl App {
                 .collect(),
             None => self.game.battle_spells(HUMAN),
         };
-        // The spells cast by charges that are all spent stay in the list, greyed, with the turns
-        // until the next one is back.
         for c in charges.iter().filter(|c| c.left == 0) {
             let def = self.game.content().rules.spells.get(c.spell);
             spells.push(f4x_core::battle::spell::BattleSpell {
@@ -1968,7 +1791,6 @@ impl App {
                 castable: false,
             });
         }
-        // How many times the caster could pay: the skill left and the mana, or the unit's mana.
         let caster = Self::my_caster(battle);
         let limit = match unit.and_then(|u| battle.unit(u)) {
             Some(u) => u.mana,
@@ -2038,7 +1860,6 @@ impl App {
                 80.0,
             );
         }
-        // Clicking a spell.
         for (side, page_i) in [(0usize, left), (1, left + 1)] {
             let Some(page) = book.pages.get(page_i) else {
                 continue;
@@ -2053,7 +1874,6 @@ impl App {
                 }
             }
         }
-        // A unit with Creature Summoning also calls demons.
         let demons = unit
             .and_then(|u| battle.unit(u))
             .map_or(0, |u| u.casting.demons);
@@ -2069,7 +1889,6 @@ impl App {
         }
     }
 
-    /// The fallen of the wizard's army that the spell could bring back, to pick one from.
     fn draw_fallen_list(
         &mut self,
         ui: &mut BattleUi,
@@ -2185,7 +2004,6 @@ impl App {
         }
     }
 
-    /// The prompt for the spell waiting for its target, and the squares it can be aimed at.
     fn draw_aiming(
         &mut self,
         ui: &mut BattleUi,
@@ -2229,7 +2047,6 @@ impl App {
             text += &self.text_with("battle.aim_mana", &args);
         }
         text += &self.text("battle.aim_cancel");
-        // A dark strip behind the line so it reads over any ground.
         let lay = Layout::new();
         let width = self.art.text_width(1, &text) + 8.0;
         let strip = lay.rect((2.0, 2.0, width, 12.0));
@@ -2245,7 +2062,6 @@ impl App {
         self.stone_text(view, 1, gold, &text, 6.0, 4.0, Align::Left);
     }
 
-    /// Keep the selection on a unit that can still act.
     fn after_order(&mut self, ui: &mut BattleUi, unit: usize) {
         let still = self
             .game
@@ -2268,8 +2084,6 @@ impl App {
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
         let (scale, ox, oy) = Self::battle_view(ui.scroll);
         let dpi = screen_dpi_scale();
-        // The field is drawn over the whole width of the window: a turned field is wider than the
-        // original's 320 pixels, and a window wider than that has room for it.
         let mut clip_rect = Layout::new().rect((0.0, 0.0, crate::resolution::DESIGN_W, 164.0));
         (clip_rect.x, clip_rect.w) = (0.0, screen_width());
         clip(Some((
@@ -2291,13 +2105,11 @@ impl App {
             _ => Default::default(),
         };
 
-        // The squares a merged unit may come up on.
         let landing = if my_turn && ui.placing.is_some() {
             battle.free_squares()
         } else {
             Vec::new()
         };
-        // Ground and roads, then reach markers.
         self.draw_ground(battle, plane, (ox, oy, scale), turn);
         for gy in 0..GRID_H {
             for gx in 0..GRID_W {
@@ -2308,8 +2120,6 @@ impl App {
                 }
             }
         }
-        // Grid lines help to judge distance; a square nobody can enter is dimmed (the original's
-        // field size setting shuts the outer ones, a structure's square is one too).
         for gy in 0..GRID_H {
             for gx in 0..GRID_W {
                 let (sx, sy) = at((gx, gy));
@@ -2325,12 +2135,6 @@ impl App {
             diamond(sx, sy, scale, Color::new(1.0, 1.0, 1.0, 0.8), false);
         }
 
-        // Scenery, walls and the figures of the units, in the original's order
-        // (`Set_Entity_Draw_Order`): row by row, then column by column, by the anchor of each
-        // picture. Every figure is its own picture, so a house can stand between the figures of
-        // one stack. Equal values draw the later made first.
-        // A Wall of Stone that is rising is not in the battle being shown yet: take its squares
-        // from the battle as it stands.
         let rising = ui.rising_wall();
         let after = rising
             .filter(|&(kind, _)| kind == battle_ground::STONE)
@@ -2338,7 +2142,6 @@ impl App {
         let mut items = self.scenery_pieces(after.as_ref().unwrap_or(battle), rising, turn);
         let mut looks: HashMap<(usize, bool), Visual> = HashMap::new();
         let viewer = Self::human_side(battle);
-        // A merged unit that is coming up is not active in the battle shown, but is drawn.
         let rising_unit = match &ui.playing {
             Some((Anim::Rise { unit, .. }, _)) => Some(*unit),
             _ => None,
@@ -2349,7 +2152,6 @@ impl App {
         }) {
             let vis = self.visual_of(ui, battle, u.id);
             looks.insert((u.id, false), vis);
-            // A teleporter is on two squares while it fades out and in.
             let mut shown = vec![(false, vis.at)];
             if let Some((at, alpha)) = vis.twin {
                 looks.insert(
@@ -2363,8 +2165,6 @@ impl App {
                 );
                 shown.push((true, at));
             }
-            // The ship whose deck this is has no figure: the deck is its picture. Its base and
-            // health bar show on the square it is struck on.
             if u.sails && battle.map.is_ship_deck(u.cell) {
                 continue;
             }
@@ -2417,7 +2217,6 @@ impl App {
         let vortex_art =
             crate::spell_of::spell_of(&self.game.content().rules, "battle_effect", Some("vortex"))
                 .and_then(|num| self.art.spell_picture(num, &crate::spell_art::Role::Vortex));
-        // The traps the human's side set: the other side does not see them.
         if let Some(side) = viewer {
             for t in battle.traps_seen_by(side) {
                 let (sx, sy) = at(t.cell);
@@ -2438,7 +2237,6 @@ impl App {
                 self.art.picture(lbx, *entry, frame)
             });
             if let Some(tex) = figure {
-                // Where a small spell picture stands on its square (`spell_point`).
                 draw_texture_ex(
                     tex,
                     sx,
@@ -2466,7 +2264,6 @@ impl App {
             }
         }
 
-        // Markers over everything: the selected unit and the blow just struck.
         if let Some(u) = selected {
             let (sx, sy) = at(u.cell);
             let blink = (get_time() * 3.0) as i64 % 2 == 0;
@@ -2514,7 +2311,6 @@ impl App {
         }
     }
 
-    /// The question before a cast that would do nothing: Yes sends it again, confirmed.
     fn draw_cast_anyway(&mut self, ui: &mut BattleUi, order: BattleCommand, input: &Input) {
         let (BattleCommand::Cast { spell, .. } | BattleCommand::UnitCast { spell, .. }) = order
         else {
@@ -2536,7 +2332,6 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    /// The coloured base in the owner's banner, flat on the ground under a unit's figures.
     fn draw_unit_base(
         &mut self,
         battle: &Battle,
@@ -2565,8 +2360,6 @@ impl App {
         diamond(sx, sy, scale, Color { a: fade, ..banner }, false);
     }
 
-    /// One figure of a unit (`(unit, figure)`), standing where the formation puts it. A unit
-    /// whose figures are not extracted is drawn as its overland picture, with its first figure.
     #[allow(clippy::too_many_arguments)]
     fn draw_unit_figure(
         &mut self,
@@ -2597,7 +2390,6 @@ impl App {
         };
         let spent = my_turn && u.side == battle.active && !unfinished(u);
         let shade = if spent { 0.65 } else { 1.0 };
-        // A unit held by a trap is drawn dull yellow.
         let held = if u.trapped > 0 { 0.6 } else { 1.0 };
         let tint = Color::new(
             shade,
@@ -2614,12 +2406,10 @@ impl App {
             let bleeding = blood
                 .filter(|b| index < b.lost)
                 .and_then(|b| battle_anim::blood_frame(u.id, index, b).map(|f| (b.gibs, f)));
-            // The fourth frame of the blood: the figure is gone.
             let gone = bleeding.is_some_and(|(_, f)| f == 3);
             let glow = enchantment_realm(&self.art.spells().glow, battle, u, &ids);
             let step = (get_time() * 8.0) as usize;
             let figure = (ty, ui.turn.facing(vis.facing), frame, banner_index);
-            // Black Sleep greys a figure, Warp Creature turns it red and inside out.
             let effects = u.effects(&self.game.content().rules);
             let effect = if battle.now_of(u).is_invisible() {
                 Some(FigureEffect::Revealed)
@@ -2641,13 +2431,8 @@ impl App {
             has_art = tex.is_some() && index < u.figures as usize;
             if let Some(tex) = tex.filter(|_| !gone && index < u.figures as usize) {
                 let native = crate::resolution::logical_size(tex);
-                // A unit sinking into the ground is drawn lower and cut off at the line
-                // its feet stood on.
                 let sunk = vis.sink.clamp(0.0, native.y);
                 let size = vec2(native.x, native.y - sunk) * scale;
-                // Standing on the bottom corner of the square, the figure rising from
-                // there; the formation's offsets only move the figures about it (a lone
-                // figure's offset is (1, 8)).
                 draw_texture_ex(
                     tex,
                     sx + (CELL_W / 2.0 - native.x / 2.0 + (fx - 1) as f32) * scale,
@@ -2685,7 +2470,6 @@ impl App {
             }
         }
         if !has_art && index == 0 {
-            // No figures extracted: the overland picture stands in.
             let cx = sx + CELL_W * scale / 2.0;
             let file = unit_type
                 .and_then(|row| self.art.unit_file(row))
@@ -2711,8 +2495,6 @@ impl App {
         }
     }
 
-    /// What goes over everything on the field: a curse's picture over the square, and the health
-    /// bar and figure count under the feet.
     fn draw_unit_overlay(
         &mut self,
         battle: &Battle,
@@ -2728,7 +2510,6 @@ impl App {
         let (sx, sy) = (ox + x * scale, oy + y * scale);
         let fade = vis.alpha;
         let cx = sx + CELL_W * scale / 2.0;
-        // A unit held by a trap: a red bar under it, one tick for each turn it has left.
         if u.trapped > 0 {
             let tick = CELL_W * scale / 8.0;
             for i in 0..u.trapped {
@@ -2766,7 +2547,6 @@ impl App {
         if fade < 1.0 {
             return;
         }
-        // Health bar and figure count under the feet.
         let (bw, bh) = (CELL_W * scale * 0.6, (2.0 * scale).max(2.0));
         let bar_rect = Rect::new(cx - bw / 2.0, sy + (CELL_H + 1.0) * scale, bw, bh);
         let frac = u.health();
@@ -2788,7 +2568,6 @@ impl App {
         );
     }
 
-    /// The arrow or bolt in flight during a shot.
     fn draw_missile(
         &mut self,
         ui: &mut BattleUi,
@@ -2810,8 +2589,6 @@ impl App {
         let (Some(a), Some(d)) = (battle.unit(attacker), battle.unit(defender)) else {
             return;
         };
-        // One missile for each figure of the shooter (`Make_Missiles`), each from its figure to
-        // one of the target's, travelling from 10 to 100 percent of the way.
         let kind = missile_type(&self.art.icons().missiles, a);
         let count = a.figures.max(1) as usize;
         let targets = d.figures.max(1) as usize;
@@ -2826,7 +2603,6 @@ impl App {
             let (dfx, dfy) = battle_anim::figure_offset(count, i % targets);
             let from = spot(a.cell, (sfx, sfy - 8));
             let to = spot(d.cell, (dfx, dfy - 8));
-            // The direction is aimed from the shooter's cell, 8 pixels down.
             let aim = spot(a.cell, (0, 8));
             let angle = (to.1 - aim.1)
                 .atan2(to.0 - aim.0)
@@ -2844,7 +2620,6 @@ impl App {
             };
             let x = from.0 + (to.0 - from.0) * percent / 100.0;
             let mut y = from.1 + (to.1 - from.1) * percent / 100.0;
-            // Arrows and thrown rocks fly in an arc.
             if matches!(kind, 1 | 4 | 5) {
                 y += ((percent - 50.0) / 4.0).abs();
             }
@@ -2877,9 +2652,6 @@ impl App {
     }
 }
 
-/// Scale and origin (screen position of the native origin) for a grid fitted into
-/// `width` by `height`.
-/// A section of the city's wall: a block of grey stone, or a heap of rubble where it fell.
 fn draw_wall(wall: Wall, (sx, sy): (f32, f32), scale: f32) {
     let (w, h) = (CELL_W * scale, CELL_H * scale);
     let (top, left, right) = match wall {
@@ -2933,10 +2705,8 @@ pub(crate) fn diamond(sx: f32, sy: f32, scale: f32, color: Color, fill: bool) {
     }
 }
 
-/// The battle is its own page, over whatever the screen was.
 impl Page for BattleUi {
     fn spell_at(&self, _app: &App, x: f32, y: f32) -> Option<crate::spell_help::SpellHit> {
-        // Only while the combat book lies open.
         self.spell_list.then(|| self.book.book_spell_at(x, y))?
     }
 
@@ -2964,7 +2734,6 @@ impl Page for BattleUi {
             }
             return;
         }
-        // `turn-N`: the view turned N quarter turns.
         if let Some(n) = kind
             .strip_prefix("turn-")
             .and_then(|n| n.parse::<u8>().ok())
@@ -3020,7 +2789,6 @@ mod tests {
             charges: None,
         };
         ui.book.combat = Some(HashMap::from([(spell, entry)]));
-        // The first entry of the left page.
         let (x, y) = (40.0, 35.0);
         assert_eq!(ui.spell_at(&app, x, y), None, "the book is shut");
         ui.spell_list = true;
@@ -3040,7 +2808,6 @@ mod tests {
         }
     }
 
-    /// A real battle (a fight with a monster outside any city) and a unit of the human's in it.
     fn real_battle() -> Result<(App, Battle), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
         let attackers = app.game.units().player_units(crate::view::HUMAN);
@@ -3087,7 +2854,6 @@ mod tests {
                         "turn {quarters}"
                     );
                     assert!(places.insert((ox as i32, oy as i32)), "turn {quarters}");
-                    // A unit standing there is drawn where the square is.
                     assert_eq!(cell_origin_f((x as f32, y as f32), turn), (ox, oy));
                 }
             }
@@ -3103,7 +2869,6 @@ mod tests {
         );
         for quarters in 0..4 {
             let turn = (0..quarters).fold(Turn::NONE, |t, _| t.step(false));
-            // A square near the middle is not held back by the limits of the scroll.
             let cell = (f4x_battle::map::layout::W - 1 - 8, 11);
             let scroll = scroll_to(cell, turn);
             let at = cell_origin(cell, turn);
@@ -3113,7 +2878,6 @@ mod tests {
                 "turn {quarters}"
             );
         }
-        // Far squares stay inside the limits.
         let scroll = scroll_to((0, 0), Turn::NONE);
         assert!(scroll.0.abs() <= SCROLL_LIMIT.0 && scroll.1.abs() <= SCROLL_LIMIT.1);
     }

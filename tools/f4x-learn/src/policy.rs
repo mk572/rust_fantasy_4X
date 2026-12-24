@@ -1,10 +1,9 @@
-//! Simple policies: a random one that explores, and the plain scripted battle AI of the core.
+//! A random policy and the scripted battle AI.
 
 use f4x_ai::battle::order as ai;
 use f4x_core::battle::{Battle, BattleCommand};
 use rand::Rng;
 
-/// The class of a command, for choosing a kind of action before a particular one.
 fn class(c: &BattleCommand) -> usize {
     match c {
         BattleCommand::Move { .. } => 0,
@@ -23,9 +22,6 @@ fn class(c: &BattleCommand) -> usize {
     }
 }
 
-/// A random command: first a kind of action (all kinds that are possible are equally likely,
-/// and fleeing is rare), then one of that kind. This ends turns and fights in a few hundred
-/// steps, where a draw over every command (hundreds of moves to each attack) would not.
 pub fn random_command<R: Rng>(actions: &[BattleCommand], rng: &mut R) -> BattleCommand {
     let mut present = [false; 8];
     for c in actions {
@@ -44,7 +40,6 @@ pub fn random_command<R: Rng>(actions: &[BattleCommand], rng: &mut R) -> BattleC
         .map_or(BattleCommand::EndTurn, |c| (*c).clone())
 }
 
-/// The core's plain battle AI.
 pub fn scripted_command(battle: &Battle) -> BattleCommand {
     ai::next_command(battle)
 }

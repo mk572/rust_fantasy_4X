@@ -1,14 +1,4 @@
 //! A value whose every mutable access moves a revision counter (task 692).
-//!
-//! The client holds its [`World`](f4x_core::world::World) in a [`Revised`]. A cache of something derived
-//! from the game (the budget, the human's vision, the path under the pointer: tasks 693–695) keeps the
-//! revision it was made at and is stale when [`revision`] differs. The counter moves in `DerefMut`, so a
-//! call site that changes the game, now or later, cannot forget it; a read through `Deref` does not
-//! move it. A new wrapper (a load, a new game) moves it too. One counter for the whole process, so a
-//! replaced game never repeats a revision of the game it replaces.
-//!
-//! The revision may move without a change (a `&mut` taken by a call that refuses, say): a cache then
-//! rebuilds once more than needed, never too little.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -19,14 +9,12 @@ fn bump() -> u64 {
     REVISION.fetch_add(1, Ordering::Relaxed) + 1
 }
 
-/// The current revision of the held value.
 pub struct Revised<T> {
     value: T,
     revision: u64,
 }
 
 impl<T> Revised<T> {
-    /// Wraps `value` at a revision no earlier value had.
     pub fn new(value: T) -> Self {
         Self {
             value,
@@ -34,7 +22,6 @@ impl<T> Revised<T> {
         }
     }
 
-    /// The revision: differs from an earlier one if the value was borrowed mutably or replaced since.
     pub fn revision(&self) -> u64 {
         self.revision
     }

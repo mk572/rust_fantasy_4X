@@ -1,6 +1,4 @@
-//! Casting overland spells: targets, the effect host over the ECS, and lasting spells.
-//!
-//! Tests: `tests/it/c9_spell.rs` and `tests/it/c9_spell_strike.rs`.
+//! Casting overland spells.
 
 use crate::rules::Ability;
 use f4x_def::rules::resistance::resistance_failure;
@@ -20,8 +18,6 @@ use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::rules::realm::Realm;
 
-/// Something a wizard pays mana for every turn. It is written (in `Command::ReleaseUpkeep`) with
-/// creation numbers for its city or unit (`world::stable_ref`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum UpkeepKind {
     Global(SpellId),
@@ -40,30 +36,20 @@ pub enum UpkeepKind {
 pub(crate) struct UpkeepItem {
     pub kind: UpkeepKind,
     pub mana: i32,
-    /// What it takes to replace it: the spell's mana to cast, the unit's production cost (of
-    /// two items that cost the same upkeep, the cheaper to replace goes first).
     pub cost: i32,
 }
 
-/// The real world, as the effect executor sees it.
 struct WorldHost<'a> {
     world: &'a mut World,
-    /// The game's generator, for the executor and the hooks, which draw from one stream.
     rng: &'a mut GameRng,
-    /// What hooks and other changes report back to the event log.
     events: Vec<Event>,
-    /// Units destroyed by the spell's strikes (`strike`), reported once the spell is done.
     slain: u32,
-    /// Mana put into the spell beyond its cost: it adds to a dispel's strength.
     extra: u32,
-    /// The strength those mana add to a dispel: one a mana, three for a True spell.
     boost: u32,
-    /// The summoning circle Word of Recall sends its unit to, when the wizard chose one.
     recall_to: Option<Position>,
 }
 
 impl WorldHost<'_> {
-    /// What a spell with the `terrain_effect` hook does to the square.
     fn terrain_effect(
         &mut self,
         effect: crate::spell::terraform::TerrainEffect,
@@ -116,7 +102,6 @@ impl EffectHost for WorldHost<'_> {
                 self.world.ecs.get::<&Position>(c).ok().map(|p| *p)
             }
             Target::Tile(p) => Some(p),
-            // A wizard is "at" their summoning circle.
             Target::Player(p) => self.world.summon_point(p),
             Target::Spell(i) => self
                 .world
@@ -170,8 +155,6 @@ impl EffectHost for WorldHost<'_> {
         }
     }
 
-    /// Bare modifiers and abilities from instant spells and rules go to the bearer's
-    /// temporary effects (`spell/temp_effect.rs`); lasting spells use enchantments instead.
     fn add_modifier(&mut self, who: Target, modifier: Modifier) {
         self.world.add_temp_modifier(who, modifier);
     }
@@ -246,8 +229,6 @@ impl EffectHost for WorldHost<'_> {
     }
 
     fn summon(&mut self, owner: PlayerId, at: Position, id: UnitId, count: u8) {
-        // Summoned creatures appear at the summoning circle (the one aimed at, when there are several);
-        // without one, where aimed.
         let at = if self.world.summon_circles(owner).contains(&at) {
             at
         } else {
@@ -272,8 +253,6 @@ impl EffectHost for WorldHost<'_> {
     }
 
     fn custom(&mut self, hook: &str, args: &[String], who: Target, ctx: &Context) {
-        // The hooks several spells share. Most are carried out by the engine wherever the
-        // wizard's global spells are consulted.
         if hook == crate::item::crafting::CRAFT_ITEM {
             let events = self.world.complete_crafting(ctx.owner);
             self.events.extend(events);
@@ -284,7 +263,6 @@ impl EffectHost for WorldHost<'_> {
                 .any(|a| a == crate::spell::special::RECALL_ANYONE)
         {
             if let Target::Unit(unit) = who {
-                // `resolve_cast` checked the circle just before: a failure here is a bug.
                 let sent = self.world.word_of_recall(ctx.owner, unit, self.recall_to);
                 debug_assert!(
                     sent.is_ok(),
@@ -386,8 +364,6 @@ impl EffectHost for WorldHost<'_> {
 }
 
 impl WorldHost<'_> {
-    /// Other wizards' enchantments on the target are removed with chance
-    /// `strength / (strength + difficulty)` (see `spell/dispel.rs`).
     fn dispel(&mut self, who: Target, strength: u32, by: PlayerId) -> u32 {
         let strength = (strength + self.boost) * self.world.dispel_power(by);
         let mut gone = Vec::new();
@@ -398,7 +374,6 @@ impl WorldHost<'_> {
         removed
     }
 
-    /// What a spell with the `city_strike` or `world_kill` hook does.
     fn strike(
         &mut self,
         hook: &str,
@@ -414,13 +389,11 @@ impl WorldHost<'_> {
                 return;
             };
             match CityStrike::named(name) {
-                Some(CityStrike::Earthquake) => {
-                    // `who` was checked to be a city when the spell was chosen.
-                    self.world
-                        .earthquake(city, &mut *self.rng)
-                        .into_iter()
-                        .collect()
-                }
+                Some(CityStrike::Earthquake) => self
+                    .world
+                    .earthquake(city, &mut *self.rng)
+                    .into_iter()
+                    .collect(),
                 Some(CityStrike::CallTheVoid) => {
                     let (units_lost, buildings_lost, population_lost) =
                         self.world.call_the_void(city, &mut *self.rng);
@@ -451,8 +424,6 @@ impl WorldHost<'_> {
         self.events.extend(events);
     }
 
-    /// What a spell with the `counter_effect` hook does against the spell, unit or square aimed
-    /// at. Counter Magic is a battle spell and is carried out there.
     fn counter_effect(&mut self, spell: SpellId, who: Target, by: PlayerId) {
         use crate::spell::dispel::{global_attack_events, CounterEffect as C};
         let def = self.world.content.rules.spells.get(spell);
@@ -493,8 +464,6 @@ impl WorldHost<'_> {
         }
     }
 
-    /// What a spell with the `unit_effect` hook does to the unit it is aimed at. The effects that
-    /// are only read from a lasting spell do nothing here.
     fn unit_effect(
         &mut self,
         effect: crate::spell::unit_effect::UnitEffect,
@@ -532,8 +501,6 @@ impl WorldHost<'_> {
         }
     }
 
-    /// What a spell with the `wizard_effect` hook does to `victim`. Subversion is carried out
-    /// after the cast.
     fn wizard_effect(
         &mut self,
         effect: crate::spell::wizard::WizardEffect,
@@ -548,7 +515,6 @@ impl WorldHost<'_> {
         let events = match effect {
             W::DrainPower => {
                 let amount = self.world.drain_power(victim, &mut *self.rng);
-                // Where Drain Power is a share of the reserve, what it takes becomes skill.
                 if self
                     .world
                     .content
@@ -591,7 +557,6 @@ impl WorldHost<'_> {
         self.events.extend(events);
     }
 
-    /// Report what moving a building did: its events, or the rejection.
     fn building_moved(
         &mut self,
         result: Result<Vec<Event>, crate::wizard::fortress::FortressError>,
@@ -606,7 +571,6 @@ impl WorldHost<'_> {
 }
 
 impl World {
-    /// Does the spell run the named hook?
     pub fn spell_has_hook(&self, spell: SpellId, hook: &str) -> bool {
         self.content.rules.spells.get(spell).has_hook(hook)
     }
@@ -627,16 +591,12 @@ impl World {
             })
     }
 
-    /// Does casting `spell` ask the wizard for a target? Summoning spells do not when the
-    /// wizard has a summoning circle: the creatures appear there.
     pub fn spell_needs_target(&self, player: PlayerId, spell: SpellId) -> bool {
         if crate::spell::hero::HeroSummon::Resurrection.is_in(self.content.rules.spells.get(spell))
         {
-            // The dead hero to raise is chosen when the cast is finished.
             return true;
         }
         if self.spell_summons(spell) && self.summon_point(player).is_some() {
-            // Only with several circles (`multiple_summoning_circles`) is the city chosen.
             return self.has_several_circles(player);
         }
         !matches!(
@@ -645,7 +605,6 @@ impl World {
         )
     }
 
-    /// Is `target` one `player` may aim `spell` at?
     pub fn check_target(
         &self,
         player: PlayerId,
@@ -657,7 +616,6 @@ impl World {
             let raisable = self.units().raisable_heroes();
             let circles = self.summon_circles(player);
             return match target {
-                // With several circles the wizard says which one the hero comes back to.
                 Some(Target::Hero(kind)) if raisable.contains(&kind) && circles.len() < 2 => Ok(()),
                 Some(Target::Hero(kind)) if raisable.contains(&kind) => {
                     Err(MagicError::NeedsTarget)
@@ -670,8 +628,6 @@ impl World {
                 _ => Err(MagicError::Target(TargetError::WrongTarget)),
             };
         }
-        // Summon Hero, Summon Champion and Incarnation: no circle to appear in, or nobody left to
-        // bring, is refused here as the cast itself refuses it (`Resurrection` returned above).
         if crate::spell::hero::HeroSummon::of(self.content.rules.spells.get(spell)).is_some()
             && self.units().hero_spell_blocked(player, spell).is_some()
         {
@@ -690,7 +646,6 @@ impl World {
         if !self.spell_needs_target(player, spell) {
             return Ok(());
         }
-        // A summoning with several circles: the city the creature appears in.
         if self.spell_summons(spell) && self.has_several_circles(player) {
             return match target {
                 None => Err(MagicError::NeedsTarget),
@@ -702,7 +657,6 @@ impl World {
                 Some(_) => Err(wrong),
             };
         }
-        // Move Fortress, Summoning Circle and Return to Fortress.
         let building = self
             .content
             .rules
@@ -809,7 +763,6 @@ impl World {
             crate::spell::special::RECALL_ANYONE,
         ) {
             return match target {
-                // With several circles the wizard says which one the unit goes to.
                 Some(Target::Unit(u)) => {
                     own_unit(u)?;
                     self.recall_destination(player, None)
@@ -894,8 +847,6 @@ impl World {
                 None => Err(MagicError::NeedsTarget),
             };
         }
-        // A guard hiding in its lair cannot be aimed at, unless a spell has shown it; a spell
-        // aimed at its square works on it like on any unit there.
         if let Some(Target::Unit(u)) = target {
             if self.units().unit_is_hiding(u) && !self.economy().unit_visible_to(u, player) {
                 return Err(MagicError::Target(TargetError::Hiding));
@@ -926,7 +877,6 @@ impl World {
             (SpellTarget::EnemyWizard, Some(Target::Player(p))) => {
                 let blast = crate::spell::wizard::WizardEffect::SpellBlast
                     .is_in(self.content.rules.spells.get(spell));
-                // The monsters' player is no wizard's enemy to curse: it cannot be targeted.
                 if p == player
                     || p == crate::player::MONSTERS
                     || self.player(p).is_some_and(|p| p.is_defeated())
@@ -967,8 +917,6 @@ impl World {
         self.check_stacking(player, spell, target)
     }
 
-    /// Put a lasting spell on its target: a unit or city carries it with its caster, a
-    /// wizard-wide one is kept on the wizard. No cost, no checks (the screenshot options use it).
     pub fn attach_enchantment(&mut self, who: Target, spell: SpellId, caster: PlayerId) {
         match who {
             Target::City(c) | Target::CityRealm(c, _) => {
@@ -981,7 +929,6 @@ impl World {
                     self.seal_unit_enchantment(u, spell, caster);
                 }
                 let def = self.content.rules.spells.get(spell);
-                // Blood Lust leaves its unit undead for good, its other spells on it.
                 if crate::spell::unit_effect::UnitEffect::of(def)
                     == Some(crate::spell::unit_effect::UnitEffect::BloodLust)
                 {
@@ -1000,9 +947,6 @@ impl World {
         }
     }
 
-    /// Run a spell whose cost has been paid. Instant effects run now; a lasting spell is
-    /// attached to its target (or to the wizard when it has none). The cast in progress, with
-    /// the item or hero it carries, ends with it.
     pub(crate) fn resolve_cast(
         &mut self,
         player: PlayerId,
@@ -1014,7 +958,6 @@ impl World {
         self.resolve_cast_with(player, spell, target, extra, rng)
     }
 
-    /// `resolve_cast` for a spell with `extra` mana put into it.
     pub(crate) fn resolve_cast_with(
         &mut self,
         player: PlayerId,
@@ -1027,7 +970,6 @@ impl World {
         if let Some(mut w) = self.wizard_mut(player) {
             w.clear_casting();
         }
-        // After the slot is free: an aimed earthquake waits in it.
         if events.iter().any(
             |e| matches!(e, Event::SpellCast { player: p, spell: s } if *p == player && *s == spell),
         ) {
@@ -1044,12 +986,10 @@ impl World {
         extra: i32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        // A crafting spell is resisted at the mana its item costs (patch 1.50, note 270).
+        // Patch 1.50, note 270.
         let crafted = crate::item::entity::crafting_of(&self.ecs, player)
             .filter(|_| self.spell_has_hook(spell, crate::item::crafting::CRAFT_ITEM))
             .map(|(_, item)| self.crafting_price(player, spell, item.cost).max(0) as u32);
-        // A spell that takes extra mana is resisted at its cost and the extra, as a counter in a
-        // battle is (the cost reductions do not make it easier).
         let crafted = crafted.or_else(|| {
             (extra > 0).then(|| self.content.rules.spells.get(spell).cost + extra as u32)
         });
@@ -1061,11 +1001,6 @@ impl World {
                 counter,
             }];
         }
-        // Plane Shift and Word of Recall are checked again when it comes to it: the square or
-        // the summoning circle they lead to can have been taken since the spell was chosen.
-        // Then the spell fails and its mana comes back.
-        // Word of Recall names its circle with its unit when the wizard has several: the rest of the
-        // cast sees the unit.
         let (target, recall_to) = match target {
             Some(Target::UnitAt(unit, at)) => (Some(Target::Unit(unit)), Some(at)),
             other => (other, None),
@@ -1111,7 +1046,6 @@ impl World {
                 }];
             }
         }
-        // A Spell Ward is set up as a spell on the city; the realm it guards is kept beside it.
         let target = match target {
             Some(Target::CityRealm(city, realm)) => {
                 self.add_spell_ward(city, realm);
@@ -1119,7 +1053,7 @@ impl World {
             }
             other => other,
         };
-        // Where the spell lands, for the client's scene (read before the spell can move or remove it).
+        // Read before the spell can move or remove it.
         let aimed_at = match target {
             Some(Target::City(c)) => self.city_position(c),
             Some(Target::Unit(u)) => self.units().unit_position(u),
@@ -1132,7 +1066,6 @@ impl World {
         let ctx = Context {
             this,
             owner: player,
-            // A spell with no target acts on the wizard.
             chosen: target.or(Some(this)),
             source: Source::Spell(spell),
         };
@@ -1199,16 +1132,10 @@ impl World {
         events
     }
 
-    // ---- upkeep ------------------------------------------------------------------
-
-    /// What the wizard pays mana for each turn, oldest first.
     pub(crate) fn upkeep_items(&self, player: PlayerId) -> Vec<UpkeepItem> {
         let spells = &self.content.rules.spells;
         let mut items = Vec::new();
-        // Time Stop's wizard pays for that spell alone.
         let only_time_stop = self.time_stopper() == Some(player);
-        // What the wizard cast and keeps up, oldest first: on the world, on any city (their own
-        // and somebody else's) and on any unit.
         if let Some(wizard) = self.wizard(player).map(|w| w.entity()) {
             let lasting = self.spells();
             for instance in lasting.of_caster(wizard) {
@@ -1216,7 +1143,6 @@ impl World {
                 else {
                     continue;
                 };
-                // A permanent enchantment costs nothing to keep.
                 if lasting.is_sealed(instance) {
                     continue;
                 }
@@ -1233,7 +1159,6 @@ impl World {
                     Placed::Global => (UpkeepKind::Global(s), upkeep),
                     Placed::City(c) => (UpkeepKind::City(c, s), upkeep * self.upkeep_count(c, s)),
                     Placed::Unit(u) => (UpkeepKind::UnitSpell(u, s), upkeep),
-                    // The cast in progress is paid when it is cast.
                     Placed::Wizard(_) | Placed::Feature(_) | Placed::Battlefield => {
                         continue;
                     }
@@ -1248,8 +1173,6 @@ impl World {
         if only_time_stop {
             return items;
         }
-        // A Conjurer pays three quarters of a unit's mana upkeep, a fraction of a mana rounded up
-        // (`Unit_Mana_Upkeep`: `(upkeep * 3 + 3) / 4`); the unit's own enchantments cost in full.
         let unit_percent = self
             .wizard(player)
             .map_or(100, |w| w.unit_upkeep_percent(&self.content.rules));
@@ -1258,7 +1181,6 @@ impl World {
                 .units()
                 .unit_def(unit)
                 .map_or(0, |d| d.upkeep.mana as i32);
-            // A fantastic creature made undead costs half as much again.
             if self.units().unit_is_undead(unit)
                 && self
                     .units()
@@ -1280,13 +1202,11 @@ impl World {
         items
     }
 
-    /// A spell of the wizard's ends because it cannot be paid for.
     fn lapse(&mut self, target: Placed, player: PlayerId, spell: SpellId) -> Vec<Event> {
         self.remove_enchantment(target, spell, player);
         vec![Event::EnchantmentLapsed { player, spell }]
     }
 
-    /// Give up something the wizard can no longer pay for.
     pub(crate) fn drop_upkeep_item(&mut self, player: PlayerId, item: UpkeepItem) -> Vec<Event> {
         match item.kind {
             UpkeepKind::Global(s) => self.lapse(Placed::Global, player, s),

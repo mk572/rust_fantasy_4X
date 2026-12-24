@@ -1,10 +1,5 @@
-//! Class 2 (`docs/f4x-newgame-test-design.md`): a bad call is an error, never a panic, a hang or a
-//! silent change of what was asked. Every input the settings allow gives a game that keeps the
-//! rules of classes 3 and 4.
-//!
-//! The attacks: seeds at the ends of their range, every setting at both ends of its range and just
-//! outside it, `NewGame` fields that disagree, name lists that are empty or odd, the map generator
-//! at the ends of its own range, and content with a row taken away.
+//! Class 2 (`docs/f4x-newgame-test-design.md`): a bad call is an error, never a panic, hang or
+//! silent change.
 
 use crate::c3_map::map_problems;
 use crate::c4_start::start_problems;
@@ -15,7 +10,6 @@ use f4x_newgame::setup::{gen_params, new_game, NewGame};
 use std::sync::mpsc;
 use std::time::Duration;
 
-/// Run `f` on a thread and give up on it after `secs`: a hang is a failure, not a stuck test run.
 fn bounded<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send + 'static) -> T {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -34,8 +28,6 @@ fn bounded<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send + 'static)
         Err(_) => panic!("no answer in {secs} s"),
     }
 }
-
-// ---- seeds ----
 
 #[test]
 fn every_seed_makes_a_game_for_every_kind_of_game() {
@@ -57,8 +49,6 @@ fn every_seed_makes_a_game_for_every_kind_of_game() {
     }
 }
 
-// ---- settings at their ends ----
-
 #[test]
 fn every_setting_at_either_end_makes_a_game_that_keeps_the_rules() {
     let std = standard();
@@ -71,7 +61,6 @@ fn every_setting_at_either_end_makes_a_game_that_keeps_the_rules() {
                 let case = WorldCase { variant, ..std };
                 let mut settings = case.settings();
                 (knob.set)(&mut settings, value);
-                // The original generator is asked for no more land than it can make.
                 if settings.basic.original_map_generator {
                     settings.basic.land_percent = settings
                         .basic
@@ -112,8 +101,6 @@ fn every_setting_at_either_end_makes_a_game_that_keeps_the_rules() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Each setting just outside the range the validator takes, and at the most its field holds:
-/// refused, with the name of the setting in the issue.
 #[test]
 fn every_setting_just_outside_its_range_is_refused_by_name() {
     let mut cases = Vec::new();
@@ -150,8 +137,6 @@ fn every_setting_just_outside_its_range_is_refused_by_name() {
         );
     }
 }
-
-// ---- the call's own fields ----
 
 fn human_spec() -> NewGame {
     NewGame {
@@ -237,7 +222,6 @@ fn every_race_of_the_planes_can_be_chosen_by_a_human() {
 
 #[test]
 fn choices_for_a_player_who_is_not_there_are_refused_and_not_half_taken() {
-    // An all-AI game has no player 0: each of these used to be taken or dropped without a word.
     let first_race = content().rules.races.defs()[0].num;
     let choices: Vec<NewGame> = vec![
         NewGame {
@@ -282,8 +266,6 @@ fn a_build_over_the_limits_is_refused() {
     assert!(result.is_err(), "a wizard over the book limit was accepted");
 }
 
-// ---- the lists of names ----
-
 #[test]
 fn name_lists_that_are_empty_or_odd_give_a_game() {
     use f4x_def::names::NameBundle;
@@ -327,11 +309,8 @@ fn name_lists_that_are_empty_or_odd_give_a_game() {
     }
 }
 
-// ---- the map generator at the ends of its own range ----
-
 #[test]
 fn the_map_generator_takes_the_ends_of_its_sizes_and_shares() {
-    // Each end of a side, the ends of the land share and of the minerals, and a size in between.
     let (lo, hi) = (*SIDE_RANGE.start(), *SIDE_RANGE.end());
     let sizes = [
         (lo, lo),
@@ -396,7 +375,6 @@ fn a_size_or_a_share_outside_the_generators_range_is_an_error() {
 
 #[test]
 fn a_big_map_with_many_sites_is_made_in_reasonable_time() {
-    // The sites of a big map are tens of thousands: placing each must not look at all the others.
     let seconds = bounded(30, || {
         let t = std::time::Instant::now();
         let p = GenParams {
@@ -409,9 +387,6 @@ fn a_big_map_with_many_sites_is_made_in_reasonable_time() {
     assert!(seconds < 10.0, "{seconds} s");
 }
 
-// ---- content with a row taken away ----
-
-/// A folder with a copy of the shipped content, for a test to damage.
 fn copy_of_shipped(label: &str) -> f4x_def::testdir::TestDir {
     let dir = f4x_def::testdir::TestDir::new(label);
     for entry in std::fs::read_dir(f4x_def::testdir::shipped_dir()).expect("the content folder") {
@@ -423,7 +398,6 @@ fn copy_of_shipped(label: &str) -> f4x_def::testdir::TestDir {
     dir
 }
 
-/// Change the rows of a file of the copy through their type and write them back.
 fn edit<T: serde::de::DeserializeOwned + serde::Serialize>(
     dir: &std::path::Path,
     file: &str,
@@ -437,8 +411,6 @@ fn edit<T: serde::de::DeserializeOwned + serde::Serialize>(
     std::fs::write(dir.join(file), text).expect("written");
 }
 
-/// What a new game does with the damaged content in `dir`: refused by the loader, refused by the
-/// call, or a game. Never a panic or a hang; the answer is described.
 fn with_damage(label: &str, damage: impl FnOnce(&std::path::Path)) -> String {
     let dir = copy_of_shipped(label);
     damage(&dir);
@@ -458,7 +430,6 @@ fn with_damage(label: &str, damage: impl FnOnce(&std::path::Path)) -> String {
     })
 }
 
-/// The damaged content did not give a game: the loader or the call refused it.
 fn is_refusal(answer: &str) -> bool {
     answer.starts_with("the content is refused") || answer.starts_with("the call is refused")
 }
@@ -523,7 +494,6 @@ fn content_without_ready_made_wizards_heroes_or_a_retort_is_refused_or_played_ne
     let answer = with_damage("no-wizards", |dir| {
         edit::<Vec<WizardDef>>(dir, "wizards.ron", |rows| rows.clear());
     });
-    // Without ready-made wizards the computer wizards are made plain; without heroes there are none.
     assert_eq!(answer, "a game", "without ready-made wizards");
     let answer = with_damage("no-heroes", |dir| {
         edit::<Vec<HeroTemplate>>(dir, "heroes.ron", |rows| rows.clear());
@@ -535,7 +505,6 @@ fn content_without_ready_made_wizards_heroes_or_a_retort_is_refused_or_played_ne
             rows.retain(|r| r.num != myrran.num())
         });
     });
-    // The loader refuses it already: the way of making a wizard from nothing names the retort.
     assert!(is_refusal(&answer), "without the Myrran retort: {answer}");
 }
 
@@ -553,7 +522,6 @@ fn the_original_generator_is_refused_more_land_than_it_can_make() {
         };
         bounded(30, move || new_game(content(), &spec).map(|_| ()))
     };
-    // The limit is the original generator's own: the noise generator takes the same land.
     assert!(make(most, true).is_ok());
     assert!(make(most + 1, false).is_ok());
     assert!(make(99, false).is_ok());
@@ -574,8 +542,6 @@ fn the_original_generator_is_refused_more_land_than_it_can_make() {
 
 #[test]
 fn the_original_generator_makes_the_land_it_may_be_asked_for_on_every_size() {
-    // The limit is only as good as the reach: at the limit, on every corner size and many seeds,
-    // each plane has the share asked (less a point).
     let most = f4x_def::settings::ORIGINAL_GENERATOR_MAX_LAND;
     for (width, height) in sizes() {
         for seed in 0..40u64 {
@@ -597,7 +563,6 @@ fn the_original_generator_makes_the_land_it_may_be_asked_for_on_every_size() {
     }
 }
 
-/// A game whose arcane cap reaches the content's research slots is refused, by name.
 #[test]
 fn an_arcane_cap_of_every_research_slot_is_refused() {
     let mut settings = standard().settings();

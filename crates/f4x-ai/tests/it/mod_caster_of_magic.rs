@@ -1,6 +1,4 @@
-//! The rules the Caster of Magic mod switches on through its ability rows (`abilities.ron`): an
-//! invisible unit is missed by chance instead of being harder to hit by distance, and an Armsmaster
-//! trains the other heroes of its square too, First Strike is capped and an easy step costs a whole move.
+//! The ability rules Caster of Magic switches on.
 
 use std::sync::Arc;
 
@@ -146,7 +144,6 @@ fn a_unit_with_pathfinding_pays_a_whole_move_for_every_step_off_a_road() -> Test
     let mut w = Table::new(world, rng);
     let player = w.wizards()[0];
     let home = w.economy().cities_of(player)[0].1;
-    // A Non-Corporeal unit has its own ability; Pathfinding is shared by the stack.
     let walkers = [
         (48 /* non_corporeal */, false),
         (30 /* illusion_immunity: any such walker */, true),
@@ -299,7 +296,6 @@ fn an_arch_angel_adds_its_primal_force_to_the_owners_power() -> TestResult {
     Ok(())
 }
 
-/// The spell the mod adds under `id`.
 fn added_spell(content: &Content, id: &str) -> Result<SpellId, String> {
     content
         .rules
@@ -334,7 +330,6 @@ fn dispelling_wave_takes_the_spells_off_every_unit_of_a_battle() -> TestResult {
         "nothing to pick"
     );
 
-    // The enemy's lasting spells on two units, so that the wave has more than one to reach.
     let enemy = battle.player_of(Side::Defender);
     let held = OverlandSpell {
         spell: blessing,
@@ -449,7 +444,6 @@ fn blazing_march_strengthens_every_unit_of_its_side_creatures_too() -> TestResul
     Ok(())
 }
 
-/// A game with the mod, its first wizard and that wizard's home city.
 fn home_game() -> Result<(Table, PlayerId, hecs::Entity), Box<dyn std::error::Error>> {
     let content = with_mod()?;
     let spec = NewGame {
@@ -550,7 +544,6 @@ fn doomsday_troubles_the_cities_of_the_others_only() -> TestResult {
     Ok(())
 }
 
-/// A battle of the mod's content in which the attacking wizard can cast the spell `id`.
 fn battle_with(
     content: Content,
     id: &str,
@@ -619,7 +612,6 @@ fn syphon_life_drains_the_unit_it_is_aimed_at() -> TestResult {
 fn aether_binding_makes_dispels_stronger_and_adds_casting_skill() -> TestResult {
     let (mut w, player, _) = home_game()?;
     let binding = added_spell(w.content(), "aether_binding")?;
-    // The skill it adds grows with the number of the round: let one pass.
     w.start_round(3);
     let before = (w.dispel_power(player), w.income(player).split.skill);
     w.scenario_add_global(player, binding);
@@ -629,7 +621,6 @@ fn aether_binding_makes_dispels_stronger_and_adds_casting_skill() -> TestResult 
     Ok(())
 }
 
-/// `player` casts `spell` on `target`, already paid for.
 fn cast_paid(w: &mut Table, player: PlayerId, spell: SpellId, target: Target) {
     w.cheat_learn_spell(player, spell);
     w.scenario_casting(player, spell, 0);
@@ -713,7 +704,6 @@ fn seismic_mastery_shows_the_world_feeds_the_nodes_and_shakes_an_enemy() -> Test
         player,
         target: Target::Tile(at),
     });
-    // The earthquake waits for its wizard to name the city.
     let ready = events
         .iter()
         .any(|e| matches!(e, Event::SpellReady { player: p, .. } if *p == player));
@@ -770,7 +760,6 @@ fn uranus_blessing_arms_and_feeds_its_city() -> TestResult {
     Ok(())
 }
 
-/// A unit of `number` for `player` at their home city, with the spell on it.
 fn enchanted(
     w: &mut Table,
     player: PlayerId,
@@ -818,7 +807,6 @@ fn focus_magic_turns_arrows_into_magic_and_gives_a_fighter_a_bolt() -> TestResul
     let (mut w, player, _) = home_game()?;
     let bolt = w.content().rules.config.spell_effects.focus_magic.bolt;
     let bolt = bolt.ok_or("no bolt")?;
-    // Swordsmen with no ranged attack, and bowmen.
     for number in [
         105, /* high_men_swordsmen */
         41,  /* barbarian_bowmen */
@@ -895,7 +883,6 @@ fn supreme_light_lifts_the_creatures_of_life() -> TestResult {
     Ok(())
 }
 
-/// Give `player` the retort of the mod called `name`.
 fn give_retort(w: &mut Table, player: PlayerId, name: &str) -> TestResult {
     let retort = w
         .content()
@@ -1156,7 +1143,6 @@ fn drained_mana_becomes_the_casters_skill() -> TestResult {
     w.treasury_mut(other).ok_or("a treasury")?.mana = HalfInt::from_int(1000);
     let skill = |w: &Table| w.wizard(player).map_or(0, |m| m.skill_points());
     let before = skill(&w);
-    // Contact, without which no wizard is a target.
     w.declare_war(player, other);
     cast_paid(&mut w, player, drain, Target::Player(other));
     assert!(skill(&w) > before);
@@ -1238,7 +1224,6 @@ fn fairy_ring_of_a_wizard_of_little_skill_brings_an_uncommon_creature_before_a_c
     w.scenario_add_global(other, ring);
     w.cheat_learn_spell(other, common);
     w.cheat_learn_spell(other, uncommon);
-    // Too little for a single roll, so the rarity wanted is the least.
     w.scenario_set_casting_skill(other, 1);
     let rarity = |w: &Table, s| w.content().rules.spells.get(s).rarity;
     assert!(rarity(&w, common) < rarity(&w, uncommon));
@@ -1270,7 +1255,6 @@ fn fairy_ring_of_a_wizard_of_little_skill_brings_an_uncommon_creature_before_a_c
     Ok(())
 }
 
-/// The percent off `spell` for the wizard.
 fn cut(w: &Table, player: PlayerId, spell: &str) -> Result<i32, String> {
     let spell = added_spell(w.content(), spell)?;
     let rules = &w.content().rules;
@@ -1314,7 +1298,6 @@ fn an_artificers_two_cuts_do_not_both_take_from_making_items() -> TestResult {
     let making = cut(&w, player, "create_artifact")?;
     let arcane = cut(&w, player, "summon_hero")?;
     assert_eq!(making, cut(&w, player, "enchant_item")?);
-    // Stacked, the two would take more than making items takes now.
     assert!(arcane > 0 && making < 100 - (100 - making) * (100 - arcane) / 100);
     assert!(making > arcane);
     Ok(())
@@ -1350,7 +1333,6 @@ fn a_specialists_realm_is_the_one_the_wizard_started_with() -> TestResult {
     assert!(w.cheat_set_books(player, started, 1));
     let before = cut(&w, player, &own)?;
     assert!(before > 0);
-    // More books of another realm, found later, move nothing.
     assert!(w.cheat_set_books(player, other_realm, books.min(7)));
     assert_eq!(cut(&w, player, &own)?, before);
     assert_eq!(cut(&w, player, &other)?, 0);
@@ -1502,7 +1484,6 @@ fn a_granary_raises_the_size_limit_and_a_farmers_market_only_feeds() -> TestResu
     Ok(())
 }
 
-/// The hit points a wounded unit with the abilities `given` gets back as its turn begins.
 fn heals_in_a_turn(given: &[&str]) -> Result<i32, Box<dyn std::error::Error>> {
     let (mut battle, _) = battle_with(
         with_mod()?,
@@ -1520,7 +1501,6 @@ fn heals_in_a_turn(given: &[&str]) -> Result<i32, Box<dyn std::error::Error>> {
             .ok_or("no such ability")?;
         battle.units[1].grant(ability);
     }
-    // Damage on the front figure.
     let front = battle.units[1].max_hit_points() / battle.units[1].figures as i32 - 1;
     battle.units[1].set_front_damage(front);
     let before = life_left(&battle, 1);
@@ -1548,7 +1528,6 @@ fn a_regenerating_unit_heals_the_most_of_its_own_amounts() -> TestResult {
         heals_in_a_turn(&["regeneration", "regeneration_1", "regeneration_2"])?,
         amount("regeneration_2")?
     );
-    // Werewolves come back after the battle and heal nothing in it.
     assert_eq!(heals_in_a_turn(&["regeneration", "regeneration_0"])?, 0);
     Ok(())
 }
@@ -1579,7 +1558,6 @@ fn a_side_that_could_save_nothing_by_fleeing_fights_on() {
         }
         retreat(&battle)
     };
-    // Two moves slower than the fastest enemy, nobody gets away.
     assert_eq!(paced(1, 3), None);
     assert_eq!(paced(3, 3), Some(BattleCommand::Flee));
 }
@@ -1708,14 +1686,12 @@ fn a_magic_ranged_bonus_strengthens_only_a_magical_ranged_attack() -> TestResult
     Ok(())
 }
 
-/// A city of the race numbered `race` for `player`, six squares east of its home.
 fn city_of_race(w: &mut Table, player: PlayerId, race: u16) -> Result<hecs::Entity, String> {
     let mut at = w.economy().cities_of(player)[0].1;
     at.x = (at.x + 6) % w.map().ok_or("no map")?.width();
     Ok(w.scenario_found_city(player, at, "Test", Some(RaceId::new(race)), 8))
 }
 
-/// What the line `item` of a city's `resource` adds; nothing where there is no such line.
 fn line(w: &Table, city: hecs::Entity, resource: Resource, item: Item) -> Result<HalfInt, String> {
     let breakdown = w
         .economy()

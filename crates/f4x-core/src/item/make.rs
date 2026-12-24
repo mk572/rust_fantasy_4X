@@ -1,10 +1,4 @@
-//! Random and prefab items: the original's `Make_Item` and `Create_Random_Item` (`ItemMake.c`).
-//! The merchant, a lair's treasure and the events ask for an item of a grade, a value, and get one
-//! of the 250 prefab items or, when none suits, one rolled from the plain bonuses. The wizard's
-//! books play no part: they only limit what a wizard may craft. Where this differs from the
-//! original (the value test, the books, the power count): `docs/divergences.md`, section 10.
-//!
-//! Tests: `tests/it/c9_item.rs` (an item found); the merchant's offer in `tests/it/c9_player.rs`.
+//! Random and prefab items (`ItemMake.c`).
 
 use super::crafting::{self, ItemDesign};
 use super::Item;
@@ -13,19 +7,13 @@ use crate::rules::ItemPowerId;
 use crate::rules::{ItemKind, Rules};
 use crate::world::rng::GameRng;
 
-/// The grade of item asked for (the original's `Power` argument).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grade {
-    /// Any item (merchants, lairs, events).
     Any,
-    /// What Enchant Item can make: cheap prefab items (flag clear), at most two plain powers
-    /// of 200 or less when rolled.
     Enchant,
-    /// What Create Artifact can make: the flagged prefab items, up to four powers when rolled.
     Artifact,
 }
 
-/// The item kinds, for the random item's draw.
 const KINDS: &[ItemKind] = &[
     ItemKind::Sword,
     ItemKind::Mace,
@@ -39,10 +27,6 @@ const KINDS: &[ItemKind] = &[
     ItemKind::Platemail,
 ];
 
-/// Make an item (`Make_Item`). `value` is the worth asked for (0 for no preference). A prefab item is found by up to fifty draws among the
-/// 250, each prefab item once a game (`taken` lists the ones given out); its cost has to lie
-/// between `prefab_least_percent` of `value` (half) and `value` when one is given. When none is found, a random item is
-/// rolled.
 pub fn make_item(
     rng: &mut GameRng,
     rules: &Rules,
@@ -73,9 +57,6 @@ pub fn make_item(
     random_item(rng, rules, grade, value)
 }
 
-/// Roll an item from the plain bonuses (`Create_Random_Item`): a kind, then powers drawn from
-/// the plain ones that kind may carry, one of each group, until the power count is reached, the
-/// value is passed (the power that passes it stays) or fifty draws are spent.
 pub fn random_item(rng: &mut GameRng, rules: &Rules, grade: Grade, value: u32) -> Item {
     let item_rules = &rules.config.item;
     let value = if value == 0 {
@@ -131,7 +112,6 @@ pub fn random_item(rng: &mut GameRng, rules: &Rules, grade: Grade, value: u32) -
         {
             break;
         }
-        // No plain power fits the kind: give up rather than draw for ever.
         if tries > 20 * item_rules.search_tries {
             break;
         }

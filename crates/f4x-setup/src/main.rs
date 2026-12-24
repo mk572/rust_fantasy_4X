@@ -1,10 +1,5 @@
-//! `f4x-setup`: set the game up from the player's own copy of the original.
-//!
-//! Without options it opens windows (a folder picker and a progress window); `--cli` asks and
-//! answers in the terminal. Nothing from the original leaves this machine: the pictures are written
-//! to the player's data folder and nowhere else. See `docs/installer-design.md`.
-//!
-//! Tests: the steps and the flow are in the library; `gui.rs` is tried by hand.
+//! `f4x-setup`: the setup program, in windows or with `--cli` in the terminal
+//! (`docs/installer-design.md`).
 
 mod gui;
 mod net;
@@ -18,18 +13,15 @@ use f4x_lang::text::Args;
 use f4x_setup::flow::MusicChoice;
 use f4x_setup::say::Say;
 
-/// What the command line asked for.
 #[derive(Debug)]
 struct Args_ {
     cli: bool,
     game: Option<PathBuf>,
     data: Option<PathBuf>,
     check_only: bool,
-    /// The answer about the music given on the command line.
     music: Option<MusicChoice>,
 }
 
-/// What went wrong with the command line (a key and its option), or that help was asked for.
 #[derive(Debug)]
 enum CommandLine {
     Help,
@@ -67,7 +59,6 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args_, CommandLine> {
     Ok(parsed)
 }
 
-/// The game's own files and the player's data folder, as the game finds them.
 fn roots(data: Option<&std::path::Path>) -> Result<paths::Roots, String> {
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;

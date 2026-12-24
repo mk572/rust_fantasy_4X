@@ -1,5 +1,5 @@
-//! What the unit sheet and the city screen say about temporary effects
-//! (`temp_effect.rs` in the core holds them): each line names the change and how long it lasts.
+//! What the unit sheet and the city screen say about temporary effects (`temp_effect.rs` in the
+//! core holds them): each line names the change and how long it lasts.
 
 use crate::text::Args;
 use f4x_core::spell::temp_effect::{TempEffect, TempKind};
@@ -7,8 +7,6 @@ use f4x_def::rules::{ModOp, Stat};
 
 use crate::view::App;
 
-/// The key of the text that names a statistic. No wildcard arm: a new `Stat` does not compile
-/// until it has its text.
 fn stat_key(stat: Stat) -> &'static str {
     match stat {
         Stat::Melee => "temp.stat_melee",
@@ -85,7 +83,6 @@ fn stat_key(stat: Stat) -> &'static str {
 }
 
 impl App {
-    /// One line for each temporary effect on a unit or city: "Defense +1".
     pub(crate) fn temp_effect_lines(&self, e: hecs::Entity) -> Vec<String> {
         self.game
             .units()
@@ -139,7 +136,6 @@ mod tests {
 
     #[test]
     fn a_mutated_unit_lists_the_effects_the_mutation_gave_it() {
-        // Chaos Channels is the one spell that puts temporary effects on a unit.
         let mut app = App::for_test();
         let unit = app.game.units().player_units(HUMAN)[0];
         let spell = app
@@ -171,7 +167,6 @@ mod tests {
         let lines = app.temp_effect_lines(unit);
         assert!(!effects.is_empty());
         assert_eq!(lines.len(), effects.len());
-        // A granted ability reads "Gains <the ability's name>".
         let granted = effects
             .iter()
             .find_map(|t| match t.kind {

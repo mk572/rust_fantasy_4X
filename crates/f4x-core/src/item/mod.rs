@@ -1,20 +1,4 @@
-//! Magic items: what an item is, where it fits and what it does for the hero that
-//! carries it.
-//!
-//! An [`Item`] is an instance, not an id of the content: a crafted item is not in any
-//! file. Each one is an entity (`entity.rs`: the `Item` component and `HeldBy`). A prefab item is a copy
-//! of its [`ItemDef`] ([`Item::from_def`]). Its effects reach the rules through the stat engine
-//! ([`modifiers`]) and the unit's abilities and lasting spells ([`Item::granted_spells`],
-//! [`Item::granted_abilities`]), so no rule needs a special case for items.
-//!
-//! The module has three parts, as units have: this file (the item, the hero's slots, the stat
-//! rules and the [`ItemView`] view the other rules ask), [`armory`] (where a wizard's items are and the
-//! item screen's rules) and [`crafting`] (Enchant Item and Create Artifact).
-//!
-//! The rules are those of the original (`COMBINIT.c:Battle_Unit_Item_Stats`, `ItemScrn.c`):
-//! design in `docs/magic.md` 16 and 17.
-//!
-//! Tests: `tests/it/c9_item.rs`, `tests/it/c9_hero.rs`; what items add in battle in `f4x-battle`.
+//! Magic items.
 
 pub mod armory;
 pub mod crafting;
@@ -38,59 +22,42 @@ use crate::rules::{ItemDef, ItemKind, ItemPowerDef, ModOp, Rules, SpellId, Stat}
 use crate::unit::UnitView;
 use crate::world::World;
 
-/// The plain bonuses of an item.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemBonus {
     pub attack: i32,
     pub to_hit: i32,
     pub defense: i32,
-    /// Squares.
     #[serde(with = "f4x_def::half_int::saved_moves")]
     pub moves: HalfInt,
     pub resistance: i32,
     pub spell_skill: i32,
-    /// The size of the resistance penalty put on what the hero's spells hit.
     pub spell_save: i32,
-    /// Hit points added to the hero.
     #[serde(default)]
     pub health: i32,
 }
 
-/// A magic item. A copy of a prefab item is saved as a reference to it (its number and the
-/// charges left) and filled in from the content when the save is loaded ([`Item::refresh`]).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Item {
     #[serde(default)]
     pub name: String,
-    /// Absent from a reference.
     #[serde(default = "unread_kind")]
     pub kind: ItemKind,
-    /// The item's value in gold: what the anvil and the merchants go by.
     #[serde(default)]
     pub cost: u32,
-    /// The picture, an entry of the original's `ITEMS.LBX`, of an item a wizard made or one found
-    /// at random. A copy of a prefab item has none (0): the client's table `item_art.ron` says
-    /// which picture the prefab has.
     #[serde(default)]
     pub icon: u16,
     #[serde(default)]
     pub bonus: ItemBonus,
-    /// The special powers (numbers in `item_powers.ron`).
     #[serde(default)]
     pub powers: Vec<ItemPowerId>,
-    /// The spell the hero can cast from the item, and how many times.
     #[serde(default)]
     pub charges: Option<(SpellId, u32)>,
-    /// The prefab item this is a copy of; `None` for one made by a wizard or at random.
     #[serde(default)]
     pub prefab: Option<ItemId>,
-    /// The parts of the default name of an item made without one: a language puts
-    /// them in its own order. `name` is empty then.
     #[serde(default)]
     pub made: Option<crafting::MadeName>,
 }
 
-/// The kind of a reference until it is filled in.
 fn unread_kind() -> ItemKind {
     ItemKind::Misc
 }
@@ -119,8 +86,6 @@ impl Serialize for Item {
 }
 
 impl Item {
-    /// Fill a copy of a prefab item in from the content; its charges are its own. Nothing for an
-    /// item of its own. `false` if the content has no such prefab.
     #[must_use]
     pub fn refresh(&mut self, rules: &Rules) -> bool {
         let Some(id) = self.prefab else {
@@ -137,7 +102,6 @@ impl Item {
         true
     }
 
-    /// A copy of a prefab item of the content.
     pub fn from_def(def: &ItemDef) -> Item {
         let mut bonus = ItemBonus {
             spell_skill: def.spell_skill,
@@ -180,14 +144,10 @@ impl Item {
         self.powers.contains(&power)
     }
 
-    /// What the anvil gives for it: `anvil_percent` of its value in mana (half; help 246).
     pub fn anvil_mana(&self, rules: &f4x_def::rules::ItemRules) -> i32 {
         (self.cost * rules.anvil_percent / 100) as i32
     }
 
-    /// The lasting spells its powers put on the hero that carries it (the original turns them
-    /// into unit enchantments, `Item_Powers_To_Unit_Enchantments`; they are not the wizard's, so
-    /// dispelling does not touch them).
     pub fn granted_spells(&self, rules: &Rules) -> Vec<SpellId> {
         self.powers
             .iter()
@@ -195,9 +155,6 @@ impl Item {
             .collect()
     }
 
-    /// The abilities the item gives its carrier: a shield gives the large shield, and the attack
-    /// powers give the matching special attack (`Item_Powers_To_Attack_Attributes`). A weapon's
-    /// counts only for the attacks the weapon makes ([`Self::weapon_attacks`]).
     pub fn granted_abilities(&self, rules: &Rules) -> Vec<Ability> {
         let mut out: Vec<Ability> = Vec::new();
         if self.kind == ItemKind::Shield {
@@ -214,7 +171,6 @@ impl Item {
         out
     }
 
-    /// Of those, the ones that count whatever the carrier attacks with (`abilities` of a power).
     pub fn carried_abilities(&self, rules: &Rules) -> Vec<Ability> {
         self.powers
             .iter()
@@ -222,7 +178,6 @@ impl Item {
             .collect()
     }
 
-    /// The attacks a weapon makes, as (melee, thrown, ranged); `None` for what is no weapon.
     pub fn weapon_attacks(&self) -> Option<(bool, bool, bool)> {
         match self.kind {
             ItemKind::Sword | ItemKind::Mace => Some((true, false, false)),
@@ -232,7 +187,6 @@ impl Item {
         }
     }
 
-    /// Does the item's attack bonus count for the hero's melee attack?
     fn adds_to_melee(&self) -> bool {
         matches!(
             self.kind,
@@ -240,9 +194,6 @@ impl Item {
         )
     }
 
-    /// Does the item's attack bonus count for a hero with this ranged attack? A bow adds to
-    /// arrows, a staff or wand to magic, an axe to a thrown attack and a miscellaneous item to
-    /// any.
     fn adds_to_ranged(&self, kind: RangedKind, thrown: bool) -> bool {
         match self.kind {
             ItemKind::Bow => kind == RangedKind::Missile,
@@ -254,8 +205,6 @@ impl Item {
     }
 }
 
-/// The items a hero carries, one per slot (the slot kinds are the hero's `HeroKind::slots`), as
-/// one value: `ItemView::hero_items` reads it, the save writes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeroItems(pub [Option<Item>; 3]);
 
@@ -268,18 +217,11 @@ impl HeroItems {
         self.0.iter().all(Option::is_none)
     }
 
-    /// Whether any item has the power.
     pub fn has_power(&self, power: ItemPowerId) -> bool {
         self.iter().any(|i| i.has_power(power))
     }
 }
 
-/// The stat modifiers of the item in slot `slot` of a hero whose abilities are `abilities` and
-/// who has a ranged attack if `has_ranged`. Defence, resistance and movement count for all
-/// items; attack and to hit go to the melee attack or the ranged one by the kind of the item
-/// (`Battle_Unit_Item_Stats`). A power adds its `melee_bonus` and `ranged_bonus` (`item_powers.ron`:
-/// Flaming to both attacks, Giant Strength to the melee attack and a thrown axe's). The item's to hit is kept apart from the unit's
-/// ([`Stat::MeleeToHit`] and [`Stat::RangedToHit`]) because it counts for one attack only.
 pub fn modifiers(
     rules: &Rules,
     item: &Item,
@@ -306,8 +248,6 @@ pub fn modifiers(
         .iter()
         .filter_map(|&p| rules.item_powers.try_get(p))
         .collect();
-    // The bonus dice of a power with `bonus_types` are of those types (Flaming: fire); the rest
-    // of the blow is the item's own.
     let mut add_typed = |stat: Stat, value: i32, types: &[DamageType]| {
         if value == 0 {
             return;
@@ -348,9 +288,6 @@ pub fn modifiers(
     mods
 }
 
-/// The item rules' view of the game, as [`UnitView`] is the unit rules': the world, the content and
-/// the players, read-only. Get one with `World::items()`; the unit rules build one from their own
-/// view to ask what a unit carries.
 #[derive(Clone, Copy)]
 pub struct ItemView<'a> {
     ecs: &'a hecs::World,
@@ -366,7 +303,6 @@ impl<'a> ItemView<'a> {
         UnitView::new(self.ecs, self.content)
     }
 
-    /// The items a unit carries with the slot each is in (only heroes carry any).
     pub fn carried(&self, unit: hecs::Entity) -> Vec<(u8, Item)> {
         self.slots(unit)
             .items()
@@ -374,7 +310,6 @@ impl<'a> ItemView<'a> {
             .collect()
     }
 
-    /// The items a unit carries as entities, in slot order (only heroes carry any).
     pub fn carried_entities(&self, unit: hecs::Entity) -> Vec<(hecs::Entity, Item)> {
         self.slots(unit)
             .items()
@@ -382,7 +317,6 @@ impl<'a> ItemView<'a> {
             .collect()
     }
 
-    /// The lasting spells the unit's items put on it (see [`Item::granted_spells`]).
     pub fn spells(&self, unit: hecs::Entity) -> Vec<SpellId> {
         let mut out = Vec::new();
         for (_, item) in self.carried(unit) {
@@ -402,15 +336,11 @@ impl<'a> ItemView<'a> {
         out
     }
 
-    /// What the hero's own abilities grant it at its level (the Wards, Chaos Boon, Death
-    /// Ascension): the abilities of the unit's hero that have `grants_by_level`, with the grants
-    /// its level has reached.
     fn hero_grants(&self, unit: hecs::Entity) -> Vec<(Ability, f4x_def::rules::LevelGrant)> {
         let units = self.units();
         let level = units.unit_level(unit);
         let rules = &self.content.rules;
         let mut out = Vec::new();
-        // Not through `unit_abilities`, which asks the items, which ask this.
         let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) else {
             return Vec::new();
         };
@@ -432,8 +362,6 @@ impl<'a> ItemView<'a> {
         out
     }
 
-    /// The special attack and shield abilities the unit's items give (see
-    /// [`Item::granted_abilities`]), each once.
     pub fn abilities(&self, unit: hecs::Entity) -> Vec<Ability> {
         let mut out: Vec<Ability> = Vec::new();
         for (_, item) in self.carried(unit) {
@@ -453,7 +381,6 @@ impl<'a> ItemView<'a> {
         out
     }
 
-    /// The stat modifiers of the unit's items (see [`modifiers`]).
     pub(crate) fn modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
         let items = self.carried(unit);
         if items.is_empty() {
@@ -474,14 +401,12 @@ impl<'a> ItemView<'a> {
 }
 
 impl World {
-    /// The item rules' view of the game.
     pub fn items(&self) -> ItemView<'_> {
         ItemView::new(&self.ecs, &self.content)
     }
 }
 
 impl UnitView<'_> {
-    /// The item rules' view, built from this one.
     pub(crate) fn items(&self) -> ItemView<'_> {
         ItemView::new(self.ecs, self.content)
     }

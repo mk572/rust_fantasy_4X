@@ -1,10 +1,7 @@
 //! The game's own mouse pointer on every screen, drawn by the frame loop as the original's
 //! `Set_Mouse_List` does: a finger by default, an hourglass while the computer plays, the winged
 //! boot over a square the selected stack can walk to and the red cross over one it cannot, and the
-//! wand while a spell waits for its target. The battle screen picks its own (`battle_screen/pointer.rs`)
-//! and draws through `draw_image`. Without the art the system pointer stays.
-//!
-//! Tests: below. Which pointer a frame wants is `overland_pointer`; showing it needs a window.
+//! wand while a spell waits for its target.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -26,7 +23,6 @@ pub(crate) const BOOT: usize = 7;
 
 static HIDDEN: AtomicBool = AtomicBool::new(false);
 
-/// Show or hide the system pointer, only calling the window when it changes.
 fn set_system_pointer(shown: bool) {
     if HIDDEN.swap(!shown, Ordering::Relaxed) == shown {
         show_mouse(shown);
@@ -34,8 +30,6 @@ fn set_system_pointer(shown: bool) {
 }
 
 impl App {
-    /// Draw the original's pointer `image` at the mouse on top of everything, hiding the system's;
-    /// the system pointer stays when the picture is missing.
     pub(crate) fn draw_pointer_image(&mut self, image: usize, input: &Input) {
         let Some(tex) = self.art.cursor(image).cloned() else {
             set_system_pointer(true);
@@ -55,7 +49,6 @@ impl App {
         );
     }
 
-    /// Draw the pointer for the frame just built. The battle screen draws its own.
     pub(crate) fn draw_pointer(&mut self, input: &Input) {
         if matches!(self.screen, Screen::Battle) && self.game.in_battle() {
             return;
@@ -63,7 +56,6 @@ impl App {
         let image = self.overland_pointer(input);
         self.draw_pointer_image(image, input);
         if image == BOOT && self.only_part_of_the_stack_moves() {
-            // A yellow exclamation mark beside the boot: some of the selected units stay behind.
             let lay = Layout::new();
             let at: Vec2 = input.mouse_position().into();
             let (x, y) = (
@@ -82,8 +74,6 @@ impl App {
         }
     }
 
-    /// Whether some of the selected units have no moves left, and so a move would leave them
-    /// behind while the rest go.
     fn only_part_of_the_stack_moves(&self) -> bool {
         let able = self.units_that_can_move().len();
         able > 0 && able < self.selection.len()
@@ -105,7 +95,6 @@ impl App {
         let Some(pos) = self.tile_at(input.mouse_position().into()) else {
             return FINGER;
         };
-        // The boot is for the units that can move; the stack moves without the spent ones.
         let key = (pos, self.units_that_can_move(), self.game.revision());
         if self.pointer_walk.as_ref().map(|(k, _)| k) != Some(&key) {
             let walk = self.game.find_path(&key.1, pos).is_some();
@@ -118,7 +107,6 @@ impl App {
     }
 }
 
-/// What a kept walk answer was made for: the square, the units that walk and the game revision.
 pub(crate) type WalkKey = (f4x_core::map::Position, Vec<hecs::Entity>, u64);
 
 #[cfg(test)]
@@ -229,15 +217,12 @@ mod tests {
         let input = over_the_map(&app);
         app.overland_pointer(&input);
         let first = app.pointer_walk.clone().ok_or("no walk kept")?;
-        // The same pointer, selection and game: the kept answer stays.
         app.pointer_walk = app.pointer_walk.take().map(|(k, w)| (k, !w));
         app.overland_pointer(&input);
         assert_eq!(app.pointer_walk.as_ref().map(|(_, w)| *w), Some(!first.1));
-        // A change of the game makes it again.
         app.game.set_undo(false);
         app.overland_pointer(&input);
         assert_eq!(app.pointer_walk.as_ref().map(|(_, w)| *w), Some(first.1));
-        // So does another square under the pointer.
         let r = app.map_rect();
         let moved = Input {
             mouse: (r.x + 3.0, r.y + 3.0),

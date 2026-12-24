@@ -1,7 +1,4 @@
-//! Class 15: the two ranged attacks of a unit (`Stat::Ranged` and `Stat::Thrown`, the abilities with a
-//! `thrown_attack`, task 1130, `docs/design.md`): the bow, sling or spell shoots with `Ranged` (it needs
-//! ammunition), and the thrown, breath or gaze attack is made first in melee with `Thrown` (it needs
-//! none). The same in every version of the game.
+//! Class 15: the two ranged attacks of a unit (`docs/design.md`).
 
 use f4x_battle::unit::field_bonus::FieldBonus;
 use f4x_battle::{BattleUnit, Side};
@@ -11,7 +8,6 @@ use f4x_def::rules::weapon::thrown_attack_of;
 use f4x_def::rules::{Stat, UnitDef};
 use std::sync::Arc;
 
-/// The base content and each version of the game on top of it.
 fn contents() -> Vec<Arc<f4x_def::content::Content>> {
     let mut out = vec![Arc::new(f4x_def::testdir::shipped_base().clone())];
     for name in [
@@ -51,7 +47,6 @@ fn a_thrown_or_breath_attack_is_the_thrown_stat_and_a_shot_is_the_ranged_stat() 
             let u = unit(&content, def);
             let gives = thrown_attack_of(&def.abilities, rules);
             let thrown = u.thrown_combatant(rules, false, FieldBonus::default());
-            // The strength is `Thrown` and only what an ability gives is thrown.
             if def.stat(Stat::Thrown) > 0.0 {
                 thrown_units += 1;
                 let attack = gives.unwrap_or_else(|| panic!("{}: Thrown but no ability", def.id));
@@ -64,7 +59,6 @@ fn a_thrown_or_breath_attack_is_the_thrown_stat_and_a_shot_is_the_ranged_stat() 
                 {
                     assert!(t.nature.types.contains(*ty), "{}: {ty:?}", def.id);
                 }
-                // The shot, if the unit has one, is not the throw.
                 if def.stat(Stat::Ranged) > 0.0 {
                     both += 1;
                     assert_eq!(u.own_ranged, def.stat(Stat::Ranged) as i32, "{}", def.id);
@@ -81,7 +75,6 @@ fn a_thrown_or_breath_attack_is_the_thrown_stat_and_a_shot_is_the_ranged_stat() 
             } else if gives.is_none() {
                 assert!(thrown.is_none(), "{} throws with nothing to throw", def.id);
             }
-            // A unit's shot is never given by an ability that is thrown or breathed.
             assert_eq!(u.own_thrown, def.stat(Stat::Thrown) as i32, "{}", def.id);
         }
     }
@@ -129,7 +122,6 @@ fn the_poison_of_a_unit_is_its_poison_stat_and_the_penalty_of_its_other_special_
             assert_eq!(sp.poison, def.stat(Stat::Poison) as i32, "{}", def.id);
             if sp.poison > 0 {
                 poisoners += 1;
-                // The loader keeps the stat and the ability together; the level is the other attacks'.
                 assert_eq!(
                     sp.penalty,
                     def.stat(Stat::SpecialLevel) as i32,
@@ -194,7 +186,6 @@ fn a_unit_with_two_thrown_attacks_makes_both_each_with_its_own_strength_and_type
                 "{}",
                 def.id
             );
-            // Each is made of its own ability's types: what one has the other lacks.
             let slot = |n| {
                 f4x_def::rules::weapon::thrown_slot(&u.abilities, rules, n)
                     .into_iter()

@@ -1,11 +1,4 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
-//! suite's `tests/it/wall.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
-//!
-//! The walls and the enchantments of a city in a battle on real units of the shipped content: wall
-//! crushers, the wall of fire and of darkness, a flying fortress, and what the walls do to damage
-//! and defence.
-//!
-//! Tests: this is the test file; the units come from `f4x_battle::testutil`.
+//! Class 13: walls and city enchantments.
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::map;
@@ -15,9 +8,6 @@ use f4x_battle::Side;
 use f4x_def::half_int::HalfInt;
 use f4x_def::testdir::TestResult;
 
-/// Squares round one section of a city's wall, asked from the map: a wall section that is neither a
-/// tower nor the gate, the square outside it, the squares behind it (inside the city area) and a
-/// square far outside, in line. Nothing here knows where the city stands or how big it is.
 struct WallSpot {
     wall: Pos,
     outside: Pos,
@@ -27,7 +17,6 @@ struct WallSpot {
     distant: Pos,
 }
 
-/// A battle of the real game at a city, walled or not: `ours` attack, `theirs` defend.
 fn siege(ours: &[(u16, Pos)], theirs: &[(u16, Pos)], walled: bool, seed: u64) -> Battle {
     let mut b = battle_of(ours, theirs, seed);
     b.map = open_map().with_city(walled, b.content.rules.battle.city_wall);
@@ -62,7 +51,6 @@ fn wall_spot() -> WallSpot {
     spot
 }
 
-/// Whether `count` successes in `tries` fit a chance of `percent`, give or take five standard deviations.
 fn fits_percent(count: i32, tries: i32, percent: u32) -> bool {
     let p = f64::from(percent) / 100.0;
     let n = f64::from(tries);
@@ -73,7 +61,6 @@ fn city_map() -> BattleMap {
     open_map().with_city(false, f4x_def::testdir::shipped().rules.battle.city_wall)
 }
 
-/// A battle of the real game at an open city, `ours` against `theirs`.
 fn city_battle(ours: &[(u16, Pos)], theirs: &[(u16, Pos)]) -> Battle {
     let mut b = battle_of(ours, theirs, 5);
     b.map = city_map();
@@ -102,7 +89,6 @@ fn a_wall_crusher_brings_a_wall_down_as_often_as_the_rules_say_in_melee() -> Tes
         };
         assert_eq!(destroyed, !b.map.has_wall(spot.wall));
         fell += i32::from(destroyed);
-        // The blow costs half the allowance, as a blow on a unit does.
         let me = b.unit(0).ok_or("unit is missing")?;
         assert!(!me.attacked);
         assert_eq!(me.moves_left, me.moves - me.moves.half());
@@ -160,7 +146,6 @@ fn only_attacking_wall_crushers_may_strike_a_standing_wall() -> TestResult {
         }),
         Err(BattleError::NotWallCrusher)
     );
-    // Not next to the wall.
     assert_eq!(
         b.apply(BattleCommand::AttackWall {
             unit: 1,
@@ -168,7 +153,6 @@ fn only_attacking_wall_crushers_may_strike_a_standing_wall() -> TestResult {
         }),
         Err(BattleError::NotAdjacent)
     );
-    // No wall on the square.
     assert_eq!(
         b.apply(BattleCommand::AttackWall {
             unit: 1,
@@ -183,7 +167,6 @@ fn only_attacking_wall_crushers_may_strike_a_standing_wall() -> TestResult {
         }),
         Err(BattleError::NoRangedAttack)
     );
-    // Once the defenders' turn comes, a defending crusher is no wall breaker.
     let mut b2 = siege(
         &[(104 /* high_men_spearmen */, spot.distant)],
         &[(110 /* high_men_engineers */, spot.behind)],
@@ -199,7 +182,6 @@ fn only_attacking_wall_crushers_may_strike_a_standing_wall() -> TestResult {
         }),
         Err(BattleError::NotWallCrusher)
     );
-    // And a city without walls has none to strike.
     let mut open = siege(
         &[(110 /* high_men_engineers */, spot.outside)],
         &[(104 /* high_men_spearmen */, spot.deeper)],
@@ -216,8 +198,6 @@ fn only_attacking_wall_crushers_may_strike_a_standing_wall() -> TestResult {
     Ok(())
 }
 
-/// 1.50 note 476: a wall crusher can strike a wall section with an enemy standing right behind it:
-/// the wall has its own target path, not the one of a unit hit.
 #[test]
 fn a_wall_crusher_strikes_a_wall_with_a_defender_standing_behind_it() -> TestResult {
     let spot = wall_spot();
@@ -273,7 +253,6 @@ fn a_wall_crusher_hitting_a_unit_on_the_wall_may_bring_the_wall_down_too() -> Te
 fn walls_lower_the_damage_a_unit_on_them_takes_from_attackers_outside_and_nothing_else(
 ) -> TestResult {
     let spot = wall_spot();
-    // Hit points a defender loses over many fights against swordsmen that stand at `from`.
     let lost = |target: Pos, from: Pos, walled: bool| {
         let mut total = 0;
         for seed in 0..300 {
@@ -289,7 +268,6 @@ fn walls_lower_the_damage_a_unit_on_them_takes_from_attackers_outside_and_nothin
         }
         total
     };
-    // A defender on the wall, struck from outside: the walls help it by what the rules give.
     let on_wall = lost(spot.wall, spot.outside, true);
     let on_open_ground = lost(spot.wall, spot.outside, false);
     assert_eq!(
@@ -297,7 +275,6 @@ fn walls_lower_the_damage_a_unit_on_them_takes_from_attackers_outside_and_nothin
         rules().wall_defence > 0,
         "{on_wall} vs {on_open_ground}"
     );
-    // Struck by an attacker that is inside the city area too, the walls give nothing.
     assert_eq!(
         lost(spot.behind, spot.deeper, true),
         lost(spot.behind, spot.deeper, false)
@@ -309,7 +286,6 @@ fn walls_lower_the_damage_a_unit_on_them_takes_from_attackers_outside_and_nothin
 fn the_defence_the_walls_give_follows_the_rules_for_the_wall_and_behind_it() {
     let (spot, rules) = (wall_spot(), rules());
     let (wall, city) = (rules.wall_defence, rules.city_defence);
-    // An attacker outside the city area, a target on the wall and one behind it.
     let mut b = siege(
         &[(105 /* high_men_swordsmen */, spot.outside)],
         &[
@@ -328,7 +304,6 @@ fn the_defence_the_walls_give_follows_the_rules_for_the_wall_and_behind_it() {
         (b.city_defense_bonus(1, 0), b.city_defense_bonus(2, 0)),
         (wall, wall)
     );
-    // Still nothing against an attacker inside, or without walls.
     b.units[0].cell = spot.deeper;
     assert_eq!(b.city_defense_bonus(2, 0), 0);
     let mut open = siege(
@@ -353,7 +328,6 @@ fn attackers_inside_the_city_hurt_it_each_turn() -> TestResult {
         true,
         1,
     );
-    // Each new turn of the attackers counts the unit that stands inside (not the one outside).
     b.apply(BattleCommand::EndTurn)
         .map_err(|e| format!("{e:?}"))?;
     assert_eq!(b.city_damage, 0, "the defenders' turn adds nothing");
@@ -365,7 +339,6 @@ fn attackers_inside_the_city_hurt_it_each_turn() -> TestResult {
             .map_err(|e| format!("{e:?}"))?;
     }
     assert_eq!(b.city_damage, 2);
-    // A battle in the open has no city to hurt.
     let b = battle_of(
         &[(104 /* high_men_spearmen */, (13, 11))],
         &[(104 /* high_men_spearmen */, (15, 11))],
@@ -401,7 +374,6 @@ fn a_wall_of_fire_burns_walkers_that_step_into_the_city_but_not_fliers() -> Test
             burned
         );
     }
-    // Walking about outside, or inside once there, costs nothing; so does a city without it.
     let mut b = city_battle(&[(107 /* high_men_cavalry */, spot.behind)], &[far]);
     b.wall_of_fire = true;
     let events = b
@@ -444,8 +416,6 @@ fn striking_into_a_city_behind_a_wall_of_fire_burns_the_attacker() -> TestResult
     Ok(())
 }
 
-/// The burn may kill the striker before it strikes: when it was its side's last unit, that command
-/// ends the battle (`docs/f4x-battle-test-design.md`, "Seen while writing this", 1).
 #[test]
 fn a_last_attacker_burned_to_death_at_a_wall_of_fire_ends_the_battle_at_once() -> TestResult {
     let spot = wall_spot();
@@ -484,7 +454,6 @@ fn a_last_attacker_burned_to_death_at_a_wall_of_fire_ends_the_battle_at_once() -
 #[test]
 fn a_wall_of_darkness_stops_shots_into_the_city_unless_the_shooter_sees_through() {
     let spot = wall_spot();
-    // Longbowmen shoot into the city; shadow demons (illusion immune) see through the darkness.
     let shoot = |shooter: u16, from: Pos, dark: bool| {
         let mut b = city_battle(
             &[(shooter, from)],
@@ -534,19 +503,15 @@ fn a_flying_fortress_shuts_the_city_to_walkers_and_its_walkers_in() {
     let ring = |reach: &std::collections::HashMap<Pos, HalfInt>| {
         reach.keys().any(|&p| b.map.in_city_surround(p))
     };
-    // A walker outside reaches the ring but not the city; a flier gets in.
     let (out, fly) = (b.reachable(0), b.reachable(1));
     assert!(ring(&out) && !area(&out));
     assert!(area(&fly));
-    // A walker inside is kept in: it never reaches the ring; a flier inside gets out.
     let (inn, fly_in) = (b.reachable(2), b.reachable(3));
     assert!(area(&inn) && !ring(&inn));
     assert!(ring(&fly_in));
     assert!(map.is_flying_fortress());
 }
 
-/// A walker sent from two squares out onto the wall section, through a Wall of Fire, with `left`
-/// hit points: where it stands after, the events, and whether it lived.
 fn walk_into_fire(left: Option<i32>, seed: u64) -> (Battle, Vec<BattleEvent>, WallSpot) {
     let spot = wall_spot();
     let mut b = city_battle(
@@ -579,7 +544,6 @@ fn a_walker_that_lives_through_a_wall_of_fire_walks_on_and_one_that_dies_stops_b
         }
     }
     assert!(lived > 0, "some cavalry live through the fire");
-    // One hit point left: it dies at the wall, and the walk it made up to there is told.
     let mut died = 0;
     for seed in 0..20 {
         let (b, events, spot) = walk_into_fire(Some(1), seed);
@@ -595,7 +559,7 @@ fn a_walker_that_lives_through_a_wall_of_fire_walks_on_and_one_that_dies_stops_b
             })
             .collect();
         assert_eq!(moved, vec![vec![spot.outside]], "seed {seed}: {events:?}");
-    } // Dying on its first step it has made no walk: nothing is told of one.
+    }
     let spot = wall_spot();
     for seed in 0..20 {
         let mut b = city_battle(
@@ -650,9 +614,6 @@ fn a_wall_of_fire_burns_every_figure_of_a_walker_not_one() {
     );
 }
 
-/// Caster of Magic: the city's own units gain the mod's `garrison_defense` in a fight at a city
-/// that has walls or a Wall of Fire, whoever hits them; the attackers and an open city's units
-/// gain nothing, and the shipped rules give nothing at all (task 1106).
 #[test]
 fn the_defenders_of_a_walled_city_gain_the_mods_garrison_defence() {
     let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
@@ -679,22 +640,15 @@ fn the_defenders_of_a_walled_city_gain_the_mods_garrison_defence() {
     let seen = |b: &Battle| (b.garrison_defense_bonus(att), b.garrison_defense_bonus(def));
     assert_eq!(seen(&b), (0, 0), "shipped rules");
     b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
-    // No city: nothing.
     assert_eq!(seen(&b), (0, 0), "no city");
-    // Walls.
     b.map = open_map().with_city(true, content.rules.battle.city_wall);
     assert_eq!(seen(&b), (0, gain), "walls");
-    // An open city with a Wall of Fire.
     b.map = open_map().with_city(false, content.rules.battle.city_wall);
     assert_eq!(seen(&b), (0, 0), "an open city");
     b.wall_of_fire = true;
     assert_eq!(seen(&b), (0, gain), "wall of fire");
 }
 
-/// Caster of Magic: a dispel of a Wall of Fire that was on the city before the battle meets the
-/// difficulty of the overland spell (`city_walls_resist_as_overland`), one raised in the battle
-/// that of the battle spell; the shipped rules price both alike (the program's
-/// `Combat_Cast_Disenchant`, task 1110).
 #[test]
 fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
     use f4x_battle::battlemagic::caster::SpellAim;
@@ -712,7 +666,6 @@ fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
     );
     let dispel = SpellId::new(201 /* dispel_magic */);
     let trials = 400;
-    // How many of the trials take the wall down.
     let taken_down = |modded_content: bool, of_city: bool| {
         (0..trials)
             .filter(|&seed| {
@@ -737,7 +690,6 @@ fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
     };
     let (mod_city, mod_battle) = (taken_down(true, true), taken_down(true, false));
     let (shipped_city, shipped_battle) = (taken_down(false, true), taken_down(false, false));
-    // The rule the content has decides: a city's wall is harder, or both walls are alike.
     if modded.rules.battle.changes.city_walls_resist_as_overland {
         assert!(
             mod_city + 40 < mod_battle,

@@ -1,8 +1,4 @@
-//! The game itself: [`World`] owns the world and every domain's state and turns a [`Command`]
-//! into [`Event`]s. Around it are the parts that keep a game going: setting one up, saving,
-//! replaying and undoing.
-//!
-//! Tests: in world/tests.rs, and in the tests of the modules that add methods to `World`.
+//! The game itself: [`World`] turns a [`Command`] into [`Event`]s.
 
 pub(crate) mod access;
 pub mod actor;
@@ -29,7 +25,6 @@ use f4x_def::half_int::HalfInt;
 pub use command::Command;
 pub use event::{DispelSite, Event, LossCause, Rejection, Shortage};
 
-/// The number of the round a game begins in.
 pub const FIRST_ROUND: u32 = 1;
 
 fn reject(r: Result<(), wizard::magic::MagicError>) -> Vec<Event> {
@@ -43,7 +38,6 @@ fn events_or_reject(r: Result<Vec<Event>, wizard::magic::MagicError>) -> Vec<Eve
     r.unwrap_or_else(|e| vec![Event::Rejected(Rejection::Magic(e))])
 }
 
-/// See [`World::net_gold_memo`].
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) enum NetGoldMemo {
     #[default]
@@ -52,79 +46,39 @@ pub(crate) enum NetGoldMemo {
     Known(player::PlayerId, f4x_def::half_int::HalfInt),
 }
 
-/// How many map locations a player can save.
 pub const MAP_LOCATIONS: u8 = 8;
 
 pub struct World {
     pub(crate) ecs: hecs::World,
     pub(crate) map: Option<map::Map>,
     pub(crate) content: std::sync::Arc<content::Content>,
-    /// The name lists the game draws city, hero and rival names from (`NameBundle`). They are not
-    /// saved: the names drawn are in the state, and whoever loads a game hands the lists in again
-    /// with [`World::set_names`] (without them a new city is `<race id>_city_00`, and so on).
     pub(crate) names: f4x_def::names::NameBundle,
-    /// The one neutral player that owns the monsters (`player::MONSTERS`); it has no
-    /// data, so it is in no list of players.
     pub(crate) monsters: hecs::Entity,
-    /// The player entity of each [`player::PlayerId`].
     pub(crate) player_index: std::collections::HashMap<player::PlayerId, hecs::Entity>,
     pub(crate) fog: map::fog::Fog,
-    /// The vision of the computer wizard that is playing, kept for its turn (`map::vision`).
     pub(crate) vision: std::cell::RefCell<map::vision::VisionCache>,
-    /// The player's net gold, worked out once while a player's cities build (`turn.rs`), for the
-    /// auto-builder, which asks for it in every city. Cleared when something is completed, since
-    /// that changes the upkeep. `None` outside that pass: nothing is kept.
     pub(crate) net_gold_memo: std::cell::Cell<NetGoldMemo>,
-    /// The round the master last told the world (`World::round`). The master owns the round and saves it
-    /// with the game, and sets it again after a load, so the world does not save it.
     pub(crate) round: std::cell::Cell<u32>,
-    /// The squares where a unit was put since the last command ended (`unit/sanity.rs`): the only
-    /// squares that command can have pushed over the sanity limit.
     pub(crate) tile_watch: Vec<map::Position>,
-    /// Who stands on each square (`unit/occupancy.rs`, task 901).
     pub(crate) occupancy: unit::occupancy::Occupancy,
-    /// The city on each square (`city/index.rs`, task 966).
     pub(crate) city_index: city::index::CityIndex,
-    /// The figures the budget is made of while a player's cities build, patched after each
-    /// completed item instead of worked out afresh (`World::kept_budget`).
     pub(crate) budget_parts: std::cell::RefCell<Option<player::finance::BudgetParts>>,
-    /// What every city made and how strong every player was as the round began (`tally.rs`).
     pub(crate) tally: world::tally::RoundTally,
-    /// The state of behaviour a rule set switches on (`world/extras.rs`).
     pub(crate) extras: world::extras::Extras,
     pub(crate) next_serial: u64,
-    /// What the game is played with (difficulty, node strength, ...). Chosen when the game is
-    /// made and fixed after that; read through [`World::settings`].
     pub(crate) settings: world::setting::GameSettings,
-    /// A battle is being fought. The battle itself is the game's (`f4x-master`), which hands it to
-    /// the operations that need it ([`battle::world::ActiveBattle`]); the world only knows that
-    /// one is on, to leave the units alone that are in it.
     pub(crate) battle_between: Option<(player::PlayerId, player::PlayerId)>,
-    /// Who has completed the Spell of Mastery. The game decides what that ends (`f4x-master`).
     pub(crate) mastery: Option<player::PlayerId>,
-    /// Contact, relations, treaties and proposals between wizards.
     pub diplomacy: diplomacy::Diplomacy,
-    /// The random events that are going on.
     pub(crate) events: world_event::Events,
-    /// The clocks of the raiders and the roaming monsters.
     pub(crate) threat: threat::Threat,
-    /// The map locations each player saved to come back to, by slot (see [`World::locations`]).
     locations: Vec<(player::PlayerId, u8, map::Position)>,
-    /// Items that fell to wizards from slain heroes since the last command ended: the wizard,
-    /// the item's name and whether the armory had room for it.
     pub(crate) item_awards: Vec<(hecs::Entity, String, bool)>,
-    /// Every override (cheat) command that changed the game, oldest first.
     pub(crate) override_log: Vec<String>,
-    /// The prefab items given out so far, by id (`Make_Item` gives each once a game).
     pub(crate) prefab_taken: Vec<crate::rules::ItemId>,
-    /// Set while a command the caster confirmed runs (`Command::Anyway`): a spell that would do
-    /// nothing is cast anyway.
     pub(crate) confirmed: bool,
 }
 
-/// Give `entity` a component. Hecs refuses only when the entity is gone, which for a caller that
-/// has just used the entity is a bug that would otherwise vanish: dev and test builds stop on it
-/// (`debug_assert!`), a release build goes on, as it did before the helper (task 554).
 #[track_caller]
 pub(crate) fn put_in<C: hecs::Component>(
     ecs: &mut hecs::World,
@@ -138,8 +92,6 @@ pub(crate) fn put_in<C: hecs::Component>(
     );
 }
 
-/// Take a component off `entity`. A component that is not there is fine (that is what this is
-/// for: "make sure it is off"); an entity that is gone is a bug, as for [`put_in`].
 #[track_caller]
 pub(crate) fn strip_in<C: hecs::Component>(ecs: &mut hecs::World, entity: hecs::Entity) {
     let taken = ecs.remove_one::<C>(entity);
@@ -149,7 +101,6 @@ pub(crate) fn strip_in<C: hecs::Component>(ecs: &mut hecs::World, entity: hecs::
     );
 }
 
-/// Give `entity` a bundle of components; see [`put_in`].
 #[track_caller]
 pub(crate) fn put_bundle_in(
     ecs: &mut hecs::World,
@@ -167,22 +118,18 @@ impl Default for World {
 }
 
 impl World {
-    /// Give `entity` a component (or replace it); see [`put_in`].
     #[track_caller]
     pub(crate) fn put<C: hecs::Component>(&mut self, entity: hecs::Entity, component: C) {
-        // A unit given a square is a unit put on it: the sanity limit looks at that square.
         if let Some(&at) = (&component as &dyn std::any::Any).downcast_ref::<map::Position>() {
             self.watch_tile(at);
             let from = self.units().unit_position(entity);
             self.occupancy.moved(entity, from, at, &self.ecs);
         }
-        // A city that is given an owner this way is the owner's in the city index too.
         if let Some(&player::Owner(owner)) = (&component as &dyn std::any::Any).downcast_ref() {
             self.city_index.owned_by(entity, owner);
         }
         let becomes_unit = std::any::TypeId::of::<C>() == std::any::TypeId::of::<unit::Unit>();
         put_in(&mut self.ecs, entity, component);
-        // A unit's parts can come one at a time: it is on its square from the moment it is a unit.
         if becomes_unit {
             if let Some(at) = self.units().unit_position(entity) {
                 self.occupancy.moved(entity, None, at, &self.ecs);
@@ -190,10 +137,8 @@ impl World {
         }
     }
 
-    /// Take a component off `entity` if it has it; see [`strip_in`].
     #[track_caller]
     pub(crate) fn strip<C: hecs::Component>(&mut self, entity: hecs::Entity) {
-        // A unit without its square or its unit parts is on no square.
         let id = std::any::TypeId::of::<C>();
         if id == std::any::TypeId::of::<map::Position>()
             || id == std::any::TypeId::of::<unit::Unit>()
@@ -205,12 +150,10 @@ impl World {
         strip_in::<C>(&mut self.ecs, entity);
     }
 
-    /// Give `entity` a bundle of components; see [`put_in`].
     #[track_caller]
     pub(crate) fn put_bundle(&mut self, entity: hecs::Entity, bundle: impl hecs::DynamicBundle) {
         let from = self.units().unit_position(entity);
         put_bundle_in(&mut self.ecs, entity, bundle);
-        // A bundle with a square puts the entity on it, as `put` does.
         if let Some(to) = self.units().unit_position(entity) {
             if from != Some(to) {
                 self.watch_tile(to);
@@ -244,8 +187,6 @@ impl World {
             tally: Default::default(),
             extras: Default::default(),
             next_serial: 1,
-            // The Average level of the shipped rules; a game made for play gets its level from
-            // `f4x_newgame::setup::new_game`.
             settings: world::setting::GameSettings::default(),
             battle_between: None,
             mastery: None,
@@ -260,8 +201,6 @@ impl World {
         }
     }
 
-    /// The map locations a player saved, as (slot, square) in the order of the slots. A square
-    /// that is not on the map any more (a save of another map) is left out.
     pub fn locations(&self, player: player::PlayerId) -> Vec<(u8, map::Position)> {
         let mut found: Vec<_> = self
             .locations
@@ -273,15 +212,10 @@ impl World {
         found
     }
 
-    /// Take over the saved map locations of `other`, the same game at another moment: an undo
-    /// takes back orders, not the bookmarks of the view.
     pub fn keep_locations_of(&mut self, other: &World) {
         self.locations.clone_from(&other.locations);
     }
 
-    /// Save a map location in a slot (0 to [`MAP_LOCATIONS`] - 1) of a player, replacing what
-    /// the slot held. Returns false, and changes nothing, for a slot out of range or a square
-    /// that is not on the map.
     pub fn save_location(&mut self, player: player::PlayerId, slot: u8, at: map::Position) -> bool {
         if slot >= MAP_LOCATIONS || !self.on_map(at) {
             return false;
@@ -299,23 +233,17 @@ impl World {
         })
     }
 
-    /// The settings the game is played with.
     pub fn settings(&self) -> &world::setting::GameSettings {
         &self.settings
     }
 
-    /// Whether a city could be founded at `pos` right now.
     pub fn can_found_city(&self, pos: map::Position) -> Result<(), city::FoundCityError> {
-        // The cities are read only when the ground and the features allow a city: the AI asks
-        // about many squares, most of them water or blocked, and a query costs more than the
-        // check.
         let economy = self.economy();
         city::check_site(&economy, pos, || {
             economy.city_rows().iter().map(|row| row.at).collect()
         })
     }
 
-    /// Let `player` see the tiles within `sight` (squares) of `at`.
     pub fn explore(&mut self, player: player::PlayerId, at: map::Position, sight: HalfInt) {
         if let (Some(map), true) = (self.map.as_ref(), self.fog.is_empty()) {
             self.fog = map::fog::Fog::new(map.width(), map.height());
@@ -325,19 +253,16 @@ impl World {
         self.contact_near(player, at, map::fog::squares_seen(sight));
     }
 
-    /// What kind of player `id` is, if the game has it.
     pub fn player_kind(&self, id: player::PlayerId) -> Option<player::PlayerKind> {
         let e = self.player_entity(id)?;
         self.ecs.get::<&player::PlayerKind>(e).ok().map(|k| *k)
     }
 
-    /// Whether `id` is the monsters' owner or a race's player: not a wizard.
     pub fn is_neutral_player(&self, id: player::PlayerId) -> bool {
         self.player_kind(id)
             .is_some_and(player::PlayerKind::is_neutral)
     }
 
-    /// Make the player entity for `id`, and with it a wizard called `name`.
     pub fn add_player(&mut self, id: player::PlayerId, name: impl Into<String>) -> hecs::Entity {
         debug_assert!(
             self.player_entity(id).is_none(),
@@ -361,8 +286,6 @@ impl World {
         e
     }
 
-    /// Make the player of `race`, numbered [`player::race_player::race_player_id`]: it has a
-    /// treasury and pays its way like a wizard, but is no wizard (no magic, no victory).
     pub fn add_race_player(&mut self, race: crate::rules::RaceId) -> hecs::Entity {
         let id = player::race_player::race_player_id(race);
         debug_assert!(
@@ -378,7 +301,6 @@ impl World {
         e
     }
 
-    /// The read handle on a player (the monsters' owner too).
     pub fn player(&self, id: player::PlayerId) -> Option<player::entity::Player<'_>> {
         Some(player::entity::Player::new(
             &self.ecs,
@@ -387,19 +309,16 @@ impl World {
         ))
     }
 
-    /// The wizard of a player, if it has one.
     pub fn wizard(&self, id: player::PlayerId) -> Option<wizard::entity::Wizard<'_>> {
         let w = wizard::entity::of_player(&self.ecs, self.player_entity(id)?)?;
         Some(wizard::entity::Wizard::new(&self.ecs, w))
     }
 
-    /// A write handle on the wizard of a player, if it has one.
     pub fn wizard_mut(&mut self, id: player::PlayerId) -> Option<wizard::sheet::WizardMut<'_>> {
         let w = wizard::entity::of_player(&self.ecs, self.player_entity(id)?)?;
         Some(wizard::sheet::WizardMut::new(&mut self.ecs, w))
     }
 
-    /// A write handle on the wizard of a player, with the rules it plays by.
     pub(crate) fn wizard_mut_with_rules(
         &mut self,
         id: player::PlayerId,
@@ -411,7 +330,6 @@ impl World {
         ))
     }
 
-    /// Change a wizard's fame by `change`; it stays above zero.
     pub fn add_fame(&mut self, id: player::PlayerId, change: i32) {
         if let Some(mut w) = self.wizard_mut(id) {
             let mut fame = w.get_mut::<wizard::sheet::Fame>();
@@ -419,17 +337,12 @@ impl World {
         }
     }
 
-    /// Set a wizard's fame.
     pub fn set_fame(&mut self, id: player::PlayerId, fame: i32) {
         if let Some(mut w) = self.wizard_mut(id) {
             *w.get_mut::<wizard::sheet::Fame>() = wizard::sheet::Fame(fame);
         }
     }
 
-    /// How a player is called: its wizard's name, or its city's.
-    /// The banner colour of a player; the neutral banner if it has no wizard.
-    /// The wizard picture of a player.
-    /// Change the wizard's components.
     pub(crate) fn wizard_set<C: hecs::Component>(&mut self, id: player::PlayerId, value: C) {
         if let Some(w) = self
             .player_entity(id)
@@ -439,12 +352,10 @@ impl World {
         }
     }
 
-    /// Hand a unit or city to a player: its [`player::Owner`] becomes the player's entity.
     pub(crate) fn set_owner(&mut self, thing: hecs::Entity, player: player::PlayerId) {
         if self.ecs.satisfies::<&unit::Unit>(thing) {
             self.change_sides(thing, player, unit::ledger::Departure::ChangedSides);
         } else if let Some(owner) = self.player_entity(player) {
-            // A city that changes hands loses its build queue.
             let before = self.ecs.get::<&player::Owner>(thing).map(|o| o.0).ok();
             if before != Some(owner) {
                 self.strip::<city::production::BuildQueue>(thing);
@@ -454,7 +365,6 @@ impl World {
         }
     }
 
-    /// Give a unit to `player`; its old owner's ledger records it as having left as `how` says.
     pub(crate) fn change_sides(
         &mut self,
         unit: hecs::Entity,
@@ -471,13 +381,10 @@ impl World {
         unit::ledger::transfer(&mut self.ecs, unit, owner);
     }
 
-    /// Whether `id` is a player of the game: a wizard's or an independent city's (not the
-    /// monsters' owner).
     pub fn has_player(&self, id: player::PlayerId) -> bool {
         self.player_index.contains_key(&id)
     }
 
-    /// The entity of a player.
     pub fn player_entity(&self, id: player::PlayerId) -> Option<hecs::Entity> {
         if id == player::MONSTERS {
             return Some(self.monsters);
@@ -485,7 +392,6 @@ impl World {
         self.player_index.get(&id).copied()
     }
 
-    /// A component of a player (`Tax`, `Bonus`, `History`, `Offers`, `Defeat`, ...).
     pub fn player_component<C: hecs::Component>(
         &self,
         id: player::PlayerId,
@@ -493,7 +399,6 @@ impl World {
         self.ecs.get::<&C>(self.player_entity(id)?).ok()
     }
 
-    /// A component of a player, to change.
     pub fn player_component_mut<C: hecs::Component>(
         &mut self,
         id: player::PlayerId,
@@ -502,13 +407,10 @@ impl World {
         self.ecs.query_one_mut::<&mut C>(e).ok()
     }
 
-    /// A player's gold and mana.
-    /// A player's gold and mana, to change.
     pub fn treasury_mut(&mut self, id: player::PlayerId) -> Option<&mut player::Treasury> {
         self.player_component_mut(id)
     }
 
-    /// The human wizard, whose defeat ends the game at once.
     pub fn human(&self) -> Option<player::PlayerId> {
         self.ecs
             .query::<(hecs::Entity, (&player::PlayerId, &player::PlayerKind))>()
@@ -517,8 +419,6 @@ impl World {
             .map(|(_, (&id, _))| id)
     }
 
-    /// Make this player the human wizard and every other one a computer wizard (`None`: all
-    /// computer wizards).
     pub fn set_human(&mut self, human: Option<player::PlayerId>) {
         for (_, (&id, kind)) in self
             .ecs
@@ -530,15 +430,12 @@ impl World {
         }
     }
 
-    /// Make this player the human wizard when the game has none yet.
     pub fn ensure_human(&mut self, id: player::PlayerId) {
         if self.human().is_none() {
             self.set_human(Some(id));
         }
     }
 
-    /// The wizard's power at each turn, for the History screen.
-    /// Does the player's Grand Vizier choose what its cities build next?
     pub(crate) fn set_grand_vizier(&mut self, id: player::PlayerId, on: bool) {
         let Some(e) = self.player_entity(id) else {
             return;
@@ -550,21 +447,16 @@ impl World {
         }
     }
 
-    /// Every player's id: wizards and independent cities' players, ascending.
     pub fn player_ids(&self) -> Vec<player::PlayerId> {
         let mut ids: Vec<_> = self.player_index.keys().copied().collect();
         ids.sort();
         ids
     }
 
-    /// Run a command in the round `round`. Whether the game still takes commands is the game's
-    /// to say (`f4x-master`), and so is the round.
     pub fn apply(&mut self, command: Command, round: u32, rng: &mut GameRng) -> Vec<Event> {
         self.execute(&mut None, command, round, rng)
     }
 
-    /// [`World::apply`] with the battle in progress, which the commands of a fight start, play and
-    /// end: `battle` is the game's, and holds the fight afterwards if it is not over.
     pub fn apply_in(
         &mut self,
         battle: &mut Option<battle::world::ActiveBattle>,
@@ -575,7 +467,6 @@ impl World {
         self.execute(battle, command, round, rng)
     }
 
-    /// Everything the players have explored, summed: it only ever grows.
     pub fn explored_total(&self) -> usize {
         self.player_ids()
             .into_iter()
@@ -595,14 +486,12 @@ impl World {
         rng: &mut GameRng,
     ) -> Vec<Event> {
         self.round.set(round);
-        // A command for a player the game does not have is refused before anything runs.
         if self
             .command_actor(&cmd)
             .is_some_and(|p| self.player_entity(p).is_none())
         {
             return vec![Event::Rejected(Rejection::NoSuchPlayer)];
         }
-        // So is one that names a square off the map.
         let squares: Vec<map::Position> = match &cmd {
             Command::CreateUnit { pos, .. }
             | Command::FoundCity { pos, .. }
@@ -619,9 +508,6 @@ impl World {
                 unit::movement::MoveError::OffMap,
             ))];
         }
-        // A change of a player's unit tasks writes those records only, which none of the checks
-        // after a command reads, and the change before it has had its checks. A computer player
-        // sends hundreds a turn.
         if matches!(cmd, Command::Task { .. }) {
             return self.execute_command(cmd, round, rng);
         }
@@ -636,8 +522,6 @@ impl World {
         events
     }
 
-    /// The commands that start or answer a battle, which the game holds. A battle is played by
-    /// the game, not here: its commands (`Command::Battle`) never reach the world.
     fn execute_fight(
         &mut self,
         battle: &mut Option<battle::world::ActiveBattle>,
@@ -683,7 +567,6 @@ impl World {
                 self.confirmed = false;
                 events
             }
-            // Played by the game that holds the battle.
             Command::Battle(_) => vec![Event::Rejected(Rejection::Battle(
                 battle::BattleError::Over,
             ))],
@@ -691,9 +574,6 @@ impl World {
         }
     }
 
-    /// Advance the world by what the turn order does to it: `steps` calls one or more of the
-    /// turn operations ([`World::start_round`] and the others), and the world is tidied up once
-    /// afterwards, as after a command. The order of the steps is the caller's (`f4x-master`).
     pub fn advance(&mut self, steps: impl FnOnce(&mut Self) -> Vec<Event>) -> Vec<Event> {
         let _paused = unit::kept::pause();
         let mut events = steps(self);
@@ -701,18 +581,14 @@ impl World {
         events
     }
 
-    /// What the world settles after a command, whatever it was.
     pub(crate) fn settle_all(&mut self, events: &mut Vec<Event>) {
         self.settle(map::vision::VisionEffect::Recount, events);
     }
 
-    /// What follows every change of the world: the dead and the misplaced units go, and what the
-    /// change raised is told.
     fn settle(&mut self, vision: map::vision::VisionEffect, events: &mut Vec<Event>) {
         events.extend(self.remove_units_without_hit_points());
         events.extend(self.enforce_tile_sanity());
         self.end_dormant_relations();
-        // What hooks in battles, spells and the turn raised between wizards comes last.
         events.extend(self.drain_diplomacy_events());
         events.extend(self.drain_item_awards());
         self.end_patrols_on_sight();
@@ -738,12 +614,10 @@ impl World {
                 vec![Event::UnitCreated { unit, pos }]
             }
             Command::MoveStack { units, to } => {
-                // Moving ends a unit's standby, but a move the game refuses changes nothing.
                 let standing: Vec<_> = units
                     .iter()
                     .filter_map(|&u| Some((u, self.units().unit_standby(u)?)))
                     .collect();
-                // And its standing order: the player has taken it over.
                 let ordered: Vec<_> = units
                     .iter()
                     .filter_map(|&u| {
@@ -776,14 +650,12 @@ impl World {
                 for u in units {
                     match standby {
                         Some(s) => {
-                            // Done is for this turn only: a patrol stays one (see ReMoM
-                            // `MainScr.c`, `Stack_Action`).
+                            // ReMoM `MainScr.c`, `Stack_Action`.
                             if s == unit::Standby::Done
                                 && self.units().unit_standby(u) == Some(unit::Standby::Patrol)
                             {
                                 continue;
                             }
-                            // A patrol takes the place of an order: the unit stays where it is.
                             if s == unit::Standby::Patrol {
                                 unit::ledger::end_order(&self.ecs, u);
                                 let _ = self.ecs.insert_one(u, unit::PatrolSeen(seen.clone()));
@@ -814,7 +686,6 @@ impl World {
                 }
                 Vec::new()
             }
-            // The commands of a fight are run by `execute_fight`, which has the battle.
             Command::BeginBattle { .. }
             | Command::AutoResolve { .. }
             | Command::Defend { .. }
@@ -1140,8 +1011,6 @@ impl World {
         }
     }
 
-    /// A stack moved into hostile units or a hostile city. Against units it asks for a battle;
-    /// an enemy city with no unit in it is simply walked into and taken.
     pub(crate) fn hostile_entry(
         &mut self,
         units: &[hecs::Entity],
@@ -1161,7 +1030,6 @@ impl World {
         let Some(owner) = units.first().and_then(|&u| self.units().unit_owner(u)) else {
             return Vec::new();
         };
-        // Monsters do not hold a city: they wreck it and stay outside.
         if owner == player::MONSTERS {
             if let Some(city) = self.economy().city_at(to) {
                 for &u in units {
@@ -1182,10 +1050,6 @@ impl World {
         }];
         if let Some(city) = self.economy().city_at(to) {
             events.extend(self.conquer_city(city, owner, 0, rng));
-            // A walk is no change of the world to what a computer wizard keeps, but this one
-            // took a hostile city: the squares with something hostile on them, the grids and the
-            // cities' figures are stale for the walks that follow in the same command (a task
-            // check sends many units). `F4X_CHECK_UNITS=1` found it.
             unit::kept::clear();
         }
         events
@@ -1197,9 +1061,7 @@ mod kept_tests {
     use super::*;
     use crate::world::testutil::{fresh, Table, FRESH_WORLDS};
 
-    /// A walk into a city nobody holds takes it in the middle of a command, and the walks that
-    /// follow in that command (a task check sends many units) must not find it hostile still:
-    /// found by `F4X_CHECK_UNITS=1` in a soak (task 903).
+    /// Indexes must be updated within a command: later walks must not find a fallen unit still hostile.
     #[test]
     fn a_kept_turn_does_not_find_a_city_hostile_after_it_was_walked_into() {
         for (wizards, seed) in FRESH_WORLDS {

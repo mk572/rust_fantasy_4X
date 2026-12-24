@@ -1,14 +1,5 @@
-//! Command logs and replays.
-//!
-//! A [`Replay`] is a saved game plus every command and every step of the turn order since, so
-//! the same game can be played again from that point (the random stream is part of the save). Units and cities are written as creation numbers (`f4x_core::world::stable_ref`).
-//! A battle a command auto-resolved is written as that command and then each battle command the
-//! game played in it, so a replay asks neither the battle AI nor a learned brain.
-//!
-//! Recording is local play's tool for replays and for saving a game with its history; it does
-//! not make a network protocol (see task 811, the multiplayer item).
-//!
-//! Tests: in tests/it/replay.rs.
+//! Command logs and replays: a saved game plus every command and turn step since. Units and cities
+//! are written as creation numbers (`f4x_core::world::stable_ref`).
 
 use std::sync::Arc;
 
@@ -25,46 +16,32 @@ use super::save::SaveFile;
 use super::step::Step;
 use super::Game;
 
-/// What a recorded game is: where it started and what was done since.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Replay {
     pub version: u32,
-    /// The game it started from, with no plans: a replay needs no computer players.
     pub start: SaveFile,
-    /// What was done, in order.
     pub entries: Vec<Entry>,
 }
 
-/// One thing done to a game.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Entry {
-    /// A command with the player who sent it; the command as text with creation numbers in
-    /// place of entities.
     Command(PlayerId, String),
-    /// A step of the turn order.
     Step(Step),
 }
 
-/// Why a replay could not be written or played.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplayError {
-    /// Not recording.
     NotRecording,
-    /// The text is not a replay, or is of another version.
     Load(String),
-    /// The command in entry number `index` named a unit or city that does not exist.
     Unresolved(usize),
 }
 
-/// The recording in progress.
 pub(super) struct Recording {
     start: SaveFile,
     entries: Vec<Entry>,
 }
 
-/// Just the version fields of a replay, read before the rest so that a file of another layout is
-/// refused for its version and not for whatever it fails to parse as. The structs carry the names
-/// of the ones they stand for, which RON checks.
+/// The header structs carry the names of the ones they stand for, which RON checks.
 mod header {
     use serde::Deserialize;
 
@@ -82,7 +59,6 @@ mod header {
 }
 
 impl Game {
-    /// Start recording from the game as it is now.
     pub fn start_recording(&mut self) {
         self.recording = Some(Recording {
             start: self.save_file(Vec::new()),
@@ -94,7 +70,6 @@ impl Game {
         self.recording.is_some()
     }
 
-    /// Stop recording and hand over what was recorded.
     pub fn stop_recording(&mut self) -> Option<Replay> {
         let r = self.recording.take()?;
         Some(Replay {
@@ -104,7 +79,6 @@ impl Game {
         })
     }
 
-    /// The recording so far, which goes on.
     pub fn replay_so_far(&self) -> Result<Replay, ReplayError> {
         let r = self.recording.as_ref().ok_or(ReplayError::NotRecording)?;
         Ok(Replay {
@@ -114,40 +88,32 @@ impl Game {
         })
     }
 
-    /// Write `command` down, before it runs (it names entities that may not survive it).
+    /// Written before it runs: it names entities that may not survive it.
     pub(super) fn record_command(&mut self, player: PlayerId, command: &Command) {
         let Some(recording) = self.recording.as_mut() else {
             return;
         };
         match self.world.command_to_text(command) {
             Some(text) => recording.entries.push(Entry::Command(player, text)),
-            // A command that cannot be written (an entity without a number) breaks the record.
             None => self.recording = None,
         }
     }
 
-    /// Write a step down.
     pub(super) fn record_step(&mut self, step: Step) {
         if let Some(recording) = self.recording.as_mut() {
             recording.entries.push(Entry::Step(step));
         }
     }
 
-    /// How many entries the record holds.
     pub(super) fn recorded(&self) -> usize {
         self.recording.as_ref().map_or(0, |r| r.entries.len())
     }
 
-    /// How many entries the record holds: for tests that count the commands a player's turn sent
-    /// (`f4x-ai` class 3), without copying the record.
     #[cfg(feature = "testutil")]
     pub fn recorded_entries(&self) -> usize {
         self.recorded()
     }
 
-    /// The entries of the record from the `from`th on: for tests that tell what a player's turn
-    /// sent apart from the battle orders it took part in (`f4x-ai` class 3), without copying the
-    /// record.
     #[cfg(feature = "testutil")]
     pub fn recorded_since(&self, from: usize) -> &[Entry] {
         self.recording
@@ -155,14 +121,12 @@ impl Game {
             .map_or(&[], |r| r.entries.get(from..).unwrap_or(&[]))
     }
 
-    /// What the record holds past its first `kept` entries was taken back.
     pub(super) fn forget_commands_after(&mut self, kept: usize) {
         if let Some(r) = self.recording.as_mut() {
             r.entries.truncate(kept);
         }
     }
 
-    /// The last command did nothing that stays (it was refused).
     pub(super) fn forget_last_command(&mut self) {
         if let Some(r) = self.recording.as_mut() {
             r.entries.pop();
@@ -186,9 +150,6 @@ impl Replay {
         read_save_body(h.version, || ron::from_str(text)).map_err(|e| load(e.to_string()))
     }
 
-    /// Play the replay's first `count` entries into a game built from its start (all of them
-    /// with `usize::MAX`). The game goes on recording, so a replay of it carries the same
-    /// history; its events are returned for each entry.
     pub fn play(
         &self,
         content: impl Into<Arc<Content>>,

@@ -1,8 +1,4 @@
-//! Where `f4x-extract art` puts a picture: the ones that belong to one screen alone (`screens.tsv`) in
-//! `assets-local/screens/<screen>/`, unit art (overland picture, combat figures, hero portrait) in
-//! `assets-local/art/units/<unit id>/`, a spell's pictures (`crates/f4x-client/content/spell_art.ron`) in
-//! `assets-local/art/spells/<spell id>/` (`_shared` for those of several spells, `_book` for the
-//! spell book), and the rest in `assets-local/art/<lbx>/`.
+//! Where `f4x-extract art` puts each picture under `assets-local/`.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -10,14 +6,10 @@ use crate::spell_art::{self, SpellArt};
 use crate::unit_art::UnitArt;
 use crate::wizard_art::WizardArt;
 
-/// The table, compiled in so the extractor needs no extra file.
 const TABLE: &str = include_str!("../screens.tsv");
-/// The pictures the game no longer draws, compiled in too.
 const UNUSED: &str = include_str!("../unused.tsv");
-/// Where those pictures go, beside `assets-local/` (relative to it).
 pub const UNUSED_FOLDER: &str = "../assets-unused";
 
-/// One row of the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
     pub lbx: String,
@@ -27,7 +19,6 @@ pub struct Rule {
     pub label: Option<String>,
 }
 
-/// Where a screen picture goes: `<screen>/<name>`, the file being `<name>_<frame>.png`.
 pub fn placement(rules: &[Rule], lbx: &str, entry: usize) -> Option<String> {
     let rule = rules
         .iter()
@@ -39,24 +30,16 @@ pub fn placement(rules: &[Rule], lbx: &str, entry: usize) -> Option<String> {
     Some(format!("{}/{name}", rule.screen))
 }
 
-/// The picture index at which `SPECIAL2.LBX` continues the ability icons of `SPECIAL.LBX`.
 const SPECIAL2_FIRST_ICON: usize = 111;
-/// How many entries at the start of `SPECIAL2.LBX` are ability icons.
 const ABILITY_ICONS_IN_SPECIAL2: usize = 34;
 
-/// The placement of every picture that has a special place.
 pub struct Placer {
     rules: Vec<Rule>,
     types: HashMap<usize, String>,
-    /// `PORTRAIT.LBX` entry -> hero unit id.
     portraits: HashMap<usize, String>,
-    /// `MAPBACK.LBX` entry -> the map sprite's name (`map_art::catalog_names`).
     map_sprites: HashMap<usize, String>,
-    /// `(lbx, entry)` -> the folder under `art/spells/` (`SpellArt::folders`).
     spells: BTreeMap<(String, usize), String>,
-    /// `(file, entry)` of a wizard's pictures -> the place in its folder (`art/wizards/<folder>/<name>`).
     wizards: HashMap<(String, usize), String>,
-    /// `(lbx, entry)` of the pictures the game no longer draws (`unused.tsv`).
     unused: Vec<(String, usize)>,
 }
 
@@ -105,11 +88,6 @@ impl Placer {
         }
     }
 
-    /// Where a picture goes, relative to `assets-local/` and without the frame suffix
-    /// (`<place>_<frame>.png`), or `None` to leave it in `art/<lbx>/`. A picture of `unused.tsv`
-    /// goes to the same place in `assets-unused/`, beside `assets-local/` (`art/<lbx>/NNN` when it
-    /// has none).
-    /// Whether the picture is one of `unused.tsv`.
     pub fn is_unused(&self, lbx: &str, entry: usize) -> bool {
         self.unused.iter().any(|(l, e)| l == lbx && *e == entry)
     }
@@ -117,7 +95,6 @@ impl Placer {
     pub fn place(&self, lbx: &str, entry: usize) -> Option<String> {
         let place = self.place_used(lbx, entry);
         if self.unused.iter().any(|(l, e)| l == lbx && *e == entry) {
-            // One that has no place of its own stays under its file's name, as `art/<lbx>/NNN`.
             let place = place.unwrap_or_else(|| format!("art/{lbx}/{entry:03}"));
             return Some(format!("{UNUSED_FOLDER}/{place}"));
         }
@@ -128,18 +105,12 @@ impl Placer {
         if lbx == "spells" {
             return Some(format!("art/spells/{}/{lbx}_{entry:03}", spell_art::BOOK));
         }
-        // `MONSTER.LBX` holds the pictures the summon scene shows, one for each summoned creature
-        // (entry = unit number - the Magic Spirit's), the heroes and the sword.
-        // The item icons and the slot, card and power pictures of the item screens share `art/items/`.
         if lbx == "itemisc" {
             return Some(format!("art/items/itemisc_{entry:03}"));
         }
         if lbx == "monster" {
             return Some(format!("screens/wizlab/summon_figure_{entry:03}"));
         }
-        // The 16x16 ability icons of the unit sheet: `SPECIAL.LBX` and the first 34 entries of
-        // `SPECIAL2.LBX`, filed by the picture index of the original's `special_seg` (the
-        // second file continues at 111). The rest of `SPECIAL2.LBX` is not an icon.
         match lbx {
             "special" => return Some(format!("screens/unit_statistics/ability_{entry:03}")),
             "special2" if entry < ABILITY_ICONS_IN_SPECIAL2 => {
@@ -159,9 +130,6 @@ impl Placer {
         if let Some(place) = placement(&self.rules, lbx, entry) {
             return Some(format!("screens/{place}"));
         }
-        // The battlefield's ground, trees and rocks: four terrains on Arcanus (`cmbgrass`...) and
-        // Myrror (`cmbgrasc`...), and the files `desert` and `tundra`, which nothing loads
-        // (`unused.tsv`).
         let terrain = match lbx {
             "cmbgrass" | "cmbgrasc" => Some("grassland"),
             "cmbdesrt" | "cmbdesrc" | "desert" => Some("desert"),
@@ -189,8 +157,6 @@ impl Placer {
                 .get(&entry)
                 .map(|id| format!("art/units/{id}/portrait")),
             _ => {
-                // `figures1` to `figures9`, `figure10` to `figure16`: fifteen unit types a file,
-                // eight directions each.
                 let n: usize = lbx
                     .strip_prefix("figures")
                     .or_else(|| lbx.strip_prefix("figure"))?
@@ -229,7 +195,6 @@ pub fn parse(text: &str) -> Result<Vec<Rule>, String> {
     Ok(rules)
 }
 
-/// The pictures of `unused.tsv`: one `(lbx, entry)` for each entry of the ranges.
 pub fn unused() -> Result<Vec<(String, usize)>, String> {
     let mut list = Vec::new();
     for (n, line) in UNUSED.lines().enumerate() {
@@ -249,7 +214,6 @@ pub fn unused() -> Result<Vec<(String, usize)>, String> {
     Ok(list)
 }
 
-/// The compiled-in table.
 pub fn rules() -> Result<Vec<Rule>, String> {
     parse(TABLE)
 }
@@ -288,7 +252,6 @@ mod tests {
             p.place("units2", 75).as_deref(),
             Some("art/units/djinn/picture")
         );
-        // Type 0 is entries 0 to 7 of figures1; type 15 starts figures2.
         assert_eq!(
             p.place("figures1", 3).as_deref(),
             Some("art/units/dwarf/figure_3")
@@ -383,7 +346,6 @@ mod tests {
             p.place("spells", 3).as_deref(),
             Some("art/spells/_book/spells_003")
         );
-        // A picture no spell names stays in its file's folder.
         assert_eq!(p.place("specfx", 100), None);
         Ok(())
     }
@@ -479,14 +441,12 @@ mod tests {
             placement(&rules, "main", 45).as_deref(),
             Some("road_build/background")
         );
-        // A picture several screens draw lives in `shared`; one nothing names stays in `art/`.
         assert_eq!(
             placement(&rules, "backgrnd", 24).as_deref(),
             Some("shared/button_red")
         );
         assert_eq!(placement(&rules, "backgrnd", 100), None);
         assert_eq!(placement(&rules, "load", 8), None);
-        // A picture two screens use lives with its main screen.
         assert_eq!(
             placement(&rules, "armylist", 1).as_deref(),
             Some("city_list/button_up")
@@ -518,8 +478,6 @@ mod tests {
             p.place("moodwiz", 1).as_deref(),
             Some("art/wizards/raven/mirror")
         );
-        // The portrait of the gem is `magic`'s, not the screen's; the fade-in is `diplomac`'s, and
-        // the rest of `diplomac` stays with the diplomacy screen.
         assert_eq!(
             p.place("magic", 18).as_deref(),
             Some("art/wizards/merlin/face")
@@ -532,7 +490,6 @@ mod tests {
             p.place("diplomac", 2).as_deref(),
             Some("screens/diplomacy/icons/diplomac_002")
         );
-        // The treaty symbols of the magic file sit with them, one sheet for the folder.
         assert_eq!(
             p.place("magic", 60).as_deref(),
             Some("screens/diplomacy/icons/magic_060")
@@ -577,15 +534,12 @@ mod tests {
             place("conquest", 0).as_deref(),
             Some("art/wizards/merlin/stand")
         );
-        // The hands are shared by several wizards: they stay with the win screen.
         assert_eq!(place("win", 17).as_deref(), Some("screens/win/win_017"));
         Ok(())
     }
 
     #[test]
     fn a_wizards_pictures_win_over_a_screens_catch_all_rule() -> TestResult {
-        // `screens.tsv` gives all of `diplomac` from 1 on to the diplomacy screen, and the wizard
-        // talking (24 + the wizard) is in that range: the wizard's folder is checked first.
         let wizards = crate::wizard_art::shipped()?;
         let p = Placer::new(rules()?, &[], &SpellArt::default(), &wizards);
         for w in &wizards {

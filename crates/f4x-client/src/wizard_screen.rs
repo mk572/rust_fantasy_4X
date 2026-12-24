@@ -1,8 +1,6 @@
-//! The wizard sheet, the original's Mirror screen (`WIZVIEW.c`): one wizard's gem and name, for
-//! a rival what you know of them (relations, treaties, personality, objective), then gold and
-//! mana, a shelf of spell books, fame, the retorts as a running sentence, and the heroes.
-//! F9 shows your own; a right-click on a rival's gem on the magic screen shows theirs. Esc or a
-//! click leaves. Positions are the original's, measured from the panel's top-left.
+//! The wizard sheet, the original's Mirror screen (`WIZVIEW.c`): one wizard's gem and name, for a
+//! rival what you know of them (relations, treaties, personality, objective), then gold and mana, a
+//! shelf of spell books, fame, the retorts as a running sentence, and the heroes.
 
 use crate::font::Style;
 use crate::gfx::{clear_background, draw_rectangle};
@@ -18,29 +16,19 @@ use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 use f4x_def::rules::{Realm, Resource};
 
-/// Where the panel's top-left sits on the 320 by 200 screen, and its size.
 const PANEL: (f32, f32, f32, f32) = (75.0, 2.0, 180.0, 196.0);
-/// The realms in the order of the book pictures (`magic` 33 to 50: three variants each).
 const BOOK_REALMS: &[Realm] = f4x_def::rules::BOOK_REALMS;
 const FIRST_BOOK: usize = 33;
-/// A book icon is eight pixels wide on the shelf.
 const BOOK_STEP: f32 = 8.0;
-/// The retort sentence starts at this x and wraps at this width, a line being this tall.
 const RETORT_WIDTH: f32 = 155.0;
 const RETORT_LINE: f32 = 7.0;
 
-/// What the wizard sheet remembers while it is open.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct WizardUi {
     pub who: PlayerId,
-    /// The screen to return to.
     pub back: Screen,
 }
 
-/// One piece of the retort sentence and where it goes, as `(text, x offset, line)`; the closing
-/// full stop is the last piece. `width` measures text in pixels. The pieces are "Alchemy, ",
-/// "Warlord and " and "Famous", each followed by a pixel, and a piece that would pass `limit`
-/// starts the next line.
 pub(crate) fn retort_pieces(
     names: &[String],
     separators: (&str, &str, &str),
@@ -69,10 +57,6 @@ pub(crate) fn retort_pieces(
     out
 }
 
-/// The book icons of a shelf: for each realm one picture a book, cycling through the realm's three
-/// pictures (the first, second, third, first...). ReMoM's code for the original steps with
-/// `(n + 1) / 3`, which stays on the first picture; this is a departure (`docs/divergences.md`
-/// section 7).
 pub(crate) fn book_entries(books: impl Fn(Realm) -> i32) -> Vec<usize> {
     BOOK_REALMS
         .iter()
@@ -84,7 +68,6 @@ pub(crate) fn book_entries(books: impl Fn(Realm) -> i32) -> Vec<usize> {
 }
 
 impl App {
-    /// Open the sheet of `who`: yours, or a rival you have met.
     pub fn open_wizard(&mut self, who: PlayerId) {
         let known = who == HUMAN
             || (self.game.have_met(HUMAN, who)
@@ -97,7 +80,6 @@ impl App {
         self.open_page(Screen::Wizard, WizardUi { who, back });
     }
 
-    /// For the screenshot check: show a wizard's sheet whether or not they have been met.
     pub fn open_test_wizard(&mut self, who: u8) {
         let ui = WizardUi {
             who: PlayerId(who),
@@ -126,7 +108,6 @@ impl Page for WizardUi {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.18, 0.2, 0.3, 1.0));
             let _ = (pw, ph);
         }
-        // What the human knows of the wizard (`docs/game-flow.md` 15).
         let Some(sheet) = PlayerView::new(&app.game, HUMAN).mirror(ui.who) else {
             return;
         };
@@ -173,7 +154,6 @@ impl Page for WizardUi {
             }
         }
 
-        // Gold and mana, then the shelf of books.
         app.draw_styled(
             view,
             &Style::gold_shadowed(1).right(),
@@ -234,7 +214,6 @@ impl Page for WizardUi {
             );
         }
 
-        // The retorts as one sentence, then the heroes.
         let retorts: Vec<String> = owned_retorts.iter().map(|&r| app.retort_name(r)).collect();
         let start_y = py + 111.0 - if retorts.len() > 5 { 2.0 } else { 0.0 };
         let (comma, and, stop) = (
@@ -282,7 +261,6 @@ mod tests {
         list.iter().map(|s| s.to_string()).collect()
     }
 
-    /// Five pixels a letter.
     fn width(t: &str) -> f32 {
         t.chars().count() as f32 * 5.0
     }
@@ -312,7 +290,6 @@ mod tests {
     #[test]
     fn a_long_sentence_wraps() {
         let p = retort_pieces(&names(&["Alchemy", "Warlord", "Famous"]), SEP, 60.0, width);
-        // "Alchemy, " is 45 wide, "Warlord and " 60: it does not fit after the first.
         assert_eq!((p[0].2, p[1].2), (0, 1));
         assert_eq!(p[1].1, 0.0);
     }
@@ -324,7 +301,6 @@ mod tests {
             Realm::Death => 1,
             _ => 0,
         };
-        // Sorcery's three pictures in turn, then the first again; then death's first.
         assert_eq!(book_entries(books), [36, 37, 38, 36, 45]);
     }
 }

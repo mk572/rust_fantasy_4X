@@ -1,8 +1,6 @@
-//! The tests that were in the library of f4x-def, in the test program of the crate: a test in the library
-//! compiles the whole crate a second time, and the content structures are a lot of generated code.
+//! The unit tests, moved here so the library is not compiled twice.
 
 mod testdir {
-    // from testdir.rs
     use f4x_def::testdir::evenly;
 
     #[test]
@@ -16,7 +14,6 @@ mod testdir {
 }
 
 mod lever {
-    // from rules/lever.rs
     use f4x_def::rules::lever::*;
 
     #[test]
@@ -57,14 +54,12 @@ mod lever {
 }
 
 mod ai_battle {
-    // from rules/ai_battle.rs
     use f4x_def::rules::ai_battle::*;
 
     fn shipped() -> BattleAiRules {
         f4x_def::testdir::shipped().rules.ai_battle
     }
 
-    /// The group and the name of every lever.
     fn names() -> Vec<(&'static str, &'static str)> {
         let mut found = Vec::new();
         shipped().each(&mut |group, name, _| found.push((group, name)));
@@ -95,7 +90,6 @@ mod ai_battle {
         for (_, wanted_name) in names() {
             let before = shipped();
             let mut after = before;
-            // 1 is a value every lever may take.
             assert_eq!(
                 after.set(&wanted_name.to_uppercase(), "1"),
                 Ok(()),
@@ -143,7 +137,6 @@ mod ai_battle {
 }
 
 mod battle_number {
-    // from rules/battle_number.rs
     fn shipped() -> f4x_def::rules::BattleRules {
         f4x_def::testdir::shipped().rules.battle.clone()
     }
@@ -182,7 +175,6 @@ mod battle_number {
 }
 
 mod ai_strategy {
-    // from rules/ai_strategy.rs
     use f4x_def::rules::ai_strategy::*;
     use f4x_def::rules::lever::OverrideError;
 
@@ -190,7 +182,6 @@ mod ai_strategy {
         f4x_def::testdir::shipped().rules.ai_strategy.clone()
     }
 
-    /// The prefix and the name of every lever.
     fn names() -> Vec<(&'static str, &'static str)> {
         let mut found = Vec::new();
         shipped().each(&mut |_, prefix, name, _| found.push((prefix, name)));
@@ -229,7 +220,6 @@ mod ai_strategy {
         let before = values(shipped());
         for (override_name, _) in &before {
             let mut after = shipped();
-            // 1 is a value every lever may take.
             assert_eq!(after.set(override_name, "1"), Ok(()), "{override_name}");
             for ((name, was), (_, is)) in before.iter().zip(values(after)) {
                 let expected = if name == override_name { 1.0 } else { *was };
@@ -270,7 +260,6 @@ mod ai_strategy {
 }
 
 mod side_bonus {
-    // from rules/side_bonus.rs
     use f4x_def::rules::side_bonus::*;
 
     fn percent() -> i32 {
@@ -361,7 +350,6 @@ mod side_bonus {
 }
 
 mod unit_estimate {
-    // from rules/unit_estimate.rs
     use f4x_def::rules::unit_estimate::*;
     use f4x_def::rules::UnitDef;
     use f4x_def::rules::*;
@@ -370,7 +358,6 @@ mod unit_estimate {
         f4x_def::testdir::shipped().rules.clone()
     }
 
-    /// A unit that fights on land.
     fn rated(r: &Rules) -> UnitDef {
         r.units
             .iter()
@@ -516,7 +503,6 @@ mod unit_estimate {
 }
 
 mod combat_die {
-    // from rules/combat_die.rs
     fn shipped() -> f4x_def::rules::BattleRules {
         f4x_def::testdir::shipped().rules.battle.clone()
     }
@@ -525,7 +511,6 @@ mod combat_die {
     fn each_plus_makes_one_more_side_succeed_until_all_do_or_only_the_highest_does() {
         let die = shipped().combat_die;
         let one_side = 1.0 / die.sides as f32;
-        // The highest side is always left, and no more than every side succeeds.
         assert_eq!(die.odds(i32::MIN), one_side);
         assert_eq!(die.odds(i32::MAX), 1.0);
         for pluses in -die.sides..die.sides {
@@ -550,7 +535,6 @@ mod combat_die {
 }
 
 mod immunity {
-    // from rules/immunity.rs
     use f4x_def::rules::damage_type::DefenceEffect;
     use f4x_def::rules::immunity::*;
     use f4x_def::rules::realm::Realm;
@@ -570,7 +554,6 @@ mod immunity {
             })
             .sum();
         assert!(bonus > 0, "the content gives magic immunity resistance");
-        // An ability held twice (the unit's own and an item's) counts once.
         for held in [
             vec![Ability::new(39 /* magic_immunity */)],
             vec![

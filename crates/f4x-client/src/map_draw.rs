@@ -11,7 +11,6 @@ use macroquad::prelude::*;
 use crate::art::{terrain_type as tt, Art, TILE_W};
 use crate::terrain_pick as pick;
 
-/// Which banner a player's things are drawn in.
 pub fn banner_of(world: &World, owner: PlayerId) -> u8 {
     world
         .wizard(owner)
@@ -31,20 +30,16 @@ fn draw_pic(tex: &Texture2D, x: f32, y: f32, scale: f32) {
     );
 }
 
-/// The soft edge of explored land (`mapback.lbx` 0 to 13) laid over a square with some of its
-/// corners explored; `corners` is 1 to 14.
 pub(crate) fn draw_unexplored_edge(art: &mut Art, corners: u8, sx: f32, sy: f32, k: f32) {
     if let Some(tex) = art.picture("mapback", usize::from(corners) - 1, 0) {
         draw_pic(tex, sx, sy, k);
     }
 }
 
-/// Whether a neighbouring square counts as water for a river that runs into it.
 fn is_water(world: &World, grid: &Grid, x: i32, y: i32) -> bool {
     pick::class_at(grid, world.content(), x, y) == Some(TerrainClass::Ocean)
 }
 
-/// The eight road directions in the order of `mapback.lbx` 46 to 53: clockwise from north.
 const ROAD_DIRS: &[(i32, i32)] = &[
     (0, -1),
     (1, -1),
@@ -56,9 +51,6 @@ const ROAD_DIRS: &[(i32, i32)] = &[
     (-1, -1),
 ];
 
-/// Draw the square at `(wx, y)` with its top-left at `(sx, sy)` and tile size `t`. `anim` is
-/// the animation step shared by water, roads and node auras; the owners' auras are always drawn
-/// round the magic nodes.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_square(
     world: &World,
@@ -85,7 +77,6 @@ pub fn draw_square(
     };
     let here = f4x_core::map::Position { plane, x: wx, y };
     let feature = world.economy().feature_at(here);
-    // The ground: a node's own piece, or the type the neighbours call for.
     let ground = if world.economy().volcano_at(here).is_some() {
         Some(pick::VOLCANO)
     } else {
@@ -100,7 +91,6 @@ pub fn draw_square(
         Some(tex) => draw_pic(tex, sx, sy, k),
         None => draw_rectangle(sx, sy, t.x, t.y, Color::new(0.2, 0.4, 0.2, 1.0)),
     }
-    // A river over any ground: it leaves by the sides that have river or sea.
     if grid.has_river(x, yi) {
         let side = |dx: i32, dy: i32| {
             grid.has_river(x + dx, yi + dy) || is_water(world, grid, x + dx, yi + dy)
@@ -121,7 +111,6 @@ pub fn draw_square(
             draw_pic(tex, sx, sy, k);
         }
     }
-    // What stands on the square.
     if let Some(f) = feature {
         match f.kind {
             FeatureKind::Mineral => {
@@ -153,7 +142,6 @@ pub fn draw_square(
             FeatureKind::Node => {}
         }
     }
-    // Roads: a piece for each direction a road (or a city) lies in, or a lone piece.
     if grid.has_road(x, yi) {
         let magic = plane == Plane::Myrror || grid.has_enchanted_road(x, yi);
         let joins = |dx: i32, dy: i32| {
@@ -187,7 +175,6 @@ pub fn draw_square(
             }
         }
     }
-    // The aura of a node somebody owns, in the owner's banner, shimmering.
     if let Some(node) = world.economy().node_covering(here) {
         if let Some(owner) = node.owner {
             let banner = banner_of(world, owner);
@@ -202,21 +189,15 @@ pub fn draw_square(
     }
 }
 
-/// The pixels of a node square: 20 by 18.
 const NODE_W: usize = 20;
 const NODE_H: usize = 18;
 
 const WARP_STEPS_PER_SECOND: f64 = 18.0;
 
-/// The warped node's square as the original draws it (`Draw_Map_Nodes`): what is on the screen
-/// there is copied, half its pixels are dropped, each row and then each column is shifted by
-/// up to a pixel (a different amount every frame, so it shimmers), and the result is cut to
-/// the shape of `mapback.lbx` 93 and drawn over the square.
 fn draw_warped_node(art: &mut Art, sx: f32, sy: f32, k: f32) {
     let mask: Vec<bool> = match art.pixels("mapback", 93, 0) {
         Some(img) => (0..NODE_W * NODE_H)
             .map(|i| {
-                // The picture may be finer than the design grid: sample its square's corner.
                 let scale = usize::from(crate::resolution::art_scale());
                 let (x, y) = ((i % NODE_W) * scale, (i / NODE_W) * scale);
                 x < usize::from(img.width)
@@ -230,7 +211,6 @@ fn draw_warped_node(art: &mut Art, sx: f32, sy: f32, k: f32) {
     let (width, height) = (usize::from(shot.width), usize::from(shot.height));
     let dpi = screen_dpi_scale();
     let step = (get_time() * WARP_STEPS_PER_SECOND) as u64;
-    // A pixel of the square, sampled from the screen and kept half of the time.
     let mut square = [[None::<[u8; 3]>; NODE_W]; NODE_H];
     for (y, row) in square.iter_mut().enumerate() {
         for (x, cell) in row.iter_mut().enumerate() {
@@ -245,7 +225,6 @@ fn draw_warped_node(art: &mut Art, sx: f32, sy: f32, k: f32) {
             }
         }
     }
-    // The shift of each row and column: -1, 0 or 1, from the frame number.
     let shear = |i: usize| -> i32 {
         match crate::cityscape::vanished(i as u32, 99, step, 50) as u8
             + 2 * crate::cityscape::vanished(i as u32, 7, step, 75) as u8
@@ -282,13 +261,10 @@ fn draw_warped_node(art: &mut Art, sx: f32, sy: f32, k: f32) {
     draw_pic(&tex, sx, sy, k);
 }
 
-/// Which city picture frame fits a population (in thousands).
 pub fn city_frame(figures: u32) -> usize {
     (figures.saturating_sub(1) / 4).min(4) as usize
 }
 
-/// Draw a city on the map: walled or open, by size, in its owner's banner. The picture is
-/// 32 by 30 and reaches six pixels past the square on the top and left.
 pub fn draw_city(world: &World, art: &mut Art, city: hecs::Entity, sx: f32, sy: f32, t: Vec2) {
     let k = t.x / TILE_W;
     let owner = world

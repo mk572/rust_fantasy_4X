@@ -6,14 +6,11 @@ use f4x_lang::text::Args;
 
 use crate::say::Say;
 
-/// Where the pictures go, inside the data folder.
 pub const ASSETS: &str = "assets-local";
-/// The folder the pictures are made in; it replaces the old ones only when all is done.
+/// The staging folder replaces the old pictures only when all is done.
 const STAGING: &str = ".assets-local.new";
-/// The parts of `assets-local/` this step makes (the sound has its own step).
 const PARTS: [&str; 4] = ["art", "screens", "index.tsv", "packs.tsv"];
 
-/// The stages of the work, reported as each starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     Read,
@@ -22,7 +19,6 @@ pub enum Stage {
 }
 
 impl Stage {
-    /// The key of the sentence that tells the player what is happening.
     pub fn key(self) -> &'static str {
         match self {
             Stage::Read => "setup.stage_read",
@@ -32,17 +28,13 @@ impl Stage {
     }
 }
 
-/// Why the work stopped.
 #[derive(Debug, PartialEq, Eq)]
 pub enum InstallError {
-    /// The pictures folder is a link; the work would end up somewhere else.
     Link { folder: PathBuf, target: PathBuf },
-    /// Anything else, with what the extractor or the disk said.
     Failed(String),
 }
 
 impl InstallError {
-    /// The problem in plain words.
     pub fn explain(&self, say: &Say) -> String {
         match self {
             InstallError::Link { folder, target } => say.get(
@@ -64,7 +56,6 @@ impl From<String> for InstallError {
     }
 }
 
-/// What was made.
 #[derive(Debug)]
 pub struct Summary {
     pub pictures: usize,
@@ -72,8 +63,7 @@ pub struct Summary {
     pub folder: PathBuf,
 }
 
-/// `data/assets-local`, after checking that it is not a link: the work would end up somewhere else
-/// (the author's own working folder, for one).
+/// Refuses a link: the work would end up somewhere else.
 pub fn checked_assets(data: &Path) -> Result<PathBuf, InstallError> {
     let assets = data.join(ASSETS);
     if fs::symlink_metadata(&assets).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -86,10 +76,7 @@ pub fn checked_assets(data: &Path) -> Result<PathBuf, InstallError> {
     Ok(assets)
 }
 
-/// Extract the pictures of the original in `original` into `data/assets-local/`.
-///
-/// `game` is the folder with the game's own files (`crates/...`), which hold the tables saying which
-/// picture each game element uses. `stage` is told when each stage starts.
+/// `game` is the folder with the game's own files (`crates/...`).
 pub fn install_art(
     original: &Path,
     data: &Path,
@@ -121,8 +108,6 @@ pub fn install_art(
     stage(Stage::Pack);
     let packed = pack_build::pack_tree(&staging, &game.join("crates/f4x-def/content"), false)?;
 
-    // What the game never reads: the list of what was extracted and the font pictures (the game
-    // has its own fonts).
     let _ = fs::remove_file(staging.join("art/manifest.tsv"));
     let _ = fs::remove_dir_all(staging.join("art/fonts"));
 

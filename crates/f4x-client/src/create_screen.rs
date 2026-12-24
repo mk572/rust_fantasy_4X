@@ -1,60 +1,40 @@
-//! The state of the wizard creation steps and the helpers they share. The steps themselves are
-//! `newgame_flow.rs` (wizard, picture, name, race, banner) and `newgame_picks.rs` (picks and
-//! spells); a ready-made wizard skips the picture, picks and spells.
+//! The state of the wizard creation steps and the helpers they share.
 
 use f4x_core::wizard::WizardBuild;
 use f4x_def::rules::{Rarity, Realm, SpellId};
 
 use crate::view::App;
 
-/// Where the creation is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
-    /// Select Wizard: the fourteen ready-made ones, or Custom.
     Wizard,
-    /// Select Picture (a custom wizard).
     Portrait,
-    /// The wizard's name.
     Name,
-    /// The books and retorts (a custom wizard).
     Picks,
-    /// The starting spells of the realm at this place of `REALM_ORDER` (a custom wizard).
     Spells(usize),
     Race,
     Banner,
 }
 
-/// What the player has set up so far.
 pub(crate) struct CreateState {
-    /// Index into the rules' ready-made wizards; `None` once edited or for "Custom".
     pub preset: Option<u16>,
     pub build: WizardBuild,
     pub step: Step,
-    /// A custom wizard goes through the picture, picks and spells steps.
     pub custom: bool,
-    /// The wizard under the mouse on the lists (14 and up: "Custom").
     pub hover: usize,
-    /// How tall each book on the shelf and in the rows is drawn (`Randomize_Book_Heights`).
     pub shelf: [u8; 11],
     pub rows: [u8; 11],
-    /// A message in the warning box, which takes the input until it is closed.
     pub warn: Option<String>,
-    /// A book drag whose refusal was just closed goes on being ignored until the button is let go
-    /// (or the same refusal would come up again every frame).
     pub ignore_drag: bool,
-    /// The race picked on the race step (an index into the rules' races), until OK is clicked.
     pub race_pick: Option<f4x_core::rules::RaceId>,
 }
 
 impl App {
-    /// Realm ids that hold spell books, in the rules' order (arcane has none).
     pub(crate) fn book_realms(&self) -> Vec<Realm> {
         f4x_def::rules::BOOK_REALMS.to_vec()
     }
 }
 impl App {
-    /// The spells of a list that are in a game with the chosen settings: without heroes and
-    /// items, not those that need them.
     pub(crate) fn in_chosen_game(&self, mut spells: Vec<SpellId>) -> Vec<SpellId> {
         let content = self.game.content().as_loaded();
         let chosen = self.options.settings(&content.settings);
@@ -69,17 +49,12 @@ impl CreateState {
     pub(crate) fn pick_preset(&mut self, app: &mut App, wizard: Option<u16>) {
         match wizard {
             Some(num) => {
-                // The wizard as the chosen settings have it: the game that exists meanwhile
-                // may have others.
                 let chosen = app
                     .options
                     .settings(&app.game.content().as_loaded().settings);
                 let defs = app.game.content().as_loaded().rules.wizards.defs();
                 let heroes = chosen.world.heroes_enabled;
                 if let Some(mut build) = f4x_core::wizard::preset_build_of(defs, num, heroes) {
-                    // More books in a realm than the game allows: the surplus is taken off and
-                    // the retorts the books no longer allow with it; the picks it frees are
-                    // the player's to spend.
                     let most = chosen.wizards.max_books_per_realm;
                     if build.trim_books(most) {
                         let books = build.books.clone();
@@ -93,7 +68,6 @@ impl CreateState {
                 }
             }
             None => {
-                // "Custom" keeps what is there but under the full pick rules.
                 self.build.preset = false;
                 self.preset = None;
             }
@@ -102,8 +76,6 @@ impl CreateState {
         self.refill_spells(app);
     }
 
-    /// Keep the chosen starting spells within what the books allow, filling any gaps with
-    /// the realm's defaults so the list always shows what the wizard would start with.
     fn refill_spells(&mut self, app: &mut App) {
         let realms = app.book_realms();
         let mut spells: Vec<SpellId> = Vec::new();
@@ -149,8 +121,6 @@ impl CreateState {
         self.build.spells = spells;
     }
 
-    /// The name a wizard has when none is typed: the name of the portrait picked, else the text
-    /// `create.default_name`.
     pub(crate) fn default_name(&self, app: &App) -> String {
         self.build
             .portrait
@@ -179,13 +149,11 @@ impl CreateState {
         };
         app.human_build = Some(build);
         app.human_preset = self.preset;
-        // The log is not on the creation screen, so a refusal is told in the warning box.
         if let Err(why) = app.new_map(app.seed) {
             self.warn = Some(why);
         }
     }
 
-    /// OK on the banner step: start the game with the banner picked.
     pub(crate) fn confirm_banner(&mut self, app: &mut App) {
         if self.build.banner.is_none() {
             self.warn = Some(app.text("create.pick_banner"));
@@ -263,7 +231,6 @@ mod tests {
         state.pick_preset(&mut app, Some(first));
         app.screen = Screen::Create;
         state.build.banner = Some(0);
-        // A race of the other plane than the wizard's.
         let race = app.game.content().rules.races.defs();
         let myrran = race.iter().find(|r| r.myrror).expect("a Myrror race");
         app.race = f4x_core::rules::RaceId::new(myrran.num);

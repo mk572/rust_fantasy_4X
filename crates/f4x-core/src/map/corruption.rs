@@ -1,9 +1,4 @@
-//! Corrupted land: made by the Corruption spell, cleansed
-//! in three turns by units with Purify, and by Gaia's Blessing.
-//!
-//! A corrupted square gives its city no food, no production bonus and no mineral bonus.
-//!
-//! Tests: `tests/it/c9_map.rs`.
+//! Corrupted land.
 
 use crate::map::terrain::TerrainClass;
 use crate::map::Position;
@@ -13,7 +8,6 @@ use crate::spell::target_error::TargetError;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
-/// A unit cleansing the square it stands on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PurifyWork {
     pub at: Position,
@@ -23,14 +17,11 @@ pub struct PurifyWork {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PurifyError {
     NoUnits,
-    /// No unit of the stack can purify.
     CannotPurify,
-    /// The square is not corrupted.
     NotCorrupted,
 }
 
 impl PurifyError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::NoUnits => "refuse_map.purify_error_no_units",
@@ -47,8 +38,6 @@ impl World {
             .is_some_and(|m| m.plane(at.plane).is_corrupted(at.x as i32, at.y as i32))
     }
 
-    /// Corruption works on any land square that is not already corrupted, and never on a magic
-    /// node.
     pub fn check_corrupt(&self, at: Position) -> Result<(), TargetError> {
         match self.economy().terrain_class_at(at) {
             None => Err(TargetError::OffMap),
@@ -76,7 +65,6 @@ impl World {
         vec![Event::LandPurified { pos: at }]
     }
 
-    /// Order a stack with a purifying unit to cleanse the corrupted square it stands on.
     pub fn purify(&mut self, units: &[hecs::Entity]) -> Result<Vec<Event>, PurifyError> {
         let first = *units.first().ok_or(PurifyError::NoUnits)?;
         let at = self
@@ -110,7 +98,6 @@ impl World {
         Ok(Vec::new())
     }
 
-    /// One turn of cleansing: squares whose last purifier finishes become clean.
     pub(crate) fn process_purify(&mut self, player: crate::player::PlayerId) -> Vec<Event> {
         let mut workers: Vec<hecs::Entity> = self
             .ecs
@@ -125,7 +112,6 @@ impl World {
             let Some(work) = self.ecs.get::<&PurifyWork>(u).ok().map(|w| *w) else {
                 continue;
             };
-            // Moved away, or someone else cleaned it already: the job is off.
             if self.units().unit_position(u) != Some(work.at) || !self.is_corrupted(work.at) {
                 self.strip::<PurifyWork>(u);
                 continue;
@@ -146,8 +132,6 @@ impl World {
         events
     }
 
-    /// Each turn every corrupted square has a small chance of healing by itself (whoever
-    /// corrupted it: the spell, a unit, Call the Void or Great Wasting).
     pub(crate) fn fade_corruption(&mut self, rng: &mut dyn rand::Rng) {
         let Some(map) = self.map.as_mut() else {
             return;
@@ -172,9 +156,6 @@ impl World {
         }
     }
 
-    /// Gaia's Blessing: each turn a city's deserts may turn to grassland, its volcanoes to
-    /// hills (a tenth each) and its corrupted squares come clean (a fifth). Consecration cleans
-    /// every corrupted square of its city's area each turn.
     pub(crate) fn process_gaias_blessing(
         &mut self,
         player: crate::player::PlayerId,
@@ -246,7 +227,6 @@ impl World {
         vec![Event::TerrainChanged { pos: at }]
     }
 
-    /// Warp Node: a node somebody owns turns against them, draining five power.
     pub fn check_warp_node(&self, at: Position, caster: PlayerId) -> Result<(), TargetError> {
         let node = self.economy().node_at(at).ok_or(TargetError::NoNode)?;
         match node.owner {
@@ -257,7 +237,6 @@ impl World {
         }
     }
 
-    /// Warp the node at `at`, with no checks (the spell's effect; the screenshot options use it).
     pub fn warp_node(&mut self, at: Position, caster: Option<PlayerId>) -> Vec<Event> {
         let Some(node) = self.economy().node_at(at) else {
             return Vec::new();

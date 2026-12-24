@@ -1,9 +1,7 @@
 //! Letters the original's ASCII fonts lack (accents, strokes, ligatures, inverted marks, quotes),
-//! drawn from the letters the style has, so a glyph keeps the style's stroke and colours. Which
-//! languages they cover and which glyphs are not drawn: `docs/extract-art.md` section 5.
+//! drawn from the letters the style has, so a glyph keeps the style's stroke and colours
+//! (`docs/extract-art.md`).
 
-/// A glyph of the BMFont export: colour indexes (0 is clear), `width` by `height`, drawn
-/// `y_offset` rows below the top of the line (negative: above it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BmGlyph {
     pub(crate) ch: char,
@@ -27,14 +25,12 @@ impl BmGlyph {
         (0..self.width).all(|c| self.at(row, c) == 0)
     }
 
-    /// The first and last row with a pixel.
     fn extent(&self) -> Option<(usize, usize)> {
         let first = (0..self.height).find(|&r| !self.row_is_empty(r))?;
         let last = (0..self.height).rev().find(|&r| !self.row_is_empty(r))?;
         Some((first, last))
     }
 
-    /// The colour index most of the glyph has.
     fn colour(&self) -> u8 {
         let mut counts = [0usize; 16];
         for &c in &self.px {
@@ -50,8 +46,6 @@ impl BmGlyph {
     }
 }
 
-/// A grid to draw on, grown from a glyph: the glyph is put `left` columns and `top` rows in, and
-/// `grow_right` and `grow_down` more are added after it.
 struct Canvas {
     width: usize,
     height: usize,
@@ -84,7 +78,6 @@ impl Canvas {
         }
     }
 
-    /// A pattern (rows of `#` and `.`) with every pixel `scale` by `scale`, top left at `(row, col)`.
     fn stamp(&mut self, pattern: &[&str], scale: usize, (row, col): (usize, usize), colour: u8) {
         for (r, line) in pattern.iter().enumerate() {
             for c in line
@@ -114,7 +107,6 @@ impl Canvas {
     }
 }
 
-/// What is drawn on or under a letter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mark {
     Acute,
@@ -130,12 +122,10 @@ enum Mark {
     DoubleAcute,
     Cedilla,
     Ogonek,
-    /// The tick to the right of the Czech and Slovak ď ť ľ and their capitals.
     Tick,
 }
 
 impl Mark {
-    /// The pattern of a mark at the font's own scale; `Diaeresis` is spread over the letter.
     fn pattern(self) -> &'static [&'static str] {
         match self {
             Mark::Acute => &[".#", "#."],
@@ -156,9 +146,6 @@ impl Mark {
     }
 }
 
-/// `base` with `mark` on it, drawn `scale` pixels per pixel of the pattern. A mark above a letter
-/// leaves one clear row; one that does not fit grows the glyph upward (drawn above the line, a
-/// negative `y_offset`), under a letter downward, and a mark wider than the letter widens it.
 fn with_mark(base: &BmGlyph, ch: char, mark: Mark, scale: usize) -> BmGlyph {
     let Some((top, bottom)) = base.extent() else {
         return base.renamed(ch);
@@ -197,7 +184,6 @@ fn with_mark(base: &BmGlyph, ch: char, mark: Mark, scale: usize) -> BmGlyph {
             let mut canvas = Canvas::from(base, (left, extra), (width - w - left, 0));
             let row = top + extra - 1 - ph;
             if mark == Mark::Diaeresis {
-                // Two dots over the letter, spread: a quarter in from each side.
                 let first = w.saturating_sub(scale) / 4;
                 let second = w.saturating_sub(scale + first);
                 for x in [first, second] {
@@ -211,12 +197,10 @@ fn with_mark(base: &BmGlyph, ch: char, mark: Mark, scale: usize) -> BmGlyph {
     }
 }
 
-/// The dotless i: the `i` without the rows of its dot.
 fn dotless_i(i: &BmGlyph) -> BmGlyph {
     let Some((first, _)) = i.extent() else {
         return i.renamed('ı');
     };
-    // The dot ends at the first clear row under the first run of rows.
     let Some(gap) = (first..i.height).find(|&r| i.row_is_empty(r)) else {
         return i.renamed('ı');
     };
@@ -229,24 +213,18 @@ fn dotless_i(i: &BmGlyph) -> BmGlyph {
     glyph
 }
 
-/// An eszett drawn to the shape of the letter: a straight stem on the left, an upper half-circle
-/// and a slightly larger lower one on its right, the lower one's end left unjoined to the stem
-/// along the bottom. The height is the ascender height of the style's `b`; the stem is as thick
-/// as `b`'s stem.
 fn eszett(small_b: &BmGlyph) -> BmGlyph {
     let Some((top, bottom)) = small_b.extent() else {
         return small_b.renamed('ß');
     };
     let colour = small_b.colour();
     let rows = bottom - top + 1;
-    // The stem is the first run of the top row (an ascender is the stem alone).
     let stem = (0..small_b.width)
         .skip_while(|&c| small_b.at(top, c) == 0)
         .take_while(|&c| small_b.at(top, c) != 0)
         .count()
         .max(1);
     let width = small_b.width.max(stem + 3);
-    // The two bowls share the middle bar; the lower one is the larger (it gets the rows over).
     let middle = (rows - 1) * 9 / 20;
     let (upper_right, lower_right) = (width - 2, width - 1);
     let corner = stem.div_ceil(2);
@@ -265,7 +243,6 @@ fn eszett(small_b: &BmGlyph) -> BmGlyph {
     };
     draw(&mut canvas, (0, middle), upper_right);
     draw(&mut canvas, (middle, rows - 1), lower_right);
-    // The stem runs straight to the bottom; the lower bowl's bar starts after a gap.
     for r in 0..rows {
         for c in 0..stem {
             canvas.set(top + r, c, colour);
@@ -279,7 +256,6 @@ fn eszett(small_b: &BmGlyph) -> BmGlyph {
     canvas.into_glyph(small_b, 'ß', small_b.y_offset)
 }
 
-/// Two glyphs side by side, `gap` columns apart (negative: overlapping), the second drawn over.
 fn join(first: &BmGlyph, second: &BmGlyph, gap: i32, ch: char) -> BmGlyph {
     let second_at = (first.width as i32 + gap).max(0) as usize;
     let width = second_at + second.width;
@@ -308,7 +284,6 @@ fn join(first: &BmGlyph, second: &BmGlyph, gap: i32, ch: char) -> BmGlyph {
     }
 }
 
-/// A line through a letter: the row (counted from the letter's top) and the columns it covers.
 fn with_bar(base: &BmGlyph, ch: char, row_from_top: usize, columns: (usize, usize)) -> BmGlyph {
     let Some((top, _)) = base.extent() else {
         return base.renamed(ch);
@@ -322,7 +297,6 @@ fn with_bar(base: &BmGlyph, ch: char, row_from_top: usize, columns: (usize, usiz
     canvas.into_glyph(base, ch, base.y_offset)
 }
 
-/// A slash from the lower left to the upper right through a letter (ø, Ø).
 fn with_slash(base: &BmGlyph, ch: char) -> BmGlyph {
     let Some((top, bottom)) = base.extent() else {
         return base.renamed(ch);
@@ -337,7 +311,6 @@ fn with_slash(base: &BmGlyph, ch: char) -> BmGlyph {
     glyph
 }
 
-/// The glyph turned upside down within its own rows (¿ ¡).
 fn flipped(base: &BmGlyph, ch: char) -> BmGlyph {
     let Some((top, bottom)) = base.extent() else {
         return base.renamed(ch);
@@ -352,7 +325,6 @@ fn flipped(base: &BmGlyph, ch: char) -> BmGlyph {
     glyph
 }
 
-/// The glyph made wider by repeating its last column (dashes).
 fn stretched(base: &BmGlyph, ch: char, extra: usize) -> BmGlyph {
     let mut canvas = Canvas::from(base, (0, 0), (extra, 0));
     for row in 0..base.height {
@@ -364,7 +336,6 @@ fn stretched(base: &BmGlyph, ch: char, extra: usize) -> BmGlyph {
     canvas.into_glyph(base, ch, base.y_offset)
 }
 
-/// « or »: two chevrons the height of a small `o`, one apart.
 fn guillemet(small_o: &BmGlyph, ch: char) -> BmGlyph {
     let Some((top, bottom)) = small_o.extent() else {
         return small_o.renamed(ch);
@@ -392,8 +363,6 @@ fn guillemet(small_o: &BmGlyph, ch: char) -> BmGlyph {
     }
 }
 
-/// The letters with a mark: (accented letters, their base letters, the mark). A small `i` is
-/// not a base here: under a mark it loses its dot, see `marked_glyphs`.
 const MARKED: &[(&str, &str, Mark)] = &[
     ("ÁÉÍÓÚÝĆĹŃŔŚŹ", "AEIOUYCLNRSZ", Mark::Acute),
     ("áéóúýćĺńŕśź", "aeouyclnrsz", Mark::Acute),
@@ -425,7 +394,6 @@ const MARKED: &[(&str, &str, Mark)] = &[
     ("ľďť", "ldt", Mark::Tick),
 ];
 
-/// The small `i` with a mark: it is drawn without its dot.
 const ON_I: &[(char, Mark)] = &[
     ('í', Mark::Acute),
     ('ì', Mark::Grave),
@@ -455,8 +423,6 @@ fn marked_glyphs(ascii: &[BmGlyph], scale: usize) -> Vec<BmGlyph> {
     out
 }
 
-/// Every extra glyph for the style, from its ASCII glyphs; `scale` is 1 for a small font and 2 for
-/// the 16 pixel one.
 pub(crate) fn extra_glyphs(ascii: &[BmGlyph], scale: usize) -> Vec<BmGlyph> {
     let find = |c: char| ascii.iter().find(|g| g.ch == c);
     let mut out = marked_glyphs(ascii, scale);
@@ -549,7 +515,6 @@ pub(crate) fn extra_glyphs(ascii: &[BmGlyph], scale: usize) -> Vec<BmGlyph> {
 mod tests {
     use super::*;
 
-    /// A glyph from rows of colour digits, `.` for clear.
     fn glyph(ch: char, rows: &[&str]) -> BmGlyph {
         let width = rows[0].len();
         BmGlyph {
@@ -588,7 +553,6 @@ mod tests {
     fn the_colour_of_a_glyph_is_the_one_most_of_it_has() {
         assert_eq!(glyph('a', &["344", "4.3", "33."]).colour(), 3);
         assert_eq!(glyph('b', &["344", "4.4", "33."]).colour(), 4);
-        // The colour is the low four bits of a pixel.
         let mut g = glyph('c', &["22", "5."]);
         g.px[2] = 0x25;
         g.px[0] = 0x32;
@@ -744,8 +708,6 @@ mod tests {
             assert_eq!(g.px.len(), g.width * g.height, "{}", g.ch);
         }
     }
-    /// A font whose letters differ in width (3, 4 or 5 columns, the d 8) and have a vertical stroke
-    /// from the second row to the seventh.
     fn ascii_font() -> Vec<BmGlyph> {
         (32u8..127)
             .map(|c| {
@@ -772,7 +734,6 @@ mod tests {
         for scale in [1, 2] {
             let extra = extra_glyphs(&ascii, scale);
             let (dash, a, e) = (from('-', &ascii), from('a', &ascii), from('e', &ascii));
-            // The dashes are the hyphen stretched by two and four of the font's pixels.
             assert_eq!(
                 from('–', &extra).width,
                 dash.width + 2 * scale,
@@ -783,13 +744,11 @@ mod tests {
                 dash.width + 4 * scale,
                 "scale {scale}"
             );
-            // A ligature overlaps its letters by one pixel of the font.
             assert_eq!(
                 from('æ', &extra).width,
                 a.width - scale + e.width,
                 "scale {scale}"
             );
-            // The bars of ł, Ł, Đ and Ð are three of the font's pixels wide, half way down the stroke.
             for (ch, base) in [('ł', 'l'), ('Ł', 'L'), ('Đ', 'D'), ('Ð', 'D')] {
                 let (g, b) = (from(ch, &extra), from(base, &ascii));
                 assert_eq!(g.width, b.width.max(3 * scale), "{ch} at scale {scale}");
@@ -800,7 +759,6 @@ mod tests {
                 );
                 assert!(g.at(2, 1) == 0 && g.at(4, 1) == 0, "{ch}: {:?}", rows(&g));
             }
-            // The stroke of đ is a pixel of the font below the top, over its last three of them.
             let (d, base) = (from('đ', &extra), from('d', &ascii));
             assert_eq!(d.width, base.width);
             let first = base.width.saturating_sub(3 * scale);

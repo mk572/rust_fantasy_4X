@@ -1,13 +1,4 @@
-//! Random events (`docs/game-flow.md` 13): the state of the events that are going on, and the plain
-//! rules about them (how likely one is, who it falls on, when a lasting one ends).
-//!
-//! The original keeps one table of statuses (`events_table`), not enchantments with timers, and
-//! the rules that care ask it: the city's mana asks which moon shines, the wizard's power asks
-//! whether mana is short. This module is that table. It holds no handlers: the rules read it
-//! through [`Events`], and what an event does to the world when it happens is done by
-//! `world_event/world.rs`, which draws one each turn and plays it out.
-//!
-//! Tests: `tests/it/c9_event.rs`.
+//! Random events (`docs/game-flow.md` 13).
 
 pub(crate) mod world;
 
@@ -18,29 +9,21 @@ use crate::world::setting::EventFrequency;
 pub use f4x_def::rules::event::EventKind;
 use f4x_def::rules::{EventRules, EventSky};
 
-/// A lasting event that is going on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lasting {
     pub kind: EventKind,
-    /// Turns it has gone on; it cannot end before the fourth.
     pub turns: u32,
-    /// The wizard it fell on (a plague, a population boom); none for a world event.
     pub victim: Option<hecs::Entity>,
-    /// The city it fell on, by creation number so that a save finds it again.
     pub city: Option<Serial>,
 }
 
-/// Which events are going on, and when the last one happened.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Events {
     ongoing: Vec<Lasting>,
-    /// The turn the last event was drawn (`last_event_turn`).
     last_event: u32,
-    /// Turns counted since the game began (`_event_delay_count`, which stops at five).
     quiet: u32,
 }
 
-/// No events going on, for the views that are made without a game.
 pub(crate) static NONE: Events = Events {
     ongoing: Vec::new(),
     last_event: 0,
@@ -56,29 +39,24 @@ impl Events {
         self.ongoing.iter().find(|e| e.kind == kind)
     }
 
-    /// Every event that is going on, in the order of the table.
     pub fn ongoing(&self) -> impl Iterator<Item = &Lasting> {
         self.ongoing.iter()
     }
 
-    /// Whether the plague or the population boom is on this city.
     pub fn on_city(&self, kind: EventKind, city: Serial) -> bool {
         self.ongoing
             .iter()
             .any(|e| e.kind == kind && e.city == Some(city))
     }
 
-    /// The turn the last event was drawn (none yet: 0).
     pub fn last_event(&self) -> u32 {
         self.last_event
     }
 
-    /// The world event going on, if any.
     pub fn world_event(&self) -> Option<EventKind> {
         self.ongoing.iter().map(|e| e.kind).find(|k| k.is_world())
     }
 
-    /// Start a lasting event (nothing changes if it is going on already).
     pub(crate) fn start(
         &mut self,
         kind: EventKind,
@@ -100,21 +78,18 @@ impl Events {
         self.ongoing.retain(|e| e.kind != kind);
     }
 
-    /// Every lasting event's age goes up by a turn.
     pub(crate) fn age(&mut self, kind: EventKind) {
         for e in self.ongoing.iter_mut().filter(|e| e.kind == kind) {
             e.turns += 1;
         }
     }
 
-    /// An event has been drawn this turn.
     pub(crate) fn drawn(&mut self, turn: u32) {
         self.last_event = turn;
         self.quiet = 0;
     }
 
-    /// The pressure for this turn's draw, and the count of quiet turns goes up. The first
-    /// `start_turn - 1` draws are quiet (the original waits five turns: `start_turn` 6).
+    /// The original waits five turns (`start_turn` 6).
     pub(crate) fn pressure(
         &mut self,
         turn: u32,
@@ -130,7 +105,6 @@ impl Events {
         scaled_pressure(waited, percent, frequency)
     }
 
-    /// The saved form: for each event the number, the turns, the victim and the city.
     pub fn to_save(&self, id_of: impl Fn(hecs::Entity) -> Option<PlayerId>) -> EventsSave {
         EventsSave {
             last_event: self.last_event,
@@ -148,7 +122,6 @@ impl Events {
         }
     }
 
-    /// Rebuild from the saved form; `None` for an event this version does not know.
     pub fn from_save(
         saved: &EventsSave,
         entity_of: impl Fn(PlayerId) -> Option<hecs::Entity>,
@@ -172,13 +145,6 @@ impl Events {
         })
     }
 
-    /// What the moons add to the mana of a city's religious buildings, which together give
-    /// `religious` mana (`CITYCALC.c`, city magic power). A moon takes
-    /// `moon_loss_percent` of it from the wizards of the opposite realm (Good Moon: death; Bad
-    /// Moon: life) and gives the wizards of its own realm (Good Moon: life; Bad Moon: death)
-    /// `moon_gain_percent` more. Caster of Magic: a half and all (the help says 50 percent; the
-    /// game follows the code); Warlord: a third and a half.
-    /// A wizard with books of both realms gets both.
     pub fn moon_mana(&self, rules: &EventRules, religious: i32, life: bool, death: bool) -> i32 {
         let good = self.is_ongoing(EventKind::GoodMoon);
         let bad = self.is_ongoing(EventKind::BadMoon);
@@ -192,8 +158,6 @@ impl Events {
         change
     }
 
-    /// The power of a node of `realm` after the conjunctions: a conjunction doubles the nodes of
-    /// its own colour and halves the others (`CITYCALC.c`, phase 3e).
     pub fn node_power(&self, realm: Realm, power: i32) -> i32 {
         let mut power = power;
         for (kind, colour) in [
@@ -212,8 +176,6 @@ impl Events {
         power
     }
 
-    /// The percent AEther Flux and the Good Moon take off a spell, one after the other on
-    /// what is left; `enchantment`: a spell that enchants one's own unit for good.
     pub fn cost_cuts(&self, rules: &EventRules, cost: i32, enchantment: bool) -> i32 {
         let mut cost = cost;
         if self.is_ongoing(EventKind::AetherFlux) {
@@ -225,7 +187,6 @@ impl Events {
         cost
     }
 
-    /// What the events going on change in a battle.
     pub fn sky(&self, rules: &EventRules) -> EventSky {
         let when = |kind, value| if self.is_ongoing(kind) { value } else { 0 };
         EventSky {
@@ -236,7 +197,6 @@ impl Events {
         }
     }
 
-    /// How many times over the power that goes to casting skill counts now.
     pub fn skill_times(&self, rules: &EventRules) -> i32 {
         if self.is_ongoing(EventKind::ConjunctionSorcery) {
             rules.sorcery_skill_times.max(1)
@@ -245,13 +205,11 @@ impl Events {
         }
     }
 
-    /// Whether every source of magic power has dried up.
     pub fn mana_is_short(&self) -> bool {
         self.is_ongoing(EventKind::ManaShort)
     }
 }
 
-/// The saved form of [`Events`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EventsSave {
     pub last_event: u32,
@@ -267,10 +225,6 @@ pub struct LastingSave {
     pub city: Option<u64>,
 }
 
-/// The pressure after `waited` quiet turns, for a game whose level counts `percent` of the turns
-/// waited (`events.pressure_percent`: 50 on Intro up to 100 on Impossible, so a harder level has
-/// events more often), with the game's event frequency: halved or doubled. An event is drawn with
-/// the chance of this out of `events.pressure_die` of `rules.ron`.
 pub fn scaled_pressure(waited: u32, percent: u16, frequency: EventFrequency) -> u32 {
     let percent = u32::from(percent);
     let (num, den) = match frequency {
@@ -281,14 +235,10 @@ pub fn scaled_pressure(waited: u32, percent: u16, frequency: EventFrequency) -> 
     waited * num / den
 }
 
-/// Whether an event is drawn: a roll of 1 to `events.pressure_die` not over the pressure.
 pub fn fires(pressure: u32, roll: u32) -> bool {
     roll <= pressure
 }
 
-/// Each wizard's weight for being the victim (`Get_Event_Victim`): the strong for a bad event,
-/// the weak (`good_weight_from` less the power, at least 0) for a good one, all halved until they
-/// add up to `weight_most` or less.
 pub fn victim_weights(rules: &EventRules, powers: &[i32], good: bool) -> Vec<i32> {
     let mut weights: Vec<i32> = powers
         .iter()
@@ -308,7 +258,6 @@ pub fn victim_weights(rules: &EventRules, powers: &[i32], good: bool) -> Vec<i32
     weights
 }
 
-/// The wizard a roll of 1 to the sum of the weights lands on, if there is one.
 pub fn pick_victim(weights: &[i32], roll: i32) -> Option<usize> {
     let mut left = roll - 1;
     for (i, &w) in weights.iter().enumerate() {
@@ -320,65 +269,43 @@ pub fn pick_victim(weights: &[i32], roll: i32) -> Option<usize> {
     None
 }
 
-/// Whether a plague or a population boom ends: a 1 on the roll of `Random(end_die)` (a d20), once
-/// it has gone on over `end_after` turns.
 pub fn flat_end(rules: &EventRules, roll: u32, turns: u32) -> bool {
     roll == 1 && turns > rules.end_after
 }
 
-/// Whether a moon, a conjunction or Mana Short ends: the roll of `Random(end_die)` not over
-/// `world_end_less` less than the turns it has gone on, once that is over `end_after`, so the
-/// chance climbs with its age.
 pub fn world_end(rules: &EventRules, roll: u32, turns: u32) -> bool {
     turns > rules.end_after && i64::from(roll) <= i64::from(turns) - i64::from(rules.world_end_less)
 }
 
-/// The gold the pirates take: `pirates_base` plus the roll (of 1 to `pirates_die`) percent of the
-/// reserve (30 to 50), in tens.
 pub fn pirates_take(rules: &EventRules, gold: i32, roll: u32) -> i32 {
     let loss = gold * (rules.pirates_base + roll as i32) / 100;
     loss - loss % 10
 }
 
-/// The gold of a donation: `donation_base` more than `donation_step` times the roll (of 1 to
-/// `donation_die`).
 pub fn donation(rules: &EventRules, roll: u32, turn: u32) -> i32 {
     let times = if rules.donation_per_turn { turn } else { 1 };
     rules.donation_base + (roll * times) as i32 * rules.donation_step
 }
 
-/// How an event's message addresses the player: the index within the event's seven lines of
-/// `EVENTMSG.LBX`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Voice {
-    /// It has fallen on you.
     Started = 0,
-    /// A lasting event that fell on you is over.
     Ended = 1,
-    /// A world event, or one that happens to everyone.
     Happened = 3,
-    /// It has fallen on a wizard you have met.
     Elsewhere = 4,
 }
 
-/// What the player is told when an event happens or ends; the client composes the message from
-/// `EVENTMSG.LBX` and these.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventNotice {
     pub kind: EventKind,
     pub voice: Voice,
-    /// The wizard it fell on; none for a world event.
     pub player: Option<PlayerId>,
     pub player_name: String,
-    /// The city it fell on, with its name and size class (0 outpost to 5 capital).
     pub city: Option<hecs::Entity>,
     pub city_name: String,
     pub city_size: u32,
-    /// Gold (piracy, donation).
     pub number: i32,
-    /// The item of a gift; the client names it.
     pub item: Option<crate::item::Item>,
-    /// The mineral of a depletion or a find (a feature number; the client words it).
     pub ore: Option<u16>,
     pub lost_units: u32,
     pub lost_population: u32,
@@ -404,6 +331,3 @@ impl EventNotice {
         }
     }
 }
-
-// The turn the big events wait for and the minerals an event can put on the map are `threat` and
-// `event_ores` of `rules.ron`.

@@ -1,5 +1,4 @@
-//! Class 5: `apply` takes whatever a client, a script or an AI sends. Bad input is refused with a
-//! reason, never a panic, and a refusal changes nothing (class 1 holds for all of it).
+//! Class 5: bad input is refused, never a panic.
 
 use crate::support::{commands, content, state, text, worlds};
 use f4x_core::map::{Plane, Position};
@@ -7,7 +6,6 @@ use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event};
 
-/// Apply `command`; a panic names the command.
 fn apply(w: &mut Table, command: Command, what: &str) -> Vec<Event> {
     let label = format!("{command:?}");
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.apply(command)))
@@ -20,7 +18,6 @@ fn refused(events: &[Event]) -> bool {
 
 #[test]
 fn commands_naming_units_that_are_gone_are_refused() {
-    // One world in the normal run, every other one in the deep run.
     let every = if f4x_def::testdir::deep() { 2 } else { 4 };
     for (name, mut w) in worlds().into_iter().step_by(every) {
         let list = commands(&w);
@@ -177,7 +174,6 @@ fn numbers_at_the_ends_of_their_range_are_refused_or_handled() {
                     "{name}: {label} was refused, and changed the game"
                 );
             }
-            // Accepted or not, what is left is a world that holds.
             let bad = f4x_core::check::world_problems(&w);
             assert!(bad.is_empty(), "{name}: after {label}: {bad:#?}");
         }
@@ -193,7 +189,6 @@ fn a_game_with_no_map_and_no_players_takes_every_command_without_a_panic() {
     for command in list {
         apply(&mut empty, command, "an empty game");
     }
-    // What was left is still a game that saves and loads.
     let again = Snapshot::from_text(&text(&empty))
         .expect("reads")
         .restore(content());

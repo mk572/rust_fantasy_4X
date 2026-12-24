@@ -1,6 +1,4 @@
-//! Class 5 (`docs/f4x-newgame-test-design.md`): the small algorithms with a definition, tested for
-//! what the definition promises, over their whole input where it is small and over many random
-//! inputs where it is not. The private ones are tested next to their code.
+//! Class 5 (`docs/f4x-newgame-test-design.md`): the small algorithms against their definitions.
 
 use crate::support::*;
 
@@ -18,8 +16,6 @@ use f4x_newgame::temperament::{
     objective_weights, personality_weights, pick_objective, pick_personality,
 };
 
-// ---- the range between two squares ----
-
 #[test]
 fn the_range_between_squares_is_a_distance_on_a_map_that_wraps() {
     for width in [8u32, 45, 60, 90] {
@@ -29,13 +25,10 @@ fn the_range_between_squares_is_a_distance_on_a_map_that_wraps() {
             let r = range(width, x1, y1, x2, y2);
             assert_eq!(r, range(width, x2, y2, x1, y1), "symmetric");
             assert_eq!(range(width, x1, y1, x1, y1), 0, "zero on itself");
-            // The same as the definition: the longer side plus half the shorter, the short way
-            // round in the width.
             let d = x1.abs_diff(x2);
             let dx = d.min(width - d);
             let dy = y1.abs_diff(y2);
             assert_eq!(r, dx.max(dy) + dx.min(dy) / 2);
-            // Never shorter than the larger side, never longer than one and a half of it.
             assert!(r >= dx.max(dy) && r <= dx.max(dy) * 3 / 2 + 1);
         }
     }
@@ -63,8 +56,6 @@ fn the_number_of_neutral_cities_grows_with_the_area_and_never_shrinks() {
     assert!(neutral_city_count(45, 30) >= 1);
 }
 
-// ---- retort names ----
-
 #[test]
 fn every_retort_is_found_by_its_name_whatever_the_case_and_punctuation() {
     let rules = &content().rules;
@@ -88,8 +79,6 @@ fn every_retort_is_found_by_its_name_whatever_the_case_and_punctuation() {
     }
 }
 
-// ---- the temperament rolls ----
-
 fn realms() -> Vec<Realm> {
     f4x_def::rules::BOOK_REALMS.to_vec()
 }
@@ -101,8 +90,6 @@ fn retorts() -> Vec<Retort> {
         .collect()
 }
 
-/// Every wizard shape of a small kind: a realm with the most books, and any subset of the retorts
-/// the temperament reads (all of them, a few at a time).
 type Shape = (Vec<(Realm, i32)>, Vec<Retort>);
 
 fn shapes() -> Vec<Shape> {
@@ -113,7 +100,7 @@ fn shapes() -> Vec<Shape> {
             let mut books: Vec<(Realm, i32)> = realms().into_iter().map(|r| (r, 0)).collect();
             books[i].1 = 5;
             if let Some(j) = second {
-                books[j].1 = 5; // a tie: the earlier realm is the primary
+                books[j].1 = 5;
             }
             for mask in 0u32..(1 << all.len()).min(1 << 11) {
                 let held: Vec<Retort> = all
@@ -174,8 +161,6 @@ fn a_roll_lands_on_each_kind_as_often_as_its_weight_and_never_on_a_weight_of_not
 
 #[test]
 fn a_roll_outside_the_weights_still_gives_a_kind() {
-    // A roll of nothing or over the total (a wizard whose weights summed to nothing is drawn 0):
-    // never a panic.
     let p = [0, 1, 1, 1, 5, 2];
     for roll in [-100, -1, 0, 1, 10, 11, 12, 1000, i32::MAX] {
         let _ = pick_personality(&p, roll);
@@ -228,14 +213,11 @@ fn a_retort_never_lowers_a_weight_it_does_not_zero() {
     }
 }
 
-// ---- building out an island ----
-
 struct Sea {
     map: Map,
     land: f4x_core::map::TerrainId,
 }
 
-/// An ocean `w` by `h`, with the squares of `land` turned to grassland, both planes alike.
 fn sea(w: u32, h: u32, land: &[(u32, u32)]) -> Sea {
     let c = content();
     let ocean = c
@@ -257,7 +239,6 @@ fn sea(w: u32, h: u32, land: &[(u32, u32)]) -> Sea {
     }
 }
 
-/// A small land mass grown from `at` by a walk of `steps` squares, from a seed.
 fn blob(seed: u64, w: u32, h: u32, at: (u32, u32), steps: u32) -> Vec<(u32, u32)> {
     let mut z = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     let mut next = move || {
@@ -292,7 +273,6 @@ fn growth_gives_an_island_its_ground_and_touches_nothing_it_may_not() {
         let steps = (seed % 14) as u32;
         let cells = blob(seed, w, h, (at.x, at.y), steps);
         let mut s = sea(w, h, &cells);
-        // A feature stands on some square beside the island: it must stay as it is.
         let taken = |x: i32, y: i32| (x, y) == (at.x as i32 + 2, at.y as i32);
         let before = land_mass(&s.map, c, at, MIN_LAND);
         let added = growth(&s.map, c, &mut stream(seed), at, &taken);
@@ -316,8 +296,6 @@ fn growth_gives_an_island_its_ground_and_touches_nothing_it_may_not() {
             s.map.plane_mut(Plane::Arcanus).set(x, y, s.land);
         }
         let after = land_mass(&s.map, c, at, MIN_LAND);
-        // Whatever it grew is one land mass with the town, and the mass has what it needs unless
-        // there was nowhere to grow (the taken square and the edges can leave none).
         assert!(after.len() >= before.len());
         assert!(
             after.len() >= MIN_LAND.min(w as usize * h as usize / 4),
@@ -345,7 +323,6 @@ fn an_island_that_is_big_enough_is_left_alone_and_the_sea_has_nothing_to_grow() 
         x: 10,
         y: 10,
     };
-    // A block of land: more squares than the least, all of it ground to work.
     let side = 5;
     let block: Vec<(u32, u32)> = (0..side)
         .flat_map(|y| (0..side).map(move |x| (8 + x, 8 + y)))
@@ -353,7 +330,6 @@ fn an_island_that_is_big_enough_is_left_alone_and_the_sea_has_nothing_to_grow() 
     let s = sea(24, 20, &block);
     assert!(block.len() >= MIN_LAND);
     assert!(growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
-    // A town in the open sea has no land to build out from: nothing is made up.
     let s = sea(24, 20, &[]);
     assert!(growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
 }
@@ -378,12 +354,9 @@ fn growth_does_not_turn_a_lake_into_ground() {
     }
 }
 
-// ---- the maps of other sizes grow the same way ----
-
 #[test]
 fn growth_on_a_map_that_wraps_reaches_across_the_edge() {
     let c = content();
-    // A town on the west edge with its only land on the east edge (the same island).
     let (w, h) = (24u32, 20u32);
     let s = sea(w, h, &[(0, 10), (w - 1, 10)]);
     let at = Position {
@@ -398,8 +371,6 @@ fn growth_on_a_map_that_wraps_reaches_across_the_edge() {
 
 #[test]
 fn a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it() {
-    // The town's own land is a pair of squares, but islets lie all round it within the work
-    // radius: the ground to work is enough and the mass joined to the town is not.
     let c = content();
     let at = Position {
         plane: Plane::Arcanus,
@@ -411,8 +382,6 @@ fn a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it() {
     for dy in -radius..=radius {
         for dx in -radius..=radius {
             let (x, y) = (12 + dx, 10 + dy);
-            // Both offsets even and further than a square away: nothing touches the town or
-            // another islet by a side.
             if dx % 2 == 0 && dy % 2 == 0 && (dx, dy) != (0, 0) && (dx, dy) != (1, 0) {
                 land.push((x as u32, y as u32));
             }
@@ -429,8 +398,6 @@ fn a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it() {
 
 #[test]
 fn ground_to_work_comes_first_and_nothing_more_than_needed_is_added() {
-    // A town at the end of a long strip: the mass is big enough, the ground within the work
-    // radius is not. Exactly the missing squares are added, all of them in reach of the town.
     let c = content();
     let at = Position {
         plane: Plane::Arcanus,
@@ -438,8 +405,6 @@ fn ground_to_work_comes_first_and_nothing_more_than_needed_is_added() {
         y: 10,
     };
     let strip: Vec<(u32, u32)> = (4..4 + MIN_LAND as u32 + 2).map(|x| (x, 10)).collect();
-    // The strip runs east from the town: two squares of it are in reach (the radius is the same
-    // either way round, but the walk of the strip's far end is not).
     let s = sea(30, 20, &strip);
     let near = land_near(&s.map, c, at);
     assert!(
@@ -462,7 +427,6 @@ fn ground_to_work_comes_first_and_nothing_more_than_needed_is_added() {
 
 #[test]
 fn growth_may_use_the_top_row_of_the_map() {
-    // The town stands on the second row: some seed builds out onto the first.
     let c = content();
     let at = Position {
         plane: Plane::Arcanus,

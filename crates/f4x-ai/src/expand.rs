@@ -1,4 +1,4 @@
-//! Settlers: choose a place for the next city, walk there and found it.
+//! Settlers: choose a site, walk there, found.
 
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event};
@@ -7,11 +7,6 @@ use crate::city_site::Free;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// A settler has the settle role only while a site is assigned to it. Where the site stops being
-/// one (a city stands on it, it cannot be founded, no way leads to it: the helper's check,
-/// called by `dispatch::revalidate`), the role and the site go together and the settler awaits orders again. The
-/// site check (`city_site.rs`, the book is rebuilt every few turns) gives a site to each settler
-/// that has none, and at once to one that has just come into being.
 pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use crate::roles::Role;
     let (mine, plan) = {
@@ -22,7 +17,6 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .filter(|&u| view.unit_is_settler(u))
             .collect();
         view.sort_by_serial(&mut mine);
-        // The site check is due when the book is rebuilt; a new settler does not wait for it.
         let due = {
             ai.sites.refreshed(&view, game.round());
             ai.sites.rebuilt_on(game.round())
@@ -54,7 +48,6 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             crate::city_site::assign(&view, &list, &free, &taken, &[]),
         )
     };
-    // The sites go to the free settlers; the role comes with the site.
     for &(unit, site, ship) in &plan {
         let serial = game.view().serial_of(unit);
         if ai
@@ -64,8 +57,6 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         {
             continue;
         }
-        // A site over the sea: the settler waits for a ship like any unit tagged so (the ship is
-        // built by the general rule, `economy.rs`).
         if ship {
             ai.write(game)
                 .set_crossing(serial, Some(crate::roles::Crossing::Sea));
@@ -82,14 +73,12 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         };
         let wanted = ai.tasks(game).roles.target_of(serial, Role::Settle);
         let Some(target) = wanted else {
-            // Awaiting orders: no site, no role.
             if !ai.tasks(game).roles.has_role(serial) {
                 ai.settler_fates
                     .note(crate::settler_fate::SettlerFate::NoSite);
             }
             continue;
         };
-        // Waiting for the transport that `pickup.rs` sends.
         if ai.tasks(game).roles.crossing_of(serial).is_some() {
             continue;
         }
@@ -106,7 +95,6 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 ai.write(game).release(serial, Role::Settle);
                 continue;
             }
-            // Blocked on arrival: the site is no place for a city after all.
             ai.settler_fates
                 .note(crate::settler_fate::SettlerFate::SiteUnusable);
             give_up(ai, game, unit, serial, events);
@@ -117,7 +105,6 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             continue; // still walking
         }
         if walking || !crate::escort::walk(ai, game, unit, target, events) {
-            // It did not move all turn, or no walk can be ordered: the way is blocked.
             ai.settler_fates
                 .note(crate::settler_fate::SettlerFate::WayBlocked);
             give_up(ai, game, unit, serial, events);
@@ -125,8 +112,6 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The settler's site is no longer one it can reach: the role goes with the site, and the settler
-/// awaits orders until the next site check.
 fn give_up(
     ai: &mut Ai,
     game: &mut Seat,
@@ -139,7 +124,6 @@ fn give_up(
     ai.order(game, Command::ClearOrders { units: vec![unit] }, events);
 }
 
-/// A name for the next city: the race's list, by how many cities the wizard has.
 fn city_name(view: &PlayerView, unit: hecs::Entity) -> String {
     let used = view.my_cities().len();
     view.unit_def(unit)
@@ -150,7 +134,7 @@ fn city_name(view: &PlayerView, unit: hecs::Entity) -> String {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0};
@@ -168,7 +152,6 @@ mod tests {
         assert!(crate::city_site::has_sites(&PlayerView::new(&w, P0)));
     }
 
-    /// The west island, explored by its wizard, with `count` settlers standing in the capital.
     fn island_with_settlers(count: usize) -> (Game, Vec<hecs::Entity>) {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.explore(P0, at(7, 6), HalfInt::from_int(4));
@@ -191,7 +174,6 @@ mod tests {
     }
 
     fn end_turn(w: &mut Game) {
-        // The settlers eat: put the citizens on the farms, or they starve at the turn.
         w.balance_farmers(P0);
         w.play_round();
     }
@@ -264,7 +246,6 @@ mod tests {
             .roles
             .target_of(serial, Role::Settle)
             .ok_or("the settler chose a site")?;
-        // A whole turn went by without the settler leaving its square: the last look equals now.
         let here = PlayerView::new(&w, P0)
             .own_position(units[0])
             .ok_or("the settler is on the map")?;
@@ -286,7 +267,6 @@ mod tests {
     }
     #[test]
     fn a_settler_that_finds_no_site_awaits_orders_with_no_role() -> TestResult {
-        // Nothing but the squares round the capital is explored, and they are too near it.
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let units = spawn(
             &mut w,

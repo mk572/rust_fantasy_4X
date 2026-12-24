@@ -1,8 +1,4 @@
-//! Class 9, the battle: how one starts, who may be in it, how it ends and what the end changes.
-//!
-//! The battles here are begun on the fresh worlds: a unit of the first wizard and a unit of the second
-//! on neighbouring squares. The game has no battle AI (it belongs to `f4x-ai`), so
-//! what plays a side is the test.
+//! Class 9: battles, from start to what their end changes.
 
 use crate::support::{around, state, worlds};
 use f4x_battle::battle::{BattleCommand, BattleError, BattleEvent, Side};
@@ -18,7 +14,6 @@ use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{CastContext, Stat};
 
-/// A world with two stacks face to face: one unit of `a` and one unit of `b` on neighbouring squares.
 struct Faceoff {
     name: String,
     w: Table,
@@ -188,7 +183,6 @@ fn a_battle_is_refused_for_bad_sides_a_battle_in_progress_and_a_treaty() {
 fn an_auto_resolved_attack_must_come_from_a_neighbouring_square() {
     for mut f in faceoffs() {
         let at = f.w.units().unit_position(f.attacker).expect("a position");
-        // A unit of the defender's wizard two squares or more away from the attacker.
         let kind = f.w.units().unit_kind_id(f.attacker).expect("a kind");
         let far = around(&f.w, at)
             .into_iter()
@@ -253,8 +247,6 @@ fn fleeing_gives_the_battle_to_the_other_side_and_closes_it() {
             "{}: the defender wins: {events:?}",
             f.name
         );
-        // The fleeing wizard's army is gone from the square or has moved: no unit of both
-        // wizards is left on one square.
         for u in f.w.units().all_units() {
             let at = f.w.units().unit_position(u);
             let owners: Vec<_> =
@@ -269,7 +261,6 @@ fn fleeing_gives_the_battle_to_the_other_side_and_closes_it() {
                 f.name
             );
         }
-        // A new battle can be begun at once, if both sides still have a unit.
         assert!(!f.w.in_battle());
     }
 }
@@ -283,7 +274,6 @@ fn a_battle_played_to_the_end_tells_one_end_and_leaves_no_battle_open() {
             if !f.w.in_battle() {
                 break;
             }
-            // The side to play attacks the nearest enemy, or ends its turn.
             let battle = f.w.battle().expect("a battle");
             let me = battle.active;
             let mine: Vec<usize> = (0..battle.units.len())
@@ -310,7 +300,6 @@ fn a_battle_played_to_the_end_tells_one_end_and_leaves_no_battle_open() {
                 ended.extend(f.w.apply(Command::Battle(BattleCommand::EndTurn)));
             }
         }
-        // Whatever stalls ends by fleeing, as `auto_resolve` does.
         if f.w.in_battle() {
             ended.extend(f.w.apply(Command::Battle(BattleCommand::Flee)));
         }
@@ -398,9 +387,6 @@ fn fliers_fight_on_the_sea_without_a_ship() {
     assert!(tried > 0, "no world had two neighbouring sea squares");
 }
 
-/// A ship that cannot sail onto land does not fight there (`is_landlocked_ship`): a stack of
-/// nothing else has no one to fight, so the battle is lost as it begins, and it is written back at
-/// once, not left open.
 #[test]
 fn a_side_with_no_one_to_fight_loses_as_the_battle_begins_and_nothing_is_left_open() {
     use f4x_def::rules::MovementType;
@@ -522,7 +508,6 @@ fn ships_fight_on_the_sea() {
     assert!(tried > 0, "no world had two neighbouring sea squares");
 }
 
-/// Every unit of `side` in the battle on the table falls, and the next command lets the battle see it.
 fn wipe_out(w: &mut Table, side: Side) -> Vec<Event> {
     w.scenario_edit_battle(|b| {
         for u in b.units.iter_mut().filter(|u| u.side == side) {
@@ -653,7 +638,6 @@ fn units_that_flee_may_be_lost_unless_the_flight_is_safe() {
         for mut f in faceoffs() {
             let at = f.w.units().unit_position(f.attacker).expect("a position");
             let kind = f.w.units().unit_kind_id(f.attacker).expect("a kind");
-            // A stack of six on the attacker's square.
             let mut stack = vec![f.attacker];
             for _ in 0..5 {
                 f.w.apply(Command::CreateUnit {
@@ -718,7 +702,6 @@ fn an_attacker_that_wins_at_a_city_takes_it() {
         };
         let at = f.w.units().unit_position(f.attacker).expect("a position");
         let kind = f.w.units().unit_kind_id(f.attacker).expect("a kind");
-        // A city of b on a square next to the attacker, with a unit of b in it.
         let Some(site) = around(&f.w, at).into_iter().find(|&q| {
             f.w.units().units_at(q).is_empty()
                 && f.w.economy().city_at(q).is_none()
@@ -848,17 +831,14 @@ fn the_forecast_weighs_the_strongest_units_and_is_even_against_itself() {
             f.name
         );
         assert_eq!(f.w.side_worth(&[]), 0.0, "{}", f.name);
-        // A side of one against a side of the same kind is even.
         assert_eq!(
             f.w.combat_forecast(own, enemy),
             Some(Forecast::Even),
             "{}",
             f.name
         );
-        // More of the same is stronger, and the other way round weaker.
         let two = [f.attacker, f.attacker];
         assert!(f.w.side_worth(&two) >= f.w.side_worth(own), "{}", f.name);
-        // Nothing against nothing says nothing.
         assert_eq!(f.w.combat_forecast(&[], &[]), None, "{}", f.name);
         assert_eq!(
             f.w.combat_forecast(own, &[]),
@@ -875,7 +855,6 @@ fn the_forecast_weighs_the_strongest_units_and_is_even_against_itself() {
     }
 }
 
-/// The battle units of a side, by id.
 fn ids(w: &Table, side: Side) -> Vec<usize> {
     w.battle()
         .expect("a battle")
@@ -890,7 +869,6 @@ fn mana(w: &World, p: PlayerId) -> HalfInt {
     w.player(p).expect("a player").treasury().mana
 }
 
-/// A face-off whose attacking wizard knows Fire Bolt and Heroism and has mana to spend.
 fn casters() -> Vec<Faceoff> {
     faceoffs()
         .into_iter()
@@ -940,7 +918,6 @@ fn a_battle_spell_is_paid_from_the_reserve_and_once_a_turn() {
             .unwrap_or_else(|| panic!("{}: the cast is not told: {events:?}", f.name));
         assert!(paid > HalfInt::ZERO, "{}: a cast was free", f.name);
         assert_eq!(mana(&f.w, f.a), before - paid, "{}: the reserve", f.name);
-        // A second spell in the same turn is refused, and costs nothing.
         let left = mana(&f.w, f.a);
         let again = cast(&mut f.w, 83, SpellAim::Unit(foe), 5);
         assert_eq!(
@@ -958,7 +935,6 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
     for mut f in casters() {
         let (mine, foe) = (ids(&f.w, Side::Attacker)[0], ids(&f.w, Side::Defender)[0]);
         let before = (mana(&f.w, f.a), state(&f.w));
-        // Fire Bolt names an enemy unit, Heroism an own one.
         for (number, aim) in [
             (83, SpellAim::Unit(mine)),
             (130, SpellAim::Unit(foe)),
@@ -974,7 +950,6 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
                 f.name
             );
         }
-        // A spell of the content the wizard does not know.
         let unknown =
             f.w.content()
                 .rules
@@ -999,7 +974,6 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
             "{}: a refused cast changed the game",
             f.name
         );
-        // And the wizard can still cast after all that.
         let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe), 5);
         assert_eq!(battle_error(&events), None, "{}: {events:?}", f.name);
     }
@@ -1008,8 +982,6 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
 #[test]
 fn the_wizard_of_the_side_to_play_casts_and_the_other_waits() {
     for mut f in casters() {
-        // The defender's wizard knows no spell here, but the turn is the point: it is the
-        // attacker's, and after it ends the defender's, and the attacker's cast is not allowed.
         let mine = ids(&f.w, Side::Attacker)[0];
         f.w.apply(Command::Battle(BattleCommand::EndTurn));
         assert_eq!(
@@ -1029,7 +1001,6 @@ fn the_wizard_of_the_side_to_play_casts_and_the_other_waits() {
     }
 }
 
-/// `n` more units of the kind of `f.defender`, on its square, owned by `owner`.
 fn crowd(f: &mut Faceoff, owner: PlayerId, n: usize) -> Vec<hecs::Entity> {
     let at = f.w.units().unit_position(f.defender).expect("a position");
     let kind = f.w.units().unit_kind_id(f.defender).expect("a kind");
@@ -1072,7 +1043,6 @@ fn the_winner_gains_experience_and_fame_for_the_kills_and_the_loser_loses_fame()
             f.name
         );
         assert_eq!(f.w.fame(f.a), fame_a + 1, "{}: the winner's fame", f.name);
-        // Global fame never falls below 0 (wiki article "Fame"), and a wizard starts with none.
         assert_eq!(
             f.w.fame(f.b),
             (fame_b - 1).max(0),
@@ -1192,7 +1162,6 @@ fn defenders_beyond_the_nine_sit_the_fight_out_and_flee_when_it_is_lost() {
         let owner = f.b;
         let stack = crowd(&mut f, owner, side + 3);
         assert!(stack.len() > side, "{}", f.name);
-        // The attacker names the whole stack: only `side` of them fight.
         f.w.apply(Command::BeginBattle {
             attackers: vec![f.attacker],
             defenders: stack.clone(),
@@ -1200,7 +1169,6 @@ fn defenders_beyond_the_nine_sit_the_fight_out_and_flee_when_it_is_lost() {
         let fighting = ids(&f.w, Side::Defender).len();
         assert_eq!(fighting, side, "{}: the strongest {side} fight", f.name);
         wipe_out(&mut f.w, Side::Defender);
-        // The attacker won and took the square: those who sat it out ran or were lost.
         let left_on_site =
             f.w.units()
                 .units_at(site)
@@ -1230,7 +1198,6 @@ fn defenders_that_flee_may_run_onto_a_full_square() {
         let attacked_from = f.w.units().unit_position(f.attacker).expect("a position");
         let owner = f.b;
         let kind = f.w.units().unit_kind_id(f.defender).expect("a kind");
-        // Every square the benched defenders could run to is filled to the limit.
         let near: Vec<_> = around(&f.w, site)
             .into_iter()
             .filter(|&p| {
@@ -1256,7 +1223,6 @@ fn defenders_that_flee_may_run_onto_a_full_square() {
             defenders: stack.clone(),
         });
         let events = wipe_out(&mut f.w, Side::Defender);
-        // The benched defenders that got away stand on a full square, now over the limit.
         for &u in &stack {
             if let Some(at) = f.w.units().unit_position(u) {
                 assert!(near.contains(&at), "{}: at {at:?}: {events:?}", f.name);
@@ -1281,7 +1247,6 @@ fn all_the_drained_dead_rise_on_the_winners_square_however_full_it_is() {
         let from = f.w.units().unit_position(f.attacker).expect("a position");
         let (a, owner) = (f.a, f.b);
         let kind = f.w.units().unit_kind_id(f.attacker).expect("a kind");
-        // The defenders fill their square to the limit; a full side attacks them.
         let held = f.w.tile_limit(site) - 1;
         let defenders = crowd(&mut f, owner, held);
         for _ in f.w.units().units_at(from).len()..side {
@@ -1296,7 +1261,6 @@ fn all_the_drained_dead_rise_on_the_winners_square_however_full_it_is() {
             attackers: attackers.clone(),
             defenders: defenders.clone(),
         });
-        // Every attacker dies drained of life.
         f.w.scenario_edit_battle(|b| {
             for u in b.units.iter_mut().filter(|u| u.side == Side::Attacker) {
                 u.kill();
@@ -1318,7 +1282,6 @@ fn all_the_drained_dead_rise_on_the_winners_square_however_full_it_is() {
         for &u in &attackers {
             assert_eq!(f.w.units().unit_owner(u), Some(owner), "{}", f.name);
             assert_eq!(f.w.units().unit_position(u), Some(site), "{}", f.name);
-            // Whoever lost it has it down as slain, though it fights on for the other side.
             let serial = f.w.units().serial_of(u);
             assert!(
                 lost.iter()
@@ -1337,7 +1300,6 @@ fn all_the_drained_dead_rise_on_the_winners_square_however_full_it_is() {
     assert!(tried > 0, "no world had room for a battle");
 }
 
-/// Two neighbouring empty squares of a world: one for which `first` holds and a sea square.
 fn beside_the_sea(
     w: &World,
     first: TerrainClass,
@@ -1370,8 +1332,6 @@ fn beside_the_sea(
     None
 }
 
-/// The units of a kind that moves so, with a melee attack, no places for passengers unless it
-/// sails, and no ability that takes it over water by itself.
 fn kind_moving(movement: f4x_def::rules::MovementType) -> f4x_def::rules::UnitId {
     use f4x_def::rules::unit_flag::UnitFlag;
     let content = crate::support::content();
@@ -1419,8 +1379,6 @@ fn make(
         .expect("the unit made")
 }
 
-/// Land units cannot attack a ship from the shore, alone or beside a flier: the attack is refused
-/// and nobody is lost. The flier attacks by itself.
 #[test]
 fn land_units_cannot_attack_onto_the_sea() {
     use f4x_def::rules::MovementType;
@@ -1475,8 +1433,6 @@ fn land_units_cannot_attack_onto_the_sea() {
     assert!(tried > 0, "no world had a shore");
 }
 
-/// A walker that walks on water, or is made non-corporeal, attacks a ship from the shore, takes
-/// part in the fight and can move on the water there.
 #[test]
 fn water_walkers_and_wraiths_fight_on_the_sea() {
     use f4x_def::rules::MovementType;
@@ -1530,7 +1486,6 @@ fn water_walkers_and_wraiths_fight_on_the_sea() {
     }
 }
 
-/// The units aboard a ship attack another at sea with their ship, not on their own.
 #[test]
 fn passengers_attack_at_sea_only_with_their_ship() {
     use f4x_def::rules::MovementType;
@@ -1580,8 +1535,6 @@ fn passengers_attack_at_sea_only_with_their_ship() {
     assert!(tried > 0, "no world had two neighbouring sea squares");
 }
 
-/// A ship cannot attack the land, alone or with its passengers: the attack is refused and nobody
-/// is lost. The passengers attack by themselves, and a ship made non-corporeal attacks too.
 #[test]
 fn ships_cannot_attack_the_land() {
     use f4x_def::rules::MovementType;
@@ -1599,7 +1552,6 @@ fn ships_cannot_attack_the_land() {
     for (name, mut w) in worlds() {
         let ids = w.wizards();
         let (a, b) = (ids[0], ids[1]);
-        // Two land squares by one sea square, of whatever kind of land the coast has.
         let coast = [
             TerrainClass::Grassland,
             TerrainClass::Forest,
@@ -1666,8 +1618,6 @@ fn ships_cannot_attack_the_land() {
     assert!(tried > 0, "no world had a coast with two land squares");
 }
 
-/// The corners (least and greatest x and y) of each ship's deck: no two decks touch, not even
-/// at a corner.
 fn deck_rectangles(map: &f4x_battle::map::BattleMap) -> Vec<((i32, i32), (i32, i32))> {
     use f4x_battle::map::layout;
     let mut left: std::collections::BTreeSet<(i32, i32)> = (0..layout::H)
@@ -1698,9 +1648,6 @@ fn deck_rectangles(map: &f4x_battle::map::BattleMap) -> Vec<((i32, i32), (i32, i
     out
 }
 
-/// A full stack at sea on each side, of ships, the soldiers they carry, a flier, a swimmer and a
-/// walker that walks on water: every one of them is in the battle, the carried soldiers on a deck
-/// and the others on a square they can stand on.
 #[test]
 fn everyone_who_can_be_at_sea_enters_the_battle() {
     use f4x_def::rules::{MovementType, UnitId};
@@ -1734,7 +1681,6 @@ fn everyone_who_can_be_at_sea_enters_the_battle() {
                 && w.economy().terrain_class_at(at) == Some(TerrainClass::Ocean)
         });
         let Some(second) = second else { continue };
-        // Each side gathers on the first sea square; the defenders are then set on the second.
         let mut stacks = Vec::new();
         for owner in [b, a] {
             let mut stack: Vec<_> = fleet
@@ -1794,7 +1740,6 @@ fn everyone_who_can_be_at_sea_enters_the_battle() {
                 w.max_battle_side(),
                 "{name}: of {side:?} only {kinds:?} fight"
             );
-            // The carried soldiers (the walkers that do not walk on water) stand on decks.
             let aboard = units
                 .iter()
                 .filter(|u| {
@@ -1805,8 +1750,6 @@ fn everyone_who_can_be_at_sea_enters_the_battle() {
             for u in units {
                 assert!(squares.insert(u.cell), "{name}: two units on {:?}", u.cell);
                 if !battle.map.is_ship_deck(u.cell) {
-                    // Nor where a hull's picture covers the water: at its narrow ends and
-                    // along its sides.
                     let (x, y) = u.cell;
                     assert!(
                         ships.iter().all(|(low, high)| {
@@ -2010,7 +1953,6 @@ fn a_computer_wizards_heroes_gain_experience_by_its_levels_share_and_its_other_u
         else {
             continue;
         };
-        // The first wizard is the computer's, the second the human.
         f.w.set_human(Some(f.b));
         f.w.scenario_change_settings(|g| g.ai.hero_xp_percent = 250);
         f.w.apply_wizard_settings();

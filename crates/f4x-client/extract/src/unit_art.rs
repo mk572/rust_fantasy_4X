@@ -1,11 +1,8 @@
-//! Where the original's unit pictures are (`tables/unit_art.ron`): each unit's sprite sheet `(file, entry)`
-//! and, for a hero, its portrait entry of `PORTRAIT.LBX`. Only the extractor reads it, to file the
-//! pictures under the unit's name; the client has its own table of those files.
+//! Where the original's unit pictures are (`tables/unit_art.ron`): each unit's sprite sheet `(file,
+//! entry)` and, for a hero, its portrait entry of `PORTRAIT.LBX`.
 
 use std::collections::BTreeSet;
 
-/// What the placer needs to know of a unit: its number, the folder its pictures are filed in, its art
-/// `(file, entry)` and its portrait.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct UnitArt {
     pub num: u16,
@@ -14,14 +11,12 @@ pub struct UnitArt {
     pub portrait: Option<usize>,
 }
 
-/// Pictures in the original's `PORTRAIT.LBX`.
 pub const HERO_PORTRAITS: usize = 40;
 
 pub fn parse_unit_art(src: &str) -> Result<Vec<UnitArt>, String> {
     ron::from_str(src).map_err(|e| format!("unit_art.ron: {e}"))
 }
 
-/// The extractor's table (`tables/unit_art.ron`).
 pub fn shipped() -> Result<Vec<UnitArt>, String> {
     let units = parse_unit_art(include_str!("../tables/unit_art.ron"))?;
     let problems = validate_unit_art(&units);
@@ -35,7 +30,6 @@ pub fn shipped() -> Result<Vec<UnitArt>, String> {
     }
 }
 
-/// Problems with the table by itself: a unit twice, a portrait that is not in `PORTRAIT.LBX`.
 pub fn validate_unit_art(units: &[UnitArt]) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();

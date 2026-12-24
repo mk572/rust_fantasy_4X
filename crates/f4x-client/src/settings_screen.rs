@@ -1,10 +1,5 @@
-//! The Settings screen: the original's `Settings_Screen`, a page of check boxes in
-//! four groups (Sound and Music, Messages, Combat, Display) reached from the save slots.
-//! Pictures: `load` entries 11 (background), 4 (OK) and 13 to 20 (check boxes). A click on a
-//! row flips its switch; OK, O or Escape leave, and the preferences are written either way.
-//!
-//! Tests: below. Which switch a click flips is `clicked_switch`, what a press on a slider sets is
-//! `volume_at`, what leaves the screen is `leaves`; the drawing is left to the screenshots.
+//! The Settings screen: the original's `Settings_Screen`, a page of check boxes in four groups
+//! (Sound and Music, Messages, Combat, Display) reached from the save slots.
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -19,8 +14,6 @@ use crate::preferences::{Pref, FILE};
 use crate::ui::{self, GOLD};
 use crate::view::{App, Screen};
 
-/// Where a switch sits. Left column x=31, right column x=192; the label starts 16 pixels right of
-/// the box and 2 below its top.
 const ROWS: &[(Pref, f32, f32)] = &[
     (Pref::SoundEffects, 31.0, 52.0),
     (Pref::BackgroundMusic, 31.0, 63.0),
@@ -73,7 +66,6 @@ pub(crate) fn help_topic(pref: Pref) -> u16 {
     }
 }
 
-/// The switch whose row holds the point (320x200 coordinates), and the row's rectangle.
 pub(crate) fn row_at(x: f32, y: f32) -> Option<(Pref, (f32, f32, f32, f32))> {
     ROWS.iter()
         .find(|&&(pref, left, top)| {
@@ -82,7 +74,6 @@ pub(crate) fn row_at(x: f32, y: f32) -> Option<(Pref, (f32, f32, f32, f32))> {
         .map(|&(pref, left, top)| (pref, (left, top, row_width(pref), ROW_HEIGHT)))
 }
 
-/// The group headings: text and place.
 const HEADINGS: &[(&str, f32, f32)] = &[
     ("settings.sound", 31.0, 42.0),
     ("settings.messages", 31.0, 92.0),
@@ -90,16 +81,11 @@ const HEADINGS: &[(&str, f32, f32)] = &[
     ("settings.display", 192.0, 79.0),
 ];
 
-/// The volume sliders, each beside the switch it belongs to: that switch, in the order music,
-/// effects.
 const SLIDERS: [Pref; 2] = [Pref::BackgroundMusic, Pref::SoundEffects];
-/// Where the bar of a slider starts and how wide it is.
 const SLIDER_X: f32 = 130.0;
 const SLIDER_W: f32 = 50.0;
-/// How far a press may miss the end of a bar and still set the volume.
 const SLIDER_SLACK: f32 = 2.0;
 
-/// The area of the slider beside `pref` that takes presses (320x200 coordinates), if it has one.
 fn slider_area(pref: Pref) -> Option<(f32, f32, f32, f32)> {
     let &(_, _, y) = ROWS
         .iter()
@@ -112,15 +98,11 @@ fn slider_area(pref: Pref) -> Option<(f32, f32, f32, f32)> {
     ))
 }
 
-/// OK's click area: left, top, right, bottom.
 const OK_AREA: (f32, f32, f32, f32) = (265.0, 175.0, 306.0, 189.0);
-/// The Default Game Settings button: left, top and width.
 const DEFAULT_GAME_AT: (f32, f32, f32) = (97.0, 186.0, 114.0);
-/// The row's click width, from the box's left edge.
 const ROW_WIDTH: f32 = 144.0;
 const ROW_HEIGHT: f32 = 9.0;
 
-/// The width of a switch's click area: up to its slider, when it has one.
 fn row_width(pref: Pref) -> f32 {
     ROWS.iter()
         .find(|r| r.0 == pref)
@@ -128,7 +110,6 @@ fn row_width(pref: Pref) -> f32 {
         .map_or(ROW_WIDTH, |(row, slider)| slider.0 - row.1)
 }
 
-/// The switch whose row the left button went down on this frame.
 fn clicked_switch(lay: &Layout, input: &Input) -> Option<Pref> {
     ROWS.iter()
         .find(|&&(pref, x, y)| {
@@ -138,15 +119,12 @@ fn clicked_switch(lay: &Layout, input: &Input) -> Option<Pref> {
         .map(|&(pref, _, _)| pref)
 }
 
-/// The volume (0 to 100) a press at `mouse_x` sets on a bar that starts at `bar_x` and is
-/// `bar_w` wide, all in window pixels.
 fn volume_at(mouse_x: f32, bar_x: f32, bar_w: f32) -> u8 {
     (((mouse_x - bar_x) / bar_w) * 100.0)
         .round()
         .clamp(0.0, 100.0) as u8
 }
 
-/// OK (clicked), O, Enter or Escape leave the screen.
 fn leaves(ok_clicked: bool, input: &Input) -> bool {
     ok_clicked
         || input.key_pressed(KeyCode::O)
@@ -154,7 +132,6 @@ fn leaves(ok_clicked: bool, input: &Input) -> bool {
         || input.key_pressed(KeyCode::Escape)
 }
 
-/// The preferences screen keeps nothing between frames: the preferences are the `App`'s.
 struct SettingsPage;
 
 impl Page for SettingsPage {
@@ -178,7 +155,6 @@ impl Page for SettingsPage {
 
         for (i, &(pref, x, y)) in ROWS.iter().enumerate() {
             let on = app.prefs.get(pref);
-            // The three box pictures take turns down the page.
             let n = i % 3;
             let entry = if on { 13 + n } else { 16 + n };
             if app.draw_pic(&lay, "load", entry, 0, x, y).is_none() {
@@ -230,7 +206,6 @@ impl Page for SettingsPage {
             app.open_default_game();
             return;
         }
-        // From the start menu the next game's options are the Default Game Settings button's.
         let game_label = app.text("settings.game");
         if !app.menu.settings_from_menu
             && app.red_button_sized(&lay, &game_label, 31.0, 186.0, 60.0, input)
@@ -250,7 +225,6 @@ impl App {
         self.open_page(Screen::Settings, SettingsPage);
     }
 
-    /// The two volume sliders beside their switches: a press or a drag on a bar sets that volume.
     fn volume_sliders(&mut self, lay: &Layout, mouse: Vec2, input: &Input) {
         for pref in SLIDERS {
             let Some(area) = slider_area(pref) else {
@@ -356,7 +330,6 @@ mod tests {
         }
     }
 
-    /// The button is in the bottom row, under every switch and left of OK.
     #[test]
     fn the_default_game_button_covers_no_row_and_not_ok() {
         let (left, top, width) = DEFAULT_GAME_AT;

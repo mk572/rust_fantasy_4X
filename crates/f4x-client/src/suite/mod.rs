@@ -1,8 +1,4 @@
 //! The client's test suite, one module per failure class of `docs/f4x-client-test-design.md`.
-//!
-//! The crate is a binary, so the suite lives in the binary (`#[cfg(test)] mod suite;` in `main.rs`) and
-//! sees what is private. The old inline tests stay beside their code. A frame runs with no window:
-//! `gfx::headless` records what is drawn (`gfx.rs`).
 
 mod c0_seam;
 mod c10_art;

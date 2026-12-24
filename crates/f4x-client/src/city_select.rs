@@ -1,14 +1,6 @@
 //! The city picker: a panel in the side column, in the look of the original's spell casting panel
 //! (`Spell_Casting_Screen`, `SCastScr.c`: the background, the title, the prompt and the buttons),
 //! with a list of the cities that may be chosen, in alphabetical order, which the original lacks.
-//!
-//! Whoever opens it gives the cities that are valid for what the player is doing, and gets the one
-//! chosen once OK is clicked (or `None` on Cancel or Escape). A click on a city in the list selects
-//! it and centres the map on it; a click on a city on the map selects it and scrolls the list to
-//! it. The right mouse button on a city on the map still opens the city. The wheel and the arrows
-//! scroll the list.
-//!
-//! Tests: below. The drawing is left to the screenshots.
 
 use crate::action_button_art::Action;
 use crate::font::Style;
@@ -20,40 +12,30 @@ use crate::ui;
 use crate::view::{App, HUMAN};
 use macroquad::prelude::*;
 
-/// What is done with the answer: the city picked, or `None` when the player gave up.
 pub(crate) type Answer = Box<dyn FnOnce(&mut App, Option<hecs::Entity>)>;
 
-/// Where the list is in the panel (in the original's 320 by 200 pixels), its rows and their height.
 const LIST_X: f32 = 247.0;
 const LIST_Y: f32 = 113.0;
 const LIST_W: f32 = 58.0;
 const ROW_H: f32 = 9.0;
 const ROWS: usize = 6;
-/// The scroll arrows, at the right of the list.
 const ARROW_X: f32 = 306.0;
-/// The prompt starts here and is wrapped to this width.
 const PROMPT_AT: (f32, f32) = (249.0, 90.0);
 const PROMPT_W: f32 = 60.0;
-/// The buttons: Cancel on the left, OK on the right.
 const CANCEL_AT: (f32, f32) = (246.0, 181.0);
 const OK_AT: (f32, f32) = (280.0, 181.0);
-/// The most characters of a name that fit a row.
 const NAME_CHARS: usize = 11;
 
-/// The picker while it is open.
 pub(crate) struct CitySelect {
     title: String,
     prompt: String,
-    /// The cities that may be chosen, by name.
     cities: Vec<hecs::Entity>,
     names: Vec<String>,
     selected: Option<usize>,
-    /// The first row of the list in view.
     first: usize,
     answer: Option<Answer>,
 }
 
-/// The first row in view so that `row` is in view with the list moved as little as it can be.
 fn scroll_to(row: usize, first: usize, total: usize) -> usize {
     let first = if row < first {
         row
@@ -65,15 +47,11 @@ fn scroll_to(row: usize, first: usize, total: usize) -> usize {
     Window::new(first, ROWS, total).first
 }
 
-/// What a name looks like in a row of the list.
 fn shown(name: &str) -> String {
     name.chars().take(NAME_CHARS).collect()
 }
 
 impl App {
-    /// Ask the player for one of `cities` in the side panel: `title` and `prompt` say what for, and
-    /// `answer` gets the city once OK is clicked, or `None` on Cancel. The list is alphabetical. With no
-    /// city to choose from `answer` runs at once with `None`.
     pub(crate) fn select_city(
         &mut self,
         title: String,
@@ -104,7 +82,6 @@ impl App {
         });
     }
 
-    /// For the screenshot check: open the picker with every city of the game on the list.
     pub fn open_test_city_select(&mut self) {
         let cities: Vec<hecs::Entity> = self
             .game
@@ -118,7 +95,6 @@ impl App {
         self.select_city(title, prompt, cities, |_, _| {});
     }
 
-    /// Where a city stands.
     fn city_square(&self, city: hecs::Entity) -> Option<f4x_core::map::Position> {
         self.game
             .economy()
@@ -128,8 +104,6 @@ impl App {
             .map(|c| c.2)
     }
 
-    /// A click on the map at `pos` while the picker is open: a city in the list is selected and the list
-    /// scrolled to it.
     pub(crate) fn city_select_click(&mut self, pos: f4x_core::map::Position) {
         let city = self.game.economy().city_at(pos);
         let Some(sel) = self.city_select.as_mut() else {
@@ -144,8 +118,6 @@ impl App {
         }
     }
 
-    /// The right mouse button on the map at `pos` while the picker is open: a city that has been
-    /// explored is opened, as it is without the picker. Whether the picker took the click.
     pub(crate) fn city_select_open(&mut self, pos: f4x_core::map::Position) -> bool {
         if self.city_select.is_none() {
             return false;
@@ -161,14 +133,12 @@ impl App {
         true
     }
 
-    /// The panel over the side column, and what the player does in it.
     pub(crate) fn city_select_bar(&mut self, input: &Input) {
         let Some(mut sel) = self.city_select.take() else {
             return;
         };
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        // The panel hides Next Turn, then the buttons sit on the border at the bottom.
         let art = self.draw_pic(&lay, "main", 44, 0, 242.0, 173.0).is_some()
             && self.draw_pic(&lay, "main", 40, 0, 240.0, 76.0).is_some();
         if art {
@@ -199,7 +169,6 @@ impl App {
             );
         }
 
-        // The list: the wheel and the arrows scroll it, a click selects a city and centres the map on it.
         let total = sel.cities.len();
         let mut window = Window::new(sel.first, ROWS, total);
         window = window.moved(scroll::step(input.mouse_wheel().1, false, false));
@@ -268,8 +237,6 @@ impl App {
         self.city_select_answered(sel, answer);
     }
 
-    /// Close the picker with the player's answer (`Some(None)`: cancelled), or keep it open while
-    /// there is none.
     fn city_select_answered(&mut self, mut sel: CitySelect, answer: Option<Option<hecs::Entity>>) {
         match answer {
             Some(city) => {
@@ -303,8 +270,6 @@ mod tests {
         assert_eq!(shown("Abcdefghijklmnop").chars().count(), NAME_CHARS);
     }
 
-    /// An app with the picker open on the cities of the human wizard and the answer put where the
-    /// test can see it.
     type Answers = std::rc::Rc<std::cell::RefCell<Vec<Option<hecs::Entity>>>>;
 
     fn opened(app: &mut App) -> (Vec<hecs::Entity>, Answers) {
@@ -345,7 +310,6 @@ mod tests {
         app.city_select_click(at);
         let sel = app.city_select.as_ref().ok_or("closed")?;
         assert_eq!(sel.selected.map(|r| sel.cities[r]), Some(city));
-        // Nothing is done until OK.
         assert!(got.borrow().is_empty());
         let empty = f4x_core::map::Position { x: 0, y: 0, ..at };
         app.city_select_click(empty);

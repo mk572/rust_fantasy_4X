@@ -1,7 +1,5 @@
-//! Class 3 of `docs/f4x-client-test-design.md`: the client asks for what the rules allow, and tells the
-//! player what they refused. Every order the menu offers is given on a spread of squares: the click does
-//! something or says something, never nothing; and a refusal that the core sends comes out as a line the player
-//! can read.
+//! Class 3 of `docs/f4x-client-test-design.md`: the client asks for what the rules allow, and tells
+//! the player what they refused.
 
 use f4x_core::map::Position;
 use f4x_core::world::{Command, Event, Rejection};
@@ -12,7 +10,6 @@ use crate::view::{App, HUMAN};
 
 use super::support::app;
 
-/// A game with the human's first stack selected and the moves spent (nothing walks, so nothing needs a window).
 fn with_selection(whole_stack: bool) -> Option<App> {
     let mut app = app();
     let first = *app.game.units().player_units(HUMAN).first()?;
@@ -38,7 +35,6 @@ fn squares(app: &App) -> Vec<Position> {
         .collect()
 }
 
-/// What a click on `pos` did: whether the player is told anything or anything is ordered.
 fn click_changes_something(whole_stack: bool, choice: Choice, pos: Position) -> Option<bool> {
     let mut app = with_selection(whole_stack)?;
     app.choose_order(choice);
@@ -46,7 +42,6 @@ fn click_changes_something(whole_stack: bool, choice: Choice, pos: Position) -> 
     let told: Vec<bool> = selection.iter().map(|&u| app.unit_told(u)).collect();
     let asked = app.order_target.is_some();
     if !asked {
-        // The order needed no square (patrol, cancel): the choice itself did the work.
         return None;
     }
     let consumed = app.order_target_click(pos);
@@ -102,7 +97,6 @@ fn a_refusal_of_a_command_reaches_the_player_as_a_line_of_words() {
         .into_iter()
         .find(|&p| p != HUMAN && app.game.is_wizard(p))
         .expect("a rival");
-    // The human orders the rival's farmers: the rules refuse, and say why.
     let events = app
         .game
         .apply(HUMAN, Command::BalanceFarmers { player: rival });

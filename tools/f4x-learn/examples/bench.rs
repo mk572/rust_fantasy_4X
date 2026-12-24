@@ -1,5 +1,4 @@
-//! How fast can battles be built and played? `cargo run --release --example bench [N]`
-//! (run it through `scripts/cool_run.sh`).
+//! Battle build and play speed: `cargo run --release --example bench [N]` (via `scripts/cool_run.sh`).
 
 use std::path::Path;
 use std::time::Instant;

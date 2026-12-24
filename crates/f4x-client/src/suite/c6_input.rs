@@ -1,4 +1,5 @@
-//! Class 6 (`docs/f4x-client-test-design.md`): the player's keys and switches agree with themselves.
+//! Class 6 (`docs/f4x-client-test-design.md`): the player's keys and switches agree with
+//! themselves.
 
 use crate::hotkeys::{Chord, Hotkeys, ACTIONS};
 use crate::input::Input;
@@ -6,7 +7,6 @@ use crate::preferences::{Pref, Preferences, PREFS};
 use f4x_def::testdir::{TestDir, TestResult};
 use macroquad::prelude::KeyCode;
 
-/// The frame in which `chord`'s key goes down with the modifiers held that are asked.
 fn press(chord: &Chord, ctrl: bool) -> Input {
     let mut input = Input::key(chord.key);
     for (held, key) in [
@@ -96,7 +96,6 @@ fn a_damaged_preferences_file_gives_the_base_and_never_a_panic() -> TestResult {
         std::fs::read(&path)?
     };
     let base = Preferences::default();
-    // A prefix of every length, and a byte flipped at every place.
     for cut in 0..good.len() {
         std::fs::write(&path, &good[..cut])?;
         Preferences::load(&path, base.clone());
@@ -107,7 +106,6 @@ fn a_damaged_preferences_file_gives_the_base_and_never_a_panic() -> TestResult {
         std::fs::write(&path, &bad)?;
         Preferences::load(&path, base.clone());
     }
-    // A folder where the file should be, and bytes that are not text.
     std::fs::remove_file(&path)?;
     std::fs::create_dir(&path)?;
     assert_eq!(Preferences::load(&path, base.clone()), base);

@@ -1,26 +1,14 @@
 //! The original's fortress sites (`Generate_Home_Cities`, `~/projects/ReMoM/doc/NewGame/
-//! MAPGEN-Generate_Home_Cities.md`), for the setting `original_map_generator`.
-//!
-//! A site is rolled anywhere on the wizard's plane, 1000 tries for all the wizards at a time;
-//! it is refused on water, within the fortress distance of another fortress, within half the
-//! site distance of a node, tower or lair, and where the land cannot feed the start (8 citizens,
-//! 7 for the fourth wizard on). A pass that fails, or 500 refusals for food, starts again with
-//! the distances one smaller: fortresses 16 down to 10, sites 8 down to 1 (halved when
-//! compared). Left out: the original's draw of the AI's race after the site (races are chosen
-//! first here) and its bugs in that part.
-//!
-//! Tests: below.
+//! MAPGEN-Generate_Home_Cities.md`). Left out: its draw of the AI's race after the site, and its
+//! bugs there.
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 
-/// The most passes with smaller distances before giving up.
 const MAX_PASSES: u32 = 60;
 
-/// One site for each wizard, in order, `planes[k]` being wizard `k`'s plane. `None` if no pass
-/// found them all.
 pub(super) fn fortress_sites(
     world: &mut World,
     planes: &[Plane],

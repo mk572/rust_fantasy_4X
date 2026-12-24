@@ -1,5 +1,4 @@
-//! Class 9, the hooks: the Rust code the content points at (`Effect::Custom`). The shipped
-//! content names only hooks the code has, with arguments they take, and uses every one of them.
+//! Class 9: content hooks.
 
 use crate::support::content;
 use f4x_core::hook::{problems, spell_with_hook, CUSTOM_HOOKS};
@@ -7,7 +6,6 @@ use f4x_core::rules::effects::{Effect, EffectRule};
 use f4x_def::rules::Rules;
 use std::collections::BTreeSet;
 
-/// Every effect rule of the content that a hook can stand in.
 fn effects(rules: &Rules) -> Vec<&EffectRule> {
     let mut all: Vec<&EffectRule> = Vec::new();
     all.extend(rules.races.defs().iter().flat_map(|d| &d.effects));
@@ -44,9 +42,6 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
     }
     let mut idle = Vec::new();
     for hook in CUSTOM_HOOKS {
-        // "unimplemented" marks an imported rule with no code behind it, so the content may be
-        // free of it. "disintegrate" is a leftover: the spell slays by its own effect kind now,
-        // and no code acts on the hook.
         if ["unimplemented", "disintegrate"].contains(&hook.name) {
             continue;
         }
@@ -54,7 +49,6 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
             idle.push(hook.name.to_string());
         }
         for arg in hook.args {
-            // Given by a mod's spell only.
             let modded = [
                 ("battlefield", "blazing_march"),
                 ("battlefield", "gate_of_hades"),

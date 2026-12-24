@@ -1,20 +1,4 @@
-//! Diplomacy system B, part 3 (task 779, `docs/diplomacy.md` 8): how a wizard rates what it is asked,
-//! what it does at the last warning of a trespass, and what it says to the others at the end of its turn,
-//! the same for the human and for a computer player. No dice: every answer is a rule of the three values
-//! of `diplo_b::Regard` and of `diplo_b_stance::values`, with its numbers in the `diplomacy_b` levers.
-//!
-//! * A **pact** or an **alliance** is accepted when the friend value (and the personality's mood) reaches
-//!   the mark and the friendship is above the floor of the rules.
-//! * **War on a third wizard** is accepted when the friendship with the asker and the enemy value of the
-//!   third reach a mark, never against one much stronger; **breaking an alliance** when the asker is
-//!   liked much more than the ally.
-//! * **A threat or a demand** is yielded to by a wizard that fears the asker; a much weaker asker of a threat
-//!   is answered by war. A trade is by worth (`trade.rs`).
-//! * **To the others** it offers peace by the peace score, courts with pacts, alliances and gifts, demands
-//!   tribute of a weaker player it dislikes, offers trades, warns and breaks a treaty when the friendship
-//!   falls and declares war on someone it hates. At most one proposal or gift to each in a turn.
-//!
-//! Tests: below.
+//! Rating requests and end-of-turn talk (`docs/diplomacy.md` 8).
 
 use crate::known;
 use crate::lever::Levered;
@@ -33,15 +17,11 @@ use crate::trade::Reply;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The personality's mood, in friendship points.
 fn mood(view: &PlayerView, me: PlayerId, k: &DiplomacyBLevers) -> i32 {
     crate::objective::temper(known::personality(view, me), view.difficulty()).modifier()
         / k.mood_div
 }
 
-/// How much speaks for `judge` joining `asker` in a war on `third`: its friendship for the asker,
-/// its temper and what makes the third an enemy to it (at `war_accept` it joins). A war it is in
-/// already speaks for itself; none against one much stronger than it is.
 pub(crate) fn war_support(
     view: &PlayerView,
     judge: PlayerId,
@@ -69,7 +49,6 @@ pub(crate) fn war_support(
     Some(friendship + mood(view, judge, &k) + enemy)
 }
 
-/// How `judge` rates a proposal that `asker` makes to it.
 pub(crate) fn rate(
     game: &mut Seat,
     asker: PlayerId,
@@ -89,7 +68,6 @@ pub(crate) fn rate(
         }
     };
     match kind {
-        // A treaty, with a price or without, is weighed in points (`shortfall`, `bargain.rs`).
         ProposalKind::Pact
         | ProposalKind::Alliance
         | ProposalKind::Peace
@@ -115,7 +93,6 @@ pub(crate) fn rate(
             yes(crate::war_call::pays(&game.view(), judge, asker, price))
         }
         ProposalKind::MapExchange => yes(crate::map_swap::wanted(&game.view(), asker)),
-        // Both sides gain.
         ProposalKind::TradePact | ProposalKind::ResearchPact => Verdict::Accepted,
         ProposalKind::BreakAllianceWith(third) => {
             let other = regard(&game.view(), judge, third, &scene, memory, game.round());
@@ -125,14 +102,10 @@ pub(crate) fn rate(
             crate::trade::verdict(&game.view(), minds, judge, asker, give, get)
         }
         ProposalKind::Threat => yes(yields_to_threat(game, judge, asker, &r, &k)),
-        // The tribute is paid by one who fears the asker; the game pays it only if the gold is there.
         ProposalKind::Demand { .. } => yes(r.fear >= k.yield_fear),
     }
 }
 
-/// How a wizard answers a threat: one that fears the asker pays (what it can of some steps of
-/// `gold_step`, more the more it fears) and yields; one far stronger than the asker declares war;
-/// else it refuses.
 fn yields_to_threat(
     game: &mut Seat,
     judge: PlayerId,
@@ -173,8 +146,6 @@ fn yields_to_threat(
     false
 }
 
-/// How many points `judge` is short of accepting the treaty `deal` from `asker` without a price;
-/// 0 or less: it accepts it, with that many to spare.
 pub(crate) fn shortfall(
     view: &PlayerView,
     asker: PlayerId,
@@ -198,12 +169,9 @@ pub(crate) fn shortfall(
     let friendship = regard(view, judge, asker, &scene, memory, round).friendship;
     let friend =
         values(view, judge, asker, &scene, memory, false, round).friend + mood(view, judge, &k);
-    // The friendship must be above the floor of the rules, and the friend value at the mark.
     (floor + 1 - friendship).max(mark - friend)
 }
 
-/// At a treaty partner's last warning for trespass the wizard chooses by its friendship: war, a
-/// broken treaty, or letting it pass.
 pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if game.view().out_of_diplomacy() {
@@ -236,12 +204,7 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) 
     }
 }
 
-/// What a computer player does about each of the others at the end of its own turn, as commands a
-/// human could send: peace, war, a treaty broken, a warning, courting, demands, gifts and trades.
-/// The human and a computer player are dealt with alike: the player asked answers when the master
-/// asks it (`f4x-master`).
 pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    // Banished, it starts nothing; a race that lost its last unit this turn deals with nobody.
     let view = game.view();
     if view.wizard().is_some_and(|w| w.is_banished()) || view.out_of_diplomacy() {
         return;
@@ -253,7 +216,6 @@ pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// [`approach`] to one other player: war and peace first, then at most one proposal or gift.
 fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
@@ -305,7 +267,6 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
             return;
         }
     }
-    // The chosen enemy is not courted.
     let enemy = ai.memory.get().enemy.is_some_and(|(e, _)| e == other);
     if (treaty == Treaty::Alliance && crate::war_call::ask(ai, game, events, other))
         || (!enemy && court(ai, game, events, other))
@@ -319,9 +280,6 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
     trade_offer(ai, game, events, other, &k);
 }
 
-/// A demand for tribute from a stronger wizard that does not like the other: a share of the
-/// other's gold (`demand_share_divisor`), at most `demand_most`, in whole steps of `gold_step`.
-/// Whether it was made.
 fn demand(
     ai: &Ai,
     game: &mut Seat,
@@ -360,8 +318,6 @@ fn demand(
     made
 }
 
-/// A gift from a close friend with a treaty: a spell the other lacks, else gold from a full
-/// treasury. Whether one was given.
 fn gift(
     ai: &Ai,
     game: &mut Seat,
@@ -406,7 +362,6 @@ fn gift(
     given
 }
 
-/// A trade offered now and then.
 fn trade_offer(
     ai: &Ai,
     game: &mut Seat,
@@ -428,7 +383,7 @@ fn trade_offer(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;
@@ -438,7 +393,6 @@ mod tests {
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
-    /// What `P0` feels about `P1`, set outright in the memory of the `Ai` the test holds for P0.
     fn feel(w: &mut Game, ai: &Ai, value: i32) {
         ai.memory
             .put()
@@ -452,7 +406,6 @@ mod tests {
     #[test]
     fn a_friendly_wizard_accepts_a_pact_and_a_hostile_one_does_not() {
         let ai = Ai::new(P0);
-        // `P0` a little the stronger, so that it fears nobody.
         let mut w = pair(16, 8, 100);
         assert_eq!(
             verdict(&mut w, &ai, ProposalKind::Pact),
@@ -530,7 +483,6 @@ mod tests {
         );
     }
 
-    /// The two seats `P1` may be: a computer player or the human. What `P0` does is the same.
     fn seats() -> [Option<PlayerId>; 2] {
         [None, Some(P1)]
     }
@@ -601,7 +553,6 @@ mod tests {
             let ai = Ai::new(P0);
             let mut w = seated(pair(8, 8, 100), human);
             w.start_treaty(P0, P1, Treaty::Pact);
-            // Down to between the marks for a warning and for breaking the treaty.
             let k = levers().diplomacy_b;
             let friendship = |w: &Game| {
                 let scene = Scene::new(&PlayerView::new(w, P0));
@@ -647,8 +598,6 @@ mod tests {
             let mut ai = Ai::new(P0);
             let mut w = seated(pair(8, 8, 100), human);
             w.start_treaty(P0, P1, Treaty::Pact);
-            // Half way between the marks, so that what the turn does to the feeling stays between
-            // them.
             let k = levers().diplomacy_b;
             feel(&mut w, &ai, (k.warn_below + k.break_below) / 2);
             let events = ai.play_turn(&mut Seat::new(&mut w, P0));
@@ -669,8 +618,6 @@ mod tests {
                 feel(&mut w, &ai, 100);
                 let mut events = Vec::new();
                 approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
-                // Human or computer, the player asked answers by itself (task 906): the
-                // proposal waits for it.
                 let waits = w.diplomacy.proposals().iter().any(|p| p.to == P1);
                 assert!(waits, "{human:?}");
                 events
@@ -688,7 +635,6 @@ mod tests {
         assert_eq!(kinds[0], kinds[1]);
     }
 
-    /// `P0` has had `P1`'s units next to its city up to the last warning, and judges.
     fn judged(friendship: i32) -> Game {
         let ai = Ai::new(P0);
         let mut w = pair(8, 8, 100);
@@ -708,7 +654,6 @@ mod tests {
     #[test]
     fn at_the_last_warning_a_wizard_overlooks_breaks_or_fights_by_its_friendship() {
         let k = levers().diplomacy_b;
-        // The hidden regard is 0 in this world: the friendship is what is set.
         assert_eq!(
             judged(k.trespass_break_below + 20).treaty(P0, P1),
             Treaty::Pact
@@ -720,7 +665,6 @@ mod tests {
         assert_eq!(judged(k.trespass_war_below - 1).treaty(P0, P1), Treaty::War);
     }
 
-    /// `P1` proposes a pact to `P0`, which feels `friendship`, and `P0` answers.
     fn answered(friendship: i32) -> (Game, Vec<Event>) {
         let ai = Ai::new(P0);
         let mut w = pair(8, 8, 100);
@@ -738,7 +682,6 @@ mod tests {
 
     #[test]
     fn a_wizard_a_little_short_of_a_pact_names_its_price_and_takes_it() {
-        // The friendships from a foe to a friend: refused, then priced, then accepted.
         let mut priced = 0;
         let mut seen = Vec::new();
         for friendship in (-100..=100).step_by(5) {
@@ -788,7 +731,6 @@ mod tests {
     fn a_wizard_takes_a_price_that_makes_up_what_it_is_short_of() {
         let ai = Ai::new(P0);
         let k = levers().diplomacy_b;
-        // The first friendship at which the plain pact is within reach but not accepted.
         let (friendship, short) = (-100..=100)
             .find_map(|f| {
                 let mut w = pair(8, 8, 100);

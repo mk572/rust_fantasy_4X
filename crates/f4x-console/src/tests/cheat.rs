@@ -1,5 +1,4 @@
-//! The override (cheat) commands: they need the override mode, each use is logged, the log is
-//! saved, and a game that used the mode is `cheated` (no Hall of Fame).
+//! The override commands: mode, logging, and the `cheated` mark (no Hall of Fame).
 
 use super::*;
 use f4x_battle::battle::Side;
@@ -42,7 +41,6 @@ fn override_commands_need_the_override_mode() {
         gold + 500
     );
 
-    // Switching the mode on and each cheat are in the game's saved log.
     let log = w.override_log().to_vec();
     assert_eq!(log.len(), 2, "{log:?}");
     assert!(log[0].contains("mode override") && log[1].contains("give gold 500"));
@@ -58,7 +56,6 @@ fn remove_save(c: &Console, name: &str) {
     std::fs::remove_file(c.session.saves_dir.join(format!("{name}.ron"))).expect("the save");
 }
 
-/// A game with the setting `console_cheats` as given.
 fn game_with_cheats(allowed: bool) -> Game {
     let mut spec = NewGame {
         seed: 7,
@@ -84,7 +81,6 @@ fn the_setting_console_cheats_decides_whether_the_override_mode_can_be_switched_
         let shown = c.execute(&mut w, "settings").text();
         let word = if allowed { "on" } else { "off" };
         assert!(shown.contains(&format!("console cheats {word}")), "{shown}");
-        // It is saved with the game.
         let restored = w
             .snapshot()
             .restore(w.content().clone())
@@ -108,7 +104,6 @@ fn a_console_in_the_cheat_mode_leaves_it_when_the_game_it_gets_does_not_allow_it
     let (mut off, mut saver) = (game_with_cheats(false), console());
     assert!(saver.execute(&mut off, &format!("save {name}")).ok);
 
-    // The console's own `load` brings the game.
     let (mut w, mut c) = (game_with_cheats(true), console());
     assert!(c.execute(&mut w, "mode override").ok);
     assert!(c.execute(&mut w, "as 1").ok);
@@ -124,7 +119,6 @@ fn a_console_in_the_cheat_mode_leaves_it_when_the_game_it_gets_does_not_allow_it
     assert!(!w.cheated());
     remove_save(&c, name);
 
-    // The front end brings it: the next line is judged by the new game.
     let (mut w, mut c) = (game_with_cheats(true), console());
     assert!(c.execute(&mut w, "mode override").ok);
     let gold = off.player(HUMAN).expect("a player").treasury().gold;
@@ -143,11 +137,9 @@ fn a_console_in_the_cheat_mode_leaves_it_when_the_game_it_gets_does_not_allow_it
 fn a_game_that_entered_the_cheat_mode_is_marked_for_good_and_stays_so_in_a_save() {
     let (mut w, mut c) = (game(), console());
     assert!(!w.cheated());
-    // Looking is free: a refused cheat and the queries do not mark the game.
     assert!(!c.execute(&mut w, "give gold 1").ok);
     assert!(c.execute(&mut w, "status").ok);
     assert!(!w.cheated());
-    // Entering the mode is enough, before any cheat is used.
     let on = c.execute(&mut w, "mode override");
     assert!(on.text().contains("Hall of Fame"), "{}", on.text());
     assert!(w.cheated());
@@ -230,7 +222,6 @@ fn citizens_spawn_and_reveal_work_in_the_override_mode() {
     assert!(c.execute(&mut w, "reveal").ok);
     let after = w.explored_squares(HUMAN);
     assert!(before < after);
-    // Both planes, every square: the map is the same size on each.
     assert_eq!(after % 2, 0, "{after}");
     let rival = w.explored_squares(PlayerId(1));
     assert!(rival < after, "only the asked wizard sees it all");
@@ -258,7 +249,6 @@ fn contact_meets_the_other_wizards_in_the_override_mode_only() {
     assert!(!c.execute(&mut w, "contact 99").ok);
 }
 
-/// Plays until it is told otherwise, which is never.
 struct Sitting;
 
 impl f4x_master::Controller for Sitting {
@@ -316,7 +306,6 @@ fn an_attack_on_the_human_by_the_wizard_the_console_plays_is_fought_at_once() {
     );
 }
 
-/// The id of the first feature of a kind in the shipped content.
 fn feature_of(w: &World, kind: f4x_core::feature::def::FeatureKind) -> String {
     w.content()
         .features
@@ -327,12 +316,10 @@ fn feature_of(w: &World, kind: f4x_core::feature::def::FeatureKind) -> String {
         .expect("the content has a feature of the kind")
 }
 
-/// The square the site tests build on, on a plane.
 fn square(plane: Plane, x: u32) -> Position {
     Position { plane, x, y: 2 }
 }
 
-/// Give a square the first terrain of the content that its plane has and `wanted` takes.
 fn set_terrain(w: &mut Game, c: &mut Console, at: Position, wanted: impl Fn(TerrainClass) -> bool) {
     let terrain = w
         .content()
@@ -346,7 +333,6 @@ fn set_terrain(w: &mut Game, c: &mut Console, at: Position, wanted: impl Fn(Terr
     assert!(r.ok, "{}", r.text());
 }
 
-/// A square as a command takes it.
 fn words(at: Position) -> String {
     let plane = match at.plane {
         Plane::Arcanus => "a",
@@ -408,8 +394,6 @@ fn a_feature_is_put_on_a_square_and_taken_off() {
     assert!(w.economy().feature_entity_at(at).is_none());
 }
 
-/// Every feature on every terrain: taken where the content lets it stand (its spawn rules, a
-/// node's own terrain, any land for a tower), refused elsewhere with nothing changed.
 #[test]
 fn a_feature_or_lair_is_refused_on_a_terrain_that_does_not_allow_it() {
     let (mut w, mut c) = (game(), console());
@@ -421,7 +405,6 @@ fn a_feature_or_lair_is_refused_on_a_terrain_that_does_not_allow_it() {
     for terrain in &terrains {
         for &plane in &terrain.planes {
             let here = Position { plane, ..at };
-            // A tower needs land on the other plane too.
             set_terrain(&mut w, &mut c, here.on_other_plane(), |t| {
                 t == TerrainClass::Grassland
             });
@@ -520,11 +503,9 @@ fn a_tower_replaces_what_stands_on_both_planes() {
     assert_eq!(w.economy().lairs().len(), lairs);
 }
 
-/// A tower with guards at 2,2 and a stack of the console's player beside it; the stack's order.
 fn tower_and_stack(w: &mut Game, c: &mut Console) -> String {
     c.execute(w, "mode override");
     let (at, beside) = (square(Plane::Arcanus, 2), square(Plane::Arcanus, 3));
-    // A tower needs land on both planes.
     for p in [at, beside, at.on_other_plane()] {
         set_terrain(w, c, p, |t| t == TerrainClass::Grassland);
         assert!(c.execute(w, &format!("feature {} none", words(p))).ok);
@@ -622,7 +603,6 @@ fn lairinfo_tells_a_player_only_the_monsters_they_know_and_no_treasure() {
         .map(|&(unit, _)| w.content().rules.units.get(unit).id.clone())
         .collect();
     c.execute(&mut w, "mode legal");
-    // A square no one of the player's has seen.
     let far = w.map().expect("a map");
     let hidden = (0..far.width())
         .map(|x| Position {
@@ -634,11 +614,9 @@ fn lairinfo_tells_a_player_only_the_monsters_they_know_and_no_treasure() {
         .expect("an unexplored square");
     let r = c.execute(&mut w, &format!("lairinfo {}", words(hidden)));
     assert!(r.ok && r.text().contains("unexplored"), "{}", r.text());
-    // Seen (the stack stands beside it) but never fought for.
     let r = c.execute(&mut w, "lairinfo 2,2");
     assert!(r.ok && r.text().contains("not known"), "{}", r.text());
     assert!(!names.iter().any(|n| r.text().contains(n)), "{}", r.text());
-    // Fought for, and left: the monsters are known, the treasure is not told.
     assert!(c.execute(&mut w, &order).ok);
     assert!(c.execute(&mut w, "bflee").ok);
     let r = c.execute(&mut w, "lairinfo 2,2");
@@ -693,7 +671,6 @@ fn a_save_and_a_load_keep_what_the_site_cheats_made() -> TestResult {
         .economy()
         .lair_at(site_at)
         .ok_or("the lair after a load")?;
-    // The entity is the loaded world's own.
     assert_eq!(
         f4x_core::feature::entity::LairInfo {
             entity: made.entity,
@@ -753,10 +730,8 @@ fn a_hero_is_hired_on_any_square_given_and_else_on_the_fortress() {
         let hero = w.units().hero_entity(kind).expect("the hero exists");
         w.units().unit_position(hero)
     };
-    // Off the map: refused, and the hero stays free.
     assert!(!c.execute(&mut w, "hire healer 9999,9999").ok);
     assert_eq!(at(&w), None);
-    // Any square of the map, with or without the player.
     let square = f4x_core::map::Position {
         x: 1,
         y: 1,
@@ -805,7 +780,6 @@ fn set_books_changes_the_books_and_the_casting_skill() {
         4
     );
     assert!(skill(&w) > before, "{} after {before}", skill(&w));
-    // Another wizard, by number; none takes the books away.
     assert!(c.execute(&mut w, "set books nature 3 1").ok);
     assert_eq!(
         w.wizard(PlayerId(1))
@@ -823,7 +797,6 @@ fn set_books_changes_the_books_and_the_casting_skill() {
         0
     );
     assert_eq!(skill(&w), before);
-    // More than the game allows is cut to the most.
     assert!(c.execute(&mut w, "set books nature 200").ok);
     assert_eq!(
         w.wizard(HUMAN).expect("a wizard").books_in(Realm::Nature),
@@ -857,7 +830,6 @@ fn a_retort_is_given_and_taken_away_and_the_skill_follows() {
         .wizard(HUMAN)
         .expect("a wizard")
         .has(Retort::new(8 /* channeler */)));
-    // Giving it twice, or taking away one that is not there, says so.
     assert!(!c.execute(&mut w, "give retort channeler").ok);
     assert!(c.execute(&mut w, "remove retort channeler").ok);
     assert!(!w
@@ -865,7 +837,6 @@ fn a_retort_is_given_and_taken_away_and_the_skill_follows() {
         .expect("a wizard")
         .has(Retort::new(8 /* channeler */)));
     assert!(!c.execute(&mut w, "remove retort channeler").ok);
-    // A name with two words, and another wizard.
     assert!(c.execute(&mut w, "give retort chaos mastery 1").ok);
     assert!(w
         .wizard(PlayerId(1))
@@ -896,12 +867,10 @@ fn a_spell_is_given_and_taken_away() {
     assert!(knows(&w, HUMAN));
     assert!(c.execute(&mut w, &format!("remove spell {name}")).ok);
     assert!(!knows(&w, HUMAN));
-    // Taking away one that is not known says so; another wizard, by number.
     assert!(!c.execute(&mut w, &format!("remove spell {name}")).ok);
     assert!(c.execute(&mut w, &format!("give spell {name} 1")).ok);
     assert!(knows(&w, PlayerId(1)) && !knows(&w, HUMAN));
     assert!(!c.execute(&mut w, "give spell no_such_spell").ok);
-    // Each use is in the log.
     let log = w.override_log().join("\n");
     assert!(
         log.contains("give spell") && log.contains("remove spell"),

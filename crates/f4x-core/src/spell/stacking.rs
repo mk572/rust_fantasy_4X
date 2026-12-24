@@ -1,8 +1,4 @@
-//! Lasting spells that cannot be combined, as the original refuses them (`Cast_Spell_Overland`
-//! in `OverSpel.c`, `Questionable_Spell_Cast` in `SBookScr.c`): a spell the unit or city has
-//! already, one it is not cumulative with, and one the unit's own ability makes pointless.
-//!
-//! Tests: `tests/it/c9_spell.rs`.
+//! Spells that cannot be combined (`OverSpel.c`, `SBookScr.c`).
 use crate::rules::exec::Target;
 use crate::rules::{Duration, SpellId, SpellTarget};
 use crate::wizard::magic::MagicError;
@@ -10,7 +6,6 @@ use crate::world::World;
 pub(crate) use f4x_def::rules::stacking::{stacking_refusal, unit_only_refusal, Carrier, Stacking};
 
 impl World {
-    /// Whether `spell`, a lasting one, may be put on `target` by `player`.
     pub(crate) fn check_stacking(
         &self,
         player: crate::player::PlayerId,
@@ -69,8 +64,6 @@ impl From<Stacking> for MagicError {
 }
 
 impl crate::unit::UnitView<'_> {
-    /// Whether a spell on the unit gives way to a stronger one it is not cumulative with, one of
-    /// the unit's own enchantments or one its items carry (Stone Skin under Iron Skin).
     pub(crate) fn unit_spell_superseded(&self, unit: hecs::Entity, spell: SpellId) -> bool {
         let def = self.content.rules.spells.get(spell);
         def.not_with.clone().into_iter().any(|other| {

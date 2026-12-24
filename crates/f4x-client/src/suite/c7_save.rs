@@ -1,7 +1,7 @@
-//! Class 7 of `docs/f4x-client-test-design.md`, the rest: a save the client writes loads back and writes the
-//! same file again, at each round of a short play; a damaged save is refused, names a cause, and leaves the game
-//! as it was; a save that needs a mod the player does not have is not taken without it; the hall of fame keeps
-//! its order and survives damage.
+//! Class 7 of `docs/f4x-client-test-design.md`, the rest: a save the client writes loads back and
+//! writes the same file again, at each round of a short play; a damaged save is refused, names a
+//! cause, and leaves the game as it was; a save that needs a mod the player does not have is not
+//! taken without it; the hall of fame keeps its order and survives damage.
 
 use std::path::Path;
 
@@ -12,7 +12,6 @@ use crate::view::App;
 
 use super::support::app;
 
-/// A save is a couple of hundred kilobytes: a deep run tries this many cuts and flips, spread over the file, not each byte.
 const DEEP_MOST: usize = 400;
 
 fn bytes_of(app: &mut App, dir: &Path, name: &str) -> Vec<u8> {
@@ -41,7 +40,6 @@ fn a_save_loads_back_and_saves_the_same_file_at_each_round() -> Result<(), Strin
     Ok(())
 }
 
-/// What the game is, for "as it was": the round and the bytes a save of it gives.
 fn state(app: &mut App, dir: &Path) -> (u32, Vec<u8>) {
     let round = app.game.round();
     (round, bytes_of(app, dir, "state.save"))
@@ -66,18 +64,14 @@ fn a_damaged_save_is_refused_and_the_game_stays() {
     assert!(good.len() > 1000, "a save of {} bytes", good.len());
     must_refuse_and_keep(&mut app, &dir, b"", "an empty file");
     must_refuse_and_keep(&mut app, &dir, &good[..good.len() / 2], "half a file");
-    // Cut at lengths across the file; the whole file is the one length that loads.
-    // (A file that only lost its last newline is the same save.)
     let whole = good.trim_ascii_end().len();
     let lengths: Vec<usize> = (0..whole).collect();
     for cut in evenly(&lengths, sample(lengths.len(), 12).min(DEEP_MOST)) {
         must_refuse_and_keep(&mut app, &dir, &good[..cut], &format!("cut at {cut}"));
     }
-    // A newer version of the format loads nothing.
     let written = format!("version: {}", f4x_core::world::save::SAVE_VERSION);
     let text = String::from_utf8_lossy(&good).replace(&written, "version: 99");
     must_refuse_and_keep(&mut app, &dir, text.as_bytes(), "a newer save version");
-    // A directory where the file should be.
     let folder = dir.join("folder.save");
     std::fs::create_dir_all(&folder).expect("dir");
     let before = state(&mut app, &dir);
@@ -128,7 +122,6 @@ fn a_save_that_cannot_be_written_says_so_in_the_log() {
     let line = app.log.last().cloned().unwrap_or_default();
     assert!(!line.is_empty() && !line.contains('{'), "{line:?}");
     assert!(in_the_way.is_dir(), "the folder is still there");
-    // The line for a good save is another line.
     let ok = dir.join("ok.save");
     app.save_to(&ok);
     assert_ne!(app.log.last().cloned().unwrap_or_default(), line);
@@ -145,11 +138,8 @@ fn a_save_made_with_a_mod_is_not_loaded_without_it() -> Result<(), Box<dyn std::
         !f4x_master::saved_mods(&file)?.is_empty(),
         "the save names the mod"
     );
-    // The same player without the mod at hand.
     let mut other = super::support::app();
     other.mod_pool = Vec::new();
-    // The test app is built on the shipped game (the base with a version mod); a load with no mods
-    // at hand puts the plain mod-free content in, so the state to compare with is that one.
     other.apply_mods(Vec::new())?;
     let before = state(&mut other, &dir);
     let refused = other.load_with_saved_mods(&file);
@@ -159,7 +149,6 @@ fn a_save_made_with_a_mod_is_not_loaded_without_it() -> Result<(), Box<dyn std::
         "the mods changed on a refusal"
     );
     assert_eq!(state(&mut other, &dir), before);
-    // With the mod at hand it loads, and the mod is on.
     other.mod_pool = vec![small_mod_dir()];
     other.load_with_saved_mods(&file)?;
     assert_eq!(other.active_mods, [small_mod_dir()]);
@@ -200,7 +189,6 @@ fn the_hall_of_fame_keeps_its_order_its_size_and_its_ties() -> std::io::Result<(
     assert!(table.windows(2).all(|w| w[0].score >= w[1].score));
     hall_of_fame::save(&path, &table)?;
     assert_eq!(hall_of_fame::load(&path), Ok(table.clone()), "a round trip");
-    // A name with a tab or a newline in it stays one line.
     let mut odd = vec![entry("a\tb\nc", 5)];
     hall_of_fame::save(&path, &odd)?;
     let back = hall_of_fame::load(&path).expect("loads");
@@ -223,7 +211,6 @@ fn a_damaged_hall_of_fame_is_read_or_refused_never_taken_for_empty() -> std::io:
     for cut in evenly(&lengths, sample(lengths.len(), 20)) {
         std::fs::write(&path, &good[..cut])?;
         let got = hall_of_fame::load(&path);
-        // A cut file is a shorter table, never more than was there, and still in order.
         if let Ok(t) = got {
             assert!(t.len() <= table.len(), "cut at {cut}");
             assert!(

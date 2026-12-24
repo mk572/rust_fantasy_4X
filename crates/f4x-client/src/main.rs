@@ -1,5 +1,5 @@
-//! The desktop client: reads the core's state and draws it, never mutating the
-//! world except by sending commands.
+//! The desktop client: reads the core's state and draws it, never mutating the world except by
+//! sending commands.
 
 mod action_button_art;
 mod advisor;
@@ -159,111 +159,64 @@ use macroquad::prelude::*;
 
 use view::App;
 
-/// The client's own tables (which asset a game element uses, the keys): shipped with the client,
-/// not with the rules. Nothing overrides them yet (modding comes later); the pictures and sounds are
-/// the only files read from outside the repository (`--assets`, `--audio`).
 const CLIENT_CONTENT: &str = "crates/f4x-client/content";
 
-/// A shipped file of the game, under the game folder (`f4x_extract::paths`).
 fn shipped(relative: &str) -> PathBuf {
     f4x_extract::paths::game_file(relative)
 }
 
 struct Options {
-    /// `--data DIR`: the folder of the pictures, sounds and saves, instead of the per-user one.
     data: Option<PathBuf>,
-    /// `--mod DIR`, as often as wanted: the folders of the mods, in load order (the last wins;
-    /// `docs/modding.md`). Each has a `mod.ron`.
     mod_dirs: Vec<PathBuf>,
-    /// Play the mods given although they do not say they work together.
     mods_anyway: bool,
     assets: PathBuf,
     seed: u64,
-    /// `--seed` was given: every new game uses it. Without it each game gets a seed of its own.
     seed_given: bool,
-    /// Save a screenshot after a few frames and quit (for automated checks).
     shot: Option<PathBuf>,
-    /// With `--shot`, open the city screen first.
     city: bool,
-    /// With `--shot --city`, open the auto-builder dialog over it.
     autobuild: bool,
-    /// With `--shot --city`, open the question to sell the city's first building.
     sell: bool,
-    /// With `--shot --city`, open the list to choose what to build.
     choose: bool,
-    /// With `--choose`, pick the first unit in the list instead of the current production.
     choose_unit: bool,
-    /// With `--shot`, open the magic screen first.
     magic: bool,
-    /// With `--shot`, open the diplomacy list with every rival met.
     diplomacy: bool,
-    /// With `--shot`, open the Astrologer with every rival met.
     astrologer: bool,
-    /// With `--shot`, open the magic screen with the alchemy window.
     alchemy: bool,
-    /// With `--shot`, open this wizard's sheet first (0 is you; a rival's shows as if met).
     wizard: Option<u8>,
-    /// With `--shot`, open the diplomacy screen with the first rival (`--talk MENU`, `--mood N`).
     talk: Option<String>,
-    /// With `--talk`, make the relation about this much (-100 to 100).
     mood: i32,
-    /// With `--shot`, open the spell book, the Apprentice or the research choice first.
     spells: bool,
-    /// With `--spells`, the filter of the book (all, known, overland or battle) and its sort (name or cost).
     spells_view: Option<String>,
     apprentice: bool,
     research: bool,
-    /// With `--shot`, warp the magic nodes and show the first one.
     warp_nodes: bool,
-    /// With `--shot`, show this scene: win, lose, conquest or return.
     scene: Option<String>,
-    /// With `--shot`, take it this many seconds after the start instead of at the third frame.
     shot_after: Option<f64>,
-    /// With `--shot`, explore the whole map first.
     reveal: bool,
-    /// With `--shot`, put the top-left of the map view at this tile.
     at: Option<(f32, f32)>,
-    /// Open the wizard creation screen at once, skipping the start menu.
     create: bool,
     create_step: Option<String>,
-    /// With `--shot`, show the start menu.
     menu: bool,
-    /// With `--shot`, show the new-game options.
     options: bool,
     custom: bool,
-    /// With `--custom` or `--game-settings`, the tab to show, or `load` or `save`.
     custom_tab: Option<String>,
-    /// With `--shot`, show the save slots (as if opened from the start menu).
     slots: bool,
-    /// With `--shot`, show the Settings screen.
     settings: bool,
     game_settings: bool,
-    /// With `--shot`, open an advisor: 0 to 8 for the advisors, 9 for the list.
     advisor: Option<usize>,
-    /// With `--shot`, ask how much mana an automatic fight may spend.
     auto_attack: bool,
     attack_box: bool,
     pick_box: bool,
     crowd: bool,
-    /// With `--shot`, open the help for this point of the screen (320 by 200 coordinates).
     help_at: Option<(i32, i32)>,
-    /// With `--shot --city`, open the description of this building (an id) in a help pop-up.
     help_building: Option<String>,
-    /// With `--shot`, show this scene of the opening movie (0 to 12), at full brightness.
     intro: Option<usize>,
-    /// With `--advisor 0`: describe the square at this column and row.
     survey_at: Option<(u32, u32)>,
-    /// With `--shot`, open the city picker in the side panel, listing every city.
     pick_city: bool,
-    /// With `--shot`, show the Chancellor's scroll with made-up news (`--long` for a tall one).
     scroll: Option<bool>,
-    /// Skip the creation screen and play the default wizard.
     quick: bool,
-    /// With `--shot`, fight a test battle first.
     battle: bool,
-    /// With `--shot`, select the starting stack first.
     select: bool,
-    /// With `--shot`, open the army list first.
     armies: bool,
     cities: bool,
     outpost: Option<bool>,
@@ -281,70 +234,42 @@ struct Options {
     warn_box: bool,
     road: bool,
     craft: Option<f4x_core::item::crafting::Craft>,
-    /// With `--shot`, run the human out of gold and mana and open the upkeep prompt.
     upkeep: bool,
-    /// With `--shot`, open the extra-mana slider of Disenchant Area, a third of the way along.
     extra_mana: bool,
     breakdown: Option<String>,
-    /// With `--shot`, open the portrait picker of a spell aimed at a wizard.
     wizard_pick: bool,
     global_pick: bool,
-    /// With `--shot`, make the human wizard this offer first: `hero`, `mercenaries` or `item`.
     offer: Option<String>,
     event: Option<String>,
-    /// With `--shot`, announce this finished building (an id).
     built: Option<String>,
-    /// With `--shot --city`, dress the city: spells, `ward:REALM`, `sold`, `built:ID`.
     city_fx: Option<String>,
-    /// Announce this spell (an id) as just learned; `--learn-at` starts the animation that many seconds in.
     learn: Option<String>,
-    /// With `--spells` or `--apprentice`: show a page turn (`forward` or `back`) `--turn-at` seconds in.
     turn: Option<String>,
     turn_at: f64,
-    /// Show this global spell (an id) being cast, by `--global-by` (a player number, 0 you) and `--global-at` seconds in.
     global: Option<String>,
-    /// Show the summon scene of this spell (an id), by `--global-by` and `--global-at`.
     summon: Option<String>,
-    /// Show the undead rising scene: `zombies` or `undead`, by `--global-at`.
     undead: Option<String>,
-    /// Show the city-spell scroll of this spell (an id) on the first city, by `--global-by` and `--global-at`.
     city_scroll: Option<String>,
-    /// Show the square animation of this spell (an id) on the first city, `--global-at` seconds in.
     square: Option<String>,
-    /// Show the animation of this spell (an id) on wizard `--global-by`, `--global-at` seconds in.
     wizard_spell: Option<String>,
     global_by: u8,
     global_at: f64,
     learn_at: f64,
-    /// With `--shot`, show the Spell of Mastery announcement of `--global-by`, `--global-at` seconds in.
     mastery: bool,
-    /// With `--shot`, show the box of a spell that fizzled.
     fizzle: bool,
-    /// With `--shot`, show Nature's Wrath striking player `--global-by`.
     wrath: bool,
-    /// With `--shot`, show the box that announces a hero's new level.
     level_up: bool,
-    /// With `--shot`, show the notices of a dispel: `city`, `unit`, `battle` or `field`.
     dispelled: Option<String>,
-    /// With `--shot`, show the combat results scroll: `won`, `lost`, `fled`, `exhausted`, `rampage`, `ruins`, `raiders`, `city` or `raze`.
     results: Option<String>,
-    /// With `--shot`, open the sheet of this unit of the stack (or of the test battle).
     sheet: Option<usize>,
-    /// With `--sheet`, first put this lasting spell (an id) on the unit, cast by you.
     sheet_spell: Option<String>,
-    /// With `--sheet-spell`, also click the spell's line so the question is open.
     sheet_ask: bool,
-    /// With `--shot`, end this many turns first.
     turns: u32,
     audio: PathBuf,
-    /// Play no sound.
     mute: bool,
     art_scale: Option<u8>,
-    /// Play one sound at start-up and quit after three seconds: `--hear soundfx:2`.
     hear: Option<audio::Key>,
-    /// Start from a saved game.
     load: Option<PathBuf>,
-    /// Save the game (after any `--turns`) before carrying on.
     save: Option<PathBuf>,
 }
 
@@ -620,7 +545,6 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--game-settings" => o.game_settings = true,
             "--survey-at" => {
                 let v = value("--survey-at")?;
-                // "city" is the first city's square.
                 o.survey_at = if v == "city" {
                     Some((u32::MAX, 0))
                 } else {
@@ -693,8 +617,6 @@ fn window_conf() -> Conf {
     }
 }
 
-/// Decide the game and data folders (`f4x_extract::paths`), make the data folder with its `saves/`
-/// and make it the working directory, so `assets-local/` and `saves/` resolve there.
 fn enter_data_folder(data: Option<&Path>) -> Result<f4x_extract::paths::Roots, String> {
     use f4x_extract::paths;
     let cwd = std::env::current_dir().map_err(|e| format!("no working directory: {e}"))?;
@@ -707,13 +629,11 @@ fn enter_data_folder(data: Option<&Path>) -> Result<f4x_extract::paths::Roots, S
         env: &env,
         data_override: data,
     })?;
-    // An absolute game folder: the working directory is about to change.
     let game = std::fs::canonicalize(&roots.game).unwrap_or(roots.game);
     std::fs::create_dir_all(roots.data.join("saves"))
         .map_err(|e| format!("cannot make {}: {e}", roots.data.display()))?;
     std::env::set_current_dir(&roots.data)
         .map_err(|e| format!("cannot enter {}: {e}", roots.data.display()))?;
-    // Settings an earlier version kept in `saves/` move to `settings/`.
     if let Err(e) = player_files::migrate(Path::new(".")) {
         eprintln!("could not move the settings from saves/ to settings/: {e}");
     }
@@ -731,7 +651,6 @@ async fn main() {
             std::process::exit(2);
         }
     };
-    // Find the shipped files and the player's folder (saves, pictures) and work from the latter.
     let roots = match enter_data_folder(options.data.as_deref()) {
         Ok(roots) => roots,
         Err(e) => {
@@ -762,7 +681,6 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    // A player with no pictures yet is offered the setup program (it needs the messages, so it is here).
     let facts = first_run::Facts {
         game: &roots.game,
         data: &roots.data,
@@ -773,9 +691,6 @@ async fn main() {
         return;
     }
     let automated = options.shot.is_some() || options.hear.is_some();
-    // The mods the player turned on (`settings/mods.ron`, the screen of the start menu), then the ones
-    // given with `--mod`, which load after them. Everything they change is read in one step
-    // (`startup.rs`), the same one the mods screen runs again to apply a change at once.
     let mods_root = shipped(mods_screen::FOLDER);
     let found_mods = mods_screen::discover(&mods_root);
     let mod_dirs: Vec<PathBuf> = mods_screen::dirs_of(
@@ -861,8 +776,6 @@ async fn main() {
     app.cli_mods = options.mod_dirs.clone();
     app.accepted_mods = accepted;
     app.sound_on = !options.mute && options.shot.is_none();
-    // The rest of what the mods change: the help, the keys, the sounds, the event sentences, the
-    // settings' defaults.
     let mods = loaded.mods.clone();
     app.install(loaded, mod_dirs, true);
     if app.sound_on && !app.audio.has_files() {
@@ -871,7 +784,6 @@ async fn main() {
             options.audio.display()
         );
     }
-    // The pictures and sounds the mods' rows name that no layer has: the rows play without them.
     let missing = asset_check::missing_assets(&mods, &app.art, &options.audio);
     if !missing.is_empty() {
         let rows = issue_screen::rows(&missing, &app.texts, |file| {
@@ -1168,7 +1080,6 @@ async fn main() {
     }
     loop {
         let input = Input::read();
-        // A list of what is wrong with a load is all the player sees until it is answered.
         if let Some(dialog) = app.issue_dialog.as_mut() {
             if let Some(button) = dialog.frame() {
                 let then = dialog.then.clone();
@@ -1220,8 +1131,6 @@ async fn main() {
     }
 }
 
-/// The number of the spell with this alias, for the command-line flags that open a screen on one
-/// (a developer aid: the alias is typed by hand, the game itself refers to spells by number).
 fn spell_num(app: &App, alias: &str) -> Option<u16> {
     let spells = &app.game.content().rules.spells;
     spells
@@ -1230,7 +1139,6 @@ fn spell_num(app: &App, alias: &str) -> Option<u16> {
         .map(|(_, d)| d.num)
 }
 
-/// [`spell_num`] for a building.
 fn building_num(app: &App, alias: &str) -> Option<u16> {
     let buildings = &app.game.content().rules.buildings;
     buildings

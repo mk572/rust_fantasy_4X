@@ -1,5 +1,4 @@
-//! Class 4, the Outlanders of a new game (`WizardSettings::outlanders`, `docs/game-settings.md`): who
-//! is made over and what is left of them. The content is Warlord's, which has an Outlander.
+//! Class 4: the Outlanders of a new game, on Warlord's content.
 
 use f4x_core::player::PlayerId;
 use f4x_core::wizard::magic::Retort;
@@ -16,7 +15,6 @@ fn game(content: &Content, seed: u64, human: u8, ai: u8) -> World {
     let mut spec = NewGame::with_wizards(WIZARDS);
     spec.seed = seed;
     spec.settings.basic.opponents = WIZARDS - 1;
-    // The human is a ready-made wizard with books and a retort.
     spec.preset = content
         .rules
         .wizards
@@ -110,7 +108,6 @@ fn a_computer_wizard_made_an_outlander_holds_none_of_the_retorts_the_retort_forb
         .collect();
     assert!(!forbidden.is_empty());
     for seed in SEEDS {
-        // Every computer wizard: those that held one of them are made over without it.
         let w = game(&content, seed, 0, WIZARDS - 1);
         for p in outlanders(&w, outlander) {
             let held = w.wizard(p).unwrap().retorts();

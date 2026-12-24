@@ -1,25 +1,15 @@
-//! `f4x-extract audio`: the original's sound effects as OGG and its music as the XMI files it stores.
-//!
-//! `SOUNDFX`, `CMBTSND`, `NEWSOUND` and `INTROSFX` hold Creative Voice (VOC) clips; each is decoded to
-//! 8-bit PCM here and encoded to OGG Vorbis in this process (`ogg`, libvorbis through `vorbis_rs`; no
-//! `oggenc` or `ffmpeg` is needed). `MUSIC` and `INTROSND` hold XMI (Extended MIDI) songs; they are
-//! written unchanged as `.xmi`, because turning them into audio needs a synth (`tools/xmi-play`, the
-//! `f4x-music` program). The MT-32 timbre banks (`FAT*`) are copied beside them.
-//! What plays when is `docs/sound.md`.
+//! `f4x-extract audio`: the original's sound effects as OGG and its music as the XMI files it
+//! stores (`docs/sound.md`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::lbx::Lbx;
 
-/// Every entry of the sound archives starts with 16 bytes of header (`0xDEAF`, the type, zeros).
 const ENTRY_HEADER: usize = 16;
 
-/// The effect archives, in the order they are written. Entries without a name get their number.
 const EFFECT_FILES: [&str; 4] = ["SOUNDFX", "CMBTSND", "NEWSOUND", "INTROSFX"];
-/// The music archives: XMI songs.
 const MUSIC_FILES: [&str; 2] = ["MUSIC", "INTROSND"];
-/// The files of the DOS sound system that the MT-32 rendering needs (timbre banks and catalogues).
 const TIMBRE_FILES: [&str; 8] = [
     "FAT.MT",
     "FAT.CAT",
@@ -31,7 +21,6 @@ const TIMBRE_FILES: [&str; 8] = [
     "SNDDRV.LBX",
 ];
 
-/// `MUSIC.LBX` entry names, from ReMoM's `enum MUSIC_Tracks`.
 const MUSIC_NAMES: [&str; 116] = [
     "good_arcane",
     "good_chaos",
@@ -273,16 +262,12 @@ const SOUNDFX_NAMES: [&str; 119] = [
     "unknown118",
 ];
 
-/// What is known of a VOC clip.
 #[derive(Debug, PartialEq)]
 pub struct Clip {
     pub rate: u32,
-    /// Unsigned 8-bit mono samples, as the file holds them.
     pub samples: Vec<u8>,
 }
 
-/// Decodes a Creative Voice File: sound blocks (1, 2) joined, silence (3) filled in, a repeat (6, 7)
-/// played the stated number of times. Only the 8-bit unsigned PCM codec exists in these files.
 pub fn parse_voc(data: &[u8]) -> Result<Clip, String> {
     const MAGIC: &[u8] = b"Creative Voice File\x1a";
     if !data.starts_with(MAGIC) || data.len() < 26 {
@@ -291,7 +276,7 @@ pub fn parse_voc(data: &[u8]) -> Result<Clip, String> {
     let mut pos = usize::from(u16::from_le_bytes([data[20], data[21]]));
     let mut rate = 0u32;
     let mut samples: Vec<u8> = Vec::new();
-    let mut repeat: Option<(usize, u32)> = None; // start of the repeated blocks, plays left
+    let mut repeat: Option<(usize, u32)> = None;
     let mut extended_rate: Option<u32> = None;
     while pos < data.len() {
         let kind = data[pos];
@@ -342,7 +327,6 @@ pub fn parse_voc(data: &[u8]) -> Result<Clip, String> {
                     return Err("short repeat block".into());
                 }
                 let count = u32::from(u16::from_le_bytes([body[0], body[1]]));
-                // 0xFFFF means "forever": play once.
                 repeat = Some((next, if count == 0xFFFF { 0 } else { count }));
             }
             7 => {
@@ -376,7 +360,6 @@ pub fn parse_voc(data: &[u8]) -> Result<Clip, String> {
     Ok(Clip { rate, samples })
 }
 
-/// A RIFF/WAVE file holding the clip as unsigned 8-bit mono PCM.
 pub fn wav_bytes(clip: &Clip) -> Vec<u8> {
     let len = clip.samples.len() as u32;
     let mut out = Vec::with_capacity(44 + clip.samples.len());
@@ -387,7 +370,7 @@ pub fn wav_bytes(clip: &Clip) -> Vec<u8> {
     out.extend(1u16.to_le_bytes()); // integer PCM
     out.extend(1u16.to_le_bytes()); // mono
     out.extend(clip.rate.to_le_bytes());
-    out.extend(clip.rate.to_le_bytes()); // bytes per second: one byte per frame
+    out.extend(clip.rate.to_le_bytes());
     out.extend(1u16.to_le_bytes());
     out.extend(8u16.to_le_bytes());
     out.extend(b"data");
@@ -396,7 +379,6 @@ pub fn wav_bytes(clip: &Clip) -> Vec<u8> {
     out
 }
 
-/// The game's file named `stem` + `.LBX`, in any letter case.
 fn find_file(game_dir: &Path, name: &str) -> Option<PathBuf> {
     fs::read_dir(game_dir)
         .ok()?
@@ -419,20 +401,14 @@ fn entry_name(stem: &str, i: usize) -> String {
     .to_string()
 }
 
-/// The effect archives the game plays (`docs/sound.md`); `INTROSFX` is not read by the game.
 pub const PLAYED_EFFECTS: [&str; 3] = ["SOUNDFX", "CMBTSND", "NEWSOUND"];
 
-/// What an extraction step did.
 #[derive(Debug, Default)]
 pub struct Report {
-    /// Files written.
     pub written: usize,
-    /// What was left out and why, one line each (an archive that is not there, an entry that is
-    /// not a sound).
     pub skipped: Vec<String>,
 }
 
-/// The bytes of the archive `stem`, or `None` when the game has no such file.
 fn read_archive(game_dir: &Path, stem: &str) -> Result<Option<Vec<u8>>, String> {
     let Some(path) = find_file(game_dir, &format!("{stem}.LBX")) else {
         return Ok(None);
@@ -442,8 +418,6 @@ fn read_archive(game_dir: &Path, stem: &str) -> Result<Option<Vec<u8>>, String> 
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Decode the effects of the archives `stems` and write each as `<out_dir>/<archive>/<entry>.ogg`.
-/// `index` gets a line for each (the dev listing `index.tsv`), when given.
 pub fn extract_effects(
     game_dir: &Path,
     out_dir: &Path,
@@ -485,8 +459,6 @@ pub fn extract_effects(
     Ok(report)
 }
 
-/// Write the XMI songs of the archive `stem` unchanged as `<dir>/<number>_<name>.xmi`.
-/// `index` gets a line for each (the dev listing), when given.
 pub fn extract_songs(
     game_dir: &Path,
     stem: &str,
@@ -518,8 +490,6 @@ pub fn extract_songs(
     Ok(report)
 }
 
-/// Copy the timbre files of the DOS sound system (`FAT*`) that the MT-32 rendering reads into `dir`
-/// (lower-case names). Returns how many were there.
 pub fn extract_timbres(game_dir: &Path, dir: &Path) -> Result<usize, String> {
     let mut banks = 0usize;
     for name in TIMBRE_FILES {
@@ -532,8 +502,6 @@ pub fn extract_timbres(game_dir: &Path, dir: &Path) -> Result<usize, String> {
     Ok(banks)
 }
 
-/// The development extraction: every effect archive as OGG, every song as XMI and the timbre
-/// files, with the listing `index.tsv` (`f4x-extract audio`).
 pub fn extract(game_dir: &Path, out_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let mut index = String::from("file\tarchive\tentry\tformat\trate\tseconds\n");
@@ -578,7 +546,6 @@ mod tests {
 
     #[test]
     fn a_sound_block_gives_the_rate_and_samples() -> TestResult {
-        // divisor 156 -> 1_000_000 / 100 = 10_000 Hz
         let clip = parse_voc(&voc(&[1, 5, 0, 0, 156, 0, 1, 2, 3]))?;
         assert_eq!(
             clip,
@@ -605,8 +572,7 @@ mod tests {
     fn a_repeat_plays_its_blocks_again() -> TestResult {
         let clip = parse_voc(&voc(&[
             1, 3, 0, 0, 156, 0, 5, // sound 5
-            6, 2, 0, 0, 1, 0, // repeat the next blocks once more
-            2, 1, 0, 0, 6, // continuation 6
+            6, 2, 0, 0, 1, 0, 2, 1, 0, 0, 6, // continuation 6
             7, 0, 0, 0, // end repeat
         ]))?;
         assert_eq!(clip.samples, vec![5, 6, 6]);

@@ -1,15 +1,10 @@
-//! The table of the settings a player can change one by one: for each its text key and id (the end
-//! of the key, which a setting set file names it by), the tab of the Custom screen it is on, how
-//! it is changed and where it lives in [`GameSettings`]. Every field of the record has a row but
-//! the difficulty, which is the layer under the sets (`set.rs`).
+//! The table of settings a player can change one by one.
 
 use super::*;
 use crate::half_int::HalfInt;
 
-/// A tab of the Custom screen: one group of settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tab {
-    /// The setting sets, and the settings that belong to no group.
     Version,
     Difficulty,
     Wizard,
@@ -19,12 +14,10 @@ pub enum Tab {
     Magic,
     Battle,
     Unit,
-    /// Diplomacy and random events.
     Diplomacy,
 }
 
 impl Tab {
-    /// In the order the screen lists them.
     pub const ALL: [Tab; 10] = [
         Tab::Version,
         Tab::Difficulty,
@@ -39,8 +32,6 @@ impl Tab {
     ];
 }
 
-/// The words of a choice: their text keys, and what a key has after its area and before the
-/// word's id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Words {
     prefix: &'static str,
@@ -48,7 +39,6 @@ pub struct Words {
 }
 
 impl Words {
-    /// The ids of the words, as a setting set file writes them.
     pub fn ids(self) -> impl Iterator<Item = &'static str> {
         self.keys.iter().map(move |key| {
             let name = key.split_once('.').map_or(*key, |(_, name)| name);
@@ -57,60 +47,43 @@ impl Words {
     }
 }
 
-/// How a setting is changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// A whole number from `min` to `max` in steps of `step`, `suffix` after it (`%`).
     Num {
         min: i32,
         max: i32,
         step: i32,
         suffix: &'static str,
     },
-    /// On or off.
     Flag,
-    /// Half-squares (the value is in halves: 5 is 2.5), `min` to `max`.
-    Half { min: i32, max: i32 },
-    /// One of these words, by index.
+    Half {
+        min: i32,
+        max: i32,
+    },
     Choice(Words),
 }
 
-/// One setting: its id and tab, how it is changed, and where it lives in the record.
 #[derive(Clone, Copy)]
 pub struct Row {
     pub tab: Tab,
-    /// The text key of the setting's name.
     pub label: &'static str,
-    /// The label without its area: the name of the setting in a set file.
     pub id: &'static str,
     pub kind: Kind,
     pub get: fn(&GameSettings) -> i32,
     pub set: fn(&mut GameSettings, i32),
-    /// Whether the row can be changed with these settings; if not it is shown grey.
     pub open: fn(&GameSettings) -> bool,
-    /// A closed row reads as nothing (off, or none), whatever the record keeps.
     pub zero_when_closed: bool,
-    /// The highest value, when the content decides it (the arcane cap: below the research
-    /// slots); [`Row::kind_in`] puts it in the kind.
     pub most_by: Option<fn(&crate::rules::Rules) -> i32>,
-    /// How many levels the content has for the setting, when it decides that; one or none is no
-    /// choice, and the row is shown grey ([`Row::closed_in`]).
     pub levels_by: Option<fn(&crate::rules::Rules) -> usize>,
-    /// What a row [`closed by the content`](Row::closed_in) reads as: the word of the one level.
     pub closed_value: i32,
-    /// The text keys of the words of the row's values, when the content names them (the levels of
-    /// the magic power setting): the value is an index into them.
     pub names_by: Option<fn(&crate::rules::Rules) -> Vec<String>>,
 }
 
 impl Row {
-    /// Whether the content under `rules` leaves the row no choice.
     pub fn closed_in(&self, rules: &crate::rules::Rules) -> bool {
         self.levels_by.is_some_and(|levels| levels(rules) <= 1)
     }
 
-    /// The value the row shows under `rules`: the word of the one level when the content has no
-    /// choice, else [`Row::shown`].
     pub fn shown_in(&self, s: &GameSettings, rules: &crate::rules::Rules) -> i32 {
         if self.closed_in(rules) {
             self.closed_value
@@ -119,7 +92,6 @@ impl Row {
         }
     }
 
-    /// The kind of the row under `rules`: its highest value is the content's when it has one.
     pub fn kind_in(&self, rules: &crate::rules::Rules) -> Kind {
         match (self.kind, self.most_by) {
             (
@@ -137,7 +109,6 @@ impl Row {
         }
     }
 
-    /// The value the settings are played with: a closed switch or count reads as zero.
     pub fn shown(&self, s: &GameSettings) -> i32 {
         if self.zero_when_closed && !(self.open)(s) {
             0
@@ -196,7 +167,6 @@ const FREQUENCY: Words = Words {
     ],
 };
 
-/// A spell access setting as the number of its choice word, and back.
 fn access_value(access: SpellAccess) -> i32 {
     match access {
         SpellAccess::All => 0,
@@ -213,7 +183,6 @@ fn access_of(value: i32) -> SpellAccess {
     }
 }
 
-/// The smallest and largest value of a range and a step of one, for a number row.
 fn span(range: &std::ops::RangeInclusive<u8>) -> (i32, i32, i32) {
     (i32::from(*range.start()), i32::from(*range.end()), 1)
 }
@@ -280,7 +249,6 @@ fn choice(
     row(tab, label, Kind::Choice(words), get, set)
 }
 
-/// A row that means something only with lairs: closed without them.
 fn with_lairs(row: Row) -> Row {
     Row {
         open: |s| s.world.lairs_enabled,
@@ -288,14 +256,12 @@ fn with_lairs(row: Row) -> Row {
     }
 }
 
-/// `s` with lairs, to read the number of sites it keeps while it has none.
 fn with_lairs_on(s: &GameSettings) -> GameSettings {
     let mut s = *s;
     s.world.lairs_enabled = true;
     s
 }
 
-/// A count of encounter sites: none without lairs.
 fn sites(row: Row) -> Row {
     Row {
         zero_when_closed: true,
@@ -303,17 +269,14 @@ fn sites(row: Row) -> Row {
     }
 }
 
-/// Every setting, tab by tab in the order the screen lists them.
 pub fn rows() -> Vec<Row> {
     vec![
-        // Version
         flag(
             Tab::Version,
             "custom.console_cheats",
             |s| s.console_cheats.into(),
             |s, v| s.console_cheats = v != 0,
         ),
-        // Difficulty
         num(
             Tab::Difficulty,
             "custom.gold_you",
@@ -498,7 +461,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.scoring.score_percent.into(),
             |s, v| s.scoring.score_percent = v as u16,
         ),
-        // Wizards
         num(
             Tab::Wizard,
             "custom.max_books",
@@ -628,7 +590,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.ai.wizards.guaranteed_summoning_spell.into(),
             |s, v| s.ai.wizards.guaranteed_summoning_spell = v != 0,
         ),
-        // Race
         flag(
             Tab::Race,
             "custom.limit_ai_races",
@@ -641,7 +602,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.mix_neutral_races.into(),
             |s, v| s.rules.mix_neutral_races = v != 0,
         ),
-        // Map
         num(
             Tab::Map,
             "custom.opponents",
@@ -657,7 +617,6 @@ pub fn rows() -> Vec<Row> {
             "%",
             |s| s.basic.land_percent.into(),
             |s, v| {
-                // The original generator cannot make more land than its limit.
                 let most = if s.basic.original_map_generator {
                     ORIGINAL_GENERATOR_MAX_LAND
                 } else {
@@ -691,7 +650,6 @@ pub fn rows() -> Vec<Row> {
             |s, v| s.basic.map_height = v as u16,
         ),
         Row {
-            // The levels and their words are the content's (`rules.magic_levels`).
             most_by: Some(|rules| rules.config.magic_level_count() as i32 - 1),
             levels_by: Some(|rules| rules.config.magic_level_count()),
             names_by: Some(|rules| rules.config.magic_keys()),
@@ -872,7 +830,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.world.sea_raids.into(),
             |s, v| s.world.sea_raids = v != 0,
         ),
-        // Economy
         flag(
             Tab::Economy,
             "custom.settlers_cost_citizen",
@@ -927,7 +884,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.treasure_patch_150.into(),
             |s, v| s.rules.treasure_patch_150 = v != 0,
         ),
-        // Magic
         choice(
             Tab::Magic,
             "custom.spell_of_mastery",
@@ -945,7 +901,6 @@ pub fn rows() -> Vec<Row> {
         flag(
             Tab::Magic,
             "custom.suppress_affects_return",
-            // The record keeps the patch's switch; the row asks the opposite.
             |s| (!s.rules.suppress_spares_return).into(),
             |s, v| s.rules.suppress_spares_return = v == 0,
         ),
@@ -955,8 +910,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.spell_binding_always_succeeds.into(),
             |s, v| s.rules.spell_binding_always_succeeds = v != 0,
         ),
-        // A set file may name any cap; the content's research slots limit it on the screen and
-        // when a game is made or loaded (`settings::arcane_cap_most`).
         Row {
             most_by: Some(|rules| i32::from(crate::settings::arcane_cap_most(rules))),
             ..num(
@@ -974,7 +927,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.multiple_summoning_circles.into(),
             |s, v| s.rules.multiple_summoning_circles = v != 0,
         ),
-        // Battle
         flag(
             Tab::Battle,
             "custom.flee_you",
@@ -1056,7 +1008,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.combat_forecast.into(),
             |s, v| s.rules.combat_forecast = v != 0,
         ),
-        // Unit
         num(
             Tab::Unit,
             "custom.trireme_capacity",
@@ -1079,7 +1030,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.world.heroes_enabled.into(),
             |s, v| s.world.heroes_enabled = v != 0,
         ),
-        // Diplomacy
         flag(
             Tab::Diplomacy,
             "custom.color_wheel_relations",
@@ -1146,9 +1096,6 @@ pub fn rows() -> Vec<Row> {
     ]
 }
 
-/// The ids of the rows in which `work` differs from `reference`. The counts that follow the map's
-/// size (nodes, towers, cities, sites) are compared with what `reference` gives on `work`'s map, so
-/// a larger map alone is not a change of every one of them.
 pub fn changed(work: &GameSettings, reference: &GameSettings) -> Vec<&'static str> {
     let mut on_map = *reference;
     on_map.basic.map_width = work.basic.map_width;
@@ -1167,8 +1114,6 @@ pub fn changed(work: &GameSettings, reference: &GameSettings) -> Vec<&'static st
         .collect()
 }
 
-/// `new` with the player's own changes on top: every row in which `work` differs from `old`, the
-/// settings it was changed from.
 pub fn rebased(work: &GameSettings, old: &GameSettings, new: GameSettings) -> GameSettings {
     let own = changed(work, old);
     let mut out = new;

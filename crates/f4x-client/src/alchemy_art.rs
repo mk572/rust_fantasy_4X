@@ -1,8 +1,6 @@
-//! The alchemy window's picture without its title, and its stone Cancel and OK without their
-//! words (`scripts/button_text_free.py`: `assets/button/alchemy_frame.png` 166 by 67 and
-//! `alchemy_stone.png` 49 by 16). The font engine draws the title and the labels from text keys.
-//!
-//! Tests: none of its own, because it only draws; the alchemy window is opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
+//! The alchemy window's picture without its title, and its stone Cancel and OK without their words
+//! (`scripts/button_text_free.py`: `assets/button/alchemy_frame.png` 166 by 67 and
+//! `alchemy_stone.png` 49 by 16).
 
 use crate::gfx::{draw_texture_ex, Texture2D};
 use macroquad::prelude::*;
@@ -45,7 +43,6 @@ fn stone_texture() -> Texture2D {
 }
 
 impl App {
-    /// The window's picture at `at` and its title, from the text `title_key`.
     pub(crate) fn draw_alchemy_frame(&mut self, lay: &Layout, title_key: &str, at: (f32, f32)) {
         let tex = frame_texture();
         let p = lay.point(at.0, at.1);
@@ -89,7 +86,6 @@ impl App {
         }
     }
 
-    /// A stone button at `at` with its label from the text `key`; true when clicked.
     pub(crate) fn alchemy_stone_button(
         &mut self,
         lay: &Layout,

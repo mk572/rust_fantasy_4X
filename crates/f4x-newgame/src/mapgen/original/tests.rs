@@ -43,8 +43,6 @@ fn the_margins_are_ocean_or_tundra_and_the_poles_are_tundra() -> TestResult {
     let map = generated.map;
     for plane in Plane::all() {
         let grid = map.plane(plane);
-        // A tower (on both planes) or a node near the margin gets ground (`Extend_Islands`, a
-        // tower's square): the land there is not the climate pass's.
         let near_site = |x: i32, y: i32| {
             generated
                 .placements
@@ -62,7 +60,6 @@ fn the_margins_are_ocean_or_tundra_and_the_poles_are_tundra() -> TestResult {
             assert_eq!(class(x, grid.height() as i32 - 1), TerrainClass::Tundra);
             for y in [2, 3, grid.height() as i32 - 3, grid.height() as i32 - 4] {
                 let land = class(x, y) != TerrainClass::Ocean;
-                // Land at the margin rows can only be the polar climate pass's tundra.
                 assert!(
                     !land || class(x, y) == TerrainClass::Tundra || near_site(x, y),
                     "({x},{y})"
@@ -123,14 +120,12 @@ fn a_lone_node_gets_ground_on_every_side_over_many_seeds() -> TestResult {
                 *cell |= (x, y) != (10, 10) && grid.get(x, y) != Some(ocean);
             }
         }
-        // Nothing grows beyond the eight neighbours.
         let outside = (0..20)
             .flat_map(|y| (0..20).map(move |x| (x, y)))
             .filter(|&(x, y)| !(9..=11).contains(&x) || !(9..=11).contains(&y))
             .any(|(x, y)| grid.get(x, y) != Some(ocean));
         assert!(!outside);
     }
-    // The four sides, and a corner once a side has land.
     assert!(
         grew[0][1] && grew[1][0] && grew[1][2] && grew[2][1],
         "{grew:?}"

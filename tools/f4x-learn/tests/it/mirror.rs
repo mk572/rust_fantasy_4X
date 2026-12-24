@@ -1,7 +1,4 @@
-//! The scripted battle AI against its own starting point (`docs/ai-design.md` section 11):
-//! the same random armies are fought twice, the smarter AI (unit orders and wizard spells, as
-//! `World::next_battle_command` plays a wizard) on each side in turn against the plain one
-//! (`ai::baseline_command`, which casts nothing), and it must win more of them than it loses.
+//! The scripted battle AI must beat its plain baseline (`docs/ai-design.md` section 11).
 
 use f4x_ai::battle::order as ai;
 use f4x_core::battle::{BattleCommand, Side};
@@ -9,7 +6,6 @@ use f4x_def::content::Content;
 use f4x_learn::env::BattleEnv;
 use f4x_learn::scenario::generate_raw;
 
-/// Fight one scenario with the smarter AI on `side`; returns whether it won.
 fn fight(content: &Content, seed: u64, side: Side) -> Option<bool> {
     let scenario = generate_raw(content, seed);
     let mut env = BattleEnv::new(content, scenario).ok()?;
@@ -39,15 +35,12 @@ fn the_smarter_ai_beats_the_plain_one_on_both_sides() {
         }
     }
     println!("smarter AI: {wins} wins, {losses} losses");
-    // Equal play gives about half each (the spread of 300 fights is about nine); a real edge
-    // shows well above that.
     assert!(
         wins > losses + 20,
         "the smarter AI won {wins} and lost {losses} of the mirrored fights"
     );
 }
 
-/// A battle between two single units where the attacker's wizard knows Fire Bolt.
 fn bolt_scenario(content: &Content, mana: i32) -> f4x_learn::scenario::BattleScenario {
     use f4x_learn::scenario::{Ground, Odds, UnitPick, WizardSpec};
     let unit = |num: u16| UnitPick {
@@ -61,8 +54,6 @@ fn bolt_scenario(content: &Content, mana: i32) -> f4x_learn::scenario::BattleSce
         odds: Odds::Even,
         ground: Ground::Field,
         attackers: vec![unit(6 /* orc_warrior */)],
-        // One of them is hurt: a bolt of the ten mana the wizard can spend is worth casting at a
-        // wounded unit (the odds of its killing it are tried on copies), not at a fresh one.
         defenders: vec![
             unit(105 /* high_men_swordsmen */),
             UnitPick {

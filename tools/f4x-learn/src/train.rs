@@ -1,5 +1,4 @@
-//! Playing with the network, and learning from it: rollouts, behaviour cloning and PPO
-//! (`docs/learning-ai.md` 6.1, 7 and 9).
+//! Rollouts, behaviour cloning and PPO (`docs/learning-ai.md` 6.1, 7 and 9).
 
 use burn::module::Module;
 use burn::optim::{AdamConfig, GradientsParams, ModuleOptimizer};
@@ -21,26 +20,19 @@ use crate::policy;
 use crate::reward::{reward, reward_with_budget};
 use crate::scenario::Odds;
 
-// ---- choices and samples ------------------------------------------------------------
-
-/// What the network chose for one decision.
 #[derive(Debug, Clone, Copy)]
 pub struct Choice {
-    /// A unit order, or the wizard's choice.
     pub index: usize,
     pub aim: usize,
     pub mana_bin: usize,
-    /// Log-probability of the whole choice, and the value of the state.
     pub logp: f32,
     pub value: f32,
 }
 
-/// A decision taken in a rollout, with what PPO needs.
 #[derive(Debug, Clone)]
 pub struct Sample {
     pub pending: Pending,
     pub choice: Choice,
-    /// Whether the advice was shown to the network.
     pub advice_on: bool,
     pub advantage: f32,
     pub ret: f32,
@@ -58,10 +50,8 @@ fn mask_row(m: &[bool]) -> Vec<f32> {
     m.iter().map(|&b| f32::from(b)).collect()
 }
 
-/// A categorical draw (or the best, when `greedy`) from log-probabilities, with the log-prob.
 fn draw(logp: &[f32], greedy: bool, rng: &mut Pcg64Mcg) -> (usize, f32) {
     if greedy {
-        // An empty slice has nothing to draw; index 0 with the lowest log-prob.
         return logp
             .iter()
             .enumerate()
@@ -89,10 +79,6 @@ fn to_f32s(t: Tensor<2>) -> Vec<Vec<f32>> {
     v.chunks(dims[1]).map(|c| c.to_vec()).collect()
 }
 
-// ---- inference ----------------------------------------------------------------------
-
-/// Choose for a batch of pending decisions. `advice_on[i]` says whether the advice of decision
-/// `i` is shown. Inference runs on the network's plain (no gradient) copy.
 pub fn choose(
     net: &PolicyNet,
     spec: &ObsSpec,
@@ -160,7 +146,6 @@ pub fn choose(
         }
         let values = t_values(net, &t);
         let picks: Vec<(usize, f32)> = clp.iter().map(|r| draw(r, greedy, rng)).collect();
-        // The aim and mana of those that cast.
         let spell_rows: Vec<Vec<f32>> = picks
             .iter()
             .map(|&(c, _)| one_hot(MAX_SPELLS, (c >= act::SPELL).then(|| c - act::SPELL)))
@@ -220,10 +205,7 @@ pub fn choose(
     out
 }
 
-/// The chance, in a wizard's choice, of taking an allowed option at random whatever the
-/// network says: it keeps fleeing and casting tried while the network is still learning when
-/// they pay (`docs/learning-ai.md` 6.2). It is part of the policy that is trained, so the
-/// log-probabilities stay exact.
+/// Part of the trained policy, so log-probabilities stay exact (`docs/learning-ai.md` 6.2).
 pub const WIZARD_EPS: f32 = 0.1;
 
 fn mix_in_uniform(logp: &mut [f32], allowed: &[bool]) {
@@ -244,7 +226,6 @@ fn t_values(net: &PolicyNet, t: &crate::net::Trunk) -> Vec<f32> {
         .unwrap_or_default()
 }
 
-/// The tensors for a set of unit decisions.
 fn unit_inputs(
     spec: &ObsSpec,
     device: &Device,
@@ -279,9 +260,6 @@ fn unit_inputs(
     )
 }
 
-/// A brief such as a strategic AI might give: how much the units matter against winning, how
-/// much mana may be spent (none given, none at all, or a few spells' worth), and whether the
-/// wizard may flee.
 pub fn random_brief(rng: &mut Pcg64Mcg) -> Brief {
     let mana_budget = match rng.gen_range(0..10) {
         0..=4 => None,
@@ -295,32 +273,23 @@ pub fn random_brief(rng: &mut Pcg64Mcg) -> Brief {
     }
 }
 
-// ---- rollouts -----------------------------------------------------------------------
-
-/// Who plays against the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opponent {
-    /// The same network plays both sides, and both sides learn.
     SelfPlay,
-    /// The scripted battle AI plays the other side.
     Scripted,
 }
 
 pub struct RolloutConfig {
     pub envs: usize,
     pub opponent: Opponent,
-    /// The chance that the advice is shown during an episode.
     pub advice_chance: f64,
     pub stakes: f32,
     pub gamma: f32,
     pub lambda: f32,
     pub step_cost: f32,
     pub greedy: bool,
-    /// Against the scripted AI, always play the attackers (as an evaluation does).
     pub attacker_only: bool,
-    /// Give every side a random brief (stakes, mana budget, whether it may flee).
     pub random_briefs: bool,
-    /// Added to a side's reward for each different spell its wizard cast in the battle.
     pub spell_bonus: f32,
 }
 
@@ -342,25 +311,18 @@ impl Default for RolloutConfig {
     }
 }
 
-/// What a batch of finished battles came to, for logging.
 #[derive(Debug, Clone, Default)]
 pub struct Stats {
     pub battles: usize,
-    /// Mean reward of the agent's sides.
     pub reward: f32,
-    /// Wins of the agent against the scripted AI (when it plays it).
     pub wins: usize,
     pub games: usize,
     pub decisions: usize,
-    /// The wizard's decisions: all, those to flee, those to cast.
     pub wizard_asks: usize,
     pub flees: usize,
     pub casts: usize,
-    /// Mana the agent's wizards spent from their reserves, summed over the battles.
     pub mana_spent: i64,
-    /// How often each spell (by its id) was cast.
     pub by_spell: std::collections::BTreeMap<String, usize>,
-    /// By odds: (battles, wins, reward sum) for the agent's side as the attacker.
     pub by_odds: [(usize, usize, f32); 3],
 }
 
@@ -382,7 +344,6 @@ fn odds_slot(o: Odds) -> usize {
     }
 }
 
-/// Play `battles` battles with the network and return the samples for learning and the stats.
 #[allow(clippy::too_many_arguments)]
 pub fn rollout(
     net: &PolicyNet,
@@ -402,7 +363,6 @@ pub fn rollout(
     let mut started = 0usize;
     let mut scripted = |b: &Battle, _s: Side| -> BattleCommand { policy::scripted_command(b) };
     loop {
-        // Fill free slots with new battles.
         while slots.len() < cfg.envs && started < battles {
             let mut scenario = bank.pick(next_seed);
             scenario.seed = next_seed;
@@ -450,7 +410,6 @@ pub fn rollout(
         if slots.is_empty() {
             break;
         }
-        // Advance every slot to its next decision, or finish it.
         let mut finished = Vec::new();
         for (k, s) in slots.iter_mut().enumerate() {
             if s.pending.is_some() {
@@ -465,7 +424,6 @@ pub fn rollout(
             let s = slots.swap_remove(k);
             finish(s, cfg, &mut samples, &mut stats);
         }
-        // One batched choice for all the pending decisions.
         let idx: Vec<usize> = (0..slots.len())
             .filter(|&k| slots[k].pending.is_some())
             .collect();
@@ -522,7 +480,6 @@ pub fn rollout(
     Ok((samples, stats))
 }
 
-/// A battle has ended: score each agent side, work out advantages, and keep the samples.
 fn finish(mut s: Slot, cfg: &RolloutConfig, samples: &mut Vec<Sample>, stats: &mut Stats) {
     let outcome = s.driver.env.outcome;
     for side in [Side::Attacker, Side::Defender] {
@@ -546,8 +503,6 @@ fn finish(mut s: Slot, cfg: &RolloutConfig, samples: &mut Vec<Sample>, stats: &m
         }
         let steps = std::mem::take(&mut s.steps[side.index()]);
         let n = steps.len();
-        // Generalised advantage estimation; the only reward but the small step cost comes at
-        // the end.
         let mut gae = 0.0f32;
         let mut done: Vec<Sample> = Vec::with_capacity(n);
         for (t, mut smp) in steps.into_iter().enumerate().rev() {
@@ -567,8 +522,6 @@ fn finish(mut s: Slot, cfg: &RolloutConfig, samples: &mut Vec<Sample>, stats: &m
         samples.extend(done);
     }
 }
-
-// ---- learning -----------------------------------------------------------------------
 
 pub struct Learner {
     pub net: PolicyNet,
@@ -609,7 +562,6 @@ impl Learner {
         }
     }
 
-    /// The network without gradients, for rollouts.
     pub fn plain(&self) -> PolicyNet {
         self.net.valid()
     }
@@ -620,9 +572,6 @@ impl Learner {
         self.net = self.opt.step(lr, net, grads);
     }
 
-    /// One epoch of behaviour cloning on the unit decisions that have advice: learn to give
-    /// the order the scripted AI gives, without being shown it. Returns the mean loss and the
-    /// share of orders matched.
     pub fn clone_scripted(
         &mut self,
         spec: &ObsSpec,
@@ -668,7 +617,6 @@ impl Learner {
         )
     }
 
-    /// A PPO update over the samples. Returns the mean policy loss, value loss and entropy.
     pub fn ppo(
         &mut self,
         spec: &ObsSpec,
@@ -748,7 +696,6 @@ impl Learner {
         (pl / nb, vl / nb, en / nb)
     }
 
-    /// The new log-probability, entropy and value of the samples `rows` (all of one kind).
     fn evaluate(
         &self,
         spec: &ObsSpec,
@@ -797,7 +744,6 @@ impl Learner {
         let cmask = matrix(cmask, WIZARD_VOCAB, dev);
         let allowed = cmask.clone().sum_dim(1).clamp_min(1.0);
         let clp = log_probs(self.net.wizard_logits(&t), cmask.clone());
-        // The same mixture as in `choose`.
         let mixed = clp.exp().mul_scalar(1.0 - WIZARD_EPS)
             + cmask.clone() * (allowed.recip().mul_scalar(WIZARD_EPS));
         let clp = mixed.clamp_min(1e-12).log() + cmask.sub_scalar(1.0).mul_scalar(1.0e9);
@@ -838,15 +784,10 @@ fn int_col(v: Vec<usize>, device: &Device) -> Tensor<2, Int> {
     )
 }
 
-/// Not used by learning, kept so a softmax is at hand for probes.
 pub fn probabilities(logits: Tensor<2>) -> Tensor<2> {
     softmax(logits, 1)
 }
 
-// ---- scripted data and evaluation ---------------------------------------------------
-
-/// Play `battles` generated battles with the scripted AI on both sides and keep its unit
-/// orders as samples to learn from (the wizard is asked and skips).
 pub fn scripted_samples(
     spec: &ObsSpec,
     content: &Content,
@@ -892,7 +833,6 @@ pub fn scripted_samples(
                 Request::Wizard { .. } => d.answer_wizard(&p, act::SKIP, 0, 0)?,
             }
         }
-        // What each side got: the return every decision of it is worth.
         let o = d.env.outcome;
         for smp in &mut out[from..] {
             smp.ret = reward(&o, smp.pending.side, 0.5);
@@ -901,16 +841,12 @@ pub fn scripted_samples(
     Ok(out)
 }
 
-/// How a network does against the scripted AI on fixed scenarios.
 #[derive(Debug, Clone, Default)]
 pub struct Evaluation {
     pub games: usize,
     pub wins: usize,
     pub reward: f32,
-    /// (games, wins, reward) by odds: even, overwhelming, overwhelmed, with the network as the
-    /// attacker.
     pub by_odds: [(usize, usize, f32); 3],
-    /// The wizard's decisions, flees and casts, the mana spent, and each spell's casts.
     pub wizard_asks: usize,
     pub flees: usize,
     pub casts: usize,
@@ -954,9 +890,6 @@ pub fn evaluate(
     })
 }
 
-/// How fixed players do against the scripted AI on the same scenarios as [`evaluate`], as the
-/// attacker: the scripted AI itself (`random` false: it plays as it advises) and a player that
-/// picks uniformly among the allowed orders (`random` true; it never casts or flees).
 pub fn baseline(
     spec: &ObsSpec,
     content: &Content,

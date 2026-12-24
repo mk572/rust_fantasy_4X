@@ -1,13 +1,4 @@
-//! The summary every kind of soak prints after its games (`soak` and `soak-versus` call the same
-//! routine, so their logs have the same lines): the games that ended with a winner, the counts
-//! of `metrics.rs` per wizard and game for each kind of seat, the standing of the wizards at
-//! the end, the casts of every game and of each kind of seat (always printed), and, when a seed was played in more than one
-//! variant, who won the mixed games and where the variants stop being the same game.
-//!
-//! A plain soak is the one-variant case: all its seats are the new AI, so it has one column.
-//! The per-game lines are `soak::game`'s; `print_log` prints those of a game taken from the cache.
-//!
-//! Tests: below, on made-up results (the columns, the wins and the first difference).
+//! The summary printed after every kind of soak.
 
 use std::path::Path;
 
@@ -21,12 +12,9 @@ use crate::metrics::{
 };
 use crate::soak::{GameResult, Options};
 
-/// One game of a seed: its variant, who plays each seat, and how it went.
 pub struct Played<'a> {
     pub seed: u64,
-    /// The variant's name ("ref-all", "new-first"); empty for a plain soak.
     pub label: &'a str,
-    /// The version of each wizard, by player number.
     pub versions: &'a [Version],
     pub result: &'a GameResult,
 }
@@ -39,7 +27,6 @@ impl Played<'_> {
             .unwrap_or(Version::New)
     }
 
-    /// Whether every seat is played by the same version.
     fn pure(&self) -> Option<Version> {
         let first = *self.versions.first()?;
         self.versions.iter().all(|&v| v == first).then_some(first)
@@ -53,8 +40,6 @@ fn version_name(version: Version) -> &'static str {
     }
 }
 
-/// The wizards of one kind of seat over all games: how many wizard-games, their counts and
-/// their standing at the end.
 #[derive(Default)]
 struct Column {
     wizards: usize,
@@ -84,9 +69,6 @@ impl Column {
     }
 }
 
-/// The columns of the tables: the games all of one version play (named for the variant, "all"
-/// for a plain soak) and, for the games that mix versions, the seats of each version. Reference
-/// columns come first, so a comparison reads the same way every time.
 fn columns(played: &[Played]) -> Vec<(String, Column)> {
     type Found = Vec<(u8, String, Column)>;
     fn column(found: &mut Found, rank: u8, name: String) -> usize {
@@ -130,7 +112,6 @@ fn columns(played: &[Played]) -> Vec<(String, Column)> {
     found.into_iter().map(|(_, n, c)| (n, c)).collect()
 }
 
-/// The first snapshot turn at which the two games' fingerprints differ, if any.
 fn first_difference(a: &GameResult, b: &GameResult) -> Option<u32> {
     a.fingerprints
         .iter()
@@ -139,15 +120,12 @@ fn first_difference(a: &GameResult, b: &GameResult) -> Option<u32> {
         .map(|((turn, _), _)| *turn)
 }
 
-/// Print the lines a game printed when it was played: for a game taken from the cache.
 pub fn print_log(result: &GameResult) {
     for line in &result.log {
         println!("{line}");
     }
 }
 
-/// The summary of a soak: `played` holds every game, the games of a seed together and in the
-/// order of their variants (the first is the one the others are compared with).
 pub fn print(opts: &Options, content: &Content, title: &str, played: &[Played]) {
     let mut seeds: Vec<u64> = played.iter().map(|g| g.seed).collect();
     seeds.dedup();
@@ -166,7 +144,6 @@ pub fn print(opts: &Options, content: &Content, title: &str, played: &[Played]) 
     print_divergence(opts, &seeds, played);
 }
 
-/// Games that ended with a winner by variant, and who won the games that mix versions.
 fn print_wins(played: &[Played]) {
     let mut labels: Vec<&str> = Vec::new();
     for game in played.iter().filter(|g| g.pure().is_some()) {
@@ -210,7 +187,6 @@ fn print_wins(played: &[Played]) {
     );
 }
 
-/// The counts per wizard and game for each kind of seat, then the standing at the end.
 fn print_tables(seeds: &[u64], played: &[Played]) {
     let columns = columns(played);
     println!();
@@ -218,7 +194,6 @@ fn print_tables(seeds: &[u64], played: &[Played]) {
     print_rows(&columns);
 }
 
-/// The rows of the tables: each count per wizard and game, the first landing, the standing at the end.
 fn print_rows(columns: &[(String, Column)]) {
     print!("{:<20}", "");
     for (name, _) in columns {
@@ -252,9 +227,6 @@ fn print_rows(columns: &[(String, Column)]) {
     }
 }
 
-/// How often each spell was cast over all the games, and which map and battle spells never were:
-/// for the whole soak, and, when it has several variants (`soak-versus`), for each variant, so the
-/// new AI's casts can be read against the reference's.
 fn print_casts(content: &Content, played: &[Played]) {
     let mut labels: Vec<&str> = Vec::new();
     for g in played {
@@ -317,8 +289,6 @@ fn print_casts_of(content: &Content, played: &[&Played], who: &str) {
     );
 }
 
-/// Where each variant of a seed stops being the same game as the seed's first variant. Only
-/// when a seed was played in more than one variant and snapshots were kept.
 fn print_divergence(opts: &Options, seeds: &[u64], played: &[Played]) {
     if opts.snapshots_every == Some(0) || opts.snapshots_every.is_none() {
         return;
@@ -361,7 +331,6 @@ mod tests {
     use super::*;
     use crate::metrics::Tally;
 
-    /// The result of a game that was only set up (no turn played), with these fingerprints.
     fn result(fingerprints: Vec<(u32, u64)>) -> GameResult {
         let (world, _) = f4x_newgame::setup::new_game(
             crate::testutil::shipped(),

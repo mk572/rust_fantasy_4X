@@ -1,15 +1,4 @@
-//! Heroes: a hero is an entity of its own that outlives its body. Each wizard
-//! has one hero entity for each of the 35 hero types from the start of the game, holding the
-//! abilities rolled for it, its name, its experience and its state; while it serves it also
-//! carries the unit components (`Unit`, `Position`...), and it loses them when the body dies.
-//!
-//! What the abilities are, so the roster, the save and `unit_abilities` read one type, and what
-//! they do: one pure function per row of the table in `magic.md` 17.2,
-//! which `unit/mod.rs` (the hero's own stats), `battle/field.rs` (Leadership, Prayermaster),
-//! `unit/mod.rs` (fame) and `wizard/magic_income.rs` (research) call. A hero's three items are the
-//! separate [`HeroItems`](crate::item::HeroItems) component.
-//!
-//! Tests: `tests/it/c9_hero.rs`.
+//! Heroes: entities that outlive their bodies, one per type and wizard.
 
 pub mod kind;
 pub(crate) mod world;
@@ -17,21 +6,15 @@ pub(crate) mod world;
 use crate::rules::SpellId;
 use serde::{Deserialize, Serialize};
 
-/// Why a hero could not be brought into service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeroError {
-    /// The wizard has no record of this hero type (no roster, or no such type).
     Unknown,
-    /// The hero is serving already, or gone for good.
     NotAvailable,
-    /// The wizard has no summoning circle for the hero to appear in.
     NoCircle,
-    /// The wizard cannot pay the hero's price.
     NoGold,
 }
 
 impl HeroError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Unknown => "refuse_wizard.hero_error_unknown",
@@ -42,34 +25,22 @@ impl HeroError {
     }
 }
 
-/// Where a hero is in its wizard's service (the original keeps this in the hero's level: 0 or
-/// more free, `-20` gone, other negatives dead). The entity carries the unit components only
-/// while `Serving`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HeroState {
-    /// Not in anybody's service here: offered by `pick`, summoned, or hired.
     Free,
-    /// Has a unit in the wizard's army.
     Serving,
-    /// Fell in battle: Resurrection brings it back.
     Dead,
-    /// Gone for good (Disintegrate, Banish and the like).
     Gone,
 }
 
-/// Why a hero left the army.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fate {
-    /// Killed in a fight or by a spell: Dead, and Resurrection can bring it back.
     Slain,
-    /// Dismissed or let go (no gold to pay it): Free again, with its experience.
     Released,
-    /// Destroyed so that nothing can bring it back.
     Gone,
 }
 
 impl Fate {
-    /// The state the hero is in after leaving the army this way.
     pub fn state(self) -> HeroState {
         match self {
             Fate::Slain => HeroState::Dead,
@@ -81,17 +52,11 @@ impl Fate {
 
 pub use f4x_def::hero::*;
 
-/// The component of a hero entity: what was rolled for it when the game began. (Its experience is
-/// the `Experience` component; its state is [`HeroState`]; while it serves, its unit definition
-/// is the `Unit` component.)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hero {
-    /// The hero type: the number of the hero's unit, which is also its row among
-    /// `Rules::hero_templates` (a wizard has one hero of each type).
     pub kind: usize,
     pub name: String,
     pub abilities: HeroAbilities,
     pub casting_skill: u8,
-    /// The four innate spells (ids in `spells.ron`), fewer when the hero knows fewer.
     pub spells: Vec<SpellId>,
 }

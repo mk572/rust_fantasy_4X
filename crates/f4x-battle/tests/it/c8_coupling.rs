@@ -1,7 +1,4 @@
-//! Class 8: the code and the content disagree. Every row of the content the crate names by number is
-//! the row its comment says; the abilities that cast a spell cast the one their name says; the info
-//! lines have their sentences and help topics; every unit of the content fights in the matrix. (The
-//! refusals' sentences: `c1_refusal`. Call Chaos's outcomes are decided in `f4x-core`.)
+//! Class 8: the code and the content agree.
 
 use std::collections::BTreeSet;
 
@@ -11,8 +8,6 @@ use f4x_battle::UnitCasting;
 
 use crate::support::matrix;
 
-/// Every `SpellId::new(N)`, `UnitId::new(N)` and `Ability::new(N)` of the crate's code (its test
-/// support aside), with the alias written beside it: (file, kind, number, alias).
 fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = Vec::new();
@@ -118,9 +113,6 @@ fn an_ability_that_casts_a_spell_casts_the_one_its_name_says() {
     assert!(casters > 0, "the content has abilities that cast");
 }
 
-/// The help topics of the info lines that have no text in the game's own help yet (the original's
-/// is not read): a right-click on them opens nothing. When the text is written, the topic leaves this
-/// list.
 const NO_HELP_TEXT_YET: [u16; 15] = [
     198, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625,
 ];
@@ -173,7 +165,6 @@ fn every_unit_of_the_content_fights_on_each_side_of_the_matrix() {
     }
 }
 
-/// Every `N /* alias */` of the tests and their support: (file, number, alias).
 fn numbers_in_tests() -> Vec<(String, u16, String)> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = vec![

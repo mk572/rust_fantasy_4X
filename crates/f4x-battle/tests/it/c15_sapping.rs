@@ -1,6 +1,4 @@
-//! Class 15: Sapping Wall (task 1122, `docs/warlord.md`): a unit destroys a section of the city wall
-//! and the units of the other side on it take a blow; the defenders of a walled city with no spell
-//! charges of their own get the spell for the battle.
+//! Class 15: Sapping Wall (`docs/warlord.md`).
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleEvent};
 use f4x_battle::battlemagic::caster::SpellAim;
@@ -15,7 +13,6 @@ use std::sync::{Arc, OnceLock};
 
 const SPEARS: u16 = 104; // high_men_spearmen
 
-/// The sandbox's content: Sapping Wall is a Warlord spell, which the original's version does not have.
 fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     Arc::clone(CONTENT.get_or_init(|| Arc::new(f4x_def::testdir::shipped_base().clone())))
@@ -34,7 +31,6 @@ fn walled() -> BattleMap {
     map.with_city(true, content().rules.battle.city_wall)
 }
 
-/// Unit 0 is the attacker's, unit 1 the defender's, both spearmen; the first turn has begun.
 fn battle(map: BattleMap) -> Battle {
     let content = content();
     let mut units = Vec::new();
@@ -102,7 +98,6 @@ fn a_defender_with_charges_of_its_own_gets_none() {
 fn sapping_wall_breaks_a_section_and_strikes_the_enemy_on_it() {
     let mut b = battle(walled());
     let section = b.map.standing_walls()[0];
-    // The attacker stands on the section, whole and defenceless; the defender casts.
     b.units[0].cell = section;
     b.units[0].force(Stat::Defense, 0);
     b.units[0].force(Stat::MaxHp, 10_000);

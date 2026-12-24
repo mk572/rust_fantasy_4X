@@ -1,13 +1,5 @@
-//! Islands that are too small to play on. A tower, a node or a wizard's start town on a speck of
-//! land (one or two squares, sometimes a few more) gives its owner nothing to build on and nowhere
-//! to walk: the ground round it is built out until the land mass has [`MIN_LAND`] squares. The
-//! generator does it for the towers and nodes of either generator, the setup for the start towns
-//! once they are chosen.
-//!
-//! [`growth`] only plans: it names the ocean squares to turn into grassland, so the same plan
-//! works on a map being generated and on a game already begun.
-//!
-//! Tests: in `tests` below.
+//! Builds out islands too small to play on, under towers, nodes and start towns. [`growth`] only
+//! plans, so it works on a map being generated and on a game begun.
 
 use f4x_core::world::rng::GameRng;
 use std::collections::HashSet;
@@ -18,19 +10,12 @@ use f4x_def::content::Content;
 use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
-/// The fewest squares of land a mass holding a tower, a node or a start town gets: a three by
-/// three block, room for a landing and a foothold.
 pub const MIN_LAND: usize = 12;
 
-/// The fewest squares of land, apart from its own, that a town has within its work radius (two
-/// squares): a town on a thin strip has nothing to work either.
 pub const MIN_NEAR: usize = 4;
-/// A town's work radius, in squares.
 pub const WORK_RADIUS: u32 = 2;
 
-/// The four sides of a square.
 const SIDES: [(i32, i32); 4] = [(0, 1), (-1, 0), (0, -1), (1, 0)];
-/// The eight neighbours, as a unit walks.
 const AROUND: [(i32, i32); 8] = [
     (-1, -1),
     (0, -1),
@@ -48,19 +33,14 @@ fn is_water(map: &Map, content: &Content, plane: Plane, x: i32, y: i32) -> Optio
     Some(class == TerrainClass::Ocean)
 }
 
-/// The squares of the land mass that `at` is on (walking squares touch at a corner too), at most
-/// `limit` of them: a mass of `limit` squares is big enough and the count stops there.
 pub fn land_mass(map: &Map, content: &Content, at: Position, limit: usize) -> HashSet<(u32, u32)> {
     mass(map, content, at, false, limit)
 }
 
-/// The squares of the body of water that `at` is on (squares touching at a corner are one body,
-/// as a ship sails).
 pub fn water_body(map: &Map, content: &Content, at: Position) -> HashSet<(u32, u32)> {
     mass(map, content, at, true, usize::MAX)
 }
 
-/// The joined squares of land, or of water, that `at` is one of, at most `limit` of them.
 fn mass(
     map: &Map,
     content: &Content,
@@ -93,8 +73,6 @@ fn mass(
     seen
 }
 
-/// The squares of land, apart from `at`, within the work radius of `at`: the ground its town can
-/// work, joined to it or not.
 pub fn land_near(map: &Map, content: &Content, at: Position) -> usize {
     let mut count = 0;
     for dy in -(WORK_RADIUS as i32)..=WORK_RADIUS as i32 {
@@ -110,10 +88,6 @@ pub fn land_near(map: &Map, content: &Content, at: Position) -> usize {
     count
 }
 
-/// The ocean squares to turn into grassland so that the land mass of `at` has [`MIN_LAND`]
-/// squares and its work radius [`MIN_NEAR`] squares of land: none when it has that many already. A square is added beside the land (a side, never
-/// a corner alone), picked by `rng`; `taken` names the squares that must stay as they are (a
-/// feature stands on them).
 pub fn growth(
     map: &Map,
     content: &Content,
@@ -148,7 +122,7 @@ pub fn growth(
         }
         frontier.sort_unstable();
         frontier.dedup();
-        // Ground to work comes first: squares within the radius, while it has too few.
+        // Ground to work comes first.
         if near < MIN_NEAR && frontier.iter().any(within) {
             frontier.retain(within);
         }
@@ -163,9 +137,6 @@ pub fn growth(
     added
 }
 
-/// Build out the island of every tower and node of the map to [`MIN_LAND`] squares, on both
-/// planes. `sites` are the squares of the towers and nodes; `taken` says whether a square holds a
-/// feature.
 pub fn grow_site_islands(
     rng: &mut Pcg64Mcg,
     map: &mut Map,
@@ -187,8 +158,6 @@ pub fn grow_site_islands(
     }
 }
 
-/// Build out the island of a town of a game being set up (a start town or a neutral city) to
-/// [`MIN_LAND`] squares, where it is smaller. A square that holds a tower or a node stays as it is.
 pub fn build_out(world: &mut f4x_core::world::World, at: Position, rng: &mut GameRng) {
     let Some(map) = world.map() else {
         return;
@@ -262,7 +231,6 @@ mod tests {
             .terrains
             .first_of_class(TerrainClass::Grassland, Plane::Arcanus)
             .ok_or("no grassland in the content")?;
-        // A block of three rows of four: a town in it has ground round it.
         for y in 4..7 {
             for x in 5..9 {
                 map.plane_mut(Plane::Arcanus).set(x, y, grass);
@@ -286,7 +254,6 @@ mod tests {
             .terrains
             .first_of_class(TerrainClass::Grassland, Plane::Arcanus)
             .ok_or("no grassland in the content")?;
-        // A strip one square wide and long enough: the town at one end has two squares near.
         for x in 5..5 + MIN_LAND as u32 {
             map.plane_mut(Plane::Arcanus).set(x, 5, grass);
         }
@@ -314,7 +281,6 @@ mod tests {
             .terrains
             .first_of_class(TerrainClass::Grassland, Plane::Arcanus)
             .ok_or("no grassland in the content")?;
-        // On the top row, with the square to the east kept free.
         map.plane_mut(Plane::Arcanus).set(3, 0, grass);
         let site = Position {
             plane: Plane::Arcanus,

@@ -1,5 +1,4 @@
-//! Row-level degrade (`docs/content-policy.md`, R6): a bad row of the wizards or the premade items is dropped, the game plays without it, and the load says so.
-//! Everything else stays a refusal.
+//! Row-level degrade (`docs/content-policy.md`, R6).
 
 use crate::support::*;
 use f4x_def::content::Content;
@@ -10,11 +9,8 @@ use serde::{de::DeserializeOwned, Serialize};
 
 const NOWHERE: u16 = 64_000;
 
-/// A named way to break one row.
 type Breaker<T> = (&'static str, fn(&mut T));
 
-/// Load a copy of the shipped content with one file changed; the content must load, with every issue
-/// a `Degrade` of `element` in `file`, and at least one.
 fn degrades<T: DeserializeOwned + Serialize>(
     file: &str,
     element: Element,
@@ -139,13 +135,11 @@ fn a_bad_effect_on_an_item_drops_the_item() {
 
 #[test]
 fn what_is_not_a_row_of_a_degradable_file_still_refuses_the_game() {
-    // The hero factor is no row.
     let dir = copy_of_shipped("c7-factor");
     edit::<f4x_def::rules::unit_estimate::UnitEstimate>(&dir, "unit_estimate.ron", |r| {
         r.hero_factor = 0.0
     });
     assert!(load(&dir).is_err());
-    // A file that cannot be read as its type has no row to drop.
     for file in ["wizards.ron", "items.ron"] {
         let dir = copy_of_shipped("c7-file");
         let text = read(&dir, file);
@@ -153,7 +147,6 @@ fn what_is_not_a_row_of_a_degradable_file_still_refuses_the_game() {
         let e = load(&dir).expect_err(file);
         assert!(e.mentions(file), "{file}: {e}");
     }
-    // A bad row of a required file is a refusal, and the list holds the droppable problem too.
     let dir = copy_of_shipped("c7-both");
     edit::<Vec<WizardDef>>(&dir, "wizards.ron", |v| v[0].books.clear());
     edit::<Vec<UnitDef>>(&dir, "units.ron", |v| v[0].abilities.push(Id::new(NOWHERE)));
@@ -167,8 +160,6 @@ fn what_is_not_a_row_of_a_degradable_file_still_refuses_the_game() {
         "the wizard is listed too: {e}"
     );
 }
-
-// ---- the help ----
 
 mod help {
     use super::*;

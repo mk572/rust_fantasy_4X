@@ -1,9 +1,5 @@
-//! `f4x-tools spell-values --from SAVE...`: every overland spell as each AI wizard of a saved game
-//! weighs it now (task 879): its kind for the AI, whether the wizard knows it, the score the AI
-//! ranks it by (its value over its lifetime mana, times the wizard's affinity) and that lifetime
-//! mana. One tab-separated line a spell and wizard, for the table of `docs/ai-design.md` 14.
-//!
-//! Tests: none; it prints what `f4x_ai::spell_weights` returns.
+//! `f4x-tools spell-values`: how each AI wizard of a save weighs every overland spell
+//! (`docs/ai-design.md` 14).
 
 use std::path::PathBuf;
 
@@ -11,7 +7,6 @@ use f4x_core::player::PlayerId;
 
 pub const USAGE: &str = "usage: f4x-tools spell-values --from SAVE [--from SAVE ...]";
 
-/// Print the weights of every wizard of each save.
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut saves: Vec<PathBuf> = Vec::new();
     let mut it = args.iter();

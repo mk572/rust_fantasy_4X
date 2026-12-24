@@ -1,11 +1,4 @@
-//! The movement helper's work for the ship bridges (`unit/task_walk.rs`): a ship that holds
-//! `Role::Bridge` sails to the square of its task and parks there (`transport::Bridge`); one
-//! parked without that role is taken off its post. A player calls it with `Command::CheckTasks`
-//! (`Check::Bridges`). Which ship bridges which strait, and for how long, is the player's choice
-//! (`docs/ai-design.md`, "Ships").
-//!
-//! Tests: in `tests/it/c9_voyage.rs`, and the bridges of the computer player in `f4x-ai`,
-//! `bridge.rs`.
+//! The movement helper for ship bridges.
 
 use crate::map::Position;
 use crate::player::view::PlayerView;
@@ -15,22 +8,16 @@ use crate::world::rng::GameRng;
 use crate::world::serial::Serial;
 use crate::world::{Command, Event, World};
 
-/// A ship of the player as the post-keeping looks at it.
 struct Ship {
     unit: hecs::Entity,
     serial: Serial,
     at: Option<Position>,
-    /// The square of its `Role::Bridge`, if it holds one.
     post: Option<Position>,
-    /// Whether the game has it parked as a bridge.
     parked: bool,
     ordered: bool,
 }
 
 impl World {
-    /// `Check::Bridges`: the bridge ships sail to their squares and park there; a ship that is a
-    /// bridge for the game but holds no role of it (a role given back, a saved game) is let off
-    /// its post, and a bridge role with no square is given back.
     pub(crate) fn keep_bridges(
         &mut self,
         player: PlayerId,

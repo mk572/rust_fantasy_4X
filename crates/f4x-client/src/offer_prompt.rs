@@ -1,12 +1,6 @@
-//! The offers made at the turn change: a hero for hire, a company of mercenaries and
-//! the merchant's item, laid out as the original's `HIRE.c` does (`Hire_Hero_Popup`,
-//! `Hire_Merc_Popup`, `Merchant_Popup`) over the map. The box stays until the player answers,
-//! and the next offer comes after it. Without the local art the pictures are missing and the
-//! text and buttons are still drawn.
-//!
-//! Tests: below. What the keys and buttons answer is `merchant_answer` and `hire_answer`, how a
-//! name is typed is `type_name`, what the answer sends is `settle_offer`; the drawing is left to
-//! the screenshots.
+//! The offers made at the turn change: a hero for hire, a company of mercenaries and the merchant's
+//! item, laid out as the original's `HIRE.c` does (`Hire_Hero_Popup`, `Hire_Merc_Popup`,
+//! `Merchant_Popup`) over the map.
 
 use crate::font::{rgb, Style};
 use crate::gfx::draw_rectangle;
@@ -21,29 +15,19 @@ use crate::modal::{keep, kind, Modal};
 use crate::unit_sheet::Source;
 use crate::view::{App, Screen, HUMAN};
 
-/// What the box remembers between frames.
 #[derive(Default)]
 pub struct OfferUi {
-    /// The offer the name below was made for; a new offer starts a new name.
     shown: Option<Offer>,
-    /// The name typed for a hero.
     name: String,
-    /// The hero was hired and is being named.
     naming: bool,
-    /// The abilities page of the unit sheet shown in the pop-up.
     panel: crate::unit_screen::SheetPanel,
 }
 
-/// The longest name a hero can be given.
 const NAME_LEN: usize = 16;
-/// Where the hire pop-ups put the unit's sheet (`Hire_Hero_Popup`: `window_x`, `window_y`).
 const WINDOW: (f32, f32) = (25.0, 17.0);
 
-/// The first offer made to the human wizard; the offers themselves live in the game.
 pub(crate) struct OfferAsk;
 
-/// What the merchant's box answers, given the buttons: Buy (button, Y or Enter, only if the
-/// gold is there) or Reject (button, N or Esc). Returns (buy, reject); a rejection wins.
 fn merchant_answer(buy: bool, reject: bool, affordable: bool, input: &Input) -> (bool, bool) {
     let buy =
         (buy || input.key_pressed(KeyCode::Y) || input.key_pressed(KeyCode::Enter)) && affordable;
@@ -51,9 +35,6 @@ fn merchant_answer(buy: bool, reject: bool, affordable: bool, input: &Input) -> 
     (buy && !reject, reject)
 }
 
-/// What the hire box answers, given the buttons. H hires (A accepts a freed prisoner); while naming
-/// Enter ends the name and the letter keys are text. Returns (hire, reject); Esc rejects, and a
-/// rejection wins.
 fn hire_answer(
     hire: bool,
     reject: bool,
@@ -69,7 +50,6 @@ fn hire_answer(
     (hire && !reject, reject)
 }
 
-/// The characters typed this frame go on the name, up to `NAME_LEN`; Backspace takes one off.
 fn type_name(name: &mut String, input: &Input) {
     for c in input.typed() {
         if !c.is_control() && name.chars().count() < NAME_LEN {
@@ -91,7 +71,6 @@ impl Modal for OfferAsk {
 }
 
 impl App {
-    /// Open the box for the offers that wait, over the map.
     pub(crate) fn queue_offer(&mut self) {
         if !self.game.in_battle()
             && matches!(self.screen, Screen::Map)
@@ -102,8 +81,6 @@ impl App {
         }
     }
 
-    /// For screenshots and checks: give the human wizard the fame, gold and turn an offer
-    /// needs and make the offer (`hero`, `mercenaries` or `item`).
     pub fn open_test_offer(&mut self, kind: &str) {
         use f4x_core::player::offer::OfferKind;
         let what = match kind {
@@ -116,7 +93,6 @@ impl App {
             t.gold = f4x_def::half_int::HalfInt::from_int(5000);
         }
         let round = self.game.round().max(40);
-        // A hero is drawn at random from those fame allows: try until one comes.
         let made = (0..200).any(|_| {
             let (world, rng) = self.game.world_and_rng();
             world.cheat_offer(HUMAN, what, round, rng).is_some()
@@ -125,7 +101,6 @@ impl App {
             eprintln!("nothing to offer");
         }
         if matches!(kind, "summoned" | "champion") {
-            // What Summon Hero (or Champion) leaves for the human wizard to accept.
             if let Some(offers) = self
                 .game
                 .world_mut()
@@ -141,7 +116,6 @@ impl App {
             }
         }
         if kind == "prisoner" {
-            // The same hero, free: what a cleared lair's prisoner is.
             if let Some(offers) = self
                 .game
                 .world_mut()
@@ -154,8 +128,6 @@ impl App {
         }
     }
 
-    /// The first unanswered offer of the human wizard, shown over the map until answered.
-    /// Returns whether the box took the frame.
     pub(crate) fn offer_prompt_frame(&mut self, input: &Input) -> bool {
         let Some(offer) = self.game.offers(HUMAN).first().cloned() else {
             self.offer_ui.shown = None;
@@ -190,13 +162,10 @@ impl App {
         true
     }
 
-    /// What the answer does: accepting a hero first asks for the name, then hires; rejecting
-    /// while naming goes back to the offer, otherwise it declines the offer.
     fn settle_offer(&mut self, offer: &Offer, accept: bool, reject: bool) {
         if accept {
             let hero = matches!(offer, Offer::Hero { .. } | Offer::Summoned { .. });
             if hero && !self.offer_ui.naming {
-                // A hero is named first (`Setup_Input_Box_Popup`), then the hire is made.
                 self.offer_ui.naming = true;
             } else {
                 let name = hero.then(|| self.offer_ui.name.clone());
@@ -207,7 +176,6 @@ impl App {
                         | Offer::Summoned { at: None, .. }
                 );
                 if comes_to_a_circle && self.game.has_several_circles(HUMAN) {
-                    // With several summoning circles the wizard says which one it comes to.
                     let cities = self.circle_cities();
                     let prompt = self.text("offer.choose_circle");
                     self.pick_city(prompt, cities, move |app, city| {
@@ -249,15 +217,12 @@ impl App {
                         index: 0,
                     },
                 );
-                // A resold item goes on to the next wizard, who may be a computer one.
                 events.extend(self.answer_resales());
                 self.note(events);
             }
         }
     }
 
-    /// `Merchant_Popup`: the banner, the merchant's words, the item's picture and the Buy and
-    /// Reject buttons. Returns (buy, reject).
     fn merchant_box(
         &mut self,
         lay: &Layout,
@@ -293,9 +258,6 @@ impl App {
         merchant_answer(buy, reject, affordable, input)
     }
 
-    /// `Hire_Hero_Popup` and `Hire_Merc_Popup`: the unit's sheet with the banner above it, the
-    /// price in the title and the Hire and Reject buttons; a hero is then named in a box over
-    /// the sheet. Returns (hire, reject).
     fn hire_box(
         &mut self,
         lay: &Layout,
@@ -326,7 +288,6 @@ impl App {
         };
         if let Some(def) = def {
             let mut sheet = self.offer_sheet(def, level, HUMAN.0);
-            // A noble hero pays no gold (`Unit_Gold_Upkeep`).
             let noble = hero_kind
                 .and_then(|k| rules.hero_templates.get(k))
                 .is_some_and(|t| {
@@ -348,9 +309,7 @@ impl App {
         self.draw_pic(lay, "hire", 0, 0, 0.0, 0.0);
         let price = offer.price();
         let title = match offer {
-            // A hero that costs nothing is a prisoner set free (`GAME_HeroHireType` 2).
             Offer::Hero { price: 0, .. } => self.text("offer.prisoner"),
-            // `GAME_HeroHireType` 1 and 3.
             Offer::Summoned { champion, .. } => self.text(if *champion {
                 "spell.champion_summoned"
             } else {
@@ -373,7 +332,6 @@ impl App {
 
         let naming = self.offer_ui.naming;
         if naming {
-            // `Hire_Hero_Popup_Draw`: the name box (`backgrnd` 33) with its prompt and the name.
             self.draw_pic(lay, "backgrnd", 33, 0, wx + 29.0, wy + 55.0);
             self.draw_styled(
                 view,
@@ -410,9 +368,6 @@ impl App {
         hire_answer(hire, reject, affordable, naming, free_hero, input)
     }
 
-    /// The item card of `Item_View_Prepare` (`itemisc` 25, 220 by 83) with the item's picture,
-    /// its name and up to five lines of what it gives, each with a bullet. A special power's line
-    /// says what it does after its name (our words; the original's are `ITEM_ViewTexts`).
     pub(crate) fn draw_item_card(
         &mut self,
         lay: &Layout,
@@ -458,8 +413,6 @@ impl App {
         }
         for &id in &item.powers {
             let def = rules.item_powers.try_get(id);
-            // The card says what a power does (`item_power.<number>`); one without a line shows its
-            // name.
             let line = def
                 .map(|d| format!("item_power.{}", d.num))
                 .filter(|key| self.texts.has(key))

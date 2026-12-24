@@ -1,5 +1,4 @@
-//! Class 9, the movement helper (`unit/task_walk.rs`): units set out for where their tasks send
-//! them, and a check gives up what has no target any more.
+//! Class 9: the movement helper.
 
 use crate::support::{state, worlds};
 use f4x_core::map::Position;
@@ -12,7 +11,6 @@ use f4x_core::world::serial::Serial;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection};
 
-/// A spearman of `owner` in its first city.
 fn create(w: &mut Table, owner: PlayerId) -> (hecs::Entity, Serial) {
     let pos = w.economy().cities_of(owner)[0].1;
     w.apply(Command::CreateUnit {
@@ -29,8 +27,6 @@ fn claim(w: &mut Table, player: PlayerId, serial: Serial, role: Role, to: Option
     assert_eq!(w.apply(Command::Task { player, change }), Vec::new());
 }
 
-/// The squares the unit can walk to from where it stands, nearest first, its own left out and
-/// those somebody or something holds.
 fn walkable(w: &Table, unit: hecs::Entity) -> Vec<Position> {
     let here = w.units().unit_position(unit).expect("a square");
     let mut squares: Vec<Position> = w
@@ -66,7 +62,6 @@ fn check(w: &mut Table, player: PlayerId, check: Check) -> Vec<Event> {
     })
 }
 
-/// Whether the unit stands on `to` or has set out from `from`.
 fn set_out(w: &Table, unit: hecs::Entity, from: Position) -> bool {
     w.unit_has_order(unit) || w.units().unit_position(unit) != Some(from)
 }
@@ -111,7 +106,6 @@ fn an_escort_and_a_unit_resting_with_a_healer_are_sent_to_where_the_other_stands
             let from = w.units().unit_position(unit).expect("a square");
             claim(&mut w, p, serial, role, Some(from));
             if role == Role::Rest {
-                // Resting where it is until it is tied to the other.
                 assert_eq!(w.task_destination(unit), Some(from), "{name}");
             }
             let change = Change::Tie {
@@ -153,8 +147,6 @@ fn the_check_of_the_missions_gives_up_a_target_that_is_none_and_sends_on_a_lost_
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         let home = w.economy().cities_of(p)[0].1;
-        // A scout bound for a square already explored, a reinforcement for a square with no own
-        // city, and a settler whose player holds the site unfit.
         let (scout, scout_serial) = create(&mut w, p);
         claim(&mut w, p, scout_serial, Role::Scout, Some(home));
         let (helper, helper_serial) = create(&mut w, p);
@@ -162,10 +154,8 @@ fn the_check_of_the_missions_gives_up_a_target_that_is_none_and_sends_on_a_lost_
         claim(&mut w, p, helper_serial, Role::Reinforce, Some(field));
         let (_, settler_serial) = create(&mut w, p);
         claim(&mut w, p, settler_serial, Role::Settle, Some(field));
-        // A marcher that lost its walk.
         let (marcher, marcher_serial) = create(&mut w, p);
         let from = w.units().unit_position(marcher).expect("a square");
-        // A square next to its objective counts as arrived, so the march goes farther.
         let far = *walkable(&w, marcher)
             .iter()
             .find(|&&q| {
@@ -204,7 +194,6 @@ fn a_unit_sent_to_the_other_plane_waits_there_for_a_way_between_planes() {
         let p = w.wizards()[0];
         let (unit, serial) = create(&mut w, p);
         let here = w.units().unit_position(unit).expect("a square");
-        // The square straight above or below it, on the other plane.
         let other = if here.plane == Plane::Arcanus {
             Plane::Myrror
         } else {
@@ -220,7 +209,6 @@ fn a_unit_sent_to_the_other_plane_waits_there_for_a_way_between_planes() {
                 ..here
             }),
         );
-        // The march that lost its walk is sent on, and no walk leads over the planes: it is tagged.
         check(
             &mut w,
             p,

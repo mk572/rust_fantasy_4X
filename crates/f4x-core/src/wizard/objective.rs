@@ -1,8 +1,4 @@
-//! A wizard's personality and objective, as the original's `Init_Magic_Personalities_Objectives`
-//! draws them at game start (`INITGAME.c`). The personality steers diplomacy; the
-//! objective is recorded and shown on a rival's wizard sheet.
-//!
-//! Tests: drawn by `f4x-newgame` (`c5_algorithms`); core only keeps them.
+//! Personality and objective (`Init_Magic_Personalities_Objectives`, `INITGAME.c`).
 
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +7,6 @@ use crate::rules::UnitId;
 use crate::wizard::entity::Wizard;
 use crate::world::World;
 
-/// On a wizard: its temper. The human has none and counts as `Chaotic`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Personality {
     Maniacal,
@@ -24,7 +19,6 @@ pub enum Personality {
 }
 
 impl Personality {
-    /// The key of the personality's name in `content/text/`.
     pub fn key(self) -> &'static str {
         match self {
             Personality::Maniacal => "personality.maniacal",
@@ -36,13 +30,12 @@ impl Personality {
         }
     }
 
-    /// The original's `TBL_AI_PRS_IDK_Mod`: how well the wizard takes proposals.
+    /// `TBL_AI_PRS_IDK_Mod`.
     pub fn modifier(self) -> i32 {
         self as i32 * 10
     }
 }
 
-/// What an AI wizard is after. On a wizard; the human has none.
 #[derive(
     Debug,
     Clone,
@@ -65,12 +58,10 @@ pub enum Objective {
 }
 
 impl Objective {
-    /// Every objective.
     pub fn all() -> impl Iterator<Item = Objective> {
         <Objective as strum::IntoEnumIterator>::iter()
     }
 
-    /// The key of the objective's name in `content/text/`.
     pub fn key(self) -> &'static str {
         match self {
             Objective::Pragmatist => "personality.pragmatist",
@@ -83,21 +74,17 @@ impl Objective {
 }
 
 impl Wizard<'_> {
-    /// The wizard's temper; the human's is `Chaotic`.
     pub fn personality(&self) -> Personality {
         self.component::<Personality>()
             .map_or_else(Default::default, |p| *p)
     }
 
-    /// What the wizard is after (none for the human).
     pub fn objective(&self) -> Option<Objective> {
         self.component::<Objective>().map(|o| *o)
     }
 }
 
 impl World {
-    /// The unit definitions of a wizard's heroes (a hero's own name is not kept yet: its class
-    /// stands for it).
     pub fn wizard_heroes(&self, wizard: PlayerId) -> Vec<UnitId> {
         let units = self.units();
         units

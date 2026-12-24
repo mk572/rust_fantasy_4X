@@ -2,7 +2,7 @@
 // Caster of Magic's minerals: what they give, where they lie (the program's table in MAGIC.EXE, a
 // column for each level of the mineral setting, 0 poor, 1 fair, 2 rich; a rule without levels holds
 // for all of them). Transmute turns the ores in two
-// cycles; gems are left alone. `start_value` is what each counts for in the area of a start (`[Value]` of `ore.ini`, task 1244).
+// cycles; gems are left alone. `start_value` is what each counts for in the area of a start (`[Value]` of `ore.ini`).
 (
     change: [
         (num: 19 /* silver_ore */, start_value: 2, transmute: Some(12), city: (gold: 4, outpost_growth: 5), spawn: [(terrain: [Hills], planes: [Arcanus], weight: 18, levels: [0]), (terrain: [Hills], planes: [Arcanus], weight: 25, levels: [1, 2]), (terrain: [Hills], planes: [Myrror], weight: 25, levels: [0]), (terrain: [Hills], planes: [Myrror], weight: 18, levels: [1]), (terrain: [Hills], planes: [Myrror], weight: 15, levels: [2]), (terrain: [Mountains], planes: [Arcanus], weight: 25, levels: [0]), (terrain: [Mountains], planes: [Arcanus], weight: 12, levels: [1, 2]), (terrain: [Mountains], planes: [Myrror], weight: 40, levels: [0]), (terrain: [Mountains], planes: [Myrror], weight: 18, levels: [1]), (terrain: [Mountains], planes: [Myrror], weight: 13, levels: [2])]),

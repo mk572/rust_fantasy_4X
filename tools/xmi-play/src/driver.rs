@@ -1,32 +1,16 @@
-//! What the original's MT-32 driver (Miles AIL 2, `SNDDRV.LBX` entry 16) does with a song's messages
-//! before they reach the unit, as read from its code (`docs/KNOWLEDGE.md`, "The MT-32 music"):
-//!
-//! - **Timbre cache.** A timbre is installed into the first free slot of timbre memory (64 slots);
-//!   bank 0 (the unit's own patches) and bank 127 (rhythm keys) are never installed.
-//! - **Program change.** When the channel's bank (controller 114) differs from the bank the patch
-//!   points at, the patch is pointed again: at the cached slot (group 2) for a custom bank, else back
-//!   at the unit's own timbre (bank A or B, `patch & 63`).
-//! - **Its own controllers**, never sent to the unit: 113 protects the channel's slot; 58 makes the
-//!   channel's timbre the timbre of a rhythm key; 59 and 60 set the patch's reverb switch and bender
-//!   range; 61, 62 and 63 set the reverb mode, time and level; 32 to 46 are three SysEx queues of five
-//!   controllers (address high, middle, low, a data byte, and the last byte that sends).
-//!
-//! The game plays a song of its own through the driver before any music, which sets the unit up:
-//! [`Driver::start`] does what it does (`startup`).
-//!
-//! Tests: below.
+//! What the original's MT-32 driver (Miles AIL 2, `SNDDRV.LBX` entry 16) does with a song's
+//! messages (`docs/KNOWLEDGE.md`, "The MT-32 music"): timbre cache, program changes by bank, and
+//! its own controllers.
 
 use std::collections::BTreeSet;
 
 use crate::startup;
 use crate::xmi::{self, Library, RHYTHM_BANK, SLOTS};
 
-/// The flat address of three printed address bytes.
 fn flat_of(bytes: [u8; 3]) -> usize {
     (usize::from(bytes[0]) << 14) | (usize::from(bytes[1]) << 7) | usize::from(bytes[2])
 }
 
-/// One slot of timbre memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Slot {
     pub patch: u8,
@@ -36,28 +20,22 @@ pub struct Slot {
     pub protected: bool,
 }
 
-/// A SysEx queue of controllers 32 to 46.
 #[derive(Debug, Default, Clone)]
 struct Queue {
     address: [u8; 3],
     data: Vec<u8>,
 }
 
-/// The driver's state for one unit.
 #[derive(Debug)]
 pub struct Driver {
     pub slots: Vec<Slot>,
-    /// The bank each patch points at now (0: the unit's own timbre).
     patch_bank: [u8; 128],
     channel_bank: [u8; 16],
     channel_program: [Option<u8>; 16],
     channel_slot: [Option<usize>; 16],
     queues: [Queue; 3],
-    /// Rhythm keys (bank 127) the songs name: they keep the timbre the rhythm setup gives them.
     pub rhythm_keys: BTreeSet<u8>,
-    /// Everything the driver could not do as asked.
     pub warnings: Vec<String>,
-    /// Program changes already warned about, so a song warns once for each.
     warned: BTreeSet<(u8, u8)>,
 }
 
@@ -77,21 +55,15 @@ impl Default for Driver {
     }
 }
 
-/// Rhythm setup (rhythm temp) of key `key`: printed 03 01 10, 4 bytes a key from key 24.
 fn rhythm_address(key: u8) -> usize {
     xmi::flat(0x03_0110) + (usize::from(key) - 24) * 4
 }
 
-/// The system area: printed 10 00 00 (1 reverb mode, 2 time, 3 level, 16h master volume).
 fn system_address(offset: usize) -> usize {
     xmi::flat(0x10_0000) + offset
 }
 
 impl Driver {
-    /// What the game's startup song does (`startup`): install its drum timbres, protected, and point
-    /// their patches at them; set the rhythm keys, the reverb and the master volume; leave the
-    /// channels' banks selected. Returns the messages for the unit. A startup timbre the library
-    /// lacks is a warning.
     pub fn start(&mut self, library: &Library) -> Vec<Vec<u8>> {
         let bank = startup::TIMBRE_BANK;
         let pairs: Vec<(u8, u8)> = startup::TIMBRES.iter().map(|&p| (p, bank)).collect();
@@ -102,7 +74,6 @@ impl Driver {
             out.push(xmi::dt1(xmi::patch_address(s.patch), &[2, slot as u8]));
         }
         let rhythm: Vec<u8> = startup::RHYTHM.iter().flatten().copied().collect();
-        // In messages of at most 128 bytes, as the unit takes them.
         for (i, chunk) in rhythm.chunks(128).enumerate() {
             out.push(xmi::dt1(rhythm_address(24) + i * 128, chunk));
         }
@@ -114,9 +85,6 @@ impl Driver {
         out
     }
 
-    /// Install the `TIMB` timbres of a song (`AIL_install_timbre` for each): returns the upload
-    /// messages. Bank 0 needs nothing; a rhythm key is remembered; a timbre the library lacks, or one
-    /// with no free slot, is a warning.
     pub fn install(&mut self, timbres: &[(u8, u8)], library: &Library) -> Vec<Vec<u8>> {
         let mut out = Vec::new();
         for &(patch, bank) in timbres {
@@ -172,8 +140,6 @@ impl Driver {
             .position(|s| s.patch == patch && s.bank == bank)
     }
 
-    /// One channel message of a song as the driver passes it on: the messages for the unit (none
-    /// for the driver's own controllers, SysEx before a program change that points its patch again).
     pub fn message(&mut self, bytes: &[u8]) -> Vec<Vec<u8>> {
         let (Some(&status), Some(&first)) = (bytes.first(), bytes.get(1)) else {
             return vec![bytes.to_vec()];
@@ -216,8 +182,6 @@ impl Driver {
         out
     }
 
-    /// The driver's own controllers: `Some` with what goes to the unit, `None` for any other
-    /// controller, which is passed on.
     fn controller(&mut self, channel: usize, number: u8, value: u8) -> Option<Vec<Vec<u8>>> {
         let program = self.channel_program[channel];
         let slot = self.channel_slot[channel];
@@ -269,7 +233,6 @@ impl Driver {
                         queue.data.push(value);
                         let at = flat_of(queue.address);
                         let message = xmi::dt1(at, &queue.data);
-                        // The address moves on by the bytes sent, but for the last one.
                         let moved = if last == 3 {
                             queue.data.len()
                         } else {
@@ -336,15 +299,12 @@ mod tests {
         let lib = library(&[(38, 60, "Kick"), (5, 55, "Horn")])?;
         let mut d = Driver::default();
         d.install(&[(38, 60), (5, 55)], &lib);
-        // Bank 55 on channel 2, then patch 5: pointed at slot 1, then the program change.
         assert!(d.message(&[0xb1, 114, 55]).is_empty());
         assert_eq!(
             d.message(&[0xc1, 5]),
             [xmi::dt1(xmi::patch_address(5), &[2, 1]), vec![0xc1, 5]]
         );
-        // Again: the patch already points there.
         assert_eq!(d.message(&[0xc1, 5]), [vec![0xc1, 5]]);
-        // Bank 0 on channel 3 points patch 5 back at the unit's own A6; patch 70 is B7.
         assert_eq!(
             d.message(&[0xc2, 5]),
             [xmi::dt1(xmi::patch_address(5), &[0, 5]), vec![0xc2, 5]]
@@ -368,17 +328,14 @@ mod tests {
         d.message(&[0xc9, 38]);
         assert!(d.message(&[0xb9, 113, 127]).is_empty());
         assert!(d.slots[0].protected);
-        // Rhythm key 36 gets slot 0.
         assert_eq!(
             d.message(&[0xb9, 58, 36]),
             [xmi::dt1(xmi::flat(0x03_0140), &[0])]
         );
-        // Reverb mode 1.
         assert_eq!(
             d.message(&[0xb1, 61, 1]),
             [xmi::dt1(xmi::flat(0x10_0001), &[1])]
         );
-        // The SysEx queue: master volume 50 (the last byte rides on the sending controller).
         for (c, v) in [(32, 0x10), (33, 0), (34, 0x16), (35, 50)] {
             assert!(d.message(&[0xb1, c, v]).is_empty());
         }
@@ -386,7 +343,6 @@ mod tests {
             d.message(&[0xb1, 36, 0]),
             [xmi::dt1(xmi::flat(0x10_0016), &[50, 0])]
         );
-        // Volume is the unit's.
         assert_eq!(d.message(&[0xb1, 7, 90]), [vec![0xb1, 7, 90]]);
         Ok(())
     }
@@ -396,12 +352,10 @@ mod tests {
         let lib = library(&[(38, startup::TIMBRE_BANK, "Kick"), (5, 55, "Horn")])?;
         let mut d = Driver::default();
         let messages = d.start(&lib);
-        // Kick is the only startup timbre this library has: slot 0, protected, patch 38 points at it.
         assert_eq!(d.slots.len(), 1);
         assert!(d.slots[0].protected);
         assert!(messages.contains(&xmi::dt1(xmi::patch_address(38), &[2, 0])));
         assert_eq!(d.warnings.len(), startup::TIMBRES.len() - 1);
-        // Every rhythm key is set, in whole messages.
         let rhythm: usize = messages
             .iter()
             .filter_map(|m| xmi::dt1_parts(m))
@@ -409,8 +363,6 @@ mod tests {
             .map(|(_, data)| data.len())
             .sum();
         assert_eq!(rhythm, startup::RHYTHM.len() * 4);
-        // A song's timbre goes after it; its program change on a channel the startup left on its
-        // bank finds it without a bank select.
         d.install(&[(5, 55)], &lib);
         let (channel, _) = startup::CHANNEL_BANKS
             .iter()

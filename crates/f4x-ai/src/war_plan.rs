@@ -1,11 +1,4 @@
-//! The war plan (task 648, `docs/ai-design.md` section 4): the layer between the diplomacy that
-//! decides on a war and the army that fights it. It rates every known enemy town twice, as the
-//! war goal (the prize, changed rarely) and as the next target (the step now), keeps each choice
-//! until something is clearly better (`goal_hold`, `next_hold`), and names the recon: the towns
-//! with unexplored ground around them, which the scouts look at before others
-//! (`scout::best_target_with`). What is not built yet is in the doc and task 648.
-//!
-//! Tests: at the end of this file, the ratings on plain data and the plan on the shipped rules.
+//! The war plan (`docs/ai-design.md` 4).
 
 use f4x_def::rules::ai_strategy::TargetLevers;
 
@@ -18,41 +11,27 @@ use f4x_core::player::PlayerId;
 
 use crate::view::{distance, is_fighter};
 
-/// One town of the enemy, as the AI knows it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Town {
     pub pos: Position,
     pub owner: PlayerId,
     pub fortress: bool,
-    /// Citizens.
     pub figures: u32,
     pub buildings: usize,
-    /// A wizard (not rebels or raiders).
     pub rival: bool,
-    /// A wizard we are at war with.
     pub war: bool,
-    /// The defence to beat, in the units of `fighting_strength`, walls counted.
     pub defence: f32,
-    /// The squares from our nearest city (not across planes).
     pub from_us: Option<u32>,
-    /// Can the army walk to a square beside it?
     pub on_foot: bool,
 }
 
-/// What the plan keeps between turns.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct WarPlan {
-    /// The prize of the war.
     pub goal: Option<Position>,
-    /// The town to attack now, on the way to the goal.
     pub next: Option<Position>,
-    /// The towns with ground around them that the scouts have not seen.
     pub recon: Vec<Position>,
 }
 
-/// What the war asks of the army to take `target`: the strength that is `attack_force` times what
-/// is expected there, so that the force gathered is one that attacks (`attack.rs`). The march
-/// waits for it, the cities build towards it.
 pub(crate) fn strength_wanted(
     view: &PlayerView,
     memory: &HashMap<Position, (f32, u32)>,
@@ -64,8 +43,6 @@ pub(crate) fn strength_wanted(
     crate::military::expected_defence(view, memory, turn, target) * force + margin
 }
 
-/// How many average fighters a strength is, for the cities that build them: at least what a march
-/// starts with, at most what a battle holds.
 pub(crate) fn units_for(view: &PlayerView, strength: f32) -> usize {
     let levers = view.levers();
     ((strength / crate::military::average_strength(view).max(crate::military::LEAST_STRENGTH))
@@ -76,7 +53,6 @@ pub(crate) fn units_for(view: &PlayerView, strength: f32) -> usize {
         )
 }
 
-/// What a town is worth to take.
 pub(crate) fn worth(levers: &TargetLevers, t: &Town) -> f32 {
     let mut worth =
         t.figures as f32 * levers.size_worth + t.buildings as f32 * levers.building_worth;
@@ -92,14 +68,12 @@ pub(crate) fn worth(levers: &TargetLevers, t: &Town) -> f32 {
     worth
 }
 
-/// How good the town is as the goal of the war.
 pub(crate) fn goal_score(levers: &TargetLevers, t: &Town) -> f32 {
     let walk = t.from_us.unwrap_or(0) as f32 * levers.goal_distance;
     let across = if t.on_foot { 0.0 } else { levers.goal_across };
     worth(levers, t) - walk - across
 }
 
-/// How good the town is as the next target. `defence` is in average units of the AI's own fighters.
 pub(crate) fn next_score(
     levers: &TargetLevers,
     t: &Town,
@@ -119,10 +93,6 @@ pub(crate) fn next_score(
     score
 }
 
-/// The towns the AI knows of the enemy: every city of another player it has explored, but those
-/// it may not attack (`attack::may_target`: a pact, an alliance, a peace period), those in
-/// `skip` (no march found a way to them) and, when a wizard is about to win with the Spell of
-/// Mastery and one of its towns is known, the towns of anyone else.
 pub(crate) fn towns(
     view: &PlayerView,
     memory: &HashMap<Position, (f32, u32)>,
@@ -178,15 +148,11 @@ pub(crate) fn towns(
     towns
 }
 
-/// The better of two scores, a tie going to the square that comes first (the choice must not
-/// depend on the order the towns came in).
+/// Ties go to the first square, so town order does not matter.
 fn better(a: (f32, Position), b: (f32, Position)) -> bool {
     a.0 > b.0 || (a.0 == b.0 && (a.1.y, a.1.x) < (b.1.y, b.1.x))
 }
 
-/// Revise the plan from the towns and return the town to march on, `None` when the army cannot
-/// walk to any (the goal is then across; the caller sets it aside for the ships). `origin` is the
-/// city the army gathers in.
 pub(crate) fn revise(
     plan: &mut WarPlan,
     view: &PlayerView,
@@ -198,7 +164,6 @@ pub(crate) fn revise(
         return None;
     }
     let levers = &view.levers().target;
-    // The goal: the best town, kept while it is not clearly bettered.
     let best_goal = towns
         .iter()
         .map(|t| (goal_score(levers, t), t.pos))
@@ -214,7 +179,6 @@ pub(crate) fn revise(
     plan.goal = Some(goal);
     let goal_town = towns.iter().find(|t| t.pos == goal)?;
 
-    // The foothold: when the goal cannot be walked to, the town that can, nearest to it.
     let foothold = (!goal_town.on_foot)
         .then(|| {
             towns
@@ -253,7 +217,6 @@ pub(crate) fn revise(
         (None, _) => None,
     };
 
-    // The recon: the goal, the next target and the other towns with unexplored ground around.
     let mut order: Vec<&Town> = towns.iter().collect();
     order.sort_by_key(|t| {
         (
@@ -273,7 +236,6 @@ pub(crate) fn revise(
     plan.next
 }
 
-/// Is any square within `recon_radius` of `at` not yet explored?
 fn unexplored_around(view: &PlayerView, at: Position) -> bool {
     let radius = view.levers().target.recon_radius;
     (-radius..=radius).any(|dy| {
@@ -282,7 +244,7 @@ fn unexplored_around(view: &PlayerView, at: Position) -> bool {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
 
@@ -346,7 +308,6 @@ mod tests {
         let mut back = town(14, 6);
         back.defence = 10.0;
         let average = 10.0;
-        // 6 squares more to walk, 7 average units less to fight: the weak town wins.
         assert!(
             next_score(&levers(), &back, average, false, false)
                 > next_score(&levers(), &near, average, false, false)
@@ -361,8 +322,6 @@ mod tests {
         assert!(next_score(&levers(), &t, 10.0, false, true) > base);
     }
 
-    /// The plan on a real map: the enemy's capital on the other island is no walk away, so the
-    /// plan has a goal but no target to march on, and it names the capital for the ships.
     #[test]
     fn a_goal_across_the_sea_gives_no_town_to_march_on() -> Result<(), Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -387,7 +346,6 @@ mod tests {
         Ok(())
     }
 
-    /// A town that is not explored around is a recon target; an explored one is not.
     #[test]
     fn a_town_with_unexplored_ground_around_it_is_a_recon_target(
     ) -> Result<(), Box<dyn std::error::Error>> {
@@ -413,7 +371,6 @@ mod tests {
         Ok(())
     }
 
-    /// The choice is kept against a slightly better town and given up for a clearly better one.
     #[test]
     fn the_plan_keeps_its_target_until_another_is_clearly_better(
     ) -> Result<(), Box<dyn std::error::Error>> {
@@ -424,7 +381,6 @@ mod tests {
         let mut plan = WarPlan::default();
         revise(&mut plan, &view, &[a.clone(), b.clone()], origin);
         let first = plan.next.ok_or("a target")?;
-        // The other town gets a little weaker: not enough to switch.
         let mut weaker = if first == a.pos { b.clone() } else { a.clone() };
         weaker.defence -= 1.0;
         let kept = [
@@ -433,7 +389,6 @@ mod tests {
         ];
         revise(&mut plan, &view, &kept, origin);
         assert_eq!(plan.next, Some(first));
-        // Much weaker: it is taken.
         let mut much = weaker;
         much.defence = 0.0;
         much.from_us = Some(1);
@@ -447,8 +402,6 @@ mod tests {
         Ok(())
     }
 
-    /// The strength the war asks for grows with the defence expected, and the cities build at
-    /// least a march's three and at most what a battle holds.
     #[test]
     fn the_strength_wanted_follows_the_expected_defence_and_the_builders_count_is_bounded() {
         let w = game(COAST_CITY, 8 /* high_men */);

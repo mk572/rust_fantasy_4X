@@ -1,10 +1,4 @@
-//! Sapping Wall (Warlord): a unit destroys one section of the city wall, and each unit of the other side
-//! standing on it takes a blow of `sapping.strength` dice at twice the usual chance to hit, rolled
-//! against its defence as a blow that is not magical (`COSpell.CAS`, the Disrupt branch). A defender
-//! of a walled city with no spell charges of its own gets the spell for the battle, to get out through
-//! its own wall (`EnterCombat.CAS`): `Battle::grant_sapping_wall`.
-//!
-//! Tests: `tests/it/c15_sapping.rs`.
+//! Sapping Wall (Warlord; `COSpell.CAS` Disrupt branch, `EnterCombat.CAS`).
 
 use rand::Rng;
 
@@ -17,7 +11,6 @@ use crate::unit::AbilityCast;
 use super::spell_type::BattleEffect;
 
 impl Battle {
-    /// The wall section at `cell` falls, and the units of the side that did not cast it on it are struck.
     pub(crate) fn sap_wall(&mut self, caster: Side, cell: Pos) -> Vec<BattleEvent> {
         self.map.break_wall(cell);
         let mut events = vec![BattleEvent::WallDestroyed { cell }];
@@ -55,8 +48,6 @@ impl Battle {
         events
     }
 
-    /// The defenders of a city with walls that have no spell charges get one of Sapping Wall, for
-    /// this battle only, if the rules have the spell.
     pub(crate) fn grant_sapping_wall(&mut self) {
         if !self.map.has_city_walls() {
             return;

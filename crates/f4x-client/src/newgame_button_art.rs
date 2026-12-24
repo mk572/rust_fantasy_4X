@@ -13,7 +13,6 @@ use crate::menu_bar_art::{draw_button, label_font};
 use crate::ui;
 use crate::view::App;
 
-/// Which picture the button has.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Board {
     Wide,
@@ -60,9 +59,6 @@ fn texture(board: Board) -> Texture2D {
 }
 
 impl App {
-    /// Draw the button with the label of text key `key` with its top left at `at`; `pressed` as every
-    /// button of the client looks while held (`menu_bar_art::draw_button`), `fade` (1 = opaque)
-    /// dims a disabled one.
     pub(crate) fn draw_board(
         &mut self,
         lay: &Layout,
@@ -75,7 +71,6 @@ impl App {
         self.draw_board_inked(lay, board, key, at, pressed, fade, rgb(60, 42, 34));
     }
 
-    /// [`draw_board`](Self::draw_board) with the label in `ink`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_board_inked(
         &mut self,
@@ -115,9 +110,6 @@ impl App {
         );
     }
 
-    /// The small OK of the creation steps at `at` (its click is the step's own, on a rectangle a
-    /// little larger); a pixel down and right while the mouse holds it, faded while `enabled` is
-    /// false.
     pub(crate) fn draw_small_ok(
         &mut self,
         lay: &Layout,
@@ -130,7 +122,6 @@ impl App {
         self.draw_board(lay, Board::Small, "ui.ok", at, held, fade);
     }
 
-    /// A wide wooden button with a gold label, to stand out; true when clicked.
     pub(crate) fn board_button_gold(
         &mut self,
         lay: &Layout,
@@ -144,7 +135,6 @@ impl App {
         state.clicked()
     }
 
-    /// A wide wooden button; true when clicked.
     pub(crate) fn board_button(
         &mut self,
         lay: &Layout,
@@ -163,8 +153,6 @@ impl App {
 mod tests {
     use super::Board;
 
-    /// The wide picture is 64 by 15 (its opaque part) and the small one 30 by 15 (the PNG header
-    /// holds the size at bytes 16 to 24).
     #[test]
     fn the_wooden_buttons_have_the_sizes_of_the_originals() {
         for (board, width) in [(Board::Wide, 64), (Board::Small, 30)] {
@@ -180,16 +168,11 @@ thread_local! {
     static FRAME: RefCell<Option<Texture2D>> = const { RefCell::new(None) };
 }
 
-/// Where the options screen's labels are: the title's middle, and the four labels' left edge and tops.
 const TITLE: (f32, f32) = (242.5, 1.0);
 const LABEL_X: f32 = 166.0;
 const LABEL_Y: &[f32] = &[39.0, 66.0, 93.0, 120.0];
 
 impl App {
-    /// The options screen's right half without lettering (`assets/button/options_frame.png`: the
-    /// rope under the title and the frames of the four choice buttons, from `newgame` 1), with the
-    /// title and the four labels drawn by the font engine in the blackletter, style 5, in the gold
-    /// of the start menu's words and a half see-through medium brown shadow.
     pub(crate) fn draw_options_frame(&mut self, lay: &Layout, labels: [&str; 4], title: &str) {
         let tex = FRAME.with(|f| {
             f.borrow_mut()

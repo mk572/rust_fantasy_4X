@@ -1,4 +1,4 @@
-// Kept by hand (the importer no longer writes this file). The 35 hero types' starting records:
+// The 35 hero types' starting records:
 // `NewGame.c:_hero_premade_table` of the original, one row per hero unit in the order of units.ron.
 // `picks` abilities are drawn at random for each wizard when the game starts (`Init_Heroes`; a
 // `pick_type` of Warrior draws warrior abilities, Mage mage ones, Any both) on top of the fixed
@@ -50,7 +50,7 @@
     (unit: 340 /* templar */, picks: 2, paths: [Warrior], abilities: [78, 92, 82, 80], casting_skill: 2, spells: [136, 124], gender: Masculine, class: Champion),
     (unit: 341 /* arcane_archer */, picks: 4, paths: [Warrior, Mage, Leader], abilities: [78, 116, 96], casting_skill: 3, spells: [20, 55, 67], gender: Feminine, class: Champion),
     (unit: 342 /* death_lord */, picks: 0, paths: [Mage, Leader], abilities: [87, 89, 111, 124 /* ritual_master */], casting_skill: 5, spells: [194, 164 /* black_sleep */, 240 /* gate_of_hades */, 224 /* zombies */], gender: Masculine, class: Champion, books: [Death]),
-    // Warlord's replacements of heroes 0, 1, 6, 19, 30, 33 and 34 (`herodata.ini`). Not yet in the game (task 1045): Mechanical Master, Rampage,
+    // Warlord's replacements of heroes 0, 1, 6, 19, 30, 33 and 34 (`herodata.ini`). Not yet in the game: Mechanical Master, Rampage,
     // Arcane Ward, Chosen of Chaos, Chaos Boon, Chosen of Life, Righteous Ward. Bronze Sentinel cannot carry a weapon in Warlord.
     (unit: 343 /* master_engineer */, picks: 0, paths: [Warrior, Leader], spells: [], abilities: [113 /* logistics */, 112 /* guiding_beacon */, 114 /* supply_commander */, 164 /* super_mechanical_master */], casting_skill: 0, gender: Masculine, class: Hero),
     (unit: 344 /* berserker */, picks: 0, paths: [Warrior], spells: [], abilities: [84 /* might */, 82 /* constitution */, 152 /* super_rampage */], casting_skill: 0, gender: Masculine, class: Hero),
@@ -59,7 +59,7 @@
     (unit: 347 /* warlord_arcane_archer */, picks: 4, paths: [Warrior, Mage], spells: [20 /* elemental_armor */, 55 /* flight */, 67 /* stasis */], abilities: [78 /* blademaster */, 116 /* super_capacity */, 96 /* female */], casting_skill: 7, mana_base: 8, gender: Feminine, class: Champion),
     (unit: 348 /* everchosen */, picks: 1, paths: [Warrior, Mage], spells: [88 /* warp_creature */, 100 /* warp_lightning */, 107 /* warp_reality */], abilities: [82 /* constitution */, 86 /* arcane_power */, 157 /* chosen_of_chaos */, 173 /* chaos_boon */], casting_skill: 7, mana_base: 5, books: [Chaos], gender: Masculine, class: Champion),
     (unit: 349 /* avatar */, picks: 0, paths: [Warrior, Leader], spells: [148 /* mass_healing */, 124 /* healing */, 123 /* holy_weapon */, 140 /* lionheart */], abilities: [74 /* leadership */, 82 /* constitution */, 118 /* super_battlemage */, 90 /* prayermaster */, 112 /* guiding_beacon */, 108 /* divine_barrier */, 85 /* super_might */, 160 /* super_chosen_of_life */, 170 /* super_righteous_ward */], casting_skill: 5, mana_base: 10, books: [Life], gender: Masculine, class: Unique),
-    // Warlord's new heroes (`herodata.ini` 36 to 47; the Wanderer is not here, task 1035). Spells it names that the game lacks are left out (task 1035).
+    // Warlord's new heroes (`herodata.ini` 36 to 47; the Wanderer is not here). Spells it names that the game lacks are left out.
     (unit: 350 /* warmaster */, picks: 1, paths: [Warrior, Leader], abilities: [93 /* super_agility */, 85 /* super_might */, 75 /* super_leadership */, 151 /* rampage */, 167 /* irresistible_charge */], casting_skill: 0, spells: [], gender: Masculine, class: Champion),
     (unit: 351 /* gambler */, picks: 0, paths: [Leader], abilities: [94 /* charmed */, 38 /* lucky */], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
     (unit: 352 /* dreamwalker */, picks: 3, paths: [Mage], abilities: [86 /* arcane_power */, 92 /* agility */], casting_skill: 6, mana_base: 20, spells: [164, 49, 59], gender: Feminine, class: Champion),

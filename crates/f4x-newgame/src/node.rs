@@ -1,9 +1,4 @@
-//! Magic nodes of a new world: the aura and power of each node the placement put on the map.
-//!
-//! A node's power is the number of squares its aura covers (5-10 on Arcanus, 10-20 on Myrror).
-//! What a node does in play (melding, income) is `f4x_core::feature::node`.
-//!
-//! Tests: below.
+//! Aura and power (squares covered) of the magic nodes of a new world.
 
 use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
@@ -14,11 +9,8 @@ use f4x_core::feature::node::Node;
 use f4x_core::map::{Map, Plane, Position};
 use f4x_def::content::Content;
 
-/// How far from the node a square of its aura can be: two rings round it.
 pub const AURA_REACH: i32 = 2;
 
-/// Squares of a node's aura: its own tile, then up to eight of the squares around it, then
-/// the rest from the ring two squares out; fewer if the map edge leaves no room.
 fn make_aura(
     rng: &mut Pcg64Mcg,
     map: &Map,
@@ -52,7 +44,6 @@ fn make_aura(
     aura
 }
 
-/// Make the `Node` of every node feature on the map, each with the square it stands on.
 pub fn generate_nodes(
     rng: &mut Pcg64Mcg,
     map: &Map,
@@ -78,7 +69,6 @@ pub fn generate_nodes(
             }
         }
         for (x, y, realm) in found {
-            // `base + Random(0..spread)` for the plane (`node.start_power` of `rules.ron`).
             let (base, spread) = content.rules.config.node.start_power[plane.index()];
             let power: u8 = base + rng.random_range(0..spread);
             let aura = make_aura(rng, map, plane, x, y, power);

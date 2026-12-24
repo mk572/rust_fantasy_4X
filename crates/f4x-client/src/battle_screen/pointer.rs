@@ -2,8 +2,6 @@
 //! (`Assign_Mouse_Images`, `Combat_Spell_Target_Screen_Draw`): a finger by default, a winged boot
 //! on a square the unit can walk to, crossed swords on an enemy it can strike, a bow on one it can
 //! shoot, a wand on a square a spell can be aimed at, and a red cross where nothing can be done.
-//!
-//! Tests: below. Which pointer a hovered square gets is `pointer_image`; showing it needs a window.
 
 use super::*;
 use crate::input::Input;
@@ -12,7 +10,6 @@ use f4x_def::rules::Ability;
 use crate::pointer::{BOOT, BOW, FINGER, RED_CROSS, SWORDS, WAND};
 
 impl App {
-    /// What the pointer should look like over the battle.
     fn pointer_image(
         &self,
         ui: &mut BattleUi,
@@ -34,7 +31,6 @@ impl App {
         let Some(cell) = hovered else {
             return RED_CROSS;
         };
-        // A merged unit coming up: the boot on every free square.
         if ui.placing.is_some() {
             return if battle.free_squares().contains(&cell) {
                 BOOT
@@ -42,7 +38,6 @@ impl App {
                 RED_CROSS
             };
         }
-        // A vortex being steered: the boot on the squares it can move to, the cross elsewhere.
         if let Some(v) = ui.steering.and_then(|i| battle.vortices.get(i)) {
             let free = battle.map.is_playable(cell) && battle.vortex_at(cell).is_none();
             return if distance(v.cell, cell) == 1 && free {
@@ -82,7 +77,6 @@ impl App {
         }
     }
 
-    /// Draw the pointer on top of everything, hiding the system's.
     pub(super) fn draw_battle_pointer(
         &mut self,
         ui: &mut BattleUi,
@@ -103,8 +97,6 @@ mod tests {
     use f4x_battle::battle::RangedKind;
     use f4x_def::testdir::TestResult;
 
-    /// A real battle between the human's first unit and a monster, the units placed by hand on a
-    /// row: ours at (5, 5), theirs at (5, 6) next to it and one more of theirs at (5, 9).
     struct Fight {
         app: App,
         battle: Battle,
@@ -154,7 +146,6 @@ mod tests {
         Ok(Fight { app, battle, ours })
     }
 
-    /// The mouse over the battle map, away from the bar.
     fn over_the_map() -> Input {
         let spot = crate::frame::Layout::new().rect((100.0, 50.0, 1.0, 1.0));
         Input {

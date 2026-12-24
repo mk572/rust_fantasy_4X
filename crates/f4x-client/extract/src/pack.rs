@@ -1,15 +1,10 @@
-//! The sprite pack: the pictures of a folder (a unit's frames, a spell's) as ordinary PNG sheets.
-//! `f4x-extract pack` writes them (`pack_build`); the client reads them (`pack_set`) and still finds
-//! loose PNGs where no sheet has the picture. The sheet format (the grid, the `f4x-sheet` text
-//! chunk, the file names) is in `docs/local-assets.md`. This module needs no PNG code: it reads
-//! the chunk headers.
+//! The sprite pack: the pictures of a folder (a unit's frames, a spell's) as ordinary PNG sheets
+//! (`docs/local-assets.md`).
 
 use std::collections::BTreeMap;
 
-/// The PNG text chunk's keyword.
 pub const KEYWORD: &str = "f4x-sheet";
 
-/// Where one picture is: a rectangle of one of a pack's sheets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Frame {
     pub sheet: usize,
@@ -19,13 +14,11 @@ pub struct Frame {
     pub h: usize,
 }
 
-/// One sheet's grid and picture list, read from its PNG bytes (which stay with the caller).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sheet {
     pub cell_w: usize,
     pub cell_h: usize,
     pub cols: usize,
-    /// Name and size of each picture, in grid order.
     pub pictures: Vec<(String, usize, usize)>,
 }
 
@@ -34,7 +27,6 @@ fn be32(b: &[u8]) -> Option<usize> {
     usize::try_from(u32::from_be_bytes(a)).ok()
 }
 
-/// The width of a PNG and the text of its chunk `keyword` (a `tEXt` chunk, Latin-1 read as UTF-8).
 fn png_width_and_text(png: &[u8], keyword: &str) -> Result<(usize, Option<String>), String> {
     const SIGNATURE: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
     if !png.starts_with(SIGNATURE) {
@@ -54,7 +46,6 @@ fn png_width_and_text(png: &[u8], keyword: &str) -> Result<(usize, Option<String
                 }
             }
         } else if kind == b"IDAT" {
-            // The text chunk is written before the pixels.
             break;
         }
         at += 12 + len;
@@ -63,7 +54,6 @@ fn png_width_and_text(png: &[u8], keyword: &str) -> Result<(usize, Option<String
 }
 
 impl Sheet {
-    /// Read the grid and the picture list of a sheet's PNG bytes.
     pub fn parse(png: &[u8]) -> Result<Sheet, String> {
         let (width, text) = png_width_and_text(png, KEYWORD)?;
         let text = text.ok_or("sheet: no picture list")?;
@@ -102,7 +92,6 @@ impl Sheet {
         })
     }
 
-    /// The rectangle of picture number `index`.
     pub fn rect(&self, index: usize) -> Option<(usize, usize, usize, usize)> {
         let (_, w, h) = self.pictures.get(index)?;
         let x = index % self.cols * self.cell_w;
@@ -111,7 +100,6 @@ impl Sheet {
     }
 }
 
-/// All the sheets of one folder, to look a picture up by name.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Pack {
     pub sheets: Vec<Sheet>,
@@ -129,20 +117,17 @@ impl Pack {
         Pack { sheets, names }
     }
 
-    /// Where the picture called `name` (a file name such as `figure_0_00.png`) is.
     pub fn frame(&self, name: &str) -> Option<Frame> {
         let &(sheet, index) = self.names.get(name)?;
         let (x, y, w, h) = self.sheets.get(sheet)?.rect(index)?;
         Some(Frame { sheet, x, y, w, h })
     }
 
-    /// Every picture name, in order.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.names.keys().map(String::as_str)
     }
 }
 
-/// The text of the chunk for a sheet of cells `cell_w` by `cell_h` holding `pictures`.
 pub fn sheet_text(cell_w: usize, cell_h: usize, pictures: &[(String, usize, usize)]) -> String {
     let mut text = format!("cell {cell_w}x{cell_h}");
     for (name, w, h) in pictures {
@@ -157,7 +142,6 @@ pub(crate) mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// A PNG with only the chunks the reader looks at (no valid pixels, no checksums).
     pub fn fake_png(width: u32, text: Option<&str>) -> Vec<u8> {
         let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
         let mut chunk = |kind: &[u8; 4], data: &[u8]| {

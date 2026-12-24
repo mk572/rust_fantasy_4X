@@ -1,13 +1,9 @@
-//! `f4x-tools world-methods`: how many methods `World` has per source file of f4x-core. A report on
-//! how well the code is divided, not a test and not a limit: it prints the files over `GUIDELINE`
-//! and exits with success whatever the counts are.
+//! `f4x-tools world-methods`: reports `World` methods per source file of f4x-core.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// About how many methods on `World` one file should have; `world/access.rs` and `world/cheat.rs` are
-/// deliberate surfaces and may go beyond it.
 const GUIDELINE: usize = 12;
 
 pub fn run(_args: &[String]) -> Result<(), String> {
@@ -45,7 +41,6 @@ fn source_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether a line opens an `impl` block for `World` itself (a trait implemented for `World` counts).
 fn opens_world_impl(line: &str) -> bool {
     let Some(head) = line.strip_prefix("impl ") else {
         return false;
@@ -60,7 +55,6 @@ fn opens_world_impl(line: &str) -> bool {
     )
 }
 
-/// Methods in `impl World` blocks of one file: `fn` items at the block's top level (four spaces in).
 fn count_methods(text: &str) -> usize {
     let mut inside = false;
     let mut count = 0;

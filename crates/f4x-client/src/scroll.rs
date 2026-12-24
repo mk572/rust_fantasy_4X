@@ -1,7 +1,6 @@
 //! A window of rows over a longer list, for the spell screens that choose among the other wizards
 //! (`wizard_pick.rs`, `global_pick.rs`).
 
-/// `shown` rows of `total`, the first of them `first`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Window {
     pub(crate) first: usize,
@@ -20,7 +19,6 @@ impl Window {
         window
     }
 
-    /// The first row of the last window.
     fn last_first(&self) -> usize {
         self.total.saturating_sub(self.shown)
     }
@@ -33,7 +31,6 @@ impl Window {
         self.first < self.last_first()
     }
 
-    /// Move by `rows` (negative: up), as far as the list goes.
     pub(crate) fn moved(self, rows: i32) -> Self {
         let first = (self.first as i64 + i64::from(rows)).clamp(0, self.last_first() as i64);
         Self {
@@ -42,18 +39,15 @@ impl Window {
         }
     }
 
-    /// The rows in view, as indices into the list.
     pub(crate) fn rows(&self) -> std::ops::Range<usize> {
         self.first..(self.first + self.shown).min(self.total)
     }
 
-    /// Whether there is more than fits (the arrows are drawn at all).
     pub(crate) fn scrolls(&self) -> bool {
         self.total > self.shown
     }
 }
 
-/// The move a wheel turn or a key asks for: the wheel's `y` is up when positive.
 pub(crate) fn step(wheel_y: f32, up_key: bool, down_key: bool) -> i32 {
     let by_wheel = if wheel_y > 0.0 {
         -1

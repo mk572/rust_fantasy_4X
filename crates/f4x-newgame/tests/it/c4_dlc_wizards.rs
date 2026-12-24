@@ -1,6 +1,4 @@
-//! Class 4, the way the computer wizards are made on Caster of Magic's levels (`WizardWay`,
-//! `docs/game-settings.md` 4.8): the levels the content lists say which way each is, and the
-//! chances come from the content (`scratch_wizards` of `rules.ron`).
+//! Class 4: how computer wizards are made on Caster of Magic's levels (`WizardWay`).
 
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
@@ -19,7 +17,6 @@ fn settings_of(content: &Content, level: u8) -> GameSettings {
     GameSettings::for_difficulty(&content.settings, level)
 }
 
-/// The levels of the content whose computer wizards are made the way given.
 fn levels_of(content: &Content, way: WizardWay) -> Vec<u8> {
     (0..=content.settings.last_level())
         .filter(|&l| settings_of(content, l).ai.wizards.way == way)
@@ -165,7 +162,6 @@ fn a_higher_level_gives_the_lead_retort_more_often() {
     );
 }
 
-/// How many units of `num` stand on `at`.
 fn standing(w: &World, p: PlayerId, num: u16, at: Position) -> usize {
     let units = w.units();
     units

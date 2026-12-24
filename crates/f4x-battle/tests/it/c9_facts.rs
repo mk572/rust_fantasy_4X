@@ -1,6 +1,4 @@
-//! Class 9: a battle built from facts alone (task 938). Handmade facts give a battle with every
-//! unit on a square of its side, the ground the facts name, the enchantments the city and the world
-//! put up, the wizards, and the units that stay out of a sea fight; the same facts, the same battle.
+//! Class 9: a battle built from facts alone.
 
 use f4x_battle::battle::facts::{
     BattleFacts, CasterFacts, CityFacts, GroundFacts, Revival, SideFacts, UnitFacts,
@@ -20,7 +18,6 @@ const SITE: Position = Position {
     plane: Plane::Arcanus,
 };
 
-/// The unit `number` of the content as the world would give it: what it is and nothing more.
 fn unit(number: u16, side: Side) -> UnitFacts {
     let built = unit_as(number, side);
     UnitFacts {
@@ -91,7 +88,6 @@ fn city() -> CityFacts {
     }
 }
 
-/// Two of the first and one of the second on open grass.
 fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     BattleFacts {
         computer_difficulty: None,
@@ -111,7 +107,6 @@ fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     }
 }
 
-/// The first unit of the content with no flying, shooting or the like is any: take the first three.
 fn numbers() -> Vec<u16> {
     f4x_battle::testutil::every_unit()
         .into_iter()
@@ -277,8 +272,6 @@ fn a_ship_that_cannot_move_on_land_is_no_fighter_there() {
     assert_eq!(built.battle.units.len(), 2);
 }
 
-/// A unit of the facts that came back from the dead was made from what the facts kept for it, not
-/// from the dead unit: whole, on a free square of its side, and the outcome says how.
 #[test]
 fn a_dead_unit_comes_back_as_the_facts_kept_for_it() {
     use f4x_battle::battlemagic::caster::SpellAim;
@@ -351,8 +344,6 @@ fn a_dead_unit_comes_back_as_the_facts_kept_for_it() {
     }
 }
 
-/// Crusade lifts the experience level of its wizard's normal units and heroes by the levels the rules
-/// give it, and leaves the undead, the creatures and the other side's units alone.
 #[test]
 fn crusade_lifts_the_normal_units_of_its_wizard_but_not_their_undead_nor_the_foe() {
     let n = numbers();
@@ -394,7 +385,6 @@ fn crusade_lifts_the_normal_units_of_its_wizard_but_not_their_undead_nor_the_foe
     );
 }
 
-/// The level of a unit of the facts with its sheet and its wizard as given and as they are in `plain`.
 fn levels(f: &BattleFacts) -> Vec<usize> {
     Battle::from_facts(f)
         .battle
@@ -404,7 +394,6 @@ fn levels(f: &BattleFacts) -> Vec<usize> {
         .collect()
 }
 
-/// The last level of the path of the first unit of the facts.
 fn last_level(f: &BattleFacts, unit: usize) -> usize {
     let rules = &content().rules;
     let id = f.attackers.units[unit].unit_id;
@@ -412,8 +401,6 @@ fn last_level(f: &BattleFacts, unit: usize) -> usize {
     rules.level_paths.get(path).level_count().saturating_sub(1)
 }
 
-/// Heroism lifts a unit that stands lower to the level the rules name, and one that stands higher
-/// stays where it is.
 #[test]
 fn heroism_lifts_a_low_unit_to_the_level_of_the_rules_and_no_higher_one_down() {
     let n = numbers();
@@ -428,14 +415,12 @@ fn heroism_lifts_a_low_unit_to_the_level_of_the_rules_and_no_higher_one_down() {
         .enchantments
         .push(spell_id(129 /* heroism */));
     assert_eq!(levels(&f)[0], lifted.min(cap), "from level {}", plain[0]);
-    // Plenty of experience puts the unit above the lift: Heroism leaves it there.
     f.attackers.units[0].sheet.xp = u32::MAX / 2;
     let high = levels(&f)[0];
     f.attackers.units[0].sheet.enchantments.clear();
     assert_eq!(levels(&f)[0], high);
 }
 
-/// A wizard's Warlord lifts every unit that has levels by one, the undead too, up to the last level.
 #[test]
 fn warlord_lifts_the_units_of_its_wizard_by_a_level_and_no_other() {
     let n = numbers();
@@ -444,7 +429,6 @@ fn warlord_lifts_the_units_of_its_wizard_by_a_level_and_no_other() {
     f.attackers.units[1].undead = true;
     let plain = levels(&f);
     f.attackers.wizard = WizardSheet {
-        // Retort 1 is Warlord (`retorts.ron`).
         retorts: vec![rules.retorts.id_numbered(1).expect("Warlord")],
         ..Default::default()
     };
@@ -473,7 +457,6 @@ fn evil_omens_raises_what_a_unit_pays_only_for_the_sides_the_facts_name() {
     assert!(b.unit_spell_cost(def, Side::Defender) > def.cost as i32);
 }
 
-/// What an ability with a ground gift gives, as the stats and abilities it adds to a unit.
 fn gift_of(
     ability: &f4x_def::rules::AbilityDef,
 ) -> (Vec<f4x_def::rules::stats::Modifier>, Vec<u16>) {
@@ -544,7 +527,6 @@ fn an_ability_with_a_ground_gift_gives_it_on_that_ground_only() {
     }
 }
 
-/// The content of a game of the Warlord version, which has the buildings that act in a battle.
 fn warlord() -> std::sync::Arc<f4x_def::content::Content> {
     let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
     let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
@@ -606,13 +588,11 @@ fn the_buildings_of_a_city_put_up_their_spells_and_cover_for_its_defender() {
                 everyone += 1;
                 continue;
             }
-            // A defender inside the city area has it, and one outside, or an attacker, has not.
             let (home, away) = (1, 0);
             assert!(b.map.in_city_area(b.units[home].cell), "{}", def.id);
             assert!(!b.map.in_city_area(b.units[away].cell), "{}", def.id);
             assert!(b.city_cover_abilities(away).is_empty());
             assert_eq!(b.city_cover_abilities(home), vec![granted], "{}", def.id);
-            // A shot at it meets the defence rules of the cover; one at a unit outside does not.
             let mut with = b.units[home].sheet().abilities.clone();
             with.push(granted);
             let theirs = f4x_def::rules::immunity::Immunities::of(&with, &[], &content.rules);

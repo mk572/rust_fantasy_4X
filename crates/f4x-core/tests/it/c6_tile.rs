@@ -1,7 +1,4 @@
-//! Three limits on units meet on a square: the battle side (a setting, met when the battle starts), the
-//! square (a setting, met when units walk in: twice as high on a tower) and the sanity limit (a hard
-//! ceiling on everything that puts units there). A unit that is hired, summoned or built is never
-//! refused for a full square; only the sanity limit stops it.
+//! The three limits on units per square.
 
 use crate::support::worlds;
 use f4x_core::map::Position;
@@ -24,7 +21,6 @@ fn wizard_and_city(w: &f4x_core::world::World) -> (f4x_core::player::PlayerId, P
     (wizard, at)
 }
 
-/// Units that appear on a square are let in past the walking limit, up to the sanity limit.
 #[test]
 fn units_put_on_a_square_are_not_refused_for_the_walking_limit() {
     let (_, mut w) = worlds().remove(0);
@@ -47,8 +43,6 @@ fn units_put_on_a_square_are_not_refused_for_the_walking_limit() {
     assert!(f4x_core::check::world_problems(&w).is_empty());
 }
 
-/// Past the sanity limit the cheapest units go, with a message each, and the square is back at the
-/// limit.
 #[test]
 fn the_sanity_limit_disbands_the_cheapest_unit() {
     let (_, mut w) = worlds().remove(0);
@@ -72,7 +66,6 @@ fn the_sanity_limit_disbands_the_cheapest_unit() {
         f4x_core::rules::UnitId::new(dear.num),
     );
     let room = TILE_SANITY_LIMIT.saturating_sub(w.units().units_at(at).len());
-    // Fill the square with dear units, then add cheap ones past the limit one at a time.
     for _ in 0..room {
         w.apply(Command::CreateUnit {
             owner: wizard,
@@ -102,7 +95,6 @@ fn the_sanity_limit_disbands_the_cheapest_unit() {
     assert!(f4x_core::check::world_problems(&w).is_empty());
 }
 
-/// A tower takes twice the walking limit of any other square; no other square does.
 #[test]
 fn a_tower_takes_twice_the_walking_limit() {
     let (_, w) = worlds().remove(0);
@@ -126,13 +118,11 @@ fn a_tower_takes_twice_the_walking_limit() {
     );
 }
 
-/// A save with a crowded square (written by hand) is put right by the first command.
 #[test]
 fn a_crowded_save_is_put_right_by_the_next_command() {
     let (_, mut w) = worlds().remove(0);
     let (wizard, at) = wizard_and_city(&w);
     let unit = f4x_core::rules::UnitId::new(w.content().rules.units.defs()[0].num);
-    // Over the limit without a command (a scenario step), then saved and loaded.
     for _ in 0..TILE_SANITY_LIMIT + 3 {
         w.spawn_unit(wizard, at, unit);
     }
@@ -150,8 +140,6 @@ fn a_crowded_save_is_put_right_by_the_next_command() {
     assert!(loaded.crowded_anywhere().is_empty());
 }
 
-/// A prisoner of a cleared lair is freed where the lair stands, in the winner's service, even when the
-/// army that freed it is a full stack: nothing is offered, nothing is refused for room.
 #[test]
 fn a_freed_prisoner_stands_on_the_square_of_the_lair() {
     use crate::support::around;

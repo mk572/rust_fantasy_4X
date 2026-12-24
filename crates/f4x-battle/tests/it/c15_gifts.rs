@@ -1,5 +1,4 @@
-//! Class 15: a percent more to block (`Stat::BlockPercent`, task 1126, `docs/warlord.md`): what a
-//! unit was trained with (Survival Instinct's ores) adds that many percent to its block chance.
+//! Class 15: `Stat::BlockPercent` (`docs/warlord.md`).
 
 use f4x_battle::battle::Battle;
 use f4x_battle::testutil::{open_map, A, D};

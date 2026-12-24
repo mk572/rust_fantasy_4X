@@ -1,4 +1,4 @@
-//! OGG Vorbis in this process (libvorbis through `vorbis_rs`), quality 0.5 like `oggenc -q 5`.
+//! In-process OGG Vorbis, quality like `oggenc -q 5`.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -7,10 +7,8 @@ use std::path::Path;
 
 use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisEncoderBuilder};
 
-/// Frames handed to the encoder at a time.
 const BLOCK: usize = 8192;
 
-/// Write 16-bit stereo frames at `rate` to the OGG file `dest`.
 pub fn write_stereo(samples: &[(i16, i16)], rate: u32, dest: &Path) -> Result<(), String> {
     let left: Vec<f32> = samples.iter().map(|s| f32::from(s.0) / 32768.0).collect();
     let right: Vec<f32> = samples.iter().map(|s| f32::from(s.1) / 32768.0).collect();

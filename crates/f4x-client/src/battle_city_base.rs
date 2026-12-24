@@ -1,60 +1,33 @@
 //! The city's base picture turned with the battle view (task 732, `docs/combat.md`).
-//!
-//! `cmbtcity` 0 is one picture of 126x64 pixels laid over a block of 4x4 squares; its roads run
-//! along the squares' edges, and two squares have a road through the middle. The picture cannot be
-//! turned as a whole (an isometric picture does not turn by a quarter), so it is cut into its 16
-//! squares and each square of a turned view gets the piece that has the turned square's road edges
-//! and middle: the roads of the squares are the same strips whichever way they run, so every turn
-//! has an exact twin, found among the 16 pieces and their mirror images.
-//!
-//! The block's middle is the left edge of pixel column 64 and the middle of pixel row 31: each road
-//! is 8 pixels wide across and 4 pixels of it lie on each side of a square's edge (found by
-//! measuring: about that point the roads are exactly 8 wide and centred on the squares' edges, and
-//! the picture's own half turn lies closest to itself). Without the extracted pictures nothing is
-//! drawn turned.
 
-/// The block's squares on a side.
 const SIDE: i32 = 4;
-/// The block's middle: the edge between pixel columns 63 and 64, and the middle of pixel row 31.
 const CENTRE: (i32, i32) = (64, 31);
-/// The picture's size in its own pixels.
 const SIZE: (i32, i32) = (126, 64);
-/// The depth of an edge's band, as a part of the square, and how many parts an edge is read in.
 const BAND: f64 = 0.25;
 const PARTS: usize = 4;
-/// How a piece is shown: as it is, mirrored left to right, top to bottom, or both.
 const MIRRORS: [(bool, bool); 4] = [(false, false), (true, false), (false, true), (true, true)];
 
-/// A square of the block: its column and row, 0 to 3.
 type Square = (i32, i32);
 
-/// Which of the four edges (north-east, south-east, south-west, north-west, in that order, each
-/// in four parts) and whether the middle of a square has a road: bit `edge * 4 + part`, bit 16.
 type Shape = u32;
 const MIDDLE: Shape = 1 << 16;
 
-/// The middle pixel of a square.
 fn centre_of((i, j): Square) -> (i32, i32) {
     (CENTRE.0 + (i - j) * 16, CENTRE.1 + (i + j - SIDE + 1) * 8)
 }
 
-/// The square a pixel is in, or `None` outside the block.
 fn square_at(x: i32, y: i32) -> Option<Square> {
-    // Twice the pixel's middle, from the block's middle.
     let (dx, dy) = (2 * x + 1 - 2 * CENTRE.0, 2 * (y - CENTRE.1));
     let (u, v) = (dx + 2 * dy + 128, 2 * dy - dx + 128);
     let (i, j) = (u.div_euclid(64), v.div_euclid(64));
     ((0..SIDE).contains(&i) && (0..SIDE).contains(&j) && u >= 0 && v >= 0).then_some((i, j))
 }
 
-/// A pixel's place in its square, 0 to 1 across (`u`, towards the south-east) and down (`v`,
-/// towards the south-west), from its offset to the square's middle pixel.
 fn place_in_square(offset: (i32, i32)) -> (f64, f64) {
     let (rx, ry) = (f64::from(offset.0) + 0.5, f64::from(offset.1));
     ((rx + 2.0 * ry) / 32.0 + 0.5, (2.0 * ry - rx) / 32.0 + 0.5)
 }
 
-/// The road pixels of a square, as offsets to its middle pixel.
 fn shape_of(road: impl Iterator<Item = (i32, i32)>) -> Shape {
     let mut shape = 0;
     let part_bit = |edge: usize, along: f64| -> Shape {
@@ -81,7 +54,6 @@ fn shape_of(road: impl Iterator<Item = (i32, i32)>) -> Shape {
     shape
 }
 
-/// The shape after `quarters` clockwise quarter turns: each edge is the next one.
 fn turned_shape(shape: Shape, quarters: u8) -> Shape {
     let edges = shape & !MIDDLE;
     let by = usize::from(quarters) * PARTS;
@@ -89,7 +61,6 @@ fn turned_shape(shape: Shape, quarters: u8) -> Shape {
     ring | (shape & MIDDLE)
 }
 
-/// An offset to a square's middle pixel, mirrored.
 fn mirrored(offset: (i32, i32), (across, down): (bool, bool)) -> (i32, i32) {
     (
         if across { -1 - offset.0 } else { offset.0 },
@@ -97,8 +68,6 @@ fn mirrored(offset: (i32, i32), (across, down): (bool, bool)) -> (i32, i32) {
     )
 }
 
-/// The square a square turns into when the view turns by `quarters`, going back: the square of the
-/// unturned picture that lands on `square`.
 fn square_before(mut square: Square, quarters: u8) -> Square {
     for _ in 0..quarters {
         square = (square.1, SIDE - 1 - square.0);
@@ -106,8 +75,6 @@ fn square_before(mut square: Square, quarters: u8) -> Square {
     square
 }
 
-/// The piece for each square of the turned block: which square of the picture it is cut from and
-/// how it is mirrored (index into `MIRRORS`).
 pub(crate) fn pieces(
     road: &dyn Fn(i32, i32) -> bool,
     quarters: u8,
@@ -154,9 +121,6 @@ pub(crate) fn pieces(
         .collect()
 }
 
-/// The base picture (RGBA bytes of `width` x `height`, at `scale` times the original's size)
-/// turned by `quarters` clockwise quarter turns, or `None` when it is not the picture this is
-/// made for.
 pub(crate) fn turned(
     bytes: &[u8],
     width: usize,
@@ -207,10 +171,7 @@ pub(crate) fn turned(
     Some(out)
 }
 
-/// The picture turned by half a turn: a pixel map about the block's middle, so exact (the
-/// squares' pieces are only the same to a pixel, as the lattice is not painted symmetric).
 fn half_turned(bytes: &[u8], w: usize, h: usize, scale: usize) -> Vec<u8> {
-    // The pixel (x, y) goes to (2 * CENTRE.0 - 1 - x, 2 * CENTRE.1 - y), at the art scale.
     let (mx, my) = (
         2 * CENTRE.0 as usize * scale - 1,
         (2 * CENTRE.1 as usize + 1) * scale - 1,
@@ -232,7 +193,6 @@ mod tests {
     use super::*;
     use macroquad::prelude::{Image, ImageFormat};
 
-    /// The extracted base picture, when the pictures are there.
     fn base() -> Option<(Vec<u8>, usize, usize)> {
         let path = "../../assets-local/screens/combat/city/cmbtcity_000_00.png";
         let file = std::fs::read(path).ok()?;
@@ -302,7 +262,6 @@ mod tests {
                     )
                 };
                 let wanted = turned_shape(shape(square_before(target, quarters), 0), quarters);
-                // One square of a quarter turn has a road stub one part short of its twin.
                 let off = (shape(from, mirror) ^ wanted).count_ones();
                 assert!(
                     off <= 1,

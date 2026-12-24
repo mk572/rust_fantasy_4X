@@ -1,9 +1,5 @@
-//! Why a spell cannot be cast on the target chosen: one reason for each refusal the original's
-//! `MESSAGE.LBX` words, for the map and for the battlefield.
-//!
-//! Tests: none, because it only names the refusal reasons.
+//! Why a spell cannot be cast on the chosen target (the original's `MESSAGE.LBX` reasons).
 
-/// The reason a target is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetError {
     WrongTarget,
@@ -21,14 +17,11 @@ pub enum TargetError {
     NoFortress,
     FortressHere,
     CircleHere,
-    /// The wizard has several summoning circles and the spell is not told which one it goes to.
     NeedsCircle,
-    /// The summoning circle named is none of the wizard's, or the spell takes none.
     WrongCircle,
     Walled,
     Warded,
     NotWardRealm,
-    /// The unit is a guard hiding in its lair and has not been revealed.
     Hiding,
     EvilPresenceWasted,
     VolcanoOnMountain,
@@ -87,7 +80,6 @@ pub enum TargetError {
 }
 
 impl TargetError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::WrongTarget => "refuse_target.wrong_target",

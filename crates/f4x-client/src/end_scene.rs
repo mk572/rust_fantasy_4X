@@ -1,11 +1,6 @@
 //! The original's full-screen scenes of conquest (`CONQUEST.c`): the victory and the defeat that
 //! come before the score, the raiders destroying a wizard, and a banished wizard beginning the
 //! Spell of Return.
-//!
-//! Each scene counts stages: one stage is a few ticks of the original's clock (18 a second), the
-//! scene ends after its last stage, and a click or Esc ends it at once. The pictures are the
-//! original's (`win`, `lose`, `conquest`, `wizlab`, `vortex`, `cmbtfx`); without them a scene shows
-//! its caption on black and runs as long.
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
 use crate::gfx::{
@@ -23,43 +18,39 @@ use crate::view::{App, HUMAN};
 
 const TICKS_PER_SECOND: f64 = 18.2;
 
-/// What is shown.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Kind {
-    /// The human wizard rules both planes (`Win_Animation`).
-    Win { wizard: usize },
-    /// The human wizard is gone (`Lose_Animation`).
-    Lose { wizard: usize },
-    /// A rival finishes the Spell of Mastery: the human wizard is drawn into a sphere of their
-    /// colour, under the rival's name and the spell's (`Spell_Of_Mastery_Lose`). The defeat follows.
+    Win {
+        wizard: usize,
+    },
+    Lose {
+        wizard: usize,
+    },
     MasteryLost {
         wizard: usize,
         caster: PlayerId,
-        /// The realm of the human wizard's strongest books, which colours the familiar.
         realm: usize,
     },
-    /// The raiders (`winner` is `None`) or a rival destroy a wizard (`Conquest_Animation`).
     Conquest {
         loser: usize,
         winner: Option<usize>,
         caption: String,
-        /// Whether the loser is the human wizard (the music of defeat) and a woman (the scream).
         human: bool,
         feminine: bool,
     },
-    /// A banished rival begins casting the Spell of Return (`Return_Animation`).
-    Return { caption: String },
-    /// The human wizard has finished the Spell of Mastery and each rival's portrait passes
-    /// by (`Spell_Of_Mastery`).
-    Parade { wizard: usize, rivals: Vec<usize> },
+    Return {
+        caption: String,
+    },
+    Parade {
+        wizard: usize,
+        rivals: Vec<usize>,
+    },
 }
 
-/// A scene on its way: when it began.
 #[derive(Debug, Clone)]
 pub(crate) struct Scene {
     pub kind: Kind,
     pub started: Option<f64>,
-    /// The last stage whose stroke screamed, so that a stage screams once, not on every frame.
     pub screamed: Option<u32>,
 }
 
@@ -73,12 +64,10 @@ impl Scene {
     }
 }
 
-/// The ticks one stage lasts, and the stage after which the scene ends.
 fn timing(kind: &Kind) -> (u32, u32) {
     match kind {
         Kind::Win { .. } => (4, 90),
         Kind::Lose { .. } => (4, 45),
-        // Two ticks to the frame, 43 frames.
         Kind::MasteryLost { .. } => (2, 42),
         Kind::Conquest { .. } => (5, 30),
         Kind::Return { .. } => (5, 40),
@@ -86,13 +75,10 @@ fn timing(kind: &Kind) -> (u32, u32) {
     }
 }
 
-/// How many stages the parade of `rivals` portraits lasts: twelve and sixty for each.
 pub(crate) fn parade_stages(rivals: usize) -> u32 {
     12 + 60 * rivals as u32
 }
 
-/// Which `splmastr.lbx` column picture the parade shows at a stage of `total`, and the stage it
-/// started at: the one that starts the spell, the one that holds it and the one that lets it go.
 pub(crate) fn parade_column(stage: u32, total: u32) -> (usize, u32) {
     if stage + 6 >= total {
         (31, total - 6)
@@ -103,9 +89,6 @@ pub(crate) fn parade_column(stage: u32, total: u32) -> (usize, u32) {
     }
 }
 
-/// The frame of the caster's figure at a stage of the parade (`Spell_Of_Mastery_Draw`): still
-/// for the first seven, then it raises its arms and lowers them again in every minute of
-/// sixty stages.
 pub(crate) fn parade_figure(stage: u32) -> usize {
     if stage <= 6 {
         return 0;
@@ -120,8 +103,6 @@ pub(crate) fn parade_figure(stage: u32) -> usize {
     }
 }
 
-/// One step of the defeated wizard's fall into the limbo (`TBL_DefeatAnimSteps`): where the
-/// picture's top-left corner is, the angle it is turned by (degrees) and its size in percent.
 pub(crate) const LIMBO_FALL: &[(f32, f32, f32, f32)] = &[
     (0.0, 90.0, 0.0, 100.0),
     (12.0, 73.0, 10.0, 100.0),
@@ -152,17 +133,12 @@ pub(crate) const LIMBO_FALL: &[(f32, f32, f32, f32)] = &[
     (159.0, 98.0, 260.0, 5.0),
 ];
 
-/// The keys of the four lines of the victory speech.
 const WIN_LINES: &[&str] = &["end.win_1", "end.win_2", "end.win_3", "end.win_4"];
 
-/// The line of the victory speech shown at a stage (`Win_Animation_Draw`): a new one every
-/// fifteen stages, the last one staying.
 pub(crate) fn win_line(stage: u32) -> usize {
     (stage / 15).min(3) as usize
 }
 
-/// Where the three figures of the conquest scene stand while they walk up (stages 1 to 6),
-/// as `(x, y)` of the axeman, the conquering wizard and the conehead (`Conquerors_Approach`).
 pub(crate) fn approach(stage: u32) -> [(f32, f32); 3] {
     let s = stage.saturating_sub(1) as f32;
     [
@@ -172,9 +148,6 @@ pub(crate) fn approach(stage: u32) -> [(f32, f32); 3] {
     ]
 }
 
-/// The frame of the growing zap that the conquest scene shows at a stage: it grows through four
-/// frames while the wizard is seized (stages 7 to 10) and shrinks again afterwards (19 to 22,
-/// in the order 0, 3, 2, 1).
 pub(crate) fn zap_growth(stage: u32) -> Option<usize> {
     match stage {
         7..=10 => Some((stage - 7) as usize),
@@ -184,7 +157,6 @@ pub(crate) fn zap_growth(stage: u32) -> Option<usize> {
 }
 
 impl App {
-    /// Queue the scene of the game's end: the human's victory or defeat, before the score.
     pub(crate) fn queue_game_over_scene(&mut self) {
         let Some(over) = self.game.game_over() else {
             return;
@@ -194,7 +166,6 @@ impl App {
             .wizard(HUMAN)
             .map_or(0, |w| usize::from(w.portrait()));
         if over.winner == HUMAN && over.kind == f4x_core::world::endgame::EndKind::SpellOfMastery {
-            // Every rival who is not banished passes by.
             let rivals = self
                 .game
                 .player_ids()
@@ -223,8 +194,6 @@ impl App {
             }));
     }
 
-    /// Queue what an event of the game shows: raiders destroying a wizard (their fortress, or
-    /// all they had), and a banished rival beginning the Spell of Return.
     pub(crate) fn queue_conquest_scene(
         &mut self,
         player: PlayerId,
@@ -238,8 +207,7 @@ impl App {
             usize::from(loser.portrait()),
             loser.gender() == Gender::Feminine,
         );
-        // This scene, with the conquering wizard in the raiders' place, is our own addition for a
-        // wizard who banishes or defeats another.
+        // This scene with a wizard in the raiders' place is our own addition.
         let conqueror = by.filter(|&b| self.game.is_wizard(b));
         let winner = conqueror.and_then(|b| self.game.wizard(b).map(|w| usize::from(w.portrait())));
         let key = match (winner.is_some(), banished) {
@@ -270,7 +238,6 @@ impl App {
         }
     }
 
-    /// For screenshots and checks: queue a scene (`win`, `lose`, `conquest`, `return`).
     pub fn open_test_scene(&mut self, name: &str) {
         let wizard = self
             .game
@@ -307,7 +274,6 @@ impl App {
         }
     }
 
-    /// The music of the scene on top.
     pub(crate) fn end_scene_track(&self) -> Option<Track> {
         use crate::audio::music;
         let scene = self.end_scenes.front()?;
@@ -327,7 +293,6 @@ impl App {
         }))
     }
 
-    /// Draw the scene on top, if any. Returns whether it took the frame.
     pub(crate) fn end_scene_frame(&mut self, input: &Input) -> bool {
         if self.game.in_battle() {
             return false;
@@ -342,14 +307,11 @@ impl App {
         let stage = ticks / per_stage;
         let kind = scene.kind.clone();
         let skipped = input.key_pressed(KeyCode::Escape) || input.mouse_pressed(MouseButton::Left);
-        // The scene's first frame is drawn before it can be skipped, so a held key from the
-        // screen before does not flash it past.
         if stage > last || (skipped && ticks > 2) {
             self.end_scenes.pop_front();
             return true;
         }
         clear_background(BLACK);
-        // The Spell of Return's box stands over the main screen.
         if matches!(kind, Kind::Return { .. }) {
             self.draw_map();
             self.draw_bars(input);
@@ -378,12 +340,10 @@ impl App {
         true
     }
 
-    /// A picture's frame at `(x, y)`; whether there was one.
     fn scene_pic(&mut self, lay: &Layout, lbx: &str, entry: usize, frame: usize, at: (f32, f32)) {
         self.draw_pic(lay, lbx, entry, frame, at.0, at.1);
     }
 
-    /// The frame an animation of `frames` pictures shows at `stage`.
     fn scene_frame(&mut self, lbx: &str, entry: usize, stage: u32) -> usize {
         let frames = self.art.frames(lbx, entry);
         if frames == 0 {
@@ -407,7 +367,6 @@ impl App {
         );
     }
 
-    /// The pictures of the wizard in `slot` (the portrait number the scenes carry).
     fn wizard_pictures(&self, slot: usize) -> crate::wizard_art::WizardPictures {
         self.art.wizard(u8::try_from(slot).unwrap_or(u8::MAX))
     }
@@ -416,7 +375,6 @@ impl App {
         self.scene_pic(lay, "win", 0, 0, (0.0, 0.0));
         let pics = self.wizard_pictures(wizard);
         self.scene_pic(lay, &pics.hands, 0, 0, (22.0, 143.0));
-        // The wizard's arms rise: each draw adds the next frame over the earlier ones.
         let entry = pics.win;
         let frame = self.scene_frame(&entry, 0, stage);
         for f in 0..=frame {
@@ -430,11 +388,6 @@ impl App {
         self.scene_caption(lay, &text, 180.0, rgb(0, 0, 0));
     }
 
-    /// `Spell_Of_Mastery_Lose_Draw`, `stage` being the original's frame counter: the wizard
-    /// stands in the lab under a sphere that fills; from frame 12 the wizard is bent over a
-    /// rising arch (the original shears the picture's columns), squeezed thin and drawn across
-    /// into the sphere while the sphere takes the wizard's colours; from frame 24 the sphere
-    /// shows the wizard.
     fn draw_mastery_lost(
         &mut self,
         lay: &Layout,
@@ -454,7 +407,6 @@ impl App {
         self.draw_styled(view, &style, &name, 160.0, 25.0);
         let pics = self.wizard_pictures(wizard);
         let wizard_pic = self.art_picture(&pics.sphere_figure, 0, 0);
-        // Where the wizard's picture has something drawn: the sphere is centred on it.
         let bounds = wizard_pic
             .as_ref()
             .map_or((0.0, 0.0, 0.0, 0.0), picture_bounds);
@@ -468,7 +420,6 @@ impl App {
             self.scene_pic(lay, "spellose", 29, 5, (start_x, 34.0));
             let step = stage - 12;
             if let Some(tex) = &wizard_pic {
-                // How far the middle of the picture rises: the picture's top margin, in steps.
                 let peak = -top;
                 let (a, b) = match step / 2 {
                     0 | 1 => (peak / 6.0, peak / 3.0),
@@ -479,7 +430,6 @@ impl App {
                 let x = 61.0 + (step * 714 / 200) as f32;
                 draw_sheared(lay, tex, (x, 68.0), squeeze, (a, b));
             }
-            // The sphere that holds the wizard comes up as the wizard goes in.
             let appear = (step * 8).min(100) as f32 / 100.0;
             if let Some(tex) = self.art_picture(&pics.sphere, 0, 0) {
                 let at = lay.point(start_x, 34.0);
@@ -499,7 +449,6 @@ impl App {
             let frame = ((stage - 24) / 2) as usize;
             self.scene_pic(lay, &pics.sphere, 0, frame, (start_x, 34.0));
         }
-        // The familiar in the corner, of the colour of the wizard's strongest realm.
         self.scene_pic(lay, "spellose", 30 + realm, 0, (190.0, 160.0));
     }
 
@@ -513,7 +462,6 @@ impl App {
         let Some(tex) = self.art.picture(&file, 0, 0).cloned() else {
             return;
         };
-        // Shrunk and turned about its top-left corner.
         let at = lay.point(x, y);
         draw_texture_ex(
             &tex,
@@ -555,7 +503,6 @@ impl App {
         }
         match winner {
             None if stage > 6 => {
-                // The raiders stand in front of the ruin.
                 self.scene_pic(lay, &loser_lab, 0, 0, at);
                 self.scene_pic(lay, "conquest", 15, 0, (252.0, 88.0));
                 self.scene_pic(lay, "conquest", 14, 0, (100.0, 120.0));
@@ -566,12 +513,8 @@ impl App {
         self.scene_caption(lay, caption, 6.0, rgb(0x08, 0x04, 0x04));
     }
 
-    /// Stages 7 to 22 with a conquering wizard: he seizes the loser (the zap grows), strikes
-    /// him (the lightning plays), and what is left of him dissolves.
     fn draw_zap(&mut self, lay: &Layout, loser: usize, winner: usize, feminine: bool, stage: u32) {
         let loser_at = (69.0, 75.0);
-        // The wizard screams as he is seized and again at each stroke of the lightning (stages 11
-        // to 18, `Conquest_Animation_Draw`), once for each stage.
         if (11..19).contains(&stage) {
             let fresh = self.end_scenes.front_mut().is_some_and(|scene| {
                 let fresh = scene.screamed != Some(stage);
@@ -595,7 +538,6 @@ impl App {
             self.scene_pic(lay, "conquest", 17, f, (0.0, 0.0));
         }
         if stage >= 19 {
-            // The loser's own pieces come back over each other, one more each stage.
             for f in 0..=(stage - 19) as usize {
                 self.scene_pic(lay, &loser_pics.pieces, 0, f, (66.0, 16.0));
             }
@@ -614,7 +556,6 @@ impl App {
         let parade = self.wizard_pictures(wizard).parade;
         self.scene_pic(lay, &parade, 0, figure, (69.0, 75.0));
         if stage > 6 && 6 + 60 * (rivals.len() as u32) > stage {
-            // One rival's portrait a minute, and a twinkle as it arrives.
             let at = (stage - 6) % 60;
             if let Some(&rival) = rivals.get(((stage - 6) / 60) as usize) {
                 let rival = self.wizard_pictures(rival).parade_rival;
@@ -661,8 +602,6 @@ fn clip_to_screen(lay: &Layout, on: bool) {
     }
 }
 
-/// The box `(left, top, width, height)` of a picture's pixels that are drawn at all, in the
-/// original's pixels (`Get_Bitmap_Actual_Size`).
 fn picture_bounds(tex: &Texture2D) -> (f32, f32, f32, f32) {
     let image = tex.get_texture_data();
     let (w, h) = (usize::from(image.width), usize::from(image.height));
@@ -689,9 +628,6 @@ fn picture_bounds(tex: &Texture2D) -> (f32, f32, f32, f32) {
     )
 }
 
-/// A picture drawn column by column, each lifted by an amount that rises from nothing at the
-/// left edge to `a` a quarter across, `b` in the middle, `a` three quarters across and nothing at
-/// the right edge (`Shear_Bitmap_Y` four times), and `squeeze` as wide as it is (`Scale_Bitmap`).
 fn draw_sheared(
     lay: &Layout,
     tex: &Texture2D,
@@ -752,7 +688,6 @@ mod tests {
         assert_eq!(first[0], (318.0, 82.0));
         assert_eq!(first[1], (298.0, 138.0));
         assert_eq!(first[2], (130.0, 180.0));
-        // Each figure ends up where the zap scene finds it.
         assert_eq!(last[0], (263.0, 77.0));
         assert!(last[1].0 < first[1].0 && last[2].1 < first[2].1);
     }
@@ -765,7 +700,6 @@ mod tests {
         assert_eq!(parade_column(7, 72), (30, 7));
         assert_eq!(parade_column(65, 72), (30, 7));
         assert_eq!(parade_column(66, 72), (31, 66));
-        // The figure rests, raises its arms over ten stages, holds them and lowers them.
         assert_eq!(parade_figure(6), 0);
         assert_eq!(parade_figure(6 + 8), 4);
         assert_eq!(parade_figure(6 + 30), 4);

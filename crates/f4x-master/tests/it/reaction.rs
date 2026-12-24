@@ -1,5 +1,4 @@
-//! On another player's turn a player may only react to what happened to it
-//! (`docs/turn-structure.md` 10.4).
+//! On another's turn a player may only react (`docs/turn-structure.md` 10.4).
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -22,7 +21,6 @@ use f4x_master::{Controller, Game, Master, PlayerSeat, Reaction, SaveFile, Seat,
 
 use crate::support::{content, games, text};
 
-/// Plays until `done` is set, then ends its turn once.
 struct Sitter {
     done: Rc<Cell<bool>>,
 }
@@ -37,7 +35,6 @@ impl Controller for Sitter {
     }
 }
 
-/// A game in the turn of the wizard `a`, with the wizard `b` looking on.
 struct Table {
     game: Game,
     master: Master<'static>,
@@ -73,14 +70,12 @@ impl Table {
         }
     }
 
-    /// End the turn being played and go on to the next one a wizard plays.
     fn next_turn(&mut self) -> Option<PlayerId> {
         self.done.set(true);
         self.master.run(&mut self.game, Until::Waiting);
         self.game.turn()
     }
 
-    /// `command` of `player` is run.
     #[track_caller]
     fn takes(&mut self, player: PlayerId, command: Command) -> Vec<Event> {
         let events = self.game.apply(player, command.clone());
@@ -92,7 +87,6 @@ impl Table {
         events
     }
 
-    /// `command` of `player` is turned down because it is not their turn, and nothing changes.
     #[track_caller]
     fn waits(&mut self, player: PlayerId, command: Command) {
         let before = text(self.game.world());
@@ -105,7 +99,6 @@ impl Table {
         assert_eq!(text(self.game.world()), before, "{command:?}");
     }
 
-    /// Two empty squares of grassland side by side, away from every city and unit.
     fn ground(&self) -> (Position, Position) {
         let map = self.game.map().expect("a map");
         let free = |p: Position| {
@@ -121,13 +114,11 @@ impl Table {
             .expect("two squares of grassland")
     }
 
-    /// A unit of a race with a melee attack, for `owner` at `pos`.
     fn soldier(&mut self, owner: PlayerId, pos: Position) -> hecs::Entity {
         let unit = a_unit(&self.game);
         self.game.world_mut().spawn_unit(owner, pos, unit)
     }
 
-    /// A city of `b` with nobody in it, and a soldier of `a` beside it.
     fn undefended_city(&mut self) -> (hecs::Entity, hecs::Entity, Position) {
         let (beside, site) = self.ground();
         let (own, ..) = self.game.economy().cities_of(self.b)[0];
@@ -178,7 +169,6 @@ fn gift(from: PlayerId, to: PlayerId) -> Command {
     })
 }
 
-/// A pact the first wizard offers the second, who has gold to pay with.
 fn asked() -> Table {
     let mut t = Table::new();
     let (a, b) = (t.a, t.b);
@@ -243,7 +233,6 @@ fn whoever_is_asked_may_pay_on_the_askers_turn_until_it_has_answered() {
 fn whoever_is_asked_may_pick_the_unit_it_gives_before_it_accepts_and_after_its_counter() {
     let mut t = asked();
     let (a, b) = (t.a, t.b);
-    // A unit of the one asked, in its city: one it may give.
     let city = t.game.economy().cities_of(b)[0].1;
     let unit = a_unit(t.game.world());
     let made = t.game.world_mut().spawn_unit(b, city, unit);
@@ -253,7 +242,6 @@ fn whoever_is_asked_may_pick_the_unit_it_gives_before_it_accepts_and_after_its_c
         unit: t.game.units().serial_of(made),
     });
     t.takes(b, pick.clone());
-    // Its counter waits for the asker: the one who made it still picks.
     let kind = ProposalKind::Priced {
         deal: f4x_core::diplomacy::Deal::Pact,
         give: f4x_core::diplomacy::Goods::NONE,
@@ -268,7 +256,6 @@ fn whoever_is_asked_may_pick_the_unit_it_gives_before_it_accepts_and_after_its_c
         }),
     );
     t.takes(b, pick.clone());
-    // Once nothing is open between them, not on another's turn.
     t.takes(
         a,
         talk(DiplomacyCommand::Answer {
@@ -310,7 +297,6 @@ fn whoever_loses_a_city_may_declare_war_on_the_taker_until_the_turn_ends() {
         t.game.reactions()
     );
 
-    // It is saved with the game.
     let mut loaded = t.saved_and_loaded();
     assert_eq!(loaded.reactions(), t.game.reactions());
     let events = loaded.apply(b, war(b, a));
@@ -319,7 +305,6 @@ fn whoever_loses_a_city_may_declare_war_on_the_taker_until_the_turn_ends() {
         "{events:?}"
     );
 
-    // And lapses with the turn.
     t.next_turn();
     assert!(!t.game.reactions().contains(&lost));
 }
@@ -328,7 +313,6 @@ fn whoever_loses_a_city_may_declare_war_on_the_taker_until_the_turn_ends() {
 fn a_banished_wizard_may_resign_on_the_turn_that_banished_it() {
     let mut t = Table::new();
     let (a, b) = (t.a, t.b);
-    // A wizard with another city and the means to come back is banished, not defeated.
     let (beside, site) = t.ground();
     let fortress = t.game.economy().fortress_city(b).expect("a fortress city");
     let race = t.game.economy().city_race(fortress);
@@ -370,7 +354,6 @@ fn wizards_who_meet_may_greet_each_other() {
     let greet = talk(DiplomacyCommand::Greeted { player: b, with: a });
     t.waits(b, greet.clone());
     t.game.world_mut().make_contact(a, b);
-    // The meeting is told with the events of the next command.
     t.takes(a, Command::SetTaxRate { player: a, rate: 1 });
     t.takes(b, greet);
 }
@@ -393,7 +376,6 @@ fn items_won_in_another_players_turn_may_be_sold_until_it_ends() {
     let Placed::Vault(from) = t.game.world_mut().give_item(a, carried) else {
         panic!("the vault of {a:?} is full");
     };
-    // Carrying it that far costs mana.
     t.game.treasury_mut(a).expect("a treasury").mana = HalfInt::from_int(10_000);
     t.takes(
         a,
@@ -477,7 +459,6 @@ fn what_opens_or_answers_a_reaction_cannot_be_taken_back() {
     let tax = |rate| Command::SetTaxRate { player: a, rate };
     t.takes(a, tax(1));
     assert!(t.game.can_undo(), "an ordinary order");
-    // A meeting, told with the next order.
     t.game.world_mut().make_contact(a, b);
     t.takes(a, tax(2));
     assert!(!t.game.can_undo(), "a first contact");

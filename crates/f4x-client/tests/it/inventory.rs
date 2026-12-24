@@ -1,6 +1,5 @@
 //! Class 14 (`docs/f4x-client-test-design.md`): what the client has, pinned, so that a new screen,
-//! prompt, key or switch is a change somebody sees. Refresh with
-//! `F4X_REFRESH_PINS=1 cargo test -p f4x-client --test it inventory` and read the diff.
+//! prompt, key or switch is a change somebody sees.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -12,7 +11,6 @@ use crate::text::root;
 
 const REFRESH: &str = "F4X_REFRESH_PINS=1 cargo test -p f4x-client --test it inventory";
 
-/// The variants of `pub enum Screen` in `view.rs`.
 fn screens() -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let text = std::fs::read_to_string(root().join("crates/f4x-client/src/view.rs"))?;
     let start = text.find("pub enum Screen {").ok_or("no Screen enum")?;
@@ -35,8 +33,6 @@ fn screens() -> Result<Vec<String>, Box<dyn std::error::Error>> {
         .collect())
 }
 
-/// The inventory, one line for each kind of thing: `name: field=value ...` (`pin` reports the fields
-/// that moved).
 fn inventory() -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>> {
     let mut now = BTreeMap::new();
     let screens = screens()?;
@@ -114,7 +110,6 @@ fn the_screens_prompts_keys_switches_and_messages_are_what_was_pinned() -> TestR
 
 #[test]
 fn the_pin_can_fail() -> TestResult {
-    // The comparison must be able to say no: a screen added to a copy of the inventory moves it.
     let mut other = inventory()?;
     let line = other.get_mut("screens").ok_or("no screens line")?;
     *line = line.replace("count=", "count=1");

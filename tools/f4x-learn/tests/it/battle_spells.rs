@@ -1,15 +1,10 @@
-//! Every spell the real content lets a wizard cast in a battle is cast once, in a small battle,
-//! to see that what the game lists as legal is accepted and that the fight goes on without a
-//! refused command (task 302, part 4: the real data through the engine). Slow, so it runs on
-//! request: `cargo test --test it battle_spells -- --ignored`.
+//! Every battle spell is cast once. Slow: `cargo test --test it battle_spells -- --ignored`.
 
 use f4x_core::battle::{BattleCommand, Side};
 use f4x_def::rules::defs::CastContext;
 use f4x_learn::build::build;
 use f4x_learn::scenario::{generate_raw, Ground, WizardSpec};
 
-/// Spells that no scenario of this test can offer, with the reason: they need a fallen unit of the
-/// caster's, a hero, or a node.
 const NEEDS_SETUP: [u16; 4] = [
     136, // raise_dead
     194, // animate_dead
@@ -39,7 +34,6 @@ fn every_battle_spell_that_is_offered_is_accepted_and_the_fight_goes_on() {
                 mana: 50_000,
                 skill_points: 100_000,
             });
-            // Every other scenario is a siege of a walled city (Disrupt, the walls).
             if seed % 2 == 1 {
                 scenario.ground = Ground::City { walls: true };
             }
@@ -48,7 +42,6 @@ fn every_battle_spell_that_is_offered_is_accepted_and_the_fight_goes_on() {
             let Ok(mut world) = build(&content, &scenario) else {
                 continue;
             };
-            // The attacker's turn first, then the defender's (a wall can only be raised by it).
             for turn in 0..2 {
                 let offered = world.legal_battle_casts().into_iter().find(|c| {
                     world.content().rules.spells.get(c.spell).num == *id && !c.aims.is_empty()

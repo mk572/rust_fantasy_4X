@@ -1,7 +1,6 @@
 //! The big spell book (`Spellbook.c`'s "BigBook"): the Apprentice's library of every spell the
-//! wizard can learn, the dialog that offers the spells to research next, and the notice of a
-//! spell just learned. Four spells to a page, each with its cost, how long it takes and what it
-//! does, on the original's open-book picture (`scroll.lbx`).
+//! wizard can learn, the dialog that offers the spells to research next, and the notice of a spell
+//! just learned.
 
 use crate::font::{rgb, Effect, Style};
 use crate::gfx::{clear_background, draw_rectangle, get_time};
@@ -20,31 +19,24 @@ use crate::frame::Layout;
 use crate::spellbook::BookPage;
 use crate::view::{App, Screen, HUMAN};
 
-/// Spells to a page of the big book.
 const BIG_PAGE: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum BigMode {
-    /// Browsing the library: page turns, nothing to choose.
     #[default]
     Apprentice,
-    /// Choosing the next research from the eight on offer.
     Research,
 }
 
-/// The big book's state.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct BigBookUi {
     pub mode: BigMode,
     pub pages: Vec<BookPage>,
-    /// The first of the two research pages.
     pub first_research: usize,
     pub left: usize,
-    /// The page turn in progress.
     pub turn: Option<BookTurn>,
 }
 
-/// What a spell does: the text of its help topic (`help` of the spell). Empty without one.
 pub(crate) fn describe_spell(help: &f4x_def::help::Help, topic: Option<u16>) -> String {
     help.topic_of(topic)
         .map(|t| t.text.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -52,21 +44,16 @@ pub(crate) fn describe_spell(help: &f4x_def::help::Help, topic: Option<u16>) -> 
 }
 
 impl App {
-    /// The paragraph that tells what a spell does.
     fn spell_text(&self, spell: SpellId) -> String {
         describe_spell(&self.help, self.game.content().rules.spells.get(spell).help)
     }
 
-    /// Open the Apprentice's library: every spell the books allow, known or not, and the two
-    /// pages of spells on offer for research at the end.
     pub fn open_apprentice(&mut self) {
         if let Some(book) = self.library_book() {
             self.open_page(Screen::Apprentice, book);
         }
     }
 
-    /// The library laid out (every spell known or researchable, then the research pages),
-    /// open at the research pages. `None` without a wizard.
     pub(crate) fn library_book(&mut self) -> Option<BigBookUi> {
         let m = self.game.wizard(HUMAN)?;
         let all: Vec<SpellId> = m
@@ -87,7 +74,6 @@ impl App {
         })
     }
 
-    /// The two pages that list the spells on offer for research.
     fn research_pages(&self) -> Vec<BookPage> {
         let offer = self
             .game
@@ -109,7 +95,6 @@ impl App {
         ]
     }
 
-    /// The dialog that asks what to research next.
     pub fn open_research_choice(&mut self) {
         let book = BigBookUi {
             mode: BigMode::Research,
@@ -119,8 +104,6 @@ impl App {
         self.open_page(Screen::Research, book);
     }
 
-    /// At the start of a turn with nothing being researched and spells on offer (and the game past
-    /// its first turn), ask what to research.
     pub(crate) fn maybe_ask_for_research(&mut self) {
         if !matches!(self.screen, Screen::Map) || self.game.in_battle() || self.game.round() <= 1 {
             return;
@@ -129,7 +112,6 @@ impl App {
             .game
             .wizard(HUMAN)
             .is_some_and(|m| m.researching().is_none() && !m.candidates().is_empty());
-        // A spell the player asked to learn next goes first, if it is on offer now.
         if let Some(spell) = self.queued_research.filter(|_| idle) {
             self.queued_research = None;
             if self
@@ -155,7 +137,6 @@ impl App {
         }
     }
 
-    /// One spell on a big page: its name, cost and time, and a paragraph on what it does.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_big_entry(
         &mut self,
@@ -174,7 +155,6 @@ impl App {
         let research_left = magic.map_or(0, |m| m.research_remaining());
         let ink = Color::new(0.2, 0.12, 0.05, 1.0);
         let faint = Color::new(0.5, 0.4, 0.3, 1.0);
-        // The spell being researched glows (palette index 198 cycling, `BigBook_Draw`).
         let hot = crate::cycle::BIG_BOOK.colour(get_time());
         let color = ink_override.unwrap_or(if current {
             hot
@@ -249,7 +229,6 @@ impl App {
     }
 }
 impl BigBookUi {
-    /// The open book: the dog-ears (browsing only), and the two pages.
     pub(crate) fn draw_big_book(
         &mut self,
         app: &mut App,
@@ -263,8 +242,6 @@ impl BigBookUi {
         self.draw_big_spread(app, lay, view, left, left + 1, corners, hide);
     }
 
-    /// The book picture with the pages `left_i` and `right_i` and the dog-ears `corners` asked
-    /// for (a page turn shows other pages than the current spread).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_big_spread(
         &mut self,
@@ -299,9 +276,6 @@ impl BigBookUi {
         }
     }
 
-    /// A page of the big book: its title (on the left page and on a right page that starts a
-    /// realm) centred at `title`, and its spells with the page's left edge at `x0` and `dy`
-    /// added to their y.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_big_page(
         &mut self,
@@ -352,7 +326,6 @@ impl BigBookUi {
     }
 }
 
-/// A wizard has started casting the Spell of Mastery.
 pub(crate) struct MasteryNotice {
     caster: f4x_core::player::PlayerId,
     started: Option<f64>,
@@ -383,14 +356,10 @@ impl Modal for MasteryNotice {
 }
 
 const MASTERY_STAGE: f64 = 0.11;
-/// `Cast_Spell_Of_Mastery` runs 200 stages.
 const MASTERY_STAGES: usize = 200;
-/// The stage each of the four vortex animations (`Role::Mastery`, `SPELLSCR.LBX` 67 to 70) starts
-/// at.
 const MASTERY_STARTS: &[usize] = &[0, 17, 33, 49];
 
 impl App {
-    /// For screenshots: the announcement of a cast by player `by`, `seconds` in.
     pub fn open_test_mastery(&mut self, by: u8, seconds: f64) {
         self.modals.enqueue(MasteryNotice {
             caster: f4x_core::player::PlayerId(by),
@@ -398,9 +367,6 @@ impl App {
         });
     }
 
-    /// "<wizard> has started casting the Spell of Mastery" over the vortex animation on a black
-    /// screen (`Cast_Spell_Of_Mastery`): the vortex changes at stages 17, 33 and 49 and the two
-    /// lines stay in outlined font 5 at y 160 and 180. It ends after 200 stages, or on a key or click.
     pub(crate) fn mastery_notice_frame(
         &mut self,
         mut notice: MasteryNotice,
@@ -516,7 +482,6 @@ impl Book for BigBookUi {
 }
 
 impl BigBookUi {
-    /// Browsing the library: page turns, nothing to choose.
     fn browse(&mut self, app: &mut App, input: &Input) {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
@@ -555,7 +520,6 @@ impl BigBookUi {
         self.draw_big_book(app, &lay, view, None);
     }
 
-    /// Choosing the next research from the eight on offer.
     fn choose_research(&mut self, app: &mut App, input: &Input) {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
@@ -594,7 +558,6 @@ impl BigBookUi {
         }
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
         self.draw_big_book(app, &lay, view, None);
-        // `Set_Font_Style_Outline_Heavy(5, 9)` and `Set_Outline_Color(1)`.
         app.draw_styled(
             view,
             &Style::set(5, 9)

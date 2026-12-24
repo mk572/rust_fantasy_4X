@@ -1,10 +1,4 @@
-//! The budget: what a player takes in and pays out at the turn change, and who is
-//! let go when the gold or the food runs short. The sums are plain functions over figures
-//! ([`Budget::compute`], [`settle`]), so they run in a test without a game; the `World` side
-//! gathers the figures from the cities and the troops and applies the result. The taxes and
-//! farmers that balance an independent city's books are here too.
-//!
-//! Tests: `tests/it/c9_player.rs` (taxes, the budget), `tests/it/c9_turn.rs` (who is let go), `tests/it/c9_city.rs` (an independent city's books).
+//! The budget at the turn change.
 
 use crate::city::economy::{Farmers, Population};
 use crate::player::PlayerId;
@@ -13,75 +7,56 @@ use crate::rules::UnitKind;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
 
-/// The figures a kept budget is made of: see [`World::kept_budget`].
 pub(crate) struct BudgetParts {
     pub(crate) owner: PlayerId,
     cities: Vec<(hecs::Entity, CityYield)>,
     troops: Vec<Troop>,
-    /// Cities that completed something since the last asking.
     dirty: Vec<hecs::Entity>,
 }
 
-/// Set `F4X_CHECK_BUDGET` to work the kept budget out afresh each time and compare, and to compare
-/// the net gold the auto-builder keeps (`net_gold_memo`) with a fresh budget at every asking.
 pub(crate) fn check_budget() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("F4X_CHECK_BUDGET").is_some())
 }
 
-/// A player's projected gold and food for the coming turn change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Budget {
-    /// Taxes, trade and mines from all cities.
     pub city_gold: HalfInt,
     pub building_upkeep: HalfInt,
     pub noble_gold: HalfInt,
-    /// Gold from selling food the cities grow beyond what citizens and troops eat.
     pub food_gold: HalfInt,
-    /// Gold paid for troops, after fame.
     pub unit_upkeep: HalfInt,
     pub food_surplus: HalfInt,
     pub food_upkeep: HalfInt,
 }
 
-/// What one city adds to the treasury.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CityYield {
     pub gold: HalfInt,
     pub gold_upkeep: HalfInt,
     pub food: HalfInt,
-    /// Citizens, who eat one food each.
     pub figures: i32,
 }
 
-/// What one unit costs the treasury.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Troop {
     pub id: hecs::Entity,
-    /// The food it eats (the unit table's `upkeep.food`).
     pub food: HalfInt,
     pub gold: HalfInt,
-    /// A noble hero brings in gold instead of costing it.
     pub noble_hero: bool,
-    /// What it cost to make (of two units that cost the same upkeep, the cheaper goes first).
     pub cost: u32,
-    /// A hero, or a ship with passengers aboard: the last to be let go.
     pub last: bool,
 }
 
 impl Budget {
-    /// Net change in gold.
     pub fn net_gold(&self) -> HalfInt {
         self.city_gold - self.building_upkeep + self.noble_gold + self.food_gold - self.unit_upkeep
     }
 
-    /// Whether the cities feed the troops and the treasury loses nothing each turn.
     pub fn pays_its_way(&self) -> bool {
         self.food_upkeep <= self.food_surplus && self.net_gold() >= HalfInt::ZERO
     }
 
-    /// The treasury from the player's cities and troops (in `player_units` order) and fame,
-    /// which pays part of the troops' gold.
     pub fn compute(
         rules: &f4x_def::rules::WizardRules,
         cities: &[CityYield],
@@ -99,8 +74,6 @@ impl Budget {
             rules.noble_hero_gold * troops.iter().filter(|u| u.noble_hero).count() as i32,
         );
         t.food_upkeep = troops.iter().map(|u| u.food).sum();
-        // The empire's spare food is sold at `food_per_gold` for one gold once the army has eaten:
-        // only the total is rounded (to a half gold).
         t.food_gold =
             ((t.food_surplus - t.food_upkeep) / rules.food_per_gold.max(1)).max(HalfInt::ZERO);
         t.unit_upkeep = (troops.iter().map(|u| u.gold).sum::<HalfInt>() - HalfInt::from_int(fame))
@@ -109,25 +82,17 @@ impl Budget {
     }
 }
 
-/// The outcome of a turn change for one player's gold and army.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settlement {
-    /// Units let go, in the order they went (`release_order`).
     pub disbanded: Vec<hecs::Entity>,
-    /// How many of the first `disbanded` went for lack of food; the rest, for lack of gold.
     pub for_food: usize,
-    /// The gold left after income and upkeep.
     pub gold: HalfInt,
 }
 
-/// The gold on hand once the turn's income and the buildings' upkeep are counted (not below 0).
 pub fn gold_after_income(t: &Budget, gold: HalfInt) -> HalfInt {
     (gold + t.city_gold - t.building_upkeep + t.noble_gold + t.food_gold).max(HalfInt::ZERO)
 }
 
-/// The order in which units are let go for one kind of upkeep (`upkeep`: the food or the gold a
-/// unit costs): the highest upkeep first, since those are the likely cause of the shortage, then
-/// the cheapest to make, then the newest; heroes and loaded ships last. Indexes into `troops`.
 pub fn release_order<K: Ord>(troops: &[Troop], upkeep: impl Fn(&Troop) -> K) -> Vec<usize> {
     let mut order: Vec<usize> = (0..troops.len()).collect();
     order.sort_by_key(|&i| {
@@ -142,9 +107,6 @@ pub fn release_order<K: Ord>(troops: &[Troop], upkeep: impl Fn(&Troop) -> K) -> 
     order
 }
 
-/// Income, food and gold upkeep: the income is added, an army that eats more than the cities
-/// grow is disbanded in `release_order` by food, then more units go in `release_order` by gold
-/// until the gold covers the upkeep of those left.
 pub fn settle(t: &Budget, gold: HalfInt, fame: i32, troops: &[Troop]) -> Settlement {
     let gold = gold_after_income(t, gold);
     let mut disbanded = Vec::new();
@@ -187,11 +149,6 @@ pub fn settle(t: &Budget, gold: HalfInt, fame: i32, troops: &[Troop]) -> Settlem
 }
 
 impl World {
-    /// The budget of `player` once its farmers feed its people and army
-    /// ([`World::balance_farmers`]) and its tax rate is the lowest that leaves the treasury no
-    /// worse off each turn, or the one that earns the most when none does. Nothing in the game
-    /// changes: the farmers are put back as they were. How a new city sizes its garrison
-    /// (`World::found_city`); the player sets its own farmers and taxes.
     pub fn fed_budget(&mut self, player: PlayerId) -> Budget {
         let farmers: Vec<(hecs::Entity, u32)> = self
             .economy()
@@ -219,9 +176,6 @@ impl World {
         best
     }
 
-    /// Put just enough citizens on farms that the player's cities feed their citizens
-    /// and their army, preferring the cities that farm best. Does nothing where there
-    /// is not enough land: those cities farm with everyone.
     pub fn balance_farmers(&mut self, player: PlayerId) {
         let mine: Vec<hecs::Entity> = self
             .economy()
@@ -235,18 +189,11 @@ impl World {
         }
         let units = self.units();
         let upkeep = units.food_of(&units.player_units(player));
-        // Each extra farmer yields food beyond what he eats; add them where it pays most.
-        // The surplus is the sum of what each city grows beyond its citizens' needs
-        // (`Budget::compute`). Only the city that gets a farmer changes, so each city's
-        // economy is worked out once for its farmers now and once for one more, and only the
-        // city that took a farmer is worked out again.
         struct Slot {
             city: hecs::Entity,
-            /// What does not change with the farmers (None: the city has no economy).
             basis: Option<crate::city::economy::FoodBasis>,
             farmers: u32,
             figures: u32,
-            /// The city's food with `farmers`, and with one more (None: no gain to be had).
             food: Option<HalfInt>,
             more: Option<HalfInt>,
             excess: HalfInt,
@@ -310,7 +257,6 @@ impl World {
         }
     }
 
-    /// What one unit costs the treasury.
     fn troop_of(&self, id: hecs::Entity) -> Troop {
         let units = self.units();
         Troop {
@@ -325,7 +271,6 @@ impl World {
         }
     }
 
-    /// The figures of a player's troops that the treasury needs, in the order of `player_units`.
     pub(crate) fn troops(&self, player: PlayerId) -> Vec<Troop> {
         self.units()
             .player_units(player)
@@ -334,7 +279,6 @@ impl World {
             .collect()
     }
 
-    /// What one city adds to the treasury (none for a city that has no economy).
     fn city_yield_of(&self, city: hecs::Entity) -> Option<CityYield> {
         let eco = self.kept_city_economy(city)?;
         Some(CityYield {
@@ -345,7 +289,6 @@ impl World {
         })
     }
 
-    /// What a player will take in and pay out at the next turn change.
     pub fn budget(&self, player: PlayerId) -> Budget {
         let cities: Vec<CityYield> = self
             .economy()
@@ -362,8 +305,6 @@ impl World {
         )
     }
 
-    /// [`World::budget`] as it would be with `player`'s tax rate at `rate` (the rate as the
-    /// game sets it: at most the highest there is). Nothing in the game changes.
     pub fn budget_at_tax(&self, player: PlayerId, rate: u8) -> Budget {
         let max = self
             .content
@@ -394,12 +335,6 @@ impl World {
         )
     }
 
-    /// [`World::budget`] while a player's cities build (`turn.rs`), asked for the sake of the
-    /// auto-builder of `city`. The figures it is made of are kept from one asking to the next;
-    /// what a completed item changes is the city that completed it (flagged by
-    /// [`World::mark_budget_dirty`]) and one more unit, so a budget costs the economy of the
-    /// cities that changed and the upkeep of the new units, not the whole empire's.
-    /// `F4X_CHECK_BUDGET` works the budget out afresh each time and compares (slow).
     pub(crate) fn kept_budget(&self, player: PlayerId, city: hecs::Entity) -> Budget {
         let mut kept = self.budget_parts.borrow_mut();
         if kept.as_ref().is_none_or(|p| p.owner != player) {
@@ -416,7 +351,6 @@ impl World {
             });
         }
         let parts = kept.as_mut().expect("the parts were just made");
-        // The city that builds and the ones that completed something since the last asking.
         let mut stale = std::mem::take(&mut parts.dirty);
         stale.push(city);
         for c in stale {
@@ -430,8 +364,6 @@ impl World {
                 (None, None) => {}
             }
         }
-        // Units made since: the order of `player_units` is the order of the serial numbers, so
-        // the new ones come last. Anything else starts again.
         if self.units().player_unit_count(player) != parts.troops.len() {
             let now = self.units().player_units(player);
             let known = parts.troops.len();
@@ -460,26 +392,16 @@ impl World {
         budget
     }
 
-    /// Keep the budget while a player plans what its cities build (the computer wizard's round of
-    /// cities, which sets each city's auto-builder in turn): the net gold the auto-builder asks
-    /// for is patched for the cities whose item changed, not worked out afresh in every city.
-    /// Pair it with [`World::end_kept_budget`]; nothing but the commands that set what a city
-    /// builds may be given in between (they flag the city, `note_production_change`).
     pub fn begin_kept_budget(&self) {
         self.net_gold_memo.set(crate::world::NetGoldMemo::Empty);
         *self.budget_parts.borrow_mut() = None;
     }
 
-    /// The end of [`World::begin_kept_budget`]: nothing is kept.
     pub fn end_kept_budget(&self) {
         self.net_gold_memo.set(crate::world::NetGoldMemo::Off);
         *self.budget_parts.borrow_mut() = None;
     }
 
-    /// What `city` builds, or what it has built, changed: while the budget is kept, its yield (a
-    /// building's upkeep, trade goods' gold, a citizen a unit cost) and its owner's units are
-    /// worked out again at the next asking, as a fresh budget would have them. Called wherever
-    /// the auto-builder is about to ask for the net gold after such a change.
     pub(crate) fn note_production_change(&self, city: hecs::Entity) {
         if matches!(self.net_gold_memo.get(), crate::world::NetGoldMemo::Off) {
             return;
@@ -490,8 +412,6 @@ impl World {
         }
     }
 
-    /// `city` of `player` completed an item, or changed what it builds, while the kept budget is
-    /// in use: its yield is worked out again at the next asking.
     pub(crate) fn mark_budget_dirty(&self, player: PlayerId, city: hecs::Entity) {
         if let Some(parts) = self.budget_parts.borrow_mut().as_mut() {
             if parts.owner == player {
@@ -500,8 +420,6 @@ impl World {
         }
     }
 
-    /// Income, food and gold upkeep for one player; units go when they cannot be paid for
-    /// (`release_one`: heroes come home, ships with passengers sail for the shore).
     pub(crate) fn settle_treasury(&mut self, player: PlayerId) -> Vec<Event> {
         let t = self.budget(player);
         let troops = self.troops(player);

@@ -1,6 +1,4 @@
-//! The scripted battle AI fights out battles on ground the generated scenarios do not cover:
-//! other terrain, the sites of the map, a hero with an item (`examples/situations.rs` runs the
-//! same over many more seeds and prints a table).
+//! The scripted battle AI on ground the generated scenarios do not cover.
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_learn::build::{build_at, Spot};

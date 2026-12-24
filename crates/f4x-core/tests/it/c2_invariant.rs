@@ -1,5 +1,4 @@
-//! Class 2: what must hold in every world, however it got there. The same turn after turn is the
-//! game's (`f4x-master/tests/it/invariant.rs`).
+//! Class 2: what must hold in every world.
 
 use crate::support::worlds;
 use f4x_core::check::world_problems;

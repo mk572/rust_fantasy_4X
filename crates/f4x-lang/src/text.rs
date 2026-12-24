@@ -1,9 +1,4 @@
-//! Player-facing messages: looked up by key, with count, plural and gender.
-//!
-//! The words live in `content/text/<lang>/*.ron` of the client (one file per screen or domain,
-//! see `docs/text.md`); code only names a key and gives the values to put in.
-//!
-//! Tests: in text/tests.rs.
+//! Player-facing messages by key, with count, plural and gender (`docs/text.md`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -14,37 +9,21 @@ use serde::de::{self, MapAccess, Visitor};
 use serde::Deserialize;
 use serde::Deserializer;
 
-/// A value given to a message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Arg {
     Text(String),
     Count(i64),
-    /// A name with a gender (a hero or a wizard): prints as the name and selects `Gender` forms.
     Named(String, Gender),
-    /// A name of the game's own tables (a unit, a race) with its forms and gender: `{name}` prints
-    /// its text, `{name:dat}` the form of that name the language wrote, and a `gender` choice
-    /// selects by its gender.
     Term(Term),
-    /// Items joined by the language's list patterns (`list.two`, `list.start`, `list.middle`,
-    /// `list.end`; each has `{a}` and `{b}`).
     List(Vec<String>),
 }
 
-/// A name that a language may spell differently by the place it stands in a sentence: its plain
-/// text, its grammatical gender, and the forms (by a name the language chooses: `dat`, `gen`,
-/// `dat_pl`, ...) a message asks for with `{name:form}`. A language that has no use for forms
-/// writes the text only; a form the term lacks prints as the text.
-///
-/// In a `name/*.ron` table a term is a plain string (`76: "Dwarven Swordsmen"`) or a record
-/// (`76: (text: "Zwergische Schwertkämpfer", gender: Masculine, dat: "Zwergischen Schwertkämpfern")`).
+/// In a `name/*.ron` table a term is a string or `(text: "...", gender: Masculine, dat: "...")`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Term {
     pub text: String,
     pub gender: Option<Gender>,
-    /// A noun that is plural in form ("City Walls", "Spearmen", "Trade Goods"): a `number` choice
-    /// takes its plural wording ("fall", "are") and a singular one ("falls", "is") for the rest.
     pub plural: bool,
-    /// The name starts with a vowel sound, so English says "an Armory" (the default is "a").
     pub an: bool,
     pub forms: BTreeMap<String, String>,
 }
@@ -57,9 +36,6 @@ impl Term {
         }
     }
 
-    /// The name with its indefinite article (`{name:a}`; `{name:A}` capitalised for a sentence's
-    /// start). A form `a` the language wrote wins; else English says "a"/"an" (`an` tag) and
-    /// nothing before a plural noun; a language with no rule here prints the plain text.
     pub fn indefinite(&self, lang: &str) -> String {
         if let Some(form) = self.forms.get("a") {
             return form.clone();
@@ -71,8 +47,7 @@ impl Term {
         }
     }
 
-    /// A form as a message asks for it (`{name:form}`): `a` and `A` are the indefinite article's
-    /// forms (`indefinite`), any other the language's own form or the plain text.
+    /// Form `a`/`A` is the indefinite article.
     pub fn render_form(&self, form: &str, lang: &str) -> String {
         match form {
             "a" => self.indefinite(lang),
@@ -86,8 +61,7 @@ impl Term {
                     .chain(chars)
                     .collect()
             }
-            // A form name with a capital (`Def`) is the form (`def`) with its first letter capitalised,
-            // for a sentence that starts with the name: "Die Stadt Waldheim ...".
+            // A capitalised form name (`Def`) is the form with its first letter capitalised.
             other if other.chars().next().is_some_and(char::is_uppercase) => {
                 let mut name = other.chars();
                 let lower: String = name
@@ -109,13 +83,10 @@ impl Term {
         }
     }
 
-    /// The shorter name for where space is tight (the form `short`, `{name:short}`), else the
-    /// plain text.
     pub fn short(&self) -> &str {
         self.form("short")
     }
 
-    /// The named form, else the plain text.
     pub fn form(&self, name: &str) -> &str {
         self.forms
             .get(name)
@@ -123,7 +94,6 @@ impl Term {
     }
 }
 
-/// A field name of a record term: RON reads it as an identifier.
 struct Field(String);
 
 impl<'de> Deserialize<'de> for Field {
@@ -186,7 +156,6 @@ impl<'de> Deserialize<'de> for Term {
     }
 }
 
-/// The values of one message, by the placeholder's name.
 #[derive(Debug, Clone, Default)]
 pub struct Args(Vec<(&'static str, Arg)>);
 
@@ -216,7 +185,6 @@ impl Args {
         self
     }
 
-    /// A name with its forms (`Names::unit_term` and the like); see `Arg::Term`.
     pub fn term(mut self, name: &'static str, value: Term) -> Self {
         self.0.push((name, Arg::Term(value)));
         self
@@ -227,7 +195,6 @@ impl Args {
     }
 }
 
-/// The plural forms a language tells apart (the CLDR categories that the game uses).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Plural {
     One,
@@ -236,8 +203,6 @@ pub enum Plural {
     Other,
 }
 
-/// The plural category of `n` in a language (two-letter code). Languages not listed have one
-/// form, which is `Other`.
 pub fn plural(lang: &str, n: i64) -> Plural {
     let n = n.unsigned_abs();
     match lang {
@@ -274,12 +239,9 @@ pub fn plural(lang: &str, n: i64) -> Plural {
     }
 }
 
-/// One message: a text, or the choice between texts by a count or by a gender. The forms of a
-/// choice are entries themselves, so a gendered form may hold a count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     Text(String),
-    /// Chosen by the plural category of the count argument `by`.
     Count {
         by: String,
         zero: Option<Box<Entry>>,
@@ -288,19 +250,15 @@ pub enum Entry {
         many: Option<Box<Entry>>,
         other: Box<Entry>,
     },
-    /// One of the lines, chosen by the count argument `by` modulo the number of lines: a wizard's
-    /// own way of saying the same thing.
     Pick {
         by: String,
         lines: Vec<Entry>,
     },
-    /// Chosen by the number of the named term `by`: `plural` when it is tagged as a plural noun.
     Number {
         by: String,
         singular: Box<Entry>,
         plural: Box<Entry>,
     },
-    /// Chosen by the gender of the named argument `by`.
     Gender {
         by: String,
         masculine: Box<Entry>,
@@ -309,17 +267,14 @@ pub enum Entry {
     },
 }
 
-/// The arguments an entry reads, by the way it reads them (`Entry::reads`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reads {
     pub counts: std::collections::BTreeSet<String>,
     pub genders: std::collections::BTreeSet<String>,
     pub terms: std::collections::BTreeSet<String>,
-    /// Every `{name}` of a text, whatever else reads the name.
     pub in_text: std::collections::BTreeSet<String>,
 }
 
-/// The fields of an entry that has forms.
 #[derive(PartialEq, Eq, Hash)]
 enum Key {
     Count,
@@ -339,7 +294,6 @@ enum Key {
     Plural,
 }
 
-/// RON reads the names of a struct's fields as identifiers, which a derived enum would not.
 impl<'de> Deserialize<'de> for Key {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         struct V;
@@ -451,9 +405,7 @@ impl<'de> Deserialize<'de> for Entry {
 }
 
 impl Entry {
-    /// The names of the arguments the entry uses: the placeholders of its texts (without a form,
-    /// `{unit:dat}` is `unit`) and the arguments its choices read. A translation must use the same
-    /// ones as the original (`german_messages_*` in tests).
+    /// A translation must read the same arguments as the original.
     #[cfg(test)]
     pub(crate) fn arguments(&self) -> std::collections::BTreeSet<String> {
         fn in_text(t: &str, out: &mut std::collections::BTreeSet<String>) {
@@ -519,8 +471,6 @@ impl Entry {
         out
     }
 
-    /// What the entry reads from its arguments, by how it reads them: a count (`Count`, `Pick`), a
-    /// gender (`Gender`), a term's plural tag (`Number`), or only as text in a placeholder.
     pub fn reads(&self) -> Reads {
         fn in_text(t: &str, out: &mut std::collections::BTreeSet<String>) {
             let mut rest = t;
@@ -685,7 +635,6 @@ fn substitute(lang: &str, text: &str, args: &Args, out: &mut String) {
     }
 }
 
-/// All the messages of one language, with the fallback language behind them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Texts {
     lang: String,
@@ -695,7 +644,6 @@ pub struct Texts {
 }
 
 impl Texts {
-    /// A language's messages, and the fallback's (usually `en`) for the keys it lacks.
     pub fn new(
         lang: &str,
         entries: HashMap<String, Entry>,
@@ -710,7 +658,6 @@ impl Texts {
         }
     }
 
-    /// Items as a list: "a", "a and b", "a, b and c" in English; the patterns are messages.
     pub fn join(&self, items: &[String]) -> String {
         let pair =
             |key: &str, a: &str, b: &str| self.get(key, &Args::new().text("a", a).text("b", b));
@@ -736,12 +683,10 @@ impl Texts {
         }
     }
 
-    /// The language's code (`en`), for what renders a term outside a message.
     pub fn language(&self) -> &str {
         &self.lang
     }
 
-    /// The keys the language itself writes (not the fallback's), for a test that walks them all.
     pub fn own_keys(&self) -> impl Iterator<Item = &str> {
         let own = if self.lang == self.fallback_lang {
             &self.fallback
@@ -751,7 +696,6 @@ impl Texts {
         own.keys().map(String::as_str)
     }
 
-    /// The entry the language itself writes for the key (not the fallback's).
     pub fn own_entry(&self, key: &str) -> Option<&Entry> {
         if self.lang == self.fallback_lang {
             self.fallback.get(key)
@@ -760,19 +704,15 @@ impl Texts {
         }
     }
 
-    /// Whether the language itself (not only the fallback) has a message for the key.
     pub fn has_own(&self, key: &str) -> bool {
         self.entries.contains_key(key)
             || (self.lang == self.fallback_lang && self.fallback.contains_key(key))
     }
 
-    /// Whether the language or the fallback has a message for the key.
     pub fn has(&self, key: &str) -> bool {
         self.entries.contains_key(key) || self.fallback.contains_key(key)
     }
 
-    /// The message with the values put in. A key nobody wrote prints as the key.
-    /// An amount counted in halves as text: `3`, `½` or `3½`.
     pub fn half_amount(&self, amount: f4x_def::half_int::HalfInt) -> String {
         if amount < f4x_def::half_int::HalfInt::ZERO {
             return format!("-{}", self.half_amount(-amount));
@@ -813,8 +753,7 @@ impl Texts {
     }
 }
 
-/// One language's messages: every `*.ron` file of `text/<lang>/` in each directory. A key may be
-/// in one file only; a directory earlier in `dirs` wins over a later one for a key both have.
+/// A key may be in one file only; an earlier directory wins.
 fn load_language(dirs: &[&Path], lang: &str) -> Result<HashMap<String, Entry>, String> {
     let mut all = HashMap::new();
     for dir in dirs.iter().rev() {
@@ -856,7 +795,6 @@ fn load_language(dirs: &[&Path], lang: &str) -> Result<HashMap<String, Entry>, S
     Ok(all)
 }
 
-/// The messages in `lang`, with those of the fallback language behind them.
 pub fn load_texts(dirs: &[&Path], lang: &str) -> Result<Texts, String> {
     let fallback = load_language(dirs, FALLBACK_LANGUAGE)?;
     let entries = if lang == FALLBACK_LANGUAGE {

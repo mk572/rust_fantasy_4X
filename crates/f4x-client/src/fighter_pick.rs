@@ -1,11 +1,6 @@
 //! The screen that asks who fights when more than nine units could (a closed planned item): a
 //! scrollable list of the units on the square, strongest first, one row each with the picture,
-//! name, attack, defence and abilities, and a check box for the nine at most that go in. The
-//! human sees it as the attacker (the units not chosen stay where they are with their moves) and
-//! as the defender (the units not chosen sit the fight out).
-//!
-//! Tests: below. The list's first row is `scrolled`, a tick is `toggled`, the end of the pick is
-//! `outcome`, and `new_fighter_pick` makes the list; the drawing is left to the screenshots.
+//! name, attack, defence and abilities, and a check box for the nine at most that go in.
 
 use crate::font::Style;
 use crate::frame::Layout;
@@ -23,31 +18,23 @@ const HEAD: f32 = 26.0;
 const ROW: f32 = 19.0;
 const VISIBLE: usize = 7;
 const BOTTOM: f32 = TOP + HEAD + ROW * VISIBLE as f32 + 28.0;
-/// The room for abilities at the right end of a row.
 const ICONS: usize = 6;
 
-/// The state of the pick: the units strongest first, who is ticked, and the first row shown.
 #[derive(Debug, Clone)]
 pub(crate) struct FighterPick {
     pub units: Vec<hecs::Entity>,
     pub picked: Vec<bool>,
     pub first: usize,
-    /// The human attacks (and may call it off); else the human defends.
     pub attacking: bool,
-    /// The fight goes on as Auto when the pick is done.
     pub auto: bool,
 }
 
-/// What a frame of the pick decided.
 pub(crate) enum PickStep {
     Picking(FighterPick),
-    /// The ticked units, in the order of the list.
     Done(Vec<hecs::Entity>),
-    /// Called off (the attacker only).
     Back,
 }
 
-/// The pick before an assault on a site's guards.
 pub(crate) struct SitePick {
     pub pick: FighterPick,
     pub to: f4x_core::map::Position,
@@ -75,7 +62,6 @@ impl crate::modal::Modal for SitePick {
 }
 
 impl App {
-    /// The list for `units`, strongest first, with the preset's nine ticked.
     pub(crate) fn new_fighter_pick(
         &self,
         units: &[hecs::Entity],
@@ -103,7 +89,6 @@ impl App {
         }
     }
 
-    /// One frame of the screen.
     pub(crate) fn fighter_pick_frame(&mut self, mut pick: FighterPick, input: &Input) -> PickStep {
         let max = self.game.max_battle_side();
         let lay = Layout::new();
@@ -111,7 +96,6 @@ impl App {
         let light = Color::new(0.95, 0.93, 0.85, 1.0);
         let count = pick.picked.iter().filter(|&&p| p).count();
 
-        // The panel.
         let panel = lay.rect((LEFT, TOP, WIDTH, BOTTOM - TOP));
         draw_rectangle(
             panel.x,
@@ -152,10 +136,8 @@ impl App {
             TOP + 14.0,
         );
 
-        // Scrolling: the wheel, the arrow keys and the page keys.
         pick.first = scrolled(pick.first, pick.units.len(), input);
 
-        // The rows.
         let body = TOP + HEAD;
         let mut toggled = None;
         for (i, &unit) in pick.units.iter().enumerate().skip(pick.first).take(VISIBLE) {
@@ -170,7 +152,6 @@ impl App {
             if state.clicked() {
                 toggled = Some(i);
             }
-            // The check box.
             let boxr = lay.rect((LEFT + 8.0, y + 5.0, 9.0, 9.0));
             draw_rectangle_lines(boxr.x, boxr.y, boxr.w, boxr.h, lay.scale, light);
             if pick.picked[i] {
@@ -193,7 +174,6 @@ impl App {
                 LEFT + 44.0,
                 y + 5.0,
             );
-            // The attack: the better of melee and range, with its icon.
             let ranged = sheet.ranged.unwrap_or_default();
             let (attack, attack_icon) = if ranged.value > sheet.melee.value {
                 (ranged.value, ranged.icon)
@@ -217,7 +197,6 @@ impl App {
                 );
                 self.draw_stat_figure(view, (icon, false), (x + 1.0, y + 5.0), None);
             }
-            // The abilities, as the icons of the unit sheet.
             let mut k = 0;
             for s in sheet.specials.iter().filter(|s| s.item.is_none()) {
                 let x = LEFT + 178.0 + 18.0 * k as f32;
@@ -232,7 +211,6 @@ impl App {
             toggle(&mut pick.picked, i, max);
         }
 
-        // The scroll bar.
         if pick.units.len() > VISIBLE {
             let track = lay.rect((LEFT + WIDTH - 8.0, body, 4.0, ROW * VISIBLE as f32));
             draw_rectangle(
@@ -253,7 +231,6 @@ impl App {
             );
         }
 
-        // The buttons.
         let count = pick.picked.iter().filter(|&&p| p).count();
         let by = BOTTOM - 20.0;
         let ok_label = self.text("attack.pick_ok");
@@ -266,8 +243,6 @@ impl App {
     }
 }
 
-/// The first row shown after a frame: the wheel and the arrow keys move it by one, the page
-/// keys by a page, and it never passes the last page.
 fn scrolled(first: usize, units: usize, input: &Input) -> usize {
     let last_first = units.saturating_sub(VISIBLE);
     let mut first = first;
@@ -287,8 +262,6 @@ fn scrolled(first: usize, units: usize, input: &Input) -> usize {
     first.min(last_first)
 }
 
-/// A click on a row: a ticked unit is unticked, an unticked one is ticked while fewer than `max`
-/// are.
 fn toggle(picked: &mut [bool], i: usize, max: usize) {
     let count = picked.iter().filter(|&&p| p).count();
     if picked[i] {
@@ -298,8 +271,6 @@ fn toggle(picked: &mut [bool], i: usize, max: usize) {
     }
 }
 
-/// The end of a frame: the attacker backs out on the button or Esc; Ok or Enter takes the ticked
-/// units, if there are any; otherwise the pick goes on.
 fn outcome(pick: FighterPick, ok: bool, back: bool, input: &Input) -> PickStep {
     let count = pick.picked.iter().filter(|&&p| p).count();
     if back || (pick.attacking && input.key_pressed(KeyCode::Escape)) {
@@ -326,7 +297,6 @@ mod tests {
     use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
-    /// A pick of `n` units, the first `ticked` of them ticked.
     fn pick_of(n: usize, ticked: usize, attacking: bool) -> FighterPick {
         let mut ecs = hecs::World::new();
         FighterPick {

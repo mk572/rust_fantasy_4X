@@ -1,7 +1,4 @@
-//! The independent checker of a battle (`docs/f4x-battle-test-design.md`, classes 1 to 3): what
-//! must hold of any battle ([`battle_problems`]), and of any command and what it did
-//! ([`step_problems`]). Written from the rules (`docs/combat.md`), not from the code under test: it
-//! asks the battle and its map only what a square is, never how a rule is worked out.
+//! The independent checker of a battle, written from `docs/combat.md`, not from the code under test.
 
 use std::collections::BTreeMap;
 
@@ -14,10 +11,8 @@ use crate::map::{distance, BattleMap, Pos};
 use crate::side::Side;
 use crate::unit::{BattleUnit, Status};
 
-/// A rule a battle breaks, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
-    /// The rule, in a word or two (the negative tests match on it).
     pub rule: &'static str,
     pub detail: String,
 }
@@ -32,9 +27,6 @@ fn problem(out: &mut Vec<Problem>, rule: &'static str, detail: String) {
     out.push(Problem { rule, detail });
 }
 
-/// Whether the unit may stand where it stands: a square of the field it could enter as it moves,
-/// or a ship's deck, and not a tower the walls shut.
-/// A flier a web grounds stays where it was, over water too (an open question of the design).
 pub fn may_stand(map: &BattleMap, u: &BattleUnit) -> bool {
     let grounded = u.flag(UnitFlag::Grounds) && map.enter_cost(u.cell, true).is_some();
     BattleMap::in_bounds(u.cell)
@@ -42,13 +34,10 @@ pub fn may_stand(map: &BattleMap, u: &BattleUnit) -> bool {
         && !map.is_shut_tower(u.cell)
 }
 
-/// The side a unit fights for, for who has lost: a unit Confusion lent to the enemy still counts
-/// for its owner; one bound or possessed counts for the side it fights on (`docs/combat.md`).
 fn owner(u: &BattleUnit) -> Side {
     u.turned_from.unwrap_or(u.side)
 }
 
-/// Everything the battle breaks of what must always hold.
 pub fn battle_problems(b: &Battle) -> Vec<Problem> {
     let mut out = Vec::new();
     let rules = &b.content.rules;
@@ -61,8 +50,6 @@ pub fn battle_problems(b: &Battle) -> Vec<Problem> {
                 format!("unit {i} says it is {}", u.id),
             );
         }
-        // A taken unit belongs to its taker, the side it fights on unless Confusion has lent it
-        // (back to its owner, too) for this turn.
         let taker = u.turned_from.unwrap_or(u.side);
         for (what, from, of) in [
             ("turned_from", u.turned_from, u.side),
@@ -150,13 +137,11 @@ pub fn battle_problems(b: &Battle) -> Vec<Problem> {
             problem(&mut out, "web", format!("unit {i}: web of {}", u.web_hits));
         }
     }
-    // A unit off the field holds no square.
     for v in &b.vortices {
         if !BattleMap::in_bounds(v.cell) || !b.map.is_playable(v.cell) {
             problem(&mut out, "vortex", format!("a vortex on {:?}", v.cell));
         }
     }
-    // The winner.
     let standing_for = |s: Side| {
         b.units
             .iter()
@@ -203,7 +188,6 @@ pub fn battle_problems(b: &Battle) -> Vec<Problem> {
         }
         None => {}
     }
-    // The field spells.
     for side in [Side::Attacker, Side::Defender] {
         let fields = &b.fields[side.index()];
         for (k, &(field, spell)) in fields.iter().enumerate() {
@@ -240,8 +224,6 @@ pub fn battle_problems(b: &Battle) -> Vec<Problem> {
     out
 }
 
-/// The battle before and after a command, with what the command returned: a refusal changed
-/// nothing; an accepted command moved the battle only forward and its events tell what happened.
 pub fn step_problems(
     before: &Battle,
     command: &BattleCommand,
@@ -269,7 +251,6 @@ pub fn step_problems(
             format!("{command:?} was accepted after the end"),
         );
     }
-    // Only forward.
     let order = |b: &Battle| (b.turn, b.active.index());
     if order(after) < order(before) {
         problem(
@@ -307,7 +288,6 @@ pub fn step_problems(
     out
 }
 
-/// The events against the change of the battle (class 3).
 fn event_problems(
     out: &mut Vec<Problem>,
     before: &Battle,
@@ -316,7 +296,6 @@ fn event_problems(
     after: &Battle,
 ) {
     let rules = &after.content.rules;
-    // The end.
     let ended: Vec<usize> = events
         .iter()
         .enumerate()
@@ -348,9 +327,6 @@ fn event_problems(
             ),
         ),
     }
-    // A side won now: the loser has no one left on the field, unless the turns ran out or the unit
-    // went over to the winner in this command (bound or possessed: it goes back to its owner at the
-    // end, an open question of the design) or fought for the winner before it.
     if let (true, Some(won)) = (won_now, after.winner) {
         let changed_sides: Vec<usize> = events
             .iter()
@@ -392,7 +368,6 @@ fn event_problems(
             ),
         ),
     }
-    // The turn.
     let started: Vec<&BattleEvent> = events
         .iter()
         .filter(|e| matches!(e, BattleEvent::TurnStarted { .. }))
@@ -407,7 +382,6 @@ fn event_problems(
     if started.into_iter().cloned().collect::<Vec<_>>() != want {
         problem(out, "turn", format!("{command:?} gave {events:?}"));
     }
-    // Who died, who joined, who fled.
     let mut died: Vec<usize> = events
         .iter()
         .filter_map(|e| match e {
@@ -470,8 +444,6 @@ fn event_problems(
     hit_point_problems(out, before, command, events, after);
 }
 
-/// A `Moved` event: a chain of squares the unit could enter, from beside where it stood to where it
-/// stands.
 fn moved_problems(
     out: &mut Vec<Problem>,
     before: &Battle,
@@ -506,7 +478,6 @@ fn moved_problems(
     }
     let mut at = was.cell;
     for &step in path {
-        // A walker jumps one square of water from deck to deck.
         let jump =
             distance(at, step) == 2 && before.map.is_ship_deck(at) && before.map.is_ship_deck(step);
         if distance(at, step) != 1 && !jump {
@@ -530,7 +501,6 @@ fn moved_problems(
     }
 }
 
-/// The hit points each unit lost and gained, against what the events say.
 fn hit_point_problems(
     out: &mut Vec<Problem>,
     before: &Battle,
@@ -539,7 +509,6 @@ fn hit_point_problems(
     after: &Battle,
 ) {
     let mut told: BTreeMap<usize, i32> = BTreeMap::new();
-    // Units whose hit points change in ways the events do not count in points.
     let mut loose: Vec<usize> = Vec::new();
     for e in events {
         match *e {
@@ -575,8 +544,6 @@ fn hit_point_problems(
             _ => {}
         }
     }
-    // A unit destroyed outright (lent to the enemy by a side that lost them all, still bound at
-    // the end) loses what it had without a blow: its `UnitDied` tells it.
     for e in events {
         if let BattleEvent::UnitDied { unit } = *e {
             if !told.contains_key(&unit) {
@@ -591,11 +558,9 @@ fn hit_point_problems(
         if loose.contains(&id) || u.status != was.status && u.status != Status::Dead {
             continue;
         }
-        // Life steal heals the striker by what it took, and nothing tells it.
         let steals = u.special_attacks().life_steal;
         let change = u.hit_points() - was.hit_points();
         let said = told.get(&id).copied().unwrap_or(0);
-        // A unit destroyed outright after its blows (still bound at the end) loses the rest too.
         let destroyed = u.status == Status::Dead
             && events.contains(&BattleEvent::UnitDied { unit: id })
             && change <= said;
@@ -613,7 +578,6 @@ fn hit_point_problems(
     }
 }
 
-/// The unit that cast, from the events of its cast.
 fn caster_unit(events: &[BattleEvent]) -> Option<usize> {
     events.iter().find_map(|e| match e {
         BattleEvent::UnitSpellCast { unit, .. } => Some(*unit),

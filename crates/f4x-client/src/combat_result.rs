@@ -1,10 +1,7 @@
 //! The combat results scroll (`Combat_Results_Scroll` in ReMoM `Combat.c`): after a battle the
 //! human wizard fought in, a paper scroll over the map says how it went (triumphant, defeated,
-//! retreated, the opponent fled, a city conquered) and what it cost or brought: fame, gold
-//! looted, inhabitants killed and the buildings destroyed. The paper depends on the outcome
-//! (`scroll.lbx` 9 for a city that changed hands, 10 for a win, 11 for a loss). A conquered city
-//! may be razed: the "Raze City" setting asks before the scroll; with it off, R on the scroll
-//! asks. A click, Enter or Esc rolls it up.
+//! retreated, the opponent fled, a city conquered) and what it cost or brought: fame, gold looted,
+//! inhabitants killed and the buildings destroyed.
 
 use crate::font::Style;
 use crate::input::Input;
@@ -20,42 +17,30 @@ use crate::preferences::Pref;
 use crate::sell_prompt::RAZE_OR_SPARE;
 use crate::view::{App, HUMAN};
 
-/// The left of the paper, and of the paragraph text on it.
 const PAPER_X: f32 = 54.0;
 const TEXT_X: f32 = 75.0;
-/// Where the text height starts: the heading's room.
 const FIRST_LINE: f32 = 92.0;
 const HEADING: Color = Color::new(0.4, 0.05, 0.02, 1.0);
 const LINES: Color = Color::new(0.2, 0.1, 0.04, 1.0);
 
-/// How the battle ended for the human wizard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
     Won,
     Lost,
-    /// The human's forces retreated.
     Fled,
-    /// The opponent retreated.
     OpponentFled,
-    /// The turn limit ran out (`Battle result 4`).
     Exhausted,
-    /// A city of the human's fell without a battle.
     CityLost,
 }
 
-/// What happened to the city besides the battle (`_active_battle_unit` 666 to 668 of the original).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Aftermath {
     Nothing,
-    /// Monsters wrecked the city and went their way.
     Rampage,
-    /// Monsters razed the city and settled in the ruins.
     Ruins,
-    /// An independent city's raiders took the city.
     Raiders,
 }
 
-/// A battle begun, for the paper: who attacked, and whether a city stood there.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct BattleSite {
     attacker: PlayerId,
@@ -63,12 +48,10 @@ pub(crate) struct BattleSite {
     city: bool,
 }
 
-/// What the scroll says.
 #[derive(Debug, Clone)]
 pub(crate) struct CombatResults {
     outcome: Outcome,
     paper: usize,
-    /// The city the human took and may still raze.
     city: Option<hecs::Entity>,
     city_name: String,
     fame: i32,
@@ -76,13 +59,11 @@ pub(crate) struct CombatResults {
     killed: u32,
     buildings: Vec<String>,
     razed: bool,
-    /// The raze question is up.
     asking: bool,
     aftermath: Aftermath,
 }
 
 impl App {
-    /// Remember a battle that begins, for the scroll's paper.
     pub(crate) fn note_battle_start(
         &mut self,
         attacker: PlayerId,
@@ -96,8 +77,6 @@ impl App {
         });
     }
 
-    /// Read the events of a command for the end of a battle or the fall of a city the human was
-    /// part of, and prepare the scroll.
     pub(crate) fn record_combat_results(&mut self, events: &[Event]) {
         let site = self.battle_site;
         let ended = events.iter().find_map(|e| match e {
@@ -106,7 +85,6 @@ impl App {
             }
             _ => None,
         });
-        // The undead that rose are shown before the result.
         if ended.is_some() {
             for e in events {
                 if let Event::UndeadRaised {
@@ -227,11 +205,9 @@ impl App {
                 results.fame -= fame_lost;
             }
         }
-        // The paper: a city that changed hands, a win, a loss.
         let city_battle = site.is_some_and(|s| s.city) || looted.is_some();
         let won = matches!(outcome, Outcome::Won | Outcome::OpponentFled);
         results.paper = if city_battle {
-            // `Combat_Results_Scroll`: 9 where the attacker won the city, else 10.
             let human_attacked = site.is_some_and(|s| s.attacker == HUMAN);
             if won == human_attacked {
                 9
@@ -246,8 +222,6 @@ impl App {
         self.combat_results = Some(results);
     }
 
-    /// The heading and the lines under it, each with its style, alignment, x and y, and the
-    /// height of it all (`Combat_Results_Scroll_Text`).
     fn results_text(&self, r: &CombatResults, top: f32) -> (Vec<Line>, f32) {
         let mut out = Vec::new();
         let mut y = FIRST_LINE;
@@ -343,7 +317,6 @@ impl App {
         (out, y)
     }
 
-    /// For screenshots: a battle won in a city, with fame, loot, dead and ruins.
     pub fn open_test_results(&mut self, kind: &str) {
         let mut r = CombatResults {
             outcome: Outcome::Won,
@@ -402,7 +375,6 @@ impl App {
         self.combat_results = Some(r);
     }
 
-    /// The scroll over the screen until it is rolled up; what is left of it while it is up.
     pub(crate) fn combat_results_frame(
         &mut self,
         mut r: CombatResults,
@@ -490,7 +462,6 @@ impl Modal for CombatResults {
     }
 }
 
-/// A line of text on the scroll.
 struct Line {
     style: usize,
     colour: Color,
@@ -526,7 +497,6 @@ mod tests {
         Event::BattleEnded { winner, loser }
     }
 
-    /// One event for the battle, in the winner's name: its fame and the loser's loss.
     fn spoils(winner: PlayerId, fame: i32, loser_fame: i32) -> Event {
         Event::BattleSpoils {
             player: winner,

@@ -1,9 +1,5 @@
-//! The battle environment: one battle at a time, stepped one command by one.
-//!
-//! The side to play gives a command; both sides can be played by the caller (self-play). Every
-//! command goes through `World::battle_command`, the rules' own entry point, and the commands to
-//! choose from are the lists the console shows (`Battle::legal_commands`,
-//! `World::legal_battle_casts`), so the environment can never offer a refused command.
+//! The battle environment: one battle stepped one command at a time, through the rules' own entry
+//! point, so it never offers a refused command.
 
 use f4x_core::battle::{Battle, BattleCommand, BattleEvent, Side};
 use f4x_core::world::World;
@@ -13,40 +9,23 @@ use crate::build::{build, ATTACKER, DEFENDER};
 use crate::reward::{hit_points, is_hurt, unit_value};
 use crate::scenario::BattleScenario;
 
-/// What a battle came to: units counted, and their value (`reward::unit_value`: one plus a
-/// hundredth of the cost).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Outcome {
-    /// `None` while the battle goes on.
     pub winner: Option<Side>,
-    /// Units each side began with, indexed by [`Side::index`].
     pub sent: [u32; 2],
-    /// Units each side lost (died).
     pub lost: [u32; 2],
-    /// Units that got away when the side fled.
     pub saved_by_fleeing: [u32; 2],
-    /// Mana each side's wizard spent from the reserve.
     pub mana_spent: [i32; 2],
     pub fled: [bool; 2],
-    /// Different spells each side's wizard cast (a spell cast twice counts once).
     pub unique_spells: [u32; 2],
-    /// The same in value: of the units each side began with, of those that died, and of those
-    /// that got away when the side fled (after the units lost on the way: see `UnitsLostFleeing`,
-    /// the lost ones are taken in proportion, the event does not say which).
     pub sent_value: [f32; 2],
     pub lost_value: [f32; 2],
     pub saved_value: [f32; 2],
-    /// Of `saved_value`, the value of those below half their hit points.
     pub saved_hurt_value: [f32; 2],
-    /// The value of each side's units still standing below half their hit points when the
-    /// battle ended (as the last command before it left them; a side that fled has none).
     pub standing_hurt_value: [f32; 2],
-    /// The hit points of each side's units still standing at the end (as the last command before
-    /// it left them; a side that fled keeps those that got away).
     pub end_hit_points: [i32; 2],
 }
 
-/// A battle unit as it stood before the last command.
 #[derive(Debug, Clone, Copy)]
 struct Note {
     side: Side,
@@ -57,13 +36,11 @@ struct Note {
 }
 
 impl Outcome {
-    /// Enemy units destroyed by `side`.
     pub fn destroyed_by(&self, side: Side) -> u32 {
         self.lost[side.other().index()]
     }
 }
 
-/// What a step did.
 #[derive(Debug, Clone)]
 pub struct Step {
     pub events: Vec<BattleEvent>,
@@ -75,26 +52,18 @@ pub struct BattleEnv {
     pub scenario: BattleScenario,
     pub outcome: Outcome,
     alive: [u32; 2],
-    /// The spells each side has cast so far, to count the different ones.
     cast: [Vec<f4x_def::rules::SpellId>; 2],
-    /// Each battle unit by number as it stood before the last command (so the dead of the step
-    /// are known with their side and value).
     notes: Vec<Note>,
     died: Vec<bool>,
-    /// The value and number of the units of a side when it fled, before the lost ones.
     fled_value: [f32; 2],
     fled_hurt_value: [f32; 2],
     fled_count: [u32; 2],
     alive_value: [f32; 2],
-    /// The final tally has been taken.
     ended: bool,
     pub steps: u32,
-    /// The commands after which the battle is stopped (`STEP_LIMIT` unless a caller lowers it).
     pub step_limit: u32,
 }
 
-/// The most commands one battle may take before it is stopped (a policy that never ends its
-/// turn would otherwise run for ever).
 pub const STEP_LIMIT: u32 = 20_000;
 
 impl BattleEnv {
@@ -159,13 +128,10 @@ impl BattleEnv {
         self.outcome.winner.is_some() || !self.world.in_battle() || self.steps >= self.step_limit
     }
 
-    /// The side to play.
     pub fn to_play(&self) -> Option<Side> {
         self.battle().map(|b| b.active)
     }
 
-    /// Every command the side to play may give, spells included (each spell at its least and
-    /// at its most mana).
     pub fn actions(&self) -> Vec<BattleCommand> {
         let Some(b) = self.battle() else {
             return Vec::new();
@@ -215,7 +181,6 @@ impl BattleEnv {
         out
     }
 
-    /// Give a command for the side to play.
     pub fn step(&mut self, command: BattleCommand) -> Result<Step, String> {
         if self.done() {
             return Err("the battle is over".into());
@@ -275,8 +240,6 @@ impl BattleEnv {
                 _ => {}
             }
         }
-        // Fleeing costs units, settled when the battle ends (task 250): only those that got
-        // away count as saved.
         for e in &events {
             if let f4x_core::world::Event::UnitsLostFleeing { player, units } = e {
                 let side = if *player == ATTACKER {
@@ -316,5 +279,4 @@ impl BattleEnv {
     }
 }
 
-/// The wizards of a scenario: who is the attacker and who the defender.
 pub const WIZARDS: [f4x_core::player::PlayerId; 2] = [ATTACKER, DEFENDER];

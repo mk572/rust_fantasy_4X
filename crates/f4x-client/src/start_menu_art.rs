@@ -1,9 +1,4 @@
-//! The start menu's words (Continue, Load Game, New Game, Hall of Fame, Quit). The original's are
-//! pictures of gold lettering; here the font engine draws them from text keys in the blackletter
-//! (style 4) with the colour sets `font_ramp::MENU_WORD` (the lettering) and `MENU_WORD_HOVER` (the
-//! word under the mouse), a dark shadow down and to the right, and the font's kerning.
-//!
-//! Tests: none of its own, because it only draws; the start menu is opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
+//! The start menu's words (Continue, Load Game, New Game, Hall of Fame, Quit).
 
 use crate::font::{rgb, Style};
 use crate::font_ramp::{MENU_WORD, MENU_WORD_HOVER};
@@ -13,8 +8,6 @@ use crate::view::App;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Style 4 with the menu bar's kerning less the pair "am" (`assets/button/kerning_word.fnt`): the
-/// start menu's pictures set it open in "Game" and "Fame".
 fn word_font() -> Rc<BmFont> {
     thread_local! {
         static FACE: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
@@ -46,7 +39,6 @@ fn centre(key: &str) -> f32 {
 }
 
 impl App {
-    /// Draw the word of text key `key` with its top at `y`; `hover` when the mouse is over it.
     pub(crate) fn draw_menu_word(&mut self, lay: &Layout, key: &str, y: f32, hover: bool) {
         let set = if hover { MENU_WORD_HOVER } else { MENU_WORD };
         let style = Style::inked(4, crate::font::Ink::Set(set))

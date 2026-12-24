@@ -1,15 +1,10 @@
-//! Giving out what a battle won: the experience and the fame worked out by
-//! [`f4x_battle::battle::spoils`] (the rules of them are described there).
-//!
-//! Tests: in battle/tests.rs (`the_winners_survivors_gain_experience_and_fame_for_four_kills` and the tests after it).
+//! Gives out the experience and fame a battle won.
 
 use crate::world::{Event, World};
 use f4x_battle::battle::outcome::BattleOutcome;
 pub use f4x_battle::battle::spoils::Spoils;
 
 impl World {
-    /// Give out what the outcome's spoils say. `survivors` are the winner's units
-    /// still on their feet.
     pub(super) fn give_spoils(
         &mut self,
         outcome: &BattleOutcome,
@@ -24,7 +19,6 @@ impl World {
         if spoils.experience == 0 && spoils.winner_fame == 0 && loser_fame == 0 {
             return Vec::new();
         }
-        // A computer wizard's heroes learn by its difficulty (`AiSettings::hero_xp_percent`).
         let hero_percent = crate::player::component::<crate::player::Bonus>(&self.ecs, won)
             .map_or(100, |b| b.hero_xp);
         for &unit in survivors {

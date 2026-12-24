@@ -1,6 +1,6 @@
 // Item powers (`itempow.ini`) of Warlord that the game has no row for.
 (
-    // Placeholders (task 1239): rows of Warlord's `itempow.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
+    // Placeholders: rows of Warlord's `itempow.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
     add: [
         (num: 1069, id: "recharge", group: 99, cost: 180, kinds: [], realm: Some(Chaos), books: 2),
         (num: 1070, id: "egoism", group: 99, cost: 250, kinds: [], realm: Some(Death), books: 5),

@@ -1,4 +1,4 @@
-// Warlord's terrain (`TERRAIN.INI`, task 1242), on Caster of Magic's: mountains add 5 production, as the game's, the chaos node 10, and
+// Warlord's terrain (`TERRAIN.INI`), on Caster of Magic's: mountains add 5 production, as the game's, the chaos node 10, and
 // the sorcery node gives one food (not two) and adds 4 to the trade of a city with it in its area.
 (
     change: [

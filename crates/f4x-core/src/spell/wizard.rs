@@ -1,11 +1,4 @@
-//! Instant overland spells that strike at a wizard or across the whole map: Drain
-//! Power, Cruel Unminding, Subversion, Great Unsummoning, Death Wish and Earthquake. Each is a
-//! hook the spell runs (`spell/cast.rs`); the targets they accept are checked by `check_target`.
-//!
-//! Where the original's help and code disagree the code is followed, except Subversion (see
-//! `docs/archive/help-vs-implementation-conflicts.md`, rows B30 to B33).
-//!
-//! Tests: at the end of this file, `tests/it/c9_spell_strike.rs` and (Black Wind) `tests/it/c9_spell_unit.rs`.
+//! Instant spells that strike at a wizard or the whole map.
 
 use crate::player::PlayerId;
 use crate::rules::unit_flag::UnitFlag;
@@ -18,12 +11,9 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::resistance::resistance_failure;
 
-/// The hook of the spells aimed straight at an opponent wizard.
 pub const WIZARD_EFFECT: &str = "wizard_effect";
 
 crate::hook::effect_enum! {
-    /// What a spell with the `wizard_effect` hook does to the wizard it is aimed at: the argument
-    /// of the hook (`Custom(name: "wizard_effect", args: ["drain_power"])`).
     pub enum WizardEffect in WIZARD_EFFECT;
     DrainPower = "drain_power",
     CruelUnminding = "cruel_unminding",
@@ -31,29 +21,23 @@ crate::hook::effect_enum! {
     Subversion = "subversion",
 }
 
-/// The hook of the spells that strike a city: the argument says which.
 pub const CITY_STRIKE: &str = "city_strike";
 
 crate::hook::effect_enum! {
-    /// What a spell with the `city_strike` hook does to the city it is aimed at.
     pub enum CityStrike in CITY_STRIKE;
     Earthquake = "earthquake",
     CallTheVoid = "call_the_void",
 }
 
-/// The hook of the spells that kill across the whole map: the argument says which.
 pub const WORLD_KILL: &str = "world_kill";
 
 crate::hook::effect_enum! {
-    /// What a spell with the `world_kill` hook does everywhere.
     pub enum WorldKill in WORLD_KILL;
     GreatUnsummoning = "great_unsummoning",
     DeathWish = "death_wish",
 }
 
 impl World {
-    /// Drain Power: the victim loses 10 to 200 mana (not more than they have); returns what
-    /// was taken.
     pub(crate) fn drain_power(&mut self, victim: PlayerId, rng: &mut GameRng) -> HalfInt {
         if let Some((flat, percent)) = self.content.rules.config.spell_effects.changes.drain {
             let Some(t) = self.treasury_mut(victim) else {
@@ -78,7 +62,6 @@ impl World {
         taken
     }
 
-    /// The mana Drain Power takes on average, before the victim's pool caps it.
     pub fn expected_drain(&self) -> f32 {
         let e = &self.content.rules.config.spell_effects;
         if let Some((flat, _)) = e.changes.drain {
@@ -87,15 +70,11 @@ impl World {
         e.drain_rolls as f32 * (e.drain_die as f32 + 1.0) / 2.0
     }
 
-    /// The skill Cruel Unminding takes on average from a wizard of casting skill `skill`, with the
-    /// die of the rules (`unminding_die`).
     pub fn expected_unminding(rules: &crate::rules::Rules, skill: i32) -> f32 {
         let die = rules.config.spell_effects.unminding_die;
         (skill as f32 * (die as f32 + 1.0) / 2.0 / 100.0).max(1.0)
     }
 
-    /// Cruel Unminding: the victim permanently loses 1 to `unminding_die` (10) percent of their
-    /// casting skill (at least a point). Returns the skill lost.
     pub(crate) fn cruel_unminding(&mut self, victim: PlayerId, rng: &mut GameRng) -> i32 {
         let Some((mut wizard, rules)) = self.wizard_mut_with_rules(victim) else {
             return 0;
@@ -105,7 +84,6 @@ impl World {
             .stat(rules, crate::rules::Stat::CastingSkill, 0);
         let skill = wizard.view().casting_skill(rules);
         let lost = (skill * rng.roll(rules.config.spell_effects.unminding_die) as i32 / 100).max(1);
-        // The extra points the retorts give are not part of what the spell eats into.
         let target = (skill - lost - bonus).max(0);
         let mut sheet = wizard.get_mut::<crate::wizard::sheet::Skill>();
         sheet.points = sheet.points.min(skill_points_for(target, 0));
@@ -114,9 +92,6 @@ impl World {
         skill - now
     }
 
-    /// Whether the spell, which harms units with a damage type (`harm_types`), spares the unit
-    /// because the unit is immune to that type. The spells that are the original's exceptions
-    /// to death immunity are not spared when the rule `death_immunity_exceptions` is on.
     pub(crate) fn spell_spares_unit(
         &self,
         unit: hecs::Entity,
@@ -136,7 +111,6 @@ impl World {
         .meets(types)
     }
 
-    /// The units on the map that the spell may touch, with the realm each is judged by.
     pub(crate) fn all_units_with_owner(&self) -> Vec<(hecs::Entity, PlayerId)> {
         let units = self.units();
         self.player_ids()
@@ -145,8 +119,6 @@ impl World {
             .collect()
     }
 
-    /// Slay the units `chosen` picks that fail a resistance check against `realm`. Returns how
-    /// many died.
     fn slay_units(
         &mut self,
         realm: Realm,
@@ -174,10 +146,6 @@ impl World {
         slain
     }
 
-    /// Black Wind on one unit (the spell reaches every unit on the square through
-    /// `TargetSel::UnitsOnChosenSquare`): it rolls a resistance check against death at -1 for
-    /// each of its figures, and each failure costs it one figure's hit points. Returns whether
-    /// the unit died.
     pub(crate) fn black_wind_unit(&mut self, unit: hecs::Entity, rng: &mut GameRng) -> bool {
         use crate::unit::Hurt;
         let units = self.units();
@@ -213,9 +181,6 @@ impl World {
         false
     }
 
-    /// Whether a spell is aimed at a square and hits what stands on it, in a city or not: any
-    /// spell with an effect on `TargetSel::UnitsOnChosenSquare` (Black Wind, Ice Storm, Fire
-    /// Storm). Such a spell needs an enemy unit on the square to be cast.
     pub fn is_square_spell(&self, spell: crate::rules::SpellId) -> bool {
         self.content
             .rules
@@ -226,8 +191,6 @@ impl World {
             .any(|e| e.target == crate::rules::effects::TargetSel::UnitsOnChosenSquare)
     }
 
-    /// Whether Lycanthropy may be cast on the unit: a normal unit that is no construct (ships are
-    /// constructs) and not undead.
     pub fn check_become_werewolf(&self, unit: hecs::Entity) -> Result<(), TargetError> {
         let units = self.units();
         let def = units.unit_def(unit).ok_or(TargetError::WrongTarget)?;
@@ -259,9 +222,6 @@ impl World {
         Ok(())
     }
 
-    /// Lycanthropy: the unit becomes Werewolves for good, starting again from no experience. It
-    /// keeps the damage it has taken and, unless the rules clear them
-    /// (`lycanthropy_clears`), its spells. Returns what it was and what it is.
     pub(crate) fn lycanthropy(
         &mut self,
         unit: hecs::Entity,
@@ -308,9 +268,7 @@ impl World {
         }
         let (left, _) = self.units().unit_hits(unit);
         if left == 0 {
-            // More damage than the new body can take: it is left on its last hit point. The
-            // one exception to "no hit points, no unit" (`divergences.md` 45): this replaces a
-            // unit with another and does not end an effect.
+            // The one exception to "no hit points, no unit" (`divergences.md` 45).
             let max = self
                 .units()
                 .unit_stat(unit, crate::rules::Stat::MaxHp)
@@ -324,8 +282,6 @@ impl World {
         Some((from, to))
     }
 
-    /// Great Unsummoning: every fantastic creature on both planes, the caster's too, must resist
-    /// at -2 or be banished.
     pub(crate) fn great_unsummoning(&mut self, caster: PlayerId, rng: &mut GameRng) -> u32 {
         let own = self
             .content
@@ -347,7 +303,6 @@ impl World {
         )
     }
 
-    /// Death Wish: every normal unit of the other wizards must resist or die.
     pub(crate) fn death_wish(&mut self, caster: PlayerId, rng: &mut GameRng) -> u32 {
         let spell = self.content.rules.spells.id_numbered(198 /* death_wish */);
         self.slay_units(Realm::Death, 0, rng, spell, |w, u, owner| {
@@ -357,9 +312,6 @@ impl World {
         })
     }
 
-    /// Earthquake: every unit in the city that neither flies nor has no body has a one in four
-    /// chance of dying, and each building a 15 percent chance of falling (unless another needs
-    /// it). Returns the units and buildings lost, or why nothing was shaken.
     pub(crate) fn earthquake(
         &mut self,
         city: hecs::Entity,
@@ -404,10 +356,6 @@ impl World {
         })
     }
 
-    /// Tremors in a city: each unit that neither flies nor lacks a body dies with `unit_percent`,
-    /// each building falls with `building_percent`. Returns the units and buildings lost; for
-    /// something that is not a city (no owner, no square, no buildings) nothing is touched and
-    /// it says so, instead of shaking half of it.
     pub(crate) fn shake_city(
         &mut self,
         city: hecs::Entity,
@@ -452,10 +400,8 @@ impl World {
     }
 }
 
-/// Why a city could not be shaken (Earthquake, Nature's Wrath).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShakeError {
-    /// The entity has no square or no buildings: it is not a city.
     NotACity,
 }
 
@@ -466,8 +412,6 @@ mod tests {
     use crate::world::testutil::fresh;
     use f4x_def::half_int::HalfInt;
 
-    /// The averages the AI weighs the curses by (task 893) are those of the rolls: Drain Power's
-    /// over many casts on a full pool, Cruel Unminding's over many casts on a fresh skill.
     #[test]
     fn the_expected_drain_and_unminding_are_the_mean_of_the_rolls() -> Result<(), String> {
         let victim = PlayerId(1);
@@ -483,7 +427,6 @@ mod tests {
             w.treasury_mut(victim).ok_or("a treasury")?.mana = HalfInt::from_int(100_000);
             drained += w.drain_power(victim, &mut rng).as_f32();
         }
-        // Each cast on the skill the wizard starts with.
         let minds = 200;
         for _ in 0..minds {
             let mut copy = fresh(2, 7)?;

@@ -1,24 +1,17 @@
-//! The pictures of each unit (`crates/f4x-client/content/unit_art.ron`): the files of its picture on
-//! the map, of its combat figure and, for a hero, of its portrait. The rules do not know pictures;
-//! `asset_check` checks the table against them.
+//! The pictures of each unit (`crates/f4x-client/content/unit_art.ron`): the files of its picture
+//! on the map, of its combat figure and, for a hero, of its portrait.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde::Deserialize;
 
-/// The files of one unit, each under the asset root and without its `_NN.png`.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct UnitArt {
-    /// The unit's number (`units.ron`).
     pub num: u16,
-    /// The picture on the map and in the windows.
     pub picture: Option<String>,
-    /// The combat figure: `<figure>_<direction>_<frame>.png`.
     pub figure: Option<String>,
     pub portrait: Option<String>,
-    /// The figure that rises in the scene of a summoned or raised creature: an entry of the
-    /// original's `MONSTER.LBX`.
     #[serde(default)]
     pub summon: Option<usize>,
 }
@@ -38,8 +31,6 @@ pub fn parse_unit_art(src: &str) -> Result<Vec<UnitArt>, String> {
     }
 }
 
-/// Read `unit_art.ron` from every one of `dirs`: a row of a mod replaces the row of the same number, a
-/// new one is added.
 pub fn load_unit_art(dirs: &[&Path]) -> Result<Vec<UnitArt>, String> {
     let mut units = Vec::new();
     for (path, text) in f4x_extract::layer::read_needed(dirs, "unit_art.ron")? {

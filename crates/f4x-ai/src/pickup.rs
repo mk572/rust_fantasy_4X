@@ -1,23 +1,4 @@
-//! Units that cannot walk to their target (`Crossing::Sea`: the target is on this plane and no
-//! known land route leads to it) wait for a ship, wherever their job (a reinforcement, a settler,
-//! a march) sent them. Here the ship comes for them (task 647).
-//!
-//! The units are grouped by destination and by the land they can walk over together; groups
-//! bound for the same landmass, near each other, share a ship (the first group, settlers first,
-//! sets the drop; the others walk on from there). For each
-//! group one boarding tile is chosen, so that the units walk to the same beach: the coastal tile
-//! (with a sea square beside it that a free ship can reach) where the last unit and the ship
-//! arrive soonest, with a unit whose walk is far longer than the others' left for the next ship.
-//! The jobs here group the units, choose the free ships and book the voyages; the movement helper
-//! in core carries them out (`unit/voyage_walk.rs`): the units step aboard with an ordinary move,
-//! the ship sails to the sea square beside the destination (or into the port, when the destination
-//! is a coastal city), the units step ashore and their tag is cleared: the dispatcher sends them on
-//! to their target (`dispatch::revalidate`).
-//!
-//! The units tied to a ship hold their own role; `Assignment::with` is the ship and
-//! `Assignment::boarding` the tile. A ship sent for them holds `TransportSpace` (the sea square as
-//! its target, room for them), `TransportReady` when they fill it, and `Transporting` once it
-//! sails. [`voyages`] reads them back.
+//! Ships come for units that cannot walk to their target.
 
 use crate::lever::Levered;
 use crate::roles::Role;
@@ -32,18 +13,14 @@ use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
-/// The ships on their way to fetch units, with the units each came for.
 pub fn voyages(ai: &Ai, from: &(impl crate::task_writer::Tasked + ?Sized)) -> Vec<Pickup> {
     voyage::voyages(&ai.tasks(from).roles)
 }
 
-/// Whether units bound for `b` may share a ship with units bound for `a`: the squares lie on one
-/// landmass, at most `range` apart.
 fn rides_along(view: &PlayerView, a: Position, b: Position, range: u32) -> bool {
     view.distance(a, b).is_some_and(|d| d <= range) && same_landmass(view, a, b)
 }
 
-/// Whether `a` and `b` are on one landmass: the known land squares join them.
 fn same_landmass(view: &PlayerView, a: Position, b: Position) -> bool {
     use f4x_core::fast::FastSet;
     use std::collections::VecDeque;
@@ -74,7 +51,6 @@ fn same_landmass(view: &PlayerView, a: Position, b: Position) -> bool {
     false
 }
 
-/// One turn of the waiting units and the ships that fetch them.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     tidy_unit_registry(ai, game);
     if ai.tasks(game).roles.waiting_for_ship().is_empty() && voyages(ai, game).is_empty() {
@@ -84,13 +60,9 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     adopt_passengers(ai, game);
     assign_ships(ai, game);
     walk_to_shore(ai, game, events);
-    // Every voyage takes its next step (`Check::Voyages`).
     ai.sail_voyages(game, events);
 }
 
-/// Carrying units comes before scouting: when units wait for a ship and every ship is scouting
-/// (none is free and none is already on its way to them), the first scouting ship with nobody
-/// aboard is called off and takes the job. The search by sea goes on when a ship is free again.
 fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if ai.tasks(game).roles.waiting_for_ship().is_empty() || !voyages(ai, game).is_empty() {
         return;
@@ -104,7 +76,6 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) 
             .filter(|&u| is_ship(&view, u))
             .collect();
         view.sort_by_serial(&mut ships);
-        // A free ship takes the job as it is.
         if ships
             .iter()
             .any(|&u| !tasks.roles.has_role(view.serial_of(u)) && view.passengers_of(u).is_empty())
@@ -123,25 +94,14 @@ fn call_off_a_scout_ship(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) 
     ai.order(game, Command::ClearOrders { units: vec![ship] }, events);
 }
 
-/// The sweep of the ship ties in the unit registry, at the start of the turn (before any job has
-/// moved a unit) and again before the pickups: the movement helper looks the passengers over
-/// (`Check::Passengers`, `unit/voyage_walk.rs`).
 pub(crate) fn tidy_unit_registry(ai: &mut Ai, game: &mut Seat) {
     ai.look_over_passengers(game);
 }
 
-/// The units tied to a ship that stand elsewhere and have no order walk to their boarding tile
-/// (`Check::Boarding`).
 fn walk_to_shore(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.walk_to_boarding(game, events);
 }
 
-/// A ship with no job that carries units waiting for a ship, at sea: it is theirs. They went
-/// aboard on their own (a stack that walked onto a ship waiting at the shore) or the voyage that
-/// carried them was ended; the pickup left the ship out of the free ones (it has passengers) and
-/// booked the units on another ship, far away, for hundreds of turns. The ship takes them where
-/// they want to go: a voyage whose units are all aboard already, with the shore beside the ship
-/// as its boarding tile.
 fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
     let mut plans: Vec<(Serial, Position, Position, Vec<Serial>, Position)> = Vec::new();
     {
@@ -163,7 +123,6 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
                 continue;
             }
             let serials: Vec<Serial> = passengers.iter().map(|&u| view.serial_of(u)).collect();
-            // Every passenger waits for a ship, with a target of its own.
             if !serials.iter().all(|s| waiting.iter().any(|(w, _)| w == s)) {
                 continue;
             }
@@ -173,7 +132,6 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
             else {
                 continue;
             };
-            // Bound where a settler aboard is bound, else the first passenger.
             let lead = serials
                 .iter()
                 .copied()
@@ -195,7 +153,6 @@ fn adopt_passengers(ai: &mut Ai, game: &mut Seat) {
     }
 }
 
-/// Each group of waiting units with no ship coming gets a boarding plan and a free ship.
 fn assign_ships(ai: &mut Ai, game: &mut Seat) {
     let mut plans: Vec<(Plan, Position)> = Vec::new();
     {
@@ -229,7 +186,6 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
                 Some((u, to))
             })
             .collect();
-        // By destination, then by the land the units can walk over together.
         let mut dests: Vec<Position> = waiting.iter().map(|&(_, d)| d).collect();
         dests.sort_by_key(|p| (p.plane as u8, p.y, p.x));
         dests.dedup();
@@ -251,14 +207,12 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
                 groups.push((dest, region));
             }
         }
-        // Settlers first: a city founded late costs more than a soldier delivered late.
         let settler = |u: &hecs::Entity| view.unit_is_settler(*u);
         groups.sort_by_key(|(_, units)| !units.iter().any(settler));
         let mut groups = groups
             .into_iter()
             .collect::<std::collections::VecDeque<_>>();
         while let Some((dest, lead)) = groups.pop_front() {
-            // Later groups on the same landmass, near, and standing on the same ground, ride along.
             let mut region = lead.clone();
             let mut rest = std::collections::VecDeque::new();
             while let Some((d, units)) = groups.pop_front() {
@@ -298,9 +252,6 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
     }
 }
 
-/// Plan the voyage of a ship that waits at `sea` and book the units on it, to board at `tile`,
-/// bound for `dest`, the destination the plan was made for. Nothing is booked when the ship has a
-/// task that comes first.
 #[allow(clippy::too_many_arguments)]
 fn book(
     ai: &Ai,
@@ -330,7 +281,6 @@ fn book(
 }
 
 #[cfg(test)]
-// The tests set up their world with commands of the game itself (gateway.rs, clippy.toml).
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests {
     use super::*;
@@ -345,8 +295,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// Send the units to `dest` with no way to walk there: their job's target and the tag the
-    /// dispatcher puts on them.
     fn strand(ai: &mut Ai, w: &mut Game, units: &[hecs::Entity], dest: Position) {
         for &u in units {
             let s = PlayerView::new(w, P0).serial_of(u);
@@ -369,7 +317,6 @@ mod tests {
         Ok(land)
     }
 
-    /// Land squares the unit can walk to, nearest to `near` first, at most `n`.
     fn island_squares(w: &World, unit: hecs::Entity, near: Position, n: usize) -> Vec<Position> {
         let view = PlayerView::new(w, P0);
         let mut found: Vec<Position> = Vec::new();
@@ -396,8 +343,6 @@ mod tests {
         found
     }
 
-    /// A voyage of the ship waiting at `sea` with the units aboard, bound for `land`, where
-    /// they boarded. The units' creation numbers.
     fn voyage_with_all_aboard(
         ai: &mut Ai,
         w: &mut Game,
@@ -433,8 +378,6 @@ mod tests {
         }
     }
 
-    /// Soldiers on the far island, bound for our port, with a free ship in port: the ship comes,
-    /// takes them aboard and puts them ashore in the port, and their tag is cleared.
     #[test]
     fn units_that_need_a_ship_are_fetched_and_brought_to_their_destination() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -471,8 +414,6 @@ mod tests {
         Ok(())
     }
 
-    /// Units standing on different squares are all sent to one boarding tile, and it is a tile
-    /// where the last of them arrives as soon as it can anywhere on the coast near them.
     #[test]
     fn units_on_different_squares_board_at_one_tile_where_the_last_arrives_soonest() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -480,7 +421,6 @@ mod tests {
         let land = shore(&w)?;
         let first = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1);
         let squares = island_squares(&w, first[0], land, 60);
-        // Five units, spread over the squares near the shore.
         let spots: Vec<Position> = squares.iter().copied().step_by(8).take(4).collect();
         assert!(spots.len() >= 3, "land to scatter the units on: {spots:?}");
         let mut soldiers: Vec<hecs::Entity> = first;
@@ -502,8 +442,6 @@ mod tests {
         assert!(!tiles.is_empty(), "a ship was assigned");
         let tile = tiles[0];
         assert!(tiles.iter().all(|&t| t == tile), "one tile: {tiles:?}");
-        // The plan's cost, the later of the last unit and the ship, is no worse at the chosen
-        // tile than at any other coastal tile near them.
         let ship = view
             .my_units()
             .into_iter()
@@ -533,10 +471,6 @@ mod tests {
         Ok(())
     }
 
-    /// Units that wait for a ship and are already aboard an unassigned ship at sea (they walked
-    /// onto it, or the voyage that carried them was ended): the ship takes them to their
-    /// destination, where before it stood for hundreds of turns (the refused-order log of seed 31:
-    /// three soldiers booked on a ship that was far away, carried by an idle one).
     #[test]
     fn units_aboard_an_idle_ship_at_sea_are_carried_to_their_destination() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -575,9 +509,6 @@ mod tests {
         Ok(())
     }
 
-    /// A group larger than the ship holds: the ship takes what fits and sails, and the unit left
-    /// on the shore is let off the plan (it was asked for 14 turns and more to step onto a full
-    /// ship: "target is water") and is fetched by a later voyage.
     #[test]
     fn a_ship_that_is_full_sails_and_the_unit_left_behind_is_let_off_the_plan() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -586,11 +517,9 @@ mod tests {
         let ship = spawn(&mut w, P0, port(), 36 /* galley */, 1)[0];
         let room = w.economy().ship_room(ship) as usize;
         let soldiers = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, room + 1);
-        // Enough citizens that the army and the ship are fed: a ship eats too.
         feed(&mut w, port());
         let mut ai = Ai::new(P0);
         strand(&mut ai, &mut w, &soldiers, port());
-        // The plan holds more units than the ship has room for.
         assign_ships(&mut ai, &mut Seat::new(&mut w, P0));
         let (ship_serial, tile) = {
             let view = PlayerView::new(&w, P0);
@@ -608,8 +537,6 @@ mod tests {
             ai.write(&mut Seat::new(&mut w, P0))
                 .board_at(serial, ship_serial, tile);
         }
-        // The turn the ship has put what it holds ashore in the port (it is free again then and
-        // fetches the one left behind on a later voyage).
         let at_port = |w: &World| {
             let view = PlayerView::new(w, P0);
             soldiers
@@ -624,9 +551,7 @@ mod tests {
             }
         }
         let view = PlayerView::new(&w, P0);
-        // The ship took what it holds to the port.
         assert_eq!(at_port(&w), room, "{:?}", ai.tasks(&w).roles);
-        // The one left on the shore is let off the plan, not asked to board a full ship.
         let left = soldiers
             .iter()
             .copied()
@@ -639,8 +564,6 @@ mod tests {
         Ok(())
     }
 
-    /// A unit is taken aboard only if its walk to the boarding tile is within a few turns of the
-    /// fastest unit's: the others wait for the next ship.
     #[test]
     fn units_far_behind_the_fastest_are_left_for_the_next_ship() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -684,8 +607,6 @@ mod tests {
         Ok(())
     }
 
-    /// The only ship is out scouting: carrying the stranded units comes first, so it is called off
-    /// and fetches them.
     #[test]
     fn a_scouting_ship_is_called_off_to_carry_units_that_wait_for_a_ship() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -726,8 +647,6 @@ mod tests {
         Ok(())
     }
 
-    /// A unit that flies (here by a spell) is no passenger: a ship is sent for the walkers of the
-    /// group and the flier is left to cross by itself.
     #[test]
     fn a_ship_fetches_the_walkers_and_not_a_unit_with_flight() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -754,7 +673,6 @@ mod tests {
         Ok(())
     }
 
-    /// With no ship nothing is tied and the units wait.
     #[test]
     fn without_a_free_ship_the_units_wait_where_they_stand() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -777,7 +695,6 @@ mod tests {
         Ok(())
     }
 
-    /// Known land squares on the far island, in a fixed order.
     fn far_land(w: &World) -> Vec<Position> {
         let view = PlayerView::new(w, P0);
         let centre = at(ENEMY_CITY.0, ENEMY_CITY.1);
@@ -797,7 +714,6 @@ mod tests {
         found
     }
 
-    /// Two groups bound for squares of the far island, a few squares apart, share one ship.
     #[test]
     fn groups_for_the_same_landmass_ride_one_ship() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -827,9 +743,6 @@ mod tests {
         Ok(())
     }
 
-    /// A shared ship sails for the lead group's destination, the one its plan was made for, though
-    /// the group riding along holds the lower serials (task 933: the voyage read the destination
-    /// from the first serial, and sailed where no landing had been checked).
     #[test]
     fn a_shared_ship_sails_for_the_lead_groups_destination() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -845,7 +758,6 @@ mod tests {
             })
             .ok_or("a second destination")?;
         drop(view);
-        // With no settler, the group whose destination comes first on the map leads.
         let key = |p: Position| (p.plane as u8, p.y, p.x);
         let (lead_to, rider_to) = if key(a) < key(b) { (a, b) } else { (b, a) };
         let rider = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 1);
@@ -863,7 +775,6 @@ mod tests {
         Ok(())
     }
 
-    /// A settler's destination sets the drop, whatever the soldiers want.
     #[test]
     fn a_settler_sets_the_course_of_a_shared_ship() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -899,7 +810,6 @@ mod tests {
         Ok(())
     }
 
-    /// Destinations beyond the range do not ride along; a different plane never does.
     #[test]
     fn a_far_destination_does_not_ride_along() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -918,7 +828,6 @@ mod tests {
         Ok(())
     }
 
-    /// A settler gets the ship before soldiers that want it too.
     #[test]
     fn a_settler_gets_the_only_free_ship_before_soldiers() -> TestResult {
         use crate::roles::{Crossing, Role};
@@ -930,8 +839,6 @@ mod tests {
                 .ok_or("a shore on the far island")?
                 .0
         };
-        // The settler's site is on the far island, on a tile that sorts after the port, so that the
-        // soldiers' group would come first were it not for the priority.
         let site = {
             let view = PlayerView::new(&w, P0);
             (0..8i32)
@@ -975,7 +882,6 @@ mod tests {
         Ok(())
     }
 
-    /// A unit booked on a galley, with its boarding tile and a target over the sea.
     fn booked(w: &mut Game, ai: &mut Ai, at_: Position, tile: Position) -> hecs::Entity {
         let soldier = spawn(w, P0, at_, 104 /* high_men_spearmen */, 1)[0];
         let ship = spawn(w, P0, port(), 36 /* galley */, 1)[0];
@@ -1010,8 +916,6 @@ mod tests {
         Ok(())
     }
 
-    /// A passenger that is not where one belongs is taken off the list; its target still needs the
-    /// sea and it is a walker, so it keeps the sea tag and waits for a ship again.
     #[test]
     fn a_passenger_that_is_neither_aboard_nor_on_its_way_is_let_off_and_keeps_its_tag() -> TestResult
     {
@@ -1020,7 +924,6 @@ mod tests {
         let land = shore(&w)?;
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
-        // It stands on the far island with no order, away from its boarding tile and the ship.
         let soldier = booked(&mut w, &mut ai, land, land);
         let s = PlayerView::new(&w, P0).serial_of(soldier);
         let elsewhere = island_squares(&w, soldier, land, 6)
@@ -1051,8 +954,6 @@ mod tests {
         Ok(())
     }
 
-    /// A target a walker can reach on land needs no ship: the sea tag goes, with the place on the
-    /// passenger list, and nothing is logged.
     #[test]
     fn a_passenger_whose_target_needs_no_sea_crossing_loses_the_tag_and_the_booking() -> TestResult
     {
@@ -1063,7 +964,6 @@ mod tests {
         ai.record_refusals(true);
         let soldier = booked(&mut w, &mut ai, land, land);
         let s = PlayerView::new(&w, P0).serial_of(soldier);
-        // The target lies on its own island.
         let near = island_squares(&w, soldier, land, 4)
             .into_iter()
             .last()
@@ -1077,7 +977,6 @@ mod tests {
         Ok(())
     }
 
-    /// A unit that waits for a ship with no booking is held to the same rule, without a log line.
     #[test]
     fn a_waiting_unit_with_a_target_it_can_walk_to_loses_its_tag_quietly() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1099,7 +998,6 @@ mod tests {
         tidy_unit_registry(&mut ai, &mut Seat::new(&mut w, P0));
         assert!(said(&ai).is_empty());
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
-        // One whose target is over the sea keeps it.
         let far = spawn(&mut w, P0, land, 104 /* high_men_spearmen */, 1)[0];
         let f = PlayerView::new(&w, P0).serial_of(far);
         let _ = ai
@@ -1112,8 +1010,6 @@ mod tests {
         Ok(())
     }
 
-    /// A plan that simply ended (its target is gone) is no fault: the passenger is taken off the
-    /// list and nothing is logged.
     #[test]
     fn a_passenger_whose_plan_ended_is_let_off_without_a_word() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1161,8 +1057,6 @@ mod tests {
         Ok(())
     }
 
-    /// A ship that is gone (sunk, dismissed) is no fault of a job: the passenger waits for
-    /// another one and nothing is logged.
     #[test]
     fn a_passenger_whose_ship_is_gone_waits_for_another_without_a_word() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1189,8 +1083,6 @@ mod tests {
         Ok(())
     }
 
-    /// A guarded site on a square the passenger was sent to: nobody can walk onto it, so the
-    /// passenger is let off the plan without a word.
     #[test]
     fn a_passenger_whose_boarding_square_gets_a_guarded_site_is_let_off() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1223,8 +1115,6 @@ mod tests {
         Ok(())
     }
 
-    /// A guarded site on the beach the units would board at: they board somewhere else and are
-    /// delivered (they were sent onto it turn after turn, and never moved).
     #[test]
     fn units_are_fetched_past_a_guarded_site_on_the_best_beach() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1239,7 +1129,6 @@ mod tests {
         w.apply(P0, Command::DismissUnit { unit: first });
         spawn(&mut w, P0, port(), 36 /* galley */, 1);
         w.balance_farmers(P0);
-        // The beach the plan would take.
         let best = {
             let mut ai = Ai::new(P0);
             strand(&mut ai, &mut w, &soldiers, port());
@@ -1281,7 +1170,6 @@ mod tests {
         Ok(())
     }
 
-    /// Units that step ashore keep off a guarded site, also when it is where they are bound.
     #[test]
     fn units_step_ashore_beside_a_guarded_site() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1303,7 +1191,6 @@ mod tests {
         )?;
         let mut ai = Ai::new(P0);
         voyage_with_all_aboard(&mut ai, &mut w, &soldiers, sea, land);
-        // They used their moves going aboard.
         for _ in 0..3 {
             ai.sail_voyages(&mut Seat::new(&mut w, P0), &mut Vec::new());
             w.play_round();
@@ -1317,8 +1204,6 @@ mod tests {
         Ok(())
     }
 
-    /// Units with no moves left are sent ashore but still stand on the ship: the voyage goes on
-    /// until they have gone.
     #[test]
     fn a_ship_keeps_the_units_booked_until_they_have_stepped_ashore() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1330,7 +1215,6 @@ mod tests {
             sea_beside(&view, land).ok_or("a sea square beside the shore")?
         };
         spawn(&mut w, P0, sea, 36 /* galley */, 1);
-        // Going aboard takes their moves.
         w.move_stack(&soldiers, sea).map_err(|e| format!("{e:?}"))?;
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
@@ -1358,8 +1242,6 @@ mod tests {
         Ok(())
     }
 
-    /// A boarding tile with room for part of a stack gets that part; the rest wait for room and
-    /// stay booked (the whole stack stood still and was logged turn after turn).
     #[test]
     fn a_boarding_tile_with_little_room_takes_what_fits_and_the_rest_wait() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);

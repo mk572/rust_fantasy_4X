@@ -1,11 +1,5 @@
-//! `f4x-tools soak-versus`: the AI under work against the frozen reference (`scripts/fork_ai.py`).
-//! For each seed it plays four games: reference only, the new AI in the first half of the seats,
-//! the new AI in the second half (so the start positions weigh the same for both), and new only.
-//! The race players play the reference, except in the new-only game, where they play the new AI:
-//! a game of one version is that version's alone, so new-only against reference-only compares like
-//! with like. It prints the counts of
-//! `metrics.rs` per wizard for each side, and where the games stop being the same game.
-//! `f4x-tools soak-diff A B` compares two saved snapshots.
+//! `f4x-tools soak-versus` and `soak-diff`: the live AI against the frozen reference, four games
+//! a seed. The new-only game has the new AI for race players too, so it compares like with like.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +14,6 @@ use crate::soak::{self, Options, Roster};
 
 pub const USAGE: &str = "usage: f4x-tools soak-versus [--seeds FIRST..LAST] [--turns N] [--players 2..5] [--content DIR] [--every N] [--detail] [--snapshots-every N (default 50, 0: none)] [--out DIR (default soak-out)] [--refused-log FILE | --no-refused-log] [--jobs N (default: one for each core)] [--no-cache] [--mixed-only (play only the two mixed games of a seed, no reference-only or new-only game)] [--from SAVE (one game, on from that save)]\n       f4x-tools soak-diff SNAPSHOT_A SNAPSHOT_B [--content DIR]";
 
-/// One of the four games of a seed.
 struct Variant {
     name: &'static str,
     versions: Vec<Version>,
@@ -73,8 +66,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if mixed_only {
         variants.retain(|v| v.name == "new-first" || v.name == "new-last");
     }
-    // Every game of every seed, played `jobs` at a time; the reference-only game is taken from
-    // the cache when this build has played it before.
     let out = opts.out.clone().unwrap_or_default();
     let work: Vec<(u64, usize)> = (opts.first..=opts.last)
         .flat_map(|seed| (0..variants.len()).map(move |k| (seed, k)))
@@ -122,7 +113,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `soak-diff`: show how two saved games differ.
 pub fn diff(args: &[String]) -> Result<(), String> {
     let mut files = Vec::new();
     let mut dir: Option<PathBuf> = None;

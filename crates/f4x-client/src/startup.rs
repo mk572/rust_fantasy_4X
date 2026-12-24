@@ -1,7 +1,6 @@
-//! Everything the mods change, read in one step from a list of mod folders (task 1012): the content, the
-//! texts, the names, the help, the client's tables, the event sentences, the pictures' and sounds'
-//! folders. The start of the client and the mods screen both use it, so a change of mods applies at once;
-//! it returns the new state whole or says what failed, and the old state stays until it is installed.
+//! Everything the mods change, read in one step from a list of mod folders (task 1012): the
+//! content, the texts, the names, the help, the client's tables, the event sentences, the pictures'
+//! and sounds' folders.
 
 use std::path::{Path, PathBuf};
 
@@ -13,24 +12,16 @@ use f4x_def::content::Content;
 use f4x_def::issue::ContentIssue;
 use f4x_def::modding::{ModList, Pair, Part, GAME_VERSION};
 
-/// The folders that do not change with the mods.
 #[derive(Debug, Clone)]
 pub(crate) struct Env {
-    /// The client's own tables (`crates/f4x-client/content`).
     pub client: PathBuf,
-    /// The language files.
     pub lang: PathBuf,
-    /// The game's content.
     pub content: PathBuf,
-    /// The sound files of the player's tree.
     pub audio: PathBuf,
-    /// The player's own files (`settings/`, `saves/`): the working folder when played.
     pub player: PathBuf,
-    /// The mods the player accepted to play together although they do not say they do.
     pub accepted: Vec<Pair>,
 }
 
-/// What a load that failed says: the title and intro of the screen and its rows.
 pub(crate) struct Failed {
     pub title: &'static str,
     pub intro: &'static str,
@@ -49,7 +40,6 @@ impl Failed {
         }
     }
 
-    /// A failure of one step, worded by the message `key` (it has `{why}`).
     fn other(texts: &Texts, key: &str, why: impl std::fmt::Display) -> Self {
         let words = texts.get(
             key,
@@ -62,7 +52,6 @@ impl Failed {
         }
     }
 
-    /// The rows as one text, for a place that shows a line.
     pub(crate) fn text(&self) -> String {
         self.rows
             .iter()
@@ -78,29 +67,21 @@ impl Failed {
     }
 }
 
-/// The state the mods make.
 pub(crate) struct Loaded {
     pub mods: ModList,
     pub content: Content,
     pub help: f4x_def::help::Help,
-    /// What the game left out and tells the player of (rows the content and the help gave up).
     pub degraded: Vec<ContentIssue>,
     pub texts: Texts,
-    /// The folders of the interface's text, the winner first.
     pub lang_dirs: Vec<PathBuf>,
-    /// The folders of the client's data, the winner first.
     pub client_dirs: Vec<PathBuf>,
     pub settings: crate::client_settings::ClientSettings,
     pub tables: Tables,
-    /// The `assets/art` folders of the mods.
     pub mod_art: Vec<PathBuf>,
-    /// The folders sounds are looked for in, the mods' first.
     pub sound_dirs: Vec<PathBuf>,
     pub event_texts: Vec<crate::event_message::EventText>,
 }
 
-/// Read everything for `mod_dirs` (in load order, the last wins) over the game's own. `base` words the
-/// problems of the mod list itself: the mods' own texts are not known before it loads.
 pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Loaded, Failed> {
     let mods = ModList::load_accepting(mod_dirs, GAME_VERSION, &env.accepted).map_err(|e| {
         Failed::refused(issue_screen::rows(&e.issues, base, |file| {
@@ -123,7 +104,6 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
     let layers: Vec<&Path> = client_dirs.iter().map(PathBuf::as_path).collect();
     let settings = crate::client_settings::ClientSettings::load(&layers)
         .map_err(|e| Failed::other(base, "content_issue.client_settings_failed", e))?;
-    // The text loaders add `text/<language>` to each folder: a mod's is its own folder, which has `text/`.
     let lang_dirs: Vec<PathBuf> = mods
         .layers(Part::Text)
         .into_iter()
@@ -143,10 +123,7 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
             issue_screen::layer_name(file, &mods, &texts)
         }))
     })?;
-    // A save records the mods the game is played with.
     content.mods = mods.records();
-    // A help that cannot be read stops the start, as the content does. A bad topic inside a readable
-    // help is left out and reported.
     let (help, help_left_out) =
         f4x_def::load::load_help_checked(&[&lang_layers[..], &layers[..]].concat(), &language)
             .map_err(|e| {
@@ -165,8 +142,6 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
         .collect();
     let tables = crate::asset_check::load_tables(&layers, &lang_layers, &content, &language)
         .map_err(|e| Failed::other(&texts, "content_issue.tables_failed", e))?;
-    // The event sentences: the mods' over the game's, in the player's language, or in English where
-    // no layer has the language's file.
     let event_texts = crate::event_message::load_layers(&lang_layers, &language)
         .map_err(|e| Failed::other(&texts, "content_issue.event_texts_failed", e))?;
     let sound_dirs: Vec<PathBuf> = mod_assets
@@ -191,7 +166,6 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
 }
 
 impl App {
-    /// The folders that do not change with the mods.
     pub(crate) fn startup_env(&self) -> Env {
         Env {
             client: self.client_dir.clone(),
@@ -203,7 +177,6 @@ impl App {
         }
     }
 
-    /// The mods `ids` (folder names among those at hand) over the ones given on the command line.
     pub(crate) fn mod_dirs_for(&self, ids: &[String]) -> Vec<PathBuf> {
         let found = crate::mods_screen::discover(&self.mods_root);
         crate::mods_screen::dirs_of(&found, ids)
@@ -212,9 +185,6 @@ impl App {
             .collect()
     }
 
-    /// Play with the mods in `dirs` from now on: everything the mods change is read again and replaces
-    /// what was there, and a new game is made from the new content. Nothing changes when anything does
-    /// not load; the error says what.
     pub(crate) fn apply_mods(&mut self, dirs: Vec<PathBuf>) -> Result<(), String> {
         let loaded =
             load(&self.startup_env(), &dirs, &self.texts).map_err(|failed| failed.text())?;
@@ -244,7 +214,6 @@ impl App {
         Ok(())
     }
 
-    /// Put the state the mods make in place of the one there is, but for the game.
     pub(crate) fn install(&mut self, loaded: Loaded, dirs: Vec<PathBuf>, fresh: bool) {
         let Loaded {
             texts,
@@ -262,7 +231,6 @@ impl App {
         self.help = help;
         self.event_texts = event_texts;
         self.lang_dirs = lang_dirs;
-        // A new `App` holds the pictures' tables, the names and the messages of this load already.
         if !fresh {
             self.texts = texts;
             self.names = tables.names;
@@ -279,7 +247,6 @@ impl App {
         if self.sound_on {
             self.audio = crate::audio::Audio::scan(&sound_dirs, tables.sounds);
         }
-        // The mods' keys are defaults: they come after the game's and before the player's own.
         let own_keys = self.player_dir.join(crate::player_files::FOLDER);
         let key_folders: Vec<&Path> = layers
             .iter()
@@ -313,7 +280,6 @@ mod tests {
     use super::*;
     use f4x_def::testdir::{small_mod_dir, TestDir, TestResult};
 
-    /// The upkeep of the unit with this alias (the mod Half upkeep changes it for the basic troops).
     fn upkeep_of(app: &App, id: &str) -> Option<f4x_def::rules::Upkeep> {
         let units = &app.game.content().rules.units;
         let unit = units.defs().iter().find(|u| u.id == id)?;
@@ -332,9 +298,7 @@ mod tests {
         assert_ne!(halved, before, "the mod's change is in the game");
         assert_eq!(app.game.content().mods.len(), 1, "the game records the mod");
         assert_eq!(app.active_mods, [small_mod_dir()]);
-        // Without the mod everything is the game's again.
         app.apply_mods(Vec::new())?;
-        // (The game without mods is the plain base, not the test app's version mod.)
         assert_ne!(upkeep_of(&app, "dwarven_swordsmen"), Some(halved));
         assert!(app.game.content().mods.is_empty() && app.active_mods.is_empty());
         assert_eq!(app.texts.language(), language);

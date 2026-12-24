@@ -1,9 +1,6 @@
 //! The mods the player turns on: the folders found in `mods/`, the choice kept in
 //! `settings/mods.ron` (the active mods' ids in load order) and the screen that edits it
-//! (`docs/modding.md` "The mods screen"). The client reads the choice when it starts, so a change
-//! applies at the next start.
-//!
-//! Tests: below.
+//! (`docs/modding.md` "The mods screen").
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -21,23 +18,18 @@ use crate::view::App;
 use f4x_def::modding::{untested, ModList, ModManifest, Pair, Part, GAME_VERSION, MANIFEST};
 use macroquad::prelude::*;
 
-/// The player's choice, kept beside the other settings.
 pub(crate) const FILE: &str = "settings/mods.ron";
 
-/// The folder the mods are looked for in, next to the game's own `crates/`.
 pub(crate) const FOLDER: &str = "mods";
 
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Choice {
-    /// The ids of the mods that are on, in load order (the last wins).
     #[serde(default)]
     active: Vec<String>,
-    /// The pairs of mods the player accepted to play together.
     #[serde(default)]
     accepted: Vec<Pair>,
 }
 
-/// The file as it is; empty when there is none or it cannot be read.
 fn choice(path: &Path) -> Choice {
     std::fs::read_to_string(path)
         .ok()
@@ -45,17 +37,14 @@ fn choice(path: &Path) -> Choice {
         .unwrap_or_default()
 }
 
-/// The ids the player turned on, in order.
 pub(crate) fn saved(path: &Path) -> Vec<String> {
     choice(path).active
 }
 
-/// The pairs of mods the player accepted to play together.
 pub(crate) fn accepted(path: &Path) -> Vec<Pair> {
     choice(path).accepted
 }
 
-/// Keep the choice.
 pub(crate) fn remember(path: &Path, active: &[String], accepted: &[Pair]) -> std::io::Result<()> {
     let text = ron::ser::to_string_pretty(
         &Choice {
@@ -71,24 +60,19 @@ pub(crate) fn remember(path: &Path, active: &[String], accepted: &[Pair]) -> std
     std::fs::write(path, text)
 }
 
-/// A folder of `mods/` with a manifest, whether the manifest reads or not.
 #[derive(Debug, Clone)]
 pub(crate) struct Found {
-    /// The folder's name, which a good manifest repeats as its id.
     pub id: String,
     pub dir: PathBuf,
-    /// The manifest, or what is wrong with reading it.
     pub manifest: Result<ModManifest, String>,
 }
 
 impl Found {
-    /// The name to show: the manifest's, else the folder's.
     pub fn name(&self) -> &str {
         self.manifest.as_ref().map_or(&self.id, |m| &m.name)
     }
 }
 
-/// The mods found under `root`, by folder name.
 pub(crate) fn discover(root: &Path) -> Vec<Found> {
     let mut found: Vec<Found> = std::fs::read_dir(root)
         .into_iter()
@@ -108,7 +92,6 @@ pub(crate) fn discover(root: &Path) -> Vec<Found> {
     found
 }
 
-/// The folders of the ids that are found, in the order of `active`.
 pub(crate) fn dirs_of(found: &[Found], active: &[String]) -> Vec<PathBuf> {
     active
         .iter()
@@ -117,8 +100,6 @@ pub(crate) fn dirs_of(found: &[Found], active: &[String]) -> Vec<PathBuf> {
         .collect()
 }
 
-/// What is wrong with turning on `dirs`, and what two of them set to the same thing, as lines of
-/// words: the manifests are checked, then the content is loaded with them.
 pub(crate) fn report(
     dirs: &[PathBuf],
     content_dir: &Path,
@@ -126,8 +107,6 @@ pub(crate) fn report(
     assets: Option<(&crate::art::Art, &Path)>,
 ) -> Vec<String> {
     let line = |r: crate::issue_screen::Row| format!("{}: {}", r.place, r.sentence);
-    // Mods that do not say they go together are asked about at OK; here the list is checked for
-    // everything else.
     let mods = match ModList::load_accepting(dirs, GAME_VERSION, &untested(dirs)) {
         Ok(m) => m,
         Err(e) => {
@@ -180,8 +159,6 @@ pub(crate) fn report(
 }
 
 impl App {
-    /// Whether no version mod is on (`version_of` in a manifest): the game is then the union of the
-    /// versions, the sandbox of `docs/modding.md`.
     pub(crate) fn plays_the_sandbox(&self) -> bool {
         !self.active_mods.iter().any(|dir| {
             std::fs::read_to_string(dir.join("mod.ron"))
@@ -191,18 +168,15 @@ impl App {
         })
     }
 
-    /// Open the screen of the mods over the start menu.
     pub(crate) fn open_mods_screen(&mut self) {
         let root = self.mods_root.clone();
         let found = discover(&root);
-        // The mods the game is played with now (a save loaded with its own mods may differ from the file).
         let on: Vec<String> = self
             .active_mods
             .iter()
             .filter_map(|d| d.file_name().and_then(|n| n.to_str()).map(str::to_string))
             .collect();
         self.modals.open(ModsList::new(found, &on));
-        // The folders the game has at hand for a save's own mods (`load_with_saved_mods`).
         for f in discover(&root) {
             if !self.mod_pool.contains(&f.dir) {
                 self.mod_pool.push(f.dir);
@@ -211,18 +185,13 @@ impl App {
     }
 }
 
-/// The box with the mods: a click switches one on or off, Up and Down move the one chosen in the
-/// order, OK keeps the choice and Cancel leaves it.
 pub(crate) struct ModsList {
     found: Vec<Found>,
-    /// The ids in the order shown: the mods that are on first, in load order, then the others.
     order: Vec<String>,
     on: HashSet<String>,
     selected: usize,
-    /// What is wrong with the list as it is now (`report`); worked out again after each change.
     problems: Vec<String>,
     checked: bool,
-    /// OK was pressed on mods that do not say they go together: the pairs asked about.
     asking: Vec<Pair>,
 }
 
@@ -251,7 +220,6 @@ impl ModsList {
         }
     }
 
-    /// The ids that are on, in load order.
     fn active(&self) -> Vec<String> {
         self.order
             .iter()
@@ -263,7 +231,6 @@ impl ModsList {
     fn toggle(&mut self) {
         if let Some(id) = self.order.get(self.selected).cloned() {
             if !self.on.remove(&id) {
-                // A game is one version of the original: turning one on turns the other off.
                 if self.is_version(&id) {
                     let others: Vec<String> = self
                         .on
@@ -290,7 +257,6 @@ impl ModsList {
         }
     }
 
-    /// Whether the mod is a version of the original game (`version_of` of its manifest).
     fn is_version(&self, id: &str) -> bool {
         self.found(id)
             .and_then(|f| f.manifest.as_ref().ok())
@@ -301,13 +267,11 @@ impl ModsList {
         self.found.iter().find(|f| f.id == id)
     }
 
-    /// Play with the mods as listed and close; what does not load stays on the screen.
     fn apply(mut self: Box<Self>, app: &mut App) -> Option<Box<dyn Modal>> {
         let ids = self.active();
         let dirs = app.mod_dirs_for(&ids);
         if dirs != app.active_mods {
             if let Err(why) = app.apply_mods(dirs) {
-                // What is playing stays as it is; the list says why it did not load.
                 self.problems = vec![why];
                 self.checked = true;
                 return Some(self);
@@ -320,7 +284,6 @@ impl ModsList {
         None
     }
 
-    /// The question about mods that do not say they go together.
     fn ask(
         mut self: Box<Self>,
         app: &mut App,
@@ -430,7 +393,6 @@ impl Modal for ModsList {
             }
             self.selected = n;
         }
-        // What the mod chosen says about itself, and what is wrong with the list.
         let mut y = 6.0 + line * (3 + rows_shown) as f32;
         let text_lines = |app: &App, text: &str| {
             crate::console_screen::wrap_by(text, |t| app.art.text_width(4, t) <= width)
@@ -546,7 +508,6 @@ mod tests {
             list.active().contains(&"plain".to_string()),
             "other mods stay"
         );
-        // Turning the version off again leaves none.
         list.selected = at(&list, "v_b");
         list.toggle();
         assert_eq!(list.active(), ["plain"]);
@@ -629,7 +590,6 @@ mod tests {
         let texts = crate::test_app::shipped::texts();
         let content = std::path::PathBuf::from(crate::test_app::CONTENT);
         let found = discover(Path::new(crate::test_app::MODS));
-        // The versions of the original game set what the small mods set too, and the report says so.
         let ids: Vec<String> = found
             .iter()
             .filter(|f| f.manifest.as_ref().is_ok_and(|m| m.version_of.is_none()))
@@ -640,7 +600,6 @@ mod tests {
         let all = report(&dirs, &content, texts, None);
         let none = report(&[], &content, texts, None);
         assert!(none.is_empty(), "the game alone is fine: {none:?}");
-        // The small shipped mods are made to go together (`docs/modding.md`).
         assert!(all.is_empty(), "{all:?}");
         let root = TestDir::new("mods_report");
         make(&root, "x", ", requires: [(\"missing\", \">=1.0.0\")]").expect("made");

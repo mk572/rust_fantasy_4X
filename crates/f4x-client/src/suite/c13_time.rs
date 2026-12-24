@@ -1,7 +1,5 @@
-//! Class 13 of `docs/f4x-client-test-design.md`: the animations and scenes end, and end the same at any
-//! frame rate. They read the clock through `gfx::get_time`, which the test sets, so each is played here at
-//! several step sizes: it is still up after its first frame, it is gone within a bound of seconds, and
-//! what is left is the same for every step.
+//! Class 13 of `docs/f4x-client-test-design.md`: the animations and scenes end, and end the same at
+//! any frame rate.
 
 use f4x_def::testdir::{deep, evenly, par_map, sample};
 
@@ -13,7 +11,6 @@ use super::support::{app, frame};
 
 type Start = Box<dyn Fn(&mut App) + Send + Sync>;
 
-/// Something is up that is not the overland map and its log.
 fn busy(app: &App) -> bool {
     !app.modals.is_empty()
         || !app.end_scenes.is_empty()
@@ -30,20 +27,14 @@ fn left(app: &App) -> String {
     )
 }
 
-/// What one run of an animation did.
 #[derive(Debug)]
 enum Run {
-    /// Nothing came up: not an animation in this game.
     Nothing,
-    /// It was gone after its first frame.
     GoneAtOnce,
-    /// Still there after the bound.
     Never(f64),
-    /// Over, leaving this.
     Over(String),
 }
 
-/// The bound, in seconds, on any scene of the game: the longest is the end scenes.
 const BOUND: f64 = 240.0;
 
 fn play(start: &Start, step: f64) -> Run {
@@ -59,7 +50,6 @@ fn play(start: &Start, step: f64) -> Run {
     }
     let mut t = 0.0;
     let mut frames = 0;
-    // A step past the bound still gets a few frames: a scene of several stages needs one per stage.
     while t < BOUND || frames < 6 {
         frames += 1;
         t += step;

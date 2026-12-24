@@ -1,7 +1,4 @@
-//! Joining battles to the game: building one from overland units, running it through
-//! commands, and writing its results back.
-//!
-//! Tests: in battle/tests.rs.
+//! Joins battles to the game: build, run, write results back.
 
 use crate::map::Position;
 use crate::player::PlayerId;
@@ -16,8 +13,6 @@ use rand::Rng as _;
 use super::{Battle, BattleCommand, BattleError, Side, Status};
 use f4x_battle::battle::outcome::{BattleOutcome, Raised, UnitOutcome};
 
-/// Which unit of the world each unit of a battle's outcome was (`UnitOutcome::source` indexes
-/// `sources`), and the units that did not fight.
 pub struct Roster {
     pub sources: Vec<hecs::Entity>,
     pub lair: Option<hecs::Entity>,
@@ -25,27 +20,14 @@ pub struct Roster {
     pub benched: Vec<hecs::Entity>,
 }
 
-/// A battle in progress and the overland units its fighters were copied from. The game holds it
-/// (`f4x-master`); the world's operations take it as an argument.
 pub struct ActiveBattle {
     pub battle: Battle,
-    /// `BattleUnit::source` indexes this list.
     pub sources: Vec<hecs::Entity>,
-    /// Units that stayed out of a fight on the sea (land units aboard a ship): they share the
-    /// fate of their side.
     pub left_out: Vec<(Side, hecs::Entity)>,
-    /// Defenders that stood on the square but are not among the nine who fight. They stay out
-    /// of the battle; if the defence loses they flee (`World::bench_flees`), if it wins they stay.
     pub benched: Vec<hecs::Entity>,
-    /// The lair being assaulted, if this is a fight against a site's guards (`Battle::site` is
-    /// the square the fight is on).
     pub lair: Option<hecs::Entity>,
 }
 
-/// Play one command of the battle `slot` holds, as its holder does (the game, a test table, a
-/// tool): the battle plays it ([`ActiveBattle::play`]); when it has settled the winner the world
-/// writes it back ([`World::end_battle`]); the wizards' reserves follow the battle's mana and the
-/// world tidies up. The world plays no part in the fight itself.
 pub fn play_battle(
     world: &mut World,
     slot: &mut Option<ActiveBattle>,
@@ -69,10 +51,6 @@ pub fn play_battle(
 }
 
 impl ActiveBattle {
-    /// Play one command of the battle. The world is not asked: a battle is played by itself, and
-    /// the game writes it back when it is over ([`World::end_battle`]). The events are the
-    /// battle's, with the notices a dispel gives the wizard who lost a spell. `confirmed` is the
-    /// caster's yes to a spell that would do harm to their own (`Command::Anyway`).
     pub fn play(
         &mut self,
         command: BattleCommand,
@@ -100,8 +78,6 @@ impl ActiveBattle {
         Ok(out)
     }
 
-    /// The overland unit battle unit `id` was copied from (`None` for a unit made in the fight,
-    /// such as a summon).
     pub fn unit_source(&self, id: usize) -> Option<hecs::Entity> {
         let index = self.battle.unit(id)?.source?;
         self.sources.get(index).copied()
@@ -110,23 +86,15 @@ impl ActiveBattle {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BattleStartError {
-    /// A battle is already being fought.
     InProgress,
-    /// A side is empty, or its units are not one player's on one square.
     BadSides,
-    /// An auto-resolved attack must come from an adjacent square.
     NotAdjacent,
-    /// The sides have a pact or an alliance: it has to be broken first, by a player.
     Treaty,
-    /// No attack of those units waits for these defenders' answer.
     NoSuchAttack,
-    /// The attackers, or some of them, cannot move onto the defenders' square (land units onto
-    /// the sea, ships onto land).
     CannotReach,
 }
 
 impl BattleStartError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::InProgress => "refuse_map.battle_start_error_in_progress",
@@ -144,15 +112,10 @@ pub use f4x_def::rules::weapon::{
 };
 
 impl World {
-    /// Is a battle being fought? (The game holds it: `f4x-master`'s `Game::battle`.)
     pub fn in_battle(&self) -> bool {
         self.battle_between.is_some()
     }
 
-    /// What a strategic battle (the battle AI playing for `player` in the background) may spend
-    /// of the mana reserve unless the player says otherwise: the lower of the casting skill and
-    /// a part of the reserve (`background_mana_percent`), at least one. `None` when the wizard has no mana or knows no spell
-    /// that can be cast in a battle: there is nothing to ask.
     pub fn strategic_mana_default(&self, player: PlayerId) -> Option<u32> {
         let mana = u32::try_from(self.player(player)?.treasury().mana.floor()).ok()?;
         if mana == 0 || self.known_battle_spells(player).is_empty() {
@@ -164,9 +127,6 @@ impl World {
         Some(skill.min(share).max(1).min(mana))
     }
 
-    /// Hurt an overland unit with a damage spell of `strength`, by the dice of a battle: its
-    /// figures and wounds are those of the unit, and a unit that loses its last figure is
-    /// destroyed. Returns whether it was.
     pub(crate) fn spell_hit_overland_unit(
         &mut self,
         unit: hecs::Entity,
@@ -195,11 +155,6 @@ impl World {
         false
     }
 
-    /// The odds of [`Self::spell_hit_overland_unit`] on a unit (task 886), struck `bolts` times
-    /// in a row until it dies (Chaos Rift strikes five times): over `samples` strikes on copies
-    /// of the unit, drawn from a stream of their own (the game's is not touched), the share that
-    /// kill it, and the mean share of its full hit points lost in the others (counted as none
-    /// where it dies). `None` for something that is not a unit.
     pub(crate) fn overland_hit_odds(
         &self,
         unit: hecs::Entity,
@@ -239,8 +194,6 @@ impl World {
         Some((deaths as f32 / n, wounds / n))
     }
 
-    /// An overland unit as a defender: what its numbers are now, with the global enchantments of
-    /// its owner, and the wounds it has.
     fn overland_defender(&self, unit: hecs::Entity) -> Option<super::attack::DefenderState> {
         let view = self.units();
         view.unit_def(unit)?;
@@ -279,9 +232,6 @@ impl World {
         })
     }
 
-    /// The units that fight when more than nine could, strongest first: heroes first; then units
-    /// with an attack by strength, the more experienced first among equals; settlers, engineers
-    /// and the other units with no attack last. The first nine fight.
     pub fn fighter_preset(&self, units: &[hecs::Entity]) -> Vec<hecs::Entity> {
         use crate::rules::{Stat, UnitKind};
         let mut sorted = units.to_vec();
@@ -306,8 +256,6 @@ impl World {
         keyed.into_iter().map(|(.., u)| u).collect()
     }
 
-    /// The (at most nine) units that fight out of those sent: all of them up to nine, else the
-    /// preset's nine. The rest are the second list.
     pub(super) fn pick_fighters(
         &self,
         units: &[hecs::Entity],
@@ -321,9 +269,6 @@ impl World {
         (order, rest)
     }
 
-    /// The defenders who fight, and the units of the defending player on the square who do not.
-    /// The caller names who fights (the pick screen); a square with more than nine units where
-    /// fewer are named leaves the others out, and more than nine named are cut to the preset.
     pub(super) fn pick_defenders(
         &self,
         named: &[hecs::Entity],
@@ -347,8 +292,6 @@ impl World {
         (fighters, rest)
     }
 
-    /// Defenders that sat a lost battle out run as fleeing units do: some are lost, fewer of the
-    /// heroes (`flee` of `battle.ron`), the rest are driven to a free neighbouring square (lost if there is none).
     fn bench_flees(&mut self, benched: &[hecs::Entity], victor: PlayerId, rng: &mut GameRng) {
         use crate::rules::UnitKind;
         let mut benched = benched.to_vec();
@@ -375,9 +318,6 @@ impl World {
         }
     }
 
-    /// Whether `units` could go where they attack: onto the sea only a stack that can move there
-    /// as a whole (`Economy::can_all_go_to_sea`), onto land only one whose ships can go there
-    /// (`Economy::can_all_ships_go_ashore`).
     pub fn can_attack_onto(&self, units: &[hecs::Entity], site: Position) -> bool {
         let economy = self.economy();
         if economy.terrain_class_at(site) == Some(crate::map::terrain::TerrainClass::Ocean) {
@@ -387,8 +327,6 @@ impl World {
         }
     }
 
-    /// The units of `units` that can attack `site`: all of them when they can go there together
-    /// (a ship and its passengers, a Wind Walker's company), else those that can on their own.
     pub fn attackers_reaching(&self, units: &[hecs::Entity], site: Position) -> Vec<hecs::Entity> {
         if self.can_attack_onto(units, site) {
             return units.to_vec();
@@ -400,9 +338,6 @@ impl World {
             .collect()
     }
 
-    /// Who attacks whom and on which square, if the two stacks can fight: each one player's on
-    /// one square, the two players different and not bound by a treaty, and the attackers able
-    /// to go where the defenders stand.
     pub(super) fn battle_sides(
         &self,
         attackers: &[hecs::Entity],
@@ -412,7 +347,6 @@ impl World {
             let first = *units.first()?;
             let pos = world.units().unit_position(first)?;
             let owner = world.units().unit_owner(first)?;
-            // A stack in a tower is on both planes: its units may stand on either.
             let mirror = world.economy().tower_mirror(pos);
             units
                 .iter()
@@ -425,7 +359,6 @@ impl World {
         };
         let (a_owner, a_pos) = side_info(self, attackers).ok_or(BattleStartError::BadSides)?;
         let (d_owner, site) = side_info(self, defenders).ok_or(BattleStartError::BadSides)?;
-        // The attacker came from its own plane: the fight is on the tower square of that plane.
         let site = if site.plane == a_pos.plane {
             site
         } else {
@@ -446,12 +379,9 @@ impl World {
         Ok((a_owner, d_owner, site))
     }
 
-    /// Whether the two stacks stand on neighbouring squares (or on one); `None` when that
-    /// cannot be told.
     fn stacks_near(&self, attackers: &[hecs::Entity], defenders: &[hecs::Entity]) -> Option<bool> {
         let a = self.units().unit_position(*attackers.first()?)?;
         let mut d = self.units().unit_position(*defenders.first()?)?;
-        // The same tower square, seen from the attacker's plane.
         if d.plane != a.plane {
             d = self
                 .economy()
@@ -463,8 +393,6 @@ impl World {
         Some(a.plane == d.plane && map.plane(a.plane).chebyshev((a.x, a.y), (d.x, d.y)) <= 1)
     }
 
-    /// Whether `attackers` can attack `defenders` from where they stand: the sides of a battle,
-    /// next to each other. A battle that is being fought does not count.
     pub fn check_attack(
         &self,
         attackers: &[hecs::Entity],
@@ -476,15 +404,12 @@ impl World {
         self.battle_sides(attackers, defenders).map(|_| ())
     }
 
-    /// The units are committed to an attack that waits for its defender: they move no further
-    /// this turn.
     pub fn commit_attackers(&mut self, attackers: &[hecs::Entity]) {
         for &u in attackers {
             self.put(u, crate::unit::MovesLeft(HalfInt::ZERO));
         }
     }
 
-    /// Begin a battle between two stacks. The defenders' square decides the terrain.
     pub fn start_battle(
         &mut self,
         slot: &mut Option<ActiveBattle>,
@@ -518,7 +443,6 @@ impl World {
             .iter()
             .map(|&(s, i)| (s, entity_of(s, i)))
             .collect();
-        // The first turn begins once the battle is set up, and what it does is told.
         let opening = battle.start();
         self.battle_between = Some((a_owner, d_owner));
         *slot = Some(ActiveBattle {
@@ -535,14 +459,10 @@ impl World {
             site,
         }];
         events.extend(opening.into_iter().map(Event::Battle));
-        // A side with no one to fight (all left out) has lost before the first blow.
         self.finish_if_over(slot, &mut events, rng);
         Ok(events)
     }
 
-    /// Each wizard's reserve in the game is what the battle says it is. The battle holds the
-    /// mana and spends it; the game is told after every command only because the battle AI still
-    /// reads the reserves from the world (task 943 ends that, and the outcome alone writes them).
     pub fn sync_battle_mana(&mut self, active: Option<&ActiveBattle>) {
         let Some(active) = active else {
             return;
@@ -559,16 +479,11 @@ impl World {
         }
     }
 
-    /// What the world settles after a command of a battle (units without hit points, relations the
-    /// fight raised, the sight of the wizards): the game calls this after each one.
     pub fn settle_battle(&mut self, events: &mut Vec<Event>) {
         let _paused = crate::unit::kept::pause();
         self.settle_all(events);
     }
 
-    /// A battle whose winner is settled is written back, whatever settled it. (A cast, an end of
-    /// turn effect or the start of the battle can settle it without the command's own events
-    /// saying so, and a battle left open this way blocks every later fight.)
     pub(crate) fn finish_if_over(
         &mut self,
         slot: &mut Option<ActiveBattle>,
@@ -582,9 +497,6 @@ impl World {
         }
     }
 
-    /// What the defender lost, for the AI to weigh (`End_Of_Combat`, `f4x-ai/src/opinion.rs`): the heroes,
-    /// the other units and the settlers that fell or fled. The units of the field that were summoned in the
-    /// fight do not count.
     fn battle_loss_relations(&mut self, outcome: &BattleOutcome) {
         let (mut heroes, mut others, mut settlers) = (0, 0, 0);
         for u in outcome
@@ -608,9 +520,7 @@ impl World {
         }
     }
 
-    /// Write a finished battle back: wounds, deaths, and who won.
     pub fn end_battle(&mut self, active: ActiveBattle, rng: &mut GameRng) -> Vec<Event> {
-        // The units and cities change hands: nothing kept for the turn holds across it.
         let _paused = crate::unit::kept::pause();
         self.battle_between = None;
         let outcome = active.battle.outcome(&self.content.rules);
@@ -623,9 +533,6 @@ impl World {
         self.apply_battle_outcome(&outcome, roster, rng)
     }
 
-    /// Write what a battle came to into the world: wounds, deaths, items, the spoils, the
-    /// relations, the winner moving in, conquest. `roster` says which unit of the world each unit
-    /// of the outcome is (task 939).
     pub fn apply_battle_outcome(
         &mut self,
         outcome: &BattleOutcome,
@@ -640,7 +547,6 @@ impl World {
         } = roster;
         let entity_of = |source: usize| sources.get(source).copied();
         let winner = outcome.winner;
-        // What the wizards have left of their reserves (the battle held them while it was on).
         for side in [Side::Attacker, Side::Defender] {
             if let Some(mana) = outcome.mana[side.index()] {
                 if let Some(t) = self.treasury_mut(outcome.player_of(side)) {
@@ -648,12 +554,9 @@ impl World {
                 }
             }
         }
-        // The defenders that did not fight flee if the defence lost (before the square is
-        // taken, so that nobody is left on it).
         if winner == Some(Side::Attacker) {
             self.bench_flees(&benched, outcome.attacker, rng);
         }
-        // The units that sat the fight out go down with a side that lost it.
         let mut fallen: std::collections::BTreeMap<crate::player::PlayerId, u32> =
             std::collections::BTreeMap::new();
         if let Some(winner) = winner {
@@ -669,8 +572,6 @@ impl World {
             }
         }
         let mut events = Vec::new();
-        // The units of the army that fell in the fight (a summoned creature is no unit of the army,
-        // and one that regenerates or comes back is not lost): counted by who owned them.
         for u in &outcome.units {
             if u.status == Status::Dead && !(u.regenerates && u.revived) {
                 *fallen.entry(outcome.player_of(u.side)).or_default() += 1;
@@ -688,15 +589,12 @@ impl World {
             .filter(|u| Some(u.side) == winner && (u.status == Status::Active || u.revived))
             .filter_map(|u| entity_of(u.source))
             .collect();
-        // Units drained to death on the losing side join the winner as undead, in a fight at a
-        // lair as on the map.
         let mut drained = Vec::new();
         let mut zombified = std::collections::HashSet::new();
         for u in &outcome.units {
             let Some(entity) = entity_of(u.source) else {
                 continue;
             };
-            // The charges an item's spell has left stay on the item.
             for c in &u.item_charges {
                 if let Ok(mut item) = self.ecs.get::<&mut crate::item::Item>(c.item) {
                     if let Some((_, charges)) = item.charges.as_mut() {
@@ -704,8 +602,6 @@ impl World {
                     }
                 }
             }
-            // A spell of the battle brought it back: its wounds and lasting spells are gone (the
-            // wounds it took after that are written below), and an animated unit is undead.
             if let Some(how) = u.resurrected {
                 self.ecs.remove_one::<Hurt>(entity).ok();
                 crate::spell::instance::remove_on(
@@ -717,16 +613,12 @@ impl World {
                     self.make_undead(entity);
                 }
             }
-            // Lasting spells a Dispel in the battle took off it.
             for &(spell, victim) in &u.dispelled {
                 self.remove_unit_enchantment(entity, spell, victim);
             }
-            // Chaos Channels in the battle mutated it for good.
             if let Some(mutation) = u.mutation {
                 self.apply_mutation(entity, mutation);
             }
-            // Regeneration heals the unit completely after the fight, and brings back one that
-            // was slain (not drained or destroyed) if its side won.
             if u.regenerates && (u.revived || u.status != Status::Dead) {
                 self.put(entity, Hurt(0));
             } else if u.status == Status::Dead {
@@ -736,8 +628,6 @@ impl World {
                         zombified.insert(entity);
                     }
                 } else {
-                    // Disintegrate and the other spells that destroy leave a hero gone for good,
-                    // with its items; a slain one's items go to the winner.
                     let fate = if u.fate == super::Fate::Gone {
                         crate::hero::Fate::Gone
                     } else {
@@ -746,17 +636,11 @@ impl World {
                     self.remove_unit_to(entity, fate, outcome.winner_player());
                 }
             } else {
-                // The hit points a lasting spell cast in the battle gave (Lionheart) end with
-                // it, and the extras of life steal were never the unit's. The damage it took
-                // stays, and a unit that cannot stand it without them is dead
-                // (`divergences.md` 45): the sweep after this command removes it, as it does
-                // when a spell like that is dispelled on the map.
+                // A unit that cannot stand the damage without the lost spells is dead (`divergences.md` 45).
                 self.put(entity, Hurt(u.lost.max(0) as u32));
             }
         }
-        // A unit that stood on hit points a spell of the battle gave is dead now.
         events.extend(self.remove_units_without_hit_points());
-        // Passengers of a ship that went down in the fight scramble ashore or drown.
         events.extend(self.drown_stranded(None, rng));
         if let Some(side) = winner {
             events.push(Event::BattleEnded {
@@ -766,7 +650,6 @@ impl World {
         }
         events.extend(self.give_spoils(outcome, &survivors));
         if lair.is_none() {
-            // A city that held against a wizard's attack costs the attacker its owner's goodwill.
             if let (Some(Side::Defender), Some(pos)) = (winner, outcome.site) {
                 if let Some(city) = self.economy().city_at(pos) {
                     let (attacker, defender) = (outcome.attacker, outcome.defender);
@@ -781,7 +664,6 @@ impl World {
             events.extend(self.overland_aftermath(outcome, &sources, rng));
             events.extend(self.raise_drained(outcome, drained, &zombified, &sources));
         } else {
-            // They stand on the site when the winner's survivors move in.
             events.extend(self.raise_drained(outcome, drained, &zombified, &sources));
         }
         if let Some(index) = lair {
@@ -806,7 +688,6 @@ impl World {
         events
     }
 
-    /// The winner's unit that made the undead: the costliest with Life Steal or Create Undead.
     fn undead_creator(&self, outcome: &BattleOutcome, sources: &[hecs::Entity]) -> Option<UnitId> {
         let index = outcome
             .units
@@ -821,8 +702,6 @@ impl World {
         Some(self.ecs.get::<&crate::unit::Unit>(sources[index]).ok()?.0)
     }
 
-    /// Put the drained dead on the winner's square as undead units. All of them rise: they are
-    /// forced there, so a full square is no bar.
     fn raise_drained(
         &mut self,
         outcome: &BattleOutcome,
@@ -843,7 +722,6 @@ impl World {
         for unit in dead {
             self.make_undead(unit);
             self.strip::<Hurt>(unit);
-            // Its owner lost it in the fight, though it now rises for the winner.
             self.change_sides(unit, player, crate::unit::ledger::Departure::Slain);
             self.put(unit, pos);
             self.put(unit, crate::unit::MovesLeft(HalfInt::ZERO));
@@ -873,8 +751,6 @@ impl World {
         events
     }
 
-    /// What a battle on the overland map leaves behind: units that fled lose some of their
-    /// number, and an attacker who won and cleared the square moves in and takes a city.
     fn overland_aftermath(
         &mut self,
         outcome: &BattleOutcome,
@@ -885,11 +761,6 @@ impl World {
         let mut events = Vec::new();
         let source_of = |u: &UnitOutcome| sources.get(u.source).copied();
 
-        // Fleeing costs half the units and a quarter of the heroes. Units that are
-        // asleep, confused or webbed are always lost, and on Intro and Easy the player whose
-        // turn it is (the attacker: a battle starts on its mover's turn) loses nothing else
-        // (`Combat.c`).
-        // Heroes taken off the field by Recall Hero are at the summoning circle now.
         for u in outcome
             .units
             .iter()
@@ -902,7 +773,6 @@ impl World {
                 self.put(unit, to);
             }
         }
-        // The moves of the fastest unit of each side, for the fleeing by speed.
         let fastest = [Side::Attacker, Side::Defender].map(|side| {
             outcome
                 .units
@@ -946,7 +816,6 @@ impl World {
             }
         }
 
-        // The winner takes the square if no enemy is left on it.
         let (Some(Side::Attacker), Some(pos)) = (outcome.winner, outcome.site) else {
             return events;
         };
@@ -966,7 +835,6 @@ impl World {
             .filter_map(source_of)
             .filter(|&u| self.units().unit_position(u).is_some())
             .collect();
-        // Monsters that have beaten a city's defenders wreck it and stay outside.
         if attacker == crate::player::MONSTERS {
             if let Some(city) = self.economy().city_at(pos) {
                 if self
@@ -985,14 +853,12 @@ impl World {
                 self.put(u, pos);
             }
             self.explore(attacker, pos, crate::map::fog::sight_for(2));
-            // A stack that ends its move in a tower holds it.
             self.claim_tower(&movers, pos);
             events.push(Event::UnitsMoved {
                 units: movers.clone(),
                 from,
                 to: pos,
             });
-            // A garrison that held a site was its last guard: the winner takes the treasure.
             events.extend(self.collect_site(&movers, pos, rng));
         }
         if let Some(city) = self.economy().city_at(pos) {
@@ -1007,9 +873,6 @@ impl World {
         events
     }
 
-    /// Begin the battle an auto-resolve or an answer to an attack with `auto` asks for, with a
-    /// limit on the mana one wizard may spend from the reserve (strategic combat,
-    /// `Command::AutoResolve::mana_budget`). The game fights it out, command by command.
     pub fn begin_auto_battle(
         &mut self,
         slot: &mut Option<ActiveBattle>,

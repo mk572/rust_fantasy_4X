@@ -1,4 +1,4 @@
-//! Class 9, the wizard's magic: income and its split, the astrologer's table and the history of power.
+//! Class 9: the wizard's magic.
 
 use crate::support::worlds;
 use f4x_core::player::PlayerId;
@@ -58,7 +58,6 @@ fn the_income_is_never_negative_and_the_shares_do_not_make_power_out_of_nothing(
                 s.mana >= HalfInt::ZERO && s.skill >= 0,
                 "{name}: {p:?}: {s:?}"
             );
-            // What goes to mana and to skill comes out of the power base.
             assert!(
                 s.mana + HalfInt::from_int(s.skill) <= income.power_base + HalfInt::from_int(1),
                 "{name}: {p:?}: {income:?}"
@@ -95,7 +94,6 @@ fn a_wizard_casting_the_spell_of_return_has_no_income() {
         w.scenario_set_casting_skill(b, need);
         w.treasury_mut(b).expect("a treasury").mana = HalfInt::from_int(1000);
         let capital = w.economy().fortress_city(b).expect("a fortress city");
-        // A second city, so that the wizard is banished and not defeated.
         crate::support::another_city(&mut w, b, 4);
         assert!(
             w.income(b).power_base > HalfInt::ZERO,
@@ -114,8 +112,6 @@ fn a_wizard_casting_the_spell_of_return_has_no_income() {
     assert!(tried > 0, "no wizard was banished");
 }
 
-/// Every spellbook adds the fortress' power its place in the content gives (a rate up to
-/// `fortress_books_full` books, another beyond), and standing on Myrror adds what the settings say.
 #[test]
 fn a_fortress_gives_power_by_the_books_as_the_content_says_in_every_version() {
     use crate::support::with_mod;

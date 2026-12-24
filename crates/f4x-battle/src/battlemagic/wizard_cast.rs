@@ -1,12 +1,5 @@
-//! The wizard's casts and the casts of its units, from the first check to the effect (task 940): the
-//! spells the wizard knows with their prices, what may be cast now and at what, the payment from the
-//! battle's own reserve, the stop by the node and by the enemy's Counter Magic, and the effect.
-//!
-//! The effects that change the overland world in the middle of a fight (Chaos
-//! Channels and Call Chaos, a Dispel) are not made here: [`Battle::cast`] gives them back as a
-//! [`PendingCast`] for the game to carry out (tasks 944 to 946 take them in).
-//!
-//! Tests: `tests/it/c1_refusal.rs`, `c4_legal.rs`, `c10_magic.rs`, `c14_cast.rs`.
+//! The wizard's and units' casts, from the first check to the effect; effects on the overland world
+//! come back as a [`PendingCast`].
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
@@ -21,29 +14,19 @@ use crate::battle::{Battle, BattleError, BattleEvent};
 use crate::map::{GRID_H, GRID_W};
 use crate::side::Side;
 
-/// A spell the wizard knows, with what it costs this wizard in a battle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct KnownSpell {
     pub spell: SpellId,
-    /// The casting skill it costs at least (the retorts' and the books' reductions and Evil Omens in).
     pub cost: i32,
-    /// The percent off the mana put in beyond the cost.
     pub cut: i32,
 }
 
-/// What a side's wizard brings to the casting of the battle.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WizardMagic {
-    /// The spells it knows, in the order of its list.
     pub spells: Vec<KnownSpell>,
-    /// How many times its cost a spell of each realm (by [`Realm::index`]) cast by this wizard
-    /// resists a dispel.
     pub dispel_percent: [u32; 6],
-    /// How many times as strong its dispels are (Runemaster).
     pub dispel_power: u32,
-    /// Node Mastery: the node the battle is on does not stop its spells.
     pub node_mastery: bool,
-    /// Has researched the Spell of Mastery.
     #[serde(default)]
     pub researched_mastery: bool,
 }
@@ -60,12 +43,9 @@ impl Default for WizardMagic {
     }
 }
 
-/// What a cast did so far.
 #[derive(Debug, Clone, Default)]
 pub struct Casting {
-    /// What happened, in order.
     pub events: Vec<BattleEvent>,
-    /// The end of the battle, if the cast brought it.
     pub ended: Vec<BattleEvent>,
 }
 
@@ -77,8 +57,6 @@ impl Battle {
             .find(|k| k.spell == spell)
     }
 
-    /// The spells `side`'s wizard knows that can be cast in a battle, in the order of its list;
-    /// `castable` says whether it can cast each now.
     pub fn battle_spells(&self, side: Side) -> Vec<BattleSpell> {
         let caster = self.caster(side).copied();
         self.magic[side.index()]
@@ -99,9 +77,6 @@ impl Battle {
             .collect()
     }
 
-    /// What casting `spell` with `mana` put into it takes: the casting skill, and the strength the
-    /// spell works with (the mana). `mana` 0 asks for the least. A spell that takes no extra mana
-    /// costs the same whatever is asked.
     pub fn spell_price(
         &self,
         side: Side,
@@ -127,8 +102,6 @@ impl Battle {
         Ok((least + (pool - def.cost as i32) * (100 - cut) / 100, pool))
     }
 
-    /// The most mana the wizard of `side` can put into the spell now (its cost, if it takes no
-    /// extra).
     pub fn spell_most_mana(&self, side: Side, spell: SpellId) -> i32 {
         let def = self.content.rules.spells.get(spell);
         let Some(caster) = self.caster(side) else {
@@ -144,9 +117,6 @@ impl Battle {
         best
     }
 
-    /// Everything in a cast that does not depend on the aim, for the wizard of the side to play:
-    /// the caster, the spell, its price and the wards. Gives the spell's definition, what it does,
-    /// the skill it costs and the strength it works with.
     pub fn check_spell(
         &self,
         spell: SpellId,
@@ -178,8 +148,6 @@ impl Battle {
         Ok((def, kind, skill, pool))
     }
 
-    /// Every check a cast must pass before it is paid for: the wizard, the spell, its price, the
-    /// ward and the aim.
     pub fn check_cast(
         &self,
         spell: SpellId,
@@ -192,9 +160,6 @@ impl Battle {
         Ok((def, kind, skill, pool))
     }
 
-    /// The casts the wizard of the side to play may make now, for each spell they could cast:
-    /// every aim the spell accepts and the least and most mana that can be put in. Empty when the
-    /// wizard has cast this turn or there is no wizard.
     pub fn legal_casts(&self) -> Vec<LegalCast> {
         let side = self.active;
         let mut out = Vec::new();
@@ -218,7 +183,6 @@ impl Battle {
                     }
                 }
             }
-            // The price and the wards are the same for every aim: asked once.
             let Ok((def, kind, _, _)) = self.check_spell(s.spell, least_mana) else {
                 continue;
             };
@@ -238,9 +202,6 @@ impl Battle {
         out
     }
 
-    /// Whether a spell cast on `side` is stopped before it takes effect: by the magic node the
-    /// battle is fought on (not for a caster with Node Mastery), or by the enemy's Counter Magic. A
-    /// stopped spell still costs what it cost.
     pub fn spell_stopped(&mut self, side: Side, realm: Option<Realm>, difficulty: u32) -> bool {
         let mastery = self.magic[side.index()].node_mastery;
         if !mastery && self.node_stops(realm, difficulty) {
@@ -254,13 +215,10 @@ impl Battle {
         self.counter_magic_stops(side, difficulty)
     }
 
-    /// How hard a spell of `realm` cast by the wizard of `side` is to dispel: its cost times this percent.
     pub fn dispel_percent_of(&self, side: Side, realm: Realm) -> u32 {
         self.magic[side.index()].dispel_percent[realm.index()]
     }
 
-    /// The wizard whose turn it is casts a spell: checked, paid, stopped or made. A cast that
-    /// changes the overland world comes back pending.
     pub fn cast(
         &mut self,
         spell: SpellId,
@@ -270,7 +228,6 @@ impl Battle {
         let (def, kind, skill, pool) = self.check_cast(spell, aim, mana)?;
         let side = self.active;
         let player = self.player_of(side);
-        // Pay: the skill, and the mana from the reserve.
         let paid = self.pay_for_spell(skill);
         let mut events = vec![BattleEvent::SpellCast {
             side,
@@ -278,7 +235,6 @@ impl Battle {
             skill,
             mana: paid,
         }];
-        // The node under the battle, then the enemy's Counter Magic reserve, try to stop it.
         let difficulty = pool as u32 * self.dispel_percent_of(side, def.realm) / 100;
         if self.spell_stopped(side, Some(def.realm), difficulty) {
             events.push(BattleEvent::SpellCountered { side, spell });
@@ -298,7 +254,6 @@ impl Battle {
         Ok(Casting { events, ended })
     }
 
-    /// A unit casts a spell of its own: checked, paid, stopped or made.
     pub fn unit_cast(
         &mut self,
         unit: usize,
@@ -309,15 +264,12 @@ impl Battle {
         let (def, kind, source, paid, pool) = self.check_unit_cast(unit, spell, aim, mana)?;
         let side = self.active;
         let player = self.player_of(side);
-        // Pay: the unit's mana, a charge or the ability, and its turn.
         let spell_save = self.pay_unit_cast(unit, spell, source, paid);
         let mut events = vec![BattleEvent::UnitSpellCast {
             unit,
             spell,
             mana: paid,
         }];
-        // The enemy's Counter Magic tries to stop it (not the Web an ability casts).
-        // Nor what a unit with Counter Immunity casts from its charges.
         let exempt = source == SpellSource::Ability
             && (f4x_def::rules::unit_effect::UnitEffect::Web.is_in(&def)
                 || self.units[unit]
@@ -350,8 +302,6 @@ impl Battle {
         Ok(Casting { events, ended })
     }
 
-    /// After the effect of a cast: who is invisible now, and whether the battle is over; ends the
-    /// unit's cast bonuses.
     fn settle_cast(&mut self) -> Vec<BattleEvent> {
         self.save_penalty = 0;
         self.spell_caster = None;
@@ -359,12 +309,10 @@ impl Battle {
         self.check_winner()
     }
 
-    /// The mana the wizard of `side` has in the reserve now.
     pub fn mana_of(&self, side: Side) -> Option<HalfInt> {
         self.caster(side).map(|c| c.mana)
     }
 
-    /// What the side's wizard owes in mana each turn overland.
     pub fn upkeep_of(&self, side: Side) -> Option<HalfInt> {
         self.caster(side).map(|c| c.upkeep)
     }

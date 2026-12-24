@@ -22,8 +22,6 @@ fn every_screen_and_prompt_opens_and_draws_a_finite_frame() {
     }
 }
 
-/// The prompts that no plain key answers, each with why. A prompt that is not here and cannot be left
-/// is a hole (class 2). Review this list when it changes (open question 5 of the design).
 const MUST_CHOOSE: &[(&str, &str)] = &[(
     "research",
     "the wizard must pick what to research; a click on a spell closes it",
@@ -31,7 +29,6 @@ const MUST_CHOOSE: &[(&str, &str)] = &[(
 
 #[test]
 fn every_screen_and_prompt_can_be_left_by_some_key() {
-    // The keys a player has for "away", then "yes".
     let keys = [
         KeyCode::Escape,
         KeyCode::Enter,
@@ -50,7 +47,6 @@ fn every_screen_and_prompt_can_be_left_by_some_key() {
             for key in keys {
                 frame(&mut app, &Input::key(key));
                 frame(&mut app, &Input::default());
-                // A key may only ask (the crafting screen asks whether to give up): Yes answers.
                 if key != KeyCode::Y && (app.screen, app.modals.is_empty()) == start {
                     frame(&mut app, &Input::key(KeyCode::Y));
                     frame(&mut app, &Input::default());
@@ -70,8 +66,6 @@ fn every_screen_and_prompt_can_be_left_by_some_key() {
     assert!(stuck.is_empty(), "no key leaves: {stuck:?}");
 }
 
-/// Found by the crafting screen's opener: Escape asked "give up making it?" and, in the same frame, answered it
-/// No (the same key), so the question never stayed and the keyboard could not leave a screen with no power on the item.
 #[test]
 fn escape_on_an_empty_crafting_screen_asks_and_yes_leaves() {
     for craft in [
@@ -96,8 +90,6 @@ fn escape_on_an_empty_crafting_screen_asks_and_yes_leaves() {
     }
 }
 
-/// The default game has one rival; a screen that opens with a panic when the world has more wizards (a list of
-/// four, a diplomacy list that scrolls) shows only here.
 #[test]
 fn every_screen_and_prompt_draws_in_a_game_with_the_most_rivals_and_the_fewest() {
     let max = super::support::app().game.content().settings.max_opponents;

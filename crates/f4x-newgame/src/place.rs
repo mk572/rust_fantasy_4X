@@ -1,8 +1,4 @@
-//! Places feature overlays (towers, nodes, encounter sites, minerals) on a
-//! generated map. Order matters: towers first (they convert water to grass and
-//! constrain nodes), then nodes, encounter sites, and finally minerals.
-//!
-//! Tests: below, on maps made from the shipped content.
+//! Places towers, then nodes, encounter sites and minerals; the order matters.
 
 use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
@@ -13,20 +9,12 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{FeatureId, Grid, Map, Plane};
 use f4x_def::content::Content;
 
-/// Minimum distance between towers (when the map has room for it).
 pub const TOWER_SPACING: u32 = 10;
-/// Nodes keep at least this distance from towers and from each other.
 pub const NODE_SPACING: u32 = 4;
-/// Random sites keep this far from the map's top and bottom edges.
 pub const SITE_MARGIN: u32 = 2;
-/// Random sites keep at least this distance from every other site.
 pub const SITE_SPACING: u32 = 2;
-/// Towers and nodes stay away from the polar rows.
 pub const POLE_MARGIN: u32 = 3;
 
-/// Every feature placed on the map so far, one layer per plane. While a map is made minerals,
-/// towers, nodes and encounter sites are all placed here; the minerals then go into the map's
-/// layer and the others become entities (`Placement`).
 #[derive(Debug, Clone)]
 pub struct Placed {
     width: u32,
@@ -44,7 +32,6 @@ impl Placed {
         }
     }
 
-    /// The feature on `(x, y)` (x wraps, y outside the map yields `None`).
     pub fn get(&self, plane: Plane, x: i32, y: i32) -> Option<FeatureId> {
         if y < 0 || y >= self.height as i32 {
             return None;
@@ -66,9 +53,7 @@ pub fn place_features(
 ) -> Result<Placed, GenError> {
     let mut placed = Placed::new(map.width(), map.height());
     let towers = place_towers(rng, params, content, map, &mut placed)?;
-    // Every kind of node gets the same share of the map's nodes (10 of 30 at the standard size),
-    // so no realm's magic is scarce: the kind of a node still follows its terrain, among the
-    // kinds that have some left.
+    // Every kind of node gets the same share, so no realm's magic is scarce.
     let kinds: Vec<FeatureId> = (content.features.defs().iter())
         .filter(|d| d.kind == FeatureKind::Node)
         .map(|d| FeatureId::new(d.num))
@@ -126,9 +111,6 @@ pub fn place_features(
     Ok(placed)
 }
 
-/// The squares of towers, nodes and sites already placed, on either plane, as a grid: whether a
-/// square is within `SITE_SPACING` of one is a look at its neighbours, not a walk over all of them
-/// (a big map has tens of thousands of sites).
 struct Taken {
     width: u32,
     height: u32,
@@ -148,8 +130,6 @@ impl Taken {
         self.held[(y * self.width + x) as usize] = true;
     }
 
-    /// Whether a square is closer than `SITE_SPACING` (the larger of the two differences, the
-    /// columns wrapping east and west) to one added.
     fn near(&self, x: u32, y: u32) -> bool {
         let reach = SITE_SPACING as i32 - 1;
         (-reach..=reach).any(|dy| {
@@ -163,10 +143,6 @@ impl Taken {
     }
 }
 
-/// The random encounter sites of the original's `Generate_Lairs`: a fixed number (25 strong and
-/// 32 weak, told apart when the lairs are made) on land of either plane, a plane and a square
-/// rolled for each, none within one square of a tower, node or other site on either plane and
-/// none within 2 squares of the map's top or bottom.
 fn place_random_sites(
     rng: &mut Pcg64Mcg,
     params: &GenParams,
@@ -197,8 +173,6 @@ fn place_random_sites(
             }
         }
     }
-    // The feature a site may be if one may stand on this square now: none when something is on
-    // it, a tower, node or site is within `SITE_SPACING`, or it is sea or no kind is allowed there.
     let site_here = |rng: &mut Pcg64Mcg,
                      map: &Map,
                      features: &Placed,
@@ -240,9 +214,7 @@ fn place_random_sites(
         taken.add(x, y);
         placed += 1;
     }
-    // The random tries give up after a fixed number: on a map with little land a square that
-    // would do can be left. The rest are then found by looking at every square, in a shuffled
-    // order of their own, so a map that had all its sites by chance is not changed.
+    // A fallback scan in its own shuffled order, so maps that found all sites by chance do not change.
     if placed < want {
         let mut squares: Vec<(Plane, u32, u32)> = Plane::all()
             .flat_map(|plane| {
@@ -263,7 +235,6 @@ fn place_random_sites(
     }
 }
 
-/// Towers share coordinates across planes; water under a tower becomes grass.
 fn place_towers(
     rng: &mut Pcg64Mcg,
     params: &GenParams,
@@ -289,9 +260,7 @@ fn place_towers(
             .iter()
             .all(|&o| reference.distance_sq(o, pos) >= TOWER_SPACING.pow(2))
     };
-    // Every square a tower may stand on, in a shuffled order of its own: made once, and only when
-    // the random tries of a tower fail (a crowded map), so that a map which found all its towers
-    // by chance is not changed.
+    // Made only when random tries fail, so maps that found all towers by chance do not change.
     let mut scan: Option<Vec<(u32, u32)>> = None;
     for _ in 0..params.tower_count {
         let mut found = false;
@@ -342,7 +311,6 @@ fn place_towers(
     Ok(spots)
 }
 
-/// The kinds of node, how many of each are still to place on the map, and the tower squares.
 struct NodeKinds<'a> {
     kinds: &'a [FeatureId],
     left: &'a mut [usize],
@@ -363,8 +331,6 @@ fn place_nodes(
     layer: &mut Placed,
 ) {
     let mut placed: Vec<(u32, u32)> = Vec::new();
-    // The first plane takes no more than its even share of a kind, which leaves the second room
-    // for what is left of every kind.
     let share = if plane == Plane::Arcanus {
         count.div_ceil(kinds.len().max(1))
     } else {
@@ -373,8 +339,6 @@ fn place_nodes(
     let mut room: Vec<usize> = vec![share; kinds.len()];
     let mut spots = candidates(grid, layer, plane, content, |_| true);
     shuffle(rng, &mut spots);
-    // Two rounds over the spots: the second takes any kind that has some left, for the nodes
-    // the terrain has no room for in the first.
     let again = spots.clone();
     for (round, (x, y, class)) in spots
         .into_iter()
@@ -424,9 +388,7 @@ fn place_nodes(
     }
 }
 
-/// A node's own square takes the node's base terrain (the original sets `tt_SorceryNode`,
-/// `tt_NatureNode` or `tt_ChaosNode` there, which also replaces a river tile). Its aura
-/// squares keep what they are.
+/// As the original, a node's square takes the node's terrain, also over a river.
 fn put_node_terrain(
     content: &Content,
     plane: Plane,
@@ -447,7 +409,6 @@ fn put_node_terrain(
     }
 }
 
-/// Place up to `count` features of `kind` on free land tiles that allow one.
 fn place_weighted(
     rng: &mut Pcg64Mcg,
     plane: Plane,
@@ -474,7 +435,6 @@ fn place_weighted(
     }
 }
 
-/// A weighted pick among terrain classes.
 fn pick_class(rng: &mut Pcg64Mcg, list: &[(TerrainClass, u32)]) -> Option<TerrainClass> {
     let total: u32 = list.iter().map(|&(_, w)| w).sum();
     if total == 0 {
@@ -490,11 +450,6 @@ fn pick_class(rng: &mut Pcg64Mcg, list: &[(TerrainClass, u32)]) -> Option<Terrai
     None
 }
 
-/// The minerals of a plane rolled in blocks of land (`OreBlocks`, Caster of Magic's generator):
-/// each block rolls its share of an ore on a random square of the block and the one beside it.
-/// A square that is sea, a river or a lake, or holds a site or an ore already, loses the roll;
-/// grassland becomes another terrain first, a forest wild game or hills or mountains, a swamp
-/// nightshade or hills or mountains, and hills, mountains and desert an ore by the spawn rules.
 fn roll_ore_blocks(
     rng: &mut Pcg64Mcg,
     plane: Plane,
@@ -576,8 +531,6 @@ fn roll_ore_blocks(
     }
 }
 
-/// The mineral a site turns into instead of the one it rolled, if the content has a chance of one
-/// for this terrain and plane at this level (`rules.mineral_bonus`).
 fn bonus_mineral(
     rng: &mut Pcg64Mcg,
     content: &Content,
@@ -595,7 +548,6 @@ fn bonus_mineral(
         })
 }
 
-/// Free (feature-less) land tiles whose terrain class passes `filter`, in scan order.
 fn candidates(
     grid: &Grid,
     layer: &Placed,
@@ -767,7 +719,6 @@ mod tests {
                 .filter(|&(x, y)| grid.mineral(x, y).is_some())
                 .count();
             assert!(minerals > 0, "{plane:?} has minerals");
-            // A feature square holds no mineral.
             for pl in g.placements.iter().filter(|pl| pl.at.plane == plane) {
                 assert!(grid.mineral(pl.at.x as i32, pl.at.y as i32).is_none());
             }

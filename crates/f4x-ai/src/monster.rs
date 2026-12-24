@@ -1,8 +1,4 @@
-//! The monsters that roam the map: the guards a new stack drove out of their lair,
-//! and any other unit of the monsters' owner that stands in the open. They have no wizard, so
-//! this is no wizard's AI: they scout, and when they find a stand nobody holds they settle in it
-//! (the game turns the units into its guards when they arrive), and when they find a city they
-//! attack it.
+//! The roaming monsters' AI.
 
 use crate::lever::Levered;
 use std::collections::HashMap;
@@ -16,15 +12,11 @@ use crate::view::{distance, stack_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The monsters' own jobs in the standard turn (`dispatch::moves`), between the two rounds of
-/// attacks (which hit the cities beside a stack, as for any player): each stack garrisons a lair
-/// or stand nobody holds, marches on the nearest city it is strong enough for, or scouts.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let stacks: Vec<(Position, Vec<hecs::Entity>)> = {
         let view = game.view();
         let mut by_square: HashMap<Position, Vec<hecs::Entity>> = HashMap::new();
         for u in view.my_units() {
-            // Guards in their lairs take no action.
             if view.unit_is_hiding(u) {
                 continue;
             }
@@ -44,8 +36,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// What one stack does: hit a city next to it, settle in a stand next to it, or head for the
-/// nearest city or stand it knows, or look for new ground.
 fn act(
     ai: &mut Ai,
     game: &mut Seat,
@@ -53,7 +43,6 @@ fn act(
     units: Vec<hecs::Entity>,
     events: &mut Vec<Event>,
 ) {
-    // Units lost in an earlier fight this turn are gone.
     let units: Vec<hecs::Entity> = {
         let view = game.view();
         units
@@ -64,7 +53,6 @@ fn act(
     if units.is_empty() {
         return;
     }
-    // A stack on a lair that no guard hides in garrisons it: it stays to defend it.
     if game.view().has_lair(pos) {
         return;
     }
@@ -77,7 +65,6 @@ fn act(
             game.round(),
         )
     };
-    // 2. A stand nobody holds, next to us.
     if let Some(&zone) = neighbours.iter().find(|n| zones.contains(n)) {
         if ai
             .send(
@@ -93,14 +80,12 @@ fn act(
             return;
         }
     }
-    // 3. On the way already.
     {
         let view = game.view();
         if units.iter().any(|&u| view.unit_has_order(u)) {
             return;
         }
     }
-    // 4. The nearest city we are strong enough for or stand we know; else new ground.
     enum Goal {
         Zone(Position),
         City(Position),
@@ -145,8 +130,6 @@ fn act(
             ai.order(game, Command::GoTo { units, to: z }, events);
         }
         Some(Goal::City(c)) => {
-            // A band that cannot get to the city stays where it is this turn; the reason is kept
-            // in the refused-order log.
             if let Err(why) = march(ai, game, &units, c, events) {
                 ai.note_failure(game, format!("march to {c:?}"), format!("{why:?}"));
             }
@@ -163,22 +146,14 @@ fn act(
     }
 }
 
-/// Why a party could not be sent to a site.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MarchError {
-    /// There is no party.
     NoUnits,
-    /// No square next to the site is free of units and lairs.
     NoOpenSquare,
-    /// The party cannot walk to any square next to the site (the sea, guarded ground, a full
-    /// square in the way).
     Unreachable,
-    /// A way exists but the game refused the order, for the reason given.
     Refused(f4x_core::unit::movement::MoveError),
 }
 
-/// Send a band of monsters to the free square next to `site` that it can reach and is nearest to
-/// it; the error says why it could not be sent.
 fn march(
     ai: &Ai,
     game: &mut Seat,
@@ -196,9 +171,6 @@ fn march(
             .into_iter()
             .filter(|&p| view.hostile_at(p).is_none() && !view.has_lair(p) && p != from)
             .collect();
-        // One search that stops at the first square found tells whether any of them can be
-        // reached: when none can (a site across the water) the party does not search once for
-        // each square, each of them over the whole plane.
         if open.is_empty() {
             return Err(MarchError::NoOpenSquare);
         }
@@ -209,14 +181,11 @@ fn march(
         spots.sort_by_key(|&p| (distance(&view, from, p), p.y, p.x));
         spots
     };
-    // The nearest square that can be reached, asked one at a time: the first that can is the one
-    // the party is sent to, so the others need no search.
     let mut refused = None;
     for spot in spots {
         if !game.view().can_reach(units, spot) {
             continue;
         }
-        // A square with no room for the party is left alone (a way exists: it may be free later).
         if !game.view().room_at(spot, units.len()) {
             refused = Some(f4x_core::unit::movement::MoveError::StackFull);
             continue;
@@ -229,8 +198,6 @@ fn march(
             },
             events,
         );
-        // The reason the game gave, for the caller; a square that cannot take the party (full,
-        // no room) is tried with the next one round the site.
         match sent {
             Ok(()) => return Ok(()),
             Err(
@@ -246,7 +213,7 @@ fn march(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0};
@@ -260,17 +227,14 @@ mod tests {
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     fn end_turn(w: &mut Game) {
-        // The wizard's soldiers eat: put the citizens on the farms, or they starve at the turn.
         w.balance_farmers(P0);
         w.play_round();
     }
 
-    /// The monsters' turn, played by the standard AI.
     fn standard(w: &mut Game) -> Vec<Event> {
         Ai::new(MONSTERS).play_turn(&mut Seat::new(w, MONSTERS))
     }
 
-    /// The monsters know the land round `p`, as they would after walking there.
     fn know(w: &mut Game, p: Position) {
         w.explore(MONSTERS, p, HalfInt::from_int(4));
     }
@@ -295,7 +259,6 @@ mod tests {
                 .any(|e| matches!(e, Event::CityRampaged { pos, .. } if *pos == city)),
             "{events:?}"
         );
-        // The city is wrecked and gone, or still the wizard's: never the monsters'.
         let owner = w
             .economy()
             .city_at(city)
@@ -407,7 +370,6 @@ mod tests {
                 .ok_or("the node has a lair")?
                 .intact
         );
-        // They stand in the node now, hiding.
         let settled = w.units().player_units(MONSTERS);
         assert_eq!(settled.len(), 2);
         assert!(settled.iter().all(|&u| w.units().unit_is_hiding(u)));

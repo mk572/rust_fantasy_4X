@@ -1,45 +1,25 @@
-//! What the world knows about the end of a game, and what a game was worth (the rules are in
-//! `docs/game-flow.md` 14).
-//!
-//! The world keeps the facts: who is defeated and by whom, and who has completed the Spell of
-//! Mastery. Whether the game is over, and who won, is the game's to say (`f4x-master`). A defeated
-//! wizard's belongings are cleared away here (`aftermath`).
-//! Tests: `tests/it/c9_conquest.rs` (defeat, the end of the game and the score).
+//! The end of a game and its score (`docs/game-flow.md` 14).
 
 use serde::{Deserialize, Serialize};
 
 use crate::player::PlayerId;
 use crate::world::{Event, World};
 
-/// The neutral player and monsters are not wizards.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EndKind {
-    /// The winner took the last rival's last city, or the human wizard was defeated.
     Conquest,
-    /// The winner finished casting the Spell of Mastery.
     SpellOfMastery,
 }
 
-/// A wizard's final score and where it came from (`End_Of_Game_Score_Draw`). The total is scaled
-/// by the game's score percent (the original's difficulty scale: 50% on Intro to 300%).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Score {
-    /// Spells known, 1 point each.
     pub spells: i32,
-    /// Citizens in the wizard's cities, half a point each (in thousands, as the cities count).
     pub townsfolk: i32,
-    /// The citizens themselves, before they are halved into points (the score screen names them).
     pub people: i32,
-    /// Wizards defeated, 50 points each.
     pub conquests: i32,
-    /// Fame, 2 points each.
     pub fame: i32,
-    /// `2000 - 2 * turn` while the fortress stands (can be negative late in the game).
     pub time: i32,
-    /// 250 for casting the Spell of Mastery.
     pub mastery: i32,
-    /// The scale of the total, in percent (the game's `scoring.score_percent`).
     pub percent: i32,
 }
 
@@ -67,7 +47,6 @@ impl Score {
 }
 
 impl World {
-    /// Wizards that have not been defeated.
     pub fn living_wizards(&self) -> Vec<PlayerId> {
         self.player_ids()
             .into_iter()
@@ -75,9 +54,6 @@ impl World {
             .collect()
     }
 
-    /// The final score of `player` as the game stands.
-    /// The wizards `player` has beaten: those it defeated and, once it has cast the Spell of
-    /// Mastery, every wizard still standing, who count as banished too.
     pub fn banished_wizards(&self, player: PlayerId) -> Vec<PlayerId> {
         let mastery = self.mastery == Some(player);
         self.player_ids()
@@ -135,8 +111,6 @@ impl World {
         }
     }
 
-    /// The announcement that `player` has started casting `spell`, if it is the Spell of
-    /// Mastery.
     pub(crate) fn mastery_announcement(
         &self,
         player: PlayerId,
@@ -149,10 +123,7 @@ impl World {
         }
     }
 
-    /// Whether the Spell of Mastery is open to the wizard (`RuleSettings::spell_of_mastery`):
-    /// to research it and to cast it.
     pub fn mastery_open_to(&self, player: PlayerId) -> bool {
-        // A retort may ask for books first (Warlord's Outlander: four).
         let books_needed = self.wizard(player).map_or(0, |w| {
             w.retorts()
                 .iter()
@@ -170,8 +141,6 @@ impl World {
                 .is_none_or(|w| w.total_books() >= books_needed)
     }
 
-    /// Whether the wizard may cast the Spell of Return when banished
-    /// (`RuleSettings::spell_of_return`); if not, banishment defeats them.
     pub fn return_open_to(&self, player: PlayerId) -> bool {
         self.settings()
             .rules
@@ -179,8 +148,6 @@ impl World {
             .allows(self.human() == Some(player))
     }
 
-    /// The wizards now casting the Spell of Mastery and the mana each still has to pay. Every
-    /// wizard is told when one starts, so this is public knowledge.
     pub fn mastery_casters(&self) -> Vec<(PlayerId, i32)> {
         self.player_ids()
             .into_iter()
@@ -192,23 +159,15 @@ impl World {
             .collect()
     }
 
-    /// Note that `caster` has completed the Spell of Mastery. The first to do so keeps it.
     pub fn complete_mastery(&mut self, caster: PlayerId) {
         self.mastery.get_or_insert(caster);
     }
 
-    /// Who has completed the Spell of Mastery.
     pub fn mastered_by(&self) -> Option<PlayerId> {
         self.mastery
     }
 
-    /// Clear away a defeated wizard's holdings: their heroes, creatures and remaining
-    /// units go, their enchantments come off every city and unit, their spells stop, their
-    /// nodes are freed, and (the conqueror's loot is `World::take_loot`, taken in `defeat`).
     pub(crate) fn aftermath(&mut self, loser: PlayerId) {
-        // A defeated wizard has no city left, so none of their units is garrisoned: they are all
-        // dismissed. A hero that served them is free again, with its experience, for the others to
-        // hire.
         for u in self.units().player_units(loser) {
             self.remove_unit(u, crate::hero::Fate::Released);
         }

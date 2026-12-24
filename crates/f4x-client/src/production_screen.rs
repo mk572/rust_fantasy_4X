@@ -1,12 +1,8 @@
-//! The production screen (`Production_Screen`, ProdScr.c): a full screen with what the city may
-//! add to its build queue in a column on the left (buildings and units, each kind switched on and
-//! off at the top), the current item and the queue on the right, and between them the
-//! original's panel for the item the mouse is on (`Thing_View_Draw` called as `uvt_Prod`): a
-//! building's picture, maintenance, what it allows and its description; a unit's sheet with its
-//! cost. A click on the left adds the item, a click on the right takes it off, dragging on the
-//! right changes the order (`queue_draft.rs` says what each does and when it asks). The edits are
-//! a draft: OK gives the city the list, Cancel and Esc leave it as it was. The panel's positions
-//! are the original's.
+//! The production screen (`Production_Screen`, ProdScr.c): a full screen with what the city may add
+//! to its build queue in a column on the left (buildings and units, each kind switched on and off
+//! at the top), the current item and the queue on the right, and between them the original's panel
+//! for the item the mouse is on (`Thing_View_Draw` called as `uvt_Prod`): a building's picture,
+//! maintenance, what it allows and its description; a unit's sheet with its cost.
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
@@ -25,76 +21,51 @@ use crate::city_screen::CityPage;
 use crate::frame::{Disabled, Layout};
 use crate::view::{App, Screen, HUMAN};
 
-/// A button of a column: the top of the original's tab picture, and the step to the next, which
-/// leaves a pixel between them.
 const TAB: (f32, f32) = (74.0, 11.0);
 const PITCH: f32 = TAB.1 + 1.0;
-/// The shadow of a production list item: `Set_Outline_Color(PAL_TURQUOISE_LIGHT)`, 244 of the unit view's palette.
 const EDGE_ITEM: Color = rgb(0x61, 0x9A, 0x9A);
-/// The shadow of the picked item: `PAL_TURQUOISE_DARK`, 248.
 const EDGE_PICKED: Color = rgb(0x24, 0x61, 0x61);
 
-/// The panel's left edge, and the queue's column.
 const PANEL_X: f32 = 74.0;
 const QUEUE_X: f32 = 240.0;
-/// The left column: the two filter buttons, the list and its arrows.
 const FILTER_Y: f32 = 2.0;
 const FILTER_W: f32 = 36.0;
 const LIST_Y: f32 = 15.0;
 const LIST_ROWS: usize = 14;
 const LIST_ARROWS: (f32, f32) = (24.0, 187.0);
-/// The right column: the current item, the queue, its arrows and the Auto button.
 const CURRENT_Y: f32 = 10.0;
 const QUEUE_Y: f32 = 32.0;
 const QUEUE_ROWS: usize = 11;
 const QUEUE_ARROWS: (f32, f32) = (264.0, 169.0);
-/// The red buttons along the bottom: Cancel, OK and Auto.
 const BUTTON_Y: f32 = 181.0;
 const AUTO: (f32, f32, f32) = (241.0, BUTTON_Y, 74.0);
-/// The pixels the mouse moves with the button held before it is a drag and no click.
 const DRAG_START: f32 = 3.0;
 
-/// An entry of the right column held with the mouse.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Drag {
-    /// Its place in the list.
     from: usize,
-    /// Where the button went down.
     at: Vec2,
-    /// The mouse has left that spot.
     moved: bool,
 }
 
-/// What the production screen remembers while it is open.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ProductionUi {
-    /// The build list as edited, the current item first; read from the city when the screen is
-    /// first drawn.
     pub draft: Option<Vec<ProductionItem>>,
-    /// The item the panel shows: the one the mouse was on last.
     pub shown: Option<ProductionItem>,
-    /// The first row shown of the left list and of the queue.
     pub scroll: [usize; 2],
-    /// The kinds left out of the left list: buildings (with Trade Goods and Housing), units.
     pub hidden: [bool; 2],
     pub drag: Option<Drag>,
-    /// A change that waits for the player's word.
     pub question: Option<Question>,
-    /// A warning box waits for a click.
     pub warning: Option<String>,
-    /// Opened this frame: the click that opened it must not answer it.
     pub fresh: bool,
-    /// The abilities page of the unit sheet shown beside the list.
     pub panel: crate::unit_screen::SheetPanel,
 }
 
 impl ProductionUi {
-    /// A box is open, which Esc answers before it leaves the screen.
     pub(crate) fn asking(&self) -> bool {
         self.question.is_some() || self.warning.is_some()
     }
 
-    /// Show `item` in the panel.
     fn show(&mut self, item: ProductionItem) {
         if self.shown != Some(item) {
             self.shown = Some(item);
@@ -103,8 +74,6 @@ impl ProductionUi {
     }
 }
 
-/// The place in a list of `length` entries that a drop at `at` means; none outside the right
-/// column.
 fn drop_place(at: Vec2, first: usize, length: usize) -> Option<usize> {
     let end = QUEUE_Y + PITCH * QUEUE_ROWS as f32;
     if at.x < QUEUE_X || at.y >= end || length == 0 {
@@ -113,21 +82,17 @@ fn drop_place(at: Vec2, first: usize, length: usize) -> Option<usize> {
     let place = if at.y < CURRENT_Y + PITCH {
         0
     } else {
-        // The heading between the two counts as the top of the queue.
         let row = ((at.y - QUEUE_Y) / PITCH).floor().max(0.0) as usize;
         1 + first + row
     };
     Some(place.min(length - 1))
 }
 
-/// The mouse in the original's pixels.
 fn design_mouse(lay: &Layout, input: &Input) -> Vec2 {
     (Vec2::from(input.mouse_position()) - lay.origin) / lay.scale
 }
 
 impl App {
-    /// The first city's screen with the production menu open and a few items queued (the
-    /// `--choose` screenshot). With `unit` the panel shows the first unit.
     pub(crate) fn open_test_production(&mut self, unit: bool) {
         let Screen::City(city) = self.screen else {
             return;
@@ -136,7 +101,6 @@ impl App {
         self.open_production(&mut page);
         let mut draft = Vec::new();
         for _ in 0..4 {
-            // The first thing the list offers that is not queued yet.
             if let Some(item) = self
                 .offered_items(city, &draft)
                 .into_iter()
@@ -156,7 +120,6 @@ impl App {
         self.open_page(Screen::City(city), page);
     }
 
-    /// Open the production screen over `page`'s city.
     pub(crate) fn open_production(&mut self, page: &mut CityPage) {
         page.prod = ProductionUi {
             fresh: true,
@@ -165,8 +128,6 @@ impl App {
         self.choosing = true;
     }
 
-    /// What the left column offers to add to `draft`: Trade Goods and Housing, the buildings,
-    /// then the units.
     fn offered_items(&self, city: hecs::Entity, draft: &[ProductionItem]) -> Vec<ProductionItem> {
         let rules = &self.game.content().rules;
         let economy = self.game.economy();
@@ -193,12 +154,10 @@ impl App {
             let economy = self.game.economy();
             economy.valid_queue(city, &economy.build_list(city))
         });
-        // While a box is open, the screen under it takes no input.
         let waiting = fresh || page.prod.asking();
         let quiet = Input::default();
         let live = if waiting { &quiet } else { input };
 
-        // The middle panel first: the tabs overlap its edges.
         let offered = self.offered_items(city, &draft);
         if page.prod.shown.is_none() {
             page.prod.shown = draft.first().or(offered.first()).copied();
@@ -222,7 +181,6 @@ impl App {
         let ok = self.red_button(&lay, &ok, 172.0, BUTTON_Y, live);
 
         if let Some(text) = page.prod.warning.clone() {
-            // The frame that raised it does not close it.
             if waiting && self.warning_box(&lay, &text, input) {
                 page.prod.warning = None;
             }
@@ -244,7 +202,6 @@ impl App {
             if live.key_pressed(KeyCode::Escape) || cancel {
                 self.choosing = false;
             } else if ok || live.key_pressed(KeyCode::Enter) || auto {
-                // The Auto button leaves for its dialog, with the list as it stands.
                 self.give_queue(city, draft.clone());
                 self.choosing = false;
             }
@@ -252,7 +209,6 @@ impl App {
         page.prod.draft = Some(draft);
     }
 
-    /// Give the city the list, if it differs from what it has.
     fn give_queue(&mut self, city: hecs::Entity, items: Vec<ProductionItem>) {
         if items != self.game.economy().build_list(city) {
             let events = self
@@ -262,7 +218,6 @@ impl App {
         }
     }
 
-    /// The left column: the filter buttons, what can be added and the arrows.
     fn draw_offer_column(
         &mut self,
         ui_state: &mut ProductionUi,
@@ -280,7 +235,6 @@ impl App {
             let on = !ui_state.hidden[kind];
             self.red_button_face_sized(lay, &label, at, on, FILTER_W, input);
             let rect = lay.rect((at.0, at.1, FILTER_W, TAB.1 + 1.0));
-            // One kind stays on.
             if ui::hit(rect, true, input).clicked() && (!on || !ui_state.hidden[1 - kind]) {
                 ui_state.hidden[kind] = on;
                 ui_state.scroll[0] = 0;
@@ -313,14 +267,11 @@ impl App {
             self.draw_tab(lay, 31, (0.0, y), &name, lit);
             if hit.clicked() {
                 *draft = queue_draft::added(draft, item);
-                // The queue shows its end, where the item went.
                 ui_state.scroll[1] = draft.len();
             }
         }
     }
 
-    /// The right column: the current item, the queue and the arrows; what a click or a drag
-    /// there comes to.
     fn draw_queue_column(
         &mut self,
         city: hecs::Entity,
@@ -362,7 +313,6 @@ impl App {
             let nothing = self.text("city.nothing");
             self.draw_tab(lay, 32, (QUEUE_X, CURRENT_Y), &nothing, false);
         }
-        // The places shown, with the height of each.
         let shown = std::iter::once((0, CURRENT_Y)).chain(
             window
                 .rows()
@@ -386,7 +336,6 @@ impl App {
             }
             if held != Some(place) {
                 let name = self.item_short_name(item);
-                // The current item is always lit, in the light ink of the picked item.
                 let lit = place == 0 || (hit.hovered() && held.is_none());
                 self.draw_tab(lay, 32, (QUEUE_X, y), &name, lit);
             }
@@ -399,7 +348,6 @@ impl App {
         if input.mouse_down(MouseButton::Left) {
             ui_state.drag = Some(drag);
             if let Some(&item) = draft.get(drag.from).filter(|_| drag.moved) {
-                // The held entry goes with the mouse.
                 let at = (mouse.x - TAB.0 / 2.0, mouse.y - TAB.1 / 2.0);
                 let name = self.item_short_name(item);
                 self.draw_tab(lay, 32, (at.0.floor(), at.1.floor()), &name, true);
@@ -417,8 +365,6 @@ impl App {
         }
     }
 
-    /// The arrows of a column and the wheel over it (`over`): the window after them. A list that
-    /// fits has no arrows.
     fn scroll_column(
         &mut self,
         lay: &Layout,
@@ -446,11 +392,9 @@ impl App {
         window.moved(rows)
     }
 
-    /// A button of a column: the tab picture `entry` cut to the button's height, and the name.
     fn draw_tab(&mut self, lay: &Layout, entry: usize, (x, y): (f32, f32), name: &str, lit: bool) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         self.draw_pic_rows(lay, "unitview", entry, x, y, y, y + TAB.1);
-        // The ramp by state, and the edge: the picked item's is the darker teal.
         let (ramp, edge) = if lit {
             (font_ramp::PROD_PICKED, EDGE_PICKED)
         } else {
@@ -465,7 +409,6 @@ impl App {
         );
     }
 
-    /// What the box of a question says.
     fn question_text(&self, question: &Question) -> String {
         let ask = |key: &str, item: ProductionItem| {
             self.text_with(key, &Args::new().term("item", self.item_term(item)))
@@ -495,7 +438,6 @@ impl App {
         }
     }
 
-    /// `Thing_View_Draw` for the production screen.
     fn draw_production_panel(
         &mut self,
         city: hecs::Entity,
@@ -535,7 +477,6 @@ impl App {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (px, py) = (PANEL_X, 0.0);
         self.draw_pic(lay, "unitview", 0, 0, px, py);
-        // The picture, centred in 44 by 36 pixels.
         let rules = &self.game.content().rules;
         let cityscape = |entry| Some(("cityscap".to_string(), entry));
         let picture = match item {
@@ -624,7 +565,6 @@ impl App {
             }
             text.push_str(&allows[allows.len() - 1]);
             text.push('.');
-            // A line of the font each: closer and the tails run into the line below.
             let pitch = self.art.text_height(2);
             for (i, line) in self.bm_wrap(2, &text, 100.0).iter().enumerate() {
                 self.draw_styled(
@@ -657,8 +597,6 @@ impl App {
         }
     }
 
-    /// The buildings this one lets the city build (`Building_Allows_List`): the ones that need
-    /// it, are not built yet and are open to the city's race.
     fn production_allows(
         &self,
         city: hecs::Entity,
@@ -731,7 +669,6 @@ mod tests {
                 );
             }
         }
-        // Below the last entry means the end; the other columns mean nothing.
         assert_eq!(drop_place(middle(QUEUE_Y + 3.0 * PITCH), 0, 2), Some(1));
         assert_eq!(drop_place(vec2(PANEL_X, QUEUE_Y), 0, length), None);
         assert_eq!(drop_place(middle(AUTO.1), 0, length), None);
@@ -769,7 +706,6 @@ mod tests {
             .item_name(spearmen)
             .ends_with(&app.item_short_name(spearmen)));
         assert_ne!(app.item_short_name(spearmen), app.item_name(spearmen));
-        // A name without a shorter one stays whole.
         assert_eq!(app.item_short_name(trireme), app.item_name(trireme));
     }
 

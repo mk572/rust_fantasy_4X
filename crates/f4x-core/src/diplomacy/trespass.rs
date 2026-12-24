@@ -1,10 +1,4 @@
-//! Trespass (`docs/diplomacy.md` section 6): units standing next to another's city. A settler, an
-//! engineer and a unit with Ignore Pact do no harm there. Between the partners of a wizard pact each turn of it in a row is a
-//! warning, and at the last one (`trespass_warnings` in `rules.ron`) the city's owner chooses: break
-//! the treaty, declare war, or overlook it. Allies are warned too only under the setting
-//! `allied_trespass_penalty`. The core only counts; the choice is a command of the owner's.
-//!
-//! Tests: in `tests/it/c9_diplomacy.rs`.
+//! Trespass (`docs/diplomacy.md` 6).
 
 use std::collections::BTreeSet;
 
@@ -15,7 +9,6 @@ use crate::rules::Stat;
 use crate::world::World;
 
 impl Diplomacy {
-    /// `player` lets the last warning it gave `with` pass.
     pub(super) fn overlook(
         &mut self,
         view: &World,
@@ -32,8 +25,6 @@ impl Diplomacy {
 }
 
 impl World {
-    /// Whether `unit` trespasses where it stands next to another's city: a settler, an engineer
-    /// and a unit with Ignore Pact (Warlord's clergy) do not.
     pub fn unit_can_trespass(&self, unit: hecs::Entity) -> bool {
         !self.units().unit_is_settler(unit)
             && self.units().unit_stat(unit, Stat::Construction) == 0
@@ -41,8 +32,6 @@ impl World {
             && !self.units().unit_is_stealthy(unit)
     }
 
-    /// The players not at war with `owner` whose units, as far as it sees them, stand within
-    /// `trespass_distance` squares of one of its cities.
     pub fn trespassers(&self, owner: PlayerId) -> Vec<PlayerId> {
         let reach = self.content().rules.config.diplomacy.trespass_distance;
         let view = PlayerView::new(self, owner);
@@ -67,10 +56,6 @@ impl World {
             .collect()
     }
 
-    /// The treaty partners that have had their last warning from `owner`, which now chooses what to
-    /// do about each: `BreakTreaty`, `DeclareWar` or `Overlook`. What is left open lapses with the
-    /// owner's turn; a partner that has gone out of diplomacy since (`World::out_of_diplomacy`) is
-    /// no choice.
     pub fn trespass_choices(&self, owner: PlayerId) -> Vec<PlayerId> {
         let last = self.content().rules.config.diplomacy.trespass_warnings;
         self.player_ids()
@@ -84,8 +69,6 @@ impl World {
             .collect()
     }
 
-    /// Whether `owner` is warned of the units of `intruder` near its cities: its partner in a
-    /// wizard pact, and an ally under the setting `allied_trespass_penalty`.
     fn minds_trespass(&self, owner: PlayerId, intruder: PlayerId) -> bool {
         match self.treaty(owner, intruder) {
             Treaty::Pact => true,
@@ -94,8 +77,6 @@ impl World {
         }
     }
 
-    /// The start of `owner`'s turn: a warning to each partner that trespasses, one more for each
-    /// turn in a row; the count of one that has left starts again.
     pub(crate) fn warn_trespassers(&mut self, owner: PlayerId) {
         let partners: Vec<PlayerId> = self
             .player_ids()
@@ -122,7 +103,6 @@ impl World {
         }
     }
 
-    /// The end of `owner`'s turn: a choice it did not make lapses.
     pub(crate) fn lapse_trespass(&mut self, owner: PlayerId) {
         for intruder in self.trespass_choices(owner) {
             self.diplomacy.stance_mut(owner, intruder).trespass = 0;

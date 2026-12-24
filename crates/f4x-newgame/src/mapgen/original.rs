@@ -1,17 +1,6 @@
-//! The original's land generator, for the setting `original_map_generator`.
-//!
-//! `NEWG_CreateLands` grows continents by random walks and counts the visits to each square;
-//! `Translate_Heightmap_To_Base_Terrain_Types` turns the count into terrain (1 grassland or a
-//! quarter forest, 2 to 3 forest, 4 to 5 hills, 6 and more mountains) and `Add_Tundra` paints the
-//! poles; `Generate_Climate_Terrain_Types` adds the tundra gradient and random-walked deserts and
-//! swamps (`~/projects/ReMoM/doc/SRD-NEWG_CreateLands.md`, `doc/NewGame/MAPGEN-*.md`). Ours takes
-//! the same steps with the constants scaled to the map size; rivers and lakes are ours, run over the
-//! visit counts as the height. `Extend_Islands` follows the features (see [`extend_islands`]).
-//! Not ported: the landmass ids (nothing here reads them).
-//!
-//! The draws are our own seeded generator, so a seed gives another map than the original's.
-//!
-//! Tests: in mapgen/original/tests.rs.
+//! The original's land generator (setting `original_map_generator`;
+//! `~/projects/ReMoM/doc/SRD-NEWG_CreateLands.md`, `doc/NewGame/MAPGEN-*.md`). Constants are scaled
+//! to the map size, rivers and lakes are ours, landmass ids are not ported, and the draws are ours.
 
 use rand_pcg::Pcg64Mcg;
 
@@ -26,7 +15,6 @@ use super::{place_lakes, place_rivers, scaled_count, GenParams};
 use f4x_core::map::{Grid, TerrainId};
 use f4x_def::rules::Climate;
 
-/// The eight terrains of the plane the generator paints with.
 pub struct Terrain {
     pub ocean: TerrainId,
     pub grass: TerrainId,
@@ -38,12 +26,9 @@ pub struct Terrain {
     pub tundra: TerrainId,
 }
 
-/// South, west, north, east and none: the original's `TILE_Cardinal_XMod`/`YMod`.
 const DX: &[i32] = &[0, -1, 0, 1, 0];
 const DY: &[i32] = &[1, 0, -1, 0, 0];
 
-/// Steps of one arm for the land size: small (6 to 15), medium (11 to 20) and large (21 to 30),
-/// chosen by the land share the three sizes have (15, 20 and 30 percent).
 fn arm_steps(rng: &mut Pcg64Mcg, land_percent: u8) -> i32 {
     let base = match land_percent {
         0..=17 => 5,
@@ -53,13 +38,10 @@ fn arm_steps(rng: &mut Pcg64Mcg, land_percent: u8) -> i32 {
     base + random(rng, 10)
 }
 
-/// Land as visit counts (0 is ocean): random-walked continents until the land share is reached.
 fn create_lands(rng: &mut Pcg64Mcg, w: i32, h: i32, land_percent: u8) -> Vec<u8> {
     let mut hits = vec![0u8; (w * h) as usize];
-    // The walkers keep 2 squares from the sides and 4 from the poles; land cannot reach further.
     let reachable = ((w - 5) * (h - 9)).max(1);
     let wanted = (w * h * i32::from(land_percent) / 100).min(reachable * 7 / 10);
-    // Origins are spread over map sections of 16 by 11 squares, up to eight of them at first.
     let (sw, sh) = (16, 11);
     let cols = (w - 8) / sw + 1;
     let rows = (h - 8) / sh + 1;
@@ -96,8 +78,6 @@ fn create_lands(rng: &mut Pcg64Mcg, w: i32, h: i32, land_percent: u8) -> Vec<u8>
                     made += 1;
                 }
                 hits[i] = hits[i].saturating_add(1);
-                // The next square: a random side, seldom the same as the last (1 in twice the
-                // run so far), never into the margins.
                 let (nx, ny) = loop {
                     let dir = (random(rng, 4) - 1) as usize;
                     if dir == last {
@@ -123,7 +103,6 @@ fn create_lands(rng: &mut Pcg64Mcg, w: i32, h: i32, land_percent: u8) -> Vec<u8>
     hits
 }
 
-/// A walk of `steps` squares from `(x, y)`; x wraps, a step off the map's top or bottom is lost.
 fn walk(
     rng: &mut Pcg64Mcg,
     grid: &Grid,
@@ -143,7 +122,6 @@ fn walk(
     }
 }
 
-/// The poles, then the tundra gradient, the deserts and the swamps.
 fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate) {
     let (w, h) = (grid.width() as i32, grid.height() as i32);
     let is = |grid: &Grid, x: i32, y: i32, id| grid.get(x, y) == Some(id);
@@ -219,7 +197,6 @@ pub fn generate_plane(
             grid.set(x, y, terrain);
         }
     }
-    // Add_Tundra: the top and bottom rows, and short strips on the rows next to them.
     for x in 0..w {
         grid.set(x, 0, t.tundra);
         grid.set(x, h - 1, t.tundra);
@@ -248,11 +225,8 @@ pub fn generate_plane(
     grid
 }
 
-/// `Extend_Islands`: a node or tower with ocean on all four sides gets some ground. With a 2 in 3
-/// chance it makes 1 + 1..8 attempts, each turning one random neighbouring ocean square (never one
-/// holding a node or tower) into grassland; a diagonal square only when it would not touch the
-/// land at a corner alone. The original picks the neighbour with a broken index, so its islands
-/// only ever grow east and south; here every direction is possible.
+/// `Extend_Islands`. The original picks the neighbour with a broken index, so its islands only
+/// grow east and south; here every direction is possible.
 pub fn extend_islands(rng: &mut Pcg64Mcg, map: &mut Map, placed: &Placed, content: &Content) {
     let (w, h) = (map.width() as i32, map.height() as i32);
     let marks = |plane, x, y| {

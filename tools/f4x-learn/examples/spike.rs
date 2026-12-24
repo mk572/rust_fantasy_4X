@@ -1,7 +1,4 @@
-//! The framework spike of task 169: can Burn train a few-million parameter network on this Mac,
-//! and how fast, on the CPU and on the GPU?
-//!
-//! `../../scripts/cool_run.sh cargo run --release --features spike --example spike -- flex|metal [steps] [batch]`
+//! Burn training speed spike: `cargo run --release --features spike --example spike -- flex|metal`
 
 use std::time::Instant;
 

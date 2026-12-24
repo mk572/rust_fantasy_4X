@@ -1,6 +1,4 @@
-//! Cities: ECS entities placed on the map, with founding rules.
-//!
-//! Tests: `tests/it/c9_city.rs`.
+//! Cities and founding rules.
 
 pub mod autobuild;
 mod blessings;
@@ -18,7 +16,6 @@ use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
 use crate::player::PlayerId;
 
-/// The longest a city's name can be.
 pub const NAME_LEN: usize = 12;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,8 +23,6 @@ pub struct City {
     pub name: String,
 }
 
-/// A city as the callers outside the world see it: its name and the id of its owner (the owner
-/// itself is the city's [`crate::player::Owner`] component).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CityInfo {
     pub name: String,
@@ -38,20 +33,15 @@ pub struct CityInfo {
 pub enum FoundCityError {
     NoMap,
     OutOfBounds,
-    /// Water, or terrain the content marks as not cityworthy.
     BadTerrain,
-    /// In the rows by a pole where the rules let no city stand (`CityRules::polar_rows`).
     Polar,
-    /// A tower, node or encounter site occupies the tile.
     BlockedByFeature,
     CityAlreadyHere,
     TooCloseToCity,
-    /// Another wizard keeps Time Stop going: only its units may act (`SETTLE.c`).
     TimeStopped,
 }
 
 impl FoundCityError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::NoMap => "refuse_map.found_city_error_no_map",
@@ -66,9 +56,6 @@ impl FoundCityError {
     }
 }
 
-/// Check the map-level rules for founding a city; `existing` are current city positions. It is
-/// called when the ground and the features are fine (see [`check_site_ground`]), so a caller
-/// reads the cities only then.
 pub fn check_site(
     economy: &economy::Economy,
     pos: Position,
@@ -78,7 +65,6 @@ pub fn check_site(
     check_site_spacing(economy, pos, existing())
 }
 
-/// The part of [`check_site`] that needs no city: the terrain, the features and the lair.
 fn check_site_ground(economy: &economy::Economy, pos: Position) -> Result<(), FoundCityError> {
     let content = economy.content;
     let map = economy.map.ok_or(FoundCityError::NoMap)?;
@@ -98,8 +84,7 @@ fn check_site_ground(economy: &economy::Economy, pos: Position) -> Result<(), Fo
     if terrain.class == TerrainClass::Ocean || !terrain.can_found_city {
         return Err(FoundCityError::BadTerrain);
     }
-    // As the original's `Map_Square_Survey`: a tower (on either plane) or a node always blocks,
-    // an encounter site only while its lair is intact (B17).
+    // `Map_Square_Survey`; a cleared lair no longer blocks (B17).
     let kind_at = |plane: Plane| economy.feature_kind_at(Position { plane, ..pos });
     let tower_here = [Plane::Arcanus, Plane::Myrror]
         .into_iter()
@@ -113,7 +98,6 @@ fn check_site_ground(economy: &economy::Economy, pos: Position) -> Result<(), Fo
     Ok(())
 }
 
-/// The part of [`check_site`] that needs the cities: no city on the square or too close.
 fn check_site_spacing(
     economy: &economy::Economy,
     pos: Position,

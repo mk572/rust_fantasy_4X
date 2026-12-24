@@ -1,5 +1,4 @@
-//! Setting sets: the layers a game's settings are made of (the difficulty level, a set, the
-//! player's own changes), the table of settings, and the set files.
+//! Setting sets and the table of settings.
 
 use f4x_def::issue::ContentIssue;
 use f4x_def::settings::row::{changed, rebased, rows, Kind, Row};
@@ -7,7 +6,6 @@ use f4x_def::settings::set::{SetValue, SettingSet};
 use f4x_def::settings::{DefaultGame, GameSettings, SettingsDef};
 use f4x_def::testdir::{shipped, version_settings, TestDir};
 
-/// The shipped settings with the sets of the version mods side by side.
 fn def() -> &'static SettingsDef {
     version_settings()
 }
@@ -19,7 +17,6 @@ fn row(id: &str) -> Row {
         .unwrap_or_else(|| panic!("no row {id}"))
 }
 
-/// Another value of `row` than the one `s` has, within its range.
 fn other(row: &Row, s: &GameSettings) -> i32 {
     let (min, max) = match row.kind {
         Kind::Num { min, max, .. } | Kind::Half { min, max } => (min, max),
@@ -53,8 +50,6 @@ fn no_two_rows_have_one_id() {
     assert_eq!(ids.len(), all);
 }
 
-/// With every row moved, the only field left as it was is the difficulty, which is the layer
-/// under the sets.
 #[test]
 fn the_rows_reach_every_field_of_the_record() {
     let before = GameSettings::default();
@@ -136,7 +131,6 @@ fn the_players_changes_come_along_to_other_settings() {
     assert_eq!(rebased(&old, &old, new), new);
 }
 
-/// Sites are none without lairs, and the number kept is still the one that comes back.
 #[test]
 fn switching_the_lairs_off_does_not_count_as_changing_the_sites() {
     let plain = GameSettings::for_difficulty(def(), 2);
@@ -183,7 +177,6 @@ fn a_file_name_is_made_of_the_sets_name() {
         SettingSet::path(dir, " My Rules v2! "),
         dir.join("my_rules_v2_.ron")
     );
-    // A name cannot leave the folder.
     assert_eq!(SettingSet::path(dir, "../x"), dir.join("___x.ron"));
     assert_eq!(SettingSet::path(dir, ""), dir.join("set.ron"));
 }
@@ -272,8 +265,6 @@ fn a_kept_shipped_set_follows_the_content_and_a_players_own_stays() {
     assert_eq!(rec.current_set(def()), rec.set);
 }
 
-/// The arcane cap stops one below the content's research slots, on the screen and in the check: a
-/// cap of every slot caps nothing.
 #[test]
 fn the_arcane_cap_stops_one_below_the_research_slots() {
     let rules = &shipped().rules;
@@ -289,8 +280,6 @@ fn the_arcane_cap_stops_one_below_the_research_slots() {
     assert!(problem(slots).is_some());
 }
 
-/// A game's content keeps the content as it was loaded, and `as_loaded` gives that one; content
-/// loaded from files has no other and is its own.
 #[test]
 fn the_content_as_loaded_is_the_one_a_game_keeps_beside_its_own() {
     let loaded = shipped().clone();

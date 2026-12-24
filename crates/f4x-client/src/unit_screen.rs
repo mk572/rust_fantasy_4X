@@ -1,10 +1,4 @@
 //! Drawing and handling the unit statistics sheet (the data is in `unit_sheet.rs`).
-//!
-//! The sheet is the original's `Unit_Statistics_Popup`: a teal panel (`unitview` 1) with the
-//! unit on a diamond, its name, moves and upkeep, five rows of icons (melee, range, armour,
-//! resistance, hits) and a list of abilities and lasting spells, eight to a page. On the map it
-//! has the Dismiss and OK buttons on a second panel (`unitview` 2) to the right; in battle it
-//! is the panel alone. Positions are the original's, from the panel's top-left (`UnitStat.c`).
 
 use crate::font::Style;
 use crate::gfx::{clear_background, draw_rectangle, draw_texture_ex};
@@ -20,83 +14,57 @@ use crate::frame::Layout;
 use crate::unit_sheet::{hit_cells, stat_cells, Cell, ItemIcon, Row, Sheet, Source};
 use crate::view::{App, Screen, HUMAN};
 
-/// The panel's top-left on the map and in battle.
 const MAP_AT: (f32, f32) = (31.0, 6.0);
 const BATTLE_AT: (f32, f32) = (61.0, 6.0);
-/// Icons in a stat row before it wraps to a second row.
 const ROW: i32 = 15;
 const PER_PAGE: usize = 8;
 
-/// How many lines the page that starts at `first` shows: eight, in two columns of four, a hero's
-/// first page too (the original shows only four there, `divergences.md` 41).
+/// The original shows only four lines on a hero's first page (`divergences.md` 41).
 fn page_len(first: usize, total: usize) -> usize {
     PER_PAGE.min(total.saturating_sub(first))
 }
 
-/// Where the page before the one that starts at `first` starts.
 fn previous_page(first: usize) -> usize {
     first.saturating_sub(PER_PAGE)
 }
 
-/// What the abilities page of a sheet panel remembers, on the sheet screen and where the same
-/// panel is shown inside another screen (production, the hire pop-ups).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SheetPanel {
-    /// The first line of the abilities page shown.
     pub first: usize,
-    /// Dismiss was clicked and waits for a yes.
     pub confirm: bool,
-    /// A lasting spell of the viewer's was clicked and waits for a yes.
     pub turn_off: Option<TurnOff>,
-    /// The card of an item line that was right-clicked, until a click or a key closes it.
     pub card: Option<f4x_core::item::Item>,
 }
 
-/// The unit sheet screen.
 #[derive(Debug, Clone)]
 pub(crate) struct SheetUi {
     pub sheet: Sheet,
-    /// The screen to return to.
     pub back: Screen,
     pub panel: SheetPanel,
-    /// The units of the square the sheet was opened from, for the arrows to step through
-    /// (empty: a sheet of one unit).
     pub group: Vec<hecs::Entity>,
-    /// Drawn over another screen (a battle), which stays visible around it, instead of being
-    /// a screen of its own.
     pub over: bool,
-    /// The sheet was closed (what an overlay is asked about; a screen goes `back`).
     pub closed: bool,
 }
 
-/// Which of the sheet's panels is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PanelKind {
-    /// With the small panel for the buttons to the right (the map, the hire pop-ups).
     WithButtons,
-    /// The panel alone (in a battle).
     Bare,
-    /// As the production screen shows it.
     Production,
 }
 
-/// The question "turn off this spell?" (`UV_Remove_Unit_Enchantment`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TurnOff {
     pub spell: f4x_def::rules::SpellId,
     pub name: f4x_lang::text::Term,
-    /// Land units that drown when the spell goes (this one and perhaps others).
     pub drowned: usize,
 }
 
 impl App {
-    /// Open the sheet of a unit on the map (right-click on it in the stack).
     pub(crate) fn open_unit_sheet(&mut self, unit: hecs::Entity) {
         self.open_unit_sheet_of(unit, Vec::new());
     }
 
-    /// Open the sheet of `unit`, one of the `group` standing on a square: the Left and Right
-    /// arrows (or the buttons) step through the group's sheets.
     pub(crate) fn open_unit_sheet_of(&mut self, unit: hecs::Entity, group: Vec<hecs::Entity>) {
         if let Some(sheet) = self.overland_sheet(unit) {
             let group = if group.len() > 1 { group } else { Vec::new() };
@@ -104,7 +72,6 @@ impl App {
         }
     }
 
-    /// The sheet of a unit in the battle as an overlay: the battle stays on screen around it.
     pub(crate) fn battle_sheet_over(&self, battle: &Battle, id: usize) -> Option<SheetUi> {
         Some(SheetUi {
             sheet: self.battle_sheet(battle, id)?,
@@ -116,12 +83,8 @@ impl App {
         })
     }
 
-    /// For the screenshot check: open the sheet of unit `n` of the starting stack, or of the
-    /// test battle when one is on. `spell` is put on the unit first (cast by you), and `ask`
-    /// clicks its line so the question to turn it off is open.
     pub fn open_test_sheet(&mut self, n: usize, spell: Option<&str>, ask: bool) {
         if self.game.battle().is_some() {
-            // In a battle the sheet lies over the fight, as it does for a player.
             let kind = ["sheet", &n.to_string()].join("-");
             self.set_test_effects(&kind);
             return;
@@ -132,7 +95,6 @@ impl App {
         let Some(&unit) = self.selection.get(n) else {
             return;
         };
-        // `hero`: the first hero joins the stack, and its sheet is shown.
         let unit = if spell == Some("hero") {
             let Some(at) = self.game.units().unit_position(unit) else {
                 return;
@@ -185,9 +147,6 @@ impl App {
         self.open_page(Screen::UnitSheet, ui);
     }
 
-    /// The sheet's panel with everything on it but the buttons: the unit on its diamond, name,
-    /// moves, upkeep, the stat rows and the abilities list. `second_panel` adds the small panel
-    /// for the buttons to the right (on the map, and in the hire pop-ups).
     pub(crate) fn draw_sheet_panel(
         &mut self,
         lay: &Layout,
@@ -205,9 +164,6 @@ impl App {
         self.draw_sheet_panel_as(lay, sheet, at, kind, panel, input);
     }
 
-    /// The same panel as the production screen shows it (`Thing_View_Draw` called from the
-    /// production screen): the small background, everything four pixels to the right, the top
-    /// block higher, a stat row ten icons long and no Dismiss panel. The caller adds the cost.
     pub(crate) fn draw_production_sheet(
         &mut self,
         lay: &Layout,
@@ -237,7 +193,6 @@ impl App {
             (11.0, 27.0, 34.0)
         };
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        // The panels.
         if self
             .draw_pic(lay, "unitview", usize::from(!production), 0, px, py)
             .is_none()
@@ -249,14 +204,12 @@ impl App {
             self.draw_pic(lay, "unitview", 2, 0, px + 213.0, py + 133.0);
         }
 
-        // The unit on its diamond; a hero shows its portrait, its name and its kind instead.
         let name_x = px + ox + 51.0;
         if let (Some(hero), false) = (&sheet.hero, production) {
             self.draw_portrait(lay, hero.portrait, px + 9.0, py + 7.0);
             self.draw_pic(lay, "unitview", 33, 0, px + 8.0, py + 6.0);
             let kind = self.text_with("unit.the", &Args::new().term("type", sheet.term.clone()));
             if hero.name.is_empty() {
-                // A hero whose own name is not known here (a unit in a battle): its kind only.
                 self.draw_styled(view, &Style::unit_view(4), &kind, name_x, py + 11.0);
             } else {
                 self.draw_styled(view, &Style::unit_view(4), &hero.name, name_x, py + 6.0);
@@ -273,7 +226,6 @@ impl App {
             self.draw_styled(view, &Style::unit_view(4), &sheet.name, name_x, py + name_y);
         }
 
-        // The rank's picture in the top right corner, right-aligned, and its text under it.
         if let Some(level) = &sheet.level {
             let right = px + ox + if production { 160.0 } else { 210.0 };
             let top = py + 8.0;
@@ -289,7 +241,6 @@ impl App {
             self.draw_styled(view, &Style::unit_list().right(), &level.name, right, below);
         }
 
-        // Moves, and upkeep or damage.
         let moves = self.text("unit.moves");
         self.draw_styled(view, &Style::unit_view(1), &moves, name_x, py + moves_y);
         for i in 0..sheet.moves {
@@ -301,14 +252,12 @@ impl App {
             let word = self.text("army.upkeep");
             self.draw_styled(view, &Style::unit_view(1), &word, name_x, py + upkeep_y);
             let (mut x, y) = (px + ox + 85.0, py + upkeep_y - 1.0);
-            // Gold, then mana, then food, each a small icon from `backgrnd`.
             for (count, entry) in [(up.gold.ceil(), 42), (up.mana, 43), (up.food.floor(), 40)] {
                 for _ in 0..count.max(0) {
                     self.draw_pic(lay, "backgrnd", entry, 0, x, y);
                     x += 8.0;
                 }
             }
-            // A half food is half a loaf, its right half.
             if !up.food.is_whole() {
                 self.draw_half_icon(
                     40,
@@ -328,7 +277,6 @@ impl App {
             );
         }
 
-        // The five rows.
         let rows: [(String, f32, Option<Row>); 4] = [
             (self.text("unit.melee"), 47.0, Some(sheet.melee)),
             (self.text("unit.range"), 58.0, sheet.ranged),
@@ -350,7 +298,6 @@ impl App {
             self.draw_cell(lay, sheet.hits.icon, cell, px + ox + 49.0, py + 90.0);
         }
 
-        // The abilities and spells, a page at a time.
         let total = sheet.specials.len();
         let multipage = total > PER_PAGE;
         let mut first = panel.first.min(total.saturating_sub(1));
@@ -415,8 +362,6 @@ impl App {
         }
     }
 
-    /// The unit's figures on the diamond; the overland picture stands in without the combat
-    /// figures.
     fn draw_sheet_figures(&mut self, lay: &Layout, sheet: &Sheet, x: f32, y: f32) {
         let count = sheet.figures.max(1) as usize;
         if let Some(ty) = sheet.unit_type {
@@ -424,8 +369,6 @@ impl App {
         }
     }
 
-    /// `figures` of unit type `unit_type` standing on a diamond at `(x, y)`
-    /// (`Draw_Unit_Figure`): facing east, back figures first.
     pub(crate) fn draw_figures(
         &mut self,
         lay: &Layout,
@@ -464,12 +407,10 @@ impl App {
         self.draw_stat_figure(view, (icon, cell.gold), at, tint);
     }
 
-    /// The up and down arrows of the abilities list (`unitview` 3 and 4); true when clicked.
     fn arrow_button(&mut self, lay: &Layout, entry: usize, x: f32, y: f32, input: &Input) -> bool {
         self.pic_button_on(lay, ("unitview", entry), (x, y), input)
     }
 
-    /// A red button of the original (`backgrnd` 24) with its label; true when clicked.
     pub(crate) fn red_button(
         &mut self,
         lay: &Layout,
@@ -481,7 +422,6 @@ impl App {
         self.red_button_face(lay, label, x, y, true, input)
     }
 
-    /// A red button of another width (the picture is stretched).
     pub(crate) fn red_button_sized(
         &mut self,
         lay: &Layout,
@@ -524,7 +464,6 @@ impl App {
         } else {
             Color::new(1.0, 1.0, 1.0, 0.5)
         };
-        // The picture is stretched to the width asked for.
         if let Some(tex) = self.art_picture("backgrnd", 24, usize::from(down)) {
             let at = lay.point(x, y);
             let height = crate::resolution::logical_h(&tex);
@@ -558,7 +497,6 @@ impl App {
     }
 }
 impl SheetUi {
-    /// Show the sheet of the unit `step` places on in the group (wrapping round).
     fn step_sheet(&mut self, app: &mut App, step: isize) {
         let Source::Overland(current) = self.sheet.source else {
             return;
@@ -581,7 +519,6 @@ impl SheetUi {
         }
     }
 
-    /// Ask whether to dismiss the unit; Yes sends the command and leaves.
     fn dismiss_confirmation(&mut self, app: &mut App, lay: &Layout, sheet: &Sheet, input: &Input) {
         let text = match &sheet.hero {
             Some(hero) => app.text_with("unit.dismiss_hero", &Args::new().text("hero", &hero.name)),
@@ -605,7 +542,6 @@ impl SheetUi {
         }
     }
 
-    /// Ask whether to turn off a lasting spell of the wizard's; Yes sends the command.
     fn turn_off_confirmation(&mut self, app: &mut App, lay: &Layout, sheet: &Sheet, input: &Input) {
         let (Some(ask), Source::Overland(unit)) = (self.panel.turn_off.clone(), sheet.source)
         else {
@@ -633,7 +569,6 @@ impl SheetUi {
                 );
                 app.note(events);
                 self.panel.turn_off = None;
-                // The unit may be gone; otherwise the sheet is drawn again without the line.
                 if app.game.units().unit_position(unit).is_none() {
                     app.selection.retain(|&u| u != unit);
                     self.close_sheet(app);
@@ -653,9 +588,6 @@ impl Page for SheetUi {
         Some(self.sheet.melee.icon)
     }
 
-    /// The help topic of the ability or spell line at `(x, y)` (320 by 200 coordinates) of the
-    /// open sheet, with the line's area: a right-click on it opens the topic named like it
-    /// (`UV_Set_Specials_Help_Fields`).
     fn help_at(&self, app: &App, x: i32, y: i32) -> Option<(u16, (f32, f32, f32, f32))> {
         let sheet = &self.sheet;
         let (px, py) = if matches!(sheet.source, Source::Battle(_)) {
@@ -689,11 +621,9 @@ impl Page for SheetUi {
         }
         let lay = Layout::new();
 
-        // A box that opens this frame waits for the next, so its own click does not answer it.
         let (was_confirming, was_turning_off) = (self.panel.confirm, self.panel.turn_off.is_some());
         app.draw_sheet_panel(&lay, &sheet, (px, py), !in_battle, &mut self.panel, input);
 
-        // Buttons and leaving.
         let mut leave = input.key_pressed(KeyCode::Escape);
         if !in_battle {
             let (ok_label, dismiss_label) = (app.text("ui.ok"), app.text("unit.dismiss"));
@@ -738,8 +668,6 @@ impl Page for SheetUi {
         } else if input.key_pressed(KeyCode::Enter) {
             leave = true;
         }
-        // An item's card, up until a click or a key; and a click on an item line goes to the
-        // item screen (`uv_item_desc_fields`), a right-click shows the card.
         if let Some(item) = self.panel.card.clone() {
             app.draw_item_card(&lay, &item, 50.0, 60.0);
             if input.dismisses() {
@@ -771,7 +699,6 @@ impl Page for SheetUi {
         if self.panel.confirm || self.panel.turn_off.is_some() {
             return;
         }
-        // A click away from the panel leaves too.
         let panel = lay.rect((px, py, if in_battle { 218.0 } else { 282.0 }, 184.0));
         if input.mouse_pressed(MouseButton::Left) && !ui::hit(panel, true, input).hovered() {
             leave = true;
@@ -783,7 +710,6 @@ impl Page for SheetUi {
 }
 
 impl SheetUi {
-    /// The line of the open sheet under the mouse, if it is one of the item lines.
     fn item_line_at(&self, lay: &Layout, input: &Input) -> Option<f4x_core::item::Item> {
         let sheet = &self.sheet;
         let (px, py) = if matches!(sheet.source, Source::Battle(_)) {
@@ -830,8 +756,6 @@ mod tests {
             .get(&Screen::UnitSheet)
             .expect("the sheet has a page");
         assert!(page.melee_icon().is_some());
-        // Opening the sheet over the army list left that list's page where it was, for the
-        // sheet to return to.
         assert!(app.pages.get(&Screen::ArmyList).is_some());
     }
 }

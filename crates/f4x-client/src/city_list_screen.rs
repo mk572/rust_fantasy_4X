@@ -1,8 +1,7 @@
-//! The City list, the original's `CityList_Screen` (`CityList.c`): the wizard's
-//! cities in a table of name, race, population, gold, production, what is being built and the
-//! turns it needs, nine rows at a time on the picture from `reload.lbx`, with a small map and
-//! the enchantments of the city under the mouse. A left-click opens the city (an outpost has its own screen), a right-click its production menu. U and D (or the arrows, or the wheel)
-//! scroll five rows, Esc or OK leaves. Positions are the original's.
+//! The City list, the original's `CityList_Screen` (`CityList.c`): the wizard's cities in a table
+//! of name, race, population, gold, production, what is being built and the turns it needs, nine
+//! rows at a time on the picture from `reload.lbx`, with a small map and the enchantments of the
+//! city under the mouse.
 
 use crate::font::Style;
 use crate::font_ramp;
@@ -17,12 +16,9 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// Rows on the screen and the rows one scroll moves (`NUM_CITY_LIST`, `NUM_CITY_LIST_SCROLL`).
 const ROWS: usize = 9;
 const SCROLL: usize = 5;
-/// The small map (`CITYLIST_REDUCED_MAP_*`).
 const MAP: (f32, f32, f32, f32) = (42.0, 162.0, 49.0, 33.0);
-/// Where the columns start: name, race, pop, gold, prd, producing, time.
 const HEADS: &[(&str, f32)] = &[
     ("cities.name", 32.0),
     ("cities.race", 88.0),
@@ -32,19 +28,14 @@ const HEADS: &[(&str, f32)] = &[
     ("cities.producing", 197.0),
     ("cities.time", 272.0),
 ];
-/// The right edges of the number columns (pop, gold, prd, time).
 const RIGHTS: &[f32] = &[148.0, 168.0, 188.0, 287.0];
 
-/// What the list remembers while it is open.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct CityListUi {
-    /// The first city shown.
     pub first: usize,
-    /// The row under the mouse, kept when the mouse is elsewhere.
     pub scanned: usize,
 }
 
-/// One row of the table.
 struct Row {
     city: hecs::Entity,
     name: String,
@@ -57,14 +48,12 @@ struct Row {
     outpost: bool,
 }
 
-/// The first row after a scroll of `delta` steps up (negative) or down (positive).
 pub(crate) fn scrolled(first: usize, delta: i32, count: usize) -> usize {
     let last = count.saturating_sub(ROWS);
     if delta < 0 {
         first.saturating_sub(SCROLL)
     } else if delta > 0 {
         if first + ROWS < count {
-            // Moves five rows, or one when five would pass the end.
             if first + ROWS + SCROLL < count {
                 first + SCROLL
             } else {
@@ -123,14 +112,10 @@ impl App {
             .collect()
     }
 
-    /// The OK button (the army list's text-free one, as `reload.lbx` 22 is the same picture); true
-    /// when clicked.
     fn city_list_ok(&mut self, lay: &Layout, input: &Input) -> bool {
         self.panel_button(lay, Panel::Ok, "ui.button_ok_mixed", (239.0, 182.0), input)
     }
 
-    /// Go to a city: its screen (an outpost's for an outpost), with the production menu open
-    /// for a right-click.
     fn city_list_open(&mut self, row: &Row, production: bool) {
         let at = self.city_position(row.city);
         self.center_on(at);
@@ -157,7 +142,6 @@ impl Page for CityListUi {
         let mut ui = *self;
         ui.first = ui.first.min(count.saturating_sub(ROWS));
 
-        // The title, the column heads and the reserves.
         let owner = app
             .game
             .wizard(HUMAN)
@@ -207,7 +191,6 @@ impl Page for CityListUi {
             172.0,
         );
 
-        // Scrolling: the arrows, U and D, the wheel.
         let can_up = ui.first > 0;
         let can_down = ui.first + ROWS < count;
         let mut scroll = 0i32;
@@ -230,7 +213,6 @@ impl Page for CityListUi {
         scroll -= input.mouse_wheel().1.signum() as i32;
         ui.first = scrolled(ui.first, scroll.signum(), count);
 
-        // The rows.
         let shown = count.saturating_sub(ui.first).min(ROWS);
         ui.scanned = ui.scanned.min(shown.saturating_sub(1));
         let (mut left, mut right) = (None, None);
@@ -286,7 +268,6 @@ impl Page for CityListUi {
             );
         }
 
-        // The city under the mouse: its name, its enchantments and where it is.
         if let Some(row) = rows.get(ui.first + ui.scanned) {
             app.draw_styled(
                 view,
@@ -344,7 +325,6 @@ mod tests {
     fn scrolling_moves_five_rows_or_one_near_the_end() {
         assert_eq!(scrolled(0, 1, 20), 5);
         assert_eq!(scrolled(5, 1, 20), 10);
-        // Ten rows would pass the end of 16: one at a time.
         assert_eq!(scrolled(5, 1, 16), 6);
         assert_eq!(scrolled(7, 1, 16), 7);
         assert_eq!(scrolled(7, -1, 16), 2);

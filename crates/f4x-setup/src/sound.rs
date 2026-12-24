@@ -1,8 +1,5 @@
-//! The sound effects and the music, into `assets-local/audio/` in the data folder.
-//!
-//! The effects are decoded and encoded to OGG here (`f4x_extract::audio`). The music is rendered by
-//! the separate program `f4x-music` (LGPL, linked with the MT-32 emulation: `docs/installer-design.md`
-//! 3.3), which this module starts as a child process and follows by the progress lines it prints.
+//! Sound effects and music into `assets-local/audio/`; the music is rendered by the separate LGPL
+//! program `f4x-music` (`docs/installer-design.md` 3.3).
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
@@ -14,16 +11,11 @@ use f4x_extract::audio;
 
 use crate::install::{checked_assets, InstallError};
 
-/// The sound folder inside `assets-local/`.
 const AUDIO: &str = "audio";
-/// Where the work is done before it replaces the old files.
 const STAGING: &str = ".audio.new";
-/// The archive of the songs the game plays.
 const SONGS: &str = "MUSIC";
-/// The name of the music program.
 pub const MUSIC_TOOL: &str = "f4x-music";
 
-/// Replace `target` by the folder `new` (the old one is removed first).
 fn replace(new: &Path, target: &Path) -> Result<(), InstallError> {
     if target.exists() {
         fs::remove_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
@@ -42,7 +34,6 @@ fn fresh(dir: &Path) -> Result<(), InstallError> {
     Ok(())
 }
 
-/// Extract the effects the game plays into `data/assets-local/audio/<archive>/`. Returns how many.
 pub fn install_effects(original: &Path, data: &Path) -> Result<usize, InstallError> {
     let assets = checked_assets(data)?;
     let staging = data.join(STAGING);
@@ -58,7 +49,6 @@ pub fn install_effects(original: &Path, data: &Path) -> Result<usize, InstallErr
     Ok(report.written)
 }
 
-/// The music program: beside the running program (an installed setup), or built in the checkout.
 pub fn locate_music_tool(exe: &Path, game: &Path) -> Result<PathBuf, String> {
     let candidates = [
         exe.parent().map(|d| d.join(MUSIC_TOOL)),
@@ -71,8 +61,6 @@ pub fn locate_music_tool(exe: &Path, game: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("the music program {MUSIC_TOOL} was not found beside the setup"))
 }
 
-/// Run the music program on `songs`, writing OGG files to `out`. `progress(done, total)` is called
-/// for each finished song. The program's own problem text is the error.
 pub fn run_music_tool(
     tool: &Path,
     songs: &Path,
@@ -123,15 +111,12 @@ pub fn run_music_tool(
     }
 }
 
-/// `rendered 12/116 name` gives `(12, 116)`.
 fn parse_progress(line: &str) -> Option<(usize, usize)> {
     let counts = line.strip_prefix("rendered ")?.split_whitespace().next()?;
     let (done, total) = counts.split_once('/')?;
     Some((done.parse().ok()?, total.parse().ok()?))
 }
 
-/// Make the music: extract the songs and the timbre library of the original, render them with the
-/// ROMs in `roms` and put the OGG files in `data/assets-local/audio/music/`. Returns how many songs.
 pub fn install_music(
     original: &Path,
     data: &Path,
@@ -180,7 +165,6 @@ mod tests {
         dir
     }
 
-    /// A shell script standing in for the music program.
     fn script(dir: &Path, body: &str) -> PathBuf {
         let path = dir.join("fake-music");
         fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();

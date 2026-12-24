@@ -8,8 +8,6 @@ use f4x_master::Game;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// Two wizards with five books of life that have met. P0 knows the dearest life spell that a
-/// treasury of 1000 gold can buy and P1 no life spell at all; P1 has 1000 gold.
 fn world() -> Result<(Game, SpellId), Box<dyn std::error::Error>> {
     let mut w = game(COAST_CITY, 8 /* high_men */);
     let dear = w
@@ -36,7 +34,6 @@ fn world() -> Result<(Game, SpellId), Box<dyn std::error::Error>> {
     Ok((w, dear))
 }
 
-/// Make the two allies (the proposal and its answer, as a human and a rival would).
 fn ally(w: &mut Game) {
     w.command(Command::Diplomacy(DiplomacyCommand::Propose {
         from: P0,
@@ -55,8 +52,6 @@ fn ally(w: &mut Game) {
 fn an_ally_takes_a_trade_a_little_short_of_fair_and_a_stranger_does_not() -> TestResult {
     let (mut w, dear) = world()?;
     let worth = f4x_core::diplomacy::trade::worth(&w, P1, Goods::spell(dear));
-    // P1 is asked to give the spell for 92 percent of its worth in gold, a little short of fair:
-    // a stranger says no and an ally yes.
     let short = Goods::gold(worth * 92 / 100);
     assert_eq!(
         verdict(
@@ -118,7 +113,6 @@ fn a_spell_is_sold_for_gold_to_a_wizard_that_has_the_books_and_not_to_one_that_h
     };
     assert_eq!(give.spell, Some(dear));
     assert!(get.gold > 0 && get.spell.is_none(), "{get:?}");
-    // The price is one the buyer takes.
     assert_eq!(
         verdict(
             &PlayerView::new(&w, P1),
@@ -130,7 +124,6 @@ fn a_spell_is_sold_for_gold_to_a_wizard_that_has_the_books_and_not_to_one_that_h
         ),
         Verdict::Accepted
     );
-    // No books of the realm: nothing to sell it.
     w.wizard_mut(P1)
         .ok_or("a wizard")?
         .get_mut::<f4x_core::wizard::sheet::Books>()
@@ -147,7 +140,6 @@ fn a_spell_is_sold_for_gold_to_a_wizard_that_has_the_books_and_not_to_one_that_h
 fn a_spell_is_bought_when_the_price_is_one_the_seller_takes() -> TestResult {
     let (mut w, dear) = world()?;
     ally(&mut w);
-    // The other way round: P1 is the one with the spell.
     w.wizard_mut(P0)
         .ok_or("a wizard")?
         .get_mut::<f4x_core::wizard::sheet::KnownSpells>()
@@ -176,7 +168,6 @@ fn a_spell_is_bought_when_the_price_is_one_the_seller_takes() -> TestResult {
         ),
         Verdict::Accepted
     );
-    // Without the gold to spare there is no purchase.
     w.treasury_mut(P0).ok_or("treasury")?.gold = HalfInt::from_int(10);
     assert_eq!(
         offer(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, P1),
@@ -212,7 +203,6 @@ fn proposal(from: PlayerId, to: PlayerId, give: Goods, get: Goods, round: u8) ->
 #[test]
 fn an_open_ask_is_answered_with_a_price_the_asker_would_take() -> TestResult {
     let (w, dear) = world()?;
-    // P1 wants the spell and names no price: P0 names one.
     let ask = proposal(P1, P0, Goods::NONE, Goods::spell(dear), 0);
     let Reply::Counter(ProposalKind::Trade { give, get }) =
         respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, ask)
@@ -251,7 +241,6 @@ fn a_short_offer_is_countered_with_more_and_the_last_round_only_accepts_or_refus
     };
     assert_eq!(give, Goods::spell(dear));
     assert!(get.gold > worth * 80 / 100, "{get:?}");
-    // The same offer on the last round is turned down, and a fair one is taken.
     let last = proposal(
         P1,
         P0,
@@ -280,7 +269,6 @@ fn a_short_offer_is_countered_with_more_and_the_last_round_only_accepts_or_refus
 #[test]
 fn an_offer_with_nothing_asked_is_answered_with_what_the_ai_would_give() -> TestResult {
     let (w, dear) = world()?;
-    // P1 offers 720 gold and asks nothing: P0 names the spell (the one thing it can hand over).
     let offer = proposal(P1, P0, Goods::gold(720), Goods::NONE, 0);
     let Reply::Counter(ProposalKind::Trade { give, get }) =
         respond(&PlayerView::new(&w, P0), &Diplomats::new(P0), P0, offer)
@@ -295,7 +283,6 @@ fn an_offer_with_nothing_asked_is_answered_with_what_the_ai_would_give() -> Test
 fn a_unit_over_the_garrison_is_for_sale_and_the_last_defender_is_not() -> TestResult {
     let (mut w, _) = world()?;
     let here = crate::testworld::at(COAST_CITY.0, COAST_CITY.1);
-    // No spell to sell: only a unit could be.
     w.wizard_mut(P0)
         .ok_or("a wizard")?
         .get_mut::<f4x_core::wizard::sheet::KnownSpells>()
@@ -342,7 +329,6 @@ fn the_ai_gives_no_last_defender_and_hands_over_a_unit_it_picks() -> TestResult 
         return Err("two in the city: one may go".into());
     };
     assert!(will_give(&view, P0, Goods::lot(lot)));
-    // The other asks for the lot and pays well; the AI accepts and hands over its pick.
     let ai = crate::Ai::new(P0);
     w.command(Command::Diplomacy(DiplomacyCommand::Propose {
         from: P1,

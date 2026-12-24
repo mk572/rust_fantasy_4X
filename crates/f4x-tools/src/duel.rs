@@ -1,17 +1,5 @@
-//! `f4x-tools duel`: real battles between shipped units on the shipped rules, played by the battle
-//! AI with the real engine, many of them, with the battle's own checker run after every command.
-//!
-//! - `duel pairs`: every unit of a set against every unit of the set, one against one (the set is
-//!   the units whose abilities carry an attack or a defence rule, or `--units`, or `--all`).
-//! - `duel teams`: random groups of one to four units against each other.
-//!
-//! It reports the fights, the ones that never ended, the orders the engine refused, who won, and
-//! a table of the win rate of each unit (`--csv FILE` writes all of it; it is the data for task
-//! 655, the unit strength measure). What the checker finds (`f4x_battle::testutil`:
-//! `step_problems` and `battle_problems`, `docs/combat.md` 11) is listed as violations and makes the
-//! command fail.
-//!
-//! Tests: in the module below (a small set plays through and breaks no invariant).
+//! `f4x-tools duel`: many real battles by the battle AI, checked after every command
+//! (`docs/combat.md` 11).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -37,11 +25,9 @@ pub const USAGE: &str = "usage: f4x-tools duel pairs|teams|ladder|heroes [--unit
 
 const P0: PlayerId = PlayerId(0);
 const P1: PlayerId = PlayerId(1);
-/// The attackers stand in the west, the defenders in the east, on open ground.
 const WEST_X: i32 = 3;
 const EAST_X: i32 = 14;
 
-/// What one run found.
 #[derive(Debug, Default)]
 pub struct Report {
     pub fights: u32,
@@ -51,22 +37,16 @@ pub struct Report {
     pub winners: [u32; 2],
     pub immunity_events: BTreeMap<String, u32>,
     pub violations: Vec<String>,
-    /// Per unit number: fights and wins.
     pub by_unit: BTreeMap<u16, (u32, u32)>,
-    /// What each group battle of `teams` came to, for the table of how well the sum of the unit
-    /// ratings tells the winner (task 721).
     pub groups: Vec<GroupFight>,
 }
 
-/// One battle of two groups: what each side is worth by the unit combat ratings, and who won.
 #[derive(Debug, Clone, Copy)]
 pub struct GroupFight {
-    /// Attacker's and defender's worth by the ratings (`None` when a unit has no row).
     pub rating: Option<(f32, f32)>,
     pub winner: Option<Side>,
 }
 
-/// A small deterministic generator for the teams (no dependency for it).
 struct Lcg(u64);
 
 impl Lcg {
@@ -152,8 +132,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// The unit numbers worth fighting: every unit, or those with an ability that carries an attack or
-/// a defence rule, and the plain fighters of the content for contrast (those with no ability at all).
 pub fn unit_set(content: &Content, all: bool) -> Vec<u16> {
     let ruled = |num: u16| {
         content
@@ -173,9 +151,6 @@ pub fn unit_set(content: &Content, all: bool) -> Vec<u16> {
     set
 }
 
-/// A battle between the two lists of (unit number, square) on open ground, set up by the game
-/// itself (`BeginBattle`), with the dice from `seed`; `Err` when a unit does not enter a battle
-/// (a ship, a settler).
 pub fn make_battle(
     content: &Arc<Content>,
     ours: &[(u16, Pos)],
@@ -277,8 +252,6 @@ pub fn make_battle(
     Ok(b)
 }
 
-/// Play the battle with the battle AI and fold what happened into the report. `label` names the
-/// fight in a violation.
 fn play(b: &mut Battle, label: &str, max_commands: usize, r: &mut Report) {
     r.fights += 1;
     let mut ended = false;
@@ -290,7 +263,6 @@ fn play(b: &mut Battle, label: &str, max_commands: usize, r: &mut Report) {
         let command = next_command(b);
         let before = b.clone();
         let result = b.apply(command.clone());
-        // The battle's own checker (`docs/f4x-battle-test-design.md`, class 2), after every command.
         for p in step_problems(&before, &command, &result, b)
             .into_iter()
             .chain(battle_problems(b))
@@ -326,7 +298,6 @@ fn note(r: &mut Report, line: String) {
     }
 }
 
-/// The immunities the events tell of, counted for the report.
 fn count_immunities(event: &BattleEvent, r: &mut Report) {
     match event {
         BattleEvent::Unharmed { by, .. } | BattleEvent::SpellImmune { by: Some(by), .. } => {
@@ -349,7 +320,6 @@ fn credit(r: &mut Report, ours: &[u16], theirs: &[u16], winner: Option<Side>) {
 pub fn pairs(content: &Arc<Content>, set: &[u16], seeds: u64, max_commands: usize) -> Report {
     let mut r = Report::default();
     let mut left_out = Vec::new();
-    // Units that cannot fight in a plain battle (ships, settlers) are left out.
     let set: Vec<u16> = set
         .iter()
         .copied()
@@ -392,8 +362,7 @@ pub fn teams(
     max_commands: usize,
 ) -> Report {
     let mut r = Report::default();
-    // A hero's rating is of a hero with rolled abilities, which a plain battle does not give it:
-    // the groups are of the other units.
+    // A plain battle gives a hero no rolled abilities, so heroes are left out of the groups.
     let is_hero = |n: u16| {
         content
             .rules
@@ -433,8 +402,6 @@ pub fn teams(
     r
 }
 
-/// The worth of a group of recruits by the ratings (the strongest `max_battle_side` of them
-/// added, as the game's forecast does).
 fn group_fight(
     content: &Content,
     ours: &[u16],
@@ -460,13 +427,10 @@ fn group_fight(
     }
 }
 
-/// The share of group battles the side with the larger sum of ratings wins, and by how much larger
-/// the sum is (task 721).
 fn print_groups(r: &Report) {
     if r.groups.is_empty() {
         return;
     }
-    // (larger side won, smaller side won, draw) over the battles with a larger side.
     let tally = |worth: &dyn Fn(&GroupFight) -> Option<(f32, f32)>, from: f32, to: f32| {
         let mut t = [0u32; 3];
         for g in &r.groups {
@@ -614,7 +578,6 @@ mod tests {
     #[test]
     fn a_missile_shot_at_a_unit_immune_to_missiles_is_logged_and_does_no_harm() {
         let c = content();
-        // The units with missile immunity and a bow come from the data, not from numbers.
         let immune = c
             .rules
             .abilities
@@ -634,7 +597,6 @@ mod tests {
             .find(|(_, u)| u.abilities.iter().any(|a| a.num() == immune))
             .map(|(_, u)| u.num)
             .expect("a unit has it");
-        // The first unit with a missile attack that can shoot a target at hand.
         let shoots_missiles = |num: u16| {
             c.rules.units.iter().any(|(_, u)| {
                 u.num == num

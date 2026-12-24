@@ -1,8 +1,6 @@
 //! Spells cast in a battle, as the original plays them (`Combat_Spell_Animation`): the spell's
 //! picture on its target, a bolt flying in, a stroke of lightning, or the screen tinted in the
 //! realm's colour, under the line that says who cast what.
-//!
-//! Tests: none, because it only draws and needs a window.
 
 use super::*;
 use crate::frame::Layout;
@@ -14,8 +12,6 @@ use battle_anim::{BOLT_FRAME, SPELL_FRAME};
 use f4x_def::rules::effects::Effect;
 
 impl App {
-    /// Turn a cast into the animation the original plays for it: `caster` is the wizard's side
-    /// or the casting unit, `before` the battle as it stood.
     pub(super) fn spell_animation(
         &mut self,
         ui: &mut BattleUi,
@@ -31,7 +27,6 @@ impl App {
                 .any(|e| matches!(e.effect, Effect::Summon { .. }));
             (
                 def.num,
-                // The realm's art folder is named by its alias.
                 def.realm.alias().to_string(),
                 summons,
                 self.names.spell_term(def.num),
@@ -43,8 +38,6 @@ impl App {
             Ok(side) => side,
             Err(unit) => before.unit(unit)?.side,
         };
-        // The Settings screen's Spell Animations covers the spells you throw ("animations
-        // dealing with spells you have thrown", help 690); the rivals' casts still play.
         if before.player_of(side) == crate::view::HUMAN
             && !self.prefs.get(crate::preferences::Pref::SpellAnimations)
         {
@@ -66,7 +59,6 @@ impl App {
                 self.text_with("battle.unit_cast", &args)
             }
         };
-        // A wall rises where the wall will stand.
         if let Some(Motion::Rise(wall)) = self.art.spells().play(num).motion {
             let wall = match wall {
                 Wall::Fire => Some(false),
@@ -79,13 +71,11 @@ impl App {
             };
             return Some(Anim::WallRise { wall, frames, line });
         }
-        // Call Chaos plays what it did to each unit.
         let chaos: Vec<(usize, u8)> = if fx == SpellFx::Chaos {
             ui.chaos.clone()
         } else {
             Vec::new()
         };
-        // Spells that strike a side's units play over each of them, a few frames apart.
         let cells: Vec<(Pos, usize)> = match self.art.spells().play(num).side {
             _ if !chaos.is_empty() => chaos
                 .iter()
@@ -121,7 +111,6 @@ impl App {
             SpellFx::Bolt { bolt, .. } => bolt.frames(),
             SpellFx::Lightning | SpellFx::Tint { .. } => 1,
         };
-        // Without a square to play on only the tint plays (a message, for the rest).
         let plays = matches!(fx, SpellFx::Tint { .. }) || !cells.is_empty();
         Some(Anim::Spell {
             fx: if plays {
@@ -137,7 +126,6 @@ impl App {
         })
     }
 
-    /// The spell that lays Call Lightning over the battle, whose picture and sound a stroke takes.
     fn call_lightning(&self) -> Option<u16> {
         crate::spell_of::spell_of(
             &self.game.content().rules,
@@ -146,7 +134,6 @@ impl App {
         )
     }
 
-    /// One bolt of Call Lightning on the square of a unit, with the sound of Lightning Bolt.
     pub(super) fn lightning_bolt(&self, cell: Pos) -> Vec<Anim> {
         let cast = self
             .call_lightning()
@@ -164,14 +151,11 @@ impl App {
         out
     }
 
-    /// The point on the screen (in the grid's native pixels) of a square for the pictures of
-    /// spells (`Combat_Grid_Screen_Coordinates` with an offset of 4 and 4).
     fn spell_point(pos: Pos, turn: Turn) -> (f32, f32) {
         let (x, y) = cell_origin(pos, turn);
         (x + 14.0, y + 8.0)
     }
 
-    /// Draw the picture of the spell being played.
     pub(super) fn draw_spell_fx(&mut self, ui: &mut BattleUi, (ox, oy, scale): (f32, f32, f32)) {
         let Some((
             Anim::Spell {
@@ -219,7 +203,6 @@ impl App {
                 }
             }
             SpellFx::Ground { lbx, entry } => {
-                // Slowly, on the square's ground (`cmbt_cell_effect`).
                 let frame = (t / (2.0 * SPELL_FRAME)) as usize;
                 if frame < frames {
                     for (pos, _) in cells {
@@ -257,7 +240,6 @@ impl App {
                 let (px, py) = Self::spell_point(pos, ui.turn);
                 let (rest, start, step) = bolt.path();
                 let rest = (px + rest.0, py + rest.1);
-                // Eleven quick frames of flight, then the burst where it landed.
                 let flight = 11.0 * BOLT_FRAME;
                 let frame_num = if t < flight {
                     (t / BOLT_FRAME) as usize
@@ -287,7 +269,6 @@ impl App {
                 let Some(&(pos, _)) = cells.first() else {
                     return;
                 };
-                // A pause, two flickering frames of the stroke, a pause.
                 if (0.28..0.5).contains(&t) {
                     let (px, py) = Self::spell_point(pos, ui.turn);
                     let frame = (t * 20.0) as usize % 4;
@@ -303,8 +284,6 @@ impl App {
         }
     }
 
-    /// The tint of a battlefield spell over the whole screen, and the line telling who cast what
-    /// (`Combat_Cast_Spell_Message`) over the map's top.
     pub(super) fn draw_spell_overlay(&mut self, ui: &mut BattleUi) {
         let lay = Layout::new();
         let (tint, line, t) = match ui.playing.clone() {
@@ -314,7 +293,6 @@ impl App {
         };
         if let Some(SpellFx::Tint { realm }) = tint {
             let (r, g, b) = spell_fx::realm_tint(realm);
-            // Up to 40 percent of the colour and back again.
             let phase = (t / 0.9).clamp(0.0, 1.0);
             let strength = 0.4 * (1.0 - (2.0 * phase - 1.0).abs());
             draw_rectangle(

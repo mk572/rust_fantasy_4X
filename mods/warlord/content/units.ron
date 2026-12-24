@@ -10,10 +10,10 @@
         (num: 243 /* high_elf_disciples */, stats: {Melee: 2, Ranged: 4, Defense: 3, Resistance: 6, MaxHp: 1, Figures: 4, Moves: 2, Sight: 1.5, ToHit: 1, Ammo: 6, CasterMana: 14}),
         (num: 242 /* halfling_disciples */, stats: {Melee: 1, Ranged: 4, Defense: 3, Resistance: 5, MaxHp: 1, Figures: 4, Moves: 2, Sight: 1.5, Ammo: 6, CasterMana: 14}),
         (num: 200 /* beastmen_disciples */, stats: {Melee: 3, Ranged: 4, Defense: 3, Resistance: 5, MaxHp: 2, Figures: 4, Moves: 2, Sight: 1.5, Ammo: 6, CasterMana: 14}),
-        // The Halberdiers of the Dwarves and the Klackons are mercenaries only in Warlord: they need the Mercenary Camp, which no race builds (task 1241).
+        // The Halberdiers of the Dwarves and the Klackons are mercenaries only in Warlord: they need the Mercenary Camp, which no race builds.
         (num: 77 /* dwarven_halberdiers */, stats: {Melee: 5, Defense: 4, Resistance: 7, MaxHp: 3, Figures: 6, Moves: 2, Sight: 1.5}, cost: 50, upkeep: (gold: 2, food: 1), abilities: [44 /* mountaineer */, 47 /* negate_first_strike */], requires: [1038 /* mercenary_camp */]),
         (num: 116 /* klackon_halberdiers */, stats: {Melee: 5, Defense: 6, Resistance: 4, MaxHp: 2, Figures: 6, Moves: 2, Sight: 1.5}, cost: 50, upkeep: (gold: 2, food: 1), abilities: [47 /* negate_first_strike */], requires: [1038 /* mercenary_camp */]),
-        // Amplifier (task 1247): the spells of its side deal or heal one more (`UNITS.INI` `Amplifier`).
+        // Amplifier: the spells of its side deal or heal one more (`UNITS.INI` `Amplifier`).
         (num: 352 /* dreamwalker */, abilities: [17 /* drow_bolt */, 7 /* cause_fear */, 23 /* flying */, 29 /* illusion_attack */, 43 /* missile_immunity */, 188 /* amplifier */]),
         // Doom (`UNITS.INI` `Doom`): the unit's attacks are the Doom damage of `doom_damage`.
         (num: 292 /* rakhshasa_jungle_stalkers */, abilities: [24 /* forester */, 138 /* stealth */, 58 /* sling */, 52 /* poison_touch */, 100 /* doom_damage */]),
@@ -180,7 +180,7 @@
         (num: 322 /* goblin_poxbearers */, stats: {Melee: 4, Defense: 1, Resistance: 6, MaxHp: 4, Figures: 4, Moves: 2, Sight: 1.5, SpecialLevel: 1, Poison: 5, BlockPercent: 20}),
         (num: 266 /* nomad_dervishes */, stats: {Melee: 2, Defense: 3, Resistance: 8, MaxHp: 3, Figures: 4, Moves: 5, Sight: 2.5, Ranged: 3, Ammo: 6, Thrown: 1}, cast: Some((spell: 124 /* healing */, charges: 1)), abilities: [24 /* forester */, 44 /* mountaineer */, 26 /* healer */, 53 /* purify */, 2 /* bow */, 181 /* ignore_pact */, 68 /* thrown */]),
         (num: 315 /* goblin_spider_riders */, stats: {Melee: 3, Defense: 4, Resistance: 7, MaxHp: 4, Figures: 6, Moves: 4, Sight: 1.5, Poison: 3, BlockPercent: 20}, cast: Some((spell: 4 /* web */, charges: 1)), abilities: [52 /* poison_touch */, 185 /* counter_immunity */]),
-        // Install Trap (task 1120): the Huntress and the Ranger above, and the units whose spell ability it is; the Nomad Rangers do not cast it
+        // Install Trap: the Huntress and the Ranger above, and the units whose spell ability it is; the Nomad Rangers do not cast it
         // but the trap does not spring on them either.
         (num: 135 /* nomad_rangers */, abilities: [24 /* forester */, 44 /* mountaineer */, 2 /* bow */, 186 /* trap_immunity */]),
         (num: 210 /* high_elf_rangers */, cast: Some((spell: 256 /* install_trap */, charges: 1, recharge: 5)), abilities: [24 /* forester */, 44 /* mountaineer */, 37 /* long_range */, 51 /* poison_immunity */, 106 /* quick_casting */, 138 /* stealth */, 2 /* bow */, 186 /* trap_immunity */]),
@@ -222,7 +222,7 @@
         (num: 324 /* goblin_gliders */, stats: {Melee: 2, Defense: 1, Resistance: 7, MaxHp: 3, Figures: 5, Moves: 4, Sight: 2.5, Thrown: 7, BlockPercent: 20}),
     ],
     // The seven heroes Warlord renames (and changes) are new heroes, units 343 to 349, next to the originals, which stay on.
-    // Placeholders (task 1239): rows of Warlord's `UNITS.INI` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
+    // Placeholders: rows of Warlord's `UNITS.INI` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
     add: [
         (num: 1053, id: "beastmen_refugees", kind: Normal, hireable: true, race: Some(1), cost: 0, upkeep: (gold: 3, food: 3), stats: {Melee: 0, Defense: 1, Resistance: 2, MaxHp: 10, Figures: 1, Moves: 1, Sight: 1.5}, movement: Walking, abilities: [11 /* create_outpost */, 181 /* ignore_pact */], requires: [1038 /* mercenary_camp */], never_built: true, level_path: Some(1)),
         (num: 1073, id: "draconian_refugees", kind: Normal, hireable: true, race: Some(3), cost: 0, upkeep: (gold: 3, food: 3), stats: {Melee: 0, Defense: 1, Resistance: 2, MaxHp: 10, Figures: 1, Moves: 1, Sight: 1.5}, movement: Walking, abilities: [11 /* create_outpost */, 181 /* ignore_pact */], requires: [1038 /* mercenary_camp */], never_built: true, level_path: Some(1)),
@@ -276,7 +276,7 @@
     // Dark Elf Apprentices, Draconian Saints, Orc Horde, Halfling Magicians, Barbarian Spellzerkers, Troll Magicians, drawn differently from
     // Warlord's units of the same places), and its heroes 337 to 342.
     disable: [182 /* basilisk */, 327 /* carrack */, 328 /* dark_elf_apprentices */, 329 /* draconian_saints */, 330 /* orc_horde */, 331 /* halfling_magicians */, 332 /* barbarian_spellzerkers */, 333 /* troll_magicians */, 337 /* beast_hunter */, 338 /* orc_archer */, 339 /* spellsword */, 340 /* templar */, 341 /* arcane_archer */, 342 /* death_lord */,
-    // The placeholders above (task 1239):
+    // The placeholders above:
         1199 /* vampire_lord */, 1200 /* phoenix */, 1208 /* coatl */,
         1211 /* ethereal_knight */, 1251 /* cloud_giant */, 1252 /* killer_wasps */, 1253 /* ghost_ship */,
         1258 /* lesser_chaos_lord */, 1259 /* great_chaos_lord */, 1260 /* lesser_gaia_lord */, 1261 /* great_gaia_lord */,

@@ -1,5 +1,4 @@
-//! The map-content settings (tasks 590 and 594): what the generator is asked for follows the
-//! settings, and the defaults are numbers for a 60 by 40 map, scaled by the area.
+//! The map-content settings: counts follow the settings and scale with the area.
 
 use f4x_core::world::setting::GameSettings;
 use f4x_def::testdir::TestResult;
@@ -23,7 +22,6 @@ fn the_counts_follow_the_area_of_the_map() {
         assert!(bigger.strong_sites > smaller.strong_sites);
         assert!(bigger.weak_sites > smaller.weak_sites);
     }
-    // The share of minerals is a share, not a count: the map's size does not change it.
     assert_eq!(
         huge.planes[0].mineral_percent,
         small.planes[0].mineral_percent

@@ -1,58 +1,33 @@
 //! Where the original's spell pictures are (`tables/spell_art.ron`): each picture's source `(lbx,
-//! entry)` and what it is used for. Only the extractor reads it: a picture of one spell goes to
-//! `assets-local/art/spells/<spell id>/`, one used by several spells (or by none, like the realm
-//! pictures and the summon backgrounds) to `spells/_shared/`. The client has its own table of those
-//! files.
+//! entry)` and what it is used for.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
-/// What a picture is used for.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 pub enum Role {
-    /// The spell's own picture, playing where it lands (in a battle, on the map or on a wizard's
-    /// portrait) or fixed in a box.
     Cast,
-    /// The figure that stands on a square of the battlefield after the spell (Magic Vortex).
     Vortex,
-    /// The picture of a global enchantment in the diplomacy mirror.
     Global,
-    /// What Call Chaos does to a unit: outcome 1 to 7 of its eight (0 does nothing).
     Chaos(u8),
-    /// The picture a spell without one of its own plays: the realm's.
     Realm(String),
-    /// The flame frame over the summon scene.
     Summon,
-    /// The scroll of a city spell.
     CityScroll,
-    /// The sparkle the learn-spell animation decodes the new spell's entry under.
     Sparkle,
-    /// The "You have mastered the spell of X" box.
     Learned,
-    /// The box about a spell that fizzled.
     Fizzle,
-    /// The box about a city's spell that was dispelled.
     DispelledCity,
-    /// The box about a unit's spell that was dispelled.
     DispelledUnit,
-    /// One of the four vortex animations of the Spell of Mastery announcement, in the order they play.
     Mastery(u8),
-    /// The mask the mirror dissolves the wizard's face through, first or second.
     Mask(u8),
-    /// A lasting spell's picture in a unit's list.
     Icon,
-    /// The animation over a unit the spell curses, in a battle.
     Curse,
-    /// A city enchantment's picture along the bottom of the city.
     CityIcon,
-    /// A battlefield enchantment's picture in the battle's strip.
     FieldIcon,
-    /// The picture of a Spell Ward of a realm, along the bottom of the city.
     Ward(String),
 }
 
-/// One picture: its source file and entry, and what it is for.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Picture {
     pub lbx: String,
@@ -60,12 +35,9 @@ pub struct Picture {
     pub role: Role,
 }
 
-/// The folder for pictures of no single spell.
 pub const SHARED: &str = "_shared";
-/// The folder for the spell book's pictures.
 pub const BOOK: &str = "_book";
 
-/// One spell's pictures, and the folder they are filed in.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct SpellRow {
     pub folder: String,
@@ -74,16 +46,13 @@ pub struct SpellRow {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct SpellArt {
-    /// Pictures that belong to no one spell.
     #[serde(default)]
     pub shared: Vec<Picture>,
-    /// The pictures of each spell, by its number.
     #[serde(default)]
     pub spells: BTreeMap<u16, SpellRow>,
 }
 
 impl SpellArt {
-    /// The `(lbx, entry)` of a spell's picture for `role`.
     pub fn picture(&self, spell: u16, role: &Role) -> Option<(&str, usize)> {
         self.spells
             .get(&spell)?
@@ -93,7 +62,6 @@ impl SpellArt {
             .map(|p| (p.lbx.as_str(), p.entry))
     }
 
-    /// The `(lbx, entry)` of a shared picture for `role`.
     pub fn shared(&self, role: &Role) -> Option<(&str, usize)> {
         self.shared
             .iter()
@@ -101,16 +69,10 @@ impl SpellArt {
             .map(|p| (p.lbx.as_str(), p.entry))
     }
 
-    /// The picture a realm's spells play when they have none of their own.
     pub fn realm(&self, realm: &str) -> Option<(&str, usize)> {
         self.shared(&Role::Realm(realm.to_string()))
     }
 
-    /// The folder under `art/spells/` each picture goes to: the spell's id when only that spell
-    /// uses it, [`SHARED`] when several do or it is listed as shared. Call Chaos's outcomes
-    /// (`Role::Chaos`) borrow the pictures of other spells (Warp Lightning, Disintegrate, Fire
-    /// Storm): they stay in the folder of the spell they belong to, and Call Chaos reads them
-    /// from there.
     pub fn folders(&self) -> BTreeMap<(String, usize), String> {
         let mut users: BTreeMap<(String, usize), BTreeSet<&str>> = BTreeMap::new();
         for row in self.spells.values() {
@@ -142,7 +104,6 @@ pub fn parse_spell_art(src: &str) -> Result<SpellArt, String> {
     ron::from_str(src).map_err(|e| format!("spell_art.ron: {e}"))
 }
 
-/// The extractor's table (`tables/spell_art.ron`).
 pub fn shipped() -> Result<SpellArt, String> {
     let art = parse_spell_art(include_str!("../tables/spell_art.ron"))?;
     let problems = validate_spell_art(&art);
@@ -156,8 +117,6 @@ pub fn shipped() -> Result<SpellArt, String> {
     }
 }
 
-/// Problems with the table: a spell with the same role twice, a shared role twice, a Call Chaos
-/// outcome out of range, a spell with no picture.
 pub fn validate_spell_art(art: &SpellArt) -> Vec<String> {
     let mut problems = Vec::new();
     for row in art.spells.values() {
@@ -255,13 +214,11 @@ mod tests {
         for realm in ["nature", "sorcery", "chaos", "life", "death", "arcane"] {
             assert!(art.realm(realm).is_some(), "no picture for {realm}");
         }
-        // Every spell with art has its own folder or shares all its pictures.
         let folders = art.folders();
         for row in art.spells.values() {
             let id = &row.folder;
             for p in &row.pictures {
                 let folder = &folders[&(p.lbx.clone(), p.entry)];
-                // Call Chaos's outcomes live in the folders of the spells they borrow from.
                 let borrowed = matches!(p.role, Role::Chaos(_));
                 assert!(
                     folder == id || folder == SHARED || borrowed,

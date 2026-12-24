@@ -1,8 +1,4 @@
-//! The call to arms (`docs/diplomacy.md` 8): a wizard at war asks its ally to join. The ally
-//! joins, ends the alliance, or names a price for joining; the caller pays it or not, and an ally
-//! whose price is not paid chooses between the other two.
-//!
-//! Tests: below.
+//! The call to arms (`docs/diplomacy.md` 8).
 
 use crate::lever::Levered;
 use f4x_core::diplomacy::{Goods, Proposal, ProposalKind, Treaty};
@@ -17,10 +13,6 @@ use crate::trade::{arms, payment, spendable, will_give, Reply};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The reply of the ally to `call`, the call to join the war on `third`. It joins when the war
-/// is worth it to it (`war_accept`); a little short of that it names its price; else, and when its
-/// price was not paid, it joins for a friend it would still ally with and refuses anyone else. It
-/// never joins against a wizard much stronger than it is.
 pub(crate) fn respond(
     view: &PlayerView,
     minds: &Diplomats,
@@ -57,8 +49,6 @@ pub(crate) fn respond(
     }
 }
 
-/// Whether `caller` pays `price` for `ally` to join its war: what it will part with, out of the
-/// gold it can spend, and worth no more to it than the most a computer player asks.
 pub(crate) fn pays(view: &PlayerView, caller: PlayerId, ally: PlayerId, price: Goods) -> bool {
     let k = view.levers().diplomacy_b;
     !arms(view, caller, ally, price)
@@ -67,8 +57,6 @@ pub(crate) fn pays(view: &PlayerView, caller: PlayerId, ally: PlayerId, price: G
         && view.worth(caller, price) <= k.counter_reach * k.gold_per_point
 }
 
-/// Call `ally` to a war the wizard is in and the ally is not, if one is due: against the strongest
-/// such enemy that is a match for the wizard (`call_enemy_pct` of its power). Whether it did.
 pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: PlayerId) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
@@ -104,7 +92,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;
@@ -118,11 +106,8 @@ mod tests {
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
-    /// The wizard a call is against.
     const P2: PlayerId = PlayerId(2);
 
-    /// `P0` and `P1` are allies, one of them (`caller`) at war with a third wizard of `army` units;
-    /// `P1` is the human and both have gold.
     fn war(caller: PlayerId, army: usize) -> Game {
         let mut w = pair(8, 8, 100);
         w.set_human(Some(P1));
@@ -148,8 +133,6 @@ mod tests {
         Joined,
     }
 
-    /// What `P0`, feeling `friendship` for `P1`, makes of its call; with `paid` false, what it does
-    /// when its price is turned down.
     fn called(friendship: i32, army: usize) -> (Game, Ai, Answered) {
         let ai = Ai::new(P0);
         let mut w = war(P1, army);
@@ -234,7 +217,6 @@ mod tests {
         assert_eq!(asked(most + 1), Verdict::Refused);
     }
 
-    /// The calls to arms `P0` sends `P1` when it looks at the others, and its turn ends.
     fn calls(ai: &Ai, w: &mut Game) -> usize {
         let mut events = Vec::new();
         approach(ai, &mut Seat::new(w, P0), &mut events);

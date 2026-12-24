@@ -1,21 +1,4 @@
-//! Where the next cities go (tasks 664 and 665): one ranked list of the places on the explored map
-//! where a city could be founded, and the assignment of the settlers to them.
-//!
-//! The list is built from the wizard's own view (what it has explored, the cities it knows) and
-//! kept in [`SiteBook`]: it is rebuilt when a city is founded or lost and every few turns, not in
-//! every settler's turn. A site is scored by the land its city would work (food and growth,
-//! production, mana, special resources, rivers), less what the land shares with other cities, plus
-//! nearness to the wizard's own cities, less nearness to a rival's (more at war), less the crossing
-//! when it lies over the sea (a site on a plane the wizard has no city on is not offered). Of two sites too close to both be cities only
-//! the better one is kept. A site that has been settled drops out when the list is rebuilt: there is
-//! no record of failures.
-//!
-//! A site is out of the question for the moment only for a reason the view shows: an enemy stands
-//! on it or next to it where the wizard can see (`enemy_near`).
-//!
-//! The weights are the AI's own tuning, named below; the numbers are not game rules.
-//!
-//! Tests: in this file, on the small test world of `testworld.rs`.
+//! Where the next cities go, and which settler takes which site.
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -27,17 +10,12 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 
-/// How a settler of the wizard gets to a site.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Reach {
-    /// By land: a landmass one of the wizard's cities stands on.
     Land,
-    /// Over the sea: another landmass of the plane, that a ship from one of the wizard's coastal
-    /// cities can reach over explored water.
     Sea,
 }
 
-/// A place for a city and what it is worth.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Site {
     pub at: Position,
@@ -45,7 +23,6 @@ pub struct Site {
     pub reach: Reach,
 }
 
-/// The ranked list of sites, with when it was made.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SiteBook {
     built: Option<u32>,
@@ -55,12 +32,10 @@ pub struct SiteBook {
 }
 
 impl SiteBook {
-    /// Whether the list was rebuilt on `turn`: the day of the site check.
     pub fn rebuilt_on(&self, turn: u32) -> bool {
         self.built == Some(turn)
     }
 
-    /// The list, best first, rebuilt when it is old or a city has been founded, lost or found.
     pub fn refreshed(&mut self, view: &PlayerView, round: u32) -> &[Site] {
         let cities = view.my_cities().len() + view.known_cities().len();
         let explored = view.explored_squares();
@@ -82,8 +57,6 @@ impl SiteBook {
     }
 }
 
-/// How many sites a wizard has work for, as the number of settlers it can use: the sites that no
-/// settler has taken yet, with the ones that need a crossing counting for a few.
 pub fn free_sites(list: &[Site], taken: &[Position], view: &PlayerView) -> usize {
     let free = |s: &&Site| {
         !taken.iter().any(|&t| {
@@ -104,14 +77,11 @@ pub fn free_sites(list: &[Site], taken: &[Position], view: &PlayerView) -> usize
     land + over.min(view.levers().city_site.crossing_sites_counted)
 }
 
-/// Is there a place for a city on the explored map?
 #[cfg(test)]
 pub fn has_sites(view: &PlayerView) -> bool {
     !scan(view).is_empty()
 }
 
-/// The explored land connected to the squares `starts` (eight directions), at most `land_limit`
-/// squares.
 pub(crate) fn landmass(view: &PlayerView, starts: &[Position]) -> FastSet<Position> {
     let mut seen: FastSet<Position> = starts.iter().copied().collect();
     let mut queue: VecDeque<Position> = starts.iter().copied().collect();
@@ -134,8 +104,6 @@ pub(crate) fn landmass(view: &PlayerView, starts: &[Position]) -> FastSet<Positi
     seen
 }
 
-/// The land squares beside the explored water that a ship from one of the wizard's coastal cities
-/// can sail over (enemies in sight stop it), at most `sea_limit` squares of water.
 fn shores_by_sea(view: &PlayerView, own: &[Position]) -> FastSet<Position> {
     let mut sea: FastSet<Position> = FastSet::default();
     let mut queue: VecDeque<Position> = VecDeque::new();
@@ -177,14 +145,11 @@ fn shores_by_sea(view: &PlayerView, own: &[Position]) -> FastSet<Position> {
     shores
 }
 
-/// What the wizard knows that decides whether a settler can reach a square: its own and the known
-/// cities, the land it stands on, the shores a ship can reach.
 struct Ground {
     own: Vec<Position>,
     cities: Vec<Position>,
     home: FastSet<Position>,
     shores: FastSet<Position>,
-    /// Landmass already judged from the sea: every square of it, and whether a ship can land on it.
     by_sea: FastMap<Position, bool>,
 }
 
@@ -207,8 +172,6 @@ impl Ground {
         }
     }
 
-    /// How a settler gets to `at` if a city can be founded there: on foot, or by ship; `None` when
-    /// no city can stand there or no way leads to it.
     fn reach(&mut self, view: &PlayerView, at: Position) -> Option<Reach> {
         if !view.can_found_city(at)
             || view.has_lair(at)
@@ -238,14 +201,10 @@ impl Ground {
     }
 }
 
-/// How a settler gets to `at` (a site given to it earlier): `None` when no city can stand there
-/// any more or no way, on foot or by ship, leads to it.
 pub fn site_reach(view: &PlayerView, at: Position) -> Option<Reach> {
     Ground::of(view).reach(view, at)
 }
 
-/// Every place where a city could be founded on what the wizard has explored, best first, with
-/// only the better of two sites that are too close to each other.
 pub fn scan(view: &PlayerView) -> Vec<Site> {
     let Some((width, height)) = view.map_size() else {
         return Vec::new();
@@ -260,7 +219,6 @@ pub fn scan(view: &PlayerView) -> Vec<Site> {
     let mut ground = Ground::of(view);
     let mut found: Vec<Site> = Vec::new();
     for plane in [Plane::Arcanus, Plane::Myrror] {
-        // Not the first or last row: nothing can be founded there.
         for y in 1..height.saturating_sub(1) {
             for x in 0..width {
                 let at = Position { plane, x, y };
@@ -292,8 +250,6 @@ pub fn scan(view: &PlayerView) -> Vec<Site> {
     kept
 }
 
-/// What the land at `at` is worth to a city that stands there: its squares and specials, without
-/// what other cities nearby add or take beyond sharing squares.
 pub(crate) fn land_worth(view: &PlayerView, at: Position) -> f32 {
     let others: Vec<Position> = view
         .my_cities()
@@ -305,7 +261,6 @@ pub(crate) fn land_worth(view: &PlayerView, at: Position) -> f32 {
     score(view, at, Reach::Land, &[], &[], &others)
 }
 
-/// What a city at `at` would be worth.
 fn score(
     view: &PlayerView,
     at: Position,
@@ -315,7 +270,6 @@ fn score(
     cities: &[Position],
 ) -> f32 {
     let w = &view.levers().city_site;
-    // The land: the squares the city works, those another city works too at a reduced value.
     let mut land = 0.0;
     for (dx, dy) in area_offsets() {
         let Some(p) = view.shift(at, dx, dy) else {
@@ -352,26 +306,16 @@ fn score(
         }
 }
 
-/// Does the wizard see an enemy on the site or next to it? Only what it sees counts: the block
-/// ends when the square is seen again without the enemy.
 pub fn enemy_near(view: &PlayerView, at: Position) -> bool {
     view.sees(at) && !view.foes_near(at, 1).is_empty()
 }
 
-/// A settler without a site: where it stands and the squares it can walk to.
 pub struct Free {
     pub unit: hecs::Entity,
     pub at: Position,
     pub reach: f4x_core::fast::FastSet<Position>,
 }
 
-/// The sites for the free settlers: the best site goes to the settler nearest to it (by distance,
-/// one that can walk there before one that needs a ship), then the next site to the nearest of those
-/// left, down the list. `taken` are the sites of settlers that already have one, `avoid` the sites to
-/// leave out for now. Each result says whether the settler needs a ship for the site (a site over the
-/// sea, or on land the wizard holds but another landmass than the settler's (task 970), that it cannot
-/// walk to, and only a walker needs a ship: `PlayerView::is_walker`): the settler is then tagged `Crossing::Sea` and the general rule for
-/// units waiting for a ship builds one (`economy.rs`, `pickup.rs`).
 pub fn assign(
     view: &PlayerView,
     list: &[Site],
@@ -382,8 +326,6 @@ pub fn assign(
     let mut left: Vec<&Free> = free.iter().collect();
     let mut used: Vec<Position> = taken.to_vec();
     let mut out = Vec::new();
-    // The landmass each settler stands on, worked out when a site asks for it; `None` when it is
-    // larger than the search goes (then no site counts as off it).
     let mut lands: FastMap<hecs::Entity, Option<FastSet<Position>>> = FastMap::default();
     for site in list {
         if left.is_empty() {
@@ -398,8 +340,6 @@ pub fn assign(
             continue;
         }
         let walks = |f: &Free| f.at == site.at || f.reach.contains(&site.at);
-        // A land site on another landmass than the settler's (the wizard holds a city there): the
-        // settler crosses by ship as to a site over the sea.
         let mut elsewhere = Vec::with_capacity(left.len());
         for f in &left {
             let off = site.reach == Reach::Land
@@ -415,11 +355,6 @@ pub fn assign(
             elsewhere.push(off);
         }
         let cost = |f: &Free| (!walks(f), view.distance(f.at, site.at).unwrap_or(u32::MAX));
-        // A settler that cannot walk to the site takes it only by ship: over the sea, or on another
-        // landmass. A land site on the settler's own landmass that it cannot walk to (the way is
-        // blocked) is for another settler.
-        // A settler takes only the sites of the plane it stands on: it walks no tower, so one on the
-        // other plane could never be reached (task 931: `NoPath(OtherPlane)` each turn).
         let Some(best) = (0..left.len())
             .filter(|&i| left[i].at.plane == site.at.plane)
             .filter(|&i| walks(left[i]) || site.reach == Reach::Sea || elsewhere[i])
@@ -432,8 +367,6 @@ pub fn assign(
         out.push((
             settler.unit,
             site.at,
-            // Only a walker needs a ship: a swimmer or a flier (by nature, an item or a spell)
-            // gets the site like any settler and crosses the water itself.
             !walks(settler) && view.is_walker(settler.unit),
         ));
     }
@@ -441,21 +374,19 @@ pub fn assign(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, game_with_rivers, spawn, COAST_CITY, ENEMY_CITY, P0, P1};
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
-    /// The west island, explored by its wizard.
     fn explored_island() -> Game {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.explore(P0, at(7, 6), HalfInt::from_int(4));
         w
     }
 
-    /// The AI keeps the game's least distance between cities, not a number of its own.
     #[test]
     fn the_sites_keep_the_distance_the_game_asks_for() {
         use f4x_def::settings::MIN_CITY_DISTANCE_RANGE;
@@ -525,7 +456,6 @@ mod tests {
     #[test]
     fn sites_over_the_sea_rank_below_every_site_on_the_home_island() {
         let mut w = explored_island();
-        // Explore the water to the east island, and the island: sites there are over the sea.
         for x in [16, 22, 26, 30] {
             w.explore(P0, at(x, 6), HalfInt::from_int(3));
         }
@@ -542,8 +472,6 @@ mod tests {
         );
     }
 
-    /// A settler cut off from a land site (the walk finds no way) is not sent there: the site is
-    /// left for a settler that can walk, instead of an order that fails every turn.
     #[test]
     fn a_land_site_is_not_given_to_a_settler_that_cannot_walk_to_it() {
         let mut w = explored_island();
@@ -575,7 +503,6 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         let list = scan(&view);
         assert!(list.len() >= 2, "{list:?}");
-        // Two settlers: one at the best site, one far from it (at the other end of the island).
         let best = list[0].at;
         let far = list
             .iter()
@@ -618,8 +545,6 @@ mod tests {
         assert_ne!(got[1].1, best);
     }
 
-    /// A settler is given only the sites of the plane it stands on, though a ship could reach the
-    /// coast over there: no walk of a settler crosses planes (task 931).
     #[test]
     fn a_settler_is_given_no_site_on_the_other_plane() {
         let mut w = explored_island();
@@ -685,7 +610,6 @@ mod tests {
     fn an_enemy_on_the_site_that_the_wizard_sees_blocks_it_until_the_enemy_is_gone() {
         let mut w = explored_island();
         let best = scan(&PlayerView::new(&w, P0))[0].at;
-        // A rival's soldier on the best site, seen by the wizard (the squares are in sight of a unit).
         let _watch = spawn(&mut w, P0, best, 111 /* high_men_settlers */, 1);
         let enemy = spawn(&mut w, P1, best, 111 /* high_men_settlers */, 1);
         w.declare_war(P0, P1);
@@ -719,9 +643,6 @@ mod tests {
         assert!(list.iter().all(|s| s.at.plane == Plane::Arcanus));
     }
 
-    /// A site on land the wizard holds, but on another landmass than the settler's, is reached by
-    /// ship like a site over the sea (task 970: a settler built on an island of its own waited for a
-    /// walker that never came).
     #[test]
     fn a_land_site_on_another_landmass_is_given_with_a_ship() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -731,7 +652,6 @@ mod tests {
         }
         w.explore(P0, at(ENEMY_CITY.0 + 4, ENEMY_CITY.1), HalfInt::from_int(3));
         crate::testworld::fill_west(&mut w);
-        // A city of the wizard on the east island makes its sites land sites.
         let sea_sites: Vec<Position> = scan(&PlayerView::new(&w, P0))
             .into_iter()
             .map(|s| s.at)
@@ -770,8 +690,6 @@ mod tests {
         );
     }
 
-    /// A site over the sea goes to any settler, but only a walker is flagged as needing a ship:
-    /// a settler that swims (a lizardman) or has flight from a spell crosses the water itself.
     #[test]
     fn only_a_walking_settler_is_flagged_as_needing_a_ship_for_a_site_over_the_sea() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -819,7 +737,6 @@ mod tests {
             Some((walker, true))
         );
         assert!(!view.is_walker(swimmer) && !view.is_walker(flier));
-        // They get a site too, without the flag: no ship is built or waited for.
         for u in [swimmer, flier] {
             let got = assign(&view, &list, &free(u), &[], &[]);
             assert_eq!(
@@ -831,7 +748,6 @@ mod tests {
 
     #[test]
     fn land_not_seen_from_any_water_the_wizard_has_explored_is_no_site() {
-        // Nothing but the west island explored: the east island has no site on the list.
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.explore(P0, at(7, 6), HalfInt::from_int(4));
         crate::testworld::fill_west(&mut w);
@@ -839,7 +755,6 @@ mod tests {
         assert!(list.is_empty(), "{list:?}");
     }
 
-    /// The weights the tests read: the shipped ones.
     fn weights(w: &f4x_core::world::World) -> f4x_def::rules::ai_strategy::CitySiteLevers {
         w.content().rules.ai_strategy.city_site.clone()
     }
@@ -872,7 +787,6 @@ mod tests {
         let d = view.distance(city, here).expect("one plane") as f32;
         assert!(near > alone, "{near} {alone}");
         assert!((near - alone - (knobs.near_own - d * knobs.near_own_step).max(0.0)).abs() < 1e-4);
-        // One square further from the city gives a step less.
         let farther = at(SITE.0 - 1, SITE.1);
         let gain = |p: Position| {
             score(&view, p, Reach::Land, &[city], &[], &[])
@@ -890,8 +804,6 @@ mod tests {
         let free = score(&view, here, Reach::Land, &[], &[], &[]);
         let shared = score(&view, here, Reach::Land, &[], &[], &[city]);
         assert!(shared < free, "{shared} {free}");
-        // The squares within two of the city (here the one square the two areas have in common
-        // at most) lose the rest of their value: never more than the land's whole value.
         assert!(free - shared <= free * (1.0 - knobs.shared_share) + 1e-4);
     }
 
@@ -918,7 +830,6 @@ mod tests {
         assert!((none - peace - nearer * knobs.enemy_peace).abs() < 1e-4);
         assert!((none - war - nearer * knobs.enemy_war).abs() < 1e-4);
         assert!(war < peace);
-        // Out of range, nothing.
         let far = at(SITE.0 + knobs.enemy_range, SITE.1);
         assert_eq!(
             score(&view, here, Reach::Land, &[], &[(far, true)], &[]),
@@ -934,7 +845,6 @@ mod tests {
             assert_eq!(knobs.land_value(Some(*class)), *value);
         }
         assert_eq!(knobs.land_value(None), 0.0);
-        // Grass beats desert: a city wants food.
         assert!(
             knobs.land_value(Some(TerrainClass::Grassland))
                 > knobs.land_value(Some(TerrainClass::Desert))

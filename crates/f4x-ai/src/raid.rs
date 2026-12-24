@@ -1,10 +1,4 @@
-//! The raid job (task 646, job 5 of the dispatcher): the parties that clear the sites. It starts
-//! from the sites the wizard knows (task 849): the closest first, each looked at once a turn, a
-//! party only when the soldiers within range that have a way there are enough for it, with the
-//! wizard's spells (`spellhelper::spell_power`). Soldiers standing apart gather first, on the way
-//! of the one that arrives last (`assembly.rs`). A party out walks to the square beside its site
-//! (the attack is `attack.rs`'s) while it is still enough for it, and else ends its raid. What a
-//! site is worth and where the sites are is `site.rs`.
+//! The raid job: parties that clear sites.
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -22,8 +16,6 @@ use f4x_core::unit::travel::Travel;
 use f4x_master::Seat;
 
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    // The parties out already, by the site each is set on: it keeps the site while it can get
-    // there and is still strong enough, and else its soldiers are free again.
     let alive: Vec<Serial> = {
         let view = game.view();
         view.my_units().iter().map(|&u| view.serial_of(u)).collect()
@@ -48,7 +40,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     Some((_, list)) => list.push(u),
                     None => parties.push((site, vec![u])),
                 },
-                // Back in a city, or set on nothing: the raid is over.
                 _ => done.push(serial),
             }
         }
@@ -76,14 +67,10 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     form(ai, game, events);
 }
 
-/// Does a party on `pos` stand beside the site?
 fn beside(view: &PlayerView, pos: Position, site: Position) -> bool {
     distance(view, pos, site) == Some(1)
 }
 
-/// Whether `units` are enough to go against the site: a party at least, strong enough with the
-/// wizard's spells for the guards as seen or as they look, and much stronger than a party that
-/// lost there.
 fn worth(ai: &Ai, view: &PlayerView, units: &[hecs::Entity], site: Position) -> bool {
     if units.len() < view.levers().sites.site_party {
         return false;
@@ -100,8 +87,6 @@ fn worth(ai: &Ai, view: &PlayerView, units: &[hecs::Entity], site: Position) -> 
         )
 }
 
-/// Send the party against the site; one that stands beside it and cannot move on stays there,
-/// set on it. Whether the party is set on the site now.
 fn set_off(
     ai: &mut Ai,
     game: &mut Seat,
@@ -112,7 +97,6 @@ fn set_off(
     set_off_why(ai, game, units, site, events).is_ok()
 }
 
-/// [`set_off`], with why the party did not set off when it did not.
 fn set_off_why(
     ai: &mut Ai,
     game: &mut Seat,
@@ -132,7 +116,6 @@ fn set_off_why(
                     .collect()
             };
             for &(u, p) in &near {
-                // The party attacks only the site it is sent against (`attack.rs`).
                 assembly::take(ai, game, Role::Raid, &[u], p, site);
             }
             if near.is_empty()
@@ -158,7 +141,6 @@ fn set_off_why(
     }
 }
 
-/// The strongest first.
 fn by_strength(view: &PlayerView, units: &mut [hecs::Entity]) {
     units.sort_by(|&a, &b| {
         unit_strength(view, b)
@@ -167,12 +149,6 @@ fn by_strength(view: &PlayerView, units: &mut [hecs::Entity]) {
     });
 }
 
-/// New raiding parties, from the site's side: the sites the wizard knows, those closest to a free
-/// soldier first, each looked at once. A site gets the strongest free soldiers within range that
-/// have a way to it, if they are enough (`worth`): those standing together march at once, else
-/// they gather first (`muster`). The war job has taken its soldiers before this runs, and the
-/// garrisons are not in the pool, so nothing caps the parties. Returns whether any party left or
-/// began to gather.
 pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     release(ai, game, events);
     let mut free = crate::dispatch::soldiers(&game.view(), |roles, s| roles.is_free(s));
@@ -213,8 +189,6 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
         if game.game_over().is_some() || free.len() < game.levers().sites.site_party {
             break;
         }
-        // The soldiers in range, if they would do should all of them have a way: asked before
-        // any route is searched.
         let in_range: Vec<hecs::Entity> = {
             let view = game.view();
             let range = view.levers().sites.range;
@@ -236,7 +210,6 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
         let Ok(square) = assembly::beside(ai, game, &mut travel, site, &in_range) else {
             continue;
         };
-        // Those with a way, and the parties of them that stand together, nearest square first.
         let (able, together) = {
             let view = game.view();
             let able: Vec<hecs::Entity> = in_range
@@ -269,8 +242,6 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
                 Err(_) => None,
             }
         });
-        // The game found no way for a party the planner sent: those soldiers are offered to no
-        // other site this turn (each try claims, stages and releases them again, task 981).
         free.retain(|u| !no_way.contains(u));
         let able: Vec<hecs::Entity> = able.into_iter().filter(|u| !no_way.contains(u)).collect();
         let gone = match gone {
@@ -286,9 +257,6 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     left
 }
 
-/// End a muster whose soldiers have come (or waited long enough): those on its square set off
-/// against its site if they are enough, and else are free again, as are those still on the way.
-/// A soldier of a muster that stands is sent on when it has no order.
 pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if !ai.tasks(game).roles.any_muster(MusterKind::Raid) {
         return;
@@ -300,7 +268,6 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         let (over, there, idle) = {
             let view = game.view();
-            // `musters` lists the members in serial order, as the units are.
             let alive: Vec<_> = members.iter().filter_map(|&s| view.my_unit(s)).collect();
             let mut there: Vec<_> = alive
                 .iter()
@@ -332,15 +299,11 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             continue;
         }
         for u in idle {
-            // One that cannot go on now is tried again next turn, until the muster's time is up.
             let _ = assembly::send(ai, game, &[u], muster.rally, events);
         }
     }
 }
 
-/// The strongest of `able` (they have a way to `square`, beside the site) gather on the way of
-/// the one that arrives last, or on that square: one such muster at a time, and none while the
-/// empire is being built. Returns the soldiers that set out, if they are enough for the site.
 fn muster(
     ai: &mut Ai,
     game: &mut Seat,
@@ -376,7 +339,6 @@ fn muster(
     };
     ai.write(game)
         .begin_muster(MusterKind::Raid, rally, Some(site), &serials)?;
-    // One that cannot set out is no part of the muster.
     let mut stayed: Vec<Serial> = Vec::new();
     let mut gone: Vec<hecs::Entity> = Vec::new();
     for (u, serial) in members.into_iter().zip(serials) {
@@ -403,7 +365,7 @@ fn muster(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{
@@ -415,8 +377,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// The west wizard with `paladins` in its city at (10, 6) and an encounter site of the
-    /// given guards two squares west. `known`: the wizard has fought for the site before.
     fn world(
         paladins: usize,
         guards: Vec<(f4x_def::rules::UnitId, u32)>,
@@ -441,7 +401,6 @@ mod tests {
         Ok(w)
     }
 
-    /// Whether every soldier of the wizard stands in its city.
     fn all_home(w: &World) -> bool {
         w.units()
             .player_units(P0)
@@ -453,7 +412,6 @@ mod tests {
         let mut events = Vec::new();
         w.balance_farmers(P0);
         for _ in 0..n {
-            // As the dispatcher does it: the attacks before the jobs and after them.
             crate::attack::run(ai, &mut Seat::new(w, P0), &mut events);
             run(ai, &mut Seat::new(w, P0), &mut events);
             crate::attack::run(ai, &mut Seat::new(w, P0), &mut events);
@@ -499,7 +457,6 @@ mod tests {
         };
         ai.write(&mut Seat::new(&mut w, P0))
             .assign(crate::roles::Role::Raid, members);
-        // The party is set on the far site (4, 4) though (4, 9) is nearer to where it stands.
         let raiders = ai.tasks(&w).roles.members(crate::roles::Role::Raid);
         for s in raiders {
             ai.write(&mut Seat::new(&mut w, P0)).set_target(
@@ -527,7 +484,6 @@ mod tests {
     #[test]
     fn a_party_whose_only_site_cannot_be_reached_goes_home_and_the_raid_ends() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        // A tower on the east island: in range, but over the sea from the party.
         spawn_tower(&mut w, at(30, 9), true)?;
         w.reveal_map(P0);
         let party = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 5);
@@ -623,7 +579,6 @@ mod tests {
             ),
             Err(MarchError::NoUnits)
         );
-        // A site on the party's own island can be marched on.
         let site = at(3, 3);
         spawn_site(&mut w, site, Vec::new(), Vec::new())?;
         assert_eq!(
@@ -642,9 +597,6 @@ mod tests {
 
     #[test]
     fn a_weak_party_leaves_a_site_whose_guards_it_knows_to_be_too_strong() -> TestResult {
-        // The guards are as many great drakes as it takes for them to be worth three times the
-        // party in the measure of the rules (`Rules::unit_worth`): the test is about the decision to
-        // leave a site that is too strong by that measure, not about which unit is stronger.
         const PARTY: usize = 4;
         let content = game(COAST_CITY, 8 /* high_men */);
         let rules = &content.content().rules;
@@ -678,9 +630,6 @@ mod tests {
 
     #[test]
     fn a_site_a_party_lost_on_is_left_alone_until_a_party_is_much_stronger() -> TestResult {
-        // The guards are weak by the measure (one spearman against a party of paladins), so a
-        // party would go: it stays home only because a party as strong as this one lost its
-        // assault on the site before.
         let guards = vec![(f4x_def::rules::UnitId::new(104 /* high_men_spearmen */), 1)];
         let mut w = world(4, guards.clone(), true)?;
         let mut ai = Ai::new(P0);
@@ -715,7 +664,6 @@ mod tests {
             .find(|d| d.abilities.contains(&ability))
             .map(|d| f4x_def::rules::UnitId::new(d.num))
             .ok_or("no unit has weapon immunity")?;
-        // The most guards the party would take if its weapons hurt them, and no more.
         let mut chosen = None;
         for k in 1..60u32 {
             let w = world(4, vec![(immune, k)], true)?;
@@ -739,7 +687,6 @@ mod tests {
             !ai.tasks(&w).roles.any(crate::roles::Role::Raid),
             "paladins with normal weapons go against guards they cannot hurt"
         );
-        // With Flame Blade known and the casting skill and mana for four casts, the same party goes.
         let mut w = world(4, vec![(immune, k)], true)?;
         let blade = w
             .content()
@@ -755,7 +702,6 @@ mod tests {
         w.treasury_mut(P0).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(400);
         let mut ai = Ai::new(P0);
         let said = turns(&mut w, &mut ai, 1);
-        // Whoever falls there takes the task along: that the party went shows in the battle.
         assert!(
             said.iter().any(|e| matches!(
                 e,
@@ -769,7 +715,6 @@ mod tests {
 
     #[test]
     fn a_city_keeps_its_garrison_and_waits_for_a_party() -> TestResult {
-        // One spare fighter beyond the single guard is not a party.
         let mut w = world(
             2,
             vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
@@ -782,8 +727,6 @@ mod tests {
         Ok(())
     }
 
-    /// Soldiers who muster for the campaign hold that role; a raid takes only free soldiers, so the
-    /// same soldiers go on a raid when they are free and do not when they muster.
     #[test]
     fn a_raid_does_not_take_the_soldiers_of_a_campaign_muster() -> TestResult {
         let guards = vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)];
@@ -796,7 +739,6 @@ mod tests {
                 .map(|u| view.serial_of(u))
                 .collect::<Vec<_>>()
         };
-        // Control: free, they raid.
         let mut w = world(6, guards.clone(), false)?;
         let mut ai = Ai::new(P0);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
@@ -805,7 +747,6 @@ mod tests {
             ai.tasks(&w).roles.any(crate::roles::Role::Raid),
             "free soldiers raid"
         );
-        // Mustering for the campaign, they stay out of it.
         let mut w = world(6, guards, false)?;
         let mut ai = Ai::new(P0);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
@@ -846,7 +787,6 @@ mod tests {
             "{:?}",
             ai.tasks(&w).roles
         );
-        // No walk home is ordered: the soldiers stand free for the jobs that need them.
         let view = PlayerView::new(&w, P0);
         assert!(w
             .units()
@@ -872,14 +812,12 @@ mod tests {
         Ok(())
     }
 
-    /// A game with the paladins on the squares given, each `(x, y, how many)`, a site of zombies
-    /// on each of `sites` that looks `looks` paladins strong, and the whole map known.
     fn field(
         paladins: &[(u32, u32, usize)],
         sites: &[(Position, f32)],
     ) -> Result<(Game, Vec<hecs::Entity>), Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        w.set_round(200); // past the build-up, when parties may gather
+        w.set_round(200);
         w.treasury_mut(P0).ok_or("player 0 has a treasury")?.gold =
             f4x_def::half_int::HalfInt::from_int(1_000_000);
         let mut units = Vec::new();
@@ -924,7 +862,6 @@ mod tests {
     #[test]
     fn soldiers_standing_apart_gather_for_a_site_that_needs_them_all() -> TestResult {
         let site = at(3, 6);
-        // Two and two paladins, neither pair enough for guards that look three strong.
         let (mut w, units) = field(&[(8, 4, 2), (8, 9, 2)], &[(site, 3.0)])?;
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
@@ -937,7 +874,6 @@ mod tests {
         assert_eq!(musters[0].1.objective, Some(site));
         assert_eq!(musters[0].2.len(), units.len());
         assert!(!ai.tasks(&w).roles.any(Role::Raid));
-        // They come together and set off.
         let mut set_off = false;
         for _ in 0..12 {
             w.play_round();

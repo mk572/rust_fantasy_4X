@@ -1,6 +1,4 @@
-//! Class 7: the dice and the arithmetic (`docs/combat.md` section 2), with every number read from
-//! `battle.ron`: the thresholds at chosen faces, the rate over many rolls, the damage conserved
-//! figure to figure, more never doing less, the special cases and the exchange order.
+//! Class 7: the dice and the arithmetic (`docs/combat.md` section 2).
 
 use f4x_battle::attack::{
     melee_exchange, process_attack, spell_attack, Combatant, DefenderState, Fighter, Mode, Volley,
@@ -23,7 +21,6 @@ fn rules() -> BattleRules {
     content().rules.battle.clone()
 }
 
-/// A defender of one figure of `hits`, with `defense` and `to_block`.
 fn target(figures: u32, hits: i32, defense: i32, to_block: i32) -> DefenderState {
     DefenderState {
         hits,
@@ -35,7 +32,6 @@ fn target(figures: u32, hits: i32, defense: i32, to_block: i32) -> DefenderState
     }
 }
 
-/// A plain blow of `strength` dice and `to_hit` pluses.
 fn blow(strength: i32, to_hit: i32) -> Combatant {
     Combatant {
         strength,
@@ -45,9 +41,6 @@ fn blow(strength: i32, to_hit: i32) -> Combatant {
     }
 }
 
-/// The lowest face of the combat die that succeeds with `pluses`: each plus lowers the face that
-/// is needed by one, the top face always succeeds and no face below the first is needed
-/// (`docs/combat.md` section 2).
 fn needed(rules: &BattleRules, pluses: i32) -> i32 {
     rules.combat_die.lowest_success(pluses)
 }
@@ -82,7 +75,6 @@ fn a_shield_blocks_from_the_face_the_rule_names_for_every_plus() {
     let sides = r.combat_die.sides;
     for to_block in -sides - 2..=sides + 2 {
         for face in 1..=sides {
-            // Two blows that hit, one block die.
             let mut rng = ScriptedRng::faces(sides, &[sides, sides, face]);
             let mut def = target(1, 100, 1, to_block);
             let d = process_attack(&r, &blow(2, 0), 1, &mut def, &mut rng);
@@ -107,7 +99,6 @@ fn a_resistance_check_fails_by_what_the_roll_beats_the_resistance() {
                 let failed = resistance_failure(&r, resistance, modifier, &mut rng);
                 assert_eq!(failed, (face - (resistance + modifier)).max(0));
             }
-            // The chance the content states is the share of faces that fail.
             let fails = (1..=die).filter(|&f| f > resistance + modifier).count() as f32;
             let chance = f4x_def::rules::resistance::failure_chance(&r, resistance, modifier);
             assert!(
@@ -160,7 +151,6 @@ fn over_many_rolls_the_battle_dice_hit_at_the_rate_of_the_rule() {
     }
 }
 
-/// The hit points a defender has left over all its figures.
 fn hp(d: &DefenderState) -> i32 {
     d.figures as i32 * d.hits - d.front_damage
 }
@@ -198,8 +188,6 @@ fn every_blow_of_every_shipped_unit_spends_its_damage_front_figure_first_and_los
     }
 }
 
-/// The damage of one figure's blow of `s` dice and `to_hit` against one figure with `d` defence and
-/// `to_block`, with the faces `hit` for the blow and `block` for the shield.
 fn scripted_damage(
     s: usize,
     to_hit: i32,
@@ -243,7 +231,6 @@ fn with_the_same_rolls_more_attack_never_does_less_and_more_defence_never_lets_m
             "one more plus to block"
         );
     }
-    // More resistance never fails more.
     let die = r.resistance_die;
     for face in 1..=die {
         for res in 0..die {
@@ -335,7 +322,6 @@ fn a_first_strike_that_kills_takes_no_reply_and_one_without_it_is_answered() {
         hasted: false,
         state: target(1, 3, 0, 0),
     };
-    // Every die hits: whoever strikes first kills.
     let all_hit = || ScriptedRng::faces(sides, &[sides; 20]);
     let mut a = fighter(true, false);
     let mut d = fighter(false, false);
@@ -361,7 +347,6 @@ fn a_first_strike_that_kills_takes_no_reply_and_one_without_it_is_answered() {
 
 #[test]
 fn a_walker_hits_a_flier_in_melee_as_the_setting_says() {
-    // A walker and a flier (unit numbers of the content) face to face.
     let b = face_to_face(
         104, /* high_men_spearmen */
         196, /* sky_drake */
@@ -407,12 +392,10 @@ fn blows_at_the_ends_of_their_numbers_keep_the_damage_in_bounds() {
     }
 }
 
-/// A generator for the properties over many rolls.
 fn seeded(seed: u64) -> Pcg64Mcg {
     Pcg64Mcg::seed_from_u64(seed)
 }
 
-/// `def` with the ability `number` among its immunities.
 fn immune(mut def: DefenderState, number: u16) -> DefenderState {
     def.immunities = Immunities::of(&[Ability::new(number)], &[], &content().rules);
     def
@@ -430,7 +413,6 @@ fn power_drain_takes_mana_in_the_rules_range_only_from_a_touchable_hurt_target_t
     };
     let range = r.power_drain_min..=r.power_drain_max;
     for seed in 0..40 {
-        // Resistance 0 always fails: a hurt target loses mana in the range.
         let d = process_attack(
             &r,
             &drainer(30),
@@ -439,17 +421,14 @@ fn power_drain_takes_mana_in_the_rules_range_only_from_a_touchable_hurt_target_t
             &mut seeded(seed),
         );
         assert!(d.points > 0 && range.contains(&d.mana_lost), "{d:?}");
-        // Magic immunity: no touch reaches it.
         let mut def = immune(target(1, 1000, 0, 0), 39 /* magic_immunity */);
         let d = process_attack(&r, &drainer(30), 1, &mut def, &mut seeded(seed));
         assert_eq!(d.mana_lost, 0, "magic immune");
-        // A resistance no face beats.
         let mut def = target(1, 1000, 0, 0);
         def.resistance = r.resistance_die + 1;
         let d = process_attack(&r, &drainer(30), 1, &mut def, &mut seeded(seed));
         assert_eq!(d.mana_lost, 0, "resisted");
     }
-    // A blow that misses hurts nothing and rolls no resistance.
     let mut rng = ScriptedRng::faces(r.combat_die.sides, &[1]);
     let d = process_attack(&r, &drainer(1), 1, &mut target(1, 1000, 0, 0), &mut rng);
     assert_eq!((d.points, d.mana_lost, rng.left()), (0, 0, 0));
@@ -527,7 +506,6 @@ fn a_gaze_penalty_makes_a_resistance_that_would_hold_fail() {
         },
         ..blow(0, 0)
     };
-    // The face equal to the resistance holds without the penalty and fails with it.
     let mut def = target(1, 10, 0, 0);
     def.resistance = die - 1;
     let mut rng = ScriptedRng::faces(die, &[die - 1]);
@@ -710,8 +688,6 @@ fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is
         },
         ..blow(0, 0)
     };
-    // With or without first strike and haste: a defender that frightens would roll for the
-    // attacker's figures if it were asked to strike back or to be struck again.
     for (first_strike, hasted) in [(false, false), (true, false), (true, true), (false, true)] {
         let mut att = Fighter {
             melee: blow(3, 0),
@@ -739,7 +715,6 @@ fn a_defender_killed_by_the_thrown_attack_gazes_back_no_more_and_nothing_more_is
             hasted: false,
             state: target(1, 1, 0, 0),
         };
-        // The one die of the thrown attack hits and kills; any further draw runs the dice out.
         let mut rng = ScriptedRng::faces(sides, &[sides]);
         let out = melee_exchange(&r, &mut att, &mut def, &mut rng);
         assert_eq!(

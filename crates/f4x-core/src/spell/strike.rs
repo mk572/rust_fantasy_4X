@@ -1,14 +1,4 @@
-//! What a strike is expected to cost those it hits (task 886, `docs/ai-design.md` 14): each unit's chance to die and the wounds it is expected to take, each building's
-//! chance to fall, the citizens and the land lost, by the numbers the spell itself uses. A lasting
-//! strike (Chaos Rift, Meteor Storm, Great Wasting, Armageddon) for one turn of it. Nothing is
-//! rolled on the game's stream: the resistance checks are counted as odds, and a damage roll is
-//! drawn on copies of the unit from a stream of its own.
-//!
-//! The preview follows the code of each spell (`spell/wizard.rs`, `spell/world.rs`,
-//! `spell/city.rs`, the area damage of `spell/cast.rs`); a change there changes it here, and the
-//! tests hold each against the mean of many casts.
-//!
-//! Tests: at the end of this file.
+//! The expected cost of a strike (`docs/ai-design.md` 14).
 
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::DamageType;
@@ -28,22 +18,16 @@ use crate::spell::unit_effect::UnitEffect;
 use crate::spell::wizard::{CityStrike, WorldKill};
 use crate::world::World;
 
-/// The damage rolls drawn for each unit a damage strike hits.
 const SAMPLES: u32 = 64;
 
-/// What one unit is expected to lose.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UnitLoss {
     pub unit: hecs::Entity,
     pub owner: PlayerId,
-    /// The chance that it dies.
     pub death: f32,
-    /// The share of its full hit points it is expected to lose where it lives (counted as none
-    /// where it dies).
     pub wound: f32,
 }
 
-/// A building's chance to fall.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuildingLoss {
     pub city: hecs::Entity,
@@ -52,19 +36,14 @@ pub struct BuildingLoss {
     pub chance: f32,
 }
 
-/// What a city is expected to lose of its people and its land.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CityLoss {
     pub city: hecs::Entity,
     pub owner: PlayerId,
-    /// Citizens expected to die.
     pub citizens: f32,
-    /// Squares of the land it works expected to be corrupted or turned to a volcano.
     pub squares: f32,
 }
 
-/// The losses a strike is expected to cause, per unit, building and city: empty for a spell
-/// that is no strike or a target it does not take.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StrikePreview {
     pub units: Vec<UnitLoss>,
@@ -73,10 +52,6 @@ pub struct StrikePreview {
 }
 
 impl World {
-    /// The losses `spell` cast by `caster` at `target` is expected to cause, as they are now (a
-    /// lasting strike: one turn of it). Every unit and city of every player is in it, the
-    /// caster's too; [`crate::player::view::PlayerView::strike_preview`] keeps what a player
-    /// sees.
     pub fn strike_preview(
         &self,
         caster: PlayerId,
@@ -154,16 +129,11 @@ impl World {
         })
     }
 
-    /// The chance that a unit fails one resistance check against `realm` at `modifier`, as
-    /// `resistance_failure` rolls it.
     fn fail_chance(&self, unit: hecs::Entity, realm: Realm, modifier: i32) -> f32 {
         let resistance = self.units().unit_resistance_against(unit, Some(realm));
         failure_chance(&self.content.rules.battle, resistance, modifier)
     }
 
-    /// Each built building falls with `chance`, in the order the strike rolls them, unless a
-    /// building that needs it still stands (`destroy_building`): one that needs it later in the
-    /// order keeps it, one earlier lets it fall only where that one fell first.
     fn preview_buildings(&self, city: hecs::Entity, chance: f32, out: &mut StrikePreview) {
         let Some(owner) = self.economy().city_owner(city) else {
             return;
@@ -192,8 +162,6 @@ impl World {
         }
     }
 
-    /// Earthquake (`shake_city`): each unit that neither flies nor lacks a body dies with
-    /// `earthquake_unit_percent`, each building falls with `earthquake_building_percent`.
     fn preview_earthquake(&self, city: hecs::Entity, out: &mut StrikePreview) {
         let Ok(at) = self.ecs.get::<&Position>(city).map(|p| *p) else {
             return;
@@ -217,10 +185,6 @@ impl World {
         self.preview_buildings(city, building, out);
     }
 
-    /// Call the Void (`call_the_void`): `void_unit_damage` to every unit inside whatever its
-    /// defence, each citizen but the first and each building lost with its percent, and each
-    /// corruptible square within two of the city corrupted with `void_corrupt_percent`: counted
-    /// in the land of each city that works it.
     fn preview_call_the_void(&self, city: hecs::Entity, out: &mut StrikePreview) {
         let (Ok(at), Some(owner)) = (
             self.ecs.get::<&Position>(city).map(|p| *p),
@@ -276,9 +240,6 @@ impl World {
         }
     }
 
-    /// One turn of Chaos Rift (`process_chaos_rifts`): `chaos_rift_bolts` lightning bolts of
-    /// `chaos_rift_strength` on each unit inside until it dies, and one building that no other
-    /// needs falls with `chaos_rift_building_percent`.
     fn preview_chaos_rift(&self, city: hecs::Entity, out: &mut StrikePreview) {
         let (Ok(at), Some(owner)) = (
             self.ecs.get::<&Position>(city).map(|p| *p),
@@ -320,8 +281,6 @@ impl World {
         }
     }
 
-    /// Great Unsummoning and Death Wish (`slay_units`): every unit `chosen` picks that is not
-    /// protected from `realm` nor spared by the spell dies if it fails a resistance check.
     fn preview_slaying(
         &self,
         spell: SpellId,
@@ -342,9 +301,6 @@ impl World {
         }
     }
 
-    /// One turn of Meteor Storm (`meteor_storm`): a strike of `meteor_strength` on every unit
-    /// outside a city, the caster's too, and each building of another's city falls with
-    /// `meteor_building_percent`.
     fn preview_meteor_storm(&self, caster: PlayerId, out: &mut StrikePreview) {
         let effects = &self.content.rules.config.spell_effects;
         let nature = AttackNature::magical(Realm::Chaos, &[DamageType::Fire]);
@@ -370,12 +326,6 @@ impl World {
         }
     }
 
-    /// One turn of Great Wasting or Armageddon (`pick_squares`; `per_land` times the land size's
-    /// step when it is set, else) `min_squares` to
-    /// `min_squares + square_spread - 1` picks, each of up to `scatter_tries` random squares on
-    /// either plane until one passes `fit` (a sea square kept with `sea_percent`). The share of
-    /// them each city's land is expected to take, by the fit squares it works (a square two
-    /// cities work counts for each).
     fn preview_scatter(
         &self,
         sea_percent: u32,
@@ -432,9 +382,6 @@ impl World {
         }
     }
 
-    /// Black Wind on each unit of the square (`black_wind_unit`): one resistance check against
-    /// death at `black_wind_modifier` for each figure, a figure's hit points for each failed; it
-    /// dies when they reach what it has left.
     fn preview_black_wind(&self, spell: SpellId, at: Position, out: &mut StrikePreview) {
         let effects = &self.content.rules.config.spell_effects;
         for unit in self.units().units_at(at) {
@@ -462,9 +409,6 @@ impl World {
         }
     }
 
-    /// Ice Storm, Fire Storm: each area `Damage` effect of the spell on the units of the square,
-    /// unless a unit is immune to its types or protected from its realm (`run_effect`), rolled
-    /// as `spell_hit_overland_unit` rolls it.
     fn preview_area_damage(&self, spell: SpellId, at: Position, out: &mut StrikePreview) {
         let def = self.content.rules.spells.get(spell);
         for rule in &def.effects {
@@ -509,7 +453,6 @@ impl World {
         }
     }
 
-    /// The squares within `radius` of `at` on the map (the columns wrap, the rows do not).
     fn square_around(&self, at: Position, radius: i32) -> Vec<Position> {
         let Some((w, h)) = self
             .map
@@ -536,8 +479,6 @@ impl World {
     }
 }
 
-/// Whether building `by` needs `building`, directly or down a chain of requirements
-/// (`first_dependant`).
 fn needs(rules: &crate::rules::Rules, by: BuildingId, building: BuildingId) -> bool {
     let mut open = vec![by];
     let mut seen = Vec::new();
@@ -555,7 +496,6 @@ fn needs(rules: &crate::rules::Rules, by: BuildingId, building: BuildingId) -> b
     false
 }
 
-/// The chance of exactly `k` successes in `n` tries of chance `p`.
 fn binomial(n: u32, k: u32, p: f32) -> f32 {
     let mut ways = 1.0f64;
     for i in 0..k {
@@ -571,8 +511,6 @@ mod tests {
     use crate::world::rng::GameRng;
     use crate::world::testutil::{fresh, Table};
 
-    /// The casts each preview is held against: a hundred in a normal run, 400 in the deep one. The tolerance of
-    /// the comparison follows the count (four standard errors of the casts).
     fn casts() -> u32 {
         u32::try_from(f4x_def::testdir::sample(400, 100)).expect("a count of casts")
     }
@@ -580,8 +518,6 @@ mod tests {
     const P0: PlayerId = PlayerId(0);
     const P1: PlayerId = PlayerId(1);
 
-    /// A new game, with a stack of `P1`'s by its capital: spearmen, a fantastic creature of
-    /// each of two realms, and the same in the capital. Returns the capital and the square.
     fn victims() -> Result<(Table, hecs::Entity, Position), String> {
         let mut w = fresh(2, 7)?;
         let (city, at) = w
@@ -615,8 +551,6 @@ mod tests {
         Ok((w, city, outside))
     }
 
-    /// What one cast took: the units that died, the share of full hit points the others lost,
-    /// the buildings, the citizens and the squares of city land changed (each city's own).
     #[derive(Default)]
     struct Took {
         dead: f32,
@@ -659,7 +593,6 @@ mod tests {
         t
     }
 
-    /// The preview's sums, in the measures of [`Took`].
     fn expected(p: &StrikePreview) -> Took {
         Took {
             dead: p.units.iter().map(|l| l.death).sum(),
@@ -670,9 +603,6 @@ mod tests {
         }
     }
 
-    /// `strike` cast [`casts`] times on copies of `w`: the preview of `spell` from `P0` at
-    /// `target` is each mean, within four standard errors of the casts, and of the preview's own
-    /// samples where it draws damage rolls (`sampled`).
     fn holds(
         w: &World,
         spell: u16,
@@ -729,7 +659,6 @@ mod tests {
     fn a_strike_on_a_city_costs_what_its_preview_says() -> Result<(), String> {
         let (mut w, city, _) = victims()?;
         let at = w.city_position(city).ok_or("the city's square")?;
-        // A chain of buildings, each needed by the next: one falls only after those that need it.
         for n in [
             0, /* barracks */
             5, /* smithy */
@@ -744,7 +673,6 @@ mod tests {
                 .ok_or("a building")?;
             w.scenario_set_building(city, b, true);
         }
-        // A copy of the world has handles of its own: the city is found by its square.
         let there = |w: &World| w.economy().city_at(at).map(Target::City);
         for spell in [25 /* earthquake */, 118 /* call_the_void */] {
             holds(&w, spell, Some(Target::City(city)), false, |w, s, rng| {
@@ -752,7 +680,6 @@ mod tests {
                 cast(w, s, target, rng)
             })?;
         }
-        // One turn of a Chaos Rift on the city.
         holds(
             &w,
             109, /* chaos_rift */
@@ -787,7 +714,6 @@ mod tests {
         for spell in [74 /* great_unsummoning */, 198 /* death_wish */] {
             holds(&w, spell, None, false, |w, s, rng| cast(w, s, None, rng))?;
         }
-        // One turn of each world spell kept by the caster.
         for (spell, sampled) in [
             (112 /* meteor_storm */, true),
             (119 /* armageddon */, false),
@@ -800,8 +726,6 @@ mod tests {
         Ok(())
     }
 
-    /// Great Wasting with only one city's land left to corrupt: most picks miss, and the
-    /// preview counts that.
     #[test]
     fn a_wasting_of_the_cities_land_costs_what_its_preview_says() -> Result<(), String> {
         let (mut w, city, _) = victims()?;
@@ -829,8 +753,6 @@ mod tests {
         })
     }
 
-    /// A unit the strike cannot touch is not in the preview, and a player sees only what it
-    /// can see of another's.
     #[test]
     fn the_preview_leaves_out_who_is_spared_and_what_the_player_cannot_see() -> Result<(), String> {
         let (w, city, _) = victims()?;

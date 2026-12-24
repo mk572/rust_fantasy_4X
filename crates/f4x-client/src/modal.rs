@@ -1,17 +1,4 @@
 //! The modal stack: questions and notices that wait over the screen below until they are answered.
-//!
-//! A modal is drawn after the screen below it (dimmed, if the player wants it) and, while one is
-//! open, gets all the input of the frame (`App::frame` returns after the modal's frame, so
-//! nothing below sees a click or a key). Each kind is a struct with its own state that implements
-//! [`Modal`]; its frame takes the state and returns what is left of it (`None` once it is
-//! answered).
-//!
-//! Two kinds of modal come in two ways:
-//! - A question the player asked for (a spell's target, a confirmation) is `open`ed on top; one of
-//!   the same kind that is already open is replaced.
-//! - A notice that turn processing produces (an event, a site's report) is `enqueue`d: it waits
-//!   until nothing is open, and the waiting ones run first in, first out (lower `priority` first
-//!   among those that wait).
 
 use std::collections::VecDeque;
 
@@ -19,12 +6,10 @@ use crate::audio::Track;
 use crate::input::Input;
 use crate::view::App;
 
-/// The order the waiting notices run in when several kinds wait together. Lower runs first.
 pub(crate) mod priority {
     pub(crate) const MASTERY: u8 = 20;
 }
 
-/// The names of the kinds that other code asks about (`ModalStack::has`).
 pub(crate) mod kind {
     pub(crate) const MASTERY: &str = "mastery";
     pub(crate) const UPKEEP: &str = "upkeep";
@@ -57,40 +42,31 @@ pub(crate) mod kind {
 }
 
 pub(crate) trait Modal {
-    /// What kind of box this is: opening one replaces an open one of the same kind.
     fn kind(&self) -> &'static str;
 
-    /// Among the waiting notices the lower number runs first; equal ones keep their order.
     fn priority(&self) -> u8 {
         0
     }
 
-    /// Whether the turn change must wait until this is answered.
     fn blocks_turn(&self) -> bool {
         true
     }
 
-    /// Whether this fills the whole screen itself, so the screen below is not drawn and not dimmed.
     fn covers_screen(&self) -> bool {
         false
     }
 
-    /// The piece that plays while this is shown, if it has one.
     fn music(&self) -> Option<Track> {
         None
     }
 
-    /// One frame: draw the box and take the input; what is left of the modal, `None` once it is
-    /// answered.
     fn frame(self: Box<Self>, app: &mut App, input: &Input) -> Option<Box<dyn Modal>>;
 }
 
-/// Box what is left of a modal's state, for `Modal::frame`.
 pub(crate) fn keep<M: Modal + 'static>(left: Option<M>) -> Option<Box<dyn Modal>> {
     left.map(|m| Box::new(m) as Box<dyn Modal>)
 }
 
-/// The open modals, the newest last, and the notices waiting for their turn.
 #[derive(Default)]
 pub(crate) struct ModalStack {
     open: Vec<Box<dyn Modal>>,
@@ -98,14 +74,12 @@ pub(crate) struct ModalStack {
 }
 
 impl ModalStack {
-    /// Open a modal on top; one of the same kind that is already open is replaced.
     pub(crate) fn open(&mut self, modal: impl Modal + 'static) {
         let kind = modal.kind();
         self.open.retain(|m| m.kind() != kind);
         self.open.push(Box::new(modal));
     }
 
-    /// Let a notice wait for its turn, behind the ones that wait already.
     pub(crate) fn enqueue(&mut self, modal: impl Modal + 'static) {
         let at = self
             .waiting
@@ -115,7 +89,6 @@ impl ModalStack {
         self.waiting.insert(at, Box::new(modal));
     }
 
-    /// Whether a modal of this kind is open or waiting.
     pub(crate) fn has(&self, kind: &str) -> bool {
         self.open
             .iter()
@@ -123,13 +96,11 @@ impl ModalStack {
             .any(|m| m.kind() == kind)
     }
 
-    /// Drop every modal of this kind, open or waiting.
     pub(crate) fn remove(&mut self, kind: &str) {
         self.open.retain(|m| m.kind() != kind);
         self.waiting.retain(|m| m.kind() != kind);
     }
 
-    /// The piece of the modal that is on top, or else of the one that waits first.
     pub(crate) fn music(&self) -> Option<Track> {
         self.open
             .iter()
@@ -138,7 +109,6 @@ impl ModalStack {
             .find_map(|m| m.music())
     }
 
-    /// The kinds that are open or waiting, for the tests that count what was reached.
     #[cfg(test)]
     pub(crate) fn kinds(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.open.iter().chain(&self.waiting).map(|m| m.kind())
@@ -148,7 +118,6 @@ impl ModalStack {
         self.open.is_empty() && self.waiting.is_empty()
     }
 
-    /// Whether the turn change has to wait for an answer.
     pub(crate) fn blocks_turn(&self) -> bool {
         self.open
             .iter()
@@ -156,8 +125,6 @@ impl ModalStack {
             .any(|m| m.blocks_turn())
     }
 
-    /// Take the top modal to run its frame; give what is left of it back with `restore`. With
-    /// nothing open, the first waiting notice becomes the open one.
     pub(crate) fn take_top(&mut self) -> Option<(usize, Box<dyn Modal>)> {
         if self.open.is_empty() {
             let next = self.waiting.pop_front()?;
@@ -167,7 +134,6 @@ impl ModalStack {
         Some((self.open.len(), modal))
     }
 
-    /// Put back what is left of a modal taken from `at`; modals opened meanwhile stay above it.
     pub(crate) fn restore(&mut self, at: usize, left: Option<Box<dyn Modal>>) {
         if let Some(modal) = left {
             self.open.insert(at.min(self.open.len()), modal);
@@ -179,7 +145,6 @@ impl ModalStack {
 mod tests {
     use super::*;
 
-    /// A modal that only has a name, to look at the order they come in.
     struct Named(&'static str, u8);
 
     impl Modal for Named {
@@ -214,7 +179,6 @@ mod tests {
         stack.open(Named("resign", 0));
         let (at, top) = stack.take_top().expect("a modal is open");
         assert_eq!(top.kind(), "resign");
-        // Still unanswered: it goes back where it was, below nothing.
         stack.restore(at, Some(top));
         assert_eq!(top_kind(&mut stack), Some("resign"));
         assert_eq!(top_kind(&mut stack), Some("no_target"));

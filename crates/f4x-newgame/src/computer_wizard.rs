@@ -1,8 +1,5 @@
-//! How the computer wizards are made, after the original's `Init_Computer_Players_Wizard_Profile`:
-//! the phases, the rolls and where this differs from the original are in `docs/game-settings.md`
-//! 4.8. Every roll comes from the game's seeded generator.
-//!
-//! Tests: in computer_wizard/tests.rs.
+//! How the computer wizards are made, after the original's `Init_Computer_Players_Wizard_Profile`
+//! (differences: `docs/game-settings.md` 4.8).
 
 use f4x_core::rules::{Realm, Rules};
 use f4x_core::wizard::magic::Retort;
@@ -22,7 +19,6 @@ const DEATH: Realm = Realm::Death;
 
 const REALMS: &[Realm] = &[LIFE, DEATH, CHAOS, NATURE, SORCERY];
 
-/// The most books a wizard may have in one realm in this game (`max_books_per_realm`).
 fn book_cap(world: &World) -> u8 {
     world.settings().wizards.max_books_per_realm
 }
@@ -31,7 +27,6 @@ fn book_total(b: &WizardBuild) -> u8 {
     b.books.values().sum()
 }
 
-/// Take away retorts the books no longer allow.
 fn drop_unavailable(rules: &Rules, b: &mut WizardBuild) {
     let books = b.books.clone();
     b.retorts.retain(|&r| retort_available(rules, r, &books));
@@ -42,18 +37,11 @@ fn drop_unavailable(rules: &Rules, b: &mut WizardBuild) {
     }
 }
 
-/// How many of `total` wizards may start on Myrror, from least to most: the planes' wizards
-/// differ by at most two on Arcanus's side and one on Myrror's, so for `n` on Arcanus there are
-/// `n - 2` to `n + 1` on Myrror (7 wizards: 4 and 3, or 3 and 4; 8: 5 and 3, or 4 and 4).
+/// Arcanus and Myrror wizard counts differ by at most two and one.
 pub(crate) fn myrran_range(total: usize) -> (usize, usize) {
     (total.saturating_sub(2).div_ceil(2), total.div_ceil(2))
 }
 
-/// Make the share of Myrran wizards fit [`myrran_range`]: random computer wizards without
-/// the retort are made Myrran (three books given up, one kept at least) while there are too few,
-/// and random Myrran ones are made ordinary (their picks refilled) while there are too many.
-/// `builds` are the computer wizards, `human_myrran` says whether the human wizard is one,
-/// `total` is all the wizards, `ban` says whether Life and Death books are kept apart.
 pub(crate) fn balance_planes(
     world: &mut World,
     builds: &mut [WizardBuild],
@@ -75,7 +63,6 @@ pub(crate) fn balance_planes(
         }
         let k = ordinary[rng.roll(ordinary.len() as u32) as usize - 1];
         for _ in 0..3 {
-            // A book from a realm picked by its share of the books, keeping at least one.
             let total = u32::from(book_total(&builds[k]));
             if total <= 1 {
                 break;
@@ -107,10 +94,6 @@ pub(crate) fn balance_planes(
     }
 }
 
-/// Make `count` computer wizards from the ready-made ones not in `taken` (which gains the ones
-/// used). When the ready-made wizards run out (or are not installed: they are local-only
-/// content), `fallback(i)` gives the i-th computer wizard's plain build, which goes through the
-/// same changes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn make(
     world: &mut World,
@@ -152,7 +135,6 @@ pub(crate) fn make(
             .is_some_and(|b| b.retorts.contains(&Retort::new(9) /* myrran */))
     };
 
-    // Who: a random ready-made wizard each, as many of them Myrran as the planes can take.
     let mut builds: Vec<WizardBuild> = Vec::new();
     let mut myrrans = usize::from(human_myrran);
     let wizards = usize::from(settings.basic.opponents) + 1;
@@ -181,14 +163,11 @@ pub(crate) fn make(
         builds.push(build);
     }
 
-    // Ready-made wizards as they are: nothing is changed, refilled or shared between the planes.
     if rules.way == WizardWay::Ready {
         return builds;
     }
 
-    // Opposed realms merged, one time in a hundred by the setting.
     if rules.consolidate_percent > 0 {
-        // The pairs the content allows to be merged (`rules.ron`, `mergeable_realms`).
         let pairs: &[(Realm, Realm)] = &world.content().rules.config.mergeable_realms;
         for b in &mut builds {
             if rng.roll(100) > u32::from(rules.consolidate_percent) {
@@ -212,7 +191,6 @@ pub(crate) fn make(
         }
     }
 
-    // Erasure dice: each pip takes a book from a realm (never its last) or the retorts.
     let (dice, sides) = rules.erasure_dice;
     if dice > 0 && sides > 0 {
         for b in &mut builds {
@@ -234,10 +212,8 @@ pub(crate) fn make(
         }
     }
 
-    // Myrran: the wizards are shared between the planes (`balance_planes`).
     balance_planes(world, &mut builds, human_myrran, wizards, picks, ban, rng);
 
-    // Fill the picks up with random books and retorts.
     for b in &mut builds {
         refill(world, b, picks, ban, rng);
         b.preset = true;
@@ -245,18 +221,13 @@ pub(crate) fn make(
     builds
 }
 
-/// A ready-made wizard with more books in a realm than the game allows loses the surplus, and
-/// the retorts the books no longer allow; the picks it frees are spent again by [`refill`].
 pub(crate) fn fit_books(world: &World, b: &mut WizardBuild) {
     if b.trim_books(book_cap(world)) {
         drop_unavailable(&world.content().rules, b);
-        // Still a ready-made wizard to the pick rules: the refill spends what is left.
         b.preset = true;
     }
 }
 
-/// [`fit_books`] and then spend the freed picks, for a computer wizard taken as it is (the
-/// setting that draws no random ready-made wizards).
 pub(crate) fn fit_books_and_refill(world: &mut World, b: &mut WizardBuild, rng: &mut GameRng) {
     let before = b.books.clone();
     fit_books(world, b);
@@ -303,7 +274,6 @@ fn refill(world: &mut World, b: &mut WizardBuild, picks: u8, ban: bool, rng: &mu
     }
 }
 
-/// Add books to `realm` (up to the limit), unless the wizard has books in the realm opposed to it.
 fn add_books(b: &mut WizardBuild, realm: Realm, value: u8, opposed: Option<Realm>, cap: u8) {
     if b.books_in(realm) >= cap || opposed.is_some_and(|o| b.books_in(o) > 0) {
         return;
@@ -331,9 +301,6 @@ fn add_retort(world: &mut World, b: &mut WizardBuild, picks: u8, rng: &mut GameR
     ];
     let two_pick = retort_cost(&world.content().rules, r) == 2;
     let retort = match r {
-        // A realm mastery (or Divine or Infernal Power): of a realm picked by its books, among
-        // those the wizard does not yet hold the mastery of, the two powers only with picks to
-        // spare.
         _ if realm_retorts.contains(&r) => {
             let has = |x| b.retorts.contains(&x);
             let tight = u16::from(picks) < u16::from(used) + 2;

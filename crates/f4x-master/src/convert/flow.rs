@@ -1,8 +1,5 @@
-//! The place in the round as an old save names it: by the number of a seat. The wizards had the
-//! first seats, in the order of their ids; one more seat after them played every player without a
-//! wizard, all of them together.
-//!
-//! Tests: in tests/it/convert.rs.
+//! The place in the round as an old save names it: by seat number, one seat shared by all players
+//! without a wizard.
 
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::save::PlayerSave;
@@ -27,11 +24,7 @@ enum OldPhase {
     Over,
 }
 
-/// The place in the round that the old text `flow` names in a world of these `players`; `None`
-/// when it cannot be read or names a seat there was not.
-///
-/// A save made while the shared seat was playing had started every turn of its players: it goes
-/// on in the last turn of the round, the monsters', so that no turn is started twice.
+/// A save made during the shared seat's turns goes on in the monsters' turn, so no turn starts twice.
 pub(super) fn phase(flow: &str, players: &[PlayerSave]) -> Option<Phase> {
     let state: OldState = ron::from_str(flow).ok()?;
     let ids = |neutral: bool| {

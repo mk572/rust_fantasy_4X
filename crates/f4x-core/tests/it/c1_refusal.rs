@@ -1,25 +1,13 @@
-//! Class 1: a command the game refuses changes nothing. Not a coin, not a unit, not a draw of the
-//! random generator, not a line of the saved text.
-//!
-//! The commands are made from what the game itself holds (its units, cities, players, squares, spells,
-//! buildings) in every pairing that makes sense and some that do not, so most of them are refused, and
-//! each refusal is checked against the text of the game from before. Commands the caster confirmed
-//! (`Command::Anyway`) are among them. The orders of a battle have a sweep of their own, with a
-//! battle going, which checks the battle on the table too.
+//! Class 1: a refused command changes nothing.
 
 use crate::support::{commands, state, worlds};
 use f4x_core::world::Event;
 
-/// Try every command of the sweep on each world and check each refusal. Returns how many commands
-/// were tried and how many were refused.
 fn sweep(every: usize) -> (usize, usize) {
     let mut tried = 0;
     let mut refused = 0;
-    // The item commands: (refused, accepted).
     let mut item = (0usize, 0usize);
     for (name, mut w) in worlds().into_iter().step_by(every) {
-        // Something in the vaults, so that the item commands are refused for what they ask and not
-        // for an empty place.
         let items: Vec<_> = w
             .content()
             .rules
@@ -35,8 +23,6 @@ fn sweep(every: usize) -> (usize, usize) {
                 w.give_item(p, item.clone());
             }
         }
-        // The game goes on changing as commands are accepted (a unit is dismissed, a city founded), so
-        // later commands name things that are gone: a stale handle is one more kind of bad input.
         for command in commands(&w) {
             let label = format!("{command:?}");
             let before = state(&w);
@@ -76,7 +62,6 @@ fn sweep(every: usize) -> (usize, usize) {
 
 #[test]
 fn a_refused_command_changes_nothing() {
-    // One of the four worlds in the normal run, all four in the deep one.
     let every = if f4x_def::testdir::deep() { 1 } else { 4 };
     let (tried, refused) = sweep(every);
     assert!(
@@ -85,12 +70,8 @@ fn a_refused_command_changes_nothing() {
     );
 }
 
-/// The commands the sweep of the world does not make, and why. `Battle` has a sweep of its own,
-/// with a battle going ([`a_refused_battle_order_changes_neither_the_battle_nor_the_world`]).
 const NOT_TRIED: &[(&str, &str)] = &[("Battle", "needs a battle going: its own sweep below")];
 
-/// The spells the battle orders cast: a sample of the content, which both wizards of the battle
-/// know.
 fn battle_spells(w: &f4x_core::world::World) -> Vec<f4x_core::rules::SpellId> {
     w.content()
         .rules
@@ -102,9 +83,6 @@ fn battle_spells(w: &f4x_core::world::World) -> Vec<f4x_core::rules::SpellId> {
         .collect()
 }
 
-/// Two mixed stacks of the first two wizards, beside the first one's fortress, in battle, and both
-/// wizards with mana to cast and the spells of [`battle_spells`]. None when the world has no room
-/// for them.
 fn battle_going(w: &mut f4x_core::world::testutil::Table) -> Option<()> {
     use crate::support::around;
     use f4x_core::map::terrain::TerrainClass;
@@ -165,10 +143,6 @@ fn battle_going(w: &mut f4x_core::world::testutil::Table) -> Option<()> {
     Some(())
 }
 
-/// The orders made from the battle as it stands: every unit (and one past the last) moved to
-/// where the units stand, beside them and off the field, attacking and shooting each unit,
-/// striking the wall, casting spells of the content at nothing, at each unit and at a square,
-/// confirmed and not.
 fn battle_orders(w: &f4x_core::world::testutil::Table) -> Vec<f4x_core::world::Command> {
     use f4x_battle::battle::BattleCommand as B;
     use f4x_battle::battlemagic::caster::SpellAim;
@@ -182,8 +156,6 @@ fn battle_orders(w: &f4x_core::world::testutil::Table) -> Vec<f4x_core::world::C
     }
     let spells = battle_spells(w);
     let mut out = Vec::new();
-    // What spends a unit's turn or the wizard's cast comes first, so that it is tried while it
-    // can still be accepted, and refused for what it asks after.
     for &spell in &spells {
         let aims = [0, n - 1, n]
             .map(SpellAim::Unit)
@@ -231,8 +203,6 @@ fn battle_orders(w: &f4x_core::world::testutil::Table) -> Vec<f4x_core::world::C
             .filter(|c| matches!(c, B::Cast { .. } | B::UnitCast { .. }))
             .map(|c| Command::Anyway(Box::new(Command::Battle(c)))),
     );
-    // The last unit's turn given up, then the side's: the orders of the next turn are refused for
-    // the other side's units.
     for unit in 0..n {
         commands.push(Command::Battle(B::Done { unit }));
     }
@@ -240,9 +210,6 @@ fn battle_orders(w: &f4x_core::world::testutil::Table) -> Vec<f4x_core::world::C
     commands
 }
 
-/// A refused order of the battle being fought changes nothing: not the battle (its dice
-/// included), not the world, not a draw of the game's generator. The orders are tried on each
-/// side's turn.
 #[test]
 fn a_refused_battle_order_changes_neither_the_battle_nor_the_world() {
     let every = if f4x_def::testdir::deep() { 1 } else { 4 };
@@ -288,7 +255,6 @@ fn a_refused_battle_order_changes_neither_the_battle_nor_the_world() {
     );
 }
 
-/// The variants of `Command`, read from its source.
 fn command_names() -> Vec<String> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/world/command.rs");
     let source = std::fs::read_to_string(path).expect("the command source");

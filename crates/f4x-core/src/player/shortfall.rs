@@ -1,17 +1,4 @@
-//! Gold and food that run short: the preview a player (human or AI) asks for before
-//! ending the turn, and the command that lets chosen units go.
-//!
-//! The turn end settles the treasury by itself (`finance::settle`: food first, then gold; the
-//! highest upkeep goes first, then the cheapest to make, then the newest; heroes and loaded
-//! ships last). A player who would rather choose asks [`World::treasury_shortfall`] and answers
-//! with `Command::ReleaseTroops`; whatever is released goes at once, so the turn change finds
-//! the books balanced or lets go only of what is still missing. Units released for food no
-//! longer count for gold. A hero who leaves goes back to the roster and can be hired again, and
-//! the items come home to the armory; what does not fit is destroyed for mana, the owner's
-//! choice (`World::item_overflow`). A ship let go with passengers aboard turns neutral and sails
-//! for the nearest free shore (`transport::Marooned`).
-//!
-//! Tests: `tests/it/c9_turn.rs`, `tests/it/c9_unit.rs` (a ship let go at sea).
+//! Preview and choice when gold or food runs short.
 
 use crate::item::armory::{ItemError, ItemSpot};
 use crate::item::Item;
@@ -23,40 +10,28 @@ use f4x_def::half_int::HalfInt;
 
 use crate::world::{Event, LossCause, Rejection, Shortage, World};
 
-/// One unit the treasury pays for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TroopLine {
     pub unit: hecs::Entity,
     pub gold: HalfInt,
-    /// The food it eats, as the unit table has it.
     pub food: HalfInt,
     pub hero: bool,
-    /// What the unit cost to make (the AI lets go of the cheap ones first).
     pub cost: u32,
-    /// A ship: letting it go with passengers aboard sends it sailing for the shore.
     pub ship: bool,
-    /// Units aboard (for a ship).
     pub aboard: u32,
 }
 
-/// The gold and food the next turn change cannot pay for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreasuryShortfall {
     pub food_upkeep: HalfInt,
     pub food_surplus: HalfInt,
-    /// The gold on hand once the turn's income and the buildings' upkeep are counted.
     pub gold: HalfInt,
-    /// Fame pays this much of the troops' gold.
     pub fame: i32,
-    /// The troops, oldest first; the turn end lets go in the order of `finance::release_order`.
     pub troops: Vec<TroopLine>,
-    /// What the turn change would let go by itself.
     pub default_release: Vec<hecs::Entity>,
 }
 
 impl TreasuryShortfall {
-    /// The food and the gold still missing if `released` go. A unit let go for food does not cost
-    /// gold either.
     pub fn missing(&self, released: &[hecs::Entity]) -> (HalfInt, HalfInt) {
         let gone = |l: &&TroopLine| released.contains(&l.unit);
         let freed_food: HalfInt = self
@@ -78,30 +53,21 @@ impl TreasuryShortfall {
     }
 }
 
-/// An item that would not fit the armory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemLine {
     pub spot: ItemSpot,
-    /// The item itself; the client names it.
     pub item: Item,
-    /// The mana the anvil gives for it.
     pub mana: i32,
 }
 
-/// Releasing heroes brings their items to an armory that is too full.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemOverflow {
-    /// How many items must go.
     pub excess: usize,
-    /// Every item that could go: the armory's and the released heroes' own.
     pub lines: Vec<ItemLine>,
-    /// The cheapest `excess` of them, which go if the player chooses nothing.
     pub default_scrap: Vec<ItemSpot>,
 }
 
 impl World {
-    /// The gold or food the wizard cannot pay at the next turn change, or `None` when both are
-    /// covered.
     pub fn treasury_shortfall(&self, player: PlayerId) -> Option<TreasuryShortfall> {
         if self.time_stopper() == Some(player) {
             return None;
@@ -145,7 +111,6 @@ impl World {
             .collect()
     }
 
-    /// The items that will not fit if `released` go: `None` when they all do.
     pub fn item_overflow(
         &self,
         player: PlayerId,
@@ -171,7 +136,6 @@ impl World {
                 line(&mut lines, ItemSpot::Hero(hero, slot), &item);
             }
         }
-        // The vault has no limit, so releasing heroes never leaves items without a place.
         let room = usize::MAX;
         let excess = lines.len().saturating_sub(room);
         if excess == 0 {
@@ -187,7 +151,6 @@ impl World {
         })
     }
 
-    /// Let units go and destroy the listed items for mana (see the module docs).
     pub fn release_troops(
         &mut self,
         player: PlayerId,
@@ -235,7 +198,6 @@ impl World {
                 what: Shortage::Gold,
             });
         }
-        // The vault's items first, then the heroes'.
         spots.sort_by_key(|s| match s {
             ItemSpot::Vault(i) => (0, *i),
             ItemSpot::Hero(..) => (1, 0),
@@ -266,9 +228,6 @@ impl World {
         Ok(events)
     }
 
-    /// Let one unit go. A hero returns to the roster and its items to the armory (what does not
-    /// fit is destroyed for mana); a ship with passengers aboard at sea turns neutral and sails
-    /// for the shore, one in port unloads and is released; anything else just goes.
     pub(crate) fn release_one(
         &mut self,
         player: PlayerId,

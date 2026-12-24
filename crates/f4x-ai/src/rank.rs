@@ -1,15 +1,8 @@
-//! The one way the modules compare scores (`docs/f4x-ai-test-design.md` class 3, "Scores").
-//!
-//! Every choice ranked by an `f32` compares through [`Rank::rank_cmp`]: it sorts with `total_cmp`,
-//! so a NaN cannot make a sort panic or depend on the order of the list, and in a debug build it
-//! asserts that both scores are finite, so a NaN or an infinity is found where it is made. A source
-//! check (`tests/it/c3_robust.rs`) flags a `total_cmp` or `partial_cmp` anywhere else.
+//! Score comparison that cannot panic on NaN.
 
 use std::cmp::Ordering;
 
-/// A score to rank by.
 pub trait Rank {
-    /// The order of two scores: `total_cmp`, after a debug assertion that both are finite.
     fn rank_cmp(&self, other: &Self) -> Ordering;
 }
 

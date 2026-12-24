@@ -1,4 +1,4 @@
-//! Trade and research pacts: who may agree one, when it ends and what it brings.
+//! Trade and research pacts.
 
 use super::{DiplomacyCommand as D, ProposalKind, Treaty};
 use crate::map::{Plane, Position};
@@ -14,7 +14,6 @@ use f4x_def::rules::Realm;
 
 const PACTS: [ProposalKind; 2] = [ProposalKind::TradePact, ProposalKind::ResearchPact];
 
-/// A new game, two of its wizards bound by a wizard pact under the expanded diplomacy options.
 fn partners() -> Result<(Table, PlayerId, PlayerId), String> {
     let mut w = fresh(2, 7)?;
     let ids = w.wizards();
@@ -27,7 +26,6 @@ fn partners() -> Result<(Table, PlayerId, PlayerId), String> {
     Ok((w, a, b))
 }
 
-/// A neutral race player with a city, that `a` has a wizard pact with.
 fn independent(w: &mut Table, a: PlayerId) -> Result<PlayerId, String> {
     let race = w
         .player_ids()
@@ -137,7 +135,6 @@ fn a_pact_lasts_as_long_as_the_wizard_pact_or_alliance() -> Result<(), String> {
     Ok(())
 }
 
-/// `count` free squares in a row on Arcanus, after every road of the game is taken away.
 fn free_row(w: &mut Table, count: i32) -> Result<Vec<Position>, String> {
     let map = w.map().ok_or("a map")?;
     let (width, height) = (map.width() as i32, map.height() as i32);
@@ -168,7 +165,6 @@ fn free_row(w: &mut Table, count: i32) -> Result<Vec<Position>, String> {
         .ok_or_else(|| "a free row".into())
 }
 
-/// Two races that get no trade of their own.
 fn plain_races(w: &Table) -> Result<[RaceId; 2], String> {
     let mut races = w
         .content()
@@ -183,7 +179,6 @@ fn plain_races(w: &Table) -> Result<[RaceId; 2], String> {
     ])
 }
 
-/// A town of `owner`, with what it takes to ask for its trade.
 struct Town {
     city: hecs::Entity,
     at: Position,
@@ -211,7 +206,6 @@ impl Town {
 #[test]
 fn a_trade_pact_counts_each_citizen_of_a_connected_partner_town_at_the_pact_rate(
 ) -> Result<(), String> {
-    // The same race and another one count alike under a pact.
     for same_race in [false, true] {
         let (mut w, a, b) = partners()?;
         let [first, second] = plain_races(&w)?;
@@ -256,13 +250,11 @@ fn each_trade_pact_raises_what_trade_may_bring_a_town() -> Result<(), String> {
     assert_eq!(mine.trade(&w), cap(0));
     agree(&mut w, a, b, ProposalKind::TradePact);
     assert_eq!(mine.trade(&w), cap(1));
-    // A pact counts for the cap whether or not a road leads to the partner.
     agree(&mut w, a, other, ProposalKind::TradePact);
     assert_eq!(mine.trade(&w), cap(2));
     Ok(())
 }
 
-/// Give `owner` towns with every building that makes research, so that it researches a lot.
 fn study(w: &mut Table, owner: PlayerId, towns: &[Position]) -> Result<(), String> {
     let [race, _] = plain_races(w)?;
     let schools: Vec<_> = w
@@ -306,7 +298,6 @@ fn a_research_pact_gives_both_a_share_of_what_the_two_research_more_for_shared_b
             .ok_or("a wizard")?
             .put(Some(Books(books.into_iter().collect())));
     }
-    // Two books of life and two of chaos are held by both.
     let shared = 4;
     let row = free_row(&mut w, 15)?;
     let towns: Vec<Position> = row.iter().copied().step_by(3).collect();

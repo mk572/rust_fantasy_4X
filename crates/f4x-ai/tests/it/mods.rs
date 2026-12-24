@@ -1,5 +1,4 @@
-//! The AIs in games with the mods the game ships (`mods/`, task 1009): whole turns are played and the
-//! world stays sound.
+//! AI games with the shipped mods.
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::check::world_problems;
@@ -10,8 +9,6 @@ use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
 use std::path::PathBuf;
 
-/// The shipped mods in as few lists as their compatibility allows, every mod in at least one: each list
-/// holds every mod that goes with those before it.
 fn mod_sets() -> Result<Vec<Vec<PathBuf>>, Box<dyn std::error::Error>> {
     let mut dirs: Vec<_> = std::fs::read_dir(mods_dir())?
         .map(|e| e.map(|e| e.path()))

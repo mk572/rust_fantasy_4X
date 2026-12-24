@@ -1,6 +1,4 @@
-//! Class 10 of `docs/f4x-client-test-design.md`: the art and the sound match the content. The tables are
-//! checked against the rules at every start (`asset_check`, tested there); here the pictures they name are looked
-//! for in the author's art folder, and the music every screen and prompt asks for is a track that exists.
+//! Class 10 of `docs/f4x-client-test-design.md`: the art and the sound match the content.
 
 use crate::audio::music;
 use crate::test_app::shipped;
@@ -13,8 +11,6 @@ fn every_picture_the_shipped_tables_name_is_in_the_art_folder() {
     else {
         return;
     };
-    // The tables name the pictures of every version's rows (the base holds the union); the pictures of
-    // the rows a version brings are in that version mod's folder.
     let mods: Vec<std::path::PathBuf> = std::fs::read_dir(crate::test_app::MODS)
         .expect("the mods")
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -110,7 +106,6 @@ fn the_music_every_screen_and_prompt_asks_for_is_a_track_that_exists() {
     let mut asked = 0;
     for o in OPENERS {
         (o.open)(&mut app);
-        // Two frames: a page asks for its music after it has drawn.
         frame(&mut app, &crate::input::Input::default());
         frame(&mut app, &crate::input::Input::default());
         if let Some(track) = app.want_music() {
@@ -139,7 +134,6 @@ fn a_silent_game_asks_the_sound_for_nothing_and_survives_every_screen() {
         (o.open)(&mut app);
         frame(&mut app, &crate::input::Input::default());
     }
-    // Asking for music of a muted app changes nothing and does not touch a device.
     let want = app.want_music();
     app.audio.music(want);
 }

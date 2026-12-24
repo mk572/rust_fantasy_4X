@@ -1,6 +1,4 @@
-//! Read-only commands. In legal mode they show only what the console's player can see.
-//!
-//! Tests: in `tests.rs`, through the console.
+//! Read-only commands; in legal mode they show only what the player can see.
 
 use f4x_core::map::{Plane, Position};
 
@@ -148,7 +146,6 @@ pub const TABLE: &[CommandDef] = &[
 ];
 
 impl Ctx<'_> {
-    /// Can the console's player see this square? (Override mode sees everything.)
     fn sees(&self, p: Position) -> bool {
         if self.overriding() {
             return true;
@@ -275,7 +272,6 @@ fn players(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     Ok(())
 }
 
-/// The temporary effects on a unit or city, one line each.
 fn say_temp_effects(ctx: &mut Ctx, e: hecs::Entity) {
     use f4x_core::spell::temp_effect::TempKind;
     let name = |a: f4x_def::rules::Ability| ctx.game.content().rules.abilities.get(a).id.clone();
@@ -451,7 +447,7 @@ fn city(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         describe::pos(at)
     ));
     if owner != Some(ctx.session.player) && !ctx.overriding() {
-        return Ok(()); // a rival's city: only what shows from outside
+        return Ok(());
     }
     if let Some(eco) = ctx.game.economy().city_economy(c) {
         ctx.say(format!(
@@ -658,7 +654,6 @@ fn treasure_list(lair: &LairInfo) -> String {
     if lair.prisoner {
         parts.push("a prisoner hero".into());
     }
-    // The meaning of the number: `Lair::special`.
     match lair.special {
         1 => parts.push("a common spell".into()),
         2 => parts.push("an uncommon spell".into()),
@@ -820,7 +815,6 @@ fn battle(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     .chain(
         b.units
             .iter()
-            // What the session's side cannot see (an invisible enemy) is not listed.
             .filter(|u| {
                 ctx.overriding()
                     || b.side_of(ctx.session.player)
@@ -1050,7 +1044,6 @@ fn bspells(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     Ok(())
 }
 
-/// Each side's wizard: casting skill and mana left, what casting costs, Counter Magic.
 fn wizard_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
     use f4x_battle::Side;
     [Side::Attacker, Side::Defender]
@@ -1076,7 +1069,6 @@ fn wizard_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
         .collect()
 }
 
-/// What stands round a city fought over: its walls, standing and fallen, and the gate.
 fn city_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
     if !b.map.is_walled() {
         return if b.map.is_city() {

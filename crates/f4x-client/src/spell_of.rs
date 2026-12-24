@@ -3,7 +3,6 @@
 
 use f4x_def::rules::Rules;
 
-/// The number of the spell whose effects call `hook`, with `arg` as its first argument if given.
 pub(crate) fn spell_of(rules: &Rules, hook: &str, arg: Option<&str>) -> Option<u16> {
     rules
         .spells

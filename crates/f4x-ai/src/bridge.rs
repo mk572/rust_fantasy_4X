@@ -1,17 +1,4 @@
-//! Ship bridges (task 739): a ship parked on a sea square between two land masses, over which
-//! the walkers of the wizard are routed as over a land square (`Bridge` in core). A strait of one
-//! sea square needs no ferry: the units wait for the bridge and walk over it.
-//!
-//! A bridge ship holds the role `Role::Bridge` with its square as `to`; it is free of every
-//! other job (no pickup or voyage takes it), sails to its square once and stays there (the
-//! movement helper in core sails and parks it, `unit/bridge_walk.rs`), and is released here when
-//! nobody has asked for the bridge for `bridge_keep_turns` turns. The units that wait for
-//! it are tagged `Crossing::Bridge`: the pickup leaves them alone, and the tag is cleared the
-//! turn a walk leads to their target.
-//!
-//! Which units are served: those tagged `Crossing::Sea` whose target lies on another land mass
-//! than the one they stand on, with an explored sea square between the two (one that touches
-//! both) and a free ship to send there. The others keep waiting for a ferry (`pickup.rs`).
+//! Ship bridges: a parked ship walkers cross.
 
 use crate::lever::Levered;
 use crate::roles::{Crossing, Role};
@@ -26,7 +13,6 @@ use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 use std::collections::VecDeque;
 
-/// The explored land squares joined to `from` by land (not the sea), on its plane.
 fn land_region(view: &PlayerView, from: Position) -> FastSet<Position> {
     let is_land = |p: Position| {
         view.terrain_class(p)
@@ -48,9 +34,6 @@ fn land_region(view: &PlayerView, from: Position) -> FastSet<Position> {
     seen
 }
 
-/// The sea square nearest to `from` that touches both the land `from` stands on and the land of
-/// `target`: the place for a bridge between the two. `None` when they are one land mass, or
-/// no explored sea square touches both.
 pub(crate) fn strait_between(
     view: &PlayerView,
     from: Position,
@@ -88,16 +71,11 @@ pub(crate) fn strait_between(
     best.map(|(_, p)| p)
 }
 
-/// One turn of the bridges: the ships on post, the units that wait for one, the ships still to
-/// be sent.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     keep_posts(ai, game, events);
     serve(ai, game, events);
 }
 
-/// The bridge ships: one that nobody has asked for in a while goes back to the fleet; the
-/// movement helper sails the others to their squares, parks them there and takes a ship that
-/// holds the role no more off its post (`Check::Bridges`).
 fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let turn = game.round();
     let keep = game.levers().engineers.bridge_keep_turns;
@@ -126,10 +104,6 @@ fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The units tagged for the sea whose target a bridge could reach get one: a ship is sent to the
-/// strait (or the one already there is asked for again) and the units wait for it as
-/// `Crossing::Bridge`. The units waiting for a bridge that now leads to their target are let
-/// walk (their tag is cleared); those whose strait is gone go back to waiting for a ferry.
 fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let units: FastMap<Serial, hecs::Entity> = {
         let view = game.view();
@@ -138,7 +112,6 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .map(|u| (view.serial_of(u), u))
             .collect()
     };
-    // The units that wait for a bridge: let walk when a way leads over, else check the strait.
     let needing = ai.tasks(game).roles.needing(Crossing::Bridge);
     for (s, to) in needing {
         let Some(&u) = units.get(&s) else {
@@ -160,7 +133,6 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             renew(ai, game, p);
         }
     }
-    // The units that wait for a ship and could do with a bridge.
     let waiting = ai.tasks(game).roles.waiting_for_ship();
     for (s, to) in waiting {
         let Some(&u) = units.get(&s) else {
@@ -181,7 +153,6 @@ fn serve(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// Whether a ship holds the post of a bridge at `square`.
 fn posted_at(ai: &Ai, view: &PlayerView, square: Position) -> bool {
     let tasks = ai.tasks(view);
     tasks
@@ -191,7 +162,6 @@ fn posted_at(ai: &Ai, view: &PlayerView, square: Position) -> bool {
         .any(|s| tasks.roles.target_of(s, Role::Bridge) == Some(square))
 }
 
-/// Somebody asked for the bridge at `square` again: it is kept for another `bridge_keep_turns` turns.
 fn renew(ai: &Ai, game: &mut Seat, square: Position) {
     let ships = ai.tasks(game).roles.members(Role::Bridge);
     for s in ships {
@@ -201,7 +171,6 @@ fn renew(ai: &Ai, game: &mut Seat, square: Position) {
     }
 }
 
-/// Send the free ship that is nearest to `square` there as its bridge. Whether one was sent.
 fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<Event>) -> bool {
     let ship = {
         let view = game.view();
@@ -219,7 +188,6 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
             })
             .collect();
         free.sort_by_key(|&(d, u)| (d, view.serial_of(u)));
-        // The nearest that can sail there: one on other waters was sent and refused every round.
         free.into_iter()
             .map(|(_, u)| u)
             .find(|&u| view.own_position(u) == Some(square) || view.can_reach(&[u], square))
@@ -258,7 +226,7 @@ fn send_a_ship(ai: &mut Ai, game: &mut Seat, square: Position, events: &mut Vec<
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game_with_strait, spawn, COAST_CITY, P0};
@@ -266,11 +234,8 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// The sea column between the two halves of the land (`game_with_strait`).
     const STRAIT_X: u32 = 27;
 
-    /// A wizard whose walker waits at the west for a target in the east, the way the dispatcher
-    /// leaves it: tagged for the sea, with a free ship in the open sea in the north.
     fn waiting() -> Result<(Game, Ai, hecs::Entity, hecs::Entity), Box<dyn std::error::Error>> {
         let mut w = game_with_strait(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
@@ -287,7 +252,6 @@ mod tests {
         Ok((w, ai, walker, ship))
     }
 
-    /// The ship steps to `post` along its own path (the test spawns it within its moves).
     fn sail(w: &mut Game, ship: hecs::Entity, post: Position) -> TestResult {
         let _ = w.command(Command::ClearOrders { units: vec![ship] });
         if PlayerView::new(w, P0).own_position(ship) == Some(post) {
@@ -329,23 +293,18 @@ mod tests {
             .target_of(ship_serial, Role::Bridge)
             .ok_or("a post")?;
         assert_eq!(post.x, STRAIT_X);
-        // The ship arrives; the next turn parks it, and the walker has a way over.
         sail(&mut w, ship, post)?;
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(w.economy().is_bridge(ship));
         assert!(w.find_path(&[walker], at(30, 6)).is_some());
-        // Next turn the tag is cleared: its job walks it on.
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.tasks(&w).roles.crossing_of(s), None);
         Ok(())
     }
 
-    /// A free ship on other waters is not sent to the strait, however near: it cannot sail there
-    /// (task 916: such a ship was sent, refused and freed again every round).
     #[test]
     fn a_ship_on_other_waters_is_not_sent_as_the_bridge() -> TestResult {
         let (mut w, mut ai, _, ship) = waiting()?;
-        // A lake nearer the strait than the ship at sea, with a ship on it.
         let lake = at(23, 3);
         let land = w
             .map()
@@ -359,7 +318,6 @@ mod tests {
             }
         }
         let landlocked = spawn(&mut w, P0, lake, 36 /* galley */, 1)[0];
-        // The ship at sea is farther from the strait than the lake.
         w.cheat_move_unit(ship, at(15, 12));
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         ai.record_refusals(true);
@@ -373,8 +331,6 @@ mod tests {
         Ok(())
     }
 
-    /// The audit of the turn counts the ship that holds a bridge and the unit that waits for it,
-    /// for the soak's counters.
     #[test]
     fn the_audit_counts_the_bridge_ship_and_the_unit_waiting_for_it() -> TestResult {
         let (mut w, mut ai, _, _) = waiting()?;
@@ -423,7 +379,6 @@ mod tests {
         sail(&mut w, ship, post)?;
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(w.economy().is_bridge(ship));
-        // The unit is gone: nobody asks any more.
         w.command(Command::DismissUnit { unit: walker });
         w.set_round(w.round() + w.levers().engineers.bridge_keep_turns + 2);
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);

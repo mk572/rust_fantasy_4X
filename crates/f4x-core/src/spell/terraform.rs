@@ -1,10 +1,4 @@
-//! Spells that reshape a map square: Raise Volcano and Change Terrain.
-//!
-//! A volcano is a mountain square with a volcano entity on it (`feature::entity`), owned by the
-//! wizard who raised it; the owner gets one point of magic power per volcano each turn. Change Terrain turns a volcano back into
-//! plain mountains.
-//!
-//! Tests: `tests/it/c9_map.rs`, and the power of a volcano in `tests/it/c9_feature.rs`.
+//! Raise Volcano and Change Terrain.
 
 use rand::Rng;
 
@@ -16,12 +10,9 @@ use crate::player::PlayerId;
 use crate::spell::target_error::TargetError;
 use crate::world::{Event, World};
 
-/// The hook of the spells that act on one map square.
 pub const TERRAIN_EFFECT: &str = "terrain_effect";
 
 crate::hook::effect_enum! {
-    /// What a spell with the `terrain_effect` hook does to the square it is aimed at: the
-    /// argument of the hook (`Custom(name: "terrain_effect", args: ["corruption"])`).
     pub enum TerrainEffect in TERRAIN_EFFECT;
     ChangeTerrain = "change_terrain",
     RaiseVolcano = "raise_volcano",
@@ -34,14 +25,12 @@ crate::hook::effect_enum! {
 }
 
 impl TerrainEffect {
-    /// The effect a spell's definition gives, if it has the hook.
     pub fn of(def: &crate::rules::SpellDef) -> Option<TerrainEffect> {
         TerrainEffect::named(def.hook_args(TERRAIN_EFFECT)?.first()?)
     }
 }
 
 impl World {
-    /// Volcanoes that add to `player`'s magic power, one each: the ones they own.
     pub fn volcano_count(&self, player: PlayerId) -> i32 {
         self.economy()
             .volcanoes()
@@ -50,8 +39,6 @@ impl World {
             .count() as i32
     }
 
-    /// A volcano may rise on land that is not mountains or hills, or in the sea, and not on a node or any
-    /// other site (minerals are fine: they are destroyed).
     pub fn check_raise_volcano(&self, at: Position) -> Result<(), TargetError> {
         let class = self
             .economy()
@@ -90,10 +77,7 @@ impl World {
             .ok_or(TargetError::VolcanoOnSite)
     }
 
-    /// What Change Terrain turns the square into, or why it is not a valid target:
-    /// deserts, forests, hills and swamps become grassland, grassland becomes forest,
-    /// mountains become hills, and a volcano becomes plain mountains. A river square is changed
-    /// like the ground it runs over and keeps its river (`divergences.md`).
+    /// A river square keeps its river (`divergences.md`).
     pub fn change_terrain_result(&self, at: Position) -> Result<TerrainClass, TargetError> {
         let class = self
             .economy()
@@ -116,7 +100,6 @@ impl World {
         }
     }
 
-    /// Raise Volcano: a volcano on land that can take one.
     pub(crate) fn raise_volcano(
         &mut self,
         owner: PlayerId,
@@ -129,15 +112,11 @@ impl World {
         self.make_volcano(owner, at, rng, false)
     }
 
-    /// Whether Armageddon may put a volcano on `at`: any square that is not a volcano already
-    /// and holds no node or other site, water and cities included (the original keeps to land and
-    /// away from the caster's cities; the sea is rarer, see `world.rs`).
     pub fn can_armageddon_volcano(&self, at: Position) -> bool {
         self.economy().terrain_class_at(at).is_some()
             && self.economy().feature_entity_at(at).is_none()
     }
 
-    /// One of Armageddon's volcanoes, on land or sea (`can_armageddon_volcano`).
     pub(crate) fn armageddon_volcano(
         &mut self,
         owner: PlayerId,
@@ -150,10 +129,6 @@ impl World {
         self.make_volcano(owner, at, rng, true)
     }
 
-    /// The square becomes a volcano of `owner`'s: mountains with an owner, its old feature gone
-    /// and, one time in five, a new mineral. Ships on the square sink. A city on the square
-    /// loses a tenth and a half of its buildings (a quarter of its buildings, units and
-    /// citizens in Armageddon's case); the squares around it are not touched.
     fn make_volcano(
         &mut self,
         owner: PlayerId,
@@ -161,9 +136,7 @@ impl World {
         rng: &mut dyn Rng,
         armageddon: bool,
     ) -> Vec<Event> {
-        // Everything that can refuse is looked at before the map is touched: a volcano of a
-        // player that does not exist, or on a plane with no mountains in the content, changes
-        // nothing and is not announced.
+        // Every refusal is checked before the map is touched.
         if self.player_entity(owner).is_none() {
             return Vec::new();
         }
@@ -200,7 +173,6 @@ impl World {
             } else {
                 None
             };
-        // A ship cannot sail on mountains: it goes down, and those aboard are left on the land.
         let ships: Vec<hecs::Entity> = self
             .units()
             .units_at(at)
@@ -259,8 +231,6 @@ impl World {
         events
     }
 
-    /// A volcano from Armageddon rises under the city: each building, each unit in it and each
-    /// citizen is lost with one chance in four. A city never loses its last citizen.
     fn devastate_city(
         &mut self,
         city: hecs::Entity,
@@ -330,7 +300,6 @@ impl World {
         }]
     }
 
-    /// Each turn every volcano has a small chance of cooling into plain mountains.
     pub(crate) fn cool_volcanoes(&mut self, rng: &mut dyn Rng) {
         for (at, _) in self.economy().volcanoes() {
             if rng.next_u32() % 1000 < self.content.rules.config.spell_effects.cool_per_mille {
@@ -339,7 +308,6 @@ impl World {
         }
     }
 
-    /// The volcano on a square goes out: the square stays plain mountains.
     pub(crate) fn remove_volcano(&mut self, at: Position) {
         if self.economy().volcano_at(at).is_some() {
             if let Some(e) = self.economy().feature_entity_at(at) {
@@ -352,7 +320,6 @@ impl World {
         let Ok(new) = self.change_terrain_result(at) else {
             return Vec::new();
         };
-        // A volcano is mountains with an owner: removing the owner is the whole change.
         if self.economy().volcano_at(at).is_some() {
             self.remove_volcano(at);
             return vec![Event::TerrainChanged { pos: at }];

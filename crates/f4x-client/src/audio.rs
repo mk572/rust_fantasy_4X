@@ -1,13 +1,4 @@
-//! Sound effects and music. What plays when is `docs/sound.md`.
-//!
-//! The sounds are the original's, extracted by `f4x-extract audio` to `assets-local/audio`
-//! (`<archive>/NNN_name.ogg`); the repository ships none, and a game without them is silent. A
-//! sound is named by its archive and entry, as the original names it; `crates/f4x-client/content/sound.ron` says
-//! which entry a spell or unit plays. Effects are played where things happen (a click, a
-//! battle animation starting); the music is declared: every frame `App::want_music` says what
-//! should be playing for the state the game is in, and `Audio::music` changes the track only
-//! when that differs, as the original does by stopping all sound, playing a piece and starting
-//! the background track again when the box closes.
+//! Sound effects and music (`docs/sound.md`).
 
 use crate::wizard_art::Music;
 use std::collections::HashMap;
@@ -27,7 +18,6 @@ use macroquad::prelude::*;
 use crate::preferences::Pref;
 use crate::view::{App, Screen, HUMAN};
 
-/// The sound archives the client plays from, by the folder `f4x-extract audio` fills.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumIter)]
 pub(crate) enum Archive {
     SoundFx,
@@ -37,7 +27,6 @@ pub(crate) enum Archive {
 }
 
 impl Archive {
-    /// The archive by the name of its folder, for `--hear`.
     pub fn named(name: &str) -> Option<Self> {
         Self::iter().find(|a| a.folder() == name)
     }
@@ -51,20 +40,17 @@ impl Archive {
         }
     }
 
-    /// The sound of entry `entry` of the archive.
     pub fn key(self, entry: u16) -> Key {
         format!("{}/{entry:03}", self.folder())
     }
 }
 
-/// One sound: its file under the audio folder, without the extension (`soundfx/093`, a mod's `mymod/zap`).
 pub(crate) type Key = String;
 
 pub(crate) fn fx(entry: u16) -> Key {
     Archive::SoundFx.key(entry)
 }
 
-/// The sound of a shot by the missile picture set it throws (`Ranged_Animation`).
 pub(crate) fn shot_sound(missile: usize) -> Option<Key> {
     Some(fx(match missile {
         0 => 19,  // lightning
@@ -82,42 +68,31 @@ pub(crate) fn shot_sound(missile: usize) -> Option<Key> {
     }))
 }
 
-/// The scream of a wizard struck down in the conquest scene: a woman's for a feminine wizard,
-/// else a man's (`SOUNDFX` 34 and 35; the original keys on the wizard's number).
 pub(crate) fn scream_sound(feminine: bool) -> Key {
     fx(if feminine { 34 } else { 35 })
 }
 
-/// The button click (`Play_Left_Click`; `Play_Standard_Click`, entry 0, is only for warnings).
 pub(crate) fn click() -> Key {
     fx(2)
 }
 
-/// The standard click, for a warning: the counter message of a spell that fizzles
-/// (`Play_Standard_Click`, `CMB_CounterMessage`).
 pub(crate) fn warning() -> Key {
     fx(0)
 }
 
-/// The sound of a shot by a unit of the battle: by the missile it throws, but the dwarven steam
-/// cannon (unit 80) fires a cannon, `SOUNDFX 16` (`Ranged_Animation`: `rat_Cannon`).
 pub(crate) fn cannon_sound(unit_number: u16) -> Option<Key> {
     (unit_number == 80/* dwarven_steam_cannon */).then_some(fx(16))
 }
 
-/// A track of `MUSIC.LBX` and whether it is background music or one of the two event pieces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Track {
     pub entry: u16,
-    /// The piece's own file (a global enchantment's scene named by `sound.ron`), instead of `MUSIC` entry `entry`.
     pub file: Option<&'static str>,
     pub looped: bool,
-    /// Event pieces play with Event Music on; everything else with Background Music.
     pub event: bool,
 }
 
 impl Track {
-    /// Plays until the screen changes.
     pub fn looping(entry: u16) -> Self {
         Self {
             entry,
@@ -127,7 +102,6 @@ impl Track {
         }
     }
 
-    /// A short piece that plays once.
     pub fn piece(entry: u16) -> Self {
         Self {
             entry,
@@ -137,7 +111,6 @@ impl Track {
         }
     }
 
-    /// A short piece in a file of its own (`sound.ron`'s `global_music`); the name is kept for the run.
     pub fn piece_file(file: &str) -> Self {
         static NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
         let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
@@ -157,14 +130,12 @@ impl Track {
         }
     }
 
-    /// The sound of the piece.
     fn key(&self) -> Key {
         self.file
             .map_or_else(|| Archive::Music.key(self.entry), str::to_string)
     }
 }
 
-/// `MUSIC.LBX` entries by name (`MUSIC_Tracks` of ReMoM's `SOUND.h`).
 pub(crate) mod music {
     pub const SOM_STARTED: u16 = 12;
     pub const INTRO: u16 = 112;
@@ -184,11 +155,9 @@ pub(crate) mod music {
     pub const LOSE_MILITARY: u16 = 110;
     pub const LOSE_BY_MAGIC: u16 = 111;
     pub const EVENT_BAD: u16 = 114;
-    /// Nature's Wrath striking a wizard (`Force_of_Nature`).
     pub const FORCE_OF_NATURE: u16 = 27;
 }
 
-/// Seconds-long summing of `Poll::Pending` is never needed: the loaders do not wait on anything.
 fn ready<F: Future>(future: F) -> Option<F::Output> {
     let mut future = std::pin::pin!(future);
     match future
@@ -201,29 +170,21 @@ fn ready<F: Future>(future: F) -> Option<F::Output> {
 }
 
 pub(crate) struct Audio {
-    /// The files found, by archive and entry.
     files: HashMap<String, PathBuf>,
-    /// The effects heard so far; `None` for one that would not load.
     loaded: HashMap<Key, Option<Sound>>,
-    /// The music playing: what, and its sound (none if there is no file for it).
     playing: Option<(Track, Option<Sound>)>,
-    /// The combat track picked when the battle began, so that it does not change mid-fight.
     pub battle_track: Option<(PlayerId, Track)>,
-    /// What `crates/f4x-client/content/sound.ron` says.
     pub table: SoundTable,
     pub effects_on: bool,
     pub music_on: bool,
     pub event_music_on: bool,
-    /// 0 to 1 (the Settings screen's sliders).
     music_volume: f32,
     effects_volume: f32,
-    /// A warning box was drawn since the last frame's update, and was open at that update.
     warning_drawn: bool,
     warning_open: bool,
 }
 
 impl Audio {
-    /// No sound at all (tests, screenshots).
     pub fn silent() -> Self {
         Self {
             files: HashMap::new(),
@@ -241,13 +202,10 @@ impl Audio {
         }
     }
 
-    /// A warning box is on the screen this frame.
     pub fn note_warning(&mut self) {
         self.warning_drawn = true;
     }
 
-    /// Once a frame: whether a warning box has opened since the last frame (it was not there
-    /// before), for the standard click of `Warn`.
     pub fn warning_opened(&mut self) -> bool {
         let opened = self.warning_drawn && !self.warning_open;
         self.warning_open = self.warning_drawn;
@@ -255,9 +213,6 @@ impl Audio {
         opened
     }
 
-    /// Find the files under `dirs`, the winner first (the mods' `assets/audio`, then the player's
-    /// own folder): `<archive>/NNN_name.ogg` (or `.wav`). A file of a folder replaces the file of the
-    /// same archive and entry in a folder after it. No folder with files gives a silent game.
     pub fn scan(dirs: &[PathBuf], table: SoundTable) -> Self {
         let mut audio = Self::silent();
         audio.table = table;
@@ -271,9 +226,6 @@ impl Audio {
         self.scan_folder(dir, "");
     }
 
-    /// The sound files of `folder` and below; `relative` is the path so far. A file is found by its path without the
-    /// extension, and one named `NNN_name` also by `NNN` (the extracted files: `soundfx/093_fireball.ogg` is
-    /// `soundfx/093`).
     fn scan_folder(&mut self, folder: &Path, relative: &str) {
         let Ok(entries) = std::fs::read_dir(folder) else {
             return;
@@ -310,12 +262,10 @@ impl Audio {
         }
     }
 
-    /// Whether the sound file of `key` was found.
     pub fn has_sound(&self, key: &str) -> bool {
         self.files.contains_key(key)
     }
 
-    /// Whether any sound file was found.
     pub fn has_files(&self) -> bool {
         !self.files.is_empty()
     }
@@ -333,7 +283,6 @@ impl Audio {
         self.loaded.get(&key)?.as_ref()
     }
 
-    /// The volumes in percent; the music already playing follows at once.
     pub fn set_volumes(&mut self, music: u8, effects: u8) {
         let music = f32::from(music.min(100)) / 100.0;
         self.effects_volume = f32::from(effects.min(100)) / 100.0;
@@ -345,12 +294,10 @@ impl Audio {
         }
     }
 
-    /// Whether the sound is there and decodes.
     pub fn can_play(&mut self, key: Key) -> bool {
         self.load(key).is_some()
     }
 
-    /// Play an effect once, if effects are on and the file is there.
     pub fn effect(&mut self, key: Option<Key>) {
         let Some(key) = key else { return };
         if !self.effects_on {
@@ -368,15 +315,12 @@ impl Audio {
         }
     }
 
-    /// Stop an effect that may still be playing (its sound is only stopped if it was loaded).
     pub fn stop_effect(&mut self, key: Option<Key>) {
         if let Some(Some(sound)) = key.and_then(|k| self.loaded.get(&k)) {
             stop_sound(sound);
         }
     }
 
-    /// Make `want` the music that plays: nothing changes while it already does. A track that
-    /// its switch forbids is not played; turning the switch on starts it.
     pub fn music(&mut self, want: Option<Track>) {
         let allowed = want.filter(|t| {
             if t.event {
@@ -392,7 +336,6 @@ impl Audio {
             stop_sound(&sound);
         }
         let Some(track) = allowed else { return };
-        // Music is large once decoded: it is loaded for its turn and dropped after.
         let sound = self
             .files
             .get(&track.key())
@@ -411,16 +354,12 @@ impl Audio {
         self.playing = Some((track, sound));
     }
 
-    /// The music that is playing, for tests.
     #[cfg(test)]
     fn current(&self) -> Option<Track> {
         self.playing.as_ref().map(|(t, _)| *t)
     }
 }
 
-/// The overland track by the human's power against the rivals' (`Get_Background_Music`): bad when
-/// it is at or below 110% of the weakest rival's (a weakest above 0), good when it is within 10%
-/// of the strongest's or above; bad wins.
 fn background_entry(me: i32, rivals: &[i32]) -> u16 {
     let (Some(&best), Some(&worst)) = (rivals.iter().max(), rivals.iter().min()) else {
         return music::BACKGROUND_NEUTRAL;
@@ -434,8 +373,6 @@ fn background_entry(me: i32, rivals: &[i32]) -> u16 {
     }
 }
 
-/// A battle's music: the pair of the wizard fought (`pick` 0 or 1 of its two), or the two of
-/// the monsters and independent cities.
 fn combat_entry(wizard: Option<Music>, pick: usize) -> u16 {
     let second = pick % 2 == 1;
     match wizard {
@@ -445,7 +382,6 @@ fn combat_entry(wizard: Option<Music>, pick: usize) -> u16 {
     }
 }
 
-/// A wizard's diplomacy tune: its friendly one, or the angry one.
 pub(crate) fn diplomacy_entry(wizard: Music, bad: bool) -> u16 {
     if bad {
         wizard.angry
@@ -455,8 +391,6 @@ pub(crate) fn diplomacy_entry(wizard: Music, bad: bool) -> u16 {
 }
 
 impl App {
-    /// Once a frame: switch the music to what the game's state asks for, and play the button
-    /// click for a press that lands on a button.
     pub(crate) fn update_audio(&mut self, input: &Input) {
         self.audio
             .set_volumes(self.prefs.music_volume, self.prefs.effects_volume);
@@ -473,7 +407,6 @@ impl App {
         self.audio.music(want);
     }
 
-    /// The overland map and the battle field take clicks that are no buttons.
     fn click_lands_on_button(&self, input: &Input) -> bool {
         let at: Vec2 = input.mouse_position().into();
         let lay = crate::frame::Layout::new();
@@ -487,7 +420,6 @@ impl App {
         }
     }
 
-    /// What should be playing now: a short piece while its box is up, else the screen's music.
     pub(crate) fn want_music(&mut self) -> Option<Track> {
         if self.game.in_battle() || matches!(self.screen, Screen::Battle) {
             return self.combat_track();
@@ -508,7 +440,6 @@ impl App {
             .or_else(|| Some(Track::looping(self.background_track())))
     }
 
-    /// The short piece that belongs to the box on top, if one is up.
     fn piece_track(&self) -> Option<Track> {
         if !matches!(self.screen, Screen::Map | Screen::Magic | Screen::Outpost) {
             return None;
@@ -532,7 +463,6 @@ impl App {
         self.game.game_over().is_some() && !self.game_over_seen
     }
 
-    /// The overland track by how the human's power compares with the rivals' (`Get_Background_Music`).
     fn background_track(&self) -> u16 {
         let at = (self.game.round() as usize).saturating_sub(1).min(287);
         let power = |p: PlayerId| {
@@ -560,7 +490,6 @@ impl App {
             .then(|| self.art.wizard(slot).music)
     }
 
-    /// The pair of the opposing wizard, or the general pair against monsters, picked once.
     fn combat_track(&mut self) -> Option<Track> {
         let battle = self.game.battle()?;
         let foe = if battle.attacker == HUMAN {
@@ -647,14 +576,12 @@ mod tests {
 
     #[test]
     fn the_background_track_follows_the_standing() {
-        // Alone: neutral. Level with the best: good. Far below the worst: bad. Bad wins.
         assert_eq!(background_entry(50, &[]), music::BACKGROUND_NEUTRAL);
         assert_eq!(background_entry(100, &[100, 40]), music::BACKGROUND_GOOD);
         assert_eq!(background_entry(90, &[120, 80]), music::BACKGROUND_NEUTRAL);
         assert_eq!(background_entry(60, &[100, 80]), music::BACKGROUND_NEGATIVE);
         assert_eq!(background_entry(10, &[100, 80]), music::BACKGROUND_NEGATIVE);
         assert_eq!(background_entry(80, &[80, 80]), music::BACKGROUND_NEGATIVE);
-        // A weakest rival with no power does not make the player's standing bad.
         assert_eq!(background_entry(100, &[0, 100]), music::BACKGROUND_GOOD);
     }
 
@@ -712,7 +639,6 @@ mod tests {
         assert!(a.has_sound("soundfx/002_left_btn_clk"));
         assert!(a.has_sound(&Archive::Music.key(104)));
         assert_eq!(a.files.len(), 4);
-        // A mod's own file is found by its path.
         std::fs::create_dir_all(dir.join("mymod/deep"))?;
         std::fs::write(dir.join("mymod/deep/zap.wav"), b"x")?;
         let a = Audio::scan(&[dir.to_path_buf()], SoundTable::default());

@@ -1,4 +1,4 @@
-//! What the tests share: the saved fresh games of core, as worlds and played through a [`Game`].
+//! Test support: the fresh games of core, as worlds and as a [`Game`].
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
@@ -10,7 +10,6 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{UnitId, UnitKind};
 use f4x_master::Game;
 
-/// Every fresh game, with its name for a failure message.
 pub fn games() -> Vec<(String, Game)> {
     FRESH_WORLDS
         .iter()
@@ -21,20 +20,14 @@ pub fn games() -> Vec<(String, Game)> {
         .collect()
 }
 
-/// The content the games are loaded and restored against.
 pub fn content() -> f4x_def::content::Content {
     shipped()
 }
 
-/// The text of a world: what a save would write.
 pub fn text(w: &World) -> String {
     w.snapshot().to_text().expect("a game writes as text")
 }
 
-/// One round of play without an AI: every unit of the first `limit` tries one step to a
-/// neighbouring square (the first the game accepts), then the turn ends. The commands go through
-/// the game, so they are recorded and can be undone. The events come back, so two games played the
-/// same way can be compared.
 pub fn busy_round(game: &mut Game, limit: usize) -> Vec<Event> {
     let mut events = Vec::new();
     for u in game.units().all_units().into_iter().take(limit) {
@@ -54,7 +47,6 @@ pub fn busy_round(game: &mut Game, limit: usize) -> Vec<Event> {
     events
 }
 
-/// Every fresh game as a world alone, with its name for a failure message.
 pub fn worlds() -> Vec<(String, Table)> {
     FRESH_WORLDS
         .iter()
@@ -65,9 +57,6 @@ pub fn worlds() -> Vec<(String, Table)> {
         .collect()
 }
 
-/// [`text`] and the numbers drawn so far: all that playing changes, for a test that says two games
-/// are the same or that nothing happened to one.
-/// Compared as data: writing every state as text took most of the time of the sweeps.
 #[derive(Debug, Clone, PartialEq)]
 pub struct State {
     game: f4x_core::world::save::Snapshot,
@@ -81,9 +70,7 @@ pub fn state(game: &Game) -> State {
     }
 }
 
-/// The events as text with the entity handles blanked (`170v1` becomes `E`): a loaded game numbers
-/// its entities afresh, so two games that are the same differ in these alone. Creation numbers (the
-/// saved text) are what is compared exactly.
+/// Entity handles are blanked: a loaded game numbers its entities afresh.
 pub fn shape(events: &[Event]) -> String {
     let text = format!("{events:?}");
     let chars: Vec<char> = text.chars().collect();
@@ -112,8 +99,6 @@ pub fn shape(events: &[Event]) -> String {
     out
 }
 
-/// A command that changes the game, draws no random number and explores nothing: the tax rate of a
-/// wizard. The world as it was before comes back.
 pub fn a_change_that_can_be_taken_back(game: &mut Game) -> Option<String> {
     let player = game
         .player_ids()
@@ -129,7 +114,6 @@ pub fn a_change_that_can_be_taken_back(game: &mut Game) -> Option<String> {
     None
 }
 
-/// Put everyone on the farms, so that balancing them changes something.
 pub fn all_farm(game: &mut Game) {
     for (city, ..) in game.economy().cities() {
         game.command(Command::SetFarmers {
@@ -139,7 +123,6 @@ pub fn all_farm(game: &mut Game) {
     }
 }
 
-/// Two soldiers of `a` beside two of `b`, who is the human.
 pub struct Field {
     pub game: Game,
     pub a: PlayerId,
@@ -158,7 +141,6 @@ pub fn field() -> Field {
         .collect();
     let (a, b) = (wizards[0], wizards[1]);
     game.world_mut().set_human(Some(b));
-    // The human has no computer's bonuses, as in a game made or loaded with them.
     game.world_mut().apply_wizard_settings();
     let map = game.map().expect("a map");
     let free = |p: Position| {
@@ -200,7 +182,6 @@ pub fn field() -> Field {
     }
 }
 
-/// The players that keep a treasury: the wizards.
 pub fn wizards(w: &World) -> Vec<PlayerId> {
     w.player_ids()
         .into_iter()
@@ -216,7 +197,6 @@ pub fn mana(w: &World, p: PlayerId) -> HalfInt {
     w.player(p).expect("a player").treasury().mana
 }
 
-/// No city has anything in hand, so that no item is finished and changes the gold at a turn's end.
 pub fn idle_cities(w: &mut World) {
     for (city, _, _) in w.economy().cities() {
         w.scenario_clear_production(city);

@@ -1,5 +1,4 @@
-//! Class 9, Warlord's building rules (`mods/warlord`): the building tree's gate, the discounts,
-//! the garrison hall and the casting skill buildings give. The numbers are read from the mod.
+//! Class 9: Warlord's building rules.
 
 use f4x_core::city::economy::{CityEconomy, Item};
 use f4x_core::city::production::{ProductionError, ProductionItem};
@@ -15,10 +14,8 @@ use f4x_def::rules::{Ability, BuildingDef, Discount, ModOp, Resource, RoomBonus,
 
 use crate::support::mod_worlds;
 
-/// Of the sites a city could stand on, every how many-th is tried for the land a unit needs.
 const SITE_STEP: usize = 7;
 
-/// The worlds of the tests, playing Warlord, each with its first wizard and that one's city.
 fn games() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
     mod_worlds("warlord")
         .into_iter()
@@ -199,7 +196,6 @@ fn the_towers_add_casting_skill() {
     }
 }
 
-/// What `b` adds to each yield of the city, at its current farmers.
 fn gain(w: &mut World, city: hecs::Entity, b: BuildingId) -> (CityEconomy, CityEconomy) {
     let before = w.economy().city_economy(city).expect("an economy");
     w.cheat_add_building(city, b);
@@ -217,7 +213,6 @@ fn a_building_gives_by_what_its_city_has() {
         let hall = building(&w, "builders_hall");
         w.scenario_set_building(city, hall, false);
         let (before, after) = gain(&mut w, city, hall);
-        // Production carries the land's percent, so the hall adds at least its own half a worker.
         assert!(
             after.production - before.production
                 >= HalfInt::from_int(after.workers.div_ceil(2) as i32),
@@ -230,12 +225,10 @@ fn a_building_gives_by_what_its_city_has() {
         let tree = building(&w, "tree_of_life");
         let (before, after) = gain(&mut w, city, tree);
         assert_eq!(after.max_size, before.max_size, "{name}: food is not room");
-        // A computer wizard's difficulty bonus may raise it further.
         assert!(
             after.food - before.food >= HalfInt::from_int(before.max_size as i32),
             "{name}: {before:?} {after:?}"
         );
-        // The farm search knows the food the buildings give.
         w.cheat_add_building(city, tree);
         let basis = w.economy().food_basis(city).expect("a basis");
         for farmers in 0..=most {
@@ -265,7 +258,6 @@ fn a_unit_with_stealth_shows_only_to_its_owner() {
             continue;
         };
         assert!(w.economy().unit_visible_to(unit, other), "{name}");
-        // Its kind of unit gets Stealth.
         let num = w.units().unit_def(unit).expect("a unit").num;
         let mut content = w.content().clone();
         let mut abilities = content.rules.abilities.defs().iter();
@@ -293,7 +285,6 @@ fn a_unit_with_stealth_shows_only_to_its_owner() {
 fn a_unit_that_needs_land_or_citizens_waits_for_them() {
     let (mut small, mut landless, mut made) = (0, 0, 0);
     for (name, mut w, _, _) in games() {
-        // The mod's races have no neutral player in a game made without it.
         w.add_race_players();
         let rules = w.content().rules.clone();
         let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
@@ -311,7 +302,6 @@ fn a_unit_that_needs_land_or_citizens_waits_for_them() {
                 .step_by(SITE_STEP)
                 .collect::<Vec<_>>()
                 .into_iter();
-            // A city of the race on one site after another, until one has the land and one not.
             let (mut had, mut lacked) = (false, false);
             while !(had && lacked) {
                 let Some(at) = sites.next() else { break };
@@ -397,7 +387,6 @@ fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
         };
         set(&mut w, None);
         let plain = size(&w);
-        // A share that is more than the least, and a least that is more than the share.
         set(
             &mut w,
             Some(RoomBonus {
@@ -497,7 +486,6 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
                                 } else {
                                     own(stat) + value.floor()
                                 };
-                                // Weapons from the city's ores may add to it too.
                                 assert!(
                                     w.units().unit_stat(made, stat) >= wanted,
                                     "{name}: {} {stat:?} {wanted}",
@@ -667,9 +655,6 @@ fn a_spell_that_adds_charges_gives_a_unit_that_casts_a_spell_of_its_own_more() {
     assert!(checked > 0);
 }
 
-/// What the rules say a unit costs in a city, in percent of its full cost, worked out from the
-/// content: the city's own cut, the unit's cuts, the settlers' cut for each city and the computer's
-/// cut, held to the floor, then the ores a unit's cost is left by.
 fn expected_unit_percent(
     w: &World,
     p: PlayerId,
@@ -1135,7 +1120,6 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
             .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
             .map(|(u, _)| u)
             .expect("a unit");
-        // The rival's unit on a free square beside the city, mine inside it.
         let beside = (-1i32..=1)
             .flat_map(|dy| (-1i32..=1).map(move |dx| (dx, dy)))
             .filter(|&d| d != (0, 0))
@@ -1208,7 +1192,6 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
     assert!(seen > 0 && walls > 0);
 }
 
-/// The retorts of the game by their id.
 fn retort_set(
     w: &World,
     ids: &[&str],
@@ -1229,7 +1212,6 @@ fn a_retort_cuts_the_cost_of_a_spell_by_where_it_is_cast() {
                 .iter()
                 .sum()
         };
-        // The Channeler: a cut for what is cast in a battle only.
         let channeler = retort_set(&w, &["channeler"]);
         assert_eq!(channeler.len(), 1, "{name}");
         let mut in_battle = 0;
@@ -1238,8 +1220,6 @@ fn a_retort_cuts_the_cost_of_a_spell_by_where_it_is_cast() {
             in_battle += cut(&channeler, def, true);
         }
         assert!(in_battle > 0, "{name}: the Channeler's combat cut");
-        // The Runemaster: its Arcane spells cost less overland than in a battle, and some
-        // other spell is cut overland only.
         let runemaster = retort_set(&w, &["runemaster"]);
         let (mut arcane_map, mut arcane_battle, mut other_map, mut other_battle) = (0, 0, 0, 0);
         for (_, def) in rules.spells.iter() {
@@ -1454,8 +1434,6 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
     assert!(seen > 0, "no wizard may research a spell of its retort");
 }
 
-/// A site a city can be founded on at `from_x` squares east of `fortress` and as many rows
-/// south as `dy` (on its plane), for the nearest `from_x` at or beyond the given.
 fn site_apart(w: &World, fortress: Position, dx: u32, dy: u32) -> Option<Position> {
     let map = w.map()?;
     let at = Position {
@@ -1480,7 +1458,6 @@ fn a_city_far_from_the_fortress_loses_a_share_of_what_it_makes_up_to_the_cap() {
         let fortress = w.city_position(fortress_city).expect("a place");
         assert_eq!(w.economy().remote_penalty(fortress_city), 0, "{name}");
         let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
-        // The nearest ring of sites that makes each distance, found by walking away along a row.
         let mut last = 0;
         for dx in 1..width.min(height) {
             let Some(at) = site_apart(&w, fortress, dx, 0) else {
@@ -1526,7 +1503,6 @@ fn a_city_pays_the_penalty_of_its_distance_on_what_it_makes() {
         let far = w.scenario_found_city(p, at, "Far", None, 8);
         let percent = w.economy().remote_penalty(far);
         assert!(percent > 0, "{name}");
-        // Each resource's lines show what the distance took: that share of what the rest made.
         for resource in [Resource::Gold, Resource::Production, Resource::Power] {
             let b = w
                 .economy()
@@ -1575,7 +1551,6 @@ fn the_cities_of_a_banished_wizard_pay_the_penalty_of_banishment() {
             continue;
         };
         let town = w.scenario_found_city(p, at, "Town", None, 6);
-        // A wizard that can pay for the Spell of Return stays banished instead of falling.
         let need = w.content().rules.config.wizard.resign_below_skill;
         w.scenario_set_casting_skill(p, need);
         w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(1000);
@@ -1626,7 +1601,6 @@ fn a_wizard_who_keeps_power_link_loses_no_power_by_distance_but_the_rest_still()
     assert!(linked > 0, "no far site");
 }
 
-/// The reforms of the mod: spells that are researched and never cast.
 fn reforms(w: &World) -> Vec<(SpellId, f4x_def::rules::SpellDef)> {
     w.content()
         .rules
@@ -1648,7 +1622,6 @@ fn a_reform_is_known_by_research_and_cannot_be_cast() {
                 "{name}: {}",
                 def.id
             );
-            // Not a wizard's to research without its retort.
             assert!(!def.retorts.is_empty(), "{name}: {}", def.id);
             w.scenario_learn(p, spell);
             let err = w.start_cast(p, spell, None).expect_err(&def.id);
@@ -1760,7 +1733,6 @@ fn the_heroes_of_a_wizard_who_knows_a_reform_aimed_at_them_change_with_it() {
                 d.effects
                     .iter()
                     .filter(|e| e.target == f4x_def::rules::effects::TargetSel::AllOwnUnits)
-                    // What a hero meets whatever its realm.
                     .filter(|e| {
                         matches!(e.condition, f4x_def::rules::effects::Condition::KindIs(_))
                     })
@@ -1794,7 +1766,6 @@ fn a_mastery_strengthens_the_wizards_creatures_of_its_realm_and_no_others() {
         let at = w.city_position(city).expect("a city");
         let mut tried = 0;
         for (spell, def) in rules.rules.spells.iter().filter(|(_, d)| d.reform) {
-            // What the reform does to the units of a realm, by the unit's realm.
             let mut changes = Vec::new();
             for rule in def
                 .effects
@@ -1921,7 +1892,6 @@ fn a_wizard_who_knows_a_sealing_reform_keeps_its_sealable_unit_enchantments_for_
             .map(|(s, d)| (s, d.id.clone()))
             .collect();
         assert!(!sealable.is_empty(), "{name}: a sealable spell");
-        // Cast before the reform: kept as any enchantment is.
         let before: Vec<hecs::Entity> = sealable
             .iter()
             .map(|&(spell, _)| {
@@ -1938,7 +1908,6 @@ fn a_wizard_who_knows_a_sealing_reform_keeps_its_sealable_unit_enchantments_for_
             assert!(!w.spells().is_sealed(held[0]), "{name}: {id}");
             assert_eq!(w.spells().dispellable_on(On::Unit(unit)).len(), 1);
         }
-        // Cast after it: permanent, and it costs nothing to keep.
         for (spell, id) in &sealable {
             let unit = w.spawn_unit(p, at, unit_def);
             w.attach_enchantment(Target::Unit(unit), *spell, p);
@@ -2052,7 +2021,6 @@ fn a_global_enchantment_that_multiplies_the_dispel_resistance_does_it_for_its_ca
             let (a, b) = (mine(&w), theirs(&w));
             let difficulty = w.dispel_difficulty(held, Some(p));
             w.attach_enchantment(Target::Player(p), spell, p);
-            // One more times the whole of the resistance: a hundred plus what the wizard's retorts add.
             let base = 100
                 + w.wizard(p)
                     .expect("a wizard")
@@ -2074,7 +2042,6 @@ fn a_global_enchantment_that_multiplies_the_dispel_resistance_does_it_for_its_ca
     }
 }
 
-/// The stat of a battle unit that a rule's `Modify` of `stat` changes.
 fn battle_stat(unit: &f4x_battle::unit::BattleUnit, stat: Stat) -> i32 {
     match stat {
         Stat::ToHit => unit.own_to_hit,
@@ -2087,8 +2054,6 @@ fn battle_stat(unit: &f4x_battle::unit::BattleUnit, stat: Stat) -> i32 {
     }
 }
 
-/// A free land square beside the square `at`, with the squares round it; the rival's unit is put
-/// on one and the wizard's on the other.
 fn two_squares_beside(
     w: &mut Table,
     city: hecs::Entity,
@@ -2136,7 +2101,6 @@ fn two_squares_beside(
     panic!("two free squares beside the city");
 }
 
-/// A new unit of `owner` on `pos`, made as the game makes one.
 fn make_unit(
     w: &mut Table,
     owner: PlayerId,
@@ -2152,8 +2116,6 @@ fn make_unit(
         .expect("the new unit")
 }
 
-/// The stats the rules of a reform change, of each unit of the battle the stacks would fight, with
-/// the side it is on, defenders and attackers in the order the battle holds them.
 fn reformed_stats(
     w: &Table,
     attackers: &[hecs::Entity],
@@ -2180,7 +2142,6 @@ fn reformed_stats(
         .collect()
 }
 
-/// What a reform's rules add, one number for each.
 fn rule_values(reform: &f4x_def::rules::SpellDef) -> Vec<i32> {
     reform
         .effects
@@ -2240,7 +2201,6 @@ fn a_reform_for_the_defending_units_of_the_home_race_helps_them_outside_its_citi
                 })
             })
             .expect("a reform for the units of the home race");
-        // The wizard's stack of both kinds is attacked in the open.
         let home_unit = make_unit(&mut w, p, here, mine);
         let alien_unit = make_unit(&mut w, p, here, alien);
         let attacker = make_unit(&mut w, other, there, alien);
@@ -2258,8 +2218,6 @@ fn a_reform_for_the_defending_units_of_the_home_race_helps_them_outside_its_citi
             }
         }
         assert_eq!(helped, 1, "{name}: {}: one unit of the home race", def.id);
-        // In the city of the home race the wizard defends, the reform adds nothing: the same
-        // fight in a game where the wizard does not know it.
         let at = w.city_position(city).expect("a position");
         let inside = make_unit(&mut w, p, at, mine);
         let foe = make_unit(&mut w, other, here, alien);
@@ -2323,7 +2281,6 @@ fn a_reform_for_the_attacker_weakens_the_defenders_of_a_city_of_a_race_it_holds_
                 })
             })
             .expect("a reform that weakens the defenders");
-        // The attacker beside the rival's city, and a lone unit of the rival on the open ground beside it.
         let (beside, open) = two_squares_beside(&mut w, ocity, kind, p);
         let attacker = make_unit(&mut w, p, beside, kind);
         make_unit(&mut w, other, opos, kind);
@@ -2333,7 +2290,6 @@ fn a_reform_for_the_attacker_weakens_the_defenders_of_a_city_of_a_race_it_holds_
         let in_open = |w: &Table| reformed_stats(w, &[attacker], &[lone], &def);
         let (plain, plain_open) = (at_city(&w), in_open(&w));
         w.scenario_learn(p, reform);
-        // A wizard whose home race and cities have nothing of the city's race.
         let stranger = rules
             .races
             .iter()
@@ -2348,7 +2304,6 @@ fn a_reform_for_the_attacker_weakens_the_defenders_of_a_city_of_a_race_it_holds_
                 def.id
             );
         }
-        // The home race is the city's: the defenders fight with less.
         w.scenario_set_capital_race(p, Some(city_race));
         let weakened = gained(&plain, &at_city(&w));
         let by = rule_values(&def);
@@ -2374,14 +2329,11 @@ fn a_reform_for_the_attacker_weakens_the_defenders_of_a_city_of_a_race_it_holds_
             "{name}: {} changed nothing",
             def.id
         );
-        // Outside a city the reform does nothing, whatever the wizard's race.
         assert_eq!(in_open(&w), plain_open, "{name}: {} in the open", def.id);
         checked += 1;
     }
     assert!(checked > 0);
 }
-
-// ---- the Outlander (task 1207) ----
 
 fn outlander_of(w: &World) -> f4x_core::wizard::magic::Retort {
     w.content()
@@ -2392,7 +2344,6 @@ fn outlander_of(w: &World) -> f4x_core::wizard::magic::Retort {
         .expect("Warlord has an Outlander")
 }
 
-/// The realm and the number of books a wizard of one book has.
 fn one_book() -> Vec<(f4x_core::rules::Realm, u8)> {
     vec![(f4x_core::rules::BOOK_REALMS[0], 1)]
 }
@@ -2407,7 +2358,6 @@ fn an_outlander_has_no_book_and_knows_only_what_its_retort_gives() {
         assert!(wizard.retorts().contains(&outlander), "{name}");
         assert_eq!(wizard.total_books(), 0, "{name}");
         assert_eq!(wizard.skill_points(), 0, "{name}");
-        // What the retorts it was made with start a wizard with, its own included.
         let library = &rules.settings.spell_library;
         assert!(
             library.retort_known.contains_key(&outlander),
@@ -2420,7 +2370,6 @@ fn an_outlander_has_no_book_and_knows_only_what_its_retort_gives() {
             .flat_map(|(_, spells)| spells.iter().copied())
             .collect();
         assert_eq!(wizard.known(), given, "{name}");
-        // Nothing but its own technologies is open to research, and not what its books will open.
         let opened: Vec<SpellId> = rules
             .rules
             .retorts
@@ -2431,7 +2380,6 @@ fn an_outlander_has_no_book_and_knows_only_what_its_retort_gives() {
             .collect();
         for spell in wizard.researchable() {
             let def = rules.rules.spells.get(spell);
-            // Its own technologies, or a spell of a retort it was made with.
             assert!(
                 def.retorts.iter().any(|r| wizard.retorts().contains(r)),
                 "{name}: {}",
@@ -2460,7 +2408,6 @@ fn a_book_opens_the_arcane_spells_an_outlander_lacks_and_no_other() {
             .flat_map(|o| o.spells.iter().copied())
             .collect();
         assert!(!opened.is_empty(), "{name}");
-        // The arcane spells a plain wizard of one book can research.
         w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
         let plain = w.wizard(p).expect("a wizard");
         let arcane: Vec<SpellId> = plain
@@ -2617,7 +2564,6 @@ fn a_technology_is_a_reform_of_the_outlander_alone_and_a_wizard_of_none_has_it_o
         let wizard = w.wizard(p).expect("a wizard");
         for &t in &techs {
             let def = rules.rules.spells.get(t);
-            // Open from the start when nothing is needed first, and not otherwise.
             assert_eq!(
                 wizard.researchable().contains(&t) || wizard.known().contains(&t),
                 def.needs.is_empty(),
@@ -2631,7 +2577,6 @@ fn a_technology_is_a_reform_of_the_outlander_alone_and_a_wizard_of_none_has_it_o
                 .any(|&t| rules.rules.spells.get(t).needs.is_empty()),
             "{name}: a technology to begin with"
         );
-        // A wizard of a realm has none of them.
         w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
         let wizard = w.wizard(p).expect("a wizard");
         assert!(wizard.researchable().into_iter().all(|s| !rules
@@ -2655,7 +2600,6 @@ fn the_technologies_are_researched_each_after_those_it_needs_until_all_are_known
             .filter(|(_, d)| d.reform && d.retorts == [outlander])
             .map(|(s, _)| s)
             .collect();
-        // Books in every realm, so that no need of books stands in the way.
         let books: Vec<_> = f4x_core::rules::BOOK_REALMS
             .iter()
             .map(|&r| (r, 2))
@@ -2674,7 +2618,6 @@ fn the_technologies_are_researched_each_after_those_it_needs_until_all_are_known
                 break;
             }
             for t in open {
-                // Everything it needs is known when it is offered.
                 let known = w.wizard(p).expect("a wizard").known();
                 for need in &rules.rules.spells.get(t).needs {
                     if let f4x_def::rules::SpellNeed::Known(n) = need {
@@ -2782,7 +2725,6 @@ fn a_technology_that_needs_books_waits_for_them() {
             .map(|(s, _)| s)
             .collect();
         assert!(!booked.is_empty(), "{name}");
-        // Every technology that is open without books is learned: still none of these is offered.
         assert_eq!(w.make_outlander(p, &[]), Ok(true));
         loop {
             let open: Vec<SpellId> = w
@@ -2815,7 +2757,6 @@ fn a_technology_that_needs_books_waits_for_them() {
 fn a_spell_that_only_holds_its_number_is_switched_off_and_still_found_by_it() {
     for (name, w, _, _) in games() {
         let spells = &w.content().rules.spells;
-        // Nothing on offer is a spell that cannot be cast and has no effect, but a reform (which has none and is researched).
         for (_, def) in spells.iter() {
             assert!(
                 def.reform || !def.contexts.is_empty() || !def.effects.is_empty(),
@@ -2823,7 +2764,6 @@ fn a_spell_that_only_holds_its_number_is_switched_off_and_still_found_by_it() {
                 def.id
             );
         }
-        // The placeholders are the rows that are off; each is found by its number.
         let off: Vec<u16> = spells.off_nums().collect();
         assert!(!off.is_empty(), "{name}: placeholders that hold numbers");
         for num in off {
@@ -2874,7 +2814,6 @@ fn a_terrain_that_adds_trade_adds_it_once_for_each_square_of_the_city_area_that_
             .map(|(s, _)| s)
             .filter(|s| *s != at)
             .collect();
-        // Enough citizens that the cap does not hide the bonus.
         let trade = |w: &Table| w.economy().site_trade_percent(city, at, None, 10_000);
         for (num, percent) in adders {
             let id = w.content().terrains.id_numbered(num).unwrap();
@@ -3078,7 +3017,6 @@ fn the_mercenary_camp_is_a_mark_that_no_race_builds_and_its_units_come_only_as_m
         for u in &needing {
             assert!(u.never_built, "{name}: {} is never built", u.id);
         }
-        // The Refugees are settlers that no city builds: they are drawn into a company all the same.
         let refugees: Vec<_> = needing.iter().filter(|u| u.is_settler()).collect();
         assert!(!refugees.is_empty(), "{name}: Refugees");
         for u in refugees {
@@ -3088,7 +3026,6 @@ fn the_mercenary_camp_is_a_mark_that_no_race_builds_and_its_units_come_only_as_m
                 u.id
             );
         }
-        // Another settler is not.
         for u in pool {
             assert!(!u.is_settler() || u.never_built, "{name}: {}", u.id);
         }

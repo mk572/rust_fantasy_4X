@@ -1,7 +1,4 @@
-//! Why `new_game` refused to make a game: one variant for each reason, so a caller can tell a bad
-//! input from a content that is not fit, and a client can show the reason in the player's language.
-//! `text_key` and `args` name the message in `crates/f4x-lang/content/text/en/new_game_error.ron`
-//! (`docs/text.md`); `Display` is the English wording for logs, tests and the console.
+//! Why `new_game` refused to make a game (texts: `new_game_error.ron`; `Display` is for logs).
 
 use crate::mapgen::GenError;
 use f4x_core::wizard::BuildError;
@@ -9,37 +6,23 @@ use f4x_def::issue::ContentIssue;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NewGameError {
-    /// A setting is out of its range (the issues say which, and what is allowed).
     Settings(Vec<ContentIssue>),
-    /// The content is not fit to start from (a hook or special spell the code lacks, a number the
-    /// code names that leads to another row).
     Content(Vec<String>),
-    /// More opponents than the content allows.
     TooManyOpponents { asked: u8, most: u8 },
-    /// A wizard or race was chosen for player 0 in a game that has no human.
     ChoicesWithoutHuman,
-    /// The chosen ready-made wizard is not in the content.
     NoPreset { num: u16 },
-    /// The human's wizard breaks the rules of the picks, books or retorts.
     Wizard(BuildError),
-    /// The chosen race is not one of the races of the plane the wizard starts on.
     RaceNotOnPlane { race: u16, myrror: bool },
-    /// The content has no race for a wizard to be.
     NoRaces,
-    /// A race number the start needs is not in the content.
     NoRace { race: u16 },
-    /// The map generator refused.
     Map(GenError),
-    /// The game has no map where the start needs one.
     NoMap,
-    /// No square for a wizard's fortress was found.
     NoFortressPlace,
 }
 
 const KEY: &str = "new_game_error.";
 
 impl NewGameError {
-    /// The key of the message (`new_game_error.<reason>`).
     pub fn text_key(&self) -> &'static str {
         match self {
             NewGameError::Settings(_) => "new_game_error.settings",
@@ -72,7 +55,6 @@ impl NewGameError {
         }
     }
 
-    /// The values the message names, as `(name, value)`; the names are the `{...}` of the message.
     pub fn args(&self) -> Vec<(&'static str, String)> {
         match self {
             NewGameError::Settings(issues) => vec![(
@@ -101,7 +83,6 @@ impl NewGameError {
         }
     }
 
-    /// Every key a message can have, for the test that the texts have them all.
     pub const KEYS: &'static [&'static str] = &[
         "new_game_error.settings",
         "new_game_error.content",

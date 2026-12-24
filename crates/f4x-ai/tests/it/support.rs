@@ -1,12 +1,4 @@
-//! The play matrix's cut (`docs/f4x-ai-test-design.md`, "The play matrix"): the games the classes
-//! play, played by the AIs as a soak plays them, each turn watched. They are played once for the
-//! test binary and its content ([`played`]): nextest runs each test in a process of its own, so the
-//! first process plays them and writes the record under the target folder, and the others read it.
-//! A class that plays them another way (two plays, a save at every round) calls [`play`] itself
-//! and compares.
-//!
-//! The normal run plays each setting once for a few dozen rounds; the deep run (`F4X_DEEP=1`) plays
-//! hundreds of rounds.
+//! The played games the classes share (`docs/f4x-ai-test-design.md`, "The play matrix").
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -27,8 +19,6 @@ use f4x_master::Entry;
 use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Replay, Seat, Status, Until};
 use f4x_newgame::setup::{new_game, NewGame};
 
-/// A game of the cut: its name, its seed, how many wizards play, and its settings beyond the
-/// defaults.
 #[derive(Clone, Copy)]
 pub struct Spec {
     pub name: &'static str,
@@ -37,10 +27,8 @@ pub struct Spec {
     pub settings: fn(&mut GameSettings),
 }
 
-/// The settings as shipped.
 fn shipped_settings(_: &mut GameSettings) {}
 
-/// The cut of the matrix: each setting once. The seeds put the wizards apart (5, 9) or close (3).
 pub fn cut() -> Vec<Spec> {
     let most = f4x_def::settings::MAX_OPPONENTS + 1;
     vec![
@@ -99,12 +87,10 @@ pub fn cut() -> Vec<Spec> {
     ]
 }
 
-/// How many rounds a game of the cut is played.
 pub fn rounds() -> u32 {
     u32::try_from(sample(300, 15)).expect("a count of rounds")
 }
 
-/// A new game of `spec`, every wizard played by a computer.
 pub fn start(spec: &Spec) -> Game {
     let mut new = NewGame::with_wizards(spec.wizards);
     new.seed = spec.seed;
@@ -116,55 +102,37 @@ pub fn start(spec: &Spec) -> Game {
     game
 }
 
-/// What a controller was asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Asked {
-    /// To play its turn.
     Play,
-    /// To answer what waits for it on another's turn.
     React,
 }
 
-/// One call of a player's controller, as the watcher saw it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Call {
     pub round: u32,
     pub player: PlayerId,
     pub asked: Asked,
-    /// The commands the game took from the call (a refused one leaves the record), the battle
-    /// orders of both sides of a battle fought in it included.
     pub sent: usize,
-    /// Of those, the player's own, without the battle orders (task 981): what its turn sends.
     pub own: usize,
-    /// The player's units and cities when it was asked.
     pub units: usize,
     pub cities: usize,
-    /// Whether the player was out of the game (a defeated wizard, a race with nothing left), or the
-    /// game over, when it was asked.
     pub defeated: bool,
     pub over: bool,
-    /// What core's checker found wrong with the world after the call.
     pub problems: Vec<String>,
-    /// How long the call took, in microseconds (the deep run reports the slowest, `c3_robust.rs`;
-    /// no test asserts it).
     pub micros: u64,
 }
 
-/// A command the game refused one of the AIs, or a failure the AI logged as one (its refused-order
-/// log, `Ai::take_refusals`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Refused {
     pub round: u32,
     pub player: PlayerId,
-    /// `file:line` of the AI's line that sent it.
     pub source: String,
     pub command: String,
-    /// The refusal's variant, then its detail after `f4x_ai::DETAIL_SEPARATOR`.
     pub reason: String,
 }
 
 impl Refused {
-    /// The reason without its detail.
     pub fn why(&self) -> &str {
         self.reason
             .split(f4x_ai::DETAIL_SEPARATOR)
@@ -173,49 +141,31 @@ impl Refused {
     }
 }
 
-/// A game of the cut, played.
 #[derive(Serialize, Deserialize)]
 pub struct Played {
     pub name: String,
-    /// Everything done from the first round to the last; none when the play was not recorded.
     pub replay: Option<Replay>,
-    /// The game at its end ([`end_text`]).
     pub end: String,
-    /// The game at its end as a save, with the plans of its AIs: what a test that goes on from the end loads
-    /// instead of playing the whole record again.
     pub save: String,
-    /// The plans of each AI at the end, as text.
     pub plans: Vec<(PlayerId, String)>,
-    /// Every call of a computer player's controller.
     pub calls: Vec<Call>,
-    /// What the AIs' refused-order logs kept.
     pub refused: Vec<Refused>,
-    /// The round before and after each round played, and whether the game was over after it.
     pub rounds: Vec<(u32, u32, bool)>,
-    /// What the checker of the plans (`c6_plans.rs`) found after each AI's turn, as
-    /// "game, round N: problem".
     pub plan_problems: Vec<String>,
 }
 
-/// The world as a save writes it, and how many numbers the game has drawn: what the players'
-/// commands make of a game. The master's own state (where its turn order stands) is left out: a
-/// game played again from its record has no master.
 pub fn end_text(game: &Game) -> String {
     let world = game.snapshot().to_text().expect("a world writes as text");
     format!("draws {}\n{world}", game.draws())
 }
 
-/// A controller that hands every call on to the one it watches and writes down what each did.
 struct Watched<'a> {
     inner: Box<dyn Controller + 'a>,
     calls: Rc<RefCell<Vec<Call>>>,
-    /// The game's name and what the checker of the plans finds after each turn played.
     checked: (&'static str, Rc<RefCell<Vec<String>>>),
 }
 
 impl Watched<'_> {
-    /// Hand the call on, and note what the game was before it and what it sent. The watcher is the
-    /// host's side: it reads the game around the AI's call.
     #[allow(clippy::disallowed_methods)]
     fn watch(
         &mut self,
@@ -262,8 +212,6 @@ impl Watched<'_> {
 }
 
 impl Controller for Watched<'_> {
-    /// The turn, and once it is done the check of the plans the AI keeps (`c6_plans.rs`), read
-    /// from the game as it stands at the end of that turn.
     #[allow(clippy::disallowed_methods)]
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         let status = self.watch(Asked::Play, seat, |c, s| c.play(s, events));
@@ -285,7 +233,6 @@ impl Controller for Watched<'_> {
         self.watch(Asked::React, seat, |c, s| c.react(s, events))
     }
 
-    // The AI fights its own battles, as in a game (`AiController`).
     fn defers_fights(&self) -> bool {
         self.inner.defers_fights()
     }
@@ -303,8 +250,6 @@ impl Controller for Watched<'_> {
     }
 }
 
-/// One round of `game` with these AIs, every computer player's controller watched: the seats of
-/// `f4x_ai::seats`, each in a watcher.
 pub fn watched_round(
     game: &mut Game,
     ais: &mut [Ai],
@@ -332,9 +277,6 @@ pub fn watched_round(
     Master::new(seats).run(game, Until::Rounds(1));
 }
 
-/// Play `spec` for [`rounds`], recorded from the start, each turn watched. `between` is called
-/// after every round with the game and the AIs, and may replace them (a test that saves and
-/// loads); the recording then ends.
 pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Played {
     let mut game = start(spec);
     let mut ais = computer_ais(&game);
@@ -348,7 +290,6 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
             break;
         }
         let before = game.round();
-        // Every round: an AI made anew from a save keeps no log until told.
         for ai in &mut ais {
             ai.record_refusals(true);
         }
@@ -383,7 +324,6 @@ pub fn play(spec: &Spec, mut between: impl FnMut(&mut Game, &mut Vec<Ai>)) -> Pl
     }
 }
 
-/// Each game of the cut played by `how`, each in a thread of its own.
 pub fn play_all(how: impl Fn(&Spec) -> Played + Sync) -> Vec<Played> {
     let specs = cut();
     std::thread::scope(|s| {
@@ -395,22 +335,16 @@ pub fn play_all(how: impl Fn(&Spec) -> Played + Sync) -> Vec<Played> {
     })
 }
 
-/// The games of the cut, played once for this test binary and its content (see the top).
 pub fn played() -> &'static [Played] {
     static PLAYED: OnceLock<Vec<Played>> = OnceLock::new();
     PLAYED.get_or_init(shared)
 }
 
-/// The games of the cut: read from the record of an earlier process of this binary, or played and
-/// recorded. One process plays at a time (the lock file); the others wait for its record.
 fn shared() -> Vec<Played> {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ai_played");
     std::fs::create_dir_all(&dir).expect("the record's folder");
     let record = dir.join(format!("{}.ron", key()));
     let lock = record.with_extension("lock");
-    // The player keeps its lock fresh (`play_holding`); a lock not touched for this long belongs to
-    // a process that died while playing. (A fixed age was too short for the deep run's games: the
-    // others took the lock of a live player and played them again.)
     let stale = Duration::from_secs(60);
     loop {
         if let Some(games) = read(&record) {
@@ -435,8 +369,6 @@ fn shared() -> Vec<Played> {
     }
 }
 
-/// The games of the cut played while the lock is touched every few seconds, so that the processes
-/// waiting for the record see that its player is alive.
 fn play_holding(lock: &Path) -> Vec<Played> {
     let done = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|s| {
@@ -453,7 +385,6 @@ fn play_holding(lock: &Path) -> Vec<Played> {
                 }
             }
         });
-        // Stops the toucher also when a game panics, or the scope would wait for it for ever.
         struct Stop<'a>(&'a std::sync::atomic::AtomicBool);
         impl Drop for Stop<'_> {
             fn drop(&mut self) {
@@ -465,7 +396,6 @@ fn play_holding(lock: &Path) -> Vec<Played> {
     })
 }
 
-/// What the record is valid for: this test binary as built, the content's files, the rounds.
 fn key() -> String {
     let exe = std::env::current_exe().expect("the test binary");
     let meta = std::fs::metadata(&exe).expect("the test binary's metadata");
@@ -487,20 +417,16 @@ fn key() -> String {
     format!("{h:016x}")
 }
 
-/// The record, when there is one that reads.
 fn read(record: &Path) -> Option<Vec<Played>> {
     let text = std::fs::read_to_string(record).ok()?;
     ron::from_str(&text).ok()
 }
 
-/// Write the record whole (through a file of its own, renamed), and remove the records of other
-/// builds.
 fn write(dir: &Path, record: &Path, games: &[Played]) {
     let text = ron::to_string(games).expect("the record writes");
     let part = record.with_extension("part");
     std::fs::write(&part, text).expect("the record writes");
     std::fs::rename(&part, record).expect("the record is put in place");
-    // A record that does not read back would have every process play the games again.
     assert!(
         read(record).is_some(),
         "the record of the played games reads back"
@@ -513,7 +439,6 @@ fn write(dir: &Path, record: &Path, games: &[Played]) {
     }
 }
 
-/// How long ago a file was last changed.
 fn age(path: &Path) -> Option<Duration> {
     std::fs::metadata(path)
         .ok()?

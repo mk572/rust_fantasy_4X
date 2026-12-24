@@ -1,9 +1,5 @@
-//! Reader for the `.lbx` archive format: a header with an entry count and a
-//! table of byte offsets, followed by the entries back to back.
-//!
-//! Layout (little endian): `u16` entry count, `u16` magic `0xFEAD`, `u32`
-//! (unused/type), then `count + 1` `u32` offsets; entry `i` spans
-//! `offsets[i]..offsets[i + 1]`.
+//! Reader for the `.lbx` archive format: a header with an entry count and a table of byte offsets,
+//! followed by the entries back to back.
 
 use std::fmt;
 
@@ -60,7 +56,6 @@ impl<'a> Lbx<'a> {
         let offsets: Vec<usize> = (0..=count)
             .map(|i| u32_at(data, 8 + 4 * i) as usize)
             .collect();
-        // The final offset is the file length; entries must not run backwards or past it.
         let sane = offsets.windows(2).all(|w| w[0] <= w[1])
             && offsets.first().is_some_and(|&first| first >= table_end)
             && offsets.last().is_some_and(|&last| last <= data.len());

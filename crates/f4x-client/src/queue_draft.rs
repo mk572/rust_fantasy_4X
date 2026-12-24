@@ -1,37 +1,26 @@
-//! The build queue as the player edits it on the production screen (`production_screen.rs`): a
-//! list with the current item first, changed by adding, removing and dragging, and sent as a
-//! whole when the player says OK. What a list may hold is the game's rule
-//! (`Economy::can_queue`); here is what each action of the player makes of it and when it asks.
-//!
-//! Tests: below.
+//! The build queue as the player edits it on the production screen (`production_screen.rs`): a list
+//! with the current item first, changed by adding, removing and dragging, and sent as a whole when
+//! the player says OK.
 
 use f4x_core::city::economy::Economy;
 use f4x_core::city::production::{ProductionError, ProductionItem};
 
-/// What an action on the list comes to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Change {
-    /// The list is now this.
     Apply(Vec<ProductionItem>),
-    /// The player has to say first.
     Ask(Question),
-    /// The list may not be like that.
     Refuse(ProductionError),
     Nothing,
 }
 
-/// A change the player is asked about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Question {
-    /// Take `item` off the list, and `also` the items that need it. `current`: it is what the
-    /// city works on.
     Remove {
         item: ProductionItem,
         also: Vec<ProductionItem>,
         current: bool,
         yes: Vec<ProductionItem>,
     },
-    /// Work on `item` from now on. `no` is the list a No leaves, when it changes anything.
     Current {
         item: ProductionItem,
         yes: Vec<ProductionItem>,
@@ -40,7 +29,6 @@ pub(crate) enum Question {
 }
 
 impl Question {
-    /// The list the answer leaves; none when it stays as it is.
     pub(crate) fn answer(self, yes: bool) -> Option<Vec<ProductionItem>> {
         match (self, yes) {
             (Question::Remove { yes, .. } | Question::Current { yes, .. }, true) => Some(yes),
@@ -50,7 +38,6 @@ impl Question {
     }
 }
 
-/// The list without Trade Goods or Housing at its end.
 fn finishable(draft: &[ProductionItem]) -> &[ProductionItem] {
     match draft.split_last() {
         Some((last, rest)) if last.is_endless() => rest,
@@ -58,8 +45,6 @@ fn finishable(draft: &[ProductionItem]) -> &[ProductionItem] {
     }
 }
 
-/// Whether the left column offers `item`: it can follow what the list holds. Trade Goods and
-/// Housing always can, as they take each other's place.
 pub(crate) fn offered(
     economy: &Economy,
     city: hecs::Entity,
@@ -72,8 +57,6 @@ pub(crate) fn offered(
             .is_ok()
 }
 
-/// The list with `item` added at its end, but in front of Trade Goods or Housing; either of
-/// those takes the place of the one at the end.
 pub(crate) fn added(draft: &[ProductionItem], item: ProductionItem) -> Vec<ProductionItem> {
     let mut list = finishable(draft).to_vec();
     list.push(item);
@@ -83,8 +66,6 @@ pub(crate) fn added(draft: &[ProductionItem], item: ProductionItem) -> Vec<Produ
     list
 }
 
-/// A click on the entry at `index`: it goes, with the entries that need it. Asked first for the
-/// current item and when others go too.
 pub(crate) fn removed(
     economy: &Economy,
     city: hecs::Entity,
@@ -97,7 +78,6 @@ pub(crate) fn removed(
     }
     let item = rest.remove(index);
     let kept = economy.valid_queue(city, &rest);
-    // `kept` is `rest` with some left out, in order.
     let mut next = kept.iter().peekable();
     let also: Vec<_> = rest
         .into_iter()
@@ -115,8 +95,6 @@ pub(crate) fn removed(
     })
 }
 
-/// The entry at `from` dragged to the place `to`. A change of the current item is asked about;
-/// refused when the order breaks the list's rules.
 pub(crate) fn dragged(
     economy: &Economy,
     city: hecs::Entity,
@@ -143,8 +121,6 @@ pub(crate) fn dragged(
     if list[0] == draft[0] {
         return Change::Apply(list);
     }
-    // Dragged onto the current item, a No puts it first in the queue; the current item
-    // dragged away, a No changes nothing.
     let no = (to == 0)
         .then(|| moved(1))
         .filter(|no| no != draft && economy.can_queue(city, no).is_ok());
@@ -165,8 +141,6 @@ mod tests {
     const END: ProductionItem = ProductionItem::TradeGoods;
     const HOUSING: ProductionItem = ProductionItem::Housing;
 
-    /// The human's first city, two different units it can build, and a building it can build
-    /// with one that needs it first.
     struct Setup {
         app: App,
         city: hecs::Entity,
@@ -321,7 +295,6 @@ mod tests {
             Some(vec![s.two, s.one, s.base])
         );
         assert_eq!(question.answer(false), Some(vec![s.one, s.two, s.base]));
-        // The first of the queue dragged there: a No leaves all as it is.
         let Change::Ask(question) = dragged(&economy, s.city, &draft, 1, 0) else {
             return Err("the current item changed without a question".into());
         };

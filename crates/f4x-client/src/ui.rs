@@ -7,7 +7,6 @@ use macroquad::prelude::*;
 pub const PANEL: Color = Color::new(0.08, 0.07, 0.06, 0.92);
 pub const GOLD: Color = Color::new(0.95, 0.8, 0.35, 1.0);
 
-/// A clickable button; returns true on the frame it is clicked.
 pub fn button(rect: Rect, label: &str, enabled: bool, input: &Input) -> bool {
     let state = hit(rect, enabled, input);
     let base = if enabled {
@@ -41,7 +40,6 @@ pub fn button(rect: Rect, label: &str, enabled: bool, input: &Input) -> bool {
     state.clicked()
 }
 
-/// A horizontal progress bar.
 pub fn bar(rect: Rect, fraction: f32, fill: Color) {
     draw_rectangle(
         rect.x,
@@ -67,17 +65,11 @@ pub fn bar(rect: Rect, fraction: f32, fill: Color) {
     );
 }
 
-/// What the mouse does to a button or hot-zone in one frame. The one place that tests the mouse
-/// against a rectangle for buttons; screens ask `hit` instead of repeating the test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Hit {
-    /// Not over it, or the control is disabled.
     None,
-    /// Over it, no button down.
     Hover,
-    /// Over it with the left button held (the picture shows its second frame).
     Pressed,
-    /// Over it on the frame the left button went down.
     Clicked,
 }
 
@@ -86,19 +78,15 @@ impl Hit {
         self == Hit::Clicked
     }
 
-    /// Over the control (an enabled one), whether or not a button is down.
     pub(crate) fn hovered(self) -> bool {
         self != Hit::None
     }
 
-    /// The left button is held on it, which includes the frame it went down.
     pub(crate) fn held(self) -> bool {
         matches!(self, Hit::Pressed | Hit::Clicked)
     }
 }
 
-/// The mouse against `rect` (in screen pixels; a screen in the original's 320x200 coordinates
-/// maps its rectangle through `Layout` first). A disabled control is always `Hit::None`.
 pub(crate) fn hit(rect: Rect, enabled: bool, input: &Input) -> Hit {
     if !enabled || !rect.contains(input.mouse_position().into()) {
         Hit::None
@@ -149,8 +137,6 @@ mod tests {
         assert_eq!(hit(RECT, true, &Input::default()), Hit::None);
     }
 
-    /// The hand-written tests of a hot-zone (`contains` with a pressed or held button) that
-    /// `hit` replaced: for every frame the answers must be the same.
     #[test]
     fn hit_answers_what_the_hand_written_tests_did() {
         for (x, y) in [

@@ -1,7 +1,4 @@
-//! Class 2: loading itself fails, or fails badly. A missing or unreadable file, malformed RON, a
-//! wrong type, a truncated or binary file, a local override that wins or loses, an error that does
-//! not say which file is at fault. The loader returns an error for every one of them and never
-//! panics, whatever the file holds.
+//! Class 2: loading fails, or fails badly.
 
 use crate::support::*;
 use f4x_def::content::Content;
@@ -11,7 +8,6 @@ use f4x_def::testdir::{shipped_base as shipped, shipped_dir, TestDir};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
-/// What loading a folder came to.
 pub enum Outcome {
     Loaded(Box<Content>),
     Refused(ContentError),
@@ -45,7 +41,6 @@ pub fn attempt(dir: &Path) -> Outcome {
     }
 }
 
-/// The files of the shipped content, by name.
 pub fn shipped_files() -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(shipped_dir())
         .expect("listed")
@@ -57,8 +52,6 @@ pub fn shipped_files() -> Vec<String> {
     v
 }
 
-/// Files the loader must have, and files it may do without (the rule set then has none of what the
-/// file holds). They are the contract of `load_rules` and `load_content`.
 const REQUIRED: &[&str] = &[
     "terrain.ron",
     "features.ron",
@@ -86,13 +79,10 @@ fn mentions_file(e: &ContentError, file: &str) -> bool {
     e.mentions(file)
 }
 
-/// A refusal because a file or folder is not there or cannot be read.
 fn unreadable(o: &Outcome) -> bool {
     matches!(o, Outcome::Refused(e) if e.has(IssueKind::Missing) || e.has(IssueKind::Unreadable))
 }
 
-/// A refusal that comes from the checks of what was read (a reference to a row the damage took away,
-/// a contradiction), not from reading or parsing: it may name another file than the damaged one.
 fn only_conflicts(e: &ContentError) -> bool {
     e.issues.iter().all(|i| {
         matches!(
@@ -104,8 +94,6 @@ fn only_conflicts(e: &ContentError) -> bool {
         )
     })
 }
-
-// ---- files that are not there ----
 
 #[test]
 fn the_shipped_files_are_exactly_the_required_and_the_optional_ones() {
@@ -178,7 +166,6 @@ fn a_file_that_cannot_be_read_is_an_error_that_names_it() {
     let dir = copy_of_shipped("c2-perm");
     let path = dir.join("spells.ron");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("chmod");
-    // Whoever may read anything (root) cannot be locked out: nothing to test then.
     if std::fs::read(&path).is_ok() {
         return;
     }
@@ -200,10 +187,6 @@ fn an_optional_file_that_is_a_broken_link_is_not_taken_for_a_missing_one() {
     }
 }
 
-// ---- files that hold the wrong thing ----
-
-/// What a file is turned into: every one must be refused (or, for the optional ones whose rows are
-/// all defaulted, loaded) without a panic, and a refusal names the file.
 fn damages(original: &str) -> Vec<(&'static str, Vec<u8>)> {
     let bytes = original.as_bytes();
     let mut v: Vec<(&'static str, Vec<u8>)> = vec![
@@ -274,7 +257,6 @@ fn damages(original: &str) -> Vec<(&'static str, Vec<u8>)> {
     v
 }
 
-/// In a normal run one damage in this many is tried on a file (`damages`, the deep run tries all).
 const DAMAGE_EVERY: usize = 6;
 
 #[test]
@@ -284,8 +266,6 @@ fn every_file_damaged_in_every_way_is_refused_without_a_panic_and_the_error_name
     for (at, file) in shipped_files().into_iter().enumerate() {
         let original = read(&dir, &file);
         for (n, (what, bytes)) in damages(&original).into_iter().enumerate() {
-            // A normal run tries each file with a part of the damages, each damage on a part of the files (the
-            // files and the damages each go round in turn); the deep run tries every damage on every file.
             if !f4x_def::testdir::deep() && (at + n) % DAMAGE_EVERY != 0 {
                 continue;
             }
@@ -301,15 +281,9 @@ fn every_file_damaged_in_every_way_is_refused_without_a_panic_and_the_error_name
                         ));
                     }
                 }
-                // The damage made rows of a degradable file bad (an emptied file of powers leaves the
-                // items that name them without a power): the game plays on and says what it left out.
                 Outcome::Loaded(c) if !c.rules.degraded.is_empty() => {}
                 Outcome::Loaded(_) => {
-                    // Accepted: only fine for a file whose damage leaves it meaning the same, or an optional file.
-                    // A list that may be empty (no items) and a file of defaults only may be damaged to
-                    // "nothing" and still mean something; the rest must not survive the damage.
                     let may_be_empty = file == "items.ron" && what == "an empty list";
-                    // A file without what a damage works on (a quote, a bracket) is left as it is.
                     let unchanged = bytes == original.as_bytes();
                     if REQUIRED.contains(&file.as_str())
                         && !may_be_empty
@@ -348,7 +322,6 @@ fn other_ways_a_text_can_be_spelled_are_still_the_same_content() {
             write(&dir, &f, &change(&read(&dir, &f)));
         }
         match attempt(&dir) {
-            // The files differ in their bytes, so the fingerprint does; the content is the same.
             Outcome::Loaded(c) => {
                 let mut c = (*c).clone();
                 c.fingerprint = want.fingerprint.clone();
@@ -363,7 +336,6 @@ fn other_ways_a_text_can_be_spelled_are_still_the_same_content() {
 fn a_row_with_a_field_of_the_wrong_type_is_refused_and_names_the_file() {
     for (file, from, to) in [
         ("units.ron", "cost: ", "cost: \"x\", old: "),
-        // "-1" before the first number makes it negative even when it is 0 ("-0" is 0).
         ("units.ron", "num: ", "num: -1"),
         ("spells.ron", "cost: ", "cost: 1.5, old: "),
         ("races.ron", "units: [", "units: [\"a\", "),
@@ -399,7 +371,6 @@ fn a_field_that_no_type_has_is_refused_so_a_typo_does_not_silently_drop_a_settin
         let dir = copy_of_shipped("c2-unknown");
         let file = file.as_str();
         let original = read(&dir, file);
-        // A key no type has, as the first field of the first row (after the comment lines).
         let start = original
             .split_inclusive('\n')
             .scan(0, |at, line| {
@@ -435,8 +406,6 @@ fn the_error_of_a_file_that_cannot_be_parsed_says_where() {
     }
 }
 
-// ---- layers: a local folder over the shipped one ----
-
 #[test]
 fn a_file_of_the_first_folder_wins_and_the_others_come_from_the_next() {
     let local = TestDir::new("c2-layer");
@@ -458,7 +427,6 @@ fn a_file_of_the_first_folder_wins_and_the_others_come_from_the_next() {
         shipped().rules,
         "the files the local folder lacks come from the shipped one"
     );
-    // The order is the order of the list.
     let other = load_content_layers(&[&shipped_dir(), &local]).expect("loads");
     assert_eq!(
         other.settings.myrror_fortress_power,
@@ -500,8 +468,6 @@ fn a_settings_file_that_is_missing_or_bad_is_refused() {
     assert!(load_settings(&[&dir]).is_err());
 }
 
-// ---- help ----
-
 #[test]
 fn help_without_files_is_empty_and_damaged_help_is_an_error() {
     let dir = TestDir::new("c2-help");
@@ -524,7 +490,6 @@ fn help_without_files_is_empty_and_damaged_help_is_an_error() {
     )
     .expect("written");
     assert_eq!(load_help(&[&dir], "en").expect("help").topics.len(), 1);
-    // A language without a file of its own uses the fallback language's.
     assert_eq!(load_help(&[&dir], "xx").expect("fallback").topics.len(), 1);
 }
 
@@ -549,10 +514,6 @@ fn a_language_name_cannot_make_the_help_read_another_folder() {
     }
 }
 
-// ---- every number of every file, made into something else ----
-
-/// How many numbers to try per kind of change: twelve in a normal run, 250 in the deep run
-/// (`F4X_DEEP=1`), `F4X_ATTACKS=n` for any other count.
 fn attack_count() -> usize {
     std::env::var("F4X_ATTACKS")
         .ok()
@@ -560,8 +521,6 @@ fn attack_count() -> usize {
         .unwrap_or_else(|| f4x_def::testdir::sample(250, 12))
 }
 
-/// Replace one number at a time by each of `values`; whatever the loader does, it does not panic, it
-/// names the file when it cannot parse, and the content it accepts has no dangling reference.
 fn attack_numbers(seed: u64, values: &[&str]) {
     let dir = copy_of_shipped("c2-numbers");
     let files = shipped_files();
@@ -675,14 +634,11 @@ fn a_number_made_something_else_is_refused_or_harmless() {
     );
 }
 
-// ---- a key no type has, in any struct of any file ----
-
 #[test]
 fn a_key_no_type_has_is_refused_wherever_it_is_put() {
     let dir = copy_of_shipped("c2-keys");
     let files = shipped_files();
     let originals: Vec<String> = files.iter().map(|f| read(&dir, f)).collect();
-    // Every opening paren of a struct (not in a string or a comment) is a place for the key.
     let places: Vec<Vec<usize>> = originals
         .iter()
         .map(|t| {
@@ -736,7 +692,6 @@ fn a_key_no_type_has_is_refused_wherever_it_is_put() {
             &originals[f][at..]
         );
         write(&dir, &files[f], &text);
-        // A paren that opens a tuple or a variant refuses a key it does not take: that is as good.
         if let Outcome::Loaded(_) = attempt(&dir) {
             accepted.push(format!(
                 "{} at byte {at}: ...{}",
@@ -753,8 +708,6 @@ fn a_key_no_type_has_is_refused_wherever_it_is_put() {
         accepted.join("\n")
     );
 }
-
-// ---- rows that cannot make a table ----
 
 #[test]
 fn rows_out_of_the_order_of_their_numbers_or_with_a_number_twice_are_an_error_and_not_a_panic() {
@@ -806,8 +759,6 @@ fn a_file_with_more_rows_than_a_table_holds_is_an_error_and_not_a_panic() {
     }
 }
 
-// ---- the player's own settings file ----
-
 #[test]
 fn the_players_default_game_file_is_read_back_brought_into_range_and_a_bad_one_is_ignored() {
     use f4x_def::settings::{DefaultGame, GameSettings};
@@ -825,7 +776,6 @@ fn the_players_default_game_file_is_read_back_brought_into_range_and_a_bad_one_i
         std::fs::write(&path, bad).expect("written");
         assert!(DefaultGame::load(&path).is_none(), "{bad:?}");
     }
-    // A file edited by hand to values out of range: what is read is in range.
     let text =
         ron::ser::to_string_pretty(&rec, ron::ser::PrettyConfig::default()).expect("written");
     let (mut read, mut mended) = (0, 0);
@@ -860,16 +810,12 @@ fn saving_the_default_game_where_nothing_can_be_written_says_where() {
     let dir = TestDir::new("c2-default-game-bad");
     std::fs::write(dir.join("a file"), "x").expect("a file");
     let rec = DefaultGame::factory(&shipped().settings);
-    // A folder that has to be made inside a file cannot be.
     let err = rec
         .save(&dir.join("a file/inside/default_game.ron"))
         .expect_err("not written");
     assert!(err.contains("a file"), "{err}");
 }
 
-// ---- the kind of an issue ----
-
-/// The issues of the content in `dir`, which must be refused.
 fn issues_of(dir: &Path) -> Vec<f4x_def::issue::ContentIssue> {
     match attempt(dir) {
         Outcome::Refused(e) => e.issues,
@@ -886,7 +832,6 @@ fn each_way_a_file_can_be_wrong_gives_its_own_kind_and_names_file_and_place() {
         write(&dir, file, &text);
         issues_of(&dir)
     };
-    // Cut off in the middle, at the end of a line so that no name is cut in two: not the format.
     let i = case("units.ron", &|t| {
         let end = t[..t.len() / 2].rfind('\n').unwrap_or_default();
         t[..end].to_string()
@@ -897,7 +842,6 @@ fn each_way_a_file_can_be_wrong_gives_its_own_kind_and_names_file_and_place() {
             && i.at.contains("line")),
         "{i:?}"
     );
-    // A number where a name goes: the wrong type.
     let i = case("retorts.ron", &|t| {
         t.replacen("id: \"", "id: 5, was: \"", 1)
     });
@@ -912,7 +856,6 @@ fn each_way_a_file_can_be_wrong_gives_its_own_kind_and_names_file_and_place() {
             .any(|i| i.kind == IssueKind::WrongType && i.file == "retorts.ron"),
         "{i:?}"
     );
-    // A key no type has.
     let i = case("retorts.ron", &|t| {
         t.replacen("(num: 0", "(nmu: 7, num: 0", 1)
     });
@@ -921,27 +864,23 @@ fn each_way_a_file_can_be_wrong_gives_its_own_kind_and_names_file_and_place() {
             .any(|i| i.kind == IssueKind::UnknownKey && i.file == "retorts.ron"),
         "{i:?}"
     );
-    // A field that must be there, left out.
     let i = case("retorts.ron", &|t| t.replacen("num: 0, ", "", 1));
     assert!(
         i.iter()
             .any(|i| i.kind == IssueKind::Missing && i.file == "retorts.ron"),
         "{i:?}"
     );
-    // A file that is not there.
     let dir = copy_of_shipped("c2-kind-missing");
     std::fs::remove_file(dir.join("spells.ron")).expect("removed");
     assert!(issues_of(&dir)
         .iter()
         .any(|i| i.kind == IssueKind::Missing && i.file.ends_with("spells.ron")));
-    // A file that is a folder: there, but not readable.
     let dir = copy_of_shipped("c2-kind-folder");
     std::fs::remove_file(dir.join("spells.ron")).expect("removed");
     std::fs::create_dir(dir.join("spells.ron")).expect("a folder");
     assert!(issues_of(&dir)
         .iter()
         .any(|i| i.kind == IssueKind::Unreadable && i.file.ends_with("spells.ron")));
-    // Whatever the cause, today every issue refuses the game.
     assert!(issues_of(&dir).iter().all(|i| i.outcome == Out::Refuse));
 }
 
@@ -969,13 +908,9 @@ fn damage_in_several_files_is_reported_for_all_of_them_in_one_load() {
     }
 }
 
-// ---- settings a file leaves out ----
-
 #[test]
 fn a_settings_file_must_state_every_setting_and_a_missing_one_is_named() {
     use f4x_def::load::load_settings;
-    // Every setting that a save may lack is one the file must state: take each out of the shipped
-    // file in turn (a line of its own in the `new_game` block, or the first level's `rules`).
     let dir = copy_of_shipped("c2-gap");
     let text = read(&dir, "rules_settings.ron");
     for key in [
@@ -996,8 +931,6 @@ fn a_settings_file_must_state_every_setting_and_a_missing_one_is_named() {
     load_settings(&[&dir]).expect("the shipped file is whole");
 }
 
-// ---- the fingerprint of the files ----
-
 #[test]
 fn the_fingerprint_names_the_files_the_content_was_read_from() {
     let first = &shipped().fingerprint;
@@ -1008,7 +941,6 @@ fn the_fingerprint_names_the_files_the_content_was_read_from() {
         first,
         "a copy has the same files"
     );
-    // A change of one byte in one file is another fingerprint.
     let text = read(&dir, "lairs.ron");
     write(&dir, "lairs.ron", &format!("{text}\n// changed\n"));
     assert_ne!(&load(&dir).expect("loads").fingerprint, first);
@@ -1016,8 +948,6 @@ fn the_fingerprint_names_the_files_the_content_was_read_from() {
 
 #[test]
 fn every_kind_of_issue_has_a_message_key_of_its_own() {
-    // The match has no `_` arm: a new kind does not compile until it is listed here, and so is given
-    // a message in `content_issue.ron` (the client test `every_kind_of_issue_is_told_in_words...`).
     let kinds = [
         IssueKind::Missing,
         IssueKind::Unreadable,

@@ -1,5 +1,4 @@
-//! The AIs in games without heroes and items and without lairs (settings `heroes_enabled` and
-//! `lairs_enabled`): whole turns are played and neither turns up.
+//! The AIs without heroes, items or lairs.
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::world::Event;
@@ -16,7 +15,6 @@ fn without_heroes_and_lairs_the_ais_play_on_and_neither_turns_up() -> TestResult
     };
     spec.settings.world.heroes_enabled = false;
     spec.settings.world.lairs_enabled = false;
-    // Fame that brings offers early.
     spec.settings.wizards.starting_gold.ai = 2000;
     let mut game = Game::from(new_game(shipped(), &spec)?);
     let wizards: Vec<_> = game

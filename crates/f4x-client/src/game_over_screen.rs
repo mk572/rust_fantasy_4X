@@ -1,8 +1,7 @@
-//! The score screen shown when the game ends, the original's `End_Of_Game_Score`
-//! (`SCORE.c`): the wizard's name, then a row of icons for each part of the score (a book for
-//! each spell known, a townsfolk for every two thousand citizens, the banished wizards' portraits,
-//! fame, time, the Spell of Mastery), the final score and a bar of `score / 40` up to 200. A click
-//! or Esc goes on: the score is entered in the Hall of Fame and the table is shown.
+//! The score screen shown when the game ends, the original's `End_Of_Game_Score` (`SCORE.c`): the
+//! wizard's name, then a row of icons for each part of the score (a book for each spell known, a
+//! townsfolk for every two thousand citizens, the banished wizards' portraits, fame, time, the
+//! Spell of Mastery), the final score and a bar of `score / 40` up to 200.
 
 use crate::font::{rgb, Style};
 use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
@@ -16,7 +15,6 @@ use crate::frame::Layout;
 use crate::hall_of_fame::{self, Entry};
 use crate::view::{App, Screen, HUMAN};
 
-/// The headline and the reason, for the human player's point of view.
 pub fn headline(texts: &Texts, won: bool, kind: EndKind, winner: Args) -> (String, String) {
     let (title, reason) = match (won, kind) {
         (true, EndKind::SpellOfMastery) => ("end.victory", "end.won_mastery"),
@@ -27,24 +25,18 @@ pub fn headline(texts: &Texts, won: bool, kind: EndKind, winner: Args) -> (Strin
     (texts.get(title, &Args::new()), texts.get(reason, &winner))
 }
 
-/// Where the left edge of the rows is.
-/// The text of the score screen: set 4 with `Shadow_Down` and `Set_Outline_Color(250)`, an entry
-/// of the hall of fame's palette.
 fn score_style(font: usize) -> Style {
     Style::sh_set(font, 4).edge(rgb(0x18, 0x24, 0x45))
 }
 
 const X: f32 = 47.0;
-/// The bar's width in pixels at most (`score / 40`).
 const BAR_MAX: i32 = 200;
 
-/// Width of the bar for a score.
 pub(crate) fn bar_width(score: i32) -> i32 {
     (score / 40).clamp(0, BAR_MAX)
 }
 
 impl App {
-    /// For the screenshot check: end the game as a win by the Spell of Mastery now.
     pub fn open_test_game_over(&mut self) {
         self.game.world_mut().complete_mastery(HUMAN);
         self.game.check_end();
@@ -75,7 +67,6 @@ impl Page for GameOverPage {
         app.draw_styled(view, &score_style(3).center(), &name, 160.0, 3.0);
         let score = app.game.score(HUMAN, app.game.round());
 
-        // One point for each spell known, a book each (fifty at most).
         app.draw_styled(
             view,
             &score_style(2),
@@ -96,7 +87,6 @@ impl Page for GameOverPage {
                 (x, y) = (X + 4.0, y + 3.0);
             }
         }
-        // Half a point for each thousand citizens.
         app.draw_styled(
             view,
             &score_style(2),
@@ -122,7 +112,6 @@ impl Page for GameOverPage {
                 y += 5.0;
             }
         }
-        // Fifty points for each wizard banished.
         let banished = app.game.banished_wizards(HUMAN);
         let count = banished.len();
         let args = Args::new()
@@ -140,7 +129,6 @@ impl Page for GameOverPage {
             let hall = app.art.wizard(slot).hall;
             app.draw_pic(&lay, &hall, 0, 0, X + 35.0 * i as f32, 87.0);
         }
-        // Fame, time and the Spell of Mastery.
         app.draw_pic(&lay, "halofam", 31, 0, X, 123.0);
         let fame = app.game.fame(HUMAN);
         app.draw_styled(
@@ -178,7 +166,6 @@ impl Page for GameOverPage {
             X,
             180.0,
         );
-        // The bar: a frame, and green for each forty points.
         let frame = lay.rect((47.0, 189.0, 205.0, 9.0));
         draw_rectangle_lines(
             frame.x,
@@ -201,7 +188,6 @@ impl Page for GameOverPage {
             || input.key_pressed(KeyCode::Enter)
             || input.mouse_pressed(MouseButton::Left);
         if leave {
-            // The score goes in the table once, then the table is shown.
             let race = race.map_or_else(String::new, |r| {
                 app.names
                     .race(app.game.content().rules.races.get(r).num)
@@ -214,7 +200,6 @@ impl Page for GameOverPage {
             };
             let table = app.player_dir.join(hall_of_fame::FILE);
             app.keep_score(&table, entry);
-            // The log keeps who won and how.
             let winner = app.wizard_arg(Args::new(), "winner", over.winner);
             let (title, reason) = headline(app.texts(), over.winner == HUMAN, over.kind, winner);
             app.log.push(app.text_with(
@@ -228,16 +213,12 @@ impl Page for GameOverPage {
 }
 
 impl App {
-    /// Put the score in the table kept at `path`; a table that cannot be written is told in the
-    /// log (the score is then lost, which the player should know).
     fn keep_score(&mut self, path: &std::path::Path, entry: Entry) {
-        // A game that used the cheat mode never enters the table (the log is saved with the game).
         if self.game.cheated() {
             let line = self.text("end.hall_cheated");
             self.log.push(line);
             return;
         }
-        // A table that cannot be read is not taken for empty: the score would be written over it.
         let mut table = match hall_of_fame::load(path) {
             Ok(table) => table,
             Err(why) => {
@@ -269,8 +250,6 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join(format!("f4x-hall-{}", std::process::id()));
         std::fs::create_dir_all(&dir)?;
-        // A read-only folder: the table is not there (an empty one), and the write cannot
-        // succeed.
         let blocker = dir.join("saves");
         std::fs::create_dir(&blocker)?;
         std::fs::set_permissions(
@@ -293,7 +272,6 @@ mod tests {
             &blocker,
             std::os::unix::fs::PermissionsExt::from_mode(0o755),
         )?;
-        // A table that can be written says nothing.
         let ok = dir.join("ok").join("hall_of_fame.txt");
         let before = app.log.len();
         app.keep_score(&ok, entry);
@@ -329,7 +307,6 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join(format!("f4x-hall-read-{}", std::process::id()));
         std::fs::create_dir_all(&dir)?;
-        // A folder where the file should be: it is there, and it cannot be read.
         let path = dir.join("hall_of_fame.txt");
         std::fs::create_dir(&path)?;
         let mut app = App::for_test();

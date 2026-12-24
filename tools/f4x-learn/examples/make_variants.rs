@@ -1,18 +1,6 @@
-//! Make variants of trained networks for a tournament (task 804).
-//!
-//! `make_variants OUT_DIR --parent NAME=CHECKPOINT.bpk [--parent ...] [--auto N] [--recipes FILE]
-//!  [--strengths 1,2,4] [--noise 0.01,0.03,0.1] [--seed N]`
-//!
-//! Each parent is copied into OUT_DIR with its variants. A variant is the parent plus a *nudge*
-//! (offsets to the final-layer biases of the policy: more spells, earlier flight, more melee, and
-//! so on, see `net::Nudge`) and/or Gaussian *noise* on the weights. Recipes come from
-//! `--auto N` (N random ones per parent: one or two nudges with random signs and strengths, and
-//! noise on half of them) and from `--recipes FILE`, whose lines are
-//! `NAME knob=value ... [noise=SIGMA] [seed=N]` (`#` starts a comment), applied to every parent.
-//! Knobs: spell flee attack shoot walk done wall more_mana.
-//!
-//! It writes `OUT_DIR/entries.txt`, one line per entry (the parents first): `name<TAB>checkpoint
-//! <TAB>parent<TAB>recipe`, which the tournament reads.
+//! Makes nudged and noisy variants of trained networks for a tournament:
+//! `make_variants OUT_DIR --parent NAME=CHECKPOINT.bpk [--auto N] [--recipes FILE]`
+//! Recipe lines: `NAME knob=value ... [noise=SIGMA] [seed=N]`.
 
 use std::path::{Path, PathBuf};
 
@@ -164,7 +152,6 @@ fn main() -> Result<(), String> {
     let mut made = Vec::new();
     for (pname, path) in &parents {
         let base = load_checkpoint(&spec, path, &device)?;
-        // The parents themselves, first.
         let file = out.join(pname);
         save_checkpoint(base.clone(), &spec, &file)?;
         manifest.push_str(&format!(

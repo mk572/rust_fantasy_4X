@@ -1,9 +1,4 @@
-//! The grids of the fast pathing for stacks: what each square costs a unit to enter (its
-//! movement kind and abilities, what its stack shares), one grid for a unit and the slowest of
-//! them for a stack. The rules of a step stay in `unit/movement.rs`; this only asks them once for
-//! every square.
-//!
-//! Tests: through the paths of `tests/it/c9_turn.rs` and `tests/it/c9_unit.rs`; the search itself in `tests/it/c9_path.rs`.
+//! The movement cost grids of the pathing.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -19,8 +14,6 @@ use crate::unit::movement::{MoveError, StackTraits, StepEntry, StepProfile, ROAD
 use crate::world::World;
 
 impl Economy<'_> {
-    /// The grid of one unit on `plane`, with what its stack gives it (`traits`). It holds the
-    /// squares as they are now: the cities, the ships' room and the roads are read once.
     pub(crate) fn unit_grid(
         &self,
         profile: &StepProfile,
@@ -72,7 +65,6 @@ thread_local! {
     static SEARCHER: RefCell<Searcher> = RefCell::new(Searcher::new());
 }
 
-/// Run a search with the thread's own tables, or fresh ones when a search is already running.
 fn with_searcher<R>(search: impl FnOnce(&mut Searcher) -> R) -> R {
     SEARCHER.with(|cell| match cell.try_borrow_mut() {
         Ok(mut searcher) => search(&mut searcher),
@@ -80,8 +72,6 @@ fn with_searcher<R>(search: impl FnOnce(&mut Searcher) -> R) -> R {
     })
 }
 
-/// What decides a stack's grid: whose it is, the plane, what the units can do and what the stack
-/// gives them. Where the stack stands does not matter.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct GridKey {
     owner: PlayerId,
@@ -90,52 +80,35 @@ pub(crate) struct GridKey {
     traits: StackTraits,
 }
 
-/// A grid kept for the turn, with the squares of the owner's ships' room it was made for: the
-/// room changes when a ship moves or loads, which a walk does.
 pub(crate) struct CachedGrid {
     grid: Rc<PathGrid>,
     room: FastSet<Position>,
 }
 
-/// What a player knows of the map, for a search that goes as the player could (task 953): the
-/// squares it has explored and the squares it sees now. A unit blocks the way only where it is in
-/// sight, a city or a guarded lair only on an explored square.
 pub(crate) struct Known<'a> {
     pub explored: &'a dyn Fn(Position) -> bool,
     pub sees: &'a dyn Fn(Position) -> bool,
-    /// What the search does with the squares the player has not explored.
     pub unexplored: Unexplored,
 }
 
-/// The squares a search is stopped on besides the known cities: where something hostile stands
-/// or a lair is guarded (the register kept for the turn, read by square number), and where ships
-/// have no room.
 #[derive(Clone, Copy)]
 struct Stoppers<'a> {
     hostile: &'a crate::unit::kept::Register,
     ships: &'a FastSet<Position>,
 }
 
-/// How a search treats the squares the player has not explored.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unexplored {
-    /// They are not walked over, and a target on one is not answered (a query of the view).
     Closed,
-    /// They are open ground at one ordinary step, whatever is there (the way an order is planned).
     Flat,
 }
 
 impl World {
-    /// The grid of a stack on the plane it stands on, at the pace of its slowest unit: the cost
-    /// of a step is the worst of its units' costs, and a square one cannot enter is closed to the
-    /// stack. `None` for no units, no map, or a unit that cannot move at all. Kept for the turn
-    /// of a computer wizard (see `unit/kept.rs`).
     pub fn stack_grid(&self, units: &[hecs::Entity]) -> Option<Rc<PathGrid>> {
         let plane = self.units().unit_position(*units.first()?)?.plane;
         self.stack_grid_on(units, plane)
     }
 
-    /// [`World::stack_grid`] on either plane.
     fn stack_grid_on(&self, units: &[hecs::Entity], plane: Plane) -> Option<Rc<PathGrid>> {
         let first = *units.first()?;
         let owner = self.units().unit_owner(first)?;
@@ -154,14 +127,12 @@ impl World {
             traits,
         };
         let make = || -> Option<PathGrid> {
-            // Only a grid made afresh needs the player's cities (task 902).
             let cities = economy.own_city_squares(owner);
             let economy = economy.with_own_cities(owner, &cities);
             let grids: Vec<PathGrid> = profiles
                 .iter()
                 .map(|p| economy.unit_grid(p, traits, plane).ok())
                 .collect::<Option<_>>()?;
-            // One kind of unit: its own grid is the stack's.
             match <[PathGrid; 1]>::try_from(grids) {
                 Ok([only]) => Some(only),
                 Err(grids) => PathGrid::slowest(&grids.iter().collect::<Vec<_>>()).ok(),
@@ -187,11 +158,6 @@ impl World {
         Some(grid)
     }
 
-    /// The sea squares a party of `units` may step onto but not walk on over: the squares of a
-    /// computer player's ships that are no bridge (`transport::Bridge`). Its walkers are routed
-    /// over the bridges only; a ship's square can still end a path, where they board (the pickup
-    /// of the AI). Empty for the human, whose walkers use any ship, and for a stack that needs
-    /// no ship.
     pub(crate) fn ship_stops(&self, owner: PlayerId, units: &[hecs::Entity]) -> FastSet<Position> {
         let economy = self.economy();
         let traits = economy.stack_traits(units);
@@ -209,9 +175,6 @@ impl World {
         stops
     }
 
-    /// Whether the stack is stopped on `square`: hostile units or a city, or a guarded site.
-    /// Most squares have nothing on them: one byte of the register says so, and only the others
-    /// are turned into positions.
     fn stops_at<'a>(
         economy: &'a Economy<'a>,
         Stoppers { hostile, ships }: Stoppers<'a>,
@@ -233,8 +196,6 @@ impl World {
                 return !ships.is_empty() && ships.contains(&position(s));
             }
             let p = position(s);
-            // A player that knows less sees a unit only in sight, and a city or a lair only on an
-            // explored square.
             let blocks = flag & Register::HOSTILE != 0
                 && match known {
                     None => true,
@@ -248,9 +209,6 @@ impl World {
         }
     }
 
-    /// [`World::find_path`]'s search over the stack's grid: the cheapest path for the stack from
-    /// `start` to `to` (not through hostile squares or guarded sites; with `avoid_full`, not through squares
-    /// with no room for it), without the start.
     pub(super) fn grid_path(
         &self,
         units: &[hecs::Entity],
@@ -290,7 +248,6 @@ impl World {
             width,
             known,
         );
-        // A full square is one the player knows of only where it sees it.
         let full_closed =
             |s: Square| full.contains(&square(s)) && known.is_none_or(|k| (k.sees)(square(s)));
         let unexplored = |s: Square| known.is_some_and(|k| !(k.explored)(square(s)));
@@ -306,9 +263,6 @@ impl World {
         Some(path.into_iter().map(square).collect())
     }
 
-    /// The walk of [`World::reachable_squares`] and [`World::unreached_region`] over the grid:
-    /// what the stack can walk to (until one of `targets`, when there are any), and whether a
-    /// target was among it.
     pub(super) fn grid_walk(
         &self,
         units: &[hecs::Entity],
@@ -322,7 +276,6 @@ impl World {
         }
     }
 
-    /// [`World::grid_walk`] as if the stack stood on `start`, on either plane.
     pub(super) fn grid_walk_from(
         &self,
         units: &[hecs::Entity],
@@ -387,7 +340,6 @@ impl World {
         (seen, found)
     }
 
-    /// Whether the stack can walk to any of `targets`, without collecting what it walks over.
     pub(super) fn grid_reaches_any(
         &self,
         units: &[hecs::Entity],

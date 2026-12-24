@@ -1,4 +1,4 @@
-// What an item's special power does, on the item card (task 264). One key is in one file only (docs/text.md).
+// What an item's special power does, on the item card. One key is in one file only (docs/text.md).
 {
     "item_power.37": /* vampiric */ "Vampiric, drains life from the foe",
     "item_power.34": /* lightning */ "Lightning, pierces armor",

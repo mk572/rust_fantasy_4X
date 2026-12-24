@@ -1,11 +1,4 @@
-//! Temporary effects: modifiers and abilities that instant spells and rules put on a unit or
-//! a city without an enchantment to carry them.
-//!
-//! They last until the bearer is gone (the original has no timed effects). Units read them
-//! through `modifiers_shared` and `unit_abilities`, cities through `city_modifiers`. Cities have
-//! no abilities, so granting or removing one there does nothing.
-//!
-//! Tests: `tests/it/c9_spell_unit.rs` (the mutations of Chaos Channels, the only ones the content makes).
+//! Temporary modifiers and abilities; they last as long as the bearer.
 
 use crate::rules::effects::{Condition, Effect, Trigger};
 use crate::rules::exec::Target;
@@ -25,14 +18,11 @@ pub enum TempKind {
         stat: Stat,
         op: ModOp,
         value: f4x_def::half_int::HalfInt,
-        /// What gave it: a building or a spell whose gift (`UnitGift`) the unit was trained with.
         #[serde(default)]
         from: Option<Source>,
     },
     Grant(Ability),
     Remove(Ability),
-    /// The unit casts this spell in a battle (its charges are `Stat::Charges`), as a gift of its
-    /// race (task 1156).
     Cast(f4x_def::rules::SpellId),
 }
 
@@ -41,11 +31,9 @@ pub struct TempEffect {
     pub kind: TempKind,
 }
 
-/// The temporary effects on one unit or city.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TempEffects(pub Vec<TempEffect>);
 
-/// Put an effect on a unit or city (cities take only modifiers).
 fn push_temp(ecs: &mut hecs::World, who: Target, kind: TempKind) {
     let e = match who {
         Target::Unit(e) | Target::City(e) if ecs.contains(e) => e,
@@ -62,7 +50,6 @@ fn push_temp(ecs: &mut hecs::World, who: Target, kind: TempKind) {
     crate::world::put_in(ecs, e, TempEffects(vec![effect]));
 }
 
-/// Put a stat modifier on a unit or city for good.
 pub(crate) fn add_modifier(ecs: &mut hecs::World, who: Target, m: Modifier) {
     let kind = TempKind::Modifier {
         stat: m.stat,
@@ -77,7 +64,6 @@ pub(crate) fn add_modifier(ecs: &mut hecs::World, who: Target, m: Modifier) {
 }
 
 impl<'a> UnitView<'a> {
-    /// The temporary effects on a unit or city.
     pub fn temp_effects(&self, e: hecs::Entity) -> Vec<TempEffect> {
         self.ecs
             .get::<&TempEffects>(e)
@@ -85,7 +71,6 @@ impl<'a> UnitView<'a> {
             .unwrap_or_default()
     }
 
-    /// The temporary modifiers on a unit or city.
     pub(crate) fn temp_modifiers(&self, e: hecs::Entity) -> Vec<Modifier> {
         let Ok(list) = self.ecs.get::<&TempEffects>(e) else {
             return Vec::new();
@@ -109,9 +94,7 @@ impl<'a> UnitView<'a> {
             .collect()
     }
 
-    /// The abilities that come to the unit from its items and from lasting spells, and are not
-    /// its own: the original counts their special attacks as not innate (`Combat.c` 12573).
-    /// The spell a unit was given to cast (`TempKind::Cast`), if any.
+    /// The original counts these special attacks as not innate (`Combat.c` 12573).
     pub(crate) fn temp_cast(&self, unit: hecs::Entity) -> Option<f4x_def::rules::SpellId> {
         let list = self.ecs.get::<&TempEffects>(unit).ok()?;
         list.0.iter().find_map(|t| match t.kind {
@@ -156,11 +139,6 @@ impl<'a> UnitView<'a> {
         out
     }
 
-    /// The unit's abilities now: its own, those its lasting spells grant (Magic Immunity,
-    /// Guardian Wind), plus temporary grants, minus temporary removals. Temporary effects apply
-    /// in the order they were added, so a later grant restores what an earlier removal took.
-    /// The abilities the unit has from its weapons alone, with the attacks each counts for: not
-    /// its own, nor one a spell or another item gives too.
     pub fn unit_weapon_abilities(&self, unit: hecs::Entity) -> Vec<WeaponAbility> {
         let carried = self.items().carried(unit);
         let mut out: Vec<WeaponAbility> = Vec::new();
@@ -220,7 +198,6 @@ impl<'a> UnitView<'a> {
         self.abilities_shared(unit).as_ref().clone()
     }
 
-    /// [`Self::unit_abilities`], shared: kept for a computer wizard's turn (see `unit::kept`).
     pub(crate) fn abilities_shared(&self, unit: hecs::Entity) -> std::rc::Rc<Vec<Ability>> {
         if let Some(kept) = crate::unit::kept::abilities(self.ecs, unit) {
             if crate::unit::kept::checking() {
@@ -302,10 +279,6 @@ impl<'a> UnitView<'a> {
         out
     }
 
-    /// Whether the unit's normal attacks count as magical, so weapon immunity does not stop
-    /// them: heroes, fantastic and summoned creatures, units trained with magic, mithril or
-    /// adamantium weapons, anything with the `magical_weapon` ability (a flaming or blessed
-    /// blade), and the living normal units of a wizard who keeps Holy Arms.
     pub fn unit_has_magical_weapon(&self, unit: hecs::Entity) -> bool {
         self.unit_has_innate_magical_weapon(unit)
             || (self.unit_owner(unit).is_some_and(|o| {
@@ -313,8 +286,6 @@ impl<'a> UnitView<'a> {
             }) && !self.unit_is_undead(unit))
     }
 
-    /// [`Self::unit_has_magical_weapon`] without what its owner's global enchantments give (Holy
-    /// Arms): a battle works that out itself.
     pub fn unit_has_innate_magical_weapon(&self, unit: hecs::Entity) -> bool {
         self.unit_def(unit)
             .is_some_and(|d| d.innate_magical_weapon())
@@ -324,7 +295,6 @@ impl<'a> UnitView<'a> {
                 .contains(crate::rules::unit_flag::UnitFlag::MagicalWeapon)
     }
 
-    /// The ids of the lasting spells on a unit.
     pub(crate) fn unit_enchantment_ids(&self, unit: hecs::Entity) -> Vec<SpellId> {
         let mut ids: Vec<SpellId> = self
             .unit_enchantments(unit)
@@ -332,7 +302,6 @@ impl<'a> UnitView<'a> {
             .filter(|&&(spell, _)| !self.unit_spell_superseded(unit, spell))
             .map(|&(spell, _)| spell)
             .collect();
-        // What its items put on the hero counts as well.
         for spell in self.items().spells(unit) {
             if self.unit_spell_superseded(unit, spell) {
                 continue;
@@ -344,8 +313,6 @@ impl<'a> UnitView<'a> {
         ids
     }
 
-    /// The unit's resistance against a spell or attack of `realm`: its own, plus what magic
-    /// immunity and its lasting spells add against that realm (`battle::immunity`).
     pub fn unit_resistance_against(&self, unit: hecs::Entity, realm: Option<Realm>) -> i32 {
         effective_resistance(
             self.unit_stat(unit, Stat::Resistance),
@@ -358,8 +325,6 @@ impl<'a> UnitView<'a> {
         )
     }
 
-    /// Whether the unit cannot be hurt by spells of `realm` at all: Righteousness against
-    /// chaos and death.
     pub fn unit_protected_from(&self, unit: hecs::Entity, realm: Option<Realm>) -> bool {
         realm.is_some_and(|realm| {
             Immunities::of(
@@ -373,7 +338,6 @@ impl<'a> UnitView<'a> {
         })
     }
 
-    /// What the lasting spells on the unit do (the `unit_effect` hook).
     pub fn unit_effects(&self, unit: hecs::Entity) -> crate::spell::unit_effect::UnitEffects {
         let mut set = crate::spell::unit_effect::UnitEffects::NONE;
         for spell in self.unit_enchantment_ids(unit) {
@@ -384,7 +348,6 @@ impl<'a> UnitView<'a> {
         set
     }
 
-    /// The passive modifiers of every ability the unit has now.
     pub(crate) fn ability_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
         let rules = &self.content.rules;
         let mut mods = Vec::new();
@@ -409,22 +372,18 @@ impl<'a> UnitView<'a> {
 }
 
 impl World {
-    /// Put a stat modifier on a unit or city for good.
     pub fn add_temp_modifier(&mut self, who: Target, m: Modifier) {
         add_modifier(&mut self.ecs, who, m);
     }
 
-    /// Give a unit a spell to cast in a battle, for good (with its charges as a modifier of `Stat::Charges`).
     pub fn grant_temp_cast(&mut self, who: Target, spell: f4x_def::rules::SpellId) {
         push_temp(&mut self.ecs, who, TempKind::Cast(spell));
     }
 
-    /// Take an ability away from a unit, for good.
     pub fn revoke_temp_ability(&mut self, who: Target, ability: Ability) {
         push_temp(&mut self.ecs, who, TempKind::Remove(ability));
     }
 
-    /// Give a unit an ability it does not have, for good.
     pub fn grant_temp_ability(&mut self, who: Target, ability: Ability) {
         push_temp(&mut self.ecs, who, TempKind::Grant(ability));
     }

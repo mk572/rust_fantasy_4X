@@ -1,30 +1,18 @@
-//! Mods: a folder with a manifest (`mod.ron`) and the files it lays over the game's own
-//! (`docs/modding.md`). This module reads the manifests, checks them against the game and each other
-//! and gives the list of active mods in load order; the layers of each kind of file come from it.
-//!
-//! A mod holds data only: `.ron` files and assets, never code. What a mod's files may change is the
-//! business of the loaders that read the layers (tasks 997 to 1002).
-//!
-//! Tests: `tests/it/c9_modding.rs`.
+//! Mods: manifests, checks and load order (`docs/modding.md`).
 
 use crate::issue::{ContentError, Issues};
 use serde::Deserialize;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// The name of the manifest in a mod's folder.
 pub const MANIFEST: &str = "mod.ron";
 
-/// The version of the game (`[workspace.package] version` in `Cargo.toml`), what a mod's `game`
-/// requirement is checked against.
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// A version `major.minor.patch`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Version(pub u32, pub u32, pub u32);
 
 impl Version {
-    /// `1.2.3`: three numbers separated by dots, nothing else.
     pub fn parse(text: &str) -> Option<Version> {
         let mut parts = text.trim().split('.');
         let mut next = || -> Option<u32> {
@@ -54,8 +42,6 @@ enum Cmp {
     Eq,
 }
 
-/// A requirement on a version: comparisons joined by commas, all of which must hold
-/// (`>=0.1.0`, `>=1.0.0, <2.0.0`, `=1.2.3`; a bare version means `=`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VersionReq(Vec<(Cmp, Version)>);
 
@@ -90,52 +76,34 @@ impl VersionReq {
     }
 }
 
-/// `mod.ron` as written. Optional: the author, the description, `requires` and `compatible`
-/// (absent means empty).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModManifest {
-    /// `[a-z0-9_]`, the name of the mod's folder.
     pub id: String,
     pub name: String,
     pub version: String,
-    /// The versions of the game the mod was made for (`>=0.1.0`).
     pub game: String,
     #[serde(default)]
     pub author: String,
     #[serde(default)]
     pub description: String,
-    /// Mods (id, version requirement) that must be active and load before this one.
     #[serde(default)]
     pub requires: Vec<(String, String)>,
-    /// Ids of mods this one is written to work with. Two mods go together when either lists the
-    /// other here or requires it; any other two are refused unless the player accepts them.
     #[serde(default)]
     pub compatible: Vec<String>,
-    /// The reference version of the original game this mod makes the game (`"Master of Magic 1.31"`):
-    /// the base holds everything the versions have and such a mod switches off what its version lacks
-    /// (`docs/modding.md`). At most one active mod has it; another one is refused with it, and
-    /// the player is not asked to accept the pair.
     #[serde(default)]
     pub version_of: Option<String>,
 }
 
-/// The kinds of file a mod brings, each in a folder of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
-    /// Patches of the game's content (`content/`).
     Content,
-    /// The client's data files (`client/`).
     Client,
-    /// Player-facing text and names (`text/`).
     Text,
-    /// Art and audio: the mod's own (`assets/`, in the repository) and what a script imported from
-    /// the player's copy of a game (`assets-local/`, never in it).
     Assets,
 }
 
 impl Part {
-    /// The folders of this kind of file, the one that wins first: a mod's own art over imported art.
     pub fn folders(self) -> &'static [&'static str] {
         match self {
             Part::Content => &["content"],
@@ -146,12 +114,10 @@ impl Part {
     }
 }
 
-/// A mod that passed its own checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mod {
     pub manifest: ModManifest,
     pub version: Version,
-    /// The mod's folder, as it was given.
     pub dir: PathBuf,
 }
 
@@ -160,30 +126,24 @@ impl Mod {
         &self.manifest.id
     }
 
-    /// The folders of one kind of file, the one that wins first (they may not exist: a mod need not
-    /// bring every kind).
     pub fn part_dirs(&self, part: Part) -> impl Iterator<Item = PathBuf> + '_ {
         part.folders().iter().map(|f| self.dir.join(f))
     }
 }
 
-/// Two mods, by id, the lesser first: a pair the player accepted to play together.
 pub type Pair = (String, String);
 
-/// The pair of `a` and `b`, however they are ordered.
 pub fn pair(a: &str, b: &str) -> Pair {
     let (a, b) = if a <= b { (a, b) } else { (b, a) };
     (a.to_string(), b.to_string())
 }
 
-/// Every pair of `ids`.
 pub fn pairs(ids: &[String]) -> Vec<Pair> {
     (ids.iter().enumerate())
         .flat_map(|(i, a)| ids[i + 1..].iter().map(move |b| pair(a, b)))
         .collect()
 }
 
-/// Whether either of the two says it works with the other.
 fn go_together(a: &ModManifest, b: &ModManifest) -> bool {
     let says = |x: &ModManifest, y: &str| {
         x.compatible.iter().any(|c| c == y) || x.requires.iter().any(|(r, _)| r == y)
@@ -191,8 +151,6 @@ fn go_together(a: &ModManifest, b: &ModManifest) -> bool {
     says(a, &b.id) || says(b, &a.id)
 }
 
-/// The pairs of the mods in `dirs` that are not written to work together. A manifest that does not
-/// read is left out: [`ModList::load`] reports it.
 pub fn untested(dirs: &[PathBuf]) -> Vec<Pair> {
     let manifests: Vec<ModManifest> = (dirs.iter())
         .filter_map(|d| std::fs::read_to_string(d.join(MANIFEST)).ok())
@@ -209,25 +167,18 @@ pub fn untested(dirs: &[PathBuf]) -> Vec<Pair> {
     found
 }
 
-/// The active mods in load order: the first loads first, the last wins over the others and over the
-/// game.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModList(Vec<Mod>);
 
 impl ModList {
-    /// No mod at all.
     pub fn none() -> Self {
         Self::default()
     }
 
-    /// Read the manifest of every folder, in the order given, and check them against `game` (a
-    /// version) and each other. Every problem of every mod is reported, not the first.
     pub fn load(dirs: &[PathBuf], game: &str) -> Result<ModList, ContentError> {
         Self::load_accepting(dirs, game, &[])
     }
 
-    /// [`ModList::load`] where the pairs in `accepted` may be on together although neither mod
-    /// says it works with the other.
     pub fn load_accepting(
         dirs: &[PathBuf],
         game: &str,
@@ -261,8 +212,6 @@ impl ModList {
         self.0.iter().find(|m| m.id() == id)
     }
 
-    /// The folders of one kind of file that exist, the mod that wins first: put the game's own folder
-    /// after them and each file is read from the first folder that has it.
     pub fn layers(&self, part: Part) -> Vec<PathBuf> {
         self.0
             .iter()
@@ -272,9 +221,6 @@ impl ModList {
             .collect()
     }
 
-    /// The mod a content file is read from: the one that wins and has a file of this name in its
-    /// `content/` folder, or the one whose folder a path points into (an issue of a manifest names the
-    /// manifest's path). `None` is the game itself.
     pub fn owner_of(&self, file: &str) -> Option<&Mod> {
         let path = Path::new(file);
         self.0.iter().rev().find(|m| {
@@ -358,8 +304,6 @@ fn read_manifest(dir: &Path, game: Version) -> Result<Mod, ContentError> {
     })
 }
 
-/// What the manifests say about each other: unique ids, the required mods active, earlier and of
-/// the version asked, and every two written to work together or accepted.
 fn check_together(mods: &[Mod], accepted: &[Pair], issues: &mut Issues) {
     let file_of = |m: &Mod| m.dir.join(MANIFEST).display().to_string();
     for (i, m) in mods.iter().enumerate() {
@@ -396,7 +340,6 @@ fn check_together(mods: &[Mod], accepted: &[Pair], issues: &mut Issues) {
             }
         }
     }
-    // A game is one version of the original: a second mod that is one is refused, never accepted anyway.
     for (i, m) in mods.iter().enumerate() {
         if let (Some(_), Some(first)) = (
             &m.manifest.version_of,
@@ -429,20 +372,14 @@ fn check_together(mods: &[Mod], accepted: &[Pair], issues: &mut Issues) {
     }
 }
 
-/// What a save keeps of an active mod: enough to tell at a load whether the mod is the one the game
-/// was made with (`docs/modding.md` "Saves").
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub struct ModRecord {
     pub id: String,
     pub version: String,
-    /// The hash of the mod's `.ron` files ([`Mod::hash`]).
     pub hash: String,
 }
 
 impl Mod {
-    /// The hash of the mod's data: every `.ron` file under its folder (the manifest, the content, the
-    /// client's data and the text), by path and bytes. Pictures and sounds are not in it: they change
-    /// how the game looks, never how it plays.
     pub fn hash(&self) -> String {
         let files = crate::content_hash::hashes_of(&self.dir).unwrap_or_default();
         let lines: String = files.iter().map(|(n, h)| format!("{n} {h}\n")).collect();
@@ -459,29 +396,20 @@ impl Mod {
 }
 
 impl ModList {
-    /// The list as a save keeps it, in load order.
     pub fn records(&self) -> Vec<ModRecord> {
         self.0.iter().map(Mod::record).collect()
     }
 }
 
-/// One way the mods of a save differ from the active ones.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModDifference {
-    /// The game was made with this mod and it is not active.
     Missing(String),
-    /// The mod is active and the game was made without it.
     Extra(String),
-    /// Another version of the mod: saved, active.
     Version(String, String, String),
-    /// The same version with other files.
     Changed(String),
-    /// The mods are the same but load in another order (the later one wins).
     Order,
 }
 
-/// What differs between the mods a game was made with (`saved`) and the active ones (`now`); empty
-/// when they are the same.
 pub fn differences(saved: &[ModRecord], now: &[ModRecord]) -> Vec<ModDifference> {
     let mut out = Vec::new();
     for s in saved {

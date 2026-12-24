@@ -282,7 +282,7 @@
         ),
         // 4: Extreme (patch 1.40), between Hard and Impossible. The AI's bonuses are the patch's
         // (growth, outposts, production, gold, mana and food 300, research 130, maintenance 40).
-        // The other figures sit between Hard and Impossible (chosen with the user, 10 November 2026):
+        // The other figures sit between Hard and Impossible:
         // the midpoints, rounded; raiders 60.
         (
             id: "extreme", rank: 4, stronger_guard_percent: 125,
@@ -394,7 +394,7 @@
     // The setting sets of the Custom screen's Version tab, the first the one a new game starts
     // with: none here. The base game is every version of the original at once and its levels
     // above are the values of no set; the version mods (`mods/original_1_3`, `mods/community_patch`)
-    // each bring their own set (`docs/mod-versions.md`). A set names only what it changes of the
+    // each bring their own set (`docs/modding.md`). A set names only what it changes of the
     // difficulty level, by the ids of the settings (`crates/f4x-def/src/settings/row.rs`). A
     // player's own sets (`settings/sets/*.ron`) have the same form, with a `name`.
     setting_sets: [],

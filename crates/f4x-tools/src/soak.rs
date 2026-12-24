@@ -1,9 +1,5 @@
-//! `f4x-tools soak`: let AI wizards play whole games against each other, with no window, and
-//! report how each game went. Used to find AI and rules bugs (content balance, `docs/soak-baseline.md`).
-//! `game` plays one game and is also what `soak-versus` uses.
-//!
-//! Tests: below for the option reading and the parallel runner; whole games are run by hand
-//! (`f4x-tools soak`), not by `cargo test`, because they take minutes.
+//! `f4x-tools soak`: AI wizards play whole games, to find AI and rules bugs
+//! (`docs/soak-baseline.md`).
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -29,7 +25,6 @@ use f4x_master::{Game, GameOver};
 
 pub const USAGE: &str = "usage: f4x-tools soak [--seeds FIRST..LAST] [--turns N] [--players 2..5] [--content DIR] [--every N] [--trace TURNS] [--detail] [--events] [--grant-mastery TURN] [--refused-log FILE | --no-refused-log] [--snapshots-every N] [--out DIR] [--jobs N] [--from SAVE] [--map WxH] [--land PERCENT] [--magic LEVEL] [--difficulty LEVEL] [--rules VERSION_MOD] [--mastery all|human|off] [--return all|human|off] [--start-units settler,spirit,trireme]";
 
-/// The options `soak` and `soak-versus` share.
 pub struct Options {
     pub first: u64,
     pub last: u64,
@@ -38,44 +33,28 @@ pub struct Options {
     pub every: u32,
     pub trace: u32,
     pub detail: bool,
-    /// Print how the random events went in each game.
     pub events: bool,
-    /// Print how often each spell was cast, and the map spells nobody cast.
     pub grant_mastery: Option<u32>,
     pub refused_log: Option<PathBuf>,
-    /// `--no-refused-log`: write no refused-order log (the default is a file in `out`).
     pub no_refused_log: bool,
     pub dir: PathBuf,
-    /// Save the game every this many turns into `out` (none: not at all).
     pub snapshots_every: Option<u32>,
     pub out: Option<PathBuf>,
-    /// Games played at once (none: one for each core; one when the game prints as it goes).
     pub jobs: Option<usize>,
-    /// Play the reference-only games again instead of reusing the kept ones.
     pub no_cache: bool,
-    /// Go on from this saved game (a snapshot of an earlier soak, or any save) instead of
-    /// starting a new one: one game, with the save's seed and its AIs' plans.
     pub from: Option<PathBuf>,
-    /// Map size, land share, node strength and difficulty (none: the game's defaults).
     pub map: Option<(u16, u16)>,
     pub land: Option<u8>,
     pub magic: Option<u8>,
     pub difficulty: Option<u8>,
-    /// Who may research and cast the Spell of Mastery, and who may cast the Spell of Return
-    /// (none: the rule set's). The games have no human wizard, so "human" is nobody.
     pub mastery: Option<f4x_def::settings::SpellAccess>,
     pub spell_return: Option<f4x_def::settings::SpellAccess>,
-    /// The version of the original game the games are played with: the id of a version mod of `mods/`
-    /// (`original_1_3` unless asked otherwise); its rule set is the one the games start with.
     pub rules: String,
-    /// The units every wizard starts with on top of the race's army; none unless asked.
     pub starting_units: f4x_def::settings::StartingUnits,
-    /// Games without heroes and items, or without lairs and roaming monsters.
     pub no_heroes: bool,
     pub no_lairs: bool,
 }
 
-/// A comma-separated list of `settler`, `spirit` and `trireme`.
 fn start_units(text: &str) -> Result<f4x_def::settings::StartingUnits, String> {
     let mut units = f4x_def::settings::StartingUnits::default();
     for word in text.split(',') {
@@ -89,7 +68,6 @@ fn start_units(text: &str) -> Result<f4x_def::settings::StartingUnits, String> {
     Ok(units)
 }
 
-/// `all`, `human` or `off`: who a special spell is open to.
 fn spell_access(text: &str) -> Result<f4x_def::settings::SpellAccess, String> {
     use f4x_def::settings::SpellAccess;
     match text {
@@ -101,7 +79,6 @@ fn spell_access(text: &str) -> Result<f4x_def::settings::SpellAccess, String> {
 }
 
 impl Options {
-    /// Read the shared options; `usage` is shown after an unknown one.
     pub fn parse(args: &[String], usage: &str) -> Result<Self, String> {
         let mut o = Options {
             first: 1,
@@ -195,7 +172,6 @@ impl Options {
             }
         }
         if let Some(path) = &o.from {
-            // The game is the save's: its seed is the one the reports, files and cache name.
             if args.iter().any(|a| a == "--seeds") {
                 return Err("--from takes the seed from the save; leave out --seeds".into());
             }
@@ -208,8 +184,6 @@ impl Options {
         Ok(o)
     }
 
-    /// How many games to play at once. Games watched as they go (`--every`, `--trace`) are
-    /// played one at a time so their lines stay together.
     pub fn jobs(&self) -> usize {
         if self.every > 0 || self.trace > 0 {
             return 1;
@@ -219,7 +193,6 @@ impl Options {
             .max(1)
     }
 
-    /// The content of the games: the version mod of `--rules` over the content of `--content`.
     pub fn load_content(&self) -> Result<Content, String> {
         use f4x_def::modding::{ModList, Part, GAME_VERSION};
         let version = Path::new(f4x_def::SHIPPED_MODS).join(&self.rules);
@@ -234,18 +207,13 @@ impl Options {
     }
 }
 
-/// Who plays which wizard, and by which version the neutral cities and monsters play.
 pub struct Roster {
     pub versions: Vec<Version>,
     pub neutrals: Version,
 }
 
-/// The refused-order log, one line per refused command, tab separated.
 pub type RefusedLog = Mutex<Option<std::io::BufWriter<std::fs::File>>>;
 
-/// The refused-order log of a run: the file of `--refused-log`, none for `--no-refused-log`,
-/// else `refused-<seconds since 1970>.tsv` in the output folder (`soak-out`), so a soak always
-/// leaves the data of its refusals and an earlier log is never overwritten. The path is told on stderr.
 pub fn refused_log_path(opts: &Options) -> Option<PathBuf> {
     if opts.no_refused_log {
         return None;
@@ -281,8 +249,6 @@ pub fn open_refused_log(path: &Option<PathBuf>) -> Result<RefusedLog, String> {
     Ok(Mutex::new(Some(f)))
 }
 
-/// One line of the refused-order log. The AI gives the facts of a failure after its reason,
-/// split by `f4x_ai::DETAIL_SEPARATOR`; they go to the last column.
 fn refused_line(seed: u64, r: &contestant::Refused, stood: u32) -> String {
     let (reason, detail) = r
         .reason
@@ -294,12 +260,8 @@ fn refused_line(seed: u64, r: &contestant::Refused, stood: u32) -> String {
     )
 }
 
-/// For how many turns in a row the same order has been refused: the same wizard sending the same
-/// command from the same line, in the turns one after the other. The last column of the refused
-/// log; 1 is the first refusal, and a command refused every turn for a hundred turns reads 100.
 #[derive(Default)]
 struct Stood {
-    /// By wizard, source and command: the first turn of the run and the last turn it was refused.
     runs: std::collections::HashMap<(u8, String, String), (u32, u32)>,
 }
 
@@ -317,24 +279,16 @@ impl Stood {
     }
 }
 
-/// How one game went.
 #[derive(Serialize, Deserialize)]
 pub struct GameResult {
     pub over: Option<GameOver>,
     pub tally: Tally,
-    /// Each wizard's standing at the end, by player number (neutrals included).
     pub standing: Vec<(PlayerId, Standing)>,
-    /// A fingerprint of the saved game at each snapshot turn.
     pub fingerprints: Vec<(u32, u64)>,
-    /// The lines the game printed when it ended (the same for every kind of soak), kept so that a
-    /// game taken from the cache prints them as a played one does.
     #[serde(default)]
     pub log: Vec<String>,
 }
 
-/// The lines of one game's report, tagged with the seed (and the variant). A game that prints as
-/// it goes (`--every`, `--trace`, or `--detail` with one job) prints each line at once; any other
-/// game prints them together when it ends, so that games played side by side do not interleave.
 struct Log {
     tag: String,
     live: bool,
@@ -347,7 +301,6 @@ impl Log {
         self.untagged(line);
     }
 
-    /// A line as it stands: the detail under a game's own lines.
     fn untagged(&mut self, line: String) {
         if self.live {
             println!("{line}");
@@ -366,15 +319,12 @@ impl Log {
     }
 }
 
-/// `log.line(format!(..))` without the `format!`.
 macro_rules! logln {
     ($log:expr, $($arg:tt)*) => {
         $log.line(format!($($arg)*))
     };
 }
 
-/// A panic names the seed, turn and player whose turn it happened in, and the last order the AI
-/// sent (which holds the unit), before the usual report (task 668).
 fn name_panics() {
     let usual = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -414,9 +364,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Run `work` on every item, `jobs` at a time, and return the results in the order of the items
-/// (the first error, if any). Each game builds its own `World` on its thread, so nothing of the
-/// game itself crosses threads.
 pub fn in_parallel<T: Sync, R: Send>(
     jobs: usize,
     items: &[T],
@@ -444,8 +391,6 @@ pub fn in_parallel<T: Sync, R: Send>(
         .collect()
 }
 
-/// Play one game to its end or the turn limit, printing as the options ask, and report it.
-/// `label` names the variant in the output ("" for a plain soak game).
 pub fn game(
     content: &Content,
     seed: u64,
@@ -489,7 +434,6 @@ pub fn game(
                     f4x_def::settings::GameSettings::for_difficulty(&content.settings, level);
                 spec.settings.basic.opponents = opponents;
             }
-            // The version mod's own set, the only one the content has.
             spec.settings = content
                 .settings
                 .base_set()
@@ -520,7 +464,7 @@ pub fn game(
         }
     };
     game.set_battle_brain(Some(f4x_ai::battle::brain()));
-    // A game that was loaded has its own seed: the one asked for here is only the default range.
+    // A loaded game has its own seed.
     let seed = game.seed();
     let tag = if label.is_empty() {
         format!("seed {seed}")
@@ -534,7 +478,6 @@ pub fn game(
         .map(|(k, &v)| contestant::make(v, PlayerId(k as u8)))
         .collect();
     let mut neutrals = contestant::Neutrals::new(roster.neutrals, &game);
-    // The reference wizards' memories of their dealings, shared for answering a proposal (task 760).
     let memories = contestant::Memories::new();
     for ai in &mut ais {
         ai.join(&memories);
@@ -548,7 +491,6 @@ pub fn game(
             .is_some(),
     );
     for ai in &mut ais {
-        // A game that was saved carries what its AIs had in mind.
         ai.recall(&saved_plans);
         ai.record_refusals(
             refused_out
@@ -581,13 +523,9 @@ pub fn game(
     for line in profile_lines(&game) {
         logln!(log, "{line}");
     }
-    // Rounds that ended with a battle still open (nothing may be: every battle is fought out
-    // inside the round), and the first such turn.
     let (mut open_rounds, mut first_open) = (0usize, None::<u32>);
     let mut fingerprints = Vec::new();
     let mut watch = EventWatch::default();
-    // The time of each phase since the last `--every` line, in order: one per wizard, the
-    // neutrals, the rest (turn changes, other players' turn ends).
     let mut phases = vec![std::time::Duration::ZERO; usize::from(players) + 2];
     while game.round() <= opts.turns && game.game_over().is_none() {
         if opts.grant_mastery == Some(game.round()) {
@@ -633,7 +571,6 @@ pub fn game(
             }
         }
         if opts.every > 0 && game.round().is_multiple_of(opts.every) {
-            // The time since the last line shows where a game slows down.
             let now = Instant::now();
             let per_turn = now.duration_since(last_line).as_secs_f32() * 1000.0 / opts.every as f32;
             last_line = now;
@@ -667,7 +604,6 @@ pub fn game(
         }
         if let Some(n) = opts.snapshots_every.filter(|&n| n > 0) {
             if game.round().is_multiple_of(n) {
-                // The plans of the AIs go into the save, so it is a full game save.
                 let plans: Vec<_> = ais
                     .iter()
                     .filter_map(|ai| Some((ai.player(), ai.plans()?)))
@@ -760,7 +696,7 @@ pub fn game(
     for line in unit_lines(&game) {
         logln!(log, "{line}");
     }
-    // Every counter of every wizard, one line each, for the report script (`scripts/soak_report.py`).
+    // Read by `scripts/soak_report.py`.
     for p in game.player_ids() {
         if game.wizard(p).is_none() {
             continue;
@@ -778,9 +714,6 @@ pub fn game(
                 .join("; ")
         );
     }
-    // The same for each race's neutral player, without what only a wizard has. The prefix keeps
-    // them apart from the wizards for the report script.
-    // (a race whose cities are all gone has no player any more, but its counts stay)
     let races = game.content().rules.races.iter().count();
     for race in 0..races {
         let race = f4x_core::rules::RaceId::new(race as u16);
@@ -848,8 +781,6 @@ pub fn game(
         "plans dropped by the time limit: {}",
         dropped.join(", ")
     );
-    // Why settlers failed: the AI's own reasons for ending a plan, and the settlers the game took
-    // from it (killed, let go for lack of food or gold).
     let failed: Vec<String> = ais
         .iter()
         .map(|ai| {
@@ -935,9 +866,6 @@ pub fn game(
     })
 }
 
-/// What the random events did over a game (`--events`). Only the table is seen: the lasting events
-/// by kind and how long each ran, and the draws by their number, because a one-off event leaves
-/// nothing in the table and an all-AI game is told of none.
 #[derive(Default)]
 struct EventWatch {
     last_draw: u32,
@@ -947,7 +875,6 @@ struct EventWatch {
 }
 
 impl EventWatch {
-    /// Look at the table after a round.
     fn observe(&mut self, world: &World) {
         let events = world.events();
         if events.last_event() != self.last_draw {
@@ -963,7 +890,6 @@ impl EventWatch {
         self.running = now;
     }
 
-    /// One line: the draws, and for each lasting kind the number of runs and their lengths.
     fn summary(&self, turns: u32) -> String {
         let mut kinds: Vec<EventKind> = self.ended.iter().map(|(k, _)| *k).collect();
         kinds.extend(self.running.iter().map(|(k, _)| *k));
@@ -1005,8 +931,6 @@ impl EventWatch {
     }
 }
 
-/// Fingerprint the saved game (without its checksum line) and, when `dir` is given, write it as
-/// `tNNNN.f4x`.
 fn save_snapshot(game: &Game, plans: f4x_master::Plans, dir: Option<&Path>) -> Result<u64, String> {
     let text = game.save_file(plans).to_text().map_err(|e| e.to_string())?;
     let mut hasher = DefaultHasher::new();
@@ -1050,7 +974,6 @@ fn trace_turn(
     }
 }
 
-/// Each city of a wizard with who has explored it (the soak's `--detail` lines).
 fn city_lines(world: &World) -> Vec<String> {
     let mut out = Vec::new();
     for (c, city, pos) in world.economy().cities() {
@@ -1077,8 +1000,6 @@ fn city_lines(world: &World) -> Vec<String> {
     out
 }
 
-/// For a game with no winner: what each wizard with cities could do about each rival with cities, so a
-/// stall reads at a glance. `p2>p0 War: sees 4 of 13 cities, rival on Myrror 13, own Arcanus 33`.
 fn reach_lines(world: &World) -> Vec<String> {
     let cities: Vec<(PlayerId, f4x_core::map::Position)> = world
         .economy()
@@ -1131,9 +1052,6 @@ fn reach_lines(world: &World) -> Vec<String> {
     lines
 }
 
-/// Per wizard with cities: how much of each plane it has explored, how many of its units stand on
-/// each, and its towers (seen, guarded, open and whether any of its units could walk to the open
-/// ones). Why a wizard does or does not find a rival on the other plane (tasks 435, 502).
 fn scout_lines(world: &World) -> Vec<String> {
     use f4x_core::map::Plane;
     use f4x_core::player::view::PlayerView;
@@ -1153,8 +1071,6 @@ fn scout_lines(world: &World) -> Vec<String> {
                 .filter(|&&u| view.seen_position(u).is_some_and(|at| at.plane == plane))
                 .count()
         };
-        // One unit from each square it stands on, at most a dozen, to ask whether a tower can
-        // be walked to.
         let mut walkers = Vec::new();
         let mut squares = Vec::new();
         for &u in &units {
@@ -1192,9 +1108,6 @@ fn scout_lines(world: &World) -> Vec<String> {
     lines
 }
 
-/// Per wizard with cities: the power before the split, the mana the split gives, the upkeep of its
-/// lasting spells and creatures, the pool, and how many of its cities hold each of the four
-/// buildings that give mana (shrine, temple, parthenon, cathedral). Where the mana goes.
 fn magic_lines(world: &World) -> Vec<String> {
     let rules = &world.content().rules;
     let ids: Vec<_> = ["shrine", "temple", "parthenon", "cathedral"]
@@ -1249,8 +1162,6 @@ fn magic_lines(world: &World) -> Vec<String> {
     lines
 }
 
-/// Per wizard with cities: how many cities, the average population of a city (figures) and the
-/// average and total number of buildings (every building a city has, replaced ones included).
 fn empire_lines(world: &World) -> Vec<String> {
     let rules = &world.content().rules;
     let all: Vec<_> = rules.buildings.iter().map(|(id, _)| id).collect();
@@ -1293,9 +1204,6 @@ fn empire_lines(world: &World) -> Vec<String> {
     lines
 }
 
-/// Mana spent over the game and left at the end, per wizard, e.g. `p0 spent 5200 left 80`.
-/// One line per wizard about what was rolled and picked for it: the race of its capital, the plane
-/// it started on, its personality and objective, its books and its retorts.
 pub(crate) fn profile_lines(world: &World) -> Vec<String> {
     let rules = &world.content().rules;
     world.player_ids()
@@ -1332,8 +1240,6 @@ pub(crate) fn profile_lines(world: &World) -> Vec<String> {
         .collect()
 }
 
-/// One line for the neutral players (the races' cities and the monsters): what they hold at the end
-/// and what happened to them over the game. The monsters' slot also takes whatever has no number.
 fn neutral_lines(world: &World, tally: &Tally) -> Vec<String> {
     let rules = &world.content().rules;
     let mut ids: Vec<PlayerId> = world
@@ -1375,9 +1281,6 @@ fn neutral_lines(world: &World, tally: &Tally) -> Vec<String> {
     vec![format!("neutrals: {}", parts.join("; "))]
 }
 
-/// What each wizard fields at the end: the units by kind, most numerous first, with the share of
-/// spearmen and the units a city holds on average, e.g. `units p0: 120 in 14 cities (8.6 a city),
-/// spearmen 54% [high_men_spearmen 60, high_men_swordsmen 20, ...]`.
 fn unit_lines(world: &World) -> Vec<String> {
     let mut lines = Vec::new();
     for p in world.player_ids() {
@@ -1419,11 +1322,7 @@ fn unit_lines(world: &World) -> Vec<String> {
     lines
 }
 
-/// The cities taken on the other plane than the taker started on, per taker and former owner:
-/// `p0 took 3 of p2 on Myrror (first turn 540)`; `none` when no city was. Task 435's evidence: a
-/// wizard that crosses by a tower to a rival's cities on the other plane.
 fn far_capture_line(tally: &Tally) -> String {
-    // (taker, former owner, plane) -> (cities, turn of the first)
     let mut groups: std::collections::BTreeMap<(u8, u8, usize), (u32, u32)> = Default::default();
     for &(turn, taker, from, plane) in tally.far_captures() {
         groups.entry((taker, from, plane)).or_insert((0, turn)).0 += 1;
@@ -1441,9 +1340,6 @@ fn far_capture_line(tally: &Tally) -> String {
         .join(", ")
 }
 
-/// The cities (outposts too) that held no unit but engineers, settlers and mana spirits: one line
-/// for each run of turns in a row, `undefended: p1 Arcanus (12, 7) turns 30-45 (16)`; `undefended:
-/// none` when there was none.
 fn undefended_lines(world: &World, tally: &Tally) -> Vec<String> {
     use std::collections::BTreeMap;
     let mut by_city: BTreeMap<(u8, usize, u32, u32), Vec<u32>> = BTreeMap::new();
@@ -1467,7 +1363,6 @@ fn undefended_lines(world: &World, tally: &Tally) -> Vec<String> {
             }
         }
         for (first, last) in runs {
-            // A neutral player is a race: its name follows the number.
             let who = world
                 .race_of_player(PlayerId(owner))
                 .map_or(format!("p{owner}"), |r| {
@@ -1482,7 +1377,6 @@ fn undefended_lines(world: &World, tally: &Tally) -> Vec<String> {
     lines
 }
 
-/// The wars declared, `p1>p3@88` for the turn: who declared on whom. `none` without a war.
 fn war_line(tally: &Tally) -> String {
     let parts: Vec<String> = tally
         .wars()
@@ -1496,9 +1390,6 @@ fn war_line(tally: &Tally) -> String {
     }
 }
 
-/// Who defeated each wizard that fell: `p3 by p1 (turn 340)` for a rival wizard, `p0 by neutral
-/// high_men (turn 120)` for an independent race's cities, `by monsters`, or `by nobody` when it lost
-/// its last city without anyone taking it. `none` when no wizard fell.
 fn defeat_line(world: &World, tally: &Tally) -> String {
     let rules = &world.content().rules;
     let parts: Vec<String> = tally
@@ -1547,7 +1438,6 @@ fn mana_line(world: &World, tally: &Tally) -> String {
         .join(", ")
 }
 
-/// Objective and temper, cities, units and gold of each wizard, e.g. `p0[Mil/Agg] 5c(1o)/14u/80g` (`o`: outposts, counted in the cities).
 pub(crate) fn status(world: &World) -> String {
     world
         .player_ids()
@@ -1560,7 +1450,6 @@ pub(crate) fn status(world: &World) -> String {
                 .iter()
                 .filter(|(_, c, _)| c.owner == id)
                 .count();
-            // Outposts: cities with no citizen yet (they are counted in the cities).
             let outposts = world
                 .economy()
                 .cities()
@@ -1592,8 +1481,6 @@ pub(crate) fn status(world: &World) -> String {
         .join(", ")
 }
 
-/// One line per wizard about magic and exploring: mana, spells known, research, the spell being
-/// cast and how much of the map is explored.
 fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<String> {
     let mut out = Vec::new();
     for id in world
@@ -1648,8 +1535,6 @@ fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<S
     out
 }
 
-/// Give every wizard the Spell of Mastery with the mana and skill to cast it, so a game shows
-/// whether the AI casts it and wins without waiting for the 60,000 research points.
 fn grant_mastery_to_all(world: &mut World) {
     let Some(spell) = world.content().rules.spells.id_numbered(212)
     /* spell_of_mastery */
@@ -1675,7 +1560,6 @@ fn grant_mastery_to_all(world: &mut World) {
     }
 }
 
-/// The kinds of diplomatic action of a game, each with its count (all wizards together).
 fn diplomacy_line(total: &Metrics) -> String {
     total
         .rows()
@@ -1687,7 +1571,6 @@ fn diplomacy_line(total: &Metrics) -> String {
         .join(", ")
 }
 
-/// "diplomacy started" and the counts of each kind that follow it in `Metrics::rows`.
 const DIPLOMACY_ROWS: usize = 24;
 
 #[cfg(test)]
@@ -1770,7 +1653,6 @@ mod tests {
         let neutrals = neutral_lines(&world, &tally);
         assert_eq!(neutrals.len(), 1);
         assert!(neutrals[0].contains("monsters "), "{neutrals:?}");
-        // Which races the independent cities have is the map's: some race is named.
         assert!(
             world
                 .content()
@@ -1844,7 +1726,6 @@ mod tests {
         for flag in ["--every", "--trace"] {
             assert_eq!(parse(&[flag, "5", "--jobs", "4"])?.jobs(), 1, "{flag}");
         }
-        // The detail of a game is held back until the game ends, so games run side by side.
         assert_eq!(parse(&["--detail", "--jobs", "4"])?.jobs(), 4);
         assert_eq!(parse(&["--jobs", "4"])?.jobs(), 4);
         assert_eq!(parse(&["--jobs", "0"])?.jobs(), 1, "never fewer than one");

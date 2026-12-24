@@ -1,6 +1,4 @@
 //! A computer wizard's guaranteed spell of its main realm (`spell_library.ai_main_realm_known`).
-//!
-//! Tests: below.
 
 use f4x_core::player::PlayerId;
 use f4x_core::rules::Realm;
@@ -8,9 +6,6 @@ use f4x_core::wizard::sheet::KnownSpells;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 
-/// A computer wizard also knows one spell of its main realm, the realm with most books (the
-/// first in the realms' order on a tie), from `spell_library.ai_main_realm_known`. The
-/// human wizard and the independent players get none.
 pub fn give_main_realm_spell(world: &mut World, player: PlayerId, rng: &mut GameRng) {
     if world.human() == Some(player) {
         return;
@@ -68,7 +63,6 @@ mod tests {
 
     const P0: PlayerId = PlayerId(0);
 
-    /// A game on the shipped content with one player, the settings edited by `edit`.
     fn game(edit: impl FnOnce(&mut GameSettings)) -> Table {
         let c = shipped();
         let grass = c
@@ -104,7 +98,6 @@ mod tests {
 
     #[test]
     fn a_computer_wizard_knows_a_spell_of_its_main_realm_and_the_human_does_not() -> TestResult {
-        // Most books wins; on a tie the first realm in the order nature, sorcery, chaos, life, death.
         for (books, spell) in [
             (
                 vec![(Realm::Nature, 4), (Realm::Life, 2)],

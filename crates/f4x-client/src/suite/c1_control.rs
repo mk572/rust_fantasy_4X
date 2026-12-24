@@ -1,7 +1,4 @@
-//! Class 1 (`docs/f4x-client-test-design.md`): a click does what the screen says. The controls of a
-//! screen are found by what they do, not listed by hand: a grid of clicks over the design area,
-//! with each button, and a look at what changed. A point where a click changes the app is a
-//! control.
+//! Class 1 (`docs/f4x-client-test-design.md`): a click does what the screen says.
 
 use super::support::{app, app_with_art, finite, frame, Opener, OPENERS};
 use crate::frame::Layout;
@@ -11,7 +8,6 @@ use crate::view::App;
 use f4x_def::testdir::{deep, par_map};
 use macroquad::prelude::MouseButton;
 
-/// What a player could tell apart: the screen, the prompts, the round.
 fn state(app: &App) -> String {
     format!(
         "{:?} {:?} {}",
@@ -21,7 +17,6 @@ fn state(app: &App) -> String {
     )
 }
 
-/// The click points over the design area, `step` design pixels apart, in window pixels.
 fn grid(step: usize) -> Vec<(f32, f32)> {
     let lay = Layout::new();
     let mut points = Vec::new();
@@ -38,9 +33,6 @@ fn grid(step: usize) -> Vec<(f32, f32)> {
     points
 }
 
-/// The centres of what a frame drew: a button is drawn, so its centre is where to click. Those that
-/// fill the window (the background) and the ones too small to be touched are left out, and two that
-/// are less than six pixels apart are one. At most `most_points()`, spread over the list.
 pub(super) fn centres(draws: &[Draw]) -> Vec<(f32, f32)> {
     let (width, height) = crate::frame::window_size();
     let mut out: Vec<(f32, f32)> = Vec::new();
@@ -77,7 +69,6 @@ pub(super) fn centres(draws: &[Draw]) -> Vec<(f32, f32)> {
     out
 }
 
-/// How many drawn centres a screen is clicked on in the normal run (a map draws hundreds of tiles).
 fn most_points() -> usize {
     if deep() {
         400
@@ -86,16 +77,12 @@ fn most_points() -> usize {
     }
 }
 
-/// What sweeping one opener found.
 struct Sweep {
     name: &'static str,
     clicks: usize,
-    /// The points where a click changed what the player sees.
     controls: usize,
 }
 
-/// Click every point of the grid, with each button, on the screen `opener` opens (opened again
-/// whenever a click left it).
 fn sweep(opener: &Opener, step: usize, art: bool) -> Result<Sweep, String> {
     let make = || {
         if art {
@@ -119,7 +106,6 @@ fn sweep(opener: &Opener, step: usize, art: bool) -> Result<Sweep, String> {
     points.extend(grid(step));
     for (x, y) in points {
         for button in [MouseButton::Left, MouseButton::Right] {
-            // The clock runs, so a scene that waits for its time moves on.
             seconds += 1.0;
             crate::gfx::headless::set_time(seconds);
             let before = state(&app);
@@ -131,13 +117,10 @@ fn sweep(opener: &Opener, step: usize, art: bool) -> Result<Sweep, String> {
                     opener.name
                 ));
             }
-            // What the screen shows at rest after the click, against before it: a slider moved, a
-            // name box took focus, a page turned, all change the picture and not the state.
             let after_idle = frame(&mut app, &Input::default());
             if state(&app) != before || after_idle != idle {
                 found.controls += 1;
             }
-            // Back to the screen under test when the click left it.
             if state(&app) != opened {
                 app = make()?;
                 (opener.open)(&mut app);
@@ -150,17 +133,13 @@ fn sweep(opener: &Opener, step: usize, art: bool) -> Result<Sweep, String> {
     Ok(found)
 }
 
-/// The screens a mouse cannot do anything on, each with why. A mouse-only player is stuck on none
-/// of these in the original either; a screen that is not here and has no control is a hole.
 const KEYBOARD_ONLY: &[(&str, &str)] = &[(
     "new outpost",
     "the box that names a new outpost has only a text field; Enter keeps the name (as in the original's \
      `Change_City_Name_Popup`, outpost_screen.rs)",
 )];
 
-/// Sweep every opener (on every thread there is) and say what was wrong.
 fn sweep_all(art: bool) {
-    // With the art, loading the pictures is the cost: a coarser grid in the normal run.
     let step = if deep() { 8 } else { 40 };
     let openers: Vec<&Opener> = OPENERS.iter().collect();
     let results = par_map(&openers, |o| {
@@ -190,8 +169,6 @@ fn sweep_all(art: bool) {
 
 #[test]
 fn a_click_anywhere_on_any_screen_or_prompt_breaks_nothing() {
-    // Without art a picture button has no rectangle, so a screen may have no control to find here
-    // (`MOUSE_NEEDS_ART`); everything else must.
     let step = if deep() { 6 } else { 80 };
     let openers: Vec<&Opener> = OPENERS.iter().collect();
     let results = par_map(&openers, |o| {
@@ -204,7 +181,6 @@ fn a_click_anywhere_on_any_screen_or_prompt_breaks_nothing() {
 
 #[test]
 fn with_the_art_every_screen_and_prompt_has_a_control_a_click_finds() {
-    // Loading the pictures of every screen takes about ten seconds: the deep run does it.
     if !deep() {
         eprintln!("SKIPPED c1_control with art: a deep run (F4X_DEEP=1) does it");
         return;

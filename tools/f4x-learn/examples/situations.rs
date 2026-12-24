@@ -1,8 +1,4 @@
-//! Fights the scripted battle AI (`World::next_battle_command`, both sides) in the situations the
-//! generated scenarios do not hold: each terrain class, each kind of site (lair, tower, node),
-//! with and without a hero carrying an item. Prints one line for each situation and flags the
-//! battles that were refused a command, panicked, stalled or hit the command limit.
-//!
+//! Fights the scripted battle AI on terrains and sites the scenarios lack:
 //! `cargo run --release --example situations -- [--seeds N] [--content DIR]`
 
 use f4x_core::battle::{BattleCommand, BattleEvent};

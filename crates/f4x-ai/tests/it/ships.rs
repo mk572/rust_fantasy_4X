@@ -1,6 +1,4 @@
-//! The shipped ships (trireme, galley, warship) in a small world of two islands: what they
-//! carry, what they need to be built, how troops board, sail, land and drown
-//! (`docs/ai-design.md` section 4).
+//! The shipped ships in a two-island world (`docs/ai-design.md` 4).
 
 use crate::testworld::{
     at, build, game, plant_forest, spawn, COAST_CITY, ENEMY_CITY, INLAND_CITY, P0,
@@ -19,7 +17,6 @@ fn port() -> Position {
     at(COAST_CITY.0, COAST_CITY.1)
 }
 
-/// The sea square next to the port, and the one next to the enemy city's shore.
 fn near_sea() -> Position {
     at(COAST_CITY.0 + 1, COAST_CITY.1)
 }
@@ -36,8 +33,6 @@ fn ship_building(world: &mut World, buildings: &[u16]) {
     build(world, port(), buildings);
 }
 
-/// Whether the wizard's city at `at` could start building `item`; `Err` if the test names
-/// something that does not exist.
 fn can_build_item(
     world: &World,
     at: Position,
@@ -73,7 +68,6 @@ fn can_build_building(
     })
 }
 
-/// A funded wizard whose city feeds its troops, so end turns do not disband the test army.
 fn fund(world: &mut World) -> TestResult {
     world
         .treasury_mut(P0)
@@ -137,7 +131,6 @@ fn each_ship_needs_its_building() -> TestResult {
 
 #[test]
 fn a_race_that_may_not_build_a_ship_yard_cannot_have_a_galley() -> TestResult {
-    // Beastmen: a Ship Wrights Guild but no Ship Yard (help 280 and the building's race list).
     let mut w = game(COAST_CITY, 1 /* beastmen */);
     ship_building(&mut w, &[9 /* ship_wrights_guild */, 12 /* sawmill */]);
     assert_eq!(can_build(&w, 35 /* trireme */)?, Ok(()));
@@ -145,7 +138,6 @@ fn a_race_that_may_not_build_a_ship_yard_cannot_have_a_galley() -> TestResult {
     Ok(())
 }
 
-/// Put `count` spearmen on the port and try to board a ship waiting on the sea square.
 fn board(ship: u16, count: usize) -> Result<Entry, MoveError> {
     let mut w = game(COAST_CITY, 8 /* high_men */);
     spawn(&mut w, P0, near_sea(), ship, 1);
@@ -178,12 +170,10 @@ fn ships_keep_to_the_sea_and_their_own_cities() -> TestResult {
         w.move_stack(&ship, at(COAST_CITY.0 + 2, COAST_CITY.1)),
         Ok(Entry::Free)
     );
-    // Back to the sea square beside the island, then onto the land: refused.
     w.move_stack(&ship, near_sea())
         .map_err(|e| format!("{e:?}"))?;
     let land = at(COAST_CITY.0, COAST_CITY.1 - 1);
     assert_eq!(w.move_stack(&ship, land), Err(MoveError::Impassable));
-    // Its own port is open to it.
     assert!(w.move_stack(&ship, port()).is_ok());
     Ok(())
 }
@@ -221,7 +211,6 @@ fn troops_sail_a_galley_across_and_step_ashore() -> TestResult {
         assert_eq!(w.units().unit_position(t), Some(far_sea()), "riding along");
         assert_eq!(w.economy().carrier_of(t), Some(galley));
     }
-    // Ashore beside the enemy city: an ordinary move, one unit at a time or all together.
     assert_eq!(w.move_stack(&troops, far_shore()), Ok(Entry::Free));
     for &t in &troops {
         assert_eq!(w.economy().carrier_of(t), None);
@@ -239,7 +228,6 @@ fn troops_sail_a_galley_across_and_step_ashore() -> TestResult {
 #[test]
 fn troops_left_at_sea_when_their_ship_is_lost_scramble_ashore_or_drown_at_the_turn_end(
 ) -> TestResult {
-    // Beside a shore they use the fleeing odds, so each either lands or drowns.
     let mut w = game(COAST_CITY, 8 /* high_men */);
     let galley = spawn(&mut w, P0, near_sea(), 36 /* galley */, 1)[0];
     let troops = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 2);
@@ -286,7 +274,6 @@ fn a_loaded_ship_and_its_passengers_all_stand_on_the_ships_square() -> TestResul
 
 #[test]
 fn the_ship_buildings_can_only_be_built_in_a_coastal_city() -> TestResult {
-    // The inland city has every other requirement met.
     let mut w = game(INLAND_CITY, 8 /* high_men */);
     let inland = at(INLAND_CITY.0, INLAND_CITY.1);
     build(&mut w, inland, &[12 /* sawmill */, 1 /* armory */]);
@@ -294,7 +281,6 @@ fn the_ship_buildings_can_only_be_built_in_a_coastal_city() -> TestResult {
         can_build_building(&w, inland, 9 /* ship_wrights_guild */)?,
         Err(ProductionError::NotCoastal)
     );
-    // Give it the guild and the yard anyway (as a captured city might have) to reach the next.
     build(&mut w, inland, &[9 /* ship_wrights_guild */]);
     assert_eq!(
         can_build_building(&w, inland, 10 /* ship_yard */)?,
@@ -305,7 +291,6 @@ fn the_ship_buildings_can_only_be_built_in_a_coastal_city() -> TestResult {
         can_build_building(&w, inland, 11 /* maritime_guild */)?,
         Err(ProductionError::NotCoastal)
     );
-    // The same buildings are open to the city on the coast.
     let mut coast = game(COAST_CITY, 8 /* high_men */);
     assert_eq!(
         can_build_building(&coast, port(), 9 /* ship_wrights_guild */)?,
@@ -336,7 +321,6 @@ fn the_ship_buildings_can_only_be_built_in_a_coastal_city() -> TestResult {
 fn other_buildings_do_not_need_the_coast() -> TestResult {
     let mut w = game(INLAND_CITY, 8 /* high_men */);
     let inland = at(INLAND_CITY.0, INLAND_CITY.1);
-    // The Sawmill asks for a forest, not the coast.
     plant_forest(&mut w, at(INLAND_CITY.0 + 1, INLAND_CITY.1));
     assert_eq!(can_build_building(&w, inland, 12 /* sawmill */)?, Ok(()));
     Ok(())

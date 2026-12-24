@@ -1,11 +1,4 @@
-//! Random events on the game: the draw each turn (`Determine_Event`) and the playing out of what
-//! was drawn and of the events that last (`Event_Twiddle`). The state and the plain rules are in
-//! `world_event/mod.rs`; `docs/game-flow.md` 13 has the whole model.
-//!
-//! The draw picks a kind and a victim and vetoes what cannot happen; what it arms is played out
-//! at once, in the order of the table, together with the lasting events that were already going.
-//!
-//! Tests: `tests/it/c9_event.rs`.
+//! Drawing and playing random events (`Determine_Event`, `Event_Twiddle`).
 
 use crate::city::conquest::city_size_class;
 use crate::city::economy::Population;
@@ -25,7 +18,6 @@ use crate::world_event::{
 
 use f4x_def::rules::event::EventRow;
 
-/// A mineral square an event works on: the city whose area holds it, the square and the mineral.
 #[derive(Debug, Clone, Copy)]
 struct Deposit {
     city: hecs::Entity,
@@ -33,24 +25,19 @@ struct Deposit {
     ore: FeatureId,
 }
 
-/// A square that could hold or lose a mineral: its city, the square and the minerals it could have, with weights.
 type Candidate = (hecs::Entity, Position, Vec<(FeatureId, u32)>);
 
-/// What a draw armed.
 #[derive(Debug, Clone, Copy)]
 struct Armed {
     kind: EventKind,
     victim: PlayerId,
     city: Option<hecs::Entity>,
-    /// The neutral city of a marriage.
     other: Option<hecs::Entity>,
     deposit: Option<Deposit>,
-    /// A lasting event starting this turn rather than going on.
     fresh: bool,
 }
 
 impl World {
-    /// The turn's events: a draw, if random events are on, and the playing out.
     pub(crate) fn process_events(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
         let mut out = Vec::new();
         let armed = if self.settings.events.random_events {
@@ -62,16 +49,12 @@ impl World {
         out
     }
 
-    /// Make an event happen to a wizard now (an override, for tests and the console). The vetoes
-    /// apply, except the wait for the event's first turn. Returns what the player is told, or why the event
-    /// cannot happen.
     pub fn cheat_event(
         &mut self,
         kind: EventKind,
         victim: PlayerId,
         rng: &mut GameRng,
     ) -> Result<Vec<Event>, String> {
-        // As late as can be, so that no event's first turn vetoes it.
         let armed = self.try_event(kind, victim, u32::MAX, rng);
         let Some(armed) = armed else {
             return Err(format!(
@@ -85,7 +68,6 @@ impl World {
         Ok(out)
     }
 
-    /// `Determine_Event`: whether an event is drawn this turn, and which.
     fn determine_event(&mut self, round: u32, rng: &mut GameRng) -> Option<Armed> {
         let pressure = self.events.pressure(
             round,
@@ -112,7 +94,6 @@ impl World {
         None
     }
 
-    /// The vetoes of a draw: `None` when the event cannot happen to this wizard now.
     fn try_event(
         &mut self,
         kind: EventKind,
@@ -127,7 +108,6 @@ impl World {
         if kind.is_world() && self.events.world_event().is_some() {
             return None;
         }
-        // A gift is an item.
         if kind == EventKind::Gift && !self.settings.world.heroes_enabled {
             return None;
         }
@@ -166,7 +146,6 @@ impl World {
         {
             return None;
         }
-        // A plague and a population boom do not share a city.
         let other_kind = match kind {
             EventKind::Plague => Some(EventKind::PopulationBoom),
             EventKind::PopulationBoom => Some(EventKind::Plague),
@@ -187,7 +166,6 @@ impl World {
         })
     }
 
-    /// `Get_Event_Victim`: the wizard an event of this kind falls on, weighted by power.
     fn event_victim(&mut self, good: bool, rng: &mut GameRng) -> Option<PlayerId> {
         let wizards = self.living_wizards();
         let powers: Vec<i32> = wizards
@@ -205,7 +183,6 @@ impl World {
         pick_victim(&weights, rng.roll(total as u32) as i32).map(|i| wizards[i])
     }
 
-    /// A random city of the wizard that has people in it.
     fn pick_random_city(&self, owner: PlayerId, rng: &mut GameRng) -> Option<hecs::Entity> {
         let cities: Vec<_> = self.cities_with_people(|o| o == owner);
         (!cities.is_empty()).then(|| cities[rng.roll(cities.len() as u32) as usize - 1])
@@ -230,8 +207,6 @@ impl World {
         cities
     }
 
-    /// Whether a city can rise against its wizard: not the fortress city, no hero in it, and no
-    /// more conjured creatures than normal units.
     fn can_rebel(&self, owner: PlayerId, city: hecs::Entity) -> bool {
         if self.economy().is_fortress_city(city) {
             return false;
@@ -257,8 +232,6 @@ impl World {
         }
     }
 
-    /// A square in the area of one of the wizard's cities that holds a mineral (to deplete) or
-    /// could (to find), and the mineral.
     fn find_deposit(&self, owner: PlayerId, new: bool, rng: &mut GameRng) -> Option<Deposit> {
         let map = self.map.as_ref()?;
         let rules = &self.content;
@@ -325,7 +298,6 @@ impl World {
         Some(Deposit { city, at, ore })
     }
 
-    /// `Event_Twiddle`: play out the event just drawn and move the lasting ones on.
     fn twiddle_events(&mut self, armed: Option<Armed>, rng: &mut GameRng, out: &mut Vec<Event>) {
         let mut plays: Vec<Armed> = Vec::new();
         for l in self.events.ongoing().copied().collect::<Vec<_>>() {
@@ -491,9 +463,6 @@ impl World {
         self.announce(notice, city, victim, out);
     }
 
-    /// Fill in the notice's names and decide whether the player hears of it at all: a world event
-    /// to everyone, one that fell on the human as it happened to them, one that fell on a
-    /// wizard they have met as news, and the others not.
     fn announce(
         &mut self,
         mut notice: EventNotice,
@@ -539,7 +508,6 @@ impl World {
         out.push(Event::RandomEvent(notice));
     }
 
-    /// Meteor and earthquake on a city: the units, buildings and citizens lost.
     fn strike_city(
         &mut self,
         city: hecs::Entity,
@@ -549,21 +517,16 @@ impl World {
         if meteor {
             return self.call_the_void(city, rng);
         }
-        // The earthquake kills no citizens (`Apply_Damage_To_City(city, 0, 15)`).
         match self.earthquake(city, rng) {
             Ok(Event::EarthquakeStruck {
                 units_lost,
                 buildings_lost,
                 ..
             }) => (units_lost, buildings_lost, 0),
-            // The event is picked from the cities of a player: a shake that finds no city is a
-            // bug, and changes nothing.
             Ok(_) | Err(crate::spell::wizard::ShakeError::NotACity) => (0, 0, 0),
         }
     }
 
-    /// Every wizard's research is done, to be learned on their turn; the Spell of Mastery only
-    /// comes nearer.
     fn stroke_of_genius(&mut self) {
         let points = self.content.rules.config.events.stroke_mastery_research;
         for wizard in self.living_wizards() {
@@ -582,8 +545,6 @@ impl World {
         }
     }
 
-    /// A neutral city and the units in it go to the wizard, who sets it to Trade Goods and sees
-    /// the land round it.
     fn marry(&mut self, city: hecs::Entity, to: PlayerId) {
         let Some(pos) = self.city_position(city) else {
             return;
@@ -608,8 +569,6 @@ impl World {
         self.explore(to, pos, crate::map::fog::sight_for(3));
     }
 
-    /// The plague on a city for a turn. False when the plague is over and nobody is told (it
-    /// ended with a city that is gone).
     fn play_plague(
         &mut self,
         city: hecs::Entity,
@@ -645,7 +604,6 @@ impl World {
         false
     }
 
-    /// The population boom on a city for a turn. False while it goes on quietly.
     fn play_boom(
         &mut self,
         city: Option<hecs::Entity>,
@@ -671,7 +629,6 @@ impl World {
         over
     }
 
-    /// A moon, a conjunction or Mana Short for a turn. False while it goes on quietly.
     fn play_world_event(
         &mut self,
         kind: EventKind,
@@ -699,7 +656,6 @@ impl World {
     }
 }
 
-/// One event drawn from the table by its weights; none from an empty table.
 fn draw_kind(table: &[EventRow], rng: &mut GameRng) -> Option<EventKind> {
     let total = table.iter().map(|r| r.weight).sum();
     if total == 0 {

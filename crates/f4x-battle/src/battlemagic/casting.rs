@@ -1,12 +1,4 @@
-//! A wizard's spells in a battle: what the wizard has to cast with, and what a spell does to
-//! the units. The rules for choosing, costing and resolving spells are in `spells.rs`.
-//!
-//! The wizard casts once each turn, from the battle's start with the whole of their casting
-//! skill to spend over the battle. The skill is the most mana (before the range multiplier)
-//! the spells of the whole battle can cost; the mana comes out of the reserve, costing more the
-//! further the battle is from the wizard's fortress (`range_percent`).
-//!
-//! Tests: `tests/it/c10_magic.rs`, `c13_casting.rs`.
+//! A wizard's means and what spells do to units.
 
 use crate::attack::roll_successes;
 use f4x_def::half_int::HalfInt;
@@ -32,8 +24,6 @@ use crate::side::Side;
 use crate::unit::Resurrection;
 use crate::unit::{BattleUnit, FieldBonus, Lasting, Sheet, Status};
 
-/// A damage spell of `strength` on one unit (see [`Battle::spell_damage`]); the unit is changed
-/// in place. Overland units are hit through [`damage_state_with_spell`] instead.
 pub fn damage_unit_with_spell(
     rules: &Rules,
     unit: &mut BattleUnit,
@@ -50,9 +40,6 @@ pub fn damage_unit_with_spell(
     Some(dmg)
 }
 
-/// A damage spell of `strength` on a defender: the figures and wounds in `state` are changed.
-/// Nothing is done to a defender that is immune. Overland units are hit with this too: the game
-/// builds the state from the unit it has, no battle unit needed.
 pub fn damage_state_with_spell(
     rules: &Rules,
     state: &mut DefenderState,
@@ -61,7 +48,6 @@ pub fn damage_state_with_spell(
     nature: AttackNature,
     rng: &mut dyn Rng,
 ) -> Option<Damage> {
-    // A spell is a ranged attack: Righteousness, a type immunity or magic immunity turn it away.
     if state.immunities.has(DamageType::Magic)
         || state
             .immunities
@@ -95,7 +81,6 @@ impl Battle {
         self.casters[side.index()] = Some(caster);
     }
 
-    /// Limit the mana `side`'s wizard may spend from the reserve in this battle.
     pub fn set_mana_budget(&mut self, side: Side, budget: Option<u32>) {
         if let Some(c) = self.casters[side.index()].as_mut() {
             c.budget = budget.map(|b| HalfInt::from_int(b.min(i32::MAX as u32 / 4) as i32));
@@ -106,7 +91,6 @@ impl Battle {
         self.casters[side.index()].as_ref()
     }
 
-    /// Whether the active side's wizard may cast now.
     pub fn check_caster(&self) -> Result<BattleCaster, BattleError> {
         if self.winner.is_some() {
             return Err(BattleError::Over);
@@ -120,8 +104,6 @@ impl Battle {
         Ok(*caster)
     }
 
-    /// The active wizard casts: `skill` points of casting skill, paid for from the reserve.
-    /// Returns the mana taken from the reserve.
     pub fn pay_for_spell(&mut self, skill: i32) -> HalfInt {
         let Some(caster) = self.casters[self.active.index()].as_mut() else {
             return HalfInt::default();
@@ -136,8 +118,6 @@ impl Battle {
         mana
     }
 
-    /// Whether a creature can be summoned onto `cell` for `side`: a free, open square on its
-    /// half of the field.
     pub fn is_summon_square(&self, side: Side, cell: Pos) -> bool {
         let own_half = match side {
             Side::Attacker => cell.0 <= crate::map::GRID_W / 2,
@@ -149,7 +129,6 @@ impl Battle {
             && !self.is_occupied(cell)
     }
 
-    /// A free summoning square for `side`, nearest its edge first (for an AI, or a default).
     pub fn first_summon_square(&self, side: Side) -> Option<Pos> {
         (0..crate::map::GRID_H)
             .flat_map(|y| (0..crate::map::GRID_W).map(move |x| (x, y)))
@@ -163,9 +142,6 @@ impl Battle {
             })
     }
 
-    /// Raise Dead: the dead unit returns on a free square of its side's half of the field, ready
-    /// to act, with half its figures (rounded up), no wounds and none of its enchantments. The
-    /// world takes the wounds and spells off the overland unit at the outcome.
     pub(crate) fn raise_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
         let percent = self.content.rules.battle.spells.raise_dead_figures_percent;
         let health = self.content.rules.battle.changes.raise_dead_health_percent;
@@ -182,7 +158,7 @@ impl Battle {
             let u = &mut self.units[id];
             let whole = u.hit_points();
             let mut state = u.defender_state(&self.content.rules, Default::default());
-            // The health kept is rounded up (task 1103).
+            // The health kept is rounded up.
             let kept = (whole * health as i32 + 99).div_euclid(100).max(1);
             let lost = whole - kept;
             crate::attack::unblockable(&mut state, lost);
@@ -196,9 +172,6 @@ impl Battle {
         vec![BattleEvent::Raised { unit: id }]
     }
 
-    /// Animate Dead: the dead unit rises as an undead unit of full strength on a free square of
-    /// its side's half of the field, ready to act. Overland it is undead for good (the world
-    /// makes it so at the outcome).
     pub(crate) fn animate_dead(&mut self, side: Side, id: usize) -> Vec<BattleEvent> {
         let enemy = self.unit(id).is_some_and(|u| u.side != side);
         if !self.revive(side, id, true) {
@@ -230,8 +203,6 @@ impl Battle {
         vec![BattleEvent::Raised { unit: id }]
     }
 
-    /// Put the unit that was made from the world's unit `id` back, whole, as the facts kept for
-    /// it say: false when there is no square or no facts.
     fn revive(&mut self, side: Side, id: usize, animated: bool) -> bool {
         let Some(cell) = self.first_summon_square(side) else {
             return false;
@@ -248,7 +219,6 @@ impl Battle {
             &revival.raised
         };
         let mut unit = facts.build(side, &self.content.arc());
-        // What it has overland is gone with its spells: nothing is left to dispel.
         self.overland.remove(&source);
         unit.source = Some(source);
         unit.id = id;
@@ -257,14 +227,12 @@ impl Battle {
         true
     }
 
-    /// Put a new creature on the field for `side`. Returns its id.
     pub fn add_summoned(&mut self, side: Side, mut unit: BattleUnit, cell: Pos) -> usize {
         let id = self.units.len();
         unit.id = id;
         unit.side = side;
         unit.cell = cell;
         unit.source = None;
-        // It arrives ready to act.
         unit.refill_moves();
         unit.attacked = false;
         unit.status = Status::Active;
@@ -276,8 +244,6 @@ impl Battle {
         id
     }
 
-    /// What the retorts of `side`'s wizard add to a unit that joins the battle (Tactician): the
-    /// bonuses for units that are not heroes, and at home those for defending a city.
     fn add_retort_bonuses(&self, side: Side, unit: &mut BattleUnit) {
         let rules = &self.content.rules;
         let Some(def) = unit.unit_id.and_then(|id| rules.units.try_get(id)) else {
@@ -316,10 +282,6 @@ impl Battle {
         unit.set_sheet(sheet);
     }
 
-    /// A damage spell of `strength` on a unit. It is stopped outright by magic immunity, and by
-    /// Righteousness for a chaos or death spell; otherwise the unit's defence, as it is against
-    /// the realm and immunities of the spell, blocks as it does a blow. Returns `None` if the
-    /// unit took no harm.
     pub fn spell_damage(
         &mut self,
         target: usize,
@@ -340,16 +302,11 @@ impl Battle {
         )
     }
 
-    /// A die of `sides` sides, from the battle's own generator: one to `sides`.
     pub fn roll(&mut self, sides: u32) -> u32 {
         use rand::RngExt;
         self.rng.random_range(1..=sides.max(1))
     }
 
-    /// Each figure of the unit must pass a resistance check against `realm` (with `modifier`
-    /// added to the resistance) or be destroyed; with `below`, the whole unit goes if its
-    /// resistance plus `modifier` is under it. `None` if the unit is immune to the spell
-    /// (`immune` abilities, or protected by a spell it carries).
     pub fn spell_slay(
         &mut self,
         target: usize,
@@ -384,14 +341,11 @@ impl Battle {
             total
         };
         self.units[target].set_from(&state);
-        // What severs or burns leaves nothing to raise.
         let dmg = dmg.all_gone();
         self.units[target].record(dmg);
         Some(dmg)
     }
 
-    /// Destroy a unit outright, no defence or resistance helping (Cracks Call). Nothing is left
-    /// to raise.
     pub fn destroy_unit(&mut self, target: usize) -> Damage {
         let mut state = self.units[target].defender_state(
             &self.content.rules,
@@ -404,9 +358,6 @@ impl Battle {
         dmg
     }
 
-    /// Life Drain: a death resistance check with `modifier` added (the extra mana makes it
-    /// harder to resist), and the unit loses that many hit points as drained life, which can
-    /// raise it as undead. `None` if the spell spares the unit (it is immune to death, and the exceptions rule is off).
     pub fn drain_life(&mut self, target: usize, modifier: i32, spell: SpellId) -> Option<Damage> {
         let unit = &self.units[target];
         if self.spares(unit, spell) {
@@ -426,8 +377,6 @@ impl Battle {
         Some(dmg)
     }
 
-    /// The dice Wave of Despair rolls against `target`, cast by `side`: the fewer units it
-    /// goes against and the lower the target's resistance, the more (`spells.wave_of_despair`).
     pub fn despair_dice(&self, side: Side, target: usize) -> i32 {
         let numbers = self.content.rules.battle.spells.wave_of_despair;
         let unit = &self.units[target];
@@ -439,11 +388,8 @@ impl Battle {
         (numbers.pool / crowd.max(1) - numbers.less - state.resistance).max(0)
     }
 
-    /// Wave of Despair: an attack of cold on every enemy unit at once. No defence is rolled
-    /// against it, and what it takes is gone for good.
     pub fn wave_of_despair(&mut self, side: Side) -> Vec<BattleEvent> {
         let die = self.content.rules.battle.combat_die;
-        // All the dice are fixed by the number of units there were when it was cast.
         let dice: Vec<(usize, i32)> = self
             .enemies_of(side)
             .into_iter()
@@ -468,7 +414,6 @@ impl Battle {
         events
     }
 
-    /// Turn the squares round `center` to mud (Earth to Mud): those within `mud_radius`.
     pub fn spread_mud(&mut self, center: Pos) {
         let radius = self.rules().spells.mud_radius;
         for dy in -radius..=radius {
@@ -478,7 +423,6 @@ impl Battle {
         }
     }
 
-    /// Heal a unit by `points`, bringing dead figures back; returns the hit points it gained.
     pub fn spell_heal(&mut self, target: usize, points: i32) -> i32 {
         let healed = self.units[target].heal_points(points, false);
         if healed > 0 && self.amplified(self.units[target].side) {
@@ -488,8 +432,6 @@ impl Battle {
         }
     }
 
-    /// Put a unit on `to`'s side for the rest of the battle (Creature Binding, Possession). It
-    /// has done its turn for now; it goes home when the battle ends or the binding is dispelled.
     pub fn change_sides(&mut self, target: usize, to: Side) {
         let u = &mut self.units[target];
         if u.side == to {
@@ -501,8 +443,6 @@ impl Battle {
         u.attacked = true;
     }
 
-    /// Take a bound unit back to the side it belongs to. One that Confusion has lent back to its
-    /// owner for this turn is home already and stays there.
     pub fn return_unit(&mut self, target: usize) {
         let u = &mut self.units[target];
         if let Some(owner) = u.bound_from.take() {
@@ -513,9 +453,6 @@ impl Battle {
         }
     }
 
-    /// Put a lasting spell on a unit: it joins the unit's list of lasting spells, and the unit's
-    /// numbers are worked out again from what it started the battle with and that list. They
-    /// last until the battle ends or a dispel takes the spell off.
     pub fn enchant_unit(
         &mut self,
         target: usize,
@@ -528,12 +465,10 @@ impl Battle {
         let unit = &mut self.units[target];
         let effects = UnitEffects::of(self.content.rules.spells.get(spell));
         let webbing = effects.contains(UnitEffect::Web);
-        // A web cast again on a unit that has it (its web broken) only closes round it anew.
         if webbing && unit.enchantments.contains(&spell) {
             unit.web_closes(web_hits);
             return;
         }
-        // Sleep ends the unit's turn.
         if effects.contains(UnitEffect::BlackSleep) {
             unit.attacked = true;
         }
@@ -551,14 +486,10 @@ impl Battle {
         }
     }
 
-    /// Give a unit the sheet the game made of it (brought up to date when the unit it was made from
-    /// changed) and the lasting spells it still has, `lasting`: what a dispel leaves. Nothing but
-    /// the sheet and the list decides its numbers.
     pub fn rebuild_unit(&mut self, target: usize, sheet: Sheet, lasting: Vec<Lasting>) {
         let unit = &mut self.units[target];
         unit.set_sheet(sheet);
         *unit.lasting_mut() = lasting;
-        // A web that is gone has nothing left to break.
         let rules = &self.content.rules;
         let unit = &mut self.units[target];
         if !unit
@@ -567,7 +498,7 @@ impl Battle {
         {
             unit.web_hits = 0;
         }
-        // Taking off hit points can leave a unit with none: it is dead (`divergences.md` 45).
+        // A unit left with no hit points is dead (`divergences.md` 45).
         if unit.hit_points() <= 0 && unit.is_active() {
             unit.kill();
             unit.status = crate::Status::Dead;
@@ -583,7 +514,6 @@ impl Battle {
         let mut events = Vec::new();
         match dmg {
             None => {
-                // A spell is a ranged attack.
                 let by = self.units[target]
                     .defender_state(
                         &self.content.rules,

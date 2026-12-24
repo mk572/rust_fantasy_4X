@@ -1,21 +1,5 @@
-//! Spells cast by units on their own, the original's `Combat_Cast_Spell` with a
-//! battle unit as the caster. A hero casts its four innate spells with its own mana
-//! (`BattleUnit::mana`) and the spell of an item with the item's charges; a creature caster (20
-//! or 40 mana) casts the spells of its realm; a unit with a `casts_...` ability casts that
-//! spell once a battle. Each costs the spell's plain cost: the wizard's reductions and the
-//! range multiplier do not apply, and the wizard's own cast of the turn is left alone. A cast
-//! uses up the unit's turn (the original sets its movement to 0). A unit with Creature Summoning
-//! calls a demon.
-//!
-//! Where the original is wrong this follows its evident intent: any item's spell can be cast
-//! (the original reads only the first slot, bug H22) and the charges stay on the item after the
-//! battle (`f4x-core`'s `battle/world.rs` writes them back).
-//!
-//! What is left to the game (`f4x-core`'s `battle/spell/unit_cast.rs`): the enemy's Counter Magic
-//! and the node, the wizard's retorts, and the effect of the spell on the world. Evil Omens is a
-//! fact of the world and comes in as an argument.
-//!
-//! Tests: `tests/it/c1_refusal.rs`, `c10_magic.rs` (a unit's cast pays and ends its turn).
+//! Spells units cast on their own (`Combat_Cast_Spell`). Divergence: any item's spell can be cast
+//! (the original reads only the first slot, bug H22) and its charges stay on the item.
 
 use f4x_def::rules::target_error::TargetError;
 use f4x_def::rules::{Rules, SpellDef, SpellId, SpellTarget, UnitId};
@@ -28,43 +12,32 @@ use crate::map::{Pos, GRID_H, GRID_W};
 use crate::side::Side;
 use crate::unit::{BattleUnit, UnitCasting};
 
-/// Where a unit's cast comes from, which decides what it uses up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpellSource {
-    /// A charge of this item.
     Item(hecs::Entity),
-    /// A spell its ability casts: once a battle.
     Ability,
-    /// Its mana.
     Mana,
 }
 
-/// A spell a unit could cast in the battle, for a menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnitSpell {
     pub spell: SpellId,
     pub source: SpellSource,
-    /// What it costs the unit's mana at least (0 for an item's charge or an ability).
     pub cost: i32,
     pub takes_extra_mana: bool,
     pub target: SpellTarget,
-    /// Whether the unit can cast it now (mana, moves, a ward).
     pub castable: bool,
 }
 
-/// A spell a unit casts by charges: what it has left, and when the next one comes back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpellCharge {
     pub spell: SpellId,
     pub left: u32,
     pub max: u32,
-    /// The turns of the unit's side until a spent charge comes back (`None`: none is missing, or
-    /// none comes back).
     pub back_in: Option<u32>,
 }
 
 impl Battle {
-    /// The spells a unit casts by charges, spent ones too, in the order of its abilities.
     pub fn unit_charges(&self, unit: usize) -> Vec<SpellCharge> {
         let Some(u) = self.unit(unit) else {
             return Vec::new();
@@ -76,21 +49,16 @@ impl Battle {
                 spell: a.spell,
                 left: a.left,
                 max: a.max,
-                // The counter runs down at the end of each turn of the side, and the charge is
-                // won back at the end of the turn after it has reached 0 (`BattleUnit::recharge`).
                 back_in: (a.recharge > 0 && a.left < a.max).then_some(a.counter + 1),
             })
             .collect()
     }
 
-    /// What a unit pays for `def` in this battle: Evil Omens raises it, AEther Flux cuts it.
     pub fn unit_spell_cost(&self, def: &SpellDef, side: Side) -> i32 {
         let cost = unit_cast_cost(def, &self.content.rules, self.evil_omens[side.index()]);
         cost - cost * self.sky.cost_cut / 100
     }
 
-    /// The spells a unit may cast, each once, with the cheapest source: an item's charge, then
-    /// an ability, then its mana (a hero's innate spells, a creature caster's realm).
     fn unit_spell_sources(&self, unit: &BattleUnit) -> Vec<(SpellId, SpellSource)> {
         let UnitCasting {
             innate,
@@ -128,9 +96,6 @@ impl Battle {
         out
     }
 
-    /// The spells a battle unit can cast, in the order of its sources. Those the battle cannot
-    /// play are left out. While it is the unit's side to play, `castable` says whether it can
-    /// cast each now. Evil Omens, if in play, raises the costs (`Battle::evil_omens`, for each side).
     pub fn unit_spells(&self, unit: usize) -> Vec<UnitSpell> {
         let Some(u) = self.unit(unit) else {
             return Vec::new();
@@ -158,9 +123,6 @@ impl Battle {
             .collect()
     }
 
-    /// Every check a unit's cast must pass before it is paid for. Gives the spell's
-    /// definition, what it does, where it comes from, the mana it uses up and the strength it
-    /// works with (the spell's cost, or the mana put into a spell that takes extra).
     pub fn check_unit_cast(
         &self,
         unit: usize,
@@ -195,7 +157,6 @@ impl Battle {
                 }
                 (pool, pool)
             }
-            // Evil Omens dears the mana, not the strength a counter has to beat (1.50 note 720).
             SpellSource::Mana => (least, def.cost as i32),
             _ => (0, def.cost as i32),
         };
@@ -228,12 +189,9 @@ impl Battle {
         Ok((def, kind, source, paid, pool))
     }
 
-    /// The casts the units of the side to play may make now: for each unit and spell it could
-    /// cast, every aim the spell accepts and the mana that may go in. For the AI and the console.
     pub fn legal_unit_casts(&self) -> Vec<(usize, LegalCast)> {
         let mut candidates = vec![SpellAim::None];
         candidates.extend(self.units.iter().map(|u| SpellAim::Unit(u.id)));
-        // With several summoning circles a recall names the one it goes to.
         let circles = self.summon_circles_of(self.player_of(self.active));
         if circles.len() > 1 {
             for u in &self.units {
@@ -283,8 +241,6 @@ impl Battle {
         out
     }
 
-    /// Pay for a unit's cast: its mana, a charge or the ability, and its turn. Gives the unit's
-    /// own bonus to the resistance checks of its spells.
     pub fn pay_unit_cast(
         &mut self,
         unit: usize,
@@ -323,7 +279,6 @@ impl Battle {
         u.casting.spell_save
     }
 
-    /// Whether the unit could summon a demon now, and where one could appear.
     pub fn demon_squares(&self, unit: usize) -> Result<Vec<Pos>, BattleError> {
         if self.winner.is_some() {
             return Err(BattleError::Over);
@@ -345,8 +300,6 @@ impl Battle {
         Ok(squares)
     }
 
-    /// Where a creature called during the battle can appear: the free squares nearest the side's
-    /// edge, in the middle of the field; none when the side is full.
     pub(crate) fn edge_squares(&self, side: Side) -> Vec<Pos> {
         let mut squares: Vec<Pos> = (0..GRID_H)
             .flat_map(|y| (0..GRID_W).map(move |x| (x, y)))
@@ -366,9 +319,6 @@ impl Battle {
         squares
     }
 
-    /// A unit with Creature Summoning calls a demon (the original's `Summon_Demon`): one of the
-    /// unit's summons is used up, the demon appears on one of the squares nearest the side's edge
-    /// (`demon_squares`), and the unit's turn is over. Counter Magic does not meet it: it is no spell.
     pub fn summon_demon(&mut self, unit: usize) -> Result<BattleEvent, BattleError> {
         let squares = self.demon_squares(unit)?;
         let demon = UnitId::new(169) /* demon */;
@@ -377,7 +327,6 @@ impl Battle {
         }
         let side = self.active;
         let cell = squares[self.roll(squares.len() as u32) as usize - 1];
-        // The demon exists only in this battle: it is made from its definition.
         let copy = BattleUnit::from_def(&self.content.rules, demon, side);
         let u = &mut self.units[unit];
         u.casting.demons -= 1;
@@ -388,9 +337,6 @@ impl Battle {
     }
 }
 
-/// The mana a unit pays for a spell: its plain cost, and with Evil Omens in play more for a spell
-/// of `evil_omens_realms` (`evil_omens_percent` of `rules.ron`; 1.50 note 720: caster units pay it
-/// too).
 pub fn unit_cast_cost(def: &SpellDef, rules: &Rules, evil_omens: bool) -> i32 {
     let cost = def.cost as i32;
     let omened = &rules.config.spell_effects.evil_omens_realms;

@@ -1,7 +1,4 @@
-//! The spells that pay only in a narrow situation (`docs/archive/ai-design.md` section 18): Transmute,
-//! Dark Rituals, Spell Lock and Planar Seal. `wizardry.rs` decides when each is cast.
-//!
-//! Tests: at the end of this file, on the shipped rules.
+//! Spells that pay only in a narrow situation (`docs/archive/ai-design.md` 18).
 
 use crate::rank::Rank;
 use f4x_core::city::economy::{area_offsets, works};
@@ -18,10 +15,6 @@ use crate::lever::Levered;
 use crate::phase::{Goal, Phase};
 use crate::view::{is_fighter, unit_strength};
 
-/// The silver ore to make mithril of, for an own city whose recruits would be armed with it: the
-/// city has the means to work the ore (an alchemists guild, or Alchemy where the setting says so)
-/// and has no ore better than plain magic weapons yet. The most productive such city comes first.
-/// A square a rival's city works is left, as it would arm the rival too.
 pub(crate) fn transmute_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let mithril = view.content().features.id_numbered(12)?; // mithril_ore
     let rivals: Vec<Position> = view
@@ -56,8 +49,6 @@ pub(crate) fn transmute_target(view: &PlayerView, spell: SpellId) -> Option<Targ
     })
 }
 
-/// The mana the religious buildings of an own city give (what Dark Rituals gives again), none
-/// while Evil Presence lies on it.
 fn religious_mana(view: &PlayerView, city: hecs::Entity) -> i32 {
     if view
         .city_curses(city)
@@ -83,8 +74,6 @@ fn religious_mana(view: &PlayerView, city: hecs::Entity) -> i32 {
         .sum()
 }
 
-/// The city for Dark Rituals: one that has all but stopped growing, is calm, and whose religious
-/// buildings give much mana (`rituals_*`); the one that gives the most.
 pub(crate) fn rituals_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let magic = view.levers().magic;
     view.my_cities()
@@ -103,7 +92,6 @@ pub(crate) fn rituals_target(view: &PlayerView, spell: SpellId) -> Option<Target
         .filter(|&t| view.can_aim(spell, Some(t)))
 }
 
-/// The lasting spells on a unit that its owner cast to make it better (what Spell Lock keeps).
 pub(crate) fn kept_spells(view: &PlayerView, unit: hecs::Entity) -> Vec<SpellId> {
     view.unit_enchantments(unit)
         .into_iter()
@@ -116,8 +104,6 @@ pub(crate) fn kept_spells(view: &PlayerView, unit: hecs::Entity) -> Vec<SpellId>
         .collect()
 }
 
-/// The unit for Spell Lock: a fighter far stronger than the average one (`lock_edge`) that
-/// carries many lasting spells (`lock_enchantments`); the one whose spells cost the most.
 pub(crate) fn lock_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let magic = view.levers().magic;
     let mut fighters: Vec<hecs::Entity> = view
@@ -144,12 +130,6 @@ pub(crate) fn lock_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         .map(|(.., u)| Target::Unit(u))
 }
 
-/// Whether keeping the planes apart pays, seen from the wizard's own plane (the fortress's):
-///
-/// - a wizard at war has cities on both planes and cannot send help across;
-/// - a wizard at war lives on the other plane alone, and is shut out while this one still has a
-///   use for the time (not in the last phase, unless that is spent on the Spell of Mastery);
-/// - on Myrror with no rival's city known there, the same: the plane is kept to itself.
 pub(crate) fn seal_pays(view: &PlayerView, round: u32) -> bool {
     let Some(home) = view.fortress().map(|f| f.plane) else {
         return false;
@@ -171,8 +151,6 @@ pub(crate) fn seal_pays(view: &PlayerView, round: u32) -> bool {
     war || (alone && shelter)
 }
 
-/// Whether to cast Planar Seal now: it pays, and nothing of the wizard's own needs to cross:
-/// every city and unit is on the fortress's plane, and so is the campaign's target.
 pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>, round: u32) -> bool {
     let Some(home) = view.fortress().map(|f| f.plane) else {
         return false;
@@ -186,7 +164,7 @@ pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>, round: 
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{
@@ -208,7 +186,6 @@ mod tests {
             .ok_or_else(|| format!("no spell {id}"))
     }
 
-    /// The test world with a known spell and the home city, which holds the fortress.
     fn home(mut w: Game, number: u16) -> Result<(Game, SpellId, hecs::Entity), String> {
         let id = spell(number)?;
         w.cheat_learn_spell(P0, id);

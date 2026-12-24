@@ -1,12 +1,5 @@
-//! The random events as the player sees them: the box that announces an event, the
-//! name of the running world event under the minimap and the plague and boom marks on the city
-//! screen. The box is the original's `Notify2` (`GENDRAW.c`): the green strip with the mascot of
-//! the wizard's strongest realm on the left, the text, and the event's picture in a frame at
-//! the right end. A click or a key closes it, and the next one follows.
-//!
-//! Tests: below. The box's place is `strip_at`, the mascot is `mascot_of`, and the boxes the
-//! spells ask for are made by `dispelled_notice`, `conquest_notice` and `fizzle_notice`; a click
-//! or key closing a box is `Input::dismisses`, and the drawing is left to the screenshots.
+//! The random events as the player sees them: the box that announces an event, the name of the
+//! running world event under the minimap and the plague and boom marks on the city screen.
 
 use crate::event_message::compose;
 use crate::font::Style;
@@ -24,8 +17,6 @@ use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, HUMAN};
 
-/// Where the mascot, the text and the box go for each realm (chaos, death, life, nature,
-/// sorcery): the mascot's offset and the text's left (`notify2_mascot_x1`, `_y1`, `_text_x1`).
 const MASCOT: &[(f32, f32)] = &[
     (-2.0, 2.0),
     (0.0, -20.0),
@@ -41,42 +32,30 @@ const REALMS: &[Realm] = &[
     Realm::Nature,
     Realm::Sorcery,
 ];
-/// The widest a line of the message goes.
 const WIDTH: f32 = 175.0;
-/// The top of the box (`Notify2(160, 70, ...)`).
 const TOP: f32 = 70.0;
-/// The `resource.lbx` entry of the strip of each kind of box (`Notify_Load`): the picture box is
-/// two entries on. Green is the notice, red the warning of a spell that fizzled.
 pub(crate) const GREEN: usize = 40;
 const RED: usize = 43;
-/// The top of the fizzle box (`Notify2(160, 80, 1, ...)`).
 const FIZZLE_TOP: f32 = 80.0;
 
-/// A box about a spell: where it goes, the colour of its strip and the picture in it (the role of
-/// a shared picture in `crates/f4x-client/content/spell_art.ron`).
 #[derive(Debug, Clone)]
 pub(crate) struct SpellNotice {
     text: String,
     strip: usize,
     top: f32,
     picture: Role,
-    /// Where the picture sits from the picture box's left edge plus 7, and from the box's top.
     shift: f32,
     drop: f32,
 }
 
 impl SpellNotice {
-    /// The box of a spell that fizzled (the red one).
     pub(crate) fn fizzled(&self) -> bool {
         self.strip == RED
     }
 }
 
-/// The box that announces a random event.
 pub(crate) struct EventBox(pub(crate) f4x_core::world_event::EventNotice);
 
-/// The realm whose mascot stands in the box, given the books in `REALMS` order: the most, life
-/// first and a later realm only when it has more.
 fn mascot_of(books: &[i32]) -> usize {
     let mut best = 2;
     for next in [0, 1, 3, 4] {
@@ -87,8 +66,6 @@ fn mascot_of(books: &[i32]) -> usize {
     best
 }
 
-/// The strip's left edge and the right end of the text, for this realm's mascot and a text
-/// `widest` pixels wide: a mascot that hangs out to the left pushes the strip right.
 fn strip_at(realm: usize, widest: f32) -> (f32, f32) {
     let mascot_x = MASCOT[realm].0;
     let x = if mascot_x < 0.0 { 6.0 - mascot_x } else { 6.0 };
@@ -129,8 +106,6 @@ impl Modal for SpellNotice {
 }
 
 impl App {
-    /// For screenshots and checks: make an event happen to the human wizard (`great_meteor`,
-    /// `gift`, `plague`...). The reason it cannot is printed.
     pub fn open_test_event(&mut self, kind: &str) {
         let Some(kind) = EventKind::from_id(kind) else {
             eprintln!(
@@ -151,8 +126,6 @@ impl App {
         }
     }
 
-    /// The realm whose mascot stands in the box: the human's strongest book, life first and a
-    /// later realm only when it has more.
     fn mascot_realm(&self) -> usize {
         let books: Vec<i32> = REALMS
             .iter()
@@ -161,7 +134,6 @@ impl App {
         mascot_of(&books)
     }
 
-    /// The event box over the screen until a click or a key closes it.
     pub(crate) fn event_popup_frame(
         &mut self,
         EventBox(notice): EventBox,
@@ -170,7 +142,6 @@ impl App {
         let gift = self.gift_name(&notice);
         let text = compose(&self.event_texts, &self.texts, &self.names, &notice, &gift)?;
         let lay = Layout::new();
-        // The events that take another's place show its picture.
         let shown = match notice.kind {
             EventKind::AetherFlux => EventKind::ManaShort,
             EventKind::StrokeOfGenius => EventKind::Disjunction,
@@ -190,9 +161,6 @@ impl App {
         (!closed).then_some(EventBox(notice))
     }
 
-    /// `Notify2`: the green strip with the mascot of the wizard's strongest realm on the left,
-    /// the text, and the framed picture box at the right end, whose contents `pictures` draws
-    /// at the box's left edge plus 7. Returns whether a click or a key closed it.
     pub(crate) fn notify2_box(
         &mut self,
         lay: &Layout,
@@ -236,9 +204,6 @@ impl App {
         input.dismisses()
     }
 
-    /// The words of a spell that fizzled (`Fizzle_Notification`): the counter spell's caster
-    /// and the one whose spell it was; one of them is the human wizard. `counter_spell` is the
-    /// counter spell's name.
     pub(crate) fn fizzle_text(
         &self,
         caster: f4x_core::player::PlayerId,
@@ -258,7 +223,6 @@ impl App {
         }
     }
 
-    /// A spell notice in its box over the screen (the map, or a battle) until it is closed.
     pub(crate) fn spell_notice_frame(
         &mut self,
         notice: SpellNotice,
@@ -284,9 +248,6 @@ impl App {
         (!closed).then_some(notice)
     }
 
-    /// A spell of the human's own went to nothing (`Notify2` in `OverSpel.c`): "X has been
-    /// dispelled." in the green box, the first four of a dispel; the fifth says the rest went
-    /// too, and later ones are not announced. `count` is how many this dispel has announced.
     pub(crate) fn announce_dispelled(
         &mut self,
         spell: f4x_def::rules::SpellId,
@@ -298,7 +259,6 @@ impl App {
         }
     }
 
-    /// The box for the next announced dispel, if the dispel has any left to announce.
     fn dispelled_notice(
         &self,
         spell: f4x_def::rules::SpellId,
@@ -321,7 +281,6 @@ impl App {
             }),
             _ => return None,
         };
-        // The boxes of a battle sit higher (`Combat_Dispel`: y 20, not 40).
         let base = if matches!(site, DispelSite::BattleUnit | DispelSite::Field) {
             20.0
         } else {
@@ -329,7 +288,6 @@ impl App {
         };
         let top = base + 25.0 * *count as f32;
         *count += 1;
-        // The unit picture is a little right of the city's (`pict1_x` 4).
         let (picture, shift) = match site {
             DispelSite::Unit | DispelSite::BattleUnit => (Role::DispelledUnit, 4.0),
             DispelSite::City | DispelSite::Field => (Role::DispelledCity, 0.0),
@@ -344,8 +302,6 @@ impl App {
         })
     }
 
-    /// The human has taken `spells` (none, one or two) from a wizard it banished or defeated
-    /// (`Conquest_Spells`): the green box with the learn-spell picture.
     pub(crate) fn announce_conquest_spells(&mut self, spells: &[f4x_def::rules::SpellId]) {
         let notice = self.conquest_notice(spells);
         self.modals.enqueue(notice);
@@ -379,8 +335,6 @@ impl App {
         }
     }
 
-    /// Announce that `counter`'s spell made `caster`'s `spell` fizzle, when the human is one of
-    /// them (the original says nothing of what two rivals do to each other).
     pub(crate) fn announce_fizzle(
         &mut self,
         caster: f4x_core::player::PlayerId,
@@ -393,8 +347,6 @@ impl App {
         }
     }
 
-    /// The red box, unless the human is neither the one whose spell fizzled nor the one who
-    /// made it.
     fn fizzle_notice(
         &self,
         caster: f4x_core::player::PlayerId,
@@ -419,7 +371,6 @@ impl App {
         })
     }
 
-    /// For screenshots: five of the human's spells dispelled at once.
     pub fn open_test_dispelled(&mut self, site: DispelSite) {
         let spells: Vec<_> = self
             .game
@@ -437,7 +388,6 @@ impl App {
         }
     }
 
-    /// For screenshots: an enemy wizard's Suppress Magic stops the human's spell.
     pub fn open_test_fizzle(&mut self) {
         let rival = self
             .game
@@ -462,8 +412,6 @@ impl App {
         }
     }
 
-    /// The red box that announces the items of fallen heroes before the item screen
-    /// (`Player_Process_Item_Pool`). True when the box was closed this frame.
     pub(crate) fn hero_died_warning(&mut self, input: &Input) -> bool {
         let text = self.text("hero.items_to_share");
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
@@ -473,8 +421,6 @@ impl App {
         self.warning_box(&lay, &text, input)
     }
 
-    /// The name of the world event that is going on, centred under the minimap
-    /// (`Main_Screen_Draw_Status_Window`).
     pub(crate) fn draw_world_event(&mut self, lay: &Layout) {
         let Some(kind) = self.game.events().world_event() else {
             return;
@@ -521,7 +467,6 @@ mod tests {
 
     #[test]
     fn the_mascot_is_the_realm_of_the_most_books_with_life_first_on_a_tie() {
-        // chaos, death, life, nature, sorcery
         assert_eq!(mascot_of(&[0, 0, 0, 0, 0]), 2);
         assert_eq!(mascot_of(&[3, 3, 3, 3, 3]), 2);
         assert_eq!(mascot_of(&[4, 1, 3, 0, 0]), 0);

@@ -1,5 +1,5 @@
 (
-    // Education Reform (task 1195): `EcoGold.CAS` gives a University 1 gold, a Sage's Guild 2 and a Wizard's Guild 3, the
+    // Education Reform: `EcoGold.CAS` gives a University 1 gold, a Sage's Guild 2 and a Wizard's Guild 3, the
     // upkeep of each, and `EcoRes.CAS` a Wizard's Guild 2 research (its line says "War College"; the check is the Wizard's Guild).
     change: [
         (num: 14 /* sages_guild */, races: [1,2,3,6,7,8,9,10,11,12,14,15,16,17], reformed: [(reform: 318 /* education_reform */, effects: [(effect: Modify(stat: CityGold, op: Add, value: 2))])]),
@@ -11,7 +11,7 @@
         (num: 34 /* magic_market */, tags: [UranusPower], autobuild_rank: Some(290)),
         (num: 35 /* amplifying_tower */, tags: [UranusSkill], autobuild_rank: Some(300)),
     ],
-    // Placeholders (task 1239): rows of Warlord's `buildings.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
+    // Placeholders: rows of Warlord's `buildings.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
     add: [
         (num: 1038, id: "mercenary_camp", help: Some(3591), cost: 75, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
         (num: 1066, id: "trickster_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),

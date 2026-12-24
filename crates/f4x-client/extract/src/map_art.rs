@@ -1,11 +1,4 @@
 //! The overland map's sprites, named, and recoloured for each banner.
-//!
-//! Almost everything the map draws besides terrain tiles sits in `MAPBACK.LBX`. This module
-//! writes `map/catalog.tsv` (a name for every sprite, with its entry, frame count and size),
-//! and for the pictures the game recolours at run time (cities, towers) one PNG per banner in
-//! `map/locations/`:
-//! the indices `214..=218` (and `224..=228` on towers) are replaced with the banner's five
-//! shades, as `Draw_Map_Cities` does.
 
 use std::fs;
 use std::path::Path;
@@ -13,12 +6,8 @@ use std::path::Path;
 use crate::image::{decode, to_rgba, vga_to_rgb8};
 use crate::lbx::Lbx;
 
-/// Banner colours in the order the game numbers them: blue, green, purple, red, yellow, and
-/// the neutral brown. Five palette indexes per banner, from `COL_City_Banner`.
 pub const BANNER_NAMES: [&str; 6] = ["blue", "green", "purple", "red", "yellow", "neutral"];
 
-/// `COL_City_Banner`: palette indexes (one-based in the original's table, as it subtracts
-/// one when replacing).
 const CITY_BANNER: [[u8; 5]; 6] = [
     [0x60, 0x61, 0x62, 0x63, 0x64],
     [0x48, 0x49, 0x4A, 0x4B, 0x4C],
@@ -28,7 +17,6 @@ const CITY_BANNER: [[u8; 5]; 6] = [
     [0x1D, 0x1D, 0x1C, 0x1C, 0x1B],
 ];
 
-/// `COL_Banners`: the five shades each banner paints units with, as palette indexes.
 const UNIT_BANNER: [[u8; 5]; 6] = [
     [0x69, 0x6A, 0x6B, 0x6C, 0x6D],
     [0x49, 0x4A, 0x4B, 0x4C, 0x4D],
@@ -38,7 +26,6 @@ const UNIT_BANNER: [[u8; 5]; 6] = [
     [0x30, 0x31, 0x32, 0x33, 0x34],
 ];
 
-/// Names of the `MAPBACK.LBX` entries the overland map uses.
 pub fn catalog_names() -> Vec<(String, usize)> {
     let mut v: Vec<(String, usize)> = Vec::new();
     for i in 0..14 {
@@ -92,8 +79,6 @@ pub fn catalog_names() -> Vec<(String, usize)> {
     v
 }
 
-/// The folder under `art/map/` a named sprite goes to: places on the map (cities, towers, the
-/// encounter sites, magic nodes) in `locations`, the rest in a folder of `overlays` by kind.
 pub fn folder(name: &str) -> &'static str {
     let starts = |prefixes: &[&str]| prefixes.iter().any(|p| name.starts_with(p));
     if starts(&["city_walled", "city_open", "tower_", "site_", "node_"]) {
@@ -114,12 +99,10 @@ pub fn folder(name: &str) -> &'static str {
     } else if starts(&["unit_background_"]) {
         "overlays/unit_backgrounds"
     } else {
-        // Corruption, mud, the city work area.
         "overlays/ground"
     }
 }
 
-/// Replace the indexes `from..from + 5` with `to`.
 fn recolor(pixels: &[u8], from: u8, to: [u8; 5]) -> Vec<u8> {
     pixels
         .iter()
@@ -159,7 +142,6 @@ pub fn extract_map_art(
         ));
         count += 1;
     }
-    // Cities and towers once per banner.
     for (name, entry, range) in [
         ("city_walled", 20, 214u8),
         ("city_open", 21, 214),
@@ -172,7 +154,6 @@ pub fn extract_map_art(
             for (f, frame) in pic.frames.iter().enumerate() {
                 let mut px = recolor(&frame.pixels, range, CITY_BANNER[b]);
                 if range == 224 {
-                    // Towers carry the same five shades at 214 as well in some frames.
                     px = recolor(&px, 214, CITY_BANNER[b]);
                 }
                 let rgba = to_rgba(&px, pal);
@@ -186,7 +167,6 @@ pub fn extract_map_art(
         }
     }
     fs::write(dir.join("catalog.tsv"), catalog).map_err(|e| e.to_string())?;
-    // The banners as colours: one line each, `index  name  five shades as r,g,b ...`.
     let mut banners = String::from("# index\tname\tshade 1..5 as r,g,b\n");
     for (b, name) in BANNER_NAMES.iter().enumerate() {
         let shades: Vec<String> = UNIT_BANNER[b]

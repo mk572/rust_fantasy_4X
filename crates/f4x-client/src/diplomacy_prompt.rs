@@ -1,10 +1,5 @@
 //! What the rival wizards propose to the human at the end of their turns (`f4x-ai`): a pact, an
-//! alliance, peace, a war on a third wizard, a trade, a demand. Each waits in a yes-or-no box over
-//! the map until it is answered, where a treaty or a trade may also be countered; one that is left
-//! lapses when the turn ends. An ally's call to arms asks to join or to end the alliance, and the
-//! human may first name a price; an ally's price for joining the human's war is paid or not. And the
-//! box at the start of the human's turn that asks what to do about a partner whose units are near the
-//! cities after the last warning.
+//! alliance, peace, a war on a third wizard, a trade, a demand.
 
 use crate::input::Input;
 use crate::text::Args;
@@ -18,8 +13,6 @@ use crate::modal::{keep, kind, Modal};
 use crate::sell_prompt::{Pick, Third, BREAK_OR_OVERLOOK, JOIN_OR_BREAK, YES_NO, YES_OR_NO_ONLY};
 use crate::view::{App, Screen, HUMAN};
 
-/// The box that asks about the first proposal waiting in the game; the proposals themselves
-/// are the game's state, so the box holds nothing.
 pub(crate) struct ProposalAsk;
 
 impl Modal for ProposalAsk {
@@ -31,7 +24,6 @@ impl Modal for ProposalAsk {
     }
 }
 
-/// The box that asks what to do about the first partner left to choose about.
 pub(crate) struct TrespassAsk;
 
 impl Modal for TrespassAsk {
@@ -43,7 +35,6 @@ impl Modal for TrespassAsk {
     }
 }
 
-/// The key of the question a proposal asks.
 pub(crate) fn question_key(kind: ProposalKind) -> &'static str {
     match kind {
         ProposalKind::Pact => "diplomacy.ai_proposes_pact",
@@ -53,7 +44,6 @@ pub(crate) fn question_key(kind: ProposalKind) -> &'static str {
         ProposalKind::BreakAllianceWith(_) => "diplomacy.ai_proposes_break",
         ProposalKind::Trade { .. } => "diplomacy.ai_proposes_trade",
         ProposalKind::Demand { .. } => "diplomacy.ai_demands",
-        // A threat is only ever made by the human.
         ProposalKind::Threat => "diplomacy.refused_threat",
         ProposalKind::WarPrice { .. } => "diplomacy.ai_names_war_price",
         ProposalKind::MapExchange => "diplomacy.ai_proposes_maps",
@@ -68,7 +58,6 @@ pub(crate) fn question_key(kind: ProposalKind) -> &'static str {
 }
 
 impl App {
-    /// The first proposal a rival has made to the human that waits for an answer.
     fn pending_proposal(&self) -> Option<Proposal> {
         PlayerView::new(&self.game, HUMAN)
             .proposals_to_me()
@@ -76,7 +65,6 @@ impl App {
             .next()
     }
 
-    /// Open the box for a proposal that waits, over the map.
     pub(crate) fn queue_proposal(&mut self) {
         if !self.game.in_battle()
             && matches!(self.screen, Screen::Map)
@@ -87,7 +75,6 @@ impl App {
         }
     }
 
-    /// The question a proposal made to the human asks.
     pub(crate) fn proposal_question(&self, proposal: Proposal) -> String {
         let mut args = Args::new().text("wizard", self.diplo_name(proposal.from));
         match proposal.kind {
@@ -122,8 +109,6 @@ impl App {
         self.text_with(key, &args)
     }
 
-    /// Answer the proposal `from` has waiting for the human. What that brings back to it (a call to
-    /// arms once more, when its price is not paid) it answers at once. Returns what happened.
     pub(crate) fn answer_offer(
         &mut self,
         from: f4x_core::player::PlayerId,
@@ -144,7 +129,6 @@ impl App {
         events
     }
 
-    /// The first partner the human has to choose about, if the human can act on it.
     fn trespass_to_judge(&self) -> Option<f4x_core::player::PlayerId> {
         if self.game.wizard(HUMAN).is_some_and(|w| w.is_banished()) {
             return None;
@@ -152,7 +136,6 @@ impl App {
         self.game.trespass_choices(HUMAN).first().copied()
     }
 
-    /// Open the box for a trespass that waits for the human's choice, over the map.
     pub(crate) fn queue_trespass(&mut self) {
         if !self.game.in_battle()
             && matches!(self.screen, Screen::Map)
@@ -163,7 +146,6 @@ impl App {
         }
     }
 
-    /// Ask the human about the first trespass to judge; false once none waits.
     fn trespass_frame(&mut self, input: &Input) -> bool {
         let Some(intruder) = self.trespass_to_judge() else {
             return false;
@@ -183,7 +165,6 @@ impl App {
         self.trespass_to_judge().is_some()
     }
 
-    /// Send what the button of the trespass box stands for.
     fn judge_trespass(&mut self, intruder: f4x_core::player::PlayerId, pick: Pick) {
         let command = match pick {
             Pick::Right => DiplomacyCommand::BreakTreaty {
@@ -203,7 +184,6 @@ impl App {
         self.note(events);
     }
 
-    /// Ask the human about the first waiting proposal; false once none waits.
     fn proposal_frame(&mut self, input: &Input) -> bool {
         let Some(proposal) = self.pending_proposal() else {
             return false;
@@ -228,11 +208,8 @@ impl App {
             key: KeyCode::C,
         });
         match self.choice_box(&lay, &text, buttons, counter, input) {
-            // The counter is put together on the diplomacy screen; the box comes back if it is
-            // left unsent.
             Some(Pick::Third) if self.open_counter(proposal) => return false,
             Some(Pick::Third) | None => {}
-            // The unit the human gives is chosen on the diplomacy screen (task 910).
             Some(Pick::Right)
                 if self.must_pick(proposal.kind.part(false)) && self.open_pick(proposal) =>
             {
@@ -301,8 +278,6 @@ mod tests {
         Ok(())
     }
 
-    /// A new game in which a rival, bound to the human by a pact, has had a fighter next to a
-    /// city of the human up to the last warning.
     fn trespassed() -> Result<(App, PlayerId), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
         let rival = app.ais.first().ok_or("no rival")?.player;
@@ -357,12 +332,9 @@ mod tests {
         Ok(())
     }
 
-    /// A new game in which `caller`, the human or a rival, allied to the other of the two and at
-    /// war with a second rival, has called that ally to arms. Returns the rival and the call.
     fn called(by_human: bool) -> Result<(App, PlayerId, Proposal), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
         let rival = app.ais.first().ok_or("no rival")?.player;
-        // The game of a test has one rival: a third wizard joins it.
         let third = (2..u8::MAX)
             .map(PlayerId)
             .find(|&p| app.game.player(p).is_none())
@@ -479,7 +451,6 @@ mod tests {
                 kind: ProposalKind::Pact,
             }),
         );
-        // The rival has played and its turn is about to end.
         let held = f4x_master::Phase::TurnEnd(rival);
         app.master_state = f4x_master::State { phase: held };
         app.turn_events = Some(Vec::new());

@@ -1,9 +1,7 @@
-//! The Army list, the original's `ArmyList_Screen` (`ArmyList.c`): every stack of the
-//! wizard, six rows of up to nine units on the original's stone picture (`armylist.lbx`), the
-//! unit under the mouse named below with its lasting spells, a small map showing where it
-//! stands, and the army's upkeep. A left-click on a unit selects its stack and goes to it on the
-//! map; a right-click opens the unit's sheet. U and D (or the arrows, or the wheel) scroll, Esc
-//! or OK leaves. Positions are the original's.
+//! The Army list, the original's `ArmyList_Screen` (`ArmyList.c`): every stack of the wizard, six
+//! rows of up to nine units on the original's stone picture (`armylist.lbx`), the unit under the
+//! mouse named below with its lasting spells, a small map showing where it stands, and the army's
+//! upkeep.
 
 use crate::font::Style;
 use crate::font_ramp;
@@ -19,24 +17,17 @@ use macroquad::prelude::*;
 use crate::frame::{Disabled, Layout};
 use crate::view::{App, Screen, HUMAN};
 
-/// Rows of stacks on the screen.
 const ROWS: usize = 6;
-/// Where the first unit square is, and the steps between squares and rows.
 const START: (f32, f32) = (77.0, 24.0);
 const STEP: (f32, f32) = (18.0, 22.0);
-/// The small map's place and size.
 const MAP: (f32, f32, f32, f32) = (85.0, 163.0, 49.0, 33.0);
 
-/// What the list remembers while it is open.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ArmyUi {
-    /// The first stack shown.
     pub first: usize,
-    /// The unit under the mouse (stack, place in it), kept when the mouse is elsewhere.
     pub scanned: (usize, usize),
 }
 
-/// Group units into stacks by square, in the order of their first unit.
 pub(crate) fn group_stacks<T: Copy>(units: &[(T, Position)]) -> Vec<Vec<T>> {
     let mut stacks: Vec<(Position, Vec<T>)> = Vec::new();
     for &(unit, at) in units {
@@ -49,8 +40,6 @@ pub(crate) fn group_stacks<T: Copy>(units: &[(T, Position)]) -> Vec<Vec<T>> {
 }
 
 impl App {
-    /// The wizard's stacks: units on the same square, in rows of nine (a square with more units
-    /// continues on the next row, and the list scrolls).
     fn army_stacks(&self) -> Vec<Vec<hecs::Entity>> {
         let units = self.game.units();
         let placed: Vec<_> = units
@@ -64,7 +53,6 @@ impl App {
             .collect()
     }
 
-    /// Gold, mana and food the army costs each turn, as text.
     fn army_upkeep(&self) -> [String; 3] {
         let units = self.game.units();
         let rules = &self.game.content().rules;
@@ -93,7 +81,6 @@ impl App {
         self.open_page(Screen::ArmyList, ArmyUi::default());
     }
 
-    /// Select the unit's stack and show it on the map.
     fn army_go_to(&mut self, unit: hecs::Entity) {
         if let Some(at) = self.game.units().unit_position(unit) {
             self.select_at(at);
@@ -102,7 +89,6 @@ impl App {
         self.screen = Screen::Map;
     }
 
-    /// The unit's name; a race's unit has its race in the name ("Dwarven Swordsmen").
     pub(crate) fn army_unit_name(&self, unit: hecs::Entity) -> String {
         self.game
             .units()
@@ -110,7 +96,6 @@ impl App {
             .map_or_else(String::new, |def| self.names.unit(def.num).to_string())
     }
 
-    /// One unit's square: its picture on its banner's colour, a damage bar under it.
     pub(crate) fn draw_army_unit(&mut self, lay: &Layout, unit: hecs::Entity, x: f32, y: f32) {
         let owner = self.game.units().unit_owner(unit).map_or(0, |o| o.0);
         let c = self.banner_color(owner);
@@ -139,7 +124,6 @@ impl App {
         }
     }
 
-    /// The small map: the explored squares round the unit, the unit's square blinking.
     pub(crate) fn draw_reduced_map(
         &mut self,
         lay: &Layout,
@@ -154,8 +138,6 @@ impl App {
         let grid = map.plane(at.plane);
         let (gw, gh) = (grid.width() as i32, grid.height() as i32);
         let (w, h) = (area.2 as i32, area.3 as i32);
-        // The window is centred on the unit, kept inside the map up and down and wrapping
-        // sideways.
         let top = (at.y as i32 - h / 2).clamp(0, (gh - h).max(0));
         let left = at.x as i32 - w / 2;
         let content = self.game.content();
@@ -193,8 +175,6 @@ impl App {
         }
     }
 
-    /// One of the list's two-frame buttons (`armylist` 1 to 4); true when clicked. A disabled
-    /// one shows its second frame.
     pub(crate) fn army_button(
         &mut self,
         lay: &Layout,
@@ -227,7 +207,6 @@ impl Page for ArmyUi {
         let mut ui = *self;
         ui.first = ui.first.min(count.saturating_sub(ROWS));
 
-        // Title and upkeep.
         let owner = app
             .game
             .wizard(HUMAN)
@@ -258,7 +237,6 @@ impl Page for ArmyUi {
             app.draw_styled(view, &Style::list_text(1).center(), &value, 45.0, y);
         }
 
-        // Scrolling: the arrows, U and D, the wheel.
         let can_up = ui.first > 0;
         let can_down = ui.first + ROWS < count;
         let mut scroll = 0i32;
@@ -280,7 +258,6 @@ impl Page for ArmyUi {
         ui.first = (ui.first as i32 + scroll.signum()).clamp(0, count.saturating_sub(ROWS) as i32)
             as usize;
 
-        // The stacks.
         let mut left = None;
         let mut right = None;
         for row in 0..ROWS {
@@ -308,7 +285,6 @@ impl Page for ArmyUi {
             }
         }
 
-        // The unit under the mouse: its name, its lasting spells and where it is.
         let scanned = stacks
             .get(ui.scanned.0)
             .and_then(|s| s.get(ui.scanned.1))
@@ -343,7 +319,6 @@ impl Page for ArmyUi {
             }
         }
 
-        // Buttons and leaving.
         let items = app.panel_button(&lay, Panel::Items, "ui.button_items", (273.0, 163.0), input);
         let ok = app.panel_button(&lay, Panel::Ok, "ui.button_ok_mixed", (273.0, 182.0), input);
         *self = ui;

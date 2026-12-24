@@ -1,5 +1,4 @@
-//! The battle matrix and its cut (`docs/f4x-battle-test-design.md`, "The battle matrix"): the cases
-//! every class of the battle's tests plays, and the battle AI's tests too (`f4x-ai`, class 5).
+//! The battle matrix and its cut (`docs/f4x-battle-test-design.md`).
 
 use crate::battle::Battle;
 use crate::battlemagic::field::Field;
@@ -13,7 +12,6 @@ use strum::IntoEnumIterator;
 
 use super::{content, every_unit, Case, Ground};
 
-/// The seeds of the normal run: the ends and a few between.
 pub fn seeds() -> Vec<u64> {
     let all = [0, 1, 2, 3, 0x5eed, u64::MAX / 3, u64::MAX];
     if deep() {
@@ -23,21 +21,15 @@ pub fn seeds() -> Vec<u64> {
     }
 }
 
-/// `n` units of the content picked by `rng`.
 pub fn picked(rng: &mut Pcg64Mcg, n: usize) -> Vec<u16> {
     let all = every_unit();
     (0..n).map(|_| *all.choose(rng).expect("units")).collect()
 }
 
-/// The cases of the matrix for this run. The normal run: every unit once on each side against
-/// another, every ground with two seeds, each field spell once, the settings at their ends, a full
-/// stack against a full stack, wounded units. The deep run: every unit against every other on more
-/// seeds, every ground with every seed.
 pub fn matrix() -> Vec<Case> {
     let mut cases = Vec::new();
     let units = every_unit();
     let side = Case::new(&[], &[], 0).settings.max_battle_side;
-    // Every unit on each side, against the unit some places on.
     let stride = if deep() { 1 } else { units.len() / 2 + 1 };
     for (i, &u) in units.iter().enumerate() {
         for k in (1..units.len()).step_by(stride.max(1)) {
@@ -48,7 +40,6 @@ pub fn matrix() -> Vec<Case> {
         }
     }
     let mut rng = Pcg64Mcg::seed_from_u64(866);
-    // Every ground, with mixed stacks.
     for ground in Ground::all() {
         let n = if deep() { seeds().len() } else { 2 };
         for &seed in seeds().iter().take(n) {
@@ -59,16 +50,13 @@ pub fn matrix() -> Vec<Case> {
                 case.breaches = (seed % 3) as usize;
             }
             if ground == Ground::Sea {
-                // Ships of the content carry the rest.
                 case.attackers.insert(0, ship());
                 case.defenders.insert(0, ship());
             }
             cases.push(case);
         }
     }
-    // The field spells one at a time.
     for (k, field) in Field::iter()
-        // Raised by a mod's spell only.
         .filter(|&f| {
             !matches!(
                 f,
@@ -86,7 +74,6 @@ pub fn matrix() -> Vec<Case> {
         case.fields.push((side, field));
         cases.push(case);
     }
-    // The settings at their ends, one at a time.
     let mut settings = Vec::new();
     for melee in spread(
         [
@@ -121,17 +108,14 @@ pub fn matrix() -> Vec<Case> {
         };
         cases.push(c);
     }
-    // Full stacks, and wounded ones.
     for seed in [7, 8] {
         let mut case = Case::new(&picked(&mut rng, side), &picked(&mut rng, side), seed);
         case.wounded = seed == 8;
         cases.push(case);
     }
-    // No wizards.
     let mut case = Case::new(&picked(&mut rng, 3), &picked(&mut rng, 3), 9);
     case.wizards = [false, false];
     cases.push(case);
-    // The extra random cases asked for.
     let extra: usize = std::env::var("F4X_BATTLES")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -156,7 +140,6 @@ fn rng_range(rng: &mut Pcg64Mcg, n: usize) -> usize {
     rng.random_range(1..=n.max(1))
 }
 
-/// A ship of the content (the first unit that sails).
 pub fn ship() -> u16 {
     let c = content();
     every_unit()
@@ -168,8 +151,6 @@ pub fn ship() -> u16 {
         .expect("the content has a ship")
 }
 
-/// The most commands a random play gives before the test calls it endless: the turn limit with
-/// room for every unit's commands in each turn.
 pub fn play_limit(b: &Battle) -> usize {
     (b.rules().turn_limit as usize + 2) * 2 * (b.max_side * 8 + 8)
 }

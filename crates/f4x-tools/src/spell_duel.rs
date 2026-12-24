@@ -1,21 +1,5 @@
-//! `f4x-tools duel spells`: what a lasting spell on a unit does to a fight, against every unit.
-//!
-//! One reference unit (default 47, the beastmen swordsmen: a mid-strength plain soldier) fights
-//! every unit one against one on open ground with `--seeds` fights each (half of them with the
-//! reference as the attacker), four times over:
-//!
-//! - `base`: nothing cast;
-//! - `ours`: the spell is on the reference unit (a spell for one's own unit), or the reference side
-//!   casts it on the opponent (a spell for an enemy unit);
-//! - `theirs`: the same for the opponent: the spell on the opponent, or the opponent side casts it
-//!   on the reference unit.
-//!
-//! The question is not the average (that is the unit ranking) but the *outliers*: the opponents
-//! against which the spell changes the win rate a lot. The CSV has one row per opponent with
-//! its features (kind, realm, abilities, stats), so a rule such as "against undead, spells A, B and
-//! C gain the most" can be read off it. A spell for one's own unit is put on before the battle, as
-//! an overland cast would be; a spell for an enemy unit is cast in the battle (the wizard of the
-//! casting side knows it and has the mana), on its first turn. Documented in `docs/combat.md` 11.
+//! `f4x-tools duel spells`: how much a spell changes a fight against each unit, to find outliers
+//! (`docs/combat.md` 11).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
@@ -42,18 +26,12 @@ pub const USAGE: &str = "usage: f4x-tools duel spells [--unit N (default 47)] [-
 const P0: PlayerId = PlayerId(0);
 const P1: PlayerId = PlayerId(1);
 const MAX_COMMANDS: usize = 3000;
-/// `--trace OPPONENT`: print the orders and events of the first fight against that opponent.
 static TRACE: AtomicUsize = AtomicUsize::new(usize::MAX);
 
-/// `--hurt PERCENT`: both units start the fight with this share of their hit points lost (for the
-/// healing spells, which have nothing to do in a fight between two whole units).
 static HURT: AtomicU32 = AtomicU32::new(0);
 
-/// `--count N`: each side fields N copies of its unit (default 1), the spell goes to or from the
-/// first of the side (for the spells that need allies: Confusion lends a unit to the enemy).
 static COUNT: AtomicUsize = AtomicUsize::new(1);
 
-/// What fights what: the reference unit at a level against an opponent, and the spell in play.
 #[derive(Debug, Clone, Copy)]
 struct Pairing {
     reference: u16,
@@ -62,32 +40,25 @@ struct Pairing {
     spell: SpellId,
 }
 
-/// Who gets the spell in a fight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Variant {
     Base,
-    /// The reference unit's side gains from the spell.
     Ours,
-    /// The opponent's side gains from it.
     Theirs,
 }
 
-/// The wins of the reference unit over the fights of one variant.
 #[derive(Debug, Default, Clone, Copy)]
 struct Wins {
     won: u32,
     lost: u32,
     drawn: u32,
-    /// Casts that were refused or failed (the spell did not land).
     missed: u32,
 }
 
-/// Does the spell go on one's own unit (as against an enemy's)?
 fn for_own(def: &f4x_def::rules::SpellDef) -> bool {
     matches!(def.target, SpellTarget::OwnUnit)
 }
 
-/// The spells this harness can run: a lasting or harmful spell on one unit.
 fn unit_spell(def: &f4x_def::rules::SpellDef) -> bool {
     matches!(
         def.target,
@@ -95,8 +66,6 @@ fn unit_spell(def: &f4x_def::rules::SpellDef) -> bool {
     )
 }
 
-/// One fight of the reference unit against `other`. Returns the outcome for the reference unit
-/// (`Some(true)` win, `Some(false)` loss, `None` draw) and whether a cast missed.
 fn fight(
     content: &Arc<Content>,
     pairing: Pairing,
@@ -165,26 +134,20 @@ fn fight(
             world.scenario_set_hurt(unit, u32::try_from(points).unwrap_or(0) * hurt / 100);
         }
     }
-    // The unit that gains from the spell, and who casts it, when it is cast in the battle.
     let (gainer, gainer_owner, caster_owner) = match variant {
         Variant::Base => (None, ref_owner, ref_owner),
         Variant::Ours => (Some(r_unit), ref_owner, ref_owner),
         Variant::Theirs => (Some(o_unit), other_owner, other_owner),
     };
     let mut pending = None;
-    // A healing spell is no enchantment: the wizard of the side that gains from it knows it and
-    // has the mana, and the battle AI casts it when it sees fit.
     let mut healer = None;
     if let Some(gain) = gainer {
         if own && def.duration == f4x_def::rules::Duration::Instant {
             world.cheat_learn_spell(gainer_owner, spell);
             healer = Some(gainer_owner);
         } else if own {
-            // Put on before the battle, as an overland cast would be.
             world.scenario_enchant_unit(gain, spell, gainer_owner);
         } else {
-            // A spell for an enemy unit: cast in the battle by the side that gains from it, on the
-            // other unit.
             let target = if gain == r_unit { o_unit } else { r_unit };
             pending = Some((caster_owner, target));
             world.cheat_learn_spell(caster_owner, spell);
@@ -293,8 +256,6 @@ fn seed_of(parts: &[u64]) -> u64 {
     h
 }
 
-/// The fights of one variant against one opponent: the same dice for every variant, so the
-/// difference between two variants is the spell.
 fn series(
     content: &Arc<Content>,
     pairing: Pairing,
@@ -332,7 +293,6 @@ fn series(
     w
 }
 
-/// What an opponent is, for the CSV: kind, realm, flies, ranged, and its stats and abilities.
 fn features(content: &Content, num: u16) -> String {
     let Some((_, d)) = content.rules.units.iter().find(|(_, d)| d.num == num) else {
         return String::new();
@@ -392,7 +352,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 }
             }
             "--trace" => {
-                // One fight of the reference as the attacker against this opponent, narrated.
                 TRACE.store(
                     value("--trace")?.parse().map_err(|_| "bad unit")?,
                     Ordering::Relaxed,
@@ -452,8 +411,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
                         break;
                     };
                     let mut errs = Vec::new();
-                    // The level of the reference unit: given, or the one whose fights against this
-                    // opponent are closest to even (so that a spell has a fight to change).
                     let level = if balance {
                         (1..=6usize)
                             .map(|l| {
@@ -554,7 +511,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Give the wizard of `side` in the battle 1000 mana to cast with, and a casting skill of ten.
 fn give_mana(slot: &mut Option<f4x_core::battle::world::ActiveBattle>, side: Side) {
     if let Some(a) = slot.as_mut() {
         a.battle.set_caster(

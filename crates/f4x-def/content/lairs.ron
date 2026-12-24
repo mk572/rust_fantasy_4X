@@ -1,4 +1,4 @@
-// The guards and the treasure of towers, magic nodes and encounter sites (`docs/lairs.md`).
+// The guards and the treasure of towers, magic nodes and encounter sites (`docs/game-flow.md`).
 // The values are the original's (ReMoM `Create_Lair`, `Lair_Make_Guardians`, `Generate_Lairs`).
 // A budget `(base, rolls, step)` is `base + step * Random(rolls)`, `Random(n)` being 1 to n.
 // The guards come from the summoned units of `units.ron`; a realm weight list is a roll over
@@ -81,7 +81,7 @@
     // A found retort is never Myrran.
     retort_never: [9 /* myrran */],
 
-    // Patch 1.50 (`docs/lairs.md`), used by the settings `stronger_lairs` and `treasure_patch_150`.
+    // Patch 1.50 (`docs/game-flow.md`), used by the settings `stronger_lairs` and `treasure_patch_150`.
     // How strong the guards of a site look to a player that has not seen them, in percent of
     // their true strength: one of these, each as likely. Twenty steps of a log-normal bell with its
     // middle at 110: two thirds from about 85 to 140, 13 of 20 at least 100.

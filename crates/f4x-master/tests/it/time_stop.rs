@@ -1,5 +1,4 @@
-//! Time Stop over whole rounds: nobody's time moves but the keeper's, who earns no gold. What it
-//! does to one operation of the world is tested in core (`c9_turn.rs`).
+//! Time Stop over whole rounds: only the keeper's time moves, and the keeper earns no gold.
 
 use f4x_core::player::PlayerId;
 use f4x_core::world::World;
@@ -8,7 +7,6 @@ use f4x_master::Game;
 
 use crate::support::{games, gold, idle_cities, mana, wizards};
 
-/// The population of every city: (figures, tens of growth), by owner.
 fn people(w: &World, p: PlayerId) -> Vec<(u32, u32)> {
     w.economy()
         .cities_of(p)
@@ -20,7 +18,6 @@ fn people(w: &World, p: PlayerId) -> Vec<(u32, u32)> {
         .collect()
 }
 
-/// Wizard 0 keeps Time Stop (spell 79, `time_stop`) with mana to pay for it.
 fn stopped() -> Vec<(String, Game, Vec<PlayerId>)> {
     games()
         .into_iter()

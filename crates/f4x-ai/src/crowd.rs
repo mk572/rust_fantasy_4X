@@ -1,8 +1,4 @@
-//! Idle units never fill a square (task 970): a full square stops every walk of the wizard's own
-//! that would pass through it, and a full city cannot finish a unit. After the jobs have taken
-//! the units they need, the units still awaiting orders on a full land square step aside to the
-//! nearest square they can reach that has room, until the square is one below the limit. A stack
-//! that a job gathers (an army, a raid, an escort) holds a role and is left full.
+//! Idle units never fill a square: a full square stops walks and production.
 
 use f4x_core::fast::FastMap;
 use f4x_core::map::terrain::TerrainClass;
@@ -15,8 +11,6 @@ use crate::roles::Role;
 use crate::view::is_ship;
 use crate::Ai;
 
-/// The units of a full square that may step aside: awaiting orders, with no order of their own,
-/// not waiting for a ship and not ships; the last made first.
 fn idle_on(view: &PlayerView, units: &[hecs::Entity]) -> Vec<hecs::Entity> {
     let tasks = view.tasks();
     let mut idle: Vec<hecs::Entity> = units
@@ -35,8 +29,6 @@ fn idle_on(view: &PlayerView, units: &[hecs::Entity]) -> Vec<hecs::Entity> {
     idle
 }
 
-/// The nearest square `unit` can reach, other than `here`, where one more unit leaves room: on
-/// land, with no enemy, no lair and no city but the wizard's own.
 fn room_for(
     view: &PlayerView,
     unit: hecs::Entity,
@@ -59,7 +51,6 @@ fn room_for(
         .map(|(_, q)| q)
 }
 
-/// One turn: the idle units of each full land square step aside (see the module).
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let moves: Vec<(hecs::Entity, Position)> = {
         let view = game.view();
@@ -108,14 +99,12 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0};
     use f4x_core::player::view::PlayerView;
 
-    /// A full square of idle soldiers in the field leaves one place free: the extra one steps aside
-    /// to a square next to it, the others stay.
     #[test]
     fn a_full_square_of_idle_soldiers_leaves_room() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -144,7 +133,6 @@ mod tests {
         assert_eq!(view.distance(field, moved[0]), Some(1));
     }
 
-    /// A stack that a job gathers keeps its place, full or not: only units awaiting orders step aside.
     #[test]
     fn a_full_stack_with_a_role_stays_whole() {
         let mut w = game(COAST_CITY, 8 /* high_men */);

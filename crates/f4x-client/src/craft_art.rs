@@ -1,7 +1,5 @@
-//! The item crafting screen's buttons without their lettering (`scripts/button_text_free.py`):
-//! one blank 31 by 13 tab for the ten kinds (`assets/button/tab.png`) and the OK (`craft_ok.png`). The font engine draws the labels from text keys.
-//!
-//! Tests: none of its own, because it only draws; both crafting screens are opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
+//! The item crafting screen's buttons without their lettering (`scripts/button_text_free.py`): one
+//! blank 31 by 13 tab for the ten kinds (`assets/button/tab.png`) and the OK (`craft_ok.png`).
 
 use crate::gfx::Texture2D;
 use macroquad::prelude::*;
@@ -16,7 +14,6 @@ use crate::view::App;
 const TAB: &[u8] = include_bytes!("../assets/button/tab.png");
 const OK: &[u8] = include_bytes!("../assets/button/craft_ok.png");
 
-/// The text keys of the ten tabs, in the order of `craft_screen::KINDS`.
 pub(crate) const TAB_KEYS: &[&str] = &[
     "craft.tab_sword",
     "craft.tab_mace",
@@ -34,7 +31,6 @@ thread_local! {
     static TEXTURES: RefCell<Vec<(usize, Texture2D)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The texture for `bytes`, loaded once; `slot` tells the pictures apart.
 fn texture(slot: usize, bytes: &[u8]) -> Texture2D {
     TEXTURES.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -49,8 +45,6 @@ fn texture(slot: usize, bytes: &[u8]) -> Texture2D {
 }
 
 impl App {
-    /// A picture of `slot` at `at` with a label (none when `key` is empty), pressed while the
-    /// pointer holds it and `enabled`. Returns the picture's rectangle.
     #[allow(clippy::too_many_arguments)]
     fn craft_blank(
         &mut self,
@@ -86,7 +80,6 @@ impl App {
         rect
     }
 
-    /// One of the ten tabs, gold when `chosen`.
     pub(crate) fn craft_tab(
         &mut self,
         lay: &Layout,
@@ -103,7 +96,6 @@ impl App {
         self.craft_blank(lay, (0, TAB), key, (1, ink), at, 3.0, (enabled, input))
     }
 
-    /// The OK button.
     pub(crate) fn craft_ok(&mut self, lay: &Layout, at: (f32, f32), input: (bool, &Input)) -> Rect {
         self.craft_blank(
             lay,

@@ -1,13 +1,11 @@
-//! What the tests share: the fresh games the matrix runs over.
+//! The fresh games the tests share.
 
 use f4x_core::map::Position;
 use f4x_core::world::testutil::{fresh, Table};
 use f4x_core::world::{Command, Event, World};
 
-/// The saved fresh games: (computer wizards, seed). The files are `tests/saves/fresh_w*_s*.save`.
 pub use f4x_core::world::testutil::FRESH_WORLDS as WORLDS;
 
-/// Every fresh game of the matrix, with its name for a failure message.
 pub fn worlds() -> Vec<(String, Table)> {
     WORLDS
         .iter()
@@ -20,8 +18,6 @@ pub fn worlds() -> Vec<(String, Table)> {
 
 pub use f4x_core::world::testutil::sweep::{around, commands};
 
-/// The games made on the mod `name` (the shipped content with the mod on it): the worlds of
-/// `f4x_core::world::testutil::MOD_FRESH_WORLDS` that are its, each with the mod's own cities and wizards.
 pub fn mod_worlds(name: &str) -> Vec<(String, Table)> {
     f4x_core::world::testutil::MOD_FRESH_WORLDS
         .iter()
@@ -34,19 +30,14 @@ pub fn mod_worlds(name: &str) -> Vec<(String, Table)> {
         .collect()
 }
 
-/// The content the games are loaded and restored against.
 pub fn content() -> f4x_def::content::Content {
     f4x_core::world::testutil::shipped()
 }
 
-/// The text of a game: what a save would write (the checksum line aside, which only follows from it).
 pub fn text(w: &World) -> String {
     w.snapshot().to_text().expect("a game writes as text")
 }
 
-/// [`text`] and the numbers drawn so far: all that playing changes, for a test that says two worlds
-/// are the same or that nothing happened to one.
-/// Compared as data: writing every state as text took most of the time of the sweeps.
 #[derive(Debug, Clone, PartialEq)]
 pub struct State {
     game: f4x_core::world::save::Snapshot,
@@ -60,7 +51,6 @@ pub fn state(w: &Table) -> State {
     }
 }
 
-/// A city of `owner` on the first square near their first city that the game lets one be founded on.
 pub fn another_city(
     w: &mut Table,
     owner: f4x_core::player::PlayerId,
@@ -71,7 +61,6 @@ pub fn another_city(
     another_city_of(w, owner, population, race)
 }
 
-/// [`another_city`] of the race `race`.
 pub fn another_city_of(
     w: &mut Table,
     owner: f4x_core::player::PlayerId,
@@ -105,7 +94,6 @@ pub fn another_city_of(
     None
 }
 
-/// The shipped content with the mod `name` of `mods/` on top.
 pub fn with_mod(name: &str) -> f4x_def::content::Content {
     use f4x_def::modding::{ModList, Part, GAME_VERSION};
     let dirs = [f4x_def::testdir::mods_dir().join(name)];

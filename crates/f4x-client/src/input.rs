@@ -1,13 +1,10 @@
 //! The input of one frame, read from the window once at the top of the loop (`Input::read`) and
-//! handed down to every screen and prompt that asks. The same frame gives the same answers
-//! everywhere, typed characters are drained once, and a test builds the frame by hand instead of
-//! needing a window. A screen drawn under a modal is given `Input::default()`: no hover, no click.
+//! handed down to every screen and prompt that asks.
 
 use std::collections::HashSet;
 
 use macroquad::prelude::{KeyCode, MouseButton};
 
-/// What the player did in one frame.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Input {
     pub(crate) mouse: (f32, f32),
@@ -17,14 +14,12 @@ pub(crate) struct Input {
     pub(crate) keys_pressed: HashSet<KeyCode>,
     pub(crate) keys_down: HashSet<KeyCode>,
     pub(crate) chars: Vec<char>,
-    /// The clipboard's text, read only in the frame Ctrl+V or Cmd+V goes down.
     pub(crate) pasted: Option<String>,
 }
 
 const BUTTONS: &[MouseButton] = &[MouseButton::Left, MouseButton::Right, MouseButton::Middle];
 
 impl Input {
-    /// Take this frame's input from the window; the typed characters are consumed.
     pub(crate) fn read() -> Input {
         use macroquad::prelude as mq;
         let mut chars = Vec::new();
@@ -88,12 +83,10 @@ impl Input {
         self.keys_down.contains(&key)
     }
 
-    /// Some key went down this frame.
     pub(crate) fn any_key_pressed(&self) -> bool {
         !self.keys_pressed.is_empty()
     }
 
-    /// The frame closes a notice: a click, Enter, Esc or Space.
     pub(crate) fn dismisses(&self) -> bool {
         self.mouse_pressed(MouseButton::Left)
             || self.mouse_pressed(MouseButton::Right)
@@ -102,21 +95,17 @@ impl Input {
             || self.key_pressed(KeyCode::Space)
     }
 
-    /// The characters typed this frame, in order.
     pub(crate) fn typed(&self) -> impl Iterator<Item = char> + '_ {
         self.chars.iter().copied()
     }
 
-    /// The text pasted this frame, if any.
     pub(crate) fn pasted(&self) -> Option<&str> {
         self.pasted.as_deref()
     }
 }
 
-/// Frames built by hand, for the tests of click flows (`docs/testing.md`, UI tests).
 #[cfg(test)]
 impl Input {
-    /// The frame in which this key goes down.
     pub(crate) fn key(key: KeyCode) -> Input {
         Input {
             keys_pressed: [key].into(),
@@ -125,7 +114,6 @@ impl Input {
         }
     }
 
-    /// The frame in which this mouse button goes down at (x, y).
     pub(crate) fn click(button: MouseButton, x: f32, y: f32) -> Input {
         Input {
             mouse: (x, y),

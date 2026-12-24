@@ -1,8 +1,4 @@
 //! What a frame asks of the game again and again and the game changes only now and then (task 693).
-//!
-//! Each value is kept with the revision of the game (`revised.rs`) and the player it was made for, and
-//! made again only when either differs. The values are derived data: never saved. The cells are
-//! `Cell`s so a screen that holds only `&App` can ask.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -14,7 +10,6 @@ use f4x_core::wizard::magic_income::Income;
 use f4x_core::world::World;
 use f4x_master::Game;
 
-/// A value made for a player at a revision of the game.
 #[derive(Clone, Copy)]
 struct Stamped<T> {
     revision: u64,
@@ -22,16 +17,13 @@ struct Stamped<T> {
     value: T,
 }
 
-/// One plane's flags, shared by the readers of a frame.
 type Layer = Rc<Vec<bool>>;
 
 #[derive(Default)]
 pub(crate) struct FrameCache {
     budget: Cell<Option<Stamped<Budget>>>,
     income: Cell<Option<Stamped<Income>>>,
-    /// The squares the human sees, a layer for each plane (task 694).
     vision: RefCell<[Option<Stamped<Layer>>; 2]>,
-    /// How often each value was made, for the tests.
     #[cfg(test)]
     pub(crate) made: Cell<(u32, u32)>,
     #[cfg(test)]
@@ -39,7 +31,6 @@ pub(crate) struct FrameCache {
 }
 
 impl FrameCache {
-    /// The player's budget, as `World::budget` says it for the revision.
     pub(crate) fn budget(&self, game: &super::revised::Revised<Game>, player: PlayerId) -> Budget {
         self.get(
             &self.budget,
@@ -50,7 +41,6 @@ impl FrameCache {
         )
     }
 
-    /// The player's income, as `World::income` says it for the revision.
     pub(crate) fn income(&self, game: &super::revised::Revised<Game>, player: PlayerId) -> Income {
         self.get(
             &self.income,
@@ -61,8 +51,6 @@ impl FrameCache {
         )
     }
 
-    /// The squares `player` sees on `plane`, as `Economy::visibility` says them for the revision: row
-    /// major, `width * height` flags, shared by every reader of the frame.
     pub(crate) fn visibility(
         &self,
         game: &super::revised::Revised<Game>,
@@ -144,7 +132,6 @@ mod tests {
         }
         assert_eq!(app.cache.made.get(), made, "unchanged game: not made again");
 
-        // A command that changes the figures: the turn change pays and eats.
         for _ in 0..3 {
             app.game.play_round();
             same_as_fresh(&app);
@@ -159,7 +146,6 @@ mod tests {
             "asked again: not made again"
         );
 
-        // A direct call the client makes: a new unit costs upkeep.
         let (_, at) = app.game.economy().cities_of(HUMAN)[0];
         let num = {
             let units = app.game.units();
@@ -185,7 +171,6 @@ mod tests {
             "the new unit's upkeep"
         );
 
-        // A load.
         let path = std::env::temp_dir().join(format!("f4x-cache-{}.save", std::process::id()));
         app.save_to(&path);
         app.load_from(&path).expect("the save loads");

@@ -1,4 +1,4 @@
-// The wizard's special abilities ("retorts" in the original's manual). Kept by hand.
+// The wizard's special abilities ("retorts" in the original's manual).
 // `num` is the original's place in its wizard record (alchemy 0 ... artificer 17), the id the game
 // passes around and the saved game writes; `id` is the alias for human editing; the name shown is in
 // content/text/en/name/retort.ron, by `num`.

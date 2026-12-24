@@ -1,4 +1,4 @@
-//! Turn a [`BattleScenario`] into a game with its battle begun.
+//! Turns a [`BattleScenario`] into a game with its battle begun.
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
@@ -10,7 +10,6 @@ use f4x_core::world::{Command, Event, World};
 
 use crate::scenario::{BattleScenario, Ground, UnitPick, WizardSpec};
 
-/// The attacking wizard and the defending one.
 pub const ATTACKER: PlayerId = PlayerId(0);
 pub const DEFENDER: PlayerId = PlayerId(1);
 
@@ -44,7 +43,6 @@ fn around(at: Position) -> impl Iterator<Item = Position> {
     })
 }
 
-/// Two neighbouring squares of open land, found by looking round `from`.
 fn field_pair(world: &World, from: Position, start: usize) -> Option<(Position, Position)> {
     let mut rings = vec![from];
     for r in 1..8u32 {
@@ -121,8 +119,6 @@ fn spawn_army(
     out
 }
 
-/// Build the game of a scenario and begin its battle: the attacker is wizard 0, the defender
-/// wizard 1.
 pub fn build(content: &Content, s: &BattleScenario) -> Result<World, String> {
     f4x_ai::battle::install();
     let mut world = new_game(
@@ -175,8 +171,6 @@ pub fn build(content: &Content, s: &BattleScenario) -> Result<World, String> {
     Ok(world)
 }
 
-/// Where a situation fight is held instead of the scenario's own ground (the situations of
-/// `examples/situations.rs`): on a terrain class, or at a site of the map by its feature number.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Spot {
     Class(TerrainClass),
@@ -187,7 +181,6 @@ fn neighbour_land(world: &World, at: Position) -> Option<Position> {
     around(at).find(|&p| walkable(world, p) && world.economy().lair_at(p).is_none())
 }
 
-/// A square of the class with land beside it, the `nth` one found (wrapping), for the defenders.
 fn square_of_class(world: &World, class: TerrainClass, nth: usize) -> Option<(Position, Position)> {
     let map = world.map()?;
     let mut found = Vec::new();
@@ -209,7 +202,6 @@ fn square_of_class(world: &World, class: TerrainClass, nth: usize) -> Option<(Po
     (!found.is_empty()).then(|| found[nth % found.len()])
 }
 
-/// The `nth` intact site with the feature number, and land beside it.
 fn square_of_site(world: &World, feature: u16, nth: usize) -> Option<(Position, Position)> {
     let found: Vec<(Position, Position)> = world
         .economy()
@@ -221,9 +213,6 @@ fn square_of_site(world: &World, feature: u16, nth: usize) -> Option<(Position, 
     (!found.is_empty()).then(|| found[nth % found.len()])
 }
 
-/// Like [`build`], but the fight is held on `spot` (the nth such square of the map), and with
-/// `hero` the attackers have a hero carrying an item. At a site the defenders are the site's own
-/// guards and the scenario's defenders are not used. `Err` when the map has no such square.
 pub fn build_at(
     content: &Content,
     s: &BattleScenario,
@@ -277,8 +266,6 @@ pub fn build_at(
     Ok(world)
 }
 
-/// A free hero (the `seed`th kind that is available) joins the attacker at `at`, with a random
-/// item in the first slot it fits.
 fn spawn_hero_with_item(world: &mut World, at: Position, seed: u64) -> Option<hecs::Entity> {
     use f4x_core::item::armory::ItemSpot;
     let kinds = world.units().hero_states().len();

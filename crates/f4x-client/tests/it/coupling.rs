@@ -8,7 +8,6 @@ use f4x_def::testdir::TestResult;
 
 use crate::text::{root, sources};
 
-/// The code of the client, before its tests, with the comments dropped, by file.
 pub(crate) fn code() -> Result<Vec<(PathBuf, String)>, Box<dyn std::error::Error>> {
     let mut files = Vec::new();
     sources(&root().join("crates/f4x-client/src"), &mut files)?;
@@ -29,14 +28,12 @@ pub(crate) fn code() -> Result<Vec<(PathBuf, String)>, Box<dyn std::error::Error
     Ok(out)
 }
 
-/// The action names of `hotkeys.ron`.
 pub(crate) fn actions() -> Result<BTreeSet<String>, Box<dyn std::error::Error>> {
     let text = std::fs::read_to_string(root().join("crates/f4x-client/content/hotkeys.ron"))?;
     let file: BTreeMap<String, Vec<String>> = ron::from_str(&text)?;
     Ok(file.into_keys().collect())
 }
 
-/// The string literals the code hands to a call of `name`: `.pressed("end_turn", ...)`.
 fn literals_of_calls(code: &str, names: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
     for name in names {
@@ -58,8 +55,6 @@ fn every_hotkey_the_code_asks_for_is_in_the_file() -> TestResult {
     let mut missing = Vec::new();
     for (file, code) in code()? {
         for action in literals_of_calls(&code, &["pressed", "pressed_moving", "down", "uses_key"]) {
-            // `Input::key_pressed("..")`-like calls take a key, not an action: only the names that
-            // look like an action (lower case with underscores) are held to the file.
             let looks_like_action = action.chars().all(|c| c.is_ascii_lowercase() || c == '_');
             if looks_like_action && !known.contains(&action) {
                 missing.push(format!("{}: {action}", file.display()));
@@ -73,15 +68,12 @@ fn every_hotkey_the_code_asks_for_is_in_the_file() -> TestResult {
     Ok(())
 }
 
-/// Kinds that two modals share on purpose, with why. `open` would replace the first with the second,
-/// so a shared kind is only for notices that are enqueued, never opened.
 const SHARED_KINDS: &[(&str, &str)] = &[(
     "built",
     "a finished building and a finished unit or housing are one family of notice: `has` and `remove` \
      treat them together, and both are only enqueued",
 )];
 
-/// Every modal's kind name and the files that give it one.
 pub(crate) fn modal_kinds() -> Result<BTreeMap<String, Vec<String>>, Box<dyn std::error::Error>> {
     let mut named: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let consts: BTreeMap<String, String> = {

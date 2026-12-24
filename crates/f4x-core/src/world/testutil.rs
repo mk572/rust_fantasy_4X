@@ -1,7 +1,4 @@
-//! Content for unit tests: [`shipped`] is the game's own `content/`. [`Table`] is a world with
-//! the dice a test rolls for it, and [`fresh`] loads one that `new_game` made.
-//!
-//! Tests: none, because this is test support.
+//! Content and worlds for unit tests.
 
 pub mod sweep;
 
@@ -10,21 +7,16 @@ use crate::world::rng::GameRng;
 use crate::world::World;
 use crate::world::{Command, Event};
 use f4x_def::content::Content;
-/// An entity, as [`drawing_ops`](crate::drawing_ops) names it for the crate that expands it.
 pub use hecs::Entity;
 
-/// The game's own `content/` folder, loaded by the real loader (`f4x_def::testdir::shipped`), as
-/// a copy for a `World`, which owns its content.
 pub fn shipped() -> Content {
     f4x_def::testdir::shipped().clone()
 }
 
 pub use f4x_battle::testutil::drive::battle_policy;
 
-/// The saved fresh games of [`fresh`]: (computer wizards, seed).
 pub const FRESH_WORLDS: [(u8, u64); 4] = [(2, 7), (3, 3), (3, 7), (3, 11)];
 
-/// The saved fresh games made on a mod (see [`fresh_mod`]): (mod, computer wizards, seed).
 pub const MOD_FRESH_WORLDS: [(&str, u8, u64); 4] = [
     ("caster_of_magic", 2, 7),
     ("caster_of_magic", 3, 3),
@@ -32,34 +24,22 @@ pub const MOD_FRESH_WORLDS: [(&str, u8, u64); 4] = [
     ("warlord", 3, 3),
 ];
 
-/// Where the saved fresh games of [`fresh`] are (`crates/f4x-core/tests/saves`).
 pub fn saves_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/saves")
 }
 
-/// The file of the fresh game with `wizards` computer wizards on `seed`.
 pub fn fresh_file(wizards: u8, seed: u64) -> std::path::PathBuf {
     saves_dir().join(format!("fresh_w{wizards}_s{seed}.save"))
 }
 
-/// A new game of `wizards` computer wizards on `seed`, on the shipped content, loaded from its
-/// save: the world `f4x_newgame::setup::new_game` made, with a real map, cities, units and wizards,
-/// and the generator where the setup left it.
-/// Core cannot make one itself (the crate that does sits above it); the test `fixtures` of
-/// `f4x-newgame` keeps these files equal to what it makes, and rewrites them with
-/// `F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures`.
 pub fn fresh(wizards: u8, seed: u64) -> Result<Table, String> {
     load_fresh(&fresh_file(wizards, seed), shipped())
 }
 
-/// The file of the fresh game on the mod `name`.
 pub fn fresh_mod_file(name: &str, wizards: u8, seed: u64) -> std::path::PathBuf {
     saves_dir().join(format!("fresh_{name}_w{wizards}_s{seed}.save"))
 }
 
-/// A new game made on the content of the mod `name` (`content`, the shipped content with the mod on it), at the level
-/// the mod's new-game screen starts on, loaded from its save like [`fresh`]: a world whose cities, garrisons and
-/// wizards are the mod's own. Rewritten with the others (`F4X_REFRESH_FIXTURES=1`, see [`fresh`]).
 pub fn fresh_mod(name: &str, content: Content, wizards: u8, seed: u64) -> Result<Table, String> {
     load_fresh(&fresh_mod_file(name, wizards, seed), content)
 }
@@ -79,19 +59,14 @@ fn load_fresh(path: &std::path::Path, content: Content) -> Result<Table, String>
     Ok(Table::new(world, rng))
 }
 
-/// A world, the generator its tests draw from and the round: what a game holds, without the flow
-/// of the game. It reads and changes like its [`World`]; what draws is given the generator, and a
-/// command the round.
 pub struct Table {
     pub world: World,
     pub rng: GameRng,
     pub round: u32,
-    /// The battle being fought, which a game holds beside its world.
     pub battle: Option<crate::battle::world::ActiveBattle>,
 }
 
 impl Table {
-    /// In the first round.
     pub fn new(world: World, rng: GameRng) -> Self {
         Self {
             world,
@@ -101,12 +76,10 @@ impl Table {
         }
     }
 
-    /// A world with nothing in it, with dice from `seed`.
     pub fn empty(seed: u64) -> Self {
         Self::new(World::new(), GameRng::new(seed))
     }
 
-    /// The world and the generator, for an operation that has no method here.
     pub fn world_and_rng(&mut self) -> (&mut World, &mut GameRng) {
         (&mut self.world, &mut self.rng)
     }
@@ -120,8 +93,6 @@ impl Table {
     }
 
     pub fn apply(&mut self, command: Command) -> Vec<Event> {
-        // A battle's commands are played by the holder of the battle, not by the world; one the
-        // caster confirmed (`Command::Anyway`) is played confirmed, as the game does.
         let battle_order = match &command {
             Command::Battle(order) => Some((order.clone(), false)),
             Command::Anyway(inner) => match &**inner {
@@ -140,7 +111,6 @@ impl Table {
             )
             .unwrap_or_else(|e| vec![Event::Rejected(crate::world::Rejection::Battle(e))]);
         }
-        // As the game does, one that auto-resolves a battle is fought out.
         let fights = matches!(
             command,
             Command::AutoResolve { .. } | Command::Defend { auto: true, .. }
@@ -154,41 +124,32 @@ impl Table {
         events
     }
 
-    /// The battle being fought.
     pub fn battle(&self) -> Option<&crate::battle::Battle> {
         self.battle.as_ref().map(|a| &a.battle)
     }
 
-    /// Whether a battle is being fought.
     pub fn in_battle(&self) -> bool {
         self.battle.is_some()
     }
 
-    /// The player a command acts for ([`World::command_actor_in`]).
     pub fn command_actor(&self, command: &Command) -> Option<PlayerId> {
         self.world.command_actor_in(self.battle(), command)
     }
 
-    /// Whether the command is the player's to give ([`World::may_command_in`]).
     pub fn may_command(&self, player: PlayerId, command: &Command) -> bool {
         self.world.may_command_in(self.battle(), player, command)
     }
 
-    /// Everything needed to continue this game later, the battle included.
     pub fn snapshot(&self) -> crate::world::save::Snapshot {
         self.world.snapshot_in(self.battle.as_ref())
     }
 
-    /// Scenario setup: change the battle on the table (its map, where its units stand). Does
-    /// nothing when there is no battle.
     pub fn scenario_edit_battle(&mut self, change: impl FnOnce(&mut crate::battle::Battle)) {
         if let Some(a) = self.battle.as_mut() {
             change(&mut a.battle);
         }
     }
 
-    /// Give the wizard of `side` in the battle on the table `mana` to cast with and the same to
-    /// spend, with a casting skill of ten.
     pub fn scenario_battle_caster(&mut self, side: crate::battle::Side, mana: i32) {
         self.scenario_edit_battle(|b| {
             b.set_caster(
@@ -198,7 +159,6 @@ impl Table {
         });
     }
 
-    /// Begin a battle between two stacks.
     pub fn start_battle(
         &mut self,
         attackers: &[Entity],
@@ -208,7 +168,6 @@ impl Table {
             .start_battle(&mut self.battle, attackers, defenders, &mut self.rng)
     }
 
-    /// Carry out a battle command, as the game that holds the battle does.
     pub fn battle_command(
         &mut self,
         command: f4x_battle::battle::BattleCommand,
@@ -222,12 +181,10 @@ impl Table {
         )
     }
 
-    /// Fight a battle to the end with the battle AI.
     pub fn auto_resolve(&mut self, attackers: &[Entity], defenders: &[Entity]) -> Vec<Event> {
         self.auto_resolve_with(attackers, defenders, None)
     }
 
-    /// [`Table::auto_resolve`] with a limit on what one wizard may spend of the mana reserve.
     pub fn auto_resolve_with(
         &mut self,
         attackers: &[Entity],
@@ -245,7 +202,6 @@ impl Table {
         events
     }
 
-    /// Play the battle on the table to its end with the battle AI.
     fn play_out(&mut self) -> Vec<Event> {
         use f4x_battle::battle::BattleCommand;
         let mut events = Vec::new();
@@ -261,7 +217,6 @@ impl Table {
                 Err(_) => break,
             }
         }
-        // A battle that somehow stalls ends with the active side fleeing.
         while self.battle.is_some() {
             match self.battle_command(BattleCommand::Flee) {
                 Ok(e) => events.extend(e),
@@ -271,7 +226,6 @@ impl Table {
         events
     }
 
-    /// Fight the guards of a site.
     pub fn enter_site(
         &mut self,
         units: &[Entity],
@@ -320,8 +274,6 @@ impl std::ops::DerefMut for Table {
 
 crate::drawing_ops!(Table);
 
-/// For a test type with a `world_and_rng` method: the world operations that draw, as methods that
-/// hand them the generator. A test then calls them as it calls any other.
 #[macro_export]
 macro_rules! drawing_ops {
     ($kind:ty) => {
@@ -366,12 +318,10 @@ macro_rules! drawing_ops {
                 }
             )*
 
-            /// Uniform random integer in `1..=n`, from the test's generator.
             pub fn roll(&mut self, n: u32) -> u32 {
                 self.world_and_rng().1.roll(n)
             }
 
-            /// The next value of the test's generator.
             pub fn next_u64(&mut self) -> u64 {
                 $crate::world::rng::Rng::next_u64(self.world_and_rng().1)
             }

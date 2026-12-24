@@ -1,8 +1,4 @@
-//! The gold-brown plank buttons of the load/save and settings screens without their labels. The
-//! blank picture is the original's own (`button_load_inactive_00`), widened by
-//! `scripts/button_text_free.py` to `assets/button/plank_<width>.png`; the label is a text key
-//! drawn over it by the font engine in style 4, in the original's dark brown. Widths 38, 39, 40 and 58 serve the
-//! Load, Save, Quit, Ok and Settings buttons; the label is kerned as the original's lettering is.
+//! The gold-brown plank buttons of the load/save and settings screens without their labels.
 
 use crate::gfx::Texture2D;
 use macroquad::prelude::*;
@@ -14,7 +10,6 @@ use crate::menu_bar_art::draw_button;
 use crate::menu_bar_art::label_font;
 use crate::view::App;
 
-/// The plank pictures by width.
 const PLANKS: &[(u32, &[u8])] = &[
     (38, include_bytes!("../assets/button/plank_38.png")),
     (39, include_bytes!("../assets/button/plank_39.png")),
@@ -41,10 +36,6 @@ fn texture(width: u32) -> Option<Texture2D> {
 }
 
 impl App {
-    /// Draw the plank `width` wide with the label `key` (a text key) with its top left at `at`, in
-    /// the original's pixels. `pressed` is the look every button of the client has while held
-    /// (`menu_bar_art::draw_button`: the picture and the label a pixel right and down); `fade`
-    /// (1 = opaque) dims a disabled button. False when there is no picture of that width.
     pub(crate) fn draw_plank(
         &mut self,
         lay: &Layout,
@@ -90,8 +81,6 @@ impl App {
 mod tests {
     use super::PLANKS;
 
-    /// Each picture is as wide as its name says and 13 high (the PNG header holds the size at
-    /// bytes 16 to 24).
     #[test]
     fn each_plank_has_the_width_it_is_filed_under() {
         for &(width, bytes) in PLANKS {

@@ -1,15 +1,4 @@
-//! `f4x-tools duel heroes`: every hero against every other, one against one, with the abilities
-//! the game rolls for a hero (task 655).
-//!
-//! A hero is one individual, so there are no multiples: the pair is fought one against one on open
-//! ground with the 1.3 rules, the battle AI playing both (and the heroes casting the spells they
-//! know, from their own mana). For each of `--seeds` seeds (default 10) both heroes are rolled
-//! with the game's own roll (`hero::kind::roll_one`: the template's abilities, then the random
-//! picks) from that seed, and the pair fights a best of three with the same two heroes and
-//! fresh dice. The hero that starts (the attacker moves first) alternates by seed, so each
-//! starts in half of them. A seed goes to the hero that wins two fights (nobody if the turn limit
-//! ends the fights); the pair's score is the share of seeds the first hero wins, a drawn seed
-//! half. Documented in `docs/combat.md` 11.
+//! `f4x-tools duel heroes`: every hero against every other (`docs/combat.md` 11).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -46,8 +35,6 @@ fn mix(parts: &[u64]) -> u64 {
     h
 }
 
-/// One fight of two rolled heroes at `level`; `a_attacks` says who moves first. `Some(true)` when
-/// A wins, `Some(false)` when B does, `None` when the turn limit ends it.
 pub fn hero_fight(
     content: &Arc<Content>,
     (a, b): (&Hero, &Hero),
@@ -101,7 +88,6 @@ pub fn hero_fight(
     Ok(play_out(&mut world, &mut slot, &mut dice)?.map(|w| (w == P0) == a_attacks))
 }
 
-/// The seeds of one pair.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Duel {
     pub a: usize,
@@ -112,14 +98,12 @@ pub struct Duel {
 }
 
 impl Duel {
-    /// The share of the seeds the first hero wins, a drawn seed half.
     pub fn score(&self) -> f64 {
         let total = self.a_seeds + self.b_seeds + self.drawn;
         (f64::from(self.a_seeds) + f64::from(self.drawn) / 2.0) / f64::from(total.max(1))
     }
 }
 
-/// The duel of two hero types: `seeds` seeds, a best of three each.
 pub fn duel(
     content: &Arc<Content>,
     (ka, kb): (usize, usize),
@@ -189,9 +173,6 @@ pub fn pairs_csv(content: &Content, duels: &[Duel]) -> String {
     out
 }
 
-/// The heroes by their mean score against all the others (best first): `score` is the mean share
-/// of seeds won, `beats`, `loses` and `even` count the opponents with a score above, below and
-/// at one half.
 pub fn rank_csv(content: &Content, duels: &[Duel]) -> String {
     let mut by: BTreeMap<usize, Vec<f64>> = BTreeMap::new();
     for d in duels {
@@ -303,8 +284,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// Action: the same two hero types are duelled twice. Outcome: the same result, the dice
-    /// and the rolls being seeded.
     #[test]
     fn a_hero_duel_is_repeatable() {
         let c = Arc::new(crate::testutil::shipped().clone());
@@ -316,8 +295,6 @@ mod tests {
         assert_eq!(one.a_seeds + one.b_seeds + one.drawn, 2);
     }
 
-    /// Action: one hero type fights another with the roles swapped. Outcome: the two views of
-    /// the score add to one.
     #[test]
     fn the_score_of_a_pair_is_the_share_of_seeds() {
         let d = Duel {

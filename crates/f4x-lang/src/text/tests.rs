@@ -154,7 +154,6 @@ fn a_term_is_a_plain_string_or_a_record_with_forms() -> TestResult {
     assert_eq!(term.text, "Zwergische Schwertkämpfer");
     assert_eq!(term.gender, Some(Gender::Masculine));
     assert_eq!(term.form("dat_pl"), "Zwergischen Schwertkämpfern");
-    // A form the term lacks is its plain text.
     assert_eq!(term.form("acc"), "Zwergische Schwertkämpfer");
     assert!(
         ron::from_str::<Term>(r#"(dat: "x")"#).is_err(),
@@ -217,7 +216,6 @@ fn a_number_choice_reads_the_plural_tag_of_a_name() -> TestResult {
         t.get("log.falls", &Args::new().term("b", walls)),
         "the City Walls fall"
     );
-    // A value that is no term has no tag: the singular wording.
     assert_eq!(
         t.get("log.falls", &Args::new().text("b", "x")),
         "the x falls"
@@ -280,13 +278,11 @@ fn an_indefinite_article_follows_the_tags_and_a_language_form() -> TestResult {
         t.get("start", &Args::new().term("x", armory)),
         "An Armory appears."
     );
-    // A plural noun takes no article.
     let walls: Term = ron::from_str(r#"(text: "City Walls", plural: true)"#)?;
     assert_eq!(
         t.get("found", &Args::new().term("x", walls)),
         "You found City Walls."
     );
-    // German writes the whole phrase as a form; a language with no rule prints the text.
     let de: Term = ron::from_str(r#"(text: "Zwerg", a: "ein Zwerg")"#)?;
     let german = german_texts(r#"{ "found": "Du findest {x:a}." }"#);
     assert_eq!(
@@ -321,7 +317,6 @@ fn the_shipped_messages_choose_a_or_an_for_the_name_they_name() -> TestResult {
             .map_or(0, |d| d.num)
     ))
     .contains("an Ice Bolt spell"));
-    // A unit that is a plural noun takes no article.
     let goods = texts.get(
         "diplomacy.goods_unit",
         &Args::new()
@@ -348,7 +343,6 @@ fn a_retort_takes_a_or_an_by_its_tag() -> TestResult {
     Ok(())
 }
 
-/// The messages of a language: every `*.ron` file of `text/<lang>/` (not the subfolders), by key.
 fn language_files(
     lang: &str,
 ) -> Result<std::collections::BTreeMap<String, (String, Entry)>, Box<dyn std::error::Error>> {
@@ -400,8 +394,7 @@ fn german_messages_name_english_keys_and_use_the_same_arguments() -> TestResult 
     Ok(())
 }
 
-/// Lists what German still lacks; it is a progress report, so it only fails when asked for with
-/// `--ignored` and something is missing.
+/// A progress report: fails only with `--ignored`.
 #[test]
 #[ignore = "progress report of the German translation"]
 fn german_has_every_english_message() -> TestResult {
@@ -435,7 +428,6 @@ fn a_case_form_is_chosen_by_name_and_a_capital_starts_a_sentence() -> TestResult
     assert_eq!(t.get("built", &args), "Waldheim hat die Bibliothek gebaut.");
     assert_eq!(t.get("in", &args), "In der Bibliothek brennt es.");
     assert_eq!(t.get("start", &args), "Die Bibliothek brennt.");
-    // A form the name lacks prints as the plain text.
     assert_eq!(t.get("missing", &args), "Mit Bibliothek.");
     Ok(())
 }

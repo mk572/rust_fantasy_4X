@@ -1,8 +1,5 @@
-//! Class 6, every setting: the game is made again with each rule setting at each value it accepts
-//! (read from the saved settings, tried against what the game accepts), and played. Whatever the
-//! value, the world holds together turn after turn, a refused command changes nothing, and the game
-//! saves and loads as itself. The values are not named here: a bool is flipped, a number is tried
-//! over a spread and kept where the game accepts it, a choice takes the variants of its type.
+//! Class 6: a game is played at each value of each rule setting. Values are read from the game,
+//! not named here.
 
 use crate::support::{busy_round, content, state, text, worlds};
 use f4x_core::check::world_problems;
@@ -13,11 +10,8 @@ use f4x_core::world::Event;
 use f4x_def::testdir::{deep, sample};
 use f4x_master::Game;
 
-/// The most values of one setting the deep run plays, evenly spaced over what the game accepts
-/// (a wide range such as the city size would make dozens of games that find nothing new).
 const DEEP_VALUES: usize = 10;
 
-/// The `rules: (...)` line of a save, as its pairs `(name, value)`.
 fn rule_pairs(full: &str) -> (String, Vec<(String, String)>) {
     let line = full
         .lines()
@@ -52,7 +46,6 @@ fn rule_pairs(full: &str) -> (String, Vec<(String, String)>) {
     (line.to_string(), pairs)
 }
 
-/// The variants of the enums of the settings, in the spelling of the save (`snake_case`).
 fn choices() -> Vec<Vec<String>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-def/src/settings.rs");
     let source = std::fs::read_to_string(path).expect("the settings source");
@@ -94,26 +87,21 @@ fn choices() -> Vec<Vec<String>> {
     out
 }
 
-/// The other values a setting could take, from the one it has.
 fn others(value: &str, choices: &[Vec<String>]) -> Vec<String> {
     match value {
         "true" => vec!["false".into()],
         "false" => vec!["true".into()],
-        v if v.starts_with("(human: ") => {
-            // A setting per side: both on, both off, each alone.
-            [
-                "(human: true, ai: true)",
-                "(human: false, ai: false)",
-                "(human: true, ai: false)",
-                "(human: false, ai: true)",
-            ]
-            .iter()
-            .filter(|c| **c != v)
-            .map(|c| c.to_string())
-            .collect()
-        }
+        v if v.starts_with("(human: ") => [
+            "(human: true, ai: true)",
+            "(human: false, ai: false)",
+            "(human: true, ai: false)",
+            "(human: false, ai: true)",
+        ]
+        .iter()
+        .filter(|c| **c != v)
+        .map(|c| c.to_string())
+        .collect(),
         v if v.parse::<f64>().is_ok() => {
-            // A spread in the normal run, every number to a hundred in the deep one.
             let tried: Vec<u32> = if deep() {
                 (0..=100).chain([255]).collect()
             } else {
@@ -137,8 +125,6 @@ fn refused(events: &[Event]) -> bool {
     events.iter().any(|e| matches!(e, Event::Rejected(_)))
 }
 
-/// Play the game under its settings: rounds with the world checked after each, the commands of the
-/// sweep with each refusal changing nothing, a save and load that returns the same game.
 fn play(w: Table, at: &str) {
     let mut w = Game::from(w);
     // A game made under the setting has no city above the cap; this one was made under another.
@@ -165,7 +151,6 @@ fn play(w: Table, at: &str) {
         if refused(&events) {
             let after = state(&w);
             if after != before {
-                // As text, so that the lines that differ can be shown.
                 let (was, is) = (was.to_text(), w.snapshot().to_text());
                 let (was, is) = (was.expect("writes"), is.expect("writes"));
                 for (x, y) in was.lines().zip(is.lines()).filter(|(x, y)| x != y).take(8) {
@@ -195,8 +180,6 @@ fn the_game_holds_under_every_value_of_every_rule_setting() {
     let (line, pairs) = rule_pairs(&full);
     assert!(pairs.len() > 30, "only {} settings were read", pairs.len());
     let choices = choices();
-    // Every case loads on its own and plays on its own (its world, a clone of the dice), so they
-    // run on every core (`par_map`), in the order of the loop they replace.
     let tried: Vec<(String, Vec<String>)> = pairs
         .iter()
         .map(|(name, value)| (name.clone(), others(value, &choices)))
@@ -228,8 +211,6 @@ fn the_game_holds_under_every_value_of_every_rule_setting() {
             .map(|(o, _)| o)
             .collect();
         at += others.len();
-        // The ends of what the game accepts, in the normal run; in the deep run at most
-        // `DEEP_VALUES` of them, evenly spaced from end to end.
         let picked = if deep() {
             f4x_def::testdir::evenly(&ok, DEEP_VALUES)
         } else {

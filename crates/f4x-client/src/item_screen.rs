@@ -1,11 +1,6 @@
-//! The Item screen, the original's `Item_Screen` (`ItemScrn.c`): the wizard's
-//! heroes in two columns with their three item slots, the fortress vault below, the anvil, the
-//! gold and mana, and the Alchemy and OK buttons, over the Army list. A click on an item picks
-//! it up (it follows the mouse with its name), a click on another slot puts it there, swapping
-//! with what is in the slot; the anvil destroys the item in hand for mana, and S sells it for gold. A right-click on an
-//! item shows its card, on a hero's picture the hero's sheet. The rules are the core's (`armory`, `Command::MoveItem`,
-//! `Command::ScrapItem`); a move to a hero somewhere else asks to pay its mana first.
-//! Positions are the original's.
+//! The Item screen, the original's `Item_Screen` (`ItemScrn.c`): the wizard's heroes in two columns
+//! with their three item slots, the fortress vault below, the anvil, the gold and mana, and the
+//! Alchemy and OK buttons, over the Army list.
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -24,47 +19,29 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// The window's top-left corner.
 const WINDOW: (f32, f32) = (17.0, 2.0);
-/// Heroes shown at a time: a wizard may serve more, and the arrows scroll through them a page
-/// at a time.
 const HEROES: usize = 6;
 
-/// What the screen remembers while it is open.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ItemUi {
-    /// Where the item in the hand came from.
     pub held: Option<ItemSpot>,
-    /// A move that costs mana and waits for a yes.
     pub confirm: Option<(ItemSpot, ItemSpot)>,
-    /// The card of an item being looked at.
     pub card: Option<Item>,
-    /// The last refusal, shown until the next click.
     pub message: Option<String>,
-    /// The first vault slot shown: the vault has no limit and the screen shows [`VAULT_SLOTS`]
-    /// of it at a time, a page at a time.
     pub vault_offset: usize,
-    /// The first hero shown, always a multiple of [`HEROES`].
     pub hero_offset: usize,
 }
 
-/// The vault slots the screen draws at a time (the art has room for four); the vault itself has
-/// no limit and the screen scrolls through the rest.
 const VAULT_SLOTS: usize = 4;
 
-/// Pages of heroes for `count` heroes.
 pub(crate) fn hero_pages_for(count: usize) -> usize {
     count.div_ceil(HEROES).max(1)
 }
 
-/// Pages of the vault for `used` slots up to the last item: one slot more than that is always
-/// there, so an item can be put down after the last one.
 pub(crate) fn vault_pages_for(used: usize) -> usize {
     (used + 1).div_ceil(VAULT_SLOTS).max(1)
 }
 
-/// The picture of an empty slot: `itemisc` 19 sword, 20 bow, 21 weapon or staff, 22 wand,
-/// 23 misc, 24 armor.
 #[cfg(test)]
 pub(crate) const SLOT_LINES: &[&str] = &[
     "slot_sword",
@@ -86,7 +63,6 @@ pub(crate) fn slot_line(kind: SlotKind) -> &'static str {
     }
 }
 
-/// The picture square of hero `slot` (`Item_Window_Picture_Coords`): 32 by 32.
 pub(crate) fn hero_square(slot: usize) -> (f32, f32) {
     (
         WINDOW.0 + 14.0 + (slot % 2) as f32 * 135.0,
@@ -108,7 +84,6 @@ impl App {
         self.open_page(Screen::Items, ItemUi::default());
     }
 
-    /// The item at a spot.
     fn item_at(&self, spot: ItemSpot) -> Option<Item> {
         use f4x_core::item::armory::ItemWorld;
         match spot {
@@ -117,8 +92,6 @@ impl App {
         }
     }
 
-    /// How many pages of [`VAULT_SLOTS`] the vault has: one more slot than the last item is
-    /// always there, so an item can be put down after the last one.
     fn vault_pages(&self) -> usize {
         let used = self
             .game
@@ -131,7 +104,6 @@ impl App {
         vault_pages_for(used)
     }
 
-    /// Draw an item's icon with its name at the hand.
     fn draw_item_in_hand(&mut self, lay: &Layout, item: &Item, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (mx, my) = input.mouse_position();
@@ -144,8 +116,6 @@ impl App {
         self.draw_styled(view, &Style::shadowed(1), &name, x + 20.0, y + 4.0);
     }
 
-    /// Draw a triangle arrow of the scroll buttons at `at` (11 by 18) pointing left (`dir < 0`)
-    /// or right; true when the mouse is on it and it is `enabled`.
     fn scroll_arrow(
         &self,
         lay: &Layout,
@@ -173,7 +143,6 @@ impl App {
     }
 }
 impl ItemUi {
-    /// Whether `hero`'s square is the one the item in the hand comes from.
     fn same_location(&self, app: &App, hero: hecs::Entity) -> bool {
         let source = match self.held {
             Some(ItemSpot::Hero(unit, _)) => app.game.units().unit_position(unit),
@@ -182,7 +151,6 @@ impl ItemUi {
         source.is_some() && source == app.game.units().unit_position(hero)
     }
 
-    /// Put the item in the hand at `to` (or pick up what is there).
     fn item_click(&mut self, app: &mut App, to: ItemSpot) {
         self.message = None;
         match self.held {
@@ -197,8 +165,6 @@ impl ItemUi {
     }
 
     fn try_move(&mut self, app: &mut App, from: ItemSpot, to: ItemSpot, pay: bool) {
-        // An item in the hand stays there while the swapped one is picked up in its place, which the core
-        // does as a swap.
         let before = app.item_at(to);
         let events = app.game.apply(
             HUMAN,
@@ -224,14 +190,12 @@ impl ItemUi {
                 });
             }
             None => {
-                // What was in the target slot is now where the item came from: pick it up.
                 self.held = before.map(|_| from);
                 app.note(events);
             }
         }
     }
 
-    /// The anvil: destroy the item in the hand if it is in the vault.
     fn scrap_held(&mut self, app: &mut App) {
         let spot = match self.held {
             Some(ItemSpot::Vault(i)) => Spot::Vault(i),
@@ -248,8 +212,6 @@ impl ItemUi {
         self.held = None;
     }
 
-    /// Sell the item in the hand if it is in the vault: half its value in
-    /// gold now, and the computer wizards are asked in turn whether they buy it.
     fn sell_held(&mut self, app: &mut App) {
         let spot = match self.held {
             Some(ItemSpot::Vault(i)) => Spot::Vault(i),
@@ -267,7 +229,6 @@ impl ItemUi {
         self.held = None;
     }
 
-    /// The item card and the question about paying for a move.
     fn item_modals(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         if let Some(item) = self.card.clone() {
@@ -324,7 +285,6 @@ fn hero_background() -> Texture2D {
     })
 }
 
-/// The item screen's picture (285 by 197) with its top left at `at`.
 fn draw_hero_background(lay: &Layout, at: (f32, f32)) {
     let tex = hero_background();
     let p = lay.point(at.0, at.1);
@@ -347,7 +307,6 @@ impl Page for ItemUi {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (wx, wy) = WINDOW;
         app.draw_pic(&lay, "armylist", 0, 0, 0.0, 0.0);
-        // The picture without the plaque title (`scripts/vault_plaque_text_free.py`).
         draw_hero_background(&lay, (wx, wy));
         app.draw_vault_title(&lay, (wx, wy));
         let busy = self.card.is_some() || self.confirm.is_some();
@@ -358,7 +317,6 @@ impl Page for ItemUi {
         let ink = Color::new(0.95, 0.85, 0.5, 1.0);
         let mut card_at = None;
 
-        // The heroes, their pictures and their slots.
         let hero_pages = hero_pages_for(heroes.len());
         self.hero_offset = self.hero_offset.min((hero_pages - 1) * HEROES);
         let shown = heroes.iter().skip(self.hero_offset).take(HEROES);
@@ -431,7 +389,6 @@ impl Page for ItemUi {
             }
         }
 
-        // More heroes than fit: an arrow on each side of the page number scrolls six at a time.
         if hero_pages > 1 {
             let page = self.hero_offset / HEROES;
             for (dir, ax) in [(-1i32, wx + 88.0), (1, wx + 124.0)] {
@@ -455,7 +412,6 @@ impl Page for ItemUi {
             );
         }
 
-        // The vault: four slots of it at a time, with an arrow on each side to scroll a page.
         let pages = app.vault_pages();
         self.vault_offset = self.vault_offset.min((pages - 1) * VAULT_SLOTS);
         let page = self.vault_offset / VAULT_SLOTS;
@@ -481,7 +437,6 @@ impl Page for ItemUi {
             }
         }
 
-        // The gold and the mana, the anvil, the buttons.
         let (gold, mana) = app.game.player(HUMAN).map_or((0, 0), |p| {
             (p.treasury().gold.floor(), p.treasury().mana.floor())
         });
@@ -535,7 +490,6 @@ impl Page for ItemUi {
         if left && ui::hit(lay.rect((wx + 9.0, wy + 155.0, 39.0, 34.0)), true, input).hovered() {
             self.scrap_held(app);
         }
-        // S sells the item in the hand for half its value in gold.
         if held && input.key_pressed(KeyCode::S) {
             self.sell_held(app);
         }
@@ -543,7 +497,6 @@ impl Page for ItemUi {
             self.card = Some(item);
         }
 
-        // The item in the hand follows the mouse.
         if let Some(spot) = self.held {
             match app.item_at(spot) {
                 Some(item) => app.draw_item_in_hand(&lay, &item, input),

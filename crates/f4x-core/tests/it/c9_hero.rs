@@ -1,6 +1,4 @@
-//! Class 9, the heroes: one individual of each type in the game, what is rolled for it, who may
-//! hire it and at what price, the spells that bring one in, what it adds while it serves, and what
-//! becomes of it and its items when it leaves the army.
+//! Class 9: heroes.
 
 use crate::support::{around, content, text, worlds};
 use f4x_battle::battle::{BattleCommand, Side};
@@ -42,7 +40,6 @@ fn join(w: &mut Table, p: PlayerId, at: Position, kind: usize) -> hecs::Entity {
         .unwrap_or_else(|e| panic!("hero {kind}: {e:?}"))
 }
 
-/// The record rolled for a serving hero.
 fn record(w: &World, kind: usize) -> Hero {
     let hero = w.units().hero_entity(kind).expect("the hero");
     let snapshot = w.snapshot();
@@ -55,7 +52,6 @@ fn record(w: &World, kind: usize) -> Hero {
         .expect("a record")
 }
 
-/// A hero of the kind's roll with some of it changed, in the army of `p`.
 fn changed_hero(
     w: &mut Table,
     p: PlayerId,
@@ -72,8 +68,6 @@ fn changed_hero(
     w.scenario_spawn_hero_copy(p, at, hero)
         .unwrap_or_else(|e| panic!("hero {kind}: {e:?}"))
 }
-
-// ---- what a hero is ----
 
 #[test]
 fn a_game_has_one_hero_of_each_type_with_a_name_and_no_wizard_has_one_at_the_start() {
@@ -100,8 +94,6 @@ fn a_game_has_one_hero_of_each_type_with_a_name_and_no_wizard_has_one_at_the_sta
     }
 }
 
-/// The picks a record holds beyond what its template gives, split into the fighter's, the
-/// mage's and those of either.
 fn picked(abilities: &HeroAbilities, fixed: &HeroAbilities) -> (i32, i32, i32) {
     let tiers = |names: &[&str]| -> i32 {
         names
@@ -224,8 +216,6 @@ fn a_cheat_rolls_a_heros_abilities_anew_and_keeps_its_name() {
     }
 }
 
-// ---- who is picked and what it costs ----
-
 #[test]
 fn fame_books_and_state_decide_who_can_be_offered() {
     for (name, mut w) in worlds() {
@@ -250,7 +240,6 @@ fn fame_books_and_state_decide_who_can_be_offered() {
             unknown.is_subset(&known) && known.is_subset(&famous) && unknown.len() < famous.len(),
             "{name}: {unknown:?} {known:?} {famous:?}"
         );
-        // The dearer the hero, the more fame it asks: those a lesser name draws are the cheaper.
         let cost = |k: &usize| {
             let unit = kind::unit_of(&w.content().rules, *k).expect("a unit");
             w.content().rules.units.get(unit).cost
@@ -260,7 +249,6 @@ fn fame_books_and_state_decide_who_can_be_offered() {
             famous.difference(&known).all(|k| cost(k) > dearest_known),
             "{name}"
         );
-        // The holy and the unholy ask for a book of their realm.
         for k in [
             27, /* priestess */
             28, /* paladin */
@@ -269,7 +257,6 @@ fn fame_books_and_state_decide_who_can_be_offered() {
         ] {
             assert!(!famous.contains(&k), "{name}: {k}");
         }
-        // A summoning asks for no fame.
         assert_eq!(picks(&mut w, 0, true, Class::Any), famous, "{name}");
         w.cheat_set_books(p, Realm::Life, 1);
         let life = picks(&mut w, 200, true, Class::Any);
@@ -284,7 +271,6 @@ fn fame_books_and_state_decide_who_can_be_offered() {
             both.contains(&29 /* black_knight */) && both.contains(&32 /* necromancer */),
             "{name}"
         );
-        // Heroes and champions are drawn from their own halves.
         let heroes = picks(&mut w, 200, true, Class::Hero);
         let champions = picks(&mut w, 200, true, Class::Champion);
         let rules = w.content().rules.clone();
@@ -300,7 +286,6 @@ fn fame_books_and_state_decide_who_can_be_offered() {
             !champions.is_empty() && champions.iter().all(|k| champion_kinds.contains(k)),
             "{name}: {champions:?}"
         );
-        // With no champion free, a champion's summoning takes whoever is.
         for &k in &champions {
             let at = fortress(&w, p);
             join(&mut w, p, at, k);
@@ -310,7 +295,6 @@ fn fame_books_and_state_decide_who_can_be_offered() {
             !rest.is_empty() && rest.iter().all(|k| hero_kinds.contains(k)),
             "{name}: {rest:?}"
         );
-        // Nobody who serves, lies dead or is gone is picked.
         let standing = Standing {
             unknown_reject: 0,
             fame: 200,
@@ -343,7 +327,6 @@ fn a_free_pick_finds_the_last_hero_left() {
     for (name, w) in worlds() {
         let rules = &w.content().rules;
         let mut rng = GameRng::new(1);
-        // Every type but the last, who only a spell of its own brings.
         for last in 0..rules.hero_templates.len() - 1 {
             let mut states = vec![HeroState::Gone; rules.hero_templates.len()];
             states[last] = HeroState::Free;
@@ -439,8 +422,6 @@ fn hiring_takes_the_price_and_refuses_the_poor_the_unknown_and_the_taken() {
     }
 }
 
-// ---- in service ----
-
 #[test]
 fn a_hero_that_joins_stands_ready_where_it_was_sent_with_its_record() {
     for (name, mut w) in worlds() {
@@ -508,7 +489,6 @@ fn a_heros_mana_comes_from_skill_level_and_items_and_helps_only_at_the_fortress(
         assert!(helps > 0 && helps < old, "{name}: {helps} of {old}");
         let share = w.content().rules.config.wizard.hero_fortress_share;
         assert_eq!(helps, old / share, "{name}: one part in {share} of {old}");
-        // An item of spell skill adds to the mana of a hero that has any.
         let (slot, item) = fitting(&w, caster, |i| i.bonus.spell_skill > 0)
             .expect("a staff or wand of spell skill");
         let bonus = item.bonus.spell_skill;
@@ -518,7 +498,6 @@ fn a_heros_mana_comes_from_skill_level_and_items_and_helps_only_at_the_fortress(
             arm(&mut w, p, none, slot, item);
             assert_eq!(w.units().hero_mana(none), 0, "{name}");
         }
-        // Away from the fortress it helps nobody.
         let away = around(&w, at)
             .into_iter()
             .find(|&q| q != at && open_land(&w, q))
@@ -594,8 +573,6 @@ fn ritual_and_aether_master_heroes_add_power_and_skill_by_their_level() {
     }
 }
 
-// ---- leaving ----
-
 #[test]
 fn a_hero_that_leaves_keeps_its_experience_and_is_dead_or_free_by_the_way_it_left() {
     for (name, mut w) in worlds() {
@@ -612,17 +589,14 @@ fn a_hero_that_leaves_keeps_its_experience_and_is_dead_or_free_by_the_way_it_lef
         assert_eq!(w.units().hero_xp(slain), 40, "{name}");
         assert_eq!(w.units().hero_xp(let_go), 70, "{name}");
         assert_eq!(w.units().raisable_heroes(), vec![0], "{name}");
-        // The body is gone; the hero is the same one, and no one's.
         for h in [slain, let_go] {
             assert_eq!(w.units().unit_owner(h), None, "{name}");
             assert_eq!(w.units().unit_position(h), None, "{name}");
             assert!(w.units().unit_def(h).is_none(), "{name}");
         }
         assert!(w.units().heroes(p).is_empty(), "{name}");
-        // Taking a fallen hero out again changes nothing.
         w.cheat_remove_unit(slain);
         assert_eq!(state_of(&w, 0), HeroState::Dead, "{name}");
-        // Any wizard may have them again, with what they learned.
         for (kind, xp) in [(0, 40), (1, 70)] {
             let there = fortress(&w, q);
             let again = join(&mut w, q, there, kind);
@@ -642,7 +616,6 @@ fn open_land(w: &World, q: Position) -> bool {
         && w.economy().feature_entity_at(q).is_none()
 }
 
-/// The first item of the content that `want` takes and one of the hero's slots fits.
 fn fitting(w: &World, hero: hecs::Entity, want: impl Fn(&Item) -> bool) -> Option<(usize, Item)> {
     let slots = w
         .units()
@@ -664,7 +637,6 @@ fn fitting(w: &World, hero: hecs::Entity, want: impl Fn(&Item) -> bool) -> Optio
         })
 }
 
-/// Give the wizard the item and put it in the hero's slot.
 fn arm(w: &mut Table, p: PlayerId, hero: hecs::Entity, slot: usize, item: Item) {
     let from = match w.give_item(p, item) {
         Placed::Vault(i) => ItemSpot::Vault(i),
@@ -679,7 +651,6 @@ fn arm(w: &mut Table, p: PlayerId, hero: hecs::Entity, slot: usize, item: Item) 
     assert_eq!(w.items().carried(hero).len(), 1, "{events:?}");
 }
 
-/// A hero of `p` at its fortress with an item in a slot.
 fn armed(w: &mut Table, p: PlayerId, kind: usize) -> hecs::Entity {
     let at = fortress(w, p);
     let hero = join(w, p, at, kind);
@@ -714,7 +685,6 @@ fn a_slain_or_dismissed_heros_items_go_to_its_wizard_and_are_not_passed_on_twice
         );
         assert_eq!(in_armory(&w, p), before + 2, "{name}");
         assert_eq!(state_of(&w, 1), HeroState::Free, "{name}");
-        // A hero removed outright takes its items with it.
         let removed = armed(&mut w, p, 3);
         w.cheat_remove_unit(removed);
         assert_eq!(in_armory(&w, p), before + 2, "{name}");
@@ -722,7 +692,6 @@ fn a_slain_or_dismissed_heros_items_go_to_its_wizard_and_are_not_passed_on_twice
     }
 }
 
-/// A battle in which `attacker` wipes out the hero's stack.
 fn lose_to(w: &mut Table, attacker: PlayerId, hero: hecs::Entity, name: &str) -> Vec<Event> {
     let home = w.units().unit_position(hero).expect("a square");
     let (at, from) = around(w, home)
@@ -878,9 +847,6 @@ fn the_heroes_survive_a_save_in_every_state() -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-// ---- the spells that bring a hero in ----
-
-/// `p` casts spell `number` on `target`, paid at once; a spell with no target takes effect as the turn ends.
 fn cast_hero_spell(
     w: &mut Table,
     p: PlayerId,
@@ -897,7 +863,6 @@ fn cast_hero_spell(
     }
 }
 
-/// A computer wizard of the game.
 fn computer(w: &World) -> PlayerId {
     w.wizards()
         .into_iter()
@@ -917,7 +882,6 @@ fn summon_hero_and_summon_champion_bring_a_free_hero_of_their_class_to_the_circl
     for (name, mut w) in worlds() {
         let p = computer(&w);
         let circle = w.summon_point(p).expect("a summoning circle");
-        // Spell 207, summon_hero: a type of class Hero; spell 211, summon_champion: a champion.
         let rules = w.content().rules.clone();
         for (spell, types) in [
             (207, kind::kinds_of(&rules, Class::Hero)),
@@ -942,7 +906,6 @@ fn a_summoned_hero_is_offered_to_the_human_wizard_instead_of_joining() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         w.set_human(Some(p));
-        // Spell 207, summon_hero.
         let events = cast_hero_spell(&mut w, p, 207, None);
         assert_eq!(joined(&events, p), None, "{name}: joined unasked");
         assert!(
@@ -969,7 +932,6 @@ fn incarnation_brings_torin_once_and_finds_nobody_while_he_serves() {
     for (name, mut w) in worlds() {
         let p = computer(&w);
         let torin = f4x_core::spell::hero::torin(&w.content().rules).expect("a unique hero");
-        // Spell 141, incarnation.
         let events = cast_hero_spell(&mut w, p, 141, None);
         assert_eq!(
             joined(&events, p).map(|(_, k)| k),
@@ -1004,7 +966,6 @@ fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
             vec![0],
             "{name}: Torin is not raisable"
         );
-        // Spell 132, resurrection: on a living hero and on Torin the spell finds nobody.
         for k in [1, torin] {
             let events = cast_hero_spell(&mut w, p, 132, Some(Target::Hero(k)));
             assert_eq!(
@@ -1025,8 +986,6 @@ fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
     }
 }
 
-/// A hero's mana is what the rules' formula gives for its skill and level, and the base of its own
-/// type on top, in the game with no mod and with each version.
 #[test]
 fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() {
     use crate::support::with_mod;
@@ -1066,7 +1025,6 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
                 "{name}: hero {kind}, skill {skill}, level {level}"
             );
         }
-        // Only a version that gives its heroes a base has any.
         let any = content.rules.hero_templates.iter().any(|t| t.mana_base > 0);
         assert_eq!(with_base > 0, any, "{name}");
     }

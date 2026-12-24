@@ -1,10 +1,5 @@
 //! The tasks the player gives units: the tags of the army ledger the computer player uses
-//! (`unit/task.rs`), walked by the movement helper (`unit/task_walk.rs`). The Order menu sets a
-//! task and has the helper walk the units; the helper looks the tasks over at the start of the
-//! human's turn; a unit the player moves or puts to work by hand loses its task. A ship is given
-//! the transport role only after the player has agreed (`docs/game-flow.md` 3.2).
-//!
-//! Tests: below.
+//! (`unit/task.rs`), walked by the movement helper (`unit/task_walk.rs`) (`docs/game-flow.md`).
 
 use crate::frame::Layout;
 use crate::input::Input;
@@ -23,16 +18,12 @@ use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event, Rejection};
 use f4x_master::Game;
 
-/// What the player sends units to do.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Mission {
-    /// A task with a square of its own.
     To(Role, Position),
-    /// Go with this unit.
     Escort(hecs::Entity),
 }
 
-/// A ship offered to carry units that cannot walk to their target: it waits for the answer.
 pub(crate) struct ShipAsk {
     units: Vec<hecs::Entity>,
     role: Role,
@@ -78,8 +69,6 @@ fn refused(events: &[Event]) -> bool {
     events.iter().any(|e| matches!(e, Event::Rejected(_)))
 }
 
-/// Take their tasks from the units. A ship that fetches units takes the voyage from them as well:
-/// they lose their tasks and stop walking to it. A bridge ship leaves its post.
 fn release_tasks(game: &mut Game, serials: &[Serial]) {
     for &serial in serials {
         let (role, booked) = {
@@ -120,7 +109,6 @@ fn serials(game: &Game, units: &[hecs::Entity]) -> Vec<Serial> {
     units.iter().map(|&u| game.units().serial_of(u)).collect()
 }
 
-/// Take back all the units were told: their orders, standby and tasks.
 fn clear(game: &mut Game, units: &[hecs::Entity]) {
     let ordered: Vec<_> = units
         .iter()
@@ -145,21 +133,18 @@ fn clear(game: &mut Game, units: &[hecs::Entity]) {
 }
 
 impl App {
-    /// The task the unit holds, if any.
     pub(crate) fn unit_task(&self, unit: hecs::Entity) -> Option<Role> {
         let serial = self.game.units().serial_of(unit);
         let tasks = self.game.player_tasks(HUMAN);
         tasks.roles.role_of(serial).filter(|r| !r.is_base())
     }
 
-    /// Whether the unit has been told something: an order, standby or a task.
     pub(crate) fn unit_told(&self, unit: hecs::Entity) -> bool {
         self.game.unit_has_order(unit)
             || self.game.units().unit_standby(unit).is_some()
             || self.unit_task(unit).is_some()
     }
 
-    /// Take back what the units were told, so that they await orders again.
     pub(crate) fn wake(&mut self, units: Vec<hecs::Entity>) {
         let units: Vec<_> = units.into_iter().filter(|&u| self.unit_told(u)).collect();
         if !units.is_empty() {
@@ -167,7 +152,6 @@ impl App {
         }
     }
 
-    /// Done or Patrol for the units. A patrol takes the place of a task, as of an order.
     pub(crate) fn set_standby(&mut self, units: Vec<hecs::Entity>, standby: Standby) {
         let serials = serials(&self.game, &units);
         self.game.as_one_step(|game| {
@@ -179,8 +163,6 @@ impl App {
         });
     }
 
-    /// Send a command by which the player moves units or puts them to work: once it is carried
-    /// out they hold their tasks no longer, so that the helper does not call them back.
     pub(crate) fn command_by_hand(&mut self, command: Command) -> Vec<Event> {
         let units = match &command {
             Command::MoveStack { units, .. }
@@ -193,7 +175,6 @@ impl App {
             Command::SettleOutpost { unit, .. } => vec![*unit],
             _ => Vec::new(),
         };
-        // Read first: a command may use the unit up.
         let serials = serials(&self.game, &units);
         self.game.as_one_step(|game| {
             let events = game.apply(HUMAN, command);
@@ -204,8 +185,6 @@ impl App {
         })
     }
 
-    /// Send the first ship of the selection to bridge at the sea square `to`; what it carries
-    /// goes with it.
     pub(crate) fn give_bridge(&mut self, to: Position) {
         let sea = PlayerView::new(&self.game, HUMAN).terrain_class(to) == Some(TerrainClass::Ocean);
         if !sea {
@@ -215,8 +194,6 @@ impl App {
         self.give_task(Mission::To(Role::Bridge, to));
     }
 
-    /// Give the selected units a task and have the movement helper walk them to it. When no way
-    /// leads there over land, offer a ship. A bridge is the task of one ship.
     pub(crate) fn give_task(&mut self, mission: Mission) {
         let mut units = self.selection.clone();
         if matches!(mission, Mission::To(Role::Bridge, _)) {
@@ -227,7 +204,6 @@ impl App {
             Mission::To(role, to) => (role, Some(to)),
             Mission::Escort(_) => (Role::Escort, None),
         };
-        // A task starts no war: that is asked of a walk by hand only.
         if to.is_some_and(|to| self.war_to_declare(to).is_some()) {
             self.log.push(self.text("order.not_given"));
             return;
@@ -258,7 +234,6 @@ impl App {
             if refused(&events) {
                 release_tasks(game, &serials);
             } else if role == Role::Bridge {
-                // A ship that is on its square is a bridge at once.
                 events.extend(check(game, Check::Bridges));
             }
             events
@@ -276,7 +251,6 @@ impl App {
         }
     }
 
-    /// Ask whether a free ship is to carry the units to `to`.
     fn offer_ship(&mut self, units: Vec<hecs::Entity>, role: Role, to: Position) {
         match self.ship_offer(units, role, to) {
             Some(ask) => self.modals.open(ask),
@@ -284,9 +258,6 @@ impl App {
         }
     }
 
-    /// The free ship that could carry the units to `to`, the one the computer player would
-    /// choose (`unit/voyage.rs`). A free ship has no task, order or passengers and is not on
-    /// patrol.
     fn ship_offer(&self, units: Vec<hecs::Entity>, role: Role, to: Position) -> Option<ShipAsk> {
         let plan = {
             let view = PlayerView::new(&self.game, HUMAN);
@@ -313,7 +284,6 @@ impl App {
         })
     }
 
-    /// The answer to the offer: on yes the ship is booked, on no nobody is told anything.
     fn answer_ship(&mut self, ask: ShipAsk, yes: bool) {
         if yes {
             self.book_ship(ask);
@@ -322,8 +292,6 @@ impl App {
         }
     }
 
-    /// Book the units on the ship of the offer, with the tags the computer player sets, and have
-    /// the helper start the voyage.
     fn book_ship(&mut self, ask: ShipAsk) {
         let ShipAsk {
             units,
@@ -379,9 +347,6 @@ impl App {
         self.leave_if_told();
     }
 
-    /// The start of the human's turn: the movement helper looks the tasks over and walks the
-    /// units, with the checks and in the order of the computer player's turn
-    /// (`docs/ai-design.md` 13).
     pub(crate) fn check_unit_tasks(&mut self) -> Vec<Event> {
         let checks = [
             Check::Passengers,
@@ -410,15 +375,12 @@ mod tests {
 
     type Fixture<T> = Result<T, Box<dyn std::error::Error>>;
 
-    /// With no moves left nothing walks, so nothing is animated and the camera stays: both need
-    /// a window.
     fn still(app: &mut App) {
         for u in app.game.units().player_units(HUMAN) {
             app.game.scenario_set_moves_left(u, HalfInt::ZERO);
         }
     }
 
-    /// The human's first stack selected.
     fn selected() -> Fixture<(App, Position)> {
         let mut app = App::for_test();
         let first = *app
@@ -433,7 +395,6 @@ mod tests {
         Ok((app, at))
     }
 
-    /// An unexplored square the selection walks to, further than it sees from where it stands.
     fn unseen(app: &App, at: Position) -> Fixture<Position> {
         let map = app.game.map().ok_or("a map")?;
         (0..map.height())
@@ -554,8 +515,6 @@ mod tests {
         Ok(())
     }
 
-    /// The human's first stack beside a channel that leads to an island, with a galley in the
-    /// channel: the app, with the stack selected, the ship and the island.
     fn by_the_sea() -> Fixture<(App, hecs::Entity, Position)> {
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let (mut app, at) = selected()?;
@@ -570,7 +529,6 @@ mod tests {
             let (Some(ocean), Some(land)) = (ocean, land) else {
                 return Err("no ocean or grassland".into());
             };
-            // A ring of sea round the island, four squares off, and the channel to it.
             let mut sea = vec![(1, 0), (2, 0)];
             for n in 3..=5 {
                 for side in -1..=1 {

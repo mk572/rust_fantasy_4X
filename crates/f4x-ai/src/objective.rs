@@ -1,10 +1,4 @@
-//! What a wizard's objective and personality change in the scripted AI (`docs/archive/ai-objectives.md`).
-//!
-//! An objective changes emphasis, not capability: one row of numbers each, read where the AI
-//! decides how many cities to settle, how big an army to keep, what its cities build, how it
-//! splits its power and which spells it researches first. The Pragmatist row is also the row of a
-//! wizard without an objective (the human's, a test's). The personality moves the army a little
-//! and decides who starts wars (`diplomacy::quarrel`).
+//! What objective and personality change: emphasis, not capability (`docs/archive/ai-objectives.md`).
 
 use f4x_def::rules::ai_strategy::{EconomyLevers, StrategyAiRules};
 
@@ -13,7 +7,6 @@ use f4x_core::city::autobuild::Focus;
 use f4x_core::player::view::PlayerView;
 use f4x_core::wizard::objective::{Objective, Personality};
 
-/// A kind of spell an objective likes to research first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Like {
     Summon,
@@ -21,47 +14,26 @@ pub enum Like {
     CityBuff,
     GlobalBuff,
     Explore,
-    /// Spells of the realms of life and arcane.
     Holy,
-    /// Curses and blows at the wizard or the cities of an enemy.
     Curse,
 }
 
-/// The plan of a city: the focus pair it follows.
 pub type Focuses = (Focus, Option<Focus>);
 
-/// What one objective changes: its numbers (the `objectives` of `ai_strategy.ron`) and what it
-/// leans to, which the code keeps.
 #[derive(Debug, Clone, Copy)]
 pub struct Traits {
-    /// The most cities settled before the AI only builds up.
     pub cities_wanted: usize,
-    /// Fighters beyond the home guard, before a half per city more.
     pub strike_base: usize,
-    /// The focus of a city while the wizard still expands, and once it does not.
     pub expanding: Focuses,
     pub settled: Focuses,
-    /// Rows to skip in the power split's candidates: a positive number gives mana more, research
-    /// less.
     pub split_shift: usize,
-    /// The wizard spends its mana down to the upkeep even without a reserve: more research.
     pub lean_mana: bool,
-    /// The spell kinds researched first (their cost counts as the share `like_share` less).
     pub likes: &'static [Like],
-    /// What a liked spell's research cost is multiplied by.
     pub like_share: f32,
-    /// Every `n`-th city of a settled wizard (by its serial) follows this focus pair instead of
-    /// `settled`: the objective weights the categories of building across its cities
-    /// (`AIBUILD.c` weights the categories of a city's buildings by objective; here the auto-builder
-    /// takes the focus, and the weight is how many cities take which).
     pub variety: Option<(Focuses, u64)>,
-    /// How much the objective likes a sort of spell on the score (`wizardry::liking`: a
-    /// `boost_step` for each point; `AIDUDES.c` weights the categories of overland spells by
-    /// objective).
     pub cast_boost: [(Like, i32); 5],
 }
 
-/// What an objective leans to.
 struct Lean {
     expanding: Focuses,
     settled: Focuses,
@@ -110,7 +82,6 @@ const EXPANSIONIST: Lean = Lean {
     ..PRAGMATIST
 };
 
-/// The numbers and leanings of an objective.
 pub(crate) fn traits_of(levers: &StrategyAiRules, objective: Option<Objective>) -> Traits {
     let table = &levers.objectives;
     let (lean, numbers) = match objective {
@@ -143,12 +114,10 @@ pub(crate) fn traits_of(levers: &StrategyAiRules, objective: Option<Objective>) 
     }
 }
 
-/// The traits of the viewing player's wizard.
 pub(crate) fn traits(view: &PlayerView) -> Traits {
     traits_of(view.levers(), view.wizard().and_then(|w| w.objective()))
 }
 
-/// The temper in order of aggression, the gentlest first.
 const TEMPERS: &[Personality] = &[
     Personality::Peaceful,
     Personality::Lawful,
@@ -158,15 +127,10 @@ const TEMPERS: &[Personality] = &[
     Personality::Maniacal,
 ];
 
-/// How many steps the difficulty slides every AI's temper towards Maniacal: none up to Normal, one
-/// on Hard, two on Extreme, three on Impossible. The AI always plays its best; this only makes it
-/// fiercer.
 pub fn aggression_steps(difficulty: u8) -> i32 {
     i32::from(difficulty.saturating_sub(2))
 }
 
-/// A temper slid by the difficulty: a peaceful wizard turns lawful or chaotic, a fierce one stays
-/// Maniacal at most. The steps left over past Maniacal go to the army (`army_bias`).
 pub fn slid(personality: Personality, difficulty: u8) -> (Personality, i32) {
     let rank = TEMPERS.iter().position(|&p| p == personality).unwrap_or(2) as i32;
     let want = rank + aggression_steps(difficulty);
@@ -174,13 +138,10 @@ pub fn slid(personality: Personality, difficulty: u8) -> (Personality, i32) {
     (TEMPERS[want.min(top) as usize], (want - top).max(0))
 }
 
-/// The temper the AI acts on: the drawn one, slid by the difficulty.
 pub fn temper(personality: Personality, difficulty: u8) -> Personality {
     slid(personality, difficulty).0
 }
 
-/// Fighters a temper adds to (or takes from) the strike army: the cruel keep more, the peaceful
-/// fewer, and a temper already at the top keeps one more per step the difficulty slides it past.
 pub fn army_bias(levers: &EconomyLevers, personality: Personality, difficulty: u8) -> i32 {
     let (shown, over) = slid(personality, difficulty);
     let base = match shown {
@@ -193,7 +154,7 @@ pub fn army_bias(levers: &EconomyLevers, personality: Personality, difficulty: u
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::levers;
@@ -257,7 +218,6 @@ mod tests {
 
     #[test]
     fn the_difficulty_slides_every_temper_up_and_the_top_keeps_a_bigger_army() {
-        // Normal and below change nothing.
         for d in 0..=2 {
             for &p in TEMPERS {
                 assert_eq!(slid(p, d), (p, 0));

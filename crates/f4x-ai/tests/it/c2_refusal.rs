@@ -1,13 +1,9 @@
-//! Class 2 (`docs/f4x-ai-test-design.md`): the AI sends commands the game refuses. Over the played
-//! games of the cut (`support.rs`), with the AIs' refused-order logs kept.
+//! Class 2: the AI sends refused commands.
 
 use std::collections::BTreeMap;
 
 use crate::support::played;
 
-/// The refusals the AI may meet: the reason (as the log writes it, without its detail) and why the
-/// AI cannot know it before it sends. A refusal that comes from a mistake of the AI is a finding,
-/// not an entry: see [`FINDINGS`].
 const MAY_MEET: &[(&str, &str)] = &[
     (
         "BadPassenger",
@@ -52,12 +48,8 @@ const MAY_MEET: &[(&str, &str)] = &[
     ),
 ];
 
-/// Refusals that come from mistakes of the AI, found by this class, each with the file that sends
-/// it and the task that is to remove it (`docs/f4x-ai-test-design.md`, "Findings"). The test lets
-/// them through until their task is done; then the entry goes.
 const FINDINGS: &[(&str, &str, u32)] = &[];
 
-/// Whether a refusal is on one of the lists.
 fn known(why: &str, source: &str) -> bool {
     MAY_MEET.iter().any(|(w, _)| *w == why)
         || FINDINGS
@@ -65,7 +57,6 @@ fn known(why: &str, source: &str) -> bool {
             .any(|(w, file, _)| *w == why && source.contains(file))
 }
 
-/// Every refusal of the played games is one the AI may meet.
 #[test]
 fn every_refusal_is_one_the_ai_may_meet() {
     let mut unknown: BTreeMap<(String, String), (usize, String)> = BTreeMap::new();
@@ -90,12 +81,8 @@ fn every_refusal_is_one_the_ai_may_meet() {
     );
 }
 
-/// Refusal loops that come from mistakes of the AI, found by this class: the reason, the file that
-/// sends it and the task that is to remove it, as [`FINDINGS`].
 const LOOP_FINDINGS: &[(&str, &str, u32)] = &[];
 
-/// No refusal loops: the same command from the same line is not refused for the same reason (its
-/// detail too) in two rounds running.
 #[test]
 fn no_command_is_refused_two_rounds_running() {
     let mut loops: BTreeMap<(String, String), (usize, String)> = BTreeMap::new();

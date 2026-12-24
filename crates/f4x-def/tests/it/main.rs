@@ -1,6 +1,4 @@
-//! The tests of f4x-def, by the five failure classes of `docs/f4x-def-test-design.md`.
-//!
-//! One test program for the crate (one module per class), so the crate links once.
+//! The tests of f4x-def (`docs/f4x-def-test-design.md`).
 
 mod c10_patch;
 mod c11_alias;

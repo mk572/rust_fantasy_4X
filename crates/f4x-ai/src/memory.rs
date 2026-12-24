@@ -1,12 +1,4 @@
-//! What a wizard remembers of its dealings with the others (task 760, `docs/diplomacy.md` 8).
-//!
-//! The wizard's own [`Ai`](crate::Ai) keeps its [`Memory`] and writes it into the save with its plans. No
-//! other AI reads it (task 906): a proposal is answered by the AI of the player asked, and an AI that weighs
-//! what another will answer does so with a memory that has just begun. A [`Diplomats`] table holds the AI's
-//! own memory for the functions that judge a dealing (`Ai::minds`).
-//!
-//! The memory is fed by the events a human would be told of (`Controller::notice` in `f4x-master`,
-//! [`Memory::notice`]): the battles the wizard fought and the cities it won and lost.
+//! A wizard's own memory of dealings, saved with its plans; no other AI reads it.
 
 use f4x_def::rules::ai_strategy::DiplomacyBLevers;
 
@@ -21,22 +13,17 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// What a wizard does to another now and then, with a cool-down between two (`Memory::did`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Did {
     Warn,
     Demand,
     Gift,
     Trade,
-    /// A call to join a war.
     Call,
-    /// An offer to swap world maps.
     Maps,
-    /// An offer of a trade or research pact.
     Pacts,
 }
 
-/// The dealings of one wizard with another: what it has been told of the fighting between them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Dealing {
     pub with: PlayerId,
@@ -44,22 +31,15 @@ pub(crate) struct Dealing {
     pub battles_lost: u32,
     pub cities_taken: u32,
     pub cities_lost: u32,
-    /// The turn of the last battle or city between them.
     pub last_clash: u32,
-    /// The weariness of the war these events belong to (system B, `diplo_b.rs`): up for a battle or
-    /// a city lost, down for one won or taken, never below 0. It starts again when a war begins.
     #[serde(default)]
     pub weary: i32,
-    /// The turn the war `weary` belongs to began (0: none).
     #[serde(default)]
     pub war_since: u32,
-    /// The turn it last offered this one peace (system B's cool-down; 0: never).
     #[serde(default)]
     pub offered: u32,
-    /// The turn it last asked this one for a pact or an alliance or gave it a gift (system B; 0: never).
     #[serde(default)]
     pub courted: u32,
-    /// The turn it last warned, demanded of, gave a gift to and offered a trade to this one (0: never).
     #[serde(default)]
     pub warned: u32,
     #[serde(default)]
@@ -68,13 +48,10 @@ pub(crate) struct Dealing {
     pub gifted: u32,
     #[serde(default)]
     pub traded: u32,
-    /// The turn it last called this ally to a war (0: never).
     #[serde(default)]
     pub called: u32,
-    /// The turn it last offered this one a swap of maps (0: never).
     #[serde(default)]
     pub mapped: u32,
-    /// The turn it last offered this one a trade or research pact (0: never).
     #[serde(default)]
     pub pacted: u32,
 }
@@ -103,42 +80,32 @@ impl Dealing {
     }
 }
 
-/// What a wizard has seen another do that the others dislike (system B's fear): cities razed, wars
-/// declared, treaties broken. `points` fade by half every `ruth_half` turns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Acts {
     pub who: PlayerId,
     pub razed: u32,
     pub wars: u32,
     pub broken: u32,
-    /// The ruthlessness it adds up to, as of turn `stamp`.
     pub points: i32,
     pub stamp: u32,
 }
 
-/// Everything a wizard keeps of the others.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Memory {
     pub dealings: Vec<Dealing>,
-    /// What it has seen the others do (system B's fear).
     #[serde(default)]
     pub acts: Vec<Acts>,
-    /// The wizard it has chosen as its enemy and the turn it chose it, and the turn it last looked at the
-    /// others (system B's friends and enemies, `diplo_b_stance.rs`).
     #[serde(default)]
     pub enemy: Option<(PlayerId, u32)>,
     #[serde(default)]
     pub reviewed: u32,
-    /// What it feels about each of the others (task 780, `opinion.rs`).
     #[serde(default)]
     pub opinions: Vec<crate::opinion::Opinion>,
-    /// The turn of the last per-turn look at the others (`Memory::look`, task 783).
     #[serde(default)]
     pub looked: Option<u32>,
 }
 
 impl Memory {
-    /// The dealings with `with`, if there were any.
     pub(crate) fn with(&self, with: PlayerId) -> Option<&Dealing> {
         self.dealings.iter().find(|d| d.with == with)
     }
@@ -154,7 +121,6 @@ impl Memory {
         &mut self.dealings[i]
     }
 
-    /// How ruthless `who` has been, as `me` saw it, faded to turn `now`.
     pub(crate) fn ruthlessness(&self, who: PlayerId, now: u32, half: u32) -> i32 {
         self.acts.iter().find(|a| a.who == who).map_or(0, |a| {
             let halvings = (now.saturating_sub(a.stamp) / half.max(1)).min(30);
@@ -180,7 +146,6 @@ impl Memory {
         &mut self.acts[i]
     }
 
-    /// Write down what a wizard met did: it razed a city, declared a war or broke a treaty.
     fn ruthless(&mut self, k: &DiplomacyBLevers, who: PlayerId, now: u32, kind: Ruth) {
         let a = self.acts_of(who);
         a.points = (a.points >> (now.saturating_sub(a.stamp) / k.ruth_half.max(1)).min(30)).max(0);
@@ -203,12 +168,10 @@ impl Memory {
         }
     }
 
-    /// Write down that `with` was courted (a pact asked for, a gift given) on this turn.
     pub(crate) fn courted(&mut self, with: PlayerId, turn: u32) {
         self.dealing(with).courted = turn;
     }
 
-    /// Write down that something was done to `with` on this turn (a warning, a demand, a gift, a trade offer).
     pub(crate) fn did(&mut self, with: PlayerId, what: Did, turn: u32) {
         let d = self.dealing(with);
         match what {
@@ -222,7 +185,6 @@ impl Memory {
         }
     }
 
-    /// Whether `cool` turns have passed since `what` was done to `with`.
     pub(crate) fn due(&self, with: PlayerId, what: Did, turn: u32, cool: u32) -> bool {
         let last = self.with(with).map_or(0, |d| match what {
             Did::Warn => d.warned,
@@ -236,22 +198,16 @@ impl Memory {
         last == 0 || turn >= last + cool
     }
 
-    /// Write down that peace was offered to `with` on this turn.
     pub(crate) fn offered_peace(&mut self, with: PlayerId, turn: u32) {
         self.dealing(with).offered = turn;
     }
 
-    /// Take in what `me` has been told: the battles it fought and the cities it won or lost against
-    /// another wizard or neutral race. What happened to others, and its fights with monsters, are not
-    /// its business.
-    /// `view` is `me`'s own.
     pub(crate) fn notice(&mut self, me: PlayerId, view: &PlayerView, round: u32, events: &[Event]) {
         let known =
             |p: PlayerId| p != me && (view.is_wizard(p) || view.race_of_player(p).is_some());
         let k = view.levers().diplomacy_b;
         for event in events {
             self.feel(view, me, event, round);
-            // What the others do that is ruthless, seen when they are known to it.
             let act = match *event {
                 Event::CityRazed { player, .. } => Some((player, Ruth::Razed)),
                 Event::Diplomacy(DiplomacyEvent::WarDeclared { attacker, .. }) => {
@@ -260,7 +216,6 @@ impl Memory {
                 Event::Diplomacy(DiplomacyEvent::TreatyBroken { breaker, .. }) => {
                     Some((breaker, Ruth::Broken))
                 }
-                // Whoever the winner was to the one who fell, it is a power to fear.
                 Event::Diplomacy(DiplomacyEvent::FortressTaken { winner, loser })
                     if loser != me =>
                 {
@@ -289,7 +244,6 @@ impl Memory {
             if !known(with) {
                 continue;
             }
-            // A war that began since the last clash is another war: its weariness starts at 0.
             let since = view
                 .war_age(me, with)
                 .map_or(0, |age| round.saturating_sub(age));
@@ -315,7 +269,6 @@ impl Memory {
     }
 }
 
-/// The acts a wizard counts against another.
 enum Ruth {
     Razed,
     War,
@@ -324,8 +277,6 @@ enum Ruth {
     Destroyed,
 }
 
-/// A memory behind a handle, shared by the wizard and the table. A copy of the wizard (`Clone`) has
-/// a memory of its own, not the same one.
 #[derive(Debug, Default)]
 pub(crate) struct Shared(Rc<RefCell<Memory>>);
 
@@ -345,7 +296,6 @@ impl Shared {
     }
 }
 
-/// Writes the memory a handle holds, reads it into a new handle.
 pub(crate) mod shared {
     use super::*;
 
@@ -358,9 +308,6 @@ pub(crate) mod shared {
     }
 }
 
-/// The memories a dealing is judged by (`Ai::minds`): the AI's own, and a memory that has just
-/// begun for any other player (task 906). It belongs to the AI of `owner`, which weighs a dealing by
-/// what that player knows (`docs/game-flow.md` 15), also where it guesses another's answer.
 #[derive(Debug, Clone)]
 pub(crate) struct Diplomats {
     owner: PlayerId,
@@ -368,7 +315,6 @@ pub(crate) struct Diplomats {
 }
 
 impl Diplomats {
-    /// An empty table of the AI of `owner`.
     pub(crate) fn new(owner: PlayerId) -> Self {
         Self {
             owner,
@@ -380,8 +326,6 @@ impl Diplomats {
         self.table.borrow_mut().insert(player, Rc::clone(&memory.0));
     }
 
-    /// What `me` feels about `other` (`Memory::opinion`), judged by what the owner knows (`view`
-    /// is the owner's); the start when it has no memory in the table.
     pub(crate) fn opinion(
         &self,
         view: &f4x_core::player::view::PlayerView,
@@ -395,7 +339,6 @@ impl Diplomats {
         }
     }
 
-    /// How friendly `me` feels about `other`.
     pub(crate) fn friendship(
         &self,
         view: &f4x_core::player::view::PlayerView,
@@ -405,14 +348,10 @@ impl Diplomats {
         self.opinion(view, me, other).friendship
     }
 
-    /// How friendly `me` feels about `other`, -100..=100: what the human is shown of a wizard's regard
-    /// (task 784; 781 refines it with the fear and the strategic regard).
     pub(crate) fn feeling(&self, view: &PlayerView, me: PlayerId, other: PlayerId) -> i32 {
         self.friendship(view, me, other)
     }
 
-    /// Set what `me` feels about `other` outright: the demo screens and tests that need a wizard in a mood.
-    /// A wizard that has no memory in the table gets one.
     pub(crate) fn set_feeling(&self, view: &PlayerView, me: PlayerId, other: PlayerId, to: i32) {
         let memory = Rc::clone(
             self.table
@@ -423,8 +362,6 @@ impl Diplomats {
         memory.borrow_mut().set_friendship(view, me, other, to);
     }
 
-    /// Whether `me` will not see `other` to talk (the human's "will not see you"): it hates the other
-    /// beyond reason and is not at war with them (at war a wizard always hears an offer of peace).
     pub(crate) fn refuses_audience(
         &self,
         view: &PlayerView,
@@ -435,7 +372,6 @@ impl Diplomats {
             && crate::known::treaty(view, me, other) != f4x_core::diplomacy::Treaty::War
     }
 
-    /// What `player` remembers; an empty memory when it has none in the table.
     pub(crate) fn of(&self, player: PlayerId) -> Memory {
         self.table
             .borrow()
@@ -446,7 +382,7 @@ impl Diplomats {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use f4x_master::Game;
@@ -456,10 +392,8 @@ mod tests {
 
     const ME: PlayerId = P0;
     const FOE: PlayerId = P1;
-    /// The monsters: not a wizard, so its fights are not dealings.
     const THIRD: PlayerId = MONSTERS;
 
-    /// A game at turn `turn`.
     fn at_turn(turn: u32) -> Game {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.set_round(turn);

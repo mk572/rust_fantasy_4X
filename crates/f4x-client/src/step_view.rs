@@ -1,8 +1,5 @@
 //! Stepping the view through the player's cities and armies (patch 1.60: Find Next/Previous Army,
-//! Next/Previous City). The squares are taken in reading order, plane by plane, row by row; a
-//! step goes on from the square the last step stopped at and wraps round at the end of the list.
-//!
-//! Tests: below.
+//! Next/Previous City).
 
 use f4x_core::map::Position;
 
@@ -10,10 +7,6 @@ fn order(p: Position) -> (u8, u32, u32) {
     (p.plane as u8, p.y, p.x)
 }
 
-/// The square after `from` in the list (before it when `forward` is false), wrapping round.
-/// With no `from`, or one that is not on the list any more, the first (or last) square of the
-/// part of the list that lies after (or before) it: a square that has gone does not restart the
-/// walk. `None` for an empty list.
 pub(crate) fn step(
     squares: &[Position],
     from: Option<Position>,

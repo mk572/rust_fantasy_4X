@@ -1,4 +1,4 @@
-//! Loading and cross-reference validation of the rules definitions.
+//! Loading and cross-reference validation of the rules.
 
 use crate::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -15,19 +15,14 @@ use super::patch::{merge_keyed, merge_table, Keying, Merged};
 use super::{id_problem, ContentError};
 use crate::issue::{ContentIssue, Element, IssueKind, Issues};
 
-/// The first of `dirs` that has the file `name`.
 fn find(dirs: &[&Path], name: &str) -> Option<std::path::PathBuf> {
     dirs.iter().map(|d| d.join(name)).find(|p| is_there(p))
 }
 
-/// Whether there is something at the path, a link that leads nowhere included: that is a file that
-/// cannot be read, an error to report, and not a file that is missing.
 pub(super) fn is_there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-/// A file that is one record (or a list that a higher layer replaces whole), merged over its layers
-/// (`patch.rs`): the first layer that has it, then what each higher layer replaces or patches.
 fn parse<T: serde::de::DeserializeOwned>(dirs: &[&Path], name: &str) -> Result<T, ContentError> {
     let text = super::patch::read_record(
         dirs,
@@ -38,7 +33,6 @@ fn parse<T: serde::de::DeserializeOwned>(dirs: &[&Path], name: &str) -> Result<T
     ron::from_str(&text).map_err(|e| ContentError::parse(name, &text, &e))
 }
 
-/// The registry of the rows of a file; the problem is noted when the rows cannot make one.
 fn table<T: Def>(file: &str, defs: Vec<T>, off: &[u16], problems: &mut Issues) -> Registry<T> {
     Registry::try_new_with_off(defs, |n| off.binary_search(&n).is_ok()).unwrap_or_else(|e| {
         problems.duplicate(file, "", "the number of a row (rows must rise)", e);
@@ -46,7 +40,6 @@ fn table<T: Def>(file: &str, defs: Vec<T>, off: &[u16], problems: &mut Issues) -
     })
 }
 
-/// A file that must be there: its rows, or the issue that says why not.
 fn parse_into<T: serde::de::DeserializeOwned>(
     dirs: &[&Path],
     name: &str,
@@ -61,9 +54,6 @@ fn parse_into<T: serde::de::DeserializeOwned>(
     }
 }
 
-/// The table files that hold rows with an `id` and a `num`, merged over their layers (`patch.rs`)
-/// before any row is read as its type: an id a row writes may be the alias of a row of another file.
-/// The wizards may be left out.
 const TABLE_FILES: [&str; 10] = [
     "races.ron",
     "wizards.ron",
@@ -96,9 +86,6 @@ fn merge_tables(dirs: &[&Path], issues: &mut Issues) -> Merges {
     out
 }
 
-/// The files whose rows are keyed by another field than `num` (`patch.rs`, `Keying`), merged like the
-/// tables: `heroes.ron` by `unit` (its number) and `realms.ron` by `realm`. The
-/// heroes may be left out.
 fn merge_keyed_tables(dirs: &[&Path], merges: &mut Merges, issues: &mut Issues) {
     let unit = |t: &str| t.trim().parse::<u16>().ok().map(|n| n.to_string());
     let realm = |t: &str| -> Option<String> {
@@ -133,13 +120,11 @@ fn merge_keyed_tables(dirs: &[&Path], merges: &mut Merges, issues: &mut Issues) 
     }
 }
 
-/// The rows of a merged table file as their type: the rows, or the issues that say why not.
 fn table_into<T: serde::de::DeserializeOwned>(
     merges: &Merges,
     name: &str,
     issues: &mut Issues,
 ) -> Option<Vec<T>> {
-    // A file that could not be merged has its issues already.
     let merged = merges.get(name)?;
     let parsed = merged.check::<T>().and_then(|()| {
         ron::from_str(&merged.text).map_err(|e| ContentError::parse(name, &merged.text, &e))
@@ -153,11 +138,8 @@ fn table_into<T: serde::de::DeserializeOwned>(
     }
 }
 
-/// Load and validate every rules file. Each file comes from the first of `dirs` that has it,
-/// so a local directory can replace single files of the committed one.
 pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     let dir = dirs;
-    // Every file is read and parsed, and every failure is kept: the player sees all of them at once.
     let mut issues = Issues::new();
     let mut merges = merge_tables(dir, &mut issues);
     merge_keyed_tables(dir, &mut merges, &mut issues);
@@ -199,7 +181,6 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
             );
         }
     }
-    // A file that failed to read left an issue; with no issue every required file is there.
     let (
         Some(config),
         Some(races),
@@ -270,9 +251,7 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     assemble(parts)
 }
 
-/// What the files hold, before the tables are built.
 struct Parts {
-    /// The numbers a mod switched off, by table file (`Merged::disabled`).
     off: std::collections::HashMap<&'static str, Vec<u16>>,
     config: RulesConfig,
     races: Vec<RaceDef>,
@@ -294,7 +273,6 @@ struct Parts {
     ai_battle: crate::rules::ai_battle::BattleAiRules,
 }
 
-/// The part of the content a file's rows are, when a bad row of the file may be dropped.
 fn element_of(file: &str) -> Option<Element> {
     match file {
         "wizards.ron" => Some(Element::Wizard),
@@ -303,9 +281,6 @@ fn element_of(file: &str) -> Option<Element> {
     }
 }
 
-/// The rows of a degradable file that cannot stay in a table: the table needs rising numbers, so the
-/// rows that stay are the longest run of rising numbers (the first of two rows with one number stays),
-/// and every other row is dropped. One row with a number far too big goes alone, not everything after it.
 fn out_of_order<T>(
     file: &str,
     element: Element,
@@ -314,7 +289,6 @@ fn out_of_order<T>(
     degraded: &mut Vec<ContentIssue>,
 ) {
     let nums: Vec<u16> = rows.iter().map(&num).collect();
-    // `tails[k]`: the row that ends the best rising run of length k + 1; `before[i]`: the row before row i in its run.
     let mut tails: Vec<usize> = Vec::new();
     let mut before: Vec<Option<usize>> = vec![None; nums.len()];
     for (i, &n) in nums.iter().enumerate() {
@@ -354,11 +328,6 @@ fn out_of_order<T>(
     });
 }
 
-/// What a switched-off row takes with it (`docs/modding.md`), worked out once at
-/// load so that no reader needs a test of its own: a building that requires an off building is off;
-/// a unit of an off race, or that needs an off building, is off; the lists of the rows that are
-/// on drop what is off (a race's units, starting army, buildings and neutral buildings, a building's
-/// races); a hero template of an off unit goes. A race left with nothing it can build is an issue.
 fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     use std::collections::BTreeSet;
     let set = |p: &Parts, file: &str| -> BTreeSet<u16> {
@@ -367,7 +336,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     let races = set(p, "races.ron");
     let mut units = set(p, "units.ron");
     let mut buildings = set(p, "buildings.ron");
-    // A building needs every building it requires; a unit its race and its buildings. Until nothing moves.
     loop {
         let before = (races.len(), units.len(), buildings.len());
         for b in &p.buildings {
@@ -405,9 +373,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         b.races.retain(|r| !races.contains(&r.num()));
     }
     p.hero_templates.retain(|t| !units.contains(&t.unit.num()));
-    // What the other tables name: a list drops what is off, a row that needs a switched-off row is off
-    // itself (an item power of an off spell, an item with an off power), and one id that a rule must have
-    // (`city_walls`, `trireme_unit`) is an issue.
     let spells = set(p, "spells.ron");
     let abilities = set(p, "abilities.ron");
     let retorts = set(p, "retorts.ron");
@@ -497,7 +462,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         .opinion
         .city_spells
         .retain(|(s, _)| !spells.contains(&s.num()));
-    // The lists of `rules.ron` that name rows: what is off is not limited and has no unrest.
     let c = &mut p.config;
     let ab = &mut c.abilities;
     ab.mobility.retain(|(a, _)| !abilities.contains(&a.num()));
@@ -519,7 +483,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         .ships
         .retain(|(_, u)| !units.contains(&u.num()));
     c.limited_ai_races.retain(|r| !races.contains(&r.num()));
-    // The way of making a wizard from nothing names retorts: what is off is not in its tables.
     let sw = &mut c.scratch_wizards;
     let on = |r: &crate::rules::Id<RetortDef>| !retorts.contains(&r.num());
     for shape in [&mut sw.focused, &mut sw.paired] {
@@ -537,13 +500,11 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         step.lottery_more.retain(on);
     }
     sw.vetoes.retain(|v| on(&v.retort));
-    // A veto that asked for a retort held and now has none to ask for can never hold.
     sw.vetoes.retain_mut(|v| {
         let asked = !v.holding.is_empty();
         v.holding.retain(on);
         !(asked && v.holding.is_empty())
     });
-    // The rules that name one row they cannot do without: switching it off is an issue.
     let mutation = &c.abilities.mutation;
     let one = |set: &BTreeSet<u16>, label: &str, num: u16, problems: &mut Issues| {
         if set.contains(&num) {
@@ -619,7 +580,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         c.work.endurance.num(),
         &mut problems,
     );
-    // The racial unrest table keeps no row or column of a race that is off.
     c.racial_unrest
         .retain(|capital, _| !races.contains(capital));
     for row in c.racial_unrest.values_mut() {
@@ -639,12 +599,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     problems.into_vec()
 }
 
-/// Build the rules from the files' rows, drop what may be dropped, and check.
-///
-/// A bad row of a degradable file (`element_of`) is dropped and reported with a `Degrade` outcome; the
-/// game plays without it. A row is dropped only when nothing refers to it: the rules are checked
-/// again without it, and an issue that appears (a reference to the dropped row) refuses the game.
-/// Every other issue refuses it at once.
 fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
     let mut dropped: BTreeSet<(Element, u16)> = BTreeSet::new();
     let mut degraded: Vec<ContentIssue> = Vec::new();
@@ -673,7 +627,6 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
         .into_iter()
         .partition(|i| i.row.is_some() && element_of(&i.file).is_some());
     if !fatal.is_empty() {
-        // Refused: the whole list, the rows that could have been dropped with it.
         let all = degraded.into_iter().chain(droppable).chain(fatal).collect();
         return Err(ContentError::new(all));
     }
@@ -689,7 +642,6 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
         }
     }
     let mut rules = build(parts, &dropped)?;
-    // Without the rows, something that referred to one has nothing to point at: refuse.
     let again = validate_rules(&rules);
     if !again.is_empty() {
         return Err(ContentError::new(again));
@@ -698,7 +650,6 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
     Ok(rules)
 }
 
-/// The tables from the rows, less the rows dropped.
 fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, ContentError> {
     let mut problems = Issues::new();
     let keep = |element: Element, num: u16| !dropped.contains(&(element, num));
@@ -803,7 +754,6 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         ai_strategy: p.ai_strategy.clone(),
         ai_battle: p.ai_battle,
     };
-    // What each unit is worth, worked out once here and only looked up in play.
     rules.resolve_worth();
     rules.sight_unmodified = rules.scan_sight_unmodified();
     Ok(rules)
@@ -827,7 +777,6 @@ fn check_ids<T: Def>(kind: &str, reg: &Registry<T>, problems: &mut Issues) {
     problems.row(None);
 }
 
-/// The file a kind of row comes from.
 fn file_of(kind: &str) -> &'static str {
     match kind {
         "race" => "races.ron",
@@ -845,7 +794,6 @@ fn file_of(kind: &str) -> &'static str {
     }
 }
 
-/// The rows the strategic AI's levers name: races, retorts, realms and spells.
 fn check_ai_strategy(r: &Rules, p: &mut Issues) {
     const F: &str = "ai_strategy.ron";
     let w = &r.ai_strategy.width;
@@ -886,7 +834,6 @@ fn check_ai_strategy(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// `realms.ron`: one row for each realm, in order, so every realm has its row.
 fn check_realms(r: &Rules, p: &mut Issues) {
     let rows: Vec<Realm> = r.realms.defs().iter().map(|d| d.realm).collect();
     if rows != Realm::ALL {
@@ -901,7 +848,6 @@ fn check_realms(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The lair rules: rolls that can be made and a table that is not empty.
 fn check_lairs(r: &Rules, p: &mut Issues) {
     const F: &str = "lairs.ron";
     let l = &r.lairs;
@@ -998,7 +944,6 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The numbers `rules.ron` keeps that name rows of other files.
 fn check_config(r: &Rules, p: &mut Issues) {
     const F: &str = "rules.ron";
     let c = &r.config;
@@ -1009,7 +954,6 @@ fn check_config(r: &Rules, p: &mut Issues) {
             "tax_gold_quarters needs one entry for each rate of tax_unrest_percent",
         );
     }
-    // A table that leaves a race out would give it no unrest without a word.
     let unrest = &c.racial_unrest;
     if !unrest.is_empty() {
         for capital in r.races.defs() {
@@ -1123,8 +1067,6 @@ fn check_config(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The unit estimate: abilities that exist, factors above 0, finite weights, and something to
-/// count shots with when there are weights.
 fn check_estimate(r: &Rules, p: &mut Issues) {
     const F: &str = "unit_estimate.ron";
     let e = &r.estimate;
@@ -1173,7 +1115,6 @@ fn check_estimate(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The hero templates: one for each hero unit, no more, with real abilities and spells.
 fn check_hero_templates(r: &Rules, p: &mut Issues) {
     const F: &str = "heroes.ron";
     if r.hero_templates.is_empty() {
@@ -1207,7 +1148,6 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
                 p.dangling(F, &who, "spells", "spell", s.num());
             }
         }
-        // The draw goes on until the picks are spent, so there must be enough to spend them on.
         let open: u32 = r
             .config
             .hero_picks
@@ -1268,7 +1208,6 @@ fn check_items(r: &Rules, p: &mut Issues) {
                 p.dangling(P, &who, "abilities", "ability", ability.num());
             }
         }
-        // A power that fits no item type comes only on items that are found or bought.
         if power.kinds.is_empty() && !power.found_only {
             p.missing(P, &who, "kinds (it fits no item type)");
         }
@@ -1322,7 +1261,6 @@ fn check_items(r: &Rules, p: &mut Issues) {
     p.row(None);
 }
 
-/// Returns a human-readable list of problems; empty means valid.
 pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     let mut p = Issues::new();
     check_lairs(r, &mut p);
@@ -1366,7 +1304,6 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     check_estimate(r, &mut p);
     check_config(r, &mut p);
 
-    // Effect and condition references, for everything that carries effect rules.
     let mut carriers: Vec<(String, &[EffectRule])> = Vec::new();
     carriers.extend(
         r.races
@@ -1424,8 +1361,6 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     }
     for spell in r.spells.defs().iter().filter(|s| s.reform) {
         for rule in &spell.effects {
-            // A rule aimed at the wizard's units, or at its enemies' in a battle, is any change of a
-            // unit's stat (`check_rule`); the others change the wizard's own.
             let fine = rule.when == crate::rules::effects::Trigger::Passive
                 && matches!(rule.effect, Effect::Modify { stat, .. }
                     if matches!(
@@ -1451,7 +1386,6 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
         }
     }
     for (owner, rules) in carriers {
-        // The effects of a premade item are the item's: a bad one drops the item.
         if owner.starts_with("item ") {
             p.row(
                 r.items
@@ -1534,7 +1468,6 @@ fn check_units(r: &Rules, p: &mut Issues) {
             }
         }
         for (stat, &v) in &u.stats {
-            // A stat that may go negative (a to-hit or to-block plus) takes minus 99 to 99.
             let (least, range) = if stat.floor().is_none() {
                 (HalfInt::from_int(-99), "-99 to 99")
             } else {
@@ -1730,7 +1663,6 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
             if r.races.try_get(*race).is_none() {
                 p.dangling(F, &at, "races", "race", race.num());
             }
-            // The list is complete: a race that cannot build what this needs cannot build this.
             for &req in &b.requires {
                 if r.buildings
                     .try_get(req)
@@ -1815,7 +1747,6 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
             }
         }
     }
-    // Requirement cycles: depth-first search with white/grey/black colouring.
     let graph: BTreeMap<u16, Vec<u16>> = r
         .buildings
         .defs()
@@ -1849,7 +1780,6 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The wizard stats a retort's rule may change (`retort_stat`).
 fn wizard_stat(stat: Stat) -> bool {
     matches!(
         stat,
@@ -1885,8 +1815,6 @@ fn wizard_stat(stat: Stat) -> bool {
     )
 }
 
-/// The wizard stats a reform may not change: the ones read from the retorts alone, at the making
-/// of a wizard.
 fn reform_excluded(stat: Stat) -> bool {
     matches!(
         stat,
@@ -1898,7 +1826,6 @@ fn check_spells(r: &Rules, p: &mut Issues) {
     const F: &str = "spells.ron";
     for s in r.spells.defs() {
         let who = format!("spell {:?}", s.id);
-        // A spell may cost nothing to cast (Caster of Magic's Summoning Circle).
         if s.research_cost == 0 {
             p.out_of_range(F, &who, "research_cost", 0, "above 0");
         }
@@ -1914,8 +1841,6 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         } else if s.contexts.is_empty() {
             p.missing(F, &who, "contexts (it can be cast nowhere)");
         }
-        // A lasting spell may carry no effects of its own when the engine reads it by number
-        // (Resist Elements adds to resistance against some realms only).
         if s.effects.is_empty() && s.duration == Duration::Instant {
             p.missing(F, &who, "effects (it does nothing)");
         }
@@ -1982,7 +1907,6 @@ fn check_wizards(r: &Rules, p: &mut Issues) {
         p.row(Some(w.num));
         for heroes in [true, false] {
             if !heroes && w.without_heroes.is_none() {
-                // The same loadout serves both: it may then hold nothing that needs heroes.
                 for &retort in &w.retorts {
                     if r.retorts.try_get(retort).is_some_and(|d| d.needs_heroes) {
                         p.missing(F, format!("wizard {:?}", w.id), "without_heroes");
@@ -2042,7 +1966,6 @@ fn check_level_paths(r: &Rules, p: &mut Issues) {
     }
 }
 
-/// The file the rows of an owner (`race "orc"`, `level path "x" level 2`) are in.
 fn file_of_owner(owner: &str) -> &'static str {
     [
         ("race ", "races.ron"),

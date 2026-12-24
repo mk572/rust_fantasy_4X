@@ -1,12 +1,6 @@
 //! The resource window: a click on the food, production, gold, power or research row of the city
 //! screen opens a scroll that lists what makes the figure up, line by line, and what is taken off
-//! it (the food the citizens eat, the gold the buildings cost). The lines come from
-//! `Economy::city_breakdown`, which works them out from the city's own calculation, so they
-//! always add up to the row. The layout is our own: the original has the window but its drawing
-//! is not known. A click or Escape closes it.
-//!
-//! The scroll is the help scroll's paper, cut to the height the lines need, with its bottom roll
-//! (`help` 0 and 1, as the combat result's scroll does it).
+//! it (the food the citizens eat, the gold the buildings cost).
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
@@ -19,21 +13,16 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::Resource;
 use macroquad::prelude::*;
 
-/// The left of the scroll, and its width.
 const PAPER_X: f32 = 52.0;
 const PAPER_W: f32 = 217.0;
-/// The height of the bottom roll.
 const ROLL: f32 = 23.0;
-/// Where the title and the first line sit below the top of the scroll.
 const TITLE_Y: f32 = 29.0;
 const FIRST_LINE: f32 = 45.0;
-/// The space the lines may take on the screen.
 const SPACE: f32 = 200.0 - ROLL - FIRST_LINE - 6.0;
 const HEADING: Color = Color::new(0.4, 0.05, 0.02, 1.0);
 const LINES: Color = Color::new(0.2, 0.1, 0.04, 1.0);
 const NEGATIVE: Color = Color::new(0.6, 0.08, 0.04, 1.0);
 
-/// The window open on one resource of one city.
 pub(crate) struct ResourceWindow {
     city: hecs::Entity,
     resource: Resource,
@@ -58,8 +47,6 @@ impl Modal for ResourceWindow {
 }
 
 impl App {
-    /// For screenshots: the window of the first city's `resource`, by its alias (food,
-    /// production, gold, power or research; anything else is food).
     pub fn open_test_breakdown(&mut self, resource: &str) {
         let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
             return;
@@ -71,7 +58,6 @@ impl App {
         self.modals.open(ResourceWindow::new(city, resource));
     }
 
-    /// The name of a line.
     fn breakdown_label(&self, item: Item) -> String {
         let rules = self.game.content().rules.clone();
         match item {
@@ -95,7 +81,6 @@ impl App {
         }
     }
 
-    /// The title key of a resource.
     fn breakdown_resource(&self, resource: Resource) -> String {
         match resource {
             Resource::Food => self.text("breakdown.food"),
@@ -106,8 +91,6 @@ impl App {
         }
     }
 
-    /// The rows of the window: label, amount and whether it is a loss; the title and the closing
-    /// lines are drawn apart.
     fn breakdown_rows(&self, b: &Breakdown) -> Vec<(String, String, bool)> {
         b.lines
             .iter()
@@ -118,7 +101,6 @@ impl App {
             .collect()
     }
 
-    /// An amount with its sign: `+2`, `-1.5`.
     fn signed(&self, amount: HalfInt) -> String {
         let shown = self.texts.half_amount(amount);
         if shown.starts_with('-') {
@@ -128,7 +110,6 @@ impl App {
         }
     }
 
-    /// One frame of the window: the scroll over the city screen, closed by a click or Escape.
     pub(crate) fn resource_window_frame(
         &mut self,
         window: ResourceWindow,
@@ -142,11 +123,9 @@ impl App {
             .economy()
             .city_breakdown(window.city, window.resource)?;
         let rows = self.breakdown_rows(&b);
-        // The total, and with an upkeep the upkeep and the net.
         let closing_lines = 1 + 2 * usize::from(b.upkeep != HalfInt::ZERO);
         let count = rows.len() + closing_lines;
         let step = (SPACE / (count as f32 + 1.0)).floor().clamp(6.0, 9.0);
-        // The total and the net are set in the larger heading face and take a little more room.
         let big = if b.upkeep != HalfInt::ZERO { 8.0 } else { 3.0 };
         let height = FIRST_LINE + step * (count as f32) + big + 8.0;
         let top = ((crate::resolution::DESIGN_H - (height + ROLL)) / 2.0).floor();
@@ -193,7 +172,6 @@ impl App {
             );
             y += step;
         }
-        // The total the row shows; then what is taken off it and what is left.
         let heading = |app: &mut Self, label: &str, amount: &str, y: f32| {
             app.draw_styled(view, &Style::nearest(4, HEADING), label, left, y);
             app.draw_styled(

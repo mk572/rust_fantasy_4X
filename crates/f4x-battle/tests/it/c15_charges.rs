@@ -1,6 +1,4 @@
-//! Class 15: a spell cast by charges (task 1127, `docs/warlord.md`): what the unit can be shown of
-//! it (charges left, turns until the next is back), and that the cast is legal again when a
-//! charge has come back.
+//! Class 15: spells cast by charges (`docs/warlord.md`).
 
 use f4x_battle::battle::Battle;
 use f4x_battle::testutil::{open_map, rich_caster, A, D};
@@ -23,7 +21,6 @@ fn zeal() -> SpellId {
     content().rules.spells.id_numbered(ZEAL).expect("Zeal")
 }
 
-/// The attacker's units 0 and 1 (0 casts Zeal by charges), the defender's unit 2.
 fn battle() -> Battle {
     let content = content();
     let first = content.rules.units.defs()[0].num;
@@ -72,7 +69,6 @@ fn the_charges_left_and_the_turns_until_the_next_are_told() {
     );
     b.units[0].casting.abilities[0].left = MOST - 1;
     let told = b.unit_charges(0)[0].back_in.expect("one is missing");
-    // The turns told are the turns of the unit's side that pass before the charge is back.
     let mut turns = 0;
     while !b.units[0].casting.recharge() {
         turns += 1;

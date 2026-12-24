@@ -1,16 +1,12 @@
-//! Class 1 (`docs/f4x-newgame-test-design.md`): the same inputs give the same world, whatever else
-//! the process has done, in whatever order and on whatever thread.
+//! Class 1 (`docs/f4x-newgame-test-design.md`): the same inputs give the same world.
 
 use crate::support::*;
 
-/// The whole new game as text: how many numbers the setup drew, then the world as a save writes
-/// it. Equal text is an equal game.
 fn text(case: WorldCase) -> String {
     let game = fresh_game(case);
     format!("draws {}\n{}", game.draws(), save(&game.world))
 }
 
-/// The world alone, which does not name the seed.
 fn world_text(case: WorldCase) -> String {
     save(&fresh_game(case).world)
 }
@@ -19,7 +15,6 @@ fn save(world: &f4x_core::world::World) -> String {
     world.snapshot().to_text().expect("the game saves")
 }
 
-/// A cut of the worlds: the standard one, each variant, the corner sizes, both kinds of game.
 fn cut() -> Vec<WorldCase> {
     let std = standard();
     let mut v = vec![
@@ -62,7 +57,6 @@ fn the_same_call_makes_the_same_game_every_time() {
 
 #[test]
 fn other_seeds_make_other_worlds() {
-    // Without this the test above could pass on a generator that ignores its seed.
     let std = standard();
     let a = world_text(WorldCase { seed: 1, ..std });
     for seed in [2, 3, u64::MAX] {
@@ -105,7 +99,6 @@ fn the_generator_alone_is_the_same_map_every_time() {
 
 #[test]
 fn names_do_not_move_the_map_or_the_sites() {
-    // The names are for the cities and the wizards; the world's squares come from the seed alone.
     let std = standard();
     let plain = fresh_game(std);
     let mut spec = std.spec();
@@ -129,7 +122,6 @@ fn names_do_not_move_the_map_or_the_sites() {
 
 #[test]
 fn the_number_of_wizards_does_not_move_the_towers_nodes_and_sites() {
-    // The map is made before the wizards: asking for more of them must not change it.
     let std = standard();
     let sites = |wizards| {
         let w = fresh_game(WorldCase { wizards, ..std });

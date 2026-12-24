@@ -1,7 +1,4 @@
-//! The commands of a sweep: made from what a world holds, in every pairing that makes sense and
-//! some that do not, so that most of them are refused.
-//!
-//! Tests: through the tests that use it (class 1 here and in `f4x-master`).
+//! The commands of a sweep.
 
 use crate::item::armory::{ItemSpot, Spot};
 use crate::item::crafting::{Craft, ItemDesign};
@@ -11,7 +8,6 @@ use crate::rules::{BuildingId, SpellId, UnitId};
 use crate::world::{Command, World};
 use f4x_def::rules::ItemKind;
 
-/// The eight squares round `at`, east and west wrapping, those off the top or bottom left out.
 pub fn around(w: &World, at: Position) -> Vec<Position> {
     let map = w.map().expect("a map");
     let mut out = Vec::new();
@@ -30,8 +26,6 @@ pub fn around(w: &World, at: Position) -> Vec<Position> {
     out
 }
 
-/// The commands of a game, in a fixed order that does not depend on its entity handles, so the
-/// same list is made again from a game that was restored.
 pub fn commands(w: &World) -> Vec<Command> {
     let rules = &w.content().rules;
     let mut out = Vec::new();
@@ -57,8 +51,6 @@ pub fn commands(w: &World) -> Vec<Command> {
 
     let map = w.map().expect("a map");
     let mut squares: Vec<Position> = Vec::new();
-    // The squares that are not an ordinary neighbour come first, so that cutting the list keeps them:
-    // a corner, a square off the east edge, one off the south edge.
     squares.push(Position {
         x: 0,
         y: 0,
@@ -188,8 +180,6 @@ pub fn commands(w: &World) -> Vec<Command> {
         for &c in &cities {
             out.push(Command::RazeCity { player: p, city: c });
         }
-        // The item screen: the vault and the slots of a unit (none is a hero, or
-        // all are the wrong ones), a slot that is not there.
         let mut spots = vec![ItemSpot::Vault(0), ItemSpot::Vault(1), ItemSpot::Vault(40)];
         for &u in units.iter().take(2) {
             for slot in [0, 2, 3] {
@@ -212,8 +202,6 @@ pub fn commands(w: &World) -> Vec<Command> {
             out.push(Command::ScrapItem { player: p, from });
             out.push(Command::SellItem { player: p, from });
         }
-        // Designs: none, the first power of each kind of item, one of a power that is not there,
-        // the same power twice, charges of a spell the wizard does not know.
         let first_power = rules.item_powers.iter().next().map(|(id, _)| id);
         for craft in [Craft::EnchantItem, Craft::CreateArtifact] {
             for kind in [
@@ -270,8 +258,6 @@ pub fn commands(w: &World) -> Vec<Command> {
             spell: s,
         });
     }
-    // What the caster confirmed (`Command::Anyway`): a lasting spell aimed at a unit or a city
-    // that has it already, or that it would do nothing to, goes on; the rest is as without.
     let own: Vec<hecs::Entity> = all
         .iter()
         .copied()
@@ -400,7 +386,6 @@ pub fn commands(w: &World) -> Vec<Command> {
             }
         }
     }
-    // Diplomacy between each pair of players, the unknown one among them.
     {
         use crate::diplomacy::trade::Goods;
         use crate::diplomacy::{DiplomacyCommand as D, ProposalKind as K, Remark};
@@ -509,8 +494,6 @@ pub fn commands(w: &World) -> Vec<Command> {
                 item: crate::city::production::ProductionItem::Unit(u),
             });
         }
-        // Build lists: empty, units one after another, a building twice, and an endless item
-        // in front.
         use crate::city::production::ProductionItem as Item;
         out.push(Command::SetBuildQueue {
             city: c,

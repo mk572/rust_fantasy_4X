@@ -1,12 +1,4 @@
-//! The raid from the sea (setting `sea_raids`, `rules.ron` `threat.sea_raid`): in place of a
-//! raid out of a city, a party of a random race lands on a far coast. A ship (a trireme, a galley
-//! later), fighters that grow in number and rank with the turn (1d2 of the two cheapest, then 1d2+1 of the
-//! four cheapest, then 1d3+2 of all of the race; experience as the other raiders'), and a settler.
-//! Four coast squares are rolled and the one furthest from any town is the landing. All of it is
-//! free of upkeep and belongs to the neutral player of the race (made when the race has none);
-//! what it does then is its race player's AI (`f4x_ai::AiController`).
-//!
-//! Tests: `tests/it/c9_threat.rs`.
+//! Raids from the sea (setting `sea_raids`).
 
 use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
@@ -15,7 +7,6 @@ use crate::unit::{Experience, Unpaid};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
-/// The eight neighbours of a square.
 const AROUND: [(i32, i32); 8] = [
     (-1, -1),
     (0, -1),
@@ -27,7 +18,6 @@ const AROUND: [(i32, i32); 8] = [
     (1, 1),
 ];
 
-/// A coast square to land on, with the sea square the ship lies on beside it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Landing {
     pub land: Position,
@@ -35,15 +25,11 @@ pub struct Landing {
 }
 
 impl World {
-    /// Whether this raid is a sea raid: the setting is on and the chance comes up. No roll is
-    /// made with the setting off, so a game without it plays as it did.
     pub(super) fn sea_raid_comes(&mut self, rng: &mut GameRng) -> bool {
         self.settings.world.sea_raids
             && rng.roll(100) <= self.content.rules.config.threat.sea_raid.chance_percent
     }
 
-    /// Raise the party. Nothing happens (and false is returned) when no race has a weight on the
-    /// plane or no coast is free; the caller then raids as usual.
     pub(super) fn make_sea_raid(&mut self, round: u32, rng: &mut GameRng) -> Option<Vec<Event>> {
         let plane = if rng.roll(2) == 1 {
             Plane::Arcanus
@@ -76,7 +62,6 @@ impl World {
         }])
     }
 
-    /// A race rolled for the plane, by the weights the races have for a neutral city there.
     fn sea_raid_race(&mut self, plane: Plane, rng: &mut GameRng) -> Option<RaceId> {
         let rules = &self.content.rules;
         let weights: Vec<(RaceId, u32)> = rules
@@ -105,7 +90,6 @@ impl World {
         None
     }
 
-    /// The ship for the turn: the last of the list that has begun.
     fn sea_raid_ship(&self, round: u32) -> Option<UnitId> {
         let rules = &self.content.rules;
         rules
@@ -118,9 +102,6 @@ impl World {
             .and_then(|&(_, id)| rules.units.try_get(id).map(|_| id))
     }
 
-    /// The fighters of the party and its settler. The race's fighters are sorted by cost; the step
-    /// the turn has reached (`threat.sea_raid.parties`) gives how many there are and how many of
-    /// the cheapest each is rolled from. Settlers and engineers are no fighters.
     fn sea_raid_troops(
         &mut self,
         race: RaceId,
@@ -168,7 +149,6 @@ impl World {
         Some((party, settler))
     }
 
-    /// Roll coast squares of the plane and take the one furthest from every town.
     pub(super) fn sea_raid_landing(&mut self, plane: Plane, rng: &mut GameRng) -> Option<Landing> {
         let coast = self.free_coast(plane);
         if coast.is_empty() {
@@ -203,8 +183,6 @@ impl World {
         best.map(|(_, l)| l)
     }
 
-    /// Every land square of the plane with open sea beside it (not a lake) that holds no unit,
-    /// feature or city, each with its sea square, in the order of the map.
     pub(super) fn free_coast(&self, plane: Plane) -> Vec<Landing> {
         let Some(map) = self.map.as_ref() else {
             return Vec::new();

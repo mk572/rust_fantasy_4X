@@ -1,15 +1,8 @@
-//! The retorts of the content that this crate names by number, with the alias each number stands for.
-//!
-//! The wizard rules, the temperaments and the setup say "the Myrran retort" as `Retort::new(9)`
-//! (the memory rule is the number with its alias as a comment: the number is what a save and the
-//! content use). If the content renumbers or drops a row the code goes on with a number that now
-//! means another retort, or none, and the game starts all the same. [`problems`] is the list of
-//! the numbers that no longer lead to the row of their alias; `setup::new_game` refuses the content
-//! with it, and the tests hold the list to the code (`tests/it/c6_coupling.rs`).
+//! The retorts this crate names by number: [`problems`] catches content that renumbered or dropped
+//! one, which would otherwise silently mean another retort.
 
 use f4x_core::rules::Rules;
 
-/// The retorts the crate names: number and alias.
 pub const RETORTS: &[(u16, &str)] = &[
     (0, "alchemy"),
     (1, "warlord"),
@@ -25,12 +18,10 @@ pub const RETORTS: &[(u16, &str)] = &[
     (16, "charismatic"),
 ];
 
-/// Every number of [`RETORTS`] that does not lead to the row of its alias, in words
-/// that name the number, the alias and what is there.
 pub fn problems(rules: &Rules) -> Vec<String> {
     let mut bad = Vec::new();
     for &(num, alias) in RETORTS {
-        // A row a mod switched off still leads to its alias: the number was not given to another retort.
+        // A row a mod switched off still leads to its alias.
         let found = rules.retorts.by_num(num);
         if found.map(|d| d.id.as_str()) != Some(alias) {
             bad.push(format!(

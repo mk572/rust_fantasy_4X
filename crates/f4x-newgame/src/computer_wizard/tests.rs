@@ -31,7 +31,6 @@ fn rules() -> Rules {
     shipped().rules
 }
 
-/// A game on the shipped content.
 fn new_game(seed: u64) -> Table {
     let mut w = Table::empty(seed);
     w.set_content(shipped());
@@ -42,7 +41,6 @@ fn myrran(b: &WizardBuild) -> bool {
     b.retorts.contains(&Retort::new(9) /* myrran */)
 }
 
-/// The rules every finished build keeps, whatever the rolls were.
 fn assert_sound(b: &WizardBuild, picks: u8) {
     assert!(
         b.picks_spent(&rules()) <= picks,
@@ -82,7 +80,6 @@ fn settings(opponents: u8, picks: u8) -> GameSettings {
         GameSettings::for_difficulty(&f4x_def::testdir::shipped().settings, 2 /* Average */);
     s.basic.opponents = opponents;
     s.wizards.picks.ai = picks;
-    // Each test switches on the one wizard rule it is about.
     s.ai.wizards = AiWizardSettings {
         way: Default::default(),
         randomise: false,
@@ -150,7 +147,6 @@ fn the_human_myrran_wizard_counts_toward_the_share() {
         let mut w = new_game(seed);
         let mut builds = vec![build(&[(Realm::Life, 5)], &[]); 3];
         balance_planes(&mut w.world, &mut builds, true, 4, PICKS, true, &mut w.rng);
-        // One of four is already the human: nothing is lacking.
         assert!(builds.iter().all(|b| !myrran(b)), "seed {seed}");
         assert!(builds.iter().all(|b| book_total(b) == 5), "seed {seed}");
     }
@@ -193,7 +189,6 @@ fn the_refill_spends_the_picks_without_breaking_a_rule() {
         );
         spent.insert(b.picks_spent(&rules()));
     }
-    // Most fill the budget; the odd wizard may be left a pick short when no roll fitted.
     assert!(
         spent.contains(&PICKS),
         "no seed filled the budget: {spent:?}"
@@ -258,7 +253,6 @@ fn books_stop_at_the_limit_and_at_an_opposed_realm() {
 fn a_retort_needs_its_books_and_its_picks() {
     for seed in SEEDS {
         let mut w = new_game(seed);
-        // No books: no mastery can come, and only picks for a one-pick retort remain.
         let mut b = build(&[(Realm::Life, 1)], &[]);
         for _ in 0..200 {
             add_retort(&mut w.world, &mut b, 3, &mut w.rng);
@@ -323,7 +317,6 @@ fn the_ready_made_wizards_are_drawn_once_each() {
         let set: BTreeSet<&u16> = taken.iter().collect();
         assert_eq!(taken.len(), 3, "seed {seed}: {taken:?}");
         assert_eq!(set.len(), 3, "seed {seed}: a wizard was drawn twice");
-        // Each is shown with the picture of its own number.
         let shown: BTreeSet<Option<u8>> = builds.iter().map(|b| b.portrait).collect();
         assert_eq!(shown, BTreeSet::from([Some(2), Some(3)]), "seed {seed}");
     }
@@ -334,7 +327,6 @@ fn without_ready_made_wizards_the_fallback_builds_them() {
     let mut w = new_game(4);
     let defs: Vec<WizardDef> = Vec::new();
     let mut taken = Vec::new();
-    // The human wizard is the Myrran one the planes lack, so nothing is changed.
     let builds = make(
         &mut w.world,
         &defs,
@@ -409,7 +401,6 @@ fn opposed_realms_are_merged_into_one() {
             &mut w.rng,
         );
         let b = &builds[0];
-        // Five picks are spent, so the refill adds nothing.
         assert_eq!(b.books.len(), 1, "seed {seed}: {b:?}");
         assert_eq!(book_total(b), 5, "seed {seed}: {b:?}");
     }
@@ -417,7 +408,6 @@ fn opposed_realms_are_merged_into_one() {
 
 #[test]
 fn realms_the_content_does_not_pair_are_never_merged() {
-    // Nature and chaos are not a pair in `mergeable_realms`.
     for seed in SEEDS {
         let mut w = new_game(seed);
         let defs = vec![wizard_def(
@@ -483,7 +473,6 @@ fn the_erasure_dice_take_books_but_never_the_last_of_a_realm() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         let defs = vec![def.clone()];
-        // No picks to fill up, so the refill adds nothing back.
         let mut s = settings(1, 0);
         s.ai.wizards.erasure_dice = (3, 6);
         let builds = make(
@@ -546,7 +535,6 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
         );
         let (least, most) = myrran_range(4);
         let n = builds.iter().filter(|b| myrran(b)).count();
-        // The human is not Myrran, so only the three computer wizards count.
         assert!((least..=most).contains(&n), "seed {seed}: {n} Myrran");
         for b in &builds {
             assert_sound(b, PICKS);
@@ -576,7 +564,6 @@ fn the_lottery_will_not_give_a_retort_its_veto_holds_against_and_gives_it_otherw
     for v in books_vetoes {
         let enough: Vec<(Realm, u8)> = v.books.clone();
         assert!(maker.vetoed(&build(&enough, &[]), v.retort), "{v:?}");
-        // One book short in a realm the veto asks for lifts it.
         let (realm, n) = v.books[0];
         let short: Vec<(Realm, u8)> = v
             .books
@@ -585,7 +572,6 @@ fn the_lottery_will_not_give_a_retort_its_veto_holds_against_and_gives_it_otherw
             .filter(|&(_, k)| k > 0)
             .collect();
         assert!(!maker.vetoed(&build(&short, &[]), v.retort), "{v:?}");
-        // Another retort is no concern of it.
         let other = sw.lottery.iter().copied().find(|&r| r != v.retort).unwrap();
         assert!(
             sw.vetoes.iter().filter(|x| x.retort == other).count() == 0

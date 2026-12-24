@@ -1,21 +1,5 @@
-//! Attack resolution: dice, blocks, figures, and the order of a melee exchange.
-//!
-//! These are pure functions over the numbers in [`Combatant`] and [`DefenderState`] and a
-//! seeded random generator, so every rule can be tested without a game.
-//!
-//! The rules follow the original's `Battle_Unit_Process_Attack` and
-//! `Battle_Unit_Attack_Target`:
-//! - Each attacking figure rolls `strength` dice (`combat_die` of `battle.ron`): each plus to hit
-//!   lowers the number needed by one, and the highest side always hits.
-//! - The defender rolls `defense` dice against that figure's hits, each blocking on the same
-//!   terms; only the hits left over damage the defender.
-//! - Damage lands on the front figure first. A figure that dies passes the rest to the next
-//!   one, which rolls its defense again against the overflow.
-//! - In a melee exchange the attacker's thrown or breath attack comes first, then a first
-//!   striker's blows, then the defender hits back with the figures it has left, and last the
-//!   attacker's ordinary blows with the figures it has left.
-//!
-//! Tests: at the end of this file (the private steps), `tests/it/c7_dice.rs`, `c13_attack.rs`.
+//! Attack resolution (dice, blocks, figures, melee order) as pure functions, after the original's
+//! `Battle_Unit_Process_Attack` and `Battle_Unit_Attack_Target`.
 
 pub use f4x_def::rules::attack_nature::Mode;
 use f4x_def::rules::attack_nature::{delivery, AttackNature};
@@ -31,8 +15,6 @@ use crate::special::SpecialAttacks;
 use f4x_def::rules::resistance::resistance_failure;
 
 impl Combatant {
-    /// The bonus to hit in sides of the die: the pluses, with `more` pluses of what the defender
-    /// takes off, and the finer sides.
     pub fn hit_sides_total(&self, more: i32, rules: &BattleRules) -> i32 {
         (self.to_hit + more)
             .saturating_mul(rules.combat_die.plus_sides)
@@ -40,72 +22,44 @@ impl Combatant {
     }
 }
 
-/// The numbers an attacker brings to one attack.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Combatant {
-    /// Dice per attacking figure.
     pub strength: i32,
-    /// Pluses to hit (each is ten percentage points); may be negative.
     pub to_hit: i32,
-    /// Finer bonuses to hit, in sides of the die (a percent of Warlord); may be negative.
     pub hit_sides: i32,
-    /// The chance in a hundred that a die that hit misses after all (an invisible defender).
     pub miss_percent: i32,
-    /// Supernatural: the least damage of a blow with many hits.
     pub least_damage: Option<f4x_def::rules::LeastDamage>,
-    /// How the attack is delivered and what it is made of: what immunities it meets.
     pub mode: Mode,
     pub nature: AttackNature,
-    /// Of `strength`, the dice made of damage types (a Flame Blade's, a Flaming weapon's).
     pub parts: Vec<(i32, DamageTypes)>,
-    /// Poison, touches, life steal and gazes (`special.rs`).
     pub special: SpecialAttacks,
-    /// Eldritch Weapon: the defender blocks with one plus fewer.
     pub eldritch: bool,
-    /// Faces by which the blocks against this attacker are harder still (Mystic Surge).
     pub block_penalty: i32,
-    /// Immolation: every melee blow also burns the defender (strength 4, fire).
     pub immolation: bool,
-    /// Cause fear (a Cloak of Fear too): figures of the defender that fail a death resistance
-    /// check cannot strike back.
     pub fear: bool,
 }
 
-/// What a defending unit contributes to the rolls, and the damage it has taken.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DefenderState {
-    /// Hit points of one figure, with the extra ones life steal has added in this battle.
     pub hits: i32,
-    /// Of `hits`, what overhealing added during the battle (it goes when the battle ends).
     pub extra_hits: i32,
     pub defense: i32,
-    /// What the defender is immune to, which changes the defence it rolls (`immunity.rs`).
     pub immunities: Immunities,
-    /// Its resistance and the lasting spells that add to it, for the resistance checks of
-    /// special attacks.
     pub resistance: i32,
     pub enchantments: Vec<SpellId>,
     pub effects: UnitEffects,
-    /// The realm of the creature, for dispel evil (chaos and death creatures); the undead.
     pub realm: Option<Realm>,
     pub undead: bool,
-    /// Figures it started with: healing can bring dead figures back up to this.
     pub figures_max: u32,
-    /// Pluses to block (each is ten percentage points).
     pub to_block: i32,
-    /// Finer bonuses to block, in sides of the die.
     pub block_sides: i32,
-    /// Figures still alive.
     pub figures: u32,
-    /// Damage already taken by the front figure.
     pub front_damage: i32,
-    /// A Lucky hero: whoever attacks it has one plus less to hit.
     pub lucky: bool,
 }
 
 #[cfg(any(test, feature = "testutil"))]
 impl DefenderState {
-    /// For tests: put a lasting spell on the defender, with what the shipped rules say it does.
     pub fn put_enchantment(&mut self, spell: SpellId) {
         let rules = &f4x_def::testdir::shipped().rules;
         self.enchantments.push(spell);
@@ -115,22 +69,14 @@ impl DefenderState {
 }
 
 impl DefenderState {
-    /// Whether the blow is doom damage to this defender: from its source (a doom gaze, a Chaos
-    /// weapon) or because the defender turns it into doom (Black Sleep). Every die hits and no
-    /// defence is rolled.
     fn takes_doom(&self, attacker: &Combatant) -> bool {
         self.immunities
             .convert(attacker.types())
             .contains(DamageType::Doom)
     }
 
-    /// The defence it rolls against one of `attacker`'s attacks: its own plus what its abilities
-    /// and lasting spells add against the attack's types (a large shield against a ranged
-    /// one, Elemental Armor against chaos and nature), then what its floors make of it. `None`
-    /// if it is immune to the attack: nothing gets through.
     fn defense_versus(&self, attacker: &Combatant, rules: &BattleRules) -> Option<i32> {
         let types = self.immunities.convert(attacker.types());
-        // Berserk: no defence at all, whatever else the unit has (immunities still count).
         let defense = if self.effects.contains(UnitEffect::Berserk) {
             0
         } else {
@@ -145,8 +91,6 @@ impl DefenderState {
         )
     }
 
-    /// The blows one roll of `defense` stops: Invulnerability stops more
-    /// (`invulnerability_block`).
     fn blocks(
         &self,
         defense: i32,
@@ -169,8 +113,6 @@ impl DefenderState {
             }
     }
 
-    /// The bonus to block against `attacker`, in sides of the die: the pluses with the eldritch
-    /// and Mystic Surge penalties taken off, and the finer sides.
     fn block_sides_against(&self, attacker: &Combatant, rules: &BattleRules) -> i32 {
         let eldritch = if attacker.eldritch {
             rules.to_hit.eldritch_block_penalty
@@ -182,8 +124,6 @@ impl DefenderState {
             + self.block_sides
     }
 
-    /// Of `defense` dice, those that roll with the bonus to block and those past
-    /// `block_bonus_dice` that roll at the base chance.
     fn block_dice(&self, defense: i32, rules: &BattleRules) -> (i32, i32) {
         match rules.changes.block_bonus_dice {
             Some(cap) => (defense.min(cap.max(0)), (defense - cap.max(0)).max(0)),
@@ -191,7 +131,6 @@ impl DefenderState {
         }
     }
 
-    /// Hit points left over all figures.
     pub fn hit_points(&self) -> i32 {
         if self.figures == 0 {
             return 0;
@@ -199,8 +138,6 @@ impl DefenderState {
         self.figures as i32 * self.hits - self.front_damage
     }
 
-    /// How far a resistance check against `realm` fails, with `modifier` added to the
-    /// resistance: 0 means the unit resisted.
     pub fn resistance_failure(
         &self,
         rules: &BattleRules,
@@ -212,7 +149,6 @@ impl DefenderState {
         resistance_failure(rules, resistance, modifier, rng)
     }
 
-    /// What a Lucky defender takes off whoever attacks it.
     fn luck_against(&self, rules: &BattleRules) -> i32 {
         if self.lucky {
             rules.lucky.attacker_to_hit
@@ -221,14 +157,10 @@ impl DefenderState {
         }
     }
 
-    /// Heal `amount` hit points: the damaged figure first, then bring dead figures back.
-    /// Nothing happens to a unit with no figures left.
     pub fn heal(&mut self, amount: i32) {
         self.heal_by(amount, false);
     }
 
-    /// Heal as life steal does: what is left once every figure is back and whole is spread
-    /// over the figures as extra hit points, one more for each figure's worth.
     pub fn heal_overflow(&mut self, amount: i32) {
         self.heal_by(amount, true);
     }
@@ -259,13 +191,10 @@ impl DefenderState {
 }
 
 impl Combatant {
-    /// What the attack is made of, with how it is delivered.
     pub fn types(&self) -> DamageTypes {
         self.nature.types.with(delivery(self.mode))
     }
 
-    /// The dice that count against a defender with these immunities: the dice of a part whose
-    /// types the defender is immune to do nothing to it.
     pub fn strength_against(&self, immunities: &Immunities) -> i32 {
         let lost: i32 = self
             .parts
@@ -277,8 +206,6 @@ impl Combatant {
     }
 }
 
-/// Damage that no defence blocks, `points` of it, landing on the front figure and passing on
-/// to the next as figures die.
 pub fn unblockable(def: &mut DefenderState, points: i32) -> Damage {
     let mut total = Damage::default();
     let mut left = points;
@@ -299,17 +226,14 @@ pub fn unblockable(def: &mut DefenderState, points: i32) -> Damage {
     total
 }
 
-/// A whole figure's worth of damage no defence blocks (a failed gaze or touch).
 pub fn kill_figure(def: &mut DefenderState) -> Damage {
     unblockable(def, def.hits)
 }
 
-/// Dice that succeed (`CombatDie`).
 pub fn roll_successes(die: CombatDie, dice: i32, pluses: i32, rng: &mut dyn Rng) -> i32 {
     roll_successes_by(die, dice, pluses.saturating_mul(die.plus_sides), rng)
 }
 
-/// Dice that succeed, with a bonus counted in sides of the die.
 pub fn roll_successes_by(die: CombatDie, dice: i32, sides: i32, rng: &mut dyn Rng) -> i32 {
     let lowest = die.lowest_success_by(sides);
     (0..dice.max(0))
@@ -317,27 +241,17 @@ pub fn roll_successes_by(die: CombatDie, dice: i32, sides: i32, rng: &mut dyn Rn
         .count() as i32
 }
 
-/// What one attack did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Damage {
-    /// Hit points of damage dealt, after blocks.
     pub points: i32,
-    /// Figures killed.
     pub kills: u32,
-    /// Hit points the attacker heals from what it stole (life steal).
     pub healed: i32,
-    /// Of `points`, the damage of a life steal or a create-undead blow: a unit that dies of
-    /// it can be raised as undead (`Fate`).
     pub drained: i32,
-    /// Of `points`, the damage of a destruction or of a spell that severs or burns: a unit
-    /// that dies of it is gone for good.
     pub gone: i32,
-    /// Mana the target is to lose (Power Drain).
     pub mana_lost: i32,
 }
 
 impl Damage {
-    /// All of this damage counted as `gone`.
     pub fn all_gone(self) -> Damage {
         Damage {
             gone: self.points,
@@ -346,7 +260,6 @@ impl Damage {
         }
     }
 
-    /// All of this damage counted as `drained`.
     pub fn all_drained(self) -> Damage {
         Damage {
             drained: self.points,
@@ -367,30 +280,16 @@ impl std::ops::AddAssign for Damage {
     }
 }
 
-/// The expected result of one attack.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct AttackPreview {
-    /// The hit points the dice that hit would take (an invisible target's misses counted).
     pub hits: f32,
-    /// The hit points the target's defence is expected to block.
     pub blocked: f32,
-    /// The hit points the attack is expected to deal: each figure's blows less its blocks, never
-    /// below nothing (a blow that is all blocked deals none, but never takes one back), and what the
-    /// touches, gazes and poison take; no more than the target has.
     pub damage: f32,
-    /// The figures the attack is expected to kill, by its damage and by its touches and gazes;
-    /// no more than the target has.
     pub kills: f32,
-    /// The target has a rule against what the attack is made of (an immunity, a floor to its
-    /// defence such as weapon immunity, an illusion it sees through): what a planner counts as a
-    /// wasted attack, whatever the dice might still do.
     pub wasted: bool,
 }
 
 impl AttackPreview {
-    /// The same attack made `times` over (Haste), against a target of `figures` figures and
-    /// `hit_points`: the second volley is taken as the first's, and the totals are held to what the
-    /// target has.
     pub fn times(self, times: u32, figures: u32, hit_points: i32) -> AttackPreview {
         let t = times as f32;
         AttackPreview {
@@ -402,7 +301,6 @@ impl AttackPreview {
         }
     }
 
-    /// This attack and then `other`, held to what the target has.
     pub fn plus(self, other: AttackPreview, figures: u32, hit_points: i32) -> AttackPreview {
         AttackPreview {
             hits: self.hits + other.hits,
@@ -414,7 +312,6 @@ impl AttackPreview {
     }
 }
 
-/// The chances of 0, 1, ... `dice` successes of dice that each succeed with `p`.
 fn successes_pmf(dice: i32, p: f32) -> Vec<f32> {
     let mut pmf = vec![1.0];
     for _ in 0..dice.max(0) {
@@ -428,7 +325,6 @@ fn successes_pmf(dice: i32, p: f32) -> Vec<f32> {
     pmf
 }
 
-/// The chances of each total of two independent counts.
 fn convolve(a: &[f32], b: &[f32]) -> Vec<f32> {
     let mut out = vec![0.0; a.len() + b.len() - 1];
     for (i, &qa) in a.iter().enumerate() {
@@ -443,7 +339,6 @@ fn mean_of(pmf: &[f32]) -> f32 {
     pmf.iter().enumerate().map(|(k, &q)| k as f32 * q).sum()
 }
 
-/// What the steps of an attack have taken so far, in expectation.
 struct Tally {
     standing: f32,
     points: f32,
@@ -452,7 +347,6 @@ struct Tally {
 }
 
 impl Tally {
-    /// `times` checks that each kill a whole figure with the chance `p`, one after the other.
     fn kill(&mut self, times: f32, p: f32) {
         let removed = (times * p).min(self.standing);
         self.standing -= removed;
@@ -461,9 +355,6 @@ impl Tally {
     }
 }
 
-/// What one figure's swing does, by the steps `process_attack` takes with their odds in place of
-/// their dice: the chances of each number of hit points left after the blocks, the hits it makes and
-/// the blocks it meets on average.
 struct Swing {
     net: Vec<f32>,
     hits: f32,
@@ -487,7 +378,6 @@ fn swing(
         };
     }
     let die = rules.combat_die;
-    // A die that hit and was not unseen: the hits are rolled, then each is lost with the miss chance.
     let p_hit = die.odds_by(attacker.hit_sides_total(def.luck_against(rules), rules))
         * (1.0 - attacker.miss_percent.clamp(0, 100) as f32 / 100.0);
     let (bonus_dice, base_dice) = def.block_dice(defense, rules);
@@ -518,14 +408,7 @@ fn swing(
     }
 }
 
-/// What `process_attack` is expected to do, worked out from the same steps it takes
-/// (`strength_against`, `defense_versus`, the bonus to hit and to block, the misses of an unseen
-/// target, `block_dice`, the blocks Invulnerability adds, the resistance checks of the touches, gazes
-/// and poison by `BattleRules::resistance_failure_chance`) with their odds in place of their dice,
-/// and nothing applied. A figure the touches and gazes kill is counted whole and taken off the
-/// figures the blows meet; the damage a dying figure passes on meets its own defence roll in the
-/// attack, and here goes on with the damage that is left (the preview is the roll's mean within a
-/// fifth). Power Drain takes mana, not hit points, and is not counted.
+/// The preview is the roll's mean within a fifth; Power Drain is not counted.
 pub fn preview_attack(
     rules: &BattleRules,
     attacker: &Combatant,
@@ -544,7 +427,6 @@ pub fn preview_attack(
     let hits_of = def.hits.max(1) as f32;
     let touchable = !def.immunities.has(DamageType::Magic);
     let n = figures as f32;
-    // The figures still standing and the hit points still there, as the steps below take them.
     let mut t = Tally {
         standing: def.figures as f32,
         points: 0.0,
@@ -567,7 +449,6 @@ pub fn preview_attack(
         };
         let strength = fire.strength_against(&def.immunities);
         if let Some(defense) = def.defense_versus(&fire, rules).filter(|_| strength > 0) {
-            // Every figure is hit on its own; none loses more than one.
             let one = swing(rules, &fire, def, defense, strength);
             let per_figure = |cap: f32| {
                 one.net
@@ -639,7 +520,6 @@ pub fn preview_attack(
             t.kill(n, fails(Some(Realm::Chaos), 0));
         }
     }
-    // The blows: the swings of every figure, on the figures the touches left.
     let strength = attacker.strength_against(&def.immunities);
     let defense = def.defense_versus(attacker, rules).filter(|_| strength > 0);
     if let (Some(defense), true) = (defense, t.standing > 0.0) {
@@ -661,7 +541,6 @@ pub fn preview_attack(
         out.hits = n * one.hits;
         out.blocked = n.min(def.figures as f32) * one.blocks;
     }
-    // Poison: every figure's poison points, each a resistance check, a point no defence blocks.
     if sp.poison > 0 && !def.immunities.has(DamageType::Poison) {
         let each = fails(None, 0);
         let taken =
@@ -674,11 +553,7 @@ pub fn preview_attack(
     out
 }
 
-/// Resolve one attack by `figures` attacking figures against `def`, which is updated.
-///
-/// Order, as in the original: a gaze, once, against each of the target's figures; then for
-/// each attacking figure the touches (dispel evil, stoning, death, life steal, destruction),
-/// the blows themselves, and the poison.
+/// Order as in the original: a gaze once, then per figure the touches, blows and poison.
 pub fn process_attack(
     rules: &BattleRules,
     attacker: &Combatant,
@@ -688,8 +563,7 @@ pub fn process_attack(
 ) -> Damage {
     let mut total = Damage::default();
     let sp = &attacker.special;
-    // Magic immunity switches off every melee touch and gaze, as in the original (task 711): the
-    // exceptions are the thrown attack, the poison touch and doom damage, which never asked.
+    // As in the original, magic immunity stops melee touches and gazes, not thrown, poison touch or doom.
     let touchable = !def.immunities.has(DamageType::Magic);
     if attacker.immolation && attacker.mode == Mode::Melee && touchable && def.figures > 0 {
         let fire = Combatant {
@@ -784,8 +658,6 @@ pub fn process_attack(
         if def.figures == 0 {
             break;
         }
-        // An attack the defender is immune to does nothing, whatever else is true of it.
-        // What the blow does at least, whatever is blocked.
         let mut least = 0;
         let mut dmg = if let Some(defense) = defense {
             if def.takes_doom(attacker) {
@@ -804,7 +676,6 @@ pub fn process_attack(
         } else {
             0
         };
-        // Damage of this blow dealt so far.
         let mut dealt = 0;
         while dmg > 0 && def.figures > 0 {
             let need = def.hits - def.front_damage;
@@ -815,7 +686,6 @@ pub fn process_attack(
                 def.front_damage = 0;
                 dmg -= need;
                 dealt += need;
-                // The overflow meets the next figure's defense.
                 if dmg > 0 && !def.takes_doom(attacker) {
                     let blocked = def.blocks(defense.unwrap_or(0), attacker, rules, rng);
                     dmg = (dmg - blocked).max(dmg.min(least - dealt)).max(0);
@@ -834,7 +704,6 @@ pub fn process_attack(
             }
         }
     }
-    // Power Drain, once for the attack that hurt: the target resists, or loses 2 to 20 mana.
     if sp.power_drain
         && touchable
         && total.points > 0
@@ -842,7 +711,6 @@ pub fn process_attack(
     {
         total.mana_lost = rng.random_range(rules.power_drain_min..=rules.power_drain_max);
     }
-    // Bloodsucker, once for the attack that hurt.
     if let Some(wound) = sp.wound {
         if total.points > 0 {
             if def.figures > 0 {
@@ -851,14 +719,12 @@ pub fn process_attack(
             total.healed += wound.heals;
         }
     }
-    // What a creator of undead deals, apart from what the touches destroy, can raise the dead.
     if sp.create_undead && !def.immunities.has(DamageType::Magic) {
         total.drained = total.points - total.gone;
     }
     total
 }
 
-/// Of `hits`, those that do not miss by `miss_percent`. No die is drawn when nothing can miss.
 fn landed(hits: i32, miss_percent: i32, rng: &mut dyn Rng) -> i32 {
     if miss_percent <= 0 {
         return hits;
@@ -868,21 +734,13 @@ fn landed(hits: i32, miss_percent: i32, rng: &mut dyn Rng) -> i32 {
         .count() as i32
 }
 
-/// How a damage spell lands on its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Volley {
-    /// One attack of `strength` dice, as from a single figure.
     Bolt,
-    /// Every figure of the target is hit on its own (Fireball); none loses more than one figure
-    /// and the damage short of a kill pools over the unit.
     Area,
-    /// A chain of attacks, each with one die less than the last (Warp Lightning); the damage
-    /// from all of them pools over the unit.
     Chain,
 }
 
-/// A damage spell against `def`: unlike a blow it ignores the target's resistance and
-/// brings no special attacks. `attacker.strength` is the spell's strength.
 pub fn spell_attack(
     rules: &BattleRules,
     attacker: &Combatant,
@@ -897,7 +755,6 @@ pub fn spell_attack(
         return Damage::default();
     };
     let blow = |strength: i32, rng: &mut dyn Rng| {
-        // A sleeper takes the full strength of every blow.
         if def.takes_doom(attacker) {
             strength
         } else {
@@ -946,36 +803,25 @@ pub fn spell_attack(
     }
 }
 
-/// One side of a melee exchange.
 #[derive(Debug, Clone)]
 pub struct Fighter {
-    /// Melee dice per figure.
     pub melee: Combatant,
-    /// Thrown or breath attack used before melee, if any (or a gaze).
     pub thrown: Option<Combatant>,
-    /// The second thrown or breath attack, made after the first (`Stat::ThrownSecond`).
     pub thrown_second: Option<Combatant>,
     pub first_strike: bool,
     pub negate_first_strike: bool,
-    /// The most damage of the first strike that is felt before the counter-attack (0: all).
     pub first_strike_most: i32,
-    /// Haste: the attacker's thrown and breath attacks and its melee blows are made twice in
-    /// the one exchange, and a hasted defender strikes back twice. Gazes and fear are made once.
     pub hasted: bool,
     pub state: DefenderState,
 }
 
-/// The damage each side took.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Exchange {
     pub dealt: Damage,
     pub taken: Damage,
 }
 
-/// A melee attack and the defender's reply. Both fighters' states are updated. Life stolen heals
-/// the thief at once. The order of the blows (thrown or breath, first strike, the defender's
-/// counter-attack, the attacker's swing) and Haste's extra swing in the same exchange: see ReMoM
-/// `Combat.c`, `Battle_Unit_Attack`.
+/// Order of blows: ReMoM `Combat.c`, `Battle_Unit_Attack`.
 pub fn melee_exchange(
     rules: &BattleRules,
     att: &mut Fighter,
@@ -983,8 +829,6 @@ pub fn melee_exchange(
     rng: &mut dyn Rng,
 ) -> Exchange {
     let mut out = Exchange::default();
-    // Thrown weapons and breath go first, with every figure the attacker has. Haste does them
-    // twice (and the touches that go with them); a gaze is only ever made once.
     for thrown in [&att.thrown, &att.thrown_second].into_iter().flatten() {
         let times = if att.hasted && !thrown.special.has_gaze() {
             2
@@ -1000,7 +844,6 @@ pub fn melee_exchange(
             out.dealt += d;
         }
     }
-    // A defender with a gaze gazes back before the blows, with the figures it has left.
     if let Some(gaze) = def.thrown.as_ref().filter(|t| t.special.has_gaze()) {
         if def.state.figures > 0 && att.state.figures > 0 {
             let d = process_attack(rules, gaze, def.state.figures, &mut att.state, rng);
@@ -1008,12 +851,10 @@ pub fn melee_exchange(
             out.taken += d;
         }
     }
-    // Fear is rolled once for each side, and holds for both blows of a hasted unit.
+    // Fear is rolled once for each side and holds for both blows of a hasted unit.
     let mut att_feared = None;
     let mut def_feared = None;
     let first_strike = att.first_strike && !def.negate_first_strike;
-    // Figures the defender still strikes back with, when the first blow's damage comes in part
-    // only after the counter-attack.
     let mut late = 0;
     if first_strike && def.state.figures > 0 {
         let figures = att.state.figures.saturating_sub(feared_once(
@@ -1033,10 +874,7 @@ pub fn melee_exchange(
             late = before.0.saturating_sub(lost);
         }
     }
-    // The defender strikes back with the figures it has left, less those the attacker frightens;
-    // a hasted defender strikes back twice. What the attacker has left before this is what a
-    // hasted attacker with first strike swings with the second time: that blow is made while the
-    // counter-attack is, so it does not lose figures to it.
+    // A hasted first striker's second blow is made during the counter-attack, so it loses no figures to it.
     let before_counter = att.state.figures;
     let counters = if def.hasted && !rules.changes.haste_counters_once {
         2
@@ -1058,9 +896,6 @@ pub fn melee_exchange(
             out.taken += d;
         }
     }
-    // An attacker without first strike now swings with the figures that survived; a hasted one
-    // swings once more with the same figures. With first strike the first blow was struck
-    // already and the hasted second one goes with the counter-attack.
     if !first_strike && att.state.figures > 0 && def.state.figures > 0 {
         let figures = att.state.figures.saturating_sub(feared_once(
             rules,
@@ -1089,7 +924,6 @@ pub fn melee_exchange(
     out
 }
 
-/// [`feared_figures`], rolled the first time it is asked for and kept after.
 fn feared_once(
     rules: &BattleRules,
     cache: &mut Option<u32>,
@@ -1100,9 +934,6 @@ fn feared_once(
     *cache.get_or_insert_with(|| feared_figures(rules, attacker, def, rng))
 }
 
-/// How many of `def`'s figures `attacker` frightens: each rolls a death resistance check, and
-/// the ones that fail cannot fight this round (attack or counter-attack, whoever began). Nothing for an attacker that causes no fear or a
-/// defender immune to death.
 fn feared_figures(
     rules: &BattleRules,
     attacker: &Combatant,
@@ -1117,7 +948,6 @@ fn feared_figures(
         .count() as u32
 }
 
-/// A ranged attack: the target fires nothing back.
 pub fn ranged_attack(
     rules: &BattleRules,
     attacker: &Combatant,
@@ -1128,9 +958,6 @@ pub fn ranged_attack(
     process_attack(rules, attacker, figures, def, rng)
 }
 
-/// The private steps of an attack no public call shows alone (`docs/f4x-battle-test-design.md`, "The
-/// suite"): the defence an attack meets, and fear rolled once for both blows. The rest:
-/// `tests/it/c7_dice.rs` and `c13_attack.rs`.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1216,7 +1043,6 @@ mod tests {
         assert_eq!(d.defense_versus(&bolt, &rules()), Some(2));
         d.put_enchantment(SpellId::new(20 /* elemental_armor */));
         assert_eq!(d.defense_versus(&bolt, &rules()), Some(12));
-        // Righteousness: a chaos bolt does nothing.
         d.put_enchantment(SpellId::new(143 /* righteousness */));
         assert_eq!(d.defense_versus(&bolt, &rules()), None);
     }

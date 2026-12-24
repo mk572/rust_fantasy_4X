@@ -1,6 +1,4 @@
-//! The offers made at the turn change: a hero for hire and a company of mercenaries (the
-//! merchant only calls on a human wizard). The rules are the original's `AI_Accept_Hero` and
-//! `AI_Accept_Mercenaries`, in `f4x_core::player::offer`.
+//! Hero and mercenary offers (`AI_Accept_Hero`, `AI_Accept_Mercenaries`).
 
 use crate::lever::Levered;
 use f4x_core::item::armory::ItemSpot;
@@ -13,9 +11,6 @@ use f4x_def::half_int::HalfInt;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// What an item is worth to this hero, in gold: its value, half as much again when it suits the
-/// hero's trade (a caster likes spell skill and charges, a fighter attack and defence) and half
-/// when it does not.
 pub(crate) fn use_value(view: &PlayerView, hero: hecs::Entity, item: &Item) -> i32 {
     let caster = view.hero_mana(hero) > 0;
     let b = &item.bonus;
@@ -30,11 +25,6 @@ pub(crate) fn use_value(view: &PlayerView, hero: hecs::Entity, item: &Item) -> i
     }
 }
 
-/// Put the items of the vault and the award list on the heroes that use them best: a free slot
-/// takes the item of the most use to that hero that fits, and a slot already taken gives its item
-/// up for one worth at least `better_percent` percent of it (the old one goes back to the vault).
-/// Moving an item to a hero away from the fortress costs mana (the item screen's 20), which the
-/// wizard pays when it has `mana_reserve` to spare.
 pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let (heroes, fortress) = {
         let view = game.view();
@@ -69,7 +59,6 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     .iter()
                     .enumerate()
                     .filter_map(|(i, item)| Some((ItemSpot::Vault(i), item.as_ref()?)));
-                // The fitting item of most use to this hero, if it beats what the slot holds.
                 vault
                     .filter(|(_, item)| kind.fits(item.kind))
                     .map(|(spot, item)| (spot, use_value(&view, hero, item)))
@@ -94,9 +83,6 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     scrap(ai, game, events);
 }
 
-/// Break up the items that no hero of the wizard could carry, the cheapest first, once more than
-/// `keep_unusable` of them lie in the armory (a hero hired later might use them, and a
-/// neighbour might buy them: `crate::trade`), for mana.
 fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     use f4x_core::item::armory::Spot;
     loop {
@@ -143,9 +129,6 @@ fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// Whether an item on offer is worth its price to the wizard: it can afford it (the price is at
-/// most half its gold), and the item is worth to it, with the heroes it has to carry it, at least
-/// `worth_percent` percent of the price.
 fn item_wanted(view: &PlayerView, item: &Item, price: i32, gold: HalfInt) -> bool {
     let heroes = view.my_heroes().len();
     let markup = view.content().rules.config.offer.item_price_markup as i32;
@@ -153,8 +136,6 @@ fn item_wanted(view: &PlayerView, item: &Item, price: i32, gold: HalfInt) -> boo
         && view.item_worth(item) * markup * 100 >= price * view.levers().items.worth_percent
 }
 
-/// Answer every offer waiting: hire or decline. The last offer goes first, so that an answer
-/// does not move the ones still to be given.
 pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let count = game.view().offers().len();
     for index in (0..count).rev() {
@@ -167,7 +148,6 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         };
         let accept = match &offer {
             Offer::Hero { price, .. } => ai_accepts_hero(*price, gold),
-            // A summoned hero is already paid for in mana.
             Offer::Summoned { .. } => true,
             Offer::Mercenaries { price, .. } => {
                 ai_accepts_mercenaries(&game.content().rules.config.offer, turn, *price, gold)
@@ -189,8 +169,6 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 index,
             }
         };
-        // An offer it cannot take (no room for the hero at the summoning circle, say) is
-        // declined, and does not wait to be refused again each turn.
         if !ai.send(game, command, events).is_ok() && accept {
             ai.order(
                 game,
@@ -204,14 +182,9 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The computer players answer the items resold to them now, one after the other round the
-/// cycle until the item is taken or nobody is left: each by its own AI of `ais`, at its own seat
-/// (a player without one there leaves its offer). Returns the events. A host's function: it holds
-/// the game and seats each AI in turn.
 #[allow(clippy::disallowed_types)]
 pub fn answer_resales(game: &mut f4x_master::Game, ais: &[Ai]) -> Vec<Event> {
     let mut events = Vec::new();
-    // Every refusal passes the item on, so the cycle is as long as the number of wizards.
     for _ in 0..game.player_ids().len() {
         let waiting: Vec<_> = game
             .player_ids()
@@ -262,7 +235,7 @@ pub fn answer_resales(game: &mut f4x_master::Game, ais: &[Ai]) -> Vec<Event> {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::levers;
@@ -286,8 +259,6 @@ mod tests {
         Ok(())
     }
 
-    /// Force a hero offer. A hero is only offered to a wizard whose fame exceeds its cost's step
-    /// over 100, and the pick can come up empty, so it tries again.
     fn offer_hero(w: &mut Game) {
         w.set_fame(P1, 100);
         let round = w.round();
@@ -311,7 +282,6 @@ mod tests {
             "{events:?}"
         );
         assert!(w.offers(P1).is_empty());
-        // With nothing to pay with, the offer is turned down, not left lying.
         set_gold(&mut w, P1, 0)?;
         offer_hero(&mut w);
         let mut events = Vec::new();
@@ -363,14 +333,12 @@ mod tests {
         let ai = Ai::new(P1);
         set_gold(&mut w, P1, 100_000)?;
         let round = w.round();
-        // Without a hero to carry it, the item is turned down.
         w.cheat_offer(P1, OfferKind::Item, round)
             .ok_or("an item is offered")?;
         let mut events = Vec::new();
         answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert!(w.offers(P1).is_empty());
         assert!(w.items().armory(P1).items().next().is_none());
-        // With one, it is bought and the hero at the fortress takes what fits its slots.
         offer_hero(&mut w);
         answer(&ai, &mut Seat::new(&mut w, P1), &mut events);
         let hero = *PlayerView::new(&w, P1)
@@ -424,7 +392,6 @@ mod tests {
         Ok(())
     }
 
-    /// A copy of a sword of the shipped content.
     fn sword(w: &World) -> Result<f4x_core::item::Item, &'static str> {
         w.content()
             .rules
@@ -452,13 +419,11 @@ mod tests {
             events.extend(answer_resales(w, &crate::computer_ais(w)));
             Ok(events)
         };
-        // No hero to carry it: turned down, and the item is gone.
         set_gold(&mut w, P1, 5000)?;
         let events = sell(&mut w)?;
         assert!(w.offers(P1).is_empty());
         assert!(!events.iter().any(|e| matches!(e, Event::ItemMade { .. })));
         assert_eq!(w.items().armory(P1).vault.iter().flatten().count(), 0);
-        // With a hero and gold it buys at the price the seller was paid.
         offer_hero(&mut w);
         let mut hired = Vec::new();
         answer(&Ai::new(P1), &mut Seat::new(&mut w, P1), &mut hired);
@@ -483,7 +448,6 @@ mod tests {
         Ok(())
     }
 
-    /// The shipped item numbered `num`.
     fn shipped_item(num: u16) -> f4x_core::item::Item {
         let content = crate::testworld::shipped();
         let id = content
@@ -494,8 +458,6 @@ mod tests {
         f4x_core::item::Item::from_def(content.rules.items.get(id))
     }
 
-    /// A wizard with a hired hero of this kind (which slots it has): the offer comes from the
-    /// game's random stream, so the stream is moved on until the hero is the kind asked for.
     fn with_hero_of(
         kind: f4x_def::rules::HeroKind,
     ) -> Result<(Game, Ai, hecs::Entity), Box<dyn std::error::Error>> {
@@ -525,7 +487,6 @@ mod tests {
 
     #[test]
     fn a_hero_gives_up_an_item_for_one_that_suits_it_a_good_deal_better() -> TestResult {
-        // A sword needs a warrior's slots; which hero is offered depends on the random stream.
         let (mut w, ai, hero) = with_hero_of(f4x_def::rules::HeroKind::Warrior)?;
         let (base, little, much) = (
             shipped_item(1 /* sword_of_mallana */),
@@ -536,11 +497,9 @@ mod tests {
         w.give_item(P1, base);
         equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.items().carried(hero).len(), 1);
-        // An equal sword is no reason to change.
         w.give_item(P1, little);
         equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.items().carried(hero)[0].1.cost, base_cost);
-        // A good deal better is, and the old one goes back to the vault.
         w.give_item(P1, much);
         equip(&ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         assert_eq!(w.items().carried(hero)[0].1.cost, much_cost);
@@ -551,7 +510,6 @@ mod tests {
     #[test]
     fn items_no_hero_can_carry_are_scrapped_for_mana_but_two_are_kept() -> TestResult {
         let (mut w, ai, _) = with_hero_of(f4x_def::rules::HeroKind::Warrior)?;
-        // The hired hero is a warrior: its slots take swords, armour and trinkets, not staves.
         let staves: Vec<_> = [40, 41, 128, 204].map(shipped_item).into();
         let mut costs: Vec<u32> = staves.iter().map(|i| i.cost).collect();
         costs.sort();

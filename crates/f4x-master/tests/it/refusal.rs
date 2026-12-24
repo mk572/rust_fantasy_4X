@@ -1,14 +1,10 @@
-//! Class 1 for the game: a refused command leaves nothing in the replay and nothing to undo, and
-//! changes nothing in a game under way either. The sweep over a world alone is in core
-//! (`c1_refusal.rs`).
+//! Class 1: a refused command changes nothing and leaves nothing in the replay or undo history.
 
 use f4x_core::world::testutil::sweep::commands;
 use f4x_core::world::Event;
 
 use crate::support::{busy_round, games, state};
 
-/// Try every command of the sweep on each world, warmed up with `warm` rounds of play first, and check
-/// each refusal. Returns how many commands were tried and how many were refused.
 fn sweep(every: usize, warm: usize) -> (usize, usize) {
     let mut tried = 0;
     let mut refused = 0;
@@ -19,8 +15,7 @@ fn sweep(every: usize, warm: usize) -> (usize, usize) {
         }
         w.start_recording();
         w.set_undo(true);
-        // The game goes on changing as commands are accepted (a unit is dismissed, a city founded), so
-        // later commands name things that are gone: a stale handle is one more kind of bad input.
+        // Accepted commands change the game, so later ones also try stale handles.
         for command in commands(&w) {
             let label = format!("{command:?}");
             let before = state(&w);
@@ -40,8 +35,7 @@ fn sweep(every: usize, warm: usize) -> (usize, usize) {
                     before,
                     "{name}: {label} was refused, and changed the game"
                 );
-                // A command that cannot be written down (it names a unit that is gone) ends the
-                // recording; as long as there is one, a refusal adds nothing to it.
+                // A command that cannot be written down ends the recording.
                 if let (Some(was), Ok(now)) = (history.0, w.replay_so_far()) {
                     recorded += 1;
                     assert_eq!(
@@ -67,13 +61,10 @@ fn sweep(every: usize, warm: usize) -> (usize, usize) {
 
 #[test]
 fn a_refused_command_leaves_no_trace_in_the_replay_or_the_undo_history() {
-    // One of the four worlds in the normal run, all four in the deep one.
     let every = if f4x_def::testdir::deep() { 1 } else { 4 };
     sweep(every, 0);
 }
 
-/// The same on every world, each after rounds of play, so that refusals are tried against games that
-/// have more going on (orders given, units hurt, cities grown). Slow: run it with `--ignored`.
 #[test]
 #[ignore]
 fn a_refused_command_changes_nothing_in_a_game_under_way() {

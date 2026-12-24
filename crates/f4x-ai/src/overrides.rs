@@ -1,20 +1,12 @@
-//! The environment's overrides of an AI's levers: `AIS_<NAME>` for the strategic AI (`lever.rs`),
-//! `AIK_<NAME>` for the battle AI (`battle/lever.rs`). The variables of one AI never reach the
-//! other.
-//!
-//! Tests: in `lever.rs` and `battle/lever.rs`.
+//! Environment overrides of the AI levers.
 
 use f4x_def::rules::lever::OverrideError;
 
-/// An override: the lever's name and the value's text.
 pub(crate) type Override = (String, String);
 
-/// How one AI's variables are told apart and reported.
 pub(crate) struct Family {
     pub prefix: &'static str,
-    /// What its levers are called in a report.
     pub kind: &'static str,
-    /// Where the other AI's overrides go.
     pub other: &'static str,
 }
 
@@ -30,22 +22,16 @@ pub(crate) const BATTLE: Family = Family {
     other: "the strategic AI's overrides are AIS_<NAME>",
 };
 
-/// Sets the lever of a set called `name` to what the text says.
 pub(crate) type Set<L> = fn(&mut L, &str, &str) -> Result<(), OverrideError>;
 
-/// An AI's variables, by what becomes of them.
 #[derive(Debug, Default)]
 pub(crate) struct Sorted {
-    /// Those that override a lever.
     pub taken: Vec<Override>,
-    /// Those that name a lever but give it no value it can take.
     pub refused: Vec<Override>,
-    /// The names that are no lever's.
     pub unknown: Vec<String>,
 }
 
 impl Sorted {
-    /// A line for each variable that is not taken.
     pub fn warnings(&self, family: &Family) -> Vec<String> {
         let Family {
             prefix,
@@ -63,7 +49,6 @@ impl Sorted {
     }
 }
 
-/// Sort the variables that start with the family's prefix; the others are not its AI's.
 pub(crate) fn sort_out<L: Clone>(
     family: &Family,
     levers: &L,
@@ -84,7 +69,6 @@ pub(crate) fn sort_out<L: Clone>(
     sorted
 }
 
-/// The family's overrides in the environment; what cannot be taken is reported on stderr.
 pub(crate) fn from_environment<L: Clone>(
     family: &Family,
     levers: &L,
@@ -99,10 +83,8 @@ pub(crate) fn from_environment<L: Clone>(
     sorted.taken
 }
 
-/// `levers` with each of the overrides that it takes.
 pub(crate) fn overridden<L>(mut levers: L, set: Set<L>, overrides: &[Override]) -> L {
     for (name, text) in overrides {
-        // `sort_out` kept only those that are taken, and one that is not changes nothing.
         if set(&mut levers, name, text).is_err() {
             continue;
         }

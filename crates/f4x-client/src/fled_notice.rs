@@ -8,10 +8,8 @@ use crate::frame::Layout;
 use crate::modal::{keep, Modal};
 use crate::view::App;
 
-/// The top of the box, as the other `Notify2` boxes.
 const TOP: f32 = 60.0;
 
-/// Units of the human wizard's army that did not get away.
 pub(crate) struct FledNotice {
     units: u32,
 }
@@ -26,12 +24,10 @@ impl Modal for FledNotice {
 }
 
 impl App {
-    /// Announce the units lost while fleeing.
     pub(crate) fn announce_fled_losses(&mut self, units: u32) {
         self.modals.enqueue(FledNotice { units });
     }
 
-    /// The box until it is closed.
     fn fled_notice_frame(&mut self, notice: FledNotice, input: &Input) -> Option<FledNotice> {
         let lay = Layout::new();
         let text = self.text_with("battle.fled_losses", &Args::new().count("n", notice.units));

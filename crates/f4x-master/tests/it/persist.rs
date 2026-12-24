@@ -1,5 +1,4 @@
-//! Class 4 over played rounds: a game rebuilt from text loses nothing. What a world alone writes and
-//! reads is in core (`c4_persist.rs`). A game saved in a battle goes on from there (task 867).
+//! Class 4 over played rounds: a game rebuilt from text loses nothing, also in a battle.
 
 use f4x_battle::battle::{BattleCommand, SpellAim};
 use f4x_battle::map::{distance, Pos};
@@ -53,7 +52,6 @@ fn a_loaded_game_goes_on_as_the_saved_one_would_have() {
     }
 }
 
-/// The spells the attacking wizard casts in [`next_order`]: a field spell and one at a unit.
 const PRAYER: u16 = 139 /* prayer */;
 const FIRE_BOLT: u16 = 82 /* fire_bolt */;
 
@@ -65,13 +63,10 @@ fn spell(game: &Game, number: u16) -> SpellId {
         .expect("a spell")
 }
 
-/// What a spell costs at the least.
 fn cost(game: &Game, number: u16) -> u32 {
     game.content().rules.spells.get(spell(game, number)).cost
 }
 
-/// The attacker's wizard of [`field`], who knows Prayer and Fire Bolt and has the skill and the
-/// mana for both, and the battle begun: the human defends in person.
 fn battle_field() -> Field {
     let mut f = field();
     let mut need = 0;
@@ -98,7 +93,6 @@ fn battle_field() -> Field {
         assert!(!refused(&events), "{events:?}");
     }
     assert!(f.game.in_battle());
-    // The reserve pays the skill times the cost of the distance from the fortress.
     let range = f
         .game
         .battle()
@@ -123,10 +117,6 @@ fn refused(events: &[Event]) -> bool {
     events.iter().any(|e| matches!(e, Event::Rejected(_)))
 }
 
-/// The next order of the battle, from the battle alone, so two games that are the same give the
-/// same one: the attacking wizard casts Prayer in its first turn and Fire Bolt in its second; then
-/// the first unit that can strikes a foe beside it, or steps to the free square nearest to one;
-/// else the side ends its turn.
 fn next_order(game: &Game, a: PlayerId) -> (PlayerId, BattleCommand) {
     let battle = game.battle().expect("a battle");
     let side = battle.active;
@@ -168,7 +158,6 @@ fn next_order(game: &Game, a: PlayerId) -> (PlayerId, BattleCommand) {
     (player, BattleCommand::EndTurn)
 }
 
-/// Play the battle to its end by [`next_order`], with the orders' kinds and the events.
 fn fight(game: &mut Game, a: PlayerId) -> Vec<(BattleCommand, Vec<Event>)> {
     let mut played = Vec::new();
     while game.in_battle() {
@@ -181,9 +170,6 @@ fn fight(game: &mut Game, a: PlayerId) -> Vec<(BattleCommand, Vec<Event>)> {
     played
 }
 
-/// Task 867: a game saved in a battle, after a move, a strike, a cast, a field spell and an end of
-/// turn (after every order in the deep run), loads and goes on as the game that was not saved:
-/// the same orders give the same events, the same battle and, after it, the same rounds.
 #[test]
 fn a_game_saved_in_a_battle_goes_on_as_the_saved_one_would_have() {
     let a = battle_field().a;
@@ -201,7 +187,6 @@ fn a_game_saved_in_a_battle_goes_on_as_the_saved_one_would_have() {
             _ => "other",
         }
     };
-    // Where to save: after the first order of each kind, or after every order.
     let mut points = Vec::new();
     for (i, (order, _)) in whole.iter().enumerate().take(whole.len() - 1) {
         let first = !points

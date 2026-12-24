@@ -1,18 +1,4 @@
-//! City gates. Planar travel by tower and the Planar Seal are in `unit/movement.rs` and
-//! `spell/global_enchantment.rs`.
-//!
-//! - **Earth Gate** (a city enchantment): a stack standing in a city with an Earth Gate may
-//!   teleport to another city of the same wizard, on the same plane, that also has one, for one
-//!   move (the original's `MainScr.c` checks the same plane, though its help says "any two
-//!   cities").
-//! - **Astral Gate**: a stack in a city with an Astral Gate may change plane there, as in a
-//!   tower. The help adds that it does not work while the other plane holds a city on the same
-//!   square; stationed enemies there block it like any other plane shift.
-//!
-//! Both belong to the wizard who cast them: a gate that outlived its caster's ownership of the
-//! city does nothing for the city's new owner.
-//!
-//! Tests: `tests/it/c9_city.rs` (the gates).
+//! City gates.
 
 use crate::city::economy::Economy;
 use crate::map::Position;
@@ -22,18 +8,13 @@ use crate::unit::MovesLeft;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
 
-/// The hook of the gate spells: the effect is read from the city's enchantments, so casting
-/// does nothing beyond enchanting the city. A spell carries the hook in `spells.ron`, with the
-/// kind of gate as its argument.
 pub const GATE: &str = "gate";
 pub const EARTH_GATE: &str = "earth";
 pub const ASTRAL_GATE: &str = "astral";
 
-/// One full move in half-moves.
 const FULL_MOVE: HalfInt = HalfInt::from_int(1);
 
 impl World {
-    /// Whether the stack could teleport through Earth Gates to the city at `to`.
     pub fn can_use_earth_gate(
         &self,
         units: &[hecs::Entity],
@@ -63,7 +44,6 @@ impl World {
         Ok(())
     }
 
-    /// Teleport the stack to the Earth Gate city at `to`, costing one move.
     pub fn use_earth_gate(
         &mut self,
         units: &[hecs::Entity],
@@ -87,8 +67,6 @@ impl World {
 }
 
 impl Economy<'_> {
-    /// Whether `owner` keeps a gate spell of the given kind (`EARTH_GATE` or `ASTRAL_GATE`, the
-    /// argument of the `gate` hook) on the city standing at `pos`.
     pub fn has_gate(&self, pos: Position, owner: PlayerId, gate: &str) -> bool {
         let Some(city) = self.city_at(pos) else {
             return false;

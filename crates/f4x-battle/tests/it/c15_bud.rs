@@ -1,6 +1,4 @@
-//! Class 15: Budding (task 1121, `docs/warlord.md`): a goblin unit buds a copy of itself on a free
-//! square. The bud keeps what the host has for good, not what it earned, has the host's share of
-//! wounds, is a reinforcement and is not counted by a Warboss's horde.
+//! Class 15: Budding (`docs/warlord.md`).
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::SpellAim;
@@ -16,7 +14,6 @@ const HOST: (u16, (i32, i32)) = (310 /* goblin_spearmen */, (10, 10));
 const BUDDING: u16 = 257 /* budding_spearmen */;
 const FREE: (i32, i32) = (9, 10);
 
-/// The sandbox's content: Budding is a Warlord spell, which the original's version does not have.
 fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     Arc::clone(CONTENT.get_or_init(|| Arc::new(f4x_def::testdir::shipped_base().clone())))
@@ -30,7 +27,6 @@ fn spell() -> SpellId {
         .expect("Budding")
 }
 
-/// The attacker's goblin spearmen, with a charge of the spell, against a far-off enemy.
 fn budder() -> Battle {
     let content = content();
     let mut units = Vec::new();
@@ -43,7 +39,6 @@ fn budder() -> Battle {
         unit.bind(&content);
         units.push(unit.at(cell));
     }
-    // Units that come from the map have an overland unit behind them; only a bud has none.
     for (i, u) in units.iter_mut().enumerate() {
         u.source = Some(i);
     }
@@ -218,11 +213,8 @@ fn the_poison_strength_is_its_own_stat_and_not_the_special_level() {
     use f4x_def::rules::Ability;
     let touch = Ability::new(52 /* poison_touch */);
     let gaze = Ability::new(14 /* death_gaze */);
-    // The strength of the poison and the penalty of the gaze are two numbers.
     let both = SpecialAttacks::of_unit(&[touch, gaze], &[], 2, 5);
     assert_eq!((both.poison, both.penalty), (5, 2));
-    // Without the touch there is no poison, whatever the stat says.
     assert_eq!(SpecialAttacks::of_unit(&[gaze], &[], 2, 5).poison, 0);
-    // The touch alone has no penalty to give.
     assert_eq!(SpecialAttacks::of_unit(&[touch], &[], 0, 3).poison, 3);
 }

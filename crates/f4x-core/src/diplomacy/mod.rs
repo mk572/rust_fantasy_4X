@@ -1,21 +1,4 @@
-//! Diplomacy between wizards: contact, treaties, war, proposals and the events that tell the others what
-//! happened (`docs/diplomacy.md`).
-//!
-//! The core holds the facts and applies the results; it never decides whether an AI wizard
-//! accepts, and it keeps no feeling of one wizard for another: each AI keeps its own opinion
-//! (`f4x-ai/src/opinion.rs`) and changes it from the events (task 775). A proposal waits as a pending proposal until its receiver answers with a
-//! [`DiplomacyCommand::Answer`], and an AI's own initiatives (greetings, demands, war) are
-//! commands it issues itself (`f4x-ai/src/diplomacy.rs` holds the rating of a proposal and the
-//! war a wizard declares on the caster of the Spell of Mastery).
-//!
-//! Structure (`docs/archive/architecture-plan.md`): the rules are methods of [`Diplomacy`], which
-//! owns the state and takes a [`DiplomacyCtx`] with what it needs of the rest of the game: a
-//! read-only [`World`], the random numbers and a list of changes it asks the game to make
-//! ([`Outcome`]: gold moved, a spell learned). `World` only lends it out for a call
-//! (`with_diplomacy`) and has thin methods for the other modules and the
-//! crates around. Tests of the rules run on a real game.
-//!
-//! Tests: `tests/it/c9_diplomacy.rs`; the trade and research pacts in `diplomacy/pact_tests.rs`.
+//! Diplomacy between wizards (`docs/diplomacy.md`): facts and results; it never decides for a wizard.
 
 #[cfg(test)]
 mod pact_tests;
@@ -33,7 +16,6 @@ use crate::wizard::objective::Personality;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
-/// What a wizard is bound to with another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Treaty {
     #[default]
@@ -44,7 +26,6 @@ pub enum Treaty {
 }
 
 impl Treaty {
-    /// The key of the words of the wizard sheet.
     pub fn key(self) -> &'static str {
         match self {
             Treaty::None => "treaty.none",
@@ -55,110 +36,61 @@ impl Treaty {
     }
 }
 
-/// How far a first meeting has got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Stage {
     #[default]
     Unmet,
-    /// Met; the wizard will greet next.
     Greeted,
     Established,
 }
 
-/// What holds between two wizards, the same both ways: facts of the game. What each feels about the other
-/// is the AI's (`f4x-ai/src/opinion.rs`, `docs/diplomacy.md` 9.2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pair {
     pub contacted: bool,
     pub status: Treaty,
-    /// The rounds the war has lasted, while the two are at war (the AI weighs a war by its age).
     #[serde(default)]
     pub war_age: Option<u32>,
-    /// The cities each held when the war began, the lower player number first.
     #[serde(default)]
     pub war_cities: [u16; 2],
-    /// The trade pact the two have, beside their treaty.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trade_pact: bool,
-    /// The research pact the two have, beside their treaty.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub research_pact: bool,
 }
 
 impl Pair {
-    /// A trade or research pact stands only while the two have a wizard pact or an alliance.
     fn end_economic_pacts(&mut self) {
         self.trade_pact = false;
         self.research_pact = false;
     }
 }
 
-/// What a wizard holds about another, kept in the slot of one of them: how far the talk has gone, the
-/// turns in which `from` will not attack `to` (a peace made, a threat yielded to) and the warnings `from`
-/// has given `to` for trespass.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Stance {
-    /// Turns in which `from` will not attack `to`.
     pub peace_duration: u32,
     pub stage: Stage,
-    /// The turns in a row that `to`, a treaty partner, has had units next to a city of `from`
-    /// (`trespass.rs`).
     #[serde(default)]
     pub trespass: u8,
 }
 
-/// What a wizard offers another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ProposalKind {
     Pact,
     Alliance,
     Peace,
-    /// Ask the receiver to declare war on a third wizard. Sent to an ally by a wizard at war
-    /// with the third, it is a call to arms (`Diplomacy::is_call_to_arms`).
     WarOn(PlayerId),
-    /// Ask the receiver to break its alliance with a third wizard.
     BreakAllianceWith(PlayerId),
-    /// A trade (`trade.rs`): the proposer hands `give` to the receiver and gets `get`. A swap of
-    /// two spells is one, and so is a spell for gold.
-    Trade {
-        give: Goods,
-        get: Goods,
-    },
-    /// The proposer threatens to attack the receiver (`Threaten to Attack`): the receiver
-    /// yields (accepts) and is left in peace for a few turns, or does not.
+    Trade { give: Goods, get: Goods },
     Threat,
-    /// The proposer demands `gold` of the receiver as tribute.
-    Demand {
-        gold: i32,
-    },
-    /// A treaty with a price, the counter to a pact, an alliance or a peace: with the treaty the
-    /// proposer hands `give` to the receiver and gets `get`. One of the two may be empty.
-    Priced {
-        deal: Deal,
-        give: Goods,
-        get: Goods,
-    },
-    /// The answer of an ally to a call to arms: it joins the war on `third` if the receiver, who
-    /// called it, hands it `price`.
-    WarPrice {
-        third: PlayerId,
-        price: Goods,
-    },
-    /// Swap world maps: each gets the squares the other has explored, on both planes. Between
-    /// partners of a wizard pact or an alliance, under the setting `expanded_diplomacy`.
+    Demand { gold: i32 },
+    Priced { deal: Deal, give: Goods, get: Goods },
+    WarPrice { third: PlayerId, price: Goods },
     MapExchange,
-    /// A trade pact: road trade between the towns of the two counts for more, and each of the two
-    /// may earn more from trade in a town. Like [`ProposalKind::MapExchange`], between treaty
-    /// partners under `expanded_diplomacy`.
     TradePact,
-    /// A research pact, between two wizards that are treaty partners, under `expanded_diplomacy`:
-    /// each gets a share of what the two research together.
     ResearchPact,
 }
 
 impl ProposalKind {
-    /// What one side hands over when the proposal goes through: the proposer's part when
-    /// `proposer`, else the receiver's (task 910: the giver of a unit lot picks the unit).
     pub fn part(self, proposer: bool) -> Goods {
         match (self, proposer) {
             (ProposalKind::Trade { give, .. } | ProposalKind::Priced { give, .. }, true) => give,
@@ -170,7 +102,6 @@ impl ProposalKind {
     }
 }
 
-/// The treaties a price can be set on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Deal {
     Pact,
@@ -179,7 +110,6 @@ pub enum Deal {
 }
 
 impl Deal {
-    /// The treaty `kind` is about, with or without a price; none for what takes no price.
     pub fn of(kind: ProposalKind) -> Option<Deal> {
         match kind {
             ProposalKind::Pact => Some(Deal::Pact),
@@ -190,7 +120,6 @@ impl Deal {
         }
     }
 
-    /// The proposal of the treaty without a price.
     pub fn kind(self) -> ProposalKind {
         match self {
             Deal::Pact => ProposalKind::Pact,
@@ -200,18 +129,15 @@ impl Deal {
     }
 }
 
-/// A proposal waiting for its receiver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Proposal {
     pub from: PlayerId,
     pub to: PlayerId,
     pub kind: ProposalKind,
-    /// How many times it has been countered on the way here (0: the first offer).
     pub round: u8,
 }
 
 impl Proposal {
-    /// Whether `player` makes it, receives it, or is the one it is about.
     fn concerns(&self, player: PlayerId) -> bool {
         self.from == player
             || self.to == player
@@ -224,23 +150,18 @@ impl Proposal {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiplomacyError {
-    /// One of them is not a wizard in the game.
     NotWizards,
     SameWizard,
     NotContacted,
-    /// The state of the treaties does not allow it.
     NotAllowed,
     AlreadyPending,
     NothingPending,
     NotEnoughGold,
-    /// The spell is not the giver's, or the receiver cannot learn it.
     SpellUnavailable,
-    /// A banished wizard may not contact the others.
     Banished,
 }
 
 impl DiplomacyError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::NotWizards => "refuse_wizard.diplomacy_error_not_wizards",
@@ -271,15 +192,12 @@ pub enum DiplomacyEvent {
         attacker: PlayerId,
         defender: PlayerId,
     },
-    /// `breaker` ended the treaty it had with `victim`.
     TreatyBroken {
         breaker: PlayerId,
         victim: PlayerId,
         treaty: Treaty,
     },
     ProposalMade(Proposal),
-    /// The receiver of `old` answered it with a proposal of its own, `new` (a trade, or a price
-    /// for the treaty), which now waits for the first proposer.
     ProposalCountered {
         old: Proposal,
         new: Proposal,
@@ -287,7 +205,6 @@ pub enum DiplomacyEvent {
     ProposalAnswered {
         proposal: Proposal,
         accepted: bool,
-        /// The receiver did not answer in the turn.
         lapsed: bool,
     },
     GoldGiven {
@@ -300,28 +217,20 @@ pub enum DiplomacyEvent {
         to: PlayerId,
         spell: SpellId,
     },
-    /// `from` warns `to` that its patience is running out.
     Warned {
         from: PlayerId,
         to: PlayerId,
     },
-    /// `from` tells `to` why it did what it did.
     Remarked {
         from: PlayerId,
         to: PlayerId,
         why: Remark,
     },
-    /// `intruder`, a treaty partner of `owner`, has units next to a city of `owner`: the warning
-    /// number `warning` in a row. At `trespass_warnings` the owner chooses what to do about it
-    /// (`World::trespass_choices`).
     Trespassing {
         owner: PlayerId,
         intruder: PlayerId,
         warning: u8,
     },
-    /// A battle's end: what `defender` lost to `attacker` (task 782). A fact, not a feeling: the
-    /// AI weighs it (`docs/diplomacy.md` section 5). Units that were summoned in the fight and
-    /// the ones that were never in it do not count; `others` includes the `settlers`.
     BattleLosses {
         attacker: PlayerId,
         defender: PlayerId,
@@ -329,39 +238,31 @@ pub enum DiplomacyEvent {
         others: u32,
         settlers: u32,
     },
-    /// An attack of `attacker` on a city of `defender` failed; `fortress` is whether it held the
-    /// defender's fortress.
     AssaultFailed {
         attacker: PlayerId,
         defender: PlayerId,
         fortress: bool,
     },
-    /// `winner` took the fortress of `loser`, who goes on (the Spell of Return).
     FortressTaken {
         winner: PlayerId,
         loser: PlayerId,
     },
-    /// `winner` destroyed the wizard `loser`.
     WizardDestroyed {
         winner: PlayerId,
         loser: PlayerId,
     },
-    /// The independent race of `player` has lost its last city.
     IndependenceLost {
         player: PlayerId,
     },
-    /// `caster` cast a lasting enchantment on itself (the Spell of Mastery as it is begun).
     EnchantmentCast {
         caster: PlayerId,
         spell: SpellId,
     },
-    /// `caster` cast a curse on a city of `owner`.
     CitySpellCast {
         caster: PlayerId,
         owner: PlayerId,
         spell: SpellId,
     },
-    /// `caster` cast Subversion on `target`.
     Subverted {
         caster: PlayerId,
         target: PlayerId,
@@ -370,7 +271,6 @@ pub enum DiplomacyEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DiplomacyCommand {
-    /// The player has heard the greeting of a wizard it met.
     Greeted {
         player: PlayerId,
         with: PlayerId,
@@ -380,31 +280,21 @@ pub enum DiplomacyCommand {
         to: PlayerId,
         kind: ProposalKind,
     },
-    /// The receiver answers the proposal `from` made it.
     Answer {
         player: PlayerId,
         from: PlayerId,
         accept: bool,
     },
-    /// The receiver answers the proposal `from` made it with one of its own: to a trade another
-    /// trade (what it would give and what it would ask; an empty side is an open question, what
-    /// would you give for this?), to a pact, an alliance or a peace a price for it
-    /// (`ProposalKind::Priced`).
     Counter {
         player: PlayerId,
         from: PlayerId,
         kind: ProposalKind,
     },
-    /// `player` chooses which of its units goes to `to` when a trade between them that hands `to` a
-    /// lot of that unit's kind and level goes through (task 910). The proposer picks after it
-    /// proposes, the receiver before it accepts; with no pick the least experienced of the lot goes.
-    /// Only the giver knows the pick.
     PickUnit {
         player: PlayerId,
         to: PlayerId,
         unit: crate::world::serial::Serial,
     },
-    /// End a pact or alliance (the oath breaker's penalties follow).
     BreakTreaty {
         player: PlayerId,
         with: PlayerId,
@@ -423,18 +313,14 @@ pub enum DiplomacyCommand {
         to: PlayerId,
         spell: SpellId,
     },
-    /// `from` tells `to` that it is running out of patience (the first step of a quarrel).
     Warn {
         from: PlayerId,
         to: PlayerId,
     },
-    /// The player lets the trespass of `with` pass, at its last warning: the warnings start again.
     Overlook {
         player: PlayerId,
         with: PlayerId,
     },
-    /// `from` tells `to` why it has done what it did (a war, a gift, a peace offer): the
-    /// original's remarks. Nothing changes but what the human is told.
     Remark {
         from: PlayerId,
         to: PlayerId,
@@ -443,12 +329,10 @@ pub enum DiplomacyCommand {
 }
 
 impl DiplomacyCommand {
-    /// The player who says it: the command is this player's to send.
     pub fn speaker(&self) -> PlayerId {
         self.parties()[0]
     }
 
-    /// The two players the command is between, the speaker first.
     fn parties(&self) -> [PlayerId; 2] {
         match *self {
             DiplomacyCommand::Greeted { player, with }
@@ -467,19 +351,14 @@ impl DiplomacyCommand {
     }
 }
 
-/// Why an AI wizard did what it did to another (`DiplomacyCommand::Remark`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Remark {
-    /// It declared war on the wizard it chose as its enemy.
     DominantWar,
-    /// It gives a gift to win the other over.
     Appeasing,
-    /// It offers peace because the war goes badly or serves no purpose.
     WarWeary,
 }
 
 impl Remark {
-    /// The text key of the remark.
     pub fn key(self) -> &'static str {
         match self {
             Remark::DominantWar => "diplomacy.remark_dominant_war",
@@ -489,16 +368,12 @@ impl Remark {
     }
 }
 
-/// Everything diplomacy keeps in a game.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Diplomacy {
     pairs: BTreeMap<(u8, u8), Pair>,
     stances: BTreeMap<(u8, u8), Stance>,
     proposals: Vec<Proposal>,
-    /// The unit each giver chose to hand over in a trade with another (`DiplomacyCommand::PickUnit`),
-    /// as (giver, receiver, unit). Used, or dropped, when a trade between the two is answered.
     picks: Vec<(PlayerId, PlayerId, crate::world::serial::Serial)>,
-    /// Events that hooks (battles, spells, the turn) raise; the next command returns them.
     queue: Vec<DiplomacyEvent>,
 }
 
@@ -506,7 +381,6 @@ fn key(a: PlayerId, b: PlayerId) -> (u8, u8) {
     (a.0.min(b.0), a.0.max(b.0))
 }
 
-/// The land size of the game: 0 small, 1 medium, 2 large.
 fn land_size(view: &World) -> i32 {
     let land = view.settings.basic.land_percent;
     if land <= crate::world::setting::LAND_SMALL {
@@ -518,9 +392,6 @@ fn land_size(view: &World) -> i32 {
     }
 }
 
-/// The cities a wizard may hold before the others take it amiss (`(landsize + 1) *
-/// cities_per_land` on a map of the reference size, more on a larger one, in step with its land;
-/// at least `cities_per_land`).
 fn city_allowance(view: &World) -> i32 {
     let basic = &view.settings.basic;
     let per_land = view.content.rules.config.diplomacy.cities_per_land;
@@ -547,8 +418,6 @@ impl Diplomacy {
     }
 }
 
-/// The wizards `player` meets by what it sees now: the owners of the cities and of the units it
-/// can make out on the squares in its sight, in player order.
 pub fn met_in_sight(view: &World, player: PlayerId) -> Vec<PlayerId> {
     owners(view.foreign_sightings(player))
 }
@@ -560,8 +429,6 @@ fn owners(sightings: Vec<crate::world::view::Sighting>) -> Vec<PlayerId> {
     met
 }
 
-/// What a wizard's units on the map are worth in a fight, together, in spearmen
-/// (`UnitView::unit_power`, the measured ratings).
 pub fn army_strength(view: &World, player: PlayerId) -> f32 {
     let units = view.units();
     units
@@ -572,53 +439,47 @@ pub fn army_strength(view: &World, player: PlayerId) -> f32 {
         .sum()
 }
 
-/// What the rules of diplomacy need from the rest of the game, for one call: the read-only
-/// view of the world and the difficulty. What they must change outside
-/// diplomacy (gold, a spell learned) they leave in `out` for the game to apply.
 pub struct DiplomacyCtx<'a> {
     pub view: &'a World,
     pub out: Vec<Outcome>,
 }
 
-/// A change diplomacy asks of the rest of the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// An item of `from`'s vault or award list goes to `to`'s.
     Item {
         from: PlayerId,
         to: PlayerId,
         item: crate::world::serial::Serial,
     },
-    /// Each of the two learns the squares the other has explored.
-    Maps { a: PlayerId, b: PlayerId },
-    /// A unit of `lot` changes owner from `from` to `to` and appears at `to`'s summoning circle
-    /// (`trade::unit_delivery`): the one `from` picked, if it still may go, else the first of the
-    /// lot (`trade::lot_unit`).
+    Maps {
+        a: PlayerId,
+        b: PlayerId,
+    },
     Unit {
         from: PlayerId,
         to: PlayerId,
         lot: trade::UnitLot,
         pick: Option<crate::world::serial::Serial>,
     },
-    /// A hero changes owner the same way, with its experience and its items.
     Hero {
         to: PlayerId,
         hero: crate::world::serial::Serial,
     },
-    /// Move gold from one wizard's treasury to another's.
     Gold {
         from: PlayerId,
         to: PlayerId,
         amount: i32,
     },
-    /// The wizard learns the spell, as if it had researched it.
-    Spell { player: PlayerId, spell: SpellId },
-    /// Peace ends the spells each of the two cast on the other's cities
-    /// (`Cancel_Players_City_Enchantments`).
-    DropCityCurses { a: PlayerId, b: PlayerId },
+    Spell {
+        player: PlayerId,
+        spell: SpellId,
+    },
+    DropCityCurses {
+        a: PlayerId,
+        b: PlayerId,
+    },
 }
 
-/// Every wizard still in the game, in player order.
 pub fn wizards(view: &World) -> Vec<PlayerId> {
     let mut out = view.living_wizards();
     out.sort();
@@ -641,7 +502,6 @@ impl Diplomacy {
         self.pair(a, b).is_some_and(|p| p.contacted)
     }
 
-    /// The treaty between two wizards.
     pub fn treaty(&self, a: PlayerId, b: PlayerId) -> Treaty {
         self.pair(a, b).map_or(Treaty::None, |p| p.status)
     }
@@ -654,12 +514,10 @@ impl Diplomacy {
         self.pair(a, b).is_some_and(|p| p.research_pact)
     }
 
-    /// The players `player` has a trade pact with.
     pub fn trade_partners(&self, player: PlayerId) -> impl Iterator<Item = PlayerId> + '_ {
         self.partners(player, |p| p.trade_pact)
     }
 
-    /// The players `player` has a research pact with.
     pub fn research_partners(&self, player: PlayerId) -> impl Iterator<Item = PlayerId> + '_ {
         self.partners(player, |p| p.research_pact)
     }
@@ -679,12 +537,10 @@ impl Diplomacy {
         })
     }
 
-    /// How many turns the two have been at war (none when they are not).
     pub fn war_age(&self, a: PlayerId, b: PlayerId) -> Option<u32> {
         self.pair(a, b).and_then(|p| p.war_age)
     }
 
-    /// Every war is `rounds` older (younger, if negative); none is younger than new.
     pub(crate) fn age_wars(&mut self, rounds: i64) {
         for age in self.pairs.values_mut().filter_map(|p| p.war_age.as_mut()) {
             let older = i64::from(*age).saturating_add(rounds);
@@ -692,8 +548,6 @@ impl Diplomacy {
         }
     }
 
-    /// How many cities `a` has gained since its war with `b` began (negative: lost). None when
-    /// they are not at war.
     pub fn war_gain(&self, view: &World, a: PlayerId, b: PlayerId) -> Option<i32> {
         let pair = self.pair(a, b)?;
         pair.war_age?;
@@ -701,7 +555,6 @@ impl Diplomacy {
         Some(view.economy().city_count(a) as i32 - i32::from(at_start))
     }
 
-    /// What the hooks raised since the last command, as events.
     pub fn drain_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.queue)
             .into_iter()
@@ -709,9 +562,6 @@ impl Diplomacy {
             .collect()
     }
 
-    // ---- contact ---------------------------------------------------------------
-
-    /// The two wizards meet. Returns whether it was the first time.
     pub fn make_contact(&mut self, ctx: &mut DiplomacyCtx<'_>, a: PlayerId, b: PlayerId) -> bool {
         if a == b || !ctx.view.takes_part_in_diplomacy(a) || !ctx.view.takes_part_in_diplomacy(b) {
             return false;
@@ -731,8 +581,6 @@ impl Diplomacy {
         true
     }
 
-    /// `player` has just looked at the squares within `radius` of `at`: it meets the wizards
-    /// whose cities or visible units stand there.
     pub(crate) fn contact_near(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -748,8 +596,6 @@ impl Diplomacy {
         }
     }
 
-    /// Once a turn: whoever sees another wizard's city or visible unit meets it, and
-    /// Nature Awareness meets everyone.
     fn contact_sweep(&mut self, ctx: &mut DiplomacyCtx<'_>) {
         let wizards = wizards(ctx.view);
         for &player in &wizards {
@@ -765,10 +611,6 @@ impl Diplomacy {
         }
     }
 
-    // ---- changing relations ----------------------------------------------------
-
-    // ---- treaties and war ------------------------------------------------------
-
     fn set_status(&mut self, ctx: &mut DiplomacyCtx<'_>, a: PlayerId, b: PlayerId, treaty: Treaty) {
         let count =
             |p: PlayerId| ctx.view.economy().city_count(p).min(usize::from(u16::MAX)) as u16;
@@ -777,7 +619,6 @@ impl Diplomacy {
         } else {
             [count(b), count(a)]
         };
-        // Warnings given under the treaty that was are over with it.
         for (from, to) in [(a, b), (b, a)] {
             self.stance_mut(from, to).trespass = 0;
         }
@@ -794,7 +635,6 @@ impl Diplomacy {
             .push(DiplomacyEvent::TreatyChanged { a, b, treaty });
     }
 
-    /// A pact or an alliance between two wizards (`Start_Treaty`).
     pub fn start_treaty(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -805,9 +645,7 @@ impl Diplomacy {
         self.set_status(ctx, a, b, treaty);
     }
 
-    /// `breaker` ends the pact or alliance with `victim` (`Break_Treaties`). Unlike the original
-    /// (which subtracts a negative number and so improves the breaker's own record), the
-    /// oath-breaker's penalty is a real one.
+    /// Unlike the original (a sign error improves the breaker's record), the oath-breaker pays.
     pub fn break_treaties(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -821,7 +659,6 @@ impl Diplomacy {
         if treaty == Treaty::War {
             return;
         }
-        // What the others feel about it is for each AI to decide, from the event.
         let broke_a_treaty = matches!(treaty, Treaty::Pact | Treaty::Alliance);
         self.set_status(ctx, breaker, victim, Treaty::None);
         if broke_a_treaty {
@@ -833,7 +670,6 @@ impl Diplomacy {
         }
     }
 
-    /// `attacker` declares war on `defender` (`Declare_War`).
     pub fn declare_war(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -846,7 +682,6 @@ impl Diplomacy {
         {
             return;
         }
-        // Wizards at war know each other.
         self.make_contact(ctx, attacker, defender);
         if self.treaty(attacker, defender) == Treaty::War {
             return;
@@ -857,9 +692,7 @@ impl Diplomacy {
             .push(DiplomacyEvent::WarDeclared { attacker, defender });
     }
 
-    /// The end of a war (`Declare_Peace`): no treaty, a better relation, and `peace_duration`
-    /// turns in which each of the two is left alone by the other (the original does this for the
-    /// human only).
+    /// The original does this for the human only.
     pub fn declare_peace(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -876,9 +709,6 @@ impl Diplomacy {
         ctx.out.push(Outcome::DropCityCurses { a, b });
     }
 
-    // ---- proposals and the talk ------------------------------------------------
-
-    /// Whether `from` may put `kind` to `to` now: the entries the original greys out.
     pub fn check_proposal(
         &self,
         view: &World,
@@ -909,7 +739,6 @@ impl Diplomacy {
             ProposalKind::Alliance => matches!(status, Treaty::None | Treaty::Pact),
             ProposalKind::Peace => status == Treaty::War,
             ProposalKind::Threat => status != Treaty::War,
-            // What the maps hold is not asked: a refusal would tell it.
             ProposalKind::MapExchange => {
                 view.settings().rules.expanded_diplomacy
                     && matches!(status, Treaty::Pact | Treaty::Alliance)
@@ -919,7 +748,6 @@ impl Diplomacy {
                     && matches!(status, Treaty::Pact | Treaty::Alliance)
                     && !self.has_trade_pact(from, to)
             }
-            // A neutral race does no research.
             ProposalKind::ResearchPact => {
                 view.settings().rules.expanded_diplomacy
                     && matches!(status, Treaty::Pact | Treaty::Alliance)
@@ -928,8 +756,7 @@ impl Diplomacy {
                     && view.wizard(to).is_some()
             }
             ProposalKind::Demand { gold } => status != Treaty::War && gold > 0,
-            // A wizard allied with the third one is first asked to break the alliance: Break
-            // Alliance replaces Declare War for that wizard (1.50 note 058).
+            // 1.50 note 058.
             ProposalKind::WarOn(third) => {
                 status != Treaty::War
                     && known_third(third)
@@ -941,17 +768,13 @@ impl Diplomacy {
                     && self.treaty(to, third) == Treaty::Alliance
             }
             ProposalKind::Trade { give, get } => {
-                // An empty side is an open question to be answered with a counter.
                 status != Treaty::War
                     && !(give.is_empty() && get.is_empty())
                     && !(give.is_only_gold() && get.is_only_gold())
-                    // Each side can hand over its part (the books for a spell, a vault for an
-                    // item, a city for a unit, a treasury for gold).
                     && trade::can_hand_over(view, from, to, give)
                     && trade::can_hand_over(view, to, from, get)
             }
             ProposalKind::WarPrice { third, price } => {
-                // `from` is the ally, `to` the wizard that called it and would pay.
                 status == Treaty::Alliance
                     && known_third(third)
                     && self.treaty(to, third) == Treaty::War
@@ -980,7 +803,6 @@ impl Diplomacy {
         to: PlayerId,
         kind: ProposalKind,
     ) -> Result<(), DiplomacyError> {
-        // A price for joining a war only answers a call to arms.
         if matches!(kind, ProposalKind::WarPrice { .. }) {
             return Err(DiplomacyError::NotAllowed);
         }
@@ -999,9 +821,6 @@ impl Diplomacy {
         Ok(())
     }
 
-    /// The receiver answers with a proposal of its own (a negotiation, `max_rounds` of `rules.ron`):
-    /// a trade with a trade, a pact, an alliance or a peace with a price for it. A call to arms is
-    /// answered with a price once: when that is turned down, only yes or no are left.
     fn counter(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1049,16 +868,12 @@ impl Diplomacy {
         Ok(())
     }
 
-    /// Whether `proposal` calls an ally to join a war the proposer is in. The ally joins, ends the
-    /// alliance by refusing, or first names a price (`ProposalKind::WarPrice`).
     pub fn is_call_to_arms(&self, proposal: Proposal) -> bool {
         matches!(proposal.kind, ProposalKind::WarOn(third)
             if self.treaty(proposal.from, proposal.to) == Treaty::Alliance
                 && self.treaty(proposal.from, third) == Treaty::War)
     }
 
-    /// The caller has not paid the price: the call goes to the ally again, to be answered with yes
-    /// or no. It takes the place of anything else the caller had put to the ally.
     fn call_again(&mut self, ctx: &mut DiplomacyCtx<'_>, price: Proposal, third: PlayerId) {
         let call = Proposal {
             from: price.to,
@@ -1088,9 +903,6 @@ impl Diplomacy {
         self.queue.push(DiplomacyEvent::ProposalMade(call));
     }
 
-    /// The receiver's answer: an accepted proposal takes effect. Refusing a call to arms ends the
-    /// alliance, broken by the one that refuses; refusing a price for joining a war puts the call
-    /// again.
     fn answer(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1104,7 +916,6 @@ impl Diplomacy {
             .iter()
             .position(|p| p.from == from && p.to == player)
             .ok_or(DiplomacyError::NothingPending)?;
-        // An open trade (one side empty) is not a deal: it can only be countered or turned down.
         if accept
             && matches!(self.proposals[at].kind, ProposalKind::Trade { give, get }
                 if give.is_empty() || get.is_empty())
@@ -1135,7 +946,6 @@ impl Diplomacy {
         });
         if !accepted {
             match proposal.kind {
-                // Only a refusal ends the alliance, and only while the call still stands.
                 ProposalKind::WarOn(_)
                     if !accept
                         && self.is_call_to_arms(proposal)
@@ -1160,7 +970,6 @@ impl Diplomacy {
                 self.declare_peace(ctx, p.from, p.to, rng);
             }
             ProposalKind::Threat => {
-                // The yielding wizard leaves the threatener alone for a while.
                 let (base, dice) = ctx.view.content().rules.config.diplomacy.threat_peace_turns;
                 let turns = base + rng.roll(dice);
                 self.stance_mut(p.to, p.from).peace_duration = turns;
@@ -1194,7 +1003,6 @@ impl Diplomacy {
         }
     }
 
-    /// What `from` hands to `to` in a trade: the outcomes that move it.
     fn hand_over(&self, ctx: &mut DiplomacyCtx<'_>, from: PlayerId, to: PlayerId, goods: Goods) {
         if goods.gold > 0 {
             ctx.out.push(Outcome::Gold {
@@ -1260,7 +1068,6 @@ impl Diplomacy {
         spell: SpellId,
     ) -> Result<(), DiplomacyError> {
         self.check_gift(ctx.view, from, to)?;
-        // The rule of a trade: the giver knows it, the receiver does not and its books allow it.
         if !trade::can_hand_over(ctx.view, from, to, trade::Goods::spell(spell)) {
             return Err(DiplomacyError::SpellUnavailable);
         }
@@ -1283,14 +1090,12 @@ impl Diplomacy {
         Ok(())
     }
 
-    /// Carry out a diplomacy command.
     pub(crate) fn command(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
         command: DiplomacyCommand,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        // Nobody deals with a dormant player or a defeated wizard.
         if command
             .parties()
             .iter()
@@ -1300,7 +1105,6 @@ impl Diplomacy {
                 DiplomacyError::NotWizards,
             ))];
         }
-        // A banished wizard starts nothing with the others; it may still answer an offer.
         let actor = match command {
             DiplomacyCommand::Greeted { .. }
             | DiplomacyCommand::Answer { .. }
@@ -1393,12 +1197,7 @@ impl Diplomacy {
         events
     }
 
-    // ---- the turn --------------------------------------------------------------
-
-    /// Subversion (`Apply_Subversion`): the relation of every other wizard that has met `target`
-    /// falls by `subversion_penalty` (`rules.ron`), and the peace between them is over. The original's code
-    /// then overwrites the new relation with the old one, which leaves only the peace ended; the
-    /// help's rule is followed here (`docs/archive/help-vs-implementation-conflicts.md`, B33).
+    /// The original's code then overwrites the new relation with the old one, leaving only the peace ended.
     pub(crate) fn subvert(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1420,7 +1219,6 @@ impl Diplomacy {
         }
     }
 
-    /// A spell was cast: the wizards it offends take note. `target_owner` is whose city it fell on.
     pub(crate) fn cast_relations(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1435,8 +1233,6 @@ impl Diplomacy {
                 spell,
             });
         }
-        // Lasting enchantments on the wizard are noticed as they are cast (the Spell of Mastery
-        // as it is begun, see `start_cast`).
         if !ctx
             .view
             .spell_has_hook(spell, crate::spell::special::SPELL_OF_MASTERY)
@@ -1448,7 +1244,6 @@ impl Diplomacy {
         }
     }
 
-    /// A wizard begins the Spell of Mastery: the others take note at once.
     pub(crate) fn begin_cast_relations(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1466,8 +1261,6 @@ impl Diplomacy {
         }
     }
 
-    /// A battle between two wizards: they meet. A treaty between them is never broken here: an attack
-    /// on a treaty partner is refused until a player has broken the treaty (`World::bound_by_treaty`).
     pub(crate) fn attack_relations(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1482,9 +1275,7 @@ impl Diplomacy {
         self.make_contact(ctx, attacker, defender);
     }
 
-    /// `winner` took a city of `loser` that had people in it: -40. The original also declares war
-    /// here; the game does not: only a player's decision changes a treaty (`docs/design.md` section 8,
-    /// `docs/diplomacy.md` 9.2).
+    /// The original also declares war here; only a player's decision changes a treaty.
     pub(crate) fn city_taken_relations(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1497,7 +1288,6 @@ impl Diplomacy {
         self.make_contact(ctx, winner, loser);
     }
 
-    /// An attack on a city failed: -60 if it held the wizard's fortress, else -20.
     pub(crate) fn city_held_relations(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1517,8 +1307,6 @@ impl Diplomacy {
         });
     }
 
-    /// A wizard's fortress fell (-20 with every other wizard) or the wizard was destroyed (-40,
-    /// and they forget each other).
     pub(crate) fn conquest_relations(
         &mut self,
         ctx: &mut DiplomacyCtx<'_>,
@@ -1532,8 +1320,6 @@ impl Diplomacy {
                     pair.end_economic_pacts();
                 }
             }
-            // A defeated wizard is out of diplomacy: what waits for an answer from or to it
-            // lapses (task 924, the AI tests' class 8).
             self.lapse_proposals_of(loser);
         }
         if winner == loser {
@@ -1557,8 +1343,6 @@ impl Diplomacy {
         }
     }
 
-    /// Every treaty, war and promise of peace between `player` and anybody ends, and every
-    /// proposal from, to or about it lapses. That they have met stays known.
     pub(crate) fn end_relations(&mut self, ctx: &mut DiplomacyCtx<'_>, player: PlayerId) {
         let treaties: Vec<(PlayerId, PlayerId)> = self
             .pairs
@@ -1579,8 +1363,6 @@ impl Diplomacy {
         self.lapse_proposals_of(player);
     }
 
-    /// Every proposal from, to or about `player` lapses, and the units picked for its trades are
-    /// forgotten: nobody deals with a player out of diplomacy (`World::out_of_diplomacy`).
     fn lapse_proposals_of(&mut self, player: PlayerId) {
         let (lapsed, open): (Vec<Proposal>, Vec<Proposal>) = std::mem::take(&mut self.proposals)
             .into_iter()
@@ -1596,13 +1378,10 @@ impl Diplomacy {
         }
     }
 
-    /// Forget the units the givers picked (`DiplomacyCommand::PickUnit`) between the pairs
-    /// `which` names (giver, receiver).
     fn drop_picks(&mut self, which: impl Fn(PlayerId, PlayerId) -> bool) {
         self.picks.retain(|&(g, r, _)| !which(g, r));
     }
 
-    /// The players that have a treaty, a war, a promise of peace or an open proposal.
     fn bound_players(&self) -> BTreeSet<PlayerId> {
         let treaties = self.pairs.iter().filter(|(_, p)| p.status != Treaty::None);
         let promises = self.stances.iter().filter(|(_, s)| s.peace_duration > 0);
@@ -1615,7 +1394,6 @@ impl Diplomacy {
             .collect()
     }
 
-    /// The proposals nobody answered lapse: a turn is ending.
     pub(crate) fn lapse_proposals(&mut self) {
         let lapsed = std::mem::take(&mut self.proposals);
         self.picks.clear();
@@ -1628,9 +1406,7 @@ impl Diplomacy {
         }
     }
 
-    /// The part of the round's end that belongs to diplomacy (`Next_Turn_Calc` order): peace
-    /// runs down, the enchantments in force sour or sweeten, relations drift, new wizards are
-    /// met, and the patience comes back.
+    /// In `Next_Turn_Calc` order.
     pub(crate) fn process_diplomacy(&mut self, ctx: &mut DiplomacyCtx<'_>) {
         for s in self.stances.values_mut() {
             s.peace_duration = s.peace_duration.saturating_sub(1);
@@ -1640,7 +1416,6 @@ impl Diplomacy {
 }
 
 impl World {
-    /// [`World::run_diplomacy`] for rules that give no spell, with what they ask applied.
     fn with_diplomacy<R>(
         &mut self,
         f: impl FnOnce(&mut Diplomacy, &mut DiplomacyCtx<'_>) -> R,
@@ -1652,7 +1427,6 @@ impl World {
         result
     }
 
-    /// A change diplomacy asked for that draws no random number.
     fn apply_outcome(&mut self, outcome: Outcome) {
         match outcome {
             Outcome::Gold { from, to, amount } => {
@@ -1663,10 +1437,8 @@ impl World {
                     t.gold += amount;
                 }
             }
-            // Only a command gives a spell, and it learns it itself, with the generator.
             Outcome::Spell { .. } => debug_assert!(false, "a spell outside a command"),
             Outcome::Item { from, to, item } => self.pass_item(from, to, item),
-            // Exploring a square this way meets nobody: only sight does.
             Outcome::Maps { a, b } => self.fog.share(a, b),
             Outcome::Unit {
                 from,
@@ -1679,8 +1451,6 @@ impl World {
                     self.pass_unit(to, unit, at);
                 }
             }
-            // A hero goes to the receiver's city closest to where it stood: it keeps its
-            // experience and the items it carries.
             Outcome::Hero { to, hero } => {
                 if let Some(unit) = self.units().entity_of_serial(hero) {
                     let at = self
@@ -1694,9 +1464,6 @@ impl World {
         }
     }
 
-    /// Lend diplomacy out for one call: its state is taken out of the world, so the rules can
-    /// run over a read-only view of what is left (`design.md` section 3). What they ask of the
-    /// rest of the world comes back with their result.
     fn run_diplomacy<R>(
         &mut self,
         f: impl FnOnce(&mut Diplomacy, &mut DiplomacyCtx<'_>) -> R,
@@ -1714,7 +1481,6 @@ impl World {
         (result, out)
     }
 
-    /// An item of `from` goes to `to` (a trade): out of the armory, into the other's.
     fn pass_item(&mut self, from: PlayerId, to: PlayerId, serial: crate::world::serial::Serial) {
         let Some((entity, item)) = trade::armory_item(self, from, serial) else {
             return;
@@ -1723,7 +1489,6 @@ impl World {
         self.give_item(to, item);
     }
 
-    /// A unit goes to `to` (a trade): it changes owner, appears at `at` and drops its orders.
     fn pass_unit(&mut self, to: PlayerId, unit: hecs::Entity, at: Option<Position>) {
         let Some(at) = at else {
             return;
@@ -1732,7 +1497,6 @@ impl World {
         self.put(unit, at);
     }
 
-    /// Take off every city the spells that `a` and `b` cast on each other's cities.
     fn drop_city_curses(&mut self, a: PlayerId, b: PlayerId) {
         for (city, info, _) in self.economy().cities() {
             let other = if info.owner == a {
@@ -1754,7 +1518,6 @@ impl World {
         }
     }
 
-    /// Every wizard still in the game, in player order.
     pub fn wizards(&self) -> Vec<PlayerId> {
         wizards(self)
     }
@@ -1763,8 +1526,6 @@ impl World {
         self.diplomacy.have_met(a, b)
     }
 
-    /// The treaty between two players. The monsters' player has no diplomacy and is always at war
-    /// with everyone else (task 829); a rule of the game, not a decision of any player.
     pub fn treaty(&self, a: PlayerId, b: PlayerId) -> Treaty {
         if a != b && (a == crate::player::MONSTERS || b == crate::player::MONSTERS) {
             return Treaty::War;
@@ -1772,71 +1533,54 @@ impl World {
         self.diplomacy.treaty(a, b)
     }
 
-    /// Whether `a` and `b` have a pact or an alliance, which bars an attack of one on the other
-    /// until a player breaks it (`DiplomacyCommand::BreakTreaty`).
     pub fn bound_by_treaty(&self, a: PlayerId, b: PlayerId) -> bool {
         matches!(self.treaty(a, b), Treaty::Pact | Treaty::Alliance)
     }
 
-    /// How many turns the two have been at war (none when they are not).
     pub fn war_age(&self, a: PlayerId, b: PlayerId) -> Option<u32> {
         self.diplomacy.war_age(a, b)
     }
 
-    /// The cities `a` has gained since its war with `b` began (negative: lost).
     pub fn war_gain(&self, a: PlayerId, b: PlayerId) -> Option<i32> {
         self.diplomacy.war_gain(self, a, b)
     }
 
-    /// What the hooks raised since the last command, as events.
     pub fn drain_diplomacy_events(&mut self) -> Vec<Event> {
         self.diplomacy.drain_events()
     }
 
-    /// The two wizards meet. Returns whether it was the first time.
     pub fn make_contact(&mut self, a: PlayerId, b: PlayerId) -> bool {
         self.with_diplomacy(|d, ctx| d.make_contact(ctx, a, b))
     }
 
-    /// `player` has just looked at the squares within `radius` of `at`: it meets the wizards
-    /// whose cities or visible units stand there.
     pub(crate) fn contact_near(&mut self, player: PlayerId, at: Position, radius: u32) {
         self.with_diplomacy(|d, ctx| d.contact_near(ctx, player, at, radius));
     }
 
-    /// Subversion on `target`: every other wizard who has met them thinks worse of them
-    /// (`subversion_penalty`) and will not hold to a peace with them.
     pub(crate) fn subvert(&mut self, caster: PlayerId, target: PlayerId) {
         self.with_diplomacy(|d, ctx| d.subvert(ctx, caster, target));
     }
 
-    /// A fact for the AI's feelings (task 782).
     pub(crate) fn report_diplomacy(&mut self, event: DiplomacyEvent) {
         self.diplomacy.queue.push(event);
     }
 
-    /// A pact or an alliance between two wizards (`Start_Treaty`).
     pub fn start_treaty(&mut self, a: PlayerId, b: PlayerId, treaty: Treaty) {
         self.with_diplomacy(|d, ctx| d.start_treaty(ctx, a, b, treaty));
     }
 
-    /// `breaker` ends the pact or alliance with `victim` (`Break_Treaties`).
     pub fn break_treaties(&mut self, breaker: PlayerId, victim: PlayerId) {
         self.with_diplomacy(|d, ctx| d.break_treaties(ctx, breaker, victim));
     }
 
-    /// `attacker` declares war on `defender` (`Declare_War`).
     pub fn declare_war(&mut self, attacker: PlayerId, defender: PlayerId) {
         self.with_diplomacy(|d, ctx| d.declare_war(ctx, attacker, defender));
     }
 
-    /// The end of a war (`Declare_Peace`).
     pub fn declare_peace(&mut self, a: PlayerId, b: PlayerId, rng: &mut GameRng) {
         self.with_diplomacy(|d, ctx| d.declare_peace(ctx, a, b, rng));
     }
 
-    /// The land size of the game (0 small, 1 medium, 2 large) and the cities a wizard may hold before
-    /// the others take it amiss: facts of the game for the AI's look (task 783).
     pub fn land_size(&self) -> i32 {
         land_size(self)
     }
@@ -1845,18 +1589,14 @@ impl World {
         city_allowance(self)
     }
 
-    /// What a wizard's units are worth in a fight, in spearmen ([`army_strength`]).
     pub fn army_strength(&self, player: PlayerId) -> f32 {
         army_strength(self, player)
     }
 
-    /// Whether `proposal` calls an ally to join a war the proposer is in
-    /// ([`Diplomacy::is_call_to_arms`]).
     pub fn is_call_to_arms(&self, proposal: Proposal) -> bool {
         self.diplomacy.is_call_to_arms(proposal)
     }
 
-    /// Whether `from` may put `kind` to `to` now: the entries the original greys out.
     pub fn check_proposal(
         &self,
         from: PlayerId,
@@ -1866,7 +1606,6 @@ impl World {
         self.diplomacy.check_proposal(self, from, to, kind)
     }
 
-    /// Carry out a diplomacy command.
     pub(crate) fn diplomacy_command(
         &mut self,
         command: DiplomacyCommand,
@@ -1882,7 +1621,6 @@ impl World {
         events
     }
 
-    /// A spell was cast: the wizards it offends take note. `target_owner` is whose city it fell on.
     pub(crate) fn cast_relations(
         &mut self,
         caster: PlayerId,
@@ -1892,13 +1630,10 @@ impl World {
         self.with_diplomacy(|d, ctx| d.cast_relations(ctx, caster, spell, target_owner));
     }
 
-    /// A wizard begins the Spell of Mastery: the others take note at once.
     pub(crate) fn begin_cast_relations(&mut self, player: PlayerId, spell: SpellId) {
         self.with_diplomacy(|d, ctx| d.begin_cast_relations(ctx, player, spell));
     }
 
-    /// `owner` has just lost a city: a race that has none left has lost its independence, and
-    /// with it its relations with everybody (while it has units it may make new ones).
     pub(crate) fn city_lost_relations(&mut self, owner: PlayerId) {
         if self.race_of_player(owner).is_some() && self.economy().city_count(owner) == 0 {
             self.with_diplomacy(|d, ctx| {
@@ -1909,8 +1644,6 @@ impl World {
         }
     }
 
-    /// A dormant player has no relations: one with units and no city may have made some, and has
-    /// lost the last of the units.
     pub(crate) fn end_dormant_relations(&mut self) {
         for player in self.diplomacy.bound_players() {
             if self.is_dormant(player) {
@@ -1919,17 +1652,14 @@ impl World {
         }
     }
 
-    /// Attacking a wizard one has a treaty with breaks it first.
     pub(crate) fn attack_relations(&mut self, attacker: PlayerId, defender: PlayerId) {
         self.with_diplomacy(|d, ctx| d.attack_relations(ctx, attacker, defender));
     }
 
-    /// `winner` took a city of `loser` that had people in it.
     pub(crate) fn city_taken_relations(&mut self, winner: PlayerId, loser: PlayerId) {
         self.with_diplomacy(|d, ctx| d.city_taken_relations(ctx, winner, loser));
     }
 
-    /// An attack on a city failed.
     pub(crate) fn city_held_relations(
         &mut self,
         attacker: PlayerId,
@@ -1939,7 +1669,6 @@ impl World {
         self.with_diplomacy(|d, ctx| d.city_held_relations(ctx, attacker, defender, fortress_city));
     }
 
-    /// A wizard's fortress fell or the wizard was destroyed.
     pub(crate) fn conquest_relations(
         &mut self,
         winner: PlayerId,
@@ -1949,13 +1678,11 @@ impl World {
         self.with_diplomacy(|d, ctx| d.conquest_relations(ctx, winner, loser, destroyed));
     }
 
-    /// The part of the turn that belongs to diplomacy.
     pub(crate) fn process_diplomacy(&mut self) {
         self.with_diplomacy(|d, ctx| d.process_diplomacy(ctx));
     }
 }
 
-/// What diplomacy keeps in a save.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiplomacySave {
     pub pairs: Vec<(u8, u8, Pair)>,
@@ -1964,8 +1691,6 @@ pub struct DiplomacySave {
     #[serde(default)]
     pub objectives: Vec<(u8, crate::wizard::objective::Objective)>,
     pub proposals: Vec<ProposalSave>,
-    /// The units the givers picked for the trades still open (giver, receiver, unit). Left out
-    /// when there are none, as in every save from before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub picks: Vec<(u8, u8, crate::world::serial::Serial)>,
 }
@@ -1986,28 +1711,12 @@ pub enum KindSave {
     Peace,
     WarOn(u8),
     BreakAllianceWith(u8),
-    /// A swap of two spells, as saved before trades (`Trade`).
-    Exchange {
-        give: SpellId,
-        get: SpellId,
-    },
-    Trade {
-        give: Goods,
-        get: Goods,
-    },
+    Exchange { give: SpellId, get: SpellId },
+    Trade { give: Goods, get: Goods },
     Threat,
-    Demand {
-        gold: i32,
-    },
-    Priced {
-        deal: Deal,
-        give: Goods,
-        get: Goods,
-    },
-    WarPrice {
-        third: u8,
-        price: Goods,
-    },
+    Demand { gold: i32 },
+    Priced { deal: Deal, give: Goods, get: Goods },
+    WarPrice { third: u8, price: Goods },
     MapExchange,
     TradePact,
     ResearchPact,
@@ -2141,7 +1850,6 @@ impl World {
                 w.put(Some(objective));
             }
         }
-        // A proposal that trades a spell the rules lack is dropped.
         let spells = &self.content.rules.spells;
         let mut save = save;
         save.proposals.retain(|p| match p.kind {
@@ -2154,7 +1862,6 @@ impl World {
                 .all(|s| spells.id_numbered(s.num()).is_some()),
             _ => true,
         });
-        // So is one that trades a kind of unit the rules lack.
         let units = &self.content.rules.units;
         save.proposals.retain(|p| {
             let lots = match p.kind {
@@ -2177,7 +1884,6 @@ mod fact_tests {
     use super::*;
     use crate::world::testutil::fresh;
 
-    /// The diplomacy events a closure raises.
     fn raised(w: &mut World, f: impl FnOnce(&mut World)) -> Vec<DiplomacyEvent> {
         w.drain_diplomacy_events();
         f(w);
@@ -2228,7 +1934,6 @@ mod fact_tests {
             caster: a,
             target: b
         }));
-        // A spell nobody was hit by says nothing about a city.
         let events = raised(&mut w, |w| w.cast_relations(a, spell, None));
         assert!(!events
             .iter()

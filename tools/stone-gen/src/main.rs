@@ -79,7 +79,7 @@ fn hash2(x: i32, y: i32, seed: u64) -> f32 {
 
 fn smooth(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
 
-// Periodic value noise. Integer cell counts make the field repeat exactly at x/y = 0/1.
+// Integer cell counts make the noise repeat exactly at x/y = 0/1.
 fn periodic_noise(x: f32, y: f32, cells_x: i32, cells_y: i32, seed: u64) -> f32 {
     let gx = x.rem_euclid(1.0) * cells_x as f32;
     let gy = y.rem_euclid(1.0) * cells_y as f32;
@@ -138,7 +138,7 @@ fn generate(settings: &Settings) -> Vec<u8> {
     let h = settings.height.clamp(16, 1024) as usize;
     let colors = palette(settings);
     let angle = settings.angle.to_radians();
-    // Integer direction vector: its phase repeats at both horizontal and vertical edges.
+    // An integer direction keeps the phase repeating at both edges.
     let mut kx = (angle.cos() * 8.0).round() as i32;
     let mut ky = (angle.sin() * 8.0).round() as i32;
     if kx == 0 && ky == 0 { kx = 1; }
@@ -230,7 +230,6 @@ async fn main() {
 
         clear_background(Color::from_rgba(24, 27, 31, 255));
 
-        // Preview canvas
         draw_rectangle(PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H, Color::from_rgba(12, 14, 17, 255));
         if let Some(tex) = &texture {
             let tw = settings.width as f32 * zoom;
@@ -255,7 +254,7 @@ async fn main() {
             }
         }
 
-        // The handle is dropped at the end of this statement: the frame's end needs the UI itself.
+        // The handle is dropped here: the frame's end needs the UI itself.
         root_ui().window(hash!(), vec2(12.0, 12.0), vec2(330.0, screen_height() - 24.0), |ui| {
             ui.label(None, "STONE GEN / VGA TEXTURE LAB");
             ui.separator();
@@ -314,13 +313,10 @@ async fn main() {
             ui.label(None, "Export size is independent of preview zoom.");
         });
 
-        // Settings changed by sliders should refresh on the next frame.
-        // The preview zoom and tiling toggle do not require regeneration.
+        // The preview zoom and tiling toggle need no regeneration.
         if let Ok(seed) = seed_text.trim().parse::<u64>() {
             if seed != settings.seed { settings.seed = seed; regenerate = true; }
         }
-        // Rebuild when parameter values differ from the last generated snapshot.
-        // A compact signature avoids retaining duplicate settings structs.
         let signature = format!("{:?}-{}-{}-{:?}-{:?}-{:?}-{}-{}-{}-{}",
             settings.stone as u8, settings.seed, settings.palette_size, settings.main,
             settings.light, settings.dark, settings.granularity, settings.angle,

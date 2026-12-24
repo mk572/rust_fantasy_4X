@@ -1,4 +1,4 @@
-//! What the tests share: a private copy of the shipped content to break one file of, and the loader.
+//! A private copy of the shipped content to break, and the loader.
 
 use f4x_def::content::Content;
 use f4x_def::load::{load_content, ContentError};
@@ -6,7 +6,6 @@ use f4x_def::testdir::{shipped_dir, TestDir};
 use serde::{de::DeserializeOwned, Serialize};
 use std::path::Path;
 
-/// A new folder holding a copy of every file of the shipped content.
 pub fn copy_of_shipped(label: &str) -> TestDir {
     let dir = TestDir::new(label);
     for entry in std::fs::read_dir(shipped_dir()).expect("the shipped content can be listed") {
@@ -19,24 +18,18 @@ pub fn copy_of_shipped(label: &str) -> TestDir {
     dir
 }
 
-/// Load the content of a folder.
 pub fn load(dir: &Path) -> Result<Content, ContentError> {
     load_content(dir)
 }
 
-/// The text of a file of the copy.
 pub fn read(dir: &Path, file: &str) -> String {
     std::fs::read_to_string(dir.join(file)).expect("the file is there")
 }
 
-/// Replace the file of the copy with `text`.
 pub fn write(dir: &Path, file: &str, text: &str) {
     std::fs::write(dir.join(file), text).expect("the file can be written");
 }
 
-/// Change the rows of a file of the copy through their type and write the file again: the way to
-/// break one thing in a file without knowing how it is spelled. Whatever `change` does, the file
-/// stays what the loader would read, so the loader's own checks are what answers.
 pub fn edit<T: DeserializeOwned + Serialize>(dir: &Path, file: &str, change: impl FnOnce(&mut T)) {
     let mut rows: T = ron::from_str(&read(dir, file)).expect("the shipped file parses as its type");
     change(&mut rows);
@@ -45,16 +38,12 @@ pub fn edit<T: DeserializeOwned + Serialize>(dir: &Path, file: &str, change: imp
     write(dir, file, &text);
 }
 
-/// An issue as its parts, not its sentence: the file, the place and the values, separated by `|`.
-/// A test asks whether a name is among them; the wording of the message is not part of the contract.
 pub fn parts(i: &f4x_def::issue::ContentIssue) -> String {
     let mut out = vec![i.file.clone(), i.at.clone()];
     out.extend(i.detail.iter().cloned());
     out.join(" | ")
 }
 
-/// The problems a refused content names (each as its [`parts`]), or a failure when it was not
-/// refused with a list.
 pub fn problems(result: Result<Content, ContentError>) -> Vec<String> {
     match result {
         Err(e) if !e.issues.is_empty() => e.issues.iter().map(parts).collect(),
@@ -63,10 +52,6 @@ pub fn problems(result: Result<Content, ContentError>) -> Vec<String> {
     }
 }
 
-/// Every reference of a loaded content that does not lead to a row, found by walking the content's
-/// own types, without the loader's validator (the test must not trust what it checks). It is what
-/// the attacks ask of content the loader accepted: whatever got through must still resolve, so
-/// nothing in the game looks a row up and finds none.
 pub fn dangling(c: &Content) -> Vec<String> {
     use f4x_def::rules::effects::{Condition, Effect, EffectRule};
     use f4x_def::rules::Def;
@@ -314,7 +299,6 @@ pub fn dangling(c: &Content) -> Vec<String> {
     out
 }
 
-/// Where the numbers are in a text: not inside a string or a comment.
 pub fn numbers_in(text: &str) -> Vec<(usize, usize)> {
     let b = text.as_bytes();
     let (mut out, mut i, mut in_str) = (Vec::new(), 0, false);

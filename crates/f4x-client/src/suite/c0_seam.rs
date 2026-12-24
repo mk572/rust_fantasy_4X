@@ -1,5 +1,5 @@
-//! The seam itself (`gfx.rs`): a frame runs with no window, draws what the game shows, and does
-//! not depend on anything but the game, the input, the clock and the window it is given.
+//! The seam itself (`gfx.rs`): a frame runs with no window, draws what the game shows, and does not
+//! depend on anything but the game, the input, the clock and the window it is given.
 
 use super::support::{app, finite, frame, OPENERS};
 use crate::gfx::{headless, Draw};
@@ -28,7 +28,6 @@ fn two_games_from_one_start_draw_the_same_frame_at_the_same_time() {
 
 #[test]
 fn the_clock_the_test_sets_is_the_clock_the_frame_reads() {
-    // Some screen animates by the clock: at another time it draws another picture.
     let mut by_clock = Vec::new();
     for opener in OPENERS {
         let at = |seconds: f64| {

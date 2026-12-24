@@ -1,5 +1,4 @@
-//! Class 3, the mineral and climate settings of a map: what a level of each changes, read from the
-//! levels the content lists (Caster of Magic has three of each, the shipped game one).
+//! Class 3: what a level of the mineral and climate settings changes.
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Plane;

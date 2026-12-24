@@ -1,7 +1,4 @@
-//! Standing orders (`GoTo`) are walked at the end of the owner's turn, group by group. A group whose next
-//! square is full waits for the groups that can move, and goes in once they have: a column of big
-//! stacks walking one way clears from its head, whatever the order of their creation. A save with
-//! an order that is no more loads without it.
+//! Standing orders are walked group by group at turn end.
 
 use crate::support::{around, WORLDS};
 use f4x_core::rules::UnitId;
@@ -27,7 +24,6 @@ fn a_stack_that_finds_its_way_full_goes_in_once_the_stack_on_it_has_gone_on() {
         .expect("a city")
         .2;
     let moved = |events: &[Event]| events.iter().any(|e| matches!(e, Event::UnitsMoved { .. }));
-    // A unit that walks, a square `b` next to the city and a square `c` beyond it, found by trying.
     let step = |w: &mut f4x_core::world::testutil::Table, unit: UnitId, from, to| {
         w.apply(Command::CreateUnit {
             owner: wizard,
@@ -72,11 +68,9 @@ fn a_stack_that_finds_its_way_full_goes_in_once_the_stack_on_it_has_gone_on() {
             })
             .collect()
     };
-    // The rear stack is the older: it is followed first, and finds the square before it full.
     let rear = make(&mut w, a, 2);
     let head = make(&mut w, b, limit.saturating_sub(before));
     assert_eq!(w.units().units_at(b).len(), limit, "the square is full");
-    // Orders given with no moves left stand until the end of the next turn.
     for &u in rear.iter().chain(&head) {
         w.scenario_set_moves_left(u, HalfInt::ZERO);
     }
@@ -122,7 +116,6 @@ fn a_stack_that_stays_blocked_is_told_why() {
     let unit = UnitId::new(w.content().rules.units.defs()[0].num);
     let limit = w.settings().rules.max_battle_side;
     w.scenario_change_settings(|s| s.rules.max_tile = limit);
-    // A neighbour that takes the unit, filled by units that stay (no orders, no moves).
     let mut b = None;
     for to in around(&w, a) {
         let mut probe = fresh(wizards, seed).expect("a fresh game");
@@ -172,8 +165,6 @@ fn a_stack_that_stays_blocked_is_told_why() {
     assert_eq!(w.units().unit_position(walker), Some(a));
 }
 
-/// Saves of 27 to 29 November 2026 may hold the orders to explore, meld, settle, reinforce and
-/// escort (unit tasks now). The texts below are as the game wrote them.
 #[test]
 fn a_save_with_an_order_that_is_no_more_loads_without_it() {
     let (wizards, seed) = WORLDS[0];
@@ -236,7 +227,6 @@ fn a_save_with_an_order_that_is_no_more_loads_without_it() {
 #[test]
 fn every_reason_an_order_ends_names_a_sentence_of_its_own_under_order() {
     use f4x_core::unit::OrderEnd;
-    // The sentences are the language crate's (`order.ron`); here the key must name one of the order group.
     let keys = [OrderEnd::EnemySeen].map(OrderEnd::key);
     for (i, key) in keys.iter().enumerate() {
         assert!(key.starts_with("order.end_"), "{key}");
@@ -267,7 +257,6 @@ fn a_unit_under_an_order_is_not_idle_though_it_has_moves_left() {
         to,
     });
     assert!(w.unit_has_order(unit), "the order is given");
-    // The moves come back with the turn; the order stays until it is walked.
     w.scenario_set_moves_left(unit, moves);
     assert!(w.unit_has_order(unit));
     assert!(

@@ -1,17 +1,6 @@
 //! Writing sprite packs (`pack.rs` has the sheet layout): put the pictures of a folder on PNG
 //! sheets with a uniform grid, check that every picture reads back the same, and replace the loose
 //! files by the sheets.
-//!
-//! `pack_tree` is the command `f4x-extract pack`. Where a folder's sheets go:
-//! - `art/units/<unit>/` goes to `art/units/<folder>/<unit>.sheet.png`, where the folder is the
-//!   unit's race (`high_elf/`), or `hero/`, `fantastic/` or `ship/` for a unit without one;
-//! - `art/cursors/` and `art/items/` keep their sheets inside (`art/cursors/cursors.sheet.png`);
-//! - any other folder `D/` goes to `D.sheet.png`, beside it.
-//!
-//! A folder whose pictures differ much in size gets more sheets (`.sheet2.png`...), so no grid is
-//! mostly empty. `packs.tsv` in the root lists `folder<TAB>sheet` for every sheet, both relative to
-//! the root; the client reads it once and opens a folder's sheets when a picture is first asked for.
-//! A folder packed again merges: a loose file replaces the picture of the same name on its sheets.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,14 +8,10 @@ use std::path::{Path, PathBuf};
 
 use crate::pack::{sheet_text, Pack, Sheet};
 
-/// A sheet is at most this many pixels, so one decoded sheet stays a few megabytes.
 const SHEET_PIXELS: usize = 4_000_000;
-/// The widest a sheet is (the client reads sheets with 16-bit sizes).
 const SHEET_WIDTH: usize = 4096;
-/// A grid may waste this many times the area the pictures need before the sheet is split.
 const WASTE: usize = 2;
 
-/// A picture as RGBA bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picture {
     pub name: String,
@@ -35,7 +20,6 @@ pub struct Picture {
     pub rgba: Vec<u8>,
 }
 
-/// Decode PNG bytes to 8-bit RGBA: `(width, height, bytes)`.
 pub fn decode_png(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -70,7 +54,6 @@ pub fn decode_png(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     Ok((width, h, rgba))
 }
 
-/// PNG bytes of an RGBA image (the same settings as the loose files), with a text chunk.
 pub fn encode_png(
     w: usize,
     h: usize,
@@ -93,8 +76,6 @@ pub fn encode_png(
     Ok(out)
 }
 
-/// Cut the pictures into groups that share a grid without wasting much: largest first, a new group
-/// when the grid of the group would be `WASTE` times the area its pictures need, or too big.
 fn groups(pictures: &[Picture]) -> Vec<Vec<&Picture>> {
     let mut order: Vec<&Picture> = pictures.iter().collect();
     order.sort_by_key(|p| {
@@ -126,14 +107,12 @@ fn groups(pictures: &[Picture]) -> Vec<Vec<&Picture>> {
     out
 }
 
-/// The PNG bytes of the sheets holding `pictures`, one uniform grid each.
 pub fn build(pictures: &[Picture]) -> Result<Vec<Vec<u8>>, String> {
     let mut sheets = Vec::new();
     for mut group in groups(pictures) {
         group.sort_by(|a, b| a.name.cmp(&b.name));
         let cw = group.iter().map(|p| p.w).max().unwrap_or(1).max(1);
         let ch = group.iter().map(|p| p.h).max().unwrap_or(1).max(1);
-        // About square, never wider than the limit.
         let wanted = ((group.len() * ch) as f64 / cw as f64).sqrt().ceil() as usize;
         let cols = wanted.clamp(1, (SHEET_WIDTH / cw).max(1)).min(group.len());
         let rows = group.len().div_ceil(cols);
@@ -160,7 +139,6 @@ pub fn build(pictures: &[Picture]) -> Result<Vec<Vec<u8>>, String> {
     Ok(sheets)
 }
 
-/// Every picture of a folder's sheets, decoded.
 pub fn pictures_of(sheets: &[Vec<u8>]) -> Result<Vec<Picture>, String> {
     let mut out = Vec::new();
     for png in sheets {
@@ -187,7 +165,6 @@ pub fn pictures_of(sheets: &[Vec<u8>]) -> Result<Vec<Picture>, String> {
     Ok(out)
 }
 
-/// The same as [`Pack`], for the bytes of sheets.
 pub fn pack_of(sheets: &[Vec<u8>]) -> Result<Pack, String> {
     Ok(Pack::new(
         sheets
@@ -197,9 +174,6 @@ pub fn pack_of(sheets: &[Vec<u8>]) -> Result<Pack, String> {
     ))
 }
 
-/// What a unit's folder is: its race's id, or `hero`, `ship` or `fantastic` for one with no race.
-/// Read from the rules' `units.ron` and `races.ron` (hand-kept, one entry per line), so a new unit
-/// is filed by the rules and no table here needs a change.
 pub fn unit_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, String> {
     let read = |file: &str| {
         let path = rules_dir.join(file);
@@ -239,9 +213,6 @@ pub fn unit_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, String
     Ok(out)
 }
 
-/// The realm folder of each spell, keyed `spell:<id>` (so it shares a map with the units): the
-/// spell's realm in `spells.ron` (`realm: Nature`) in lower case. `art/spells/_shared` and `_book`
-/// stay where they are.
 pub fn spell_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, String> {
     let read = |file: &str| {
         let path = rules_dir.join(file);
@@ -264,7 +235,6 @@ pub fn spell_folders(rules_dir: &Path) -> Result<BTreeMap<String, String>, Strin
     Ok(out)
 }
 
-/// What `pack_tree` did.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Report {
     pub packs: usize,
@@ -274,12 +244,6 @@ pub struct Report {
     pub bytes_after: u64,
 }
 
-/// Whether a folder is packed: the pictures under `art/` the client reads one at a time, and the
-/// city screen's buildings (`screens/city_screen/cityscape`) and its citizens, one pack for each
-/// race (`screens/city_screen/citizens/<race>`), and the diplomacy screen's small pictures
-/// (`screens/diplomacy/icons`). Not the fonts (read in other ways), not the other
-/// screens (each picture is large already), and not `neutral/`, `palette-swap/` or `shots/`
-/// (working files of scripts and the author, never read by the client).
 fn skipped(dir: &str) -> bool {
     let packed_screen = dir == "screens/city_screen/cityscape"
         || dir == "screens/diplomacy/icons"
@@ -287,7 +251,6 @@ fn skipped(dir: &str) -> bool {
     !(dir.starts_with("art/") && !dir.starts_with("art/fonts") || packed_screen)
 }
 
-/// A sheet file (`x.sheet.png`, `x.sheet2.png`), not a loose picture.
 fn is_sheet(name: &str) -> bool {
     name.rsplit_once(".sheet").is_some_and(|(_, rest)| {
         rest.strip_suffix(".png")
@@ -295,7 +258,6 @@ fn is_sheet(name: &str) -> bool {
     })
 }
 
-/// Every folder under `root` with loose PNG files in it, relative to the root, with `/` separators.
 fn folders_with_pngs(root: &Path) -> Result<BTreeMap<String, Vec<PathBuf>>, String> {
     let mut found: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     let mut todo = vec![root.to_path_buf()];
@@ -321,7 +283,6 @@ fn folders_with_pngs(root: &Path) -> Result<BTreeMap<String, Vec<PathBuf>>, Stri
     Ok(found)
 }
 
-/// The first sheet file of a folder, relative to the root; later ones are `.sheet2.png`...
 fn sheet_base(dir: &str, units: &BTreeMap<String, String>) -> String {
     if let Some(unit) = dir.strip_prefix("art/units/") {
         if let Some(folder) = units.get(unit) {
@@ -347,7 +308,6 @@ fn sheet_file(base: &str, index: usize) -> String {
     }
 }
 
-/// The rows of `packs.tsv`: a folder and its sheets, in order.
 pub fn read_table(root: &Path) -> BTreeMap<String, Vec<String>> {
     let mut table: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in fs::read_to_string(root.join("packs.tsv"))
@@ -379,13 +339,10 @@ fn read_sheets(root: &Path, files: &[String]) -> Result<Vec<Vec<u8>>, String> {
         .collect()
 }
 
-/// Pack the loose pictures under `root` (`assets-local`). With `keep` the loose files stay.
 pub fn pack_tree(root: &Path, rules_dir: &Path, keep: bool) -> Result<Report, String> {
     pack_folder(root, rules_dir, keep, None)
 }
 
-/// [`pack_tree`] for one folder (relative to `root`, as `packs.tsv` names it) when `only` is set:
-/// a few pictures moved or changed need no pass over every loose picture of the tree.
 pub fn pack_folder(
     root: &Path,
     rules_dir: &Path,
@@ -425,7 +382,6 @@ pub fn pack_folder(
         }
         let all: Vec<Picture> = pictures.into_values().collect();
         let sheets = build(&all)?;
-        // Read them back before any loose file goes.
         let back: BTreeMap<String, Picture> = pictures_of(&sheets)?
             .into_iter()
             .map(|p| (p.name.clone(), p))
@@ -453,7 +409,6 @@ pub fn pack_folder(
             for path in loose {
                 fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
             }
-            // A folder left empty goes too (not the root, and not one with other files).
             let _ = fs::remove_dir(root.join(&dir));
         }
     }
@@ -461,9 +416,6 @@ pub fn pack_folder(
     Ok(report)
 }
 
-/// Turn every sheet under `root` back into loose PNG files (the scripts that make or change
-/// pictures, `scripts/make_banner_colours.py` and the like, work on loose files; `pack_tree` packs
-/// again afterwards and keeps what they wrote). Returns the number of pictures.
 pub fn unpack_tree(root: &Path) -> Result<usize, String> {
     let mut count = 0;
     for (dir, files) in read_table(root) {
@@ -479,7 +431,6 @@ pub fn unpack_tree(root: &Path) -> Result<usize, String> {
             let path = root.join(f);
             fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             if let Some(parent) = path.parent() {
-                // A race folder left empty goes too.
                 let _ = fs::remove_dir(parent);
             }
         }
@@ -521,7 +472,6 @@ mod tests {
         ];
         let sheets = build(&pics)?;
         assert_eq!(sheets.len(), 1);
-        // Any reader of PNG files gets the image: same width as cols * cell, same height as rows * cell.
         let (w, h, _) = decode_png(&sheets[0])?;
         let sheet = Sheet::parse(&sheets[0])?;
         assert_eq!((sheet.cell_w, sheet.cell_h), (30, 40));
@@ -602,8 +552,6 @@ mod tests {
             "screens stay loose"
         );
 
-        // A picture made later is merged into the sheets, not lost, and the sheets are not taken
-        // for loose pictures.
         fs::create_dir_all(&unit)?;
         let c = picture("figure_0_01.png", 3, 3, 70);
         fs::write(unit.join(&c.name), encode_png(c.w, c.h, &c.rgba, None)?)?;

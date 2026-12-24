@@ -1,7 +1,4 @@
-//! The levers of the strategic AI (`crates/f4x-def/content/ai_strategy.ron`, whose comments say
-//! what each steers). AI tuning, not rules of the game.
-//!
-//! Tests: at the end of this file; the shipped file's refusals in `tests/it/c1_content.rs`.
+//! The levers of the strategic AI (`ai_strategy.ron`): tuning, not rules.
 
 use super::{Id, RaceDef, RetortDef, SpellDef};
 use serde::{Deserialize, Serialize};
@@ -12,111 +9,92 @@ use crate::map::TerrainClass;
 
 const FILE: &str = "ai_strategy.ron";
 
-levers!(
-    /// What several jobs read.
-    SharedLevers {
-        near_city_radius: i32,
-        city_defence_factor: f32,
-        rival_range: u32,
-        river_worth: f32,
-        mana_reserve: i32,
-    }
-);
+levers!(SharedLevers {
+    near_city_radius: i32,
+    city_defence_factor: f32,
+    rival_range: u32,
+    river_worth: f32,
+    mana_reserve: i32,
+});
+
+levers!(AttackLevers {
+    attack_force: f32,
+    guess: f32,
+    memory_turns: u32,
+    march_turns: u32,
+    unreachable_turns: u32,
+    threat_ratio: f32,
+    monster_edge: f32,
+    strike_share: f32,
+    min_march: usize,
+    min_crossing: usize,
+    perimeter_site_range: i32,
+    perimeter_reach: u32,
+    march_margin: f32,
+    no_fighter_strength: f32,
+});
+
+levers!(TargetLevers {
+    route_slack: u32,
+    route_bonus: f32,
+    defence_squares: f32,
+    fortress_bonus: f32,
+    fortress_worth: f32,
+    size_worth: f32,
+    building_worth: f32,
+    war_worth: f32,
+    neutral_share: f32,
+    goal_distance: f32,
+    goal_across: f32,
+    next_distance: f32,
+    next_foothold: f32,
+    next_worth: f32,
+    goal_hold: f32,
+    next_hold: f32,
+    recon_radius: i32,
+    recon_towns: usize,
+    recon_bonus: f32,
+    recon_near: u32,
+    max_force: usize,
+    unknown_walk: u32,
+});
+
+levers!(GarrisonLevers {
+    garrison_fortress: usize,
+    garrison_city: usize,
+    garrison_front_fortress: usize,
+    garrison_front_city: usize,
+    garrison_war_fortress: usize,
+    build_garrison: f32,
+    late_spare: usize,
+    fast_moves: i32,
+});
+
+levers!(ScoutingLevers {
+    scouts: u32,
+    walk_cost: f32,
+    stuck_turns: u32,
+    keep_apart: u32,
+    sea_party: usize,
+    blind_share: f32,
+    few_cities: usize,
+    few_scouts: usize,
+    builder_scouts: usize,
+    many_scouts: usize,
+    walk_weight: f32,
+    flier_moves: i32,
+    across_sight_halves: i32,
+});
+
+levers!(SiteHuntLevers {
+    range: u32,
+    immune_discount: f32,
+    retry_edge: f32,
+    site_party: usize,
+    muster_turns: u32,
+});
 
 levers!(
-    /// When the armies, parties and monsters attack.
-    AttackLevers {
-        attack_force: f32,
-        guess: f32,
-        memory_turns: u32,
-        march_turns: u32,
-        unreachable_turns: u32,
-        threat_ratio: f32,
-        monster_edge: f32,
-        strike_share: f32,
-        min_march: usize,
-        min_crossing: usize,
-        perimeter_site_range: i32,
-        perimeter_reach: u32,
-        march_margin: f32,
-        no_fighter_strength: f32,
-    }
-);
-
-levers!(
-    /// Which town a campaign marches on (the war plan, and the choice of a landing or a crossing).
-    TargetLevers {
-        route_slack: u32,
-        route_bonus: f32,
-        defence_squares: f32,
-        fortress_bonus: f32,
-        fortress_worth: f32,
-        size_worth: f32,
-        building_worth: f32,
-        war_worth: f32,
-        neutral_share: f32,
-        goal_distance: f32,
-        goal_across: f32,
-        next_distance: f32,
-        next_foothold: f32,
-        next_worth: f32,
-        goal_hold: f32,
-        next_hold: f32,
-        recon_radius: i32,
-        recon_towns: usize,
-        recon_bonus: f32,
-        recon_near: u32,
-        max_force: usize,
-        unknown_walk: u32,
-    }
-);
-
-levers!(
-    /// How many soldiers stand in a city.
-    GarrisonLevers {
-        garrison_fortress: usize,
-        garrison_city: usize,
-        garrison_front_fortress: usize,
-        garrison_front_city: usize,
-        garrison_war_fortress: usize,
-        build_garrison: f32,
-        late_spare: usize,
-        fast_moves: i32,
-    }
-);
-
-levers!(
-    /// Scouting.
-    ScoutingLevers {
-        scouts: u32,
-        walk_cost: f32,
-        stuck_turns: u32,
-        keep_apart: u32,
-        sea_party: usize,
-        blind_share: f32,
-        few_cities: usize,
-        few_scouts: usize,
-        builder_scouts: usize,
-        many_scouts: usize,
-        walk_weight: f32,
-        flier_moves: i32,
-        across_sight_halves: i32,
-    }
-);
-
-levers!(
-    /// Lairs, nodes and towers: the parties that take them.
-    SiteHuntLevers {
-        range: u32,
-        immune_discount: f32,
-        retry_edge: f32,
-        site_party: usize,
-        muster_turns: u32,
-    }
-);
-
-levers!(
-    /// What a place for a city is worth, in points.
     CitySiteLevers {
         shared_share: f32,
         production: f32,
@@ -137,405 +115,355 @@ levers!(
         land_limit: usize,
     }
     lists {
-        /// What a square of each terrain is worth to the city that works it (food and growth).
-        /// A class not listed is worth nothing.
         land_values: Vec<(TerrainClass, f32)>,
     }
 );
 
-levers!(
-    /// Taxes, gold, settlers and ships.
-    EconomyLevers {
-        max_tax_rate: u8,
-        net: i32,
-        ships: usize,
-        max_ships: usize,
-        idle_surplus: usize,
-        rich_gold: i32,
-        tall_below: f32,
-        wide_above: f32,
-        gold_reserve_base: i32,
-        gold_reserve_income: i32,
-        fighters_per_ship: usize,
-        settlers_wide: usize,
-        settlers_middle: usize,
-        settler_size: u32,
-        gold_spread_turns: i32,
-        poor_gold: i32,
-        cities_per_strike_fighter: usize,
-        army_maniacal: i32,
-        army_fierce: i32,
-        army_peaceful: i32,
-    }
-);
+levers!(EconomyLevers {
+    max_tax_rate: u8,
+    net: i32,
+    ships: usize,
+    max_ships: usize,
+    idle_surplus: usize,
+    rich_gold: i32,
+    tall_below: f32,
+    wide_above: f32,
+    gold_reserve_base: i32,
+    gold_reserve_income: i32,
+    fighters_per_ship: usize,
+    settlers_wide: usize,
+    settlers_middle: usize,
+    settler_size: u32,
+    gold_spread_turns: i32,
+    poor_gold: i32,
+    cities_per_strike_fighter: usize,
+    army_maniacal: i32,
+    army_fierce: i32,
+    army_peaceful: i32,
+});
 
-levers!(
-    /// What the cities build.
-    BuildingLevers {
-        gold_floor: i32,
-        rich_enough: i32,
-        land_production_min: f32,
-        rivers_min: u32,
-        large_city: u32,
-        percent_per_point: f32,
-        land_production_per_point: f32,
-        unit_cost_per_point: f32,
-        nightshade_worth: f32,
-        rival_guards: u32,
-        defense_guards: u32,
-        defense_second_guards: u32,
-    }
-);
+levers!(BuildingLevers {
+    gold_floor: i32,
+    rich_enough: i32,
+    land_production_min: f32,
+    rivers_min: u32,
+    large_city: u32,
+    percent_per_point: f32,
+    land_production_per_point: f32,
+    unit_cost_per_point: f32,
+    nightshade_worth: f32,
+    rival_guards: u32,
+    defense_guards: u32,
+    defense_second_guards: u32,
+});
 
-levers!(
-    /// The forge cities and the dismissal of cheap units late in the game.
-    ForgeLevers {
-        forge_turn: u32,
-        cities_per_forge: usize,
-        most_forges: usize,
-        forge_rich_gold: i32,
-        most_forges_rich: usize,
-        low_tier_percent: u32,
-        least_forges: usize,
-        rich_cities_per_forge: usize,
-    }
-);
+levers!(ForgeLevers {
+    forge_turn: u32,
+    cities_per_forge: usize,
+    most_forges: usize,
+    forge_rich_gold: i32,
+    most_forges_rich: usize,
+    low_tier_percent: u32,
+    least_forges: usize,
+    rich_cities_per_forge: usize,
+});
 
-levers!(
-    /// Casting overland: which spell, when, and the mana it takes.
-    MagicLevers {
-        rate_affinity: f32,
-        hero_prospect: f32,
-        mana_per_soldier: f32,
-        most_soldiers: f32,
-        mana_wanted_percent: i32,
-        most_paying_turns: i32,
-        dear_spell: i32,
-        max_casting_turns: i32,
-        saving_turns: i32,
-        army_cap_base: usize,
-        army_cap_city: usize,
-        explore_floor: u32,
-        cure_percent: u32,
-        recall_distance: u32,
-        recall_percent: u32,
-        lycanthropy_edge: f32,
-        min_shift: usize,
-        shift_squares: usize,
-        gate_far: u32,
-        gates_max: usize,
-        circle_gain: u32,
-        rituals_power: i32,
-        rituals_room: u32,
-        rituals_rebels_percent: u32,
-        lock_enchantments: usize,
-        lock_edge: f32,
-        fortress_calm: i32,
-        fortress_range_gain: i32,
-        fortress_size: u32,
-        fortress_front: u32,
-        gold_kept: i32,
-        race_lead: f32,
-        usable_skill: f32,
-        dispel_margin: u32,
-        buff_army: usize,
-        most_mana_share: u8,
-        reserve_turns: i32,
-        lean_share_pct: i32,
-    }
-);
+levers!(MagicLevers {
+    rate_affinity: f32,
+    hero_prospect: f32,
+    mana_per_soldier: f32,
+    most_soldiers: f32,
+    mana_wanted_percent: i32,
+    most_paying_turns: i32,
+    dear_spell: i32,
+    max_casting_turns: i32,
+    saving_turns: i32,
+    army_cap_base: usize,
+    army_cap_city: usize,
+    explore_floor: u32,
+    cure_percent: u32,
+    recall_distance: u32,
+    recall_percent: u32,
+    lycanthropy_edge: f32,
+    min_shift: usize,
+    shift_squares: usize,
+    gate_far: u32,
+    gates_max: usize,
+    circle_gain: u32,
+    rituals_power: i32,
+    rituals_room: u32,
+    rituals_rebels_percent: u32,
+    lock_enchantments: usize,
+    lock_edge: f32,
+    fortress_calm: i32,
+    fortress_range_gain: i32,
+    fortress_size: u32,
+    fortress_front: u32,
+    gold_kept: i32,
+    race_lead: f32,
+    usable_skill: f32,
+    dispel_margin: u32,
+    buff_army: usize,
+    most_mana_share: u8,
+    reserve_turns: i32,
+    lean_share_pct: i32,
+});
 
-levers!(
-    /// How the power is split between mana, research and skill, in percent.
-    SplitLevers {
-        base_mana: i32,
-        base_research: i32,
-        base_skill: i32,
-        split_step: i32,
-        least_mana: i32,
-        least_research: i32,
-        least_skill: i32,
-        mana_horizon: i32,
-        rich_reserve: i32,
-        mastery_mana: u8,
-        mastery_research: u8,
-        mastery_skill: u8,
-        done_mana: u8,
-        done_research: u8,
-        done_skill: u8,
-        racing_mana: u8,
-        racing_research: u8,
-        racing_skill: u8,
-        build_shift: i32,
-        win_mana_shift: i32,
-        win_skill_shift: i32,
-        rich_shift: i32,
-    }
-);
+levers!(SplitLevers {
+    base_mana: i32,
+    base_research: i32,
+    base_skill: i32,
+    split_step: i32,
+    least_mana: i32,
+    least_research: i32,
+    least_skill: i32,
+    mana_horizon: i32,
+    rich_reserve: i32,
+    mastery_mana: u8,
+    mastery_research: u8,
+    mastery_skill: u8,
+    done_mana: u8,
+    done_research: u8,
+    done_skill: u8,
+    racing_mana: u8,
+    racing_research: u8,
+    racing_skill: u8,
+    build_shift: i32,
+    win_mana_shift: i32,
+    win_skill_shift: i32,
+    rich_shift: i32,
+});
 
-levers!(
-    /// Items: crafting, buying and handing them out.
-    ItemLevers {
-        craft_max_value: i32,
-        craft_powers: usize,
-        use_suits_percent: i32,
-        use_misfit_percent: i32,
-        better_percent: i32,
-        keep_unusable: usize,
-        worth_percent: i32,
-    }
-);
+levers!(ItemLevers {
+    craft_max_value: i32,
+    craft_powers: usize,
+    use_suits_percent: i32,
+    use_misfit_percent: i32,
+    better_percent: i32,
+    keep_unusable: usize,
+    worth_percent: i32,
+});
 
-levers!(
-    /// The mana spent in a battle.
-    BattleSpendLevers {
-        hold_turns: i32,
-        no_limit: f32,
-        sure_ratio: f32,
-        even_ratio: f32,
-        least_need: f32,
-        home_range: u32,
-        stake_city: f32,
-        stake_lair: f32,
-        stake_home: f32,
-        stake_open: f32,
-        stake_hero: f32,
-    }
-);
+levers!(BattleSpendLevers {
+    hold_turns: i32,
+    no_limit: f32,
+    sure_ratio: f32,
+    even_ratio: f32,
+    least_need: f32,
+    home_range: u32,
+    stake_city: f32,
+    stake_lair: f32,
+    stake_home: f32,
+    stake_open: f32,
+    stake_hero: f32,
+});
 
-levers!(
-    /// Engineers, roads and bridges.
-    EngineerLevers {
-        linked_cities: usize,
-        link_range: u32,
-        cities_per_engineer: usize,
-        road_stretch: usize,
-        engineer_escort_range: u32,
-        bridge_keep_turns: u32,
-    }
-);
+levers!(EngineerLevers {
+    linked_cities: usize,
+    link_range: u32,
+    cities_per_engineer: usize,
+    road_stretch: usize,
+    engineer_escort_range: u32,
+    bridge_keep_turns: u32,
+});
 
-levers!(
-    /// Ships and boarding.
-    TransportLevers {
-        min_load: usize,
-        candidates: usize,
-        straggler_turns: u32,
-        merge_range: u32,
-        shore_range: i32,
-    }
-);
+levers!(TransportLevers {
+    min_load: usize,
+    candidates: usize,
+    straggler_turns: u32,
+    merge_range: u32,
+    shore_range: i32,
+});
 
-levers!(
-    /// Wounded units, escorts and spirits.
-    CareLevers {
-        rest_percent: u32,
-        healer_range: u32,
-        rest_city_range: u32,
-        escort_enemy_near: i32,
-        rest_enemy_near: i32,
-        weak_hero: f32,
-        meld_patience: u32,
-    }
-);
+levers!(CareLevers {
+    rest_percent: u32,
+    healer_range: u32,
+    rest_city_range: u32,
+    escort_enemy_near: i32,
+    rest_enemy_near: i32,
+    weak_hero: f32,
+    meld_patience: u32,
+});
 
-levers!(
-    /// The phases of a game and how long a plan stands.
-    PlanningLevers {
-        early_turn: u32,
-        late_turn: u32,
-        plan_timeout_turns: u32,
-        scout_timeout_turns: u32,
-        forgive_plans: u32,
-        win_cities_times: usize,
-        late_force_cut: f32,
-        late_garrison_cut: f32,
-        late_declare_cut: i32,
-    }
-);
+levers!(PlanningLevers {
+    early_turn: u32,
+    late_turn: u32,
+    plan_timeout_turns: u32,
+    scout_timeout_turns: u32,
+    forgive_plans: u32,
+    win_cities_times: usize,
+    late_force_cut: f32,
+    late_garrison_cut: f32,
+    late_declare_cut: i32,
+});
 
-levers!(
-    /// What the two groups below share: power, the leader, factors and self-interest (`statecraft.rs`).
-    DiplomacyLevers {
-        on_factors: bool,
-        on_arms: bool,
-        on_trade: bool,
-        dominant_military: i32,
-        dominant_min_cities: usize,
-        leader_margin: i32,
-        mastery_margin: i32,
-        mastery_near: u32,
-        coalition_bonus: i32,
-        fame_per_point: i32,
-        fame_cap: i32,
-        charismatic: i32,
-        same_race: i32,
-        shared_realm: i32,
-        shared_cap: i32,
-        opposed_realm: i32,
-        broken_memory: i32,
-        interest_target: i32,
-        interest_leader: i32,
-        audience_refused_below: i32,
-        gift_gold: i32,
-        gift_least_gold: i32,
-        friend_gift_least_gold: i32,
-        shared_books: u8,
-    }
-);
+levers!(DiplomacyLevers {
+    on_factors: bool,
+    on_arms: bool,
+    on_trade: bool,
+    dominant_military: i32,
+    dominant_min_cities: usize,
+    leader_margin: i32,
+    mastery_margin: i32,
+    mastery_near: u32,
+    coalition_bonus: i32,
+    fame_per_point: i32,
+    fame_cap: i32,
+    charismatic: i32,
+    same_race: i32,
+    shared_realm: i32,
+    shared_cap: i32,
+    opposed_realm: i32,
+    broken_memory: i32,
+    interest_target: i32,
+    interest_leader: i32,
+    audience_refused_below: i32,
+    gift_gold: i32,
+    gift_least_gold: i32,
+    friend_gift_least_gold: i32,
+    shared_books: u8,
+});
 
-levers!(
-    /// Trades.
-    TradeLevers {
-        margin_none: i32,
-        margin_pact: i32,
-        margin_alliance: i32,
-        margin_per_relation: i32,
-        margin_per_goodwill: i32,
-        margin_least: i32,
-        margin_most: i32,
-        least_price: i32,
-        unit_spare: usize,
-    }
-);
+levers!(TradeLevers {
+    margin_none: i32,
+    margin_pact: i32,
+    margin_alliance: i32,
+    margin_per_relation: i32,
+    margin_per_goodwill: i32,
+    margin_least: i32,
+    margin_most: i32,
+    least_price: i32,
+    unit_spare: usize,
+});
 
-levers!(
-    /// Feelings, peace, friends and enemies (`diplo_b*.rs`, `docs/diplomacy.md` 8).
-    DiplomacyBLevers {
-        offer: i32,
-        accept: i32,
-        cool: u32,
-        battle_lost: i32,
-        battle_won: i32,
-        city_lost: i32,
-        city_taken: i32,
-        drift_per_ten: i32,
-        gap: i32,
-        fear_pct: i32,
-        friend_pct: i32,
-        prey_pct: i32,
-        prey_distance: u32,
-        prey: i32,
-        two_fronts: i32,
-        young_age: u32,
-        young: i32,
-        mood_div: i32,
-        near_per_square: i32,
-        ruth_raze: i32,
-        ruth_war: i32,
-        ruth_broken: i32,
-        ruth_fortress: i32,
-        ruth_destroyed: i32,
-        ruth_half: u32,
-        ruth_cap: i32,
-        mastery: i32,
-        leader: i32,
-        review: u32,
-        hold: u32,
-        keep: i32,
-        enemy_min: i32,
-        declare: i32,
-        busy_army_x: i32,
-        war_damp: i32,
-        prey_value: i32,
-        at_war: i32,
-        leader_enemy: i32,
-        mastery_enemy: i32,
-        hostile_pct: i32,
-        strike_fear: i32,
-        from_turn: u32,
-        too_strong_pct: i32,
-        stance_friend_pct: i32,
-        common_enemy: i32,
-        grovel_pct: i32,
-        league: i32,
-        pact_min: i32,
-        ally_min: i32,
-        gift_min: i32,
-        court_cool: u32,
-        pact_accept: i32,
-        ally_accept: i32,
-        war_accept: i32,
-        break_accept: i32,
-        warn_below: i32,
-        break_below: i32,
-        war_below: i32,
-        warn_cool: u32,
-        demand_cool: u32,
-        gift_cool: u32,
-        trade_cool: u32,
-        gift_friend: i32,
-        yield_fear: i32,
-        ally_war: i32,
-        pact_growth: i32,
-        alliance_growth: i32,
-        trespass_break_below: i32,
-        trespass_war_below: i32,
-        counter_reach: i32,
-        gold_per_point: i32,
-        call_cool: u32,
-        call_enemy_pct: i32,
-        call_price_penalty: i32,
-        map_refuse_pct: i32,
-        map_least_news: usize,
-        map_cool: u32,
-        pact_cool: u32,
-        might_floor: i32,
-        strong_fear_divisor: i32,
-        equal_pct: i32,
-        strike_fear_divisor: i32,
-        pact_penalty: i32,
-        alliance_penalty: i32,
-        gold_step: i32,
-        tribute_least_steps: i32,
-        tribute_fear_per_step: i32,
-        far_stronger_pct: i32,
-        demand_least_gold: i32,
-        demand_share_divisor: i32,
-        demand_most: i32,
-        spell_gift_every: u32,
-    }
-);
+levers!(DiplomacyBLevers {
+    offer: i32,
+    accept: i32,
+    cool: u32,
+    battle_lost: i32,
+    battle_won: i32,
+    city_lost: i32,
+    city_taken: i32,
+    drift_per_ten: i32,
+    gap: i32,
+    fear_pct: i32,
+    friend_pct: i32,
+    prey_pct: i32,
+    prey_distance: u32,
+    prey: i32,
+    two_fronts: i32,
+    young_age: u32,
+    young: i32,
+    mood_div: i32,
+    near_per_square: i32,
+    ruth_raze: i32,
+    ruth_war: i32,
+    ruth_broken: i32,
+    ruth_fortress: i32,
+    ruth_destroyed: i32,
+    ruth_half: u32,
+    ruth_cap: i32,
+    mastery: i32,
+    leader: i32,
+    review: u32,
+    hold: u32,
+    keep: i32,
+    enemy_min: i32,
+    declare: i32,
+    busy_army_x: i32,
+    war_damp: i32,
+    prey_value: i32,
+    at_war: i32,
+    leader_enemy: i32,
+    mastery_enemy: i32,
+    hostile_pct: i32,
+    strike_fear: i32,
+    from_turn: u32,
+    too_strong_pct: i32,
+    stance_friend_pct: i32,
+    common_enemy: i32,
+    grovel_pct: i32,
+    league: i32,
+    pact_min: i32,
+    ally_min: i32,
+    gift_min: i32,
+    court_cool: u32,
+    pact_accept: i32,
+    ally_accept: i32,
+    war_accept: i32,
+    break_accept: i32,
+    warn_below: i32,
+    break_below: i32,
+    war_below: i32,
+    warn_cool: u32,
+    demand_cool: u32,
+    gift_cool: u32,
+    trade_cool: u32,
+    gift_friend: i32,
+    yield_fear: i32,
+    ally_war: i32,
+    pact_growth: i32,
+    alliance_growth: i32,
+    trespass_break_below: i32,
+    trespass_war_below: i32,
+    counter_reach: i32,
+    gold_per_point: i32,
+    call_cool: u32,
+    call_enemy_pct: i32,
+    call_price_penalty: i32,
+    map_refuse_pct: i32,
+    map_least_news: usize,
+    map_cool: u32,
+    pact_cool: u32,
+    might_floor: i32,
+    strong_fear_divisor: i32,
+    equal_pct: i32,
+    strike_fear_divisor: i32,
+    pact_penalty: i32,
+    alliance_penalty: i32,
+    gold_step: i32,
+    tribute_least_steps: i32,
+    tribute_fear_per_step: i32,
+    far_stronger_pct: i32,
+    demand_least_gold: i32,
+    demand_share_divisor: i32,
+    demand_most: i32,
+    spell_gift_every: u32,
+});
 
-levers!(
-    /// Whether a captured city is razed, in points that speak for razing (`raze.rs`).
-    RazeLevers {
-        maniacal: i32,
-        ruthless: i32,
-        chaotic: i32,
-        aggressive: i32,
-        race_step: i32,
-        land_fair: i32,
-        land_pct: i32,
-        land_cap: i32,
-        citizen: i32,
-        built_per_point: i32,
-        size_cap: i32,
-        alone: i32,
-        exposed: i32,
-        exposed_cap: i32,
-        walls: i32,
-        unheld: i32,
-        threshold: i32,
-        reach: u32,
-    }
-);
+levers!(RazeLevers {
+    maniacal: i32,
+    ruthless: i32,
+    chaotic: i32,
+    aggressive: i32,
+    race_step: i32,
+    land_fair: i32,
+    land_pct: i32,
+    land_cap: i32,
+    citizen: i32,
+    built_per_point: i32,
+    size_cap: i32,
+    alone: i32,
+    exposed: i32,
+    exposed_cap: i32,
+    walls: i32,
+    unheld: i32,
+    threshold: i32,
+    reach: u32,
+});
 
-levers!(
-    /// One objective's numbers.
-    ObjectiveLevers {
-        cities_wanted: usize,
-        strike_base: usize,
-        split_shift: usize,
-        like_share: f32,
-        variety_every: u64,
-        boost_summon: i32,
-        boost_unit_buff: i32,
-        boost_city_buff: i32,
-        boost_global_buff: i32,
-        boost_curse: i32,
-    }
-);
+levers!(ObjectiveLevers {
+    cities_wanted: usize,
+    strike_base: usize,
+    split_shift: usize,
+    like_share: f32,
+    variety_every: u64,
+    boost_summon: i32,
+    boost_unit_buff: i32,
+    boost_city_buff: i32,
+    boost_global_buff: i32,
+    boost_curse: i32,
+});
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -548,9 +476,6 @@ pub struct ObjectiveTable {
 }
 
 levers!(
-    /// What the spells that change a city or the wizard's whole army are worth (task 876): the
-    /// shares that turn what they change into a worth in spearmen, as the battle AI's shares of
-    /// its battlefield spells do.
     SpellValueLevers {
         harm_weight: f32,
         calm_defence: f32,
@@ -583,56 +508,38 @@ levers!(
         boost_step: f32,
     }
     lists {
-        /// The global enchantments that strengthen units of the wizard in every fight.
         army_spells: Vec<ArmySpell>,
-        /// The spells that defend a city in its battles, and Nature's Eye (task 885).
         defence_spells: Vec<DefenceSpell>,
     }
 );
 
-/// A spell that defends a city: worth `share` of the city's worth and its garrison's, less
-/// while no enemy is near (`calm_defence`), or nothing then when `threatened_only` (Nature's
-/// Eye: its sight warns of an attack, which needs a war and an enemy near).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefenceSpell {
-    /// The spell's number.
     pub spell: Id<SpellDef>,
     pub share: f32,
     #[serde(default)]
     pub threatened_only: bool,
 }
 
-/// A global enchantment that strengthens some of the wizard's units in every fight, as its
-/// description says: worth `share` of what those units are worth.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArmySpell {
-    /// The spell's number.
     pub spell: Id<SpellDef>,
     pub units: ArmyScope,
-    /// What it changes for the caster's units of the group, a share of their worth (negative
-    /// for a loss).
     pub share: f32,
-    /// What it changes for the same units of every other wizard, the same way (a spell on every
-    /// wizard's units, task 890: Chaos Surge, Eternal Night; Wind Mastery slows the others').
     #[serde(default)]
     pub rivals: f32,
 }
 
-/// The units a spell of [`ArmySpell`] strengthens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArmyScope {
     All,
-    /// The normal units (not the fantastic creatures, not the heroes).
     Normal,
-    /// The creatures of a realm.
     Realm(super::Realm),
-    /// The ships and the fliers (Wind Mastery).
     ShipsAndFliers,
 }
 
-/// A value that falls as the feeling rises: `max(0, (from - feeling) / step)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FeelingScale {
@@ -640,31 +547,22 @@ pub struct FeelingScale {
     pub step: i32,
 }
 
-/// What an overland enchantment does to a wizard's feeling for its caster.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnchantmentFeeling {
-    /// The spell's number.
     pub spell: Id<SpellDef>,
     pub value: i32,
-    /// The value follows the feeling the wizard has for the caster instead of being fixed (Aura of Majesty in Caster of
-    /// Magic): `max(0, (from - feeling) / step)`; `value` is then not read.
     #[serde(default)]
     pub by_feeling: Option<FeelingScale>,
-    /// The divisor of this spell's value each turn it stays in force, where the list's `ongoing_divisor` does not
-    /// fit (1: the whole value each turn).
     #[serde(default)]
     pub ongoing_divisor: Option<i32>,
-    /// Only a wizard with a book of one of these realms minds (any wizard when empty).
     #[serde(default)]
     pub with_books: Vec<super::Realm>,
-    /// A wizard with a book of one of these realms does not mind.
     #[serde(default)]
     pub without_books: Vec<super::Realm>,
 }
 
 levers!(
-    /// How wide or tall a wizard leans, 0 all tall to 1 all wide.
     WidthLevers {
         start: f32,
         race: f32,
@@ -684,30 +582,23 @@ levers!(
         neighbour: f32,
     }
     lists {
-        /// Races whose strength is in the field.
         wide_races: Vec<Id<RaceDef>>,
-        /// Races whose strength is in building and magic.
         tall_races: Vec<Id<RaceDef>>,
-        /// Retorts that favour spreading out (heroes, armies, summons).
         wide_retorts: Vec<Id<RetortDef>>,
-        /// Retorts that favour building up (research, mana, gold, items).
         tall_retorts: Vec<Id<RetortDef>>,
-        /// The realms of the fighter.
         wide_realms: Vec<super::Realm>,
-        /// The realms of the builder.
         tall_realms: Vec<super::Realm>,
     }
 );
 
 levers!(
-    /// The choice of research: what the turns a spell takes are multiplied by.
+    /// The choice of research.
     ResearchLevers {
         mastery_turns: f32,
     }
 );
 
 levers!(
-    /// What a wizard feels about the others (`opinion.rs`).
     OpinionLevers {
         wheel_kin: i32,
         wheel_next: i32,
@@ -770,9 +661,7 @@ levers!(
         peace_gain: i32,
     }
     lists {
-        /// What an overland enchantment does to the feeling for its caster (realms: 0 nature, 2 chaos, 3 life, 4 death). A spell not listed does nothing.
         enchantments: Vec<EnchantmentFeeling>,
-        /// What a curse on a city does to its owner's feeling for the caster: the spell and the value.
         city_spells: Vec<(Id<SpellDef>, i32)>,
     }
 );
@@ -809,7 +698,6 @@ pub struct StrategyAiRules {
     pub opinion: OpinionLevers,
 }
 
-/// The levers that are a share, so at most 1.
 pub const AT_MOST_ONE: &[&str] = &[
     "move_share",
     "stasis_share",
@@ -835,7 +723,6 @@ pub const AT_MOST_ONE: &[&str] = &[
     "stake_hero",
 ];
 
-/// The levers that may be below zero.
 pub const SIGNED: &[&str] = &[
     "audience_refused_below",
     "warn_below",
@@ -845,7 +732,6 @@ pub const SIGNED: &[&str] = &[
     "trespass_war_below",
 ];
 
-/// The levers that must be more than 0: the AI divides by them, steps by them, or needs a range.
 pub const ABOVE_ZERO: &[&str] = &[
     "time_stop_turns",
     "resources_per_rating",
@@ -885,7 +771,6 @@ pub const ABOVE_ZERO: &[&str] = &[
 ];
 
 impl StrategyAiRules {
-    /// Every lever, with its group, the prefix of its override name and its name.
     pub fn each(&mut self, f: &mut dyn FnMut(&'static str, &'static str, &'static str, Lever<'_>)) {
         self.shared.each(&mut |n, l| f("shared", "", n, l));
         self.attack.each(&mut |n, l| f("attack", "", n, l));
@@ -938,8 +823,6 @@ impl StrategyAiRules {
             .each(&mut |n, l| f("expansionist", "EXPANSIONIST_", n, l));
     }
 
-    /// Set the lever whose override name is `name` (in any case) to what `text` says. `CITIES` and
-    /// `STRIKE` set a number of every objective. Nothing changes on an error.
     pub fn set(&mut self, name: &str, text: &str) -> Result<(), OverrideError> {
         let every_objective = [("CITIES", "cities_wanted"), ("STRIKE", "strike_base")]
             .into_iter()
@@ -966,7 +849,6 @@ impl StrategyAiRules {
         Ok(())
     }
 
-    /// The problems of the numbers: one that its lever cannot take.
     pub fn problems(&self) -> Vec<ContentIssue> {
         let mut p = Issues::new();
         let mut copy = self.clone();
@@ -994,13 +876,11 @@ impl StrategyAiRules {
     }
 }
 
-/// Whether the lever `name` may be `v`.
 fn ok(name: &str, v: f64) -> bool {
     allows(name, v, SIGNED.contains(&name), AT_MOST_ONE, ABOVE_ZERO)
 }
 
 impl CitySiteLevers {
-    /// What a square of `class` is worth (food and growth); nothing for no square.
     pub fn land_value(&self, class: Option<TerrainClass>) -> f32 {
         class
             .and_then(|c| self.land_values.iter().find(|(k, _)| *k == c))

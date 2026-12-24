@@ -1,6 +1,4 @@
-//! Class 2: an accepted command breaks what must always hold. The checker over the played battles
-//! of the matrix, and its negative tests: a battle broken on purpose through its public fields is
-//! found, rule by rule (and a step broken on purpose, for the checks of a command).
+//! Class 2: what must always hold, and the checker's negative tests.
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleEvent};
 use f4x_battle::battlemagic::field::Field;
@@ -34,7 +32,6 @@ fn every_battle_of_the_matrix_keeps_the_rules_after_every_command() {
     );
 }
 
-/// A battle of two units a side on open ground, a few commands in: whole, with nothing wrong.
 fn sound() -> Battle {
     let b = battle_of(
         &[
@@ -55,7 +52,6 @@ fn rules_of(problems: &[Problem]) -> Vec<&'static str> {
     problems.iter().map(|p| p.rule).collect()
 }
 
-/// Break the sound battle with `f` and say which rule the checker names.
 fn broken(f: impl FnOnce(&mut Battle)) -> Vec<&'static str> {
     let mut b = sound();
     f(&mut b);
@@ -70,7 +66,6 @@ fn two_units_on_one_square_are_found() {
 
 #[test]
 fn a_unit_on_a_square_it_may_not_enter_is_found() {
-    // A tower of a walled city.
     let (mut b, _) = Case::new(&[104 /* high_men_spearmen */], &[104], 0)
         .on(Ground::City {
             walled: true,
@@ -82,7 +77,6 @@ fn a_unit_on_a_square_it_may_not_enter_is_found() {
     let tower = b.map.towers()[0];
     b.units[0].cell = tower;
     assert!(rules_of(&battle_problems(&b)).contains(&"square"));
-    // Off the field.
     let rules = broken(|b| b.units[0].cell = (-1, 0));
     assert!(rules.contains(&"square"), "{rules:?}");
 }
@@ -116,8 +110,6 @@ fn a_unit_lent_from_its_own_side_is_found() {
 
 #[test]
 fn a_winner_with_both_sides_standing_and_none_with_one_side_gone_are_found() {
-    // A side wins with the other standing: found when it happens (after the end a possessed unit
-    // goes back to its owner, so the state alone cannot tell).
     let before = sound();
     let mut after = before.clone();
     after.winner = Some(Side::Defender);
@@ -212,8 +204,6 @@ fn spent_numbers_below_zero_are_found() {
     assert!(rules.contains(&"web"), "{rules:?}");
 }
 
-// The checks of one command.
-
 fn step(
     before: &Battle,
     after: &Battle,
@@ -264,14 +254,12 @@ fn a_battle_that_goes_back_is_found() {
 #[test]
 fn events_that_do_not_tell_what_happened_are_found() {
     let world = StubWorld::default();
-    // A real end turn, then its event taken away.
     let before = sound();
     let mut after = before.clone();
     let events =
         f4x_battle::testutil::act(&mut after, &world, BattleCommand::EndTurn).expect("ends");
     assert!(step(&before, &after, BattleCommand::EndTurn, events.clone()).is_empty());
     assert!(step(&before, &after, BattleCommand::EndTurn, vec![]).contains(&"turn"));
-    // A death untold.
     let mut after = before.clone();
     after.units[3].kill();
     after.units[3].status = Status::Dead;
@@ -280,7 +268,6 @@ fn events_that_do_not_tell_what_happened_are_found() {
         rules.contains(&"died") && rules.contains(&"hit points"),
         "{rules:?}"
     );
-    // A blow that says more than it did.
     let rules = step(
         &before,
         &before,
@@ -295,7 +282,6 @@ fn events_that_do_not_tell_what_happened_are_found() {
         }],
     );
     assert!(rules.contains(&"hit points"), "{rules:?}");
-    // A walk along squares that do not touch.
     let mut after = before.clone();
     after.units[0].cell = (8, 10);
     let rules = step(
@@ -311,7 +297,6 @@ fn events_that_do_not_tell_what_happened_are_found() {
         }],
     );
     assert!(rules.contains(&"moved"), "{rules:?}");
-    // An end that is not last, or not there.
     let mut after = before.clone();
     after.winner = Some(Side::Attacker);
     let rules = step(&before, &after, BattleCommand::Flee, vec![]);

@@ -1,21 +1,14 @@
-//! The Rust code the content points at: the `Effect::Custom` hooks (a tag with arguments in the
-//! `.ron` file). The definitions know nothing of this code;
-//! the code lists what it implements and [`problems`] checks the loaded content against it.
-//!
-//! Tests: `tests/it/c9_hook.rs`.
+//! The Rust code behind `Effect::Custom` hooks.
 
 use crate::rules::effects::{Effect, EffectRule};
 use crate::rules::Rules;
 
 pub(crate) use f4x_def::effect_enum;
 
-/// A hook the Rust code implements: its name and the arguments it takes. `args` empty means the
-/// hook takes none; otherwise it takes one of these, or, with `several`, one or more.
 pub struct Hook {
     pub name: &'static str,
     pub args: &'static [&'static str],
     pub several: bool,
-    /// After the names, the hook takes one number (a strength): `args: ["dispel", "10"]`.
     pub number: bool,
 }
 
@@ -30,8 +23,6 @@ const fn plain(name: &'static str) -> Hook {
     }
 }
 
-/// The first spell of the rules that runs the named hook, for the code that has to find "the Spell
-/// of Mastery" and the like.
 pub fn spell_with_hook(rules: &Rules, hook: &str) -> Option<crate::rules::SpellId> {
     rules
         .spells
@@ -41,11 +32,6 @@ pub fn spell_with_hook(rules: &Rules, hook: &str) -> Option<crate::rules::SpellI
         .map(|d| crate::rules::SpellId::new(d.num))
 }
 
-/// The `Effect::Custom` hooks implemented in Rust, shared by several spells. A `Custom` effect
-/// naming anything else, or giving arguments the hook does not take, fails [`problems`].
-///
-/// `unimplemented` marks an imported rule the engine has no primitive for yet; the
-/// number of uses is the to-do list for new effect primitives.
 pub const CUSTOM_HOOKS: &[Hook] = &[
     plain("unimplemented"),
     plain(crate::item::crafting::CRAFT_ITEM),
@@ -154,8 +140,6 @@ pub const CUSTOM_HOOKS: &[Hook] = &[
     },
 ];
 
-/// What is wrong between the content and the code: a `Custom` hook no code implements, or one
-/// given arguments it does not take.
 pub fn problems(rules: &Rules) -> Vec<String> {
     let mut p = Vec::new();
     let mut carriers: Vec<(String, &[EffectRule])> = Vec::new();

@@ -1,7 +1,4 @@
-//! Towers, magic nodes and encounter sites: a wizard's spare soldiers clear the guarded sites
-//! near their cities. The AI plays by the human's rules (`design.md` section 8): it knows the
-//! guards only from a fight it fought or a spell that shows them (`PlayerView::lair_guards`),
-//! and guesses otherwise. A party goes in through `Command::EnterSite`, the battle AI fighting.
+//! Clearing guarded sites, by the human's rules (`docs/design.md` 8).
 
 use crate::lever::Levered;
 use f4x_core::map::{Plane, Position};
@@ -10,20 +7,14 @@ use f4x_core::player::view::PlayerView;
 use crate::assault::guard_strength;
 use crate::view::unit_strength;
 
-/// What a site whose guards the wizard has not seen looks to be worth (0 where there is none).
 fn apparent(view: &PlayerView, site: Position) -> f32 {
     view.lair_apparent(site).map_or(0.0, |s| s as f32)
 }
 
-/// What the AI expects the site's guards to be worth.
 pub(crate) fn expected(view: &PlayerView, site: Position) -> f32 {
     guard_strength(view, site).unwrap_or_else(|| apparent(view, site))
 }
 
-/// Did a party as strong as this one (not `retry_edge` times as strong) already lose its assault
-/// on the site? Then it is left alone:
-/// what the party is worth against the guards was misjudged, and the same fight would come out the
-/// same.
 pub(crate) fn lost_before(
     losses: &[(Position, f32)],
     site: Position,
@@ -35,9 +26,6 @@ pub(crate) fn lost_before(
         .any(|&(p, lost)| p == site && strength < lost * retry_edge)
 }
 
-/// What the AI expects the guards to be worth to a party of which `unarmed` (0 to 1) is the share
-/// of its strength with normal weapons and no spell to arm it: the guards that weapons barely hurt
-/// count for more, up to `1 / immune_discount` times, as that share of the party is worth less.
 pub(crate) fn expected_vs(view: &PlayerView, site: Position, unarmed: f32) -> f32 {
     match crate::assault::guard_parts(view, site) {
         Some((all, immune)) => {
@@ -47,9 +35,6 @@ pub(crate) fn expected_vs(view: &PlayerView, site: Position, unarmed: f32) -> f3
     }
 }
 
-/// The share (0 to 1) of the strength of `units` that has normal weapons and cannot be armed with
-/// a spell of the wizard before the fight (one cast arms one unit, as far as the mana of a battle
-/// goes): against weapon-immune guards that share is worth little.
 pub(crate) fn unarmed_share(view: &PlayerView, units: &[hecs::Entity]) -> f32 {
     let total: f32 = units.iter().map(|&u| unit_strength(view, u)).sum();
     if total <= 0.0 {
@@ -63,20 +48,14 @@ pub(crate) fn unarmed_share(view: &PlayerView, units: &[hecs::Entity]) -> f32 {
     normal / total * (1.0 - crate::spellhelper::arming_share(view, units.len()))
 }
 
-/// Is a lair or an intact tower, as far as the player knows, on the square?
 pub(crate) fn live(view: &PlayerView, p: Position) -> bool {
     view.has_lair(p) && view.towers().iter().all(|&(t, intact)| t != p || intact)
 }
 
-/// Is a live site on the square ([`live`]) with nobody standing on it that the player sees? A
-/// stack on a site (monsters that came out on an emptied lair) is fought as any stack: going in is
-/// an attack on it, which a probe of the site never fought (task 918).
 pub(crate) fn open(view: &PlayerView, p: Position) -> bool {
     live(view, p) && !view.hostile_at(p).is_some_and(|u| !u.is_empty())
 }
 
-/// The sites the player has explored that may be worth taking: lairs and nodes, and on each plane
-/// the intact towers, but for the planes `blocked`.
 pub(crate) fn known_sites(view: &PlayerView, blocked: &[f4x_core::map::Plane]) -> Vec<Position> {
     let towers = view.towers();
     let mut found: Vec<Position> = view
@@ -94,10 +73,6 @@ pub(crate) fn known_sites(view: &PlayerView, blocked: &[f4x_core::map::Plane]) -
     found
 }
 
-/// The planes where a rival's city stands in the way of the towers: a known city of a rival
-/// wizard that the army can walk to (not one in `unreachable`, which a ship has to reach) or that a
-/// landing is set on (`naval_target`). The rivals come before the towers; a rival across the sea
-/// that no landing is bound for does not hold the towers back.
 pub(crate) fn blocked_planes(
     view: &PlayerView,
     unreachable: &[Position],
@@ -116,15 +91,13 @@ pub(crate) fn blocked_planes(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn_tower, COAST_CITY, P0};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// Guards the wizard has not seen are judged by how strong they look; guards it has fought
-    /// by what they are.
     #[test]
     fn an_unseen_site_is_judged_by_how_it_looks_and_a_fought_one_by_its_guards() -> TestResult {
         use crate::testworld::spawn_site_looking;
@@ -149,11 +122,9 @@ mod tests {
         w.reveal_map(P0);
         let view = PlayerView::new(&w, P0);
         let rival = at(28, 6);
-        // A rival city the army can walk to holds the towers back.
         let blocked = blocked_planes(&view, &[], None);
         assert_eq!(blocked, vec![rival.plane]);
         assert!(!known_sites(&view, &blocked).contains(&at(33, 9)));
-        // One that only a ship can reach does not, unless a landing is set on it.
         assert!(blocked_planes(&view, &[rival], None).is_empty());
         assert_eq!(
             blocked_planes(&view, &[rival], Some(rival)),

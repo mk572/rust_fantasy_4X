@@ -1,8 +1,4 @@
-//! Developer tooling: content validation and map preview.
-//!
-//! Tests: in the modules that have logic apart from files and the console (`art`, `audio`,
-//! `image`, `lbx`, `map_art`, `metrics`, `refile`, `screens`, `versus`); this file only dispatches
-//! to them and prints, and `soak`, `console_cmd` and `cache` are run by hand (`f4x-tools soak`).
+//! Developer tooling: content validation, map preview and the other `f4x-tools` commands.
 
 mod cache;
 mod console_cmd;
@@ -109,7 +105,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// The content in `dir` (default `content`), over the committed `content/` for any file it lacks.
 fn content(dir: Option<&String>) -> Result<Content, String> {
     let dir = dir.map_or_else(|| PathBuf::from(f4x_def::SHIPPED_CONTENT), PathBuf::from);
     f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
@@ -189,7 +184,6 @@ fn mapgen(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Counts of one generated map, summed over both planes.
 fn map_counts(c: &Content, g: &f4x_newgame::mapgen::Generated) -> BTreeMap<String, f64> {
     let mut n: BTreeMap<String, f64> = BTreeMap::new();
     let mut add = |k: String, v: f64| *n.entry(k).or_default() += v;
@@ -217,7 +211,6 @@ fn map_counts(c: &Content, g: &f4x_newgame::mapgen::Generated) -> BTreeMap<Strin
                 add("lakes".into(), f64::from(u8::from(grid.is_lake(x, y))));
             }
         }
-        // Landmasses: 8-connected land, x wrapping.
         let mut seen = vec![false; (width * h) as usize];
         let (mut count, mut largest, mut total) = (0.0, 0.0f64, 0.0);
         for y in 0..h {
@@ -257,7 +250,6 @@ fn map_counts(c: &Content, g: &f4x_newgame::mapgen::Generated) -> BTreeMap<Strin
     n
 }
 
-/// Both generators over seeds `1..=runs`, standard size, as a markdown table of per-map means.
 fn mapgen_stats(args: &[String]) -> Result<(), String> {
     let runs: u64 = match args.first() {
         Some(s) => s
@@ -301,8 +293,6 @@ fn mapgen_stats(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// New games with `original_map_generator` off and on: the neutral cities each plane gets (the
-/// original's target is 15) and how far apart the wizards' fortresses stand.
 fn start_stats(args: &[String]) -> Result<(), String> {
     use f4x_newgame::setup::{new_game, NewGame};
     let runs: u64 = match args.first() {
@@ -367,7 +357,6 @@ fn start_stats(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Features win over terrain: `T` tower, `N` node, `!` encounter site, `*` mineral.
 fn tile_glyph(
     c: &Content,
     grid: &f4x_core::map::Grid,
@@ -422,9 +411,6 @@ mod tests {
     use crate::testutil::shipped;
     use f4x_core::map::Grid;
 
-    /// The 8-connected land of a plane with x wrapping, counted another way than the tool does it:
-    /// by joining the squares that touch (union-find). Gives the number of landmasses, the land
-    /// squares and the size of the largest landmass.
     fn landmasses(c: &Content, grid: &Grid) -> (f64, f64, f64) {
         let (w, h) = (grid.width() as i32, grid.height() as i32);
         let is_land = |x: i32, y: i32| {
@@ -555,7 +541,6 @@ mod command_tests {
     use super::*;
     use f4x_def::testdir::TestDir;
 
-    /// A content folder with a terrain file that is no content at all.
     fn broken() -> (TestDir, String) {
         let dir = TestDir::new("tools_broken_content");
         std::fs::write(dir.join("terrain.ron"), "this is not content").expect("a file");
@@ -563,8 +548,6 @@ mod command_tests {
         (dir, name)
     }
 
-    /// The shipped content folder as the commands take it (`content` itself reads a path from the
-    /// repository's root, where the tool is run, and a test runs in its crate's folder).
     fn shipped_folder() -> String {
         f4x_def::testdir::shipped_dir()
             .to_string_lossy()

@@ -1,55 +1,28 @@
-//! The combat information window: every global and battlefield enchantment in force, split
-//! between the two wizards (`Combat_Information_Window`, `Combat_Info_Effects_Base` and
-//! `Combat_Info_Effects` in ReMoM `Combat.c`).
-//!
-//! The first section holds what belongs to the field itself: the node's dispelling and aura,
-//! the besieged city's Cloud of Shadow and Heavenly Light, and the two spells that touch every
-//! fight, Chaos Surge and Eternal Night. Under it each wizard's own spells follow: Crusade,
-//! Holy Arms, Charm of Life and Zombie Mastery, the opponent's on the left and the viewer's on
-//! the right.
-//!
-//! Divergence: the original lists neither Evil Omens nor Spell Wards (`OGBUG: INCONSISTENT`);
-//! Evil Omens is shown here, among the common effects, since it changes what every spell
-//! costs. The original's drawing loop stops short of the per-side cells (its bound is half the
-//! rows); the window here shows all of them.
-//!
-//! The layout lives here, with the battle; `f4x-core` gathers the facts from the game
-//! (`World::battle_info`) and hands them to [`build`].
-//!
-//! Tests: none of `build`, which only lays out the facts `f4x-core` gathers
-//! (`World::battle_info`); the sentences and help topics of its lines: `tests/it/c8_coupling.rs`.
+//! The combat information window (`Combat_Information_Window` in ReMoM `Combat.c`). Divergence:
+//! Evil Omens is listed too, and the per-side cells are all drawn (the original's loop stops short).
 
 use f4x_def::rules::realm::Realm;
 
-/// One line of the window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InfoItem {
-    /// The key of the name the window prints, in `content/text`.
     pub key: &'static str,
-    /// The help topic (the original's `HLP_` number) a right-click opens.
     pub help: u16,
 }
 
-/// What the window shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BattleInfo {
-    /// The field's effects, whoever's they are.
     pub common: Vec<InfoItem>,
-    /// The opponent's own spells (left column) and its wizard's name, if it has one.
     pub opponent: Vec<InfoItem>,
     pub opponent_name: Option<String>,
-    /// The viewer's own spells (right column) and name.
     pub viewer: Vec<InfoItem>,
     pub viewer_name: Option<String>,
 }
 
 impl BattleInfo {
-    /// Nothing to show.
     pub fn is_empty(&self) -> bool {
         self.common.is_empty() && self.opponent.is_empty() && self.viewer.is_empty()
     }
 
-    /// The rows each side's list needs: the longer of the two.
     pub fn side_rows(&self) -> usize {
         self.opponent.len().max(self.viewer.len())
     }
@@ -73,10 +46,8 @@ pub const CLOUD_OF_DARKNESS: InfoItem = item("battle_info.cloud_of_darkness", 61
 pub const HOLY_LIGHT: InfoItem = item("battle_info.holy_light", 619);
 pub const CHAOS_SURGE: InfoItem = item("battle_info.chaos_surge", 620);
 pub const ETERNAL_NIGHT: InfoItem = item("battle_info.eternal_night", 621);
-/// The help is the spell's own topic (198).
 pub const EVIL_OMENS: InfoItem = item("battle_info.evil_omens", 198);
 
-/// Every line the window can show; the client's `icon_art.ron` has a picture for each it draws one for.
 pub const ALL: &[InfoItem] = &[
     CRUSADE,
     HOLY_ARMS,
@@ -95,7 +66,6 @@ pub const ALL: &[InfoItem] = &[
     EVIL_OMENS,
 ];
 
-/// The wizard spells the window lists for one side.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct WizardSpells {
     pub crusade: bool,
@@ -121,14 +91,10 @@ impl WizardSpells {
     }
 }
 
-/// What the window is built from.
 #[derive(Debug, Clone, Default)]
 pub struct InfoFacts {
-    /// The realm of the node the fight is on (its centre structure) and of the node whose aura
-    /// covers the square.
     pub node_site: Option<Realm>,
     pub node_aura: Option<Realm>,
-    /// The besieged city, one the viewer does not own, has these.
     pub cloud_of_shadow: bool,
     pub heavenly_light: bool,
     pub chaos_surge: bool,
@@ -138,7 +104,6 @@ pub struct InfoFacts {
     pub viewer: Option<(String, WizardSpells)>,
 }
 
-/// Lay the facts out as the window does.
 pub fn build(facts: InfoFacts) -> BattleInfo {
     let mut common = Vec::new();
     match facts.node_site {

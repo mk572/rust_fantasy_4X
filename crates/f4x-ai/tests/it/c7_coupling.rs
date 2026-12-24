@@ -1,12 +1,10 @@
-//! Class 7 (`docs/f4x-ai-test-design.md`): the code and the content disagree. The AI reads every
-//! lever, values every spell, building and unit of the content, and names its numbers by alias.
+//! Class 7: code and content disagree.
 
 use std::path::{Path, PathBuf};
 
 use f4x_def::content::Content;
 use f4x_def::testdir::shipped;
 
-/// The source files of the crate.
 fn sources(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut folders = vec![dir.to_path_buf()];
@@ -24,9 +22,6 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The code that may read a lever, outside its tests and comments: each file up to its `#[cfg(test)]`
-/// module. The crate's own, and the crates it stands on, which hold what the AI's ships and paths
-/// read (`f4x-core`'s `voyage.rs` reads the transport levers).
 fn code() -> String {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut all = String::new();
@@ -51,7 +46,6 @@ fn code() -> String {
     all
 }
 
-/// Whether `code` reads a field called `name`: `.name` not followed by more of a word.
 fn reads(code: &str, name: &str) -> bool {
     let needle = format!(".{name}");
     code.match_indices(&needle).any(|(at, _)| {
@@ -62,8 +56,6 @@ fn reads(code: &str, name: &str) -> bool {
     })
 }
 
-/// Every lever the strategic and the battle AI have is read somewhere in the crate. A lever no code
-/// reads is a finding: it is removed, or the code that should read it is found.
 #[test]
 fn every_lever_is_read() {
     let mut rules = shipped().rules.clone();
@@ -84,7 +76,6 @@ fn every_lever_is_read() {
     assert!(unread.is_empty(), "levers no code reads: {unread:?}");
 }
 
-/// The two sides of the scan of the lever check: a name is read as a field, not as part of another.
 #[test]
 fn a_lever_is_read_only_as_a_field_of_its_own_name() {
     let code = "let a = levers.reach * 2; let b = levers.reach_far; let c = near_reach;";
@@ -101,7 +92,6 @@ fn a_lever_is_read_only_as_a_field_of_its_own_name() {
     );
 }
 
-/// Every `N /* alias */` of a text: (number, alias).
 fn aliases_in(text: &str) -> Vec<(u16, String)> {
     let mut found = Vec::new();
     let mut rest = text;
@@ -134,8 +124,6 @@ fn the_scan_of_aliases_reads_a_number_with_or_without_a_comma() {
     );
 }
 
-/// Every `N /* alias */` of the crate and its tests: (file, number, alias). A number may be followed
-/// by a comma, as the formatter leaves one before a comment on its own line.
 fn numbers_with_aliases() -> Vec<(String, u16, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut found = Vec::new();
@@ -148,7 +136,6 @@ fn numbers_with_aliases() -> Vec<(String, u16, String)> {
             .expect("under the crate")
             .to_string_lossy()
             .to_string();
-        // This file's own samples of a wrong alias are no claim about the content.
         if name.ends_with("c7_coupling.rs") {
             continue;
         }
@@ -162,7 +149,6 @@ fn numbers_with_aliases() -> Vec<(String, u16, String)> {
     found
 }
 
-/// The ids of the unit, spell, ability, building, race, item, terrain and feature with this number.
 fn rows_numbered(content: &Content, number: u16) -> [Option<String>; 8] {
     let r = &content.rules;
     let (terrains, features) = (&content.terrains, &content.features);
@@ -181,8 +167,6 @@ fn rows_numbered(content: &Content, number: u16) -> [Option<String>; 8] {
     ]
 }
 
-/// Every `N /* alias */` of the crate names that unit, spell, ability, building, race, item, terrain or feature (the check of
-/// `f4x-battle`'s class 8, which scans its own tests the same way). Races and items have numbers too.
 #[test]
 fn every_number_with_an_alias_names_the_row_of_its_alias() {
     let base = shipped();
@@ -195,7 +179,6 @@ fn every_number_with_an_alias_names_the_row_of_its_alias() {
     );
     let mut wrong = Vec::new();
     for (file, number, alias) in found {
-        // A mod's own test names the rows of the game with that mod.
         let content = if file.ends_with("mod_caster_of_magic.rs") {
             &modded
         } else {

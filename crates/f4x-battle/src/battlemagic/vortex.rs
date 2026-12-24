@@ -1,16 +1,5 @@
-//! Magic Vortex: a whirling object on the battlefield. At the start of each turn it moves some
-//! squares at random, and its owner may move it one more square on their own turn. Each time it
-//! comes to a square, a unit standing there (not one with Magic Immunity or Righteousness) is
-//! crushed whatever its defence, every unit next to the square may be struck by a lightning bolt,
-//! and a vortex over the city area adds to the city's damage. Only so many vortices can be on a
-//! battlefield (the numbers are the `vortex_*` entries of `battle.ron`). Units cannot walk through
-//! one.
-//!
-//! This follows the original's `Vortex_Combat_Round` and `Vortex_Move_And_Attack`. In the
-//! original the computer's vortices never get the controlled move; here the scripted side
-//! steers its own like a human (`brain::steer_choice`).
-//!
-//! Tests: `tests/it/c10_magic.rs`, `c13_battle.rs`.
+//! Magic Vortex (`Vortex_Combat_Round`, `Vortex_Move_And_Attack`). Divergence: the computer
+//! steers its vortices like a human (the original's never get the controlled move).
 
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::{DamageType, DamageTypes};
@@ -26,12 +15,10 @@ use crate::side::Side;
 pub struct Vortex {
     pub cell: Pos,
     pub owner: Side,
-    /// It has had its controlled move this turn.
     pub steered: bool,
 }
 
 impl Battle {
-    /// Whether anything stops a unit walking onto `cell`: a unit or a vortex stands there.
     pub fn is_occupied(&self, cell: Pos) -> bool {
         self.unit_at(cell).is_some() || self.vortex_at(cell).is_some()
     }
@@ -40,7 +27,6 @@ impl Battle {
         self.vortices.iter().position(|v| v.cell == cell)
     }
 
-    /// Whether a vortex can be put on `cell`: room for another, and the square is free ground.
     pub fn can_make_vortex(&self, cell: Pos) -> bool {
         self.vortices.len() < self.rules().vortex_most
             && self.map.is_playable(cell)
@@ -56,7 +42,6 @@ impl Battle {
         BattleEvent::VortexMade { cell }
     }
 
-    /// The start of a turn: every vortex moves at random (`vortex_random_moves` times).
     pub fn vortex_round(&mut self) -> Vec<BattleEvent> {
         let mut events = Vec::new();
         for index in 0..self.vortices.len() {
@@ -81,14 +66,12 @@ impl Battle {
         events
     }
 
-    /// A new turn for `side`: its vortices can be steered again.
     pub fn vortex_new_turn(&mut self, side: Side) {
         for v in self.vortices.iter_mut().filter(|v| v.owner == side) {
             v.steered = false;
         }
     }
 
-    /// The owner moves a vortex one square on their turn.
     pub fn steer_vortex(&mut self, index: usize, to: Pos) -> Result<Vec<BattleEvent>, BattleError> {
         let v = *self.vortices.get(index).ok_or(BattleError::NoSuchUnit)?;
         if v.owner != self.active || v.steered {
@@ -104,7 +87,6 @@ impl Battle {
         Ok(self.vortex_move(index, to))
     }
 
-    /// Move the vortex to `to` and let it strike.
     pub fn vortex_move(&mut self, index: usize, to: Pos) -> Vec<BattleEvent> {
         self.vortices[index].cell = to;
         let mut events = vec![BattleEvent::VortexMoved { index, to }];

@@ -1,5 +1,4 @@
-//! Class 15: Tactical Retreat (task 1124, `docs/warlord.md`): a badly hurt unit that is not the last of
-//! its side leaves the field; its side's victory brings it back, a defeat loses it.
+//! Class 15: Tactical Retreat (`docs/warlord.md`).
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::SpellAim;
@@ -29,7 +28,6 @@ fn spell() -> SpellId {
         .expect("Tactical Retreat")
 }
 
-/// The attacker's units 0 and 1 (0 has the spell), the defender's unit 2, all with an overland unit behind them.
 fn battle() -> Battle {
     let content = content();
     let mut units = Vec::new();
@@ -61,7 +59,6 @@ fn battle() -> Battle {
     b
 }
 
-/// Wound unit 0 until it has lost `percent` of its hit points.
 fn wound(b: &mut Battle, percent: i32) {
     let whole = b.units[0].max_hit_points();
     b.units[0].set_lost(whole * percent / 100);

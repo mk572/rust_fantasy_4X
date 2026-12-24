@@ -1,4 +1,3 @@
-// The tests build worlds and play them through seats (task 906): the AI's type lint is not theirs.
 #![allow(clippy::disallowed_types)]
 mod c10_drift;
 mod c1_seat;
@@ -20,7 +19,6 @@ mod rounds;
 mod ships;
 mod start_units;
 mod support;
-// The small worlds of `src/testworld.rs`, built into these tests (`ships.rs`, `c3_situations.rs`).
 #[allow(dead_code)]
 #[path = "../../src/testworld.rs"]
 mod testworld;

@@ -1,5 +1,4 @@
-//! Whose turn comes when: every player has one of its own, the wizards first, then the
-//! independent race players, then the monsters' player.
+//! Turn order: wizards, then race players, then the monsters' player.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -15,7 +14,6 @@ use f4x_master::{
 
 use crate::support::{content, games};
 
-/// A controller that does what the test says in each turn.
 struct Doer<F>(F);
 
 impl<F: FnMut(&mut Game, PlayerId) -> Status> Controller for Doer<F> {
@@ -28,8 +26,6 @@ impl<F: FnMut(&mut Game, PlayerId) -> Status> Controller for Doer<F> {
 
 type Log = Rc<RefCell<Vec<PlayerId>>>;
 
-/// A seat's controller that writes down whose turn it plays, and waits in the turn of
-/// `wait_at`.
 fn noting<'a>(log: &Log, wait_at: Option<PlayerId>) -> Box<dyn Controller + 'a> {
     let log = log.clone();
     Box::new(Doer(move |game: &mut Game, player| {
@@ -43,7 +39,6 @@ fn noting<'a>(log: &Log, wait_at: Option<PlayerId>) -> Box<dyn Controller + 'a> 
     }))
 }
 
-/// A seat for every player that takes turns, the monsters' too.
 fn table<'a>(game: &Game, log: &Log, wait_at: Option<PlayerId>) -> Vec<PlayerSeat<'a>> {
     game.turn_players()
         .iter()
@@ -51,7 +46,6 @@ fn table<'a>(game: &Game, log: &Log, wait_at: Option<PlayerId>) -> Vec<PlayerSea
         .collect()
 }
 
-/// A fresh game, with the race players that have something to play with.
 fn game() -> (Game, Vec<PlayerId>) {
     let (_, game) = games().remove(0);
     let races: Vec<PlayerId> = race_players(&game)
@@ -69,7 +63,6 @@ fn race_players(game: &Game) -> Vec<PlayerId> {
         .collect()
 }
 
-/// A square a city can be founded on, with nothing on it.
 fn free_site(game: &Game) -> Position {
     let grid = game.map().expect("a map").plane(Plane::Arcanus);
     let (width, height) = (grid.width(), grid.height());
@@ -85,7 +78,6 @@ fn free_site(game: &Game) -> Position {
         .expect("a free site")
 }
 
-/// The players that take a turn in `game` as it stands.
 fn playing(game: &Game) -> Vec<PlayerId> {
     let list = game.turn_players().iter().copied();
     list.filter(|&p| game.takes_turn(p)).collect()
@@ -156,7 +148,6 @@ fn a_race_with_no_city_and_no_unit_is_skipped_and_keeps_what_it_has() {
 #[test]
 fn a_race_plays_in_its_place_once_it_has_a_city() {
     let (mut game, _) = game();
-    // The last race with nothing.
     let late = race_players(&game)
         .into_iter()
         .rev()
@@ -214,7 +205,6 @@ fn a_game_saved_in_a_race_players_turn_goes_on_with_that_turn() {
         "{:?}",
         progress.events
     );
-    // The turn that was waiting and those after it; none of those before it again.
     let at = order.iter().position(|&p| p == waiting).expect("in order");
     assert_eq!(log.borrow()[..], order[at..]);
 }

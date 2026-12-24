@@ -1,7 +1,5 @@
-//! Class 5 of `docs/f4x-client-test-design.md`: the values the code gives a message are the ones the message
-//! reads. A call that names its key and builds its arguments in place (`texts.get("key", &Args::new().text("a", ..))`)
-//! is read from the source and compared with the English entry: an argument the entry puts in and the call does
-//! not give would print as `{name}` to the player, and a count read as text (or the other way) prints wrong.
+//! Class 5 of `docs/f4x-client-test-design.md`: the values the code gives a message are the ones
+//! the message reads.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -12,7 +10,6 @@ use crate::text::{root, sources};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// The text after the opening parenthesis up to its closing one, and what follows it.
 fn balanced(src: &str) -> Option<(&str, &str)> {
     let mut depth = 1;
     let mut in_str = false;
@@ -42,8 +39,6 @@ fn balanced(src: &str) -> Option<(&str, &str)> {
     None
 }
 
-/// The arguments a call builds in place after its key: `(kind, name)` of each `.kind("name", ..)` of an
-/// `Args::new()` chain; `None` when the arguments come from somewhere else (a variable, a function).
 fn chain(after_key: &str) -> Option<Vec<(String, String)>> {
     let rest = after_key.trim_start().strip_prefix(',')?.trim_start();
     let rest = rest.strip_prefix('&').unwrap_or(rest).trim_start();

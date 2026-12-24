@@ -1,7 +1,4 @@
-//! Class 14: the wizard's casts inside the battle (task 940): the spells the wizard knows and what
-//! they cost come with the facts, a cast is checked and paid from the battle's own reserve, the
-//! node and the enemy's Counter Magic can stop it, and a cast that changes the overland world comes
-//! back pending for the game.
+//! Class 14: the wizard's casts inside the battle.
 
 use f4x_battle::battle::{Battle, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::SpellAim;
@@ -12,7 +9,6 @@ use f4x_battle::testutil::{battle_of, battle_spells, content};
 use f4x_battle::Side;
 use f4x_def::rules::SpellId;
 
-/// Two units face to face, the attacker's wizard knowing `spells` at their listed cost.
 fn duel_knowing(spells: &[SpellId], cut: i32) -> Battle {
     let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (10, 10))],
@@ -31,7 +27,6 @@ fn duel_knowing(spells: &[SpellId], cut: i32) -> Battle {
     b
 }
 
-/// The first spell of the content that does damage to a unit.
 fn bolt() -> SpellId {
     let rules = &content().rules;
     battle_spells()
@@ -171,7 +166,6 @@ fn a_dispel_takes_off_the_overland_spells_the_facts_name_and_the_outcome_says_wh
         assert!(said, "the event names what went: {:?}", casting.events);
         assert_eq!(b.outcome(rules).unit(1).expect("a source").dispelled, gone);
         taken += gone.len();
-        // What is gone is not met again.
         if !gone.is_empty() {
             let again = b.dispel_unit(1, 1000, b.player_of(Side::Attacker));
             assert!(
@@ -211,7 +205,6 @@ fn chaos_channels_mutates_a_unit_by_the_battles_dice_and_names_it_for_the_outcom
             b.outcome(rules).unit(0).expect("a source").mutation,
             Some(m)
         );
-        // It cannot be channelled again.
         assert_eq!(
             b.mutation_refusal(&b.units[0]),
             Some(f4x_def::rules::target_error::TargetError::AlreadyMutated)

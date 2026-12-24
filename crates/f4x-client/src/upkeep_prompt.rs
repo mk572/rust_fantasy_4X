@@ -1,7 +1,5 @@
-//! The question before the turn ends when the reserves cannot pay the upkeep: which lasting
-//! spells and summoned creatures, which troops, ships and heroes to give up.
-//! Without an answer the turn change lets go of the items with the highest upkeep. A second page appears when released
-//! heroes bring more items home than the armory holds: which to disband for mana.
+//! The question before the turn ends when the reserves cannot pay the upkeep: which lasting spells
+//! and summoned creatures, which troops, ships and heroes to give up.
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
@@ -22,7 +20,6 @@ use crate::view::{App, HUMAN};
 const ROW: f32 = 10.0;
 const SHOWN: usize = 11;
 
-/// A line of the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Line {
     Header(&'static str),
@@ -31,13 +28,11 @@ enum Line {
     Item(usize),
 }
 
-/// What is on the screen.
 pub(crate) struct UpkeepPrompt {
     mana: Option<Shortfall>,
     mana_marked: Vec<bool>,
     troops: Option<TreasuryShortfall>,
     troop_marked: Vec<bool>,
-    /// The second page: the items that do not fit, and which of them go.
     items: Option<ItemOverflow>,
     item_marked: Vec<bool>,
     cursor: usize,
@@ -54,10 +49,6 @@ impl Modal for UpkeepPrompt {
 
 const FOOD_WARNING: &str = "food_warning";
 
-/// `Confirmation_Box` of the Next Turn button when the food does not last: "Some units do not
-/// have enough food and will die unless you allocate more farmers in a city. Do you wish to
-/// allow them to die?" Yes goes on to the turn (and the question of which to give up), No goes
-/// back to the map.
 pub(crate) struct FoodWarning;
 
 impl Modal for FoodWarning {
@@ -73,7 +64,6 @@ impl Modal for FoodWarning {
 }
 
 impl FoodWarning {
-    /// What the answer does: Yes goes on to the turn, No closes the box, no answer keeps it.
     fn answered(self: Box<Self>, app: &mut App, answer: Option<bool>) -> Option<Box<dyn Modal>> {
         match answer {
             Some(true) => {
@@ -87,8 +77,6 @@ impl FoodWarning {
 }
 
 impl App {
-    /// A stone box of `height` with the frame's bottom edge: the stone of `resource.lbx` 0 and the
-    /// last rows of 1, whose button wells a box with red buttons does not use.
     pub(crate) fn draw_stone_box(&mut self, lay: &Layout, x: f32, y: f32, height: f32) {
         let width = self
             .art_picture("resource", 0, 0)
@@ -96,7 +84,6 @@ impl App {
         self.draw_wide_stone_box(lay, x, y, width, height);
     }
 
-    /// A stone box of any width: a box wider than the picture repeats a plain band of it.
     pub(crate) fn draw_wide_stone_box(
         &mut self,
         lay: &Layout,
@@ -119,8 +106,6 @@ impl App {
         }
     }
 
-    /// One line of text on a stone box, in the colours of the original's confirmation boxes: the
-    /// ink over the shadow colour `COL_ConfirmShadows`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn stone_text(
         &mut self,
@@ -142,8 +127,6 @@ impl App {
         );
     }
 
-    /// The stone of `resource.lbx` 0 down to `height`: the picture is only as tall as the
-    /// original's short boxes, so a taller one repeats a plain band from its middle.
     pub(crate) fn draw_stone(&mut self, lay: &Layout, x: f32, y: f32, height: f32) {
         let width = self
             .art_picture("resource", 0, 0)
@@ -164,7 +147,6 @@ impl App {
             slice(0.0, height, 0.0);
             return;
         }
-        // The top, then bands, then the picture's last rows.
         let tail = 12.0;
         slice(0.0, BAND.0, 0.0);
         let mut at = BAND.0;
@@ -177,9 +159,6 @@ impl App {
     }
 }
 
-/// The columns of a picture `picture` wide that fill `width`, each as (from, how many, where):
-/// the whole picture's left part for a width up to its own, else its left edge, its middle as
-/// often as it fits and its right edge.
 fn stone_columns(picture: f32, width: f32) -> Vec<(f32, f32, f32)> {
     const EDGE: f32 = 16.0;
     if width <= picture || picture <= 2.0 * EDGE {
@@ -196,7 +175,6 @@ fn stone_columns(picture: f32, width: f32) -> Vec<(f32, f32, f32)> {
     out
 }
 
-/// The `rows` of a stone picture from row `from`, drawn `width` wide with its top left at `at`.
 fn stone_slice(
     lay: &Layout,
     tex: &Texture2D,
@@ -223,7 +201,6 @@ fn stone_slice(
 }
 
 impl App {
-    /// What an upkeep line of the mana shortfall says: "Haste on Spearmen", "Skeleton".
     fn upkeep_label(&self, line: &f4x_core::player::upkeep::UpkeepLine) -> String {
         let spell = |s: f4x_def::rules::SpellId| self.names.spell(s.num()).to_string();
         let spell_term = |s: f4x_def::rules::SpellId| self.names.spell_term(s.num());
@@ -255,7 +232,6 @@ impl App {
         }
     }
 
-    /// What a troop line of the gold and food shortfall says: its unit's name.
     fn troop_label(&self, line: &f4x_core::player::shortfall::TroopLine) -> String {
         self.game
             .units()
@@ -265,7 +241,6 @@ impl App {
 }
 
 impl UpkeepPrompt {
-    /// Marks what the turn change would give up by itself, so Enter keeps the default.
     pub(crate) fn new(mana: Option<Shortfall>, troops: Option<TreasuryShortfall>) -> Self {
         let mana_marked = mana.as_ref().map_or_else(Vec::new, |m| {
             let default = m.default_release();
@@ -367,7 +342,6 @@ impl UpkeepPrompt {
         }
     }
 
-    /// What the line says, and its price on the right.
     fn text(&self, app: &App, line: Line) -> (String, String) {
         let texts = &app.texts;
         let count = |key: &str, n: i32| texts.get(key, &Args::new().count("n", n));
@@ -412,7 +386,6 @@ impl UpkeepPrompt {
         }
     }
 
-    /// The line under the list: what is still missing after the marked ones go.
     fn status(&self, texts: &Texts) -> (String, bool) {
         let none = Args::new();
         if let Some(o) = &self.items {
@@ -466,7 +439,6 @@ impl UpkeepPrompt {
 }
 
 impl App {
-    /// Ends the turn, first asking what to give up if a reserve cannot pay the upkeep.
     pub(crate) fn request_end_turn(&mut self) {
         let starving = self
             .game
@@ -479,7 +451,6 @@ impl App {
         }
     }
 
-    /// The question of what to give up, or the end of the turn if nothing is short.
     fn ask_for_upkeep(&mut self) {
         let mana = self.game.upkeep_shortfall(HUMAN);
         let troops = self.game.treasury_shortfall(HUMAN);
@@ -490,8 +461,6 @@ impl App {
         }
     }
 
-    /// For screenshots: run the human out of gold and mana, with a hero and some troops to lose,
-    /// and open the prompt.
     pub(crate) fn open_test_upkeep(&mut self) {
         let Some(at) = self.game.economy().cities().first().map(|c| c.2) else {
             return;
@@ -539,11 +508,9 @@ impl App {
     }
 
     pub(crate) fn finish_turn(&mut self) {
-        // The hourglass is drawn for a frame before the computer plays.
         self.turn_pending = 2;
     }
 
-    /// Play the turn change once the hourglass has been shown.
     pub(crate) fn run_pending_turn(&mut self) {
         if self.turn_pending == 2 {
             self.turn_pending = 1;
@@ -553,7 +520,6 @@ impl App {
         self.end_turn();
     }
 
-    /// Send what the player chose, then end the turn.
     fn answer_upkeep(&mut self, prompt: &UpkeepPrompt) {
         let items = prompt.released_upkeep();
         if !items.is_empty() {
@@ -582,14 +548,11 @@ impl App {
         self.finish_turn();
     }
 
-    /// One frame of the prompt; returns whether it took the frame.
     pub(crate) fn upkeep_prompt_frame(
         &mut self,
         mut prompt: UpkeepPrompt,
         input: &Input,
     ) -> Option<UpkeepPrompt> {
-        // The game may have changed under it (a building sold, a spell turned off): the prompt
-        // goes if nothing is short any more.
         if self.game.upkeep_shortfall(HUMAN).is_none()
             && self.game.treasury_shortfall(HUMAN).is_none()
         {
@@ -615,7 +578,6 @@ impl App {
                 ROW,
             ))
         };
-        // The buttons of `Confirmation_Box`: Yes at 101, No at 18, 15 below the text.
         let yes_at = (bx + 101.0, by + bh - 19.0);
         let no_at = (bx + 18.0, by + bh - 19.0);
         let yes = ui::hit(lay.rect((yes_at.0, yes_at.1, 33.0, 17.0)), true, input);
@@ -651,7 +613,6 @@ impl App {
         }
         if cancelled {
             if prompt.items.is_some() {
-                // Back to the first page.
                 prompt.items = None;
                 prompt.item_marked.clear();
                 prompt.cursor = prompt.first_selectable();
@@ -677,15 +638,12 @@ impl App {
             return None;
         }
 
-        // The box of `Confirmation_Box_Draw`: the stone of `resource.lbx` 0 and 1, the text in the
-        // grey ramp `COL_Dialog_Text` over the shadow colour `COL_ConfirmShadows` (17).
         self.draw_stone(&lay, bx, by, bh - 22.0);
         self.draw_pic(&lay, "resource", 1, 0, bx, by + bh - 24.0);
         let edge = rgb(0x41, 0x2C, 0x24);
         let dialog = Ink::Set(font_ramp::DIALOG_TEXT);
         let light = dialog;
         let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
-        // What is marked to go: the gold of the notification boxes, besides the red box.
         let red = Ink::Set(font_ramp::NOTIFY_TEXT);
         let say = |app: &mut App, ink: Ink, text: &str, x: f32, y: f32, align: Align| {
             app.draw_styled(
@@ -724,7 +682,6 @@ impl App {
                 let r = row_rect(i);
                 draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.5, 0.38, 0.26, 1.0));
             }
-            // A long name gives way to the figures that follow it.
             let room = bw - 19.0 - 8.0 - self.art.text_width(1, &price) - 6.0;
             let mut label = label;
             while label.chars().count() > 1 && self.art.text_width(1, &label) > room {
@@ -806,8 +763,6 @@ mod tests {
     use f4x_core::player::upkeep::UpkeepLine;
     use f4x_def::testdir::TestResult;
 
-    /// Three lasting global spells of 10, 20 and 30 mana a turn, oldest first, and a reserve of
-    /// `reserve` against the 60 owed.
     fn short_of_mana(reserve: i32) -> Result<Shortfall, Box<dyn std::error::Error>> {
         let spells = &shipped::content().rules.spells;
         let line = |id: u16, mana| -> Result<UpkeepLine, String> {

@@ -1,7 +1,4 @@
-//! Trade and research pacts (`docs/diplomacy.md` 8): both sides gain, so a computer player
-//! takes either from a treaty partner (`diplo_b_talk::rate`) and offers what the two lack.
-//!
-//! Tests: below.
+//! Trade and research pacts (`docs/diplomacy.md` 8).
 
 use f4x_core::diplomacy::ProposalKind;
 use f4x_core::player::view::PlayerView;
@@ -14,14 +11,12 @@ use crate::statecraft::propose;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The pact `me` would offer `other` next: research before trade.
 fn lacking(view: &PlayerView, me: PlayerId, other: PlayerId) -> Option<ProposalKind> {
     [ProposalKind::ResearchPact, ProposalKind::TradePact]
         .into_iter()
         .find(|&kind| view.proposal_allowed(me, other, kind).is_ok())
 }
 
-/// Offer `other` a pact the two lack, if one is due. Whether it did.
 pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let cool = game.levers().diplomacy_b.pact_cool;
     let due = ai.memory.get().due(other, Did::Pacts, game.round(), cool);
@@ -36,7 +31,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;
@@ -50,8 +45,6 @@ mod tests {
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
-    /// `P0` and `P1`, bound by a pact, under the expanded diplomacy options; `P1` is the human.
-    /// Both know the whole world, so neither has a map to offer.
     fn partners() -> Game {
         let mut w = pair(8, 8, 100);
         w.set_human(Some(P1));
@@ -88,7 +81,6 @@ mod tests {
         }
     }
 
-    /// The pacts `P0` offers when it looks at the others, each accepted before its turn ends.
     fn offered(ai: &Ai, w: &mut Game) -> Vec<ProposalKind> {
         let mut events = Vec::new();
         approach(ai, &mut Seat::new(w, P0), &mut events);

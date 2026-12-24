@@ -1,15 +1,12 @@
 //! The client's help text (`crates/f4x-lang/content/text/en/help/help.ron` and `help_screens.ron`)
 //! agrees with the rules: every building, race, retort, realm, wizard, ability and spell names a
-//! topic that exists, and every topic is opened by an area or by a rules entry. The help is the
-//! client's; these checks need the shipped rules, so they run here, not in `f4x-def`.
+//! topic that exists, and every topic is opened by an area or by a rules entry.
 
 #[cfg(test)]
 mod tests {
     use crate::test_app::shipped;
     use f4x_def::testdir::TestResult;
 
-    /// A building's help topic is its description in the city builder: it names the topic,
-    /// is titled with the building's name, and gives each plain effect with its number.
     #[test]
     fn every_building_has_a_help_topic_that_gives_its_effects_with_their_numbers() -> TestResult {
         use f4x_def::rules::effects::{Effect, Trigger};
@@ -74,8 +71,6 @@ mod tests {
         Ok(())
     }
 
-    /// A retort, a race and a spell realm each name a help topic that exists and has text; a
-    /// retort's topic is titled with its name.
     #[test]
     fn every_retort_race_and_realm_has_a_help_topic() -> TestResult {
         let help = shipped::help();
@@ -96,7 +91,6 @@ mod tests {
             assert!(help.topic_of(r.help).is_some(), "race {}", r.id);
         }
         for r in content.rules.realms.defs() {
-            // The arcane realm has no spells of its own to explain.
             if r.realm != f4x_core::rules::Realm::Arcane {
                 assert!(help.topic_of(r.help).is_some(), "realm {:?}", r.realm);
             }
@@ -109,16 +103,12 @@ mod tests {
         let help = shipped::help();
         assert_eq!(help.screens.len(), 41);
         assert!(!help.topics.is_empty());
-        // The game's own text is written for areas that open it: no orphan topic.
         let mut opened: std::collections::HashSet<i32> = help
             .screens
             .iter()
             .flat_map(|s| s.fields.iter().map(|f| f.help))
             .collect();
-        // A topic that another topic includes is shown with it.
         opened.extend(help.topics.iter().filter_map(|t| t.include.map(i32::from)));
-        // An ability, a spell, a building or a ready-made wizard, a retort, a race or a realm names its own topic.
-        // The base holds every version's rows: a topic of a row a version has switched off is opened too.
         let content = f4x_def::testdir::shipped_base();
         opened.extend(
             content
@@ -176,8 +166,6 @@ mod tests {
                 .iter()
                 .filter_map(|r| r.help.map(i32::from)),
         );
-        // The switches of the Settings screen are opened by their rows (the screen's `help_topic`
-        // names the topic of each; the original has none for the ones we added).
         opened.extend(
             crate::preferences::PREFS
                 .iter()
@@ -193,7 +181,6 @@ mod tests {
         for t in &help.topics {
             assert!(!t.text.trim().is_empty(), "topic {} is empty", t.index);
         }
-        // The main screen's Done button is first at a point that Next Turn also covers.
         let (topic, _) = help.at(1, 250, 178).ok_or("the value is missing")?;
         assert_eq!(topic.index, 223);
         let (topic, _) = help
@@ -203,8 +190,6 @@ mod tests {
         Ok(())
     }
 
-    /// A ready-made wizard names its help topic (`help` in `wizards.ron`); the topic is titled
-    /// with the wizard's name, and the text is ours.
     #[test]
     fn every_ready_made_wizard_has_a_help_topic_by_number() -> TestResult {
         let help = shipped::help();
@@ -260,8 +245,6 @@ mod tests {
         Ok(())
     }
 
-    /// What Warlord adds or changes has its help and its picture row (the pictures themselves are
-    /// copied by `scripts/warlord_mod_art.py`, so the files are not asked for).
     #[test]
     fn warlords_buildings_spells_and_abilities_have_help_topics_of_their_names() -> TestResult {
         let base = shipped::content();
@@ -291,7 +274,6 @@ mod tests {
                 .ok_or_else(|| format!("{} has no help topic", def.id))?;
             assert_eq!(topic.title, names.building(def.num), "{}", def.id);
             if base.rules.buildings.iter().all(|(_, b)| b.id != def.id) {
-                // Fortification waits for the walls' drawing (task 1031).
                 assert!(
                     def.id == "fortification" || art.buildings.contains_key(&def.num),
                     "no picture row for {}",

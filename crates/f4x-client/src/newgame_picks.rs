@@ -1,10 +1,7 @@
-//! The custom wizard's two making steps (`Newgame_Screen_4` and `_5`, `NewGame.c`): the picks
-//! (drag in a realm's row to set its books, click a retort to take or drop it, eleven picks in
-//! all) and, for each realm with two or more books, its starting spells (a click takes or drops
-//! one; the commons are chosen up to `books - 1`, and with eleven books two uncommon and one
-//! rare). The pick rules are the core's (`WizardBuild`, `retort_available`, `retort_cost`);
-//! this file is the pictures and the clicks. The spells step stands where the original's does;
-//! the picks step is laid out our way.
+//! The custom wizard's two making steps (`Newgame_Screen_4` and `_5`, `NewGame.c`): the picks (drag
+//! in a realm's row to set its books, click a retort to take or drop it, eleven picks in all) and,
+//! for each realm with two or more books, its starting spells (a click takes or drops one; the
+//! commons are chosen up to `books - 1`, and with eleven books two uncommon and one rare).
 
 use crate::create_screen::CreateState;
 use crate::gfx::{draw_rectangle, draw_rectangle_lines, draw_texture_ex};
@@ -24,7 +21,6 @@ use crate::frame::Layout;
 use crate::newgame_flow::{book_base, ng_ink, ng_title};
 use crate::view::App;
 
-/// The realms in the order of the rows and of `TBL_Realm_Order`.
 pub(crate) const REALM_ORDER: &[Realm] = &[
     Realm::Life,
     Realm::Death,
@@ -32,7 +28,6 @@ pub(crate) const REALM_ORDER: &[Realm] = &[
     Realm::Nature,
     Realm::Sorcery,
 ];
-/// The realms' colour on the spells step (`LIFE_WHITE` and the others of `MOX_DEF.h`), a palette index.
 fn realm_colour(realm: Realm) -> u8 {
     match realm {
         Realm::Life => 13,
@@ -78,25 +73,16 @@ pub(crate) fn prerequisite_text(
         .join(", ")
 }
 
-/// The picks step's shelves, inside the outer portrait frame: the original's shelves without
-/// their lettering, widened (`scripts/picks_shelves_text_free.py`), and where they stand.
 const SHELVES: &[u8] = include_bytes!("../assets/new_game/picks_shelves.png");
 const SHELVES_AT: (f32, f32) = (21.0, 8.0);
-/// The rows of books on those shelves: their middle, the top of the first (a book's 21 rows end on
-/// the plank), the step from shelf to shelf, and the realm name's place below the books' top.
 const SHELF_MIDDLE: f32 = 79.0;
 const SHELF_TOP: f32 = 7.0;
 const SHELF_STEP: f32 = 25.0;
 const SHELF_NAME: f32 = 4.0;
-/// The retort box: its top, and the height of each of its two halves, a spell list picture of 39
-/// rows (`newgame` 48 and 49) without the edge at the seam.
 const RETORT_TOP: f32 = 26.0;
 const RETORT_HALF: f32 = 38.0;
 
 impl App {
-    /// The box under a list of spells or retorts, from `top` down, with the name and help text of
-    /// the entry the pointer is over (`hovered`: its name and help topic), so the player knows
-    /// what they pick; `hint` when it is over none.
     fn pick_help_box(
         &mut self,
         lay: &Layout,
@@ -152,7 +138,6 @@ impl App {
         }
     }
 
-    /// Draw the rectangle `part` of picture `entry` of `newgame` with its top left at `(x, y)`.
     fn ng_picture_part(&mut self, lay: &Layout, entry: usize, part: Rect, (x, y): (f32, f32)) {
         let Some(tex) = self.art_picture("newgame", entry, 0) else {
             return;
@@ -173,7 +158,6 @@ impl App {
     }
 }
 impl CreateState {
-    /// Set the number of books of a realm, within the picks left and the Life and Death rule.
     fn set_books(&mut self, app: &mut App, realm: Realm, wanted: u8) {
         let current = i32::from(self.build.books_in(realm));
         let left = i32::from(self.picks_left(app));
@@ -200,7 +184,6 @@ impl CreateState {
         } else {
             self.build.books.insert(realm, n);
         }
-        // A retort whose books are gone is dropped, with the reason.
         let books = self.build.books.clone();
         let lost: Vec<Retort> = self
             .build
@@ -219,10 +202,6 @@ impl CreateState {
         }
     }
 
-    /// What a retort costs in this game's settings: Alchemy is two picks with Adamant Alchemy,
-    /// Myrran with 2-Pick Myrran.
-    /// The screens read the content as loaded, so the costs of the rules are corrected here, as
-    /// `World::apply_content_settings` does for the real game.
     fn retort_cost(&self, app: &App, retort: Retort) -> u8 {
         let rules = &app.game.content().as_loaded().rules;
         let chosen = app
@@ -237,7 +216,6 @@ impl CreateState {
         retort_cost(rules, retort)
     }
 
-    /// Whether the retort is in a game with the chosen settings.
     fn retort_in_game(&self, app: &App, retort: Retort) -> bool {
         let chosen = app
             .options
@@ -249,7 +227,6 @@ impl CreateState {
         )
     }
 
-    /// Picks still to spend, with those costs.
     fn picks_left(&self, app: &App) -> i16 {
         let rules = &app.game.content().as_loaded().rules;
         let extra: i16 = self
@@ -261,7 +238,6 @@ impl CreateState {
         self.build.picks_left(rules) - extra
     }
 
-    /// Take or drop a retort.
     fn click_retort(&mut self, app: &mut App, retort: Retort) {
         if self.build.retorts.remove(&retort) {
             return;
@@ -328,12 +304,9 @@ impl CreateState {
         }
     }
 
-    /// Screen 4: the books on the left, on shelves in the portrait frame, and the retorts on the
-    /// right with the help of the one the pointer is over. Our layout: the original puts the books on
-    /// the right and squeezes the retorts above them.
+    /// Our layout: the original squeezes the retorts.
     pub(crate) fn step_picks(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        // The shelves cover the inside of the frame, and with it the background's game title.
         if let Some(tex) = app.art.embedded("picks_shelves", SHELVES) {
             let size = crate::resolution::logical_size(tex) * lay.scale;
             let at = lay.point(SHELVES_AT.0, SHELVES_AT.1);
@@ -352,8 +325,6 @@ impl CreateState {
         let dragging = live && !self.ignore_drag;
         let left = self.picks_left(app);
 
-        // The rows of books, centred for the most books a realm may have: a drag sets the count
-        // (eight pixels a book).
         let most = app
             .options
             .settings(&app.game.content().as_loaded().settings)
@@ -376,7 +347,6 @@ impl CreateState {
         }
         for (i, &realm) in REALM_ORDER.iter().enumerate() {
             let y = SHELF_TOP + SHELF_STEP * i as f32;
-            // The realm's name, which its books cover as they are added (as in the original).
             let name = app.names.realm(realm).to_string();
             app.draw_styled(
                 view,
@@ -394,11 +364,9 @@ impl CreateState {
                 app.draw_pic(lay, "newgame", entry, 0, shelf_left + 8.0 * f32::from(k), y);
             }
         }
-        // The shelf under the frame: life, death, chaos, nature, sorcery.
         let build = self.build.clone();
         self.ng_shelf(app, lay, REALM_ORDER, &|r| build.books_in(r));
 
-        // The retorts: two columns in a box two spell lists high, taller when a mod's list needs it.
         let all: Vec<Retort> = all_retorts(&app.game.content().as_loaded().rules).collect();
         let per_column = all.len().div_ceil(2).max(1);
         let extra = (7.0 * per_column as f32 + 6.0 - 2.0 * RETORT_HALF).max(0.0);
@@ -428,7 +396,6 @@ impl CreateState {
                 && !retort_excluded(rules, retort, &self.build.retorts)
                 && left >= i16::from(self.retort_cost(app, retort))
                 && self.build.retorts.len() < rules.config.wizard.max_chosen_retorts;
-            // `COL_NewG_Ret_Known` 178, `COL_Available_3` 50, `COL_NEWG_NA2` 22, the shadow 16.
             let ink = if known {
                 178
             } else if open {
@@ -466,10 +433,8 @@ impl CreateState {
             self.click_retort(app, r);
         }
 
-        // The picks left, the abilities and the OK button.
         let left = self.picks_left(app);
         let count = app.text_with("picks.left", &Args::new().count("n", left));
-        // `m_dark_colors` (31) on `m_light_colors` (187), the light one pixel right and below.
         app.draw_styled(view, &ng_ink(3, 187).center(), &count, 222.0, 186.0);
         app.draw_styled(view, &ng_ink(3, 31).center(), &count, 221.0, 185.0);
         self.ng_abilities(app, lay);
@@ -486,7 +451,6 @@ impl CreateState {
         }
     }
 
-    /// The sections of a realm's spell step: `(rarity, choices)` for each that is shown.
     pub(crate) fn spell_sections(&self, app: &App, realm: Realm) -> Vec<(Rarity, usize)> {
         let build = &self.build;
         let mut out = Vec::new();
@@ -511,11 +475,9 @@ impl CreateState {
         out
     }
 
-    /// Go to the spells of the next realm from `from` that has any to choose, or on to the race.
     pub(crate) fn next_spells(&mut self, app: &mut App, from: usize) {
         for (i, &realm) in REALM_ORDER.iter().enumerate().skip(from) {
             if !self.spell_sections(app, realm).is_empty() {
-                // Each realm starts with its default spells chosen.
                 let sections = self.spell_sections(app, realm);
                 self.build
                     .spells
@@ -535,7 +497,6 @@ impl CreateState {
         self.step = Step::Race;
     }
 
-    /// Screen 5: the spells of one realm.
     pub(crate) fn step_spells(&mut self, app: &mut App, lay: &Layout, index: usize, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let Some(&realm) = REALM_ORDER.get(index) else {
@@ -616,7 +577,6 @@ impl CreateState {
                     .spell(app.game.content().as_loaded().rules.spells.get(*id).num)
                     .to_string();
                 let selected = self.build.spells.contains(id);
-                // `m_select_spells_*_colors`: 178 chosen, 50 not, the shadow 16 one pixel to the right.
                 app.draw_styled(view, &ng_ink(0, 16), &name, x + 1.0, y);
                 app.draw_styled(
                     view,
@@ -666,7 +626,6 @@ impl CreateState {
             self.warn = Some(app.text("picks.none_left_here"));
         }
         let count = app.text_with("picks.left", &Args::new().count("n", remaining));
-        // `m_dark_colors` (31) on `m_light_colors` (187), the light one pixel right and below.
         app.draw_styled(view, &ng_ink(3, 187).center(), &count, 222.0, 186.0);
         app.draw_styled(view, &ng_ink(3, 31).center(), &count, 221.0, 185.0);
         let name = self.build.name.clone();

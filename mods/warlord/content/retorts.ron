@@ -33,7 +33,7 @@
         (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)]),
     ],
     add: [
-        // The Outlander (task 1207; `EnterGame.CAS`, `OverlandEndTurn.CAS`, the manual's Wizard of Oz and Among Us): a wizard with no
+        // The Outlander (`EnterGame.CAS`, `OverlandEndTurn.CAS`, the manual's Wizard of Oz and Among Us): a wizard with no
         // book and no spell, who keeps its retorts. Not a pick: `wizards.outlanders` in the settings gives it. Its casting skill grows at
         // half the rate and only once it has a book, the Tree of Knowledge costs it nothing, a book opens the arcane spells that every
         // other wizard has from the start (Magic Spirit, Dispel Magic, Summoning Circle, Heroic Heart, Enchant Item), and the Spell of

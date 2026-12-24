@@ -1,10 +1,4 @@
-//! A time limit on every plan of the AI (task 515): a plan that is not resolved after
-//! `plan_timeout_turns` turns is dropped, whatever it is, and the AI plans something else. A plan
-//! that never resolves is a bug of the AI (an army that waits for a ship that is never built, a
-//! landing on a coast nothing reaches); the clock does not find the bug, it only keeps the AI
-//! from sitting on it for hundreds of turns. Shorten the time as the bugs are fixed.
-//!
-//! Tests: in this file; the plans' own tests are in `military.rs`, `naval.rs` and `colony.rs`.
+//! Every plan has a time limit; an unresolved plan is a bug.
 
 use f4x_core::map::Position;
 use f4x_def::rules::ai_strategy::PlanningLevers;
@@ -12,33 +6,21 @@ use f4x_def::rules::ai_strategy::PlanningLevers;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// Turns a dropped target stays on the AI's list of failures before it may be tried again:
-/// `forgive_plans` times the time of a plan.
 fn forgive_turns(levers: &PlanningLevers) -> u32 {
     levers
         .forgive_plans
         .saturating_mul(levers.plan_timeout_turns)
 }
 
-/// The kinds of plan the clock watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PlanKind {
-    /// The enemy city the army gathers and marches against (with the tower it crosses by).
     Campaign,
-    /// The landing from a port against a city on another land mass.
     Landing,
-    /// A unit out on a raid of a tower, node, encounter site or neutral city.
     Raid,
-    /// A scout on its way to a target (key: the scout and the target).
     Scout,
-    /// The search for the rest of the world by ship (and the fighters it puts ashore).
     SeaScout,
-    /// The scout on its way to an open tower, to change plane.
     Planar,
 }
-
-// The march of a campaign stack has no kind of its own: its target is the campaign's, which has
-// its clock, and `military.rs` calls the stack back every `march_turns` and sends it out again.
 
 impl PlanKind {
     pub const ALL: [PlanKind; 6] = [
@@ -50,9 +32,6 @@ impl PlanKind {
         PlanKind::Planar,
     ];
 
-    /// Turns a plan of this kind may stand. A scout's is the time it may walk to one target
-    /// before the target is given up (a scout that finds new squares gets new targets and so a
-    /// new clock).
     pub fn timeout(self, levers: &PlanningLevers) -> u32 {
         match self {
             PlanKind::Scout => levers.scout_timeout_turns,
@@ -76,8 +55,6 @@ impl PlanKind {
     }
 }
 
-/// What a plan is about, to tell a new plan from the one that stands: a square, a unit's number,
-/// or a unit and a square (a new target of the unit is a new plan).
 type Key = (u64, u64);
 
 fn square(p: Position) -> Key {
@@ -87,19 +64,15 @@ fn square(p: Position) -> Key {
     )
 }
 
-/// When each standing plan began, and how many the clock has dropped.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PlanClock {
     started: Vec<(PlanKind, Key, u32)>,
     dropped: Vec<u32>,
-    /// The turn the failure lists were last forgiven.
     #[serde(default)]
     forgiven: u32,
 }
 
 impl PlanClock {
-    /// The plans of `kind` that stand now, by key: the clock forgets the ones that ended and
-    /// returns the keys that have stood for too long. A plan seen for the first time starts now.
     fn tick(
         &mut self,
         levers: &PlanningLevers,
@@ -133,7 +106,6 @@ impl PlanClock {
         expired
     }
 
-    /// The clock dropped one plan of `kind`.
     fn count(&mut self, kind: PlanKind) {
         if self.dropped.len() <= kind.slot() {
             self.dropped.resize(PlanKind::ALL.len(), 0);
@@ -141,15 +113,11 @@ impl PlanClock {
         self.dropped[kind.slot()] += 1;
     }
 
-    /// How many plans of `kind` the clock has dropped.
     pub fn dropped(&self, kind: PlanKind) -> u32 {
         self.dropped.get(kind.slot()).copied().unwrap_or(0)
     }
 }
 
-/// What the AI has to undo in the game after a drop: the units whose orders are cleared (they
-/// would walk on to the target given up), and whether the ships on the sea scouting are called
-/// back.
 #[derive(Debug, Default)]
 pub(crate) struct Dropped {
     pub release: Vec<crate::Serial>,
@@ -157,8 +125,6 @@ pub(crate) struct Dropped {
 }
 
 impl Ai {
-    /// Drop every plan that has stood for its time (`plan_timeout_turns`, or less for a scout); its target goes on the list of failures, to be tried again later, and the AI
-    /// chooses anew. Called at the start of a turn.
     pub(crate) fn drop_stale_plans(&mut self, game: &mut Seat, levers: &PlanningLevers) -> Dropped {
         let turn = game.round();
         let mut out = Dropped::default();
@@ -189,7 +155,6 @@ impl Ai {
                 self.naval_bad.push(plan.target);
             }
         }
-        // The plans of single units: each unit's registry entry says when its plan began.
         let raids = self.expired_plans(game, levers, crate::roles::Role::Raid, PlanKind::Raid);
         for (serial, ..) in raids {
             self.write(game)
@@ -242,7 +207,6 @@ impl Ai {
         out
     }
 
-    /// The units holding `role` whose plan has stood for the time of `kind`, with their target.
     fn expired_plans(
         &self,
         game: &Seat,
@@ -260,7 +224,6 @@ impl Ai {
             .collect()
     }
 
-    /// How many plans of each kind the clock has dropped, for the soak's summary.
     pub fn plans_dropped(&self) -> Vec<(&'static str, u32)> {
         PlanKind::ALL
             .iter()
@@ -270,7 +233,7 @@ impl Ai {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::roles::Role;
@@ -289,13 +252,11 @@ mod tests {
         (w, Ai::new(P0), turn)
     }
 
-    /// The clock run in the round `round`.
     fn run_in(ai: &mut Ai, w: &mut Game, round: u32) -> Dropped {
         w.set_round(round);
         ai.drop_stale_plans(&mut Seat::new(w, P0), &planning())
     }
 
-    /// The numbers of `count` new units.
     fn soldiers(w: &mut Game, count: usize) -> Vec<Serial> {
         let units = spawn(w, P0, at(6, 3), 105 /* high_men_swordsmen */, count);
         let view = PlayerView::new(w, P0);
@@ -434,7 +395,6 @@ mod tests {
                 && !ai.tasks(&w).roles.any(Role::SeaParty)
         );
         assert_eq!(ai.clock.dropped(PlanKind::SeaScout), 1);
-        // The failure lists are forgiven after a while, and with them this.
         run_in(
             &mut ai,
             &mut w,

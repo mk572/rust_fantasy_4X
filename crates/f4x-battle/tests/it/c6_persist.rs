@@ -1,7 +1,4 @@
-//! Class 6: the same inputs give another battle, or a saved one goes on differently. The same case and
-//! commands give the same battle, twice, beside another battle and on another thread; a battle saved
-//! at random points of a play (as the game saves it, RON) and read back goes on exactly as the one
-//! that was not saved; a damaged save is refused, never a panic; the generator resumes its stream.
+//! Class 6: same inputs give the same battle, saved or not.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -17,7 +14,6 @@ use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_limit};
 
-/// A played battle: the commands given, in order, and the battle before each.
 struct Played {
     commands: Vec<BattleCommand>,
     before: Vec<Battle>,
@@ -41,8 +37,6 @@ fn play(case: &Case, seed: u64) -> Played {
     }
 }
 
-/// A battle as the game saves it and reads it back: the text, the content attached again, the units
-/// bound, the checks made.
 fn saved_and_loaded(b: &Battle) -> Battle {
     let text = ron::to_string(b).expect("a battle is written");
     load(&text).expect("a battle that was written loads")
@@ -58,7 +52,6 @@ fn load(text: &str) -> Result<Battle, String> {
     Ok(b)
 }
 
-/// Play `commands` on `b`: every result, and the battle at the end.
 fn replay(
     mut b: Battle,
     commands: &[BattleCommand],
@@ -82,7 +75,6 @@ fn the_same_case_and_commands_give_the_same_battle_twice_beside_another_and_on_a
             "{}: a second play differs",
             case.describe()
         );
-        // Interleaved with another battle that draws its own dice.
         let other = Case::new(
             &[104 /* high_men_spearmen */],
             &[106 /* high_men_bowmen */],
@@ -104,7 +96,6 @@ fn the_same_case_and_commands_give_the_same_battle_twice_beside_another_and_on_a
             "{}: another battle beside it changed it",
             case.describe()
         );
-        // On another thread.
         let commands = first.commands.clone();
         let (thread_results, thread_end) = std::thread::spawn(move || replay(b, &commands))
             .join()
@@ -121,8 +112,6 @@ fn the_same_case_and_commands_give_the_same_battle_twice_beside_another_and_on_a
 fn a_battle_saved_at_any_point_goes_on_as_the_one_that_was_not() {
     let mut rng = Pcg64Mcg::seed_from_u64(6);
     let cases: Vec<Case> = cut(matrix()).into_iter().step_by(2).collect();
-    // The cases play on every core (`par_map`), a chunk at a time (each play keeps the battle at
-    // every step); the save points are drawn from the one generator in the order of the cases.
     let chunk = 4 * std::thread::available_parallelism().map_or(1, |n| n.get());
     for cases in cases.chunks(chunk) {
         let played = f4x_def::testdir::par_map(cases, |case| play(case, 6));
@@ -169,7 +158,6 @@ fn a_battle_saved_at_any_point_goes_on_as_the_one_that_was_not() {
 
 #[test]
 fn a_battle_resumed_with_other_dice_is_seen_to_differ() {
-    // The comparison above can fail: the same battle with another seed goes another way.
     let case = Case::new(
         &[104 /* high_men_spearmen */, 104],
         &[106 /* high_men_bowmen */, 106],
@@ -283,7 +271,6 @@ fn a_save_that_breaks_the_battle_rules_is_refused() {
         refused(&enchanted).0,
         Err(BattleLoadError::UnknownSpell(u16::MAX))
     );
-    // A spell the rules have passes.
     let mut known = b.clone();
     known.units[0]
         .casting
@@ -308,7 +295,6 @@ fn a_cut_or_edited_save_is_refused_or_read_and_never_panics() {
         .map(|k| text[..text.len() * k / cuts.max(1)].to_string())
         .filter(|t| text.is_char_boundary(t.len()))
         .collect();
-    // Numbers changed to others, among them the ends of their types.
     let digits: Vec<usize> = text
         .match_indices(|c: char| c.is_ascii_digit())
         .map(|(i, _)| i)
@@ -353,7 +339,6 @@ fn the_generator_resumes_its_stream_from_its_seed_and_draws() {
     for seed in [0, 1, 0x5eed, u64::MAX] {
         for draws in [0usize, 1, 7, 1000] {
             let mut rng = GameRng::new(seed);
-            // Every way the battle draws: whole values, halves, ranges.
             for k in 0..draws {
                 match k % 3 {
                     0 => {

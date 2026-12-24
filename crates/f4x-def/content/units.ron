@@ -1,4 +1,4 @@
-// Kept by hand (the importer no longer writes this file). In the order of the unit
+// In the order of the unit
 // type numbers (`num`; `id` is the alias for editing, not a second numbering).
 [
     (num: 0, id: "dwarf", kind: Hero, hireable: true, cost: 100, upkeep: (gold: 2), stats: {Melee: 5, Defense: 4, Resistance: 10, MaxHp: 10, Figures: 1, Moves: 2, Sight: 1.5}, movement: Walking, abilities: [8, 44], level_path: Some(0), hero: Some((kind: Warrior, hire_cost: 100))),
@@ -344,7 +344,7 @@
     (num: 340, id: "templar", kind: Hero, hireable: true, cost: 999, upkeep: (gold: 12), stats: {Melee: 10, Defense: 7, Resistance: 6, MaxHp: 15, Figures: 1, Moves: 3, Sight: 1.5}, movement: Walking, abilities: [8], level_path: Some(0), hero: Some((kind: Warrior, hire_cost: 999))),
     (num: 341, id: "arcane_archer", kind: Hero, hireable: true, cost: 999, upkeep: (gold: 12), stats: {Melee: 5, Defense: 8, Resistance: 8, MaxHp: 11, Figures: 1, Moves: 3, Sight: 1.5, Ranged: 12, Ammo: 8, ToHit: 1}, movement: Walking, abilities: [8 /* cavalry */, 24 /* forester */, 46 /* nature_bolt */, 119 /* own_arrows */], level_path: Some(0), hero: Some((kind: Bow, hire_cost: 999))),
     (num: 342, id: "death_lord", kind: Hero, hireable: true, cost: 999, upkeep: (gold: 12), stats: {Melee: 1, Defense: 7, Resistance: 8, MaxHp: 10, Figures: 1, Moves: 3, Sight: 1.5, Ranged: 11, Ammo: 6}, movement: Walking, abilities: [43 /* missile_immunity */, 34 /* life_steal */, 8 /* cavalry */, 13 /* death_bolt */, 15 /* death_immunity */, 30 /* illusion_immunity */], level_path: Some(0), hero: Some((kind: Mage, hire_cost: 999))),
-    // Warlord's heroes that replace one of the original's under a new name (task 1035; `UNITS.INI` 0, 1, 6, 19, 30, 33, 34): the
+    // Warlord's heroes that replace one of the original's under a new name (`UNITS.INI` 0, 1, 6, 19, 30, 33, 34): the
     // Warlord version switches the replaced unit off and these on, the other versions the other way round.
     (num: 343, id: "master_engineer", kind: Hero, hireable: true, cost: 600, upkeep: (gold: 12), stats: {Melee: 6, Defense: 6, Resistance: 10, MaxHp: 15, Figures: 1, Moves: 3, Sight: 1.5, Ranged: 6, Ammo: 8, ToHit: 1, Construction: 5}, movement: Walking, abilities: [44 /* mountaineer */, 69 /* wall_crusher */], level_path: Some(0), hero: Some((kind: Warrior, hire_cost: 600))),
     (num: 344, id: "berserker", kind: Hero, hireable: true, cost: 200, upkeep: (gold: 4), stats: {Melee: 7, Defense: 5, Resistance: 6, MaxHp: 14, Figures: 1, Moves: 4, Sight: 1.5, Thrown: 5, ToHit: 2}, movement: Walking, abilities: [68 /* thrown */, 9 /* cold_immunity */, 24 /* forester */, 44 /* mountaineer */], level_path: Some(0), hero: Some((kind: Warrior, hire_cost: 200))),

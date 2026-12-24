@@ -1,12 +1,4 @@
 //! Attacks that wait for the player attacked (`docs/turn-structure.md` 10.4).
-//!
-//! An attack on the human player, sent by another on its turn, is not fought at once: the game
-//! holds it, saved by the creation numbers of the units, until the defender answers
-//! (`Command::Defend`: who fights, and in person or left to the computer). The master asks the
-//! defender before the attacker's turn ends. An attack on a computer player is fought as it is
-//! sent.
-//!
-//! Tests: in tests/it/attack.rs.
 
 use f4x_core::battle::world::BattleStartError;
 use f4x_core::player::PlayerId;
@@ -16,25 +8,20 @@ use serde::{Deserialize, Serialize};
 
 use super::Game;
 
-/// A held attack as it is saved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeldAttack {
     attackers: Vec<Serial>,
     defenders: Vec<Serial>,
 }
 
-/// An attack that waits for its defender's answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attack {
     pub attackers: Vec<hecs::Entity>,
-    /// The stack attacked.
     pub defenders: Vec<hecs::Entity>,
     pub defender: PlayerId,
 }
 
 impl Game {
-    /// The oldest attack that waits for an answer and can still be fought: its units are all
-    /// there, on neighbouring squares, and no treaty has come between.
     pub fn waiting_attack(&self) -> Option<Attack> {
         self.state.attacks.iter().find_map(|a| self.standing(a))
     }
@@ -55,8 +42,6 @@ impl Game {
         })
     }
 
-    /// The stacks of `command`, when it is an attack the game has to hold: another player's on
-    /// the human.
     pub(super) fn attack_to_hold<'a>(
         &self,
         command: &'a Command,
@@ -83,7 +68,6 @@ impl Game {
             .then_some((attackers, defenders))
     }
 
-    /// Hold an attack until its defender answers. The attackers move no further this turn.
     pub(super) fn hold_attack(
         &mut self,
         attackers: &[hecs::Entity],
@@ -103,8 +87,6 @@ impl Game {
         Ok(())
     }
 
-    /// Which held attack `command` answers: it names the attackers, and fighters of the stack
-    /// attacked. `None` for a command that is no answer.
     pub(super) fn answered_attack(&self, command: &Command) -> Option<usize> {
         let (attackers, fighters) = match command {
             Command::Anyway(inner) => return self.answered_attack(inner),
@@ -124,8 +106,6 @@ impl Game {
         })
     }
 
-    /// Nobody answers `attack`: the computer fights it for the defender. An attack that cannot
-    /// be fought is dropped. For the master, and a front end that cannot ask.
     pub fn leave_attack(&mut self, attack: &Attack) -> Vec<Event> {
         let events = self.apply(
             attack.defender,
@@ -136,7 +116,6 @@ impl Game {
                 mana: None,
             },
         );
-        // Still there: the world refused to fight it.
         let held = &self.state.attacks;
         let stuck = held
             .iter()

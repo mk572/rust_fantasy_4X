@@ -1,6 +1,4 @@
-//! Class 9, the effect executor: every effect rule of the shipped content reaches the host as the
-//! rule says. The host here writes down what it is asked to do; the world's own host is the
-//! business of the spell tests.
+//! Class 9: the effect executor.
 
 use crate::support::content;
 use f4x_core::map::{Plane, Position};
@@ -29,13 +27,10 @@ fn square(x: u32) -> Position {
     }
 }
 
-/// Units on squares, and a note of every change asked for.
 struct Host {
     units: Vec<(hecs::Entity, PlayerId, Position)>,
-    /// Whether every target is immune to damage, or protected from the realm.
     immune: bool,
     protected: bool,
-    /// Whether every resistance check succeeds.
     resists: bool,
     asked: Vec<String>,
     rng: GameRng,
@@ -43,7 +38,6 @@ struct Host {
 
 impl Host {
     fn new() -> Host {
-        // The entities only name the units: nothing else is asked of the store that makes them.
         let mut ids = hecs::World::new();
         let units = [(ME, 1), (ME, 2), (FOE, 2), (FOE, 3)]
             .map(|(owner, x)| (ids.spawn(()), owner, square(x)))
@@ -146,20 +140,17 @@ fn each_selector_picks_the_targets_it_names() {
     assert_eq!(pick(TargetSel::Tile), vec![Target::Tile(square(1))]);
     assert_eq!(pick(TargetSel::Chosen), vec![chosen]);
     assert_eq!(pick(TargetSel::UnitsOnChosenSquare), vec![unit(1), unit(2)]);
-    // A unit chosen stands for its square.
     let by_unit = context(&host, Some(unit(3)));
     assert_eq!(
         resolve_targets(TargetSel::UnitsOnChosenSquare, &by_unit, &host),
         vec![unit(3)]
     );
-    // With nothing chosen, nothing is picked.
     let none = context(&host, None);
     for sel in [TargetSel::Chosen, TargetSel::UnitsOnChosenSquare] {
         assert!(resolve_targets(sel, &none, &host).is_empty(), "{sel:?}");
     }
 }
 
-/// What a host is asked to do for an effect, as the note it writes begins.
 fn verb(effect: &Effect) -> Option<&'static str> {
     Some(match effect {
         Effect::Modify { .. } => "modify",
@@ -172,7 +163,6 @@ fn verb(effect: &Effect) -> Option<&'static str> {
     })
 }
 
-/// Every effect rule of the shipped definitions, with the name of what carries it.
 fn shipped_rules(rules: &Rules) -> Vec<(String, &EffectRule)> {
     macro_rules! of {
         ($table:ident) => {
@@ -211,12 +201,10 @@ fn every_shipped_rule_reaches_the_host_once_for_each_target_that_passes() {
             .count();
         let outcomes = run_rules(std::slice::from_ref(rule), rule.when, &ctx, &mut host);
         match verb(&rule.effect) {
-            // The battle carries these out itself.
             None => {
                 assert!(outcomes.is_empty() && host.asked.is_empty(), "{what}");
             }
             Some(verb) => {
-                // A summons needs a square to put the creatures on.
                 let there = !matches!(rule.effect, Effect::Summon { .. })
                     || matches!(target, Target::Tile(_));
                 let expected = if there { passing } else { 0 };
@@ -232,7 +220,6 @@ fn every_shipped_rule_reaches_the_host_once_for_each_target_that_passes() {
                 }
             }
         }
-        // A rule runs only when its own trigger is asked for.
         let mut idle = Host::new();
         let wrong = if rule.when == Trigger::OnCast {
             Trigger::Passive

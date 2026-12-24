@@ -378,13 +378,13 @@
         // A wizard leans to a realm when this percent of its books or more are of it.
         lean_share_pct: 50,
     ),
-    // What the spells that change a city or the whole army are worth (task 876). A spell's value
+    // What the spells that change a city or the whole army are worth. A spell's value
     // is in spearmen, scored against its mana over its life as a summon's is; what it changes in a
     // city's figures counts over `upkeep_turns` (rules.ron) by the output measure below
-    // (`docs/overland-spell-ai.md`, the measure).
+    // (`docs/ai-design.md` 14).
     spell_value: (
         // Resources a spearman of rating costs over its service: the median over the rated normal
-        // units of (cost + 50 turns of upkeep) / rating, 4 December 2026. Written here, not read
+        // units of (cost + 50 turns of upkeep) / rating. Written here, not read
         // from the units, so that a change of units does not move every spell's value (above 0).
         resources_per_rating: 50.0,
         // What output counts at against a unit that fights now: the army it builds comes later
@@ -393,14 +393,14 @@
         // A wound is worth this share of the unit's worth times the share of its hit points lost:
         // wounds heal (at most 1).
         wound_share: 0.25,
-        // A road square Enchant Road enchants is worth this (placeholder, task 889),
+        // A road square Enchant Road enchants is worth this (placeholder),
         road_square: 0.2,
         // and a square Earth Lore shows that the wizard has not explored this (placeholder).
         explored_square: 0.05,
         // The fallen Zombie Mastery raises for the wizard a turn while it is at war (a
-        // placeholder, task 890), each worth a normal fighter of its own.
+        // placeholder), each worth a normal fighter of its own.
         zombies_at_war: 0.2,
-        // The spells of sight and standing (task 891), in spearmen, all placeholders: Detect
+        // The spells of sight and standing, in spearmen, all placeholders: Detect
         // Magic once the wizard knows Spell Blast,
         detect_magic: 10.0,
         // Awareness and Nature Awareness until the wizard has cast it once,
@@ -422,21 +422,21 @@
         // The spell that opens the gated buildings (Warlord's Tree of Knowledge; a placeholder).
         building_tree: 30.0,
         // A counter spell (Suppress Magic, Life Force, Tranquility, Evil Omens, Nature's Wrath)
-        // times the share of the books in its realms (task 892, a placeholder).
+        // times the share of the books in its realms (a placeholder).
         counter_spell: 30.0,
-        // Stasis: the share of the worth of the foe's units it holds (task 893, a placeholder),
+        // Stasis: the share of the worth of the foe's units it holds (a placeholder),
         stasis_share: 0.5,
         // Spell Lock: the share of the enchantments it guards on the unit, at war (a placeholder).
         spell_lock_share: 0.25,
         // A spell that moves units where they are going (the crossings, Word of Recall, Plane
-        // Shift, the gates): this share of the worth of the units it carries (task 894, a
+        // Shift, the gates): this share of the worth of the units it carries (a
         // placeholder), the same for every one of them.
         move_share: 0.1,
         // Time Stop is cast, outside the score, when the pool and the income pay the cast and
-        // keep it this many turns (task 895).
+        // keep it this many turns.
         time_stop_turns: 3,
         // A spell that answers what the wizard needs done now counts this many times its worth on
-        // the score (task 877, one for every need, the user 4 December 2026; to be tuned),
+        // the score (one for every need; to be tuned),
         need_multiplier: 3.0,
         // and a sort of spell its objective likes this much more for each point of its boost.
         boost_step: 0.0625,
@@ -451,7 +451,7 @@
         // The global enchantments that change units in every fight: the share of the worth of
         // the units of a group they change, for the caster (share) and for every other wizard
         // (rivals, counted for those at war at harm_weight), negative for a loss; a spell may have
-        // a row for each group (placeholders until measured, tasks 705, 890).
+        // a row for each group (placeholders until measured).
         army_spells: [
             (spell: 37 /* herb_mastery */, units: All, share: 0.05),
             (spell: 56 /* wind_mastery */, units: ShipsAndFliers, share: 0.05, rivals: -0.05),
@@ -464,7 +464,7 @@
         ],
         // The spells that defend a city in its battles (a test keeps a row for each), and Nature's
         // Eye, counted only at war with an enemy near (threatened_only): the share of the worth of
-        // the city and its garrison (placeholders until measured, task 885).
+        // the city and its garrison (placeholders until measured).
         defence_spells: [
             (spell: 2 /* wall_of_stone */, share: 0.25),
             (spell: 11 /* natures_eye */, share: 0.25, threatened_only: true),
@@ -650,7 +650,7 @@
         leader_margin: 130,
         // or the next best needs this percent of its turns to the Spell of Mastery,
         mastery_margin: 150,
-        // once it is this many turns from it at most (task 880).
+        // once it is this many turns from it at most.
         mastery_near: 100,
         // Two wizards that fear the same leader get on better by this.
         coalition_bonus: 30,
@@ -706,7 +706,7 @@
         // Fighters a city keeps beyond its garrison before one may be given away.
         unit_spare: 1,
     ),
-    // Feelings, peace, friends and enemies (diplo_b*.rs, docs/ai-diplomacy-b.md). Overrides: AIS_DIPLO_B_<NAME>.
+    // Feelings, peace, friends and enemies (diplo_b*.rs, docs/diplomacy.md 8). Overrides: AIS_DIPLO_B_<NAME>.
     diplomacy_b: (
         // The peace wish at which it offers a peace,
         offer: 80,
@@ -1054,7 +1054,7 @@
         // takes this off the lean (adds it).
         neighbour: 0.1,
     ),
-    // The choice of research, by what a spell is worth for each point of research (task 878). Overrides: AIS_RESEARCH_<NAME>.
+    // The choice of research, by what a spell is worth for each point of research. Overrides: AIS_RESEARCH_<NAME>.
     research: (
         // The Spell of Mastery is researched last while it takes more turns than this, unless a rival races for it.
         mastery_turns: 250.0,
@@ -1069,7 +1069,7 @@
             (spell: 187 /* zombie_mastery */, value: -14),
             (spell: 58 /* aura_of_majesty */, value: 10),
             (spell: 56 /* wind_mastery */, value: -4),
-            (spell: 78 /* suppress_magic */, value: -25), // -25 in the program (task 1092); ReMoM's listing has -4
+            (spell: 78 /* suppress_magic */, value: -25), // -25 in the program; ReMoM's listing has -4
             (spell: 39 /* natures_wrath */, value: -20, with_books: [Chaos, Death]),
             (spell: 115 /* chaos_surge */, value: -10, without_books: [Chaos]),
             (spell: 116 /* doom_mastery */, value: -8),

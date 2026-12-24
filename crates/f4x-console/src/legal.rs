@@ -1,7 +1,4 @@
-//! Legal commands: what a player may do in normal play, one per action of the client.
-//! They build the same `Command`s the client does and send them through `World::apply`.
-//!
-//! Tests: in `tests.rs`, through the console.
+//! Legal commands: the same `Command`s the client sends, through `World::apply`.
 
 use f4x_battle::battle::BattleCommand;
 use f4x_core::city::production::ProductionItem;
@@ -86,8 +83,6 @@ pub const TABLE: &[CommandDef] = &[
 ];
 
 impl Ctx<'_> {
-    /// Units from a list word, all of which must be the player's (override mode may act for
-    /// anyone, and the line is then logged as an override).
     fn my_units(&mut self, a: &Args, i: usize) -> Result<Vec<hecs::Entity>, ConsoleError> {
         let units = parse_units(self.game, a.need(i, "units")?)?;
         let me = self.session.player;
@@ -122,8 +117,6 @@ impl Ctx<'_> {
     }
 }
 
-/// An AI for each race player of `game`: the computer players the console lets play (its rival
-/// wizards pass).
 pub(crate) fn race_ais(game: &f4x_master::Game) -> Vec<f4x_ai::Ai> {
     f4x_ai::computer_ais(game)
         .into_iter()
@@ -132,11 +125,8 @@ pub(crate) fn race_ais(game: &f4x_master::Game) -> Vec<f4x_ai::Ai> {
 }
 
 fn end(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
-    // The master runs the rest of the round: the other wizards pass (the console plays one
-    // wizard), each race player is played by an AI of its own (made for this round: the console
-    // keeps no computer player), the monsters roam, then the round ends and the next begins.
+    // The console plays one wizard: the other wizards pass, each race player gets an AI made for the round.
     if ctx.game.game_over().is_some() {
-        // The game refuses every command once it is over; say so the usual way.
         return Err(ConsoleError::Refused(format!("{:?}", Rejection::GameOver)));
     }
     let events = f4x_ai::play_round(ctx.game, &mut race_ais(ctx.game));
@@ -477,7 +467,6 @@ fn battle_pos(text: &str) -> Result<(i32, i32), ConsoleError> {
     Ok((x.parse().map_err(|_| bad())?, y.parse().map_err(|_| bad())?))
 }
 
-/// A battle order is only the console player's when that player's side is the one to play.
 fn battle_order(ctx: &mut Ctx, order: BattleCommand) -> Result<(), ConsoleError> {
     let b = ctx
         .game
@@ -534,7 +523,6 @@ fn bshootwall(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     battle_order(ctx, order)
 }
 
-/// The aim, mana and spell name of a `bcast` or `ucast`.
 fn cast_words(
     words: &[String],
 ) -> Result<(f4x_battle::battle::SpellAim, u32, Vec<&str>), ConsoleError> {
@@ -548,7 +536,6 @@ fn cast_words(
                 .parse()
                 .map_err(|_| ConsoleError::Parse(format!("{n:?} is not an amount of mana")))?;
         } else if let Some(n) = word.strip_prefix("unit:") {
-            // `unit:N@x,y[,plane]`: the summoning circle a recall goes to.
             let (n, circle) = match n.split_once('@') {
                 Some((n, at)) => (
                     n,
@@ -636,13 +623,11 @@ fn bflee(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     battle_order(ctx, BattleCommand::Flee)
 }
 
-/// The 0-based index of the offer a player numbered from 1.
 fn offer_index(a: &Args) -> Result<usize, ConsoleError> {
     let n = a.int(0, "offer number")?;
     usize::try_from(n - 1).map_err(|_| ConsoleError::Parse(format!("no offer number {n}")))
 }
 
-/// The summoning circle of `at=x,y[,plane]`, when given: asked for when the wizard has several.
 fn circle_option(
     options: &[(&str, &str)],
 ) -> Result<Option<f4x_core::map::Position>, ConsoleError> {
@@ -706,7 +691,6 @@ fn sell_item(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     };
     let player = ctx.session.player;
     ctx.apply(Command::SellItem { player, from })?;
-    // The computer players answer at once, round the cycle.
     let ais = f4x_ai::computer_ais(ctx.game);
     let events = f4x_ai::answer_resales(ctx.game, &ais);
     for e in &events {
@@ -741,7 +725,6 @@ fn resurrect(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         Some(at) => f4x_core::rules::exec::Target::HeroAt(kind, at),
         None => f4x_core::rules::exec::Target::Hero(kind),
     };
-    // A cast paid over turns takes its hero when it is done.
     let paid = ctx.game.wizard(player).and_then(|w| w.casting_paid());
     match paid {
         Some(_) => ctx.apply(Command::ResolveCast { player, target }),

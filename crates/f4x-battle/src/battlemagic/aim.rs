@@ -1,9 +1,4 @@
-//! Whether a spell may be aimed at a unit or a square of a battle. The facts of the world that the
-//! check needs (what a unit was overland, the wizard's circle and enchantments) were handed over with the facts
-//! are in the battle (`Battle::summon_circles`, the wizard sheets, the units); everything about the units, squares and sides of the battle is decided here.
-//!
-//! Tests: `tests/it/c1_refusal.rs` (every refusal), `c10_magic.rs` (every spell at the aims it
-//! takes).
+//! Whether a spell may be aimed at a unit or square.
 
 use f4x_def::id::PlayerId;
 use f4x_def::map::Position;
@@ -24,8 +19,6 @@ use crate::unit::{BattleUnit, Fate, Status};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stacking::Stacking;
 
-/// The damage types a curse's target may be immune to: the spell's `save` types, less illusion when
-/// illusion immunity does not protect.
 pub fn save_types(save: &SpellSave, illusion_immunity_protects: bool) -> Vec<DamageType> {
     save.types
         .iter()
@@ -45,7 +38,6 @@ impl From<Stacking> for SpellError {
 }
 
 impl Battle {
-    /// Whether the spell may be aimed here.
     pub fn check_aim(
         &self,
         side: Side,
@@ -54,7 +46,6 @@ impl Battle {
         kind: &SpellType,
         aim: SpellAim,
     ) -> Result<(), SpellError> {
-        // A unit and the circle it goes to: checked as the unit, and the circle as part of Recall.
         let (aim, circle) = match aim {
             SpellAim::UnitTo(id, circle) => (SpellAim::Unit(id), Some(circle)),
             other => (other, None),
@@ -64,7 +55,6 @@ impl Battle {
         }
         match (def.battle_target(), aim) {
             (SpellTarget::None | SpellTarget::Battlefield, SpellAim::None) => {
-                // A spell on every enemy needs one it can touch.
                 let hits = |ok: &dyn Fn(&BattleUnit) -> bool| {
                     self.units
                         .iter()
@@ -91,7 +81,6 @@ impl Battle {
                 Ok(())
             }
             (SpellTarget::OwnCity, SpellAim::None) => match kind {
-                // Only the defender, at its own city, and not what already stands.
                 SpellType::CityWall(wall) if side == Side::Defender && self.map.is_city() => {
                     let up = match wall {
                         CityWall::Stone => self.map.is_fully_walled(),
@@ -178,18 +167,15 @@ impl Battle {
                 if target == SpellTarget::EnemyUnit && own {
                     return Err(SpellError::Target(TargetError::NotEnemyUnit));
                 }
-                // An invisible enemy that cannot be seen cannot be picked.
                 if !self.seen_by(side, id) {
                     return Err(SpellError::Target(TargetError::Unseen));
                 }
-                // Death creatures, born so or undead, cannot be healed.
                 if matches!(kind, SpellType::Heal { all: false, .. })
                     && u.realm == Some(Realm::Death)
                 {
                     return Err(SpellError::Target(TargetError::Deathly));
                 }
                 if let SpellType::Turn { bind, .. } = kind {
-                    // Binding takes fantastic creatures, Possession normal units and heroes.
                     if *bind && !u.is_fantastic() {
                         return Err(SpellError::Target(TargetError::CannotBind));
                     }
@@ -203,7 +189,6 @@ impl Battle {
                         return Err(SpellError::NoRoom);
                     }
                 }
-                // Recall Hero takes one of the wizard's own heroes, and needs a place to send it.
                 if let SpellType::Recall { anyone } = kind {
                     if !own {
                         return Err(SpellError::Target(TargetError::NotYourUnit));
@@ -219,7 +204,6 @@ impl Battle {
                     if circles.is_empty() {
                         return Err(SpellError::Target(TargetError::NoCircle));
                     }
-                    // With several circles the wizard says which one the unit goes to.
                     let circle = match circle {
                         Some(c) if circles.contains(&c) => c,
                         Some(_) => return Err(SpellError::Target(TargetError::WrongCircle)),
@@ -228,7 +212,7 @@ impl Battle {
                         }
                         None => circles[0],
                     };
-                    // A fight at the circle itself has nowhere to recall to (1.50 note 704).
+                    // A fight at the circle has nowhere to recall to (1.50 note 704).
                     if self.site == Some(circle) {
                         return Err(SpellError::Target(TargetError::CircleHere));
                     }
@@ -247,9 +231,7 @@ impl Battle {
                         },
                     ));
                 }
-                // A curse the target is immune to is refused before it costs anything
-                // (`Combat_Spell_Target_Screen`); the types it is stopped by are in the spell's
-                // data (`save` in `spells.ron`: illusion for Sorcery, death for Death).
+                // Refused before it costs anything (`Combat_Spell_Target_Screen`).
                 if let Some(save) = &def.save {
                     if u.is_immune_to(
                         &save_types(save, self.illusion_immunity_protects),
@@ -259,7 +241,6 @@ impl Battle {
                     }
                 }
                 if matches!(kind, SpellType::Enchant { .. }) {
-                    // A unit made in the battle has no source: a conjured creature.
                     let (unit_kind, undead) =
                         self.source_kind(u).unwrap_or((UnitKind::Summoned, false));
                     if let Some(why) =
@@ -272,7 +253,6 @@ impl Battle {
                 if UnitEffect::Web.is_in(def) && u.flag(UnitFlag::NonCorporeal) {
                     return Err(SpellError::Target(TargetError::NonCorporeal));
                 }
-                // Warp Wood needs a missile unit, whatever its kind, and a unit is warped once.
                 if matches!(kind, SpellType::WarpWood)
                     && (u.ranged_kind != RangedKind::Missile || u.ammo <= 0)
                 {
@@ -298,9 +278,6 @@ impl Battle {
         }
     }
 
-    /// The refusals for a lasting spell on a unit that cannot take it: it has the spell
-    /// already, one the spell is not cumulative with, or the ability by its nature
-    /// (`spell/stacking.rs` has the same rules for the map).
     pub fn check_stacking(
         &self,
         player: PlayerId,
@@ -308,7 +285,6 @@ impl Battle {
         def: &SpellDef,
         unit: &BattleUnit,
     ) -> Result<(), SpellError> {
-        // A web that has been broken may be cast again; the curse that is left changes nothing.
         if UnitEffect::Web.is_in(def) && !unit.held_by_web(&self.content.rules) {
             return Ok(());
         }
@@ -325,7 +301,6 @@ impl Battle {
         }
     }
 
-    /// Whether the dead unit may be raised as undead by `side`.
     pub fn can_animate(&self, side: Side, id: usize) -> bool {
         let Some(u) = self.unit(id) else {
             return false;
@@ -336,9 +311,7 @@ impl Battle {
         u.status == Status::Dead
             && u.fate() != Fate::Gone
             && (own || changes.animate_foes)
-            // With Death creatures allowed, a unit already undead is still not raised again.
             && !(changes.animate_death_creatures && u.undead)
-            // A foe immune to magic is refused; the caster's own is not.
             && (own || !u.is_immune_to(&[DamageType::Magic], rules))
             // Death Immunity keeps a unit from rising as undead (1.50 notes 496, 498).
             && (changes.animate_death_creatures
@@ -348,7 +321,6 @@ impl Battle {
                 .is_some_and(|(kind, _)| kind != UnitKind::Hero)
     }
 
-    /// Whether the dead unit may be raised whole (a normal unit, not a creature or undead).
     pub fn can_raise(&self, side: Side, id: usize) -> bool {
         self.unit(id)
             .is_some_and(|u| !u.is_fantastic() && !u.undead)
@@ -357,15 +329,12 @@ impl Battle {
 }
 
 impl Battle {
-    /// The kind of the overland unit a battle unit was copied from, and whether it counts as undead
-    /// there; `None` for a unit made in the battle (a conjured creature).
     pub fn source_kind(&self, unit: &BattleUnit) -> Option<(UnitKind, bool)> {
         unit.source?;
         let kind = self.content.rules.units.get(unit.unit_id?).kind;
         Some((kind, unit.undead))
     }
 
-    /// Why the overland unit behind a battle unit cannot be mutated (Chaos Channels), if it cannot.
     pub fn mutation_refusal(&self, unit: &BattleUnit) -> Option<TargetError> {
         let Some((kind, undead)) = self.source_kind(unit) else {
             return Some(TargetError::NotNormalUnit);
@@ -383,14 +352,12 @@ impl Battle {
         None
     }
 
-    /// Every summoning circle of a player (several with `multiple_summoning_circles`).
     pub fn summon_circles_of(&self, player: PlayerId) -> Vec<Position> {
         self.side_of(player)
             .map(|s| self.summon_circles[s.index()].clone())
             .unwrap_or_default()
     }
 
-    /// Whether the player keeps the global enchantment.
     pub fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool {
         self.side_of(player)
             .is_some_and(|s| self.wizards[s.index()].globals.contains(&spell))

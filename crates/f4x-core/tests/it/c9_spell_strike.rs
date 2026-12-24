@@ -1,10 +1,4 @@
-//! Class 9, the spell: the spells that strike at a wizard, a city or the whole map (`spell/wizard.rs`,
-//! `spell/world.rs`): Drain Power, Cruel Unminding, Subversion, Great Unsummoning, Death Wish, Earthquake,
-//! Lycanthropy, Call the Void, Nature's Wrath, and the global enchantments Meteor Storm, Great Wasting and
-//! Armageddon.
-//!
-//! What they take is drawn: a test checks what holds for every draw (what was spared, that the told amount is
-//! what was lost), and casts again until a chance comes up where it needs one.
+//! Class 9: strikes on wizards, cities and the map.
 
 use crate::support::{around, worlds};
 use f4x_core::map::Position;
@@ -17,15 +11,12 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 
-/// The most casts a test makes for a drawn outcome to come up once.
 const TRIES: usize = 200;
 
-/// Two wizards who have met, the first with plenty of mana.
 fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
     rivals_in(worlds())
 }
 
-/// [`rivals`] in the given worlds (a mod's, say).
 fn rivals_in(worlds: Vec<(String, Table)>) -> Vec<(String, Table, PlayerId, PlayerId)> {
     worlds
         .into_iter()
@@ -43,8 +34,6 @@ fn rivals_in(worlds: Vec<(String, Table)>) -> Vec<(String, Table, PlayerId, Play
         .collect()
 }
 
-/// `player` casts spell `number` on `target`, paid at once. A spell with no target takes effect as the
-/// caster's turn ends.
 fn cast_at(w: &mut Table, player: PlayerId, number: u16, target: Option<Target>) -> Vec<Event> {
     let spell = SpellId::new(number);
     w.cheat_learn_spell(player, spell);
@@ -72,8 +61,6 @@ fn skill(w: &World, p: PlayerId) -> i32 {
         .casting_skill(&w.content().rules)
 }
 
-/// A unit of `unit` for `owner` on their first city's square or a square next to it; `None` when the game
-/// takes it nowhere there.
 fn place(w: &mut Table, owner: PlayerId, unit: UnitId) -> Option<hecs::Entity> {
     let at = w.economy().cities_of(owner).first()?.1;
     let mut squares = vec![at];
@@ -88,7 +75,6 @@ fn place(w: &mut Table, owner: PlayerId, unit: UnitId) -> Option<hecs::Entity> {
     })
 }
 
-/// The units of the content of `kind`, with a realm (a creature of magic) or without.
 fn units_of(w: &World, kind: UnitKind, realm: bool) -> Vec<UnitId> {
     w.content()
         .rules
@@ -107,7 +93,6 @@ fn alive(w: &World, unit: hecs::Entity) -> bool {
 #[test]
 fn drain_power_takes_what_it_tells_and_no_more_than_the_victim_has() {
     for (name, mut w, p, other) in rivals() {
-        // Spell 170, drain_power. The rolls and the die are `spell_effects.drain_rolls` and `drain_die`.
         let e = w.content().rules.config.spell_effects.clone();
         let (least, most) = (e.drain_rolls as i32, (e.drain_rolls * e.drain_die) as i32);
         w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(most * 2);
@@ -129,7 +114,6 @@ fn drain_power_takes_what_it_tells_and_no_more_than_the_victim_has() {
             "{name}: {taken:?} is outside the rolls, {least} to {most}"
         );
 
-        // A victim with less than the least roll loses all of it, and no more.
         let little = HalfInt::from_int(least - 1);
         w.treasury_mut(other).expect("a treasury").mana = little;
         let events = cast_at(&mut w, p, 170, Some(Target::Player(other)));
@@ -146,7 +130,6 @@ fn drain_power_takes_what_it_tells_and_no_more_than_the_victim_has() {
 fn cruel_unminding_takes_at_least_a_point_of_skill_for_good_and_tells_how_much() {
     for (name, mut w, p, other) in rivals() {
         let before = skill(&w, other);
-        // Spell 190, cruel_unminding.
         let events = cast_at(&mut w, p, 190, Some(Target::Player(other)));
         let lost = events
             .iter()
@@ -161,7 +144,6 @@ fn cruel_unminding_takes_at_least_a_point_of_skill_for_good_and_tells_how_much()
             "{name}: all of a skill of {before} was taken"
         );
         assert_eq!(skill(&w, other), before - lost, "{name}");
-        // For good: a new turn's skill is the lessened one.
         w.end_player_turn(other);
         assert_eq!(
             skill(&w, other),
@@ -200,7 +182,6 @@ fn subversion_ends_the_peace_its_victim_has_made_with_a_wizard_who_knows_them() 
             PlayerView::new(&w, third).peace_period_with(other),
             "{name}: no peace was made"
         );
-        // Spell 176, subversion.
         let events = cast_at(&mut w, p, 176, Some(Target::Player(other)));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(
@@ -213,7 +194,6 @@ fn subversion_ends_the_peace_its_victim_has_made_with_a_wizard_who_knows_them() 
                 && !PlayerView::new(&w, other).peace_period_with(third),
             "{name}: the peace held"
         );
-        // Not on the caster.
         let events = cast_at(&mut w, p, 176, Some(Target::Player(p)));
         assert!(refusal(&events).is_some(), "{name}: cast on its own caster");
         tried += 1;
@@ -249,7 +229,6 @@ fn great_unsummoning_spares_the_normal_units_and_slays_creatures_of_anybody_as_i
     let mut slain = 0;
     for _ in 0..TRIES {
         let before: Vec<bool> = summoned.iter().map(|&u| alive(&w, u)).collect();
-        // Spell 74, great_unsummoning.
         let events = cast_at(&mut w, p, 74, None);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let told = events
@@ -264,7 +243,6 @@ fn great_unsummoning_spares_the_normal_units_and_slays_creatures_of_anybody_as_i
             .zip(&before)
             .filter(|(&u, &was)| was && !alive(&w, u))
             .count() as u32;
-        // Other creatures of the world may fall too, never fewer than those of the test.
         assert!(
             told >= gone,
             "{name}: {gone} of the test's creatures gone, {told} told"
@@ -310,7 +288,6 @@ fn death_wish_slays_only_the_normal_units_of_the_other_wizards() {
         "{name}: units not placed"
     );
     for _ in 0..TRIES {
-        // Spell 198, death_wish.
         let events = cast_at(&mut w, p, 198, None);
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(
@@ -359,7 +336,6 @@ fn an_earthquake_tells_the_units_and_buildings_the_city_lost_and_spares_the_flie
     for _ in 0..TRIES {
         let units = w.units().units_at(at).len() as u32;
         let buildings = w.city_buildings(city).len() as u32;
-        // Spell 25, earthquake.
         let events = cast_at(&mut w, p, 25, Some(Target::City(city)));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let (units_lost, buildings_lost) = events
@@ -395,7 +371,6 @@ fn an_earthquake_tells_the_units_and_buildings_the_city_lost_and_spares_the_flie
 #[test]
 fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures_and_constructs() {
     let (name, mut w, p, _) = rivals().remove(0);
-    // `spell_effects.werewolves`: what the unit becomes.
     let werewolves = w.content().rules.config.spell_effects.werewolves;
     let defs: Vec<(UnitId, UnitKind, bool)> = w
         .content()
@@ -411,7 +386,6 @@ fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures
             continue;
         };
         w.scenario_set_experience(unit, 100);
-        // Spell 172, lycanthropy.
         let events = cast_at(&mut w, p, 172, Some(Target::Unit(unit)));
         let normal = kind == UnitKind::Normal && !magic && !w.units().unit_counts_as_undead(unit);
         if normal {
@@ -462,7 +436,6 @@ fn lycanthropy_makes_a_normal_unit_a_werewolf_and_is_refused_on_heroes_creatures
     );
 }
 
-/// The told numbers of a `WorldSpellStruck` of `spell`: units, buildings and citizens lost.
 fn struck(events: &[Event], spell: u16) -> Option<(u32, u32, u32)> {
     events.iter().find_map(|e| match e {
         Event::WorldSpellStruck {
@@ -490,7 +463,6 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
                 unit: u,
             });
         }
-        // `spell_effects.void_unit_damage`: what each unit inside takes, whatever its defence.
         let damage = w.content().rules.config.spell_effects.void_unit_damage;
         let before: Vec<(hecs::Entity, u32)> = w
             .units()
@@ -500,7 +472,6 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
             .collect();
         let people = w.city_population(city).figures;
         let buildings = w.city_buildings(city).len() as u32;
-        // Spell 118, call_the_void.
         let events = cast_at(&mut w, p, 118, Some(Target::City(city)));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let (units_lost, buildings_lost, citizens_lost) =
@@ -536,7 +507,6 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
             w.city_population(city).figures >= 1,
             "{name}: the city was emptied"
         );
-        // The last citizen is never taken.
         w.scenario_set_citizens(city, 1);
         for _ in 0..TRIES / 10 {
             cast_at(&mut w, p, 118, Some(Target::City(city)));
@@ -551,7 +521,6 @@ fn call_the_void_hurts_every_unit_in_the_city_by_its_damage_and_never_empties_it
 
 #[test]
 fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_it_names() {
-    // `spell_effects.natures_wrath_realms`: the realms whose spells set it off. Spell 39, natures_wrath.
     let (name, mut w, p, other) = rivals().remove(0);
     let shaking = w
         .content()
@@ -562,12 +531,10 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
         .clone();
     let (city, _) = w.economy().cities_of(other)[0];
     let realm = |w: &World, n: u16| w.content().rules.spells.get(SpellId::new(n)).realm;
-    // Spells 170, drain_power, and 25, earthquake: each aimed at the rival.
     let tries = [(170, Target::Player(other)), (25, Target::City(city))];
     let mut seen = (false, false);
     for (spell, target) in tries {
         let sets_off = shaking.contains(&realm(&w, spell));
-        // Kept by the one who casts: no wrath.
         w.scenario_add_global(p, SpellId::new(39));
         let events = cast_at(&mut w, p, spell, Some(target));
         assert_eq!(
@@ -575,7 +542,6 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
             None,
             "{name}: spell {spell}: the keeper's own cast"
         );
-        // Kept by another.
         w.scenario_add_global(other, SpellId::new(39));
         let events = cast_at(&mut w, p, spell, Some(target));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
@@ -600,7 +566,6 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
 #[test]
 fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_what_fell() {
     let (name, mut w, p, other) = rivals().remove(0);
-    // Spell 112, meteor_storm, kept by `p`.
     w.scenario_add_global(p, SpellId::new(112));
     let normals = units_of(&w, UnitKind::Normal, false);
     for owner in [p, other] {
@@ -665,7 +630,6 @@ fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_w
 #[test]
 fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     let (name, mut w, p, other) = rivals().remove(0);
-    // Spell 113, great_wasting, kept by `p`.
     w.scenario_add_global(p, SpellId::new(113));
     let mut corrupted = 0;
     for _ in 0..TRIES {
@@ -689,7 +653,6 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     }
     assert!(corrupted > 0, "{name}: no land corrupted in {TRIES} rounds");
 
-    // The keeper's city works a square the rival corrupts (spell 84, corruption): it yields as before.
     let (city, at) = w.economy().cities_of(p)[0];
     let clean = w.economy().city_economy(city);
     let worked: Vec<Position> = w
@@ -723,7 +686,6 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
 #[test]
 fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
     let (name, mut w, p, _) = rivals().remove(0);
-    // Spell 119, armageddon, kept by `p`.
     w.scenario_add_global(p, SpellId::new(119));
     for _ in 0..TRIES {
         let events = w.end_round();
@@ -745,7 +707,6 @@ fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
 #[test]
 fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() {
     let (name, mut w, p, other) = rivals().remove(0);
-    // Spell 113, great_wasting, kept by `p`; spell 84, corruption, cast by the rival.
     w.scenario_add_global(p, SpellId::new(113));
     let (_, at) = w.economy().cities_of(p)[0];
     let (blight0, base0) = (w.economy().blight_power(p), w.income(p).power_base);
@@ -763,24 +724,20 @@ fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() 
     }
     let (blight1, base1) = (w.economy().blight_power(p), w.income(p).power_base);
     assert!(blight1 > blight0, "{name}: no blight in the city's area");
-    // The keeper's cities are proof against it, so the power base grows by the blight alone.
     assert_eq!(
         base1 - base0,
         HalfInt::from_int(blight1 - blight0),
         "{name}"
     );
-    // And nobody else's does.
     assert_eq!(w.economy().blight_power(other), 0, "{name}");
 }
 
 #[test]
 fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the_land_size() {
-    // The shipped game raises a few at random; Caster of Magic raises so many for each step.
     let content = crate::support::with_mod("caster_of_magic");
     let per_land = content.rules.config.spell_effects.armageddon_per_land_size;
     assert!(per_land > 0, "Caster of Magic sets the number of a step");
     for (name, mut w, p, _) in rivals_in(crate::support::mod_worlds("caster_of_magic")) {
-        // Spell 119, armageddon, kept by `p`.
         w.scenario_add_global(p, SpellId::new(119));
         let wanted = per_land as usize * (w.land_size() as usize + 1);
         let mut most = 0;
@@ -799,7 +756,6 @@ fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the
 
 #[test]
 fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
-    // The shipped game charges everyone, the keeper too; Caster of Magic spares the keeper.
     let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
     assert!(
         modded
@@ -817,7 +773,6 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
         ),
     ] {
         for (name, mut w, p, other) in games {
-            // A dear spell of a realm Evil Omens touches, cast overland.
             let rules = w.content().rules.clone();
             let spell = rules
                 .spells
@@ -838,7 +793,6 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
                 w.casting_cost(p, spell, false),
                 w.casting_cost(other, spell, false),
             );
-            // Spell 197, evil_omens, kept by `p`.
             w.scenario_add_global(p, SpellId::new(197));
             assert!(
                 w.casting_cost(other, spell, false) > before.1,
@@ -856,7 +810,6 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
 
 #[test]
 fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or_the_rules() {
-    // Caster of Magic prices some spells at three times, the rest at the rules' factor.
     let modded = crate::support::with_mod("caster_of_magic");
     let rules = &modded.rules;
     let mut own = 0;
@@ -874,8 +827,6 @@ fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or
     assert!(own > 0, "Caster of Magic sets a factor of its own");
 }
 
-/// Caster of Magic's Lycanthropy (task 1105) takes off the unit the spells, the ore armor and the
-/// weapon quality the mod names, and no other spell; the shipped rules take off nothing.
 #[test]
 fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_nothing() {
     let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
@@ -910,7 +861,6 @@ fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_
                 ok.then_some(unit)
             })
             .expect("a unit that may become a werewolf");
-        // A spell the mod does not name stays with the unit.
         let other = w
             .content()
             .rules
@@ -973,9 +923,6 @@ fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_
     }
 }
 
-/// Caster of Magic: Disenchant Area takes only a square of the caster's own and Dispelling Wave
-/// only another wizard's, as the program's `Square_Has_Disenchant_Target` asks (task 1108). The
-/// shipped rules take any square with something to dispel.
 #[test]
 fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
     let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
@@ -1003,8 +950,6 @@ fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
                     .collect();
                 assert_eq!(curses.len(), 2, "{name}");
                 let (mine, theirs) = (w.economy().cities_of(p)[0], w.economy().cities_of(other)[0]);
-                // Each city carries a spell of the other wizard, so there is always something to
-                // dispel; the rival's city carries one of the caster's too.
                 w.scenario_enchant_city(mine.0, curses[0], other);
                 w.scenario_enchant_city(theirs.0, curses[0], other);
                 w.scenario_enchant_city(theirs.0, curses[1], p);

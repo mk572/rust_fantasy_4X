@@ -1,7 +1,4 @@
-//! Class 8 (`docs/f4x-ai-test-design.md`): diplomacy answers. Each game of the cut (`support.rs`) is
-//! loaded at its end (the save its play ended with), and there every wizard that has met another is proposed each kind of
-//! deal by it; the AI of the one asked answers at its own seat, as when the master asks it on the
-//! asker's turn. Only the AI's side is tested here: core tests its own.
+//! Class 8: diplomacy answers.
 
 use f4x_ai::Ai;
 use f4x_core::diplomacy::{DiplomacyCommand, Goods, ProposalKind};
@@ -14,9 +11,6 @@ use f4x_master::{Game, Seat};
 
 use crate::support::{end_text, played, Played};
 
-/// A game of the cut at its end, loaded from the save its play ended with (`Played::save`), with the AIs of
-/// its players read back from their plans. Its first two wizards have met: whether they did in play is a matter
-/// of the map and the length of the game, and what is tested here is what follows a meeting.
 fn at_end(game: &Played) -> (Game, Vec<Ai>) {
     let restored = f4x_master::SaveFile::from_text(&game.save)
         .unwrap_or_else(|e| panic!("{}: the save reads: {e:?}", game.name))
@@ -35,7 +29,6 @@ fn at_end(game: &Played) -> (Game, Vec<Ai>) {
     (again, ais)
 }
 
-/// The AI of `player` among `ais`, read again from its text: a copy the test may change.
 fn ai_of(ais: &[Ai], player: PlayerId) -> Ai {
     let ai = ais
         .iter()
@@ -44,7 +37,6 @@ fn ai_of(ais: &[Ai], player: PlayerId) -> Ai {
     Ai::from_text(&ai.to_text().expect("the plans write")).expect("the plans read back")
 }
 
-/// The wizards of `game` in diplomacy, each with the others it can deal with (`PlayerView::partners`).
 fn pairs(game: &Game) -> Vec<(PlayerId, PlayerId)> {
     game.player_ids()
         .into_iter()
@@ -59,8 +51,6 @@ fn pairs(game: &Game) -> Vec<(PlayerId, PlayerId)> {
         .collect()
 }
 
-/// The proposals `from` can make to `to`: every kind, the gold in them half of what the giver
-/// holds, a third wizard where the kind names one. Core refuses those that do not fit.
 fn kinds(game: &Game, from: PlayerId, to: PlayerId) -> Vec<ProposalKind> {
     let gold = |p: PlayerId| (PlayerView::new(game, p).treasury().gold.floor() / 2).max(1);
     let mut kinds = vec![
@@ -90,7 +80,6 @@ fn kinds(game: &Game, from: PlayerId, to: PlayerId) -> Vec<ProposalKind> {
     kinds
 }
 
-/// A copy of `game`, through a save (a game is not `Clone`).
 fn copy(game: &Game) -> Game {
     game.save_file(Vec::new())
         .restore(shipped().clone(), ContentCheck::Strict)
@@ -98,7 +87,6 @@ fn copy(game: &Game) -> Game {
         .game
 }
 
-/// `from` proposes `kind` to `to` in a copy of `game`; none when core refuses it.
 fn proposed(game: &Game, from: PlayerId, to: PlayerId, kind: ProposalKind) -> Option<Game> {
     let mut asked = copy(game);
     let events = asked.command(Command::Diplomacy(DiplomacyCommand::Propose {
@@ -110,8 +98,6 @@ fn proposed(game: &Game, from: PlayerId, to: PlayerId, kind: ProposalKind) -> Op
     (!refused).then_some(asked)
 }
 
-/// `ai` answers what waits for its player in `game`, at its own seat, its refusals kept: the events
-/// and the refusals as text.
 fn answer(ai: &mut Ai, game: &mut Game) -> (Vec<Event>, Vec<String>) {
     ai.record_refusals(true);
     let player = ai.player;
@@ -124,7 +110,6 @@ fn answer(ai: &mut Ai, game: &mut Game) -> (Vec<Event>, Vec<String>) {
     (events, refused)
 }
 
-/// The proposals of `from` to `to` still waiting in `game`.
 fn waiting(game: &Game, from: PlayerId, to: PlayerId) -> Vec<ProposalKind> {
     game.diplomacy
         .proposals()
@@ -134,9 +119,6 @@ fn waiting(game: &Game, from: PlayerId, to: PlayerId) -> Vec<ProposalKind> {
         .collect()
 }
 
-/// Every proposal is answered in the call, with nothing the game refuses, and the same state gives
-/// the same answer: an AI read again from its saved plans (its memory of the others with them)
-/// answers as the one that wrote them.
 #[test]
 fn every_proposal_is_answered_in_the_call_the_same_way_each_time() {
     let mut asked = 0;
@@ -157,7 +139,6 @@ fn every_proposal_is_answered_in_the_call_the_same_way_each_time() {
                     "{what}: {events:?}"
                 );
                 assert_eq!(waiting(&first, from, to), [], "{what}: not answered");
-                // A copy through its text: the plans and the memory as a save keeps them.
                 let saved = ai_of(&ais, to);
                 let mut loaded = Ai::from_text(&saved.to_text().expect("the plans write"))
                     .expect("the plans read back");
@@ -172,8 +153,6 @@ fn every_proposal_is_answered_in_the_call_the_same_way_each_time() {
     assert!(asked > 0, "no wizards of the cut met: nothing was asked");
 }
 
-/// The memory of the others goes through a save as it was: the plans of every AI of the cut, written
-/// and read back, write the same text.
 #[test]
 fn the_memory_goes_through_a_save_unchanged() {
     for game in played() {
@@ -188,9 +167,6 @@ fn the_memory_goes_through_a_save_unchanged() {
     }
 }
 
-/// A defeated wizard is never answered nor approached: core refuses every diplomacy command with one
-/// (`NotWizards`), so none shows among the refusals of the played games, nor of the turn of each AI
-/// after a wizard that had a proposal waiting is defeated.
 #[test]
 fn a_defeated_wizard_is_never_answered_nor_approached() {
     let why = "Diplomacy(NotWizards)";
@@ -237,8 +213,6 @@ fn a_defeated_wizard_is_never_answered_nor_approached() {
     assert!(tried > 0, "no wizards of the cut met: nobody was defeated");
 }
 
-/// What a wizard feels about another is what it was set to, and each feeling is its own (the
-/// opposite direction and the other wizards are not moved).
 #[test]
 fn a_feeling_set_is_the_feeling_read_and_moves_no_other() {
     let mut checked = 0;
@@ -270,8 +244,6 @@ fn a_feeling_set_is_the_feeling_read_and_moves_no_other() {
     assert!(checked > 0, "no wizards of the cut met");
 }
 
-/// The last order sent on a thread is kept for the report of a panic: none before any, and after an
-/// answer to a proposal it is that command.
 #[test]
 fn the_last_order_sent_is_kept_for_the_report_of_a_panic() {
     assert_eq!(f4x_ai::last_order(), None, "a thread that sent nothing");

@@ -1,11 +1,5 @@
-//! The guards and treasure of the towers, magic nodes and encounter sites of a new world: this
-//! walks the map and gives each site its budget; one lair is made in
-//! `f4x_core::feature::lair::create` (the original's `Create_Lair`). What a site does in play
-//! (entering it, the fight, the loot) is `f4x_core::feature::lair`.
-//!
-//! Differences from the original are listed in `docs/game-flow.md` 12.
-//!
-//! Tests: below.
+//! Guards and treasure of the towers, nodes and encounter sites of a new world (the original's
+//! `Create_Lair`; differences: `docs/game-flow.md` 12).
 
 use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
@@ -18,11 +12,8 @@ use f4x_core::feature::node::Node;
 use f4x_core::map::{Map, Plane, Position};
 use f4x_def::content::Content;
 
-/// The guards of a new site: each kind of unit with its count.
 pub type Guards = Vec<(f4x_core::rules::UnitId, u32)>;
 
-/// Give every tower, node and encounter site on the map its guards and treasure, each with the
-/// square it is on. A tower is one site, on its Arcanus square.
 pub fn generate_lairs(
     rng: &mut Pcg64Mcg,
     params: &GenParams,
@@ -32,8 +23,7 @@ pub fn generate_lairs(
     content: &Content,
 ) -> Vec<(Position, Lair, Guards)> {
     let style = params.lair_style;
-    // Patch 1.50's scale of the guards by difficulty replaces the setting's percent; its treasure
-    // has no reverse of the difficulty.
+    // Patch 1.50's guard scale by difficulty replaces the percent; treasure has no reverse of it.
     let guards = if style.stronger {
         content
             .settings
@@ -46,7 +36,6 @@ pub fn generate_lairs(
     let magic = i32::try_from(content.rules.config.magic_percent(params.magic_strength))
         .unwrap_or(i32::MAX);
     let mut lairs: Vec<(Position, Lair, Guards)> = Vec::new();
-    // Towers stand on both planes and share one set of guards and treasure.
     let mut seen_towers: Vec<(u32, u32)> = Vec::new();
     for plane in Plane::all() {
         for y in 0..map.height() {
@@ -98,8 +87,6 @@ pub fn generate_lairs(
         );
         lairs.push((*pos, lair, guards));
     }
-    // The random sites, in map order; exactly `strong_sites` of them (picked at random) are the
-    // strong ones, the rest weak.
     let mut sites = Vec::new();
     for plane in Plane::all() {
         for y in 0..map.height() {
@@ -184,7 +171,6 @@ mod tests {
         assert_eq!(towers.len(), 1);
         assert_eq!(towers[0].0.plane, Plane::Arcanus);
         assert!(towers[0].1.special >= 1, "a tower always holds a spell");
-        // The same seed gives the same lairs.
         let again = generate_lairs(&mut stream(11), &params, &map, &placed, &[], c);
         assert_eq!(again, lairs);
         let other = generate_lairs(&mut stream(12), &params, &map, &placed, &[], c);
@@ -192,9 +178,6 @@ mod tests {
         Ok(())
     }
 
-    /// The two switches of patch 1.50 on a busy map: the guards are stronger and follow the
-    /// patch's scale of difficulty (not `lair_guard_percent`), the treasure ignores
-    /// `lair_treasure_percent`, and each switch alone leaves the other's numbers as they were.
     #[test]
     fn the_patch_switches_change_the_guards_and_the_treasure_of_a_new_world() {
         use f4x_core::rules::lair::LairStyle;
@@ -211,7 +194,7 @@ mod tests {
             let params = GenParams {
                 strong_sites: 10,
                 weak_sites: 10,
-                difficulty: 3, // Hard: 100 percent of the guards in both scales
+                difficulty: 3,
                 lair_guard_percent: guard_percent,
                 lair_treasure_percent: treasure_percent,
                 lair_style: style,

@@ -1,13 +1,4 @@
-//! What a wizard is as components of its entity: spell books, retorts, casting skill,
-//! the split of power, research, the spells known and researchable, the offer for research and
-//! fame. [`Wizard`] reads them (the cost of a spell, the research income, may the wizard cast it)
-//! and [`WizardMut`] changes them (research, casting, power). The cast in progress, with the item
-//! being made and the hero being raised, is a spell instance (`spell/instance.rs`).
-//!
-//! Formulas follow the original game's code (see `docs/magic.md` for the list and for where this
-//! differs).
-//!
-//! Tests: `tests/it/c9_wizard.rs`, `tests/it/c9_spell.rs`.
+//! The wizard's components and the [`Wizard`] reads.
 
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,24 +18,18 @@ use f4x_def::content::Content;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::{CastContext, FavoredSpells, LibraryFavor};
 
-/// Spell books per realm id.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Books(pub BTreeMap<Realm, u8>);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Retorts(pub BTreeSet<Retort>);
 
-/// Casting skill is not stored directly: the total of invested `points` maps to it through
-/// triangular numbers (see [`base_casting_skill`]). `left` is the skill still available this turn
-/// for instant casting (the original's "Skill_Left"); it can be negative after a spell was
-/// finished on next turn's skill.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Skill {
     pub points: i32,
     pub left: i32,
 }
 
-/// Share of the power base (percent) going to mana, research and casting skill.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PowerSplit {
     pub mana: u8,
@@ -62,47 +47,33 @@ impl Default for PowerSplit {
     }
 }
 
-// The books that take research points off the Spell of Mastery are `mastery_discount_books` and
-// `mastery_discount` of `wizard` in `rules.ron`.
-/// The original's figure for `WizardSettings::max_books_total`: a wizard with more books than
-/// this finds no more in treasure (`Book_Count > 12`), so the most is one above it.
 pub const BOOKS_BEFORE_LIMIT: i32 = f4x_def::settings::DEFAULT_MAX_BOOKS_TOTAL as i32;
 
-/// The spell being researched and the research points still to pay for it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Research {
     pub spell: Option<SpellId>,
     pub remaining: i32,
 }
 
-/// Spells the wizard can cast, and spells it may research (never both).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KnownSpells {
     pub known: BTreeSet<SpellId>,
     pub researchable: BTreeSet<SpellId>,
-    /// The spells the wizard started with (they do not count towards the Spell of Mastery's cost).
     pub starting: BTreeSet<SpellId>,
 }
 
-/// The spells on offer for research now (at most [`RESEARCH_SLOTS`]), fastest first: the wizard
-/// picks the next research from these (`KnownSpells::researchable` is what the books allow in
-/// all).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Candidates(pub Vec<SpellId>);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Fame(pub i32);
 
-/// What a wizard keeps from its start and gathers for its heroes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Origin {
-    /// The realm of the most books when the wizard was made.
     pub primary: Option<Realm>,
-    /// Levels gained by hero types waiting to be hired (`hero_growth`).
     pub hero_gain: BTreeMap<usize, u32>,
 }
 
-/// The components of a wizard's sheet, empty.
 pub(crate) fn bundle() -> (
     Books,
     Retorts,
@@ -118,7 +89,6 @@ pub(crate) fn bundle() -> (
 }
 
 impl<'a> Wizard<'a> {
-    /// `base` changed by what the wizard's retorts say about `stat` (`retorts.ron`).
     pub fn stat(&self, rules: &crate::rules::Rules, stat: crate::rules::Stat, base: i32) -> i32 {
         crate::wizard::retort::stat(rules, &self.retorts(), &self.known(), stat, base)
     }
@@ -139,7 +109,6 @@ impl<'a> Wizard<'a> {
             .map_or(0, |b| b.0.values().map(|&n| i32::from(n)).sum())
     }
 
-    /// Books per realm id.
     pub fn books(&self) -> BTreeMap<Realm, u8> {
         self.component::<Books>()
             .map(|b| b.0.clone())
@@ -156,12 +125,10 @@ impl<'a> Wizard<'a> {
         self.component::<Skill>().map_or(0, |s| s.points)
     }
 
-    /// Casting skill still available this turn for instant casting.
     pub fn skill_left(&self) -> i32 {
         self.component::<Skill>().map_or(0, |s| s.left)
     }
 
-    /// Casting skill now.
     pub fn casting_skill(&self, rules: &crate::rules::Rules) -> i32 {
         base_casting_skill(
             self.skill_points(),
@@ -180,34 +147,29 @@ impl<'a> Wizard<'a> {
             .is_some_and(|k| k.known.contains(&spell))
     }
 
-    /// May the wizard research `spell` (it is not known yet)?
     pub fn can_research(&self, spell: SpellId) -> bool {
         self.component::<KnownSpells>()
             .is_some_and(|k| k.researchable.contains(&spell))
     }
 
-    /// The spells the wizard can cast.
     pub fn known(&self) -> BTreeSet<SpellId> {
         self.component::<KnownSpells>()
             .map(|k| k.known.clone())
             .unwrap_or_default()
     }
 
-    /// The spells the wizard may research, not yet known.
     pub fn researchable(&self) -> BTreeSet<SpellId> {
         self.component::<KnownSpells>()
             .map(|k| k.researchable.clone())
             .unwrap_or_default()
     }
 
-    /// The spells the wizard started with.
     pub fn starting_spells(&self) -> BTreeSet<SpellId> {
         self.component::<KnownSpells>()
             .map(|k| k.starting.clone())
             .unwrap_or_default()
     }
 
-    /// The offer for research, fastest first.
     pub fn candidates(&self) -> Vec<SpellId> {
         self.component::<Candidates>()
             .map(|c| c.0.clone())
@@ -218,7 +180,6 @@ impl<'a> Wizard<'a> {
         self.component::<Research>().and_then(|r| r.spell)
     }
 
-    /// Research points still to pay for the spell being researched.
     pub fn research_remaining(&self) -> i32 {
         self.component::<Research>().map_or(0, |r| r.remaining)
     }
@@ -227,7 +188,6 @@ impl<'a> Wizard<'a> {
         self.component::<Fame>().map_or(0, |f| f.0)
     }
 
-    /// The spell being cast overland, with the mana still to pay.
     pub fn casting(&self) -> Option<Casting> {
         let spells = Spells::new(self.ecs());
         let cast = spells.cast_of(self.entity())?;
@@ -237,13 +197,11 @@ impl<'a> Wizard<'a> {
         })
     }
 
-    /// The item Enchant Item or Create Artifact is making while its cost is paid.
     pub fn crafting(&self) -> Option<crate::item::Item> {
         let player = crate::wizard::entity::player_id_of(self.ecs(), self.entity())?;
         crate::item::entity::crafting_of(self.ecs(), player).map(|(_, item)| item)
     }
 
-    /// Lasting spells on the wizard (or the whole world) that cost mana every turn.
     pub fn global(&self) -> Vec<SpellId> {
         self.global_instances()
             .into_iter()
@@ -255,10 +213,6 @@ impl<'a> Wizard<'a> {
         self.global_instances().iter().any(|&(s, _)| s == spell)
     }
 
-    /// Mana needed to cast `def`. Overland casting of a spell that can also be cast in battle
-    /// costs five times the battle price; reductions come from books beyond seven and from the
-    /// retorts (`retorts.ron`). `evil_omens`: life and nature spells cost half as much again (for
-    /// every wizard, the caster too; the game says whether Evil Omens is in force).
     pub fn casting_cost(
         &self,
         rules: &Rules,
@@ -269,12 +223,10 @@ impl<'a> Wizard<'a> {
         casting_cost(rules, Some(self), def, in_battle, evil_omens)
     }
 
-    /// Percent off the cost of `def`: the books beyond seven in its realm, and the retorts.
     pub fn cost_reduction(&self, rules: &Rules, def: &SpellDef, in_battle: bool) -> i32 {
         combined_cut(rules, &self.cost_cuts(rules, def, in_battle))
     }
 
-    /// Each percent off the cost of `def` by itself: the books, then each retort.
     fn cost_cuts(&self, rules: &Rules, def: &SpellDef, in_battle: bool) -> Vec<i32> {
         let mut cuts = vec![self.extra_books(rules, def) * rules.config.wizard.book_step_percent];
         cuts.extend(self.primary(rules, def.realm).map(|p| p.cost_cut));
@@ -288,26 +240,22 @@ impl<'a> Wizard<'a> {
         cuts
     }
 
-    /// The levels a waiting hero type has gained for this wizard.
     pub fn hero_gain(&self, kind: usize) -> u32 {
         self.component::<Origin>()
             .and_then(|o| o.hero_gain.get(&kind).copied())
             .unwrap_or(0)
     }
 
-    /// Every gain of [`Self::hero_gain`], by hero type.
     pub fn hero_gains(&self) -> Vec<(usize, u32)> {
         self.component::<Origin>().map_or_else(Vec::new, |o| {
             o.hero_gain.iter().map(|(&k, &n)| (k, n)).collect()
         })
     }
 
-    /// The realm of the most books when the wizard was made.
     pub fn starting_primary_realm(&self) -> Option<Realm> {
         self.component::<Origin>().and_then(|o| o.primary)
     }
 
-    /// What the retorts give for `realm` when it is the wizard's primary realm (the most books).
     fn primary<'r>(
         &self,
         rules: &'r Rules,
@@ -326,7 +274,6 @@ impl<'a> Wizard<'a> {
             .filter_map(move |r| rules.retorts.try_get(r).and_then(|d| d.primary_realm))
     }
 
-    /// Percent by which the wizard's spells of `realm` resist dispelling more.
     pub fn dispel_resist_percent(&self, rules: &Rules, realm: Option<Realm>) -> u32 {
         let all: u32 = self
             .retorts()
@@ -339,7 +286,6 @@ impl<'a> Wizard<'a> {
                 .map(|p| p.dispel_resist_percent)
                 .sum()
         });
-        // What the reforms the wizard knows add for the realm (Warlord's Masteries).
         let by_realm = realm.map_or(0, |realm| {
             let facts = crate::rules::exec::Facts {
                 realm: Some(realm),
@@ -357,7 +303,6 @@ impl<'a> Wizard<'a> {
         all + primary + u32::try_from(by_realm).unwrap_or(0)
     }
 
-    /// Books beyond the seventh in the realm of `def` (none for the arcane spells).
     fn extra_books(&self, rules: &Rules, def: &SpellDef) -> i32 {
         if def.realm == Realm::Arcane {
             0
@@ -366,7 +311,6 @@ impl<'a> Wizard<'a> {
         }
     }
 
-    /// Percent added to research of `def`: the books beyond seven in its realm, and the retorts.
     pub fn research_bonus(&self, rules: &Rules, def: &SpellDef) -> i32 {
         self.extra_books(rules, def) * rules.config.wizard.book_step_percent
             + retort::research_bonus(rules, &self.retorts(), &self.known(), def)
@@ -376,15 +320,10 @@ impl<'a> Wizard<'a> {
                 .sum::<i32>()
     }
 
-    /// The power base split by the wizard's percentages. Rounding goes to research; if the
-    /// research share is switched off, what it would have been goes to skill (or to mana
-    /// when skill is off too). Mana Focusing adds a quarter to mana. `city_research` is what
-    /// the wizard's cities produce, added to the research share.
     pub fn split_power(&self, rules: &Rules, power: HalfInt, city_research: i32) -> PowerShares {
         self.split_power_by(rules, power, city_research, self.power_split())
     }
 
-    /// [`Self::split_power`] by `split` in place of the wizard's own (a preview, task 906).
     pub fn split_power_by(
         &self,
         rules: &Rules,
@@ -392,8 +331,6 @@ impl<'a> Wizard<'a> {
         city_research: i32,
         split: PowerSplit,
     ) -> PowerShares {
-        // The mana share keeps halves; the skill and research points are whole, so the halves
-        // they would have had stay with the research (or with the mana, when it takes the rest).
         let mut mana = power.percent_nearest(i32::from(split.mana));
         let mut skill = power.percent_nearest(i32::from(split.skill)).floor();
         let mut research = (power - mana - HalfInt::from_int(skill)).floor();
@@ -419,7 +356,6 @@ impl<'a> Wizard<'a> {
         }
     }
 
-    /// Research points that will be paid next turn change, with bonuses.
     pub fn research_income(&self, content: &Content, split: &PowerShares) -> i32 {
         let bonus = self.researching().map_or(0, |s| {
             self.research_bonus(&content.rules, content.rules.spells.get(s))
@@ -428,12 +364,7 @@ impl<'a> Wizard<'a> {
         research + research * bonus / 100
     }
 
-    /// What researching `spell` costs this wizard. The Spell of Mastery's cost is its listed
-    /// 60,000 less `mastery_gained_percent` (half) of the research cost of every spell gained since the start (the original
-    /// takes that off as each spell is gained; the starting ones do not count, as the wiki
-    /// says), and 3,000 less for a wizard with eleven books of one realm (the wiki; in the
-    /// original the test needs eleven in all five realms, so it never applies). Any other
-    /// spell costs its listed amount.
+    /// The original takes this off as each spell is gained; starting spells do not count.
     pub fn research_cost(&self, content: &Content, spell: SpellId) -> i32 {
         let spells = &content.rules.spells;
         let rule = &content.rules.config.wizard;
@@ -458,9 +389,6 @@ impl<'a> Wizard<'a> {
         (listed - gained - discount).max(0)
     }
 
-    /// May the wizard hold `def`? A realm needs a book: with one book up to uncommon spells,
-    /// with two up to rare ones (`Calc_Spell_Value`); arcane spells need none. Conquest and
-    /// the exchange between wizards give only such spells.
     pub fn books_allow(&self, def: &SpellDef) -> bool {
         if def.realm == Realm::Arcane {
             return true;
@@ -473,10 +401,7 @@ impl<'a> Wizard<'a> {
         }
     }
 
-    /// The spells the books would let the wizard add to the offer next (the original's
-    /// `Build_Research_List`): in each realm every researchable spell of the lowest rarity that
-    /// still has one, so a realm's commons are offered before its uncommons. Arcane spells go
-    /// in three steps (the first three, the next five, then the rest).
+    /// `Build_Research_List`.
     fn research_pool(&self, content: &Content) -> Vec<SpellId> {
         let rules = &content.rules;
         let researchable = self.researchable();
@@ -495,8 +420,6 @@ impl<'a> Wizard<'a> {
                 .filter(|(id, d)| d.realm == (realm) && open(id))
                 .map(|(id, d)| (d.rarity, id))
                 .collect();
-            // Patch 1.40: while another realm has something to research, only so many arcane
-            // spells are on offer at once (a setting, off by default).
             let arcane_on_offer = candidates
                 .iter()
                 .filter(|&&c| rules.spells.get(c).realm == realm)
@@ -512,12 +435,10 @@ impl<'a> Wizard<'a> {
         pool
     }
 
-    /// The spell that has been paid for, if there is one.
     pub fn casting_paid(&self) -> Option<SpellId> {
         self.casting().filter(|c| c.remaining <= 0).map(|c| c.spell)
     }
 
-    /// May the wizard begin casting `spell` now?
     pub fn check_can_cast(&self, spell: SpellId) -> Result<(), MagicError> {
         if !self.knows(spell) {
             return Err(MagicError::NotAvailable);
@@ -531,12 +452,10 @@ impl<'a> Wizard<'a> {
         Ok(())
     }
 
-    /// Skill and mana the wizard can put into a spell at once.
     pub fn instant_budget(&self, reserve: i32) -> i32 {
         self.skill_left().min(reserve).max(0)
     }
 
-    /// How a spell costing `cost` begins: at once if the skill and mana on hand pay for it.
     pub fn cast_start(&self, cost: i32, reserve: i32) -> CastStart {
         if cost <= self.instant_budget(reserve) {
             CastStart::Now
@@ -545,18 +464,15 @@ impl<'a> Wizard<'a> {
         }
     }
 
-    /// Percent of the spell upkeep the wizard pays: 100, half of it for a Channeler.
     pub fn upkeep_percent(&self, rules: &Rules) -> i32 {
         self.stat(rules, Stat::SpellUpkeepPercent, 100)
     }
 
-    /// The percent of a unit's mana upkeep the wizard pays: 75 for a Conjurer.
     pub fn unit_upkeep_percent(&self, rules: &Rules) -> i32 {
         self.stat(rules, Stat::UnitManaUpkeepPercent, 100)
     }
 }
 
-/// The mana a spell costs `wizard` (a player without a wizard pays the listed cost).
 pub fn casting_cost(
     rules: &Rules,
     wizard: Option<&Wizard<'_>>,
@@ -575,7 +491,6 @@ pub fn casting_cost(
     }
     if let Some(w) = wizard {
         let mut cuts = w.cost_cuts(rules, def, in_battle);
-        // Spellweaver: overland, and not for summoning or making items.
         if !in_battle && !is_summoning(def) && !is_crafting(def) {
             cuts.extend(
                 w.retorts()
@@ -593,7 +508,6 @@ pub fn casting_cost(
     cost
 }
 
-/// A write handle on one wizard.
 pub struct WizardMut<'a> {
     ecs: &'a mut hecs::World,
     entity: hecs::Entity,
@@ -604,17 +518,13 @@ impl<'a> WizardMut<'a> {
         Self { ecs, entity }
     }
 
-    /// A component of the wizard, to change.
-    ///
     /// # Panics
-    /// If the wizard has no such component (every wizard has all of the sheet's).
     pub fn get_mut<T: hecs::Component>(&mut self) -> hecs::RefMut<'_, T> {
         self.ecs
             .get::<&mut T>(self.entity)
             .expect("a wizard has all the components of its sheet")
     }
 
-    /// Give the wizard a component, or take it away (`None`) when it is an optional one.
     pub fn put<T: hecs::Component>(&mut self, value: Option<T>) {
         match value {
             Some(v) => {
@@ -626,15 +536,10 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// The wizard's read handle (for a moment: it ends before the next change).
     pub fn view(&self) -> Wizard<'_> {
         Wizard::new(self.ecs, self.entity)
     }
 
-    /// Set the sheet up for a new wizard: books and retorts, and the starting casting skill
-    /// (twice the books, plus what the retorts add: `StartingSkill`), found by growing the invested
-    /// total until the skill reaches it; a Famous wizard starts with a fame of 10. The spell
-    /// library comes with [`WizardMut::init_library`].
     pub fn found(
         &mut self,
         rules: &crate::rules::Rules,
@@ -668,9 +573,6 @@ impl<'a> WizardMut<'a> {
         *self.get_mut::<Fame>() = Fame(fame);
     }
 
-    /// Change the books and retorts of a wizard already made (the console's cheats): the casting
-    /// skill is worked out from them as [`WizardMut::found`] does, so the wizard has the skill of
-    /// such a build. The spell library, the fame and the power split stay as they are.
     pub fn set_sheet(
         &mut self,
         rules: &crate::rules::Rules,
@@ -696,7 +598,6 @@ impl<'a> WizardMut<'a> {
         };
     }
 
-    /// A level for the waiting hero type, while it has gained fewer than `cap`.
     pub(crate) fn grow_hero(&mut self, kind: usize, cap: u32) {
         let mut origin = self.get_mut::<Origin>();
         let gained = origin.hero_gain.entry(kind).or_insert(0);
@@ -705,13 +606,7 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// Known and researchable spells from books and retorts, by the tables in `rules_settings.ron`
-    /// (`spell_library`, the original's `Init_Computer_Players_Spell_Library`). In each realm the
-    /// known spells are the chosen ones (`start_spells`), then the realm's default list; without
-    /// `start_spells` they are drawn at random. The researchable ones are drawn at random up to
-    /// the table's count, the known ones included. The arcane spells are open to everyone except
-    /// the closed ones; the spells every wizard or a retort starts with are known. The offer
-    /// for research is emptied; fill it with [`WizardMut::refill_research`].
+    /// `Init_Computer_Players_Spell_Library`.
     pub fn init_library(
         &mut self,
         content: &Content,
@@ -784,13 +679,10 @@ impl<'a> WizardMut<'a> {
                 available.extend(more);
             }
         }
-        // A retort may close the library: no arcane spell is open for being arcane (the retort
-        // opens its own, `opens_with_books`) and none is known for being known to everyone.
         let closed = retorts
             .iter()
             .filter_map(|&r| content.rules.retorts.try_get(r))
             .any(|d| d.closed_library);
-        // Arcane spells are open to everyone, but the closed ones.
         let arcane: Vec<SpellId> = content
             .rules
             .spells
@@ -804,7 +696,6 @@ impl<'a> WizardMut<'a> {
             .map(|(id, _)| id)
             .collect();
         available.extend(arcane);
-        // The spells only a retort opens, for the retorts the wizard has.
         available.extend(
             content
                 .rules
@@ -818,7 +709,6 @@ impl<'a> WizardMut<'a> {
                 })
                 .map(|(id, _)| id),
         );
-        // What everyone, or a retort, starts with.
         let given = library
             .always_known
             .iter()
@@ -840,9 +730,6 @@ impl<'a> WizardMut<'a> {
         self.get_mut::<Candidates>().0.clear();
     }
 
-    /// A book of `realm` was found: the realm's table row for its new number of books
-    /// (`spell_library.researchable`) lets more of its spells be researched, picked at random
-    /// from those not yet known or open. The wizard's offer is refilled by the caller.
     pub fn open_book_spells(&mut self, content: &Content, rng: &mut GameRng, realm: Realm) {
         let open = SpellLibraryDef::row(
             &content.settings.spell_library.researchable,
@@ -866,9 +753,6 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// The spells the wizard's retorts open once its books are enough (`opens_with_books`: the
-    /// Outlander's first book opens its arcane spells) become researchable, unless known.
-    /// Called with every refill of the offer.
     pub fn open_with_books(&mut self, content: &Content) {
         let (total, retorts) = {
             let w = self.view();
@@ -885,7 +769,6 @@ impl<'a> WizardMut<'a> {
                 !(content.settings.spell_library.heroes_off && def.needs_heroes)
             })
             .collect();
-        // The spells of its retorts that wait for others or for books.
         let (books, known) = {
             let w = self.view();
             (w.books(), w.known())
@@ -909,7 +792,6 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// Change how power is split. The three shares must add up to 100.
     pub fn set_split(&mut self, mana: u8, research: u8, skill: u8) -> Result<(), MagicError> {
         if u32::from(mana) + u32::from(research) + u32::from(skill) != 100 {
             return Err(MagicError::BadSplit);
@@ -922,7 +804,6 @@ impl<'a> WizardMut<'a> {
         Ok(())
     }
 
-    /// Choose what to research. The choice stands until the spell is learned.
     pub fn choose_research(&mut self, content: &Content, spell: SpellId) -> Result<(), MagicError> {
         let cost = {
             let w = self.view();
@@ -941,11 +822,6 @@ impl<'a> WizardMut<'a> {
         Ok(())
     }
 
-    /// Top the offer for research up to [`RESEARCH_SLOTS`] spells from the pool (the pool is
-    /// worked out afresh after each pick, so a realm's next rarity opens as its last cheaper
-    /// spell goes on offer), drop spells that are no longer researchable, and sort the offer by
-    /// the time each would take at `income` research points a turn. Called each turn, when a
-    /// wizard is made and when books are added.
     pub fn refill_research(
         &mut self,
         content: &Content,
@@ -972,8 +848,6 @@ impl<'a> WizardMut<'a> {
             candidates.push(pick);
             *self.get_mut::<Candidates>() = Candidates(candidates.clone());
         }
-        // With nothing left to offer, the Spell of Mastery is: the last thing to research (when
-        // the game's rules open it to this wizard).
         if mastery_open && candidates.len() < slots {
             if let Some(som) = content.rules.spells.id_numbered(212)
             /* spell_of_mastery */
@@ -1003,10 +877,6 @@ impl<'a> WizardMut<'a> {
         *self.get_mut::<Candidates>() = Candidates(candidates);
     }
 
-    /// A spell gained from elsewhere than the research (a gift, an exchange, treasure) lowers what is left
-    /// of the Spell of Mastery's research by the same share of its research cost as it lowers that spell's
-    /// cost (`research_cost`; `mastery_gained_percent`), when the wizard is researching it now. Call it
-    /// after the spell is known.
     pub fn discount_mastery_research(&mut self, content: &Content, spell: SpellId) {
         let spells = &content.rules.spells;
         let Research {
@@ -1028,8 +898,6 @@ impl<'a> WizardMut<'a> {
         self.get_mut::<Research>().remaining = (remaining - off).max(0);
     }
 
-    /// The spell becomes known, as if researched (a gift or an exchange between wizards).
-    /// The offer is refilled by the caller; a Spell of Mastery being researched costs less by it.
     pub fn learn(&mut self, content: &Content, spell: SpellId) {
         self.get_mut::<KnownSpells>().researchable.remove(&spell);
         self.get_mut::<Candidates>().0.retain(|&s| s != spell);
@@ -1043,13 +911,10 @@ impl<'a> WizardMut<'a> {
         self.discount_mastery_research(content, spell);
     }
 
-    /// Skill points that come from elsewhere than the power split (drained mana).
     pub fn gain_skill_points(&mut self, points: i32) {
         self.get_mut::<Skill>().points += points.max(0);
     }
 
-    /// The turn's income of research and skill: research goes to the spell, skill points to
-    /// casting skill (an archmage gets half as much again: `SkillGainPercent`). Returns the mana for the reserve.
     pub fn take_power(
         &mut self,
         rules: &crate::rules::Rules,
@@ -1061,7 +926,6 @@ impl<'a> WizardMut<'a> {
             .view()
             .stat(rules, crate::rules::Stat::SkillGainPercent, 100);
         self.add_research(research);
-        // A retort may hold the casting skill back until the books are there (the Outlander).
         let books_needed = self
             .view()
             .retorts()
@@ -1079,7 +943,6 @@ impl<'a> WizardMut<'a> {
         split.mana.max(HalfInt::ZERO)
     }
 
-    /// The spell being researched is learned if its research is paid for.
     pub fn finish_research(&mut self) -> Option<SpellId> {
         let research = *self.get_mut::<Research>();
         match research.spell {
@@ -1094,10 +957,8 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// Spend casting skill and mana on the spell being cast. Returns the reserve left.
     pub fn pay_casting(&mut self, rules: &crate::rules::Rules, reserve: HalfInt) -> HalfInt {
         let nominal = self.view().casting_skill(rules);
-        // Skill and mana trade one for one, in whole points; a half point of mana stays.
         let half = reserve - HalfInt::from_int(reserve.floor());
         let mut reserve = reserve.floor();
         let mut skill = *self.get_mut::<Skill>();
@@ -1126,7 +987,6 @@ impl<'a> WizardMut<'a> {
         HalfInt::from_int(reserve) + half
     }
 
-    /// Research points reach the spell being researched (nothing when none is).
     pub fn add_research(&mut self, points: i32) {
         let mut r = self.get_mut::<Research>();
         if r.spell.is_some() {
@@ -1134,8 +994,6 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// The spell being cast is cast or given up (the hero stays; an item being made that was not
-    /// handed over is lost).
     pub fn clear_casting(&mut self) {
         if let Some(cast) = self.cast() {
             let _ = self.ecs.despawn(cast);
@@ -1148,24 +1006,19 @@ impl<'a> WizardMut<'a> {
         }
     }
 
-    /// The cast being paid for.
     fn cast(&self) -> Option<hecs::Entity> {
         Spells::new(self.ecs).cast_of(self.entity)
     }
 
-    /// Pay for a spell cast at once out of this turn's skill.
     pub fn spend_skill(&mut self, cost: i32) {
         self.get_mut::<Skill>().left -= cost;
     }
 
-    /// Skill added to this turn's (heroes at the fortress add to it).
     pub fn add_skill_left(&mut self, skill: i32) {
         self.get_mut::<Skill>().left += skill;
     }
 }
 
-/// The percent off that `cuts` make together (`cost_cuts_multiply`: each of what the others
-/// leave, in thousandths as the mod counts; else their sum).
 fn combined_cut(rules: &Rules, cuts: &[i32]) -> i32 {
     if !rules.config.wizard.cost_cuts_multiply {
         return cuts.iter().sum();
@@ -1176,8 +1029,6 @@ fn combined_cut(rules: &Rules, cuts: &[i32]) -> i32 {
     (1000 - left) / 10
 }
 
-/// [`pick_spells`] for a library that favours some kinds of spell: a spell drawn that is not of a
-/// favoured kind is kept one time in its weight, else drawn again.
 fn pick_favored(
     rng: &mut GameRng,
     content: &Content,
@@ -1215,9 +1066,6 @@ mod pool_tests {
     use crate::rules::Realm;
     use crate::world::testutil::{fresh, FRESH_WORLDS};
 
-    /// With the arcane cap at its default of nothing, an arcane spell open to research is on the
-    /// next offer whenever another realm has one too; with the cap at what is on offer already,
-    /// no more arcane spell is added while another realm has something (`research_pool`).
     #[test]
     fn the_arcane_cap_at_nothing_holds_no_arcane_spell_back_and_a_full_cap_holds_them_all() {
         let (mut open_cases, mut held_cases) = (0, 0);
@@ -1240,7 +1088,6 @@ mod pool_tests {
                         "{wizards} wizards, seed {seed}: no arcane spell"
                     );
                 }
-                // The cap at the number on offer: no arcane spell joins while another realm's does.
                 if on_offer > 0 && pool.iter().any(|s| !arcane(s)) {
                     w.scenario_change_settings(|g| g.rules.arcane_candidate_cap = on_offer as u8);
                     let capped = w.wizard(p).expect("a wizard").research_pool(w.content());
@@ -1260,8 +1107,6 @@ mod pool_tests {
         assert!(held_cases > 0, "no wizard had arcane spells on offer");
     }
 
-    /// A spell gained while the Spell of Mastery is being researched takes its share off what is left of
-    /// that research (the same share it takes off the spell's cost); any other research is untouched.
     #[test]
     fn a_gained_spell_lowers_the_research_left_on_the_spell_of_mastery_only() {
         for (wizards, seed) in FRESH_WORLDS {
@@ -1284,14 +1129,12 @@ mod pool_tests {
                 else {
                     continue;
                 };
-                // Researching something else: nothing changes.
                 let other = view.researching();
                 let left = view.research_remaining();
                 w.wizard_mut(p).expect("a wizard").learn(&content, gift);
                 let after = w.wizard(p).expect("a wizard");
                 assert_eq!(after.researching(), other, "{wizards}/{seed}");
                 assert_eq!(after.research_remaining(), left, "{wizards}/{seed}");
-                // Researching the Spell of Mastery: the share comes off.
                 w.scenario_set_research(p, som);
                 let before = w.wizard(p).expect("a wizard").research_remaining();
                 let Some(gift2) = w

@@ -1,8 +1,7 @@
 //! The unit window's action buttons (Done, Order, Wait and Build, Meld or Purify) without their
 //! labels: 33 by 9 pictures of marbled gold (`scripts/button_text_free.py`, files
 //! `assets/button/<name>_<frame>.png`, frame 1 is the pressed button, and `<name>_locked.png` the
-//! dimmed one). The label is a text key drawn over the picture by the font engine in the 5 px
-//! font (style 0), so the buttons can be translated.
+//! dimmed one).
 
 use crate::gfx::{draw_rectangle, draw_texture_ex, BmFont, Texture2D};
 use macroquad::prelude::*;
@@ -16,23 +15,19 @@ use crate::input::Input;
 use crate::ui;
 use crate::view::App;
 
-/// The buttons of the unit window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumIter)]
 pub(crate) enum Action {
     Done,
-    /// The place and picture of the original's Patrol button.
     Order,
     Wait,
     Build,
     Meld,
     Purify,
-    /// OK and Cancel of the road and spell panels: the Done's blank picture.
     Ok,
     Cancel,
 }
 
 impl Action {
-    /// The text key of the label.
     pub(crate) fn key(self) -> &'static str {
         match self {
             Action::Done => "ui.button_done",
@@ -46,8 +41,6 @@ impl Action {
         }
     }
 
-    /// The place of the button's pictures in the cache. OK and Cancel have no pictures of their
-    /// own: they show the Done button's blank one, so they share its place.
     fn index(self) -> usize {
         match self {
             Action::Done | Action::Ok | Action::Cancel => 0,
@@ -60,12 +53,10 @@ impl Action {
     }
 }
 
-/// How a button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Look {
     Up,
     Pressed,
-    /// Dimmed: there is nothing the button can do now.
     Locked,
 }
 
@@ -78,7 +69,6 @@ const UP: &[&[u8]] = &[
     include_bytes!("../assets/button/purify.png"),
 ];
 
-/// The locked pictures: Done, Order, Wait and Build.
 const LOCKED: &[&[u8]] = &[
     include_bytes!("../assets/button/done_locked.png"),
     include_bytes!("../assets/button/patrol_locked.png"),
@@ -96,7 +86,6 @@ fn load(bytes: &[u8]) -> Texture2D {
     tex
 }
 
-/// The picture of `action` in `look`; a button without a locked picture shows its up one.
 pub(crate) fn texture(action: Action, look: Look) -> Texture2D {
     TEXTURES.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -115,7 +104,6 @@ pub(crate) fn texture(action: Action, look: Look) -> Texture2D {
     })
 }
 
-/// The Next Turn button's picture (67 by 16, grey stone), without its lettering.
 pub(crate) fn next_turn_texture() -> Texture2D {
     thread_local! {
         static TEX: RefCell<Option<Texture2D>> = const { RefCell::new(None) };
@@ -127,9 +115,6 @@ pub(crate) fn next_turn_texture() -> Texture2D {
     })
 }
 
-/// The Next Turn label in two passes, the second over the first: the gold lettering with a dark
-/// brown shadow down and to the right, then the lettering again with a light brown shadow up and
-/// to the left over it.
 pub(crate) fn next_turn_styles() -> [Style; 2] {
     let gold = rgb(255, 182, 44);
     [
@@ -148,8 +133,6 @@ pub(crate) fn next_turn_styles() -> [Style; 2] {
     ]
 }
 
-/// The font of the labels: style 0, with the serif "I" of the Build picture's lettering for Build
-/// (`scripts/button_label_font.py`).
 fn label_font(action: Action) -> Rc<BmFont> {
     thread_local! {
         static SERIF: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };
@@ -183,9 +166,6 @@ fn label_style(look: Look) -> Style {
 }
 
 impl App {
-    /// Draw `action`'s button with its top left at `at` in the original's pixels: the picture, then
-    /// the label. A pressed button's lettering sits a pixel right and down with the picture.
-    /// Returns the state of the pointer on it (`Hit::None` while `locked`).
     pub(crate) fn draw_action_button(
         &mut self,
         lay: &Layout,
@@ -232,7 +212,6 @@ impl App {
     }
 }
 
-/// The battle screen's gold buttons (26 by 10): one blank picture for all six, and its dimmed copy.
 fn battle_texture(locked: bool) -> Texture2D {
     thread_local! {
         static TEX: RefCell<[Option<Texture2D>; 2]> = const { RefCell::new([None, None]) };
@@ -250,7 +229,6 @@ fn battle_texture(locked: bool) -> Texture2D {
     })
 }
 
-/// The stone slabs of the question boxes (66 by 17): Yes with green lettering, No with red.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Slab {
     Yes,
@@ -274,7 +252,6 @@ fn slab_texture(slab: Slab) -> Texture2D {
 }
 
 impl App {
-    /// A slab of a question box at `at`, its label from the text key; the state of the pointer.
     pub(crate) fn slab_button(
         &mut self,
         lay: &Layout,
@@ -326,8 +303,6 @@ fn battle_font() -> Rc<BmFont> {
 }
 
 impl App {
-    /// A battle panel button at `at` in the original's pixels, its label from the text `key`.
-    /// True on the frame it is clicked.
     pub(crate) fn battle_button(
         &mut self,
         lay: &Layout,
@@ -373,8 +348,6 @@ impl App {
         state.clicked()
     }
 
-    /// A battle button `width` pixels wide (the gold blank cut to that width) with a picture
-    /// instead of a label: `icon` is its rows, `#` an inked pixel. True on the frame it is clicked.
     pub(crate) fn battle_icon_button(
         lay: &Layout,
         at: (f32, f32),
@@ -392,7 +365,6 @@ impl App {
         if pressed {
             draw_rectangle(p.x, p.y, width * s, th * s, rgb(8, 4, 4));
         }
-        // The blank's left part, then its right edge, so the bevel stays whole.
         let edge = 3.0_f32.min(width / 2.0);
         for (from, to, w) in [(0.0, 0.0, width - edge), (tw - edge, width - edge, edge)] {
             draw_texture_ex(
@@ -407,7 +379,6 @@ impl App {
                 },
             );
         }
-        // The picture, centred, in the labels' ink over their light edge.
         let rows = icon.len() as f32;
         let cols = icon.iter().map(|r| r.len()).max().unwrap_or(0) as f32;
         let left = p.x + ((width - cols) / 2.0).floor() * s + push;
@@ -447,7 +418,6 @@ mod tests {
         places.sort_unstable();
         places.dedup();
         assert_eq!(places.len(), own.len(), "two buttons share a picture");
-        // Every place has an up picture, and the cache holds one per place.
         assert!(places.iter().all(|&i| i < UP.len()));
         assert_eq!(places.len(), UP.len(), "a picture no button shows");
     }
@@ -455,7 +425,6 @@ mod tests {
     #[test]
     fn the_pictures_are_33_by_9_and_the_build_font_has_the_serif_i() {
         for bytes in UP.iter().chain(LOCKED.iter()) {
-            // A PNG's header holds the size at bytes 16 to 24.
             let size = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap());
             assert_eq!((size(16), size(20)), (33, 9));
         }

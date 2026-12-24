@@ -1,7 +1,4 @@
-//! The keys of the overland map, by what they do (`crates/f4x-client/content/hotkeys.ron`). The file lists the keys
-//! of each action; the player's own `settings/hotkeys.ron` and the `hotkeys.ron` of a mod's content
-//! folder replace the keys of the actions they name. The screens' own keys (Enter and Escape in a
-//! question, the arrows in a list) stay as they are.
+//! The keys of the overland map, by what they do (`crates/f4x-client/content/hotkeys.ron`).
 
 use crate::input::Input;
 use std::collections::{BTreeMap, HashMap};
@@ -9,7 +6,6 @@ use std::path::Path;
 
 use macroquad::prelude::KeyCode;
 
-/// Every action a key can do on the map; the names are those of `hotkeys.ron`.
 pub(crate) const ACTIONS: &[&str] = &[
     "end_turn",
     "game_menu",
@@ -62,7 +58,6 @@ pub(crate) const ACTIONS: &[&str] = &[
     "quit_without_saving",
 ];
 
-/// The key names the file accepts.
 const KEYS: &[(&str, KeyCode)] = &[
     ("A", KeyCode::A),
     ("B", KeyCode::B),
@@ -153,8 +148,6 @@ const KEYS: &[(&str, KeyCode)] = &[
     ("GraveAccent", KeyCode::GraveAccent),
 ];
 
-/// A key with the modifiers it needs. Control (or Cmd) must be held exactly when the chord names
-/// it, so M and Ctrl+M are two different keys; Shift and Alt are only asked for when named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Chord {
     pub key: KeyCode,
@@ -164,7 +157,6 @@ pub(crate) struct Chord {
 }
 
 impl Chord {
-    /// `"Ctrl+Z"`, `"F10"`, `"Shift+Left"`.
     pub fn parse(text: &str) -> Result<Chord, String> {
         let mut chord = Chord {
             key: KeyCode::Unknown,
@@ -214,7 +206,6 @@ impl Chord {
         input.key_down(self.key) && self.modifiers_ok(input)
     }
 
-    /// How it is shown to the player: `Ctrl+Z`, `Numpad 1`, `Page Up`.
     pub fn label(&self) -> String {
         let name = KEYS
             .iter()
@@ -255,13 +246,11 @@ impl Chord {
     }
 }
 
-/// The keys of every action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Hotkeys {
     keys: HashMap<&'static str, Vec<Chord>>,
 }
 
-/// The file as shipped, so the game has its keys wherever it is started from.
 const SHIPPED: &str = include_str!("../content/hotkeys.ron");
 
 impl Default for Hotkeys {
@@ -275,8 +264,6 @@ fn action_name(name: &str) -> Option<&'static str> {
 }
 
 impl Hotkeys {
-    /// The texts of `hotkeys.ron` files, the first the base and each later one replacing the keys
-    /// of the actions it names. An unknown action or key is an error, so a typo is not silent.
     pub fn from_layers(layers: &[&str]) -> Result<Hotkeys, String> {
         let mut keys: HashMap<&'static str, Vec<Chord>> = HashMap::new();
         for text in layers {
@@ -296,9 +283,6 @@ impl Hotkeys {
         Ok(Hotkeys { keys })
     }
 
-    /// The shipped keys, then the `hotkeys.ron` of each folder (the player's own). A folder with
-    /// no such file is skipped; a file that is there and cannot be read or understood is an error
-    /// naming the file (the caller goes on with the shipped keys and says so).
     pub fn load(folders: &[&Path]) -> Result<Hotkeys, String> {
         let mut texts = vec![SHIPPED.to_string()];
         for folder in folders {
@@ -308,7 +292,6 @@ impl Hotkeys {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(e) => return Err(format!("{}: {e}", path.display())),
             };
-            // Alone on top of the shipped keys, so that the error names this file.
             Self::from_layers(&[SHIPPED, &text]).map_err(|e| format!("{}: {e}", path.display()))?;
             texts.push(text);
         }
@@ -320,13 +303,10 @@ impl Hotkeys {
         self.keys.get(action).map_or(&[], Vec::as_slice)
     }
 
-    /// An action's key went down this frame.
     pub fn pressed(&self, action: &str, input: &Input) -> bool {
         self.chords(action).iter().any(|c| c.pressed(input))
     }
 
-    /// A move key went down. With Shift held, a key that also scrolls the map is left to the
-    /// map (the arrows move the selected stack, or scroll the map with Shift).
     pub fn pressed_moving(&self, action: &str, shift: bool, input: &Input) -> bool {
         self.chords(action).iter().any(|c| {
             c.pressed(input)
@@ -337,12 +317,10 @@ impl Hotkeys {
         })
     }
 
-    /// An action's key is held.
     pub fn down(&self, action: &str, input: &Input) -> bool {
         self.chords(action).iter().any(|c| c.down(input))
     }
 
-    /// The keys of `action`, as the player reads them: `Enter or N`.
     pub fn label(&self, action: &str) -> String {
         let labels: Vec<String> = self.chords(action).iter().map(Chord::label).collect();
         if labels.is_empty() {
@@ -352,19 +330,16 @@ impl Hotkeys {
         }
     }
 
-    /// Whether `key` (with no modifier) is one of the keys of `action`.
     pub fn uses_key(&self, action: &str, key: KeyCode) -> bool {
         self.chords(action).iter().any(|c| c.key == key)
     }
 
-    /// Every action and its chords, for checks.
     #[cfg(test)]
     pub fn all(&self) -> impl Iterator<Item = (&&'static str, &Vec<Chord>)> {
         self.keys.iter()
     }
 }
 
-/// Replace `{key:action}` in a help text with the keys of that action.
 pub(crate) fn fill_keys(text: &str, hotkeys: &Hotkeys) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -411,7 +386,6 @@ mod tests {
     #[test]
     fn a_hotkeys_file_that_cannot_be_read_is_an_error_not_a_skip() -> TestResult {
         let dir = TestDir::new("hotkeys-unreadable");
-        // A folder where the file should be: it is there, and it cannot be read.
         std::fs::create_dir(dir.join("hotkeys.ron"))?;
         let why = Hotkeys::load(&[&dir])
             .err()
@@ -525,7 +499,6 @@ mod tests {
             !alt.pressed(&held(&[KeyCode::Z], &[]))
                 && !Chord::parse("Shift+Z")?.pressed(&held(&[KeyCode::Z], &[]))
         );
-        // Shift and Alt are only asked for when named; Control must match exactly.
         assert!(Chord::parse("Z")?.pressed(&held(
             &[KeyCode::Z],
             &[KeyCode::LeftShift, KeyCode::LeftAlt]
@@ -565,7 +538,6 @@ mod tests {
             keys.uses_key("scroll_left", KeyCode::Left)
                 && !keys.uses_key("scroll_left", KeyCode::Space)
         );
-        // Shift held: a key that also scrolls the map is left to the map; any other still moves.
         assert!(keys.pressed_moving("move_left", false, &left));
         assert!(!keys.pressed_moving("move_left", true, &left));
         assert!(keys.pressed_moving("move_left", true, &held(&[KeyCode::A], &[])));

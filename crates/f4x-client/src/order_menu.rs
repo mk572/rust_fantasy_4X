@@ -1,9 +1,5 @@
 //! The unit window's Order button: a list of the orders for the selected units, and for an order
-//! with a target the choice of the square on the map (`docs/game-flow.md` 3.2). Escape or a
-//! right-click leaves either without an order. Scout, Meld, Settle, Reinforce, Escort and Bridge
-//! set the unit tasks (`unit_task.rs`).
-//!
-//! Tests: below.
+//! with a target the choice of the square on the map (`docs/game-flow.md` 3.2).
 
 use crate::city_pick::Step;
 use crate::input::Input;
@@ -17,10 +13,8 @@ use f4x_core::unit::Standby;
 use f4x_def::rules::Ability;
 use macroquad::prelude::*;
 
-/// An order of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Choice {
-    /// Walk to a square picked on the map.
     GoTo,
     Scout,
     Meld,
@@ -28,15 +22,12 @@ pub(crate) enum Choice {
     Road,
     Escort,
     Reinforce,
-    /// A ship parks on a sea square, and walkers cross over it.
     Bridge,
     Patrol,
-    /// Take back what the units were told to do.
     Cancel,
 }
 
 impl Choice {
-    /// The text key of the line.
     fn key(self) -> &'static str {
         match self {
             Choice::GoTo => "order.go_to",
@@ -53,19 +44,16 @@ impl Choice {
     }
 }
 
-/// The list of orders and the line highlighted.
 pub(crate) struct OrderMenu {
     choices: Vec<Choice>,
     row: usize,
 }
 
-/// Which of several units on the square picked is to be escorted.
 pub(crate) struct ChargeMenu {
     charges: Vec<hecs::Entity>,
     row: usize,
 }
 
-/// What the square being picked is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Aim {
     Walk,
@@ -78,7 +66,6 @@ pub(crate) enum Aim {
 }
 
 impl Aim {
-    /// The text key of what the player is asked to click.
     fn prompt(self) -> &'static str {
         match self {
             Aim::Walk => "order.pick_square",
@@ -92,7 +79,6 @@ impl Aim {
     }
 }
 
-/// A square being picked for an order: it holds for the stack and the turn it was asked in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct OrderTarget {
     aim: Aim,
@@ -119,7 +105,6 @@ impl Modal for ChargeMenu {
 }
 
 impl App {
-    /// The orders the selected units can be given.
     pub(crate) fn order_choices(&self) -> Vec<Choice> {
         let units = self.game.units();
         let any = |test: &dyn Fn(hecs::Entity) -> bool| self.selection.iter().any(|&u| test(u));
@@ -153,7 +138,6 @@ impl App {
         choices
     }
 
-    /// The Order button.
     pub(crate) fn open_order_menu(&mut self) {
         self.order_target = None;
         if self.selection.is_empty() {
@@ -208,7 +192,6 @@ impl App {
         }
     }
 
-    /// A line of the menu was picked.
     pub(crate) fn choose_order(&mut self, choice: Choice) {
         let units = self.selection.clone();
         match choice {
@@ -219,7 +202,6 @@ impl App {
             Choice::Reinforce => self.pick_target(Aim::Reinforce),
             Choice::Bridge => self.pick_target(Aim::Bridge),
             Choice::Scout => self.pick_target(Aim::Scout),
-            // The road is planned square by square (`road_plan.rs`).
             Choice::Road => {
                 self.screen = Screen::Map;
                 self.start_road_plan();
@@ -229,7 +211,6 @@ impl App {
         }
     }
 
-    /// Ask for the square of an order.
     fn pick_target(&mut self, aim: Aim) {
         let Some(from) = self.selection_position() else {
             return;
@@ -243,8 +224,6 @@ impl App {
         self.log.push(self.text(aim.prompt()));
     }
 
-    /// A click on `pos` while a square is being picked: whether it was taken as the target. A
-    /// choice made for another stack or in an earlier turn has lapsed.
     pub(crate) fn order_target_click(&mut self, pos: Position) -> bool {
         let Some(target) = self.order_target.take() else {
             return false;
@@ -252,8 +231,6 @@ impl App {
         if target.round != self.game.round() || self.selection_position() != Some(target.from) {
             return false;
         }
-        // The whole selection gets the order, so that it stays together: with a spent unit among
-        // them all set out at the end of the turn.
         match target.aim {
             Aim::Walk => {
                 self.send_go_to(self.selection.clone(), pos);
@@ -269,8 +246,6 @@ impl App {
         true
     }
 
-    /// Escort the unit on `pos` that is not among the selected, asking which when there are
-    /// several.
     fn escort_at(&mut self, pos: Position) {
         let charges: Vec<_> = self
             .own_units_at(pos)
@@ -284,14 +259,12 @@ impl App {
         }
     }
 
-    /// A stack that has been told what to do is not asked again: the next one is.
     pub(crate) fn leave_if_told(&mut self) {
         if !self.selection.is_empty() && self.selection.iter().all(|&u| self.unit_told(u)) {
             self.select_next_idle(false);
         }
     }
 
-    /// Escape or a right-click while a square is being picked: whether one was.
     pub(crate) fn cancel_order_target(&mut self) -> bool {
         let picking = self.order_target.take().is_some();
         if picking {
@@ -307,8 +280,6 @@ mod tests {
     use crate::frame::FrameClick;
     use f4x_def::testdir::TestResult;
 
-    /// The human's first stack selected, and a square it can walk to that is further than the
-    /// stack gets this turn.
     fn selected() -> Result<(App, Position), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
         let first = *app
@@ -319,8 +290,6 @@ mod tests {
             .ok_or("the human has no unit")?;
         let at = app.game.units().unit_position(first).ok_or("a position")?;
         app.select_at(at);
-        // With no moves left nothing walks or waits for orders, so nothing is animated and the
-        // camera stays: both need a window.
         for u in app.game.units().player_units(HUMAN) {
             app.game
                 .scenario_set_moves_left(u, f4x_def::half_int::HalfInt::ZERO);
@@ -394,7 +363,6 @@ mod tests {
             app.selection = units.clone();
             app.stand_by(units.clone(), standby);
             app.selection = units.clone();
-            // The first click on a stack picked whole picks the unit clicked.
             app.unit_window_click(click(first, true));
             assert_eq!(app.game.units().unit_standby(first), None);
             assert_eq!(app.game.units().unit_standby(second), Some(standby));
@@ -403,10 +371,8 @@ mod tests {
         app.choose_order(Choice::GoTo);
         assert!(app.order_target_click(far));
         app.selection = units;
-        // Taking a unit out of the selection leaves its order.
         app.unit_window_click(click(first, false));
         assert!(app.game.unit_has_order(first));
-        // Putting it back in wakes it.
         app.unit_window_click(click(first, false));
         assert!(!app.game.unit_has_order(first));
         assert!(app.game.unit_has_order(second));

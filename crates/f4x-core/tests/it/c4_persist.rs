@@ -1,4 +1,4 @@
-//! Class 4: the ways a game is rebuilt from text (a save, a replay, an undo) lose nothing.
+//! Class 4: nothing is lost through a save, replay or undo.
 
 use crate::support::{content, text, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -11,7 +11,6 @@ fn saved() -> String {
     text(&w)
 }
 
-/// Read and rebuild `text`; a panic is a failure of its own and says where it came from.
 fn load(text: &str, what: &str) -> Result<World, LoadError> {
     let result = std::panic::catch_unwind(|| Snapshot::from_text(text)?.restore(content()));
     match result {
@@ -67,7 +66,6 @@ fn a_save_of_another_layout_or_game_version_is_refused_by_name() {
         load(&layout, "layout"),
         Err(LoadError::Version { found: 9999, .. })
     ));
-    // Older than any game could be, newer than any, and not a version at all.
     for game in ["0.0.0", "9999.0.0", "", "banana", "0.0"] {
         let edited = edit(
             &format!("game_version: \"{GAME_VERSION}\""),
@@ -129,7 +127,6 @@ fn an_edited_save_is_noticed() {
     assert_eq!(Snapshot::integrity(unsigned), Integrity::Unsigned);
 }
 
-/// A small fixed generator, so a failure names its own damage and repeats.
 fn next(state: &mut u64) -> u64 {
     *state ^= *state << 13;
     *state ^= *state >> 7;
@@ -151,7 +148,6 @@ fn a_damaged_save_never_panics_and_never_loads_into_a_broken_world() {
         }
         let damage = match next(&mut state) % 3 {
             0 => {
-                // One digit becomes another.
                 let Some((i, c)) = full[at..].char_indices().find(|(_, c)| c.is_ascii_digit())
                 else {
                     continue;
@@ -164,7 +160,6 @@ fn a_damaged_save_never_panics_and_never_loads_into_a_broken_world() {
                 format!("{}{}{}", &full[..at + i], new, &full[at + i + 1..])
             }
             1 => {
-                // A stretch of text is dropped.
                 let end = (at + 1 + (next(&mut state) as usize) % 40).min(full.len());
                 if !full.is_char_boundary(end) {
                     continue;
@@ -172,7 +167,6 @@ fn a_damaged_save_never_panics_and_never_loads_into_a_broken_world() {
                 format!("{}{}", &full[..at], &full[end..])
             }
             _ => {
-                // A stretch of text is said twice.
                 let end = (at + 1 + (next(&mut state) as usize) % 40).min(full.len());
                 if !full.is_char_boundary(end) {
                     continue;
@@ -196,7 +190,6 @@ fn a_damaged_save_never_panics_and_never_loads_into_a_broken_world() {
     );
 }
 
-/// FNV-1a of the bytes, worked out here from its definition.
 fn fnv1a(text: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in text.bytes() {
@@ -219,14 +212,12 @@ fn the_checksum_of_a_save_is_the_fnv_hash_of_the_rest() {
 #[test]
 fn a_save_that_contradicts_itself_is_refused() {
     let full = saved();
-    // A change made inside the one list (`units: [(` or `cities: [(`) of the save.
     let in_list = |list: &str, from: &str, to: &str| {
         let at = full.find(list).expect("the list");
         let rest = &full[at..];
         assert!(rest.contains(from), "{from} is not in {list}");
         format!("{}{}", &full[..at], rest.replacen(from, to, 1))
     };
-    // The values of the first two cities and the first unit, read from the save.
     let value = |list: &str, nth: usize, key: &str| -> String {
         let at = full.find(list).expect("the list");
         let line = full[at..]
@@ -319,7 +310,6 @@ fn a_refusal_says_what_is_wrong_in_words() {
         .expect("refused")
         .to_string();
     assert!(said.contains("not a readable save"), "{said}");
-    // A save of other content names the fingerprints, cut to a length a person can read.
     let snapshot = Snapshot::from_text(&full).expect("reads");
     let mut other = content();
     other.fingerprint = "abcdef0123456789".repeat(4);
@@ -372,7 +362,6 @@ fn a_banner_and_a_portrait_out_of_range_are_brought_into_it_and_a_feature_off_th
 
 #[test]
 fn a_save_from_before_the_kind_of_a_player_loads_each_player_as_the_kind_it_was() {
-    // Task 908: such a save says only which players are neutral, as `neutral: true`.
     let (_, w) = worlds().remove(0);
     let old: String = text(&w)
         .lines()
@@ -404,7 +393,6 @@ fn a_save_from_before_the_kind_of_a_player_loads_each_player_as_the_kind_it_was(
             .any(|(_, k)| matches!(k, Some(f4x_core::player::PlayerKind::Race(_)))),
         "the world has a race's player"
     );
-    // Written again, it says each player's kind.
     assert!(back
         .snapshot()
         .players
@@ -426,7 +414,6 @@ fn a_saved_race_player_under_another_number_is_refused() {
         .iter_mut()
         .find(|p| matches!(p.saved_kind, Some(f4x_core::world::save::KindSave::Race(_))))
         .expect("a race's player");
-    // The race's number put on a number that is no race's.
     race.id = wizard_number.saturating_add(50);
     assert!(matches!(
         s.restore(content()),
@@ -436,7 +423,6 @@ fn a_saved_race_player_under_another_number_is_refused() {
 
 #[test]
 fn a_save_from_before_the_guards_were_units_gives_each_lair_its_guards_as_hiding_units() {
-    // Task 829: such a save lists the guards of a lair as counts, with the hit points each lost.
     let (_, w) = worlds().remove(0);
     let mut snap = w.snapshot();
     let mut wounded = 0;
@@ -470,15 +456,12 @@ fn a_save_from_before_the_guards_were_units_gives_each_lair_its_guards_as_hiding
         assert_eq!(now.guards, lair.guards, "{:?}", lair.pos);
         let units = back.units().units_at(lair.pos);
         assert!(units.iter().all(|&u| back.units().unit_is_hiding(u)));
-        // Each guard comes back with the wounds the old save gave it.
         assert!(units.iter().all(|&u| back
             .component::<f4x_core::unit::Hurt>(u)
             .is_some_and(|h| h.0 >= 3)));
     }
 }
 
-/// The version a save carries is the workspace's (`Cargo.toml`), and the documents that state it say
-/// the same, so that nobody reading them is told a stale number.
 #[test]
 fn the_docs_state_the_version_the_saves_carry() {
     let version = f4x_core::world::save::GAME_VERSION;
@@ -496,7 +479,6 @@ fn the_docs_state_the_version_the_saves_carry() {
     }
 }
 
-/// The `.rs` files under `dir`.
 fn rust_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut found = Vec::new();
     let mut folders = vec![dir.to_path_buf()];
@@ -514,8 +496,6 @@ fn rust_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     found
 }
 
-/// The fields of a type that serde writes (`#[derive(.. Serialize ..)]`) that hold a `hecs`
-/// entity raw: each as "file: type: line".
 fn raw_entity_fields(path: &std::path::Path, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut rest = text;
@@ -526,7 +506,6 @@ fn raw_entity_fields(path: &std::path::Path, text: &str) -> Vec<String> {
         if !derive[..end].contains("Serialize") {
             continue;
         }
-        // The type's body: from its first brace or parenthesis to the one that closes it.
         let Some(open) = rest.find(['{', '(', ';']) else {
             break;
         };
@@ -572,9 +551,6 @@ fn raw_entity_fields(path: &std::path::Path, text: &str) -> Vec<String> {
     found
 }
 
-/// A command, a save and a replay name a unit, a city or any other entity by its creation number,
-/// never by its `hecs` id, which a loaded game does not share (task 979): every field of a type
-/// that serde writes that holds an entity goes through `world::stable_ref` (or is skipped).
 #[test]
 fn a_written_type_names_an_entity_only_by_its_creation_number() {
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -591,7 +567,6 @@ fn a_written_type_names_an_entity_only_by_its_creation_number() {
             raw.extend(raw_entity_fields(&path, &text));
         }
     }
-    // The scan finds the fields that are written the right way, so it reads the code at all.
     assert!(seen > 10, "the scan found only {seen} uses of stable_ref");
     assert!(raw.is_empty(), "entities written raw:\n{}", raw.join("\n"));
 }
@@ -607,13 +582,11 @@ fn a_save_keeps_the_mods_it_was_made_with_and_a_load_with_other_mods_is_refused_
     made_with.mods = vec![record("alpha", "h1"), record("beta", "h2")];
     let mut snapshot = Snapshot::from_text(&saved()).expect("reads");
     snapshot.mods = made_with.mods.clone();
-    // A game made with mods writes them into its save.
     let world = snapshot
         .clone()
         .restore(made_with.clone())
         .expect("the same mods load");
     assert_eq!(world.snapshot().mods, made_with.mods);
-    // The mods are told by mod, and the fingerprint says nothing more.
     let mut other = made_with.clone();
     other.mods = vec![record("alpha", "changed")];
     let Err(LoadError::Content(e)) = snapshot.clone().restore(other.clone()) else {
@@ -621,13 +594,11 @@ fn a_save_keeps_the_mods_it_was_made_with_and_a_load_with_other_mods_is_refused_
     };
     let at: Vec<_> = e.issues.iter().map(|i| i.at.as_str()).collect();
     assert_eq!(at, ["mod alpha", "mod beta"], "{e:?}");
-    // No mods at all is a difference too, and the player may load it anyway.
     other.mods.clear();
     assert!(snapshot.clone().restore(other.clone()).is_err());
     snapshot
         .restore_with(other, ContentCheck::Ignore)
         .expect("the player chose to load it");
-    // A save made with no mods names none and loads into none.
     let plain = Snapshot::from_text(&saved()).expect("reads");
     assert!(plain.mods.is_empty());
     assert!(!saved().contains("mods:"), "an empty list is not written");

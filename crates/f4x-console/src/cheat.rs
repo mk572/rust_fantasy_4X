@@ -1,5 +1,4 @@
-//! Override commands: cheating. They run only in override mode, and each use is written to
-//! the game's saved override log.
+//! Override (cheat) commands: override mode only, each use written to the saved override log.
 
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
@@ -65,7 +64,6 @@ fn player_arg(ctx: &Ctx, a: &Args, i: usize) -> Result<PlayerId, ConsoleError> {
         .ok_or_else(|| ConsoleError::NoSuch(format!("player {}", id.0)))
 }
 
-/// The words after the keyword as a name and, when the last of several is a number, the wizard.
 fn name_and_wizard<'a>(
     ctx: &Ctx,
     words: &'a [&'a str],
@@ -468,7 +466,6 @@ fn win(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     if ctx.game.game_over().is_some() {
         return Err(ConsoleError::Refused("the game is already over".into()));
     }
-    // The dispatcher has the game see that it is decided, and tells of it.
     ctx.game.world_mut().complete_mastery(id);
     Ok(())
 }
@@ -669,7 +666,6 @@ fn feature(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     Ok(())
 }
 
-/// The hero type a hero's id or number names (its row among the hero templates).
 fn hero_kind(ctx: &Ctx, text: &str) -> Result<usize, ConsoleError> {
     let rules = &ctx.game.content().rules;
     let unit = resolve(&rules.units, text, |d| &d.id, "hero")?;
@@ -679,7 +675,6 @@ fn hero_kind(ctx: &Ctx, text: &str) -> Result<usize, ConsoleError> {
 
 fn hire(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let kind = hero_kind(ctx, a.need(0, "hero")?)?;
-    // The words after the hero: a square (`x,y[,plane]`) and a player, in either order.
     let rest: Vec<&str> = (1..a.len()).filter_map(|i| a.get(i)).collect();
     let square = rest.iter().find(|w| w.contains(','));
     let player_word = rest.iter().find(|w| !w.contains(','));

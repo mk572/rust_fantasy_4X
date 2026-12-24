@@ -1,8 +1,4 @@
-//! The advisors: the original's `Advisor_Screen` in `AdvsrScr.c`. The Info button
-//! (and F1 to F9) opens a list box, "Select An Advisor", that leads to the Surveyor,
-//! Cartographer, Apprentice, History, Diplomat, Chancellor, Tax Collector, Grand Vizier and
-//! Mirror. The list box is the original's `Selection_Box` (`GENDRAW.c`), also used by the Tax
-//! Collector. History and the Diplomat (the Diplomacy list, which replaces the original's Astrologer) are screens of their own here.
+//! The advisors: the original's `Advisor_Screen` in `AdvsrScr.c`.
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
@@ -16,16 +12,12 @@ use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, Screen, HUMAN};
 
-/// What a chosen row does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Purpose {
-    /// The advisor list; the row is the advisor.
     Advisors,
-    /// The tax rates; the row is the rate.
     Tax,
 }
 
-/// A row: its text, and a second part drawn `tab` pixels further on (the original's `\x1D`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Row {
     pub left: String,
@@ -33,7 +25,6 @@ pub(crate) struct Row {
     pub right: String,
 }
 
-/// A list box over the map: a title and rows, one picked by a click.
 #[derive(Debug, Clone)]
 pub(crate) struct SelectionBox {
     pub title: String,
@@ -50,7 +41,6 @@ impl Modal for SelectionBox {
     }
 }
 
-/// The question before the Grand Vizier takes over the cities' building.
 pub(crate) struct VizierAsk;
 
 impl Modal for VizierAsk {
@@ -62,8 +52,6 @@ impl Modal for VizierAsk {
     }
 }
 
-/// The pieces of the box in `resource.lbx`: left, top, right, bottom, bottom left, bottom
-/// right, then the row buttons (frame 0 plain, 1 lit) and their 2-pixel right ends.
 const LEFT: usize = 5;
 const BOTTOM_LEFT: usize = 6;
 const TOP: usize = 7;
@@ -91,7 +79,6 @@ const ADVISORS: &[&str] = &[
 ];
 
 impl App {
-    /// The Info button: the list of advisors.
     pub(crate) fn open_advisor_menu(&mut self) {
         let vizier = self
             .game
@@ -120,7 +107,6 @@ impl App {
         });
     }
 
-    /// One advisor, by its place in the list (and its F key, less one).
     pub(crate) fn open_advisor(&mut self, which: usize) {
         match which {
             2 => self.open_apprentice(),
@@ -142,7 +128,6 @@ impl App {
         }
     }
 
-    /// The Tax Collector: each rate's gold per citizen and unrest, the current one starred.
     fn open_tax_collector(&mut self) {
         let unrest = self.game.content().rules.config.tax_unrest_percent.clone();
         let quarters = self.game.content().rules.config.tax_gold_quarters.clone();
@@ -187,7 +172,6 @@ impl App {
         });
     }
 
-    /// The Grand Vizier: switched off at once; switching on asks first.
     fn toggle_grand_vizier(&mut self) {
         let on = self
             .game
@@ -207,9 +191,7 @@ impl App {
         }
     }
 
-    /// Draw the question and take its answer.
     pub(crate) fn vizier_ask_frame(&mut self, input: &Input) -> Option<VizierAsk> {
-        // The original's stone confirmation box (`Confirmation_Box`).
         let text = self.text("advisor.vizier_question");
         match self.confirmation_box(&Layout::new(), &text, input) {
             Some(true) => {
@@ -228,7 +210,6 @@ impl App {
         }
     }
 
-    /// The list box over the screen; what is left of it while it is up.
     pub(crate) fn selection_frame(
         &mut self,
         sel: SelectionBox,
@@ -236,7 +217,6 @@ impl App {
     ) -> Option<SelectionBox> {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        // The box is as wide as its widest row or title, and sits in the middle of the screen.
         let width_of = |app: &Self, r: &Row| {
             app.art.text_width(4, &r.left)
                 + r.tab.max(0.0)
@@ -274,8 +254,6 @@ impl App {
             ui::hit(row, true, input).hovered()
         });
 
-        // The top, the bottom and the row buttons are wider than any box: they are cut at the
-        // frame's inner edge, so nothing of them shows through the frame's own pieces.
         let inner = (
             x1 + SIDE_WIDTH,
             y1,
@@ -326,9 +304,6 @@ impl App {
             );
         });
 
-        // The title is two copies, the dark one a pixel to the lower right of the gold one; a row
-        // is dark red with a gold shadow, lit it is gold with a brighter shadow
-        // (`Selection_Box_Draw`: the colours are palette entries 53, 182 and 178).
         let mid = (x1 + x2) / 2.0;
         self.draw_styled(
             view,

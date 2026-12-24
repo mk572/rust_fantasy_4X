@@ -1,14 +1,4 @@
-//! Where a wizard's items are: the fortress vault, which has no limit, and the three slots of each
-//! hero (the [`HeroItems`] component), with the rules of the item screen for moving one between
-//! them (`ItemScrn.c`, design in `docs/magic.md` 16.3). The original's award
-//! list, where an item waited while its four vault slots were full, has no use with a vault
-//! without a limit and is gone.
-//!
-//! The items are entities held by [`HeldBy`] (`item/entity.rs`); [`Armory`] is the
-//! vault read as one value (`ItemView::armory`), which the move rules look at,
-//! and `World::move_item` and `World::give_item` are what the commands call.
-//!
-//! Tests: `tests/it/c9_item.rs`.
+//! Where items are: vault and hero slots (`ItemScrn.c`, `docs/magic.md`).
 
 use serde::{Deserialize, Serialize};
 
@@ -19,39 +9,31 @@ use crate::player::PlayerId;
 use crate::rules::SlotKind;
 use crate::world::World;
 
-/// The wizard's items that are not on a hero, as one value (`ItemView::armory`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Armory {
-    /// The slots up to the last one with an item in it.
     pub vault: Vec<Option<Item>>,
 }
 
-/// Where an item went when it was handed to the wizard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placed {
     Vault(usize),
-    /// The wizard does not exist: the item is lost.
     Lost,
 }
 
 impl Armory {
-    /// Every item the armory holds.
     pub fn items(&self) -> impl Iterator<Item = &Item> {
         self.vault.iter().flatten()
     }
 }
 
-/// A place in the armory: a vault slot (an enum, as commands carry it in recorded games).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Spot {
     Vault(usize),
 }
 
-/// A place an item can be taken from or put in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ItemSpot {
     Vault(usize),
-    /// A slot (0 to 2) of a hero unit.
     Hero(
         #[serde(with = "crate::world::stable_ref::one")] hecs::Entity,
         usize,
@@ -60,23 +42,15 @@ pub enum ItemSpot {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemError {
-    /// No such slot, or not the wizard's hero.
     NoSuchPlace,
-    /// Nothing is there to move.
     Empty,
-    /// The item does not fit the slot, or the one it would swap out does not fit the old one.
     WrongSlot,
-    /// The hero is somewhere else: moving the item costs `ItemRules::transfer_mana`; ask again with
-    /// `pay` set to agree to it.
     Transfer,
-    /// Not enough mana for the transfer.
     NoMana,
-    /// Taking the item away would leave the hero to drown.
     WouldDrown,
 }
 
 impl ItemError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::NoSuchPlace => "refuse_wizard.item_error_no_such_place",
@@ -89,33 +63,21 @@ impl ItemError {
     }
 }
 
-/// What the item screen's rules ask of the world: a hero's slots, items and place, and where
-/// a wizard's fortress is. [`ItemView`] answers for the game; a test can answer with a fake.
 pub trait ItemWorld {
-    /// The three slot kinds of `unit`, if it is a hero of `player`.
     fn hero_slots(&self, player: PlayerId, unit: hecs::Entity) -> Option<[SlotKind; 3]>;
-    /// The item in a slot (0 to 2) of a hero.
     fn hero_item(&self, unit: hecs::Entity, slot: usize) -> Option<Item>;
-    /// The square a hero stands on.
     fn hero_position(&self, unit: hecs::Entity) -> Option<Position>;
-    /// Where the wizard's fortress is.
     fn fortress(&self, player: PlayerId) -> Option<Position>;
-    /// What moving an item to a hero somewhere else costs, in mana.
     fn transfer_mana(&self) -> i32;
 }
 
-/// A move the rules have allowed, ready to be applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MovePlan {
-    /// The item being moved.
     pub moving: Item,
-    /// What it swaps with, which goes back to where `moving` came from.
     pub other: Option<Item>,
-    /// The mana it costs (0 when the move is free).
     pub cost: i32,
 }
 
-/// The item at a spot (`Ok(None)` when the slot is empty).
 fn item_at(
     world: &dyn ItemWorld,
     armory: &Armory,
@@ -136,8 +98,6 @@ fn item_at(
     }
 }
 
-/// Whether `item` may be put in the spot: the vault takes anything, a hero's slot what
-/// [`SlotKind::fits`] says.
 fn fits(world: &dyn ItemWorld, player: PlayerId, spot: ItemSpot, item: &Item) -> bool {
     match spot {
         ItemSpot::Vault(_) => true,
@@ -147,8 +107,6 @@ fn fits(world: &dyn ItemWorld, player: PlayerId, spot: ItemSpot, item: &Item) ->
     }
 }
 
-/// Whether moving an item between the two spots is free: into the vault always; from the
-/// vault to a hero standing in the fortress; between two heroes on one square.
 fn move_is_free(world: &dyn ItemWorld, player: PlayerId, from: ItemSpot, to: ItemSpot) -> bool {
     let place = |spot: ItemSpot| match spot {
         ItemSpot::Hero(unit, _) => world.hero_position(unit),
@@ -165,12 +123,6 @@ fn move_is_free(world: &dyn ItemWorld, player: PlayerId, from: ItemSpot, to: Ite
     }
 }
 
-/// The item screen's rules for moving the item at `from` to `to`, swapping with what is there if
-/// it can go back (`Item_Screen`'s pick up and put down, in one step). A hero's slot takes what
-/// [`SlotKind::fits`] says; an item that would be swapped back must
-/// fit the slot it comes from. Moving to a hero somewhere else costs `ItemRules::transfer_mana`, which
-/// `pay` agrees to and `mana` (the wizard's) must cover. Nothing is changed: the caller applies
-/// the plan, and checks what the plan cannot see (a hero left to drown at sea).
 pub fn plan_move(
     world: &dyn ItemWorld,
     armory: &Armory,
@@ -186,7 +138,6 @@ pub fn plan_move(
         return Err(ItemError::WrongSlot);
     }
     if let Some(other) = &other {
-        // What comes out goes back where the first item was.
         if !fits(world, player, from, other) {
             return Err(ItemError::WrongSlot);
         }
@@ -237,7 +188,6 @@ impl ItemWorld for ItemView<'_> {
 }
 
 impl World {
-    /// Who holds a spot of the player's.
     fn holder_of(player: PlayerId, spot: ItemSpot) -> HeldBy {
         match spot {
             ItemSpot::Vault(i) => HeldBy::Vault(player, i as u16),
@@ -245,7 +195,6 @@ impl World {
         }
     }
 
-    /// The item entity at a spot.
     pub(crate) fn item_entity_at(&self, player: PlayerId, spot: ItemSpot) -> Option<hecs::Entity> {
         let items = self.items();
         match spot {
@@ -254,7 +203,6 @@ impl World {
         }
     }
 
-    /// Take the item at a spot out of the game (scrapped, or released with its hero).
     pub(crate) fn remove_item_at(&mut self, player: PlayerId, spot: ItemSpot) -> Option<Item> {
         let entity = self.item_entity_at(player, spot)?;
         let item = self.items().item(entity);
@@ -262,9 +210,6 @@ impl World {
         item
     }
 
-    /// The item screen: move the item at `from` to `to` by the rules of [`plan_move`], then
-    /// apply it. The one thing checked here is the drowning of a hero that loses its flight or
-    /// water walking over the sea, which is refused and put back.
     pub fn move_item(
         &mut self,
         player: PlayerId,
@@ -311,7 +256,6 @@ impl World {
         Ok(())
     }
 
-    /// `moving` goes from the holder `from_by` to `to_by`, and `other`, if any, comes back.
     fn swap_holders(
         &mut self,
         moving: hecs::Entity,
@@ -325,7 +269,6 @@ impl World {
         self.hold_item(moving, to_by);
     }
 
-    /// Hand a wizard an item (a reward, a made item): the first free vault slot.
     pub fn give_item(&mut self, player: PlayerId, item: Item) -> Placed {
         if self.player_entity(player).is_none() {
             return Placed::Lost;
@@ -335,10 +278,6 @@ impl World {
         Placed::Vault(slot)
     }
 
-    /// Take an item out of a vault slot to be scrapped or sold. Everything that can
-    /// refuse is checked before anything is changed, so a refusal leaves the item where it is:
-    /// [`ItemError::NoSuchPlace`] for a wizard that does not exist (it has no treasury to pay
-    /// into), [`ItemError::Empty`] for a slot with no item.
     pub(crate) fn take_item_to_sell(
         &mut self,
         player: PlayerId,
@@ -352,8 +291,6 @@ impl World {
         self.remove_item_at(player, spot).ok_or(ItemError::Empty)
     }
 
-    /// The anvil: destroy the item in a vault slot for half its value in
-    /// mana. Returns the mana gained, or why not (the item stays where it was).
     pub fn scrap_item(&mut self, player: PlayerId, from: Spot) -> Result<(Item, i32), ItemError> {
         let item = self.take_item_to_sell(player, from)?;
         let mana = item.anvil_mana(&self.content.rules.config.item);

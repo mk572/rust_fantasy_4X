@@ -1,7 +1,4 @@
-//! Class 7: the turn does its arithmetic over everything, so it is checked where the numbers are big
-//! or many: a tally against the sum of its parts, a treasury at the end of its range, a city at its
-//! size cap, a game played far past its usual end. The treasuries through the turn order are in
-//! `treasury.rs`.
+//! Class 7: the turn's arithmetic where numbers are big or many.
 
 use crate::support::{content, games, gold, mana, text, wizards};
 use f4x_core::check::world_problems;
@@ -123,7 +120,6 @@ fn a_game_played_far_past_its_usual_end_holds_together() {
         w.round() >= start + 400 || w.game_over().is_some(),
         "the turns were not counted"
     );
-    // What 400 turns left still saves and loads as itself.
     let again = w.snapshot().restore(content()).expect("restores");
     assert_eq!(text(&again), text(&w));
 }

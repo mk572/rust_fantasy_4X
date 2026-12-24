@@ -1,9 +1,4 @@
-//! The reference-only game of `soak-versus` does not change while only the live AI is edited, so
-//! its result is kept in `<out>/cache/` and reused. The key is a fingerprint of everything that
-//! decides that game: the rules, the content, the reference AI, the soak's own code and the
-//! options.
-//!
-//! Tests: the fingerprint of a folder (readable, missing); the kept games are checked by `f4x-tools soak-versus`.
+//! Caches the reference-only game of `soak-versus`, keyed by everything that decides it.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -11,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 use crate::soak::{GameResult, Options};
 
-/// The folders and files whose contents decide the reference-only game.
 const SOURCES: &[&str] = &[
     "crates/f4x-core/src",
     "crates/f4x-def/src",
@@ -43,10 +37,7 @@ fn hash_path(path: &Path, hasher: &mut DefaultHasher) -> Result<(), String> {
     Ok(())
 }
 
-/// The fingerprint of the reference-only game of `seed` under these options. A source that
-/// cannot be read (missing, no permission, run from the wrong folder) makes the fingerprint
-/// worthless: a changed file would go unseen and an old game be reused as the new one. No key
-/// then means no cache, and the reason is said once.
+/// An unreadable source gives no key: a changed file would go unseen.
 fn key(opts: &Options, seed: u64) -> Option<String> {
     let mut hasher = DefaultHasher::new();
     let mut hashed = SOURCES.iter().copied().map(Path::new).collect::<Vec<_>>();
@@ -67,8 +58,7 @@ fn key(opts: &Options, seed: u64) -> Option<String> {
     Some(format!("{:016x}", hasher.finish()))
 }
 
-/// Every option that changes the kept game or its kept report. All fields are named, so that a
-/// new option does not compile until it is sorted into one of the two kinds.
+/// All fields are named, so a new option does not compile until sorted.
 fn hash_options(opts: &Options, seed: u64, hasher: &mut DefaultHasher) {
     let Options {
         turns,
@@ -86,10 +76,8 @@ fn hash_options(opts: &Options, seed: u64, hasher: &mut DefaultHasher) {
         starting_units,
         no_heroes,
         no_lairs,
-        // The seed of this game comes in by itself.
         first: _,
         last: _,
-        // What is printed or written while a game is played.
         every: _,
         trace: _,
         detail: _,
@@ -97,9 +85,7 @@ fn hash_options(opts: &Options, seed: u64, hasher: &mut DefaultHasher) {
         no_refused_log: _,
         out: _,
         jobs: _,
-        // With no cache asked for, no game is kept.
         no_cache: _,
-        // Their contents are hashed with the sources.
         dir: _,
         from: _,
     } = opts;
@@ -118,7 +104,6 @@ fn file(out: &Path, opts: &Options, seed: u64) -> Option<PathBuf> {
     )
 }
 
-/// The kept result of the reference-only game, if there is one for this build.
 pub fn load(out: &Path, opts: &Options, seed: u64) -> Option<GameResult> {
     let text = std::fs::read_to_string(file(out, opts, seed)?).ok()?;
     ron::from_str(&text).ok()

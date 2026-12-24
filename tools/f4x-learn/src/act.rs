@@ -1,15 +1,4 @@
-//! The battle agent's action space (`docs/learning-ai.md` 7.3), as fixed vocabularies with masks.
-//!
-//! A battle is played as a sequence of decisions of two kinds:
-//!
-//! - a **unit decision**: the unit whose turn it is (the one the scripted AI would move next, see
-//!   [`crate::agent`]) picks one of [`UNIT_VOCAB`] orders: walk to a square, strike or shoot an
-//!   enemy (by its token), strike or shoot a wall section, or be done;
-//! - a **wizard decision**, once at the start of each of the side's turns when the wizard has
-//!   something to decide: cast nothing, flee, or a spell, then its aim and its mana.
-//!
-//! Every choice is masked by what [`f4x_core::battle::Battle::legal_commands`] and
-//! [`f4x_core::world::World::legal_battle_casts`] allow, so the agent cannot give a refused order.
+//! The battle agent's action space as masked vocabularies (`docs/learning-ai.md` 7.3).
 
 use f4x_core::battle::map::{GRID_H, GRID_W};
 use f4x_core::battle::{BattleCommand, SpellAim};
@@ -17,7 +6,6 @@ use f4x_def::rules::SpellId;
 
 use crate::obs::{Observation, MAX_SPELLS, MAX_UNITS};
 
-/// Squares of the battle field.
 pub const CELLS: usize = (GRID_W * GRID_H) as usize;
 
 pub const MOVE: usize = 0;
@@ -26,22 +14,18 @@ pub const SHOOT: usize = ATTACK + MAX_UNITS;
 pub const WALL_ATTACK: usize = SHOOT + MAX_UNITS;
 pub const WALL_SHOOT: usize = WALL_ATTACK + CELLS;
 pub const DONE: usize = WALL_SHOOT + CELLS;
-/// Orders a unit can give.
 pub const UNIT_VOCAB: usize = DONE + 1;
 
-/// Wizard choice: nothing, flee, or spell slot `k` as `SPELL + k`.
 pub const SKIP: usize = 0;
 pub const FLEE: usize = 1;
 pub const SPELL: usize = 2;
 pub const WIZARD_VOCAB: usize = SPELL + MAX_SPELLS;
 
-/// A spell's aim: none, a unit token, or a square.
 pub const AIM_NONE: usize = 0;
 pub const AIM_UNIT: usize = 1;
 pub const AIM_CELL: usize = AIM_UNIT + MAX_UNITS;
 pub const AIM_VOCAB: usize = AIM_CELL + CELLS;
 
-/// Mana: the least the spell takes, or the most.
 pub const MANA_VOCAB: usize = 2;
 
 pub fn cell_index((x, y): (i32, i32)) -> usize {
@@ -52,12 +36,10 @@ pub fn cell_of(i: usize) -> (i32, i32) {
     ((i as i32) % GRID_W, (i as i32) / GRID_W)
 }
 
-/// The token of a battle unit in the observation.
 fn slot_of(obs: &Observation, unit: usize) -> Option<usize> {
     (0..MAX_UNITS).find(|&t| obs.unit_mask[t] && obs.unit_ids[t] == unit)
 }
 
-/// The index of a command in the unit vocabulary, if it is one a unit gives.
 pub fn unit_index(c: &BattleCommand, obs: &Observation) -> Option<usize> {
     Some(match c {
         BattleCommand::Move { to, .. } => MOVE + cell_index(*to),
@@ -70,7 +52,6 @@ pub fn unit_index(c: &BattleCommand, obs: &Observation) -> Option<usize> {
     })
 }
 
-/// The command for unit `unit` that an index of the unit vocabulary stands for.
 pub fn unit_command(index: usize, unit: usize, obs: &Observation) -> Option<BattleCommand> {
     let slot = |i: usize| obs.unit_ids.get(i).copied().filter(|_| obs.unit_mask[i]);
     Some(match index {
@@ -99,7 +80,6 @@ pub fn unit_command(index: usize, unit: usize, obs: &Observation) -> Option<Batt
     })
 }
 
-/// Which orders of the unit vocabulary `unit` may give now.
 pub fn unit_mask(legal: &[BattleCommand], unit: usize, obs: &Observation) -> Vec<bool> {
     let mut mask = vec![false; UNIT_VOCAB];
     for c in legal {
@@ -121,7 +101,6 @@ pub fn unit_mask(legal: &[BattleCommand], unit: usize, obs: &Observation) -> Vec
     mask
 }
 
-/// The index of an aim in the aim vocabulary.
 pub fn aim_index(aim: SpellAim, obs: &Observation) -> Option<usize> {
     Some(match aim {
         SpellAim::None => AIM_NONE,
@@ -142,24 +121,18 @@ pub fn aim_of(index: usize, obs: &Observation) -> Option<SpellAim> {
     })
 }
 
-/// The spell slot of a spell in the observation.
 pub fn spell_slot(obs: &Observation, spell: SpellId) -> Option<usize> {
     obs.spell_ids.iter().position(|&s| s == spell)
 }
 
-/// What the wizard may decide now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WizardOptions {
-    /// Over [`WIZARD_VOCAB`].
     pub choice: Vec<bool>,
-    /// For each spell slot, the aims it takes (over [`AIM_VOCAB`]) and whether more than the
-    /// least mana can be put in.
     pub aims: Vec<Vec<bool>>,
     pub more_mana: Vec<bool>,
 }
 
 impl WizardOptions {
-    /// Whether there is anything to decide besides skipping.
     pub fn any(&self) -> bool {
         self.choice.iter().skip(1).any(|&b| b)
     }
@@ -198,7 +171,6 @@ pub fn wizard_options(
     }
 }
 
-/// The spell cast, if the choice is one: its id, from the slot.
 pub fn wizard_cast(
     casts: &[f4x_core::battle::spell::LegalCast],
     obs: &Observation,

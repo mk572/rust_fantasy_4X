@@ -1,6 +1,4 @@
-//! Class 9, what a player knows of the others (`player/view/knowledge.rs`,
-//! `docs/game-flow.md` 15): the Astrologer, History, the Mirror, the Diplomat list and the
-//! Trade lists, of the players it has met and of no other.
+//! Class 9: what a player knows of the others.
 
 use crate::support::worlds;
 use f4x_core::diplomacy::trade::Goods;
@@ -9,7 +7,6 @@ use f4x_core::player::view::{GoodsKind, PlayerView};
 use f4x_core::player::PlayerId;
 use f4x_core::world::World;
 
-/// The worlds with three wizards at least that have not met, and three of the wizards.
 fn strangers() -> Vec<(String, f4x_core::world::testutil::Table, [PlayerId; 3])> {
     worlds()
         .into_iter()
@@ -109,7 +106,6 @@ fn a_player_knows_another_only_once_it_has_met_it_and_then_as_its_screens_show_i
             "{name}"
         );
         assert_eq!(view.war_age(me, other), world.war_age(me, other), "{name}");
-        // The third is met by the other, not by the viewer: still unknown.
         assert!(!view.knows(third), "{name}");
         assert_eq!(view.treaty_between(other, third), None, "{name}");
         assert!(
@@ -141,7 +137,6 @@ fn the_trade_lists_hold_what_the_owner_could_hand_over_and_only_where_the_viewer
         w.make_contact(me, third);
         let world: &World = &w;
         let view = PlayerView::new(world, me);
-        // The spells to ask for: those the other knows, the viewer lacks and its books allow.
         let (mine, theirs) = (
             world.wizard(me).expect("a wizard"),
             world.wizard(other).expect("a wizard"),
@@ -155,7 +150,6 @@ fn the_trade_lists_hold_what_the_owner_could_hand_over_and_only_where_the_viewer
             let could = theirs.knows(id) && !mine.knows(id) && mine.books_allow(def);
             assert_eq!(asked.contains(&id), could, "{name}: spell {}", def.num);
         }
-        // A trade between two others is not the viewer's to see.
         for kind in [
             GoodsKind::Spell,
             GoodsKind::Item,
@@ -170,9 +164,6 @@ fn the_trade_lists_hold_what_the_owner_could_hand_over_and_only_where_the_viewer
     }
 }
 
-/// What the player's turn shows of units (`player/view/turn.rs`): its own units answer, another's
-/// that it does not see give nothing away, neither whose it is nor what it carries or where its
-/// task sends it.
 #[test]
 fn the_turn_answers_for_the_players_own_units_and_hides_anothers_out_of_sight() {
     let mut checked = 0;
@@ -239,8 +230,6 @@ fn the_turn_answers_for_the_players_own_units_and_hides_anothers_out_of_sight() 
     );
 }
 
-/// The events a player is told of (`PlayerView::told`, task 951): the news of its own city, of the
-/// city of a player it has met, never of a player it has not met, and never the game's refusals.
 #[test]
 fn a_player_is_told_the_affairs_of_its_own_and_of_the_players_it_has_met_only() {
     use f4x_core::city::production::ProductionItem;

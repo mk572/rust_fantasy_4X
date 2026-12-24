@@ -1,9 +1,4 @@
-//! Travel: how units get to a square, on foot or through a door (an Earth Gate, a tower or Astral
-//! Gate, a unit's own planar travel, a square a Plane Shift is to be cast on), and the next step
-//! of that way. The movement helper walks it (`unit/task_walk.rs`); the computer player asks it
-//! how long a force needs (`f4x-ai`, `assembly.rs`).
-//!
-//! Tests: in `f4x-ai`, `assembly.rs`, and `tests/it/c9_task_walk.rs`.
+//! Travel on foot or through doors.
 
 use std::collections::HashMap;
 
@@ -17,20 +12,14 @@ use crate::world::{Command, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::unit_flag::UnitFlag;
 
-/// The squares of a way, each with the turn the units stand on it.
 pub type Way = Vec<(Position, u32)>;
 
-/// How a door is gone through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Passage {
-    /// A step from one Earth Gate city to another.
     EarthGate,
-    /// A change of plane on the square: a tower, an Astral Gate, a unit's own planar travel, or
-    /// the square a Plane Shift is cast on.
     Plane,
 }
 
-/// A way across the map that walking does not give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Door {
     pub entry: Position,
@@ -38,37 +27,27 @@ pub struct Door {
     pub passage: Passage,
 }
 
-/// How units get to a square.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trip {
     pub turns: u32,
-    /// The squares walked, the one the walk starts on first: the units' own, or the exit of the
-    /// door.
     pub way: Way,
-    /// The door gone through, when that is shorter than the walk.
     pub door: Option<Door>,
 }
 
-/// What units on their way do next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// Walk to the square: the target, or the entry of a door.
     Walk(Position),
-    /// Go through the Earth Gate they stand in, to the city.
     EarthGate(Position),
-    /// Change plane where they stand, coming out on the square.
     Shift(Position),
 }
 
 impl Step {
-    /// The square the step takes the units to.
     pub fn to(self) -> Position {
         match self {
             Step::Walk(p) | Step::EarthGate(p) | Step::Shift(p) => p,
         }
     }
 
-    /// The command that makes the step.
     pub fn command(self, units: Vec<hecs::Entity>) -> Command {
         match self {
             Step::Walk(to) => Command::GoTo { units, to },
@@ -78,16 +57,12 @@ impl Step {
     }
 }
 
-/// Why units have no next step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TravelError {
-    /// There are no units.
     NoUnits,
-    /// There is no way there, on foot or through a door.
     Unreachable,
 }
 
-/// The square on the other plane.
 pub fn mirror(p: Position) -> Position {
     let plane = match p.plane {
         Plane::Arcanus => Plane::Myrror,
@@ -96,8 +71,6 @@ pub fn mirror(p: Position) -> Position {
     Position { plane, ..p }
 }
 
-/// The doors every unit of the player may use: its Earth Gates and Astral Gates, the towers it has
-/// seen cleared (task 898), and `door`.
 fn doors(view: &PlayerView, door: Option<Position>) -> Vec<Door> {
     let cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
     let has = |p: Position, gate| view.has_gate(p, gate);
@@ -125,7 +98,6 @@ fn doors(view: &PlayerView, door: Option<Position>) -> Vec<Door> {
         .iter()
         .copied()
         .filter(|&p| has(p, ASTRAL_GATE) && view.city_at(mirror(p)).is_none());
-    // A tower nobody guards any more takes anyone across; its far side need not be seen.
     let towers = view
         .towers()
         .into_iter()
@@ -145,20 +117,16 @@ fn doors(view: &PlayerView, door: Option<Position>) -> Vec<Door> {
     found
 }
 
-/// The doors and the walks worked out for one look at the world: no unit may move while it is
-/// kept.
 pub struct Travel {
     doors: Vec<Door>,
     ways: HashMap<(ReachSignature, HalfInt, HalfInt, Position, Position), Option<Way>>,
 }
 
 impl Travel {
-    /// For the units of `player`, who may change plane on `door` as well.
     pub fn new(world: &World, player: PlayerId, door: Option<Position>) -> Self {
         Self::of(&PlayerView::new(world, player), door)
     }
 
-    /// For the units of the viewer, who may change plane on `door` as well.
     pub fn of(view: &PlayerView, door: Option<Position>) -> Self {
         Self {
             doors: doors(view, door),
@@ -166,8 +134,6 @@ impl Travel {
         }
     }
 
-    /// The walk of the units from `from` to `to` ([`PlayerView::way`]); units of one kind on one
-    /// square share the search.
     fn walk(
         &mut self,
         view: &PlayerView,
@@ -189,8 +155,6 @@ impl Travel {
             .clone()
     }
 
-    /// How units standing together get to `to`: the shorter of their walk and their way through a
-    /// door. `None` when there is neither.
     pub fn trip(
         &mut self,
         view: &PlayerView,
@@ -209,7 +173,6 @@ impl Travel {
                 door: None,
             }
         });
-        // Units that travel between the planes by themselves do so where they stand.
         let own = (units
             .iter()
             .all(|&u| view.unit_has_flag(u, UnitFlag::PlanarTravel))
@@ -224,7 +187,6 @@ impl Travel {
             if door.entry.plane != from.plane || door.exit.plane != to.plane {
                 continue;
             }
-            // A walker does not come out on the sea.
             if view.terrain_class(door.exit) == Some(TerrainClass::Ocean)
                 && units.iter().any(|&u| view.is_walker(u))
             {
@@ -233,7 +195,6 @@ impl Travel {
             let Some(before) = self.walk(view, units, from, door.entry) else {
                 continue;
             };
-            // Going through takes a turn of its own.
             let through = turns_of(&before) + 1;
             if best.as_ref().is_some_and(|b| b.turns <= through) {
                 continue;
@@ -256,10 +217,6 @@ impl Travel {
         best
     }
 
-    /// Whether any of the units could get to any of `squares`: one search for each kind of unit,
-    /// that stops at the first square found, so that a target nothing can get to (across the
-    /// water) costs no search for each square round it. A door may take a unit anywhere: an Earth
-    /// Gate on its plane, one to the other plane to the squares there.
     pub fn any_gets_to(
         &self,
         view: &PlayerView,
@@ -290,9 +247,6 @@ impl Travel {
         })
     }
 
-    /// What units standing together do next on their way to `to`: through the door when that is
-    /// shorter, walking to it first. `None` when they are there, or stand on the square of a door
-    /// that is not open yet (a Plane Shift not yet cast) and wait.
     pub fn step(
         &mut self,
         view: &PlayerView,

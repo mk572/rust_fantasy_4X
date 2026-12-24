@@ -1,8 +1,5 @@
-//! The Roland MT-32 ROM files the music is rendered with (`docs/installer-design.md` 3.2).
-//!
-//! The project ships no ROM. The player has them, or the setup downloads them from the Internet
-//! Archive after the player agreed. Either way the two files are checked against the SHA-256 values
-//! pinned here, so a wrong revision or a damaged file is found before any song is rendered.
+//! The MT-32 ROMs for the music (`docs/installer-design.md` 3.2): none is shipped, and both files
+//! are checked against pinned SHA-256 values.
 
 use std::fs;
 use std::io::Read;
@@ -13,15 +10,11 @@ use sha2::{Digest, Sha256};
 
 use crate::say::Say;
 
-/// The Internet Archive item the ROMs come from (the README names the same one).
 pub const SOURCE_PAGE: &str =
     "https://archive.org/details/mame-versioned-roland-mt-32-and-cm-32l-rom-files";
-/// The zip of the item that holds the two files (and the other ROM sets, which are not used).
 pub const ZIP_URL: &str = "https://archive.org/download/mame-versioned-roland-mt-32-and-cm-32l-rom-files/MT-32_and_CM-32L_MAME-Versioned_ROM_files..zip";
-/// The size of that zip, for the dialog and as a limit.
 pub const ZIP_BYTES: u64 = 2_900_164;
 
-/// The two files of the new revision and their SHA-256.
 pub const FILES: [(&str, &str); 2] = [
     (
         "mt32_ctrl_2_07.rom",
@@ -33,24 +26,18 @@ pub const FILES: [(&str, &str); 2] = [
     ),
 ];
 
-/// Where the setup keeps the ROMs, inside the data folder.
 pub fn folder(data: &Path) -> PathBuf {
     data.join("roms")
 }
 
-/// Why the ROMs are not usable.
 #[derive(Debug, PartialEq, Eq)]
 pub enum RomError {
-    /// Files that are not in the folder or the zip.
     Missing(Vec<String>),
-    /// Files that are there but are not the expected revision or are damaged.
     WrongVersion(Vec<String>),
-    /// The download failed, or the disk did.
     Failed(String),
 }
 
 impl RomError {
-    /// The problem in plain words.
     pub fn explain(&self, say: &Say) -> String {
         match self {
             RomError::Missing(names) => say.get(
@@ -69,7 +56,6 @@ impl RomError {
     }
 }
 
-/// The SHA-256 of `bytes` as lower-case hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
@@ -77,7 +63,6 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// Check one set of file contents against the pinned values.
 fn check_contents(
     read: impl Fn(&str) -> Option<Vec<u8>>,
 ) -> Result<Vec<(String, Vec<u8>)>, RomError> {
@@ -98,12 +83,10 @@ fn check_contents(
     }
 }
 
-/// Check that `dir` holds the two files, unchanged.
 pub fn check_folder(dir: &Path) -> Result<(), RomError> {
     check_contents(|name| fs::read(dir.join(name)).ok()).map(|_| ())
 }
 
-/// Copy the two files from `from` into `to` (after checking them).
 pub fn copy_into(from: &Path, to: &Path) -> Result<(), RomError> {
     let files = check_contents(|name| fs::read(from.join(name)).ok())?;
     write_files(&files, to)
@@ -118,8 +101,6 @@ fn write_files(files: &[(String, Vec<u8>)], to: &Path) -> Result<(), RomError> {
     Ok(())
 }
 
-/// Take the two files out of the downloaded zip, check them and write them into `to`. The other
-/// ROM sets in the zip are ignored.
 pub fn from_zip(zip_bytes: &[u8], to: &Path) -> Result<(), RomError> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes))
         .map_err(|e| RomError::Failed(e.to_string()))?;
@@ -143,19 +124,16 @@ pub fn from_zip(zip_bytes: &[u8], to: &Path) -> Result<(), RomError> {
     write_files(&files, to)
 }
 
-/// Gets a file from the Internet; the real one is in the binary, the tests give a fake.
 pub trait Fetch {
-    /// The bytes of `url`, at most `limit` of them; `progress` gets the bytes so far.
     fn get(&self, url: &str, limit: u64, progress: &mut dyn FnMut(u64)) -> Result<Vec<u8>, String>;
 }
 
-/// Download the zip, take the two files out and write them into `to`.
 pub fn download(
     fetch: &dyn Fetch,
     to: &Path,
     progress: &mut dyn FnMut(u64),
 ) -> Result<(), RomError> {
-    // A little more than the size on the archive's page, so a changed file is noticed by its hash.
+    // A little over the listed size, so a changed file is caught by its hash.
     let bytes = fetch
         .get(ZIP_URL, ZIP_BYTES * 2, progress)
         .map_err(RomError::Failed)?;
@@ -175,7 +153,6 @@ mod tests {
         dir
     }
 
-    /// The real files from the author's folder, when it is there (it is not in CI).
     fn real_roms() -> Option<Vec<(String, Vec<u8>)>> {
         let dir =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/Roland MT-32/rom-new");
@@ -264,7 +241,6 @@ mod tests {
         from_zip(&zip, &to).unwrap();
         check_folder(&to).unwrap();
         assert!(!to.join("cm32l_pcm.rom").exists());
-        // A zip with a changed file is refused and writes nothing.
         let bad = zip_of(&[(FILES[0].0, b"changed"), (FILES[1].0, &files[1].1)]);
         let to = temp("zip_bad");
         assert!(matches!(
@@ -272,7 +248,6 @@ mod tests {
             Err(RomError::WrongVersion(_))
         ));
         assert!(!to.join(FILES[1].0).exists());
-        // A zip without the files, and something that is no zip.
         let none = zip_of(&[("readme.txt", b"hi")]);
         assert!(matches!(from_zip(&none, &to), Err(RomError::Missing(_))));
         assert!(matches!(

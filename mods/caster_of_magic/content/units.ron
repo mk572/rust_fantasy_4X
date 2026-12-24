@@ -207,7 +207,7 @@
     // The units the program's unit table (WIZARDS.EXE) no longer holds, or never held: the table of
     // the DLC has Orc Archer for Orc Warrior, Great Lizard for Basilisk, Saints for the Draconian
     // Shaman and Engineers, and no Bowmen for the Gnolls, Halflings and Nomads; the five heroes
-    // after the DLC's (Beast Hunter to Death Lord) are not in it (task 1110).
+    // after the DLC's (Beast Hunter to Death Lord) are not in it.
     disable: [
         6 /* orc_warrior */, 70 /* draconian_shaman */, 72 /* draconian_engineers */, 86 /* gnoll_bowmen */,
         91 /* halfling_bowmen */, 129 /* nomad_bowmen */, 182 /* basilisk */, 337 /* beast_hunter */,

@@ -1,8 +1,8 @@
 //! The language of the interface: which languages are installed, the player's choice (kept in
 //! `settings/language.txt`, not in `saves/`, which holds the game saves, and not in the shipped
-//! `client_settings.ron`, which the game never writes)
-//! and the switch, which takes effect at once: the messages, the names, the help and the event
-//! sentences are loaded again from the chosen language (`docs/text.md`).
+//! `client_settings.ron`, which the game never writes) and the switch, which takes effect at once:
+//! the messages, the names, the help and the event sentences are loaded again from the chosen
+//! language (`docs/text.md`).
 
 use std::path::Path;
 
@@ -17,18 +17,14 @@ use crate::ui;
 use crate::view::App;
 use macroquad::prelude::*;
 
-/// The player's choice, one line with the language's code.
 pub(crate) const FILE: &str = "settings/language.txt";
 
-/// An installed language: the folder of `text/` and its own name for itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Installed {
     pub code: String,
     pub name: String,
 }
 
-/// The languages found under `text/` of the layers (a folder with files), by code, each with the
-/// name its own `language.name` gives (its code when it has none).
 pub(crate) fn installed(layers: &[&Path]) -> Vec<Installed> {
     let mut codes: Vec<String> = layers
         .iter()
@@ -54,13 +50,11 @@ pub(crate) fn installed(layers: &[&Path]) -> Vec<Installed> {
         .collect()
 }
 
-/// The code the player chose before, if the file has one.
 pub(crate) fn saved(path: &Path) -> Option<String> {
     let code = std::fs::read_to_string(path).ok()?.trim().to_string();
     (!code.is_empty()).then_some(code)
 }
 
-/// The language to start in: the player's choice when it is installed, else the settings'.
 pub(crate) fn initial(layers: &[&Path], saved_choice: Option<String>, default: &str) -> String {
     let have = |code: &str| installed(layers).iter().any(|l| l.code == code);
     saved_choice
@@ -69,9 +63,6 @@ pub(crate) fn initial(layers: &[&Path], saved_choice: Option<String>, default: &
 }
 
 impl App {
-    /// Switch the interface to `code` at once: the messages, the names, the help and the event
-    /// sentences. Nothing changes if any of them does not load. `lang_layers` and `layers` are
-    /// the language files and the client's content (`main.rs`).
     pub(crate) fn switch_language(
         &mut self,
         lang_layers: &[&Path],
@@ -95,7 +86,6 @@ impl App {
         Ok(())
     }
 
-    /// The folders the interface's text comes from, the winner first (the mods', then the game's).
     pub(crate) fn lang_layers(&self) -> Vec<std::path::PathBuf> {
         if self.lang_dirs.is_empty() {
             vec![crate::shipped(f4x_lang::LANG_CONTENT)]
@@ -104,7 +94,6 @@ impl App {
         }
     }
 
-    /// The switch the menu makes: from the installed folders, and the choice is remembered.
     pub(crate) fn choose_language(&mut self, code: &str) {
         let lang_layers = self.lang_layers();
         let layers = [crate::shipped(crate::CLIENT_CONTENT)];
@@ -128,7 +117,6 @@ impl App {
         }
     }
 
-    /// Open the list of installed languages over the start menu.
     pub(crate) fn open_language_list(&mut self) {
         let lang_layers = self.lang_layers();
         let refs: Vec<&Path> = lang_layers.iter().map(|p| p.as_path()).collect();
@@ -138,8 +126,6 @@ impl App {
     }
 }
 
-/// The box that lists the languages; a click on one switches to it, Esc or a click elsewhere
-/// closes it.
 pub(crate) struct LanguageList {
     choices: Vec<Installed>,
     current: String,
@@ -318,10 +304,8 @@ mod tests {
         assert_eq!(app.text("menu.settings"), "Einstellungen");
         assert_eq!(app.names.unit(76), "Zwergische Schwertkämpfer");
 
-        // What the language lacks is English.
         assert_eq!(app.text("menu.quit"), "Quit");
         assert_eq!(app.names.unit(77), "Dwarven Halberdiers");
-        // A folder that is not there is English all the way (the list only offers installed ones).
         app.switch_language(&lang_layers, &[client.as_path()], "yy")?;
         assert_eq!(app.text("menu.settings"), "Settings");
         Ok(())
@@ -350,10 +334,8 @@ mod tests {
             Some(f4x_def::text::Gender::Feminine)
         );
         assert_eq!(app.text("menu.quit_question"), "Zum Desktop zurückkehren?");
-        // A unit is named whole, race included, and carries its number.
         assert_eq!(app.names.unit(76), "Zwergische Schwertkämpfer");
         assert!(app.names.unit_term(76).plural);
-        // A made item's name takes the power in its own form: "Schwert der Flammen".
         let made = |suffix| {
             let mut item =
                 f4x_core::item::Item::from_def(&app.game.content().rules.items.defs()[0]);
@@ -381,7 +363,6 @@ mod tests {
             made(f4x_core::item::crafting::Suffix::Strength),
             "Schwert der Stärke"
         );
-        // Sentences take the case and the article the sentence asks for, and verbs agree.
         let say = |key: &str, args: &Args| app.text_with(key, args);
         let built = Args::new()
             .term("size", app.names.word("city_size.city"))

@@ -1,6 +1,4 @@
-//! Class 9, shortest ways: the searches of `path_grid` held to a plain Dijkstra that has the step
-//! rule written out again. The grids are random on purpose: the module knows nothing of units or
-//! rules, and every grid is one it must handle.
+//! Class 9: `path_grid` against a plain Dijkstra on random grids.
 
 use f4x_core::path_grid::{Cost, Costs, PathGrid, PathGridError, Road, Searcher, Square};
 use f4x_def::testdir::sample;
@@ -9,8 +7,6 @@ use rand_pcg::Pcg64Mcg;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashSet};
 
-/// A random plane: costs from half a move to four moves, some water that nothing enters, roads on some
-/// squares, some of them enchanted, and rivers.
 struct Plane {
     grid: PathGrid,
     costs: Costs,
@@ -38,8 +34,6 @@ fn random_roads(rng: &mut Pcg64Mcg, n: usize) -> Vec<Road> {
         .collect()
 }
 
-/// The costs of one random walker: the squares it cannot enter, what each costs to enter and
-/// to enter along a road.
 fn random_costs(rng: &mut Pcg64Mcg, n: usize) -> Costs {
     let blocked = rng.random_range(0..40);
     let mut costs = Costs {
@@ -79,7 +73,6 @@ fn random_plane(seed: u64, width: u32, height: u32, diagonal_extra: bool) -> Pla
     }
 }
 
-/// The squares beside `from`: the plane wraps east and west only.
 fn around(grid: &PathGrid, from: Square) -> Vec<Square> {
     let (w, h) = (grid.width() as i32, grid.height() as i32);
     let (x, y) = grid.xy(from);
@@ -92,7 +85,6 @@ fn around(grid: &PathGrid, from: Square) -> Vec<Square> {
 }
 
 impl Plane {
-    /// The rule of a step, written out again from the rule and not from the grid.
     fn step(&self, from: Square, to: Square) -> Option<Cost> {
         let (w, h) = (self.grid.width() as i32, self.grid.height() as i32);
         let at = |s: Square| ((s % w as u32) as i32, (s / w as u32) as i32);
@@ -110,7 +102,6 @@ impl Plane {
         } else if road_from != Road::None && road_to != Road::None {
             self.costs.by_road[to_i]
         } else if self.rivers[from as usize] && self.rivers[to_i] {
-            // A river step costs what a road step does, never more than entering.
             self.costs.enter[to_i]
                 .zip(self.costs.by_road[to_i])
                 .map(|(a, b)| a.min(b))
@@ -124,8 +115,6 @@ impl Plane {
         })
     }
 
-    /// A plain Dijkstra over every square: the least cost from `from` to each square, with
-    /// `stops` squares ended on but not left (the start is left whatever it is).
     fn reference(&self, from: Square, stops: &HashSet<Square>) -> Vec<Option<Cost>> {
         let n = self.grid.squares();
         let mut best: Vec<Option<Cost>> = vec![None; n];
@@ -217,7 +206,6 @@ fn a_walk_goes_over_what_the_reference_reaches() {
         let n = plane.grid.squares() as Square;
         for from in (0..n).step_by(4) {
             let best = plane.reference(from, &plane.stops);
-            // The start is never a stop of its own walk, and a stop is not entered.
             let found = searcher.walk(&plane.grid, from, &[], |s| plane.stops.contains(&s));
             assert!(!found, "a walk with no target finds none");
             let walked: HashSet<Square> = searcher.settled().iter().copied().collect();
@@ -302,8 +290,6 @@ fn a_group_walks_at_the_pace_of_its_slowest_part_over_what_every_part_can_enter(
         let planes: Vec<Plane> = (0..3)
             .map(|_| {
                 let mut costs = random_costs(&mut rng, n);
-                // As a walker's costs are in the game: a road never dearer than entering (the
-                // step along a river counts on it).
                 for (road, enter) in costs.by_road.iter_mut().zip(&costs.enter) {
                     *road = road.zip(*enter).map(|(r, e)| r.min(e));
                 }
@@ -343,7 +329,6 @@ fn a_group_walks_at_the_pace_of_its_slowest_part_over_what_every_part_can_enter(
             .iter()
             .map(|p| p.reference(from, &HashSet::new())[to as usize])
             .collect();
-        // Reachable for the group only where it is for every part.
         if found.is_some() {
             assert!(stack.iter().all(Option::is_some), "seed {seed}");
         }

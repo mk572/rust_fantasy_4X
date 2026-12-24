@@ -1,13 +1,6 @@
 //! The borders of the cities' land on the map (`docs/game-flow.md`, "City borders"): a dashed line,
 //! one pixel of the 320 by 200 picture wide, in the owner's banner colour, just inside the owner's
-//! land. The land is the squares the rules let a city work (`economy::area_offsets`). The squares of
-//! one owner's cities are one piece of land; a square that cities of two owners work is cut through
-//! its middle, straight or diagonally, so that the two borders touch there.
-//!
-//! To cut a square it is split into eight triangles round its centre, each of which has one owner:
-//! every cut through the centre runs along their sides.
-//!
-//! Tests: below.
+//! land.
 
 use std::rc::Rc;
 
@@ -16,21 +9,15 @@ use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
-/// A piece of border on one square. Its ends are in half squares from the square's top left
-/// corner, 0 to 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Edge {
     pub owner: PlayerId,
-    /// The square it is drawn on: column and row.
     pub square: (u32, u32),
     pub from: (i32, i32),
     pub to: (i32, i32),
-    /// Which way the owner's land lies from the line (not of unit length).
     pub inward: (i32, i32),
 }
 
-/// The eight points round a square's centre, clockwise from the middle of its top side. Triangle
-/// `i` lies between the centre, point `i` and the next point.
 const RIM: [(i32, i32); 8] = [
     (1, 0),
     (2, 0),
@@ -43,8 +30,6 @@ const RIM: [(i32, i32); 8] = [
 ];
 const CENTRE: (i32, i32) = (1, 1);
 
-/// For triangle `i`: the step to the square beyond its outer side, and the triangle that lies
-/// against that side there.
 const ACROSS: [((i32, i32), usize); 8] = [
     ((0, -1), 3),
     ((1, 0), 6),
@@ -56,19 +41,13 @@ const ACROSS: [((i32, i32), usize); 8] = [
     ((0, -1), 4),
 ];
 
-/// A city's claim on a square: its owner, and where the square lies from the city.
 #[derive(Debug, Clone, Copy)]
 struct Claim {
     owner: PlayerId,
     offset: (i32, i32),
 }
 
-/// Whether the point goes to the first city rather than the second, both working the square. The
-/// point is in sixths of a square from the square's centre. The line between the two cities runs
-/// half way, straight when one lies more than twice as far along one axis as along the other, else
-/// diagonally. A point on the line goes to the nearer city.
 fn goes_to(point: (i32, i32), first: Claim, second: Claim) -> bool {
-    // From the first city to the second.
     let (dx, dy) = (
         first.offset.0 - second.offset.0,
         first.offset.1 - second.offset.1,
@@ -80,7 +59,6 @@ fn goes_to(point: (i32, i32), first: Claim, second: Claim) -> bool {
     } else {
         (dx.signum(), dy.signum())
     };
-    // The point from the middle between the cities, in sixths.
     let side = (point.0 + 3 * (first.offset.0 + second.offset.0)) * across.0
         + (point.1 + 3 * (first.offset.1 + second.offset.1)) * across.1;
     if side != 0 {
@@ -93,7 +71,6 @@ fn goes_to(point: (i32, i32), first: Claim, second: Claim) -> bool {
     far(first) < far(second)
 }
 
-/// Who owns each triangle of a square that `claims` work.
 fn shares(claims: &[Claim]) -> [Option<PlayerId>; 8] {
     let Some(first) = claims.first() else {
         return [None; 8];
@@ -112,7 +89,6 @@ fn shares(claims: &[Claim]) -> [Option<PlayerId>; 8] {
                     .filter(|b| b.owner != a.owner)
                     .all(|&b| goes_to(middle, a, b))
             })
-            // Three owners can each beat one of the others: then the nearest city has it.
             .or_else(|| {
                 claims.iter().min_by_key(|c| {
                     let (x, y) = (middle.0 + 6 * c.offset.0, middle.1 + 6 * c.offset.1);
@@ -123,8 +99,6 @@ fn shares(claims: &[Claim]) -> [Option<PlayerId>; 8] {
     })
 }
 
-/// The borders of `cities`, which stand on one plane of a map of `width` by `height` squares (it
-/// wraps round from side to side).
 pub(crate) fn edges(width: u32, height: u32, cities: &[(Position, PlayerId)]) -> Vec<Edge> {
     let (w, h) = (width as i32, height as i32);
     let index = |x: i32, y: i32| {
@@ -147,7 +121,6 @@ pub(crate) fn edges(width: u32, height: u32, cities: &[(Position, PlayerId)]) ->
         let square = (i as u32 % width, i as u32 / width);
         for t in 0..8 {
             let own = square_land[t];
-            // The outer side, against the next square.
             let ((dx, dy), facing) = ACROSS[t];
             let beyond = index(square.0 as i32 + dx, square.1 as i32 + dy);
             if let Some(owner) = own {
@@ -161,7 +134,6 @@ pub(crate) fn edges(width: u32, height: u32, cities: &[(Position, PlayerId)]) ->
                     });
                 }
             }
-            // The side from the centre, against the triangle before.
             let before = square_land[(t + 7) % 8];
             if own != before {
                 let (x, y) = (RIM[t].0 - CENTRE.0, RIM[t].1 - CENTRE.1);
@@ -182,19 +154,13 @@ pub(crate) fn edges(width: u32, height: u32, cities: &[(Position, PlayerId)]) ->
     out
 }
 
-/// The pattern of the line, in pixels along it: a dash, then a gap.
 const DASH: i64 = 2;
 const GAP: i64 = 1;
 
-/// The top left corners of the pixels of an edge's dashes: squares of side `pixel` on the owner's
-/// side of the line. The result is in screen pixels from the map's top left corner, for squares of
-/// `tile` pixels, so the dashes stay where they are when the map scrolls and run on from one edge
-/// to the next.
 pub(crate) fn dashes(edge: &Edge, tile: Vec2, pixel: f32) -> impl Iterator<Item = Vec2> {
     let corner = vec2(edge.square.0 as f32, edge.square.1 as f32) * tile;
     let place = |(x, y): (i32, i32)| corner + vec2(x as f32, y as f32) * tile / 2.0;
     let (a, b) = (place(edge.from), place(edge.to));
-    // Count along the longer axis, and step aside along the other.
     let wide = (b.x - a.x).abs() >= (b.y - a.y).abs();
     let turned = move |v: Vec2| if wide { v } else { vec2(v.y, v.x) };
     let (a, b) = (turned(a), turned(b));
@@ -215,17 +181,14 @@ pub(crate) fn dashes(edge: &Edge, tile: Vec2, pixel: f32) -> impl Iterator<Item 
         })
 }
 
-/// What the borders of a plane were made from: the map's size and its cities with their owners.
 type Source = (u32, u32, Vec<(Position, PlayerId)>);
 
-/// The borders of each plane, made again only when its cities or their owners change.
 #[derive(Default)]
 pub(crate) struct BorderCache {
     planes: [Option<(Source, Rc<Vec<Edge>>)>; 2],
 }
 
 impl BorderCache {
-    /// [`edges`] of the cities of `plane`.
     pub fn get(
         &mut self,
         plane: Plane,
@@ -256,7 +219,6 @@ mod tests {
     const R: u32 = AREA_RADIUS as u32;
     const RIVAL: PlayerId = PlayerId(1);
 
-    /// The size of a plane of the test game's map.
     fn size() -> (u32, u32) {
         let app = App::for_test();
         let map = app.game.map().expect("a map");
@@ -271,7 +233,6 @@ mod tests {
         }
     }
 
-    /// An edge's ends in half squares of the whole map, in a fixed order.
     fn line(width: u32, e: &Edge) -> ((i32, i32), (i32, i32)) {
         let end = |(x, y): (i32, i32)| {
             (
@@ -283,8 +244,6 @@ mod tests {
         (a.min(b), a.max(b))
     }
 
-    /// The sides of squares that bound the squares `inside` holds for, worked out square by
-    /// square: each as two half sides.
     fn outline(
         width: u32,
         height: u32,
@@ -337,7 +296,6 @@ mod tests {
             let expected = outline(w, h, |x, y| works(w, city, at(x, y)));
             assert_eq!(lines_of(w, &made, HUMAN), expected, "{city:?}");
             assert_eq!(made.len(), expected.len(), "{city:?}: no line twice");
-            // The line lies on the city's own square, with the land inward of it.
             for e in &made {
                 assert!(works(w, city, at(e.square.0, e.square.1)), "{e:?}");
                 let to_centre = (1 - e.from.0, 1 - e.from.1);
@@ -383,7 +341,6 @@ mod tests {
         }
     }
 
-    /// The pieces of a square's border that run from its centre, for each owner.
     fn cuts(edges: &[Edge], square: Position) -> HashMap<PlayerId, HashSet<(i32, i32)>> {
         let mut out: HashMap<PlayerId, HashSet<(i32, i32)>> = HashMap::new();
         for e in edges {
@@ -399,7 +356,6 @@ mod tests {
         let (w, h) = size();
         let first = at(w / 2, h / 2);
         let r = R as i32;
-        // Where the second city is, and the two ends of the cut.
         type Case = ((i32, i32), [(i32, i32); 2]);
         let cases: [Case; 8] = [
             ((2 * r, 0), [(1, 0), (1, 2)]),
@@ -417,7 +373,6 @@ mod tests {
                 first.y.checked_add_signed(dy).expect("on the map"),
             );
             let made = edges(w, h, &[(first, HUMAN), (second, RIVAL)]);
-            // The square half way between the cities.
             let middle = at(
                 first.x.checked_add_signed(dx / 2).expect("on the map"),
                 first.y.checked_add_signed(dy / 2).expect("on the map"),
@@ -427,7 +382,6 @@ mod tests {
             let ends: HashSet<_> = ends.into_iter().collect();
             assert_eq!(cut.get(&HUMAN), Some(&ends), "{dx},{dy}");
             assert_eq!(cut.get(&RIVAL), Some(&ends), "{dx},{dy}");
-            // The two borders lie on opposite sides of the cut.
             for e in made
                 .iter()
                 .filter(|e| e.square == (middle.x, middle.y) && e.from == CENTRE)
@@ -445,8 +399,6 @@ mod tests {
         }
     }
 
-    /// Every owner's border is made of closed lines: an even number of its pieces meets at every
-    /// point, but on the top and bottom of the map no less than elsewhere.
     fn assert_closed(width: u32, made: &[Edge]) {
         let mut ends: HashMap<(PlayerId, (i32, i32)), u32> = HashMap::new();
         for e in made {
@@ -462,7 +414,6 @@ mod tests {
     #[test]
     fn the_borders_of_crowded_cities_of_many_owners_are_closed_lines() {
         let (w, h) = size();
-        // Rows of cities closer than any game allows, of three owners.
         for gap in 1..=2 * R + 1 {
             let cities: Vec<_> = (0..24u32)
                 .map(|n| {
@@ -526,8 +477,6 @@ mod tests {
             to,
             inward,
         };
-        // The top side of a square: from x 80 to 160 on the line y 72, pixels below it, two
-        // drawn and one left out, in step across the two halves of the side.
         let top: Vec<_> = [((0, 0), (1, 0)), ((1, 0), (2, 0))]
             .into_iter()
             .flat_map(|(a, b)| dashes(&edge(a, b, (0, 1)), tile, pixel))
@@ -536,7 +485,6 @@ mod tests {
             .map(|n| vec2(n as f32 * pixel, 72.0))
             .to_vec();
         assert_eq!(top, expected);
-        // Both sides of a cut: straight and diagonal.
         for (to, inward) in [((1, 2), (1, 0)), ((2, 0), (1, 1))] {
             let one: Vec<_> = dashes(&edge(CENTRE, to, inward), tile, pixel).collect();
             let other: Vec<_> =

@@ -1,6 +1,4 @@
-//! The master on real games: the order of the seats, human controllers that wait, defeated seats
-//! and resuming from a saved state. Replays, undo and what the game refuses are in the files of
-//! their names.
+//! The master on real games: seat order, waiting humans, defeated seats, resuming.
 
 mod arithmetic;
 mod attack;
@@ -43,13 +41,10 @@ use f4x_newgame::setup::{new_game, NewGame};
 
 type Log = Rc<RefCell<Vec<(u32, PlayerId)>>>;
 
-/// Writes down (round, first player) each time it plays, and finishes after `waits` calls that
-/// said `Waiting` (a human who needs input).
 struct Recorder {
     log: Log,
     waits: u32,
     left: u32,
-    /// Defeat the first player at their turn (by the next one in the list).
     defeat_by: Option<PlayerId>,
 }
 
@@ -105,7 +100,6 @@ fn seats(w: &World, log: &Log) -> Vec<PlayerSeat<'static>> {
         .collect()
 }
 
-/// The wizard whose turn comes first.
 fn first_turn(w: &World) -> Option<PlayerId> {
     turn_players(w).into_iter().find(|&p| w.is_wizard(p))
 }
@@ -154,7 +148,6 @@ fn a_defeated_player_gets_no_further_turn() {
     let log: Log = Log::default();
     let ids: Vec<PlayerId> = seats(&w, &log).iter().map(PlayerSeat::player).collect();
     let mut seats = seats(&w, &log);
-    // The second wizard is beaten on its first turn.
     seats[1] = PlayerSeat::new(
         ids[1],
         Box::new(Recorder {
@@ -186,7 +179,6 @@ fn a_game_resumes_from_a_saved_state_without_repeating_a_step() {
     let mut w = game(2);
     let mut b = Master::new(seats(&w, &log2));
     b.run(&mut w, Until::Rounds(1));
-    // Stop in the middle of round two, as a save would.
     for _ in 0..3 {
         b.step(&mut w);
     }
@@ -206,7 +198,6 @@ fn a_game_resumes_from_a_saved_state_without_repeating_a_step() {
     assert_eq!(w.next_u64(), straight.next_u64(), "the same random draws");
 }
 
-/// A game written out as a save and read back.
 fn saved_and_loaded(game: &Game) -> Game {
     let text = game.save_file(Vec::new()).to_text().expect("a save");
     SaveFile::from_text(&text)
@@ -224,7 +215,6 @@ fn a_game_saved_at_the_start_of_a_round_plays_on_as_the_game_that_went_on() {
     let log2: Log = Log::default();
     let mut w = game(3);
     let mut m = Master::new(seats(&w, &log2)).checkpoints();
-    // Round one is played; the master stops before round two begins, and the game is saved.
     let progress = m.run(&mut w, Until::Rounds(3));
     assert_eq!(progress.stopped, Stopped::RoundStart);
     assert_eq!(m.state().phase, Phase::RoundStart);
@@ -291,7 +281,6 @@ fn a_game_saved_at_another_table_is_refused() {
     let log: Log = Log::default();
     let mut w = game(3);
     let mut three = seats(&w, &log);
-    // The third wizard waits, so the game stops on its turn.
     let last = three[2].player();
     three[2] = Recorder::seat(&log, last, 1);
     assert_eq!(
@@ -306,7 +295,6 @@ fn a_game_saved_at_another_table_is_refused() {
     );
 }
 
-/// Counts the events it is told of, whoever played the step that made them.
 struct Listener {
     told: Rc<RefCell<usize>>,
 }
@@ -339,7 +327,6 @@ fn every_seat_is_told_the_events_of_each_step_whoever_made_them() {
     for t in &told {
         assert_eq!(*t.borrow(), made, "each seat hears all of them");
     }
-    // A host that changes the game itself tells the seats what its commands did.
     master.tell(
         &w,
         &[Event::BattleEnded {

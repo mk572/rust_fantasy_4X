@@ -1,9 +1,4 @@
-//! Class 9, the spell: what a wizard's global enchantments do to the rest of the game
-//! (`spell/global_enchantment.rs` and the code that asks it): Herb Mastery, Wind Mastery, Doom Mastery, Just
-//! Cause, Planar Seal, Holy Arms, Charm of Life, Detect Magic, and the counters Suppress Magic, Life Force and
-//! Tranquility (`spell/dispel.rs`). The others have their tests with what they act on (Crusade, Eternal Night,
-//! Awareness, Nature Awareness, Time Stop, the world spells of `c9_spell_strike`); Aura of Majesty is read by
-//! the AI's opinions alone.
+//! Class 9: global enchantments.
 
 use crate::support::{around, worlds};
 use f4x_core::city::production::ProductionItem;
@@ -17,7 +12,6 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 
-/// Two wizards of each world, the first with plenty of mana and gold.
 fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
     worlds()
         .into_iter()
@@ -38,7 +32,6 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
     })
 }
 
-/// A unit of `unit` for `owner` on their first city's square or one next to it.
 fn place(w: &mut Table, owner: PlayerId, unit: UnitId) -> Option<hecs::Entity> {
     let at = w.economy().cities_of(owner).first()?.1;
     let mut squares = vec![at];
@@ -64,7 +57,6 @@ fn units_where(w: &World, keep: impl Fn(&f4x_def::rules::UnitDef) -> bool) -> Ve
         .collect()
 }
 
-/// A normal unit of no realm for each owner, placed.
 fn soldiers(w: &mut Table, owners: &[PlayerId]) -> Vec<hecs::Entity> {
     let normals = units_where(w, |d| d.kind == UnitKind::Normal && d.realm.is_none());
     owners
@@ -90,7 +82,6 @@ fn herb_mastery_heals_its_keepers_units_each_round_but_not_the_creatures_of_deat
         for &u in mine.iter().chain([&ghoul]) {
             w.scenario_set_hurt(u, 1);
         }
-        // Spell 37, herb_mastery, kept by `p`.
         w.scenario_add_global(p, SpellId::new(37));
         w.end_round();
         let healed = |w: &World, u| {
@@ -131,8 +122,6 @@ fn wind_mastery_speeds_its_keepers_ships_and_fliers_and_slows_the_others() {
             .iter()
             .map(|&(f, s)| (moves(&w, f), moves(&w, s)))
             .collect();
-        // Spell 56, wind_mastery, kept by `p`; `spell_effects.wind_mastery_own_percent` and
-        // `wind_mastery_other_percent`.
         w.scenario_add_global(p, SpellId::new(56));
         let e = w.content().rules.config.spell_effects.clone();
         for (i, percent) in [e.wind_mastery_own_percent, e.wind_mastery_other_percent]
@@ -158,7 +147,6 @@ fn wind_mastery_speeds_its_keepers_ships_and_fliers_and_slows_the_others() {
 fn doom_mastery_mutates_the_normal_units_its_keeper_trains() {
     for (name, mut w, p, _) in rivals() {
         let (city, at) = w.economy().cities_of(p)[0];
-        // Spell 116, doom_mastery, kept by `p`.
         w.scenario_add_global(p, SpellId::new(116));
         let normals = units_where(&w, |d| d.kind == UnitKind::Normal && d.realm.is_none());
         let item = normals
@@ -188,7 +176,6 @@ fn doom_mastery_mutates_the_normal_units_its_keeper_trains() {
 fn just_cause_adds_its_fame_to_its_keeper_alone() {
     for (name, mut w, p, other) in rivals() {
         let (mine, theirs) = (w.fame(p), w.fame(other));
-        // Spell 126, just_cause; `renown.just_cause_fame`.
         w.scenario_add_global(p, SpellId::new(126));
         let more = w.content().rules.config.renown.just_cause_fame;
         assert_eq!(w.fame(p), mine + more, "{name}");
@@ -228,7 +215,6 @@ fn planar_seal_of_anyone_keeps_every_stack_on_its_plane() {
                 }
             })
             .expect("a unit that could shift");
-        // Spell 134, planar_seal, kept by the rival.
         w.scenario_add_global(other, SpellId::new(134));
         let from = w.units().unit_position(unit);
         let spell = SpellId::new(131 /* plane_shift */);
@@ -268,7 +254,6 @@ fn holy_arms_gives_its_keepers_living_normal_units_magical_weapons() {
                 (!w.units().unit_has_magical_weapon(x)).then_some(x)
             })
             .expect("a rival's unit without magical weapons");
-        // Spell 153, holy_arms, kept by `p`.
         w.scenario_add_global(p, SpellId::new(153));
         assert!(
             w.units().unit_has_magical_weapon(unit),
@@ -287,7 +272,6 @@ fn charm_of_life_adds_its_share_of_hit_points_to_its_keepers_units() {
         let units = soldiers(&mut w, &[p, other]);
         let hits = |w: &World, u| w.units().unit_stat(u, Stat::MaxHp);
         let before: Vec<i32> = units.iter().map(|&u| hits(&w, u)).collect();
-        // Spell 159, charm_of_life; `spell_effects.charm_of_life_percent`.
         w.scenario_add_global(p, SpellId::new(159));
         let percent = w.content().rules.config.spell_effects.charm_of_life_percent;
         assert_eq!(
@@ -310,7 +294,6 @@ fn detect_magic_shows_its_keeper_what_the_others_cast_and_nobody_else() {
             w.detect_magic_view(p).is_empty(),
             "{name}: seen without the spell"
         );
-        // Spell 205, detect_magic, kept by `p`.
         w.scenario_add_global(p, SpellId::new(205));
         assert!(w.detect_magic_view(p).contains(&(other, spell)), "{name}");
         assert!(
@@ -325,13 +308,11 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
     use f4x_def::rules::{CastContext, Duration, SpellTarget};
     let (name, base, p, other) = rivals().remove(0);
     let (city, _) = base.economy().cities_of(p)[0];
-    // One lasting spell on a wizard's own city for each realm that has one: cast, then turned off again.
     let mut by_realm: Vec<(Realm, SpellId)> = Vec::new();
     for d in base.content().rules.spells.defs() {
         if d.target == SpellTarget::OwnCity
             && d.duration == Duration::Permanent
             && d.contexts.contains(&CastContext::Overland)
-            // A Spell Ward is aimed at a city and a realm.
             && !f4x_core::spell::city::CityEffect::SpellWard.is_in(d)
             && !by_realm.iter().any(|&(r, _)| r == d.realm)
         {
@@ -340,9 +321,6 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
     }
     assert!(by_realm.len() >= 3, "{name}: city spells of {by_realm:?}");
     let e = base.content().rules.config.spell_effects.clone();
-    // Spells 78, suppress_magic (every realm); 156, life_force (`life_force_realms`); 156, tranquility
-    // (`tranquility_realms`).
-    // `None`: every realm.
     let guards: Vec<(u16, Option<Vec<Realm>>)> = vec![
         (78, None),
         (155, Some(e.life_force_realms.clone())),
@@ -400,7 +378,6 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
             covered > 0,
             "{name}: {guard} guards no realm of the city spells"
         );
-        // The keeper's own casts are never stopped by it: the rival casts the same spells on its own city.
         let (theirs, _) = w.economy().cities_of(other)[0];
         w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(100_000);
         w.apply(Command::TurnOffSpell {
@@ -453,7 +430,6 @@ fn a_global_effect_is_held_only_while_a_wizard_keeps_its_spell_going() {
         };
         w.scenario_add_global(p, spell);
         tried += 1;
-        // Exactly the effects the kept spell carries are held.
         for &(effect, _) in &effects {
             let carried = effect.is_in(w.content().rules.spells.get(spell));
             assert_eq!(w.any_global_effect(effect), carried, "{name}: {effect:?}");
@@ -466,7 +442,6 @@ fn a_global_effect_is_held_only_while_a_wizard_keeps_its_spell_going() {
 fn just_cause_calms_every_city_of_its_keeper_by_one_rebel_and_no_other() {
     let mut calmed = 0;
     for (name, mut w, p, other) in rivals() {
-        // The highest tax there is, so that the cities have rebels to calm.
         let top = (w.content().rules.config.tax_unrest_percent.len() - 1) as u8;
         for who in [p, other] {
             w.apply(Command::SetTaxRate {
@@ -482,7 +457,6 @@ fn just_cause_calms_every_city_of_its_keeper_by_one_rebel_and_no_other() {
                 .collect()
         };
         let (mine, theirs) = (rebels(&w, p), rebels(&w, other));
-        // Spell 126, just_cause.
         w.scenario_add_global(p, SpellId::new(126));
         let want: Vec<u32> = mine.iter().map(|r| r.saturating_sub(1)).collect();
         assert_eq!(rebels(&w, p), want, "{name}");

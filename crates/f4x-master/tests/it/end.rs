@@ -1,4 +1,4 @@
-//! The end of a game: who wins, when it is told, and what a finished game still takes.
+//! The end of a game: who wins, and what a finished game still takes.
 
 use f4x_core::player::PlayerId;
 use f4x_core::world::endgame::EndKind;
@@ -9,7 +9,6 @@ use f4x_newgame::setup::{new_game, NewGame};
 
 use crate::support::{content, text};
 
-/// A new game of three wizards, the first a person's when `human`.
 fn three(human: bool) -> (Game, Vec<PlayerId>) {
     let spec = NewGame {
         all_ai: !human,

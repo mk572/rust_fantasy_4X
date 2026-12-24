@@ -1,7 +1,4 @@
-//! What a wizard's retorts do to one spell, read from the rules: the `effects` of each retort's
-//! row in `retorts.ron`, under a condition on the spell (its realm, whether it summons or crafts).
-//!
-//! Tests: `tests/it/c9_wizard.rs` (cost and research by spell, the mana share), `tests/it/c9_spell.rs` (dispels, upkeep), `tests/it/c9_player.rs` (alchemy), `tests/it/c9_hero.rs` (hire cost).
+//! What retorts do to one spell.
 
 use std::collections::BTreeSet;
 
@@ -12,7 +9,6 @@ use crate::rules::{ModOp, Modifier, Rules, SpellDef, SpellId, Stat};
 use crate::wizard::magic::{is_crafting, is_summoning, Retort};
 use f4x_def::half_int::HalfInt;
 
-/// What the retort conditions can ask about `def`.
 fn facts(def: &SpellDef, in_battle: bool) -> Facts {
     let mut spell_tags = Vec::new();
     if is_summoning(def) {
@@ -33,7 +29,6 @@ fn facts(def: &SpellDef, in_battle: bool) -> Facts {
     }
 }
 
-/// The changes the retorts, and the reforms among the `known` spells, make that apply to `def`.
 fn modifiers(
     rules: &Rules,
     retorts: &BTreeSet<Retort>,
@@ -49,8 +44,6 @@ fn modifiers(
     )
 }
 
-/// `base` changed by the retorts' rules for `stat` (a wizard-wide stat such as `ManaIncome` or
-/// `CastingSkill`, not one about a spell), the rules whose condition holds for `facts`.
 pub fn stat_with(
     rules: &Rules,
     retorts: &BTreeSet<Retort>,
@@ -69,7 +62,6 @@ pub fn stat_with(
     )
 }
 
-/// [`stat`] over an amount in halves (the mana income).
 pub fn stat_half(
     rules: &Rules,
     retorts: &BTreeSet<Retort>,
@@ -86,7 +78,6 @@ pub fn stat_half(
     )
 }
 
-/// [`stat_with`] for a rule that asks nothing (its condition is `Always`).
 pub fn stat(
     rules: &Rules,
     retorts: &BTreeSet<Retort>,
@@ -97,8 +88,6 @@ pub fn stat(
     stat_with(rules, retorts, known, stat, base, &Facts::default())
 }
 
-/// Each percent off the mana cost of `def` that the retorts give, one for each rule (`in_battle`:
-/// cast in a battle, not on the map).
 pub fn cost_cuts(
     rules: &Rules,
     retorts: &BTreeSet<Retort>,
@@ -113,7 +102,6 @@ pub fn cost_cuts(
         .collect()
 }
 
-/// Percent the retorts add to the research of `def`.
 pub fn research_bonus(
     rules: &Rules,
     retorts: &BTreeSet<Retort>,

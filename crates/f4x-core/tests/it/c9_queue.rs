@@ -1,6 +1,4 @@
-//! Class 9, the build queue of a city: the list the player gives it, how the city works down it,
-//! what takes entries off it, and what becomes of the production gathered. Which items there are
-//! and what they cost comes from the shipped content.
+//! Class 9: the build queue.
 
 use f4x_core::city::autobuild::{BuildPlan, Mix};
 use f4x_core::city::production::{ProductionError, ProductionItem};
@@ -13,7 +11,6 @@ use f4x_def::rules::{BuildingId, UnitId};
 
 use crate::support::{content, worlds};
 
-/// A city of the first wizard of each world the test runs over, with its name.
 fn cities() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
     worlds()
         .into_iter()
@@ -30,7 +27,6 @@ fn cities() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
         .collect()
 }
 
-/// The cheapest units the city can build that take no citizen, the cheapest first.
 fn units(w: &World, city: hecs::Entity) -> Vec<ProductionItem> {
     let eco = w.economy();
     let mut units: Vec<UnitId> = w
@@ -48,7 +44,6 @@ fn units(w: &World, city: hecs::Entity) -> Vec<ProductionItem> {
     units.into_iter().map(ProductionItem::Unit).collect()
 }
 
-/// Two buildings the city lacks: one it can build now, and one that needs it first.
 fn chain(w: &World, city: hecs::Entity) -> (BuildingId, BuildingId) {
     let eco = w.economy();
     let building = ProductionItem::Building;
@@ -198,7 +193,6 @@ fn a_finished_item_starts_the_next_and_the_surplus_follows_the_setting() {
             assert_eq!(w.economy().build_list(city), [base], "{name}");
             let left = if keep { over } else { HalfInt::ZERO };
             assert_eq!(progress(&w, city), left, "{name}, keep {keep}");
-            // The last item leaves the city with nothing, and what is over with it.
             let made = cost(&w, city, base) - left + over;
             w.apply_production(city, made).expect("finished");
             assert!(w.economy().build_list(city).is_empty(), "{name}");
@@ -250,7 +244,6 @@ fn a_current_item_that_became_impossible_gives_way_to_the_queue() {
             } else {
                 assert!(!gave_up, "{name}");
                 assert_eq!(dropped(&events), [upper], "{name}");
-                // The next one is under way, or done within the same turn.
                 assert!(!w.economy().build_list(city).contains(&upper), "{name}");
             }
         }
@@ -265,7 +258,6 @@ fn selling_what_the_current_item_needs_goes_on_to_the_queue() {
         let unit = units(&w, city)[0];
         for rest in [vec![unit], vec![]] {
             w.scenario_set_building(city, base, true);
-            // A new turn, in which the city may sell again.
             w.start_round(2);
             let owner = w.economy().city_owner(city).expect("an owner");
             w.start_player_turn(owner, 2);
@@ -378,7 +370,6 @@ fn a_plan_or_the_vizier_taking_over_an_idle_city_keeps_what_it_gathered() {
             assert_eq!(queue(&mut w, city, &[ProductionItem::Building(base)]), None);
             w.apply_production(city, HalfInt::from_int(1));
             let gathered = progress(&w, city);
-            // Nothing, as the Vizier takes it over; Trade Goods too for a plan.
             let idle = if vizier {
                 vec![]
             } else {

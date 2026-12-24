@@ -1,7 +1,6 @@
-//! The animation of a spell aimed at another wizard (`Target_Wizard_Screen`): the target's
-//! portrait in the diplomacy room, with the spell's own picture (Spell Blast, Drain Power, Cruel
-//! Unminding, Subversion) playing over it. It is skipped with Spell Animations off. A rival's
-//! cast shows with Enemy Spells on, Detect Magic and contact, as the other overland scenes do.
+//! The animation of a spell aimed at another wizard (`Target_Wizard_Screen`): the target's portrait
+//! in the diplomacy room, with the spell's own picture (Spell Blast, Drain Power, Cruel Unminding,
+//! Subversion) playing over it.
 
 use crate::frame::Layout;
 use crate::gfx::{clear_background, get_time};
@@ -14,10 +13,8 @@ use f4x_core::player::PlayerId;
 use f4x_def::rules::SpellId;
 use macroquad::prelude::*;
 
-/// Where the portrait goes (as in the diplomacy room).
 const PORTRAIT_AT: (f32, f32) = (107.0, 13.0);
 const STAGE: f64 = 0.11;
-/// The picture plays at least this many stages.
 const MIN_STAGES: usize = 12;
 
 #[derive(Debug, Clone)]
@@ -37,7 +34,6 @@ impl Modal for WizardAnim {
 }
 
 impl App {
-    /// Queue the animation of a spell `player` cast on the wizard `victim`.
     pub(crate) fn announce_wizard_spell(
         &mut self,
         player: PlayerId,
@@ -72,7 +68,6 @@ impl App {
         })
     }
 
-    /// For screenshots: the animation of `id` on wizard `victim`.
     pub fn open_test_wizard_anim(&mut self, id: u16, victim: u8, seconds: f64) {
         let Some(spell) = self.game.content().rules.spells.id_numbered(id) else {
             eprintln!("unknown spell {id}");

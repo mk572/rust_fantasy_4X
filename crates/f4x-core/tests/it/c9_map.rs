@@ -1,7 +1,4 @@
-//! Class 9, the map: roads and the engineers who build them, corrupted land, the spells that change a
-//! square (Change Terrain, Raise Volcano, Transmute, Enchant Road, Earth Lore, Floating Island), what a player
-//! has explored and sees, and the survey of a city site. The terrain, spells, units and buildings are the
-//! content's.
+//! Class 9: the map.
 
 use crate::support::{around, content, state, text, worlds};
 use f4x_core::feature::def::FeatureKind;
@@ -40,7 +37,6 @@ fn dry(w: &World, p: Position) -> bool {
     w.economy().terrain_class_at(p) != Some(TerrainClass::Ocean)
 }
 
-/// A square with nothing on it: dry, no unit, city, feature or road, not a node.
 fn bare(w: &World, p: Position) -> bool {
     w.economy()
         .terrain_class_at(p)
@@ -51,7 +47,6 @@ fn bare(w: &World, p: Position) -> bool {
         && !has_road(w, p)
 }
 
-/// A way of `length` bare squares, each beside the next, none of them beside a city.
 fn bare_way(w: &World, plane: Plane, length: usize) -> Option<Vec<Position>> {
     let clear = |p: Position| {
         bare(w, p)
@@ -62,7 +57,6 @@ fn bare_way(w: &World, plane: Plane, length: usize) -> Option<Vec<Position>> {
     squares(w, plane).find_map(|start| {
         let mut way = Vec::new();
         let mut p = start;
-        // Eastwards, one square at a time.
         while way.len() < length && clear(p) {
             way.push(p);
             let width = w.map()?.width();
@@ -94,12 +88,10 @@ fn refusal(events: &[Event]) -> Option<&Rejection> {
     })
 }
 
-/// The player's next turn: moves back and the work carried on.
 fn next_turn(w: &mut Table, p: PlayerId) -> Vec<Event> {
     w.start_player_turn(p, 2)
 }
 
-/// `player` casts spell `number` on `target`, paid at once.
 fn cast(w: &mut Table, player: PlayerId, number: u16, target: Target) -> Vec<Event> {
     let spell = SpellId::new(number);
     w.cheat_learn_spell(player, spell);
@@ -108,8 +100,6 @@ fn cast(w: &mut Table, player: PlayerId, number: u16, target: Target) -> Vec<Eve
     w.apply(Command::ResolveCast { player, target })
 }
 
-// ---- roads ----
-
 struct Crew {
     name: String,
     w: Table,
@@ -117,7 +107,6 @@ struct Crew {
     way: Vec<Position>,
 }
 
-/// Each world with a bare way of four squares.
 fn crews() -> Vec<Crew> {
     let all: Vec<Crew> = worlds()
         .into_iter()
@@ -198,7 +187,6 @@ fn a_road_order_that_cannot_be_carried_out_changes_nothing() {
         let engineer = create(&mut c.w, c.p, a, 110 /* high_men_engineers */);
         let stray = create(&mut c.w, c.p, b, 110 /* high_men_engineers */);
         let spearmen = create(&mut c.w, c.p, a, 104 /* high_men_spearmen */);
-        // Water beside the way's start.
         let water = around(&c.w, a)
             .into_iter()
             .find(|&q| bare(&c.w, q) && !c.way.contains(&q))
@@ -243,7 +231,6 @@ fn engineers_work_along_a_path_square_by_square_and_stop_at_its_end() {
         assert_eq!(refusal(&events), None, "{}: {events:?}", c.name);
         assert!(c.w.unit_has_order(engineer), "{}", c.name);
         assert!(!has_road(&c.w, here), "{}: done before any turn", c.name);
-        // One turn for each turn of work, and at most one more to step to each next square.
         let work: u32 = c
             .way
             .iter()
@@ -349,14 +336,12 @@ fn a_road_finished_beside_a_town_gives_the_town_a_road() {
 
 #[test]
 fn the_roads_of_a_new_world_stand_under_every_city_and_never_on_water() {
-    // Roads that lead from city to city, over all the worlds.
     let mut between = 0;
     for (name, mut w) in worlds() {
         for plane in Plane::all() {
             let roads = |w: &World| -> Vec<Position> {
                 squares(w, plane).filter(|&p| has_road(w, p)).collect()
             };
-            // The worlds were made with the roads: laid afresh they are the same again.
             let made = roads(&w);
             for &p in &made {
                 w.scenario_set_road(p, false);
@@ -418,9 +403,6 @@ fn a_line_between_two_squares_goes_the_short_way_round_one_step_at_a_time() {
     }
 }
 
-// ---- corrupted land ----
-
-/// A bare square in the area of the player's first city.
 fn field(w: &World, p: PlayerId) -> (hecs::Entity, Position) {
     let (city, home) = w.economy().cities_of(p)[0];
     let field = w
@@ -546,7 +528,6 @@ fn a_purifier_cleans_its_square_in_its_turns_and_gives_up_when_moved() {
             "{name}: {events:?}"
         );
 
-        // Moved away in the middle, the work is lost.
         cast(&mut w, p, 84 /* corruption */, Target::Tile(q));
         purify(&mut w, vec![shaman]);
         let aside = around(&w, q)
@@ -581,7 +562,6 @@ fn corrupted_land_heals_by_itself_in_time() {
             .spell_effects
             .corruption_fade_percent;
         assert!(chance > 0, "the content lets corruption fade");
-        // Far more rounds than the chance asks for.
         let rounds = 2000 / chance;
         let healed = (0..rounds).any(|_| {
             w.end_round();
@@ -590,8 +570,6 @@ fn corrupted_land_heals_by_itself_in_time() {
         assert!(healed, "{name}: corrupted after {rounds} rounds");
     }
 }
-
-// ---- Change Terrain ----
 
 fn river(w: &World, p: Position) -> bool {
     let map = w.map().expect("a map");
@@ -607,7 +585,6 @@ fn lay(w: &mut Table, q: Position, class: TerrainClass) {
     w.scenario_set_terrain(q, terrain);
 }
 
-/// Casts Change Terrain on `q` and holds the square to what the game said it would become.
 fn change(w: &mut Table, p: PlayerId, q: Position, name: &str) -> TerrainClass {
     let next = w
         .change_terrain_result(q)
@@ -634,7 +611,6 @@ fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
             .cloned()
             .collect();
         assert!(!minerals.is_empty(), "the content has minerals");
-        // A square for each mineral, the city's own land first.
         let area: Vec<Position> = w
             .economy()
             .city_area(home)
@@ -659,13 +635,11 @@ fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
             for &start in def.spawn.iter().flat_map(|r| &r.terrain) {
                 lay(&mut w, q, start);
                 assert!(w.cheat_set_feature(q, Some(id)), "{name}");
-                // Cast until the terrain comes round again, past every class the chain has.
                 let mut seen = vec![start];
                 let mut strayed = false;
                 loop {
                     let class = change(&mut w, p, q, &name);
                     assert_eq!(w.economy().feature_id_at(q), Some(id), "{name}: {class:?}");
-                    // What reads a mineral takes it on any land.
                     let grid = w.map().ok_or("a map")?.plane(q.plane);
                     let ctx = w.economy().square_ctx(city).ok_or("a city")?;
                     let gives = w
@@ -678,7 +652,6 @@ fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
                     );
                     assert!(w.economy().city_economy(city).is_some(), "{name}");
                     PlayerView::new(&w, p).site_specials(home);
-                    // Transmute may or may not have a use for it; asking is safe.
                     let _ = w.transmute_result(q);
                     strayed |= !def.stands_on(class, q.plane);
                     if seen.contains(&class) {
@@ -688,7 +661,6 @@ fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
                 }
                 assert!(strayed, "{name}: never left its own terrain from {start:?}");
             }
-            // Left where the map would never have put it, for the rounds below.
             while w
                 .economy()
                 .terrain_class_at(q)
@@ -698,7 +670,6 @@ fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
             }
         }
 
-        // The game saves, loads and goes on with its minerals astray.
         let saved = w.snapshot().to_text()?;
         let mut back = Snapshot::from_text(&saved)?.restore(content())?;
         assert_eq!(text(&back), saved, "{name}");
@@ -738,7 +709,6 @@ fn change_terrain_turns_a_volcano_into_mountains() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         w.cheat_reveal(p);
-        // No volcano rises on a river.
         let q = squares(&w, Plane::Arcanus)
             .find(|&q| bare(&w, q) && !river(&w, q))
             .expect("a bare square");
@@ -750,8 +720,6 @@ fn change_terrain_turns_a_volcano_into_mountains() {
         assert!(w.economy().volcano_at(q).is_none(), "{name}");
     }
 }
-
-// ---- Raise Volcano, Transmute, Enchant Road, Earth Lore, Floating Island ----
 
 #[test]
 fn a_volcano_rises_on_low_land_for_its_caster_and_is_refused_on_heights_rivers_and_sites() {
@@ -809,7 +777,6 @@ fn a_volcano_under_a_city_tells_the_buildings_that_fell_and_one_at_sea_sinks_the
     for (name, mut w) in worlds() {
         let (p, other) = (w.wizards()[0], w.wizards()[1]);
         w.cheat_reveal(p);
-        // A rival city on low land with no river, and every building of the content, so that some fall.
         let (city, home) = w
             .economy()
             .cities()
@@ -835,7 +802,6 @@ fn a_volcano_under_a_city_tells_the_buildings_that_fell_and_one_at_sea_sinks_the
             .unwrap_or(0);
         assert_eq!(w.city_buildings(city).len() as u32, before - told, "{name}");
 
-        // A ship on the open sea.
         let ship = w
             .content()
             .rules
@@ -925,9 +891,7 @@ fn enchant_road_enchants_every_road_within_its_reach_and_no_road_beyond() {
         let p = w.wizards()[0];
         w.cheat_reveal(p);
         let home = w.economy().cities_of(p)[0].1;
-        // `spell_effects.enchant_road_radius`.
         let reach = w.content().rules.config.spell_effects.enchant_road_radius as i32;
-        // A road from the city out past the reach.
         let width = w.map().expect("a map").width();
         for dx in 0..=(reach as u32 + 2) {
             w.scenario_set_road(at(home.plane, (home.x + dx) % width, home.y), true);
@@ -960,7 +924,6 @@ fn earth_lore_explores_the_block_its_setting_names_around_the_square() {
                 !w.is_explored(p, q) && q.y > 10 && q.y + 10 < w.map().expect("a map").height()
             })
             .expect("an unexplored square");
-        // `spell_effects.earth_lore_width` and `earth_lore_height`: the block.
         let e = &w.content().rules.config.spell_effects;
         let (width, height) = (e.earth_lore_width as i32, e.earth_lore_height as i32);
         let events = cast(&mut w, p, 9 /* earth_lore */, Target::Tile(unknown));
@@ -988,7 +951,6 @@ fn a_floating_island_is_raised_on_water_for_its_caster_and_refused_on_land() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         w.cheat_reveal(p);
-        // `spell_effects.floating_island`: the unit the spell makes.
         let island = w.content().rules.config.spell_effects.floating_island;
         let sea = squares(&w, Plane::Arcanus)
             .find(|&q| {
@@ -1127,9 +1089,6 @@ fn a_warped_node_turns_against_its_owner() {
     }
 }
 
-// ---- exploring and seeing ----
-
-/// Whatever a player sees it has explored, and it sees the squares it stands on.
 fn sight_holds(w: &World, name: &str) {
     for p in w.wizards() {
         let economy = w.economy();
@@ -1191,7 +1150,6 @@ fn what_a_player_sees_is_explored_and_stays_explored() {
     }
 }
 
-/// The border of the known land is shaded on its last squares.
 #[test]
 fn explored_squares_are_counted_and_shaded_at_the_border_of_the_known_land() {
     for (name, mut w) in worlds() {
@@ -1227,7 +1185,6 @@ fn explored_squares_are_counted_and_shaded_at_the_border_of_the_known_land() {
     }
 }
 
-/// The squares `p` sees on both planes.
 fn in_view(w: &World, p: PlayerId) -> usize {
     Plane::all()
         .map(|plane| {
@@ -1289,7 +1246,6 @@ fn an_invisible_unit_shows_only_to_who_sees_through_illusions_nearby() {
         let told = |w: &Table| w.foreign_sightings(p).iter().any(|s| s.pos == there);
         assert!(shows(&w, other), "{name}: not to its own wizard");
         assert!(!shows(&w, p), "{name}");
-        // Its square is in sight and still nothing is told of it.
         let watcher = create(&mut w, p, way[1], 104 /* high_men_spearmen */);
         assert!(w.economy().visibility(p, there.plane).iter().any(|&s| s));
         assert!(!shows(&w, p), "{name}: spearmen see through nothing");
@@ -1307,8 +1263,6 @@ fn an_invisible_unit_shows_only_to_who_sees_through_illusions_nearby() {
     }
 }
 
-/// A computer wizard's turn keeps its sight and patches it as units walk: it must say what a fresh
-/// count says, after every kind of command.
 #[test]
 fn a_kept_sight_says_what_a_fresh_one_says() {
     for (name, mut w) in worlds() {
@@ -1347,7 +1301,6 @@ fn a_kept_sight_says_what_a_fresh_one_says() {
                 to,
             });
             agrees(&w, "a step");
-            // Now and then something that is not a step.
             match step % 11 {
                 3 => {
                     create(&mut w, p, home, 104 /* high_men_spearmen */);
@@ -1371,8 +1324,6 @@ fn a_kept_sight_says_what_a_fresh_one_says() {
         agrees(&w, "the end");
     }
 }
-
-// ---- the survey of a site ----
 
 #[test]
 fn a_survey_counts_what_the_player_has_explored_and_says_why_no_city_can_stand() {
@@ -1421,7 +1372,6 @@ fn a_river_and_a_shore_add_to_the_gold_a_survey_promises() {
             .find(|&r| !dry(&c.w, r))
             .and_then(|r| c.w.map()?.plane(r.plane).get(r.x as i32, r.y as i32))
             .expect("water");
-        // Land all round, so that the shore is only the one made below.
         let land =
             c.w.map()
                 .and_then(|m| m.plane(q.plane).get(q.x as i32, q.y as i32))
@@ -1460,8 +1410,6 @@ fn a_square_off_the_map_is_nothing_to_the_map_rules() {
     }
 }
 
-/// The squares a walk along roads reaches from `from` (eight neighbours, x wrapping), `from`
-/// included; none without a road there.
 fn road_reach(w: &World, from: Position) -> std::collections::HashSet<(u32, u32)> {
     let grid = w.map().expect("a map").plane(from.plane);
     let mut seen = std::collections::HashSet::new();
@@ -1482,7 +1430,6 @@ fn road_reach(w: &World, from: Position) -> std::collections::HashSet<(u32, u32)
 
 #[test]
 fn two_squares_are_on_one_road_net_when_a_walk_on_roads_joins_them() {
-    // Task 902: the road trade reads the networks instead of walking the roads for each city.
     for (name, mut w) in worlds() {
         for plane in Plane::all() {
             let cities: Vec<Position> = w
@@ -1509,8 +1456,6 @@ fn two_squares_are_on_one_road_net_when_a_walk_on_roads_joins_them() {
                 }
             };
             check(&w, "as made");
-            // Cut the road beside each city in turn (the networks are asked for in between),
-            // then lay it again.
             for &c in &cities {
                 let Some(cut) = around(&w, c).into_iter().find(|&p| has_road(&w, p)) else {
                     continue;
@@ -1524,7 +1469,6 @@ fn two_squares_are_on_one_road_net_when_a_walk_on_roads_joins_them() {
     }
 }
 
-/// A grid of grassland, as wide and high as the test says: its own, not a rule of the game.
 fn grass(width: u32, height: u32) -> f4x_core::map::Grid {
     f4x_core::map::Grid::new(width, height, f4x_core::map::TerrainId(4 /* grassland */))
 }
@@ -1532,15 +1476,12 @@ fn grass(width: u32, height: u32) -> f4x_core::map::Grid {
 #[test]
 fn the_distance_between_two_squares_goes_the_short_way_round_the_world() {
     let grid = grass(10, 6);
-    // Straight along a row, a column and both.
     assert_eq!(grid.distance_sq((0, 0), (3, 0)), 9);
     assert_eq!(grid.distance_sq((2, 1), (2, 5)), 16);
     assert_eq!(grid.distance_sq((0, 0), (3, 4)), 25);
     assert_eq!(grid.distance_sq((4, 4), (4, 4)), 0);
-    // Across the seam: 1 to 9 is two squares, not eight, either way round.
     assert_eq!(grid.distance_sq((1, 0), (9, 0)), 4);
     assert_eq!(grid.distance_sq((9, 0), (1, 0)), 4);
-    // Half the width away is the same either way round.
     assert_eq!(grid.distance_sq((0, 0), (5, 0)), 25);
     assert_eq!(grid.distance_sq((7, 2), (2, 2)), 25);
 }
@@ -1548,7 +1489,6 @@ fn the_distance_between_two_squares_goes_the_short_way_round_the_world() {
 #[test]
 fn road_squares_touching_side_or_corner_share_a_network_across_the_seam() {
     let mut grid = grass(5, 3);
-    // A column of road, and a corner pair that meets across the seam: (4,0) touches (0,1).
     for (x, y) in [(2, 0), (2, 1), (2, 2), (4, 0), (0, 1)] {
         grid.set_road(x, y, true);
     }
@@ -1558,7 +1498,6 @@ fn road_squares_touching_side_or_corner_share_a_network_across_the_seam() {
     let seam = grid.road_net(4, 0).expect("a road net");
     assert_eq!(grid.road_net(0, 1), Some(seam));
     assert_ne!(seam, column, "two roads two squares apart are not joined");
-    // No road, no network; and the x of a square wraps.
     assert_eq!(grid.road_net(1, 0), None);
     assert_eq!(grid.road_net(3, 2), None);
     assert_eq!(grid.road_net(2 + 5, 1), Some(column));

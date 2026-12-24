@@ -1,6 +1,4 @@
-//! Class 6 (`docs/f4x-newgame-test-design.md`): the numbers the crate names lead to the rows of
-//! their aliases in the shipped content, and every number in the source is on the list the check
-//! of `new_game` uses.
+//! Class 6: the numbers the crate names lead to their aliases, and all are on the checked list.
 
 use crate::support::*;
 use f4x_core::map::terrain::TerrainClass;
@@ -22,7 +20,6 @@ fn the_list_names_each_number_and_each_alias_once() {
 
 #[test]
 fn a_renumbered_or_renamed_row_is_found_by_the_check() {
-    // The check can fail: the shipped rules with the Myrran retort renamed.
     let mut rules = content().rules.clone();
     let myrran = rules
         .retorts
@@ -64,8 +61,6 @@ fn every_node_of_the_content_has_a_realm_with_a_ground_of_its_own_on_both_planes
     assert!(nodes > 0);
 }
 
-/// Every `Retort::new(N)` of the crate's source (outside its inline tests):
-/// the number, and the alias written beside it.
 fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = Vec::new();
@@ -81,9 +76,7 @@ fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
             continue;
         }
         let text = std::fs::read_to_string(&path).expect("a source file");
-        // The inline tests of a module are not the code.
         let code = text.split("#[cfg(test)]").next().unwrap_or("");
-        // Comment lines talk about the numbers; only the code uses them.
         let code: String = code
             .lines()
             .filter(|l| !l.trim_start().starts_with("//"))
@@ -99,7 +92,6 @@ fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
                     continue;
                 }
                 let after = &rest[digits.len()..];
-                // The alias is the first comment within the next line or so.
                 let near: String = after.chars().take(60).collect();
                 let alias = near.find("/*").and_then(|a| {
                     let inner = &near[a + 2..];
@@ -136,9 +128,6 @@ fn every_number_in_the_source_is_on_the_list_with_the_alias_written_beside_it() 
     }
 }
 
-// ---- the messages of `NewGameError` ----
-
-/// One of each reason `new_game` can give, with the values it names.
 fn every_error() -> Vec<f4x_newgame::error::NewGameError> {
     use f4x_core::wizard::BuildError as B;
     use f4x_newgame::error::NewGameError as E;

@@ -1,16 +1,5 @@
-//! Tactical battles.
-//!
-//! A [`Battle`] is a self-contained record, not part of the overland world: it is built from
-//! the units that meet (their statistics are copied at the start, with every modifier
-//! applied), played through [`Battle::apply`] with [`BattleCommand`]s, and when it ends the
-//! game takes the results back (`world.rs`). Because it needs nothing from the world, battles
-//! can be tested, replayed and driven by an AI on their own.
-//!
-//! Sides alternate: the attacker plays all its units, then the defender, and a new turn
-//! starts when the defender is done. A side loses when it has no active unit left.
-//!
-//! Tests: `tests/it/` c1 (refusals), c2 (what must hold), c3 (events), c11 (the end),
-//! `c13_battle.rs`.
+//! Tactical battles: a self-contained record, built from the units that meet and played through
+//! [`Battle::apply`]; the game takes the results back at the end.
 
 mod carried;
 pub mod content_ref;
@@ -51,51 +40,57 @@ pub use crate::unit::{
 };
 pub use f4x_def::rules::damage_type::RangedKind;
 
-/// Everything a player or AI can ask a unit to do.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BattleCommand {
-    /// Walk to a square within reach.
-    Move { unit: usize, to: Pos },
-    /// Attack an adjacent enemy in melee (thrown weapons and breath come first).
-    Attack { unit: usize, target: usize },
-    /// Fire at an enemy at a distance.
-    Shoot { unit: usize, target: usize },
-    /// A wall crusher strikes a standing section of the city wall next to it.
-    AttackWall { unit: usize, cell: Pos },
-    /// A wall crusher fires at a standing section of the city wall.
-    ShootWall { unit: usize, cell: Pos },
-    /// The wizard casts a spell (once a turn). `mana` is the total put into a spell that takes
-    /// extra mana (a bolt, a dispel, Counter Magic); other spells take their cost whatever it is.
+    Move {
+        unit: usize,
+        to: Pos,
+    },
+    Attack {
+        unit: usize,
+        target: usize,
+    },
+    Shoot {
+        unit: usize,
+        target: usize,
+    },
+    AttackWall {
+        unit: usize,
+        cell: Pos,
+    },
+    ShootWall {
+        unit: usize,
+        cell: Pos,
+    },
     Cast {
         spell: SpellId,
         aim: SpellAim,
         mana: u32,
     },
-    /// A unit casts a spell of its own (a hero's, an item's or an ability's) instead of the
-    /// wizard. `mana` is the total put into a spell that takes extra mana; it comes from the
-    /// unit's mana. The unit ends its turn.
     UnitCast {
         unit: usize,
         spell: SpellId,
         aim: SpellAim,
         mana: u32,
     },
-    /// A unit with the Creature Summoning ability (the Demon Lord) calls a demon to its side.
-    /// It costs no mana and uses up the unit's turn.
-    SummonDemon { unit: usize },
-    /// The wizard whose vortex it is moves it one square (once a turn each).
-    MoveVortex { index: usize, to: Pos },
-    /// A unit with Merging (and half a move left) sinks into the ground: off the field until
-    /// its side's next turn.
-    Merge { unit: usize },
-    /// A merged unit comes up on any free square, at no cost in moves and with its full turn;
-    /// it cannot merge again this turn.
-    Surface { unit: usize, to: Pos },
-    /// Give up the rest of the unit's turn.
-    Done { unit: usize },
-    /// End the side's turn.
+    SummonDemon {
+        unit: usize,
+    },
+    MoveVortex {
+        index: usize,
+        to: Pos,
+    },
+    Merge {
+        unit: usize,
+    },
+    Surface {
+        unit: usize,
+        to: Pos,
+    },
+    Done {
+        unit: usize,
+    },
     EndTurn,
-    /// Leave the battle: the other side wins.
     Flee,
 }
 
@@ -103,7 +98,6 @@ pub enum BattleCommand {
 pub enum BattleError {
     Over,
     NoSuchUnit,
-    /// The unit is not the active side's, or is no longer fighting.
     NotYours,
     NoMovesLeft,
     Unreachable,
@@ -111,27 +105,17 @@ pub enum BattleError {
     AlreadyAttacked,
     NoRangedAttack,
     OutOfAmmo,
-    /// Target on the same side, or dead.
     BadTarget,
-    /// An invisible enemy the side cannot see: it cannot be aimed at.
     Unseen,
-    /// No standing wall there.
     NoWall,
-    /// Only the attackers' wall crushers attack walls.
     NotWallCrusher,
-    /// The spell cannot be cast now.
     Spell(SpellError),
-    /// A Wall of Darkness: no ranged attack on a unit inside the city from outside it, unless
-    /// the shooter sees through illusions.
     WallOfDarkness,
-    /// The unit cannot merge now: no Merging, no move left, or it came up this turn.
     CannotMerge,
-    /// The unit is not under the ground, or it went down this turn.
     NotMerged,
 }
 
 impl BattleError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Over => "refuse_battle.battle_error_over",
@@ -157,7 +141,6 @@ impl BattleError {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BattleEvent {
-    /// A dead unit rose again as undead (Animate Dead).
     Raised {
         unit: usize,
     },
@@ -168,10 +151,8 @@ pub enum BattleEvent {
     Attacked {
         attacker: usize,
         defender: usize,
-        /// Hit points of damage the defender took, and figures it lost.
         dealt: i32,
         dealt_kills: u32,
-        /// The same for the attacker from the reply.
         taken: i32,
         taken_kills: u32,
     },
@@ -181,7 +162,6 @@ pub enum BattleEvent {
         dealt: i32,
         kills: u32,
     },
-    /// A wall crusher struck a wall section, and it fell or did not.
     WallAttacked {
         unit: usize,
         cell: Pos,
@@ -190,130 +170,100 @@ pub enum BattleEvent {
     UnitDied {
         unit: usize,
     },
-    /// A wizard cast a spell, paying `skill` of its casting skill and `mana` from the reserve.
     SpellCast {
         side: Side,
         spell: SpellId,
         skill: i32,
         mana: HalfInt,
     },
-    /// A unit cast a spell of its own, paying `mana` of its mana (none for an item's charge or
-    /// an ability).
     UnitSpellCast {
         unit: usize,
         spell: SpellId,
         mana: i32,
     },
-    /// The enemy's Counter Magic stopped the spell.
     SpellCountered {
         side: Side,
         spell: SpellId,
     },
-    /// Call Chaos dealt a unit one of its eight outcomes (0 nothing, 1 healing, 2 Chaos
-    /// Channels, 3 Warp Creature, 4 Fire Bolt, 5 Warp Lightning, 6 Doom Bolt, 7 Disintegrate); the
-    /// events that follow tell what it did.
     ChaosCalled {
         unit: usize,
         outcome: u8,
     },
-    /// A damage spell hurt a unit.
     SpellDamaged {
         unit: usize,
         dealt: i32,
         kills: u32,
     },
-    /// The unit took no harm from the spell: immune, or protected by a lasting spell. `by` is
-    /// the damage type it is immune to, when there is one to name.
     SpellImmune {
         unit: usize,
         by: Option<DamageType>,
     },
-    /// A blow or a shot did nothing to the defender: it is immune to the damage type `by`.
     Unharmed {
         attacker: usize,
         defender: usize,
         by: DamageType,
     },
-    /// A healing spell mended the unit, or it regenerated.
     SpellHealed {
         unit: usize,
         healed: i32,
     },
-    /// A lasting spell was put on the unit.
     SpellEnchanted {
         unit: usize,
         spell: SpellId,
     },
-    /// A dispel took this many lasting spells off the unit.
     SpellDispelled {
         unit: usize,
         removed: u32,
-        /// Which spells went, with the wizards that cast them.
         spells: Vec<(SpellId, PlayerId)>,
     },
-    /// A dispel took a battlefield spell down: the side that had put it up.
     FieldDispelled {
         side: Side,
         spell: SpellId,
     },
-    /// A battlefield spell went up for a side.
     FieldRaised {
         side: Side,
         spell: SpellId,
     },
-    /// The defender raised a wall at its city (Wall of Stone, Fire or Darkness).
     WallRaised {
         side: Side,
         spell: SpellId,
     },
-    /// A spell's resistance check: the unit resisted it.
     SpellResisted {
         unit: usize,
     },
-    /// Figures were destroyed by a spell that gives each a resistance check.
     SpellSlew {
         unit: usize,
         kills: u32,
     },
-    /// Wrack or Call Lightning hurt a unit at the start of a turn.
     FieldStruck {
         unit: usize,
         dealt: i32,
         kills: u32,
     },
-    /// Terror holds the unit back this turn.
     Terrified {
         unit: usize,
     },
-    /// The unit spent its turn on the web that holds it: `dealt` hit points off it, and whether
-    /// that broke it.
     WebStruck {
         unit: usize,
         dealt: i32,
         broken: bool,
     },
-    /// Confusion decided what the unit does this turn (`Confusion`).
     Confused {
         unit: usize,
         act: Confusion,
     },
-    /// A bolt of Call Lightning fell on a unit; what it did to it follows.
     LightningStruck {
         unit: usize,
     },
-    /// Mana Leak drained a side's wizard (and spell shots).
     ManaLeaked {
         side: Side,
     },
-    /// A unit left the field by Tactical Retreat.
     Retreated {
         unit: usize,
     },
-    /// A creature was summoned.
     Summoned {
         unit: usize,
     },
-    /// A side's Counter Magic reserve was set.
     CounterMagicRaised {
         side: Side,
         strength: u32,
@@ -325,28 +275,22 @@ pub enum BattleEvent {
     Fled {
         side: Side,
     },
-    /// Disrupt or Cracks Call destroyed a section of the city wall.
     WallDestroyed {
         cell: Pos,
     },
-    /// Earth to Mud turned the ground round a square to mud.
     MudMade {
         cell: Pos,
     },
-    /// Cracks Call opened a fissure on the square.
     FissureOpened {
         cell: Pos,
     },
-    /// A Magic Vortex appeared on the square.
     VortexMade {
         cell: Pos,
     },
-    /// A trap was set on the square (told to the side that set it only: `Battle::traps_seen_by`).
     TrapSet {
         side: Side,
         cell: Pos,
     },
-    /// A trap sprang on a unit that ended its turn on the square; `held`: it is trapped.
     TrapSprung {
         unit: usize,
         cell: Pos,
@@ -354,36 +298,28 @@ pub enum BattleEvent {
         kills: u32,
         held: bool,
     },
-    /// A Magic Vortex (by its number) moved to the square.
     VortexMoved {
         index: usize,
         to: Pos,
     },
-    /// Life Drain took `points` of life from a unit and gave it to the caster.
     LifeDrained {
         unit: usize,
         points: i32,
     },
-    /// A Power Drain took `amount` mana from a unit.
     PowerDrained {
         unit: usize,
         amount: i32,
     },
-    /// A unit sank into the ground.
     Merged {
         unit: usize,
     },
-    /// A merged unit came up on a square.
     Surfaced {
         unit: usize,
         cell: Pos,
     },
-    /// Recall Hero took the hero (a battle unit id) off the field.
     HeroRecalled {
         unit: usize,
     },
-    /// The turn limit ran out with both sides still standing: every unit retreats exhausted and
-    /// the defender is given the field (ends the battle, right before `Ended`).
     Exhausted,
     Ended {
         winner: Side,
@@ -394,142 +330,85 @@ fn default_side_limit() -> usize {
     f4x_def::settings::MAX_STACK
 }
 
-/// The state of one battle.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Battle {
     pub attacker: PlayerId,
     pub defender: PlayerId,
-    /// The overland square it is fought on.
     pub site: Option<Position>,
     pub map: BattleMap,
     pub units: Vec<BattleUnit>,
     pub turn: u32,
     pub active: Side,
     pub winner: Option<Side>,
-    /// Each side's Counter Magic reserve, indexed by [`Side::index`]: spells the other side
-    /// casts must first beat a dispel of this strength, and each attempt drains it.
     pub counter_magic: [u32; 2],
-    /// Each side's wizard, indexed by [`Side::index`]: none for a side with no wizard.
     pub casters: [Option<BattleCaster>; 2],
-    /// The battlefield enchantments each side has put up, with the spell that did.
     pub fields: [Vec<(Field, SpellId)>; 2],
-    /// Damage to the city from the attackers inside it, one for each of their units there at
-    /// the start of each turn (`Add_City_Damage_From_Battle_Units_Within`); it kills citizens
-    /// and destroys buildings when the city falls.
+    /// `Add_City_Damage_From_Battle_Units_Within`.
     pub city_damage: u32,
-    /// The city has a Wall of Fire: a walker coming into the city area from outside, or striking
-    /// into it, is burned (strength 5, `burn`).
     pub wall_of_fire: bool,
-    /// The defender's wizard has the fortress here: it throws bolts at the start of the first turns
-    /// (`fields.fortress_lightning`).
     #[serde(default)]
     pub fortress: bool,
-    /// The difficulty of the game when the defender is a computer wizard, which scales its fortress' bolt.
     #[serde(default)]
     pub computer_difficulty: Option<u32>,
-    /// How long a computer wizard's fortress throws its bolts, as a percent of a human's, when the
-    /// defender is a computer wizard (its level's `ai.lightning_turns_percent`).
     #[serde(default)]
     pub computer_turns_percent: Option<u32>,
-    /// The city has a Wall of Darkness: see [`BattleError::WallOfDarkness`].
     pub wall_of_darkness: bool,
-    /// The Wall of Fire was on the city before the battle (cast overland), not raised in it.
     #[serde(default)]
     pub wall_of_fire_of_city: bool,
-    /// The Wall of Darkness was on the city before the battle, not raised in it.
     #[serde(default)]
     pub wall_of_darkness_of_city: bool,
-    /// The realms (ids) a Spell Ward guards the city against: the attackers cannot cast spells of
-    /// them.
     pub warded_realms: Vec<f4x_def::rules::Realm>,
-    /// Every summoning circle of each side's wizard, indexed by [`Side::index`] (several with
-    /// `multiple_summoning_circles`): where Recall Hero sends a unit.
     #[serde(default)]
     pub summon_circles: [Vec<Position>; 2],
-    /// What each side's wizard brings to the casting: the spells it knows with their prices, how hard
-    /// its spells are to dispel, Node Mastery.
     #[serde(default)]
     pub magic: [crate::battlemagic::wizard_cast::WizardMagic; 2],
-    /// What each unit that came from the world is when Raise Dead or Animate Dead brings it back,
-    /// by its `source`: kept only when a wizard in the fight can cast one of them.
     #[serde(default)]
     pub revival: std::collections::BTreeMap<usize, facts::Revival>,
-    /// The lasting spells on each unit's overland unit that a Dispel can take off, by `source`:
-    /// kept only when a wizard in the fight can cast a dispel.
     #[serde(default)]
     pub overland: std::collections::BTreeMap<usize, facts::Overland>,
-    /// Evil Omens raises what each side pays for spells of some realms (indexed by `Side::index`),
-    /// a unit's casts too.
     #[serde(default)]
     pub evil_omens: [bool; 2],
-    /// What the events going on in the world change here (moons, conjunctions, AEther Flux).
     #[serde(default)]
     pub sky: f4x_def::rules::EventSky,
-    /// The attackers lose nobody by fleeing.
     #[serde(default)]
     pub attackers_flee_safely: bool,
-    /// The rule setting: immunity to illusion protects against curses with a save.
     #[serde(default)]
     pub illusion_immunity_protects: bool,
-    /// Set while a command the caster confirmed runs (`Command::Anyway`): a spell that would do
-    /// nothing is cast all the same. Not kept: the game sets it for each command.
     #[serde(skip)]
     pub confirmed: bool,
-    /// The realm of the magic node whose aura the battle is fought in: its creatures fight with
-    /// +2 to attack, defence and resistance (`Battle_Unit_Special_Stats`).
+    /// `Battle_Unit_Special_Stats`.
     pub node_aura: Option<Realm>,
-    /// The realm of the node the battle is fought on (the centre structure): every spell of
-    /// another realm must first beat a dispel of strength 50 (`Combat_Cast_Spell`).
+    /// `Combat_Cast_Spell`.
     pub node_site: Option<Realm>,
-    /// The Magic Vortices on the field (`vortex.rs`).
     pub vortices: Vec<vortex::Vortex>,
-    /// The traps of Install Trap, each seen by the side that set it (`trap.rs`).
     #[serde(default)]
     pub traps: Vec<trap::Trap>,
-    /// The spell save of the unit that is casting: it makes the resistance checks of its spell
-    /// harder. 0 outside a cast.
     pub save_penalty: i32,
-    /// The battle unit that is casting, if a unit and not the wizard: Life Drain heals it.
     pub spell_caster: Option<usize>,
-    /// How hard a walker hits a flier in melee (`RuleSettings::melee_vs_fliers`).
     #[serde(default)]
     pub melee_vs_fliers: MeleeVsFliers,
-    /// Everyone inside a walled city gets the wall's +3 defence (`RuleSettings::walls_cover_city`).
     #[serde(default)]
     pub walls_cover_city: bool,
-    /// What the buildings of the city give its defenders (`BuildingDef::cover`); the ones that
-    /// every defender has are on the units already.
     pub city_cover: Vec<f4x_def::rules::SiegeCover>,
-    /// The exceptions to death immunity (`RuleSettings::death_immunity_exceptions`).
     #[serde(default)]
     pub death_immunity_exceptions: bool,
-    /// The exceptions to magic immunity (`RuleSettings::magic_immunity_exceptions`).
     #[serde(default)]
     pub magic_immunity_exceptions: bool,
-    /// Most units a side can have in the battle: summoning stops here
-    /// (`RuleSettings::max_battle_side`).
     #[serde(default = "default_side_limit")]
     pub max_side: usize,
-    /// The definitions of the game, shared with it: not saved, the game that loads the battle
-    /// attaches its own.
+    /// Not saved: the game that loads the battle attaches its own.
     #[serde(skip)]
     pub content: content_ref::ContentRef,
     pub rng: GameRng,
-    /// The global enchantments and retorts of each side's wizard, by id (`unit/stats.rs`): a unit
-    /// that joins the battle takes them.
     #[serde(default)]
     pub wizards: [WizardSheet; 2],
 }
 
 impl Battle {
-    /// Counter Magic: put `strength` (the mana paid for the spell) into `side`'s reserve.
     pub fn cast_counter_magic(&mut self, side: Side, strength: u32) {
         self.counter_magic[side.index()] = strength;
     }
 
-    /// Whether `side`'s enemy's Counter Magic stops a spell of `difficulty` that `side` casts: a
-    /// dispel of the reserve's strength must beat the spell. Every attempt drains the reserve
-    /// by `rules.counter_magic_drain`, whether or not it stopped the spell.
     pub fn counter_magic_stops(&mut self, side: Side, difficulty: u32) -> bool {
         let drain = self.rules().counter_magic_drain;
         let reserve = &mut self.counter_magic[side.other().index()];
@@ -547,9 +426,6 @@ impl Battle {
         )
     }
 
-    /// Whether the node under the battle stops a spell of `realm` and `difficulty`: a dispel of
-    /// strength `rules.node_counter_strength` must beat it, unless the spell is of the node's own
-    /// realm. (The caster's Node Mastery is checked by the caller.)
     pub fn node_stops(&mut self, realm: Option<Realm>, difficulty: u32) -> bool {
         let Some(node) = self.node_site else {
             return false;
@@ -565,13 +441,10 @@ impl Battle {
         )
     }
 
-    /// The numbers of the battle (`rules.ron`).
     pub fn rules(&self) -> &BattleRules {
         &self.content.rules.battle
     }
 
-    /// Build a battle. Unit ids are assigned in list order; the attacker moves first, once the
-    /// battle is set up (wizards, settings, fields) and [`Battle::start`] has begun its turn.
     pub fn new(
         content: std::sync::Arc<f4x_def::content::Content>,
         attacker: PlayerId,
@@ -633,8 +506,6 @@ impl Battle {
         b
     }
 
-    /// Begin the first turn of a battle that is set up: what acts as the attacker's turn begins
-    /// (regeneration, fields) and the end of a fight with a side that has no one to fight.
     pub fn start(&mut self) -> Vec<BattleEvent> {
         self.grant_sapping_wall();
         let mut events = self.begin_side_turn();
@@ -642,8 +513,6 @@ impl Battle {
         events
     }
 
-    /// Give every unit the content and the wizards, so it can work its numbers out. A battle
-    /// that was loaded has to do it too: neither is saved with the units.
     pub fn bind_units(&mut self) {
         let content = self.content.arc();
         for u in &mut self.units {
@@ -652,15 +521,12 @@ impl Battle {
         }
     }
 
-    /// Put a unit in the place of the one numbered `id` (a dead unit raised again).
     pub fn put_unit(&mut self, id: usize, mut unit: BattleUnit) {
         unit.bind(&self.content.arc());
         unit.set_wizards(self.wizards.clone());
         self.units[id] = unit;
     }
 
-    /// The wizard of a side keeps these global enchantments and retorts: the units work their
-    /// numbers out with them, those that join the battle too.
     pub fn set_wizard(&mut self, side: Side, wizard: WizardSheet) {
         self.wizards[side.index()] = wizard;
         self.bind_units();
@@ -677,19 +543,16 @@ impl Battle {
         self.units.get(id)
     }
 
-    /// Active units of a side.
     pub fn active_units(&self, side: Side) -> impl Iterator<Item = &BattleUnit> {
         self.units
             .iter()
             .filter(move |u| u.side == side && u.is_active())
     }
 
-    /// The active unit standing on a square.
     pub fn unit_at(&self, cell: Pos) -> Option<&BattleUnit> {
         self.units.iter().find(|u| u.is_active() && u.cell == cell)
     }
 
-    /// Squares the unit could walk to now, with the moves each costs.
     pub fn reachable(&self, unit: usize) -> std::collections::HashMap<Pos, HalfInt> {
         let Some(u) = self.units.get(unit).filter(|u| u.is_active()) else {
             return Default::default();
@@ -706,9 +569,7 @@ impl Battle {
             .collect()
     }
 
-    /// Where a teleporting unit can appear: every free square that is not blocked, each at the
-    /// teleport cost (`Move_Battle_Unit`: no path is walked, and a unit with less left spends
-    /// that).
+    /// `Move_Battle_Unit`: no path is walked, and a unit with less left spends that.
     pub fn instant_squares(&self, unit: usize) -> std::collections::HashMap<Pos, HalfInt> {
         let cell = self.units[unit].cell;
         self.free_squares()
@@ -718,8 +579,6 @@ impl Battle {
             .collect()
     }
 
-    /// Every free square a unit may stand on: open ground nobody stands on (the towers at the
-    /// corners of a city's wall are shut to everyone).
     pub fn free_squares(&self) -> Vec<Pos> {
         let mut squares = Vec::new();
         for y in 0..crate::map::GRID_H {
@@ -737,7 +596,6 @@ impl Battle {
     pub fn begin_side_turn(&mut self) -> Vec<BattleEvent> {
         let side = self.active;
         let mut events = Vec::new();
-        // A new turn begins with the attacker: the spells that act every turn strike first.
         if side == Side::Attacker {
             events.extend(self.turn_effects());
         }
@@ -750,12 +608,9 @@ impl Battle {
                 u.side = owner;
             }
         }
-        // Holy Bonus and Resistance to All follow whoever is still standing.
         self.note_invisibility();
-        // So do Logistics and Supply Commander, which change the unit's own pools.
         let best = |f: fn(&BattleUnit) -> i32| self.active_units(side).map(f).max().unwrap_or(0);
         let march = best(|u| u.logistics);
-        // The supplies arrive when the side's first turn is over.
         let supply = if self.turn == 2 {
             best(|u| u.supply)
         } else {
@@ -791,7 +646,6 @@ impl Battle {
         {
             u.casting.recharge();
         }
-        // A new turn begins with the attacker: each of its units inside the city hurts it.
         if side == Side::Attacker && self.map.is_city() {
             let inside = self
                 .active_units(Side::Attacker)
@@ -802,8 +656,6 @@ impl Battle {
         events
     }
 
-    /// Junk Repair: each machine of the side that has lost more than the ability's share of its
-    /// hit points heals, once for each unit of the side that has the ability.
     fn junk_repairs(&mut self, side: Side) -> Vec<BattleEvent> {
         let rules = &self.content.rules;
         let repairs: Vec<_> = self
@@ -828,8 +680,6 @@ impl Battle {
         events
     }
 
-    /// Healing Aura: each unit of the side with it heals its points among the side's hurt
-    /// normal units, one point at a time, each to one picked at random.
     fn healing_auras(&mut self, side: Side) -> Vec<BattleEvent> {
         let rules = &self.content.rules;
         let points: i32 = self
@@ -868,8 +718,7 @@ impl Battle {
         if self.winner.is_some() {
             return Vec::new();
         }
-        // A side whose every unit left is lent to the enemy at once loses on the spot, and those
-        // units are destroyed (wiki article "Confusion").
+        // A side with every unit left lent to the enemy loses at once (wiki "Confusion").
         let all_lent = |s| {
             let mut mine = self
                 .units
@@ -881,7 +730,6 @@ impl Battle {
         let lost_to_confusion = [Side::Attacker, Side::Defender]
             .into_iter()
             .find(|&s| all_lent(s));
-        // Those destroyed here die as any unit does: the events tell it.
         let mut died = Vec::new();
         if let Some(loser) = lost_to_confusion {
             for u in &mut self.units {
@@ -892,7 +740,6 @@ impl Battle {
                 }
             }
         }
-        // A unit lent to the enemy by confusion still counts for its owner.
         let alive = |s| {
             self.units
                 .iter()
@@ -912,8 +759,6 @@ impl Battle {
         };
         self.winner = winner;
         if let Some(won) = winner {
-            // Units still under the ground when the battle ends: the winner's come up again, the
-            // loser's get away whole.
             for u in self.units.iter_mut().filter(|u| u.status == Status::Merged) {
                 if u.side == won {
                     u.status = Status::Active;
@@ -925,13 +770,11 @@ impl Battle {
         }
         if winner.is_some() {
             for u in &mut self.units {
-                // A unit Confusion lent to the other side for this turn goes back first: a taken
-                // unit that is lent back to its owner is still its taker's.
+                // A lent unit goes back first: a taken unit lent back to its owner is still its taker's.
                 if let Some(owner) = u.turned_from.take() {
                     u.side = owner;
                 }
-                // A unit still taken by Possession or Creature Binding is destroyed when its taker
-                // wins, and goes back to its owner when its taker loses (ReMoM `End_Of_Combat`).
+                // ReMoM `End_Of_Combat`.
                 if u.is_active() && u.bound_from.is_some() && winner == Some(u.side) {
                     u.kill();
                     u.status = Status::Dead;
@@ -990,8 +833,6 @@ impl Battle {
         Ok(())
     }
 
-    /// A unit that may strike the wall section at `cell`: one of the attackers' wall crushers
-    /// that has not attacked, with a standing wall there.
     pub fn check_wall_attacker(&self, unit: usize, cell: Pos) -> Result<&BattleUnit, BattleError> {
         let u = self.check_unit(unit)?;
         Self::check_can_attack(u)?;
@@ -1004,8 +845,6 @@ impl Battle {
         Ok(u)
     }
 
-    /// A wall crusher strikes a wall section: it falls with the percent of `city_wall` for blows
-    /// from next to it, or for a ranged attack (which costs a shot).
     pub fn attack_wall(&mut self, unit: usize, cell: Pos, ranged: bool) -> Vec<BattleEvent> {
         let destroyed = self.roll_wall_falls(ranged);
         if destroyed {
@@ -1038,11 +877,7 @@ impl Battle {
         self.rng.random_range(1..=100) <= percent
     }
 
-    /// The defence a unit being hit gains from the city's walls: against attacks from outside
-    /// the city area (melee or ranged: it is the position that counts, not the attack),
-    /// `wall_defence` on a standing wall and `city_defence` elsewhere in the city (the original's
-    /// `Battle_Unit_Process_Attack`), or `wall_defence` everywhere inside with `walls_cover_city`.
-    /// Only a city with walls gives it.
+    /// The position counts, not the attack (`Battle_Unit_Process_Attack`).
     pub fn city_defense_bonus(&self, hit: usize, from: usize) -> i32 {
         let (hit, from) = (&self.units[hit], &self.units[from]);
         if !self.map.is_walled()
@@ -1059,8 +894,6 @@ impl Battle {
         }
     }
 
-    /// What the buildings of the city give a defender standing where it is (`BuildingDef::cover`
-    /// with `inside`: in the city area), the abilities for its defence rules.
     pub fn city_cover_abilities(&self, unit: usize) -> Vec<f4x_def::rules::Ability> {
         use f4x_def::rules::Ability;
         let u = &self.units[unit];
@@ -1077,7 +910,6 @@ impl Battle {
             .collect()
     }
 
-    /// The defence rules the cover of the city adds to the state of a unit being hit.
     pub fn apply_city_cover(&self, unit: usize, state: &mut crate::attack::DefenderState) {
         let cover = self.city_cover_abilities(unit);
         if !cover.is_empty() {
@@ -1085,8 +917,6 @@ impl Battle {
         }
     }
 
-    /// The defence the city's own units gain in a fight at a city with walls or a Wall of Fire
-    /// (`changes.garrison_defense`), whoever hits them.
     pub fn garrison_defense_bonus(&self, unit: usize) -> i32 {
         if self.units[unit].side != Side::Defender || !(self.map.is_walled() || self.wall_of_fire) {
             return 0;
@@ -1094,8 +924,6 @@ impl Battle {
         self.content.rules.battle.changes.garrison_defense
     }
 
-    /// After an attack by a wall crusher on a unit standing on a wall section, the wall may
-    /// fall too.
     pub fn crush_wall_under(&mut self, attacker: usize, target: usize) -> Vec<BattleEvent> {
         let cell = self.units[target].cell;
         let a = &self.units[attacker];
@@ -1114,8 +942,6 @@ impl Battle {
         }]
     }
 
-    /// The penalty to hit that Blur on `hit` gives `attacker` (`blur_penalty`), none if the
-    /// attacker is immune to illusions.
     pub fn blur_penalty(&self, attacker: usize, hit: usize) -> i32 {
         let blurred = self.now(hit).is_some_and(|u| u.blur())
             && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
@@ -1127,8 +953,6 @@ impl Battle {
         }
     }
 
-    /// The penalty to hit that `hit`'s invisibility gives `attacker`: so much for each square of
-    /// distance (`invisibility_penalty_per_square`), none if the attacker is immune to illusions.
     pub fn invisibility_penalty(&self, attacker: usize, hit: usize) -> i32 {
         if self.now(hit).is_some_and(|u| u.is_invisible())
             && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
@@ -1140,8 +964,6 @@ impl Battle {
         }
     }
 
-    /// The chance in a hundred that a hit of `attacker` on `hit` misses because `hit` cannot be
-    /// made out: invisible, blurred, or both.
     pub fn unseen_miss(&self, attacker: usize, hit: usize) -> i32 {
         let rules = &self.rules().to_hit;
         let invisible = self.invisibility_miss(attacker, hit);
@@ -1157,8 +979,6 @@ impl Battle {
         }
     }
 
-    /// The chance in a hundred that a hit of `attacker` on `hit` misses because `hit` is
-    /// invisible (`miss_percent` of Invisibility), none if the attacker is immune to illusions.
     pub fn invisibility_miss(&self, attacker: usize, hit: usize) -> i32 {
         if self.now(hit).is_some_and(|u| u.is_invisible())
             && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
@@ -1173,11 +993,6 @@ impl Battle {
         }
     }
 
-    /// Whether `viewer`'s side can make out unit `id`. Its own units always; an invisible enemy
-    /// only when the viewer has a unit immune to illusions, when one of the viewer's units
-    /// stands next to it, or while it shows itself by having attacked or cast a spell. What
-    /// cannot be seen cannot be aimed at, and its place is not shown (spells that strike a
-    /// whole area still reach it).
     pub fn seen_by(&self, viewer: Side, id: usize) -> bool {
         let Some(u) = self.units.get(id) else {
             return false;
@@ -1190,20 +1005,15 @@ impl Battle {
         })
     }
 
-    /// Whether a Spell Ward keeps `side` from casting spells of `realm`: it guards the city
-    /// against that realm and the side is attacking the city.
     pub fn ward_stops(&self, side: Side, realm: Option<f4x_def::rules::Realm>) -> bool {
         side == Side::Attacker && realm.is_some_and(|r| self.warded_realms.contains(&r))
     }
 
-    /// Whether a Wall of Fire burns this unit when it crosses: walkers do, fliers and the units
-    /// that move instantly do not.
     pub fn burns_at_the_wall(&self, unit: usize) -> bool {
         let u = &self.units[unit];
         !u.flag(UnitFlag::Flies) && !u.moves_instantly()
     }
 
-    /// A Wall of Fire's attack on a unit (`wall_of_fire_strength`): area, fire.
     pub fn burn(&mut self, unit: usize) -> Vec<BattleEvent> {
         let traits = f4x_def::rules::effects::DamageTraits {
             area: true,
@@ -1214,9 +1024,7 @@ impl Battle {
         self.spell_events_for_damage(unit, dmg, nature.types)
     }
 
-    /// Whether a Wall of Darkness stops `unit` shooting at `target`: the target is in the city
-    /// and the shooter outside it, and the shooter does not see through illusions (the
-    /// original's code forgets the innate immunity, which its help text allows).
+    /// The original's code forgets the innate immunity; its help text allows it, and so do we.
     pub fn blocked_by_darkness(&self, unit: usize, target: usize) -> bool {
         let shooter = self.map.in_city_area(self.units[unit].cell);
         let shot = self.map.in_city_area(self.units[target].cell);
@@ -1241,7 +1049,6 @@ impl Battle {
         Ok(t)
     }
 
-    /// Carry out a command for the side whose turn it is.
     pub fn apply(&mut self, command: BattleCommand) -> Result<Vec<BattleEvent>, BattleError> {
         if self.winner.is_some() {
             return Err(BattleError::Over);
@@ -1253,7 +1060,6 @@ impl Battle {
                 if u.moves_left == 0 {
                     return Err(BattleError::NoMovesLeft);
                 }
-                // Staying where it stands is not a move.
                 if to == u.cell {
                     return Err(BattleError::Unreachable);
                 }
@@ -1276,7 +1082,6 @@ impl Battle {
                         .map
                         .reachable_as(u.cell, u.moves_left, u.mover(), &occupied);
                     let (cost, _) = *reach.get(&to).ok_or(BattleError::Unreachable)?;
-                    // Walk the path back from the target.
                     let mut path = vec![to];
                     let mut at = to;
                     while let Some(&(_, from)) = reach.get(&at) {
@@ -1288,7 +1093,6 @@ impl Battle {
                     }
                     path.reverse();
                     let left = u.moves_left.saturating_sub(cost);
-                    // A Wall of Fire burns the walker that steps into the city from outside.
                     let mut burned = Vec::new();
                     let mut stopped = false;
                     if self.wall_of_fire && self.burns_at_the_wall(unit) {
@@ -1321,7 +1125,6 @@ impl Battle {
                 if distance(u.cell, t.cell) != 1 {
                     return Err(BattleError::NotAdjacent);
                 }
-                // Striking into a city behind a Wall of Fire from outside it burns the attacker.
                 if self.wall_of_fire
                     && self.burns_at_the_wall(unit)
                     && !self.map.in_city_area(u.cell)
@@ -1329,7 +1132,6 @@ impl Battle {
                 {
                     events.extend(self.burn(unit));
                 }
-                // Burned to death, it strikes no more; the battle may be over (below).
                 if self.units[unit].is_active() {
                     events.extend(self.melee(unit, target));
                 }
@@ -1370,7 +1172,6 @@ impl Battle {
                 }
                 events.extend(self.attack_wall(unit, cell, true));
             }
-            // Spells need the rules, which only the game has (`spells.rs`).
             BattleCommand::Cast { .. }
             | BattleCommand::UnitCast { .. }
             | BattleCommand::SummonDemon { .. } => {
@@ -1440,8 +1241,6 @@ impl Battle {
         Ok(events)
     }
 
-    /// The chance in a hundred that `u` is lost if its side flees now (`flee` of `battle.ron`;
-    /// the core rolls it after the battle): none for a unit under the ground, sure for one held.
     pub fn flight_loss_percent(&self, u: &BattleUnit) -> u32 {
         if u.status == Status::Merged {
             return 0;
@@ -1469,12 +1268,6 @@ impl Battle {
             .loss(hero, u.sheet().overland_moves, fastest)
     }
 
-    /// What a unit is worth in the fight as it stands: the measured rating of its level
-    /// (`Rules::unit_worth`) times what it carries beyond that level (`UnitEstimate::carried_factor`:
-    /// its items, the lasting spells of its own side, overland and in this battle, and the curses
-    /// of the other side; Heroism is in the level), times the share of its hit points it has left.
-    /// Nothing for a unit with no rating row or no definition. The unit need not be on the field (the
-    /// AI weighs copies it makes).
     pub fn unit_worth(&self, u: &BattleUnit) -> f32 {
         let rules = &self.content.rules;
         let Some(def) = u.unit_id.map(|d| rules.units.get(d)) else {
@@ -1516,8 +1309,7 @@ impl Battle {
         let rules = &self.content.rules;
         let mut melee = u.melee_combatant(rules, self.magic_immunity_exceptions);
         if vs_flier_blocked {
-            // A walker's blows reach a flier by the setting: not at all (the original, so only
-            // thrown weapons and breath could hurt it), half as well, or in full (divergence 26).
+            // Divergence 26: by setting, walkers reach fliers not at all (the original), at half, or in full.
             melee.strength = self.melee_vs_fliers.strength(melee.strength);
         }
         Fighter {
@@ -1535,14 +1327,11 @@ impl Battle {
         }
     }
 
-    /// Take the mana of a Power Drain off the unit, with the event when it had any to lose.
     pub fn power_drained(&mut self, unit: usize, amount: i32) -> Option<BattleEvent> {
         let lost = self.units[unit].drain_power(amount);
         (lost > 0).then_some(BattleEvent::PowerDrained { unit, amount: lost })
     }
 
-    /// Blood Lust: the blows of `by` against a normal unit (no creature, no hero) count double
-    /// (`spell_effects.blood_lust_percent`).
     fn bloodlust_strength(&self, by: usize, against: usize, strength: i32) -> i32 {
         let rules = &self.content.rules;
         let target = &self.units[against];
@@ -1555,9 +1344,6 @@ impl Battle {
         strength * rules.config.spell_effects.blood_lust_percent / 100
     }
 
-    /// The two fighters of a melee between `att` and `def` as the exchange starts: with the
-    /// walls, the unseen and the blood lust worked in. `melee` fights with them, and
-    /// `attack_preview` reads them.
     pub fn melee_fighters(&self, att: usize, def: usize) -> (Fighter, Fighter) {
         let reach_blocked =
             self.units[def].flag(UnitFlag::Flies) && !self.units[att].flag(UnitFlag::Flies);
@@ -1567,7 +1353,6 @@ impl Battle {
         d.state.defense += self.city_defense_bonus(def, att) + self.garrison_defense_bonus(def);
         self.apply_city_cover(att, &mut a.state);
         self.apply_city_cover(def, &mut d.state);
-        // Invisible creatures are harder to hit (by anyone not immune to illusions).
         for (fighter, hits, hit) in [(&mut a, att, def), (&mut d, def, att)] {
             let penalty = self.invisibility_penalty(hits, hit) + self.blur_penalty(hits, hit);
             fighter.melee.to_hit -= penalty;
@@ -1587,7 +1372,6 @@ impl Battle {
 
     pub fn melee(&mut self, att: usize, def: usize) -> Vec<BattleEvent> {
         let (mut a, mut d) = self.melee_fighters(att, def);
-        // Which immunity, if any, will stop the blows of each side (for the log).
         let stopped_def = d.state.immunities.stopped_by(a.melee.types());
         let stopped_att = a.state.immunities.stopped_by(d.melee.types());
         let rng: &mut dyn Rng = &mut self.rng;
@@ -1622,7 +1406,6 @@ impl Battle {
         self.units[def].heal_kinds(out.taken.healed);
         self.units[att].revealed = true;
         self.units[att].spend_melee_moves();
-        // Battlemage: the attack, and the defender's counterattack, give mana back.
         let struck_back = d.melee.strength > 0;
         for (id, fought) in [(att, true), (def, struck_back)] {
             let gain = self.units[id].battlemage;
@@ -1642,9 +1425,6 @@ impl Battle {
         events
     }
 
-    /// What a shot of `att` at `def` is made of as it is taken: the shooter with the distance, the
-    /// unseen and the weapon worked in, and the target with the walls. `shoot` rolls with them,
-    /// and `attack_preview` reads them.
     pub fn shot_of(&self, att: usize, def: usize) -> (attack::Combatant, attack::DefenderState) {
         let penalty = {
             let a = &self.units[att];
@@ -1692,7 +1472,6 @@ impl Battle {
         let shot_mana = self.rules().shot_mana;
         let stopped = state.immunities.stopped_by(shooter.types());
         let mut dmg = Damage::default();
-        // Haste: a second volley while there is ammunition (or mana) for it and the target stands.
         for volley in 0..volleys {
             if volley > 0 && (self.units[att].ammo <= 0 || state.figures == 0) {
                 break;

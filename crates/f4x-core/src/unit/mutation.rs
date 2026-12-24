@@ -1,14 +1,4 @@
-//! Chaos mutations (Chaos Channels, and Doom Mastery for every newly trained normal unit).
-//!
-//! A normal unit that is channelled becomes a creature of chaos and gains one of three
-//! mutations, chosen at random from those that suit it: demon-skin armour (+3 defence, as the
-//! original's code does; the help says +2), demon wings (flight, at least 2 moves) or fiery
-//! breath (a strength 2 ranged attack, for units with no ranged attack of their own). It can
-//! never be channelled again. The changes are permanent temporary effects of the unit
-//! (`spell/temp_effect.rs`), so they are saved and read by every stat; the marker ability
-//! [`MUTATED`] makes the unit a creature of chaos (`UnitView::unit_realm`).
-//!
-//! Tests: `tests/it/c9_spell_unit.rs`.
+//! Chaos mutations.
 
 use crate::rules::{ModOp, Modifier, MovementType, Source, Stat, UnitKind};
 use crate::spell::target_error::TargetError;
@@ -19,14 +9,12 @@ use crate::world::World;
 pub use f4x_def::rules::mutation::Mutation;
 
 impl UnitView<'_> {
-    /// Whether the unit has been mutated by chaos.
     pub fn unit_is_mutated(&self, unit: hecs::Entity) -> bool {
         self.unit_has_ability(unit, self.content.rules.config.abilities.mutation.mutated)
     }
 }
 
 impl World {
-    /// Chaos Channels works on a normal unit or a hero that is not undead and not mutated yet.
     pub fn check_mutate(&self, unit: hecs::Entity) -> Result<(), TargetError> {
         let units = self.units();
         let def = units.unit_def(unit).ok_or(TargetError::WrongTarget)?;
@@ -42,8 +30,6 @@ impl World {
         Ok(())
     }
 
-    /// The mutations that suit the unit: wings not for a flier or a ship, breath only for a unit
-    /// with no ranged attack (a weak thrown one will do).
     fn mutations_for(&self, unit: hecs::Entity) -> Vec<Mutation> {
         let units = self.units();
         let mut options = vec![Mutation::Armor];
@@ -55,7 +41,6 @@ impl World {
         if !flies {
             options.push(Mutation::Wings);
         }
-        // A unit with no shot, and no thrown or breath attack or only a weak thrown one.
         let thrown = units.unit_stat(unit, Stat::Thrown);
         if units.unit_stat(unit, Stat::Ranged) <= 0
             && (thrown <= 0
@@ -67,7 +52,6 @@ impl World {
         options
     }
 
-    /// Mutate the unit with a random suitable mutation; `None` if it cannot be mutated.
     pub(crate) fn mutate(&mut self, unit: hecs::Entity, rng: &mut GameRng) -> Option<Mutation> {
         if self.check_mutate(unit).is_err() {
             return None;
@@ -78,8 +62,6 @@ impl World {
         Some(pick)
     }
 
-    /// Give the unit the mutation: what Chaos Channels did to it in a battle, or the draw of Doom
-    /// Mastery.
     pub(crate) fn apply_mutation(&mut self, unit: hecs::Entity, pick: Mutation) -> Option<()> {
         let channels =
             crate::spell::unit_effect::UnitEffect::ChaosChannels.spell_in(&self.content.rules)?;
@@ -111,7 +93,6 @@ impl World {
         Some(())
     }
 
-    /// Doom Mastery: a newly trained unit of a wizard who keeps it going is mutated.
     pub(crate) fn doom_mastery_mutates(
         &mut self,
         unit: hecs::Entity,

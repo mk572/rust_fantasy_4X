@@ -1,10 +1,6 @@
-//! The box that announces a finished building (`City_Built_Building_Message` in ReMoM
-//! `CityScr.c`): the green `Notify2` strip over the map, with the grass picture of `backgrnd`
-//! 10 in the picture box and the building's own picture centred on it. Walls have the big wall
-//! picture and lose the plural "s" of their name. One box per building, oldest first, after the
-//! Chancellor's scroll.
-//!
-//! Tests: none, because it only draws and needs a window.
+//! The box that announces a finished building (`City_Built_Building_Message` in ReMoM `CityScr.c`):
+//! the green `Notify2` strip over the map, with the grass picture of `backgrnd` 10 in the picture
+//! box and the building's own picture centred on it.
 
 use crate::input::Input;
 use crate::text::Args;
@@ -16,23 +12,15 @@ use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, HUMAN};
 
-/// The top of the box (`Notify2(160, 60, ...)`).
 const TOP: f32 = 60.0;
-/// The area the building is centred in, inside the picture box (`41 x 43`, below the 8 pixel
-/// top margin).
 const CELL: (f32, f32) = (41.0, 43.0);
-/// A finished building waiting to fade in on the city screen (`Cityscape_Build_Anim_Reset`):
-/// the picture starts hidden and shows more of itself ten times in a second.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct BuildIn {
     pub city: hecs::Entity,
-    /// The cell of the cityscape whose picture it is.
     pub idx: crate::cityscape::Cell,
-    /// When the city screen first drew it; a time still to come holds the picture back.
     pub started: Option<f64>,
 }
 
-/// A finished building of the human wizard's, to be announced.
 pub(crate) struct BuiltNotice {
     city: hecs::Entity,
     building: BuildingId,
@@ -50,8 +38,6 @@ impl Modal for BuiltNotice {
     }
 }
 
-/// A finished item that is not a building (a unit, or the housing of a city that cannot grow any
-/// further), announced over the city screen with the same strip.
 pub(crate) struct FinishedNotice {
     pub city: hecs::Entity,
     pub item: f4x_core::city::production::ProductionItem,
@@ -67,8 +53,6 @@ impl Modal for FinishedNotice {
 }
 
 impl App {
-    /// For screenshots and checks: announce this building (an id) as if the first city had just
-    /// finished it.
     pub fn open_test_built(&mut self, id: u16) {
         let Some(building) = self.game.content().rules.buildings.id_numbered(id) else {
             eprintln!("unknown building {id}");
@@ -80,14 +64,12 @@ impl App {
         self.modals.enqueue(BuiltNotice { city, building });
     }
 
-    /// Remember a finished building of the human wizard's, to be announced.
     pub(crate) fn announce_built(&mut self, city: hecs::Entity, building: BuildingId) {
         if self.game.economy().city_owner(city) == Some(HUMAN) {
             self.modals.enqueue(BuiltNotice { city, building });
         }
     }
 
-    /// The box of a finished unit (or ended housing) over the screen until it is closed.
     pub(crate) fn finished_popup_frame(
         &mut self,
         FinishedNotice { city, item }: FinishedNotice,
@@ -111,7 +93,6 @@ impl App {
         (!closed).then_some(FinishedNotice { city, item })
     }
 
-    /// The box of a finished building over the screen until it is closed.
     pub(crate) fn built_popup_frame(
         &mut self,
         BuiltNotice { city, building }: BuiltNotice,
@@ -156,8 +137,6 @@ impl App {
         Some(BuiltNotice { city, building })
     }
 
-    /// The part of a picture's first frame that is not transparent: left, top, width, height
-    /// (`Get_Bitmap_Actual_Size`).
     fn picture_extent(&mut self, lbx: &str, entry: usize) -> (f32, f32, f32, f32) {
         let Some(img) = self.art.pixels(lbx, entry, 0) else {
             return (0.0, 0.0, 0.0, 0.0);
@@ -174,7 +153,6 @@ impl App {
                 }
             }
         }
-        // In the squares of the design grid, whatever the art scale.
         let k = f32::from(crate::resolution::art_scale());
         if x1 <= x0 {
             return (0.0, 0.0, w as f32 / k, h as f32 / k);

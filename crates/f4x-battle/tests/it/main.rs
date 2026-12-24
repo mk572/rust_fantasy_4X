@@ -1,5 +1,4 @@
-//! The tests of the battle on its own (`docs/f4x-battle-test-design.md`): one module per failure
-//! class, and the matrix of battles they play in `support`.
+//! The battle's tests on its own (`docs/f4x-battle-test-design.md`).
 
 mod c10_magic;
 mod c11_end;

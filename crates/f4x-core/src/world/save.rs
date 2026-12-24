@@ -1,22 +1,4 @@
-//! Saving and loading: a snapshot of the whole game that can be written as text and
-//! restored later, even into a build with different or extra content.
-//!
-//! A snapshot never stores definitions. Everything that refers to content is saved by the
-//! definition's number (the original's number, or the alphabetical one; `num` in the content
-//! files) and looked up again on load, so reordering or adding to the content files does not
-//! break a save, and a save that needs content that no longer exists is refused with a clear
-//! error rather than loaded wrongly. Terrains and map features too.
-//!
-//! Entities are saved in creation order with their creation numbers (`Serial`), not their
-//! `hecs` ids, so a loaded game orders everything exactly as the original did and continues
-//! identically: the same commands from a loaded game and from the game that was saved give
-//! the same snapshots. The random numbers are no part of the world: the game saves its
-//! generator beside the snapshot (`docs/turn-structure.md` 10.10).
-//!
-//! The files themselves (crash-safe write, checksum check on read) are in `file`. A saved game
-//! is a world together with the game's own state: `f4x-master` writes and reads it.
-//!
-//! Tests: in tests/it/c4_persist.rs.
+//! Saving and loading a snapshot; content is referred to by number, never stored.
 
 use f4x_def::half_int::HalfInt;
 use std::collections::BTreeMap;
@@ -45,27 +27,16 @@ use crate::wizard::sheet::{
 };
 use crate::world::World;
 
-/// Bumped when the snapshot layout changes in a way old files cannot be read. Version 2 saves each
-/// kind of entity as its own list (`docs/ecs-structure.md` section 3.9). Version 4 writes everything
-/// that has a number in the content (spells, items, powers, abilities, prefab items) by that number.
-/// Version 5 keeps the round, the end of the game and the plans out of the world
-/// (`docs/turn-structure.md` 10.8). Version 6 writes realms by name (`Nature`), not by number.
 pub const SAVE_VERSION: u32 = 7;
 
-/// The last save version that wrote moves as half-moves.
 pub const MOVES_IN_HALVES_UP_TO: u32 = 6;
 
-/// Whether a save of this layout version is read.
 fn is_read(version: u32) -> bool {
     (REALMS_BY_NUMBER_UP_TO..=SAVE_VERSION).contains(&version)
 }
 
-/// The last save version that wrote realms by number: such a file is read with
-/// [`read_save_body`], which reads them so.
 pub const REALMS_BY_NUMBER_UP_TO: u32 = 5;
 
-/// Run `read` (the parse of a save or replay body of layout `version`) so that it reads realms
-/// as that version wrote them.
 pub fn read_save_body<T>(version: u32, read: impl FnOnce() -> T) -> T {
     if version <= REALMS_BY_NUMBER_UP_TO {
         crate::rules::read_realms_by_number(|| f4x_def::half_int::read_moves_in_halves(read))
@@ -76,31 +47,20 @@ pub fn read_save_body<T>(version: u32, read: impl FnOnce() -> T) -> T {
     }
 }
 
-/// The version of the game itself (the workspace version in `Cargo.toml`), written into every save.
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// The oldest game version whose saves and replays this build still reads. Raise it when a change
-/// makes older files unreadable; leave it when they still load. `f4x-master` converts older saves
-/// of a game.
 pub const OLDEST_COMPATIBLE_VERSION: &str = "0.0.8";
 
-/// What a load checks the save's content fingerprint against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentCheck {
-    /// The content files must be the ones the game was made with (a save that did not record them
-    /// passes).
     Strict,
-    /// Load into whatever content is given: the player has chosen to (the settings are still checked).
     Ignore,
 }
 
-/// The first characters of a fingerprint, for a message.
 fn short(fingerprint: &str) -> &str {
     fingerprint.get(..12).unwrap_or(fingerprint)
 }
 
-/// The issue for one difference between the mods of a save and the active ones. Its place is
-/// `mod <id>`, which the client's load dialog knows (`issue_screen.rs`).
 fn mod_issue(d: &f4x_def::modding::ModDifference) -> f4x_def::load::ContentIssue {
     use f4x_def::load::{ContentIssue, IssueKind};
     use f4x_def::modding::ModDifference as D;
@@ -129,7 +89,6 @@ fn mod_issue(d: &f4x_def::modding::ModDifference) -> f4x_def::load::ContentIssue
     ContentIssue::new("save", at, IssueKind::Conflict).with([what])
 }
 
-/// `"0.0.4"` as numbers, to compare versions (`"0.0.10"` is newer than `"0.0.9"`).
 fn version_parts(version: &str) -> Option<Vec<u32>> {
     version.split('.').map(|p| p.parse().ok()).collect()
 }
@@ -137,71 +96,44 @@ fn version_parts(version: &str) -> Option<Vec<u32>> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Snapshot {
     pub version: u32,
-    /// The game version that wrote the save.
     pub game_version: String,
     pub next_serial: u64,
-    /// The settings the game is played with.
     pub settings: crate::world::setting::GameSettings,
-    /// The fingerprint of the content files the game was made with (`Content::fingerprint`). A save
-    /// without it (from before this was written, or content not loaded from files) is not checked.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub content: String,
-    /// The mods the game was made with, in load order (`ModList::records`). A save without it was
-    /// made with no mods.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<f4x_def::modding::ModRecord>,
-    /// The rows the game was played without because they were bad (`Rules::degraded`): `(file, row
-    /// number)`. A later load says so.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub degraded: Vec<(String, u16)>,
-    /// Who has completed the Spell of Mastery.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mastery: Option<u8>,
     pub human: Option<u8>,
-    /// Contact, relations, treaties and pending proposals between wizards.
     pub diplomacy: crate::diplomacy::DiplomacySave,
-    /// The world events going on, with the turns each has run.
     pub events: crate::world_event::EventsSave,
-    /// The clocks of the raiders and the roaming monsters.
     #[serde(default)]
     pub threat: crate::threat::Threat,
-    /// The map locations the players saved (`World::locations`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locations: Vec<(crate::player::PlayerId, u8, crate::map::Position)>,
-    /// The round's tally (`world/tally.rs`). A save without it has it worked out at the load
-    /// (with round 0: the world does not know the round).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tally: Option<crate::world::tally::RoundTally>,
     #[serde(default)]
     pub extras: crate::world::extras::Extras,
-    /// Override (cheat) commands used in this game.
     pub override_log: Vec<String>,
-    /// The prefab items already given out (`Make_Item` gives each once a game).
     pub prefab_taken: Vec<crate::rules::ItemId>,
     pub map: Option<MapSave>,
     pub fog: FogSave,
-    /// The player entities, in the order of their ids.
     pub players: Vec<PlayerSave>,
-    /// The wizard entities, one for each player that is no neutral player.
     pub wizards: Vec<WizardSave>,
-    /// The game's heroes, one of each type.
     pub heroes: Vec<HeroSave>,
-    /// The units, oldest first. A unit with the creation number of a hero is that hero's body.
     pub units: Vec<UnitSave>,
     pub cities: Vec<CitySave>,
-    /// The towers, nodes, encounter sites and volcanoes, oldest first.
     pub features: Vec<FeatureSave>,
-    /// The magic items, oldest first, with who holds each.
     pub items: Vec<MagicItemSave>,
-    /// The spells that last or are being paid for, oldest first.
     pub spells: Vec<SpellSave>,
-    /// The battle being fought, if the game was saved in one. The world above is the world the
-    /// battle is fought in; the game that holds the battle takes it ([`Snapshot::restore_with_battle`]).
     #[serde(default)]
     pub battle: Option<crate::battle::save::ActiveBattleSave>,
 }
 
-/// An item entity: its creation number, what it is and who holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MagicItemSave {
     pub serial: u64,
@@ -209,19 +141,15 @@ pub struct MagicItemSave {
     pub held: HeldSave,
 }
 
-/// Who holds an item, with players by id and a hero by the creation number of its entity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HeldSave {
     Hero(u64, u8),
     Vault(u8, u16),
-    /// Read only: the award list of older saves, whose items load into the first free vault
-    /// slots after every other item.
     Award(u8),
     Crafting(u8),
     Offered(u8),
 }
 
-/// A magic node as saved: [`crate::feature::node::Node`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeSave {
     pub realm: Realm,
@@ -235,11 +163,9 @@ pub struct NodeSave {
     pub warper: Option<crate::player::PlayerId>,
 }
 
-/// A guarded site as saved: [`crate::feature::lair::Lair`] with its guards by unit number.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LairSave {
     pub intact: bool,
-    /// Unit number and count: only saves of before task 829 have them (the guards are units now).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<(u16, u32)>,
     pub gold: u32,
@@ -249,58 +175,42 @@ pub struct LairSave {
     pub special: u8,
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
-    /// Of before task 829: the hit points each guard had lost.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hurt: Vec<u32>,
     #[serde(default)]
     pub apparent: Option<u32>,
 }
 
-/// A terrain feature entity: its creation number, what it is, where it stands and what it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeatureSave {
     pub serial: u64,
-    /// The number of the feature in the content; `None` for a volcano.
     pub feature: Option<u16>,
     pub at: Position,
     pub node: Option<NodeSave>,
     pub lair: Option<LairSave>,
-    /// The player who owns it (a node, a tower or a volcano).
     pub owner: Option<u8>,
 }
 
-/// The map with terrain and features saved as indexes into name lists.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapSave {
     pub width: u32,
     pub height: u32,
-    /// The numbers of the terrains the map uses.
     pub terrains: Vec<u16>,
-    /// The numbers of the map features it uses.
     pub features: Vec<u16>,
-    /// Arcanus, then Myrror.
     pub planes: Vec<PlaneSave>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaneSave {
-    /// Index into `MapSave::terrains` for every tile, row by row.
     pub tiles: Vec<u16>,
-    /// `(tile index, index into MapSave::features)` for tiles that have a mineral.
     pub features: Vec<(u32, u16)>,
-    /// Tile indexes that have a road.
     pub roads: Vec<u32>,
-    /// Tile indexes that have a river.
     pub rivers: Vec<u32>,
-    /// Tile indexes whose road is enchanted.
     pub enchanted_roads: Vec<u32>,
-    /// Tile indexes that are lakes.
     pub lakes: Vec<u32>,
-    /// Tile indexes that are corrupted.
     pub corrupted: Vec<u32>,
 }
 
-/// Explored flags, bit-packed (least significant bit first), per player and plane.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FogSave {
     pub width: u32,
@@ -308,10 +218,6 @@ pub struct FogSave {
     pub players: Vec<(u8, Bits, Bits)>,
 }
 
-/// Bytes written as text: hex digits for plain bytes (`00ff10`) and `hh*n` for a byte that repeats
-/// three times or more (`00*300`), the parts apart by a space: `"00ff10 00*300 ff*12"`. The text
-/// of the first version of this layout (hex only) and a list of numbers, as older saves wrote
-/// them, still read.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Bits(pub Vec<u8>);
 
@@ -390,18 +296,13 @@ impl<'de> Deserialize<'de> for Bits {
     }
 }
 
-/// A player entity: what it owns and does. Its wizard, if it has one, is a [`WizardSave`] with
-/// the same id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayerSave {
     pub id: u8,
     pub gold: HalfInt,
     pub mana: HalfInt,
     pub tax_rate: u8,
-    /// The Grand Vizier chooses what the cities build.
     pub grand_vizier: bool,
-    /// What kind of player it is (task 908). `None` in a save written before it, which says only
-    /// [`PlayerSave::neutral`]: [`PlayerSave::kind`] reads that.
     #[serde(
         default,
         rename = "kind",
@@ -410,32 +311,24 @@ pub struct PlayerSave {
         deserialize_with = "read_kind"
     )]
     pub saved_kind: Option<KindSave>,
-    /// A race's player, in a save written before [`PlayerSave::saved_kind`]: read, never written.
     #[serde(default, skip_serializing)]
     pub neutral: bool,
-    /// The wizard's power over the turns.
     pub history: Vec<u8>,
-    /// The offers waiting for an answer.
     pub offers: Vec<crate::player::offer::Offer>,
     pub defeated: bool,
     pub defeated_by: Option<u8>,
-    /// The units that left the player's army, in the order they did (`unit::ledger`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub departed: Vec<DepartedSave>,
-    /// What the player has set its units to do (`unit::task`).
     #[serde(default, skip_serializing_if = "is_default_tasks")]
     pub tasks: crate::unit::task::Tasks,
 }
 
-/// The kind of a saved player. The monsters' player is not saved: every world has it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KindSave {
     Wizard,
-    /// The player of the race with this number.
     Race(u16),
 }
 
-/// `kind: Race(3)`, not `kind: Some(Race(3))`: the field is left out when there is none.
 fn write_kind<S: serde::Serializer>(kind: &Option<KindSave>, s: S) -> Result<S::Ok, S::Error> {
     match kind {
         Some(kind) => kind.serialize(s),
@@ -448,10 +341,6 @@ fn read_kind<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<KindSave>,
 }
 
 impl PlayerSave {
-    /// The kind of the player. A save from before the kind was written (task 908) says only whether
-    /// the player is neutral; its race is then read from its number, as the game numbered them
-    /// ([`crate::player::race_player::FIRST_RACE_PLAYER`] plus the race). This is the one place
-    /// that reads a kind from a number.
     pub fn kind(&self) -> Option<KindSave> {
         use crate::player::race_player::FIRST_RACE_PLAYER;
         match self.saved_kind {
@@ -469,11 +358,9 @@ fn is_default_tasks(tasks: &crate::unit::task::Tasks) -> bool {
     *tasks == Default::default()
 }
 
-/// One record of a unit that left an army.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DepartedSave {
     pub serial: u64,
-    /// The unit's type; none for a hero, which is the one of the hero list with this serial.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<u16>,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -482,11 +369,8 @@ pub struct DepartedSave {
     pub at: Position,
 }
 
-/// A wizard entity: what the creation screen makes and what follows from it. Spells are saved by
-/// id; the wizard's lasting spells and the cast in progress are [`SpellSave`]s.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WizardSave {
-    /// The id of the player the wizard plays as.
     pub player: u8,
     pub name: String,
     #[serde(default)]
@@ -495,9 +379,7 @@ pub struct WizardSave {
     pub banner: u8,
     pub capital_race: Option<u16>,
     pub fame: i32,
-    /// Realm and books.
     pub books: Vec<(Realm, u8)>,
-    /// The retorts by number (`retorts.ron`), not by name.
     pub retorts: Vec<Retort>,
     pub skill_points: i32,
     pub skill_left: i32,
@@ -506,47 +388,36 @@ pub struct WizardSave {
     pub skill_pct: u8,
     pub known: Vec<u16>,
     pub researchable: Vec<u16>,
-    /// The spells the wizard started with (they do not lower the Spell of Mastery's cost).
     #[serde(default)]
     pub starting_spells: Vec<u16>,
-    /// The realm of the most books at the start.
     #[serde(default)]
     pub starting_primary: Option<crate::rules::Realm>,
-    /// Levels gained by hero types waiting to be hired, by type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hero_gain: Vec<(usize, u32)>,
-    /// The spells on offer for research.
     pub candidates: Vec<u16>,
     pub researching: Option<u16>,
     pub research_remaining: i32,
     pub fortress: Option<Position>,
     pub summon_at: Option<Position>,
-    /// The summoning circles after the first (the setting `multiple_summoning_circles`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub more_circles: Vec<Position>,
     pub banished: bool,
     pub banished_by: Option<u8>,
 }
 
-/// A spell instance: a spell that lasts, or the cast a wizard is paying for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpellSave {
     pub serial: u64,
     pub spell: u16,
-    /// The player of the wizard who cast it.
     pub caster: u8,
     pub target: SpellTargetSave,
-    /// The mana still to pay, on a cast in progress (which is aimed at its own caster).
     pub owed: Option<i32>,
-    /// The extra mana put into that cast, when any (saves from before it have none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extra: Option<i32>,
-    /// Made permanent (`Sealed`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sealed: bool,
 }
 
-/// What a spell is on: a player id for a wizard, a creation number for the other entities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SpellTargetSave {
     Global,
@@ -557,7 +428,6 @@ pub enum SpellTargetSave {
 }
 
 impl WizardSave {
-    /// What the wizard's components hold.
     fn of(id: PlayerId, w: Wizard<'_>) -> Self {
         let name = |s: &SpellId| s.num();
         let split = w.power_split();
@@ -592,7 +462,6 @@ impl WizardSave {
         }
     }
 
-    /// Put the saved sheet on the wizard's components.
     fn put(self, mut wizard: WizardMut<'_>, rules: &crate::rules::Rules) -> Result<(), LoadError> {
         let id = |n: &u16| {
             rules
@@ -661,14 +530,11 @@ impl WizardSave {
     }
 }
 
-/// One of the game's heroes. A hero that serves also has a `UnitSave` with the same serial, which
-/// says whose it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeroSave {
     pub serial: u64,
     pub state: crate::hero::HeroState,
     pub hero: crate::hero::Hero,
-    /// Experience kept while the hero is free or dead.
     pub xp: u32,
 }
 
@@ -681,10 +547,8 @@ pub struct UnitSave {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub hurt: u32,
     pub xp: u32,
-    /// Weapon quality (`unit::WeaponQuality`).
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub weapon: u8,
-    /// The moves left, in squares.
     #[serde(with = "f4x_def::half_int::saved_moves")]
     pub moves: HalfInt,
     #[serde(
@@ -693,40 +557,28 @@ pub struct UnitSave {
         skip_serializing_if = "Option::is_none"
     )]
     pub order: Option<Order>,
-    /// The enemies the unit knew of when it got its order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order_seen: Vec<u64>,
-    /// Road work in progress, as saves from before it was an order have it. Read only: a save
-    /// written now has it in `order`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub road_work: Option<crate::map::road::RoadWork>,
-    /// Creation number of the ship the unit is aboard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aboard: Option<u64>,
-    /// The unit was made undead (`unit/undead.rs`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub undead: bool,
-    /// Done or Patrol (the main screen's buttons).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub standby: Option<crate::unit::Standby>,
-    /// The units a patrol knew of when it was set.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patrol_seen: Vec<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stasis: Option<crate::unit::stasis::Stasis>,
-    /// Temporary modifiers and abilities.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<crate::spell::temp_effect::TempEffect>,
-    /// A ship let go with passengers aboard, sailing for the shore (`transport::Marooned`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub marooned: bool,
-    /// The owner pays no upkeep for the unit (`unit::Unpaid`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unpaid: bool,
-    /// The unit hides in its lair (`unit::Hiding`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hiding: bool,
-    /// A ship parked at sea as a bridge (`transport::Bridge`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bridge: bool,
 }
@@ -768,42 +620,31 @@ pub struct CitySave {
     pub farmers: u32,
     pub race: Option<u16>,
     pub buildings: Vec<u16>,
-    /// The realms a Spell Ward guards the city against.
     pub wards: Vec<Realm>,
     pub item: Option<ItemSave>,
     pub progress: HalfInt,
-    /// What the city builds after `item`, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub queue: Vec<ItemSave>,
-    /// Temporary modifiers.
     pub effects: Vec<crate::spell::temp_effect::TempEffect>,
-    /// Taken this turn by this player, who may still raze it.
     pub conquered: Option<u8>,
-    /// The building sold this turn.
     pub sold_building: Option<u16>,
-    /// The city's auto-builder plan and what it has spent so far.
     pub autobuild: Option<crate::city::autobuild::AutoBuild>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoadError {
-    /// The text is not a valid snapshot.
     Parse(String),
-    /// The file was written with a different save layout.
-    Version { found: u32, supported: u32 },
-    /// The file was written by a game version this one cannot read: older than
-    /// `OLDEST_COMPATIBLE_VERSION`, newer than this game, or unknown.
+    Version {
+        found: u32,
+        supported: u32,
+    },
     GameVersion {
         found: String,
         supported: &'static str,
         oldest: &'static str,
     },
-    /// The save refers to content that is not loaded: `(kind, id)`.
     UnknownId(&'static str, String),
-    /// The save contradicts itself.
     Inconsistent(String),
-    /// The save does not fit the content or the settings range it is loaded into; each issue names
-    /// what and why (`docs/content-policy.md`, R3).
     Content(f4x_def::load::ContentError),
 }
 
@@ -857,7 +698,6 @@ fn unpack(bytes: &[u8], len: usize) -> Option<Vec<bool>> {
     })
 }
 
-/// Index of `name` in `list`, adding it if new.
 fn intern(list: &mut Vec<u16>, num: u16) -> u16 {
     match list.iter().position(|&n| n == num) {
         Some(i) => i as u16,
@@ -869,7 +709,6 @@ fn intern(list: &mut Vec<u16>, num: u16) -> u16 {
 }
 
 impl World {
-    /// A player's records of units that left, as they are saved.
     fn departed_saves(&self, player: PlayerId) -> Vec<DepartedSave> {
         use crate::unit::ledger::Who;
         self.units()
@@ -891,8 +730,6 @@ impl World {
             .collect()
     }
 
-    /// Put a saved record of a unit that left back into `player`'s ledger; the heroes are made
-    /// by now.
     fn restore_departed(&mut self, player: PlayerId, d: DepartedSave) -> Result<(), LoadError> {
         use crate::unit::ledger::{DepartedUnit, Who};
         let serial = Serial(d.serial);
@@ -935,7 +772,6 @@ impl World {
         Ok(())
     }
 
-    /// The item entities, oldest first.
     fn item_saves(&self) -> Vec<MagicItemSave> {
         use crate::item::entity::HeldBy;
         let mut items: Vec<MagicItemSave> = self
@@ -959,7 +795,6 @@ impl World {
         items
     }
 
-    /// The spell instances, oldest first.
     fn spell_saves(&self) -> Vec<SpellSave> {
         let spells = self.spells();
         spells
@@ -991,7 +826,6 @@ impl World {
             .collect()
     }
 
-    /// The feature entities, oldest first.
     fn feature_saves(&self) -> Vec<FeatureSave> {
         let mut found: Vec<(Serial, hecs::Entity)> = self
             .ecs
@@ -1059,19 +893,12 @@ impl World {
             .collect()
     }
 
-    /// Capture everything needed to continue this game later, outside a battle.
     pub fn snapshot(&self) -> Snapshot {
         self.snapshot_in(None)
     }
 
-    /// Capture everything needed to continue this game later, with the battle being fought, which
-    /// the game holds.
     pub fn snapshot_in(&self, battle: Option<&crate::battle::world::ActiveBattle>) -> Snapshot {
-        // Every field of the game is named here, so a new one breaks the build until it is put on a
-        // side: kept in the snapshot, or left out for the reason given. A field forgotten here is lost
-        // by every save, and shows only when a loaded game plays differently.
         let World {
-            // Kept (the world is read in parts: players, units, cities, wizards).
             ecs: _,
             map: _,
             fog: _,
@@ -1087,14 +914,10 @@ impl World {
             locations: _,
             override_log: _,
             prefab_taken: _,
-            // The content is named by its fingerprint and given again at the load.
             content: _,
-            // Given by the caller after a load (the name bundle of the language).
             names: _,
-            // Found again from the world.
             monsters: _,
             player_index: _,
-            // Caches, rebuilt on use.
             vision: _,
             net_gold_memo: _,
             round: _,
@@ -1102,9 +925,6 @@ impl World {
             occupancy: _,
             city_index: _,
             budget_parts: _,
-            // What belongs to the session, not the game: the orders of the last auto-resolved
-            // battle, the confirmation of one command, and the items of the last command that the
-            // client has yet to tell about.
             confirmed: _,
             item_awards: _,
         } = self;
@@ -1383,9 +1203,6 @@ impl World {
     }
 }
 
-/// Just the version fields of a save, read before the rest so that a file of another layout is
-/// refused for its version and not for whatever it fails to parse as. The structs carry the names
-/// of the ones they stand for, which RON checks.
 mod header {
     use serde::Deserialize;
 
@@ -1397,26 +1214,19 @@ mod header {
     }
 }
 
-/// Whether a save is as the game wrote it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Integrity {
     Intact,
-    /// The text differs from what the checksum in its first line was made from: someone edited it.
     Edited,
-    /// The first line carries no checksum.
     Unsigned,
 }
 
-/// A 64-bit FNV-1a hash of the text. It catches an edit, not a forger: the game does not stop
-/// anyone from editing a save, it only says so.
 fn checksum(text: &str) -> u64 {
     text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     })
 }
 
-/// A save file's text: the first line, which names the versions and carries the checksum of the
-/// rest, and the `body`.
 pub fn signed(body: &str) -> String {
     let body = format!("{body}\n");
     format!(
@@ -1425,8 +1235,6 @@ pub fn signed(body: &str) -> String {
     )
 }
 
-/// Run `read` with a value for the settings a save may not name: the player's default when the
-/// caller has set one (`f4x_def::settings::with_fallback`), else the shipped one.
 pub fn with_setting_fallback<T>(
     read: impl FnOnce() -> Result<T, LoadError>,
 ) -> Result<T, LoadError> {
@@ -1437,11 +1245,7 @@ pub fn with_setting_fallback<T>(
     }
 }
 
-/// Refuse a save or replay of another save layout, or of a game version outside
-/// `OLDEST_COMPATIBLE_VERSION..=GAME_VERSION`.
 pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError> {
-    // Versions 5 and 6 differ only in how realms and moves are written, which `read_save_body`
-    // reads.
     if !is_read(version) {
         return Err(LoadError::Version {
             found: version,
@@ -1470,7 +1274,6 @@ pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError>
     Ok(())
 }
 
-/// The layout version of a snapshot's text, once it is one this game reads.
 pub(crate) fn check_snapshot_text(text: &str) -> Result<u32, LoadError> {
     let h: header::Snapshot = ron::from_str(text).map_err(|e| LoadError::Parse(e.to_string()))?;
     check_versions(h.version, &h.game_version)?;
@@ -1478,8 +1281,6 @@ pub(crate) fn check_snapshot_text(text: &str) -> Result<u32, LoadError> {
 }
 
 impl Snapshot {
-    /// The snapshot as readable text. The first line names the versions and carries the checksum
-    /// of the rest.
     pub fn to_text(&self) -> Result<String, LoadError> {
         let body = ron::ser::to_string_pretty(
             self,
@@ -1491,8 +1292,6 @@ impl Snapshot {
         Ok(signed(&body))
     }
 
-    /// Whether `text` is as `to_text` wrote it. A save that was edited still loads; the caller
-    /// says so.
     pub fn integrity(text: &str) -> Integrity {
         let Some((first, body)) = text.split_once('\n') else {
             return Integrity::Unsigned;
@@ -1506,8 +1305,6 @@ impl Snapshot {
 
     pub fn from_text(text: &str) -> Result<Self, LoadError> {
         let version = check_snapshot_text(text)?;
-        // A save from before a setting existed has no value for it; one that lacks anything else
-        // fails to parse.
         with_setting_fallback(|| {
             read_save_body(version, || {
                 ron::from_str::<Self>(text).map_err(|e| LoadError::Parse(e.to_string()))
@@ -1515,15 +1312,11 @@ impl Snapshot {
         })
     }
 
-    /// Rebuild the game, resolving every id against `content`. Refuses a save whose settings are
-    /// out of range or that was made with other content files; see [`Snapshot::restore_with`].
     pub fn restore(self, content: impl Into<std::sync::Arc<Content>>) -> Result<World, LoadError> {
         self.restore_with(content, ContentCheck::Strict)
             .map(|(world, _)| world)
     }
 
-    /// The checks of a save against the content, then [`Snapshot::restore`]'s rebuild, and what the
-    /// player should be told about the load (a game played without rows, rows that are back).
     pub fn restore_with(
         self,
         content: impl Into<std::sync::Arc<Content>>,
@@ -1538,7 +1331,6 @@ impl Snapshot {
         Ok((world, notes))
     }
 
-    /// [`Snapshot::restore_with`], and the battle the save was taken in, if it was.
     #[allow(clippy::type_complexity)]
     pub fn restore_with_battle(
         self,
@@ -1559,8 +1351,6 @@ impl Snapshot {
         Ok((world, battle, notes))
     }
 
-    /// Every value out of range in the save's settings and, when asked, a content that is not the
-    /// one the game was made with: all reported together.
     fn check_against(&self, content: &Content, check: ContentCheck) -> Result<(), LoadError> {
         use f4x_def::load::{ContentIssue, IssueKind};
         let mut issues = Vec::new();
@@ -1581,8 +1371,7 @@ impl Snapshot {
             "save",
             "settings: rules",
         ));
-        // The mods first: what differs is told by mod. The fingerprint of the files is the last check
-        // and says nothing more when the mods already did.
+        // Mods are checked first: they say what differs.
         let mods_differ = check == ContentCheck::Strict && self.mods != content.mods;
         if mods_differ {
             for d in f4x_def::modding::differences(&self.mods, &content.mods) {
@@ -1610,8 +1399,6 @@ impl Snapshot {
         }
     }
 
-    /// What the player is told after a good load: the rows the content leaves out now, and the rows
-    /// the game was played without that the content has again.
     fn notes_for(&self, content: &Content) -> Vec<f4x_def::load::ContentIssue> {
         use f4x_def::load::{ContentIssue, IssueKind};
         let mut notes = content.rules.degraded.clone();
@@ -1672,7 +1459,6 @@ impl Snapshot {
             }
         }
         let mut departed: Vec<(PlayerId, Vec<DepartedSave>)> = Vec::new();
-        // The tasks go into the ledgers once the units are in them.
         let mut tasks = Vec::new();
         for p in self.players {
             let id = PlayerId(p.id);
@@ -1753,7 +1539,6 @@ impl Snapshot {
                 let (fame, banner, portrait, gender) = (
                     w.fame,
                     w.banner.min(crate::player::NEUTRAL_BANNER),
-                    // A picture no wizard of the content has becomes the last one's.
                     {
                         let wizards = world.content.rules.wizards.defs();
                         let shown = |n| crate::wizard::entity::portrait_of(n);
@@ -1801,7 +1586,6 @@ impl Snapshot {
             }
             Ok(Serial(serial))
         };
-        // The guards of a save of before task 829: square, kinds with counts, wounds.
         type Legacy = (Position, Vec<(crate::rules::UnitId, u32)>, Vec<u32>);
         let mut legacy: Vec<Legacy> = Vec::new();
         for f in self.features {
@@ -1861,11 +1645,9 @@ impl Snapshot {
                         fought_by: l.fought_by,
                         apparent: l.apparent,
                     };
-                    // A save from before the number was kept gets it from its guards.
                     if lair.apparent.is_none() {
                         lair.look(&world.content, f.at, &guards);
                     }
-                    // A save of before task 829 keeps guards as counts: they become units.
                     legacy.push((f.at, guards, l.hurt));
                     Ok(lair)
                 })
@@ -1940,7 +1722,6 @@ impl Snapshot {
         let mut units = self.units;
         units.sort_by_key(|u| u.serial);
         for u in units {
-            // A hero's body is its own entity already, made with its serial.
             let hero_entity = world
                 .units()
                 .all_heroes()
@@ -1950,7 +1731,6 @@ impl Snapshot {
                 Some(_) => Serial(u.serial),
                 None => take(u.serial, "a unit")?,
             };
-            // A unit of a kind this content has switched off is no unit of this game.
             let id = world
                 .content
                 .rules
@@ -2030,7 +1810,6 @@ impl Snapshot {
             if let Some(stasis) = u.stasis {
                 world.put(entity, stasis);
             }
-            // An older save may have both; the walk is the later of the two.
             if let Some(work) = u.road_work {
                 crate::unit::ledger::give_order(&world.ecs, entity, Order::Road(work), &[]);
             }
@@ -2043,10 +1822,8 @@ impl Snapshot {
                 crate::unit::ledger::give_order(&world.ecs, entity, order, &seen);
             }
         }
-        // Every unit is on its square now: the index of who stands where is made from them.
         world.occupancy = crate::unit::occupancy::Occupancy::build(&world.ecs);
         for (player, tasks) in tasks {
-            // What the save says of units that are not there is left out. No turn is recorded.
             let change = crate::unit::task::Change::Import(Box::new(tasks));
             crate::unit::ledger::change_tasks(&world.ecs, player, change, 0);
         }
@@ -2055,7 +1832,6 @@ impl Snapshot {
                 world.restore_departed(player, record)?;
             }
         }
-        // A hero serves exactly when it has its body.
         for hero in world.units().all_heroes() {
             let serving = world.units().hero_state(hero) == Some(crate::hero::HeroState::Serving);
             if serving != world.ecs.get::<&Unit>(hero).is_ok() {
@@ -2133,7 +1909,6 @@ impl Snapshot {
                     c.name
                 )));
             }
-            // Older saves can hold more farmers than citizens (task 841): every citizen farms.
             c.farmers = c.farmers.min(c.figures);
             let rules = &world.content.rules;
             let buildings = c
@@ -2331,7 +2106,6 @@ impl Snapshot {
         world.diplomacy_from_save(self.diplomacy);
         world.apply_wizard_settings();
         let saved_battle = self.battle;
-        // A save that holds a crowded square (edited by hand) has it dealt with by the next command.
         world.tile_watch = world.crowded_anywhere();
         world.extras = self.extras;
         match self.tally {
@@ -2345,7 +2119,6 @@ impl Snapshot {
     }
 }
 
-/// Fill in a saved reference to a prefab item.
 fn refreshed(item: &mut crate::item::Item, rules: &crate::rules::Rules) -> Result<(), LoadError> {
     if item.refresh(rules) {
         return Ok(());
@@ -2475,8 +2248,6 @@ pub mod file;
 
 pub use file::{load_game, save_game, SaveError};
 
-/// A unit's order as saves have it. The orders to explore, meld, settle, reinforce and escort,
-/// which saves of 27 to 29 November 2026 may hold, are dropped: those are unit tasks now.
 fn saved_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Order>, D::Error> {
     use serde::de::IgnoredAny;
     #[derive(serde::Deserialize)]

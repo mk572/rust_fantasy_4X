@@ -1,6 +1,4 @@
-//! Ships: how the AI reaches an enemy city on another land mass (`docs/ai-design.md` section 4). A
-//! plan names the target, a landing (a land square and a sea square beside it) and the port to
-//! sail from.
+//! Ships to another land mass (`docs/ai-design.md` 4).
 
 use crate::rank::Rank;
 use f4x_core::city::production::{ProductionError, ProductionItem};
@@ -16,23 +14,14 @@ use crate::view::{is_coastal, is_fighter, is_ship};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// Where a landing goes, and where it starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Plan {
-    /// The enemy city.
     pub target: Position,
-    /// The land square beside it where the troops step ashore.
     pub land: Position,
-    /// The sea square beside that, where the ship waits.
     pub sea: Position,
-    /// The own city the ships sail from.
     pub port: Position,
 }
 
-/// The ship, or the building towards one, for the port to build: a galley (the bigger ship of the
-/// rules' `targets`) when it can, a trireme or the building it needs first when the ship is not
-/// for an army (`big` false), the buildings that lead to a galley when the race may have them, a
-/// trireme when it may not.
 pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<ProductionItem> {
     let rules = &view.content().rules;
     let can = |i: &ProductionItem| view.can_build(city, *i).is_ok();
@@ -43,7 +32,6 @@ pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<Pro
             .map(|_| ProductionItem::Unit(id))
             .filter(can)
     };
-    // What a ship asks for in a city, and what those buildings ask for in turn.
     let needs = |id: UnitId| {
         let first = rules.units.try_get(id).map(|_| id);
         first.map_or_else(Vec::new, |u| chain(rules, &rules.units.get(u).requires))
@@ -60,7 +48,6 @@ pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<Pro
     if let Some(ship) = unit(galley) {
         return Some(ship);
     }
-    // A ship that only scouts or carries a settler or two is not worth the galley's chain.
     if !big {
         if let Some(item) = unit(trireme).or_else(|| first_of(needs(trireme))) {
             return Some(item);
@@ -86,8 +73,6 @@ pub fn port_item(view: &PlayerView, city: hecs::Entity, big: bool) -> Option<Pro
     unit(trireme).or_else(|| first_of(needs(trireme)))
 }
 
-/// The buildings `wanted` and all they need, the wanted ones first; of what a building needs, the
-/// one it replaces comes before the others.
 fn chain(rules: &Rules, wanted: &[BuildingId]) -> Vec<BuildingId> {
     let mut out = wanted.to_vec();
     let mut next = 0;
@@ -103,14 +88,12 @@ fn chain(rules: &Rules, wanted: &[BuildingId]) -> Vec<BuildingId> {
     out
 }
 
-/// Whether the item is the trireme.
 pub(crate) fn is_trireme(view: &PlayerView, item: ProductionItem) -> bool {
     let rules = &view.content().rules;
     matches!(item, ProductionItem::Unit(u)
         if u == rules.config.targets.trireme_unit)
 }
 
-/// The AI's ships, oldest first.
 fn my_ships(view: &PlayerView) -> Vec<hecs::Entity> {
     let mut ships: Vec<hecs::Entity> = view
         .my_units()
@@ -121,14 +104,10 @@ fn my_ships(view: &PlayerView) -> Vec<hecs::Entity> {
     ships
 }
 
-/// Whether the plan's target is a tower, not a city.
 fn is_tower(view: &PlayerView, target: Position) -> bool {
     view.city_at(target).is_none() && view.towers().iter().any(|&(p, _)| p == target)
 }
 
-/// A plan against the nearest guarded tower that cannot be reached on foot, when the way to the
-/// other plane is what the wizard lacks: no rival is known and the ground across the tower is
-/// unexplored.
 fn choose_tower_plan(ai: &Ai, view: &PlayerView, coastal: &[Position]) -> Option<Plan> {
     let nothing_known = !view
         .known_cities()
@@ -147,10 +126,7 @@ fn choose_tower_plan(ai: &Ai, view: &PlayerView, coastal: &[Position]) -> Option
         .collect();
     towers.sort_by_key(|p| (p.plane as u8, p.y, p.x));
     for target in towers {
-        // A tower a soldier can walk to is cleared on foot.
         let walkable = view.my_cities().into_iter().any(|(_, city)| {
-            // The ship's passengers are walkers: test one of those when the garrison has one (a
-            // flier or a swimmer reaches the tower by itself and says nothing about the ships).
             let fighters: Vec<_> = view
                 .garrison(city)
                 .into_iter()
@@ -190,9 +166,7 @@ fn choose_tower_plan(ai: &Ai, view: &PlayerView, coastal: &[Position]) -> Option
     None
 }
 
-/// A plan against the nearest enemy city that cannot be reached on foot.
 fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
-    // Real cities only: an outpost builds nothing but housing.
     let coastal: Vec<Position> = view
         .my_cities()
         .into_iter()
@@ -209,7 +183,6 @@ fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
         .copied()
         .filter(|t| !ai.naval_bad.contains(t))
         .collect();
-    // The lightest held first: a landing of a few units needs a weak garrison.
     targets.sort_by(|a, b| {
         let held =
             |t: &Position| crate::military::expected_defence(view, &ai.city_memory, round, *t);
@@ -245,11 +218,8 @@ fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
     choose_tower_plan(ai, view, &coastal)
 }
 
-/// Keep the landing plan (the war job gathers the army at its port and tags it for the ships,
-/// `pickup.rs` carries it) and the sea scout.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    // Forget a plan whose target is no longer an enemy's or whose port is gone.
     {
         let view = game.view();
         if let Some(plan) = ai.naval {
@@ -275,7 +245,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if ai.naval.is_none() {
         return;
     }
-    // The sea scout has found its enemy: the ship now carries the landing.
     let scouting: Vec<hecs::Entity> = {
         let view = game.view();
         let tasks = view.tasks();
@@ -296,8 +265,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The same for any march against a city that is not on the AI's own ground: the landing, and the
-/// crossing by a tower (the war comes first, so that what stands in the way can be attacked).
 pub(crate) fn declare_war_on_city(
     ai: &mut Ai,
     game: &mut Seat,
@@ -316,9 +283,7 @@ pub(crate) fn declare_war_on_city(
     };
     match game.view().treaty_with(owner) {
         Treaty::War => true,
-        // A player it has not met cannot be declared war on: the landing goes on.
         Treaty::None if !game.view().knows(owner) => true,
-        // No war in a peace period.
         Treaty::None if !crate::attack::may_declare(&game.view(), owner) => false,
         Treaty::None => {
             if ai
@@ -340,10 +305,6 @@ pub(crate) fn declare_war_on_city(
     }
 }
 
-/// With no new ground in walking reach of any scout and no enemy city known, a ship looks for the
-/// rest of the world: the first coastal city builds one, and it scouts like any scout. No enemy
-/// city known is no city of a rival wizard, or no city of anyone the player may attack (a player
-/// at war with foes it has never seen looks for them, task 987).
 fn sea_scout(ai: &mut Ai, game: &mut Seat) {
     let view = game.view();
     let known = view.known_cities();
@@ -360,7 +321,6 @@ fn sea_scout(ai: &mut Ai, game: &mut Seat) {
         ai.sea_port = None;
         return;
     }
-    // A city that can build the ship (the first, oldest, real coastal city).
     if ai.sea_port.is_none() {
         ai.sea_port = view
             .my_cities()
@@ -379,7 +339,6 @@ fn sea_scout(ai: &mut Ai, game: &mut Seat) {
     }
 }
 
-/// The sea scout is called off: the ship has a settler to carry.
 pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let ships: Vec<hecs::Entity> = {
         let view = game.view();
@@ -407,7 +366,7 @@ pub(crate) fn release_scouts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Even
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{
@@ -428,7 +387,6 @@ mod tests {
         at(ENEMY_CITY.0, ENEMY_CITY.1)
     }
 
-    /// The id of what the port would build.
     fn port_builds(world: &World) -> Option<String> {
         let view = PlayerView::new(world, P0);
         let city = view.city_at(port())?;
@@ -443,7 +401,6 @@ mod tests {
     #[test]
     fn a_race_with_a_ship_yard_works_up_to_a_galley() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        // A forest, so the Sawmill the Ship Yard needs is open to the port.
         plant_forest(&mut w, at(COAST_CITY.0 - 1, COAST_CITY.1 - 1));
         assert_eq!(port_builds(&w).as_deref(), Some("ship_wrights_guild"));
         build(&mut w, port(), &[9 /* ship_wrights_guild */]);
@@ -456,7 +413,6 @@ mod tests {
 
     #[test]
     fn a_race_without_a_ship_yard_stops_at_the_trireme() {
-        // Beastmen may build a Ship Wrights Guild but no Ship Yard.
         let mut w = game(COAST_CITY, 1 /* beastmen */);
         assert_eq!(port_builds(&w).as_deref(), Some("ship_wrights_guild"));
         build(&mut w, port(), &[9 /* ship_wrights_guild */]);
@@ -465,7 +421,6 @@ mod tests {
 
     #[test]
     fn a_city_away_from_the_sea_is_never_offered_a_ship() -> TestResult {
-        // With every ship building in place, an inland city still cannot build a ship.
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         let inland = at(INLAND_CITY.0, INLAND_CITY.1);
         build(
@@ -524,16 +479,12 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        // Nothing is unreachable by land.
         assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
-        // A target already given up on.
         ai.unreachable.push(enemy());
         ai.naval_bad.push(enemy());
         assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
-        // A port already given up on.
         ai.naval_bad = vec![port()];
         assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
-        // No coastal city at all.
         let mut inland = game(INLAND_CITY, 8 /* high_men */);
         inland.reveal_map(P0);
         let mut ai = Ai::new(P0);
@@ -555,7 +506,6 @@ mod tests {
             choose_plan(&ai, &PlayerView::new(&w, P0), w.round()).ok_or("a plan for the tower")?;
         assert_eq!(plan.target, tower);
         assert_eq!(plan.port, port());
-        // Once its ground across is explored, it is not worth the trip.
         for plane in f4x_core::map::Plane::all() {
             w.explore(P0, Position { plane, ..tower }, HalfInt::from_raw(5));
         }

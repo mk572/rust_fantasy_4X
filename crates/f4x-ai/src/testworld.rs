@@ -1,7 +1,4 @@
-//! A small hand-made world with the shipped content, for the unit tests of the AI modules: two
-//! islands in an ocean, one wizard on each, so that a unit cannot walk to the other side.
-//!
-//! Tests: none, because this is test support; the modules that use it test it.
+//! A small two-island world for the AI's unit tests.
 
 use f4x_core::feature::entity::Placement;
 use f4x_core::feature::lair::Lair;
@@ -18,26 +15,20 @@ pub const P1: PlayerId = PlayerId(1);
 
 const WIDTH: u32 = 40;
 const HEIGHT: u32 = 14;
-/// The west island (player 0) spans columns 3 to 10, the east island (player 1) 28 to 35; both
-/// span rows 3 to 10.
 const WEST: std::ops::RangeInclusive<u32> = 3..=10;
 const EAST: std::ops::RangeInclusive<u32> = 28..=35;
 const ROWS: std::ops::RangeInclusive<u32> = 3..=10;
 
-/// The shipped content, parsed once for all the tests of the process.
 pub use f4x_def::testdir::shipped;
 
-/// The shipped levers of the strategic AI.
 pub fn levers() -> &'static f4x_def::rules::ai_strategy::StrategyAiRules {
     &shipped().rules.ai_strategy
 }
 
-/// A copy of the shipped content, for a `World`, which owns its content.
 pub fn content() -> Content {
     shipped().clone()
 }
 
-/// A new game as the game itself sets it up (wizards, cities, heroes), on the shipped content.
 pub fn fresh_game() -> Result<Game, Box<dyn std::error::Error>> {
     Ok(scripted(Game::from(f4x_newgame::setup::new_game(
         shipped(),
@@ -48,7 +39,6 @@ pub fn fresh_game() -> Result<Game, Box<dyn std::error::Error>> {
     )?)))
 }
 
-/// `game` with the scripted battle AI for the battles nobody sits for, as the apps give theirs.
 fn scripted(mut game: Game) -> Game {
     game.set_battle_brain(Some(f4x_ai::battle::brain()));
     game
@@ -62,37 +52,26 @@ pub fn at(x: u32, y: u32) -> Position {
     }
 }
 
-/// The capital of player 0, on the east shore of the west island.
 pub const COAST_CITY: (u32, u32) = (10, 6);
-/// A city of player 0 away from the sea.
 pub const INLAND_CITY: (u32, u32) = (6, 6);
-/// The capital of player 1, on the west shore of the east island.
 pub const ENEMY_CITY: (u32, u32) = (28, 6);
 
-/// Two islands, a city for each player at the given squares of the player-0 island and
-/// the east island, and nothing else.
 pub fn game(city0: (u32, u32), race: u16) -> Game {
     game_seeded(city0, race, 7)
 }
 
-/// [`game`] with the east wizard's city on Myrror: no rival on the plane of the west wizard.
 pub fn game_rival_across(city0: (u32, u32), race: u16) -> Game {
     build_game(city0, race, 7, Plane::Myrror, &[])
 }
 
-/// [`game`] whose dice start from `seed`.
 pub fn game_seeded(city0: (u32, u32), race: u16, seed: u64) -> Game {
     build_game(city0, race, seed, Plane::Arcanus, &[])
 }
 
-/// [`game`] with a river on each of the squares (of Arcanus).
 pub fn game_with_rivers(city0: (u32, u32), race: u16, rivers: &[(u32, u32)]) -> Game {
     build_game(city0, race, 7, Plane::Arcanus, rivers)
 }
 
-/// [`game`] with the sea between the islands filled but for the column of x 27: the two
-/// islands are one land mass with a strait of one sea square (rows 3 to 10) in it, and the sea
-/// round the land is open.
 pub fn game_with_strait(city0: (u32, u32), race: u16) -> Game {
     build_game_in(city0, race, 7, Plane::Arcanus, &[], true)
 }
@@ -142,8 +121,6 @@ fn build_game_in(
         .expect("the race exists");
     let mut world = Table::empty(seed);
     world.set_content(content);
-    // The tests of the AI play with the default stack limit, which is higher than a battle side;
-    // the v1.31 rule set of the content takes the original's nine, with no reserve to test.
     world.scenario_change_settings(|s| {
         s.rules.max_tile = f4x_core::world::setting::DEFAULT_MAX_TILE
     });
@@ -175,8 +152,6 @@ fn build_game_in(
     scripted(Game::from(world))
 }
 
-/// Give the city at `at` its food buildings, fill it up to its size limit and set its farmers, so
-/// that it feeds its army.
 pub(crate) fn feed(w: &mut Game, at: Position) {
     let Some(city) = w.economy().city_at(at) else {
         panic!("no city at {at:?}")
@@ -205,7 +180,6 @@ pub(crate) fn feed(w: &mut Game, at: Position) {
     w.balance_farmers(owner);
 }
 
-/// Spawn `count` units of `unit` at `pos` for `owner`.
 pub fn spawn(
     world: &mut World,
     owner: PlayerId,
@@ -224,8 +198,6 @@ pub fn spawn(
         .collect()
 }
 
-/// An intact encounter site at `pos` with these guards (unit id, count) and 300 gold. The players
-/// in `fought_by` have fought for it before, so they know its guards.
 pub fn spawn_site(
     world: &mut World,
     pos: Position,
@@ -235,8 +207,6 @@ pub fn spawn_site(
     spawn_site_looking(world, pos, guards, fought_by, None)
 }
 
-/// [`spawn_site`] with guards that look `apparent` strong to who has not seen them (`None`: as the
-/// game judges them).
 pub fn spawn_site_looking(
     world: &mut World,
     pos: Position,
@@ -267,7 +237,6 @@ pub fn spawn_site_looking(
     }))
 }
 
-/// A tower at `pos`, guarded by one zombie while `intact`.
 pub fn spawn_tower(
     world: &mut World,
     pos: Position,
@@ -276,7 +245,6 @@ pub fn spawn_tower(
     spawn_tower_looking(world, pos, intact, None)
 }
 
-/// [`spawn_tower`] with guards that look `apparent` strong.
 pub fn spawn_tower_looking(
     world: &mut World,
     pos: Position,
@@ -310,7 +278,6 @@ pub fn spawn_tower_looking(
     }))
 }
 
-/// Give the city at `pos` the buildings (by id), in the order given.
 pub fn build(world: &mut World, pos: Position, buildings: &[u16]) {
     let city = world.economy().city_at(pos).expect("a city there");
     for id in buildings {
@@ -324,7 +291,6 @@ pub fn build(world: &mut World, pos: Position, buildings: &[u16]) {
     }
 }
 
-/// Make the square forest (the map is grassland and sea): what a Sawmill asks of a city's area.
 pub fn plant_forest(world: &mut World, pos: Position) {
     let forest = world
         .content()
@@ -334,11 +300,6 @@ pub fn plant_forest(world: &mut World, pos: Position) {
     assert!(world.cheat_set_terrain(pos, forest));
 }
 
-/// A battle of the real game between shipped units: `ours` of player 0 and `theirs` of player 1,
-/// each a unit number of the content and the square it stands on. The game sets it up
-/// (`BeginBattle`), so the units have their real numbers, rules and owners; only the squares are
-/// chosen, on open ground, so that the squares a test names are free, and the units are numbered
-/// in the order of the lists. The dice start from `seed`.
 pub fn real_battle(
     ours: &[(u16, f4x_battle::map::Pos)],
     theirs: &[(u16, f4x_battle::map::Pos)],
@@ -383,7 +344,6 @@ pub fn real_battle(
     b
 }
 
-/// Teach the wizard a spell it can cast in a battle (`fire_bolt`, 15 mana).
 pub fn learn_a_battle_spell(w: &mut World) -> Result<(), Box<dyn std::error::Error>> {
     let id = w
         .content()
@@ -410,7 +370,6 @@ pub fn set_mana(w: &mut World, mana: i32) -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
-/// The west island filled with cities of player 0, as close as the rules let them stand.
 pub fn fill_west(w: &mut Game) {
     let race = w.content().rules.races.id_numbered(8);
     for x in 3..=10 {
@@ -426,8 +385,6 @@ pub fn fill_west(w: &mut Game) {
     }
 }
 
-/// Take the round's tally again (`f4x_core::world::tally`), as the start of a round would, after
-/// a test has set up armies or cities: the strength the diplomacy weighs is the round's.
 pub fn tally(w: &mut Game) {
     let round = w.round();
     w.set_round(round);

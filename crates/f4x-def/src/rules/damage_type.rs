@@ -1,24 +1,15 @@
-//! Damage types: what an attack is made of, and the defence rules that key on them.
-//!
-//! An attack carries a [`DamageTypes`] set (a Fire Bolt is fire, chaos realm and magic). An
-//! ability gives its unit [`DefenceRule`]s (`defence` in `abilities.ron`), each matching one type,
-//! and the attacks it makes ([`AbilityAttack`]).
+//! Damage types and the defence rules that key on them.
 
 use serde::{Deserialize, Serialize};
 use strum::EnumIter;
 
-/// One damage type. The realm types are the original's realms (`realms.ron`); `Death` is the
-/// kind that kills or frightens (what `death_immunity` stops), not the death realm.
+/// `Death` is the kind `death_immunity` stops, not the death realm.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, EnumIter,
 )]
 pub enum DamageType {
-    /// A normal (not magical) weapon: what weapon immunity is a floor against, and what a
-    /// magical weapon is not.
     MundaneWeapon,
-    /// An arrow or a sling stone.
     Missile,
-    /// Spells and special ranged attacks (bolts, breath, gazes): what magic immunity stops.
     Magic,
     Fire,
     Cold,
@@ -26,11 +17,7 @@ pub enum DamageType {
     Poison,
     Stoning,
     Death,
-    /// Ignores the defence of a defender that cannot see through illusions.
     Illusion,
-    /// How the damage reaches its target: in a melee blow, or from a distance (a shot, a thrown
-    /// weapon, breath, a gaze, a spell). Every attack has one; it is added where the attack is
-    /// made.
     Melee,
     Ranged,
     NatureRealm,
@@ -39,13 +26,7 @@ pub enum DamageType {
     LifeRealm,
     DeathRealm,
     ArcaneRealm,
-    /// Doom damage: every die hits and the target rolls no defence. An attack is of this type
-    /// from its source (a doom gaze, a Chaos weapon, a Doom Bolt) or from a sleeping target
-    /// (`DefenceEffect::BecomesDoom`). Only a nullifying immunity (magic immunity, Righteousness)
-    /// still stops it.
     Doom,
-    /// A dragon's fire, a lightning breath: added to what the breath abilities are made of, so
-    /// that a rule can tell breath from other magic.
     Breath,
 }
 
@@ -54,7 +35,6 @@ impl DamageType {
         1 << self as u32
     }
 
-    /// The type of the realm with this number in `realms.ron`.
     pub fn of_realm(num: u16) -> Option<DamageType> {
         Some(match num {
             0 => DamageType::NatureRealm,
@@ -67,7 +47,6 @@ impl DamageType {
         })
     }
 
-    /// The number of the realm in `realms.ron`, if this is a realm type.
     pub fn realm_num(self) -> Option<u16> {
         Some(match self {
             DamageType::NatureRealm => 0,
@@ -94,7 +73,6 @@ impl DamageType {
     }
 }
 
-/// A set of damage types. Saved and written in the content as the list of its types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(from = "Vec<DamageType>", into = "Vec<DamageType>")]
 pub struct DamageTypes(u32);
@@ -126,12 +104,10 @@ impl DamageTypes {
         DamageTypes(self.0 & !t.bit())
     }
 
-    /// The types in this set that are not in `other`.
     pub fn minus(self, other: DamageTypes) -> DamageTypes {
         DamageTypes(self.0 & !other.0)
     }
 
-    /// The types in both sets.
     pub fn both(self, other: DamageTypes) -> DamageTypes {
         DamageTypes(self.0 & other.0)
     }
@@ -148,18 +124,15 @@ impl DamageTypes {
         self.0 & t.bit() != 0
     }
 
-    /// The types in the set, in the order of [`DamageType`].
     pub fn iter(self) -> impl Iterator<Item = DamageType> {
         use strum::IntoEnumIterator;
         DamageType::iter().filter(move |&t| self.contains(t))
     }
 
-    /// Whether every type of `other` is in this set.
     pub fn contains_all(self, other: DamageTypes) -> bool {
         self.0 & other.0 == other.0
     }
 
-    /// Whether the two sets have a type in common.
     pub fn intersects(self, other: DamageTypes) -> bool {
         self.0 & other.0 != 0
     }
@@ -168,39 +141,22 @@ impl DamageTypes {
         self.0 == 0
     }
 
-    /// The realm type in the set, as its number in `realms.ron` (the first, if there are several).
     pub fn realm_num(self) -> Option<u16> {
         self.iter().find_map(DamageType::realm_num)
     }
 }
 
-/// What a defence rule does to the attacks it matches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DefenceEffect {
-    /// The attack does no damage.
     Immune,
-    /// The defender is not fooled: an illusion does not ignore its defence, and a spell of
-    /// illusions is refused.
     SeeThrough,
-    /// The defence is at least this much against the attack.
     DefenceFloor(i32),
-    /// This much is added to the defence against the attack.
     DefenceBonus(i32),
-    /// This much is added to the resistance against the attack's spell or effect.
     ResistanceBonus(i32),
-    /// An armour piercing attack meets the whole defence (lightning resistance).
     Unpierced,
-    /// The attack becomes doom damage: its types are cut to the ones listed (the types that a
-    /// nullifying immunity stops: magic, the realms of Righteousness) and Doom. A target asleep
-    /// under Black Sleep takes every melee and ranged blow so.
     BecomesDoom(DamageTypes),
 }
 
-/// What an ability or a lasting spell does against some attacks (`defence` in `abilities.ron` and
-/// `spells.ron`). It matches an attack that has any of the types in `against` (every attack when
-/// that is empty), all of the types in `with` and none of those in `without`: Elemental Armor
-/// is against chaos or nature, a large shield with ranged, a magic immunity that lets breath
-/// through is against magic without breath.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefenceRule {
@@ -214,7 +170,6 @@ pub struct DefenceRule {
 }
 
 impl DefenceRule {
-    /// Whether the rule applies to an attack made of these types.
     pub fn matches(&self, attack: DamageTypes) -> bool {
         (self.against.is_empty() || self.against.intersects(attack))
             && attack.contains_all(self.with)
@@ -222,44 +177,29 @@ impl DefenceRule {
     }
 }
 
-/// How an ability's attack reaches its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Delivery {
-    /// Every attack of the unit.
     #[default]
     Any,
-    /// Its ranged, thrown or breath attack only.
     Ranged,
 }
 
-/// How a unit's ranged attack works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RangedKind {
-    /// No ranged attack.
     #[default]
     None,
-    /// Arrows, slings and boulders: fired at a distance with a penalty, using ammunition.
     Missile,
-    /// Spell shots: no range penalty, using ammunition (mana).
     Magic,
 }
 
-/// The damage an ability adds to the attack of its unit (`attack` in `abilities.ron`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityAttack {
     pub delivery: Delivery,
-    /// The ranged attack the ability gives the unit (none for an ability that only adds to it).
     pub kind: RangedKind,
-    /// The damage is the unit's own bodily strength (a thrown boulder), not a weapon's: a web
-    /// takes it as it takes a melee blow.
     pub bodily: bool,
     pub types: Vec<DamageType>,
-    /// The attack halves the defence it meets.
     pub armor_piercing: bool,
-    /// One of the original's exceptions to magic immunity: with the rule setting
-    /// `magic_immunity_exceptions` the unit's attack is not of the magic type (illusion, the
-    /// Chaos power, the Doom Gaze).
     pub magic_immunity_exception: bool,
 }

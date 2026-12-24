@@ -1,23 +1,12 @@
-//! A lever of an AI: a number or a switch of `ai_battle.ron` or `ai_strategy.ron`, as a check or
-//! an override reaches it, and the macro that declares a group of them.
-//!
-//! Tests: at the end of this file; those of each file's levers with their structs.
+//! An AI lever (a number or switch of the AI files) and the macro declaring a group.
 
-/// One lever, as a check or an override reaches it.
 pub enum Lever<'a> {
-    /// A weight, a share, a ratio or odds.
     Number(&'a mut f32),
-    /// A distance, a count or a number of turns.
     Count(&'a mut u32),
-    /// A number that may be below zero.
     Int(&'a mut i32),
-    /// A number of things.
     Size(&'a mut usize),
-    /// A small number.
     Byte(&'a mut u8),
-    /// A big number.
     Long(&'a mut u64),
-    /// On or off.
     Switch(&'a mut bool),
 }
 
@@ -42,7 +31,6 @@ lever_from!(
 );
 
 impl Lever<'_> {
-    /// The value as a number (a switch is 1 when on).
     pub fn value(&self) -> f64 {
         match self {
             Lever::Number(v) => f64::from(**v),
@@ -55,8 +43,6 @@ impl Lever<'_> {
         }
     }
 
-    /// Set the lever to what `text` says, if it is a value of its kind that `allowed` takes. A
-    /// switch takes `1`, `0`, `true` and `false`. Nothing changes otherwise.
     pub fn take(self, text: &str, allowed: impl Fn(f64) -> bool) -> Result<(), OverrideError> {
         fn parsed<T: std::str::FromStr + Copy>(
             text: &str,
@@ -82,18 +68,12 @@ impl Lever<'_> {
     }
 }
 
-/// Why an override was not taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverrideError {
-    /// No lever has the name.
     UnknownLever,
-    /// The text is not a value the lever can take.
     BadValue,
 }
 
-/// Whether the lever `name` may be `v`: a finite number, at most 1 if it is named in
-/// `at_most_one` (a share), above 0 if it is named in `above_zero`. Only the levers that are
-/// whole numbers with a sign (`signed`) or are named nowhere else may be below zero.
 pub fn allows(name: &str, v: f64, signed: bool, at_most_one: &[&str], above_zero: &[&str]) -> bool {
     v.is_finite()
         && (signed || v >= 0.0)
@@ -101,7 +81,6 @@ pub fn allows(name: &str, v: f64, signed: bool, at_most_one: &[&str], above_zero
         && (v > 0.0 || !above_zero.contains(&name))
 }
 
-/// What [`allows`] asks of the lever, for the report.
 pub(super) fn wanted(name: &str, at_most_one: &[&str], above_zero: &[&str]) -> &'static str {
     if at_most_one.contains(&name) {
         "a share, 0 to 1"
@@ -112,9 +91,6 @@ pub(super) fn wanted(name: &str, at_most_one: &[&str], above_zero: &[&str]) -> &
     }
 }
 
-/// A group of levers: the struct, and `each`, which goes over its levers by name, so that no list
-/// of them can leave one out. `Default` (zeros) is for the empty `Rules` only; the file names
-/// every lever. A group may also hold lists, which no override reaches.
 macro_rules! levers {
     ($(#[$meta:meta])* $group:ident { $($name:ident: $kind:ty,)* }) => {
         $crate::rules::lever::levers!(

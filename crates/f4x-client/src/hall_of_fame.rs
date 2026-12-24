@@ -1,7 +1,6 @@
-//! The Hall of Fame, the original's `Hall_Of_Fame_Screen` (`SCORE.c`): the ten best
-//! finished games with the wizard's name, race and score, kept between games in
-//! `saves/hall_of_fame.txt` (the original keeps them in `MAGIC.SET`). Shown from the start menu
-//! and after the score screen of a game that has ended. A click or Esc leaves.
+//! The Hall of Fame, the original's `Hall_Of_Fame_Screen` (`SCORE.c`): the ten best finished games
+//! with the wizard's name, race and score, kept between games in `saves/hall_of_fame.txt` (the
+//! original keeps them in `MAGIC.SET`).
 
 use std::path::Path;
 
@@ -16,13 +15,8 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::{App, Screen};
 
-/// Where the table is kept.
 pub(crate) const FILE: &str = "saves/hall_of_fame.txt";
-/// Entries in the table (`NUM_SCORES`).
 pub(crate) const SCORES: usize = 10;
-/// The score the original's percentage is taken of.
-/// The text of the hall of fame: the ramp of `color_array` in `Hall_Of_Fame_Screen`, `Shadow_Down`,
-/// `Set_Outline_Color(250)` (an entry of the hall's own palette).
 fn hof_style(font: usize) -> Style {
     Style::inked(font, Ink::Set(font_ramp::HOF_TITLE))
         .shadow()
@@ -34,15 +28,10 @@ const BEST_POSSIBLE: i64 = 8000;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub name: String,
-    /// The race of the wizard's capital.
     pub race: String,
     pub score: i32,
 }
 
-/// The table in the file: one `score<TAB>name<TAB>race` line each, best first. A file that is
-/// not there is an empty table (no game has been finished yet); one that is there and cannot be
-/// read is an error with its path, so that the table is not taken for empty and written over. A
-/// damaged line is skipped.
 pub(crate) fn load(path: &Path) -> Result<Vec<Entry>, String> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
@@ -79,8 +68,6 @@ fn clean(s: &str) -> String {
     s.replace(['\t', '\n'], " ")
 }
 
-/// Put `entry` in the table if it beats a score in it (a tie goes below the old score, as in
-/// the original); returns its place.
 pub(crate) fn insert(table: &mut Vec<Entry>, entry: Entry) -> Option<usize> {
     let at = table
         .iter()
@@ -91,8 +78,6 @@ pub(crate) fn insert(table: &mut Vec<Entry>, entry: Entry) -> Option<usize> {
     Some(at)
 }
 
-/// "Barbarian" as "Barbarians": the table says "of the Barbarians". A race the rules do not know
-/// (a table kept from another set of rules) stays as it is written.
 pub(crate) fn plural(
     names: &crate::names::Names,
     races: &f4x_def::rules::Registry<f4x_def::rules::RaceDef>,
@@ -108,14 +93,11 @@ pub(crate) fn plural(
         )
 }
 
-/// The share of the best possible score, in percent.
 pub(crate) fn percent(score: i32) -> i64 {
     i64::from(score) * 100 / BEST_POSSIBLE
 }
 
 impl App {
-    /// Show the table; `from_menu` returns to the start menu, otherwise the game has ended and
-    /// the start menu follows too (the original goes back to it).
     pub(crate) fn open_hall_of_fame(&mut self) {
         let table = load(&self.player_dir.join(FILE)).unwrap_or_else(|why| {
             let line = self.text_with("hall.read_failed", &Args::new().text("why", why));
@@ -125,7 +107,6 @@ impl App {
         self.open_page(Screen::HallOfFame, HallPage { table });
     }
 
-    /// For the screenshot check: a full table of made-up entries, not read from or written to the file.
     pub(crate) fn open_test_hall_of_fame(&mut self) {
         let races = self.game.content().rules.races.defs();
         let wizards = self.game.content().rules.wizards.defs();
@@ -143,7 +124,6 @@ impl App {
     }
 }
 
-/// The table as it was when the screen opened.
 struct HallPage {
     table: Vec<Entry>,
 }
@@ -244,7 +224,6 @@ mod tests {
     ) -> f4x_def::testdir::TestResult {
         let dir = f4x_def::testdir::TestDir::new("hof-read");
         assert!(load(&dir.join("nothing.txt"))?.is_empty());
-        // A folder where the file should be: it is there, and it cannot be read.
         std::fs::create_dir(dir.join("hall.txt"))?;
         let why = load(&dir.join("hall.txt")).err().ok_or("read a folder")?;
         assert!(why.contains("hall.txt"), "{why}");

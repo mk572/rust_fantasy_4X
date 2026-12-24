@@ -1,6 +1,4 @@
-//! The AIs under the master: sequential turns, one round counter step per round, the plans
-//! collected for a save. Determinism and the plans through a save are class 4 (`c4_persist.rs`), the
-//! replay class 1 (`c1_seat.rs`).
+//! The AIs under the master.
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::world::Event;
@@ -58,7 +56,6 @@ fn the_master_collects_the_ais_plans_to_be_saved() {
     assert_eq!(progress.stopped, Stopped::RoundStart);
     let plans = master.plans();
     drop(master);
-    // Every AI's plans, the wizards' and the race players' alike.
     let saved: Vec<_> = plans.iter().map(|(p, _)| *p).collect();
     let players: Vec<_> = ais.iter().map(|ai| ai.player).collect();
     assert_eq!(saved, players);

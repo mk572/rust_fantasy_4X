@@ -1,7 +1,4 @@
-//! `f4x-tools console`: play the game from text, without a window. Lines come from standard
-//! input (a terminal, a pipe or a script file) and each reply is printed.
-//!
-//! Tests: none, because it reads a terminal; the console it drives is tested in `f4x-console`.
+//! `f4x-tools console`: play the game from text.
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -41,7 +38,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let content = f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
         .map_err(|e| e.to_string())?;
     let new = load.is_none();
-    // The plans a loaded game carries are saved with it again.
     let (mut game, plans) = match load {
         Some(path) => {
             let check = f4x_core::world::save::ContentCheck::Strict;
@@ -61,7 +57,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
         }
     };
-    // A new game has a person at the console, who may take orders back.
     game.set_undo(new);
     game.set_battle_brain(Some(f4x_ai::battle::brain()));
     let mut console = Console::new(HUMAN, access);

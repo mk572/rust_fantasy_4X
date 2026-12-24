@@ -1,5 +1,4 @@
-//! Class 9, the wizard: the making of a wizard, what is researched and learned, the split of the power base, what
-//! the retorts do.
+//! Class 9: wizard making and research.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,7 +88,6 @@ fn research_takes_a_spell_on_offer_once_and_costs_what_the_rules_list() {
                     "{name}: not researchable but on offer"
                 );
             }
-            // A spell that is not on offer is refused, one that is on offer is taken.
             let off = (0..w.content().rules.spells.defs().len())
                 .map(|i| f4x_core::rules::SpellId::new(w.content().rules.spells.defs()[i].num))
                 .find(|s| !offer.contains(s))
@@ -117,7 +115,6 @@ fn research_takes_a_spell_on_offer_once_and_costs_what_the_rules_list() {
                 wizard.research_cost(&content(), pick),
                 "{name}"
             );
-            // One at a time, until it is learned.
             let other = offer.get(1).copied().unwrap_or(pick);
             let events = w.apply(Command::SetResearch {
                 player: p,
@@ -148,7 +145,6 @@ fn research_with_the_cost_nearly_paid_learns_the_spell_in_the_turn_and_frees_the
             player: p,
             spell: pick,
         });
-        // Nearly done: one point is left.
         let mut snap = w.snapshot();
         let save = snap
             .wizards
@@ -159,7 +155,6 @@ fn research_with_the_cost_nearly_paid_learns_the_spell_in_the_turn_and_frees_the
         let dice = GameRng::resume(w.seed(), w.draws());
         w = Table::new(snap.restore(content()).expect("restores"), dice);
         assert!(!w.wizard(p).expect("a wizard").knows(pick));
-        // The points come in at the turn's end, the spell is learned at the next one's start.
         w.end_player_turn(p);
         w.start_player_turn(p, 2);
         let wizard = w.wizard(p).expect("a wizard");
@@ -191,7 +186,6 @@ fn a_known_spell_cannot_be_researched_and_the_neutral_player_researches_nothing(
             Some(MagicError::NotAvailable),
             "{name}: a known spell"
         );
-        // The neutral player is no wizard.
         let neutral = w.player_ids().into_iter().find(|&q| w.is_neutral_player(q));
         if let Some(n) = neutral {
             let events = w.apply(Command::SetResearch { player: n, spell });
@@ -203,8 +197,6 @@ fn a_known_spell_cannot_be_researched_and_the_neutral_player_researches_nothing(
     }
 }
 
-/// A banished wizard is always casting the Spell of Return: when it is ended (a Spell Blast takes
-/// it off the wizard), the turn's end begins it again, whoever the wizard is.
 #[test]
 fn a_banished_wizard_whose_return_was_ended_begins_it_again_at_the_turns_end() {
     for (name, mut w) in worlds().into_iter().step_by(2) {
@@ -232,9 +224,6 @@ fn a_banished_wizard_whose_return_was_ended_begins_it_again_at_the_turns_end() {
     }
 }
 
-// ---- the making of a wizard ---------------------------------------------------------------------
-
-/// The retort whose row gives fame at the start, with that fame.
 fn famous(w: &World) -> (Retort, i32) {
     w.content()
         .rules
@@ -253,7 +242,6 @@ fn famous(w: &World) -> (Retort, i32) {
         .expect("a retort that gives fame")
 }
 
-/// A build of `books` and `retorts` (not ready-made, no chosen spells).
 fn build(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {
     WizardBuild {
         books: books.iter().copied().filter(|&(_, n)| n > 0).collect(),
@@ -291,10 +279,7 @@ fn a_wizard_is_made_of_a_build_that_spends_every_pick_and_has_what_it_picked() {
     assert_eq!(made.books(), with_fame.books, "{name}");
     assert_eq!(made.retorts(), with_fame.retorts, "{name}");
     assert_eq!(made.fame(), fame, "{name}: the retort's fame");
-    // Fewer books, less skill.
     assert!(made.skill_points() < plain_skill, "{name}");
-    // What it knows: the start of each realm it has books in, what every wizard and its retorts
-    // know, and nothing else; as many of each rarity as the library's row for its books says.
     let library = &w.content().settings.spell_library;
     let given: Vec<_> = library
         .always_known
@@ -327,7 +312,6 @@ fn a_wizard_is_made_of_a_build_that_spends_every_pick_and_has_what_it_picked() {
             "{name}: {realm:?}"
         );
     }
-    // A chosen common spell is known; the books leave room for so many and of their realms only.
     let unchosen = spells_of(w.content(), r1, Rarity::Common)
         .into_iter()
         .find(|s| !known.contains(s))
@@ -428,8 +412,6 @@ fn a_build_that_breaks_the_pick_rules_is_refused_and_a_ready_made_one_is_not() {
         assert_eq!(w.create_wizard(p, &b), Err(why), "{name}");
         assert_eq!(state(&w), before, "{name}");
     }
-    // Every ready-made wizard of the rules may be made, whatever it spends; one with its books cut
-    // to fewer than it had must spend its picks again.
     for def in rules.wizards.defs() {
         let made = w.preset_build(def.num).expect("a ready-made wizard");
         assert!(made.preset, "{name}: {}", def.num);
@@ -446,9 +428,6 @@ fn a_build_that_breaks_the_pick_rules_is_refused_and_a_ready_made_one_is_not() {
     }
 }
 
-// ---- what the retorts do ------------------------------------------------------------------------
-
-/// Whether `condition` of a retort's row holds for the spell `def`.
 fn holds(condition: &Condition, def: &SpellDef) -> bool {
     match condition {
         Condition::Always => true,
@@ -465,7 +444,6 @@ fn holds(condition: &Condition, def: &SpellDef) -> bool {
     }
 }
 
-/// For each retort and stat its row changes by spell: the condition and the percent.
 fn by_spell(w: &World, stat: Stat) -> Vec<(Retort, Condition, i32)> {
     w.content()
         .rules
@@ -523,7 +501,6 @@ fn each_retort_cuts_the_cost_and_speeds_the_research_of_the_spells_its_row_names
                 .iter()
                 .find(|(r, c, _)| *r == retort && holds(c, def));
             match cut {
-                // A cut of less than one mana is none.
                 Some(&(_, _, percent)) if cost * percent.abs() >= 100 => {
                     assert!(new_cost < cost, "{name}: {retort:?} on {}", def.id)
                 }

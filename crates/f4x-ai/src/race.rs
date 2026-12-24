@@ -1,6 +1,4 @@
-//! What the AI does when another wizard starts casting the Spell of Mastery
-//! (`docs/ai-design.md` section 7): it races for the spell when it can finish first, and
-//! otherwise declares war on the caster and sends its armies after that wizard's cities.
+//! Answering another wizard's Spell of Mastery (`docs/ai-design.md` 7).
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -13,11 +11,8 @@ use f4x_def::rules::SpellId;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// What the AI has seen of one rival's casting: the turn and the mana left to pay.
 pub(crate) type Sighting = (u32, i32);
 
-/// Turns the AI itself needs to have the spell cast, or `None` when it cannot get it: it
-/// neither knows it nor is offered it in research.
 fn own_turns(view: &PlayerView, mastery: SpellId) -> Option<f32> {
     let magic = view.wizard()?;
     let mana = view.treasury().mana;
@@ -42,8 +37,6 @@ fn own_turns(view: &PlayerView, mastery: SpellId) -> Option<f32> {
     Some(research + by_skill.max(by_mana))
 }
 
-/// Turns a rival needs: its mana left over the rate it has been seen to pay. A rival seen for
-/// the first time is taken to pay as fast as the AI itself could.
 fn rival_turns(left: i32, seen: Option<Sighting>, now: u32, own_rate: f32) -> f32 {
     let rate = match seen {
         Some((then, was)) if now > then && was > left => (was - left) as f32 / (now - then) as f32,
@@ -52,15 +45,12 @@ fn rival_turns(left: i32, seen: Option<Sighting>, now: u32, own_rate: f32) -> f3
     left.max(0) as f32 / rate.max(1.0)
 }
 
-/// Weigh the race and answer it, once a turn before the wizard's own casting.
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let now = game.round();
     let casters = game.view().rival_mastery_casters();
-    // Forget wizards that stopped (or finished) casting.
     ai.mastery_seen
         .retain(|p, _| casters.iter().any(|&(c, _)| c == *p));
-    // A banished wizard casts the Spell of Return and starts no war (the game refuses it).
     let banished = game.view().wizard().is_some_and(|w| w.is_banished());
     if casters.is_empty() || banished {
         ai.racing = false;
@@ -85,7 +75,6 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .is_some_and(|m| m.casting().is_some_and(|c| c.spell != mastery)),
         )
     };
-    // The rival that will finish first is the one to beat or to stop.
     let threat = casters
         .iter()
         .map(|&(p, left)| {
@@ -105,7 +94,6 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.racing = mine.is_some_and(|m| m * lead < rival_eta);
     if ai.racing {
         ai.war_on = None;
-        // Drop whatever else is being cast: the next step casts the Spell of Mastery.
         let knows = game.view().wizard().is_some_and(|m| m.knows(mastery));
         if casting_other && knows {
             ai.order(game, Command::CancelCast { player: me }, events);
@@ -125,15 +113,11 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The wizard whose cities the armies should go for, if any.
 pub(crate) fn war_target(ai: &Ai) -> Option<PlayerId> {
     ai.war_on.or(ai.memory.get().enemy.map(|(p, _)| p))
 }
 
-/// The wizard whose cities the armies go for: the one the plan names, else a wizard it is at
-/// war with (whoever declared the war) that has a city it knows.
 pub(crate) fn enemy(ai: &Ai, view: &PlayerView) -> Option<PlayerId> {
-    // Never a wizard it has a pact or an alliance with: the game refuses the attack (task 776).
     let partner = |p: &PlayerId| {
         !matches!(
             view.treaty_with(*p),
@@ -152,7 +136,7 @@ pub(crate) fn enemy(ai: &Ai, view: &PlayerView) -> Option<PlayerId> {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{game, COAST_CITY, P0, P1};
@@ -241,14 +225,12 @@ mod tests {
 
     #[test]
     fn a_rival_seen_paying_is_timed_by_its_pace() {
-        // 1000 left, 200 a turn: five turns.
         assert_eq!(rival_turns(1000, Some((10, 1400)), 12, 50.0), 5.0);
     }
 
     #[test]
     fn a_rival_seen_once_is_taken_to_pay_as_fast_as_the_ai() {
         assert_eq!(rival_turns(1000, None, 12, 50.0), 20.0);
-        // No progress seen since: the same.
         assert_eq!(rival_turns(1000, Some((10, 1000)), 12, 50.0), 20.0);
     }
 }

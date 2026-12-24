@@ -1,8 +1,5 @@
 //! The box at the top right of the battle screen with what the selected unit has beyond its
-//! numbers: the spells it can cast (one click casts, or aims) and its abilities. It is made of
-//! the Info window's pictures (`compix` 56 to 58) cut to size, and set in the original's font.
-//!
-//! Tests: none, because it only draws and needs a window.
+//! numbers: the spells it can cast (one click casts, or aims) and its abilities.
 
 use super::*;
 use crate::font::Style;
@@ -17,34 +14,22 @@ const LEFT: f32 = 228.0;
 const WIDTH: f32 = 90.0;
 const TOP: f32 = 4.0;
 const ROW: f32 = 19.0;
-/// What the Info window's pictures give: the width of their frame at each side, and the rows
-/// of the top edge and the bottom edge.
 const SIDE: f32 = 6.0;
 const EDGE_TOP: f32 = 9.0;
 const EDGE_BOTTOM: f32 = 8.0;
-/// The most rows that fit between the top of the screen and the panel.
 const MOST_ROWS: usize = 7;
 
-/// What a line's picture is bound to: the ability or the lasting spell it is.
 type Bound = (Option<Ability>, Option<SpellId>);
 
-/// One row of the box.
 enum Row {
-    /// A spell the unit can cast.
     Spell(BattleSpell, String),
-    /// Summon a demon, with the number left.
     Demon(u32),
-    /// An ability or lasting spell: its picture and name.
     Ability(Bound, Option<&'static str>, String),
-    /// Merging: the unit goes under the ground (one click), with its picture and name.
     Merge(Bound, Option<&'static str>, String, bool),
-    /// A merged unit of mine, to bring up on a free square: its name.
     Up(usize, String),
 }
 
 impl App {
-    /// A piece of one of the Info window's strips, `width` wide, stretched in the middle so that
-    /// its frame stays the same at the sides.
     fn draw_strip(&mut self, lay: &Layout, entry: usize, rows: (f32, f32), at: (f32, f32), w: f32) {
         let Some(tex) = self.art.picture("compix", entry, 0).cloned() else {
             return;
@@ -77,7 +62,6 @@ impl App {
         }
     }
 
-    /// The box's background: the top edge, the middle repeated, the bottom edge.
     fn draw_specials_box(&mut self, lay: &Layout, height: f32) {
         self.draw_strip(lay, 58, (0.0, EDGE_TOP), (LEFT, TOP), WIDTH);
         let middle = self
@@ -100,7 +84,6 @@ impl App {
         );
     }
 
-    /// Draw the box for the selected unit and take a click on one of its spells.
     pub(super) fn draw_unit_specials(
         &mut self,
         ui: &mut BattleUi,
@@ -109,8 +92,6 @@ impl App {
         input: &Input,
     ) {
         ui.box_rect = None;
-        // A unit picked to come up that is no longer waiting under the ground (or the turn went
-        // to the other side) is let go.
         if ui.placing.is_some_and(|p| {
             !my_turn
                 || !battle
@@ -120,7 +101,6 @@ impl App {
             ui.placing = None;
         }
         let mut rows: Vec<Row> = Vec::new();
-        // The units under the ground come first: they cannot be picked on the field.
         let mine = Self::human_side(battle).filter(|&side| my_turn && side == battle.active);
         for u in battle.units.iter().filter(|u| {
             mine == Some(u.side) && u.status == f4x_battle::Status::Merged && !u.merged_this_turn
@@ -174,7 +154,6 @@ impl App {
                 label,
             ));
         }
-        // The spells whose charges are all spent, with the turns until the next one is back.
         for c in charges.iter().filter(|c| c.left == 0) {
             let def = self.game.content().rules.spells.get(c.spell);
             let term = self.names.spell_term(def.num);
@@ -215,7 +194,6 @@ impl App {
                 .map(|s| s.specials)
                 .unwrap_or_default()
             {
-                // Merging is the one ability that is an order: it has its own row.
                 if matches!(special.item, Some(crate::unit_sheet::ItemIcon::Power(_))) {
                     rows.push(Row::Merge(
                         (special.ability, special.spell),

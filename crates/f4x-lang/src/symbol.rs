@@ -1,13 +1,8 @@
-//! The game's symbols in text: a message writes `{@gold}` (or the character itself) and the loader
-//! puts in the symbol's character, the Unicode character closest in meaning (🪙 for gold), which the
-//! client's symbol font draws in the game's own picture
-//! (`docs/fonts.md`, "The symbol font"). The pictures of the characters are the client's
-//! (`f4x_extract::symbol_font`); this table only names them.
+//! Game symbols in text: `{@gold}` becomes a Unicode character the client's font draws
+//! (`docs/fonts.md`).
 
 use f4x_def::rules::{Realm, Resource};
 
-/// The symbols of a unit's figures: its attacks by kind and weapon, armour, resistance, hit points and
-/// movement.
 pub mod stat {
     pub const MELEE: char = '\u{2694}';
     pub const MELEE_MAGIC: char = '\u{1F5E1}';
@@ -25,14 +20,10 @@ pub mod stat {
     pub const FLY: char = '\u{1FABD}';
     pub const SWIM: char = '\u{1F30A}';
 
-    /// The blank tile a stat row's symbol stands on, and the gold one for what a bonus gave.
     pub const TILE: char = '\u{1F7E6}';
     pub const BONUS_TILE: char = '\u{1F7E8}';
 }
 
-/// A symbol's name in the markup and its character: a resource's is [`Resource::symbol`] (power
-/// and casting skill have none of their own, they are drawn with mana's), a realm's [`Realm::symbol`], each named by its
-/// alias.
 pub const SYMBOLS: &[(&str, char)] = &[
     ("food", Resource::Food.symbol()),
     ("production", Resource::Production.symbol()),
@@ -71,18 +62,14 @@ pub const SYMBOLS: &[(&str, char)] = &[
     ("tile_bonus", stat::BONUS_TILE),
 ];
 
-/// The character of the symbol called `name`.
 pub fn symbol(name: &str) -> Option<char> {
     SYMBOLS.iter().find(|(n, _)| *n == name).map(|&(_, c)| c)
 }
 
-/// Whether `c` is one of the symbols.
 pub fn is_symbol(c: char) -> bool {
     SYMBOLS.iter().any(|&(_, s)| s == c)
 }
 
-/// `text` with every `{@name}` replaced by the symbol's character. An unknown name is an error, so
-/// a misspelt symbol stops the load instead of showing as text. A symbol written as itself stays.
 pub fn expand(text: &str) -> Result<String, String> {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -100,8 +87,7 @@ pub fn expand(text: &str) -> Result<String, String> {
     Ok(without_selectors(&out))
 }
 
-/// `text` without the emoji presentation selector (U+FE0F) after a symbol: an editor adds it to a
-/// typed ⛏ or ☥, and the font draws the symbol in one way only.
+/// An editor adds U+FE0F to a typed symbol; the font has one form only.
 fn without_selectors(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut after_symbol = false;
@@ -114,8 +100,6 @@ fn without_selectors(text: &str) -> String {
     out
 }
 
-/// The help with every `{@name}` of its titles and texts replaced (the help is read by `f4x-def`,
-/// which knows no symbols).
 pub fn expand_help(mut help: f4x_def::help::Help) -> Result<f4x_def::help::Help, String> {
     for topic in &mut help.topics {
         let index = topic.index;

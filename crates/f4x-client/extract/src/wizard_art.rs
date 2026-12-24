@@ -1,62 +1,38 @@
-//! Where the original's wizard pictures are (`tables/wizard_art.ron`): each number is an entry of the
-//! file that the role names. Only the extractor reads it, to file the pictures under the wizard's
-//! name; the client has its own table of those files.
+//! Where the original's wizard pictures are (`tables/wizard_art.ron`): each number is an entry of
+//! the file that the role names.
 
 use std::collections::BTreeSet;
 
 use serde::Deserialize;
 
-/// Where a wizard's portrait sits in its gem when the table says nothing (pixels from the gem's
-/// top left corner; the gem is 41 x 43, the portrait 33 x 35).
 pub const DEFAULT_FACE_AT: (usize, usize) = (4, 5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(default)]
 pub struct WizardPictures {
-    /// `wizards`: the new-game picker.
     pub portrait: usize,
-    /// `moodwiz`: the diplomacy room and the spell animations.
     pub mirror: usize,
-    /// `diplomac`: the wizard talking.
     pub talk: usize,
-    /// `wizlab`: the wizard in the lab.
     pub lab: usize,
-    /// `magic`: the portrait of the wizard's gem (33 x 35, rounded corners), which the client puts
-    /// on the diamond of the wizard's banner colour (`gem.rs`); the original's finished gems
-    /// (`lilwiz`) are not drawn.
     pub face: usize,
-    /// Where the portrait sits in the gem: pixels from its left and top edge. The original's artists
-    /// placed each by hand, so it is measured for each wizard. (0, 0), which no gem has, means "not
-    /// given": [`DEFAULT_FACE_AT`] (see [`WizardPictures::face_origin`]).
     pub face_at: (usize, usize),
-    /// `diplomac`: the wizard fading into the mirror (five frames).
     pub appear: usize,
-    /// `halofam`: the hall of fame.
     pub hall: usize,
-    /// `spellscr`: the summon scene.
     pub summon: usize,
     pub music: u16,
-    /// `win`: the arms rising.
     pub win: usize,
-    /// `win`: the hands held up.
     pub hands: usize,
-    /// `lose`: the fall into limbo.
     pub lose: usize,
-    /// `spellose`: the sphere and the wizard in it.
     pub sphere: usize,
     pub sphere_figure: usize,
-    /// `conquest`: the wizard standing, its pieces coming back, and seizing the other.
     pub stand: usize,
     pub pieces: usize,
     pub seize: usize,
-    /// `splmastr`: the parade, the wizard and a rival passing by.
     pub parade: usize,
     pub parade_rival: usize,
 }
 
 impl WizardPictures {
-    /// Where the wizard's portrait sits in its gem: the table's place, or the default for a wizard
-    /// that gives none (a custom one).
     pub fn face_origin(&self) -> (usize, usize) {
         if self.face_at == (0, 0) {
             DEFAULT_FACE_AT
@@ -65,9 +41,6 @@ impl WizardPictures {
         }
     }
 
-    /// Every picture that is this wizard's alone, as `(file, entry, name)`: the name is the picture's
-    /// place in the wizard's folder (`art/wizards/<folder>/<name>`). `hands` is left out: the same
-    /// hands go with several wizards.
     pub fn files(&self) -> Vec<(&'static str, usize, String)> {
         vec![
             ("wizards", self.portrait, "portrait".to_string()),
@@ -102,12 +75,10 @@ pub fn parse_wizard_art(src: &str) -> Result<Vec<WizardArt>, String> {
     ron::from_str(src).map_err(|e| format!("wizard_art.ron: {e}"))
 }
 
-/// The extractor's table (`tables/wizard_art.ron`).
 pub fn shipped() -> Result<Vec<WizardArt>, String> {
     parse_wizard_art(include_str!("../tables/wizard_art.ron"))
 }
 
-/// Problems with the table by itself: a wizard twice.
 pub fn validate_wizard_art(wizards: &[WizardArt]) -> Vec<String> {
     let mut seen = BTreeSet::new();
     wizards
@@ -129,8 +100,6 @@ mod tests {
         assert_eq!(wizards[0].folder, "merlin");
         assert_eq!(wizards[13].pictures.parade, 27);
         assert_eq!(wizards[1].pictures.hands, 20);
-        // The portraits of the gems are the pictures 18 to 31 of `magic`, Horus's and Tauron's the
-        // other way round; each wizard has where its portrait sits, the same entry nowhere twice.
         assert_eq!(wizards[8].folder, "tauron");
         assert_eq!(
             (wizards[8].pictures.face, wizards[10].pictures.face),
@@ -138,7 +107,6 @@ mod tests {
         );
         assert!(wizards.iter().all(|w| w.pictures.face_at != (0, 0)));
         assert_eq!(WizardPictures::default().face_origin(), DEFAULT_FACE_AT);
-        // No two pictures of the wizards share a file and an entry, and each has its own name.
         let mut seen = BTreeSet::new();
         for w in &wizards {
             for (lbx, entry, name) in w.pictures.files() {

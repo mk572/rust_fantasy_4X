@@ -1,5 +1,4 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
-//! suite's `src/attack/tests.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
+//! Class 13: behaviour of single attack rules.
 
 use f4x_battle::attack::*;
 use f4x_battle::special::SpecialAttacks;
@@ -36,7 +35,6 @@ fn combatant(strength: i32, to_hit: i32) -> Combatant {
     }
 }
 
-/// The attack as doom damage: every die hits and the target rolls no defence.
 fn with_doom(mut attack: Combatant) -> Combatant {
     attack.nature.types.insert(DamageType::Doom);
     attack
@@ -69,7 +67,6 @@ fn thrown_attacks_open_the_exchange() {
     att.thrown = Some(doomed(2));
     let mut def_ = fighter(4, 1, doomed(1));
     let ex = melee_exchange(&rules(), &mut att, &mut def_, &mut r);
-    // Two figures throw two points each: all four defenders fall before they can answer.
     assert_eq!(ex.dealt.kills, 4);
     assert_eq!(att.state.figures, 2);
     assert_eq!(ex.taken, Damage::default());
@@ -92,7 +89,6 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
         immunities,
         ..def(100, 100, 0)
     };
-    // Normal swords: strength 6, no defense of its own, but weapon immunity gives it ten.
     let sword = Combatant {
         strength: 6,
         mode: Mode::Melee,
@@ -126,7 +122,6 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
     }
     assert!(stone * 4 < plain, "{stone} vs {plain}");
     assert!((f64::from(stone_vs_magic) / f64::from(plain) - 1.0).abs() < 0.1);
-    // Arrows against missile immunity do no damage at all.
     let arrows = Combatant {
         strength: 6,
         mode: Mode::Ranged,
@@ -146,8 +141,6 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
         .points;
     }
     assert_eq!(through, 0);
-    // Doom damage ignores the defence, not an immunity: a unit immune to what the attack is
-    // made of takes nothing from it.
     let doom = with_doom(arrows);
     assert_eq!(
         process_attack(
@@ -162,7 +155,6 @@ fn a_defender_rolls_the_defense_its_immunities_give_it() {
     );
 }
 
-/// A defender that nothing blocks (defense 0) with the given resistance.
 fn soft(figures: u32, hits: i32, resistance: i32) -> DefenderState {
     DefenderState {
         resistance,
@@ -171,7 +163,6 @@ fn soft(figures: u32, hits: i32, resistance: i32) -> DefenderState {
     }
 }
 
-/// A weak attacker (one die) with the given special attacks.
 fn special(special: SpecialAttacks, mode: Mode) -> Combatant {
     Combatant {
         strength: 1,
@@ -181,7 +172,6 @@ fn special(special: SpecialAttacks, mode: Mode) -> Combatant {
     }
 }
 
-/// Average kills over many attacks.
 fn mean_kills(
     attacker: &Combatant,
     figures: u32,
@@ -203,10 +193,8 @@ fn a_touch_that_is_not_resisted_kills_a_figure_for_each_attacker() {
         penalty: 3,
         ..SpecialAttacks::default()
     };
-    // Resistance 4 at -3 fails on 2 to 10: nine times in ten; six attackers.
     let k = mean_kills(&touch(stoner), 6, || soft(40, 100, 4));
     assert!((k - 5.4).abs() < 0.3, "{k}");
-    // Stoning immunity and magic immunity both stop it.
     let stone_proof = || DefenderState {
         immunities: Immunities::immune_to(DamageType::Stoning),
         ..soft(40, 100, 4)
@@ -217,7 +205,6 @@ fn a_touch_that_is_not_resisted_kills_a_figure_for_each_attacker() {
     };
     assert!(mean_kills(&touch(stoner), 6, stone_proof) < 1.0);
     assert!(mean_kills(&touch(stoner), 6, warded) < 1.0);
-    // A higher resistance resists more often.
     assert!(mean_kills(&touch(stoner), 6, || soft(40, 100, 12)) < k / 3.0);
     let death = SpecialAttacks {
         death_touch: true,
@@ -226,8 +213,6 @@ fn a_touch_that_is_not_resisted_kills_a_figure_for_each_attacker() {
     };
     let d = mean_kills(&touch(death), 6, || soft(40, 100, 4));
     assert!((d - 5.4).abs() < 0.3, "{d}");
-    // From an item or a spell the touches cost the target more (`touches` of the rules), so that a
-    // resistance of 4 never holds.
     let by_item = SpecialAttacks {
         death_given: true,
         ..death
@@ -244,7 +229,6 @@ fn a_touch_that_is_not_resisted_kills_a_figure_for_each_attacker() {
         destruction: true,
         ..SpecialAttacks::default()
     };
-    // Destruction has no penalty: resistance 4 fails six times in ten.
     let x = mean_kills(&touch(destroyer), 6, || soft(40, 100, 4));
     assert!((x - 3.6).abs() < 0.3, "{x}");
 }
@@ -265,7 +249,6 @@ fn dispel_evil_works_on_creatures_of_chaos_and_death_only() {
             ..soft(40, 100, 8)
         }
     };
-    // -4 on resistance 8 fails six times in ten, -9 always (the die cannot roll under 0).
     let evil = mean_kills(&angel, 6, creature(Some(Realm::Death), false));
     assert!((evil - 3.6).abs() < 0.3, "{evil}");
     let dead = mean_kills(&angel, 6, creature(Some(Realm::Chaos), true));
@@ -302,7 +285,6 @@ fn poison_makes_each_point_of_strength_resisted_or_hurt() {
             .points
         })
         .sum();
-    // Six checks at resistance 4: six in ten fail, so 3.6 points a time.
     let mean = f64::from(hurt) / f64::from(n);
     assert!((mean - 3.6).abs() < 0.2, "{mean}");
     let proof = Immunities::immune_to(DamageType::Poison);
@@ -310,7 +292,6 @@ fn poison_makes_each_point_of_strength_resisted_or_hurt() {
         .map(|_| process_attack(&rules(), &spider, 1, &mut armoured(proof.clone()), &mut r).points)
         .sum();
     assert_eq!(none, 0);
-    // Magic immunity does not stop poison.
     let warded = Immunities::immune_to(DamageType::Magic);
     let still: i32 = (0..200)
         .map(|_| process_attack(&rules(), &spider, 1, &mut armoured(warded.clone()), &mut r).points)
@@ -340,11 +321,9 @@ fn life_steal_hurts_past_armour_and_heals_the_thief() {
         dealt += d.points;
         healed += d.healed;
     }
-    // Resistance 1: a die of 2 to 10 fails by 1 to 9, 5 on average: 4.5 a time.
     let mean = f64::from(healed) / f64::from(n);
     assert!((mean - 4.5).abs() < 0.3, "{mean}");
     assert_eq!(dealt, healed, "what it steals it takes from the target");
-    // Death immunity protects against it.
     let proof = DefenderState {
         immunities: Immunities::immune_to(DamageType::Death),
         ..target()
@@ -360,7 +339,6 @@ fn damage_is_sorted_by_what_dealt_it_so_the_dead_know_how_they_fell() {
         ..soft(200, 100, 4)
     };
     let mut r = rng(11);
-    // Life steal and the blows of a creator of undead drain; destruction destroys.
     let wraith = special(
         SpecialAttacks {
             life_steal: true,
@@ -385,7 +363,6 @@ fn damage_is_sorted_by_what_dealt_it_so_the_dead_know_how_they_fell() {
     let d = process_attack(&rules(), &ghoul, 4, &mut target(), &mut r);
     assert!(d.points > 0, "{d:?}");
     assert_eq!((d.drained, d.gone), (d.points, 0));
-    // Magic immunity keeps the victim from being raised.
     let warded = DefenderState {
         immunities: Immunities::immune_to(DamageType::Magic),
         ..target()
@@ -467,14 +444,11 @@ fn a_gaze_makes_each_figure_resist_in_the_thrown_step_only() {
             mode,
         )
     };
-    // Resistance 4 at -2: fails on 3 to 10, eight in ten of ten figures.
     let k = mean_kills(&gazer(true, false, Mode::ThrownOrBreath), 1, || {
         soft(10, 100, 4)
     });
     assert!((k - 8.0).abs() < 0.4, "{k}");
-    // The same unit's melee blows do not gaze.
     assert!(mean_kills(&gazer(true, false, Mode::Melee), 1, || soft(10, 100, 4)) < 1.0);
-    // A unit with both gazes stones and kills: about 1 - 0.2 * 0.2 of the figures.
     let multi = mean_kills(&gazer(true, true, Mode::ThrownOrBreath), 1, || {
         soft(10, 100, 4)
     });
@@ -497,12 +471,10 @@ fn healing_mends_the_front_figure_then_brings_the_dead_back() {
     };
     d.heal(2);
     assert_eq!((d.figures, d.front_damage), (2, 1));
-    // Past the front figure's damage, a dead figure returns, the rest wounding it.
     d.heal(3);
     assert_eq!((d.figures, d.front_damage), (3, 3));
     d.heal(100);
     assert_eq!((d.figures, d.front_damage), (4, 0));
-    // The dead cannot be healed, and nothing is healed for nothing.
     let mut gone = DefenderState {
         figures_max: 4,
         ..def(0, 5, 0)
@@ -524,7 +496,6 @@ fn invulnerability_blocks_two_more_points_of_each_hit() {
         plain += process_attack(&rules(), &combatant(5, 0), 4, &mut a, &mut r).points;
         invulnerable += process_attack(&rules(), &combatant(5, 0), 4, &mut b, &mut r).points;
     }
-    // Four figures hitting about 1.5 each: two off every volley leaves a seventh or so.
     assert!(plain > 5 * invulnerable.max(1), "{plain} vs {invulnerable}");
 }
 
@@ -539,9 +510,6 @@ fn a_sleeper_takes_every_blow_at_full_strength() {
     assert_eq!(hit.points, 5);
 }
 
-/// A rule of the shipped content that turns damage into doom damage (`BecomesDoom`) is applied
-/// as the data says: the attack keeps the types the rule lists and gains Doom, and a blow made
-/// of types the rule does not list lands with its full strength through the defence.
 #[test]
 fn a_rule_that_turns_damage_into_doom_is_applied_as_the_data_says() {
     use f4x_def::rules::damage_type::DefenceEffect;
@@ -556,12 +524,10 @@ fn a_rule_that_turns_damage_into_doom_is_applied_as_the_data_says() {
             found += 1;
             let mut d = def(1, 100, 10);
             d.put_enchantment(id);
-            // An attack of every type the rule matches, as the rule's own `against` lists them.
             let all: DamageTypes = DamageTypes::of(&DamageType::iter().collect::<Vec<_>>());
             let converted = d.immunities.convert(all);
             assert!(converted.contains(DamageType::Doom));
             assert_eq!(converted.without(DamageType::Doom), all.both(keeps));
-            // A blow of the types the rule drops meets no defence.
             let dropped = all.minus(keeps).without(DamageType::Doom);
             let blow = Combatant {
                 strength: 6,
@@ -607,7 +573,6 @@ fn immolation_burns_the_defender_on_top_of_the_blows() {
     };
     let mut d = def(4, 10, 0);
     let dealt = process_attack(&rules(), &burning, 1, &mut d, &mut r);
-    // No melee dice, so every point comes from the strength-four fire.
     assert!(dealt.points > 0, "the fire hurt");
     let mut immune = def(4, 10, 0);
     immune.immunities = Immunities::immune_to(DamageType::Fire);
@@ -651,7 +616,6 @@ fn fear_keeps_figures_from_striking_back() {
             .points;
     }
     assert!(calm > 3 * frightened, "{calm} vs {frightened}");
-    // A defender immune to death is not frightened.
     let mut r = rng(14);
     let mut steady = fighter(false, 4);
     steady.state.immunities = Immunities::immune_to(DamageType::Death);
@@ -715,7 +679,6 @@ fn overhealing_adds_a_hit_point_to_every_figure_for_each_figures_worth() {
         (7, 2),
         "7 over 3 figures is 2 each"
     );
-    // A wounded unit heals first: 4 on the front figure, the rest is surplus.
     let mut hurt = def(3, 5, 0);
     hurt.figures_max = 3;
     hurt.front_damage = 4;
@@ -763,7 +726,6 @@ fn fire_dice_do_nothing_to_a_defender_immune_to_fire() {
         blade.strength_against(&Immunities::immune_to(DamageType::Fire)),
         3
     );
-    // Cold immunity does not stop them, and they never count for more than the blow has.
     assert_eq!(
         blade.strength_against(&Immunities::immune_to(DamageType::Cold)),
         5
@@ -776,7 +738,6 @@ fn fire_dice_do_nothing_to_a_defender_immune_to_fire() {
         weak.strength_against(&Immunities::immune_to(DamageType::Fire)),
         0
     );
-    // A part of two types is lost to an immunity to either.
     let both = Combatant {
         parts: vec![(2, DamageTypes::of(&[DamageType::Fire, DamageType::Cold]))],
         ..combatant(5, 0)
@@ -922,7 +883,6 @@ fn a_weapons_ability_counts_for_the_attacks_of_that_weapon_and_no_others() {
     assert!(!steals(Mode::ThrownOrBreath));
 }
 
-/// A unit of the content with one more ability, as a battle would make it.
 fn with_ability(number: u16, ability: u16) -> f4x_battle::BattleUnit {
     let content = f4x_battle::testutil::content();
     let mut unit = f4x_battle::testutil::unit_as(number, f4x_battle::Side::Attacker);
@@ -1026,7 +986,6 @@ fn a_sharpshooter_hurts_a_distant_target_more_than_others_do() {
     assert!(dealt(true) > dealt(false));
 }
 
-/// The content's magician made a hero caster, with or without the arrows.
 #[test]
 fn magic_arrows_are_shot_without_mana() {
     use f4x_battle::HeroSheet;
@@ -1057,7 +1016,6 @@ fn a_heros_army_abilities_help_its_side() {
     use f4x_battle::HeroSheet;
     use f4x_def::hero::{HeroAbilities, Tier};
     let content = f4x_battle::testutil::content();
-    // Two bowmen of one side, the first made a hero of high level.
     let mut battle = f4x_battle::testutil::battle_of(
         &[
             (106 /* high_men_bowmen */, (2, 5)),
@@ -1188,7 +1146,6 @@ fn necromancy_raises_the_winners_fallen() {
             .expect("the fallen")
     };
     assert!(raised(&battle) == Raised::No);
-    // A carrier experienced enough to pay for it.
     let mut carrier = with_ability(104, 122 /* necromancy */);
     carrier.cell = battle.units[0].cell;
     battle.units[0] = carrier;
@@ -1215,7 +1172,6 @@ fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
         .get(f4x_def::rules::Ability::new(123 /* pandoras_box */))
         .summon_budgets;
     let level = battle.units[0].level().min(budgets.len() - 1);
-    // A call may overdraw the budget by its surcharge only.
     let most = budgets[level]
         + content
             .rules
@@ -1233,8 +1189,6 @@ fn a_box_calls_creatures_up_to_what_its_carriers_level_pays() {
     assert!(spent > 0 && spent <= most);
 }
 
-/// Lucky adds what the rules say once, however many things grant it (the hero's ability, an item's
-/// power, the unit's own).
 #[test]
 fn lucky_counts_once_however_it_is_granted() {
     let rule = f4x_def::testdir::shipped().rules.battle.lucky;
@@ -1260,13 +1214,10 @@ fn lucky_counts_once_however_it_is_granted() {
     assert_eq!(once, twice);
 }
 
-/// A spell caster that states its own mana (`Stat::CasterMana`) fights with that mana, one that
-/// does not with what its caster ability gives.
 #[test]
 fn a_casters_own_mana_is_its_battle_mana() {
     use f4x_def::rules::weapon::caster_mana_of;
     use f4x_def::rules::Stat;
-    // The base holds every version's units, among them the ones that state a mana.
     let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
     let (mut own, mut by_ability) = (0, 0);
     for def in content.rules.units.defs() {
@@ -1290,8 +1241,6 @@ fn a_casters_own_mana_is_its_battle_mana() {
     assert!(own > 0 && by_ability > 0);
 }
 
-/// A unit's own to-block stat (Caster of Magic's Zombies have one less) is the block it fights
-/// with, and a unit that has none fights with the rule's base.
 #[test]
 fn a_units_own_to_block_stat_is_the_block_it_fights_with() {
     use f4x_def::rules::stats::Stat;
@@ -1336,9 +1285,6 @@ fn a_units_own_to_block_stat_is_the_block_it_fights_with() {
     }
 }
 
-/// Caster of Magic's Animate Dead (task 1104): it raises the other side's dead as well, a creature
-/// of Death too, but not a unit already undead and not a Magic Immune one of the other side; what
-/// the shipped rules refuse stays refused without the mod.
 #[test]
 fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
     use f4x_battle::battle::content_ref::ContentRef;
@@ -1410,7 +1356,6 @@ fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
         !undead.can_animate(caster, 1),
         "a unit already undead is refused"
     );
-    // Cast: it comes back on the caster's side and returns to the dead when the battle ends.
     let mut b = fallen_foe(ordinary, true);
     let world = f4x_battle::testutil::StubWorld::sourced(&b);
     let cast = f4x_battle::battle::BattleCommand::Cast {
@@ -1424,8 +1369,6 @@ fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
     assert!(b.units[1].animated_enemy, "it was the other side's");
 }
 
-/// Caster of Magic's Raise Dead (task 1103): a raised unit keeps its share of the hit points
-/// rounded up, whatever the figures and the hit points of each.
 #[test]
 fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
     use f4x_battle::battle::content_ref::ContentRef;
@@ -1478,9 +1421,6 @@ fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
     assert!(odd > 0, "some unit has a share that does not divide");
 }
 
-/// Caster of Magic: only the first dice of a defence roll get the unit's to-block bonus, the rest
-/// roll at the base chance (`block_bonus_dice`, task 1107). Within the limit the two rule sets
-/// roll the same dice; past it the mod's defender blocks less, and the shipped rules cap nothing.
 #[test]
 fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
     let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
@@ -1492,7 +1432,6 @@ fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
     all.push(&shipped);
     let content = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
     let modded = &content.rules.battle;
-    // A version without the rule has nothing to see.
     let Some(cap) = modded.changes.block_bonus_dice else {
         return;
     };

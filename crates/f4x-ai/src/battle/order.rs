@@ -1,12 +1,4 @@
-//! The scripted battle AI (`docs/ai-design.md` section 9).
-//!
-//! [`baseline_command`] is the plain opponent the AI began as: every unit walks at the nearest
-//! enemy and hits it. It stays as the yardstick the smarter [`next_command`] is measured against
-//! (`f4x-learn`'s mirrored fights). The smarter one chooses targets by what an attack is worth
-//! (damage dealt against what the target has left, and what it is worth), so a side focuses its
-//! fire on the unit it can kill; shooters stay where they can shoot instead of walking into melee;
-//! a defender inside a walled city stays behind the wall. Spells are chosen by the wizard's brain
-//! with the whole game (`world.rs`), not here: a [`Battle`] alone knows nothing of the wizard.
+//! The scripted unit orders; [`baseline_command`] stays as the yardstick.
 
 use super::lever::levers;
 use crate::rank::Rank;
@@ -16,7 +8,6 @@ use f4x_battle::{BattleUnit, Side};
 use f4x_core::rules::Rules;
 use f4x_def::half_int::HalfInt;
 
-/// The nearest active enemy the unit's side can see (lowest id on ties).
 fn closest_enemy<'a>(battle: &'a Battle, unit: &BattleUnit) -> Option<&'a BattleUnit> {
     battle
         .active_units(unit.side.other())
@@ -31,8 +22,6 @@ fn can_shoot(battle: &Battle, unit: &BattleUnit) -> bool {
         && unit.ammo > 0
 }
 
-/// The squares on the cheapest way from the unit to `to`, round the walls (by their gate, or a
-/// breach), ignoring other units, in order from the first step. Empty if there is no way.
 fn route(battle: &Battle, unit: &BattleUnit, to: Pos) -> Vec<Pos> {
     let reach = battle
         .map
@@ -52,9 +41,6 @@ fn route(battle: &Battle, unit: &BattleUnit, to: Pos) -> Vec<Pos> {
     path
 }
 
-/// A wall crusher of the attackers goes for the wall when the city has one: the standing wall
-/// section nearest the enemy it can get to, struck from next to it. `None` if it should fight as
-/// usual (no wall, a breach already, or an enemy within reach).
 fn wall_order(battle: &Battle, unit: &BattleUnit, enemy: &BattleUnit) -> Option<BattleCommand> {
     if unit.side != Side::Attacker || !unit.crushes_walls() || !unit.can_attack() {
         return None;
@@ -63,7 +49,6 @@ fn wall_order(battle: &Battle, unit: &BattleUnit, enemy: &BattleUnit) -> Option<
     if walls.is_empty() || battle.map.is_breached() || distance(unit.cell, enemy.cell) == 1 {
         return None;
     }
-    // Strike the nearest wall section from where the unit stands.
     if let Some(&cell) = walls
         .iter()
         .filter(|&&w| distance(unit.cell, w) == 1)
@@ -74,7 +59,6 @@ fn wall_order(battle: &Battle, unit: &BattleUnit, enemy: &BattleUnit) -> Option<
             cell,
         });
     }
-    // Otherwise walk next to the wall section closest to the enemy.
     let target = *walls
         .iter()
         .min_by_key(|&&w| (distance(w, enemy.cell), w))?;
@@ -87,9 +71,7 @@ fn wall_order(battle: &Battle, unit: &BattleUnit, enemy: &BattleUnit) -> Option<
     (unit.moves_left > 0).then_some(BattleCommand::Move { unit: unit.id, to })
 }
 
-/// The plain AI: the next order for the side whose turn it is. Every order either spends
-/// something of a unit's turn or ends the side's turn, so repeating it until the side changes
-/// terminates.
+/// Every order spends part of a turn or ends it, so repeating it terminates.
 pub fn baseline_command(battle: &Battle) -> BattleCommand {
     let side = battle.active;
     for unit in battle.active_units(side) {
@@ -116,8 +98,6 @@ pub fn baseline_command(battle: &Battle) -> BattleCommand {
                 };
             }
         }
-        // Walk as far towards the enemy as the unit's moves go. Where a wall is in the way, "towards"
-        // is along the way round it, not as the crow flies.
         if unit.moves_left > 0 {
             if battle.map.is_walled() {
                 let reach = battle.reachable(unit.id);
@@ -145,18 +125,10 @@ pub fn baseline_command(battle: &Battle) -> BattleCommand {
     BattleCommand::EndTurn
 }
 
-// ---- the smarter AI ------------------------------------------------------------
-
-/// What a unit is worth in a fight as it stands: its measured rating and what it carries, times
-/// the share of its hit points it has left (`Battle::unit_worth`).
 pub fn worth(battle: &Battle, u: &BattleUnit) -> f32 {
     battle.unit_worth(u)
 }
 
-/// The damage (hit points) `attacker` is expected to do to `target` with one attack of kind
-/// `ranged`: its dice that hit, less what the target's defence blocks (the battle's own
-/// `attack_preview`), and at least the share of the hits the AI levers name. Zero when the target
-/// is immune to what the attack is made of.
 pub fn expected_damage(
     battle: &Battle,
     rules: &Rules,
@@ -165,7 +137,6 @@ pub fn expected_damage(
     ranged: bool,
 ) -> f32 {
     let preview = battle.attack_preview(attacker, target, ranged);
-    // An attack the target has a rule against is not worth making, whatever the dice might do.
     if preview.wasted {
         return 0.0;
     }
@@ -174,8 +145,6 @@ pub fn expected_damage(
         .max(preview.hits * levers(rules).orders.least_hit_share)
 }
 
-/// What an attack is worth: how much of the target it takes (a kill is worth all of it) times
-/// what the target is worth, with a premium on the units that shoot back (`shooter_threat`).
 fn attack_value(
     battle: &Battle,
     rules: &Rules,
@@ -193,23 +162,16 @@ fn attack_value(
     taken * worth(battle, target) * threat
 }
 
-/// What a side has on the field: the worth of its active units.
 fn field_worth(battle: &Battle, side: Side) -> f32 {
     battle.active_units(side).map(|u| worth(battle, u)).sum()
 }
 
-/// Whether the side's fight is lost: the enemy is `flee_strength_ratio` times as strong as what
-/// the side has left, and it has more than one unit. A lone unit fights its duel out.
 fn hopeless(battle: &Battle, side: Side) -> bool {
     let (mine, theirs) = (field_worth(battle, side), field_worth(battle, side.other()));
     let ratio = levers(&battle.content.rules).orders.flee_strength_ratio;
     battle.active_units(side).count() > 1 && theirs > mine * ratio
 }
 
-/// A unit with Merging sinks into the ground when it is hurt (`merge_hurt_health`) and an
-/// enemy that can hurt it is near, unless it is the last unit its side has on the field and not
-/// nearly dead (`merge_dying_health`) (it would give up the battle for nothing). Not part of [`next_command`]: the
-/// scripted wizard asks (`cast.rs`), the learned player has no such order.
 pub fn merge_order(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let on_field = battle.active_units(side).count();
@@ -231,9 +193,6 @@ pub fn merge_order(battle: &Battle) -> Option<BattleCommand> {
         .map(|u| BattleCommand::Merge { unit: u.id })
 }
 
-/// A merged unit of the side to play comes up: hurt, as far from the enemy as the field allows;
-/// otherwise beside the enemy it would hurt most, ready to strike (it comes up with its whole
-/// turn). Not part of [`next_command`] (see [`merge_order`]).
 pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let unit = battle.units.iter().find(|u| {
@@ -254,8 +213,6 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
             )
         })
     } else {
-        // The best blow from a free square beside an enemy, the one with the fewest enemies
-        // around it on a tie.
         let mut best: Option<(f32, std::cmp::Reverse<usize>, Pos)> = None;
         for &p in &free {
             let mut at = unit.clone();
@@ -274,7 +231,6 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
             }
         }
         best.map(|b| b.2).or_else(|| {
-            // Nothing to strike from a free square: as near the enemy as it gets.
             free.iter().copied().min_by_key(|&p| {
                 enemies
                     .iter()
@@ -287,8 +243,6 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
     Some(BattleCommand::Surface { unit: unit.id, to })
 }
 
-/// Whether running saves enough to be worth it: each unit may be lost on the way
-/// (`Battle::flight_loss_percent`), and one that would be fights instead.
 fn worth_running(battle: &Battle, side: Side) -> bool {
     let saved: f32 = battle
         .active_units(side)
@@ -301,21 +255,16 @@ fn worth_running(battle: &Battle, side: Side) -> bool {
     saved > 0.0 && saved >= field_worth(battle, side) * least
 }
 
-/// Whether defenders leave their walls: the attackers left are so weak that they finish them.
 fn sallies(battle: &Battle) -> bool {
     let ratio = levers(&battle.content.rules).orders.sally_strength_ratio;
     field_worth(battle, Side::Defender) >= field_worth(battle, Side::Attacker) * ratio
 }
 
-/// The order to run, if the active side's fight is lost. It is not part of
-/// [`next_command`], which gives unit orders only (the learned player takes the unit orders from
-/// it and decides to flee on its own); the scripted wizard asks for it first (`brain.rs`).
 pub fn retreat(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     (hopeless(battle, side) && worth_running(battle, side)).then_some(BattleCommand::Flee)
 }
 
-/// The next order for the side whose turn it is: the smarter AI.
 pub fn next_command(battle: &Battle) -> BattleCommand {
     let side = battle.active;
     for unit in battle.active_units(side) {
@@ -384,8 +333,6 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                 (None, None) => {}
             }
         }
-        // Shooters with shots left stay where they can shoot; so does a defender behind walls,
-        // unless the attack has all but failed.
         let behind_walls = side == Side::Defender
             && battle.map.is_walled()
             && !battle.map.is_breached()
@@ -398,9 +345,6 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         if unit.moves_left == 0 || (has_shot && !adjacent) || behind_walls {
             return BattleCommand::Done { unit: unit.id };
         }
-        // A unit that can hurt none of them (walkers against fliers, with the melee rule that
-        // gives them nothing against fliers) does not walk into them when its side is outmatched:
-        // it holds its place instead of dying for nothing.
         let hurts =
             |e: &&BattleUnit| attack_value(battle, &battle.content.rules, unit, e, false) > 0.0;
         if !enemies.iter().any(hurts)
@@ -408,7 +352,6 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         {
             return BattleCommand::Done { unit: unit.id };
         }
-        // Walk towards the enemy that is worth the most for the walk.
         let goal = *enemies
             .iter()
             .max_by(|a, b| {
@@ -427,8 +370,6 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
     BattleCommand::EndTurn
 }
 
-/// The square to walk to to get closer to `goal`, if there is one: the furthest along the way
-/// round the walls where there are walls, else the reachable square nearest to it.
 fn approach(battle: &Battle, unit: &BattleUnit, goal: &BattleUnit) -> Option<Pos> {
     if battle.map.is_walled() {
         let reach = battle.reachable(unit.id);
@@ -446,7 +387,7 @@ fn approach(battle: &Battle, unit: &BattleUnit, goal: &BattleUnit) -> Option<Pos
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::real_battle;
@@ -479,10 +420,8 @@ mod tests {
         assert_eq!(retreat(&lopsided), Some(BattleCommand::Flee));
         let even = real_battle(&[(strong, (3, 5))], &[(strong, (10, 5))], 1);
         assert_eq!(retreat(&even), None);
-        // A lone unit fights its duel out.
         let lone = real_battle(&[(weak, (3, 5))], &[(strong, (10, 5))], 1);
         assert_eq!(retreat(&lone), None);
-        // The strong side does not run from the weak one.
         let mut strong_turn = real_battle(&[(weak, (3, 5))], &[(strong, (4, 5))], 1);
         strong_turn.active = Side::Defender;
         assert_eq!(retreat(&strong_turn), None);
@@ -490,9 +429,6 @@ mod tests {
 
     #[test]
     fn a_unit_does_not_spend_its_attack_on_overkill() {
-        // Two enemies stand next to the attacker: a full-strength unit and one with a single hit
-        // point left. An attack is worth the hit points it is expected to take, and a unit with
-        // one left can give no more than that: the healthy one is the better target.
         let mut b = real_battle(
             &[(105 /* high_men_swordsmen */, (5, 5))],
             &[
@@ -518,8 +454,6 @@ mod tests {
 
     #[test]
     fn a_unit_seized_by_confusion_is_ordered_against_its_own_side() -> TestResult {
-        // Unit 0 is ours; units 1 and 2 are the enemy's, and unit 1 is seized: it stands on our
-        // side for this turn (as `side_turn_effects` leaves it) next to unit 2, its old ally.
         let mut b = real_battle(
             &[(105 /* high_men_swordsmen */, (3, 5))],
             &[
@@ -564,8 +498,6 @@ mod tests {
         );
         b.apply(BattleCommand::Shoot { unit: 0, target: 1 })
             .map_err(|e| format!("{e:?}"))?;
-        // The shot used up its movement (1.50 note 747): nothing is left to do this turn, for the
-        // plain AI too, which no longer walks up after shooting.
         assert_eq!(next_command(&b), BattleCommand::EndTurn);
         assert_eq!(baseline_command(&b), BattleCommand::EndTurn);
         Ok(())
@@ -641,8 +573,6 @@ mod tests {
 
     #[test]
     fn expected_damage_falls_with_defence_and_is_nothing_against_an_immunity() {
-        // Paladins strike spearmen (defence 2) and klackon spearmen (defence 4, as many figures
-        // with as many hit points), and werewolves, which are immune to normal weapons.
         let b = real_battle(
             &[(113 /* high_men_paladins */, (3, 5))],
             &[
@@ -677,7 +607,6 @@ mod tests {
 
     #[test]
     fn a_walker_outmatched_by_fliers_it_cannot_hurt_holds_its_place() {
-        // Not outmatched: the walk goes on (it blocks and fights what comes).
         let b = real_battle(
             &[(113 /* high_men_paladins */, (3, 5))],
             &[(66 /* draconian_spearmen */, (10, 5))],
@@ -692,7 +621,6 @@ mod tests {
             next_command(&b),
             BattleCommand::Move { unit: 0, .. }
         ));
-        // Stronger (a sky drake), and out of reach for a walker's melee: it stays.
         let b = real_battle(
             &[(105 /* high_men_swordsmen */, (3, 5))],
             &[(196 /* sky_drake */, (10, 5))],
@@ -728,12 +656,10 @@ mod tests {
         assert_eq!(surface_order(&b), None, "not its side's turn");
         b.apply(BattleCommand::EndTurn)
             .map_err(|e| format!("{e:?}"))?;
-        // Hurt, it comes up as far from the enemy as the field allows.
         let Some(BattleCommand::Surface { unit: 0, to }) = surface_order(&b) else {
             return Err("no surfacing".into());
         };
         assert!(distance(to, (6, 5)) > 10, "{to:?}");
-        // Whole, it comes up beside the enemy.
         let whole = b.units[0].figures_start;
         b.units[0].set_figures(whole);
         b.units[0].set_front_damage(0);
@@ -769,8 +695,6 @@ mod tests {
 
     #[test]
     fn the_battle_ai_takes_a_walled_city() -> TestResult {
-        // Attackers with a crusher against a few guards behind the wall: the fight ends, and the
-        // crusher has opened the walls or the army has come through the gate.
         let mut results = (0, 0);
         for seed in 0..12 {
             let mut b = real_battle(

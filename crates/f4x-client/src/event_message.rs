@@ -1,7 +1,5 @@
 //! The message of a random event: the client composes it from the game's sentences
 //! (`text/<lang>/message/event_texts.ron`) and the notice the game sends.
-//! A count of nothing reads "no", the people lost are given in thousands, and the plural ending
-//! is dropped for exactly one.
 
 use std::path::Path;
 
@@ -9,9 +7,6 @@ use crate::names::Names;
 use crate::text::{Args, Texts};
 use f4x_core::world_event::EventNotice;
 
-/// One sentence of `event_texts.ron`: the event, its voice (see [`Voice`](f4x_core::world_event::Voice))
-/// and the text with `{city}`, `{size}`, `{player}`, `{number}`, `{ore}`, `{item}`, `{units}`,
-/// `{people}`, `{buildings}` and the plural endings `{units_s}` and `{buildings_s}`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct EventText {
     pub event: u32,
@@ -19,8 +14,6 @@ pub struct EventText {
     pub text: String,
 }
 
-/// The event sentences (`event_texts.ron`) of a folder. A folder without
-/// them yields none, and the events are told without words.
 pub fn load(dir: &Path) -> Result<Vec<EventText>, String> {
     let path = dir.join("event_texts.ron");
     if !path.exists() {
@@ -30,10 +23,6 @@ pub fn load(dir: &Path) -> Result<Vec<EventText>, String> {
     ron::from_str(&text).map_err(|e| format!("event_texts.ron: {e}"))
 }
 
-/// The event sentences of the text layers, the winner first (the mods', then the game's): each
-/// layer's `text/<lang>/message/event_texts.ron` is read, the player's language where some layer has
-/// it, else English. A sentence of a higher layer replaces the one with the same `(event, voice)`, a
-/// new one is added after the others.
 pub fn load_layers(layers: &[&Path], lang: &str) -> Result<Vec<EventText>, String> {
     let file = |code: &str, dir: &Path| dir.join("text").join(code).join("message");
     let code = [lang, "en"]
@@ -59,7 +48,6 @@ pub fn load_layers(layers: &[&Path], lang: &str) -> Result<Vec<EventText>, Strin
     Ok(out)
 }
 
-/// The words (`name/word.ron`) of the city size classes, outpost to capital.
 pub(crate) const CITY_SIZE_WORDS: &[&str] = &[
     "city_size.outpost",
     "city_size.hamlet",
@@ -69,7 +57,6 @@ pub(crate) const CITY_SIZE_WORDS: &[&str] = &[
     "city_size.capital",
 ];
 
-/// The message of a notice, if the lines have one for it; `item` is the name of the gift.
 pub fn compose(
     lines: &[EventText],
     words: &Texts,
@@ -122,7 +109,6 @@ mod tests {
     use f4x_core::world_event::{EventKind, Voice};
     use f4x_def::testdir::TestResult;
 
-    /// The words the messages are filled with, as `content/text/en/event.ron` has them.
     fn words() -> Texts {
         let entries: std::collections::HashMap<String, crate::text::Entry> = ron::from_str(
             r#"{
@@ -224,8 +210,6 @@ mod tests {
         Ok(())
     }
 
-    /// The shipped English sentences give every notice the game can send a message, and use only
-    /// the placeholders `compose` fills in.
     #[test]
     fn the_shipped_sentences_cover_every_notice() -> TestResult {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-lang/content/text/en/message");
@@ -247,7 +231,6 @@ mod tests {
             "buildings_s",
         ];
         for kind in EventKind::all() {
-            // The voices the game gives each kind: see `world_event::world`.
             let voices: &[Voice] = if kind.is_for_all() {
                 &[Voice::Happened]
             } else if kind.is_world() {
@@ -313,7 +296,6 @@ mod layer_tests {
         let got = load_layers(&layers, "en")?;
         let texts: Vec<_> = got.iter().map(|t| (t.event, t.text.as_str())).collect();
         assert_eq!(texts, [(1, "a"), (2, "mine"), (3, "new")]);
-        // A language no layer has the file for falls back to English; one a mod has wins alone.
         assert_eq!(load_layers(&layers, "xx")?, got);
         put(own.as_ref(), "xx", "[(event: 9, voice: 0, text: \"x\")]")?;
         assert_eq!(load_layers(&layers, "xx")?.len(), 1);

@@ -1,9 +1,5 @@
 //! Resurrection: the dead hero to raise is chosen from a list before the spell is cast
-//! (`Cast_Resurrection`), like a rival's global enchantment is for Disjunction. Up and Down
-//! move, Enter or a click casts it (the spell's target, aimed at the hero), Escape gives up.
-//!
-//! Tests: below. What the keys and a click pick is `decide`, the command the pick sends is
-//! `raise_command`; the drawing is left to the screenshots.
+//! (`Cast_Resurrection`), like a rival's global enchantment is for Disjunction.
 
 use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_width};
 use crate::input::Input;
@@ -17,14 +13,12 @@ use crate::view::{App, Screen, HUMAN};
 use f4x_core::rules::exec::Target;
 use f4x_def::rules::SpellId;
 
-/// The dead hero to raise, the row picked at `row`.
 pub(crate) struct Resurrect {
     spell: SpellId,
     resolve: bool,
     row: usize,
 }
 
-/// What a frame of the list decides.
 #[derive(Debug, PartialEq, Eq)]
 enum Step {
     Stay,
@@ -32,8 +26,6 @@ enum Step {
     Raise,
 }
 
-/// The row picked after a frame, and what the frame decides: Up and Down move it, a click on a
-/// row picks and raises it, Enter raises the picked one, Escape (or no one to raise) gives up.
 fn decide(row: usize, clicked: Option<usize>, dead: usize, input: &Input) -> (usize, Step) {
     let last = dead.saturating_sub(1);
     let mut pick = clicked.unwrap_or(row).min(last);
@@ -53,8 +45,6 @@ fn decide(row: usize, clicked: Option<usize>, dead: usize, input: &Input) -> (us
     (pick, step)
 }
 
-/// The command that raises this hero: the answer to a cast that waits for its target, or a
-/// new cast aimed at the hero.
 fn raise_command(
     spell: SpellId,
     resolve: bool,
@@ -90,7 +80,6 @@ impl Modal for Resurrect {
 }
 
 impl App {
-    /// Start Resurrection: open the list of the dead heroes, or say there are none.
     pub(crate) fn open_resurrect(&mut self, spell: SpellId, resolve: bool) {
         self.screen = Screen::Map;
         if self.game.units().raisable_heroes().is_empty() {
@@ -104,7 +93,6 @@ impl App {
         }
     }
 
-    /// The list of the dead heroes over the map, the row picked at `row`.
     pub(crate) fn resurrect_prompt_frame(
         &mut self,
         resurrect: Resurrect,
@@ -137,7 +125,6 @@ impl App {
         match verdict {
             Step::Cancel => self.log.push(self.text("log.cast_cancelled")),
             Step::Raise if self.game.has_several_circles(HUMAN) => {
-                // With several summoning circles the hero comes back to the one the wizard picks.
                 let (hero, cities) = (dead[pick], self.circle_cities());
                 let prompt = self.text("offer.choose_circle");
                 self.pick_city(prompt, cities, move |app, city| {

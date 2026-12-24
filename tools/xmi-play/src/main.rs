@@ -1,15 +1,5 @@
-//! `xmi-play`: play one of the original's XMI songs on an emulated Roland MT-32.
-//!
-//! The song is read (`xmi`), the timbres its `TIMB` chunk names are looked up in the DOS sound
-//! system's library (`fat.mt`, a Miles "GTL" file) and its messages go through a model of the game's
-//! MT-32 driver (`driver`), after the game's startup setup (`startup`), then the song is rendered to a WAV file
-//! and handed to `afplay` (macOS).
-//!
-//! Each song prints what it installed, and every warning (something dropped or replaced by the unit's
-//! own sound) goes to the standard error; `--strict` makes a warning an error.
-//!
-//! Tests: in the library (`wav_bytes`, the OGG writer); this renders with the MT-32 ROMs (not in the
-//! repository) and plays sound, so it is tried by hand.
+//! `xmi-play`: plays one of the original's XMI songs on an emulated MT-32 (`--strict` fails on a
+//! warning).
 
 mod terminal;
 
@@ -136,15 +126,12 @@ fn run(args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// The render options and whether a warning stops the program.
 #[derive(Clone, Copy)]
 struct How {
     options: Options,
     strict: bool,
 }
 
-/// Render one song, print its report (the summary, then each warning on the standard error), and
-/// with `strict` fail on a warning.
 fn render_reported(unit: &Unit, song: &Path, how: How) -> Result<Rendered, Error> {
     let rendered = render::render(unit, song, how.options).map_err(Error::Failed)?;
     let report = &rendered.report;
@@ -162,7 +149,6 @@ fn render_reported(unit: &Unit, song: &Path, how: How) -> Result<Rendered, Error
     Ok(rendered)
 }
 
-/// Render one song on a fresh unit into `wav`.
 fn render(unit: &Unit, song: &Path, wav: &Path, how: How) -> Result<(), Error> {
     let rendered = render_reported(unit, song, how)?;
     std::fs::write(wav, wav_bytes(&rendered.samples, rendered.rate))
@@ -177,9 +163,6 @@ fn render(unit: &Unit, song: &Path, wav: &Path, how: How) -> Result<(), Error> {
     Ok(())
 }
 
-/// Render every song of `from` to an OGG in `to`, named like the song (`104_main_menu.xmi` to
-/// `104_main_menu.ogg`), which is where the game looks for it (`assets-local/audio/music`).
-/// `f4x-music` does the same for the setup, several songs at once.
 fn render_folder(unit: &Unit, from: &Path, to: &Path, how: How) -> Result<(), Error> {
     let songs = xmi_files(from)?;
     std::fs::create_dir_all(to)
@@ -194,12 +177,10 @@ fn render_folder(unit: &Unit, from: &Path, to: &Path, how: How) -> Result<(), Er
     Ok(())
 }
 
-/// The `.xmi` files of a folder, sorted.
 fn xmi_files(dir: &Path) -> Result<Vec<PathBuf>, Error> {
     render::xmi_files(dir).map_err(Error::Failed)
 }
 
-/// Play a WAV with afplay. With `interruptible`, Esc (or q) stops it and the result is false.
 fn play_wav(wav: &Path, interruptible: bool) -> Result<bool, Error> {
     let mut child = Command::new("afplay")
         .arg(wav)
@@ -227,8 +208,6 @@ fn play_wav(wav: &Path, interruptible: bool) -> Result<bool, Error> {
     }
 }
 
-/// The folder menu: Up and Down choose, Enter plays, Esc during a song stops it and returns here,
-/// Esc or q in the menu leaves.
 fn menu(dir: &Path, unit: &Unit, wav: &Path, how: How) -> Result<(), Error> {
     let songs = xmi_files(dir)?;
     let _raw = terminal::Raw::enter().map_err(Error::Failed)?;

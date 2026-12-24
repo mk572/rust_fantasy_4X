@@ -1,8 +1,4 @@
-//! Making a new game: the map generator, the placement of towers, nodes, lairs and neutral cities,
-//! the wizards and their start, everything that runs once when a game begins and never again.
-//! It builds a [`f4x_core::world::World`] through core's public API; core never calls it.
-//!
-//! Tests: in each module, and in `tests/it`.
+//! Makes a new game, through `f4x-core`'s public API: map, sites, cities, wizards and their start.
 
 pub mod computer_wizard;
 pub mod coupling;

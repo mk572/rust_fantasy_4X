@@ -1,5 +1,4 @@
-//! Class 9, the unit tasks: what a player changes in its army ledger is kept and saved with the
-//! game, dated with the round the game gives, and says nothing of a unit that is not in the army.
+//! Class 9: unit tasks.
 
 use crate::support::{content, state, worlds};
 use f4x_core::map::Position;
@@ -22,7 +21,6 @@ fn create(w: &mut Table, owner: PlayerId) -> (hecs::Entity, Serial) {
     (unit, w.units().serial_of(unit))
 }
 
-/// A scout, a muster of one and a gathering, for the units given.
 fn changes_for(scout: Serial, gathering: Serial, at: Position) -> Vec<Change> {
     vec![
         Change::Claim {
@@ -82,7 +80,6 @@ fn each_change_is_kept_for_the_player_and_saved_with_the_game(
         });
         assert_eq!(tasks(&w, p), wanted, "{name}");
         assert_eq!(tasks(&w, other), Tasks::default(), "{name}");
-        // A task orders no unit about.
         assert_eq!(w.units().unit_position(scout), Some(at), "{name}");
         assert_eq!(w.units().unit_moves_left(scout), moves, "{name}");
         assert!(!w.unit_has_order(scout), "{name}");
@@ -93,7 +90,6 @@ fn each_change_is_kept_for_the_player_and_saved_with_the_game(
     Ok(())
 }
 
-/// The turns an entry records are those of the round the command is given.
 #[test]
 fn a_task_is_dated_with_the_round_of_the_command() {
     for (name, mut w) in worlds() {
@@ -130,8 +126,6 @@ fn a_task_is_dated_with_the_round_of_the_command() {
     }
 }
 
-/// Base roles are written for many units at once, where no routine has a task for the unit, and a
-/// role a unit holds already keeps its date.
 #[test]
 fn base_roles_are_written_for_the_units_without_a_task() {
     for (name, mut w) in worlds() {
@@ -171,7 +165,6 @@ fn base_roles_are_written_for_the_units_without_a_task() {
     }
 }
 
-/// The ship that carries a unit is recorded, with the square it boards at when it still has to.
 #[test]
 fn the_ship_that_carries_a_unit_is_recorded() {
     for (name, mut w) in worlds() {
@@ -261,7 +254,6 @@ fn a_unit_that_is_not_in_the_army_has_no_task() {
         assert!(held.roles.get(foreign).is_none(), "{name}: another's unit");
         assert!(held.roles.get(leaver_serial).is_some(), "{name}");
         assert_eq!(held.roles.musters().len(), 1, "{name}");
-        // The same for tasks taken over whole.
         let mut whole = held.clone();
         whole
             .roles
@@ -270,7 +262,6 @@ fn a_unit_that_is_not_in_the_army_has_no_task() {
         change(&mut w, p, Change::Import(Box::new(whole)));
         assert_eq!(tasks(&w, p), held, "{name}");
 
-        // The unit leaves: its task goes, and the muster it was the last of.
         w.apply(Command::DismissUnit { unit: leaver });
         let held = tasks(&w, p);
         assert!(held.roles.get(leaver_serial).is_none(), "{name}");

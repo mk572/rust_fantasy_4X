@@ -1,12 +1,4 @@
-//! Creating a wizard: the pick budget, retort prerequisites and starting spells.
-//!
-//! The rules: eleven picks buy spell books (one each) and retorts (one each; two for Warlord,
-//! Channeler, Divine Power, Famous and Infernal Power; three for Myrran), at most six retorts, and
-//! some retorts need books first. A realm with `n` books lets the wizard choose `n - 1` common
-//! spells to start with; with eleven (all the picks) it knows all ten common spells and chooses two
-//! uncommon and one rare.
-//!
-//! Tests: `tests/it/c9_wizard.rs` (the making of a wizard); the new game's limits in `f4x-newgame` `c4_pick_rules`.
+//! Creating a wizard: picks, retorts and starting spells.
 
 pub mod astrology;
 pub mod entity;
@@ -29,62 +21,37 @@ use crate::world::setting::SpellLibraryDef;
 use crate::world::World;
 
 pub use f4x_def::settings::PICKS;
-// The most retorts a wizard may be made with is `max_chosen_retorts` of `wizard` in `rules.ron`, the
-// picks `creation_picks`; `max_retorts` caps those it has in all.
-/// Most books in one realm in the original, and the setting's default
-/// (`WizardSettings::max_books_per_realm` is what a game uses).
 pub const MAX_BOOKS: u8 = f4x_def::settings::DEFAULT_MAX_BOOKS_PER_REALM;
 
-/// What a wizard is made of, before the game starts.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WizardBuild {
     pub name: String,
-    /// For the messages that name the wizard (`docs/text.md`).
     pub gender: f4x_def::text::Gender,
-    /// Books by realm id.
     pub books: BTreeMap<Realm, u8>,
     pub retorts: BTreeSet<Retort>,
-    /// Chosen starting spells; realms with fewer than `books - 1` choices are filled from
-    /// the realm's defaults.
     pub spells: Vec<SpellId>,
-    /// The banner colour chosen (0 to 4); `None` keeps the player's default.
     pub banner: Option<u8>,
-    /// The wizard picture chosen (0 to 13); `None` keeps the player's default. A ready-made
-    /// wizard has the picture of its place in the rules' list, which is the original's order.
     pub portrait: Option<u8>,
-    /// A ready-made wizard: exempt from the pick budget and retort prerequisites.
     pub preset: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildError {
-    /// More than eleven picks spent.
-    TooManyPicks {
-        spent: u8,
-    },
-    /// Picks left over: a wizard must spend all of them.
-    UnspentPicks {
-        left: u8,
-    },
+    TooManyPicks { spent: u8 },
+    UnspentPicks { left: u8 },
     TooManyRetorts,
-    /// The retort's prerequisites are not met.
     RetortNotAvailable(Retort),
     UnknownRealm(Realm),
     TooManyBooks(Realm),
-    /// More books in all realms than the game allows (`max_books_total`).
     TooManyBooksInAll,
-    /// A chosen spell is not a common spell of one of the wizard's realms, or too many.
     BadSpell(SpellId),
     Magic(MagicError),
 }
 
-/// Picks a retort costs (its row in `retorts.ron`).
 pub fn retort_cost(rules: &Rules, retort: Retort) -> u8 {
     rules.retorts.get(retort).cost
 }
 
-/// Every retort that can be picked (not a `granted` one), in numeric order: the creation screen, the AI and every loop over the retorts go
-/// in this order.
 pub fn all_retorts(rules: &Rules) -> impl Iterator<Item = Retort> + '_ {
     rules
         .retorts
@@ -93,18 +60,15 @@ pub fn all_retorts(rules: &Rules) -> impl Iterator<Item = Retort> + '_ {
         .map(|(id, _)| id)
 }
 
-/// Whether the retort is in a game with heroes and items, or without them (`heroes`).
 pub fn retort_in_game(rules: &Rules, retort: Retort, heroes: bool) -> bool {
     heroes || !rules.retorts.get(retort).needs_heroes
 }
 
-/// The books a retort needs before it may be picked (its `requires` in `retorts.ron`: the
-/// original's `wsa_picklist_start` and the unlocks in its pick screen).
+/// `wsa_picklist_start` and the pick screen's unlocks.
 pub fn retort_available(rules: &Rules, retort: Retort, books: &BTreeMap<Realm, u8>) -> bool {
     rules.retorts.get(retort).available(books)
 }
 
-/// Whether one of the retorts in `picked` rules `retort` out (`excludes`, either way round).
 pub fn retort_excluded(rules: &Rules, retort: Retort, picked: &BTreeSet<Retort>) -> bool {
     let row = rules.retorts.get(retort);
     picked
@@ -119,14 +83,10 @@ pub fn retort_excluded(rules: &Rules, retort: Retort, picked: &BTreeSet<Retort>)
 }
 
 impl WizardBuild {
-    /// The books in a realm (0 for a realm with none).
     pub fn books_in(&self, realm: Realm) -> u8 {
         self.books.get(&realm).copied().unwrap_or(0)
     }
 
-    /// Take the books above `most` in a realm away. A build that lost some is no longer a
-    /// ready-made wizard: its picks have to be spent again under the pick rules. Whether any
-    /// were taken.
     pub fn trim_books(&mut self, most: u8) -> bool {
         let mut cut = false;
         for n in self.books.values_mut().filter(|n| **n > most) {
@@ -139,7 +99,6 @@ impl WizardBuild {
         cut
     }
 
-    /// Picks spent on books and retorts.
     pub fn picks_spent(&self, rules: &Rules) -> u8 {
         let books: u8 = self.books.values().sum();
         books
@@ -150,13 +109,10 @@ impl WizardBuild {
                 .sum::<u8>()
     }
 
-    /// Picks still to spend (negative if over budget).
     pub fn picks_left(&self, rules: &Rules) -> i16 {
         i16::from(rules.config.wizard.creation_picks) - i16::from(self.picks_spent(rules))
     }
 
-    /// Spells of a rarity the wizard may choose in a realm: the `chosen` row of the library
-    /// table for the realm's books. The rest of what the wizard knows are defaults.
     pub fn spell_choices_of(
         &self,
         library: &SpellLibraryDef,
@@ -174,7 +130,6 @@ impl WizardBuild {
 }
 
 impl World {
-    /// Check a build against the pick rules (not the starting spells).
     pub fn check_wizard_build(&self, build: &WizardBuild) -> Result<(), BuildError> {
         let most = self.settings.wizards.max_books_per_realm;
         for (&realm, &n) in &build.books {
@@ -217,8 +172,6 @@ impl World {
         Ok(())
     }
 
-    /// Set up `player` as the wizard `build` describes: books, retorts, casting skill and
-    /// starting spells (chosen ones first, then defaults, then any common spell).
     pub fn create_wizard(
         &mut self,
         player: PlayerId,
@@ -226,8 +179,6 @@ impl World {
         rng: &mut GameRng,
     ) -> Result<(), BuildError> {
         self.check_wizard_build(build)?;
-        // Chosen spells must be of a realm the wizard has books in, and of a rarity and number
-        // the books allow.
         let mut per_realm: BTreeMap<(Option<Realm>, Rarity), Vec<SpellId>> = BTreeMap::new();
         for &s in &build.spells {
             let def = self.content.rules.spells.get(s);
@@ -256,7 +207,6 @@ impl World {
                 entity::Banner(b.min(crate::player::BANNER_CHOICES - 1)),
             );
         }
-        // Only the picture of a wizard the rules have.
         let wizards = self.content.rules.wizards.defs();
         if let Some(b) = build
             .portrait
@@ -267,15 +217,12 @@ impl World {
         Ok(())
     }
 
-    /// A ready-made wizard from the rules as a build.
     pub fn preset_build(&self, num: u16) -> Option<WizardBuild> {
         let heroes = self.settings.world.heroes_enabled;
         preset_build_of(self.content.rules.wizards.defs(), num, heroes)
     }
 }
 
-/// The ready-made wizard `num` of a list of them, as a build for a game with heroes and items
-/// or without them (`heroes`). The portrait is its number.
 pub fn preset_build_of(
     defs: &[crate::rules::WizardDef],
     num: u16,

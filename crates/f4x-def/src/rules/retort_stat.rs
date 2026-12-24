@@ -1,7 +1,4 @@
-//! What a wizard's retorts do to a stat of the wizard or of what it owns (the levels of its units,
-//! its mana income), read from the `effects` of each retort's row in `retorts.ron`.
-//!
-//! Tests: in `f4x-core`'s wizard/retort.rs.
+//! What retorts do to stats (`effects` in `retorts.ron`).
 
 use super::effects::{Effect, Trigger};
 use super::facts::{eval, Facts};
@@ -10,8 +7,6 @@ use super::{RetortDef, Rules, SpellDef};
 use crate::half_int::HalfInt;
 use crate::rules::Id;
 
-/// A rule aimed at units (the wizard's own, or its enemies' in a battle) is read by the units' own
-/// stats, not by the wizard's.
 fn is_aimed_at_units(target: super::effects::TargetSel) -> bool {
     matches!(
         target,
@@ -19,8 +14,6 @@ fn is_aimed_at_units(target: super::effects::TargetSel) -> bool {
     )
 }
 
-/// The changes the retorts make to wizard-wide stats, the rules whose condition holds for `facts`,
-/// and those of the reforms among the spells the wizard `known` (`SpellDef::reform`).
 pub fn stat_modifiers(
     rules: &Rules,
     retorts: impl IntoIterator<Item = Id<RetortDef>>,
@@ -63,8 +56,6 @@ pub fn stat_modifiers(
         .collect()
 }
 
-/// The changes the global enchantments a wizard keeps make to its own stats (Warlord's Domain of
-/// Enchanter doubles the dispel resistance): the passive rules of `kept`, as for a reform.
 pub fn kept_modifiers(
     rules: &Rules,
     kept: impl IntoIterator<Item = Id<SpellDef>>,
@@ -88,8 +79,6 @@ pub fn kept_modifiers(
         .collect()
 }
 
-/// `base` changed by the retorts' rules for `stat` (a wizard-wide stat such as `ManaIncome` or
-/// `CastingSkill`, not one about a spell), the rules whose condition holds for `facts`.
 pub fn stat_with(
     rules: &Rules,
     retorts: impl IntoIterator<Item = Id<RetortDef>>,
@@ -101,7 +90,6 @@ pub fn stat_with(
     compute(stat, base, &stat_modifiers(rules, retorts, known, facts))
 }
 
-/// [`stat_with`] over an amount in halves (the mana income).
 pub fn stat_half(
     rules: &Rules,
     retorts: impl IntoIterator<Item = Id<RetortDef>>,

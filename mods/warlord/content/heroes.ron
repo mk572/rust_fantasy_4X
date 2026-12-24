@@ -1,6 +1,6 @@
 // Warlord's own heroes (`herodata.ini`): the abilities, spells, class, random picks and mana of the 35 heroes of the original and (in the base
 // rows) Warlord's seven renames, and Warlord's twelve new ones (the base file). A spell `herodata.ini` names that the game does not have is left
-// out (task 1035). Warlord's hero abilities are numbered in `abilities.ron` 149 to 174.
+// out. Warlord's hero abilities are numbered in `abilities.ron` 149 to 174.
 (
     change: [
         // The Gambler draws two abilities from the Leader rows of Warlord's `hero_picks` (the base has none).

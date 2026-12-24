@@ -1,12 +1,4 @@
-//! Making magic items: Enchant Item and Create Artifact.
-//!
-//! The wizard designs an item ([`ItemDesign`]): a kind, up to four powers and, for a staff or wand,
-//! a spell with charges. [`check`] says whether the wizard may have it, [`cost`] what it is worth,
-//! and [`build`] makes the [`Item`]. The rules are those of `ItemMake.c` (design in
-//! `docs/magic.md` 16.2). `World::craft_item` (below) starts the casting; the
-//! item waits with the cast in progress until the spell has been paid for, then goes to the armory.
-//!
-//! Tests: `tests/it/c9_item.rs` (designs, crafting at once and over turns).
+//! Enchant Item and Create Artifact.
 
 use crate::rules::ItemPowerId;
 use crate::rules::SpellId;
@@ -17,8 +9,6 @@ use serde::{Deserialize, Serialize};
 use crate::item::{Item, ItemBonus};
 use crate::rules::{ItemKind, ItemPowerDef, PowerBonus, Rules};
 
-/// The power that puts a spell in the item (the row with `holds_spell`); a design names the spell
-/// and the number of charges in [`ItemDesign::charges`] instead of listing the power.
 pub fn spell_charges(rules: &Rules) -> Option<ItemPowerId> {
     rules
         .item_powers
@@ -27,15 +17,11 @@ pub fn spell_charges(rules: &Rules) -> Option<ItemPowerId> {
         .find(|p| p.holds_spell)
         .map(|p| ItemPowerId::new(p.num))
 }
-/// The effect hook of the two crafting spells: the finished item goes to the armory.
 pub const CRAFT_ITEM: &str = "craft_item";
 
-/// The two spells that make items.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Craft {
-    /// Powers that cost 200 or less (help 207).
     EnchantItem,
-    /// Any power.
     CreateArtifact,
 }
 
@@ -53,7 +39,6 @@ impl Craft {
             .find(|c| c.spell() == id)
     }
 
-    /// The most a single power may cost.
     pub fn max_power_cost(self, rules: &Rules) -> u32 {
         match self {
             Craft::EnchantItem => rules.config.item.enchant_max_power_cost,
@@ -62,24 +47,17 @@ impl Craft {
     }
 }
 
-/// What the wizard asks for (the item screen's choices).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemDesign {
-    /// The name; empty takes the default one ([`made_name`]).
     pub name: String,
     pub kind: ItemKind,
-    /// The picture, one of the kind's range (see [`ItemKind::icon_range`]); one outside it
-    /// gives the first of the range.
     #[serde(default)]
     pub icon: u16,
-    /// Numbers in `item_powers.ron`, not [`spell_charges`].
     pub powers: Vec<ItemPowerId>,
-    /// The spell the hero can cast from the item and how many times.
     pub charges: Option<(SpellId, u32)>,
 }
 
 impl ItemDesign {
-    /// The picture the item gets: the asked one if it belongs to the kind, else the kind's first.
     pub fn picture(&self) -> u16 {
         let (first, last) = self.kind.icon_range();
         if (first..=last).contains(&self.icon) {
@@ -92,31 +70,20 @@ impl ItemDesign {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CraftError {
-    /// An item needs at least one power.
     NoPowers,
-    /// At most four powers, the charges counting as one.
     TooManyPowers,
     UnknownPower,
-    /// The same power twice.
     Repeated,
-    /// A kind of item that cannot carry the power.
     WrongKind,
-    /// Two powers of one group (two attack bonuses, say).
     SameGroup,
-    /// Enchant Item takes only powers costing 200 or less.
     TooCostly,
-    /// Enchant Item cannot add the power.
     NeedsArtifact,
-    /// The wizard has too few books in the power's realm.
     NeedsBooks,
-    /// The spell for the charges is not known, or cannot be cast in battle.
     BadSpell,
-    /// Charges are one to four, and only a staff or a wand holds them.
     BadCharges,
 }
 
 impl CraftError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::NoPowers => "refuse_wizard.craft_error_no_powers",
@@ -138,10 +105,6 @@ fn is_plain(power: &ItemPowerDef) -> bool {
     power.bonus.is_some()
 }
 
-/// The value of the item: its base cost, the cost of each power (a plain bonus on a
-/// miscellaneous item costs twice) and `spell cost * charges * 20` for an embedded spell. It is
-/// what the anvil and the merchants go by; casting it costs this less the wizard's reduction
-/// (`Wizard::cost_reduction`, where Artificer takes half off).
 pub fn cost(design: &ItemDesign, rules: &Rules) -> u32 {
     let mut total = rules.config.item.base_cost(design.kind);
     for &id in &design.powers {
@@ -162,9 +125,6 @@ pub fn cost(design: &ItemDesign, rules: &Rules) -> u32 {
     total
 }
 
-/// May the wizard have this item made? The rules of the item screen: at most four powers, each
-/// one that fits the kind, costs no more than the spell allows and whose realm the wizard has the
-/// books for; one power of each group but the special powers.
 pub fn check(
     design: &ItemDesign,
     craft: Craft,
@@ -243,9 +203,6 @@ fn check_power(
     Ok(())
 }
 
-/// The powers an item of `kind` may be given by this spell and wizard, in the table's order
-/// (the power list of the item screen). [`spell_charges`] is among them for a staff or wand;
-/// choosing it needs a spell and a count as well.
 pub fn available_powers<'a>(
     kind: ItemKind,
     craft: Craft,
@@ -260,9 +217,6 @@ pub fn available_powers<'a>(
         .collect()
 }
 
-/// The item the design makes (`Create_Item_Record`): bonuses from the plain powers (a movement
-/// power in whole moves), the special powers as they are, chain mail one
-/// more defence and plate mail two. The value is the full [`cost`].
 pub fn build(design: &ItemDesign, rules: &Rules) -> Item {
     let mut bonus = ItemBonus::default();
     let mut powers = Vec::new();
@@ -301,8 +255,6 @@ pub fn build(design: &ItemDesign, rules: &Rules) -> Item {
     }
 }
 
-/// The kind of thing an item is called (`Get_Item_Type_Name`): the base kinds, and for a
-/// miscellaneous item the one its picture shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TypeName {
     Sword,
@@ -323,7 +275,6 @@ pub enum TypeName {
 }
 
 impl TypeName {
-    /// Its word in `content/text/*/item.ron`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Sword => "item.type_sword",
@@ -344,7 +295,6 @@ impl TypeName {
         }
     }
 
-    /// The name of a design's kind and picture.
     pub fn of(kind: ItemKind, icon: u16) -> TypeName {
         match kind {
             ItemKind::Sword => Self::Sword,
@@ -353,7 +303,6 @@ impl TypeName {
             ItemKind::Bow => Self::Bow,
             ItemKind::Staff => Self::Staff,
             ItemKind::Wand => Self::Wand,
-            // A miscellaneous item is told apart by its picture.
             ItemKind::Misc => match icon {
                 ..=77 => Self::Amulet,
                 78..=83 => Self::Ring,
@@ -369,7 +318,6 @@ impl TypeName {
     }
 }
 
-/// What follows "of" in a default name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Suffix {
     Strength,
@@ -380,9 +328,7 @@ pub enum Suffix {
     Speed,
     Protection,
     Health,
-    /// A special power, by its number in `item_powers.ron` (the name is the content's).
     Special(ItemPowerId),
-    /// The embedded spell, by its number, and the charges.
     Spell(SpellId, u32),
 }
 
@@ -402,18 +348,13 @@ impl Suffix {
     }
 }
 
-/// The parts of what the original calls an item with no name given (`Get_Item_Name`): "+3
-/// Sword of Wizardry", from the kind, the attack bonus of a weapon and the power highest in
-/// the table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeName {
     pub kind: TypeName,
-    /// The attack bonus of a weapon, "+3".
     pub bonus: Option<i32>,
     pub suffix: Option<Suffix>,
 }
 
-/// The parts of the default name of a design.
 pub fn made_name(design: &ItemDesign, rules: &Rules) -> MadeName {
     let kind = TypeName::of(design.kind, design.picture());
     let weapon = matches!(
@@ -468,17 +409,14 @@ pub fn made_name(design: &ItemDesign, rules: &Rules) -> MadeName {
     }
 }
 
-/// Why an item could not be started.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CraftingError {
     UnknownPlayer,
-    /// The wizard does not know the spell, or is casting another.
     Magic(crate::wizard::magic::MagicError),
     Design(CraftError),
 }
 
 impl CraftingError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::UnknownPlayer => "refuse_wizard.crafting_error_unknown_player",
@@ -489,10 +427,6 @@ impl CraftingError {
 }
 
 impl crate::world::World {
-    /// Start casting Enchant Item or Create Artifact for the item `design` describes. The cost
-    /// is the item's value less the wizard's reduction for the spell; if skill and mana pay for
-    /// it now the item is made now (the vault, else the award list), otherwise it waits in
-    /// the cast in progress while the cost is paid over turns. Returns the events.
     pub fn craft_item(
         &mut self,
         player: crate::player::PlayerId,
@@ -535,8 +469,7 @@ impl crate::world::World {
         }
         self.begin_cast_relations(player, spell);
         if now {
-            // Another wizard's Suppress Magic resists the spell at the mana it cost, not at the
-            // spell's own small cost (patch 1.50, note 270); the mana is spent.
+            // Patch 1.50, note 270.
             if let Some((by, counter)) =
                 self.suppressed_at_cost(player, spell, Some(price.max(0) as u32), rng)
             {
@@ -553,8 +486,6 @@ impl crate::world::World {
         }
     }
 
-    /// The mana an item of `value` gold costs `player` to make with `spell`: the value less the
-    /// wizard's reduction for the spell.
     pub(crate) fn crafting_price(
         &self,
         player: crate::player::PlayerId,
@@ -571,7 +502,6 @@ impl crate::world::World {
         }
     }
 
-    /// The spell has been paid for and the item made: it goes to the armory.
     fn finish_crafted(
         &mut self,
         player: crate::player::PlayerId,
@@ -590,8 +520,6 @@ impl crate::world::World {
         ]
     }
 
-    /// The effect of the crafting spells when they have been paid for over turns: the waiting
-    /// item goes to the armory. Does nothing if none is waiting.
     pub(crate) fn complete_crafting(
         &mut self,
         player: crate::player::PlayerId,

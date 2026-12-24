@@ -1,8 +1,4 @@
-//! The settings a game is played with: chosen once when the game is made, saved and loaded with
-//! it, and read by the rules through [`World::settings`](crate::world::World::settings)
-//! (`docs/game-settings.md`). The records and the figures are data in `f4x-def`
-//! (`f4x_def::settings`); here is the code that applies them to a game.
-//! Tests: `tests/it/c6_setting.rs` (what each setting does), `tests/it/c4_persist.rs` (out of range).
+//! The settings a game is played with (`docs/game-settings.md`).
 
 pub use f4x_def::settings::*;
 
@@ -10,11 +6,6 @@ use crate::player::PlayerId;
 use f4x_def::half_int::HalfInt;
 
 impl crate::world::World {
-    /// Copy the settings that the rules read from the content (half upkeep, the arcane spell
-    /// cap) into this game's own copy of the content, so a game keeps the choices it was made or
-    /// saved with. The copy remembers the content it came from (`Content::as_loaded`) and is
-    /// made from it again each time, so a second call starts from the loaded content. Called
-    /// when a game is made and when one is loaded, after `set_content`.
     pub(crate) fn apply_content_settings(&mut self) {
         let rules = self.settings.rules;
         let loaded = self
@@ -28,8 +19,6 @@ impl crate::world::World {
         let targets = content.rules.config.targets.clone();
         content.settings.spell_library.arcane_candidate_cap = rules.arcane_candidate_cap;
         content.settings.spell_library.heroes_off = !self.settings.world.heroes_enabled;
-        // Adamant Alchemy: the retort costs two picks, for the creation screen, the computer
-        // wizards and the treasure alike (they all read the cost from the rules).
         if rules.adamant_alchemy {
             if let Some(alchemy) = content
                 .rules
@@ -39,7 +28,6 @@ impl crate::world::World {
                 alchemy.cost = 2;
             }
         }
-        // 2-Pick Myrran: two picks, and the fortress on Myrror makes no more mana.
         if rules.two_pick_myrran {
             if let Some(myrran) = content
                 .rules
@@ -63,9 +51,6 @@ impl crate::world::World {
         }
     }
 
-    /// Give each computer wizard its difficulty bonuses from the settings (a human wizard and
-    /// the neutral players get none). Called when a game is made and when one is loaded, after
-    /// the human is known.
     pub fn apply_wizard_settings(&mut self) {
         let ai = self.settings.ai;
         for (_, bonus, kind) in self.ecs.query_mut::<(

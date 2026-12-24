@@ -1,5 +1,4 @@
-//! The learning environment for the AIs of `docs/learning-ai.md`: battle scenarios and the
-//! battle environment (task 169), and later the networks and training.
+//! The learning environment of `docs/learning-ai.md`.
 
 pub mod act;
 pub mod agent;
@@ -36,7 +35,6 @@ mod tests {
             .expect("content/ loads")
     }
 
-    /// Play a scenario to the end with random commands for both sides.
     fn play_random(content: &f4x_def::content::Content, seed: u64) -> BattleEnv {
         let scenario = generate(content, seed);
         let mut env =
@@ -78,7 +76,6 @@ mod tests {
             unique += env.outcome.unique_spells.iter().sum::<u32>();
             let o = &env.outcome;
             for i in 0..2 {
-                // A unit is worth at least one, so value is at least the count.
                 assert!(o.sent_value[i] >= o.sent[i] as f32 - 1e-3, "seed {seed}");
                 assert!(o.lost_value[i] >= o.lost[i] as f32 - 1e-3, "seed {seed}");
                 dear += i32::from(o.sent_value[i] > o.sent[i] as f32 + 0.5);
@@ -120,7 +117,6 @@ mod tests {
             sent += env.outcome.sent[i];
             saved += env.outcome.saved_by_fleeing[i];
         }
-        // Each unit is lost with one chance in two (flat settings: no safe flight).
         let share = saved as f32 / sent as f32;
         assert!((0.35..0.65).contains(&share), "saved {saved} of {sent}");
     }
@@ -132,8 +128,6 @@ mod tests {
             let spells = &content.rules.spells;
             spells.get(spells.id_numbered(num).unwrap()).realm
         };
-        // Every pair of realms with the arcane spells fits whole, so a generated wizard of one or
-        // two realms is never cut short.
         let battle: Vec<f4x_def::rules::RealmId> = {
             content
                 .rules
@@ -177,7 +171,6 @@ mod tests {
                 }
             }
         }
-        // Most wizards are of one or two realms, a few of more.
         assert!(
             small > 5 * large && large > 0,
             "{small} small, {large} large"
@@ -212,7 +205,6 @@ mod tests {
                 .expect("a battle is on");
             let b = env.battle().unwrap();
             let active = b.units.iter().filter(|u| u.is_active()).count();
-            // No unit has fallen yet, so the tokens are the units on the field.
             assert_eq!(o.unit_mask.iter().filter(|&&m| m).count(), active);
             assert_eq!(o.units.len(), MAX_UNITS * spec.unit_features());
             assert_eq!(o.spells.len(), MAX_SPELLS * obs::SPELL_FEATURES);
@@ -243,7 +235,6 @@ mod tests {
         let content = content();
         let spec = ObsSpec::new(&content);
         let spell = content.rules.spells.id_numbered(194).unwrap();
-        // A scenario with a wizard on the side to play.
         let mut env = (0..40)
             .map(|seed| BattleEnv::new(&content, generate(&content, seed)).unwrap())
             .find(|e| {
@@ -259,7 +250,6 @@ mod tests {
             .get_mut::<f4x_core::wizard::sheet::KnownSpells>()
             .known
             .insert(spell);
-        // Skill and mana enough for it.
         env.world
             .battle
             .as_mut()
@@ -273,7 +263,6 @@ mod tests {
             .iter()
             .filter(|&&m| m)
             .count();
-        // One of its units falls, struck down.
         let fallen = env
             .battle()
             .unwrap()
@@ -299,7 +288,6 @@ mod tests {
             0.0,
             "a fallen unit shows no figures"
         );
-        // The spell may be aimed at it, and the aim is in the vocabulary.
         let casts = env.world.legal_battle_casts();
         let cast = casts.iter().find(|c| c.spell == spell);
         let aim = cast.and_then(|c| {
@@ -357,7 +345,6 @@ mod agent_tests {
             let env = BattleEnv::new(&content, generate(&content, seed)).unwrap();
             let mut d = Driver::new(env, &spec, brief);
             let mut rng = Pcg64Mcg::seed_from_u64(seed);
-            // Both sides are the agent, choosing at random among what the masks allow.
             let mut none = |_: &f4x_core::battle::Battle, _: Side| BattleCommand::EndTurn;
             while let Some(p) = d.advance([true, true], &mut none).unwrap() {
                 decisions += 1;
@@ -370,7 +357,6 @@ mod agent_tests {
                     }
                     Request::Wizard { options, .. } => {
                         wizard_asks += 1;
-                        // Flee is rare so battles go on.
                         let mut m = options.choice.clone();
                         m[act::FLEE] = m[act::FLEE] && rng.gen_bool(0.02);
                         let c = pick(&m, &mut rng);
@@ -404,8 +390,6 @@ mod brain_tests {
     use burn::prelude::*;
     use std::path::Path;
 
-    /// A network that was never trained, saved and loaded as a checkpoint, plays a battle of
-    /// the game through the core's hook and every command it gives is accepted.
     #[test]
     fn a_checkpoint_plays_battles_through_the_core_hook() {
         let content =
@@ -438,8 +422,6 @@ mod brain_tests {
         assert!(finished >= 3, "{finished} of 4 battles ended");
     }
 
-    /// A checkpoint saved for other rules (an ability gone, a size changed) or with no record of
-    /// what it reads is refused with a reason, not a panic.
     #[test]
     fn a_checkpoint_for_other_rules_is_refused_with_a_reason() {
         let content =

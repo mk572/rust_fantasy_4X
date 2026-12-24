@@ -1,6 +1,4 @@
-//! Facts about a unit that its abilities set (`flags` in `abilities.ron`): how it fights and how
-//! it moves. The game asks for a flag, not for the number of an ability, so a rule that belongs
-//! to an ability is data on it. A battle unit holds its [`UnitFlags`].
+//! Facts about a unit that its abilities set (`flags` in `abilities.ron`).
 
 use serde::{Deserialize, Serialize};
 use strum::EnumIter;
@@ -9,33 +7,19 @@ use strum::EnumIter;
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, EnumIter,
 )]
 pub enum UnitFlag {
-    /// Strikes before the defender can answer.
     FirstStrike,
-    /// Cancels the enemy's first strike.
     NegatesFirstStrike,
-    /// Its ranged attacks reach farther without a penalty.
     LongRange,
-    /// Its normal attacks count as magical: weapon immunity does not stop them.
     MagicalWeapon,
-    /// Moves over any terrain and over the walls.
     Flies,
-    /// Takes away flight (a web, sleep).
     Grounds,
-    /// Passes through walls and is not slowed by mud.
     NonCorporeal,
-    /// Goes to any free square for one move.
     Teleports,
-    /// Walks on water.
     WaterWalking,
-    /// Crosses any land at road speed, and takes its whole stack with it.
     Pathfinding,
-    /// Crosses forests for one move, and takes its whole stack with it.
     Forester,
-    /// Crosses hills and mountains for one move, and takes its whole stack with it.
     Mountaineer,
-    /// Carries its whole stack through the air.
     WindWalking,
-    /// Takes its stack to the other plane without a tower.
     PlanarTravel,
 }
 
@@ -45,7 +29,6 @@ impl UnitFlag {
     }
 }
 
-/// A set of unit flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct UnitFlags(u16);
 

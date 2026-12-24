@@ -1,29 +1,4 @@
-//! What a unit's stats are made of, and its strength, kept for the length of a computer wizard's
-//! turn.
-//!
-//! A stat asks for every modifier of the unit (abilities, level, hero, spells, items, temporary
-//! effects, global spells), and the AI asks for several stats of the same units again and again.
-//! None of it changes between two commands the wizard sends, so the modifiers and the abilities of
-//! a unit are worked out once and shared until a command that may change them.
-//!
-//! The cache is armed by [`crate::world::World::keep_for_turn`] for the world of that game only and
-//! is dropped after the turn; a `UnitView` over any other world (a battle, a copy) never sees it.
-//! The values of units are for reading between commands. While the world changes they are set
-//! aside ([`pause`]): a command raises experience, casts spells and the like, and the rules that
-//! follow in the same command must see the unit as it now is.
-//!
-//! It is emptied by [`crate::world::World`]'s `execute` after every command except the ones named
-//! harmless in `map::vision::VisionEffect` (a walk changes where a unit stands, and nothing a
-//! unit's modifiers or abilities are made of depends on that). `F4X_CHECK_UNITS=1` works every hit
-//! out again and panics when the kept one differs.
-//!
-//! The figures of the player's cities are kept too (task 902), but only until the next change of
-//! the world, a walk included: they are dropped when one begins. `Command::Task` is no change
-//! here (it writes the unit tasks only, and skips the pause). The cities themselves (square, owner) are
-//! in the world's city index (`city/index.rs`, tasks 966 and 967), not here. Dev and test builds, and
-//! `F4X_CHECK_CITIES=1`, work every hit out again and panic when the kept one differs.
-//!
-//! Tests: the comparison above, in the test builds of every test.
+//! Unit stats cached for a computer wizard's turn.
 
 use crate::city::economy::CityEconomy;
 use crate::fast::FastMap;
@@ -37,35 +12,17 @@ use std::rc::Rc;
 
 #[derive(Default)]
 struct Kept {
-    /// The address of the world the cache is for.
     ecs: usize,
-    /// How many changes of the world are under way: while any is, no unit value is read or kept.
     paused: u32,
     modifiers: FastMap<hecs::Entity, Rc<Vec<Modifier>>>,
     abilities: FastMap<hecs::Entity, Rc<Vec<Ability>>>,
-    /// `UnitView::unit_power`: made of nothing but the two above, the unit's level and the
-    /// content, and asked for over and over when the AI weighs its army.
     power: FastMap<hecs::Entity, f32>,
-    /// The player whose turn it is, and the squares where something hostile to it stands
-    /// (`Economy::hostile_squares`): its own commands are the only changes, and walking its own
-    /// units does not change them.
     player: Option<PlayerId>,
     hostile: Option<Rc<Register>>,
-    /// The grids of stacks (`World::stack_grid`): roads, terrain, cities and the ships' room are
-    /// what they are made of, and none of them changes by a walk except the room, which each
-    /// entry remembers.
     grids: FastMap<GridKey, Rc<CachedGrid>>,
-    /// `World::kept_city_economy`: the figures of a city as it is, which the AI asks for again
-    /// and again within one command (task 902). Any change of the world may change them, so
-    /// they are dropped when one begins ([`pause`]), walks included.
     economies: FastMap<hecs::Entity, Option<CityEconomy>>,
 }
 
-/// What stands on each square for the player whose turn is kept, as one byte a square for both
-/// planes (`Economy::hostile_squares`): [`Register::HOSTILE`] where something hostile to the
-/// player stands (a unit of another player, or a city of one), [`Register::GUARDED`] where an
-/// intact lair has monsters on it. A path search reads the byte of the square number it is on,
-/// with no hashing and no turning the number back into a position.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Register {
     width: u32,
@@ -77,7 +34,6 @@ impl Register {
     pub const HOSTILE: u8 = 1;
     pub const GUARDED: u8 = 2;
 
-    /// An empty register for a map of this size.
     pub fn new(width: u32, height: u32) -> Self {
         let squares = (width * height) as usize;
         Self {
@@ -92,20 +48,17 @@ impl Register {
             .then(|| p.plane.index() * self.squares + (p.y * self.width + p.x) as usize)
     }
 
-    /// Add `flag` to the square.
     pub fn add(&mut self, p: Position, flag: u8) {
         if let Some(i) = self.at(p) {
             self.flags[i] |= flag;
         }
     }
 
-    /// The flags of a plane, by the number of the square on it (`y * width + x`).
     pub fn plane(&self, plane: crate::map::Plane) -> &[u8] {
         let from = plane.index() * self.squares;
         &self.flags[from..from + self.squares]
     }
 
-    /// Whether something hostile stands on the square.
     pub fn contains(&self, p: &Position) -> bool {
         self.at(*p)
             .is_some_and(|i| self.flags[i] & Self::HOSTILE != 0)
@@ -113,7 +66,6 @@ impl Register {
 }
 
 impl Kept {
-    /// Whether the values of units may be read from and put into the cache for this world now.
     fn serves_units(&self, ecs: &hecs::World) -> bool {
         self.paused == 0 && self.ecs == address(ecs)
     }
@@ -127,7 +79,6 @@ fn address(ecs: &hecs::World) -> usize {
     ecs as *const hecs::World as usize
 }
 
-/// Start keeping for this world.
 pub(crate) fn arm(ecs: &hecs::World, player: PlayerId) {
     KEPT.with(|k| {
         *k.borrow_mut() = Some(Kept {
@@ -138,7 +89,6 @@ pub(crate) fn arm(ecs: &hecs::World, player: PlayerId) {
     });
 }
 
-/// Sets the values of units aside until it is dropped (see the module doc).
 #[must_use]
 pub(crate) struct Paused;
 
@@ -162,12 +112,10 @@ impl Drop for Paused {
     }
 }
 
-/// Stop keeping.
 pub(crate) fn disarm() {
     KEPT.with(|k| *k.borrow_mut() = None);
 }
 
-/// Forget what is kept (the world may have changed), and go on keeping.
 pub(crate) fn clear() {
     KEPT.with(|k| {
         if let Some(kept) = k.borrow_mut().as_mut() {
@@ -241,7 +189,6 @@ pub(crate) fn keep_power(ecs: &hecs::World, unit: hecs::Entity, power: f32) {
     });
 }
 
-/// Whether the turn of `player` is the one being kept.
 pub(crate) fn keeping(ecs: &hecs::World, player: PlayerId) -> bool {
     KEPT.with(|k| {
         k.borrow()
@@ -250,7 +197,6 @@ pub(crate) fn keeping(ecs: &hecs::World, player: PlayerId) -> bool {
     })
 }
 
-/// The kept hostile squares of `player`, if it is the player whose turn is kept.
 pub(crate) fn hostile(ecs: &hecs::World, player: PlayerId) -> Option<Rc<Register>> {
     KEPT.with(|k| {
         let k = k.borrow();
@@ -318,14 +264,11 @@ pub(crate) fn keep_city_economy(
     });
 }
 
-/// Whether every kept city economy is worked out again and compared: always in dev and test
-/// builds, with `F4X_CHECK_CITIES` set in a release build (slow).
 pub(crate) fn checking_cities() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     cfg!(debug_assertions) || *ON.get_or_init(|| std::env::var_os("F4X_CHECK_CITIES").is_some())
 }
 
-/// Set `F4X_CHECK_UNITS` to work every kept answer out again and compare (slow).
 pub(crate) fn checking() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("F4X_CHECK_UNITS").is_some())

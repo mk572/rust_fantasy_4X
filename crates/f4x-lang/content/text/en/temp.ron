@@ -1,4 +1,4 @@
-// Temporary effects on units and cities (task 152): what the unit sheet and the city screen say.
+// Temporary effects on units and cities: what the unit sheet and the city screen say.
 // One key is in one file only (docs/text.md).
 {
     "temp.modifier_add": "{stat} {value}",

@@ -1,6 +1,4 @@
-//! Row patches of the table files (`docs/modding.md`, "The patch"; task 997): a layer's file that
-//! begins with `(` changes, removes and adds rows by id. Assertions are on the loaded rows and on what
-//! an issue names (file, place, kind), never on a sentence.
+//! Row patches of table files (`docs/modding.md`, "The patch").
 
 use f4x_def::content::Content;
 use f4x_def::issue::{ContentError, ContentIssue, IssueKind};
@@ -9,7 +7,6 @@ use f4x_def::rules::UnitDef;
 use f4x_def::testdir::{shipped_base as shipped, shipped_dir, TestDir};
 use std::path::PathBuf;
 
-/// A folder with the given files, as a layer over the shipped content.
 pub(crate) fn layer(root: &TestDir, name: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = root.join(name);
     std::fs::create_dir_all(&dir).expect("folder");
@@ -19,7 +16,6 @@ pub(crate) fn layer(root: &TestDir, name: &str, files: &[(&str, &str)]) -> PathB
     dir
 }
 
-/// The shipped content under the layers, the last layer highest.
 pub(crate) fn load(layers: &[&PathBuf]) -> Result<Content, ContentError> {
     let shipped = shipped_dir();
     let mut dirs: Vec<&std::path::Path> = layers.iter().rev().map(|d| d.as_path()).collect();
@@ -35,7 +31,6 @@ fn units_of(c: &Content) -> Vec<&UnitDef> {
     c.rules.units.defs().iter().collect()
 }
 
-/// A unit that has a level path (to change an `Option` field).
 fn unit_with_path() -> &'static UnitDef {
     shipped()
         .rules
@@ -46,7 +41,6 @@ fn unit_with_path() -> &'static UnitDef {
         .expect("a unit with a level path")
 }
 
-/// The text of a shipped row as a new row, under another number and id.
 fn row_as(num: u16, id_new: &str, from: &UnitDef) -> String {
     let text = std::fs::read_to_string(shipped_dir().join("units.ron")).expect("units");
     let start = format!("(num: {}, id: \"{}\", ", from.num, from.id);
@@ -59,7 +53,6 @@ fn row_as(num: u16, id_new: &str, from: &UnitDef) -> String {
     body.replacen('(', &format!("(num: {num}, id: \"{id_new}\", "), 1)
 }
 
-/// A unit that needs no hero template, race or building: the model of the units the tests add.
 fn model_unit() -> &'static UnitDef {
     shipped()
         .rules
@@ -70,7 +63,6 @@ fn model_unit() -> &'static UnitDef {
         .expect("a unit of no race and no building")
 }
 
-/// The first number no shipped unit has (one a version mod switched off still has its), and `n` more.
 fn free(n: u16) -> u16 {
     let units = &shipped().rules.units;
     let last = units.defs().last().expect("units").num;
@@ -115,7 +107,6 @@ fn a_field_is_given_whole_as_it_is_written_in_the_file_an_option_included() {
     );
     let c = load(&[&m]).expect("loads");
     assert_eq!(c.rules.units.by_num(u.num).expect("row").level_path, None);
-    // A field the row left out is added by a change.
     let bare = shipped()
         .rules
         .units
@@ -131,7 +122,6 @@ fn a_field_is_given_whole_as_it_is_written_in_the_file_an_option_included() {
             &format!("(change: [(num: {}, never_built: true)])", bare.num),
         )],
     );
-    // (it may be refused by the rules, but not by the patch)
     match load(&[&m]) {
         Ok(c) => assert!(c.rules.units.by_num(bare.num).expect("row").never_built),
         Err(e) => assert!(e
@@ -155,7 +145,6 @@ fn an_added_row_has_the_number_it_says_in_any_load_order() {
         };
         assert_eq!(find("added_a"), Some(free(7)));
         assert_eq!(find("added_b"), Some(free(2)));
-        // The shipped rows keep their numbers.
         for u in shipped().rules.units.defs() {
             assert_eq!(c.rules.units.by_num(u.num).map(|d| &d.id), Some(&u.id));
         }
@@ -361,14 +350,11 @@ fn a_mistake_in_a_patch_names_the_patch_file_the_section_and_the_row() {
 fn a_patch_with_no_rows_under_it_is_refused() {
     let root = TestDir::new("c10-nobase");
     let m = layer(&root, "m", &[("rows.ron", "(change: [])")]);
-    // Only this one layer has the file: nothing to patch.
     let dir = m.clone();
     let e = f4x_def::load::load_content(&dir).expect_err("refused");
     assert!(e.issues.iter().any(|i| i.kind == IssueKind::Missing));
     let _ = (root, m);
 }
-
-// ---- the files that are one record ----
 
 #[test]
 fn a_record_patch_merges_a_struct_field_by_field_and_replaces_anything_else_whole() {
@@ -482,7 +468,6 @@ fn a_record_patch_applies_over_a_lower_patch_and_a_complete_file_replaces_the_re
     );
     let c = load(&[&b, &a]).expect("loads");
     assert_eq!(c.rules.config.upkeep_turns, c0.upkeep_turns + 1);
-    // A complete file in the middle: what the patch below it gave is gone, a patch above it applies.
     let whole = std::fs::read_to_string(shipped_dir().join("rules.ron")).expect("rules");
     let w = layer(&root, "w", &[("rules.ron", &whole)]);
     let c = load(&[&a, &w]).expect("loads");
@@ -535,9 +520,6 @@ fn a_record_patch_with_no_record_under_it_is_refused() {
         .any(|i| i.kind == IssueKind::Missing && i.file.ends_with("rules.ron")));
 }
 
-// ---- the files keyed by `unit` and `realm` (task 1006) ----
-
-/// The template of a shipped hero, to model the one a test adds.
 fn model_template() -> &'static f4x_def::rules::HeroTemplate {
     shipped()
         .rules
@@ -546,7 +528,6 @@ fn model_template() -> &'static f4x_def::rules::HeroTemplate {
         .expect("a hero template")
 }
 
-/// A hero unit under a new id, written as the row of a patch.
 fn new_hero_unit(id: &str) -> String {
     let hero = shipped()
         .rules
@@ -589,7 +570,6 @@ fn a_mod_adds_a_hero_with_its_unit_and_its_template() {
         c.rules.hero_templates.len(),
         s.rules.hero_templates.len() + 1
     );
-    // The shipped templates keep their rows (a saved hero's type is its row).
     assert_eq!(
         c.rules.hero_templates[..s.rules.hero_templates.len()],
         s.rules.hero_templates[..]
@@ -629,7 +609,6 @@ fn a_hero_template_is_changed_by_its_units_number() {
         c.rules.hero_templates[1].casting_skill,
         second.casting_skill + 1
     );
-    // Nothing else of the templates moved.
     assert_eq!(c.rules.hero_templates[0].spells, first.spells);
     assert_eq!(c.rules.hero_templates[2..], s.rules.hero_templates[2..]);
 }
@@ -723,8 +702,6 @@ fn a_realm_row_is_changed_by_its_realm_and_cannot_be_removed() {
     );
 }
 
-// ---- disable and enable (docs/modding.md, task 1062) ----
-
 #[test]
 fn a_disabled_row_is_not_offered_but_is_still_found_by_its_number() {
     let root = TestDir::new("c10-disable");
@@ -732,12 +709,10 @@ fn a_disabled_row_is_not_offered_but_is_still_found_by_its_number() {
     let patch = format!("(disable: [{}])", u.num);
     let m = layer(&root, "m", &[("units.ron", &patch)]);
     let c = load(&[&m]).expect("loads");
-    // No list of the table has it, whatever walks the table.
     assert!(c.rules.units.defs().iter().all(|d| d.num != u.num));
     assert!(c.rules.units.iter().all(|(_, d)| d.num != u.num));
     assert_eq!(c.rules.units.len() + 1, shipped().rules.units.len());
     assert!(!c.rules.units.is_on(u.num));
-    // A reference, a save or a name still finds the row, and its fields are unchanged.
     let found = c.rules.units.by_num(u.num).expect("found by number");
     assert_eq!(found, u);
     assert_eq!(c.rules.units.off_nums().collect::<Vec<_>>(), vec![u.num]);
@@ -817,7 +792,6 @@ fn a_table_that_cannot_hold_a_switched_off_row_refuses_the_part() {
 fn a_disabled_feature_is_not_offered_and_takes_its_transmute_and_world_event_with_it() {
     let root = TestDir::new("c10-disable-feature");
     let base = shipped();
-    // A mineral that another mineral turns into and that a world event can put on the map.
     let target = base
         .features
         .defs()
@@ -853,9 +827,6 @@ fn a_disabled_feature_is_not_offered_and_takes_its_transmute_and_world_event_wit
     assert!(!c.rules.config.event_ores.contains(&target.num));
 }
 
-// ---- what a switched-off row takes with it (task 1063) ----
-
-/// The numbers of the buildings that go when building `base` does: itself and what requires it, to the end.
 fn goes_with(base: u16, sc: &Content) -> Vec<u16> {
     let mut gone = vec![base];
     loop {
@@ -880,7 +851,6 @@ fn goes_with(base: u16, sc: &Content) -> Vec<u16> {
 fn a_unit_that_is_switched_off_leaves_the_lists_of_its_race() {
     let root = TestDir::new("c10-cascade-unit");
     let sc = shipped();
-    // A unit a race builds that is not one of the two it starts with (a race must keep those).
     let (race, unit) = sc
         .rules
         .races
@@ -932,7 +902,6 @@ fn a_starting_unit_that_is_switched_off_must_be_replaced_by_the_mod() {
 fn a_building_that_is_switched_off_takes_what_requires_it() {
     let root = TestDir::new("c10-cascade-building");
     let sc = shipped();
-    // A building something requires, whose going leaves every race's starting army (and its buildable units) alone.
     let start: Vec<u16> = sc
         .rules
         .races
@@ -974,7 +943,6 @@ fn a_building_that_is_switched_off_takes_what_requires_it() {
             b.id
         );
     }
-    // A unit that needs one of them is off too, and no race lists it any more.
     for u in sc
         .rules
         .units
@@ -1078,7 +1046,6 @@ fn a_building_that_is_switched_off_leaves_the_sets_the_rules_look_for() {
         .iter()
         .flat_map(|r| r.start_army.iter().map(|u| u.num()))
         .collect();
-    // A building the rules single out (it has a tag or a rank) that no starting unit needs.
     let listed = sc
         .rules
         .buildings
@@ -1115,10 +1082,6 @@ fn a_building_that_is_switched_off_leaves_the_sets_the_rules_look_for() {
     assert_eq!(marked(&c.rules), expected);
 }
 
-// ---- nothing on offer names a switched-off row (task 1070) ----
-
-/// Every reference the loaded rules make to a row of another table, where the rules hold it as a list or an
-/// option: the table it points into, the number, and where it stands.
 fn named(c: &Content) -> Vec<(&'static str, u16, String)> {
     let r = &c.rules;
     let mut out: Vec<(&'static str, u16, String)> = Vec::new();
@@ -1272,7 +1235,6 @@ fn named(c: &Content) -> Vec<(&'static str, u16, String)> {
     out
 }
 
-/// Whether row `num` of the table called `table` is on.
 fn is_on(c: &Content, table: &str, num: u16) -> bool {
     let r = &c.rules;
     match table {
@@ -1346,7 +1308,6 @@ fn nothing_on_offer_names_a_row_a_mod_switched_off() {
                 &format!("{table}-{num}"),
                 &[(file, &format!("(disable: [{num}])"))],
             );
-            // A row a rule cannot do without is refused, and that is the right answer: as a conflict.
             let c = match load(&[&m]) {
                 Ok(c) => c,
                 Err(e) => {
@@ -1376,7 +1337,6 @@ fn a_spell_that_is_switched_off_leaves_the_spell_library() {
     let root = TestDir::new("c10-off-library");
     let base = shipped();
     let library = &base.settings.spell_library;
-    // A spell the library gives a new wizard.
     let spell = library
         .always_known
         .first()

@@ -16,7 +16,6 @@ fn a_recorded_game_plays_again_to_the_same_game() {
             busy_round(&mut game, 6);
         }
         let replay = game.replay_so_far().expect("a recording");
-        // Written and read again, as a file would carry it.
         let replay = Replay::from_text(&replay.to_text().expect("writes")).expect("reads");
         let (played, _) = replay.play(content(), usize::MAX).expect("plays");
         assert_eq!(text(played.world()), text(game.world()), "{name}");
@@ -131,8 +130,6 @@ fn a_replay_of_a_game_version_this_game_cannot_read_is_refused() {
     }
 }
 
-/// A brain that, for each player, ends the side's turn `waits` times and then flees: what it
-/// answers depends on how often the player was asked.
 struct Fickle {
     waits: Vec<(PlayerId, u32)>,
 }
@@ -151,9 +148,7 @@ impl BattleBrain for Fickle {
     }
 }
 
-/// The test games have no scripted battle AI, and a replay no brain: the commands of the battle
-/// are entries of their own, and they make the defender flee. Without them the attacker would, as
-/// the side to play first.
+/// The test games have no scripted battle AI; without the brain the attacker would flee first.
 #[test]
 fn an_auto_resolved_battle_is_replayed_command_by_command_and_with_no_brain() {
     for answered in [false, true] {
@@ -198,21 +193,18 @@ fn an_auto_resolved_battle_is_replayed_command_by_command_and_with_no_brain() {
         );
         let (played, _) = replay.play(content(), usize::MAX).expect("plays");
         assert_eq!(text(played.world()), text(f.game.world()));
-        // A replay of the replay carries the entries on.
         let again = played.replay_so_far().expect("a recording");
         assert_eq!(again.entries, replay.entries);
 
-        // The command alone only begins the battle, and nobody plays it as the brains did.
         replay.entries.retain(|e| !is_battle(e));
         let (other, _) = replay.play(content(), usize::MAX).expect("plays");
         assert!(other.in_battle());
-        // Not played to its end: the game that was is out of the battle, this one is in it.
         assert!(!f.game.in_battle());
     }
 }
 
-/// A released upkeep names its unit by creation number (task 979): a replay starts from a loaded
-/// game, whose entities are not numbered as the recorded game's were.
+/// A replay starts from a loaded game, whose entities are numbered differently, so a released
+/// upkeep names its unit by creation number.
 #[test]
 fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
     use f4x_core::spell::cast::UpkeepKind;
@@ -220,7 +212,6 @@ fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
     use f4x_def::rules::SpellId;
     for (name, mut game) in games() {
         let p = game.player_ids()[0];
-        // The creature of a summoning spell (spell 5, war_bears).
         let bears = game
             .world()
             .content()
@@ -248,7 +239,7 @@ fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
             })
             .expect("a creature")
         };
-        // One dismissed first, so that the entity ids of this game and of a loaded one differ.
+        // Dismiss one first, so that entity ids differ from a loaded game's.
         let first = create(&mut game);
         game.command(Command::DismissUnit { unit: first });
         let creature = create(&mut game);

@@ -1,7 +1,5 @@
-//! The credits roll of the start menu: the game's name, what it is inspired by, its licence and
-//! the software and art it uses, scrolling up the screen (task 396). The original rolls its
-//! credits when the menu is left alone; the start menu has no entry for it (`--credits` shows it). A click or Esc
-//! leaves, and so does the end of the roll.
+//! The credits roll of the start menu: the game's name, what it is inspired by, its licence and the
+//! software and art it uses, scrolling up the screen (task 396).
 
 use crate::gfx::{clear_background, get_time};
 use macroquad::prelude::*;
@@ -13,22 +11,17 @@ use crate::page::Page;
 use crate::view::{App, Screen};
 
 const HEIGHT: f32 = 200.0;
-/// The pixels the roll rises in a second.
 const SPEED: f32 = 18.0;
-/// The distance between two lines.
 const LINE: f32 = 12.0;
 
-/// What a line of the roll is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Kind {
     Title,
     Head,
     Body,
-    /// Empty space.
     Gap,
 }
 
-/// The roll: a text key and how it is drawn, top to bottom.
 pub(crate) const ROLL: &[(Kind, &str)] = &[
     (Kind::Title, "credits.title"),
     (Kind::Gap, ""),
@@ -54,12 +47,10 @@ pub(crate) const ROLL: &[(Kind, &str)] = &[
     (Kind::Body, "credits.leave"),
 ];
 
-/// The y of line `i` after `seconds` of rolling: the first line starts at the bottom edge.
 pub(crate) fn line_y(i: usize, seconds: f64) -> f32 {
     HEIGHT + LINE * i as f32 - SPEED * seconds as f32
 }
 
-/// The roll has gone off the top.
 pub(crate) fn finished(seconds: f64) -> bool {
     line_y(ROLL.len(), seconds) < 0.0
 }

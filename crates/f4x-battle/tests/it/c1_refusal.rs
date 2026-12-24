@@ -1,7 +1,4 @@
-//! Class 1: a refused command changes the battle. For every refusal the crate gives, a situation that
-//! gives it, and the whole battle (its dice included) the same before and after; every variant is
-//! reached here or named as one only the game gives; every refusal has its sentence in the shipped
-//! text.
+//! Class 1: a refused command changes nothing, and every refusal is reached.
 
 use f4x_battle::battle::content_ref::ContentRef;
 use f4x_def::rules::UnitKind;
@@ -20,7 +17,6 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::target_error::TargetError;
 use f4x_def::rules::SpellId;
 
-/// What a refusal is called, whatever it carries: the list of every variant is this match.
 fn variant(e: BattleError) -> String {
     let name = match e {
         BattleError::Over => "Over",
@@ -65,7 +61,6 @@ fn variant(e: BattleError) -> String {
     name.to_string()
 }
 
-/// Every variant the match above names.
 const EVERY_VARIANT: [&str; 31] = [
     "Over",
     "NoSuchUnit",
@@ -100,7 +95,6 @@ const EVERY_VARIANT: [&str; 31] = [
     "Spell(Warded)",
 ];
 
-/// The variants nothing in this crate gives, and who does.
 const NOT_GIVEN_HERE: [(&str, &str); 2] = [
     (
         "Spell(NotForBattle)",
@@ -112,14 +106,12 @@ const NOT_GIVEN_HERE: [(&str, &str); 2] = [
     ),
 ];
 
-/// One refusal: the battle, the command, the refusal it must give.
 struct Refusal {
     what: &'static str,
     battle: Battle,
     world: StubWorld,
     command: BattleCommand,
     want: BattleError,
-    /// Given straight to `Battle::apply`, as a client that does not go through the game would.
     raw: bool,
 }
 
@@ -140,7 +132,6 @@ fn refusal(
     }
 }
 
-/// Spearmen and bowmen a side, far apart, the attacker to play.
 fn plain() -> Battle {
     battle_of(
         &[
@@ -155,7 +146,6 @@ fn plain() -> Battle {
     )
 }
 
-/// `b` after the commands, each accepted.
 fn after(mut b: Battle, commands: &[BattleCommand]) -> Battle {
     let world = StubWorld::sourced(&b);
     for c in commands {
@@ -174,7 +164,6 @@ fn every_refusal() -> Vec<Refusal> {
     let mut out = Vec::new();
     let s = E::Spell;
 
-    // The battle and its units.
     out.push(refusal(
         "a command after the end",
         after(plain(), &[C::Flee]),
@@ -382,7 +371,6 @@ fn every_refusal() -> Vec<Refusal> {
         E::Unseen,
     ));
 
-    // Walls.
     out.push(refusal(
         "spearmen at a wall",
         plain(),
@@ -443,7 +431,6 @@ fn every_refusal() -> Vec<Refusal> {
         },
         E::OutOfAmmo,
     ));
-    // A unit that throws or breathes has no shot at a wall.
     let thrower = f4x_battle::testutil::every_unit()
         .into_iter()
         .find(|&n| {
@@ -454,7 +441,6 @@ fn every_refusal() -> Vec<Refusal> {
     let (mut throws, _) = Case::new(&[thrower], &[104 /* high_men_spearmen */], 1)
         .on(walled)
         .build();
-    // A crusher of walls, so that what it has to shoot with is the question.
     throws.units[0]
         .sheet_mut()
         .abilities
@@ -484,7 +470,6 @@ fn every_refusal() -> Vec<Refusal> {
         E::WallOfDarkness,
     ));
 
-    // Merging.
     out.push(refusal(
         "spearmen sinking",
         plain(),
@@ -542,7 +527,6 @@ fn every_refusal() -> Vec<Refusal> {
         E::CannotMerge,
     ));
 
-    // Spells.
     let bolt = C::Cast {
         spell: spell(82 /* fire_bolt */),
         aim: SpellAim::Unit(2),
@@ -672,7 +656,6 @@ fn every_refusal() -> Vec<Refusal> {
         s(SpellError::NoRoom),
     ));
 
-    // Every reason an aim is refused for (`battlemagic/aim.rs`), the attacker casting.
     let t = |e: TargetError| s(SpellError::Target(e));
     let cast = |n: u16, aim: SpellAim| C::Cast {
         spell: spell(n),
@@ -920,14 +903,12 @@ fn every_refusal() -> Vec<Refusal> {
         cast(80 /* warp_wood */, SpellAim::Unit(3)),
         t(TargetError::NeedsMissile),
     ));
-    // A blessing for normal units and heroes: not a creature, not one undead overland or here.
     out.push(refusal(
         "heroism on a creature",
         duel(189 /* great_wyrm */, 104 /* high_men_spearmen */),
         cast(129 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::NotNormalOrHero),
     ));
-    // No shipped spell is for heroes only: a mod's is, here a copy of Heroism narrowed to them.
     let mut narrowed = duel(
         104, /* high_men_spearmen */
         104, /* high_men_spearmen */
@@ -942,7 +923,6 @@ fn every_refusal() -> Vec<Refusal> {
         cast(129 /* heroism */, SpellAim::Unit(0)),
         t(TargetError::NotHero),
     ));
-    // A list with creatures on it has no message of its own.
     let mut creatures_only = duel(
         104, /* high_men_spearmen */
         104, /* high_men_spearmen */
@@ -1001,7 +981,6 @@ fn every_refusal() -> Vec<Refusal> {
         t(TargetError::WrongTarget),
     ));
 
-    // A unit's own spells.
     let efreet = |mana: Option<i32>, innate: u16| {
         let mut b = battle_of(
             &[(162 /* efreet */, (5, 10))],
@@ -1106,7 +1085,6 @@ fn every_refusal() -> Vec<Refusal> {
 fn every_refusal_leaves_the_battle_as_it_was_dice_and_all() {
     let mut wrong = Vec::new();
     for r in every_refusal() {
-        // The game has told the battle what the test says before the command comes.
         let mut start = r.battle.clone();
         r.world.install(&mut start);
         let mut b = start.clone();
@@ -1141,13 +1119,11 @@ fn every_refusal_is_reached_here_or_named_as_given_elsewhere() {
             reached.contains(v)
         );
     }
-    // The list names every variant: each name the match gives is in it.
     for r in every_refusal() {
         assert!(EVERY_VARIANT.contains(&variant(r.want).as_str()));
     }
 }
 
-/// The sentences of the refusals, as the client reads them (`f4x-lang`).
 fn texts(file: &str) -> std::collections::BTreeMap<String, ron::Value> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../f4x-lang/content/text/en")
@@ -1211,7 +1187,6 @@ fn every_refusal_has_its_sentence_in_the_shipped_text() {
             e.key()
         );
     }
-    // The aims the battle refuses name a sentence of the spells' refusals.
     let mut keys: BTreeSet<&str> = BTreeSet::new();
     for r in every_refusal() {
         if let BattleError::Spell(SpellError::Target(t)) = r.want {
@@ -1234,7 +1209,6 @@ fn every_refusal_has_its_sentence_in_the_shipped_text() {
 #[test]
 fn a_spell_is_refused_by_kind_where_the_stacking_rules_say_and_the_wizard_may_confirm_a_pointless_one(
 ) {
-    // AlreadyEnchanted and AlreadyAble only say the cast would do nothing: confirmed, it goes.
     let b = after(
         plain(),
         &[
@@ -1264,12 +1238,9 @@ fn a_spell_is_refused_by_kind_where_the_stacking_rules_say_and_the_wizard_may_co
         b.check_aim(Side::Attacker, iron, &def, &kind, SpellAim::Unit(0)),
         Ok(())
     );
-    // NotCumulative is no pointless cast: confirming does not let it through.
     assert!(!SpellError::NotCumulative.is_pointless());
 }
 
-/// The reasons `battlemagic/aim.rs` names, and those of `f4x-def`'s `stacking.rs` it asks for (a
-/// lasting spell that takes some kinds of unit only): the sources read as text.
 fn aim_reasons() -> BTreeSet<String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let text = ["src/battlemagic/aim.rs", "../f4x-def/src/rules/stacking.rs"]
@@ -1302,8 +1273,6 @@ fn every_reason_an_aim_is_refused_for_is_reached() {
     assert!(missing.is_empty(), "no refusal reaches {missing:?}");
 }
 
-/// The aims right beside the refusals above, which the battle takes: a refusal that came too early
-/// would refuse these too.
 #[test]
 fn the_aims_beside_the_refusals_are_taken() {
     use BattleCommand as C;
@@ -1388,7 +1357,6 @@ fn a_web_on_a_unit_held_by_one_is_refused_and_one_broken_may_be_cast_again() {
     let mut again = webbed.clone();
     let got = act(&mut again, &world, web.clone());
     assert!(got.is_err(), "a second web on a held unit: {got:?}");
-    // Torn: the curse stays, the web holds nothing, and a new one may be cast.
     let mut torn = webbed.clone();
     torn.units[2].web_hits = 0;
     assert!(!torn.units[2].held_by_web(&torn.content.rules));

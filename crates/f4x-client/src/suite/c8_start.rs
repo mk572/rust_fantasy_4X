@@ -1,7 +1,5 @@
-//! Class 8 of `docs/f4x-client-test-design.md`: the start, the mods and the content fail loudly or not at all.
-//! `startup::load` is called on the shipped folders, on the mods at hand, and on copies of the content, the
-//! texts and the client's tables with one file damaged in each way a disk or an editor does it. It gives a
-//! start or a failure that says what failed, never a panic, and never a start on a file that is gone or cut.
+//! Class 8 of `docs/f4x-client-test-design.md`: the start, the mods and the content fail loudly or
+//! not at all.
 
 use std::path::{Path, PathBuf};
 
@@ -12,7 +10,6 @@ use crate::view::App;
 
 use super::support::{app, frame};
 
-/// A copy of a folder, file by file.
 fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
@@ -27,7 +24,6 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The `.ron` files under a folder.
 fn ron_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(read) = std::fs::read_dir(dir) else {
         return;
@@ -43,14 +39,12 @@ fn ron_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// How a file is damaged.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Damage {
     Gone,
     Empty,
     CutInHalf,
     Garbage,
-    /// One byte in the middle changed: a damage that may be harmless (inside a comment, a name).
     Flipped,
 }
 
@@ -86,7 +80,6 @@ fn env_of(app: &App) -> Env {
     app.startup_env()
 }
 
-/// What a load does: `Ok(degraded count)`, or the failure's text; the text of a failure is never empty.
 fn run(env: &Env, mods: &[PathBuf], app: &App) -> Result<usize, String> {
     match load(env, mods, &app.texts) {
         Ok(loaded) => Ok(loaded.degraded.len()),
@@ -124,7 +117,6 @@ fn every_mod_at_hand_loads() {
         let got = run(&env_of(&app), std::slice::from_ref(m), &app);
         assert!(got.is_ok(), "{}: {got:?}", m.display());
     }
-    // All of them together, in the order they are listed.
     let got = run(&env_of(&app), &mods, &app);
     assert!(
         got.is_ok() || got.as_ref().is_err_and(|e| !e.is_empty()),
@@ -132,8 +124,6 @@ fn every_mod_at_hand_loads() {
     );
 }
 
-/// Damage each file of one folder in each way, in a copy, and load: no panic, a failure that says
-/// something, and no start when the file is gone, empty, cut or has garbage after it.
 fn damaged_folder(
     label: &str,
     shipped: &Path,
@@ -183,12 +173,6 @@ fn damaged_folder(
     );
 }
 
-/// What `load` does not decide, and why (each is a finding of the design doc's table, not a pass):
-/// - `hotkeys.ron` is read at `install`, and a file that does not read falls back to the shipped keys with a
-///   line in the log (`log.hotkeys_failed`): loud, but not by `load`.
-/// - `font_colour_*.ron` are read by the font set-up of `main`, not by `load`.
-/// - `client_settings.ron`, `help_screens.ron` and `sound.ron` are layers a folder may lack; a missing one
-///   gives the defaults, no help areas, no sounds. A damaged one is refused.
 const CLIENT_NOT_READ_BY_LOAD: [(&str, Option<Damage>); 6] = [
     ("hotkeys.ron", None),
     ("font_colour_ramps.ron", None),
@@ -220,8 +204,6 @@ fn damaged_client_tables_never_start_the_game_unreported() {
     );
 }
 
-/// A text file of the language in use that is gone starts the game with the bare keys of what it held
-/// (the content's hash test is what catches it in a shipped tree); damage that leaves a file is refused.
 #[test]
 fn damaged_texts_never_start_the_game_unreported() {
     damaged_folder(
@@ -259,7 +241,6 @@ fn a_start_with_no_art_an_empty_art_folder_or_junk_for_art_still_draws() {
     for (label, junk) in [("empty", false), ("junk", true)] {
         let dir = TestDir::new("client-art");
         if junk {
-            // Files named as the art's are, with bytes that are no picture.
             let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets-local/art");
             let mut names = Vec::new();
             fn walk(d: &Path, out: &mut Vec<PathBuf>) {

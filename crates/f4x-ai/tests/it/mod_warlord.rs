@@ -1,5 +1,4 @@
-//! What Warlord's unit abilities do in a battle (`mods/warlord`, `abilities.ron`). The numbers are
-//! read from the mod.
+//! Warlord's unit abilities in battle.
 
 use std::sync::Arc;
 
@@ -56,7 +55,6 @@ fn a_bloodsuckers_blow_that_hurts_takes_more_and_gives_back() -> TestResult {
     );
     let mut with = plain.clone();
     with.units[0].grant(sucker);
-    // Over many dice: the same blows, and the sucker's side does better.
     let (mut taken, mut taken_with) = (0, 0);
     for seed in 0..40 {
         for (battle, sum) in [(&plain, &mut taken), (&with, &mut taken_with)] {
@@ -126,7 +124,6 @@ fn a_mechanical_expert_helps_the_machines_of_its_side_once() -> TestResult {
     assert_eq!(gain(&with, 0), one);
     with.units[2].grant(expert);
     assert_eq!(gain(&with, 0), one, "a second expert adds nothing");
-    // Without the mark, or on the other side, nothing.
     assert_eq!(gain(&with, 1), gain(&battle, 1));
     with.units[3].grant(mark);
     assert_eq!(gain(&with, 3), gain(&battle, 3));
@@ -164,7 +161,6 @@ fn an_elemental_master_gives_its_elementals_hits_that_leave_with_it() -> TestRes
     battle.units[0].bind(&content);
     let more = hits(&battle);
     assert!(more > 0, "the master gives hits");
-    // The body stands more, and the damage it has taken stays when the master is gone.
     let body = battle.units[1].body_state(battle.field_bonus_for(&battle.units[1]));
     assert_eq!(body.hits, battle.units[1].per_figure() + more);
     let own = battle.units[1].max_hit_points();
@@ -258,7 +254,6 @@ fn a_unit_that_lost_figures_attacks_harder_by_what_it_lost() -> TestResult {
     Ok(())
 }
 
-/// A normal unit of the original that is not of the race of unit `like`.
 fn unit_of_another_race(content: &Content, like: u16) -> Result<u16, String> {
     let race = content
         .rules
@@ -303,7 +298,6 @@ fn a_pox_host_weakens_every_unit_and_its_own_race_less() -> TestResult {
             -pox.others.resistance
         )
     );
-    // With the host gone the pox is too.
     battle.units[1].kill();
     battle.units[1].status = f4x_battle::unit::Status::Dead;
     assert_eq!((bonus(&battle, 0).melee, bonus(&battle, 2).melee), (0, 0));
@@ -325,7 +319,6 @@ fn a_warboss_gives_its_race_to_hit_and_to_defend_by_their_number() -> TestResult
         ),
         &content,
     );
-    // Units from the map have an overland unit behind them; the horde does not count those made in the battle.
     for (i, u) in battle.units.iter_mut().enumerate() {
         u.source = Some(i);
     }
@@ -391,12 +384,10 @@ fn junk_repair_mends_a_machine_that_lost_over_half_and_each_bearer_adds_a_repair
     battle.units[0].grant(repair.mark);
     battle.units[1].grant(repair_id);
     let max = battle.units[0].max_hit_points();
-    // Barely hurt: nothing.
     battle.units[0].set_front_damage(1);
     let light = battle.units[0].hit_points();
     battle.begin_side_turn();
     assert_eq!(battle.units[0].hit_points(), light);
-    // Only the last figure left: far past the share, so it heals, once for each bearer.
     battle.units[0].set_figures(1);
     assert!(battle.units[0].lost() * 100 > max * repair.below_percent);
     let before = battle.units[0].hit_points();
@@ -424,14 +415,12 @@ fn a_unit_that_casts_by_charges_has_them_and_a_spent_one_returns_after_its_recha
         f4x_battle::UnitCasting::of_abilities(&[], &content.rules).with_cast(Some(cast));
     assert_eq!(casting.abilities[0].left, charges);
     casting.abilities[0].left -= 1;
-    // It comes back on the turn after the recharge ran out, and not before.
     for turn in 1..=recharge {
         assert!(!casting.recharge(), "turn {turn}");
         assert_eq!(casting.abilities[0].left, charges - 1);
     }
     assert!(casting.recharge());
     assert_eq!(casting.abilities[0].left, charges);
-    // With all of them there, nothing comes back, and the count starts afresh.
     assert!(!casting.recharge());
     Ok(())
 }
@@ -450,7 +439,6 @@ fn every_spell_a_unit_casts_by_charges_is_one_the_battle_plays() -> TestResult {
             def.id,
             cast.spell.num()
         );
-        // The battle is made on the shipped rules; the unit of the mod's rules gives it what it casts.
         let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
         battle.units[0].casting =
             f4x_battle::BattleUnit::from_def(&content.rules, UnitId::new(def.num), Side::Attacker)
@@ -482,14 +470,11 @@ fn an_amplifier_adds_one_to_the_spells_of_its_side_that_hurt_or_heal() -> TestRe
     plain.units[0].set_front_damage(3);
     let mut with = plain.clone();
     with.units[0].grant(amplifier);
-    // A heal: what the spell heals, and one more with an Amplifier standing on the healed one's side.
     let healed = |battle: &mut Battle| battle.spell_heal(0, 2);
     let (a, b) = (healed(&mut plain.clone()), healed(&mut with.clone()));
     assert_eq!(a, 2);
     assert_eq!(b, 3, "heals one more");
-    // A unit with nothing to heal gets nothing from it.
     assert_eq!(with.clone().spell_heal(1, 2), 0);
-    // A damage spell, the same dice on both: one more hit point where it did any.
     let (_, types, traits) = content
         .rules
         .spells
@@ -506,7 +491,6 @@ fn an_amplifier_adds_one_to_the_spells_of_its_side_that_hurt_or_heal() -> TestRe
         }
     }
     assert!(hurt.1 > hurt.0, "{hurt:?}");
-    // Not the other side's.
     let mut theirs = plain.clone();
     theirs.units[1].grant(amplifier);
     let mut b = reseeded(&theirs, 1);

@@ -1,5 +1,4 @@
-//! Class 3: the content drifts without anyone intending it. The record `content.sha256` holds the
-//! files, and the guard that compares them must itself see a changed, an added and a removed file.
+//! Class 3: the content drifts unintended (`content.sha256`).
 
 use f4x_def::content_hash::{assert_unchanged, differences, hashes_of, recorded, RECORD};
 use f4x_def::testdir::TestDir;
@@ -9,7 +8,6 @@ fn crate_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// A folder with one content file and its record, as a crate has them.
 fn small_crate(label: &str) -> TestDir {
     let dir = TestDir::new(label);
     std::fs::create_dir_all(dir.join("content")).expect("a folder");
@@ -142,7 +140,6 @@ fn a_folder_that_does_not_exist_is_an_error() {
 fn a_link_that_leads_back_up_does_not_make_the_guard_run_for_ever() {
     let dir = small_crate("drift-loop");
     std::os::unix::fs::symlink(&*dir, dir.join("content/back")).expect("a link");
-    // A link to a folder is not followed: the files it shows are no files of the crate.
     assert_eq!(differences(&dir).expect("compared"), Vec::<String>::new());
 }
 

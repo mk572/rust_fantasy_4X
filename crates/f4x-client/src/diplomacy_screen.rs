@@ -1,12 +1,6 @@
-//! The diplomacy screen, laid out like the original's (`DIPLOMAC.c`) on its 320 by 200 pixels:
-//! the wizard in the mirror between two gargoyles whose eyes show how the wizard feels about
-//! you (green is warm, red is angry), what the wizard says below, and the menu of what you may
-//! do. The wizard moves its lips while it speaks and then shows the face of its mood.
-//!
-//! The menu is the original's: propose a treaty (pact, alliance, peace, war on another wizard,
-//! breaking an alliance with one), threaten or break a treaty, offer tribute, exchange spells.
-//! A proposal is put to the core and the wizard answers at once by its own AI (`App::answer_proposals`),
-//! as it does on this screen in the original.
+//! The diplomacy screen, laid out like the original's (`DIPLOMAC.c`) on its 320 by 200 pixels: the
+//! wizard in the mirror between two gargoyles whose eyes show how the wizard feels about you (green
+//! is warm, red is angry), what the wizard says below, and the menu of what you may do.
 
 use crate::audio::{diplomacy_entry, Track};
 use crate::diplomacy_trade::{Cat, Draft, Side};
@@ -28,28 +22,22 @@ use crate::diplomacy_text as say;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// Where the pictures go (`Diplomacy_Screen_Draw`, the portrait animation and the eyes).
 const PORTRAIT_AT: (f32, f32) = (107.0, 13.0);
 const MIRROR_AT: (f32, f32) = (95.0, 1.0);
 const LEFT_EYES_AT: (f32, f32) = (64.0, 58.0);
 const RIGHT_EYES_AT: (f32, f32) = (233.0, 58.0);
-/// The text and the menu: left edge, width, and the top of the first line of text.
 const TEXT_X: f32 = 38.0;
 const TEXT_W: f32 = 245.0;
 const TEXT_Y: f32 = 138.0;
 const MENU_Y: f32 = 142.0;
-/// Seconds a frame of the speaking animation lasts, and how many frames it has.
 const TALK_FRAME: f64 = 0.055;
 const TALK_FRAMES: usize = 25;
-/// Font styles and colour sets: the message is style 4, the menu style 1.
 const MESSAGE_STYLE: usize = 4;
 const MENU_STYLE: usize = 1;
 const MESSAGE_SET: usize = 4;
 const MENU_SET: usize = 4;
-/// The tint of a menu row that cannot be chosen: the enabled colours, greyed and dimmed.
 const MENU_OFF_TINT: Color = Color::new(0.55, 0.55, 0.58, 0.9);
 
-/// How the wizard's face looks when it is not speaking (`moodwiz.lbx` frames).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mood {
     Good,
@@ -67,54 +55,34 @@ impl Mood {
     }
 }
 
-/// Which list the menu shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Menu {
-    /// The wizard has spoken; a click goes on to the main menu.
     Greeting,
     Main,
     Propose,
-    /// The trade and research pacts (the expanded diplomacy options).
     Pacts,
-    /// Choose a third wizard: for a war (true) or for breaking an alliance (false).
     Third(bool),
     Threaten,
     Tribute,
     TributeSpell,
-    /// The realm of the spell wanted.
     ExchangeRealm,
-    /// What to exchange: spells or world maps (the expanded diplomacy options).
     Exchange,
-    /// The spell wanted, of this realm.
     ExchangeGet(Realm),
-    /// What is offered for the spell wanted.
     ExchangeGive(SpellId),
-    /// The trade being put together: what is given and what is asked.
     Trade,
-    /// The categories to add to a side of the trade.
     TradeAdd(Side),
-    /// The things (or amounts of gold) of a category to add to a side.
     TradePick(Side, Cat),
-    /// A trade or treaty the wizard has put (an answer to the human's, or its own): accept,
-    /// change, refuse.
     Counter,
-    /// Which of the human's units of the lot it gives goes (task 910), before the draft is sent
-    /// or the wizard's proposal accepted.
     PickUnit(Then),
-    /// The wizard has answered; a click goes back to the main menu (or leaves).
     Reply,
 }
 
-/// What follows the choice of the unit that goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Then {
-    /// Put the draft to the wizard.
     Send,
-    /// Accept what the wizard has proposed.
     Accept,
 }
 
-/// What a row of the menu does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Act {
     Go(Menu),
@@ -122,26 +90,16 @@ enum Act {
     Break,
     Gold(i32),
     GiveSpell(SpellId),
-    Swap {
-        give: SpellId,
-        get: SpellId,
-    },
-    /// Begin a new trade draft.
+    Swap { give: SpellId, get: SpellId },
     StartTrade,
-    /// Add goods to a side of the draft, and go back to the draft.
     DraftAdd(Side, Goods),
     DraftClear,
-    /// Put the draft to the wizard (a counter when it answers what the wizard proposed).
     DraftSend,
-    /// Answer the trade or treaty the wizard has put to the human.
     AnswerTrade(bool),
-    /// Make the wizard's proposal the draft, turned round, to change it.
     ChangeTrade,
-    /// This unit of the lot goes; then send or accept.
     PickUnit(f4x_core::world::serial::Serial, Then),
     Back,
     Leave,
-    /// Not available: the row is shown dimmed.
     Nothing,
 }
 
@@ -152,17 +110,14 @@ struct Row {
     act: Act,
 }
 
-/// Whether the draft may be put to the wizard now (a new offer or an answer to what it proposed).
 fn ok_trade(app: &App, with: PlayerId, draft: Draft) -> bool {
     app.game.check_proposal(HUMAN, with, draft.kind()).is_ok()
 }
 
-/// Whether a proposal is one that can be answered with another: a trade or a treaty.
 fn takes_counter(kind: ProposalKind) -> bool {
     matches!(kind, ProposalKind::Trade { .. }) || Deal::of(kind).is_some()
 }
 
-/// The key of the name of a treaty.
 fn deal_key(deal: Deal) -> &'static str {
     match deal {
         Deal::Pact => "diplomacy.wizard_pact",
@@ -179,28 +134,20 @@ fn row(label: impl Into<String>, enabled: bool, act: Act) -> Row {
     }
 }
 
-/// The diplomacy screen's state.
 #[derive(Debug, Clone)]
 pub(crate) struct DiploUi {
     pub with: PlayerId,
     pub menu: Menu,
-    /// What the wizard last said, or the question over the menu.
     pub message: String,
     pub mood: Mood,
-    /// When the wizard began to speak (seconds), for the lips.
     pub talk_since: f64,
-    /// The talk is over once the reply has been read.
     pub leave_after: bool,
-    /// When the room was entered and, once the player has left, when: the room fades in and out.
     pub opened: f64,
     pub leaving: Option<f64>,
-    /// The screen the talk came from, which it goes back to: the Magic screen or the list.
     pub back: Screen,
-    /// The trade being put together.
     pub draft: Draft,
 }
 
-/// Seconds the room takes to fade in and out.
 const FADE: f64 = 0.35;
 
 impl DiploUi {
@@ -227,7 +174,6 @@ impl Default for DiploUi {
 }
 
 impl DiploUi {
-    /// Leave the talk for the screen it came from.
     fn leave(&self, app: &mut App) {
         match self.back {
             Screen::Map => app.screen = Screen::Map,
@@ -238,13 +184,10 @@ impl DiploUi {
 }
 
 impl App {
-    /// Talk to a player met; false when there is no talk (not met, or the human is banished).
     pub(crate) fn try_open_diplomacy(&mut self, with: PlayerId) -> bool {
         self.try_open_diplomacy_from(with, Screen::Magic)
     }
 
-    /// [`App::try_open_diplomacy`], to go back to `back` (the Magic screen or the Diplomacy list)
-    /// when the talk is over.
     pub(crate) fn try_open_diplomacy_from(&mut self, with: PlayerId, back: Screen) -> bool {
         let Some(mut ui) = self.start_talk(with) else {
             return false;
@@ -254,17 +197,13 @@ impl App {
         true
     }
 
-    /// Whether the human may answer `proposal` with one of its own.
     pub(crate) fn counterable(&self, proposal: Proposal) -> bool {
-        // A call to arms takes a price once.
         let call = proposal.round == 0 && self.game.is_call_to_arms(proposal);
         (call || takes_counter(proposal.kind))
             && proposal.round + 1 < self.game.content().rules.config.diplomacy.max_rounds
             && !self.game.wizard(HUMAN).is_some_and(|w| w.is_banished())
     }
 
-    /// The diplomacy screen with the counter to `proposal` to be put together, to go back to the
-    /// map; false when there is no talk.
     pub(crate) fn open_counter(&mut self, proposal: Proposal) -> bool {
         let Some(mut ui) = self.start_talk(proposal.from) else {
             return false;
@@ -278,8 +217,6 @@ impl App {
         true
     }
 
-    /// The diplomacy screen with the choice of the unit the human gives to accept `proposal`
-    /// (task 910), to go back to the map; false when there is no talk.
     pub(crate) fn open_pick(&mut self, proposal: Proposal) -> bool {
         let Some(mut ui) = self.start_talk(proposal.from) else {
             return false;
@@ -292,7 +229,6 @@ impl App {
         true
     }
 
-    /// The start of a talk with `with`, who opens it (the greeting the first time).
     fn start_talk(&mut self, with: PlayerId) -> Option<DiploUi> {
         if !self.game.have_met(HUMAN, with) {
             return None;
@@ -347,7 +283,6 @@ impl App {
         Some(ui)
     }
 
-    /// The screen as a screenshot shows it (`--talk MENU`): a wizard met, a relation, a menu.
     pub fn open_test_talk(&mut self, menu: &str, relation: i32) {
         let Some(with) = self.game.wizards().into_iter().find(|&w| w != HUMAN) else {
             return;
@@ -383,7 +318,6 @@ impl App {
         self.open_page(Screen::Diplomacy, ui);
     }
 
-    /// A wizard that hates you beyond reason will not see you (`Ai::refuses_audience`).
     fn audience_refused(&self, with: PlayerId) -> bool {
         self.ai_of(with)
             .refuses_audience(&PlayerView::new(&self.game, with), HUMAN)
@@ -393,9 +327,6 @@ impl App {
         self.player_name(p).unwrap_or_else(|| "?".to_string())
     }
 
-    /// How a player is called: a wizard by its name, the independent player of a race "Independent
-    /// {race}" with the race in the plural ("Independent Barbarians"). None for the monsters and for a
-    /// player the game does not have.
     pub(crate) fn player_name(&self, p: PlayerId) -> Option<String> {
         if let Some(w) = self.game.wizard(p) {
             return Some(w.name());
@@ -408,7 +339,6 @@ impl App {
         ))
     }
 
-    /// The wizards another proposal can be about: met by both of us.
     fn third_wizards(&self, with: PlayerId, war: bool) -> Vec<PlayerId> {
         self.game
             .player_ids()
@@ -426,7 +356,6 @@ impl App {
             .collect()
     }
 
-    /// Spells `a` knows and `b` lacks, the more valuable first.
     fn spells_to_give(&self, a: PlayerId, b: PlayerId) -> Vec<SpellId> {
         let (Some(ma), Some(mb)) = (self.game.wizard(a), self.game.wizard(b)) else {
             return Vec::new();
@@ -442,7 +371,6 @@ impl App {
         out
     }
 
-    /// The realms with a spell `with` could give.
     fn exchange_realms(&self, with: PlayerId) -> Vec<Realm> {
         let rules = &self.game.content().rules;
         let spells = self.spells_to_give(with, HUMAN);
@@ -452,7 +380,6 @@ impl App {
             .collect()
     }
 
-    /// Break a long message into lines that fit `width` in a font style.
     fn diplo_wrap(&self, style: usize, text: &str, width: f32) -> Vec<String> {
         let mut lines = Vec::new();
         let mut line = String::new();
@@ -475,8 +402,6 @@ impl App {
         lines
     }
 
-    /// The log line for something that happened between wizards, and the greeting a wizard just
-    /// met brings: it comes on the turn after the meeting.
     pub(crate) fn diplomacy_line(
         &mut self,
         d: f4x_core::diplomacy::DiplomacyEvent,
@@ -588,7 +513,6 @@ impl App {
     }
 }
 impl DiploUi {
-    /// The rows of the menu now, and the prompt over them.
     fn diplo_rows(&self, app: &App) -> (String, Vec<Row>) {
         let with = self.with;
         let status = app.game.treaty(HUMAN, with);
@@ -617,8 +541,6 @@ impl DiploUi {
                         gold >= 25,
                         Act::Go(Menu::Tribute),
                     ),
-                    // With the expanded options there is more than spells to exchange, so
-                    // they have a menu of their own: the main one has no room for more rows.
                     if app.game.settings().rules.expanded_diplomacy {
                         row(
                             app.text("diplomacy.exchange"),
@@ -645,7 +567,6 @@ impl DiploUi {
                         ),
                     );
                 }
-                // A neutral player has no spells to trade (task 522).
                 if app.game.race_of_player(with).is_some() {
                     rows.retain(|r| !matches!(r.act, Act::Go(Menu::ExchangeRealm)));
                 }
@@ -668,7 +589,6 @@ impl DiploUi {
                 if app.game.race_of_player(with).is_some() {
                     rows.retain(|r| !matches!(r.act, Act::Go(Menu::ExchangeRealm)));
                 }
-                // What the other's map would show, by the swap of maps (task 906).
                 let prompt = match PlayerView::new(&app.game, HUMAN).map_news(with) {
                     Some(news) => app.text_with(
                         "diplomacy.exchange_what_prompt_maps",
@@ -697,7 +617,6 @@ impl DiploUi {
                     ),
                 ]
                 .into_iter()
-                // A neutral race does no research.
                 .filter(|&(kind, ..)| {
                     kind != ProposalKind::ResearchPact || app.game.race_of_player(with).is_none()
                 })
@@ -918,7 +837,6 @@ impl DiploUi {
                     row(app.text("diplomacy.trade_clear"), true, Act::DraftClear),
                     forget(),
                 ];
-                // A price for joining a war only asks.
                 if draft.war.is_some() {
                     rows.remove(0);
                 }
@@ -943,7 +861,6 @@ impl DiploUi {
                     Side::Give => (HUMAN, with),
                     Side::Ask => (with, HUMAN),
                 };
-                // A neutral race has no spells, no vault and no heroes to trade.
                 let neutral = app.game.race_of_player(with).is_some();
                 let mut rows: Vec<Row> = Cat::ALL
                     .into_iter()
@@ -1023,7 +940,6 @@ impl DiploUi {
                     ),
                     _ => app.proposal_question(p),
                 };
-                // An open trade names no deal: it can only be countered or turned down.
                 let open = matches!(p.kind, ProposalKind::Trade { give, get }
                     if give.is_empty() || get.is_empty());
                 let can_counter = app.counterable(p);
@@ -1045,7 +961,6 @@ impl DiploUi {
                     !open && app.game.check_proposal(p.from, HUMAN, p.kind).is_ok(),
                     Act::AnswerTrade(true),
                 )];
-                // A price for joining a war is paid or not.
                 if !matches!(p.kind, ProposalKind::WarPrice { .. }) {
                     rows.push(row(app.text(change), can_counter, Act::ChangeTrade));
                 }
@@ -1075,7 +990,6 @@ impl DiploUi {
         }
     }
 
-    /// The trade or treaty the wizard has put to the human and that waits for an answer.
     fn waiting_offer(&self, app: &App) -> Option<Proposal> {
         f4x_core::player::view::PlayerView::new(&app.game, HUMAN)
             .proposals_to_me()
@@ -1088,7 +1002,6 @@ impl DiploUi {
             })
     }
 
-    /// The wizard speaks: the message is shown, the lips move, and the face takes the mood.
     fn diplo_say(&mut self, text: impl Into<String>, mood: Mood, leave_after: bool) {
         self.message = text.into();
         self.mood = mood;
@@ -1097,13 +1010,10 @@ impl DiploUi {
         self.leave_after = leave_after;
     }
 
-    /// Put a proposal and show the wizard's answer.
     fn diplo_propose(&mut self, app: &mut App, kind: ProposalKind) {
         self.diplo_send(app, kind, false, None);
     }
 
-    /// Put a proposal, or answer the wizard's with one (`counter`), and show the answer. `pick` is
-    /// the unit of the lot the human gives that goes (task 910), chosen before the wizard answers.
     fn diplo_send(
         &mut self,
         app: &mut App,
@@ -1127,7 +1037,6 @@ impl DiploUi {
                 kind,
             }
         };
-        // Whether this calls an ally to arms, asked before the answer changes the treaty.
         let call = !counter
             && app.game.is_call_to_arms(Proposal {
                 from: HUMAN,
@@ -1159,12 +1068,10 @@ impl DiploUi {
                 if new.to == HUMAN)
         });
         app.note(events);
-        // A price not paid puts a call to arms to the human once more.
         let called_again = self
             .waiting_offer(app)
             .is_some_and(|p| app.game.is_call_to_arms(p));
         if countered || called_again {
-            // The wizard has put a proposal of its own: show it, to accept, change or refuse.
             self.menu = Menu::Counter;
             self.message = self.diplo_rows(app).0;
             self.talk_since = get_time();
@@ -1320,7 +1227,6 @@ impl DiploUi {
                 let Some(p) = self.waiting_offer(app) else {
                     return;
                 };
-                // The human chooses the unit it gives first (task 910), unless it just has.
                 let picked = matches!(self.menu, Menu::PickUnit(_));
                 if accept && !picked && app.must_pick(p.kind.part(false)) {
                     self.menu = Menu::PickUnit(Then::Accept);
@@ -1340,7 +1246,6 @@ impl DiploUi {
                     let said = app.text(key);
                     self.diplo_say(said, mood, false);
                 } else if matches!(p.kind, ProposalKind::WarPrice { .. }) && !accept {
-                    // The ally has chosen between joining and ending the alliance.
                     let (key, mood) = if allied {
                         ("diplomacy.accepted_war", Mood::Neutral)
                     } else {
@@ -1362,7 +1267,6 @@ impl DiploUi {
 }
 
 impl Page for DiploUi {
-    /// The talking wizard's own tune: the angry one when its mood is bad.
     fn music(&self, app: &App) -> Option<Track> {
         let w = app.wizard_tracks_of(self.with)?;
         Some(Track::looping(diplomacy_entry(w, self.mood_is_bad())))
@@ -1381,13 +1285,10 @@ impl Page for DiploUi {
         let slot = app.game.wizard(with).map_or(0, |w| w.portrait());
         let pictures = app.art.wizard(slot);
 
-        // The room, the wizard, the mirror's frame over him, and the gargoyles' eyes.
         app.draw_pic(&lay, "diplomac", 0, 0, 0.0, 0.0);
         let talking = get_time() - self.talk_since;
         let frame = (talking / TALK_FRAME) as usize;
         if let Some(race) = app.game.race_of_player(with) {
-            // A neutral player has no wizard to move its lips or show a mood: its race's picture
-            // (`neutral_art.rs`) stays in the mirror.
             app.draw_neutral(
                 &lay,
                 race.num(),
@@ -1426,7 +1327,6 @@ impl Page for DiploUi {
             RIGHT_EYES_AT.1,
         );
 
-        // What is said, and what may be answered.
         let (prompt, rows) = self.diplo_rows(app);
         let text = if rows.is_empty() {
             self.message.clone()
@@ -1449,7 +1349,6 @@ impl Page for DiploUi {
         let click = input.mouse_pressed(MouseButton::Left);
         let mut chosen: Option<Act> = None;
         if rows.is_empty() {
-            // A message waits to be read.
             if click || input.key_pressed(KeyCode::Space) || input.key_pressed(KeyCode::Enter) {
                 if self.menu == Menu::Greeting {
                     if app.audience_refused(with) {
@@ -1518,7 +1417,6 @@ impl Page for DiploUi {
                 self.diplo_act(app, act);
             }
         }
-        // The room fades in when it is entered and out when it is left.
         let now = get_time();
         let dark = match self.leaving {
             Some(since) => ((now - since) / FADE).min(1.0),
@@ -1576,8 +1474,6 @@ mod tests {
         }
     }
 
-    /// The app with a book of every realm for the human wizard, so the rival's spells are all
-    /// ones the human's books allow.
     fn app_with_books() -> App {
         let mut app = App::for_test();
         let mut human = app.game.wizard_mut(HUMAN).expect("a human wizard");
@@ -1678,8 +1574,6 @@ mod tests {
             offered, serials,
             "each unit of the lot, the one that goes unchosen first"
         );
-        // The choice sends the offer, and the wizard's answer is spoken (the window's clock):
-        // the sending is the same as without a choice.
         Ok(())
     }
 

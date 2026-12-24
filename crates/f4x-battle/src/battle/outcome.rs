@@ -1,9 +1,4 @@
-//! What a finished battle hands back to the game (task 939): who won, and for each unit that was
-//! copied from the world what became of it. The world writes this and nothing else back; it reads
-//! no [`Battle`] for it.
-//!
-//! Tests: `tests/it/c11_end.rs` (the outcome of battles played to the end); `f4x-core`'s
-//! `c9_battle.rs`, on what the world holds after.
+//! What a finished battle hands back to the game.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;
@@ -16,68 +11,44 @@ use super::{Battle, ItemCharge};
 use crate::side::Side;
 use crate::unit::{Fate, Resurrection, Status};
 
-/// Whether the winner takes a dead unit as an undead one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Raised {
-    /// It does not.
     No,
-    /// Drained to death: it joins the winner as an undead unit.
     Undead,
-    /// Turned into a zombie by the winner's Zombie Mastery.
     Zombie,
 }
 
-/// What became of one unit copied from the world.
 #[derive(Debug, Clone)]
 pub struct UnitOutcome {
-    /// Which unit of the world it was: the index in [`Battle`]'s `BattleUnit::source`.
     pub source: usize,
     pub side: Side,
     pub status: Status,
     pub fate: Fate,
-    /// The hit points it has lost (the damage it keeps).
     pub lost: i32,
     pub regenerates: bool,
-    /// A slain unit that regenerates and comes back because its side won.
     pub revived: bool,
     pub settler: bool,
     pub hero: bool,
-    /// For a dead unit: whether the winner takes it as an undead one.
     pub raised: Raised,
-    /// A spell of the battle brought it back from the dead (Raise or Animate Dead): its wounds
-    /// and lasting spells are gone, and an animated unit is undead.
     pub resurrected: Option<Resurrection>,
-    /// Chaos Channels mutated it in the battle.
     pub mutation: Option<f4x_def::rules::mutation::Mutation>,
-    /// The lasting spells on its overland unit that a Dispel in the battle took off.
     pub dispelled: Vec<(f4x_def::rules::SpellId, PlayerId)>,
-    /// Where a hero taken off the field by Recall Hero goes, if the spell named a place.
     pub recalled_to: Option<Position>,
-    /// It fled and did not slip away (a fled unit that did costs nothing).
     pub fled: bool,
-    /// A fled unit that was asleep, confused or in an unbroken web: it is always lost.
     pub held: bool,
-    /// The charges its items' spells have left.
     pub item_charges: Vec<ItemCharge>,
-    /// It has Life Steal or Create Undead.
     pub creates_undead: bool,
 }
 
-/// A finished battle.
 #[derive(Debug, Clone)]
 pub struct BattleOutcome {
     pub attacker: PlayerId,
     pub defender: PlayerId,
     pub winner: Option<Side>,
-    /// The overland square it was fought on.
     pub site: Option<Position>,
-    /// The damage the attackers inside the city did to it.
     pub city_damage: u32,
-    /// The experience and fame of the win.
     pub spoils: Spoils,
-    /// What each side's wizard has left in the reserve.
     pub mana: [Option<HalfInt>; 2],
-    /// The units copied from the world, in the order of the battle.
     pub units: Vec<UnitOutcome>,
 }
 
@@ -93,14 +64,12 @@ impl BattleOutcome {
         self.winner.map(|s| self.player_of(s))
     }
 
-    /// The outcome of the unit that came from `source`.
     pub fn unit(&self, source: usize) -> Option<&UnitOutcome> {
         self.units.iter().find(|u| u.source == source)
     }
 }
 
 impl Battle {
-    /// What the battle leaves behind, worked out from the units as they stand.
     pub fn outcome(&self, rules: &Rules) -> BattleOutcome {
         let mastery = self.winner.is_some_and(|w| {
             self.wizards[w.index()]
@@ -131,14 +100,12 @@ impl Battle {
                 Some(UnitOutcome {
                     source,
                     side: u.side,
-                    // A unit that retreated is back after its side's victory and lost with its defeat.
                     status: match u.status {
                         Status::Retreated if self.winner == Some(u.side) => Status::Active,
                         Status::Retreated => Status::Dead,
                         other => other,
                     },
                     fate: u.fate(),
-                    // Mystic Surge leaves what is left of its unit one hit point.
                     lost: if u.surged && u.status != Status::Dead {
                         (u.max_hit_points() - 1).max(0)
                     } else {

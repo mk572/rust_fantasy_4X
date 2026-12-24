@@ -1,10 +1,4 @@
-//! The battle agent's network (`docs/learning-ai.md` 7.2 and 7.3), in Burn.
-//!
-//! One shared trunk reads the field picture, the unit tokens, the spell tokens and the globals
-//! into a context vector. The heads on top give logits over the fixed vocabularies of `act.rs`:
-//! the unit's order (cells by a linear layer, enemy units by a pointer over the unit tokens),
-//! the wizard's choice, a spell's aim and its mana, and a value. The scripted AI's advice enters
-//! as a bonus to the logit of the order it would give, scaled by a learned gain.
+//! The battle agent's network (`docs/learning-ai.md` 7.2, 7.3), in Burn.
 
 use burn::module::Param;
 use burn::nn::{Linear, LinearConfig};
@@ -47,12 +41,9 @@ pub struct PolicyNet {
     ptr2: Linear,
     mana_lin: Linear,
     adv_gain: Param<Tensor<1>>,
-    /// How much the wizard's choice to flee follows what fleeing is worth against what the
-    /// critic expects of fighting on.
     flee_gain: Param<Tensor<1>>,
 }
 
-/// A batch of observations as tensors.
 pub struct Inputs {
     pub n: usize,
     grid: Tensor<2>,
@@ -63,12 +54,10 @@ pub struct Inputs {
     globals: Tensor<2>,
 }
 
-/// What the trunk computed for a batch.
 pub struct Trunk {
     ctx: Tensor<2>,
     tokens: Tensor<3>,
     spell_tokens: Tensor<3>,
-    /// What fleeing now would score, `[n, 1]` (a number of the globals).
     flee_value: Tensor<2>,
 }
 
@@ -122,13 +111,11 @@ impl Inputs {
     }
 }
 
-/// Add a large negative number where the mask is 0.
 pub fn masked(logits: Tensor<2>, mask: Tensor<2>) -> Tensor<2> {
     logits + mask.sub_scalar(1.0).mul_scalar(NEG)
 }
 
 impl PolicyNet {
-    /// A small network that stands in while the real one is moved through the optimizer.
     pub fn placeholder() -> Self {
         Self::new(1, &Device::flex())
     }
@@ -164,7 +151,6 @@ impl PolicyNet {
         }
     }
 
-    /// The context of each observation.
     pub fn trunk(&self, x: &Inputs) -> Trunk {
         let g = relu(self.grid_lin.forward(x.grid.clone()));
         let tokens = relu(self.unit_lin.forward(x.units.clone()));
@@ -195,22 +181,18 @@ impl PolicyNet {
         v.squeeze_dim::<1>(1)
     }
 
-    /// Pointer logits over the unit tokens for each row: `[n, MAX_UNITS]`.
     fn pointer(from: Tensor<2>, tokens: Tensor<3>, l1: &Linear, l2: &Linear) -> Tensor<2> {
         let rows = from.clone().unsqueeze_dim::<3>(1).repeat_dim(1, MAX_UNITS);
         let joined = Tensor::cat(vec![rows, tokens], 2);
         l2.forward(relu(l1.forward(joined))).squeeze_dim::<2>(2)
     }
 
-    /// The embedding of the unit token a one-hot picks: `[n, width]`.
     fn pick(tokens: Tensor<3>, one_hot: Tensor<2>) -> Tensor<2> {
         (tokens * one_hot.unsqueeze_dim::<3>(2))
             .sum_dim(1)
             .squeeze_dim::<2>(1)
     }
 
-    /// Logits over the unit vocabulary for the units `actor` (a one-hot over the tokens) picks,
-    /// with the scripted AI's advice (a one-hot over the vocabulary, or zeros).
     pub fn unit_logits(&self, t: &Trunk, actor: Tensor<2>, advice: Tensor<2>) -> Tensor<2> {
         let h_a = Self::pick(t.tokens.clone(), actor);
         let z = relu(
@@ -235,10 +217,8 @@ impl PolicyNet {
         logits + advice * gain
     }
 
-    /// Logits of the wizard's choice: skip, flee, or a spell slot.
     pub fn wizard_logits(&self, t: &Trunk) -> Tensor<2> {
         let logits = self.wiz_lin.forward(t.ctx.clone());
-        // Fleeing is the more likely the more it scores above what the critic expects.
         let edge = t.flee_value.clone() - self.value(t).detach().unsqueeze_dim::<2>(1);
         let gain = self.flee_gain.val().unsqueeze_dim::<2>(0);
         let mut at_flee = vec![0.0f32; WIZARD_VOCAB];
@@ -250,7 +230,6 @@ impl PolicyNet {
         logits + edge * gain * at_flee
     }
 
-    /// Logits of a spell's aim, given a one-hot over the spell slots.
     pub fn aim_logits(&self, t: &Trunk, spell: Tensor<2>) -> Tensor<2> {
         let e = (t.spell_tokens.clone() * spell.unsqueeze_dim::<3>(2))
             .sum_dim(1)
@@ -272,7 +251,6 @@ impl PolicyNet {
         logits
     }
 
-    /// Logits of the mana bin of a spell.
     pub fn mana_logits(&self, t: &Trunk, spell: Tensor<2>) -> Tensor<2> {
         let e = (t.spell_tokens.clone() * spell.unsqueeze_dim::<3>(2))
             .sum_dim(1)
@@ -282,30 +260,16 @@ impl PolicyNet {
     }
 }
 
-// ---- variants of a trained network ----------------------------------------------------
-
-/// Offsets to the final-layer biases of the policy's output scores, to push a trained network
-/// towards a style without training (task 804). Each is added to every score of
-/// its kind, so a positive `attack` makes every melee strike likelier against the rest, and so
-/// on. All zero changes nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Nudge {
-    /// Every spell slot of the wizard's choice, against skipping and fleeing: casts more or less.
     pub spell: f32,
-    /// The wizard's choice to flee.
     pub flee: f32,
-    /// Melee strikes at enemy units.
     pub attack: f32,
-    /// Shots at enemy units.
     pub shoot: f32,
-    /// Walking (every square).
     pub walk: f32,
-    /// Being done (ending the unit's turn).
     pub done: f32,
-    /// Strikes and shots at walls.
     pub wall: f32,
-    /// Casting with the most mana a spell takes, against the least.
     pub more_mana: f32,
 }
 
@@ -315,7 +279,6 @@ impl Nudge {
     }
 }
 
-/// Add `delta` (one number per element of the bias, or one for all) to a layer's bias.
 fn bump(lin: &mut Linear, delta: &[f32]) {
     if let Some(b) = lin.bias.take() {
         let device = b.val().device();
@@ -328,7 +291,6 @@ fn bump(lin: &mut Linear, delta: &[f32]) {
     }
 }
 
-/// Add Gaussian noise to a tensor: standard deviation `sigma` times the tensor's own.
 fn jitter<const D: usize>(t: Tensor<D>, sigma: f32, rng: &mut impl rand::Rng) -> Tensor<D> {
     let device = t.device();
     let dims = t.dims();
@@ -337,7 +299,6 @@ fn jitter<const D: usize>(t: Tensor<D>, sigma: f32, rng: &mut impl rand::Rng) ->
     let mean = v.iter().sum::<f32>() / n;
     let sd = (v.iter().map(|x| (x - mean) * (x - mean)).sum::<f32>() / n).sqrt();
     for x in &mut v {
-        // Box-Muller.
         let (a, b): (f32, f32) = (rng.gen_range(1.0e-7..1.0), rng.gen());
         let z = (-2.0 * a.ln()).sqrt() * (std::f32::consts::TAU * b).cos();
         *x += sigma * sd * z;
@@ -374,7 +335,6 @@ impl PolicyNet {
         ]
     }
 
-    /// This network with the offsets of `nudge` added to its output biases.
     pub fn nudged(mut self, nudge: &Nudge) -> Self {
         if nudge.is_zero() {
             return self;
@@ -395,8 +355,6 @@ impl PolicyNet {
         self
     }
 
-    /// This network with Gaussian noise added to every weight and bias of the policy and the
-    /// critic: `sigma` times the standard deviation of the tensor it is added to.
     pub fn jittered(mut self, sigma: f32, rng: &mut impl rand::Rng) -> Self {
         if sigma <= 0.0 {
             return self;
@@ -412,37 +370,30 @@ impl PolicyNet {
     }
 }
 
-/// A `[rows, width]` tensor from rows of numbers.
 pub fn matrix(rows: Vec<Vec<f32>>, width: usize, device: &Device) -> Tensor<2> {
     let n = rows.len();
     let flat: Vec<f32> = rows.into_iter().flatten().collect();
     Tensor::from_data(TensorData::new(flat, [n, width]), device)
 }
 
-/// Log-probabilities over a masked vocabulary.
 pub fn log_probs(logits: Tensor<2>, mask: Tensor<2>) -> Tensor<2> {
     log_softmax(masked(logits, mask), 1)
 }
 
-/// Where the record of what a checkpoint reads is kept: beside it, as `NAME.shape.ron`.
 fn shape_file(checkpoint: &std::path::Path) -> std::path::PathBuf {
-    // `NAME` (as given to `save_checkpoint`) and `NAME.bpk` (the file) name the same record, also
-    // when NAME has a dot in it.
+    // `NAME` and `NAME.bpk` name the same record, also when NAME has a dot.
     let name = checkpoint.to_string_lossy();
     let stem = name.strip_suffix(".bpk").unwrap_or(&name);
     std::path::PathBuf::from(format!("{stem}.shape.ron"))
 }
 
-/// Write a checkpoint (`path` without the `.bpk` that Burn adds) and, beside it, what the network
-/// reads, so a later change to the game's abilities or sizes is caught on loading.
 pub fn save_checkpoint(
     net: PolicyNet,
     spec: &crate::obs::ObsSpec,
     path: &std::path::Path,
 ) -> Result<(), String> {
     use burn::module::Module;
-    // Burn swaps whatever follows the last dot for `.bpk`, which would eat part of a name such as
-    // `a-noise.03`: give it the full file name.
+    // Burn swaps what follows the last dot for `.bpk`: give it the full file name.
     let name = path.to_string_lossy();
     let file = if name.ends_with(".bpk") {
         path.to_path_buf()
@@ -455,8 +406,6 @@ pub fn save_checkpoint(
     std::fs::write(shape_file(path), text).map_err(|e| e.to_string())
 }
 
-/// Read a checkpoint, or say why it cannot be used with the game as it is now: no record of
-/// what it reads (saved before checkpoints had one), or a record that differs.
 pub fn load_checkpoint(
     spec: &crate::obs::ObsSpec,
     path: &std::path::Path,
@@ -541,7 +490,6 @@ mod variant_tests {
         for (k, (a, b)) in after.iter().zip(&before).enumerate() {
             if a != b {
                 changed += 1;
-                // Only biases (odd positions) move; no weights.
                 assert_eq!(k % 2, 1, "a weight changed");
             }
         }

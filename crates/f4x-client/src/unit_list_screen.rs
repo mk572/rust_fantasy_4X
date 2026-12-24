@@ -1,8 +1,5 @@
-//! The list of another wizard's stack (`Unit_List_Window`, ReMoM `UnitList.c`): a right-click on
-//! a square holding units that are not yours opens it over the map. A window of the stack's
-//! units, 19 pixels each, with the owner's name over them (or "Raiders" and "Rampaging
-//! Monsters" for the neutral ones) and the unit's melee, range, armour, hits and moves. It is
-//! read only: a click or Escape closes it.
+//! The list of another wizard's stack (`Unit_List_Window`, ReMoM `UnitList.c`): a right-click on a
+//! square holding units that are not yours opens it over the map.
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
@@ -16,22 +13,17 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::App;
 
-/// The window's left edge, its width, and the height of a unit's row.
 const LEFT: f32 = 45.0;
 const WIDTH: f32 = 238.0;
 const ROW: f32 = 19.0;
-/// The head of the window above the first row, and where the middle of the window sits.
 const HEAD: f32 = 24.0;
 const MIDDLE: f32 = 97.0;
-/// The rows the window shows at once; a larger stack scrolls.
 const VISIBLE: usize = 8;
 
-/// The top of the window for `count` units: centred on the original's screen row 97.
 pub(crate) fn window_top(count: usize) -> f32 {
     MIDDLE - ((HEAD + count as f32 * ROW) / 2.0).floor()
 }
 
-/// The units of a square the player cannot command, listed over the screen.
 pub(crate) struct UnitList(Vec<hecs::Entity>, usize);
 
 impl Modal for UnitList {
@@ -44,7 +36,6 @@ impl Modal for UnitList {
 }
 
 impl App {
-    /// Open the list for the units of `pos` that the human can see, if any are not his own.
     pub(crate) fn open_unit_list(&mut self, pos: Position) -> bool {
         let units: Vec<_> = self
             .game
@@ -60,7 +51,6 @@ impl App {
         true
     }
 
-    /// For the screenshot check: the stack of the nearest foreign unit, if there is one.
     pub fn open_first_unit_list(&mut self) {
         let at = self
             .game
@@ -70,7 +60,6 @@ impl App {
             .filter(|&u| self.game.units().unit_owner(u) != Some(crate::view::HUMAN))
             .find_map(|u| self.game.units().unit_position(u));
         if let Some(at) = at {
-            // A crowded square, to see the list scroll.
             let owner = self.game.units().units_at(at).first().and_then(|&u| {
                 Some((
                     self.game.units().unit_owner(u)?,
@@ -90,7 +79,6 @@ impl App {
         }
     }
 
-    /// One frame of the window over the screen below; what is left of it, `None` once it is left.
     pub(crate) fn unit_list_frame(
         &mut self,
         UnitList(mut units, mut first): UnitList,
@@ -100,8 +88,6 @@ impl App {
         if units.is_empty() {
             return None;
         }
-        // A bigger stack scrolls: the wheel, the arrow keys and the page keys. Escape and a click
-        // close the window as before.
         let last = units.len().saturating_sub(VISIBLE);
         let wheel = input.mouse_wheel().1;
         if wheel > 0.0 || input.key_pressed(KeyCode::Up) {
@@ -131,13 +117,11 @@ impl App {
         let top = window_top(units.len());
         let height = HEAD + units.len() as f32 * ROW;
         let bottom = top + height;
-        // The background reaches down to `bottom`, and the border picture closes it.
         self.clipped(lay_area(top, height), |app| {
             app.draw_pic(&lay, "unitview", 28, 0, LEFT, top);
         });
         self.draw_pic(&lay, "unitview", 29, 0, LEFT, bottom);
 
-        // Two arrows in the title bar say whether more units wait above or below.
         if all.len() > VISIBLE {
             let lit = Color::new(0.95, 0.93, 0.85, 1.0);
             let dim = Color::new(0.95, 0.93, 0.85, 0.3);

@@ -1,5 +1,4 @@
-//! Class 9, the spell: the city spells whose effects are more than stat changes (`spell/city.rs`): Wall of
-//! Stone, Spell Ward, Consecration, Chaos Rift and Evil Presence; and the Nightshade that turns curses away.
+//! Class 9: city spells.
 
 use crate::support::worlds;
 use f4x_core::map::Position;
@@ -13,10 +12,8 @@ use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{Duration, SpellTarget};
 
-/// The most turns a test waits for a drawn outcome to come up once.
 const TRIES: usize = 300;
 
-/// Two wizards who have met, both with plenty of mana.
 fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
     worlds()
         .into_iter()
@@ -35,7 +32,6 @@ fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
         .collect()
 }
 
-/// `player` casts spell `number` on `target`, paid at once.
 fn cast_at(w: &mut Table, player: PlayerId, number: u16, target: Target) -> Vec<Event> {
     let spell = SpellId::new(number);
     w.cheat_learn_spell(player, spell);
@@ -56,7 +52,6 @@ fn fizzled(events: &[Event]) -> bool {
         .any(|e| matches!(e, Event::SpellFizzled { .. }))
 }
 
-/// The spells of the content that are cast overland on an enemy city, by realm.
 fn city_curses(w: &World) -> Vec<(u16, Realm)> {
     w.content()
         .rules
@@ -75,10 +70,8 @@ fn city_curses(w: &World) -> Vec<(u16, Realm)> {
 fn wall_of_stone_gives_a_city_walls_once() {
     for (name, mut w, p, _) in rivals() {
         let (city, _) = w.economy().cities_of(p)[0];
-        // `spell_effects.city_walls`: the building Wall of Stone raises.
         let walls = w.content().rules.config.spell_effects.city_walls;
         w.scenario_set_building(city, walls, false);
-        // Spell 2, wall_of_stone.
         let events = cast_at(&mut w, p, 2, Target::City(city));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(w.city_buildings(city).contains(&walls), "{name}: no walls");
@@ -99,7 +92,6 @@ fn a_spell_ward_turns_away_the_curses_of_its_realm_only_and_is_set_once_per_real
         let (city, _) = w.economy().cities_of(p)[0];
         let curses = city_curses(&w);
         let (_, warded) = curses[0];
-        // Spell 71, spell_ward, against the realm of the first curse.
         let events = cast_at(&mut w, p, 71, Target::CityRealm(city, warded));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let events = cast_at(&mut w, p, 71, Target::CityRealm(city, warded));
@@ -136,7 +128,6 @@ fn a_spell_ward_turns_away_the_curses_of_its_realm_only_and_is_set_once_per_real
 fn consecration_turns_away_the_curses_of_the_realms_it_names() {
     for (name, mut w, p, other) in rivals() {
         let (city, _) = w.economy().cities_of(p)[0];
-        // Spell 154, consecration; `spell_effects.consecration_realms`: the realms it keeps out.
         let events = cast_at(&mut w, p, 154, Target::City(city));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let kept_out = w
@@ -175,7 +166,6 @@ fn consecration_turns_away_the_curses_of_the_realms_it_names() {
 fn a_chaos_rift_strikes_the_city_each_turn_and_fells_only_buildings_no_other_needs() {
     let (name, mut w, p, other) = rivals().remove(0);
     let (city, at) = w.economy().cities_of(other)[0];
-    // Spell 109, chaos_rift.
     let events = cast_at(&mut w, p, 109, Target::City(city));
     assert_eq!(refusal(&events), None, "{name}: {events:?}");
     let normals: Vec<_> = w
@@ -188,7 +178,6 @@ fn a_chaos_rift_strikes_the_city_each_turn_and_fells_only_buildings_no_other_nee
         .map(|d| f4x_core::rules::UnitId::new(d.num))
         .take(4)
         .collect();
-    // Buildings that others need: every building of the content whose needs the content names, with them.
     let needing: Vec<(u16, Vec<BuildingId>)> = w
         .content()
         .rules
@@ -259,14 +248,12 @@ fn a_chaos_rift_strikes_the_city_each_turn_and_fells_only_buildings_no_other_nee
 fn evil_presence_takes_the_power_of_the_temples_unless_their_owner_knows_death_magic() {
     for (name, mut w, p, other) in rivals() {
         let (city, _) = w.economy().cities_of(other)[0];
-        // The buildings tagged `Religious`: the ones whose power it takes.
         for b in w.content().rules.buildings_tagged(BuildingTag::Religious) {
             w.scenario_set_building(city, b, true);
         }
         w.cheat_set_books(other, Realm::Death, 0);
         let power = |w: &World| w.economy().city_economy(city).expect("a city").mana;
         let before = power(&w);
-        // Spell 182, evil_presence.
         let events = cast_at(&mut w, p, 182, Target::City(city));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         assert!(
@@ -279,10 +266,6 @@ fn evil_presence_takes_the_power_of_the_temples_unless_their_owner_knows_death_m
     }
 }
 
-// ---- Nightshade ---------------------------------------------------------------------------------
-
-/// How often `curse`, cast by `p` at `city` `casts` times, fizzles. Each that takes hold is turned
-/// off again.
 fn fizzle_rate(w: &mut Table, p: PlayerId, city: hecs::Entity, curse: u16, casts: u32) -> f32 {
     let mut fizzles = 0;
     for _ in 0..casts {
@@ -331,18 +314,15 @@ fn nightshade_by_a_building_that_uses_it_turns_a_curse_away_as_often_as_its_stre
         .filter(|&&q| w.economy().feature_id_at(q) == Some(plant))
         .count() as u32;
     assert!(plants >= 2, "{name}");
-    // A lasting curse: one that strikes at once may knock the building down.
     let curse = city_curses(&w)
         .into_iter()
         .map(|(n, _)| n)
         .find(|&n| w.content().rules.spells.get(SpellId::new(n)).duration == Duration::Permanent)
         .expect("a lasting curse");
-    // Without a building that uses them the plants do nothing.
     assert_eq!(w.nightshade_count(city), 0, "{name}");
     assert_eq!(fizzle_rate(&mut w, p, city, curse, 50), 0.0, "{name}");
     w.scenario_set_building(city, users[0], true);
     assert_eq!(w.nightshade_count(city), plants, "{name}");
-    // The chance is the plants' strength over it and the spell's dispel difficulty.
     let strength = plants * per_plant;
     let difficulty = w.dispel_difficulty(SpellId::new(curse), Some(p));
     let odds = (u64::from(strength) * 100 / u64::from(strength + difficulty)) as f32 / 100.0;
@@ -360,7 +340,6 @@ fn a_spell_ward_turns_away_a_rivals_spell_on_the_square_of_its_city_and_never_it
     let (mut stopped, mut own_tried) = (0, 0);
     for (name, mut w, p, other) in rivals() {
         let (city, at) = w.economy().cities_of(p)[0];
-        // The spells that strike the units on a square, by realm.
         let square: Vec<(u16, Realm)> = w
             .content()
             .rules
@@ -375,7 +354,6 @@ fn a_spell_ward_turns_away_a_rivals_spell_on_the_square_of_its_city_and_never_it
             .map(|d| (d.num, d.realm))
             .collect();
         for (_, realm) in &square {
-            // Spell 71, spell_ward, on the city against this realm (once per realm).
             let _ = cast_at(&mut w, p, 71, Target::CityRealm(city, *realm));
         }
         for &(spell, _) in &square {

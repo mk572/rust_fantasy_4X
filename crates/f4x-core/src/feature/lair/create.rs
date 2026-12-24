@@ -1,9 +1,4 @@
-//! The guards and treasure of a tower, a magic node or an encounter site, made from a budget as
-//! the original's `Create_Lair` does. A new world calls it once for each site on the map
-//! (`f4x_newgame::lair`); a ruin left by a rampage is made in `threat/monster.rs`.
-//!
-//! Differences from the original are listed in `docs/game-flow.md` 12.
-//! Tests: `tests/it/c9_feature.rs` (who guards a site and what it holds).
+//! Guards and treasure from a budget (`Create_Lair`).
 
 use rand_pcg::Pcg64Mcg;
 
@@ -15,14 +10,11 @@ use crate::rules::{Realm, UnitId};
 use crate::world::rng::random;
 use f4x_def::content::Content;
 
-/// What kind of site a lair guards, for choosing its guards' realm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SiteType {
     Tower,
     Node(Realm),
-    /// Temples and ruins draw on death and life.
     Holy,
-    /// Caves, lairs, dungeons and keeps draw on death, chaos and nature.
     Wild,
 }
 
@@ -35,7 +27,6 @@ pub fn site_type(def: &crate::feature::def::FeatureDef) -> SiteType {
     }
 }
 
-/// The realm of a site's guards.
 fn guard_realm(rng: &mut Pcg64Mcg, site: SiteType, content: &Content) -> Option<Realm> {
     let rules = &content.rules.lairs;
     let table = |rng: &mut Pcg64Mcg, weights| {
@@ -50,14 +41,12 @@ fn guard_realm(rng: &mut Pcg64Mcg, site: SiteType, content: &Content) -> Option<
             .unwrap_or(rules.node_other),
         SiteType::Tower => table(rng, &rules.tower_realms),
         SiteType::Holy => table(rng, &rules.holy_realms),
-        // The original's switch falls through to nature in every case; the intended split
-        // (ReMoM marks it a bug) is two parts death, two chaos, one nature.
+        // The original falls through to nature in every case; the intended split is ours (ReMoM marks it a bug).
         SiteType::Wild => table(rng, &rules.wild_realms),
     };
     Some(realm)
 }
 
-/// The dearest candidate costing less than `limit` (the first of equals), skipping `not`.
 fn dearest_under(
     list: &[(UnitId, i32)],
     limit: i32,
@@ -75,8 +64,6 @@ fn dearest_under(
     best
 }
 
-/// Choose the guards a budget buys: a first kind from a random share of the budget, then
-/// a second kind from what is left, nine units at most. Returns the guards and their value.
 fn pick_guards(
     rng: &mut Pcg64Mcg,
     rules: &LairRules,
@@ -84,7 +71,7 @@ fn pick_guards(
     list: &[(UnitId, i32)],
     mut budget: i32,
 ) -> (Vec<(UnitId, u32)>, i32, i32) {
-    // The patch's divisors and number of the first kind (1.50, note 015).
+    // 1.50, note 015.
     let (max_first, first_spread, second_spread) = if style.stronger {
         let p = &rules.patch_150;
         (p.max_first_guards, p.first_spread, p.second_spread)
@@ -132,8 +119,6 @@ fn pick_guards(
     (guards, first_value, second_value)
 }
 
-/// The weights of a hoard table in this game: without heroes and items, those two kinds are gone
-/// and the others share every roll.
 fn hoard_table(table: &[(HoardKind, u32)], style: LairStyle) -> Vec<(HoardKind, u32)> {
     table
         .iter()
@@ -142,7 +127,6 @@ fn hoard_table(table: &[(HoardKind, u32)], style: LairStyle) -> Vec<(HoardKind, 
         .collect()
 }
 
-/// Fill a lair's hoard from its guards' value (`Create_Lair` after the guards are chosen).
 #[allow(clippy::too_many_arguments)]
 fn fill_hoard(
     rng: &mut Pcg64Mcg,
@@ -174,7 +158,6 @@ fn fill_hoard(
     loot = loot.max(rules.min_loot);
     let mut special = 0i32;
     if site == SiteType::Tower {
-        // A tower always holds a spell, and pays for it out of the rest.
         let rarity = random(rng, rules.spell_rarities);
         loot -= rarity * rarity * rules.spell_cost - rules.tower_spell_refund;
         special = rarity;
@@ -230,7 +213,6 @@ fn fill_hoard(
                 }
             }
             Some(HoardKind::Special) => {
-                // A spell book or retort: two picks' worth when the budget allows.
                 if random(rng, rules.double_chance) == 1 && loot >= rules.special_double_min
                     || loot >= rules.special_double_sure
                 {
@@ -253,9 +235,7 @@ fn fill_hoard(
     lair.special = special as u8;
 }
 
-/// The hoard of patch 1.50 (notes 016 to 025): a budget with nothing random in it, a table with
-/// more gold, mana and spells and fewer books and retorts, and a price for each kind that is the
-/// amount itself. `value` is the guards' value, the second kind at its full cost.
+/// 1.50 notes 016 to 025.
 fn fill_hoard_150(
     rng: &mut Pcg64Mcg,
     rules: &LairRules,
@@ -267,12 +247,9 @@ fn fill_hoard_150(
 ) {
     let p = &rules.patch_150;
     let mut loot = value * p.plane_loot_percent[plane.index()] / 100 + p.bonus;
-    // A spell (rarity 1 to 4) or a book or retort (5 and 6) shares one place; the book or retort
-    // replaces the spell and no longer clears the rest.
     let mut special = 0i32;
     let spell_price = |rarity: i32| rarity * rarity * p.spell_cost;
     if site == SiteType::Tower {
-        // A tower tries for a spell first, with no discount, and must qualify for it.
         let rarity = random(rng, rules.spell_rarities);
         if spell_price(rarity) <= loot {
             loot -= spell_price(rarity);
@@ -281,7 +258,6 @@ fn fill_hoard_150(
     }
     let table = hoard_table(&p.hoard, style);
     let total: i32 = table.iter().map(|(_, w)| *w as i32).sum();
-    // An amount of `step * Random(coin_rolls)`, at most what is left, whole tens.
     let coin = |rng: &mut Pcg64Mcg, step: i32, loot: i32| {
         (random(rng, p.coin_rolls) * step).min(loot) / 10 * 10
     };
@@ -322,7 +298,6 @@ fn fill_hoard_150(
                 }
             }
             Some(HoardKind::Spell) => {
-                // One spell a hoard, and none beside a book or retort; the rolls do not add up.
                 let rarity = random(rng, rules.spell_rarities);
                 if special == 0 && spell_price(rarity) <= loot {
                     loot -= spell_price(rarity);
@@ -330,7 +305,6 @@ fn fill_hoard_150(
                 }
             }
             Some(HoardKind::Special) => {
-                // Most are thrown back and the table is rolled again.
                 if random(rng, 100) <= p.special_discard_percent {
                     continue;
                 }
@@ -345,14 +319,11 @@ fn fill_hoard_150(
     lair.special = special as u8;
 }
 
-/// What the patch makes a guard cost, if it changed it.
 fn patched_cost(rules: &LairRules, id: UnitId) -> Option<i32> {
     let changed = rules.patch_150.costs.iter().find(|(n, _)| *n == id);
     changed.map(|&(_, cost)| cost)
 }
 
-/// Replace the hoard of a lair whose guards were not bought from a budget (monsters that settle
-/// in a stand): the kind worth most counts as the first guards, the others as the second.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn restock(
     rng: &mut Pcg64Mcg,
@@ -372,7 +343,6 @@ pub(crate) fn restock(
     let (first, total) = values.fold((0, 0), |(first, total), v| (v.max(first), total + v));
     (lair.gold, lair.mana, lair.prisoner, lair.special) = (0, 0, false, 0);
     lair.items.clear();
-    // A tower counts as Arcanus, as when the world is made.
     let plane = if site == SiteType::Tower {
         Plane::Arcanus
     } else {
@@ -391,8 +361,6 @@ pub(crate) fn restock(
     );
 }
 
-/// Make one lair from its budget (the original's `Create_Lair`): the guards and the hoard.
-/// `guard_percent` and `treasure_percent` are the game's difficulty settings.
 #[allow(clippy::too_many_arguments)]
 pub fn create(
     rng: &mut Pcg64Mcg,
@@ -438,7 +406,6 @@ pub fn create(
     (lair, guards)
 }
 
-/// The budget of a tower: the one lair the tower has on both planes.
 pub fn tower_budget(rng: &mut Pcg64Mcg, content: &Content, style: LairStyle) -> i32 {
     let rules = &content.rules.lairs;
     let b = if style.stronger {
@@ -449,9 +416,6 @@ pub fn tower_budget(rng: &mut Pcg64Mcg, content: &Content, style: LairStyle) -> 
     b.base + b.step * random(rng, b.rolls)
 }
 
-/// The budget of a magic node of this power on `plane`; `magic_percent` is what the world's magic
-/// power level makes of a node (`RulesConfig::magic_percent`), which a version that reads the node's
-/// size instead (`LairRules::node_tiles`) ignores.
 pub fn node_budget(
     rng: &mut Pcg64Mcg,
     content: &Content,
@@ -468,7 +432,6 @@ pub fn node_budget(
         .min(rules.node_cap)
 }
 
-/// The budget of an encounter site on `plane`, a strong one or a weak one.
 pub fn site_budget(
     rng: &mut Pcg64Mcg,
     content: &Content,

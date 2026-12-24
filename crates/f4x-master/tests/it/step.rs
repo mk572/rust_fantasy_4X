@@ -141,7 +141,6 @@ fn a_game_with_no_map_and_no_players_plays_its_rounds() {
     for _ in 0..3 {
         empty.play_round();
     }
-    // What was left is still a game that saves and loads.
     let again = Snapshot::from_text(&text(&empty))
         .expect("reads")
         .restore(content());

@@ -1,10 +1,4 @@
-//! A bank of scenarios whose odds were measured, not guessed.
-//!
-//! The strength of an army is hard to read off its units (flying, ranged attacks, immunities,
-//! walls and spells all matter), so the odds of a scenario are measured by letting the scripted
-//! AI play it a few times on both sides (with different dice). The scripted AI is only the
-//! yardstick here: a scenario is `Overwhelming` when the attacker wins every time, `Overwhelmed`
-//! when it never wins, and `Even` in between. A bank is written once and trained from.
+//! A bank of scenarios with odds measured by the scripted AI, not guessed.
 
 use f4x_core::battle::Side;
 use f4x_def::content::Content;
@@ -13,11 +7,8 @@ use crate::env::BattleEnv;
 use crate::policy;
 use crate::scenario::{BattleScenario, Odds};
 
-/// How many times a scenario is played to measure its odds.
 pub const SIMS: u64 = 4;
 
-/// The attacker's wins out of [`SIMS`] battles of the scenario with different dice, or `None`
-/// if it cannot be built.
 pub fn calibrate(content: &Content, scenario: &BattleScenario) -> Option<u32> {
     let mut wins = 0;
     for k in 0..SIMS {
@@ -33,7 +24,6 @@ pub fn calibrate(content: &Content, scenario: &BattleScenario) -> Option<u32> {
     Some(wins)
 }
 
-/// The class of a scenario from the attacker's wins.
 pub fn class(wins: u32) -> Odds {
     match wins {
         0 => Odds::Overwhelmed,
@@ -42,7 +32,6 @@ pub fn class(wins: u32) -> Odds {
     }
 }
 
-/// Scenarios by class.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Bank {
     pub scenarios: Vec<BattleScenario>,
@@ -57,8 +46,6 @@ impl Bank {
         ron::from_str(text)
     }
 
-    /// The scenario for a draw `k`: scenarios are taken in turn by class (even, overwhelming,
-    /// overwhelmed) so every class is seen equally often, whatever the bank holds.
     pub fn pick(&self, k: u64) -> BattleScenario {
         let class = [Odds::Even, Odds::Overwhelming, Odds::Overwhelmed][(k % 3) as usize];
         let of: Vec<&BattleScenario> = self.scenarios.iter().filter(|s| s.odds == class).collect();

@@ -1,5 +1,5 @@
 // The original's last official patch (1.31): the setting set a new game starts with while this mod is
-// on (`docs/mod-versions.md`), and its five difficulty levels (Intro to Impossible). The Extreme level
+// on (`docs/modding.md`), and its five difficulty levels (Intro to Impossible). The Extreme level
 // is the patch 1.40's and not in this version, so Impossible is the fifth level, rank 4. The figures
 // are the original's (`difficulty_modifiers_table`), the same as the base's. The base's own sets are
 // not offered while a version of the original game is the game.

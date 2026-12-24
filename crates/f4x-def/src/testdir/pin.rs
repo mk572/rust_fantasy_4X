@@ -1,14 +1,8 @@
-//! Pinned digests: a test plays something, writes one line for each checkpoint and holds the lines
-//! against a file (`docs/f4x-core-test-design.md`, class 8).
-//!
-//! Tests: through the tests that use it (`c8_drift.rs` of `f4x-core`, `drift.rs` of `f4x-master`,
-//! `c12_drift.rs` of `f4x-battle`).
+//! Pinned digests (`docs/f4x-core-test-design.md`, class 8).
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The lines of a pin file, by checkpoint; comments and empty lines left out. A file that cannot be
-/// read has none.
 fn read(file: &Path) -> BTreeMap<String, String> {
     let text = std::fs::read_to_string(file).unwrap_or_default();
     text.lines()
@@ -22,9 +16,6 @@ fn fields(line: &str) -> BTreeMap<&str, &str> {
     line.split(' ').filter_map(|f| f.split_once('=')).collect()
 }
 
-/// Hold the lines of `now` (checkpoint, then `field=value` words) against the pins of `file`, and
-/// fail naming the checkpoints and fields that moved. With `F4X_REFRESH_PINS` set the file is
-/// written instead, under `header`; `refresh` is the command that does so, for the failure.
 #[track_caller]
 pub fn check(file: &Path, header: &str, refresh: &str, now: &BTreeMap<String, String>) {
     if std::env::var_os("F4X_REFRESH_PINS").is_some() {

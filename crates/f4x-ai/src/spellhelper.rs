@@ -1,9 +1,4 @@
-//! The spell helper (task 488): the AI decides what it wants to spend mana on, an intent (the
-//! `Kind` of spell: an army, a buff, a blow at an enemy city), and the helper rates the spells the
-//! wizard knows for that intent and returns them best first. The rating uses the mana cost, the
-//! upkeep, what the spell brings (the strength of the creatures it summons) and how much the
-//! wizard's books favour its realm. The AI never names a spell itself. The weights are numbers
-//! in one place, so a run can tune them (`AIS_RATE_*`) and a later fit can learn them.
+//! Rates known spells for an intent.
 
 use crate::city_value::{city_worth, made, per_output};
 use crate::lever::Levered;
@@ -20,10 +15,6 @@ use f4x_def::rules::{CastContext, SpellDef, SpellId};
 
 use crate::wizardry::Kind;
 
-/// What a spell costs the wizard over its life, in mana: the casting cost and the upkeep it brings
-/// for `upkeep_turns` turns: its own, that of the creatures it summons (both as the wizard pays
-/// them, `PlayerView::spell_facts`) and `more` a turn (what a hero it brings is paid; gold, food
-/// and mana weigh the same).
 pub(crate) fn lifetime_mana(view: &PlayerView, spell: SpellId, more: f32) -> f32 {
     let upkeep = view.spell_facts(spell).map_or(0.0, |f| {
         f.upkeep.map_or(0.0, |u| u.as_f32()) + f.creature_upkeep.map_or(0.0, |u| u.as_f32())
@@ -33,10 +24,6 @@ pub(crate) fn lifetime_mana(view: &PlayerView, spell: SpellId, more: f32) -> f32
         .max(1.0)
 }
 
-/// What a hero a spell brings is worth and what it is paid a turn: the mean over the heroes the
-/// spell draws from (the whole class, as a human reads it in the spell's description, not who is
-/// free), the worth at the level a hero comes at, times `hero_prospect` (a hero gains experience
-/// and carries items). `None` for a spell that brings no hero.
 fn summoned_hero(view: &PlayerView, def: &SpellDef) -> Option<(f32, f32)> {
     use f4x_core::hero::kind::{kinds_of, unit_of, Class};
     use f4x_core::spell::hero::{torin, HeroSummon};
@@ -65,7 +52,6 @@ fn summoned_hero(view: &PlayerView, def: &SpellDef) -> Option<(f32, f32)> {
     Some((worth * view.levers().magic.hero_prospect, upkeep))
 }
 
-/// What the creatures a spell summons are worth in battle, in the AI's own measure.
 fn summoned_strength(view: &PlayerView, def: &SpellDef) -> f32 {
     def.effects
         .iter()
@@ -82,12 +68,6 @@ fn summoned_strength(view: &PlayerView, def: &SpellDef) -> f32 {
         .sum()
 }
 
-/// The unit a lasting spell on one unit does most for, with what it is worth: the strength it adds
-/// to that unit (`PlayerView::unit_power_with_spell`) for each point of mana it costs, the casting
-/// cost and the upkeep weighed as for a summon. Only a fighter that does not carry the spell yet
-/// and that the game lets it be cast on counts, and a spell that adds nothing to any of them
-/// (an ability the units have, a stat it does not read) is worth nothing and has no unit.
-/// What `spell` adds to the strength of unit `u`.
 fn buff_gain(view: &PlayerView, spell: SpellId, u: hecs::Entity) -> f32 {
     view.unit_power_with_spell(u, spell) - view.unit_power(u)
 }
@@ -105,7 +85,6 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .map(|u| (buff_gain(view, spell, u), u))
         .filter(|&(gain, _)| gain > 0.0)
         .collect();
-    // The first of equals in serial order wins: the sort is stable.
     rated.sort_by(|a, b| b.0.rank_cmp(&a.0));
     rated
         .into_iter()
@@ -113,10 +92,6 @@ pub(crate) fn best_buff(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .map(|(gain, u)| (u, gain / mana))
 }
 
-// ---- the spells that change a city or the whole army (task 876) ----------------------------
-
-/// What `spell`, cast by `caster` and lasting, changes in one of the wizard's own cities, in
-/// spearmen (negative for a loss): the wizard's own spell, or what an enemy's would do there.
 fn city_change(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: PlayerId) -> f32 {
     let (Some(now), Some(then)) = (
         view.city_economy(city),
@@ -132,8 +107,6 @@ fn city_change(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: Pl
     city_worth(view, &then, per_figure) - city_worth(view, &now, per_figure)
 }
 
-/// What a lasting spell `caster` keeps on one of the wizard's cities or on the world costs the
-/// city, in spearmen (positive for a loss): the city without it less the city as it is.
 fn city_lift(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: PlayerId) -> f32 {
     let (Some(now), Some(then)) = (
         view.city_economy(city),
@@ -149,10 +122,6 @@ fn city_lift(view: &PlayerView, city: hecs::Entity, spell: SpellId, caster: Play
     city_worth(view, &then, per_figure) - city_worth(view, &now, per_figure)
 }
 
-/// What a spell that defends a city is worth there (`defence_spells`, task 885): its share of the
-/// city's worth over the horizon ([`city_worth`]) and the worth of the wizard's units in it,
-/// `calm_defence` of that while no enemy at war is near; a spell that only warns of an attack
-/// (Nature's Eye, `threatened_only`) nothing then. Nothing for a spell without a row.
 fn defence_worth(view: &PlayerView, city: hecs::Entity, at: Position, spell: SpellId) -> f32 {
     let levers = &view.levers().spell_value;
     let num = view.spell(spell).num;
@@ -186,12 +155,6 @@ fn defence_worth(view: &PlayerView, city: hecs::Entity, at: Position, spell: Spe
     row.share * (worth + garrison) * calm
 }
 
-/// What a spell that trains the units a city builds (Altar of Battle: they start with more
-/// experience) is worth there, in spearmen (task 883): the army that `military_share` of the
-/// city's production buys over the horizon, by the output measure (`per_output`: its upkeep is in
-/// `resources_per_rating`), grown by what the spell adds to each of them: the rating of the
-/// strongest fighter the city can build (as a forge city does, `forge.rs`) at the level it would
-/// start at, over its rating at the level it starts at now. Nothing for a spell that trains no one.
 fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     let (Some(now), Some(then), Some(economy)) = (
         view.city_starting_xp(city, None),
@@ -236,14 +199,6 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     army * (rating(then) / before - 1.0)
 }
 
-/// The city a lasting spell on one of the wizard's cities does most for, with what it is worth
-/// there in spearmen: what it changes in the city's figures ([`city_change`]), what it adds to
-/// the fighters the city trains ([`trained_worth`]: Altar of Battle goes to the city that makes
-/// the most of them) and, for a spell that defends the city, a share of the city and its
-/// garrison ([`defence_worth`]). Only a city with citizens that does not carry the spell yet and that the game lets it be cast on counts;
-/// a spell worth nothing anywhere has no city.
-/// What `spell` is worth on the wizard's own city `c` at `at`, in spearmen: what it changes in
-/// what the city makes, trains and holds.
 fn city_spell_worth(view: &PlayerView, c: hecs::Entity, at: Position, spell: SpellId) -> f32 {
     let guard = defence_worth(view, c, at, spell);
     let change = city_change(view, c, spell, view.me()) + trained_worth(view, c, spell);
@@ -262,7 +217,6 @@ pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .map(|(c, at)| (city_spell_worth(view, c, at, spell), c))
         .filter(|&(worth, _)| worth > 0.0)
         .collect();
-    // The first of equals in serial order wins: the sort is stable.
     rated.sort_by(|a, b| b.0.rank_cmp(&a.0));
     rated
         .into_iter()
@@ -270,9 +224,6 @@ pub(crate) fn best_city(view: &PlayerView, spell: SpellId) -> Option<(hecs::Enti
         .map(|(worth, c)| (c, worth))
 }
 
-/// What `spell` cast by `enemy` would take from a city of the wizard for each of its citizens,
-/// in spearmen, over all its cities: the measure of its harm to another's city, whose figures
-/// the wizard cannot see (it sees the citizens, `city_report`).
 fn loss_per_citizen(view: &PlayerView, spell: SpellId, enemy: PlayerId) -> f32 {
     let (mut loss, mut citizens) = (0.0, 0u32);
     for (city, _) in view.my_cities() {
@@ -286,7 +237,6 @@ fn loss_per_citizen(view: &PlayerView, spell: SpellId, enemy: PlayerId) -> f32 {
     }
 }
 
-/// What the fighters of a group (`army_spells`) among `units` are worth in a fight.
 fn group_power(
     view: &PlayerView,
     units: &[hecs::Entity],
@@ -309,11 +259,6 @@ fn group_power(
         .sum()
 }
 
-/// What a global enchantment that changes units in every fight is worth (`army_spells`, task
-/// 890): for each group of units it changes, its share of the worth of the wizard's fighters of
-/// the group, less, at `harm_weight`, its `rivals` share of the fighters of the group the wizard
-/// sees of each wizard at war with it (a gain to them counts against the spell, a loss in its
-/// favour).
 fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
     let num = view.spell(spell).num;
     let reach = |units: &[hecs::Entity], scope| group_power(view, units, scope);
@@ -342,10 +287,6 @@ fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
         .sum()
 }
 
-// ---- the magic contests (task 892) --------------------------------------------------------
-
-/// The realms a counter spell acts on and whether it strikes its caster too (Evil Omens), or
-/// `None` for a spell that is none.
 fn counter_realms(view: &PlayerView, spell: SpellId) -> Option<(Vec<f4x_def::rules::Realm>, bool)> {
     use f4x_core::spell::global_enchantment::GlobalEffect;
     let def = view.spell(spell);
@@ -365,9 +306,6 @@ fn counter_realms(view: &PlayerView, spell: SpellId) -> Option<(Vec<f4x_def::rul
     }
 }
 
-/// What a counter spell kept by the wizard is worth, in spearmen (task 892): `counter_spell`
-/// times the share of the books in its realms of each wizard at war with it, less the wizard's
-/// own share where it strikes the caster too. Nothing for another spell.
 fn counter_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let Some((realms, struck_too)) = counter_realms(view, spell) else {
         return 0.0;
@@ -385,11 +323,6 @@ fn counter_worth(view: &PlayerView, spell: SpellId) -> f32 {
     view.levers().spell_value.counter_spell * (theirs - own)
 }
 
-/// What a lasting spell `held`, kept by another wizard `caster`, costs the wizard, in spearmen
-/// (task 892): by the rules of the families, from the wizard's side. What it changes in the
-/// wizard's cities, its units (the `rivals` share of `army_spells`), its losses to a lasting
-/// strike, its books under a counter spell, in full; what it gives a caster at war with the
-/// wizard (the `share` of its units the wizard sees), at `harm_weight`.
 fn held_spell_cost(view: &PlayerView, caster: PlayerId, held: SpellId) -> f32 {
     let cities: f32 = view
         .my_cities()
@@ -427,9 +360,6 @@ fn held_spell_cost(view: &PlayerView, caster: PlayerId, held: SpellId) -> f32 {
     cities + army + strike + counter
 }
 
-/// What ending (or taking) another wizard's global enchantment `instance` is worth, in
-/// spearmen: what it costs the wizard, times the chance of the spell (core's dispel odds); Spell
-/// Binding also what the enchantment is worth to the wizard once it keeps it.
 fn disjunction_worth(view: &PlayerView, spell: SpellId, instance: hecs::Entity) -> f32 {
     let Some(caster) = view.global_caster(instance) else {
         return 0.0;
@@ -454,8 +384,6 @@ fn disjunction_worth(view: &PlayerView, spell: SpellId, instance: hecs::Entity) 
     view.dispel_odds(spell, held, caster) * (held_spell_cost(view, caster, held) + taken)
 }
 
-/// What Disenchant at `at` is worth, in spearmen: for each curse on the wizard's city there, what
-/// it costs the city times the chance of the dispel.
 fn disenchant_worth(view: &PlayerView, spell: SpellId, at: Position) -> f32 {
     let Some(city) = view
         .my_cities()
@@ -473,8 +401,6 @@ fn disenchant_worth(view: &PlayerView, spell: SpellId, at: Position) -> f32 {
         .sum()
 }
 
-/// What Spell Blast on `rival` is worth, in spearmen: the full cost of the spell it is casting,
-/// as far as the wizard sees it (Detect Magic), at `harm_weight`.
 fn blast_worth(view: &PlayerView, rival: PlayerId) -> f32 {
     let Some(casting) = view.casting_of(rival) else {
         return 0.0;
@@ -484,13 +410,6 @@ fn blast_worth(view: &PlayerView, rival: PlayerId) -> f32 {
         / levers.resources_per_rating.max(f32::MIN_POSITIVE)
 }
 
-// ---- moving by magic (task 894) -----------------------------------------------------------
-
-/// What a spell that moves units is worth at `target`, in spearmen (task 894,
-/// `docs/ai-design.md` 14): `move_share` of the worth of the wizard's units it
-/// carries. A unit's stack where the spell takes the stack (Wind Walking, Word of Recall, Plane
-/// Shift), the unit alone where it takes one (Water Walking, Flight), the units waiting for a
-/// ship where it raises an island, the fighters in the city where it raises a gate.
 fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Target>) -> f32 {
     let stack = |at: Option<Position>| -> Vec<hecs::Entity> {
         view.my_units()
@@ -525,7 +444,6 @@ fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Targ
             })
             .unwrap_or_default(),
         Some(Target::Tile(_)) => {
-            // In serial order (`needing`), as the units are.
             let waiting = view.tasks().roles.waiting_for_ship();
             waiting
                 .into_iter()
@@ -538,12 +456,6 @@ fn move_worth(view: &PlayerView, spell: SpellId, kind: Kind, target: Option<Targ
     view.levers().spell_value.move_share * worth
 }
 
-// ---- the curses on a wizard, the unit spells, Resurrection (task 893) --------------------
-
-/// What a curse on a wizard at war is worth, in spearmen, at `harm_weight`: Drain Power the mana
-/// it takes on average at `resources_per_rating`; Cruel Unminding the skill it takes on average
-/// (from a skill guessed as the wizard's own: another's is not on show) as a flow by the output
-/// measure. Nothing for another curse.
 fn wizard_curse_worth(view: &PlayerView, spell: SpellId) -> f32 {
     use f4x_core::spell::wizard::WizardEffect;
     let def = view.spell(spell);
@@ -558,8 +470,6 @@ fn wizard_curse_worth(view: &PlayerView, spell: SpellId) -> f32 {
     levers.harm_weight * taken
 }
 
-/// What Nature's Cures on the stack of unit `u` is worth, in spearmen: the hit points it heals,
-/// as a share of each unit's, of the unit's worth at `wound_share`.
 fn cure_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
     let Some(at) = view.own_position(u) else {
         return 0.0;
@@ -576,8 +486,6 @@ fn cure_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
         .sum()
 }
 
-/// What Stasis at `at` is worth, in spearmen: `stasis_share` of the worth of the units of
-/// wizards at war it holds there, at `harm_weight`.
 fn stasis_worth(view: &PlayerView, at: Position) -> f32 {
     let held: f32 = view
         .foes_at_war()
@@ -590,8 +498,6 @@ fn stasis_worth(view: &PlayerView, at: Position) -> f32 {
     levers.harm_weight * levers.stasis_share * held
 }
 
-/// What Spell Lock on unit `u` is worth while the wizard is at war, in spearmen: `spell_lock_share`
-/// of what the enchantments it guards cost, at `resources_per_rating`.
 fn lock_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
     if view.foes_at_war().is_empty() {
         return 0.0;
@@ -604,9 +510,6 @@ fn lock_worth(view: &PlayerView, u: hecs::Entity) -> f32 {
     levers.spell_lock_share * cost as f32 / levers.resources_per_rating.max(f32::MIN_POSITIVE)
 }
 
-/// What Resurrection is worth for its mana, as a Summon Hero: the worth of the hero it would bring
-/// back (`hero_prospect` of it), over the spell's mana and the hero's upkeep; nothing without a
-/// fallen hero.
 fn resurrection_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let rules = &view.content().rules;
     let Some(def) = view
@@ -621,9 +524,6 @@ fn resurrection_worth(view: &PlayerView, spell: SpellId) -> f32 {
         / lifetime_mana(view, spell, upkeep)
 }
 
-/// What a spell of sight or standing is worth, in spearmen (task 891, `docs/ai-design.md` 14), by levers: Detect Magic once the wizard knows Spell Blast,
-/// Awareness and Nature Awareness until the wizard has cast it once (`cast_before`), Aura of
-/// Majesty times the factor of the wizard's personality. Nothing for another spell.
 fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32 {
     use f4x_core::spell::global_enchantment::GlobalEffect;
     use f4x_core::wizard::objective::Personality;
@@ -662,11 +562,6 @@ fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32
     0.0
 }
 
-/// What a mastery that changes the units to come is worth (task 890, `docs/ai-design.md` 14): Doom Mastery as Altar of Battle, the army the military share of the
-/// cities' production buys by the output measure, grown by the mean gain of a mutation (Chaos
-/// Channels on the wizard's normal fighters); Zombie Mastery, at war only, `zombies_at_war` a turn
-/// over the horizon, each worth the mean of the wizard's normal fighters. Nothing for another
-/// spell.
 fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
     use f4x_core::spell::global_enchantment::GlobalEffect;
     let def = view.spell(spell);
@@ -713,9 +608,6 @@ fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
     army * (gained / power).max(0.0)
 }
 
-/// What a global enchantment kept by the wizard is worth, in spearmen: what it changes in the
-/// wizard's cities, the share of the units it strengthens, and, at `harm_weight`, what it takes
-/// from the cities of the wizards at war with it (their citizens, at [`loss_per_citizen`]).
 pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let own: f32 = view
         .my_cities()
@@ -740,15 +632,11 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
         + view.levers().spell_value.harm_weight * harm
 }
 
-/// What a curse on an enemy's city is worth, in spearmen: what it would take from the city
-/// (its citizens at [`loss_per_citizen`]), at `harm_weight`.
 #[cfg(test)]
 pub(crate) fn curse_worth(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
     curse_worth_kept(view, spell, city, &mut Vec::new())
 }
 
-/// [`curse_worth`], with the loss per citizen of each owner kept in `losses` for the next city of
-/// the same owner: it is the same for all of them (task 902).
 fn curse_worth_kept(
     view: &PlayerView,
     spell: SpellId,
@@ -768,10 +656,6 @@ fn curse_worth_kept(
     })
 }
 
-// ---- the strikes (task 887) ---------------------------------------------------------------
-
-/// What a citizen of the wizard makes a turn, the mean over its cities: what the wizard guesses
-/// of a citizen of another's city, whose figures it does not see.
 fn citizen_output(view: &PlayerView) -> f32 {
     let (made_all, figures) = view
         .my_cities()
@@ -785,14 +669,6 @@ fn citizen_output(view: &PlayerView) -> f32 {
     }
 }
 
-/// What the losses of a strike are worth to the wizard, in spearmen (task 887,
-/// `docs/ai-design.md` 14): core's preview of them at `target`
-/// (`PlayerView::strike_preview`), priced as a unit killed its worth, a wound its share of hit
-/// points of the worth at `wound_share`, a building its cost at `resources_per_rating`, the
-/// citizens and the land a city loses as the output they made by the output measure (a square
-/// its share of the city's output). The wizard's own losses count against the spell in full, a
-/// wizard at war with it at `harm_weight`, anyone else not at all; a lasting strike's one turn
-/// counts over `upkeep_turns` at `output_time_value`. Nothing for a spell that is no strike.
 pub(crate) fn strike_worth(view: &PlayerView, spell: SpellId, target: Option<Target>) -> f32 {
     let foes = view.foes_at_war();
     let harm = view.levers().spell_value.harm_weight;
@@ -808,7 +684,6 @@ pub(crate) fn strike_worth(view: &PlayerView, spell: SpellId, target: Option<Tar
     priced_strike(view, spell, &view.strike_preview(spell, target), side)
 }
 
-/// The losses of a strike (`preview`) priced as [`strike_worth`] says, each owner's at `side`.
 fn priced_strike(
     view: &PlayerView,
     spell: SpellId,
@@ -858,19 +733,6 @@ fn priced_strike(
     }
 }
 
-// ---- the land and the fortress (task 889) ----------------------------------------------
-
-/// What a spell that changes the land or moves the fortress is worth at `target`, in spearmen
-/// (task 889, `docs/ai-design.md` 14): from core's preview of the change (task
-/// 888: the one square a land spell changes, `PlayerView::square_change`, or the capital race of
-/// a moved fortress, `PlayerView::fortress_change`), the change of what the wizard's own cities
-/// that it reaches make over the horizon ([`city_worth`], their growth too) and of its power
-/// outside them (`PlayerView::power_change`) by the output measure, in full; and, at
-/// `harm_weight`, what a wizard at war loses: a square of one of its cities spoiled (corrupted, or
-/// a volcano) its share of the city's output as the wizard guesses it (the citizens at what its
-/// own make), a node of its warped the power the node gave. Enchant Road (`road_square` for each
-/// road square it enchants) and Earth Lore (`explored_square` for each square of its block not
-/// explored) by levers. Nothing where it cannot be cast.
 pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f32 {
     use f4x_core::city::economy::Supposed;
     use f4x_core::spell::terraform::TerrainEffect;
@@ -935,9 +797,6 @@ pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f
     own + power + foes
 }
 
-/// What the wizards at war with the wizard lose of their land with the square changed, in
-/// spearmen: a spoiled square of a city of theirs its share of the city's guessed output, a node
-/// of theirs the power it no longer gives.
 fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange) -> f32 {
     let sq = change.at;
     let foes = view.foes_at_war();
@@ -967,14 +826,10 @@ fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange
     nodes + land
 }
 
-/// What a curse or a strike on an enemy's city is worth: what it takes from the city's figures
-/// ([`curse_worth`]) and the losses it causes there ([`strike_worth`]).
 pub(crate) fn city_blow(view: &PlayerView, spell: SpellId, city: hecs::Entity) -> f32 {
     city_blow_kept(view, spell, city, &mut Vec::new())
 }
 
-/// [`city_blow`] for one city of several weighed in a row: `losses` keeps what the curse takes
-/// per citizen of each owner ([`curse_worth_kept`]); start it empty for each spell.
 pub(crate) fn city_blow_kept(
     view: &PlayerView,
     spell: SpellId,
@@ -985,16 +840,6 @@ pub(crate) fn city_blow_kept(
         + strike_worth(view, spell, Some(Target::City(city)))
 }
 
-/// How good the spell is for its intent: higher is better. A spell that adds to the army is rated
-/// by the strength it adds for each point of mana it costs over its life ([`lifetime_mana`]): a
-/// summon by the creatures it brings, a hero summoning by the hero ([`summoned_hero`]), a lasting
-/// spell on a unit by what it adds to the unit it does most for ([`best_buff`]). A spell on a city,
-/// a global enchantment and a curse on a city by what they change in spearmen, as the battle AI
-/// rates its casts (task 876): a city spell at the city it does most for ([`best_city`]), a global
-/// by the wizard's cities, army and enemies ([`global_worth`]), a curse by its harm
-/// ([`curse_worth`]); a strike by the losses it causes at its best target ([`strike_worth`],
-/// task 887); a spell on the land or the fortress by what it changes ([`land_worth`], task 889). Every other spell by its cost, a dear spell being the stronger, less its upkeep
-/// (the spells that answer a need, task 877).
 pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
     worth_at(
         view,
@@ -1005,10 +850,6 @@ pub fn rate(view: &PlayerView, spell: SpellId, kind: Kind) -> f32 {
     )
 }
 
-/// What `spell` (of `kind`) is worth for its mana aimed at `target`, the aim its finder picks
-/// (task 896: the turn's appraisal finds the aim once and values the spell there): see [`rate`].
-/// A spell that needs an aim is worth nothing without one. `cast_before`: the spells the wizard
-/// has cast, by number (Awareness is worth casting once).
 pub(crate) fn worth_at(
     view: &PlayerView,
     spell: SpellId,
@@ -1024,9 +865,6 @@ pub(crate) fn worth_at(
         Kind::SummonHero => summoned_hero(view, def).map_or(0.0, |(worth, paid)| {
             worth / lifetime_mana(view, spell, paid)
         }),
-        // The strength the werewolf adds over the unit it replaces for the spell's mana and the
-        // unit given up, one for one: a summon of the same strength and cost is better, as it
-        // costs no unit.
         Kind::Lycanthropy => match target {
             Some(Target::Unit(u)) => {
                 crate::wizardry::lycanthropy_worth(view, spell, u).map_or(0.0, |(r, _)| r)
@@ -1039,12 +877,9 @@ pub(crate) fn worth_at(
             }
             _ => 0.0,
         },
-        // The spells that move units where they are going, valued alike (task 894): the share of
-        // the worth of what they carry, so the cheapest way for the units goes first.
         Kind::Cross | Kind::Recall | Kind::PlaneShift | Kind::Gate | Kind::EarthGate => {
             move_worth(view, spell, kind, target) / lifetime_mana(view, spell, 0.0)
         }
-        // What the spell changes in a city, the army or the enemy's cities over its mana.
         Kind::CityBuff => match target {
             Some(Target::City(c)) => {
                 view.my_cities()
@@ -1061,7 +896,6 @@ pub(crate) fn worth_at(
                 + counter_worth(view, spell))
                 / lifetime_mana(view, spell, 0.0)
         }
-        // A magic contest: what the spell ends, at its odds (task 892).
         Kind::Disjunction => match target {
             Some(Target::Spell(i)) => {
                 disjunction_worth(view, spell, i) / lifetime_mana(view, spell, 0.0)
@@ -1078,8 +912,6 @@ pub(crate) fn worth_at(
             Some(Target::Player(p)) => blast_worth(view, p) / lifetime_mana(view, spell, 0.0),
             _ => 0.0,
         },
-        // Subversion for the wizards it sets against the victim; the other curses on a wizard by
-        // the cost until task 893.
         Kind::WizardCurse if f4x_core::spell::wizard::WizardEffect::Subversion.is_in(def) => {
             match target {
                 Some(Target::Player(victim)) if view.foes_at_war().contains(&victim) => {
@@ -1100,7 +932,6 @@ pub(crate) fn worth_at(
         Kind::SummoningCircle => target.map_or(0.0, |_| {
             view.levers().spell_value.summoning_circle / lifetime_mana(view, spell, 0.0)
         }),
-        // A world strike: what it changes in the cities and the army, and the losses it causes.
         Kind::WorldSpell => {
             (global_worth(view, spell) + strike_worth(view, spell, None))
                 / lifetime_mana(view, spell, 0.0)
@@ -1109,7 +940,6 @@ pub(crate) fn worth_at(
             Some(Target::City(c)) => city_blow(view, spell, c) / lifetime_mana(view, spell, 0.0),
             _ => 0.0,
         },
-        // What it changes in the land, the cities and the power, at the aim its finder picks.
         Kind::ChangeTerrain
         | Kind::Transmute
         | Kind::LandCurse
@@ -1123,7 +953,6 @@ pub(crate) fn worth_at(
             target.map_or(0.0, |t| strike_worth(view, spell, Some(t)))
                 / lifetime_mana(view, spell, 0.0)
         }
-        // The curses on a wizard, the unit spells, Dark Rituals and Resurrection (task 893).
         Kind::WizardCurse => match target {
             Some(Target::Player(victim)) if view.foes_at_war().contains(&victim) => {
                 wizard_curse_worth(view, spell) / lifetime_mana(view, spell, 0.0)
@@ -1155,7 +984,6 @@ pub(crate) fn worth_at(
             _ => 0.0,
         },
         Kind::Resurrection => target.map_or(0.0, |_| resurrection_worth(view, spell)),
-        // The Spell of Mastery is a rule outside the score, as is a spell the AI does not cast.
         Kind::Mastery | Kind::Other => cost / (1.0 + upkeep),
     };
     let affinity = view.wizard().map_or(1.0, |w| {
@@ -1166,11 +994,6 @@ pub(crate) fn worth_at(
     base * affinity
 }
 
-// The mana a wizard's spells add to a fight, in soldiers (task 502): a tower's guards are worth
-// about 9 to 37 spearmen, nine soldiers alone do not beat them, but the battle spells the pool can pay for
-// do the work of more soldiers.
-
-/// Does the wizard know a spell it can cast in a battle?
 fn has_battle_spell(view: &PlayerView) -> bool {
     view.wizard().is_some_and(|w| {
         w.known()
@@ -1179,8 +1002,6 @@ fn has_battle_spell(view: &PlayerView) -> bool {
     })
 }
 
-/// The mana a fight can use: the pool, up to the casting skill (a wizard casts only so much in
-/// one battle).
 fn usable_mana(view: &PlayerView) -> f32 {
     let Some(w) = view.wizard() else {
         return 0.0;
@@ -1189,8 +1010,6 @@ fn usable_mana(view: &PlayerView) -> f32 {
     (view.treasury().mana.floor().max(0) as f32).min(skill * view.levers().magic.usable_skill)
 }
 
-/// The strength the wizard's spells add to a party in a site fight: nothing without a battle
-/// spell, else the soldiers the usable mana is worth, at most `most_soldiers`.
 pub(crate) fn spell_power(view: &PlayerView) -> f32 {
     if !has_battle_spell(view) {
         return 0.0;
@@ -1198,14 +1017,11 @@ pub(crate) fn spell_power(view: &PlayerView) -> f32 {
     mana_soldiers(view)
 }
 
-/// The soldiers the usable mana is worth in a fight with a battle spell, at most `most_soldiers`.
 fn mana_soldiers(view: &PlayerView) -> f32 {
     let levers = view.levers().magic;
     (usable_mana(view) / levers.mana_per_soldier).min(levers.most_soldiers) * average_strength(view)
 }
 
-/// What a first spell for battle adds to the wizard's fights (task 878, the worth of researching
-/// one): the soldiers its usable mana is worth then; nothing once it knows one.
 pub(crate) fn battle_spell_gain(view: &PlayerView) -> f32 {
     if has_battle_spell(view) {
         0.0
@@ -1214,10 +1030,6 @@ pub(crate) fn battle_spell_gain(view: &PlayerView) -> f32 {
     }
 }
 
-/// The share (0 to 1) of `units` units the wizard can give magical weapons before a fight: it
-/// knows a spell for the battle that does it (a unit's lasting spell that grants `magical_weapon`,
-/// 40, one cast for each unit as far as the usable mana goes, or the battlefield spell Metal Fires,
-/// one cast for all of them).
 pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
     let Some(w) = view.wizard() else {
         return 0.0;
@@ -1229,7 +1041,6 @@ pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
         if !def.contexts.contains(&CastContext::Battle) {
             continue;
         }
-        // The cost in a battle, not the overland one (`overland_x5`).
         let cost = def.cost.max(1) as f32;
         let grants = def.effects.iter().any(|r| {
             matches!(&r.effect, f4x_core::rules::effects::Effect::GrantAbility(a)
@@ -1249,9 +1060,6 @@ pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
     best
 }
 
-/// The mana the wizard wants in the pool for the hardest intact tower in reach that its nine best
-/// soldiers cannot take alone, but soldiers and spells together could (0 when there is none, or
-/// when the wizard has no battle spell).
 pub(crate) fn mana_goal(view: &PlayerView, blocked: &[Plane], round: u32) -> i32 {
     if !has_battle_spell(view) || crate::phase::phase(view, round) == crate::phase::Phase::Build {
         return 0;
@@ -1284,7 +1092,7 @@ pub(crate) fn mana_goal(view: &PlayerView, blocked: &[Plane], round: u32) -> i32
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -1294,7 +1102,6 @@ mod tests {
     };
     use crate::wizardry::kind;
 
-    /// The spells of a kind in the shipped rules.
     fn of_kind(view: &PlayerView, k: Kind) -> Vec<SpellId> {
         let rules = &view.content().rules;
         rules
@@ -1305,8 +1112,6 @@ mod tests {
             .collect()
     }
 
-    /// A summon is charged the upkeep of what it brings: one whose creatures cost upkeep costs
-    /// more over its life than its casting cost.
     #[test]
     fn the_upkeep_of_a_summoned_creature_counts_in_the_cost_of_its_summon() -> TestResult {
         let w = fresh_game()?;
@@ -1327,8 +1132,6 @@ mod tests {
         Ok(())
     }
 
-    /// A hero summoning is rated as a summon is, by the hero it brings over the mana and the
-    /// hero's pay; the hero is worth more than its rating when it comes, for what it grows into.
     #[test]
     fn a_hero_summoning_is_rated_by_the_hero_it_brings_for_its_cost() -> TestResult {
         let w = fresh_game()?;
@@ -1378,7 +1181,6 @@ mod tests {
             .collect();
         assert!(rated.len() >= 5, "the rules have summons");
         rated.sort_by(|a, b| b.0.rank_cmp(&a.0));
-        // The ranking is not the ranking by cost: a cheap strong summon beats a dear weak one.
         let by_cost = {
             let mut c = rated.clone();
             c.sort_by_key(|r| std::cmp::Reverse(r.1));
@@ -1409,9 +1211,8 @@ mod tests {
     #[test]
     fn a_tower_the_soldiers_cannot_take_alone_is_a_goal_for_mana() -> TestResult {
         let mut w = game_rival_across(COAST_CITY, 8 /* high_men */);
-        w.set_round(400); // the end of the game: not a build-up
+        w.set_round(400);
         let one = spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 1);
-        // Guards that look two and a half soldiers strong.
         let looks = (2.5 * crate::view::stack_strength(&PlayerView::new(&w, P0), &one)) as u32;
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
@@ -1426,7 +1227,6 @@ mod tests {
             goal > 0,
             "one soldier is short of a tower's guess of guards"
         );
-        // The goal is spells for the shortfall only: a tenth soldier more and it shrinks.
         spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 4);
         assert!(mana_goal(&PlayerView::new(&w, P0), &[], w.round()) < goal);
         Ok(())
@@ -1437,7 +1237,6 @@ mod tests {
     {
         let mut w = game_rival_across(COAST_CITY, 8 /* high_men */);
         let paladins = spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 1);
-        // Guards that look twice as strong as the soldier.
         let looks = (2.0 * crate::view::stack_strength(&PlayerView::new(&w, P0), &paladins)) as u32;
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
@@ -1453,7 +1252,6 @@ mod tests {
         Ok(())
     }
 
-    /// A second city of the west wizard beside its first, with `figures` citizens.
     fn second_city(
         w: &mut f4x_master::Game,
         owner: PlayerId,
@@ -1464,8 +1262,6 @@ mod tests {
         w.scenario_found_city(owner, at(x, 10), "Second", race, figures)
     }
 
-    /// A spell on a city is worth what it changes in that city: one spell is worth two amounts
-    /// in two cities of different sizes, and the larger city's gold doubles to more.
     #[test]
     fn a_city_spell_is_worth_what_it_changes_in_the_city_it_is_on() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1489,7 +1285,6 @@ mod tests {
         Ok(())
     }
 
-    /// A spell the city carries already changes nothing there, so it is worth nothing there.
     #[test]
     fn a_spell_on_the_city_already_is_worth_nothing_there() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1512,7 +1307,6 @@ mod tests {
         Ok(())
     }
 
-    /// A spell that defends a city is worth a share of its garrison, more with an enemy near.
     #[test]
     fn a_defending_spell_is_worth_more_with_an_enemy_by_the_city() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1546,7 +1340,6 @@ mod tests {
         Ok(())
     }
 
-    /// Every spell that defends a city in its battles has its share in `defence_spells`.
     #[test]
     fn every_spell_that_defends_a_city_has_a_share() {
         let rules = &f4x_def::testdir::shipped().rules;
@@ -1564,8 +1357,6 @@ mod tests {
         );
     }
 
-    /// A curse on an enemy's city is worth more on a city of more citizens, and nothing to a
-    /// wizard none of whose own cities it would hurt.
     #[test]
     fn a_curse_on_a_city_is_worth_more_on_a_larger_city() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1591,13 +1382,10 @@ mod tests {
         Ok(())
     }
 
-    /// A strike is worth the losses it causes to a wizard at war, nothing to one at peace, and
-    /// the caster's own count against it (Great Unsummoning takes every fantastic creature).
     #[test]
     fn a_strike_counts_a_foes_losses_for_it_and_its_own_against_it() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         let unsummoning = SpellId::new(74 /* great_unsummoning */);
-        // The rival's creatures by the wizard's city, where it sees them.
         spawn(
             &mut w,
             P1,
@@ -1626,14 +1414,11 @@ mod tests {
         Ok(())
     }
 
-    /// A blow on a city goes where it does most: Earthquake to the smaller city once a garrison
-    /// stands in it.
     #[test]
     fn a_strike_on_a_city_goes_where_it_causes_the_most_loss() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         let quake = SpellId::new(25 /* earthquake */);
         let small = second_city(&mut w, P1, 9, 2);
-        // A scout of the wizard's by the small city sees what stands in it.
         spawn(&mut w, P0, at(9, 9), 104 /* high_men_spearmen */, 1);
         w.cheat_reveal(P0);
         w.declare_war(P0, P1);
@@ -1654,9 +1439,6 @@ mod tests {
         Ok(())
     }
 
-    /// A spell on the land is worth what it changes there: Corruption costs the wizard on its own
-    /// land, is worth nothing on a rival's at peace and something at war; Change Terrain where it
-    /// feeds the city more is worth something.
     #[test]
     fn a_spell_on_the_land_is_worth_what_it_changes_for_whom() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1692,7 +1474,6 @@ mod tests {
         Ok(())
     }
 
-    /// Earth Lore is worth the squares it shows that the wizard has not explored.
     #[test]
     fn earth_lore_is_worth_the_ground_it_shows() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1705,9 +1486,6 @@ mod tests {
         Ok(())
     }
 
-    /// The table of `docs/ai-design.md` 14 holds (task 896): every overland spell is of a
-    /// kind the AI values (`worth_at` names every kind), or one of the rules outside the score
-    /// that the doc names, or waits for the task that values it.
     #[test]
     fn every_overland_spell_has_a_value_or_is_a_rule() -> TestResult {
         let doc = std::fs::read_to_string(concat!(
@@ -1742,9 +1520,6 @@ mod tests {
         Ok(())
     }
 
-    /// A spell on every wizard's units counts a foe's gain against it and its loss for it (task
-    /// 890): Chaos Surge is worth less once a rival at war shows Chaos creatures, nothing of them
-    /// counts at peace; Eternal Night is worth less to a wizard of Life creatures than nothing.
     #[test]
     fn a_spell_on_every_wizards_units_weighs_the_foes_at_war() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1757,7 +1532,6 @@ mod tests {
             155, /* hell_hounds */
             2,
         );
-        // The rival's Chaos creatures by the wizard's city, where it sees them.
         spawn(
             &mut w,
             P1,
@@ -1783,9 +1557,6 @@ mod tests {
         Ok(())
     }
 
-    /// Doom Mastery is worth the mutations of the fighters the cities train, more with more
-    /// production, nothing without normal fighters to measure a mutation by; Zombie Mastery is
-    /// worth something at war only.
     #[test]
     fn the_masteries_of_units_to_come_are_worth_the_army_they_change() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1810,8 +1581,6 @@ mod tests {
         Ok(())
     }
 
-    /// The spells of sight and standing by their rules (task 891): Detect Magic once Spell Blast
-    /// is known, Awareness until cast once, Planar Seal at war, Aura of Majesty something.
     #[test]
     fn the_spells_of_sight_and_standing_are_worth_something_when_they_serve() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1838,9 +1607,6 @@ mod tests {
         Ok(())
     }
 
-    /// The magic contests are worth what they end at their odds (task 892): Disenchant the
-    /// famine on the wizard's city, Disjunction a foe's Crusade while its soldiers are in sight,
-    /// Spell Blast a cast the wizard sees.
     #[test]
     fn a_magic_contest_is_worth_what_it_ends() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1875,8 +1641,6 @@ mod tests {
         Ok(())
     }
 
-    /// A counter spell is worth the books a foe at war has in its realms, and Evil Omens less for
-    /// the wizard's own books there.
     #[test]
     fn a_counter_spell_is_worth_the_foes_books_in_its_realms() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1916,8 +1680,6 @@ mod tests {
         Ok(())
     }
 
-    /// The curses on a wizard count at war only, Nature's Cures the wounds of the stack, Stasis
-    /// the foe's units it holds, Resurrection nothing with no hero fallen (task 893).
     #[test]
     fn the_curses_and_unit_spells_are_worth_what_they_do() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1951,9 +1713,6 @@ mod tests {
         Ok(())
     }
 
-    /// The spells that move units are valued alike, by what they carry (task 894): Water Walking
-    /// the unit alone, Wind Walking, Word of Recall and Plane Shift its stack, Astral Gate the
-    /// fighters in the city.
     #[test]
     fn a_spell_that_moves_units_is_worth_what_it_carries() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -1991,7 +1750,6 @@ mod tests {
         Ok(())
     }
 
-    /// A global enchantment that strengthens the army is worth a share of the units it reaches.
     #[test]
     fn a_global_that_strengthens_the_army_is_worth_a_share_of_it() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -2017,8 +1775,6 @@ mod tests {
         Ok(())
     }
 
-    /// A spell that trains the units a city builds (Altar of Battle) is worth more in the city
-    /// that makes more of them, and goes there.
     #[test]
     fn a_spell_that_trains_recruits_goes_to_the_city_that_makes_the_most_fighters() -> TestResult {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
@@ -2034,7 +1790,6 @@ mod tests {
         );
         assert!(on_big > on_small && on_small > 0.0, "{on_big} {on_small}");
         assert_eq!(best_city(&view, altar).map(|b| b.0), Some(big));
-        // A spell that trains no one adds nothing to the fighters.
         assert_eq!(
             trained_worth(&view, big, SpellId::new(144 /* prosperity */)),
             0.0
@@ -2042,10 +1797,6 @@ mod tests {
         Ok(())
     }
 
-    /// The fighters a spell trains are worth no more than the army the city's military share of
-    /// production buys by the output measure, grown by the most a unit the city can build gains
-    /// from its first level to the level the spell starts it at: not as many fighters as the production pays the
-    /// purchase of, upkeep left out (task 883: Altar of Battle came to more than a Sky Drake).
     #[test]
     fn the_fighters_a_spell_trains_are_bounded_by_what_the_production_buys() -> TestResult {
         let w = game(INLAND_CITY, 8 /* high_men */);

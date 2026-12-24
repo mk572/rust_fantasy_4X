@@ -1,11 +1,4 @@
-//! Class 10: battle magic (`docs/combat.md` sections 8 and 9). Every battle spell of the content is cast
-//! by the wizard in battles of the matrix and at points of their play, at the aims the battle accepts, and
-//! does what its kind in the content says, with classes 2 and 3 holding; the casts of units pay and end
-//! the unit's turn; Counter Magic and a node stop spells as often as their dispel says and drain as the
-//! rule says; the Spell Ward stops the attacker's spells of its realms only; vortices are made on free
-//! squares and steered once a turn to a neighbour on the field; summons stop at the side's limit.
-//! (Dispel, Call Chaos, Chaos Channels, Animate and Raise Dead are carried out by `f4x-core`: here they
-//! are aimed and paid for only.)
+//! Class 10: battle magic (`docs/combat.md` sections 8 and 9).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,7 +18,6 @@ use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_limit};
 
-/// The square a spell is aimed at.
 fn tile(aim: SpellAim) -> Option<f4x_battle::map::Pos> {
     match aim {
         SpellAim::Tile(cell) => Some(cell),
@@ -33,13 +25,10 @@ fn tile(aim: SpellAim) -> Option<f4x_battle::map::Pos> {
     }
 }
 
-/// The hit points a unit has left.
 fn hp(b: &Battle, id: usize) -> i32 {
     b.units.get(id).map_or(0, |u| u.hit_points())
 }
 
-/// What is wrong with the effect of `spell` of `kind`, cast by `side` at `aim`, that turned `before`
-/// into `after` and told `events` (a cast that got through).
 fn effect_problems(
     kind: &SpellType,
     spell: SpellId,
@@ -66,8 +55,6 @@ fn effect_problems(
         })
     };
     let units = 0..before.units.len();
-    // A cast that ends the battle destroys every unit still taken (Possession, Creature Binding)
-    // by the winner (`check_winner`, ReMoM `End_Of_Combat`; task 976): that is the end's doing.
     let ended_taken = |u: usize| {
         let (was, now) = (&before.units[u], &after.units[u]);
         was.is_active()
@@ -164,8 +151,6 @@ fn effect_problems(
         SpellType::Turn { .. } => {
             let t = target.expect("a unit");
             if enchanted(t) {
-                // Taking a side's last unit ends the battle, and the taken unit is destroyed
-                // with its owner's side restored (ReMoM `End_Of_Combat`).
                 let returned =
                     after.winner.is_some() && after.units[t].side == before.units[t].side;
                 if after.units[t].side != side && !returned {
@@ -307,7 +292,6 @@ fn effect_problems(
                 fail(format!("{called} enemies called"));
             }
         }
-        // Only the other side is hurt.
         SpellType::WaveOfDespair => {
             for u in units {
                 let (was, now) = (hp(before, u), hp(after, u));
@@ -333,7 +317,6 @@ fn effect_problems(
             }
         }
         SpellType::Stasis => {}
-        // Only a unit casts it (`unit_only`): the wizard's checks refuse it.
         SpellType::InstallTrap
         | SpellType::Bud(_)
         | SpellType::SappingWall
@@ -343,14 +326,11 @@ fn effect_problems(
     out
 }
 
-/// The battles the spells are cast in: those of the matrix at their start, on the defender's first
-/// turn and at a few points of their play.
 fn situations() -> Vec<(String, Battle, StubWorld)> {
     let mut out = Vec::new();
     for case in cut(matrix()).into_iter().step_by(4) {
         let (mut b, _) = case.build();
         let mut world = StubWorld::sourced(&b);
-        // Each wizard has a summoning circle away from the battle, for the recalls.
         for (k, player) in [A, D].into_iter().enumerate() {
             let circle = f4x_def::map::Position {
                 plane: f4x_def::map::Plane::Arcanus,
@@ -364,8 +344,6 @@ fn situations() -> Vec<(String, Battle, StubWorld)> {
             b.clone(),
             world.clone(),
         ));
-        // The defender's first turn too, so that what only a defender casts (a city's walls) has its
-        // situation whatever the dice of the plays below.
         let mut theirs = b.clone();
         if act(&mut theirs, &world, BattleCommand::EndTurn).is_ok() && theirs.winner.is_none() {
             out.push((
@@ -391,8 +369,6 @@ fn situations() -> Vec<(String, Battle, StubWorld)> {
     out
 }
 
-/// Spells that no situation of the matrix lets a wizard cast, and why. A spell leaves this list when
-/// a situation is added for it.
 const NEVER_ACCEPTED: &[(u16, &str)] = &[];
 
 #[test]
@@ -576,7 +552,6 @@ fn a_units_cast_pays_and_ends_its_turn() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// The share of `tries` battles in which `stops` says yes, each battle with its own dice.
 fn rate(b: &Battle, tries: u64, mut stops: impl FnMut(&mut Battle) -> bool) -> f64 {
     let hits = (0..tries)
         .filter(|&k| stops(&mut f4x_battle::testutil::reseeded(b, k)))
@@ -611,14 +586,12 @@ fn counter_magic_stops_spells_as_often_as_its_dispel_says_and_drains_by_the_rule
                 near(got, want, tries),
                 "{strength} against {difficulty}: {got}, the rule {want}"
             );
-            // Every attempt drains the reserve, stopped or not; it never goes below nothing.
             let mut x = cm.clone();
             for k in 1..=3 {
                 x.counter_magic_stops(Side::Attacker, difficulty);
                 let left = strength.saturating_sub(k * r.counter_magic_drain);
                 assert_eq!(x.counter_magic[Side::Defender.index()], left);
             }
-            // A side's own Counter Magic does not stop its spells.
             let mut own = cm.clone();
             own.active = Side::Defender;
             assert!(
@@ -810,7 +783,6 @@ fn a_side_full_to_its_limit_summons_nothing_more() {
         )
         .expect("summoned");
         made += 1;
-        // A wizard casts once a turn.
         for _ in 0..2 {
             b.apply(BattleCommand::EndTurn).expect("the turn ends");
         }

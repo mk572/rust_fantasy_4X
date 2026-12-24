@@ -1,10 +1,5 @@
 //! The transition of a Plane Shift on the map (`Cast_Plane_Shift_Draw`, `Spells132.c`): the view
 //! goes to the other plane, where the stack now stands, and the square it left fades out over it.
-//! The old square (its ground and its stack) is drawn once into a small off-screen picture and
-//! drawn again at falling opacity; no screenshot of the screen is taken. It is skipped with Spell
-//! Animations off, and a rival's shift shows only when the player may see rival spells.
-//!
-//! Tests: in this file.
 
 use crate::gfx::{
     clear_background, clip, draw_texture_ex, get_time, render_target, screen_dpi_scale, set_camera,
@@ -37,13 +32,11 @@ impl Modal for PlaneShiftAnim {
     }
 }
 
-/// How opaque the old square still is after `seconds`: 1 at the start, 0 at the end.
 fn old_square_opacity(seconds: f64) -> f32 {
     (1.0 - seconds / DURATION).clamp(0.0, 1.0) as f32
 }
 
 impl App {
-    /// Queue the transition of the stack `units` shifted from `from` to `to`.
     pub(crate) fn announce_plane_shift(
         &mut self,
         player: PlayerId,
@@ -73,7 +66,6 @@ impl App {
         let first = anim.started.is_none();
         let started = *anim.started.get_or_insert_with(get_time);
         if first {
-            // The map shows the plane the stack is on now.
             self.center_on(anim.to);
         }
         let seconds = get_time() - started;
@@ -86,7 +78,6 @@ impl App {
             r.x + (anim.from.x as f32 - self.cam.x) * t.x,
             r.y + (anim.from.y as f32 - self.cam.y) * t.y,
         );
-        // The square the stack left, composed off screen.
         let (w, h) = (t.x.ceil() as u32, t.y.ceil() as u32);
         let target = render_target(w, h);
         target.texture.set_filter(FilterMode::Nearest);

@@ -1,5 +1,4 @@
-//! What the lasting global spells do when a spell is cast overland: Seismic Mastery, Fairy Ring
-//! and Power Link, and the prices Divine Order changes.
+//! What global spells do when a spell is cast.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::defs::{CastContext, Rarity};
@@ -15,15 +14,12 @@ use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
 impl World {
-    /// The price the reactions to an overland cast go by: the listed one (a combat spell's times
-    /// its overland factor), with nothing that books or retorts take off.
     fn listed_overland_price(&self, spell: SpellId) -> u32 {
         let rules = &self.content.rules;
         let def = rules.spells.get(spell);
         crate::wizard::sheet::casting_cost(rules, None, def, false, false).max(0) as u32
     }
 
-    /// What a spell of `caster`, just cast overland, sets off.
     pub(crate) fn cast_reactions(
         &mut self,
         caster: PlayerId,
@@ -48,8 +44,6 @@ impl World {
         events
     }
 
-    /// Seismic Mastery: a big spell of its wizard also shakes the largest city of a wizard they
-    /// are at war with.
     pub(crate) fn seismic_mastery_strikes(
         &mut self,
         caster: PlayerId,
@@ -86,8 +80,6 @@ impl World {
             .collect()
     }
 
-    /// Under `seismic_is_aimed`: the earthquake is a spell paid for and waiting for its wizard's
-    /// choice of city, unless the wizard is already casting something.
     fn ready_earthquake(&mut self, caster: PlayerId) -> Vec<Event> {
         let quake = self
             .content
@@ -107,9 +99,6 @@ impl World {
         }]
     }
 
-    /// Fairy Ring: a dear spell of another wizard brings `owner` a creature they know how to
-    /// summon, at their summoning circle. Every `fairy_ring_skill_per_roll` of casting skill is a
-    /// roll for a rarer creature; the successes are the rarity wanted, at least uncommon.
     fn fairy_ring_summons(&mut self, owner: PlayerId, cost: u32, rng: &mut GameRng) -> Vec<Event> {
         let numbers = &self.content.rules.config.spell_effects;
         if cost < numbers.fairy_ring_cast_cost {
@@ -147,7 +136,6 @@ impl World {
             .filter(|_| rng.roll(100) <= percent)
             .count();
         let wanted = successes.clamp(1, Rarity::VeryRare as usize);
-        // The rarest known up to the rarity wanted; with only rarer ones known, the rarest.
         let found = creatures
             .iter()
             .map(|&(r, _)| r as usize)
@@ -167,7 +155,6 @@ impl World {
         }]
     }
 
-    /// Power Link: a cheap spell of another wizard feeds the link's owner.
     fn power_link_gains(&mut self, owner: PlayerId, cost: u32) {
         let numbers = self.content.rules.config.spell_effects.power_link;
         if self.time_stopper().is_some() {
@@ -183,22 +170,17 @@ impl World {
         }
     }
 
-    /// Whether a wizard other than `caster` keeps Power Link, which turns Drain Power and Spell
-    /// Blast aside.
     pub(crate) fn power_link_counters(&self, caster: PlayerId) -> bool {
         self.player_ids()
             .into_iter()
             .any(|p| p != caster && self.has_global_effect(p, GlobalEffect::PowerLink))
     }
 
-    /// Whether the wizard sees the whole world (Nature Awareness, Seismic Mastery).
     pub fn sees_all(&self, player: PlayerId) -> bool {
         self.has_global_effect(player, GlobalEffect::NatureAwareness)
             || self.has_global_effect(player, GlobalEffect::SeismicMastery)
     }
 
-    /// `cost` of `def` as the Divine Orders in force change it for `player`: the first counts in
-    /// full (the caster's own, or one of another wizard), each further one by half.
     pub(crate) fn divine_order_cost(&self, def: &SpellDef, cost: i32, in_battle: bool) -> i32 {
         let kept = self
             .player_ids()

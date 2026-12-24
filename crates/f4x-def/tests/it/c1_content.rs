@@ -1,9 +1,4 @@
 //! Class 1: bad content reaches the game unnoticed.
-//!
-//! (a) The shipped content passes every check. (b) For each rule of the validator, one test breaks
-//! exactly that thing in a copy of a shipped file and expects the loader to refuse it and to name the
-//! row. A rule that never fires is a rule that is not there. Rows are changed through their types
-//! (`support::edit`), so a test needs no knowledge of how the file is spelled.
 
 use crate::support::*;
 use f4x_def::feature::{FeatureDef, FeatureKind};
@@ -18,14 +13,12 @@ use f4x_def::rules::*;
 use f4x_def::testdir::shipped_base as shipped;
 use serde::{de::DeserializeOwned, Serialize};
 
-/// The problems the loader names for a copy of the shipped content with one file changed.
 fn broken<T: DeserializeOwned + Serialize>(file: &str, change: impl FnOnce(&mut T)) -> Vec<String> {
     let dir = copy_of_shipped("c1");
     edit::<T>(&dir, file, change);
     problems(load(&dir))
 }
 
-/// Refused, and a problem names `row`.
 fn refused<T: DeserializeOwned + Serialize>(
     file: &str,
     row: &str,
@@ -39,8 +32,6 @@ fn refused<T: DeserializeOwned + Serialize>(
     p
 }
 
-/// Refused with an issue of this kind in this file (and, when `detail` is given, with this word
-/// among its values): the test reads the issue's parts, not its wording.
 fn refused_as<T: DeserializeOwned + Serialize>(
     file: &str,
     kind: f4x_def::issue::IssueKind,
@@ -59,7 +50,6 @@ fn refused_as<T: DeserializeOwned + Serialize>(
     );
 }
 
-/// Refused, and a problem names one of the two rows that clash.
 fn refused_either<T: DeserializeOwned + Serialize>(
     file: &str,
     rows: [&str; 2],
@@ -73,8 +63,6 @@ fn refused_either<T: DeserializeOwned + Serialize>(
 }
 
 const NOWHERE: u16 = 64000;
-
-// ---- (a) the shipped content ----
 
 #[test]
 fn the_shipped_content_has_no_problem() {
@@ -113,8 +101,6 @@ fn numbers_and_ids_are_unique_in_every_shipped_table() {
     unique("retort", &c.rules.retorts);
 }
 
-// ---- terrain and features ----
-
 #[test]
 fn a_terrain_with_a_bad_id_is_refused() {
     for bad in ["", "Grass", "gras s", "grass-land", "grüne", "a\nb", "../x"] {
@@ -125,7 +111,6 @@ fn a_terrain_with_a_bad_id_is_refused() {
 
 #[test]
 fn a_terrain_id_or_number_used_twice_or_zero_is_refused() {
-    // The file is not in the order of the numbers: the rows are found by their ids.
     let (a, b) = (
         shipped().terrains.defs()[0].id.clone(),
         shipped().terrains.defs()[1].id.clone(),
@@ -253,8 +238,6 @@ fn a_content_without_a_tower_or_a_feature_kind_a_plane_needs_is_refused() {
     }
 }
 
-// ---- ids of the rules ----
-
 #[test]
 fn a_rule_row_with_a_bad_or_repeated_id_is_refused() {
     let first = shipped().rules.units.defs()[0].id.clone();
@@ -273,8 +256,6 @@ fn a_rule_row_with_a_bad_or_repeated_id_is_refused() {
     refused::<Vec<LevelPathDef>>("level_paths.ron", "", |u| u[1].id = u[0].id.clone());
     refused::<Vec<RetortDef>>("retorts.ron", "", |u| u[1].id = u[0].id.clone());
 }
-
-// ---- races ----
 
 fn race() -> RaceDef {
     shipped().rules.races.defs()[0].clone()
@@ -298,7 +279,6 @@ fn a_race_that_cannot_field_its_units_is_refused() {
         let first = v[0].start_army[0];
         v[0].start_army.push(first);
     });
-    // A unit that belongs to another race.
     let alien = shipped().rules.races.defs()[1].units[0];
     refused::<Vec<RaceDef>>("races.ron", &r.id, |v| v[0].units.push(alien));
 }
@@ -318,8 +298,6 @@ fn a_race_that_lists_a_building_its_list_of_races_excludes_is_refused() {
         refused::<Vec<RaceDef>>("races.ron", &r.id, |v| v[0].buildings.push(Id::new(num)));
     }
 }
-
-// ---- units ----
 
 fn normal_unit() -> UnitDef {
     shipped()
@@ -450,8 +428,6 @@ fn a_unit_its_race_does_not_list_is_refused() {
     });
 }
 
-// ---- buildings ----
-
 fn building_with_a_requirement() -> BuildingDef {
     shipped()
         .rules
@@ -516,8 +492,6 @@ fn a_building_that_lists_a_race_which_cannot_build_what_it_needs_is_refused() {
     }
 }
 
-// ---- spells ----
-
 fn instant_spell() -> SpellDef {
     shipped()
         .rules
@@ -567,9 +541,7 @@ fn a_spell_that_makes_no_sense_is_refused() {
 fn a_reform_that_could_be_cast_or_does_more_than_change_a_wizard_stat_is_refused() {
     let s = instant_spell();
     let at = spell_at(&s.id);
-    // Cast somewhere, with a cost or a target: not a reform.
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].reform = true);
-    // Made into a reform proper, but with an effect that is not a change of a wizard stat.
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| {
         let d = &mut v[at];
         d.reform = true;
@@ -584,8 +556,6 @@ fn a_reform_that_could_be_cast_or_does_more_than_change_a_wizard_stat_is_refused
         }];
     });
 }
-
-// ---- effects ----
 
 fn rule(effect: Effect) -> EffectRule {
     EffectRule {
@@ -671,8 +641,6 @@ fn a_bad_effect_is_found_on_every_kind_of_carrier() {
     });
 }
 
-// ---- wizards, retorts, realms ----
-
 #[test]
 fn a_realm_that_names_an_unknown_spell_is_refused() {
     let realm = shipped().rules.realms.defs()[0].clone();
@@ -707,8 +675,6 @@ fn a_retort_that_does_something_the_game_does_not_read_is_refused() {
     });
 }
 
-// ---- level paths ----
-
 #[test]
 fn a_level_path_with_no_levels_or_bad_thresholds_is_refused() {
     let p = shipped().rules.level_paths.defs()[0].clone();
@@ -719,8 +685,6 @@ fn a_level_path_with_no_levels_or_bad_thresholds_is_refused() {
         v[0].levels[2].xp = l;
     });
 }
-
-// ---- items ----
 
 #[test]
 fn an_item_power_that_makes_no_sense_is_refused() {
@@ -733,8 +697,6 @@ fn an_item_power_that_makes_no_sense_is_refused() {
     });
     refused::<Vec<ItemPowerDef>>("item_powers.ron", &power.id, |v| v[0].kinds.clear());
 }
-
-// ---- hero templates ----
 
 #[test]
 fn a_hero_template_that_does_not_match_its_hero_is_refused() {
@@ -763,8 +725,6 @@ fn a_hero_template_that_does_not_match_its_hero_is_refused() {
     });
 }
 
-// ---- the estimate ----
-
 #[test]
 fn a_hero_factor_that_is_not_above_zero_is_refused() {
     use f4x_def::rules::unit_estimate::UnitEstimate;
@@ -786,8 +746,6 @@ fn a_share_for_what_a_unit_carries_below_zero_is_refused() {
     });
     refused::<UnitEstimate>("unit_estimate.ron", "curse_share", |r| r.curse_share = -1.0);
 }
-
-// ---- the other files of the rules ----
 
 #[test]
 fn lair_rules_that_cannot_be_rolled_are_refused() {
@@ -817,7 +775,6 @@ fn each_of_a_pair_of_lair_rolls_must_roll_and_the_spreads_must_differ_by_at_leas
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.weak_budget[1].rolls = 0);
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.plane_loot[0].rolls = 0);
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.plane_loot[1].rolls = 0);
-    // One more than the first guards is enough; the same is not.
     let dir = copy_of_shipped("c1-spread");
     edit::<LairRules>(&dir, "lairs.ron", |l| {
         l.second_spread = l.max_first_guards + 1
@@ -953,8 +910,6 @@ fn a_casting_range_that_does_not_rise_is_refused() {
     });
 }
 
-// ---- settings ----
-
 #[test]
 fn settings_out_of_range_are_refused_and_named() {
     use f4x_def::settings::{SettingsDef, MAX_OPPONENTS};
@@ -974,7 +929,6 @@ fn settings_out_of_range_are_refused_and_named() {
     assert!(!s(&|d| d.land_sizes[0].id = "  ".into()).is_empty());
     assert!(!s(&|d| d.land_sizes[1].id = d.land_sizes[0].id.clone()).is_empty());
     assert!(!s(&|d| d.map_sizes[1].id = d.map_sizes[0].id.clone()).is_empty());
-    // The id ends a text key: no space, dot, slash, newline, capital or sign in it.
     for bad in [
         "a b",
         "a.b",
@@ -1032,8 +986,6 @@ fn every_problem_of_a_content_with_several_is_reported_not_only_the_first() {
     assert!(p.len() >= 3, "{p:#?}");
 }
 
-// ---- help ----
-
 #[test]
 fn a_help_with_a_repeated_topic_or_a_dangling_include_is_reported() {
     use f4x_def::help::{Help, HelpTopic};
@@ -1066,8 +1018,6 @@ fn a_help_with_a_repeated_topic_or_a_dangling_include_is_reported() {
     assert!(!dangling.problems().is_empty());
 }
 
-// ---- what other files say about each other ----
-
 #[test]
 fn the_numbers_rules_ron_keeps_for_rows_of_other_files_must_name_rows() {
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("race"), |c| {
@@ -1082,7 +1032,6 @@ fn the_numbers_rules_ron_keeps_for_rows_of_other_files_must_name_rows() {
     refused_as::<RulesConfig>("rules.ron", IssueKind::Dangling, Some("feature"), |c| {
         c.event_ores.push(NOWHERE)
     });
-    // A realm with itself, and the same pair twice (in either order), are not pairs.
     refused_as::<RulesConfig>("rules.ron", IssueKind::Conflict, None, |c| {
         c.mergeable_realms.push((Realm::Nature, Realm::Nature))
     });
@@ -1117,7 +1066,6 @@ fn lair_weights_that_add_up_past_what_a_number_holds_do_not_stop_the_check() {
         l.tower_realms.iter_mut().for_each(|r| r.1 = u32::MAX);
         l.hoard.iter_mut().for_each(|h| h.1 = u32::MAX);
     });
-    // Big weights are weights: the check adds them without a panic, and the content loads.
     load(&dir).expect("big weights are fine");
 }
 
@@ -1193,7 +1141,6 @@ fn a_per_level_fraction_of_a_hero_ability_must_have_a_positive_denominator_a_non
     bad(|f| f.numerator = -1);
     bad(|f| f.level_offset = 2);
     bad(|f| f.level_offset = -1);
-    // The edges are fine.
     let dir = copy_of_shipped("c1-fraction");
     edit::<Vec<AbilityDef>>(&dir, "abilities.ron", |rows| {
         let a = rows.iter_mut().find(|a| a.id == "might").expect("might");
@@ -1232,7 +1179,6 @@ fn a_check_gives_file_row_kind_and_the_values_and_not_only_a_sentence() {
     assert!(issue.at.contains(&unit_id), "the row: {}", issue.at);
     assert_eq!(issue.detail, ["abilities", "ability", &NOWHERE.to_string()]);
     assert_eq!(issue.outcome, f4x_def::issue::Outcome::Refuse);
-    // The same through the number out of range and the twice used.
     let dir = copy_of_shipped("c1-parts2");
     edit::<Vec<BuildingDef>>(&dir, "buildings.ron", |rows| rows[0].cost = 0);
     let e = load(&dir).expect_err("refused");

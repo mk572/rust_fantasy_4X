@@ -1,5 +1,5 @@
 // What an overland enchantment and a curse on a city do to a wizard's feeling for the caster, as the program's
-// `Change_Relations_For_Enchantments` and `Change_Relations_For_Bad_City_Spell` have them (task 1086; the spell numbers
+// `Change_Relations_For_Enchantments` and `Change_Relations_For_Bad_City_Spell` have them (the spell numbers
 // of the program are ours plus one). Compared with the base: Evil Omens is minded by every wizard, Suppress Magic is -10,
 // Death Wish and Great Unsummoning are new, the Aura of Majesty follows the feeling (`max(0, (59 - feeling) / 30)`, the whole
 // of it each turn), and the spells the program no longer lists do nothing: Zombie Mastery, Wind Mastery, Doom Mastery, Life

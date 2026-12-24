@@ -1,12 +1,10 @@
 //! What the other wizards say: the game's own lines (`text/en/diplomacy.ron`), by situation and
-//! mood. A wizard's mood is the relation level (0 hate to 10 harmony); `salt`
-//! picks among the lines of one situation and varies from wizard to wizard.
+//! mood.
 
 use crate::text::{Args, Texts};
 use f4x_core::diplomacy::ProposalKind;
 use f4x_core::wizard::objective::Personality;
 
-/// How warm a wizard is: cold (levels 0 to 3), wary (4 to 6) or warm (7 to 10).
 fn warmth(level: usize) -> usize {
     match level {
         0..=3 => 0,
@@ -19,7 +17,6 @@ fn line(texts: &Texts, key: &str) -> String {
     texts.get(key, &Args::new())
 }
 
-/// One of the lines of `key`, by the wizard's salt.
 fn pick(texts: &Texts, key: &str, salt: usize) -> String {
     texts.get(key, &Args::new().count("salt", salt))
 }
@@ -179,7 +176,6 @@ mod tests {
         ]
     }
 
-    /// A line the player can read: words, no key, no placeholder.
     fn reads(line: &str, what: &str) {
         assert!(
             !line.trim().is_empty() && !line.contains('{') && !line.contains("diplomacy."),

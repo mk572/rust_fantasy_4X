@@ -1,9 +1,4 @@
-//! Every command the side to play may give now (without spells, which need the rules: see
-//! `World::legal_battle_casts`). The console's battle queries and the learning environment
-//! (`docs/learning-ai.md` section 4) use the same list; a test checks it against
-//! [`Battle::apply`] for every command that could be written.
-//!
-//! Tests: `tests/it/c4_legal.rs`.
+//! Every command the side to play may give now, spells aside (`World::legal_battle_casts`).
 
 use f4x_def::rules::damage_type::RangedKind;
 
@@ -13,9 +8,6 @@ use crate::side::Side;
 use crate::unit::Status;
 
 impl Battle {
-    /// The commands of the active side that `apply` accepts now: for each unit that can still
-    /// act, its moves, melee attacks, shots and wall attacks, then `Done` for each, `EndTurn`
-    /// and `Flee`. Empty once the battle is won.
     pub fn legal_commands(&self) -> Vec<BattleCommand> {
         if self.winner.is_some() {
             return Vec::new();
@@ -66,7 +58,6 @@ impl Battle {
             }
             out.push(BattleCommand::Done { unit });
         }
-        // A unit under the ground comes up on any free square, from its side's next turn.
         for u in self
             .units
             .iter()

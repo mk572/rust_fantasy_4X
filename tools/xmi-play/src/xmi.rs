@@ -1,55 +1,30 @@
-//! XMI (AIL Extended MIDI) reading, and the Miles timbre library (`fat.mt`, "GTL").
-//!
-//! XMI is an IFF file: `FORM XDIR` (the song count), then `CAT XMID` with one `FORM XMID` per song, each
-//! with a `TIMB` chunk (the timbres the song needs, as patch and bank pairs) and an `EVNT` chunk. In
-//! `EVNT` a byte below 0x80 is a delay in ticks (consecutive ones add up); a note-on carries its duration
-//! as a variable-length number after the velocity, so there are no note-offs.
-//!
-//! **Timing.** An XMI tick is always 1/120 s. The converter that made the files (MIDIFORM) built the
-//! original MIDI's tempo into the delays and left its tempo events in the stream, which the Miles
-//! driver does not use; ScummVM's XMI parser likewise forces them to the default 500 000 us. So the
-//! tempo events are ignored ([`Timing::Fixed`]); [`Timing::TempoEvents`] applies them, only to compare.
-//!
-//! **Problems.** What breaks the file's structure is an error that says where. What is legal but
-//! dropped (an unknown chunk or controller) is a warning in [`Song::warnings`], which the programs
-//! always print. What the original's driver does with the messages is `driver`.
-//!
-//! Tests: below, on small songs built byte by byte.
+//! Reads XMI songs and the Miles timbre library (`fat.mt`). A tick is always 1/120 s: the Miles
+//! driver ignores tempo events.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// One MIDI message at a time in seconds.
 pub struct Event {
     pub seconds: f64,
     pub bytes: Vec<u8>,
 }
 
-/// How delays become seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Timing {
-    /// 120 ticks a second whatever the tempo events say (the Miles driver).
     Fixed,
-    /// The tempo events applied, at 60 ticks a quarter note (the reader's old behaviour).
     TempoEvents,
 }
 
 pub struct Song {
-    /// The `TIMB` pairs: (patch, bank).
     pub timbres: Vec<(u8, u8)>,
     pub events: Vec<Event>,
-    /// How many tempo events the song has (ignored with [`Timing::Fixed`]).
     pub tempo_events: usize,
-    /// What the reader dropped or could not use.
     pub warnings: Vec<String>,
 }
 
 const TICKS_PER_QUARTER: f64 = 60.0;
 const TICKS_PER_SECOND: f64 = 120.0;
-/// The XMI controller that selects a channel's timbre bank for its next program change.
 pub const BANK_SELECT: u8 = 114;
-/// The XMI controller that protects the channel's timbre from being replaced in the cache.
 pub const TIMBRE_PROTECT: u8 = 113;
-/// The timbre bank AIL uses for rhythm keys: the `TIMB` pair's patch is the key.
 pub const RHYTHM_BANK: u8 = 127;
 
 fn be32(b: &[u8], at: usize) -> Result<usize, String> {
@@ -58,7 +33,6 @@ fn be32(b: &[u8], at: usize) -> Result<usize, String> {
         .ok_or_else(|| format!("the file ends inside a chunk header at byte {at}"))
 }
 
-/// The `FORM XMID` bodies of the file, after the "XMID" type.
 fn songs(file: &[u8]) -> Result<Vec<&[u8]>, String> {
     if file.get(..4) != Some(b"FORM") || file.get(8..12) != Some(b"XDIR") {
         return Err("not an XMI file (no FORM XDIR at the start)".into());
@@ -71,7 +45,6 @@ fn songs(file: &[u8]) -> Result<Vec<&[u8]>, String> {
             file.len() - 8
         ));
     }
-    // XDIR holds an INFO chunk with the song count (little-endian).
     let declared = (file.get(12..16) == Some(b"INFO"))
         .then(|| {
             file.get(20..22)
@@ -190,7 +163,6 @@ pub fn parse(file: &[u8], sequence: usize, timing: Timing) -> Result<Song, Strin
     })
 }
 
-/// The `TIMB` chunk: a little-endian count, then that many (patch, bank) pairs.
 fn timb_pairs(t: &[u8]) -> Result<Vec<(u8, u8)>, String> {
     let count = t
         .get(..2)
@@ -225,13 +197,11 @@ fn variable(b: &[u8], at: &mut usize) -> Result<u32, String> {
     }
 }
 
-/// What [`events`] read besides the events.
 struct Read {
     events: Vec<Event>,
     tempo_events: usize,
 }
 
-/// The name of an XMI controller (AIL 2 manual), for warnings.
 fn xmi_controller(number: u8) -> &'static str {
     match number {
         110 => "channel lock",
@@ -249,16 +219,13 @@ fn xmi_controller(number: u8) -> &'static str {
     }
 }
 
-/// Meta events that only describe the song (text, key, time signature, port...) and change no sound.
 fn descriptive_meta(kind: u8) -> bool {
     matches!(kind, 0x00..=0x0f | 0x20 | 0x21 | 0x54 | 0x58 | 0x59 | 0x7f)
 }
 
 fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, String> {
-    // (tick, order, bytes): note-offs are made from the durations, then everything is sorted by tick.
     let mut raw: Vec<(u64, usize, Vec<u8>)> = Vec::new();
     let mut tempos: Vec<(u64, f64)> = vec![(0, 500_000.0)];
-    // Ignored XMI controllers and unknown meta events, counted, for one warning each.
     let mut ignored_controllers: BTreeMap<(u8, u8), usize> = BTreeMap::new();
     let mut unknown_meta: BTreeMap<u8, usize> = BTreeMap::new();
     let mut loops: BTreeMap<u8, usize> = BTreeMap::new();
@@ -334,16 +301,12 @@ fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, 
                     let length = u64::from(variable(b, &mut at)?);
                     raw.push((tick + length, order, vec![0x80 | channel, data[0], 0]));
                 }
-                // The XMI controllers (110 to 120) are the sequencer's and the driver's, never the
-                // unit's: bank select and timbre protect go on to the driver (`driver`), the loops
-                // are the sequencer's, the rest is not done here.
                 if status & 0xf0 == 0xb0
                     && (110..=120).contains(&data[0])
                     && !matches!(data[0], BANK_SELECT | TIMBRE_PROTECT)
                 {
                     match data[0] {
-                        // A for loop of 0 rounds is endless: the song is rendered once and the game
-                        // loops the recording. Any other count would repeat a part in the original.
+                        // A for loop of 0 is endless: rendered once, the game loops the recording.
                         116 if data[1] == 0 => {}
                         116 => *loops.entry(data[1]).or_default() += 1,
                         117 => {}
@@ -382,7 +345,7 @@ fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, 
         ));
     }
     let tempo_events = tempos.len() - 1;
-    // Note-offs sort before the note-ons of the same tick, so that a repeated note is heard twice.
+    // Note-offs sort before note-ons of the same tick, so a repeated note is heard twice.
     raw.sort_by_key(|(t, order, m)| (*t, u8::from(m[0] & 0xf0 != 0x80), *order));
     let seconds = |tick: u64| match timing {
         Timing::Fixed => tick as f64 / TICKS_PER_SECOND,
@@ -410,13 +373,10 @@ fn events(b: &[u8], timing: Timing, warnings: &mut Vec<String>) -> Result<Read, 
     })
 }
 
-/// The flat address of an address printed the MT-32 manual's way (`08 00 00`): each printed byte
-/// holds 7 bits. Addresses are added to and sent flat, so a printed one must go through here.
 pub const fn flat(printed: usize) -> usize {
     ((printed & 0x7f_0000) >> 2) | ((printed & 0x7f00) >> 1) | (printed & 0x7f)
 }
 
-/// The three printed address bytes of a flat address.
 pub fn printed(flat: usize) -> [u8; 3] {
     [
         ((flat >> 14) & 0x7f) as u8,
@@ -425,7 +385,6 @@ pub fn printed(flat: usize) -> [u8; 3] {
     ]
 }
 
-/// The flat address and the data of a DT1 message to the unit ([`dt1`]); `None` for any other SysEx.
 pub fn dt1_parts(message: &[u8]) -> Option<(usize, &[u8])> {
     if message.len() < 11
         || message[..5] != [0xf0, 0x41, 0x10, 0x16, 0x12]
@@ -438,8 +397,6 @@ pub fn dt1_parts(message: &[u8]) -> Option<(usize, &[u8])> {
     Some((flat, &message[8..message.len() - 2]))
 }
 
-/// A Roland SysEx data-set message (DT1) for the MT-32 (device 0x10, model 0x16) at the **flat**
-/// `address` ([`flat`]).
 pub fn dt1(address: usize, data: &[u8]) -> Vec<u8> {
     let addr = [
         ((address >> 14) & 0x7f) as u8,
@@ -455,26 +412,17 @@ pub fn dt1(address: usize, data: &[u8]) -> Vec<u8> {
     m
 }
 
-/// The bytes of an MT-32 timbre: the common part (14 bytes, the first 10 its name) and four partials
-/// of 58 bytes.
 pub const TIMBRE_BYTES: usize = 246;
-/// A GTL record: its 2-byte size field, which counts itself, and the timbre.
 const RECORD_BYTES: usize = TIMBRE_BYTES + 2;
-/// Timbre memory has 64 slots.
 pub const SLOTS: usize = 64;
 
-/// The timbre library (GTL): checked whole when it is read, so a lookup that fails means the library
-/// does not have the timbre, never that it was misread.
 pub struct Library {
     timbres: BTreeMap<(u8, u8), Vec<u8>>,
-    /// Entries whose record is all zero: placeholders with no timbre (`fat.mt` has ten in bank 60).
+    /// All-zero records are placeholders (`fat.mt` has ten in bank 60).
     empty: BTreeSet<(u8, u8)>,
 }
 
 impl Library {
-    /// The directory is (patch, bank, 4-byte little-endian offset) entries ended by the two bytes
-    /// ff ff (as in `fat.mt`); each offset points at a record of [`RECORD_BYTES`]. Anything else is an
-    /// error that names the entry.
     pub fn read(bytes: &[u8]) -> Result<Library, String> {
         let mut timbres = BTreeMap::new();
         let mut empty = BTreeSet::new();
@@ -548,12 +496,10 @@ impl Library {
         Ok(Library { timbres, empty })
     }
 
-    /// Whether the library's entry for the pair is an empty (all-zero) record.
     pub fn is_empty_record(&self, patch: u8, bank: u8) -> bool {
         self.empty.contains(&(patch, bank))
     }
 
-    /// How many entries are empty records.
     pub fn empty_records(&self) -> usize {
         self.empty.len()
     }
@@ -571,19 +517,16 @@ impl Library {
     }
 }
 
-/// A timbre's name: its first 10 bytes.
 pub fn timbre_name(timbre: &[u8]) -> String {
     String::from_utf8_lossy(&timbre[..10])
         .trim_end()
         .to_string()
 }
 
-/// Timbre memory slot n, flat: printed 08 (2n) 00, 256 flat units a slot.
 pub fn timbre_address(slot: usize) -> usize {
     flat(0x08_0000) + slot * 256
 }
 
-/// Patch memory entry n, flat: printed 05 00 00 plus 8n.
 pub fn patch_address(patch: u8) -> usize {
     flat(0x05_0000) + usize::from(patch) * 8
 }
@@ -604,7 +547,6 @@ mod tests {
 
     const END: [u8; 3] = [0xff, 0x2f, 0];
 
-    /// An XMI file of one song with the given `TIMB` pairs and `EVNT` bytes (end of track added).
     fn file(timbres: &[(u8, u8)], evnt: &[u8]) -> Vec<u8> {
         let mut timb = (timbres.len() as u16).to_le_bytes().to_vec();
         timb.extend(timbres.iter().flat_map(|&(p, b)| [p, b]));
@@ -628,8 +570,6 @@ mod tests {
 
     #[test]
     fn a_note_ends_after_its_duration_and_a_delay_moves_the_next_event() -> Result<(), String> {
-        // Program change, delay 60 ticks (half a second: 120 ticks a second), note on with
-        // duration 120 ticks.
         let song = fixed(&file(&[(5, 1)], &[0xc0, 7, 60, 0x90, 64, 100, 120]))?;
         assert_eq!(song.timbres, [(5, 1)]);
         let at: Vec<(f64, Vec<u8>)> = song
@@ -651,8 +591,6 @@ mod tests {
 
     #[test]
     fn tempo_events_are_counted_but_change_the_time_only_when_asked() -> Result<(), String> {
-        // Twice the tempo length (1 000 000 us per quarter note) from tick 0, then a program
-        // change after 60 ticks: half a second at the fixed 120 Hz, one second by the tempo.
         let bytes = file(&[], &[0xff, 0x51, 3, 0x0f, 0x42, 0x40, 60, 0xc0, 1]);
         let song = fixed(&bytes)?;
         assert_eq!(song.tempo_events, 1);
@@ -669,7 +607,6 @@ mod tests {
             &[0xb0, 116, 0, 0x90, 60, 90, 10, 10, 0x90, 60, 90, 10],
         ))?;
         let status: Vec<u8> = song.events.iter().map(|e| e.bytes[0]).collect();
-        // on, off and on at tick 10 (the off first), then the off of the second note.
         assert_eq!(status, [0x90, 0x80, 0x90, 0x80]);
         assert!(song.warnings.is_empty(), "an endless loop is no loss");
         Ok(())
@@ -685,7 +622,6 @@ mod tests {
 
     #[test]
     fn what_is_dropped_is_a_warning() -> Result<(), String> {
-        // A callback trigger, a repeated loop and an unknown meta event.
         let song = fixed(&file(&[], &[0xb0, 119, 1, 0xb0, 116, 2, 0xff, 0x60, 0]))?;
         assert_eq!(song.warnings.len(), 3, "{:?}", song.warnings);
         Ok(())
@@ -708,12 +644,10 @@ mod tests {
             fixed(&file(&[], &[0xff, 0x51, 2, 1, 1])).is_err(),
             "a short tempo"
         );
-        // The end of track taken away.
         let mut no_end = file(&[], &[0xc0, 1]);
         let at = no_end.windows(3).position(|w| w == END).unwrap_or(0);
         no_end[at + 1] = 0x01;
         assert!(fixed(&no_end).is_err(), "no end of track");
-        // A TIMB chunk whose count does not fit its size.
         let mut wrong_count = file(&[(5, 1)], &[]);
         let at = wrong_count
             .windows(4)
@@ -724,7 +658,6 @@ mod tests {
             fixed(&wrong_count).is_err(),
             "a TIMB count of 2 with 1 pair"
         );
-        // The CAT chunk said to be longer than the file.
         let mut long_cat = file(&[], &[]);
         let at = long_cat.windows(4).position(|w| w == b"CAT ").unwrap_or(0);
         long_cat[at + 4] = 0x7f;
@@ -750,7 +683,6 @@ mod tests {
 
     #[test]
     fn a_sysex_message_ends_with_the_roland_checksum() {
-        // The address and data bytes plus the checksum add up to a multiple of 128.
         let m = dt1(timbre_address(0), &[1, 2, 3]);
         assert_eq!(&m[..5], [0xf0, 0x41, 0x10, 0x16, 0x12]);
         assert_eq!(m.last(), Some(&0xf7));
@@ -760,8 +692,6 @@ mod tests {
 
     #[test]
     fn the_messages_go_to_the_printed_addresses_of_timbre_and_patch_memory() {
-        // Checked against the emulation's own encoder, which takes the printed address: timbre
-        // slot n at 08 (2n) 00, patch n at 05 00 00 plus 8n (patch 16 at 05 01 00).
         let data = [1, 2, 3];
         for slot in [0, 1, 63] {
             let printed = 0x08_0000 + ((2 * slot as u32) << 8);
@@ -785,7 +715,6 @@ mod tests {
         }
     }
 
-    /// A timbre whose name is `name` and the rest `fill`.
     fn timbre(name: &str, fill: u8) -> [u8; TIMBRE_BYTES] {
         let mut t = [fill; TIMBRE_BYTES];
         let padded = format!("{name:<10}");
@@ -793,8 +722,6 @@ mod tests {
         t
     }
 
-    /// A small GTL library in the on-disk format: six-byte directory entries, the end mark ff ff,
-    /// then records of a two-byte size (248) and the timbre.
     fn gtl_library(entries: &[(u8, u8, [u8; TIMBRE_BYTES])]) -> Vec<u8> {
         let records_at = entries.len() * 6 + 2;
         let mut library = Vec::new();
@@ -825,7 +752,7 @@ mod tests {
     #[test]
     fn a_damaged_library_is_refused() {
         let good = gtl_library(&[(12, 100, timbre("Bass", 0x35))]);
-        let record = 8; // one directory entry and its end mark
+        let record = 8;
         let damaged = |change: &dyn Fn(&mut Vec<u8>)| {
             let mut l = good.clone();
             change(&mut l);

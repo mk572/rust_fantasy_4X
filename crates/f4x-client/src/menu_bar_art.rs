@@ -1,6 +1,5 @@
 //! The seven buttons of the main screen's menu bar (Game, Spells, Armies, Cities, Magic, Info,
-//! Plane) without their labels. The label is a text key, drawn over the picture by the font engine,
-//! so the menu bar can be translated.
+//! Plane) without their labels.
 
 use crate::gfx::{draw_rectangle, draw_texture_ex, BmFont, Texture2D};
 use macroquad::prelude::*;
@@ -19,7 +18,6 @@ const PICTURES: &[&[u8]] = &[
     include_bytes!("../assets/button/plane.png"),
 ];
 
-/// The text keys of the seven buttons, in the order of the bar.
 pub(crate) const KEYS: &[&str] = &[
     "ui.menu_game",
     "ui.menu_spells",
@@ -34,7 +32,6 @@ thread_local! {
     static TEXTURES: RefCell<Vec<Option<Texture2D>>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The picture of button `index` (0 to 6), up.
 pub(crate) fn texture(index: usize) -> Texture2D {
     TEXTURES.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -51,9 +48,6 @@ pub(crate) fn texture(index: usize) -> Texture2D {
     })
 }
 
-/// Draw a button picture with its top left at `p`, `size` big on screen. Pressed, the original's
-/// picture is the up one a pixel (`scale` screen pixels) right and down under a dark top row and
-/// left column. `tint` colours the picture (its alpha fades it).
 pub(crate) fn draw_button(
     tex: &Texture2D,
     p: Vec2,
@@ -96,10 +90,6 @@ pub(crate) fn draw_button(
     );
 }
 
-/// The font of the labels (the menu bar and Next Turn): style 4 with the pairs the original's pictures set tighter than
-/// its print routine does (`assets/button/kerning.fnt`). The original draws its own text without
-/// kerning (`Print_Character`: width plus spacing), so the rest of the game keeps the plain font;
-/// only these pictures' lettering was tighter, and this face reproduces it.
 pub(crate) fn label_font() -> Rc<BmFont> {
     thread_local! {
         static FACE: RefCell<Option<Rc<BmFont>>> = const { RefCell::new(None) };

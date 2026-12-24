@@ -1,9 +1,4 @@
-//! Class 11: the end of a battle (`docs/combat.md` sections 3 and 4, the rules of `battle/spoils.rs` and
-//! `battle/undead.rs`). Over the end of every random play of the matrix: the units are settled (the
-//! winner's merged come up, the loser's slip away, a creature still bound is destroyed, every lent unit
-//! goes home); the spoils follow the renown rules of the content (experience by the fallen, fled ones not
-//! counted, fame up for the winner and down for the loser, nothing for monsters) and more fallen never
-//! give less; a unit is revived or raised only under its rule.
+//! Class 11: the end of a battle (`docs/combat.md` sections 3 and 4).
 
 use f4x_battle::battle::spoils::Spoils;
 use f4x_battle::battle::Battle;
@@ -17,7 +12,6 @@ use f4x_def::rules::UnitKind;
 
 use crate::support::{cut, matrix, play_limit};
 
-/// Every random play of the matrix, the battle just before its last command and at its end.
 fn ends() -> Vec<(String, Battle, Battle)> {
     let mut out = Vec::new();
     for case in cut(matrix()) {
@@ -63,7 +57,6 @@ fn at_the_end_every_unit_is_settled_as_the_rules_say() {
             if v.turned_from.is_some() || v.bound_from.is_some() {
                 fail("still lent");
             }
-            // Its owner: the side that took it is not, nor the side Confusion lent it to.
             let owner = u.bound_from.or(u.turned_from).unwrap_or(u.side);
             if v.side != owner {
                 fail("not back with its owner");
@@ -75,8 +68,6 @@ fn at_the_end_every_unit_is_settled_as_the_rules_say() {
                     fail("merged, and neither came up for the winner nor slipped away");
                 }
             }
-            // Taken by Possession or Creature Binding: destroyed if its taker won (home if not:
-            // the case made by hand below, as one taken by the loser may fall or flee in the last command).
             let taken = u.is_active() && u.bound_from.is_some();
             let taker = u.turned_from.unwrap_or(u.side);
             if taken && taker == won && v.status != Status::Dead {
@@ -88,9 +79,6 @@ fn at_the_end_every_unit_is_settled_as_the_rules_say() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// The spoils of an ended battle as the rules of the content state them: two points of fame at most,
-/// each for a count of fallen enemies or a very rare one; experience for each fallen enemy; heroes
-/// cost the loser more.
 fn spoils_problems(b: &Battle) -> Vec<String> {
     let rules = &content().rules;
     let renown = &rules.config.renown;
@@ -160,7 +148,6 @@ fn the_spoils_of_every_end_follow_the_renown_rules() {
                 .into_iter()
                 .map(|p| format!("{what}: {p}")),
         );
-        // The same battle won by monsters gives nothing.
         let mut monsters = after.clone();
         match after.winner {
             Some(Side::Attacker) => monsters.attacker = MONSTERS,
@@ -275,13 +262,11 @@ fn a_unit_is_revived_or_raised_only_under_its_rule() {
     }
 }
 
-/// The random plays seldom end with a unit under the ground or lent: those ends, made by hand.
 #[test]
 fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
     let wyrm = 189; /* great_wyrm */
     let spearmen = 104; /* high_men_spearmen */
     let (b, _) = f4x_battle::testutil::Case::new(&[wyrm, spearmen], &[wyrm, spearmen], 3).build();
-    // Both wyrms under the ground; the defender's spearmen fall: the defender has only a merged unit.
     let mut m = b.clone();
     for id in [0, 2] {
         m.units[id].status = Status::Merged;
@@ -299,8 +284,6 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
         m.units[2].status == Status::Fled && m.units[2].slipped,
         "the loser's slips away"
     );
-    // A defender's unit lent to the attacker (confused) counts for the defender: the attacker's own
-    // fall, the defender wins, and the lent unit goes home.
     let (b, _) =
         f4x_battle::testutil::Case::new(&[spearmen, spearmen], &[spearmen, spearmen, spearmen], 3)
             .build();
@@ -313,8 +296,6 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
     }
     l.check_winner();
     assert_eq!(l.winner, Some(Side::Defender));
-    // A possessed unit counts for the side it fights on: the defender's others fall, the attacker
-    // wins with it, and it is destroyed (ReMoM `End_Of_Combat`).
     let mut p = b.clone();
     p.units[2].bound_from = Some(Side::Defender);
     p.units[2].side = Side::Attacker;
@@ -332,16 +313,12 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
             && u.bound_from.is_none()
     );
     assert!(events.contains(&f4x_battle::battle::BattleEvent::UnitDied { unit: 2 }));
-    // Taken by the side that loses (at the turn limit: it counts for its taker): it goes home standing.
     let mut q = b.clone();
     q.units[2].bound_from = Some(Side::Defender);
     q.units[2].side = Side::Attacker;
     q.turn = q.rules().turn_limit + 1;
     q.check_winner();
     assert_eq!(q.winner, Some(Side::Defender));
-    // Taken by the attacker and lent back to its owner by Confusion for this turn: still the
-    // attacker's. The attacker wins: it is destroyed; the attacker loses (the turn limit): it goes
-    // home standing.
     let lent_back = |mut t: Battle| {
         t.units[2].bound_from = Some(Side::Defender);
         t.units[2].turned_from = Some(Side::Attacker);
@@ -363,7 +340,6 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
             && u.bound_from.is_none(),
         "{u:?}"
     );
-    // The binding dispelled while it is lent back: it is home and stays there.
     let mut d = lent_back(b.clone());
     d.return_unit(2);
     let u = &d.units[2];
@@ -386,8 +362,6 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
     }
 }
 
-/// The attacker's `ours` against the defender's `theirs`, every defender fallen and the attacker the
-/// winner.
 fn won_against(ours: &[u16], theirs: &[u16]) -> Battle {
     let at = |side: i32, k: usize| (if side == 0 { 5 } else { 15 }, 6 + 2 * k as i32);
     let ours: Vec<_> = ours
@@ -421,7 +395,6 @@ fn a_fallen_hero_costs_its_owner_fame_by_its_level_and_another_fallen_unit_nothi
     let spearmen = 104; /* high_men_spearmen */
     let base = won_against(&[spearmen], &[0 /* dwarf */, spearmen]);
     let plain = base.spoils(rules);
-    // A fallen unit of the world that is no hero costs nothing more.
     let mut sourced = base.clone();
     sourced.units[2].source = Some(2);
     let s = sourced.spoils(rules);
@@ -463,7 +436,6 @@ fn a_slain_regenerating_unit_of_the_winner_comes_back_and_a_drained_or_lost_one_
         lost.units[0].damage_kinds[kind] = lost.units[0].damage_kinds[0] + 1;
         assert!(!lost.revived(&lost.units[0]), "{:?}", lost.units[0].fate());
     }
-    // The loser's does not come back.
     let lost = won_against(&[104 /* high_men_spearmen */], &[demons]);
     assert!(!lost.revived(&lost.units[1]));
 }
@@ -483,7 +455,6 @@ fn a_side_with_only_some_units_lent_keeps_them_and_fights_on() {
     assert!(b.units[1].is_active() && b.units[1].turned_from == Some(Side::Attacker));
 }
 
-/// The battle with every unit said to be copied from a unit of the world (the matrix builds none).
 fn sourced(mut b: Battle) -> Battle {
     for (i, u) in b.units.iter_mut().enumerate() {
         u.source = Some(i);
@@ -491,9 +462,6 @@ fn sourced(mut b: Battle) -> Battle {
     b
 }
 
-/// The outcome of every end says what the battle holds (task 939): the winner, the spoils, the
-/// mana, and for each unit copied from the world what became of it, in the order of the battle and
-/// with no summoned unit among them.
 #[test]
 fn the_outcome_of_every_end_says_what_the_battle_holds() {
     use f4x_battle::battle::outcome::Raised;
@@ -565,7 +533,6 @@ fn the_outcome_of_every_end_says_what_the_battle_holds() {
     assert!(seen > 0, "no unit of any end came from the world");
 }
 
-/// A winner who holds Zombie Mastery turns the normal units that fell, on either side, into zombies.
 #[test]
 fn a_winner_with_zombie_mastery_has_its_zombies_in_the_outcome() {
     use f4x_battle::battle::outcome::Raised;

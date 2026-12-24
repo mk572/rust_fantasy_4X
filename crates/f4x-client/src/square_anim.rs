@@ -1,8 +1,6 @@
 //! The animation of a spell that lands on a unit or a square of the map (`Spell_Animation_Screen`,
-//! `SBookScr.c`): the map scrolls to the square, then the spell's picture (its own, or its
-//! realm's `specfx` picture) plays on it, at least twelve stages. It is skipped with Spell
-//! Animations off, as the original does. A rival's cast shows with Enemy Spells on and the
-//! square explored.
+//! `SBookScr.c`): the map scrolls to the square, then the spell's picture (its own, or its realm's
+//! `specfx` picture) plays on it, at least twelve stages.
 
 use crate::gfx::{draw_texture_ex, get_time};
 use crate::input::Input;
@@ -16,7 +14,6 @@ use f4x_def::rules::{SpellId, SpellTarget};
 use macroquad::prelude::*;
 
 const STAGE: f64 = 0.11;
-/// The picture plays at least this many stages.
 const MIN_STAGES: usize = 12;
 
 #[derive(Debug, Clone)]
@@ -36,7 +33,6 @@ impl Modal for SquareAnim {
 }
 
 impl App {
-    /// Queue the animation of a spell that landed on the square `at`.
     pub(crate) fn announce_square_spell(&mut self, player: PlayerId, spell: SpellId, at: Position) {
         if !self.prefs.get(Pref::SpellAnimations) {
             return;
@@ -56,8 +52,6 @@ impl App {
         started: Option<f64>,
     ) -> Option<SquareAnim> {
         let def = self.game.content().rules.spells.get(spell);
-        // The summons, city spells and global enchantments have scenes of their own, and Plane
-        // Shift its fade (`plane_shift_anim`).
         if def.has_hook(f4x_core::spell::special::PLANE_SHIFT)
             || !matches!(
                 def.target,
@@ -88,7 +82,6 @@ impl App {
         })
     }
 
-    /// For screenshots: the animation of `id` on the first city's square.
     pub fn open_test_square(&mut self, id: u16, seconds: f64) {
         let Some(spell) = self.game.content().rules.spells.id_numbered(id) else {
             eprintln!("unknown spell {id}");

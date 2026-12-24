@@ -1,10 +1,4 @@
-//! Raiders (`Make_Raiders`, `AIDATA.c`): a neutral city on a landmass with a player's city gets
-//! a raiding party of its own kind of troops. Unlike the original, which takes the troops out
-//! of the garrison, the troops are new and the city pays no upkeep for them. They belong to the
-//! neutral player of the city's race, whose AI (`f4x_ai::AiController`) decides what they do: this is
-//! the neutral players' advantage instead of a difficulty bonus.
-//!
-//! Tests: `tests/it/c9_threat.rs`.
+//! Raiding parties (`Make_Raiders`, `AIDATA.c`). Unlike the original, the garrison is not drained.
 
 use crate::map::Position;
 use crate::player::PlayerId;
@@ -13,8 +7,6 @@ use crate::unit::{Experience, Unit, Unpaid};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
-/// A neutral city that can raise a party: where it stands, who owns it and the kinds of troops
-/// it has (one entry for each unit, so a common kind is drawn more often).
 struct Source {
     city: hecs::Entity,
     owner: PlayerId,
@@ -23,7 +15,6 @@ struct Source {
     ai_fortress: bool,
 }
 
-/// The level of raiders that come on turn `round`: one for each of `raider_level_from` reached.
 pub(super) fn raider_level(threat: &f4x_def::rules::ThreatRules, round: u32) -> usize {
     threat
         .raider_level_from
@@ -33,10 +24,8 @@ pub(super) fn raider_level(threat: &f4x_def::rules::ThreatRules, round: u32) -> 
 }
 
 impl World {
-    /// Run the raider clock and, when it runs out, raise a party in a random neutral city.
     pub(super) fn make_raiders(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
         let d = u32::from(self.difficulty());
-        // A sea raid needs no city of its own, so with the setting on the clock always runs.
         if !self.settings.world.sea_raids
             && !self
                 .economy()
@@ -104,13 +93,10 @@ impl World {
         }]
     }
 
-    /// Whether the player is a race's: the owner of the independent cities.
     fn is_raider_owner(&self, owner: PlayerId) -> bool {
         self.race_of_player(owner).is_some()
     }
 
-    /// The experience that makes the unit reach `level` (0-based; the highest it has when it
-    /// has fewer), if it has levels.
     pub(super) fn level_xp(&self, unit: hecs::Entity, level: usize) -> Option<u32> {
         let path = self.units().unit_level_path(unit)?;
         path.levels
@@ -118,8 +104,6 @@ impl World {
             .map(|l| l.xp)
     }
 
-    /// The neutral cities that may raise a party: a player's city stands on their landmass and
-    /// they have troops of the kinds that raid.
     fn raider_sources(&self) -> Vec<Source> {
         let lands = self.all_landmasses();
         let mut cities: Vec<(hecs::Entity, PlayerId, Position)> = self
@@ -169,8 +153,6 @@ impl World {
         out
     }
 
-    /// Whether a unit is of a kind a party is made of: an ordinary fighter, neither a settler nor
-    /// a ship.
     fn raids(&self, unit: hecs::Entity) -> bool {
         let units = self.units();
         units.unit_def(unit).is_some_and(|d| d.kind.is_normal())

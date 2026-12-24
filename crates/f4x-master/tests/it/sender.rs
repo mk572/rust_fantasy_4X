@@ -1,5 +1,4 @@
-//! Every command has a sender, and the game takes from a player only what is theirs to give
-//! (`docs/turn-structure.md` 10.4).
+//! The game takes from a player only what is theirs to give (`docs/turn-structure.md` 10.4).
 
 use f4x_battle::battle::BattleCommand;
 use f4x_core::diplomacy::DiplomacyCommand;
@@ -11,7 +10,6 @@ use f4x_master::{Entry, Game};
 
 use crate::support::{content, games, text};
 
-/// A game with two wizards, the first two in the order of the turns.
 fn two_wizards() -> (Game, PlayerId, PlayerId) {
     let (_, game) = games().remove(0);
     let mut wizards = game
@@ -24,13 +22,11 @@ fn two_wizards() -> (Game, PlayerId, PlayerId) {
     (game, a, b)
 }
 
-/// Where the first unit of `player` stands.
 fn place_of(game: &Game, player: PlayerId) -> Position {
     let unit = game.units().player_units(player)[0];
     game.units().unit_position(unit).expect("a position")
 }
 
-/// A unit of a race, which every player can have.
 fn some_unit(game: &Game) -> UnitId {
     let units = &game.content().rules.units;
     let normal = units
@@ -40,7 +36,6 @@ fn some_unit(game: &Game) -> UnitId {
     UnitId::new(normal.expect("a unit of a race").num)
 }
 
-/// The game refuses `command` from `sender` for `why`, and nothing is changed or recorded.
 #[track_caller]
 fn refuses(game: &mut Game, sender: PlayerId, command: Command, why: Rejection) {
     let before = text(game.world());

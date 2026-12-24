@@ -1,16 +1,4 @@
-//! What the AI makes of the overland spells beyond summons and plain buffs (task 509). Each is
-//! read from the effect the rules give the spell (the typed hooks of `f4x-core`: `GlobalEffect`,
-//! `TerrainEffect`, `WorldKill`, the gate hook, the damage a spell does to a square), never from
-//! its number, so a spell that carries an effect is cast for it. The match over a hook's enum
-//! has no catch-all: a new effect has to be given a use here before the code builds.
-//!
-//! The intents are: the lasting spells on the whole world (a boon for the caster, a boon for a
-//! wizard whose books lean to the realm, a strike at the wizards at war, a strike at the wizards
-//! at war that have books in a realm, or none), a storm on an enemy stack at a city, a curse on
-//! an enemy's land or node, a volcano on the wizard's own land, and a gate for the army to cross
-//! the planes by. The targets are picked here too; `wizardry.rs` decides when each is cast.
-//!
-//! Tests: at the end of this file, on the shipped rules.
+//! What the AI makes of the other overland spells, read from their effects.
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -31,23 +19,15 @@ use f4x_def::rules::{Duration, Realm, SpellDef, SpellId, SpellTarget, Stat, Unit
 
 use crate::view::{fighting_strength, is_fighter};
 
-/// What a lasting spell on the whole world is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GlobalUse<'r> {
-    /// It helps its caster whatever the books.
     Boon,
-    /// It helps a caster whose books lean to the spell's realm: half or more of them.
     Realm,
-    /// It strikes the other wizards: begun while at war with one.
     War,
-    /// It strikes the wizards at war that have a book in one of the realms (the first list); a
-    /// caster with a book in one of the second list would be hurt by it too and leaves it.
     Against(&'r [Realm], &'r [Realm]),
-    /// It hurts its caster as much as the others, or traps it: never cast.
     Never,
 }
 
-/// The effect of a global spell, if it has one.
 pub(crate) fn global_effect(def: &SpellDef) -> Option<GlobalEffect> {
     GlobalEffect::NAMES
         .iter()
@@ -55,13 +35,10 @@ pub(crate) fn global_effect(def: &SpellDef) -> Option<GlobalEffect> {
         .find(|e| e.is_in(def))
 }
 
-/// What a global effect is for. No catch-all: a new effect is given its use here.
 pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
     use GlobalEffect as E;
     let realms = &rules.config.spell_effects;
     match effect {
-        // Seeing the whole map, faster ships, goodwill, fame and fewer rebels, strong armies,
-        // the other wizards' spells in view: each helps whoever casts it.
         E::NatureAwareness
         | E::HerbMastery
         | E::WindMastery
@@ -79,29 +56,21 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         | E::DivineOrder
         | E::Enlightenment
         | E::BuildingTree => GlobalUse::Boon,
-        // Help the creatures, the zombies and the darkness of one realm: a wizard of that realm.
         E::ChaosSurge | E::DoomMastery | E::ZombieMastery | E::EternalNight => GlobalUse::Realm,
-        // Strike at every other wizard while at war.
         E::TimeStop
         | E::MeteorStorm
         | E::GreatWasting
         | E::Armageddon
         | E::Doomsday
         | E::SuppressMagic => GlobalUse::War,
-        // Strike the spells of the realms they are set against.
         E::NaturesWrath => GlobalUse::Against(&realms.natures_wrath_realms, &[]),
         E::LifeForce => GlobalUse::Against(&realms.life_force_realms, &[]),
         E::Tranquility => GlobalUse::Against(&realms.tranquility_realms, &[]),
-        // The spells of its realms are dearer for every wizard, the caster too.
         E::EvilOmens => GlobalUse::Against(&realms.evil_omens_realms, &realms.evil_omens_realms),
-        // No unit of the caster can change plane either: not a spell to cast for its own sake
-        // (`niche::seal_wanted` says when it pays).
         E::PlanarSeal => GlobalUse::Never,
     }
 }
 
-/// What a global spell is for, by its effect (a spell that kills across the map is a strike at
-/// the wizards at war, unless it kills the caster's creatures too).
 pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &SpellDef) -> Option<GlobalUse<'r>> {
     if let Some(effect) = global_effect(def) {
         return Some(global_use(rules, effect));
@@ -113,7 +82,6 @@ pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &SpellDef) -> Option<Glob
     if kill {
         return Some(GlobalUse::War);
     }
-    // A lasting spell that only strengthens its wizard's units, with no hook of its own (a mod's).
     let strengthens = def.duration == Duration::Permanent
         && !def.effects.is_empty()
         && def.effects.iter().all(|r| {
@@ -123,7 +91,6 @@ pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &SpellDef) -> Option<Glob
     strengthens.then_some(GlobalUse::Boon)
 }
 
-/// Whether the wizard's books lean to the realm: `lean_share_pct` of them or more.
 fn leans_to(view: &PlayerView, realm: Realm) -> bool {
     view.wizard().is_some_and(|w| {
         let share = view.levers().magic.lean_share_pct;
@@ -131,8 +98,6 @@ fn leans_to(view: &PlayerView, realm: Realm) -> bool {
     })
 }
 
-/// Whether a lasting spell on the whole world has its use now: the wizard it helps, or the
-/// wizard at war it strikes.
 pub(crate) fn global_wanted(view: &PlayerView, def: &SpellDef) -> bool {
     let Some(kind) = global_use_of(&view.content().rules, def) else {
         return false;
@@ -151,8 +116,6 @@ pub(crate) fn global_wanted(view: &PlayerView, def: &SpellDef) -> bool {
     }
 }
 
-/// Great Unsummoning banishes the caster's own creatures with the others': not cast while the
-/// wizard has any.
 fn hurts_own_creatures(view: &PlayerView, def: &SpellDef) -> bool {
     WorldKill::GreatUnsummoning.is_in(def)
         && view.my_units().into_iter().any(|u| {
@@ -161,8 +124,6 @@ fn hurts_own_creatures(view: &PlayerView, def: &SpellDef) -> bool {
         })
 }
 
-/// Whether a modifier of a city or unit stat that is added in this direction is a gain: more
-/// unrest is a loss, less is a gain; for the other stats more is a gain.
 pub(crate) fn gain_when_added(stat: Stat, value_is_up: bool) -> bool {
     match stat {
         Stat::CityUnrest | Stat::CityUnrestPercent => !value_is_up,
@@ -170,9 +131,6 @@ pub(crate) fn gain_when_added(stat: Stat, value_is_up: bool) -> bool {
     }
 }
 
-// ---- storms on a stack, curses on land, volcanoes, gates ---------------------------------
-
-/// A spell that strikes every unit on a square of the map: a storm, or the Black Wind.
 pub(crate) fn is_stack_strike(def: &SpellDef) -> bool {
     def.target == SpellTarget::Tile
         && (def.effects.iter().any(|r| {
@@ -180,29 +138,22 @@ pub(crate) fn is_stack_strike(def: &SpellDef) -> bool {
         }) || UnitEffect::of(def) == Some(UnitEffect::BlackWind))
 }
 
-/// A spell that makes an enemy's land worth less: Corruption on its fields, Warp Node on its node.
 pub(crate) fn is_land_curse(def: &SpellDef) -> bool {
     TerrainEffect::Corruption.is_in(def) || TerrainEffect::WarpNode.is_in(def)
 }
 
-/// A spell that raises something of use to the caster on a square of its own land: a volcano.
 pub(crate) fn is_land_boost(def: &SpellDef) -> bool {
     TerrainEffect::RaiseVolcano.is_in(def)
 }
 
-/// A gate that lets a stack change plane in the city it is in.
 pub(crate) fn is_astral_gate(def: &SpellDef) -> bool {
     def.has_hook_arg(GATE, ASTRAL_GATE)
 }
 
-/// A gate that teleports a stack to another city with one.
 pub(crate) fn is_earth_gate(def: &SpellDef) -> bool {
     def.has_hook_arg(GATE, EARTH_GATE)
 }
 
-/// The square of the enemy stack near one of the wizard's cities, at least `strike_share` as
-/// strong as what holds the city, that the spell does most to (`spellhelper::strike_worth`, task
-/// 887), when the spell can be aimed at it.
 pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let mut best: Option<(f32, Position)> = None;
     for (_, city) in view.my_cities() {
@@ -230,11 +181,8 @@ pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target>
     best.map(|(_, square)| Target::Tile(square))
 }
 
-/// The squares a city works (`area_offsets`), nearest first, in a fixed order. The city's own
-/// square is left out: a volcano there would collapse its buildings.
 fn worked_land(view: &PlayerView, city: Position) -> Vec<Position> {
     let mut offsets: Vec<(i32, i32)> = area_offsets().filter(|&o| o != (0, 0)).collect();
-    // A stable sort: the squares of one distance stay row by row.
     offsets.sort_by_key(|&(dx, dy)| dx.abs().max(dy.abs()));
     offsets
         .into_iter()
@@ -242,8 +190,6 @@ fn worked_land(view: &PlayerView, city: Position) -> Vec<Position> {
         .collect()
 }
 
-/// A square worked by the most populous city of a wizard at war that the spell can be aimed at,
-/// or the magic node such a wizard holds.
 pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let def = view.spell(spell);
     if TerrainEffect::WarpNode.is_in(def) {
@@ -271,10 +217,6 @@ pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Tar
     })
 }
 
-/// A free square that one of the wizard's cities works, for a volcano; the fortress city first,
-/// and of its squares the one the volcano does most for
-/// (`spellhelper::land_worth`, task 889: the power it gives less the land it takes), of equals the
-/// nearest.
 pub(crate) fn land_boost_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let fortress = view.fortress();
     let mut cities = view.my_cities();
@@ -286,14 +228,13 @@ pub(crate) fn land_boost_target(view: &PlayerView, spell: SpellId) -> Option<Tar
             .filter(|&t| view.can_aim(spell, Some(t)))
             .map(|t| (crate::spellhelper::land_worth(view, spell, t), t))
             .collect();
-        // A stable sort: of equals the nearest stays first.
         aimed.sort_by(|a, b| b.0.rank_cmp(&a.0));
         aimed.first().map(|&(_, t)| t)
     })
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{
@@ -479,8 +420,6 @@ mod tests {
         Ok(())
     }
 
-    /// Changes every square the city on `city` works, its own left out; the corners of the
-    /// square round it stay as they are.
     fn change_worked_land(
         w: &mut Game,
         city: Position,

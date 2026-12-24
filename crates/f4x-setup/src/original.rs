@@ -6,31 +6,24 @@ use f4x_lang::text::Args;
 
 use crate::say::Say;
 
-/// The `.lbx` files of the original (names only), one per line: what a complete copy has.
+/// Finds and checks the folder of the original.
 const EXPECTED: &str = include_str!("../original_files.txt");
 
-/// The magic number at bytes 2 and 3 of an `.lbx` file.
 const LBX_MAGIC: u16 = 0xFEAD;
 
-/// The file the folder is recognised by.
 const SIGNATURE: &str = "FONTS.LBX";
 
-/// What a folder holds, compared with a complete copy.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Check {
-    /// Files of a complete copy that the folder lacks.
     pub missing: Vec<String>,
-    /// Files that are there but are not `.lbx` archives (cut short or another file).
     pub damaged: Vec<String>,
 }
 
 impl Check {
-    /// Nothing is missing and nothing is damaged.
     pub fn is_complete(&self) -> bool {
         self.missing.is_empty() && self.damaged.is_empty()
     }
 
-    /// What is wrong, in plain words (empty when the copy is complete).
     pub fn explain(&self, say: &Say) -> String {
         let mut lines = Vec::new();
         if !self.missing.is_empty() {
@@ -53,14 +46,11 @@ impl Check {
 pub enum FindError {
     NotAFolder(PathBuf),
     Unreadable(PathBuf, String),
-    /// Neither the folder nor one inside it has the signature file.
     NoGame(PathBuf),
-    /// More than one folder inside has it: the names of the folders.
     Several(PathBuf, Vec<String>),
 }
 
 impl FindError {
-    /// The problem in plain words.
     pub fn explain(&self, say: &Say) -> String {
         match self {
             FindError::NotAFolder(path) => say.get(
@@ -93,7 +83,6 @@ fn expected() -> impl Iterator<Item = &'static str> {
     EXPECTED.lines().map(str::trim).filter(|l| !l.is_empty())
 }
 
-/// The entries of a folder as `(upper-case name, path)`, so names match whatever their case.
 fn entries(dir: &Path) -> Result<Vec<(String, PathBuf)>, FindError> {
     let read =
         fs::read_dir(dir).map_err(|e| FindError::Unreadable(dir.to_path_buf(), e.to_string()))?;
@@ -138,7 +127,6 @@ fn has_lbx_header(path: &Path) -> bool {
     file.read_exact(&mut head).is_ok() && u16::from_le_bytes([head[2], head[3]]) == LBX_MAGIC
 }
 
-/// Compare the folder with a complete copy.
 pub fn check(dir: &Path) -> Result<Check, FindError> {
     let present = entries(dir)?;
     let mut result = Check::default();
@@ -163,7 +151,6 @@ mod tests {
         dir
     }
 
-    /// A file with the `.lbx` header and nothing else.
     fn lbx(dir: &Path, name: &str) {
         fs::write(dir.join(name), [0, 0, 0xAD, 0xFE, 0, 0, 0, 0]).unwrap();
     }

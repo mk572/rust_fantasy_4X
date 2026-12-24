@@ -1,6 +1,6 @@
 // Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
 // The lair budgets of the program (`MAGIC.EXE` overlay 51, the routine that makes the towers, nodes and
-// encounter sites; docs/caster_of_magic_gaps.md, task 1080). The budgets are rolled as
+// encounter sites; docs/archive/caster_of_magic_gaps.md). The budgets are rolled as
 // `base + step * Random(rolls)`: a tower 1,800 to 4,650, a hard site 900 to 3,250 on Arcanus and 900 to 4,350
 // on Myrror, an easy site 130 to 1,300 and 130 to 1,600. A node's budget reads the squares of its aura and not
 // the magic level: `(3 + Random(3)) * (power - 0 or 2) * 50`.

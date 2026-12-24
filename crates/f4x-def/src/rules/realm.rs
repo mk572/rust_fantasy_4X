@@ -1,15 +1,11 @@
-//! The six realms of magic. A realm is named by this enum everywhere: in the code and in the
-//! content files (`realm: Nature`); `realms.ron` holds what is data about each.
-//!
-//! Tests: in `f4x-core`'s `battle/immunity/tests.rs`, on the shipped content.
+//! The six realms of magic.
 
 use super::damage_type::DamageType;
 
-/// The realms of magic, in the original's order (`sbr_Nature` 0 to `sbr_Arcane` 5).
-// The realms are fixed on purpose: not content, and no mod changes them or their numbers.
+/// In the original's order.
+// Fixed on purpose: no mod changes them or their numbers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub enum Realm {
-    /// The default only fills a table that is not read yet (number 0, as it was).
     #[default]
     Nature,
     Sorcery,
@@ -20,7 +16,6 @@ pub enum Realm {
 }
 
 impl Realm {
-    /// Every realm, in order.
     pub const ALL: [Realm; 6] = [
         Realm::Nature,
         Realm::Sorcery,
@@ -30,7 +25,6 @@ impl Realm {
         Realm::Arcane,
     ];
 
-    /// The five realms that have spell books (arcane has none).
     pub const BOOKS: [Realm; 5] = [
         Realm::Nature,
         Realm::Sorcery,
@@ -39,7 +33,6 @@ impl Realm {
         Realm::Death,
     ];
 
-    /// The realm numbered `num` (the original's realm number).
     pub fn from_num(num: u16) -> Option<Realm> {
         Some(match num {
             0 => Realm::Nature,
@@ -52,17 +45,14 @@ impl Realm {
         })
     }
 
-    /// The realm's number (the original's), for a table indexed by realm.
     pub fn num(self) -> u16 {
         self as u16
     }
 
-    /// The realm's place in [`Realm::ALL`].
     pub fn index(self) -> usize {
         self as usize
     }
 
-    /// The realm's name in lower case, as keys and file names write it (`"nature"`).
     pub fn alias(self) -> &'static str {
         match self {
             Realm::Nature => "nature",
@@ -74,9 +64,6 @@ impl Realm {
         }
     }
 
-    /// The realm's character in text: the Unicode character closest in meaning, which the client's
-    /// symbol font draws as the realm's own picture (`docs/fonts.md`, "The symbol font"; text
-    /// writes it as `{@nature}`).
     pub const fn symbol(self) -> char {
         match self {
             Realm::Nature => '\u{1F333}',  // deciduous tree
@@ -88,12 +75,10 @@ impl Realm {
         }
     }
 
-    /// The realm whose [`Realm::alias`] is `alias`.
     pub fn from_alias(alias: &str) -> Option<Realm> {
         Realm::ALL.into_iter().find(|r| r.alias() == alias)
     }
 
-    /// The realm as a damage type.
     pub fn damage_type(self) -> DamageType {
         match self {
             Realm::Nature => DamageType::NatureRealm,
@@ -107,13 +92,9 @@ impl Realm {
 }
 
 thread_local! {
-    /// Whether realms are read by number ([`read_realms_by_number`]).
     static BY_NUMBER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Run `read` with realms read by their number (`Realm::num`) instead of their name: for a save
-/// or replay written before realms were saved by name (save version 5 and older). Content files
-/// never are: they name realms.
 pub fn read_realms_by_number<T>(read: impl FnOnce() -> T) -> T {
     struct Restore(bool);
     impl Drop for Restore {
@@ -125,7 +106,6 @@ pub fn read_realms_by_number<T>(read: impl FnOnce() -> T) -> T {
     read()
 }
 
-/// A realm by name, as files write it (the derived form of [`Realm`]).
 #[derive(serde::Deserialize)]
 #[serde(rename = "Realm")]
 enum ByName {
@@ -155,7 +135,6 @@ impl<'de> serde::Deserialize<'de> for Realm {
     }
 }
 
-/// The realm's row in `realms.ron`: `rules.realms.get(realm)`.
 impl From<Realm> for super::Id<super::RealmDef> {
     fn from(realm: Realm) -> Self {
         super::Id::new(realm.num())

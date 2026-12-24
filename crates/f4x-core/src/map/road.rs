@@ -1,10 +1,4 @@
-//! Building roads: engineers work one square at a time, then step on to the next.
-//!
-//! A square takes a number of turns that depends on its terrain (3 on grassland up to 8 on
-//! mountains and swamp, two more for a river's bridge); the stack's total construction strength divides it, with a minimum
-//! of one turn. Roads halve movement; enchanted roads (and every road on Myrror) cost nothing.
-//!
-//! Tests: `tests/it/c9_map.rs`.
+//! Road building by engineers.
 
 use crate::map::Position;
 use crate::rules::Stat;
@@ -14,31 +8,22 @@ use crate::unit::movement::MoveError;
 use crate::unit::Order;
 use crate::world::{Event, World};
 
-/// A stack of engineers at work.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RoadWork {
-    /// The square being worked on.
     pub at: Position,
-    /// Turns left on this square; 0 means it is done and the unit is to step on.
     pub left: u8,
-    /// The squares still to do after this one, in order.
     pub rest: Vec<Position>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RoadError {
-    /// No units, or not one player's stack on one square.
     BadSelection,
-    /// None of the units can build roads.
     NoBuilders,
-    /// A road cannot be built on this square: it is water (a way that crosses a ship's square).
     OnWater(Position),
-    /// The path is not a chain of neighbouring squares.
     BadPath,
 }
 
 impl RoadError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::BadSelection => "refuse_map.road_error_bad_selection",
@@ -50,15 +35,12 @@ impl RoadError {
 }
 
 impl World {
-    /// Turns one worker needs for a road on `at`: 0 if it already has one, `None` on water.
     pub fn turns_to_build_road(&self, at: Position) -> Option<u8> {
         let map = self.map.as_ref()?;
         let grid = map.plane(at.plane);
         if grid.has_road(at.x as i32, at.y as i32) {
             return Some(0);
         }
-        // The turns by the kind of land and for a bridge are `work` of `rules.ron`; water, or a
-        // kind of land it does not list, takes no road.
         let work = &self.content.rules.config.work;
         let class = self.economy().terrain_class_at(at)?;
         let (_, ground) = *work.road_turns.iter().find(|&&(c, _)| c == class)?;
@@ -70,8 +52,6 @@ impl World {
         Some(ground + bridge)
     }
 
-    /// Total road-building strength of the units that can build (one more for each unit
-    /// under the Endurance spell).
     pub fn construction_points(&self, units: &[hecs::Entity]) -> u32 {
         units
             .iter()
@@ -95,8 +75,6 @@ impl World {
             .sum()
     }
 
-    /// Turns the stack's engineers need for a road on `at`: 0 if it has one, `None` where none
-    /// can be built. For the client's road-building plan.
     pub fn road_turns(&self, units: &[hecs::Entity], at: Position) -> Option<u8> {
         self.turns_to_build_road(at)?;
         Some(self.turns_for(at, self.construction_points(units)))
@@ -110,8 +88,6 @@ impl World {
         (turns / points.max(1)).max(1) as u8
     }
 
-    /// Order the stack's engineers to build a road along `path` (the first square is where
-    /// they stand; it is added if missing).
     pub fn build_road(
         &mut self,
         units: &[hecs::Entity],
@@ -163,11 +139,9 @@ impl World {
             rest: path[1..].to_vec(),
         };
         self.set_order(&builders, Order::Road(work));
-        // A square that already has its road needs no work.
         Ok(self.process_road_work_for(&builders))
     }
 
-    /// The road a unit is working on.
     fn road_work(&self, unit: hecs::Entity) -> Option<RoadWork> {
         match ledger::order_of(&self.ecs, unit)? {
             Order::Road(work) => Some(work),
@@ -175,7 +149,6 @@ impl World {
         }
     }
 
-    /// One turn of road work for every engineer stack.
     pub(crate) fn process_road_work(&mut self, player: crate::player::PlayerId) -> Vec<Event> {
         let workers: Vec<hecs::Entity> = self
             .units()
@@ -184,7 +157,6 @@ impl World {
             .filter(|&u| self.road_work(u).is_some())
             .collect();
         let mut events = Vec::new();
-        // Stacks work together: handle each group of workers sharing a square once.
         let mut done: Vec<hecs::Entity> = Vec::new();
         for &u in &workers {
             if done.contains(&u) {
@@ -204,7 +176,6 @@ impl World {
         events
     }
 
-    /// Advance a group that has just been given work, without spending a turn.
     fn process_road_work_for(&mut self, group: &[hecs::Entity]) -> Vec<Event> {
         self.work_group(group, false)
     }
@@ -218,7 +189,6 @@ impl World {
             return events;
         };
         if self.units().unit_position(lead) != Some(work.at) {
-            // Moved away by hand: the job is off.
             self.stop_road(group);
             return events;
         }
@@ -235,7 +205,6 @@ impl World {
                     break;
                 }
             }
-            // This square is done (or was already a road).
             if !self.map.as_ref().is_some_and(|m| {
                 m.plane(work.at.plane)
                     .has_road(work.at.x as i32, work.at.y as i32)
@@ -267,11 +236,8 @@ impl World {
                         return events;
                     }
                 }
-                // A full square (or one the stack cannot step on yet) is waited out: the road
-                // under the engineers is done, the work stays and they try again next turn
-                // (1.50 note 511: it used to cancel the whole order).
+                // A full square is waited out (1.50 note 511).
                 Err(MoveError::NoMovesLeft | MoveError::StackFull) => {
-                    // Step on next turn.
                     work.left = 0;
                     break;
                 }
@@ -297,9 +263,6 @@ impl World {
         }
     }
 
-    /// A road finished on `at` reaches the towns beside it: a town without a road under it gets
-    /// one (whoever owns the town, and whatever the setting `roads_at_start` says), so that the
-    /// road connects to it. Returns the roads made.
     fn road_under_towns_beside(&mut self, at: Position) -> Vec<Event> {
         let mut events = Vec::new();
         for pos in crate::unit::pathing::neighbours(self, at) {
@@ -318,7 +281,6 @@ impl World {
         events
     }
 
-    /// Whether Enchant Road has anything to work on around `at`.
     pub fn check_enchant_road(&self, at: Position) -> Result<(), TargetError> {
         self.roads_within(at, self.enchant_road_radius())
             .next()
@@ -346,7 +308,6 @@ impl World {
             })
     }
 
-    /// Enchant every road within `enchant_road_radius` squares of `at`.
     pub(crate) fn enchant_roads(&mut self, at: Position) -> Vec<Event> {
         let tiles: Vec<_> = self.roads_within(at, self.enchant_road_radius()).collect();
         if tiles.is_empty() {

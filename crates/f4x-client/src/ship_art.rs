@@ -1,18 +1,14 @@
 //! The decks of the ships in a sea battle (task 373): our own pictures of a hull and a deck for
-//! each deck size, in the four views of the battle screen, embedded in the client
-//! (`assets/ship/`, drawn by `scripts/make_ship_art.py`). Which squares are a deck is the
-//! battle's; this finds the ships among them and says which picture lies where. A deck of a size
-//! without pictures (a mod's ship) is drawn as plain planks (`battle_ground.rs`).
+//! each deck size, in the four views of the battle screen, embedded in the client (`assets/ship/`,
+//! drawn by `scripts/make_ship_art.py`).
 
 use crate::battle_turn::Turn;
 use f4x_battle::map::layout::{self, W};
 use f4x_battle::map::Pos;
 use std::collections::BTreeSet;
 
-/// Clear pixels round the deck's squares in a picture, as the script has it.
 const PAD: f32 = 40.0;
 
-/// One view of a deck: its name in the art cache, and the picture.
 type View = (&'static str, &'static [u8]);
 
 macro_rules! view {
@@ -35,7 +31,6 @@ macro_rules! views {
     };
 }
 
-/// The four views of each deck size (width, length) that has pictures.
 const PICTURES: &[((i32, i32), [View; 4])] = &[
     ((2, 7), views!("2x7")),
     ((3, 8), views!("3x8")),
@@ -43,16 +38,12 @@ const PICTURES: &[((i32, i32), [View; 4])] = &[
     ((5, 5), views!("5x5")),
 ];
 
-/// One ship's deck on the field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Deck {
     pub size: (i32, i32),
-    /// The battle's squares of the deck.
     pub squares: Vec<Pos>,
 }
 
-/// The ships whose decks make up `squares`: no two decks touch, not even at a corner
-/// (`layout::ship_decks`).
 pub fn decks(squares: &BTreeSet<Pos>) -> Vec<Deck> {
     let mut left = squares.clone();
     let mut out = Vec::new();
@@ -81,19 +72,13 @@ pub fn decks(squares: &BTreeSet<Pos>) -> Vec<Deck> {
     out
 }
 
-/// A deck's picture in one view.
 pub struct Picture {
-    /// Names the picture in the art cache.
     pub key: &'static str,
     pub png: &'static [u8],
-    /// The turned cell the picture hangs from: the least x and the least y among the deck's.
     pub cell: (i32, i32),
-    /// From that cell's top left to the picture's, in native pixels.
     pub offset: (f32, f32),
 }
 
-/// The picture of `deck` as the view `turn` draws it, if its size has one and its squares are
-/// those of a ship of that size.
 pub fn picture(deck: &Deck, turn: Turn) -> Option<Picture> {
     let (width, length) = deck.size;
     let (_, views) = PICTURES.iter().find(|(size, _)| *size == deck.size)?;
@@ -134,7 +119,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// The deck sizes of the shipped units.
     fn shipped_sizes() -> Result<Vec<(i32, i32)>, Box<dyn std::error::Error>> {
         let content = crate::test_app::shipped::content();
         let mut sizes: Vec<(i32, i32)> = content
@@ -183,8 +167,6 @@ mod tests {
         Ok(())
     }
 
-    /// Each picture lies under its squares: the middle of every deck square is painted, in all
-    /// four views.
     #[test]
     fn every_shipped_deck_has_a_picture_under_each_of_its_squares() -> TestResult {
         for size in shipped_sizes()? {
@@ -227,8 +209,6 @@ mod tests {
         Ok(())
     }
 
-    /// A full rectangle of a ship's width and length is not the ship's shape, where the shape
-    /// has narrow ends.
     #[test]
     fn squares_that_are_no_ships_have_no_picture() -> TestResult {
         let mut tried = 0;

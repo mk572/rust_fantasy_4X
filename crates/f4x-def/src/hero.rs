@@ -1,6 +1,4 @@
-//! What a hero's abilities are, so the roster, the save, the data checks and `unit_abilities` read one
-//! type, and what they do: one pure function per row of the table in `magic.md` 17.2,
-//! which the hero's own stats, the battlefield (Leadership, Prayermaster), fame and research call.
+//! What a hero's abilities are and do (`docs/magic.md` 17.2).
 
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +6,6 @@ use crate::half_int::HalfInt;
 use crate::rules::stats::{ModOp, Modifier, Source, Stat};
 use crate::rules::Ability;
 
-/// How much of an ability a hero has: the plain one or the doubled ("super") one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub enum Tier {
     #[default]
@@ -17,8 +14,6 @@ pub enum Tier {
     Super,
 }
 
-/// The abilities one hero type has in one wizard's game: rolled when the game starts and copied to
-/// the unit when the hero is hired.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct HeroAbilities {
     pub leadership: Tier,
@@ -31,8 +26,6 @@ pub struct HeroAbilities {
     pub prayermaster: Tier,
     pub agility: Tier,
     pub sage: Tier,
-    /// The army abilities (Caster of Magic): ranged attacks, defence, fantastic creatures,
-    /// movement and ammunition of the hero's side in battle.
     #[serde(default)]
     pub divine_barrier: Tier,
     #[serde(default)]
@@ -43,18 +36,14 @@ pub struct HeroAbilities {
     pub logistics: Tier,
     #[serde(default)]
     pub supply_commander: Tier,
-    /// More shots of its own, and mana regained by fighting in melee.
     #[serde(default)]
     pub capacity: Tier,
     #[serde(default)]
     pub battlemage: Tier,
-    /// Power and casting skill the hero adds each turn.
     #[serde(default)]
     pub ritual_master: Tier,
     #[serde(default)]
     pub aether_master: Tier,
-    /// Warlord's: missile ranged attack, Rampage, the Chosen of a realm, the masters of machines and
-    /// elementals, cavalry charge, the Wards, Chaos Boon and Death Ascension (task 1045).
     #[serde(default)]
     pub powershot: Tier,
     #[serde(default)]
@@ -89,7 +78,6 @@ pub struct HeroAbilities {
     pub female: bool,
 }
 
-/// The ability names with a plain and a doubled form, as `heroes.ron` spells them.
 const TIERED: &[&str] = &[
     "leadership",
     "legendary",
@@ -121,7 +109,6 @@ const TIERED: &[&str] = &[
     "arcane_ward",
 ];
 
-/// The ability names with a plain form only.
 const SINGLE: &[&str] = &[
     "guiding_beacon",
     "logistics",
@@ -131,8 +118,6 @@ const SINGLE: &[&str] = &[
 ];
 
 impl HeroAbilities {
-    /// The abilities with these numbers (`abilities.ron`); a number that is not a hero
-    /// ability is ignored (the data checks reject it, see [`Self::is_hero_ability`]).
     pub fn from_ids(ids: &[Ability]) -> Self {
         let mut out = Self::default();
         for id in ids {
@@ -160,8 +145,6 @@ impl HeroAbilities {
         out
     }
 
-    /// Gives the hero ability `id` once more: a new one, or the doubled form of one it has.
-    /// False when it has all there is of it.
     pub fn grant(&mut self, id: Ability) -> bool {
         let n = id.num();
         for &name in TIERED.iter().chain(SINGLE) {
@@ -188,19 +171,15 @@ impl HeroAbilities {
         !std::mem::replace(flag, true)
     }
 
-    /// Whether the number is one of the hero abilities [`Self::from_ids`] understands.
     pub fn is_hero_ability(id: Ability) -> bool {
         Self::from_ids(&[id]).ids() == [id]
     }
 
-    /// The tier of one of the ten abilities that have one, by its plain name (`None` for a
-    /// name that is not one of them).
     pub fn tier(&self, name: &str) -> Option<Tier> {
         let mut copy = *self;
         copy.tier_mut(name).map(|t| *t)
     }
 
-    /// The same, to change.
     pub fn tier_mut(&mut self, name: &str) -> Option<&mut Tier> {
         Some(match name {
             "leadership" => &mut self.leadership,
@@ -240,8 +219,6 @@ impl HeroAbilities {
         })
     }
 
-    /// The abilities the unit has, as numbers (`abilities.ron`): what `unit_abilities` adds to
-    /// the unit definition's own.
     pub fn ids(&self) -> Vec<Ability> {
         let mut out = Vec::new();
         for &name in TIERED.iter().chain(SINGLE) {
@@ -266,7 +243,6 @@ impl HeroAbilities {
     }
 }
 
-/// The number of a tiered ability's plain form in `abilities.ron`; the doubled form is the next.
 pub fn tiered_number(name: &str) -> u16 {
     match name {
         "leadership" => 74,
@@ -306,16 +282,6 @@ pub fn tiered_number(name: &str) -> u16 {
 }
 
 impl crate::rules::Rules {
-    /// What the ability `name` (one of the ten with a doubled form, by its plain name) gives a hero
-    /// of `level` (0 for the first) at `tier`: its `per_level` in `abilities.ron`. 0 without the
-    /// ability. Whole numbers, rounded down, as the original.
-    ///
-    /// `leadership`: the melee bonus of every normal unit on the battlefield (half of it, rounded
-    /// down, for their ranged attack), only the best hero's counts. `blademaster`: pluses to hit.
-    /// `constitution`: hit points. `might`: melee. `agility`: defence. `arcane_power`: magic
-    /// ranged attack (only for a hero that has one). `prayermaster`: resistance of every unit on
-    /// the battlefield (the best of this and Resistance to All). `armsmaster`: experience each
-    /// turn for the other units on the hero's square. `legendary`: fame. `sage`: research.
     pub fn hero_value(&self, name: &str, tier: Tier, level: usize) -> i32 {
         let single = SINGLE.contains(&name);
         if !(single || TIERED.contains(&name)) || (single && tier == Tier::Super) {
@@ -333,15 +299,12 @@ impl crate::rules::Rules {
     }
 }
 
-/// The problems of the hero abilities' `per_level`: each of the ten tiered abilities, plain and
-/// doubled, has one with a denominator and no negative number; no other ability has one.
 pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> {
     const F: &str = "abilities.ron";
     let mut p = crate::issue::Issues::new();
     let tiered: Vec<u16> = TIERED
         .iter()
         .flat_map(|&n| [tiered_number(n), tiered_number(n) + 1])
-        // Supply Commander gives a fixed number (`army_ammo`), not one per level.
         .chain(
             [
                 "guiding_beacon",
@@ -372,7 +335,6 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
             }
         }
         match (tiered.contains(&a.num), a.per_level) {
-            // Irresistible Charge does not grow with the level: its number is `charge`.
             (true, None) if a.charge > 0 => {}
             (true, None) => p.missing(F, &at, "per_level (a hero ability has one)"),
             (false, Some(_)) => p.conflict(F, &at, "it is no hero ability but has a per_level"),
@@ -394,8 +356,6 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
 }
 
 impl HeroAbilities {
-    /// The changes to the hero's own stats: Might, Agility, Blademaster, Constitution and (with
-    /// a magic ranged attack) Arcane Power, (with a missile one) Powershot. Charmed is +30 resistance; Lucky acts in battle.
     pub fn modifiers(
         &self,
         f: &crate::rules::Rules,
@@ -428,7 +388,6 @@ impl HeroAbilities {
                 Stat::Ranged,
                 f.hero_value("arcane_power", self.arcane_power, level),
             )),
-            // Powershot (Warlord): the same for a missile attack.
             crate::rules::damage_type::RangedKind::Missile => out.push(add(
                 Stat::Ranged,
                 f.hero_value("powershot", self.powershot, level),

@@ -1,4 +1,4 @@
-//! A saved game holds the game's own state, the world and the computer players' plans.
+//! A saved game holds the game state, the world and the computer players' plans.
 
 use std::path::PathBuf;
 
@@ -28,7 +28,6 @@ fn read(text: &str) -> Result<(Game, Plans), LoadError> {
         .map(|r| (r.game, r.plans))
 }
 
-/// A game some rounds on, and over: every field of the game's own state says something.
 fn finished() -> Game {
     let (_, mut game) = games().remove(0);
     for _ in 0..3 {
@@ -44,7 +43,6 @@ fn finished() -> Game {
     game
 }
 
-/// A folder of its own for a test's files.
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("f4x-save-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a folder");
@@ -171,7 +169,7 @@ fn a_save_of_version_5_with_realms_by_number_reads_as_the_same_game() {
     use f4x_core::rules::Realm;
     let (_, game) = games().remove(0);
     let full = written(&game, Vec::new());
-    // The form version 5 wrote: the books, the Spell Wards and the nodes with realm numbers.
+    // The form version 5 wrote: realm numbers.
     let realm_lines = ["books: [", "wards: [", "realm: ", "starting_primary: "];
     let mut old = String::new();
     let mut numbered = 0;
@@ -201,8 +199,6 @@ fn a_save_of_version_5_with_realms_by_number_reads_as_the_same_game() {
     assert_eq!(realms(&back), realms(&game));
 }
 
-/// The world knows the round the master is in, also right after a load (rules that depend on the turn
-/// read it from the world).
 #[test]
 fn a_loaded_game_tells_its_world_the_round_it_is_in() {
     for (name, mut game) in games() {

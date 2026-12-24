@@ -1,7 +1,4 @@
-//! The swap of world maps (`docs/diplomacy.md` 8): a wizard takes it unless it knows far more
-//! of the world than the other, and offers it to a partner whose map would show it enough.
-//!
-//! Tests: below.
+//! The swap of world maps (`docs/diplomacy.md` 8).
 
 use f4x_core::diplomacy::ProposalKind;
 use f4x_core::player::view::PlayerView;
@@ -14,9 +11,6 @@ use crate::statecraft::propose;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// Whether the viewer swaps maps with `other`: the other's map shows it something new, and it has
-/// not explored `map_refuse_pct` percent of what the other has, or more (both figures the
-/// Diplomacy screen shows by the swap, `PlayerView::map_news`).
 pub(crate) fn wanted(view: &PlayerView, other: PlayerId) -> bool {
     let k = view.levers().diplomacy_b;
     let percent = usize::try_from(k.map_refuse_pct).unwrap_or(0);
@@ -24,7 +18,6 @@ pub(crate) fn wanted(view: &PlayerView, other: PlayerId) -> bool {
         .is_some_and(|news| news.new > 0 && view.explored_squares() * 100 < news.squares * percent)
 }
 
-/// Offer `other` a swap of maps, if one is due and worth it. Whether it did.
 pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
@@ -48,7 +41,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::diplo_b_stance::tests::pair;
@@ -60,7 +53,6 @@ mod tests {
     use f4x_def::half_int::HalfInt;
     use f4x_master::Game;
 
-    /// `P0` and `P1`, bound by a pact, under the expanded diplomacy options; `P1` is the human.
     fn partners() -> Game {
         let mut w = pair(8, 8, 100);
         w.set_human(Some(P1));
@@ -69,7 +61,6 @@ mod tests {
         w
     }
 
-    /// Let `who` explore all of Myrror, a plane neither of the two has seen yet.
     fn travelled(w: &mut Game, who: PlayerId) {
         let at = Position {
             plane: Plane::Myrror,
@@ -78,7 +69,6 @@ mod tests {
         w.explore(who, at, HalfInt::from_int(200));
     }
 
-    /// Whether `P0` takes the swap `P1` offers it.
     fn takes(mut w: Game) -> bool {
         let ai = Ai::new(P0);
         w.command(Command::Diplomacy(DiplomacyCommand::Propose {
@@ -93,14 +83,12 @@ mod tests {
 
     #[test]
     fn a_wizard_swaps_maps_with_one_that_knows_much_less_but_not_far_less() {
-        // Both have explored Myrror: each knows about as much, the other a little new.
         let mut w = partners();
         travelled(&mut w, P0);
         travelled(&mut w, P1);
         w.explore(P1, at(25, 6), HalfInt::from_int(2));
         assert!(w.map_news(P1, P0) > 0, "something to learn");
         assert!(takes(w), "about as much");
-        // Only the judge has: it knows more than three times as much.
         let mut w = partners();
         travelled(&mut w, P0);
         w.explore(P1, at(25, 6), HalfInt::from_int(2));
@@ -133,7 +121,6 @@ mod tests {
         assert!(!wanted(&PlayerView::new(&w, P0), P1));
     }
 
-    /// The offers of a swap `P0` makes when it looks at the others, and its turn ends.
     fn offers(ai: &Ai, w: &mut Game) -> usize {
         let mut events = Vec::new();
         approach(ai, &mut Seat::new(w, P0), &mut events);

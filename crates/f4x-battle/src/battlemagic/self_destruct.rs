@@ -1,16 +1,10 @@
-//! Big Red Button (Warlord): a unit blows itself up. Every other unit on its square or next to it,
-//! of either side, loses `self_destruct.damage_per_figure` hit points for each figure it has left,
-//! its defence ignored, and the unit is destroyed. It can be set off only at `at_most_percent` of its
-//! hit points or fewer (`Battle::check_unit_cast`). `COSpell.CAS`, "Self-destruction protocol".
-//!
-//! Tests: `tests/it/c15_self_destruct.rs`.
+//! Big Red Button (Warlord; `COSpell.CAS`, "Self-destruction protocol").
 
 use crate::attack::unblockable;
 use crate::battle::{Battle, BattleEvent};
 use crate::map;
 
 impl Battle {
-    /// The unit `host` blows up.
     pub(crate) fn self_destruct(&mut self, host: usize) -> Vec<BattleEvent> {
         let at = self.units[host].cell;
         let per_figure = self.content.rules.battle.self_destruct.damage_per_figure;

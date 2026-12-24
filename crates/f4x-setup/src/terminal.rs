@@ -1,4 +1,4 @@
-//! The setup in a terminal: questions on the standard input, sentences on the standard output.
+//! The setup in a terminal.
 
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -11,8 +11,7 @@ use f4x_setup::say::Say;
 
 use crate::net::Http;
 
-/// The quote marks a terminal puts around a dragged folder (the double quote is written as its
-/// code so the text test, which pairs the quotes of the sources, is not confused).
+/// The double quote is written as a code so the text test, which pairs source quotes, is not confused.
 const QUOTES: [char; 2] = ['\'', '\u{22}'];
 
 struct Terminal<'a> {
@@ -20,7 +19,6 @@ struct Terminal<'a> {
 }
 
 impl Terminal<'_> {
-    /// One line from the player, with the quotes of a dragged folder taken off.
     fn line(&self, prompt: String) -> Option<String> {
         print!("{prompt}");
         io::stdout().flush().ok()?;
@@ -61,13 +59,10 @@ impl Ui for Terminal<'_> {
     }
 }
 
-/// A size like "2.9 MB".
 pub fn megabytes(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }
 
-/// Run the setup in the terminal. `given` is the folder of `--game`, `music` the answer about the
-/// music from the command line, if any.
 pub fn run(
     say: &Say,
     roots: &Roots,
@@ -79,7 +74,6 @@ pub fn run(
     let folder = match flow::choose_original(&mut ui, say, &roots.data, given) {
         Ok(folder) => folder,
         Err(Stopped::Cancelled) => return Err(say.plain("setup.no_folder")),
-        // The problem was printed when it was found.
         Err(Stopped::Declined(_)) => return Err(String::new()),
     };
     println!(

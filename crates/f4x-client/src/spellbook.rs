@@ -1,8 +1,5 @@
-//! The spell book: the small book the wizard casts from (`Spellbook_Screen`, `SBookScr.c`),
-//! drawn on the original's two-page picture. Known spells are grouped by realm, six to a page,
-//! each with its mana cost and a row of the realm's symbol for the turns it takes (or "Instant
-//! Cast"). Clicking a spell starts casting it; one that needs a target is aimed on the map.
-//! The big book (the library and research) is in `bigbook.rs`.
+//! The spell book: the small book the wizard casts from (`Spellbook_Screen`, `SBookScr.c`), drawn
+//! on the original's two-page picture.
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -23,37 +20,28 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// A spell waiting for the player to click its target on the map.
 #[derive(Clone, Copy)]
 pub(crate) struct Targeting {
     pub spell: SpellId,
-    /// The spell is already paid for (cast over several turns) rather than starting now.
     pub resolve: bool,
 }
 
-/// One page of a book: its title and the spells on it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct BookPage {
     pub title: String,
     pub spells: Vec<SpellId>,
 }
 
-/// Which spells the map's spell book lists (a click on the line at the foot of the left page).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum BookFilter {
-    /// Every spell of the game; the ones the wizard does not know are dimmed.
     All,
-    /// Every known spell; the battle ones cannot be cast on the map and are dimmed.
     Known,
-    /// The known spells that can be cast on the map.
     #[default]
     KnownOverland,
-    /// The known spells that can be cast in battle (dimmed: they are cast from the combat book).
     KnownBattle,
 }
 
 impl BookFilter {
-    /// The next filter in the cycle of the filter button.
     fn next(self) -> Self {
         match self {
             BookFilter::All => BookFilter::Known,
@@ -73,7 +61,6 @@ impl BookFilter {
     }
 }
 
-/// How the spells of each realm are ordered in the map's spell book.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum BookSort {
     #[default]
@@ -97,41 +84,25 @@ impl BookSort {
     }
 }
 
-/// What a click on a spell the wizard does not know asks or says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BookAsk {
-    /// "Learn this spell next?": research it (or queue it behind the research under way).
     Learn(SpellId),
-    /// A message with OK: the text key.
     Say(&'static str),
 }
 
-/// The small book's state.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct BookUi {
-    /// How the spells of a realm are ordered.
     pub sort: BookSort,
-    /// A question or message over the book.
     pub ask: Option<BookAsk>,
-    /// Which spells the map book lists.
     pub filter: BookFilter,
-    /// The pages, always an even number.
     pub pages: Vec<BookPage>,
-    /// The left page of the spread shown.
     pub left: usize,
-    /// Where the player last left off (the book opens there again).
     pub last_left: usize,
-    /// A spell to start once the player has agreed to give up the one being cast, and whether
-    /// giving it up is all that was asked (the spell clicked was the one being cast).
     pub replace: Option<(SpellId, bool)>,
-    /// The combat book (`Combat_Spellbook_Screen`): how each spell stands for the caster, in
-    /// place of the overland entries. `None` for the overland book.
     pub combat: Option<std::collections::HashMap<SpellId, CombatEntry>>,
-    /// The page turn in progress.
     pub turn: Option<BookTurn>,
 }
 
-/// What the small book keeps between openings: its order, its filter and where it was left.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct BookPrefs {
     pub sort: BookSort,
@@ -139,24 +110,18 @@ pub(crate) struct BookPrefs {
     pub last_left: usize,
 }
 
-/// A spell in the combat book (`Combat_Spellbook_Compose`): what it costs now and how many
-/// times the caster could pay it this turn, shown as that many realm symbols (none: greyed).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CombatEntry {
     pub cost: i32,
     pub extra: bool,
     pub icons: usize,
-    /// A spell cast by charges: the charges left and all of them, and the turns until the next
-    /// is back when one is missing. Shown in place of the cost.
     pub charges: Option<(u32, u32, Option<u32>)>,
 }
 
-/// The symbol of a realm as text for the symbol font (no realm: arcane's).
 fn realm_symbol(realm: Option<Realm>) -> String {
     realm.unwrap_or(Realm::Arcane).symbol().to_string()
 }
 
-/// The realms in the order of the book's pages.
 const BOOK_REALMS: &[Realm] = &[
     Realm::Arcane,
     Realm::Chaos,
@@ -166,17 +131,13 @@ const BOOK_REALMS: &[Realm] = &[
     Realm::Sorcery,
 ];
 
-/// Spells per page of the small book and of the big one.
 pub(crate) const SMALL_PAGE: usize = 6;
 
 impl App {
-    /// Pages of spells, `per_page` to a page, grouped by realm in the book's order, each
-    /// group on its own pages; the last page is padded so the book has an even number.
     pub(crate) fn book_pages(&self, spells: &[SpellId], per_page: usize) -> Vec<BookPage> {
         self.book_pages_sorted(spells, per_page, None)
     }
 
-    /// `book_pages`, with each realm's spells in the order `sort` gives (none: the rules').
     pub(crate) fn book_pages_sorted(
         &self,
         spells: &[SpellId],
@@ -217,8 +178,6 @@ impl App {
         pages
     }
 
-    /// Whether a click on `spell` in the map's book starts casting it: the wizard knows it and
-    /// it can be cast on the map.
     fn book_spell_usable(&self, spell: SpellId) -> bool {
         self.game.wizard(HUMAN).is_some_and(|m| m.knows(spell))
             && self
@@ -231,14 +190,11 @@ impl App {
                 .contains(&CastContext::Overland)
     }
 
-    /// What a click on a spell the wizard does not know leads to: an offer to learn it next when
-    /// it is on offer for research, else the reason it cannot be learnt.
     fn why_not_learnable(&self, spell: SpellId) -> BookAsk {
         let Some(m) = self.game.wizard(HUMAN) else {
             return BookAsk::Say("spell.cannot_learn_yet");
         };
         let realm = Some(self.game.content().rules.spells.get(spell).realm);
-        // Arcane spells need no book; every other realm does.
         if realm.is_some_and(|r| r.num() != 5 /* arcane */)
             && realm.is_some_and(|r| m.books().get(&r).copied().unwrap_or(0) == 0)
         {
@@ -251,7 +207,6 @@ impl App {
         }
     }
 
-    /// A message with OK; true once the player has read it.
     fn info_box(&mut self, text: &str, input: &Input) -> bool {
         let (w, h) = (screen_width(), screen_height());
         let (bw, bh) = (w.min(560.0), 130.0);
@@ -270,8 +225,6 @@ impl App {
             || input.key_pressed(KeyCode::Space)
     }
 
-    /// The spell the wizard has paid for over turns is ready: choose its target. A rival's
-    /// global enchantment is picked from a list, anything else is aimed on the map.
     pub(crate) fn aim_paid_spell(&mut self, spell: SpellId) {
         self.screen = Screen::Map;
         if f4x_core::spell::hero::HeroSummon::Resurrection
@@ -299,15 +252,11 @@ impl App {
         self.targeting = Some(t);
     }
 
-    /// Start casting `spell`: one that needs a target and is paid for at once is aimed on the
-    /// map, any other is started and paid for over the turns.
     pub(crate) fn begin_cast(&mut self, spell: SpellId) {
-        // The two spells that make items are designed first.
         if let Some(craft) = f4x_core::item::crafting::Craft::from_spell(spell) {
             self.open_craft(craft);
             return;
         }
-        // A spell that takes extra mana asks how much first.
         if self.game.spell_takes_extra_mana(spell) {
             self.cast_extra = 0;
             self.modals.open(crate::extra_mana::ExtraMana::new(spell));
@@ -317,7 +266,6 @@ impl App {
         self.continue_cast(spell);
     }
 
-    /// The extra mana the player chose for `spell`; none for a spell that does not take it.
     pub(crate) fn chosen_extra(&self, spell: SpellId) -> i32 {
         if self.game.spell_takes_extra_mana(spell) {
             self.cast_extra
@@ -326,7 +274,6 @@ impl App {
         }
     }
 
-    /// The rest of `begin_cast`, once the extra mana (`cast_extra`) is settled.
     pub(crate) fn continue_cast(&mut self, spell: SpellId) {
         let needs = self.game.spell_needs_target(HUMAN, spell);
         let cost = self
@@ -338,19 +285,16 @@ impl App {
             .player(HUMAN)
             .map_or(0, |p| p.treasury().mana.floor());
         if needs && cost <= instant.min(mana) {
-            // The dead hero Resurrection raises is chosen from a list.
             if f4x_core::spell::hero::HeroSummon::Resurrection
                 .is_in(self.game.content().rules.spells.get(spell))
             {
                 self.open_resurrect(spell, false);
                 return;
             }
-            // A rival wizard is chosen by portrait.
             if self.game.content().rules.spells.get(spell).target == SpellTarget::EnemyWizard {
                 self.open_wizard_pick(spell, false);
                 return;
             }
-            // A rival's global enchantment is no place on the map: it is chosen from a list.
             if self.game.content().rules.spells.get(spell).target == SpellTarget::GlobalEnchantment
             {
                 self.open_global_pick(spell, false);
@@ -382,9 +326,6 @@ impl App {
         self.screen = Screen::Map;
     }
 
-    /// One spell of the combat book (`Combat_Spellbook_Compose`): the name and what it costs
-    /// now, and a realm symbol for each time the caster could pay for it this turn (twenty to
-    /// a row); a spell that cannot be cast now is greyed.
     #[allow(clippy::too_many_arguments)]
     fn draw_combat_entry(
         &mut self,
@@ -432,7 +373,6 @@ impl App {
         }
     }
 
-    /// The player clicked `pos` while choosing a target.
     pub(crate) fn aim_at(&mut self, t: Targeting, pos: f4x_core::map::Position) {
         let def = self.game.content().rules.spells.get(t.spell);
         let target = match def.target {
@@ -451,7 +391,6 @@ impl App {
             SpellTarget::OwnCity | SpellTarget::EnemyCity => {
                 self.game.economy().city_at(pos).map(Target::City)
             }
-            // Another wizard, by clicking one of their cities or units.
             SpellTarget::EnemyWizard => self
                 .game
                 .economy()
@@ -468,7 +407,6 @@ impl App {
                 .map(Target::Player),
             _ => Some(Target::Tile(pos)),
         };
-        // A Spell Ward also needs a realm: ask for it.
         if f4x_core::spell::city::CityEffect::SpellWard
             .is_in(self.game.content().rules.spells.get(t.spell))
         {
@@ -490,7 +428,6 @@ impl App {
             }
             return;
         }
-        // Word of Recall with several summoning circles asks which one the unit goes to.
         if let Some(Target::Unit(unit)) = target {
             let recalls = self.game.content().rules.spells.get(t.spell).has_hook_arg(
                 f4x_core::spell::special::RECALL,
@@ -516,7 +453,6 @@ impl App {
         self.cast_on(t, target);
     }
 
-    /// Cast the spell of `t` on `target`: the answer to a cast that waits for its target, or a new cast.
     pub(crate) fn cast_on(&mut self, t: Targeting, target: Target) {
         let cmd = if t.resolve {
             Command::ResolveCast {
@@ -533,7 +469,6 @@ impl App {
         };
         let events = self.game.apply(HUMAN, cmd.clone());
         if Self::refused_as_pointless(&events) {
-            // Nothing is shown of the refusal: the player is asked instead.
             self.ask_cast_anyway(cmd, t.spell, Some(t));
             return;
         }
@@ -546,8 +481,6 @@ impl App {
         }
     }
 
-    /// For the screenshot check: set the filter and the sort (`all`, `known`, `overland`,
-    /// `battle`, with `,cost` for the order by mana cost).
     pub fn test_book_view(&mut self, view: &str) {
         let (filter, sort) = view.split_once(',').unwrap_or((view, "name"));
         self.book_prefs.filter = match filter {
@@ -567,7 +500,6 @@ impl App {
         if self.refuse_banished_spells() {
             return;
         }
-        // A spell that is paid for and waits for its target: choose that first.
         if let Some(spell) = self.game.wizard(HUMAN).and_then(|m| m.casting_paid()) {
             if self.game.spell_needs_target(HUMAN, spell) {
                 self.aim_paid_spell(spell);
@@ -582,7 +514,6 @@ impl App {
         };
         let spells = ui.castable_spells(self);
         ui.pages = self.book_pages_sorted(&spells, SMALL_PAGE, Some(ui.sort));
-        // Open at the spell being cast, or where the book was left.
         let mut left = ui.last_left.min(ui.pages.len().saturating_sub(2));
         if let Some(c) = self.game.wizard(HUMAN).and_then(|m| m.casting()) {
             if let Some(i) = ui.pages.iter().position(|p| p.spells.contains(&c.spell)) {
@@ -595,7 +526,6 @@ impl App {
 }
 
 impl BookUi {
-    /// The spells the map's spell book lists, by its filter.
     fn castable_spells(&self, app: &App) -> Vec<SpellId> {
         let Some(m) = app.game.wizard(HUMAN) else {
             return Vec::new();
@@ -620,7 +550,6 @@ impl BookUi {
         }
     }
 
-    /// The question or message over the book, and what its answer does.
     fn answer_book_ask(&mut self, app: &mut App, ask: BookAsk, input: &Input) {
         match ask {
             BookAsk::Say(key) => {
@@ -675,7 +604,6 @@ impl BookUi {
         }
     }
 
-    /// Rebuild the pages after the filter changed, and open the book at its first spread.
     fn refilter_book(&mut self, app: &mut App) {
         let spells = self.castable_spells(app);
         self.pages = app.book_pages_sorted(&spells, SMALL_PAGE, Some(self.sort));
@@ -683,7 +611,6 @@ impl BookUi {
         self.last_left = 0;
     }
 
-    /// The spell listed at `(x, y)` (320 by 200 coordinates) of the open book.
     pub(crate) fn book_spell_at(&self, x: f32, y: f32) -> Option<SpellHit> {
         let left = self.left;
         for (side, page_i) in [(0usize, left), (1, left + 1)] {
@@ -707,18 +634,15 @@ impl BookUi {
         None
     }
 
-    /// The player picked a spell in the book: cast it, asking first if another is under way.
     fn choose_spell_to_cast(&mut self, app: &mut App, spell: SpellId) {
         let casting = app.game.wizard(HUMAN).and_then(|m| m.casting());
         match casting {
-            // The spell being cast: only an offer to give it up.
             Some(c) if c.spell == spell => self.replace = Some((spell, true)),
             Some(_) => self.replace = Some((spell, false)),
             None => app.begin_cast(spell),
         }
     }
 
-    /// The open book: the page spread, its titles and spells, the corners and the ribbon.
     pub(crate) fn draw_spellbook(
         &mut self,
         app: &mut App,
@@ -738,8 +662,6 @@ impl BookUi {
         );
     }
 
-    /// The book picture with the pages `left_i` and `right_i` on it and the dog-ears `corners`
-    /// (left, right) asked for: a page turn shows other pages than the book's current spread.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_book_spread(
         &mut self,
@@ -751,7 +673,6 @@ impl BookUi {
         corners: (bool, bool),
         input: &Input,
     ) {
-        // The combat book lies on the battlefield; the overland one on a dark ground.
         if self.combat.is_none() {
             let full = lay.rect(crate::resolution::SCREEN);
             draw_rectangle(
@@ -796,9 +717,6 @@ impl BookUi {
         }
     }
 
-    /// A page of the small book: its title (on the left page and on a right page that starts a
-    /// realm) centred at `title`, and its spells with the page's left edge at `x0` and `dy`
-    /// added to their y.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_book_page(
         &mut self,
@@ -832,7 +750,6 @@ impl BookUi {
         }
     }
 
-    /// One spell on a page: name and cost on a line, the turns it takes under them.
     fn draw_book_entry(
         &mut self,
         app: &mut App,
@@ -856,7 +773,6 @@ impl BookUi {
             || app.game.casting_cost(HUMAN, spell, false),
             |c| c.remaining,
         );
-        // Castable on the map; known but only for battle; not learnt (all spells are listed).
         let usable = app.book_spell_usable(spell);
         let known = app.game.wizard(HUMAN).is_some_and(|m| m.knows(spell));
         let ink = if usable {
@@ -871,7 +787,6 @@ impl BookUi {
         } else {
             Color::new(0.75, 0.75, 0.75, 0.55)
         };
-        // The spell being cast glows (palette index 198 cycling, `SmlBook_Draw`).
         let hot = crate::cycle::SMALL_BOOK.colour(get_time());
         let style = if casting.is_some() {
             Style::nearest(1, hot)
@@ -889,7 +804,6 @@ impl BookUi {
             x + 121.0,
             y,
         );
-        // Turns to cast: a symbol for each, twenty to a row; no symbols for an instant spell.
         let skill = app
             .game
             .wizard(HUMAN)
@@ -998,18 +912,15 @@ impl Book for BookUi {
 }
 
 impl BookUi {
-    /// One frame of the open book: the questions over it, the page turns, the clicks.
     fn frame_in(&mut self, app: &mut App, input: &Input) {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        // A question about a spell the wizard does not know, or why it cannot be learnt.
         if let Some(ask) = self.ask {
             clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
             self.draw_spellbook(app, &lay, view, input);
             self.answer_book_ask(app, ask, input);
             return;
         }
-        // A question first: give up the spell being cast for another?
         if let Some((spell, abort_only)) = self.replace {
             clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
             self.draw_spellbook(app, &lay, view, input);
@@ -1047,7 +958,6 @@ impl BookUi {
         }
         let pages = self.pages.len();
         let left = self.left;
-        // Page turns: the corners, the arrow keys and the wheel.
         let (_, wheel) = input.mouse_wheel();
         if (input.key_pressed(KeyCode::Right) || input.key_pressed(KeyCode::F) || wheel < 0.0)
             && left + 2 < pages
@@ -1071,26 +981,22 @@ impl BookUi {
             app.turn_book_page(self, true, input);
             return;
         }
-        // The ribbon at the bottom, Escape, V or a click outside the book close it.
         let ribbon = click_in(175.0, 166.0, 19.0, 30.0);
         if ribbon || input.key_pressed(KeyCode::Escape) || input.key_pressed(KeyCode::V) {
             self.last_left = self.left;
             app.screen = Screen::Map;
             return;
         }
-        // The sort line at the right of the bookmark (or the S key) changes the order.
         if click_in(200.0, 184.0, 116.0, 12.0) || input.key_pressed(KeyCode::S) {
             self.sort = self.sort.next();
             self.refilter_book(app);
             return;
         }
-        // The filter line at the foot of the left page (or the Tab key) changes what is listed.
         if click_in(32.0, 184.0, 130.0, 12.0) || input.key_pressed(KeyCode::Tab) {
             self.filter = self.filter.next();
             self.refilter_book(app);
             return;
         }
-        // Clicking a spell.
         let left = self.left;
         for (side, page_i) in [(0usize, left), (1, left + 1)] {
             let Some(page) = self.pages.get(page_i) else {
@@ -1109,8 +1015,6 @@ impl BookUi {
                         self.ask = Some(app.why_not_learnable(spell));
                         return;
                     }
-                    // A known spell that cannot be cast from here (a battle spell on the map)
-                    // is described instead.
                     self.last_left = left;
                     app.ask_spell_help(SpellHit {
                         spell,

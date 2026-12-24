@@ -1,6 +1,4 @@
-//! Class 5: code and content disagree. Rust enums, constants and fixed numbers that must match
-//! rows of the shipped files. Each test is generic over the enum (every variant, every row), so a
-//! new variant or a new row is covered without a new test.
+//! Class 5: code and content disagree.
 
 use f4x_def::hero::HeroAbilities;
 use f4x_def::map::{Plane, TerrainClass};
@@ -14,9 +12,6 @@ use f4x_def::settings::GameSettings;
 use f4x_def::testdir::shipped;
 use strum::IntoEnumIterator;
 
-// ---- the effects a spell hook names ----
-
-/// Every spell of the shipped rules that runs the hook, with its arguments.
 fn hook_args(hook: &'static str) -> impl Iterator<Item = (&'static SpellDef, &'static [String])> {
     shipped()
         .rules
@@ -41,7 +36,6 @@ fn every_unit_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect()
     });
     for name in UnitEffect::NAMES {
         let effect = UnitEffect::named(name).expect("a name");
-        // Given by a mod's spell only.
         if matches!(
             effect,
             UnitEffect::Sanctify
@@ -76,7 +70,6 @@ fn every_global_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect
     });
     for name in GlobalEffect::NAMES {
         let effect = GlobalEffect::named(name).expect("a name");
-        // Given by a mod's spell only.
         if matches!(
             effect,
             GlobalEffect::Enlightenment
@@ -130,8 +123,6 @@ fn every_counter_effect_is_given_by_a_spell_and_every_spell_has_a_known_one() {
         );
     }
 }
-
-// ---- the realms ----
 
 #[test]
 fn the_realm_rows_are_the_realms_in_order_with_their_numbers_and_names() {
@@ -202,8 +193,6 @@ fn the_node_realms_have_a_node_terrain_in_the_content_on_both_planes() {
     }
 }
 
-// ---- abilities and spells the code names by number ----
-
 fn ability_alias(n: u16) -> &'static str {
     &shipped()
         .rules
@@ -215,7 +204,6 @@ fn ability_alias(n: u16) -> &'static str {
 
 #[test]
 fn the_abilities_the_code_asks_for_by_number_are_those_it_says() {
-    // The unit helpers `is_settler` and `is_worker` ask for these two by number.
     assert_eq!(ability_alias(11), "create_outpost");
     assert_eq!(ability_alias(41), "meld");
     let rules = &shipped().rules;
@@ -288,7 +276,6 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
     ] {
         assert_eq!(ability_alias(n), name);
     }
-    // These numbers are the only ones that are hero abilities (besides the four).
     let heroish = shipped()
         .rules
         .abilities
@@ -328,8 +315,6 @@ fn every_hero_unit_of_the_content_has_a_template_row_of_its_number() {
         assert_eq!(t.unit.num(), u.num);
     }
 }
-
-// ---- the settings ----
 
 #[test]
 fn the_default_level_is_one_of_the_levels_the_file_has() {
@@ -374,8 +359,6 @@ fn every_spell_retort_and_realm_the_spell_library_names_exists_in_the_content() 
     }
 }
 
-// ---- no value is held in the code (docs/content-policy.md, R1 and R2) ----
-
 fn source_files() -> Vec<(String, String)> {
     fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
         for entry in std::fs::read_dir(dir).expect("a folder") {
@@ -398,8 +381,6 @@ fn source_files() -> Vec<(String, String)> {
 
 #[test]
 fn only_the_known_types_have_a_hand_written_default() {
-    // `BasicSettings` and `GameSettings` read the shipped `rules_settings.ron`; every other `Default`
-    // is derived (zero, empty, false). A hand-written one carries numbers the files do not state.
     let allowed = ["BasicSettings", "GameSettings"];
     for (file, text) in source_files() {
         for line in text
@@ -418,9 +399,6 @@ fn only_the_known_types_have_a_hand_written_default() {
 
 #[test]
 fn a_field_default_function_is_only_a_save_fallback_or_a_neutral_effect_part() {
-    // `fb_*` and `default_*` in settings.rs are the fallbacks of a save from before a setting existed
-    // (they read the player's default or the content, never a number of their own). The three parts
-    // of an effect rule are absent when the rule is plain: passive, always, on this.
     for (file, text) in source_files() {
         for line in text.lines().filter(|l| l.contains("serde(default = \"")) {
             let name = line
@@ -436,12 +414,8 @@ fn a_field_default_function_is_only_a_save_fallback_or_a_neutral_effect_part() {
     }
 }
 
-// ---- the tests read issues, not sentences (task 769) ----
-
 #[test]
 fn no_test_of_the_content_reads_the_wording_of_an_issue() {
-    // An issue is its kind, file, place and values; its sentence is for the player and may be reworded.
-    // A test that matched the sentence would break on a new wording and pass on a wrong issue.
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it");
     for name in [
         "c1_content",
@@ -460,10 +434,6 @@ fn no_test_of_the_content_reads_the_wording_of_an_issue() {
     }
 }
 
-// ---- the sight of a unit (task 903) ----
-
-/// `Rules::sight_unmodified` says the shipped content changes no unit's sight, as the scan of
-/// its rows finds; a spell effect whose stat is made `Sight` turns it off.
 #[test]
 fn the_sight_flag_follows_the_rows_of_the_content() {
     use crate::support::{copy_of_shipped, edit, load};

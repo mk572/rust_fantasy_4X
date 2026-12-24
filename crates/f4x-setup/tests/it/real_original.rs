@@ -1,5 +1,4 @@
-//! Takes about half a minute, so it is ignored by default. Run: `cargo test -p f4x-setup --test it
-//! real_original -- --ignored`.
+//! Ignored by default (half a minute): `cargo test -p f4x-setup --test it real_original -- --ignored`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,12 +41,10 @@ fn the_real_original_installs_without_the_unused_pictures() {
     for part in ["art", "screens", "index.tsv", "packs.tsv"] {
         assert!(assets.join(part).exists(), "{part} is missing");
     }
-    // What the game never reads is not written.
     assert!(!assets.join("art/manifest.tsv").exists());
     assert!(!assets.join("art/fonts").exists());
     assert!(!data.join("assets-unused").exists());
     assert!(!data.join(".assets-local.new").exists());
-    // A second run replaces the first without leftovers.
     install::install_art(&folder, &data, &repo(), &mut |_| {}).unwrap();
     let _ = fs::remove_dir_all(&data);
 }
@@ -83,7 +80,6 @@ fn the_real_original_gives_its_sound_effects_and_music() {
     assert!(songs > 100, "{songs}");
     assert_eq!(last, (songs, songs));
     assert_eq!(fs::read_dir(audio.join("music")).unwrap().count(), songs);
-    // Only the rendered files stay: no songs, no timbre library, no staging folder.
     assert!(!data.join(".audio.new").exists());
     assert!(fs::read_dir(audio.join("music")).unwrap().all(|e| e
         .unwrap()

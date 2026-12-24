@@ -1,9 +1,4 @@
-//! The price of a treaty (`docs/diplomacy.md` 8): what a wizard answers to a pact, an alliance or
-//! a peace, with or without a price. How many points it is short of accepting
-//! (`diplo_b_talk::shortfall`) is worth gold: short of it, it names a price; with points to spare, it
-//! pays up to their worth. Too far short, it refuses whatever is offered.
-//!
-//! Tests: in `diplo_b_talk.rs`.
+//! The price of a treaty (`docs/diplomacy.md` 8).
 
 use crate::lever::Levered;
 use f4x_core::diplomacy::{Deal, Goods, Proposal, ProposalKind};
@@ -12,7 +7,6 @@ use crate::memory::Diplomats;
 use crate::trade::{arms, payment, spendable, will_give, Reply};
 use f4x_core::player::view::PlayerView;
 
-/// The reply of the receiver of `proposal`, which is about `deal`.
 pub(crate) fn respond(
     view: &PlayerView,
     minds: &Diplomats,
@@ -26,7 +20,6 @@ pub(crate) fn respond(
     if short > k.counter_reach {
         return Reply::Reject;
     }
-    // What the judge must still get, in gold: what is below 0 it can pay.
     let required = short * k.gold_per_point;
     let (offered, asked) = match proposal.kind {
         ProposalKind::Priced { give, get, .. } => (give, get),

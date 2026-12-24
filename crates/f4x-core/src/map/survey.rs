@@ -1,8 +1,4 @@
-//! The Surveyor's numbers for a square (`Compute_Base_Values_For_Map_Square` and
-//! `Map_Square_Survey` in the original): why a city cannot be founded there, and what one
-//! would get from the land around it.
-//!
-//! Tests: `tests/it/c9_map.rs`.
+//! The Surveyor's numbers (`Map_Square_Survey`).
 
 use crate::city::FoundCityError;
 use crate::map::terrain::TerrainClass;
@@ -12,23 +8,16 @@ use crate::world::World;
 use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
 
-/// What a city founded on a square would have to work with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SiteSurvey {
-    /// Why no city can be founded here, if so.
     pub blocked: Option<FoundCityError>,
-    /// The size the land alone lets it grow to.
     pub max_size: u32,
-    /// Percent added to production by the land worked.
     pub production_percent: i32,
-    /// Percent added to gold: shore 10, river 20, river mouth 30.
     pub gold_percent: i32,
-    /// Some of the land around has not been explored, and is left out.
     pub unexplored: bool,
 }
 
 impl World {
-    /// The survey of `at` for `player`; land the player has not explored counts for nothing.
     pub fn site_survey(&self, player: PlayerId, at: Position) -> SiteSurvey {
         let blocked = self.can_found_city(at).err();
         let mut survey = SiteSurvey {

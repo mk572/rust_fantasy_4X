@@ -1,8 +1,4 @@
-//! Gathering the facts a battle starts from (task 938): read only, `&World` and nothing kept. The
-//! battle is built from them inside `f4x-battle` (`Battle::from_facts`).
-//!
-//! Tests: `tests/it/c9_battle.rs` (real battles on land and sea), `c9_facts.rs` (the facts a world
-//! gives).
+//! Gathers the facts a battle starts from; read only.
 
 use crate::map::Position;
 use crate::player::PlayerId;
@@ -25,19 +21,14 @@ use f4x_def::rules::SpellId;
 use super::world::BattleStartError;
 use super::{HeroSheet, Sheet, Side, WizardSheet};
 
-/// The facts of a battle with the entities they were read from: `attackers[i]` is the unit of
-/// `facts.attackers.units[i]`, and the same for the defenders.
 pub(super) struct Gathered {
     pub facts: BattleFacts,
     pub attackers: Vec<hecs::Entity>,
     pub defenders: Vec<hecs::Entity>,
-    /// Defenders on the square that are not among the nine who fight.
     pub benched: Vec<hecs::Entity>,
 }
 
 impl World {
-    /// The facts a battle between two stacks starts from, or why they cannot fight: read only. The
-    /// seed is not the game's to give (the battle draws it from the game's stream) and is 0.
     pub fn battle_facts(
         &self,
         attackers: &[hecs::Entity],
@@ -46,15 +37,12 @@ impl World {
         self.gather_battle(attackers, defenders).map(|g| g.facts)
     }
 
-    /// The facts of a battle and the entities they were read from.
     pub(super) fn gather_battle(
         &self,
         attackers: &[hecs::Entity],
         defenders: &[hecs::Entity],
     ) -> Result<Gathered, BattleStartError> {
         let (a_owner, d_owner, site) = self.battle_sides(attackers, defenders)?;
-        // An army and a battle side are at most nine; a defended square may hold more, and the
-        // strongest nine fight (`World::fighter_preset`).
         let attackers = self.pick_fighters(attackers).0;
         let (defenders, benched) = self.pick_defenders(defenders, d_owner, site);
         let side = |owner: PlayerId, side: Side, group: &[hecs::Entity]| {
@@ -98,7 +86,6 @@ impl World {
             .economy()
             .city_at(site)
             .is_some_and(|c| self.economy().city_owner(c) == Some(d_owner));
-        // The race of the city the fight is at, for the rules that ask whose people it holds.
         let site_race = self
             .economy()
             .city_at(site)
@@ -116,15 +103,11 @@ impl World {
         })
     }
 
-    /// The ground of a fight on `site`: its terrain, roads and rivers, the city with its walls
-    /// and spells, the node it lies under.
     fn ground_facts(&self, site: Position) -> GroundFacts {
         use crate::spell::city::CityEffect;
         let economy = self.economy();
         let city_entity = economy.city_at(site);
         let city = city_entity.map(|c| {
-            // The spells its buildings cast for the defender: a wall is the city's own, a
-            // battlefield enchantment the battle's.
             let rules = &self.content.rules;
             let built: Vec<_> = self
                 .city_buildings(c)
@@ -217,9 +200,6 @@ impl World {
         ground
     }
 
-    /// The realms of the node a fight on `site` is under: the one whose aura covers the square,
-    /// and (when `open_ground`, no city) the one that stands on it (`Combat_Node_Type` and the
-    /// centre structure of `Build_Battlefield`).
     fn node_realms_at(&self, site: Position, open_ground: bool) -> (Option<Realm>, Option<Realm>) {
         let aura = self.economy().node_covering(site).map(|n| n.realm);
         let on = open_ground
@@ -229,15 +209,11 @@ impl World {
         (aura, on)
     }
 
-    /// What a wizard casts with in a battle on `site`: their casting skill, reserve and the
-    /// multiplier for the battle's distance from their fortress. None for a player with no wizard.
     fn caster_facts(&self, player: PlayerId, site: Position) -> Option<CasterFacts> {
         if !self.is_wizard(player) {
             return None;
         }
         let magic = self.wizard(player)?;
-        // A wizard on the way home from banishment has nothing to cast with, unless the rules
-        // let one cast in battles at a price.
         let banished = self
             .casting_return(player)
             .then_some(self.content.rules.config.casting_range.banished)
@@ -258,7 +234,6 @@ impl World {
         let mut range = f4x_battle::battlemagic::caster::range_percent(setting, distance, |d| {
             magic.stat(&self.content.rules, crate::rules::Stat::CastingDistance, d)
         });
-        // On corrupted ground a wizard who keeps Great Wasting going pays no range penalty.
         if self.is_corrupted(site)
             && self.has_global_effect(
                 player,
@@ -286,10 +261,6 @@ impl World {
         })
     }
 
-    /// What the spells of the battle that change an overland unit need to know of it, if anyone in
-    /// the fight can cast them: for Raise Dead and Animate Dead (task 944) the unit without its
-    /// wounds and lasting spells, and undead for Animate Dead; for a Dispel (task 946) the lasting
-    /// spells on it with how hard each is to dispel, and the unit without each set of them.
     fn gather_revivals(
         &self,
         facts: &mut BattleFacts,
@@ -340,8 +311,6 @@ impl World {
         }
     }
 
-    /// The lasting spells on an overland unit as a dispel meets them, and the unit without each set
-    /// of them (at most four spells: a unit with more is not given to a dispel).
     fn overland_facts(
         &self,
         entity: hecs::Entity,
@@ -391,8 +360,6 @@ impl World {
         Some(Box::new(Overland { spells, without }))
     }
 
-    /// What a wizard brings to the casting of a battle: the spells it knows with their prices
-    /// here, how hard its spells are to dispel, Node Mastery.
     fn wizard_magic(&self, player: PlayerId) -> WizardMagic {
         let Some(magic) = self.wizard(player) else {
             return WizardMagic::default();
@@ -422,7 +389,6 @@ impl World {
         }
     }
 
-    /// What a battle knows of a player's wizard: its global enchantments and retorts, by id.
     pub(super) fn wizard_sheet(&self, player: PlayerId) -> WizardSheet {
         self.wizard(player)
             .map(|m| WizardSheet {
@@ -447,7 +413,6 @@ impl World {
             .unwrap_or_default()
     }
 
-    /// What the retorts of the unit's wizard add to it in a battle (Tactician, Guardian).
     fn retort_battle_modifiers(
         &self,
         unit: hecs::Entity,
@@ -500,7 +465,6 @@ impl World {
         mods
     }
 
-    /// The facts of one unit; `group` is the side it fights with, to name the ship that carries it.
     fn unit_facts(
         &self,
         unit: hecs::Entity,
@@ -549,8 +513,6 @@ impl World {
                 .map(|(_, i)| i.bonus.spell_skill)
                 .sum(),
         });
-        // What the unit is made of overland, with all that its owner's wizard gives it: the figures
-        // it starts with, and the wounds it has, which cannot be all of its hit points.
         let hits = view.unit_stat(unit, Stat::MaxHp).max(1);
         let figures = view.unit_stat(unit, Stat::Figures).max(1) as u32;
         let hurt = self
@@ -588,8 +550,6 @@ impl World {
         })
     }
 
-    /// Whether the unit is a ship that cannot move on land: only Flight or Wraith Form
-    /// (non-corporeal) lets a ship stand and fight there.
     fn is_landlocked_ship(&self, unit: hecs::Entity) -> bool {
         self.units()
             .unit_def(unit)
@@ -598,8 +558,6 @@ impl World {
             && !self.units().unit_has_flag(unit, UnitFlag::NonCorporeal)
     }
 
-    /// Whether a unit may fight on the sea: a ship (it carries others or sails), a flier, a
-    /// swimmer, a water walker or a non-corporeal unit.
     fn can_fight_at_sea(&self, unit: hecs::Entity) -> bool {
         self.units().unit_def(unit).is_some_and(|d| {
             matches!(
@@ -616,8 +574,6 @@ impl World {
             || self.units().unit_stat(unit, Stat::Transport) > 0
     }
 
-    /// What a unit can cast in a battle on its own: a hero's innate spells, the charges of its
-    /// items' spells and its spell save, and the spells its abilities cast (once a battle).
     fn unit_casting(&self, unit: hecs::Entity, abilities: &[Ability]) -> super::UnitCasting {
         let mut casting = super::UnitCasting::of_abilities(abilities, &self.content().rules)
             .with_cast(self.units().unit_cast(unit));
@@ -639,8 +595,6 @@ impl World {
                 }
             }
         }
-        // A hero's item spell takes the place of the spell its definition casts (Warlord: one
-        // spell ability a unit, `docs/warlord.md`, "Spell charges").
         if !casting.item_charges.is_empty() {
             if let Some(cast) = self.units().unit_def(unit).and_then(|d| d.cast) {
                 casting.abilities.retain(|a| a.spell != cast.spell);

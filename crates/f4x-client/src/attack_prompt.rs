@@ -1,6 +1,5 @@
-//! The question before an attack: moving into an enemy stack or city asks whether to
-//! fight it, leave it to the computer (Auto-resolve) or call the attack off, as a box over the
-//! map.
+//! The question before an attack: moving into an enemy stack or city asks whether to fight it,
+//! leave it to the computer (Auto-resolve) or call the attack off, as a box over the map.
 
 use crate::input::Input;
 use crate::text::Args;
@@ -11,41 +10,29 @@ use crate::fighter_pick::PickStep;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, HUMAN};
 
-/// An attack waiting for the player's answer.
 #[derive(Debug, Clone)]
 pub struct PendingAttack {
     pub attackers: Vec<hecs::Entity>,
     pub defenders: Vec<hecs::Entity>,
-    /// A rival wizard attacks the human: defend in person or leave it to the computer, no
-    /// calling it off.
     pub defending: bool,
 }
 
-/// The second step of an automatic fight: how much mana the wizard may spend in it.
 #[derive(Debug, Clone)]
 pub struct ManaAsk {
     pub amount: u32,
-    /// The reserve: the most that can be given.
     pub reserve: u32,
-    /// Digits typed replace the suggested amount at the first keystroke.
     typed: bool,
 }
 
-/// What the mana box decided.
 enum ManaStep {
     Asking(ManaAsk),
-    /// Back to the question before.
     Back,
-    /// The fight has been run.
     Fought,
 }
 
-/// The box over the map for an attack: the question about a treaty, then the choice to fight, to
-/// leave it to the computer or to call it off, then for an automatic fight the mana limit.
 pub(crate) struct AttackAsk {
     pub(crate) attack: PendingAttack,
     mana: Option<ManaAsk>,
-    /// The pick of who fights, when more than nine of the human's units could.
     pick: Option<crate::fighter_pick::FighterPick>,
 }
 
@@ -69,8 +56,6 @@ impl Modal for AttackAsk {
 }
 
 impl App {
-    /// Leave the pending attack to the battle AI: ask how much mana to spend if the wizard could
-    /// cast anything (the box that does is returned), else fight at once.
     fn start_auto_battle(&mut self, attack: PendingAttack) -> Option<AttackAsk> {
         let reserve = self
             .game
@@ -93,9 +78,6 @@ impl App {
         }
     }
 
-    /// For the screenshot check (`--auto-attack`): the human's first stack leaves an attack on a
-    /// monster to the computer, which asks for the mana limit; `--attack-box` stops at the
-    /// question before.
     pub fn open_test_auto_attack(&mut self, question_only: bool) {
         let attackers = self.game.units().player_units(HUMAN);
         let Some(pos) = attackers
@@ -136,8 +118,6 @@ impl App {
         }
     }
 
-    /// For the screenshot check (`--pick-box`): the human's first stack grows to fourteen units
-    /// and attacks a monster, so the pick of who fights opens.
     pub fn open_test_pick(&mut self) {
         let Some(pos) = self
             .game
@@ -198,16 +178,12 @@ impl App {
         });
     }
 
-    /// The box that asks for the mana limit.
     fn mana_ask_frame(
         &mut self,
         attack: &PendingAttack,
         mut ask: ManaAsk,
         input: &Input,
     ) -> ManaStep {
-        // The stone box of `Confirmation_Box` (`resource` 0 and 1) with the title and the line in
-        // the notification text, the amount between two small buttons and the red buttons below;
-        // the original has no such question, so this is built from its parts.
         let lay = crate::frame::Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let line = self.art.text_height(4) + 2.0;
@@ -295,7 +271,6 @@ impl App {
         }
     }
 
-    /// Show the pending attack over the map until it is answered; what is left of the box.
     pub(crate) fn attack_prompt_frame(
         &mut self,
         AttackAsk {
@@ -305,7 +280,6 @@ impl App {
         }: AttackAsk,
         input: &Input,
     ) -> Option<AttackAsk> {
-        // A unit that is gone (the game was loaded, a console command) cancels the question.
         let alive = |u: &hecs::Entity| self.game.units().unit_owner(*u).is_some();
         if !attack.attackers.iter().all(alive) || !attack.defenders.iter().all(alive) {
             return None;
@@ -331,8 +305,6 @@ impl App {
                 }),
                 PickStep::Back => None,
                 PickStep::Done(chosen) => {
-                    // The units not chosen are left out: attackers stay put with their moves,
-                    // defenders sit the fight out.
                     if attack.defending {
                         attack.defenders = chosen;
                     } else {
@@ -342,9 +314,7 @@ impl App {
                 }
             };
         }
-        // The original's box (`resource` 0 and 1, as `Confirmation_Box`) with the question and
-        // three of its red buttons; the original asks nothing before a fight, so this is the
-        // closest thing it has.
+        // The original asks nothing before a fight; this is built from its box.
         let lay = crate::frame::Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let title = self.text(if attack.defending {
@@ -371,8 +341,6 @@ impl App {
             68.0,
             ((crate::resolution::DESIGN_H - (paragraph + 34.0)) / 2.0).floor(),
         );
-        // The question box's lower part has wells for two buttons; with three red ones only its
-        // bottom edge is used.
         let edge = self
             .art
             .picture("resource", 1, 0)
@@ -410,7 +378,6 @@ impl App {
                 || self
                     .prefs
                     .get(crate::preferences::Pref::StrategicCombatOnly);
-            // More than nine of the human's units could fight: who does is asked first.
             let mine = if attack.defending {
                 &attack.defenders
             } else {
@@ -430,7 +397,6 @@ impl App {
         }
     }
 
-    /// Begin the fight in person, or leave it to the computer.
     fn fight_or_auto(&mut self, attack: PendingAttack, auto: bool) -> Option<AttackAsk> {
         if auto {
             self.start_auto_battle(attack)
@@ -453,9 +419,6 @@ impl App {
         }
     }
 
-    /// How the sides compare, when the game's setting asks for it: "The enemy is slightly
-    /// stronger." (`World::combat_forecast`, by the combat ratings; the sides are the units that
-    /// would fight, the human's the attackers or, when defending, the defenders).
     fn forecast_line(&self, attack: &PendingAttack) -> Option<String> {
         if !self.game.settings().rules.combat_forecast {
             return None;
@@ -469,7 +432,6 @@ impl App {
         Some(self.text(forecast.text_key()))
     }
 
-    /// "Your 3 units attack 2 Spearmen and a Hero" in a few words.
     fn attack_line(&self, attack: &PendingAttack) -> String {
         let owner = attack
             .defenders
@@ -510,7 +472,6 @@ mod tests {
         defending: bool,
     ) -> Result<PendingAttack, String> {
         let mine = app.game.units().player_units(HUMAN);
-        // (Guards hiding in their lairs are no one's to attack.)
         let theirs: Vec<_> = app
             .game
             .units()
@@ -544,7 +505,6 @@ mod tests {
         let restored = snapshot.restore(app.game.content().clone())?;
         let dice = f4x_core::world::rng::GameRng::resume(app.game.seed(), app.game.draws());
         app.game = crate::revised::Revised::new(f4x_master::Game::new(restored, dice));
-        // The units of the restored game are new entities.
         let pending = attack(&app, rival, false)?;
         let line = app
             .forecast_line(&pending)
@@ -554,7 +514,6 @@ mod tests {
             .combat_forecast(&pending.attackers, &pending.defenders)
             .ok_or("the sides have no worth")?;
         assert_eq!(line, app.text(forecast.text_key()));
-        // Defending, the human's side is the defenders: the forecast is the other way round.
         let defending = attack(&app, rival, true)?;
         let reverse = app
             .game
@@ -600,7 +559,6 @@ mod tests {
         Ok(())
     }
 
-    /// A rival's unit beside one of the human's attacks it; the game holds the attack.
     fn held(app: &mut App) -> Result<PendingAttack, String> {
         let rival = PlayerId(1);
         let target = *app.game.units().player_units(HUMAN).first().ok_or("none")?;

@@ -1,10 +1,6 @@
-//! Train the battle AI (task 170). Run through `scripts/cool_run.sh`:
-//!
-//! `RAYON_NUM_THREADS=4 ../../scripts/cool_run.sh cargo run --release --features train --example train_battle -- OUT_DIR [--iters N] [--bc N] [--battles N] [--no-advice] [--seed N] [--until UNIX_SECONDS] [--resume CHECKPOINT] [--start-iter N]`
-//!
-//! It first clones the scripted AI on `--bc` scripted battles (a short warm start, skipped with
-//! 0), then trains with PPO on self-play and play against the scripted AI. It writes a
-//! checkpoint and a log line for each iteration under OUT_DIR.
+//! Trains the battle AI: clones the scripted AI, then PPO (run via `scripts/cool_run.sh`):
+//! `train_battle OUT_DIR [--iters N] [--bc N] [--battles N] [--seed N] [--until UNIX_SECONDS]
+//! [--resume CHECKPOINT] [--start-iter N]`
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -18,15 +14,10 @@ use f4x_learn::train::{
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
-/// Seconds kept for the evaluations and the checkpoint after the last iteration of a run with a
-/// deadline.
 const EVAL_MARGIN: u64 = 360;
 
-/// Battles in an evaluation (the held-out scenarios, with different dice each time round).
 const EVAL_N: usize = 300;
 
-/// What the wizard did in an evaluation: decisions, flees, casts and mana, and the most cast
-/// spells (at most `top` of them).
 fn wizard_line(ev: &f4x_learn::train::Evaluation, top: usize) -> String {
     let games = ev.games.max(1) as f32;
     let mut spells: Vec<(&String, &usize)> = ev.by_spell.iter().collect();
@@ -57,10 +48,7 @@ fn main() -> Result<(), String> {
     let (mut iters, mut bc, mut battles, mut seed, mut advice) =
         (50usize, 200usize, 64usize, 1u64, 0.5f64);
     let mut briefs = true;
-    // Stop at this time (Unix seconds): the last iteration is the one that would end after it.
     let mut until: Option<u64> = None;
-    // Continue from a checkpoint's weights (the optimiser starts afresh); `--start-iter N` numbers
-    // the iterations from N + 1, so the logs of the two runs line up.
     let mut resume: Option<PathBuf> = None;
     let mut start_iter = 0usize;
     while let Some(a) = args.next() {
@@ -86,7 +74,6 @@ fn main() -> Result<(), String> {
     let text = std::fs::read_to_string(&bank_path)
         .map_err(|e| format!("{bank_path}: {e} (make one with the make_bank example)"))?;
     let bank = f4x_learn::bank::Bank::from_text(&text).map_err(|e| e.to_string())?;
-    // The last scenarios of each class are held out for evaluation.
     let (train_bank, eval_bank) = {
         let mut train = f4x_learn::bank::Bank::default();
         let mut eval = f4x_learn::bank::Bank::default();
@@ -179,7 +166,6 @@ fn main() -> Result<(), String> {
             .map_or(0, |d| d.as_secs())
     };
     let mut iter_took = 0u64;
-    // Casting, by spell, of every evaluation, for reading afterwards.
     let mut casts_file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -228,7 +214,6 @@ fn main() -> Result<(), String> {
             st_all[1].reward,
             started.elapsed().as_secs_f32()
         ));
-        // The last iteration: the count is reached, or another one would end after the deadline.
         iter_took = iter_took.max(now() - iter_began);
         let last = k == iters || until.is_some_and(|t| now() + iter_took + EVAL_MARGIN >= t);
         if it.is_multiple_of(5) || last {

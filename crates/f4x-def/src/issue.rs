@@ -1,39 +1,21 @@
-//! What is wrong with a content file, as data: the file, where in it, what kind of thing, the values
-//! the message needs, and what the game does about it (`docs/content-policy.md`).
-//!
-//! `f4x-def` never writes the sentence the player reads: the client turns an issue into text with the
-//! key of its kind (`IssueKind::text_key`) and the details as parameters (task 768). [`Display`] is the
-//! plain English form for the tools and the log.
-//!
-//! Tests: `tests/it/` (`docs/f4x-def-test-design.md`).
+//! What is wrong with a content file, as data (`docs/content-policy.md`).
 
 use std::fmt;
 
-/// What sort of thing is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IssueKind {
-    /// A file, a row or a field that must be there is not.
     Missing,
-    /// A file that is there cannot be read (a folder, no permission, not UTF-8).
     Unreadable,
-    /// The text is not the format at all (a cut file, binary, a syntax error).
     Corrupt,
-    /// A value of another type than the field's.
     WrongType,
-    /// A value outside what the field allows.
     OutOfRange,
-    /// A reference to a row that does not exist.
     Dangling,
-    /// A number, an id or a name used twice.
     Duplicate,
-    /// A key that no type has (a typo).
     UnknownKey,
-    /// Values that are each fine but contradict each other.
     Conflict,
 }
 
 impl IssueKind {
-    /// The key of the sentence for this kind in the client's texts (`content_issue.<kind>`).
     pub fn text_key(self) -> &'static str {
         match self {
             IssueKind::Missing => "content_issue.missing",
@@ -63,45 +45,31 @@ impl IssueKind {
     }
 }
 
-/// The parts of the content that a bad row may be dropped from without refusing the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Element {
     Wizard,
     Help,
     Item,
-    /// A picture or a sound a mod's row names that no layer has: the row plays without it.
     Asset,
 }
 
-/// What the game does about an issue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Outcome {
-    /// The game does not start (or the save does not load).
     Refuse,
-    /// The game plays without that element.
     Degrade(Element),
 }
 
-/// One problem with the content.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentIssue {
-    /// The file, as the content folder names it (`units.ron`), or the path when it is outside it.
     pub file: String,
-    /// Where in the file: a row and a field (`units[12].cost`, `unit 12: cost`), a line and a column
-    /// for a syntax error, empty for the whole file.
     pub at: String,
     pub kind: IssueKind,
-    /// The number of the row the issue is about, for the files whose rows may be dropped
-    /// ([`Element`]); `None` when the issue is about the file or about no row.
     pub row: Option<u16>,
-    /// The values the sentence of the kind needs, in order: what was found, what is allowed, the name
-    /// that does not exist.
     pub detail: Vec<String>,
     pub outcome: Outcome,
 }
 
 impl ContentIssue {
-    /// An issue that refuses the game.
     pub fn new(file: impl Into<String>, at: impl Into<String>, kind: IssueKind) -> Self {
         ContentIssue {
             file: file.into(),
@@ -113,19 +81,16 @@ impl ContentIssue {
         }
     }
 
-    /// The same, about the row numbered `row`.
     pub fn about_row(mut self, row: u16) -> Self {
         self.row = Some(row);
         self
     }
 
-    /// The same, with the game playing on without the element.
     pub fn degrading(mut self, element: Element) -> Self {
         self.outcome = Outcome::Degrade(element);
         self
     }
 
-    /// The same with its values.
     pub fn with(mut self, detail: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.detail = detail.into_iter().map(Into::into).collect();
         self
@@ -157,7 +122,6 @@ impl fmt::Display for ContentIssue {
     }
 }
 
-/// The issues a check finds, with a method for each kind that fixes what the details are.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Issues(Vec<ContentIssue>, Option<u16>);
 
@@ -171,13 +135,10 @@ impl Issues {
         self.0.push(issue);
     }
 
-    /// The row the issues pushed from now on are about, until it is set to `None`.
     pub fn row(&mut self, row: Option<u16>) {
         self.1 = row;
     }
 
-    /// A reference to a row that does not exist: `field` of the row `at` names a `target` numbered
-    /// (or named) `value`.
     pub fn dangling(
         &mut self,
         file: &str,
@@ -193,7 +154,6 @@ impl Issues {
         ]));
     }
 
-    /// A number, id or name that is used twice.
     pub fn duplicate(
         &mut self,
         file: &str,
@@ -207,7 +167,6 @@ impl Issues {
         );
     }
 
-    /// A value outside what the field allows; `allowed` says what it must be.
     pub fn out_of_range(
         &mut self,
         file: &str,
@@ -223,23 +182,18 @@ impl Issues {
         ]));
     }
 
-    /// A field, row or table that must be there and is not.
     pub fn missing(&mut self, file: &str, at: impl Into<String>, field: &str) {
         self.push(ContentIssue::new(file, at, IssueKind::Missing).with([field]));
     }
 
-    /// Text that is not the format at all, found by something other than the RON parser; `message`
-    /// says what.
     pub fn corrupt(&mut self, file: &str, at: impl Into<String>, message: impl Into<String>) {
         self.push(ContentIssue::new(file, at, IssueKind::Corrupt).with([message.into()]));
     }
 
-    /// Values that are each fine and contradict each other; the sentence says how.
     pub fn conflict(&mut self, file: &str, at: impl Into<String>, sentence: impl Into<String>) {
         self.push(ContentIssue::new(file, at, IssueKind::Conflict).with([sentence.into()]));
     }
 
-    /// The issues of a failed step.
     pub fn extend_error(&mut self, e: ContentError) {
         for i in e.issues {
             self.push(i);
@@ -274,7 +228,6 @@ impl Issues {
         self.0
     }
 
-    /// `Ok` when nothing was found, else the error with every issue.
     pub fn into_result<T>(self, ok: T) -> Result<T, ContentError> {
         if self.0.is_empty() {
             Ok(ok)
@@ -284,7 +237,6 @@ impl Issues {
     }
 }
 
-/// A load that did not give content: every issue found, not only the first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentError {
     pub issues: Vec<ContentIssue>,
@@ -295,7 +247,6 @@ impl ContentError {
         ContentError { issues }
     }
 
-    /// A file that could not be read; `path` is as the caller names it.
     pub fn io(path: &std::path::Path, e: &std::io::Error) -> Self {
         let kind = if e.kind() == std::io::ErrorKind::NotFound {
             IssueKind::Missing
@@ -310,9 +261,6 @@ impl ContentError {
         .with([e.to_string()])])
     }
 
-    /// A file whose text does not read as its type. The place is the line and column the parser gives.
-    /// An error where the text ends (nothing but blanks after it) is a file cut off, whatever the
-    /// parser expected there.
     pub fn parse(file: &str, text: &str, e: &ron::error::SpannedError) -> Self {
         use ron::error::Error as E;
         let message = e.code.to_string();
@@ -354,12 +302,10 @@ impl ContentError {
         ContentError::new(vec![ContentIssue::new(file, at, kind).with([message])])
     }
 
-    /// Whether some issue is of this kind.
     pub fn has(&self, kind: IssueKind) -> bool {
         self.issues.iter().any(|i| i.kind == kind)
     }
 
-    /// Whether some issue is about this file (a path that ends in it counts).
     pub fn mentions(&self, file: &str) -> bool {
         self.issues
             .iter()
@@ -382,7 +328,6 @@ impl fmt::Display for ContentError {
 
 impl std::error::Error for ContentError {}
 
-/// Whether nothing but blanks follows `at` (line and column counted from 1) in `text`.
 fn ends_at(text: &str, at: &ron::error::Position) -> bool {
     let mut lines = text.lines().skip(at.line.saturating_sub(1));
     let Some(line) = lines.next() else {

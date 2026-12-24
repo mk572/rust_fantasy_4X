@@ -1,5 +1,4 @@
-//! A small mod (`mods/half_upkeep`): it loads over the shipped content, the AIs play a game with it, and the
-//! game is saved with the mod and loaded back only with the mod. A mod that adds a hero is played too.
+//! A small mod loads, plays and saves.
 
 use f4x_ai::{computer_ais, play_round, Ai};
 use f4x_core::check::world_problems;
@@ -44,10 +43,8 @@ fn a_game_with_a_mod_is_played_saved_and_loaded_back_with_the_mod_only() -> Test
     let dir = TestDir::new("mod_save");
     let path = dir.join("modded.save");
     save_game(&path, &game, Ai::plans_of(&ais))?;
-    // Back with the mod: the same game.
     let back = load_game(&path, content.clone(), ContentCheck::Strict)?;
     assert_eq!(back.game.round(), game.round());
-    // Without the mod, or with another version of it, the load says which mod differs.
     let refused = |c: Content| match load_game(&path, c, ContentCheck::Strict) {
         Err(SaveError::Load(LoadError::Content(e))) => {
             e.issues.iter().map(|i| i.at.clone()).collect::<Vec<_>>()
@@ -64,7 +61,6 @@ fn a_game_with_a_mod_is_played_saved_and_loaded_back_with_the_mod_only() -> Test
     Ok(())
 }
 
-/// A mod that adds a hero: its unit (a copy of a shipped hero's row) and its template.
 fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
     let shipped = f4x_def::testdir::shipped();
     let model = shipped
@@ -75,7 +71,6 @@ fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
     let unit = shipped.rules.units.get(model.unit);
     let text = std::fs::read_to_string(shipped_dir().join("units.ron"))?;
     let start = format!("(num: {}, id: \"{}\", ", unit.num, unit.id);
-    // A number no row has, switched-off rows of the base included (the layers below are the base alone).
     let units = &shipped.rules.units;
     let free = units
         .defs()

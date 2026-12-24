@@ -1,5 +1,6 @@
-//! The messages in `crates/f4x-lang/content/text/` and the code agree: every key the code names exists, every key
-//! is used, and a file holds only the keys of its area (`battle.ron` holds `battle.*`).
+//! The messages in `crates/f4x-lang/content/text/` and the code agree: every key the code names
+//! exists, every key is used, and a file holds only the keys of its area (`battle.ron` holds
+//! `battle.*`).
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -7,17 +8,14 @@ use std::path::{Path, PathBuf};
 
 use f4x_def::testdir::TestResult;
 
-/// A literal like "hall.txt" is a file name, not a key.
 const FILE_EXTENSIONS: &[&str] = &["ron", "txt", "png", "json"];
 
 pub(crate) fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// An area of the messages (a file) and its keys.
 type Area = (String, Vec<String>);
 
-/// The area of each file of the English messages, and its keys.
 fn written() -> Result<Vec<Area>, Box<dyn Error>> {
     let folder = root().join("crates/f4x-lang/content/text/en");
     let mut files = Vec::new();
@@ -54,11 +52,9 @@ pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) -> TestResult {
     Ok(())
 }
 
-/// The string literals of the code that look like a key of one of the areas.
 fn named_in_code(areas: &[String]) -> Result<BTreeSet<String>, Box<dyn Error>> {
     let mut files = Vec::new();
     for krate in std::fs::read_dir(root().join("crates"))? {
-        // Only the crate folders; stray files such as macOS's `.DS_Store` are not crates.
         let path = krate?.path();
         if path.is_dir() {
             sources(&path.join("src"), &mut files)?;
@@ -66,7 +62,6 @@ fn named_in_code(areas: &[String]) -> Result<BTreeSet<String>, Box<dyn Error>> {
     }
     let mut found = BTreeSet::new();
     for file in files {
-        // The tests of the text module itself use made-up keys.
         if file.ends_with("text/tests.rs") {
             continue;
         }
@@ -119,8 +114,6 @@ fn every_key_that_is_written_is_used() -> TestResult {
     let written = written()?;
     let areas: Vec<String> = written.iter().map(|(a, _)| a.clone()).collect();
     let used = named_in_code(&areas)?;
-    // Some messages are named by a thing's number, not by a key written in the code: a race's
-    // summary, a site's announcement and name, an item power's card line.
     let rules = &f4x_def::testdir::shipped_base().rules;
     let mut by_row: BTreeSet<String> = (rules.races.defs().iter())
         .map(|r| format!("create.race.{}", r.num))
@@ -130,7 +123,6 @@ fn every_key_that_is_written_is_used() -> TestResult {
         by_row.insert(format!("site.name.{}", f.num));
     }
     by_row.extend((rules.item_powers.defs().iter()).map(|p| format!("item_power.{}", p.num)));
-    // A land size and a level of magic power are named by their id.
     let base = f4x_def::testdir::shipped_base();
     by_row
         .extend((base.settings.land_sizes.iter()).map(|size| format!("options.land_{}", size.id)));
@@ -148,9 +140,6 @@ fn every_key_that_is_written_is_used() -> TestResult {
     Ok(())
 }
 
-/// Files of the client whose literals are not messages: the command line, the picture files, the
-/// developer console, the key-name table, the check of the asset tables (start-up errors about
-/// content files, for the developer).
 const EXEMPT_FILES: &[&str] = &[
     "text.rs",
     "tests.rs",
@@ -169,8 +158,6 @@ const EXEMPT_FILES: &[&str] = &[
     "event_message.rs",
 ];
 
-/// Lines that look like text but are not: number formats, the space between wrapped words, a
-/// screenshot fixture, the debug form of an error, the help parser, an error for the developer.
 const EXEMPT_LINES: &[&str] = &[
     "{line} {word}",
     "{current} {word}",
@@ -197,32 +184,24 @@ const EXEMPT_LINES: &[&str] = &[
     "build.name = \"You\"",
     "{name}_",
     "is not a preference",
-    // options_screen.rs: the text key of a land size, built from its id.
     "options.land_{id}",
-    // options_screen.rs: the text keys of a difficulty level, built from its id.
     "options.difficulty_{id}",
     "options.level_{id}",
-    // newgame_flow.rs: the text key of a race's summary, built from the race's number.
     "create.race.{num}",
 ];
 
-/// The same, for the lines the list above cannot name by a fragment.
 const EXEMPT_FRAGMENTS: &[&str] = &[
     "[{name}]",
     "+{prod}%",
     "+{gold}%",
     "{first}: {r}",
     "saves/slot",
-    // test_app.rs, compiled for tests only: where a test's autosave goes.
     "tests/saves",
-    // test_app.rs: the author's extracted art, for the tests that click through the screens.
     "assets-local/art",
     "{year:04}",
-    // first_run.rs: a file name, a folder and the AppleScript that shows the (texted) question.
     "Fantasy 4X Setup.app",
     "display dialog",
     "--question",
-    // custom_screen.rs: the text key of a setting set's name, made from its id.
     "custom.set_{id}",
     "\"/Applications\"",
 ];
@@ -238,7 +217,6 @@ fn the_client_holds_no_message_in_its_code() -> TestResult {
             .ok_or("a source file has no name")?
             .to_string_lossy()
             .into_owned();
-        // `src/suite/` is compiled for tests only (`mod suite` under `cfg(test)`): fixtures, not messages.
         if EXEMPT_FILES.contains(&name.as_str())
             || file.components().any(|c| c.as_os_str() == "suite")
         {
@@ -246,7 +224,6 @@ fn the_client_holds_no_message_in_its_code() -> TestResult {
         }
         let src = std::fs::read_to_string(&file)?;
         for (n, line) in src.lines().enumerate() {
-            // The tests of a file come last; their literals are fixtures.
             if line.starts_with("#[cfg(test)]") {
                 break;
             }
@@ -279,13 +256,11 @@ fn the_client_holds_no_message_in_its_code() -> TestResult {
     Ok(())
 }
 
-/// A word of three letters, and not an id, a path or a picture file's name.
 fn looks_like_text(lit: &str) -> bool {
     const ART: &[&str] = &[
         "cityscap", "backgrnd", "resource", "reload", "buildscr", "units", "items", "itemisc",
         "hire", "wizards", "newgame", "figures", "spells", "special",
     ];
-    // The names inside braces are not words of the message.
     let mut outside = String::new();
     let mut depth = 0;
     for c in lit.chars() {
@@ -306,7 +281,6 @@ fn looks_like_text(lit: &str) -> bool {
     has_word && !id && !ART.contains(&lit)
 }
 
-/// The keys of `name/word.ron` (`Names::word`), and the part before the dot of each.
 fn words() -> Result<BTreeSet<String>, Box<dyn Error>> {
     let path = root().join("crates/f4x-lang/content/text/en/name/word.ron");
     let rows: std::collections::BTreeMap<String, ron::Value> =
@@ -329,7 +303,6 @@ fn every_word_the_code_names_is_written_and_every_word_is_used() -> TestResult {
         missing.is_empty(),
         "words the code names but word.ron lacks: {missing:?}"
     );
-    // The mineral of an event is named by the feature's number.
     let by_number: BTreeSet<String> = (f4x_def::testdir::shipped().features.defs().iter())
         .map(|f| format!("ore.{}", f.num))
         .collect();
@@ -344,8 +317,6 @@ fn every_word_the_code_names_is_written_and_every_word_is_used() -> TestResult {
     Ok(())
 }
 
-/// The `Names` accessors that give a plain string although the name has a term (`unit_term`, ...):
-/// a message that takes the string cannot ask for a case, an article or a number.
 const FLAT_NAMES: &[&str] = &[
     "unit",
     "ability",
@@ -362,7 +333,6 @@ const FLAT_NAMES: &[&str] = &[
     "item_name",
 ];
 
-/// The code before its tests, with the comments dropped.
 fn code_of(src: &str) -> String {
     let body = src.split("\n#[cfg(test)]").next().unwrap_or(src);
     body.lines()
@@ -371,7 +341,6 @@ fn code_of(src: &str) -> String {
         .join("\n")
 }
 
-/// Does `expr` call one of the flat accessors, as in `self.names.spell(..)`?
 fn calls_flat_name(expr: &str) -> bool {
     FLAT_NAMES
         .iter()
@@ -385,10 +354,6 @@ fn calls_flat_name(expr: &str) -> bool {
         })
 }
 
-/// A name of the game (a unit, a spell, an item, ...) goes into a message as a term
-/// (`Args::term`, `Names::spell_term`), never as the string of `Names::spell`: German needs the
-/// gender, the cases and the number of the name, and a string has lost them. A variable or a closure
-/// that holds the flat string and then feeds `Args::text` is caught as well.
 #[test]
 fn a_name_goes_into_a_message_as_a_term() -> TestResult {
     let mut files = Vec::new();
@@ -401,7 +366,6 @@ fn a_name_goes_into_a_message_as_a_term() -> TestResult {
             .to_string_lossy()
             .into_owned();
         let code = code_of(&std::fs::read_to_string(&file)?);
-        // `.text("key", <value>)`: the value as far as the closing parenthesis of the call.
         let mut values: Vec<String> = Vec::new();
         for part in code.split(".text(\"").skip(1) {
             let Some((_, rest)) = part.split_once("\",") else {
@@ -424,7 +388,6 @@ fn a_name_goes_into_a_message_as_a_term() -> TestResult {
             }
             values.push(rest[..end].to_string());
         }
-        // Variables and closures bound to a flat name: `let spell = ...names.spell(..)...;`.
         let mut bound: Vec<String> = Vec::new();
         for stmt in code.split("let ").skip(1) {
             let Some((head, tail)) = stmt.split_once('=') else {
@@ -432,7 +395,6 @@ fn a_name_goes_into_a_message_as_a_term() -> TestResult {
             };
             let var = head.trim().trim_start_matches("mut ").trim();
             let value = tail.split(';').next().unwrap_or("");
-            // A struct literal (`SquareText { .. }`) holds the names, it is not one.
             let literal = value
                 .trim_start()
                 .chars()

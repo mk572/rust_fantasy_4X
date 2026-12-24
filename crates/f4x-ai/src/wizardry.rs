@@ -1,8 +1,4 @@
-//! The wizard's side of the AI: how power is split, what is researched and what is cast
-//! (`docs/ai-design.md` sections 6 and 7). Every choice is a function of what the AI sees, so a
-//! game replays exactly. The order of wants each turn: the Spell of Mastery when it is known, a
-//! summoning spell, a buff for the strongest units, a buff for a city, a lasting spell on the
-//! whole wizard.
+//! Power split, research and casting (`docs/ai-design.md` 6 and 7); deterministic.
 
 use crate::rank::Rank;
 use f4x_def::rules::ai_strategy::{SplitLevers, StrategyAiRules};
@@ -25,90 +21,42 @@ use crate::view::{fighting_strength, is_fighter, unit_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The kinds of overland spell the AI knows what to do with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// Finishing it wins the game.
     Mastery,
     Summon,
-    /// Summon Hero, Summon Champion and Incarnation: a hero joins at the summoning circle.
     SummonHero,
-    /// A lasting spell that makes one of the wizard's units better.
     UnitBuff,
-    /// Water Walking and Wind Walking: a lasting spell that lets a walker cross the sea without a
-    /// ship, cast on a unit that waits for a ship none is coming to (`cross_target`). Floating
-    /// Island is one too: it raises a ship (a transport of eight) on the sea square of the strait
-    /// the waiting units cross (`island_target`). Flight does the same as the walks but stays a
-    /// `UnitBuff`: it is worth casting for the fight as well.
     Cross,
-    /// A lasting spell that makes one of the wizard's cities better.
     CityBuff,
-    /// A lasting spell on the wizard that helps it.
     GlobalBuff,
-    /// Earth Lore: explores a block of the map around the target square.
     Explore,
-    /// Enchant Road: the roads between the fortress and the places that matter, so that the
-    /// army and the settlers cross the land at no cost in moves (`enchant_road.rs`).
     EnchantRoad,
-    /// Change Terrain: more food on the land of a city (`change_terrain.rs`).
     ChangeTerrain,
-    /// Nature's Cures: heals the whole stack on the target unit's square.
     Cure,
-    /// A curse or blow on a city of a wizard the AI is at war with.
     CityCurse,
-    /// A curse on a wizard the AI is at war with (Drain Power, Subversion, Cruel Unminding).
     WizardCurse,
-    /// Disenchant Area and True: takes the curses of other wizards off a square of the map.
     Disenchant,
-    /// Disjunction, Disjunction True and Spell Binding: end (or take) the lasting spell on the
-    /// world of a wizard at war with the AI.
     Disjunction,
-    /// Time Stop, Meteor Storm, Great Wasting and Armageddon: a lasting spell on the world that
-    /// is cast while the AI is at war.
     WorldSpell,
-    /// Spell Blast: ends the spell a wizard at war is casting, for as much mana as it has spent.
     Blast,
-    /// Stasis: holds an enemy stack that stands near a city of the wizard.
     Stasis,
-    /// Chaos Channels: gives a fighter a lasting mutation.
     Mutate,
-    /// Lycanthropy: turns an obsolete fighter into a werewolf. The unit is given up, so its
-    /// production cost counts against the spell when it is rated against the summons
-    /// (`lycanthropy_target`); the mana needed is the spell's own.
     Lycanthropy,
-    /// Word of Recall: takes a hurt stack far from home back to the summoning circle.
     Recall,
-    /// Plane Shift: carries the whole stack on a square to the other plane (the army's way
-    /// across when no tower is open).
     PlaneShift,
-    /// Ice Storm, Fire Storm and Black Wind: strike every unit of an enemy stack that stands by
-    /// a city of the wizard.
     StackStrike,
-    /// Corruption on the land of a city, Warp Node on the node of a wizard at war.
     LandCurse,
-    /// Raise Volcano on a free square of the wizard's own land.
     LandBoost,
-    /// Astral Gate: lets the army cross the planes in the city it gathers in.
     Gate,
-    /// Earth Gate: a gate in the rally city and in the far cities that send troops to it, so that
-    /// the troops arrive at once (`earth_gate_target`).
     EarthGate,
-    /// Move Fortress: to a race the empire likes better, or nearer the war (`fortress.rs`).
     MoveFortress,
-    /// Summoning Circle: nearer the war the summoned creatures go to (`fortress.rs`).
     SummoningCircle,
-    /// Transmute: a silver ore into mithril for a city that arms its recruits (`niche.rs`).
     Transmute,
-    /// Dark Rituals on a full, calm city of many religious buildings (`niche.rs`).
     DarkRituals,
-    /// Spell Lock on a much enchanted champion (`niche.rs`).
     SpellLock,
-    /// Planar Seal: keeps the planes apart while that pays, and is ended when it stops
-    /// (`niche.rs`).
     PlanarSeal,
-    /// Resurrection: brings back the fallen hero core picks (`ai_resurrection_pick`).
     Resurrection,
-    /// Everything else: not cast by the AI.
     Other,
 }
 
@@ -118,7 +66,6 @@ fn has_hook(def: &SpellDef, name: &str) -> bool {
         .any(|r| matches!(&r.effect, Effect::Custom { name: h, .. } if h == name))
 }
 
-/// Whether the spell summons a spirit that can meld with a node.
 pub(crate) fn summons_melder(view: &PlayerView, def: &SpellDef) -> bool {
     def.effects.iter().any(|r| match &r.effect {
         Effect::Summon { unit, .. } => view.content().rules.units.get(*unit).can_meld(),
@@ -126,10 +73,6 @@ pub(crate) fn summons_melder(view: &PlayerView, def: &SpellDef) -> bool {
     })
 }
 
-/// The own fighter Lycanthropy turns into a werewolf, the production cost of the unit given up
-/// (counted one for one as mana in the rating only, not in the mana needed) and the rate: the
-/// strength gained per mana in all. Only a unit the werewolf is clearly better than is turned
-/// (`lycanthropy_edge`); of those, the one with the best rate.
 pub(crate) fn lycanthropy_target(
     view: &PlayerView,
     spell: SpellId,
@@ -147,9 +90,6 @@ pub(crate) fn lycanthropy_target(
         .map(|(rate, u, extra)| (u, extra, rate))
 }
 
-/// What Lycanthropy on unit `u` is worth: the strength the werewolf adds over the unit for the
-/// spell's mana and the unit's cost, with that cost; `None` when the werewolf is not enough
-/// stronger (`lycanthropy_edge`) or the spell may not be aimed at it.
 pub(crate) fn lycanthropy_worth(
     view: &PlayerView,
     spell: SpellId,
@@ -167,11 +107,8 @@ pub(crate) fn lycanthropy_worth(
     .then(|| ((wolf_power - power) / (cast + extra as f32), extra))
 }
 
-/// The flags of the abilities that take a unit over the sea without flying (the spells of
-/// `Kind::Cross`).
 const SEA_WALKS: [UnitFlag; 2] = [UnitFlag::WaterWalking, UnitFlag::WindWalking];
 
-/// Whether a spell grants an ability that sets one of the flags.
 pub(crate) fn grants_any(rules: &Rules, def: &SpellDef, flags: &[UnitFlag]) -> bool {
     def.effects.iter().any(|r| {
         matches!(&r.effect, Effect::GrantAbility(a)
@@ -179,7 +116,6 @@ pub(crate) fn grants_any(rules: &Rules, def: &SpellDef, flags: &[UnitFlag]) -> b
     })
 }
 
-/// Whether the spell raises a floating island: a ship made of the sea square it is aimed at.
 fn raises_island(def: &SpellDef) -> bool {
     def.effects.iter().any(|r| {
         matches!(&r.effect, Effect::Custom { name, args }
@@ -188,7 +124,6 @@ fn raises_island(def: &SpellDef) -> bool {
     })
 }
 
-/// What the AI makes of a spell.
 pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
     if !def.contexts.contains(&CastContext::Overland) {
         return Kind::Other;
@@ -357,9 +292,6 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
     }
 }
 
-/// How much more the wizard's objective likes a kind of spell, as a multiplier of its worth on
-/// the score (task 877): 1 and a `boost_step` for each point of `Traits::cast_boost` of its sort
-/// (`AIDUDES.c` weights the categories of overland spells by objective).
 fn liking(view: &PlayerView, k: Kind, traits: &crate::objective::Traits) -> f32 {
     use crate::objective::Like;
     let like = match k {
@@ -384,13 +316,6 @@ fn liking(view: &PlayerView, k: Kind, traits: &crate::objective::Traits) -> f32 
     1.0 + boost.max(0) as f32 * view.levers().spell_value.boost_step
 }
 
-/// Whether a spell answers what the wizard needs done now (task 877): its worth then counts
-/// `need_multiplier` times on the score. A spirit for a node being cleared (`spirit`), walkers
-/// waiting on a shore for a ship, a hurt or stranded stack, an enemy stack by a city (the strikes
-/// on it, Stasis, a spell that defends the city), a curse on a city, a rival's dear cast (Spell
-/// Blast), an army too thin while at war (the summons). The kinds whose aim is found only in their
-/// need (Cure, Recall, Disenchant, Blast, Stasis, the strikes on a stack, the crossings) are in it
-/// whenever they have an aim.
 fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
     let def = view.spell(a.spell);
     match a.kind {
@@ -428,7 +353,6 @@ fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
     }
 }
 
-/// Everything the wizard does with its magic in a turn.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     fund_return(ai, game, events);
     alchemy(ai, game, events);
@@ -441,13 +365,10 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     crate::craft::run(ai, game, events);
 }
 
-/// The mana wanted before a spell of this cost is begun (`mana_wanted_percent`).
 fn mana_before(levers: &StrategyAiRules, cost: i32) -> i32 {
     cost * levers.magic.mana_wanted_percent / 100
 }
 
-/// The mana the wizard could put to use now: what its dearest summon it can aim costs with the
-/// margin the casting rule asks for (zero when it has none to cast).
 fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane], round: u32) -> i32 {
     let Some(magic) = view.wizard() else {
         return 0;
@@ -466,20 +387,13 @@ fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane], round: u32) 
         .map(|s| mana_before(view.levers(), view.casting_cost(s)))
         .max()
         .unwrap_or(0);
-    // The Spell of Mastery being cast: what is still owed is mana to buy, whatever the gold is
-    // worth otherwise (the win itself, task 502).
     let mastery = magic
         .casting()
         .filter(|c| kind(&view.content().rules, view.spell(c.spell)) == Kind::Mastery)
         .map_or(0, |c| c.remaining.max(0));
-    // The summon is cast first and paid for, and the pool then holds the mana for the battle spells
-    // that take a tower the soldiers alone cannot (task 502).
     summon + crate::spellhelper::mana_goal(view, blocked, round) + mastery
 }
 
-/// A wizard rich in gold and short of the mana for a summon it could cast turns just enough of the
-/// surplus gold into mana for it (Alchemy returns a percent of what is put in). Mana it has no use
-/// for is not bought.
 fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let gold = {
         let view = game.view();
@@ -505,9 +419,6 @@ fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// A banished wizard pays the Spell of Return from its mana reserve and has no income. When the
-/// reserve does not cover this turn's payment it turns as much gold as it needs into mana, and no
-/// more (a choice of the script, not a rule).
 fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let gold = {
@@ -529,7 +440,6 @@ fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         if !w.is_banished() || short <= 0 {
             return;
         }
-        // Alchemy returns a percent of what is put in, so the gold needed is mana over that.
         let percent = view.alchemy_percent().max(1);
         (short * 100 / percent).min(view.treasury().gold.floor())
     };
@@ -546,8 +456,6 @@ fn fund_return(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The game asks a wizard whose spell has nothing to aim at whether to stop casting it; the AI
-/// answers yes, as a human would.
 fn stop_aimless(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let Some(spell) = game
         .view()
@@ -562,22 +470,16 @@ fn stop_aimless(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-// ---- the power split ------------------------------------------------------------
-
-/// The least the shares of the split are.
 fn least_shares(levers: &SplitLevers) -> [i32; 3] {
     [levers.least_mana, levers.least_research, levers.least_skill]
 }
 
-/// Move `amount` points of the split from one share to another, as far as the first can give.
 fn shift(split: &mut [i32; 3], least: [i32; 3], from: usize, to: usize, amount: i32) {
     let moved = amount.min(split[from] - least[from]).max(0);
     split[from] -= moved;
     split[to] += moved;
 }
 
-/// The split a wizard wants before the upkeep is looked at: the balanced base, moved by the phase
-/// of the game, the wizard's goal (`split_shift`, `lean_mana`) and the reserve it holds.
 fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32) -> [i32; 3] {
     const MANA: usize = 0;
     const RESEARCH: usize = 1;
@@ -586,23 +488,19 @@ fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32
     let (least, step) = (least_shares(&levers), levers.split_step);
     let mut t = [levers.base_mana, levers.base_research, levers.base_skill];
     match crate::phase::phase(view, round) {
-        // Growing: spells and their research come first, little is cast.
         crate::phase::Phase::Build => shift(&mut t, least, MANA, RESEARCH, levers.build_shift),
         crate::phase::Phase::Secure => {}
-        // Winning: the spells are known, now they are cast.
         crate::phase::Phase::Win => {
             shift(&mut t, least, RESEARCH, MANA, levers.win_mana_shift);
             shift(&mut t, least, RESEARCH, SKILL, levers.win_skill_shift);
         }
     }
-    // A goal that likes magic casts more; one that spends its mana to the bone researches more.
     for _ in 0..traits.split_shift {
         shift(&mut t, least, RESEARCH, MANA, step);
     }
     if traits.lean_mana {
         shift(&mut t, least, MANA, RESEARCH, step);
     }
-    // A big reserve is not spent for the lack of power but for the lack of skill and spells.
     let reserve = view.treasury().mana.floor();
     if reserve > levers.rich_reserve {
         shift(&mut t, least, MANA, RESEARCH, levers.rich_shift);
@@ -633,9 +531,6 @@ fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         ai.order(game, set_split(me, shares), events);
         return;
     }
-    // Nothing left to research: research points go to waste, so the power goes to mana and to the
-    // casting skill that spends it (a wizard that knows every spell, seen in the soaks, put 70% of
-    // 378 power into research and had 38 mana a turn).
     let nothing_to_research = {
         let view = game.view();
         view.wizard()
@@ -660,8 +555,6 @@ fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let view = game.view();
         split_target(&view, &crate::objective::traits(&view), game.round())
     };
-    // The income must cover the upkeep of the lasting spells and creatures (a reserve pays for a
-    // small deficit for a long while): mana takes from research first, then from skill.
     let mut chosen = target;
     let view = game.view();
     for _ in 0..40 {
@@ -701,9 +594,6 @@ fn set_split(player: f4x_core::player::PlayerId, (mana, research, skill): (u8, u
     }
 }
 
-// ---- research -------------------------------------------------------------------
-
-/// A spell's kind of use, for telling whether the AI already has one of its sort.
 fn category(rules: &Rules, def: &SpellDef) -> (Kind, bool) {
     let battle_harm = def.contexts.contains(&CastContext::Battle)
         && def
@@ -713,13 +603,6 @@ fn category(rules: &Rules, def: &SpellDef) -> (Kind, bool) {
     (kind(rules, def), battle_harm)
 }
 
-/// What researching a candidate is worth for each point of research (task 878,
-/// `docs/ai-design.md` 14), higher first: what the spell is worth to the wizard
-/// as of now for one cast, in spearmen (`spellhelper::worth_at` at its aim, as the cast loop
-/// appraises it, times its lifetime mana), or for a spell that harms in battle only, what the
-/// wizard's mana adds to a fight once it has a battle spell (`spellhelper::battle_spell_gain`);
-/// over its research cost, a liked sort the objective's `like_share` cheaper. The Spell of Mastery
-/// goes first once it is within `mastery_turns` (or the wizard races for it) and last before.
 fn research_value(
     ai: &Ai,
     view: &PlayerView,
@@ -755,7 +638,6 @@ fn research_value(
     (1, worth.max(0.0) / (cost * liked))
 }
 
-/// Whether the wizard's objective has a liking for this sort of spell.
 fn liked(def: &SpellDef, kind: Kind, traits: &crate::objective::Traits) -> bool {
     use crate::objective::Like;
     traits.likes.iter().any(|like| match like {
@@ -787,7 +669,6 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         let income = view.income().research;
         let traits = crate::objective::traits(&view);
-        // Of equal worth (nothing to use it on now) the cheaper to research first.
         let mut valued: Vec<((u8, f32), i32, SpellId)> = view
             .research_choices()
             .into_iter()
@@ -820,11 +701,7 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-// ---- casting --------------------------------------------------------------------
-
-/// A spell that has been paid for over turns and waits for its target.
 fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    // Resurrection: the last of the dead heroes, chosen now that the cost is paid.
     let paid = game.view().paid_spell();
     if paid.is_some_and(|s| {
         f4x_core::spell::hero::HeroSummon::Resurrection.is_in(game.content().rules.spells.get(s))
@@ -839,8 +716,6 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         return;
     }
-    // The Spell of Return: the fortress goes to the biggest city (the game refuses a city that
-    // is not the wizard's). Left unaimed it waited for ever, with no income all the while.
     if paid.is_some_and(|s| {
         game.view()
             .spell_has_hook(s, f4x_core::spell::special::SPELL_OF_RETURN)
@@ -879,8 +754,6 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 player: ai.player,
                 target,
             }),
-            // The reason for one of these may be gone by the time it is paid for: it is given
-            // up, as a spell that waits for its target holds up all others.
             None if matches!(
                 k,
                 Kind::MoveFortress
@@ -900,7 +773,6 @@ fn resolve_paid(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// Planar Seal is ended when keeping the planes apart no longer pays (`niche::seal_pays`).
 fn end_seal(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let spell = {
         let view = game.view();
@@ -922,13 +794,10 @@ fn end_seal(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// The best aim for one of the spells the AI casts, if there is one the game accepts.
 fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let def = view.spell(spell);
     match kind(&view.content().rules, def) {
         Kind::UnitBuff => crate::spellhelper::best_buff(view, spell).map(|(u, _)| Target::Unit(u)),
-        // The city the spell does most for; a spell whose worth cannot be seen (Nature's Eye,
-        // Altar of Battle) a city with an enemy stack by it first, then the fortress.
         Kind::CityBuff => crate::spellhelper::best_city(view, spell)
             .map(|(c, _)| Target::City(c))
             .or_else(|| {
@@ -962,8 +831,6 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         Kind::Disjunction => view
             .globals_of_enemies()
             .into_iter()
-            // The dearest first: a spell that cost the enemy more is worth more to break. Only
-            // what the dispel has a fair chance against (strength / (strength + difficulty); `dispel_margin`).
             .filter(|&(_, i)| {
                 let strength = view.global_attack_strength(spell, 0).unwrap_or(0);
                 view.global_attack_certain(spell)
@@ -1011,8 +878,6 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         Kind::DarkRituals => crate::niche::rituals_target(view, spell),
         Kind::SpellLock => crate::niche::lock_target(view, spell),
         Kind::CityCurse => curse_city(view, spell).map(Target::City),
-        // Spell Blast at the costliest spell it sees a wizard at war casting (Detect Magic, or
-        // the Spell of Mastery, which every wizard sees; task 892).
         Kind::Blast => view
             .rivals_at_war()
             .into_iter()
@@ -1025,16 +890,12 @@ fn pick_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
             .into_iter()
             .map(Target::Player)
             .find(|&t| view.can_aim(spell, Some(t))),
-        // With several summoning circles (`multiple_summoning_circles`) the city is chosen; with one,
-        // no target is asked.
         Kind::Summon | Kind::SummonHero => summon_circle(view),
         Kind::Resurrection => view.resurrection_pick().map(|k| raise_target(view, k)),
         _ => None,
     }
 }
 
-/// The summoning circle a creature, hero or company of mercenaries comes to: the one with the most
-/// enemy stacks near it, the first made when none is threatened. `None` without a circle.
 pub(crate) fn best_circle(view: &PlayerView) -> Option<Position> {
     view.wizard()?
         .summon_circles()
@@ -1048,8 +909,6 @@ pub(crate) fn best_circle(view: &PlayerView) -> Option<Position> {
         })
 }
 
-/// The city of the circle a summoning is aimed at, when the wizard has several; `None` with one,
-/// where no target is asked.
 fn summon_circle(view: &PlayerView) -> Option<Target> {
     if view.wizard()?.summon_circles().len() < 2 {
         return None;
@@ -1059,7 +918,6 @@ fn summon_circle(view: &PlayerView) -> Option<Target> {
         .map(Target::City)
 }
 
-/// The aim of Resurrection at the dead hero `kind`: with several circles, the one it comes back to.
 fn raise_target(view: &PlayerView, kind: usize) -> Target {
     match best_circle(view) {
         Some(at) if view.wizard().is_some_and(|w| w.summon_circles().len() > 1) => {
@@ -1069,7 +927,6 @@ fn raise_target(view: &PlayerView, kind: usize) -> Target {
     }
 }
 
-/// The Plane Shift spell the wizard knows, if any.
 pub(crate) fn plane_shift_spell(view: &PlayerView) -> Option<SpellId> {
     view.wizard()?
         .known()
@@ -1078,7 +935,6 @@ pub(crate) fn plane_shift_spell(view: &PlayerView) -> Option<SpellId> {
         .find(|&s| kind(&view.content().rules, view.spell(s)) == Kind::PlaneShift)
 }
 
-/// The Astral Gate spell the wizard knows, if any.
 pub(crate) fn astral_gate_spell(view: &PlayerView) -> Option<SpellId> {
     view.wizard()?
         .known()
@@ -1087,11 +943,6 @@ pub(crate) fn astral_gate_spell(view: &PlayerView) -> Option<SpellId> {
         .find(|&s| kind(&view.content().rules, view.spell(s)) == Kind::Gate)
 }
 
-/// The square the army crosses by to attack `target` on the other plane, from the soldiers'
-/// plane: an own city an Astral Gate stands in or can be raised in, or the square to cast Plane
-/// Shift on, which is no city. The one with the shortest way for the last of the `soldiers` to it
-/// and on from its other side to the target (one with a walk there first); `None` when no spell
-/// or gate takes them across.
 pub(crate) fn crossing_square(
     view: &PlayerView,
     soldiers: &[hecs::Entity],
@@ -1123,9 +974,6 @@ pub(crate) fn crossing_square(
         })
         .map(|&(_, p)| p)
         .collect();
-    // The squares a Plane Shift could be cast on: round the soldiers, round the own cities and
-    // round the square across from the target; the most promising by the crow's flight are
-    // walked.
     let mut shifts: Vec<Position> = Vec::new();
     if shift.is_some() {
         let centres = near
@@ -1171,10 +1019,7 @@ pub(crate) fn crossing_square(
                 let way = view.way(&[u], mirror(square), target)?;
                 Some(way.last().map_or(0, |w| w.1))
             });
-            // With no walk from the other side (water in between), how far it is.
             let on = walk.or_else(|| view.distance(mirror(square), target))?;
-            // The square that serves the most soldiers, then one the walk goes on from, then
-            // the soonest.
             let left_behind = near.len() - turns.len();
             Some((
                 (left_behind, walk.is_none(), last + on, square.y, square.x),
@@ -1185,8 +1030,6 @@ pub(crate) fn crossing_square(
         .map(|(_, square)| square)
 }
 
-/// Whether the campaign can still cross by `square`: a tower or an own city, or a square with no
-/// lair and no enemy on either plane and no city on the other.
 pub(crate) fn crossing_stands(view: &PlayerView, square: Position) -> bool {
     if view.towers().iter().any(|&(p, _)| p == square) {
         return true;
@@ -1202,9 +1045,6 @@ pub(crate) fn crossing_stands(view: &PlayerView, square: Position) -> bool {
             .all(|p| view.hostile_at(p).is_none_or(|u| u.is_empty()))
 }
 
-/// The city to raise an Astral Gate in: the army is gathered in the city it crosses from
-/// (`Ai::crossing`) with the garrison and at least `min_shift` fighters over, its campaign is
-/// on the other plane, and the gate is not there yet.
 fn gate_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Target> {
     let gather = ai.crossing?;
     let campaign = ai.campaign?;
@@ -1222,11 +1062,6 @@ fn gate_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Target> {
         .filter(|&t| view.can_aim(spell, Some(t)))
 }
 
-/// The city to raise an Earth Gate in: with a campaign on, the own city nearest the rally point
-/// of the army (`assembly.rs`; without one nearest the crossing or the target) first, then the own
-/// city on its plane that is farthest from it, at least `gate_far` away, the largest of those (it
-/// makes the most troops); a unit goes through a pair of gates when that is quicker
-/// (`assembly::Travel`). At most `gates_max` cities have one.
 fn earth_gate_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Target> {
     let campaign = ai.campaign?;
     let cities = view.my_cities();
@@ -1273,7 +1108,6 @@ fn earth_gate_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Targe
         });
         far.first().map(|&(_, _, c)| c)?
     } else {
-        // A far city must exist to make the pair worth it.
         let any_far = cities.iter().any(|&(c, p)| {
             c != rally_city
                 && p.plane == rally.plane
@@ -1288,9 +1122,6 @@ fn earth_gate_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Targe
     Some(Target::City(pick)).filter(|&t| view.can_aim(spell, Some(t)))
 }
 
-/// The unit to cast Plane Shift on: at least `min_shift` fighters are gathered on the square the
-/// army crosses by (`Ai::crossing`), which is no city, and the campaign is on the other plane. The
-/// whole stack goes, so the strongest unit is named.
 fn shift_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Target> {
     let gather = ai.crossing?;
     let campaign = ai.campaign?;
@@ -1313,14 +1144,10 @@ fn shift_target(ai: &Ai, view: &PlayerView, spell: SpellId) -> Option<Target> {
         .filter(|&t| view.can_aim(spell, Some(t)))
 }
 
-/// Whether the spell goes first to a unit that waits for a ship: the walking spells, and Flight
-/// (a `UnitBuff`).
 fn aims_at_crossers(rules: &Rules, def: &SpellDef, k: Kind) -> bool {
     k == Kind::Cross || (k == Kind::UnitBuff && grants_any(rules, def, &[UnitFlag::Flies]))
 }
 
-/// The aim of a spell for [`aims_at_crossers`]: a unit that waits for a ship comes first, for
-/// Flight as for the walking spells; Flight with none waiting goes where a buff does.
 fn cross_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
     cross_target(view, spell).or_else(|| {
         (k == Kind::UnitBuff)
@@ -1329,12 +1156,6 @@ fn cross_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
     })
 }
 
-/// The unit a spell that takes walkers over the sea is cast on: one that waits for a ship with
-/// none assigned (`Registry::waiting_for_ship`: the dispatcher has had its turn with a ship
-/// free, so none was) and that the spell would still help, that is, one that cannot cross by
-/// itself or in its stack. Wind Walking carries the stack it is in, so it goes to the unit with
-/// the most waiting mates on its square; Water Walking and Flight carry the one unit, the oldest
-/// of those that wait.
 fn cross_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let waiting = view.tasks().roles.waiting_for_ship();
     if waiting.is_empty() {
@@ -1369,11 +1190,6 @@ fn cross_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         .find(|&t| view.can_aim(spell, Some(t)))
 }
 
-/// The sea square a floating island is raised on for the units that wait for a ship: the strait
-/// between the land of the first of them (the oldest) and the land it goes to, where the ship
-/// that fetches them is wanted (`bridge::strait_between`). Nothing while a ship of the wizard is
-/// free or has no work yet (an island raised last turn, a galley just built): the dispatcher
-/// gives it the waiting units first.
 fn island_target(
     view: &PlayerView,
     spell: SpellId,
@@ -1399,8 +1215,6 @@ fn island_target(
     })
 }
 
-/// What the island costs each turn to keep, in mana (the spell itself has no upkeep: the island
-/// is a summoned unit with its own).
 fn island_upkeep(view: &PlayerView) -> i32 {
     let rules = &view.content().rules;
     rules
@@ -1409,8 +1223,6 @@ fn island_upkeep(view: &PlayerView) -> i32 {
         .map_or(0, |u| u.upkeep.mana as i32)
 }
 
-/// The square of the strongest enemy stack within `near_city_radius` of an own city that is stronger
-/// than what holds the city.
 fn threat_square(view: &PlayerView) -> Option<Position> {
     let mut best: Option<(f32, Position)> = None;
     for (_, city) in view.my_cities() {
@@ -1430,21 +1242,16 @@ fn threat_square(view: &PlayerView) -> Option<Position> {
     best.map(|(_, square)| square)
 }
 
-/// The army up to which the AI summons creatures.
 fn army_cap(view: &PlayerView) -> usize {
     let magic = view.levers().magic;
     magic.army_cap_base + magic.army_cap_city * view.my_cities().len()
 }
 
-/// Is a spell of this cost worth beginning for a wizard that pays `power` for it each turn?
 fn quick_enough(levers: &StrategyAiRules, cost: i32, power: i32) -> bool {
     let magic = levers.magic;
     cost <= magic.dear_spell || cost <= magic.max_casting_turns * power
 }
 
-/// The city of a wizard at war with the AI that the spell does most to
-/// (`spellhelper::city_blow`: what a curse takes, the losses a strike causes, task 887), that it
-/// can be aimed at and does not already lie on; of equals the first in serial order.
 pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Entity> {
     let mut losses = Vec::new();
     let mut cities: Vec<(f32, hecs::Entity)> = view
@@ -1462,7 +1269,6 @@ pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Enti
         })
         .collect();
     cities.sort_by_key(|&(_, c)| view.serial_of(c));
-    // A stable sort: of equals the first in serial order stays first.
     cities.sort_by(|a, b| b.0.rank_cmp(&a.0));
     cities
         .into_iter()
@@ -1470,7 +1276,6 @@ pub(crate) fn curse_city(view: &PlayerView, spell: SpellId) -> Option<hecs::Enti
         .find(|&c| view.can_aim(spell, Some(Target::City(c))))
 }
 
-/// The square of the wizard's most populous city that another wizard has put a spell on.
 fn cursed_city(view: &PlayerView) -> Option<Position> {
     let mut cities: Vec<(u32, hecs::Entity, Position)> = view
         .my_cities()
@@ -1482,8 +1287,6 @@ fn cursed_city(view: &PlayerView) -> Option<Position> {
     cities.first().map(|&(_, _, p)| p)
 }
 
-/// The square to aim Earth Lore at: the centre of the block of the map with the most ground the
-/// wizard has not explored, if that is a good deal.
 fn explore_target(view: &PlayerView) -> Option<Position> {
     let anchor = view.my_cities().first().map(|&(_, p)| p)?;
     let lore = &view.content().rules.config.spell_effects;
@@ -1513,7 +1316,6 @@ fn explore_target(view: &PlayerView) -> Option<Position> {
         .map(|(_, p)| p)
 }
 
-/// One unit of the most hurt stack in a city, if a good part of the stack is hurt.
 fn hurt_stack_unit(view: &PlayerView) -> Option<hecs::Entity> {
     let mut best: Option<(u32, hecs::Entity)> = None;
     for (_, pos) in view.my_cities() {
@@ -1534,8 +1336,6 @@ fn hurt_stack_unit(view: &PlayerView) -> Option<hecs::Entity> {
     best.map(|(_, u)| u)
 }
 
-/// One unit of the most hurt stack that stands in the field, well away from the summoning
-/// circle, when a good part of it is hurt: the stack Word of Recall brings home.
 fn stranded_unit(view: &PlayerView) -> Option<hecs::Entity> {
     let circles = view.wizard()?.summon_circles();
     if circles.is_empty() {
@@ -1557,7 +1357,6 @@ fn stranded_unit(view: &PlayerView) -> Option<hecs::Entity> {
     }
     let mut best: Option<(u32, hecs::Entity)> = None;
     for (at, mut units) in stacks {
-        // Near any circle it is not stranded.
         if circles.iter().any(|&circle| {
             view.distance(at, circle)
                 .is_some_and(|d| d < view.levers().magic.recall_distance)
@@ -1581,7 +1380,6 @@ fn stranded_unit(view: &PlayerView) -> Option<hecs::Entity> {
     best.map(|(_, u)| u)
 }
 
-/// The aim of Word of Recall at the unit: with several summoning circles, the one nearest to it.
 fn recall_target(view: &PlayerView, unit: hecs::Entity) -> Target {
     let circles = view
         .wizard()
@@ -1597,21 +1395,15 @@ fn recall_target(view: &PlayerView, unit: hecs::Entity) -> Target {
     }
 }
 
-/// Whether the AI can carry the lasting spell's upkeep on its mana income.
 fn upkeep_ok(view: &PlayerView, def: &SpellDef) -> bool {
     let income = view.income();
     income.split.mana - income.mana_upkeep - def.upkeep as i32 >= 0
 }
 
-/// Whether the spell is Time Stop.
 fn time_stops(def: &SpellDef) -> bool {
     f4x_core::spell::global_enchantment::GlobalEffect::TimeStop.is_in(def)
 }
 
-/// Time Stop, a rule outside the score (task 895, `docs/ai-design.md` 14):
-/// the wizard begins it when the pool pays the cast and, with the income less the upkeep it pays
-/// now, keeps it going `time_stop_turns` turns, unless it is going for the Spell of Mastery itself
-/// (researching it). Every other wizard stands still while it lasts.
 fn stop_time(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     let spell = {
@@ -1660,23 +1452,15 @@ fn stop_time(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
     ai.send(game, command, events).is_ok()
 }
 
-/// A known spell as the turn's appraisal sees it (task 896).
 #[derive(Debug, Clone, Copy)]
 struct Appraised {
     kind: Kind,
     cost: i32,
     spell: SpellId,
-    /// Where it would go in the wizard's situation ([`aim_for`]).
     target: Option<Target>,
-    /// What it is worth for its mana there (`spellhelper::worth_at`).
     worth: f32,
 }
 
-/// The appraisal of the known spells (`options`: kind, cost, spell) for the turn's choice of a
-/// cast: each spell's aim found once, and its worth at that aim, so that nothing is worked out
-/// twice (task 896, `docs/ai-design.md` 14). A spell the `mana` in
-/// the pool cannot pay is not begun, so it is neither aimed nor valued; the summons are, as the wizard saves up for
-/// them, and the Spell of Mastery goes on whatever the pool.
 fn appraise(
     ai: &Ai,
     view: &PlayerView,
@@ -1704,8 +1488,6 @@ fn appraise(
         .collect()
 }
 
-/// Where a spell would go without the wizard's plans (`spellhelper::rate`): its finder's aim,
-/// Move Fortress's without a campaign to be near.
 pub(crate) fn plain_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
     match k {
         Kind::MoveFortress => crate::fortress::move_target(view, None, spell),
@@ -1714,7 +1496,6 @@ pub(crate) fn plain_aim(view: &PlayerView, spell: SpellId, k: Kind) -> Option<Ta
     }
 }
 
-/// Where the spell would go in the situation of the wizard, if anywhere.
 fn aim_for(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target> {
     let def = view.spell(spell);
     if k == Kind::PlaneShift {
@@ -1734,10 +1515,6 @@ fn aim_for(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> Option<Target
     }
 }
 
-/// The name the soak prints for a kind of spell that answers a situation, one a wizard is in or
-/// not; `None` for a kind that is of use whatever the situation, where a count would only say how
-/// long the wizard played. Every kind is named here, so a new one does not build until it is
-/// sorted.
 fn situation(k: Kind) -> Option<&'static str> {
     Some(match k {
         Kind::Explore => "explore",
@@ -1766,7 +1543,6 @@ fn situation(k: Kind) -> Option<&'static str> {
         Kind::DarkRituals => "dark rituals",
         Kind::SpellLock => "spell lock",
         Kind::PlanarSeal => "planar seal",
-        // A creature, a hero, the win, a boon, or a better unit or city is always of use.
         Kind::Mastery
         | Kind::Resurrection
         | Kind::Summon
@@ -1775,25 +1551,18 @@ fn situation(k: Kind) -> Option<&'static str> {
         | Kind::CityBuff
         | Kind::GlobalBuff
         | Kind::Mutate => return None,
-        // Not cast by the AI.
         Kind::Other => return None,
     })
 }
 
-/// Whether the wizard is in the situation the spell answers, knowing it or not.
 fn in_situation(ai: &Ai, view: &PlayerView, round: u32, spell: SpellId, k: Kind) -> bool {
     match k {
-        // These ask no target: their own rule says.
         Kind::WorldSpell => crate::intent::global_wanted(view, view.spell(spell)),
         Kind::PlanarSeal => crate::niche::seal_wanted(view, ai.campaign, round),
         _ => aim_for(ai, view, spell, k).is_some(),
     }
 }
 
-/// Count the situations the wizard could use a spell for and knows none of the kind: for each kind
-/// with a situation (`situation`) that no known spell has, a spell of that kind (the first in the
-/// rules) is tried as if it were known, and each kind in its situation counts as one want, once a
-/// turn.
 fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, SpellId)]) {
     let mut tried: Vec<Kind> = Vec::new();
     for (spell, def) in view.content().rules.spells.iter() {
@@ -1821,8 +1590,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let Some(magic) = view.wizard() else {
             return;
         };
-        // A banished wizard casts nothing but the Spell of Return, which the game begins and keeps
-        // casting for it (`World::resume_return`).
         if magic.casting().is_some() || magic.is_banished() {
             return;
         }
@@ -1833,7 +1600,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .into_iter()
             .filter(|&u| is_fighter(&view, u))
             .count();
-        // What each known spell is, dearest first within a kind so the strongest is tried first.
         let options: Vec<(Kind, i32, SpellId)> = magic
             .known()
             .iter()
@@ -1846,7 +1612,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 )
             })
             .filter(|&(k, cost, _)| k != Kind::Other && cost > 0)
-            // Time Stop is a rule of its own ([`stop_time`]), outside the score.
             .filter(|&(_, _, s)| !time_stops(view.spell(s)))
             .collect();
         note_unmet(ai, &view, game.round(), &options);
@@ -1854,9 +1619,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
         let thin = !view.foes_at_war().is_empty() && fighters < army_cap(&view);
-        // One score (task 877): the turn's appraisal (task 896) gives each spell's worth for its
-        // mana at its aim, times `need_multiplier` where it answers a need now and the objective's
-        // liking of its sort. The Spell of Mastery goes first.
         let need = view.levers().spell_value.need_multiplier;
         let mut keyed: Vec<(bool, f32, Appraised)> = appraise(ai, &view, &options, mana)
             .into_iter()
@@ -1877,8 +1639,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         });
         let options: Vec<Appraised> = keyed.into_iter().map(|(.., a)| a).collect();
         let mut found = None;
-        // Saving up for a summon the pool cannot pay yet: the cheap lasting spells wait, or they
-        // take the mana (and then the income, as upkeep) every turn and no summon is ever begun.
         let net = (income.split.mana - income.mana_upkeep).floor();
         let mut saving = false;
         for Appraised {
@@ -1915,37 +1675,22 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             {
                 continue;
             }
-            // Paid for from the reserve, over as many turns as the casting skill needs, with
-            // a third of the mana left over for the upkeep. The Spell of Mastery goes on until it
-            // is paid whatever the reserve.
-            // Summoned creatures and lasting spells cost mana every turn: not when the upkeep
-            // already takes more than half of what the power makes (the split then leaves research
-            // starved).
             let room = magic.power_split().mana <= view.levers().magic.most_mana_share;
             let now = mana_before(view.levers(), cost) <= mana;
             let wanted = match k {
                 Kind::Mastery => true,
-                // Summoned creatures cost upkeep mana: only while the army is thin.
                 Kind::Summon if priority_spirit(spell) => now && view.can_aim(spell, target),
                 Kind::Summon => {
-                    // A conqueror in the late game summons whatever the mana pays for and the
-                    // upkeep allows: the army cap is for a wizard that is still building up.
                     let conquering = crate::phase::phase(&view, game.round())
                         == crate::phase::Phase::Win
                         && crate::phase::goal(&view) == crate::phase::Goal::Conquest;
                     now && (room || conquering)
-                        && (fighters < army_cap(&view)
-                            || (conquering && upkeep_ok(&view, def)))
-                        // The game makes room on a full square, or refuses the spell.
+                        && (fighters < army_cap(&view) || (conquering && upkeep_ok(&view, def)))
                         && view.can_aim(spell, target)
                 }
-                // There is no cap on heroes: only the supply of heroes (`can_aim` is refused
-                // when none is left to send) and the mana limit it.
                 Kind::SummonHero => {
                     now && room && view.hero_to_summon(spell) && view.can_aim(spell, target)
                 }
-                // A fallen hero to bring back, whatever the mana share (as the rule before the
-                // score had it).
                 Kind::Resurrection => now && target.is_some() && view.can_aim(spell, target),
                 Kind::UnitBuff => {
                     now && room
@@ -1953,9 +1698,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         && upkeep_ok(&view, def)
                         && target.is_some()
                 }
-                // Units wait on the shore for it: paid from what is in the pool, without the third
-                // that the other spells leave over (the wizards' pools stay below it for hundreds
-                // of turns, and the units wait just as long).
                 Kind::Cross => {
                     let island = if raises_island(def) {
                         island_upkeep(&view)
@@ -1999,7 +1741,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         && mana - cost >= view.levers().shared.mana_reserve
                         && target.is_some()
                 }
-                // Spells with no upkeep that are no creatures: whatever the mana share.
                 Kind::MoveFortress
                 | Kind::SummoningCircle
                 | Kind::Transmute
@@ -2014,7 +1755,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         && view.globals_of_enemies().iter().all(|&(s, _)| s != spell)
                         && crate::niche::seal_wanted(&view, ai.campaign, game.round())
                 }
-                // Blows at an enemy at war, from mana the AI can spare.
                 Kind::CityCurse | Kind::WizardCurse | Kind::Disjunction => {
                     now && room
                         && mana - cost >= view.levers().shared.mana_reserve
@@ -2040,7 +1780,6 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             {
                 saving = true;
             }
-            // Not too many turns of what the AI can put towards it.
             let per_turn = mana / view.levers().magic.reserve_turns + income.split.mana.floor();
             if wanted
                 && (k == Kind::Mastery
@@ -2072,7 +1811,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::levers;
@@ -2088,8 +1827,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// A wizard of the fresh game that knows the dearest summon the rules have, with the given
-    /// gold and mana.
     fn summoner(gold: i32, mana: i32) -> Result<(Game, i32), Box<dyn std::error::Error>> {
         let mut w = fresh_game()?;
         let summon = w
@@ -2158,7 +1895,6 @@ mod tests {
         w.treasury_mut(player).ok_or("the player has a treasury")
     }
 
-    /// One of the wizard's units out scouting, so that no other unit is wanted for it.
     fn one_scout(ai: &mut Ai, w: &mut Game) -> TestResult {
         let me = ai.player;
         crate::roles::register(ai, &mut Seat::new(w, me));
@@ -2195,7 +1931,6 @@ mod tests {
         w.cheat_learn_spell(P1, dearest);
         treasury(&mut w, P1)?.mana = HalfInt::from_int(5_000);
         let mut ai = Ai::new(P1);
-        // A unit already scouts: no spirit is wanted for it.
         one_scout(&mut ai, &mut w)?;
         assert!(!crate::meld::spirit_wanted(
             &ai,
@@ -2242,8 +1977,6 @@ mod tests {
         Ok(())
     }
 
-    /// An objective likes some sorts of spell more on the score (task 877): a militarist its
-    /// curses, a perfectionist its city spells; the pragmatist likes no sort more.
     #[test]
     fn an_objective_likes_the_kinds_it_weights_more_on_the_score() -> TestResult {
         use crate::objective::traits_of;
@@ -2344,7 +2077,6 @@ mod tests {
 
     #[test]
     fn what_the_ai_cannot_use_is_left_alone() -> TestResult {
-        // A curse on the whole world, a bolt for battle, a spell that is not done yet.
         for id in [82 /* fire_bolt */, 0 /* earth_to_mud */] {
             assert_eq!(kind_of(id)?, Kind::Other, "{id}");
         }
@@ -2373,11 +2105,6 @@ mod tests {
         Ok(())
     }
 
-    /// Time Stop is begun when the pool pays the cast and keeps it going `time_stop_turns`
-    /// turns, and not while the wizard researches the Spell of Mastery (task 895).
-    /// Research goes by what a spell is worth as of now for each point (task 878): Disenchant is
-    /// worth researching once a city of the wizard's is cursed, a first spell for battle while it
-    /// has none, and the Spell of Mastery comes last while it is far off.
     #[test]
     fn research_is_valued_by_what_the_spell_would_do_now() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -2422,13 +2149,11 @@ mod tests {
             .as_f32();
         let turns = levers().spell_value.time_stop_turns as f32;
         let mut events = Vec::new();
-        // The cast and no more: its upkeep is not paid for the turns.
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(cost);
         assert!(
             !stop_time(&ai, &mut Seat::new(&mut w, P1), &mut events),
             "{events:?}"
         );
-        // The cast and its upkeep for the turns.
         let enough = cost + (upkeep * turns).ceil() as i32;
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(enough);
         let mastery = w
@@ -2471,7 +2196,6 @@ mod tests {
                 .map_err(|e| format!("hiring hero {k}: {e:?}"))?;
             w.cheat_slay_unit(hero);
         }
-        // Known: the spell is begun for the last dead hero (the score's choice, task 877).
         let mut events = Vec::new();
         w.cheat_learn_spell(P1, resurrection);
         let view = PlayerView::new(&w, P1);
@@ -2485,7 +2209,6 @@ mod tests {
             ) > 0.0,
             "a fallen hero is worth bringing back"
         );
-        // Only Resurrection is known, so the score has nothing else to choose.
         let others: Vec<SpellId> = w
             .wizard(P1)
             .ok_or("player 1 is a wizard")?
@@ -2514,7 +2237,6 @@ mod tests {
         for hired in [0, 6] {
             let mut w = fresh_game()?;
             let mut ai = Ai::new(P1);
-            // A unit already scouts: no spirit is wanted ahead of the hero.
             one_scout(&mut ai, &mut w)?;
             treasury(&mut w, P1)?.gold = f4x_def::half_int::HalfInt::from_int(50_000);
             treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
@@ -2522,8 +2244,6 @@ mod tests {
                 .ok_or("player 1 is a wizard")?
                 .set_split(20, 40, 40)
                 .map_err(|e| format!("{e:?}"))?;
-            // Summon Hero is the only summoning it knows: a creature summon of the same step may
-            // rate better for its mana, and this is about the heroes it has.
             let known: Vec<_> = w
                 .wizard(P1)
                 .ok_or("player 1 is a wizard")?
@@ -2566,7 +2286,6 @@ mod tests {
             w.wizard_mut(P0)
                 .ok_or("player 0 is a wizard")?
                 .put(Some(objective));
-            // A big reserve needs no spare mana income: the first candidate that pays is taken.
             treasury(&mut w, P0)?.mana = f4x_def::half_int::HalfInt::from_int(1_000);
             split(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
             Ok(w.wizard(P0)
@@ -2578,8 +2297,6 @@ mod tests {
         Ok(())
     }
 
-    /// Puts lasting spells with an upkeep on the wizard until its mana income at the split that
-    /// gives mana the most is below the upkeep.
     fn overburdened(w: &mut Game, player: PlayerId) -> Result<(), Box<dyn std::error::Error>> {
         let loaded: Vec<_> = w
             .content()
@@ -2646,7 +2363,6 @@ mod tests {
     fn the_split_starts_balanced_and_moves_with_the_phase_of_the_game() -> TestResult {
         let share = |turn: u32| -> Result<_, Box<dyn std::error::Error>> {
             let mut w = game(COAST_CITY, 8 /* high_men */);
-            // A known spell and one to research, so that research still has a use.
             let ids: Vec<_> = w.content().rules.spells.iter().map(|(id, _)| id).collect();
             w.cheat_learn_spell(P0, ids[0]);
             w.wizard_mut(P0)
@@ -2718,7 +2434,6 @@ mod tests {
         let t = w.player(P0).ok_or("player 0 exists")?.treasury();
         assert_eq!(t.mana, due, "mana now covers the payment");
         assert!(t.gold < 10_000 && t.gold >= 10_000 - 2 * due - 2);
-        // Covered already: nothing more is converted.
         let gold = t.gold;
         fund_return(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(w.player(P0).ok_or("player 0 exists")?.treasury().gold, gold);
@@ -2761,7 +2476,6 @@ mod tests {
         let wanted = ai.unmet_spell_wants();
         assert!(!wanted.is_empty(), "unexplored land calls for Earth Lore");
         assert!(wanted.iter().all(|&(_, turns)| turns == 1), "{wanted:?}");
-        // A kind the wizard has a spell of is not missed.
         let lore = spell(9 /* earth_lore */)?;
         let ai = Ai::new(P0);
         note_unmet(&ai, &view, w.round(), &[(Kind::Explore, 1, lore)]);
@@ -2883,8 +2597,6 @@ mod tests {
         Ok(())
     }
 
-    /// A wizard with the mana, the skill and the books to cast what it knows at once, and a
-    /// world with a strait: its walkers at the west wait for a target in the east.
     fn strait_wizard(spells: &[u16]) -> Result<(Game, Ai), Box<dyn std::error::Error>> {
         use crate::roles::{Crossing, Role};
         let mut w = crate::testworld::game_with_strait(COAST_CITY, 8 /* high_men */);
@@ -2906,7 +2618,6 @@ mod tests {
         {
             let mut skill = wizard.get_mut::<f4x_core::wizard::sheet::Skill>();
             skill.points = 20_000;
-            // A turn's casting skill, enough to pay for any of the spells at once.
             skill.left = 5_000;
         }
         wizard.set_split(55, 0, 45).map_err(|e| format!("{e:?}"))?;
@@ -2916,7 +2627,6 @@ mod tests {
         Ok((w, ai))
     }
 
-    /// `units` wait for a ship to the east shore, as the dispatcher leaves them.
     fn wait_for_a_ship(ai: &mut Ai, w: &mut Game, units: &[hecs::Entity]) {
         use crate::roles::{Crossing, Role};
         for &u in units {
@@ -2935,9 +2645,6 @@ mod tests {
             .contains(&spell(id)?))
     }
 
-    /// Task 701: a walker that waits for a ship, with none assigned, is given Water Walking and
-    /// crosses the strait by itself; the others of the stack are not given it, and a unit that
-    /// has a ship coming is left alone.
     #[test]
     fn a_walker_that_waits_for_a_ship_is_given_water_walking() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[7 /* water_walking */])?;
@@ -2945,7 +2652,6 @@ mod tests {
         let walkers = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &walkers);
-        // One has a ship coming: it is not the one.
         let (rider, carrier) = {
             let view = PlayerView::new(&w, P0);
             (view.serial_of(walkers[0]), view.serial_of(ship))
@@ -2956,7 +2662,6 @@ mod tests {
         assert!(!has(&w, walkers[0], 7)?, "its ship is coming");
         assert!(has(&w, walkers[1], 7)?, "the first that waits with no ship");
         assert!(!has(&w, walkers[2], 7)?, "one spell, one unit");
-        // The unit now walks on water: it needs no ship.
         assert!(!PlayerView::new(&w, P0).is_walker(walkers[1]));
         assert!(w.find_path(&[walkers[1]], at(30, 6)).is_some());
         Ok(())
@@ -2969,21 +2674,16 @@ mod tests {
         let walkers = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 2);
         let flier = spawn(&mut w, P0, at(9, 6), 164 /* great_drake */, 1)[0];
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
-        // Nobody waits for a ship.
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         for &u in &walkers {
             assert!(!has(&w, u, 7)? && !has(&w, u, 62)?);
         }
-        // A flier that carries the sea tag is no walker: it is not aimed at.
         wait_for_a_ship(&mut ai, &mut w, &[flier]);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!has(&w, flier, 7)? && !has(&w, flier, 62)?);
         Ok(())
     }
 
-    /// Wind Walking carries the stack it is cast in: it goes to the unit with the most mates
-    /// waiting on its square, and once cast the mates are no walkers in the stack, so it is cast
-    /// once. With Water Walking known as well, the cheaper one is chosen.
     #[test]
     fn wind_walking_is_cast_once_on_the_largest_waiting_stack() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[62 /* wind_walking */])?;
@@ -3004,7 +2704,6 @@ mod tests {
             .filter(|&&u| has(&w, u, 62) == Ok(true))
             .count();
         assert_eq!(again, 1, "the stack is carried: no second cast");
-        // The stack crosses the strait as one.
         assert!(w.find_path(&stack, at(30, 6)).is_some());
         Ok(())
     }
@@ -3022,14 +2721,11 @@ mod tests {
         Ok(())
     }
 
-    /// Flight is a buff for the fight too: with fighters to buff it goes where it gains most;
-    /// but a walker that waits for a ship comes first.
     #[test]
     fn flight_goes_to_the_walker_that_waits_for_a_ship() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[55 /* flight */])?;
         let units = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 3);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
-        // The last one waits: by serial order the buff would go to the first.
         wait_for_a_ship(&mut ai, &mut w, &units[2..]);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(has(&w, units[2], 55)?);
@@ -3037,8 +2733,6 @@ mod tests {
         Ok(())
     }
 
-    /// Floating Island is a ship raised on the strait: cast when units wait for a ship and none
-    /// is free, once, and the units that wait are then fetched like any ship's passengers.
     #[test]
     fn a_floating_island_is_raised_in_the_strait_for_units_that_wait_for_a_ship() -> TestResult {
         let (mut w, mut ai) = strait_wizard(&[42 /* floating_island */])?;
@@ -3051,13 +2745,11 @@ mod tests {
                 .filter(|&u| crate::view::is_ship(&view, u))
                 .count()
         };
-        // Nobody waits: no island.
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(islands(&w), 0, "nobody waits for a ship");
         wait_for_a_ship(&mut ai, &mut w, &units);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert_eq!(islands(&w), 1, "an island for the waiting units");
-        // It has no work yet: no second one is raised.
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
         wait_for_a_ship(&mut ai, &mut w, &units);
         cast(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -3065,8 +2757,6 @@ mod tests {
         Ok(())
     }
 
-    /// Earth Gate: with a campaign on, the rally city first, then the far city that makes the
-    /// troops, and no more than the pair.
     #[test]
     fn an_earth_gate_goes_to_the_rally_city_and_then_to_a_far_city() -> TestResult {
         let mut w = fresh_game()?;
@@ -3081,7 +2771,6 @@ mod tests {
             .map(|(_, _, p)| p)
             .ok_or("an enemy city")?;
         let home = PlayerView::new(&w, P0).fortress().ok_or("a fortress")?;
-        // A second city of the wizard far from the first, on the same plane.
         let (width, h) = PlayerView::new(&w, P0).map_size().ok_or("a map")?;
         let candidates: Vec<Position> = {
             let view = PlayerView::new(&w, P0);
@@ -3109,7 +2798,6 @@ mod tests {
             .ok_or("no room for a far city")?;
         let city_at = |w: &World, p| w.economy().city_at(p).ok_or("a city");
         let (home_city, far_city) = (city_at(&w, home)?, city_at(&w, far)?);
-        // The rally city is the one nearer the enemy.
         let view = PlayerView::new(&w, P0);
         let near = |p| crate::view::distance(&view, p, enemy).unwrap_or(u32::MAX);
         let (rally_city, other_city) = if near(home) <= near(far) {
@@ -3121,7 +2809,6 @@ mod tests {
         assert_eq!(aim(&w, &ai), None, "no campaign: no gate");
         ai.campaign = Some(enemy);
         assert_eq!(aim(&w, &ai), Some(Target::City(rally_city)));
-        // A gate paid over several turns is aimed when it is done.
         w.scenario_casting(P0, gate, 0);
         resolve_paid(&ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(w.wizard(P0).ok_or("a wizard")?.casting().is_none());
@@ -3134,8 +2821,6 @@ mod tests {
         Ok(())
     }
 
-    /// The overland spells the AI leaves alone, and why (task 509). Each is cast by something else
-    /// or has no worth the AI can weigh yet.
     const LEFT_ALONE: &[(u16, &str)] = &[
         (206 /* enchant_item */, "cast by `craft.rs`"),
         (210 /* create_artifact */, "cast by `craft.rs`"),
@@ -3232,7 +2917,6 @@ mod tests {
         }));
         w.reveal_map(P0);
         let city_at = |w: &World, p| w.economy().city_at(p);
-        // No enemy near: the first city, as before (the test world has no fortress).
         assert_eq!(
             pick_target(&PlayerView::new(&w, P0), wall),
             city_at(&w, at(COAST_CITY.0, COAST_CITY.1)).map(Target::City),
@@ -3326,9 +3010,6 @@ mod tests {
         Ok(())
     }
 
-    /// Every attack on a global spell against every global spell: the AI tries it when the
-    /// strength the game gives the cast is within `dispel_margin` of the difficulty the game gives
-    /// the spell.
     #[test]
     fn the_dispel_a_wizard_tries_is_judged_by_the_games_strength_and_difficulty() -> TestResult {
         let globals: Vec<SpellId> = shipped()
@@ -3392,7 +3073,7 @@ mod tests {
         Ok(())
     }
 
-    /// Patch 1.50, note 271: the AI aims no curse at a wizard it has not met.
+    /// Patch 1.50, note 271: no curse at a wizard not met.
     #[test]
     fn a_wizard_blasts_nobody_it_has_not_met() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -3515,8 +3196,6 @@ mod tests {
         Ok(())
     }
 
-    /// Lycanthropy turns the obsolete (spearmen), not a unit the werewolf is no better than, and
-    /// the unit's production cost weighs in the rating, not in the mana needed.
     #[test]
     fn lycanthropy_is_aimed_at_an_obsolete_unit_and_its_cost_lowers_the_rate() -> TestResult {
         let mut w = fresh_game()?;
@@ -3550,8 +3229,6 @@ mod tests {
             .ok_or("an obsolete unit to turn")?;
         assert_eq!(aimed, spearmen[0]);
         assert_eq!(extra, spearmen_cost);
-        // The unit given up is part of the price: the same gain for the spell's mana alone would
-        // rate higher, as a summon of that strength does (it costs no unit).
         let view = PlayerView::new(&w, P1);
         let cast = view.casting_cost(lycanthropy) as f32;
         let gain = rate * (cast + extra as f32);
@@ -3566,9 +3243,6 @@ mod tests {
         Ok(())
     }
 
-    /// A lasting spell on one unit is rated by what it adds to the unit it is cast on: Iron Skin
-    /// does more for a great drake (30 hit points) than for a spearman, so the drake is the aim, and
-    /// the spell's rating is the drake's.
     #[test]
     fn a_unit_buff_is_aimed_at_the_unit_it_adds_most_to() -> TestResult {
         let mut w = fresh_game()?;
@@ -3595,8 +3269,6 @@ mod tests {
         Ok(())
     }
 
-    /// Heroism adds the rating of Elite over the unit's own level: a recruit gains a lot, and a
-    /// unit that is Elite already gains nothing.
     #[test]
     fn heroism_is_worth_the_levels_it_lifts() -> TestResult {
         let mut w = fresh_game()?;
@@ -3618,8 +3290,6 @@ mod tests {
         Ok(())
     }
 
-    /// A buff that adds nothing to any unit is not rated and has no aim: Regeneration on a troll,
-    /// which regenerates already.
     #[test]
     fn a_unit_buff_with_nothing_to_add_has_no_aim() -> TestResult {
         let mut w = fresh_game()?;
@@ -3647,8 +3317,6 @@ mod tests {
         Ok(())
     }
 
-    /// The unit given up does not raise the mana needed: the spell's own cost with the usual
-    /// margin is enough, and a spearman becomes a werewolf.
     #[test]
     fn lycanthropy_needs_only_the_spells_own_mana() -> TestResult {
         let mut w = fresh_game()?;
@@ -3659,7 +3327,6 @@ mod tests {
             .ok_or("player 1 is a wizard")?
             .summon_at()
             .ok_or("a summoning circle")?;
-        // An army big enough that no summon is wanted, so the spell under test is the one left.
         spawn(&mut w, P1, circle, 104 /* high_men_spearmen */, 8);
         let land: Vec<_> = {
             let view = PlayerView::new(&w, P1);
@@ -3688,10 +3355,8 @@ mod tests {
                 })
                 .count()
         };
-        // The spell's cost with the margin, and nothing for the spearman.
         for _ in 0..40 {
             treasury(&mut w, P1)?.mana = HalfInt::from_int(mana_before(levers(), cost) + 1);
-            // Turns kill units of a world with no food or gold: keep the army up.
             for p in &land {
                 spawn(&mut w, P1, *p, 104, 3);
             }

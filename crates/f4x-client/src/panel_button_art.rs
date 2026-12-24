@@ -1,9 +1,5 @@
 //! The text-free blue and stone buttons: the army list's Items and Ok, the item and magic screens'
-//! Alchemy and Ok. The army list's gold labels are style 4 in the colour set
-//! `font_ramp::PANEL_WORD` with a black shadow. The lavender ones have a metallic sheen (diagonal
-//! bands across the whole word) and an emboss, which a font cannot do: the text is drawn in white
-//! off screen for its shape, and each pixel of it takes its colour from a sheen picture; the pixels
-//! beside it form the light and dark edges. That picture is kept per text.
+//! Alchemy and Ok.
 
 use crate::gfx::{
     clear_background, draw_texture_ex, render_target, set_camera, set_default_camera, Texture2D,
@@ -19,22 +15,17 @@ use crate::menu_bar_art::{draw_button, label_font};
 use crate::ui;
 use crate::view::App;
 
-/// Which picture the button has.
 #[derive(Clone, Copy, PartialEq, Eq, strum::EnumIter)]
 pub(crate) enum Panel {
-    /// The army list's Items and Ok (dark blue with a gold border, gold lettering).
     Items,
     Ok,
-    /// The item screen's Alchemy and Ok (brown stone, lavender lettering).
     StoneAlchemy,
     StoneOk,
-    /// The magic screen's Alchemy and Ok (blue stone, lavender lettering).
     BlueAlchemy,
     BlueOk,
 }
 
 impl Panel {
-    /// One blank per family and width, made from the family's Ok (`scripts/button_text_free.py`).
     fn picture(self) -> &'static [u8] {
         match self {
             Panel::Items | Panel::Ok => include_bytes!("../assets/button/panel_41.png"),
@@ -44,8 +35,6 @@ impl Panel {
         }
     }
 
-    /// The metallic sheen of the lettering (`scripts/button_text_free.py`): the colour of every
-    /// pixel of the button, in diagonal bands. The gold labels have none (a colour set does it).
     fn sheen(self) -> Option<&'static [u8]> {
         match self {
             Panel::Items | Panel::Ok => None,
@@ -56,8 +45,6 @@ impl Panel {
         }
     }
 
-    /// The style of a gold label (a colour set, a black shadow); the lavender ones are composed
-    /// from their sheen instead.
     fn style(self) -> Style {
         Style::inked(4, Ink::Set(PANEL_WORD))
             .shadow()
@@ -65,7 +52,6 @@ impl Panel {
             .center()
     }
 
-    /// Where the label's middle and top are, from the picture's top left.
     fn label_at(self, width: f32) -> (f32, f32) {
         match self {
             Panel::StoneOk => (width / 2.0, 4.0),
@@ -96,8 +82,6 @@ thread_local! {
     static LABELS: RefCell<Vec<(Panel, String, Texture2D)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Each pixel of it takes its colour from the sheen picture, and the pixels diagonally beside it
-/// are the emboss: a light one up and to the left, a dark one down and to the right.
 fn sheen_label(app: &mut App, panel: Panel, sheen: &[u8], label: &str, size: Vec2) -> Texture2D {
     sheen_text(
         app,
@@ -109,8 +93,6 @@ fn sheen_label(app: &mut App, panel: Panel, sheen: &[u8], label: &str, size: Vec
     )
 }
 
-/// [`sheen_label`] for any picture the size of `size` with the sheen `sheen`: the text centred
-/// at `label_at` (its middle and top), the light emboss `light`.
 pub(crate) fn sheen_text(
     app: &mut App,
     sheen: &[u8],
@@ -163,8 +145,6 @@ pub(crate) fn sheen_text(
     tex
 }
 
-/// The emboss of a sheen label: the colours of its edges. A deep one (the plaque title) has an
-/// opaque black shadow one pixel thick down and to the right.
 #[derive(Clone, Copy)]
 pub(crate) struct Emboss {
     light: Color,
@@ -181,7 +161,6 @@ impl Emboss {
         }
     }
 
-    /// The plaque title's: a light grey edge up and to the left, a black shadow down and right.
     pub(crate) fn deep() -> Self {
         Emboss {
             light: Color::from_rgba(0x8e, 0x86, 0x82, 255),
@@ -191,12 +170,8 @@ impl Emboss {
     }
 }
 
-/// The emboss of the sheen labels: a translucent dark edge down and to the right, a light one up
-/// and to the left.
 const EMBOSS_DARK: Color = Color::new(0.08, 0.06, 0.1, 0.8);
 const EMBOSS_LIGHT: Color = Color::new(0.85, 0.85, 0.95, 0.35);
-/// The blue buttons of the magic screen (Diplomacy, Alchemy, Ok): a darker light edge, so the
-/// letters read better against the stone.
 const EMBOSS_LIGHT_BLUE: Color = Color::new(0.6, 0.62, 0.78, 0.35);
 
 fn emboss_light(panel: Panel) -> Color {
@@ -210,16 +185,10 @@ thread_local! {
     static VAULT: RefCell<Option<(String, Texture2D)>> = const { RefCell::new(None) };
 }
 
-/// The box of the item screen's plaque title in the picture (`scripts/vault_plaque_text_free.py`):
-/// where it lies from the picture's top left, and its size.
 const VAULT_BOX: (f32, f32, f32, f32) = (49.0, 154.0, 90.0, 16.0);
-/// The middle and the top of the title's lettering in that box.
 const VAULT_LABEL_AT: (f32, f32) = (45.0, 3.0);
 
 impl App {
-    /// The plaque title of the item screen ("Fortress Vault"), in the lavender metallic lettering
-    /// of the stone buttons, with `picture` the screen position of the background picture's top
-    /// left corner. The lettering is composed once per text and kept.
     pub(crate) fn draw_vault_title(&mut self, lay: &Layout, picture: (f32, f32)) {
         let label = self.text("item.vault");
         let (bx, by, bw, bh) = VAULT_BOX;
@@ -255,8 +224,6 @@ impl App {
         );
     }
 
-    /// The button with its top left at `at`, labelled by the text key `key`; it moves a pixel while
-    /// held. True when clicked. The lavender labels are composed once per text and kept.
     pub(crate) fn panel_button(
         &mut self,
         lay: &Layout,
@@ -315,8 +282,6 @@ mod tests {
     use super::Panel;
     use strum::IntoEnumIterator;
 
-    /// Every picture is 15 high (the PNG header holds the size at bytes 16 to 24); the army list's
-    /// are 41 wide, the item screen's 59 and the magic screen's 58 and 26.
     #[test]
     fn the_panels_and_their_sheens_have_the_sizes_of_the_originals() {
         let widths = [41, 41, 59, 59, 58, 26];

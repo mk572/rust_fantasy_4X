@@ -1,8 +1,4 @@
-//! How the computer player reads and changes its unit tasks. They are in its army ledger
-//! (`f4x_core::unit::task`): [`Ai::tasks`] borrows them there, and each method of [`Writer`]
-//! ([`Ai::write`]) is one command that changes them. There is no copy of them in the AI.
-//!
-//! Tests: those of the routines that give tasks, and `f4x-core`, `tests/it/c9_task.rs`.
+//! Reading and changing unit tasks in the army ledger.
 
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
@@ -15,13 +11,10 @@ use f4x_master::Seat;
 
 use crate::Ai;
 
-/// Where the AI reads its unit tasks: its seat or its view (and, in tests, the world a test built).
 pub trait Tasked {
-    /// The unit tasks of `player`, who is the seat's or the view's own.
     fn tasks_of(&self, player: PlayerId) -> TasksRef<'_>;
 }
 
-/// Test support: a test reads the tasks in the world it built.
 #[cfg(test)]
 #[allow(clippy::disallowed_types)]
 impl Tasked for f4x_core::world::World {
@@ -53,19 +46,15 @@ impl Tasked for Seat<'_> {
 }
 
 impl Ai {
-    /// The unit tasks of this player. Nothing in the game changes while they are held.
     pub fn tasks<'w, T: Tasked + ?Sized>(&self, from: &'w T) -> TasksRef<'w> {
         from.tasks_of(self.player)
     }
 
-    /// The same tasks, to change them.
     pub fn write<'a, 'g>(&'a self, game: &'a mut Seat<'g>) -> Writer<'a, 'g> {
         Writer { ai: self, game }
     }
 }
 
-/// Changes of the unit tasks, one command each. Each method does what the method of
-/// `f4x_core::unit::task::Registry` of its name does, in the round of the game.
 pub struct Writer<'a, 'g> {
     ai: &'a Ai,
     game: &'a mut Seat<'g>,
@@ -74,7 +63,6 @@ pub struct Writer<'a, 'g> {
 impl Writer<'_, '_> {
     #[track_caller]
     fn send(&mut self, change: Change) {
-        // The other wizard's turn may have ended the game: nothing more is written.
         if self.game.game_over().is_some() {
             return;
         }
@@ -97,7 +85,6 @@ impl Writer<'_, '_> {
         self.ai.tasks(self.game).roles.role_of(serial)
     }
 
-    /// Give the unit `role`; the error is the role it keeps.
     #[track_caller]
     pub fn claim(&mut self, serial: Serial, role: Role, to: Option<Position>) -> Result<(), Role> {
         self.send(Change::Claim { serial, role, to });
@@ -107,7 +94,6 @@ impl Writer<'_, '_> {
         }
     }
 
-    /// The units that got `role`.
     #[track_caller]
     pub fn claim_all(
         &mut self,
@@ -131,7 +117,6 @@ impl Writer<'_, '_> {
         self.send(Change::Assign { role, serials });
     }
 
-    /// Whether the unit held the role.
     #[track_caller]
     pub fn release(&mut self, serial: Serial, role: Role) -> bool {
         let held = self.role_of(serial) == Some(role);
@@ -154,7 +139,6 @@ impl Writer<'_, '_> {
 
     #[track_caller]
     pub fn release_many(&mut self, serials: &[Serial], role: Role) {
-        // Nothing to release when no unit of the list holds the role: no command.
         let held: Vec<Serial> = serials
             .iter()
             .copied()
@@ -169,7 +153,6 @@ impl Writer<'_, '_> {
         });
     }
 
-    /// Keep `role` only on the units `keep` says so.
     #[track_caller]
     pub fn retain_role(&mut self, role: Role, mut keep: impl FnMut(Serial) -> bool) {
         let mut gone = self.ai.tasks(self.game).roles.members(role);
@@ -177,8 +160,6 @@ impl Writer<'_, '_> {
         self.release_many(&gone, role);
     }
 
-    /// Give the units their base roles: one command with those that differ from what the ledger
-    /// keeps, none when nothing does.
     #[track_caller]
     pub fn set_bases(&mut self, bases: impl IntoIterator<Item = (Serial, Role, Option<Position>)>) {
         let bases: Vec<_> = {
@@ -198,7 +179,6 @@ impl Writer<'_, '_> {
         self.send(Change::SetTarget { serial, role, to });
     }
 
-    /// Where a unit sent against something goes, and against what.
     #[track_caller]
     pub fn stage(&mut self, serial: Serial, role: Role, to: Option<Position>, objective: Position) {
         self.send(Change::Stage {
@@ -239,7 +219,6 @@ impl Writer<'_, '_> {
         });
     }
 
-    /// Whether the ship has the role and the target of the plan.
     #[track_caller]
     pub fn plan_ship(
         &mut self,
@@ -270,7 +249,6 @@ impl Writer<'_, '_> {
         self.send(Change::Depart { ship, to });
     }
 
-    /// The turns the unit has stood still on an order, this one counted.
     #[track_caller]
     pub fn track(&mut self, serial: Serial, at: Position, ordered: bool) -> u32 {
         self.send(Change::Track {
@@ -295,7 +273,6 @@ impl Writer<'_, '_> {
         self.send(Change::RestartPlan { serial });
     }
 
-    /// The party of the new muster, `None` when no unit could join it.
     #[track_caller]
     pub fn begin_muster(
         &mut self,
@@ -321,7 +298,6 @@ impl Writer<'_, '_> {
         begun.then_some(party)
     }
 
-    /// How many of the units are in the muster now.
     #[track_caller]
     pub fn join_muster(&mut self, party: u32, serials: &[Serial]) -> usize {
         self.send(Change::JoinMuster {
@@ -350,7 +326,6 @@ impl Writer<'_, '_> {
 
     #[track_caller]
     pub fn tidy_musters(&mut self) {
-        // Only a muster with nobody left goes: no command when every muster has a member.
         let empty = self
             .ai
             .tasks(self.game)

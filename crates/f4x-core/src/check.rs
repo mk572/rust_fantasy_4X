@@ -1,9 +1,4 @@
-//! The checker of a world: what must hold in a game whatever was done to it (`docs/f4x-core-test-design.md`,
-//! class 2). Written from the rules, not from the code that keeps them, so a bug in a handler shows here.
-//! It reads the game through its views and reports each broken invariant as a line of text, `rule: what`.
-//!
-//! Tests: here, which break each rule on purpose to see it found; over the fresh worlds in
-//! `tests/it/c2_invariant.rs` and turn after turn in `f4x-master/tests/it/invariant.rs`.
+//! The checker of a world, written from the rules, not from the code (`docs/f4x-core-test-design.md`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -12,8 +7,6 @@ use crate::map::Position;
 use crate::player::PlayerId;
 use crate::world::World;
 
-/// Where a player's army ledger differs from the units that name the player as their owner,
-/// oldest first.
 pub(crate) fn army_problems(w: &World) -> Vec<String> {
     let units = w.units();
     let mut owned: HashMap<PlayerId, Vec<hecs::Entity>> = HashMap::new();
@@ -34,25 +27,21 @@ pub(crate) fn army_problems(w: &World) -> Vec<String> {
         .collect()
 }
 
-/// Every invariant the world breaks, empty when it holds.
 pub fn world_problems(w: &World) -> Vec<String> {
     let mut bad = Vec::new();
     let mut say = |rule: &str, what: String| bad.push(format!("{rule}: {what}"));
     let Some(map) = w.map() else {
-        // A game with no map holds no units or cities.
         if !w.units().all_units().is_empty() {
             say("map", "units in a game with no map".into());
         }
         return bad;
     };
-    // The monsters' owner is a player of the world that `player_ids` does not list.
     let mut players: HashSet<_> = w.player_ids().into_iter().collect();
     if w.player_entity(crate::player::MONSTERS).is_some() {
         players.insert(crate::player::MONSTERS);
     }
     let on_map = |p: Position| p.x < map.width() && p.y < map.height();
 
-    // Units: an owner that exists, a square on the map, room on the square, a number of their own.
     let units = w.units();
     let mut serials = HashSet::new();
     let mut per_square: HashMap<Position, usize> = HashMap::new();
@@ -68,15 +57,12 @@ pub fn world_problems(w: &World) -> Vec<String> {
         if !serials.insert(units.serial_of(u)) {
             say("serial", format!("{u:?} shares its creation number"));
         }
-        // A unit that has taken all its hit points is dead and gone, not still standing.
         let (now, most) = units.unit_hits(u);
         if most > 0 && now == 0 {
             say("unit-dead", format!("{u:?} stands with no hit points"));
         }
     }
     for (at, n) in &per_square {
-        // The rules let a square hold more than `max_tile` (units put there, not walked); the
-        // game never keeps more than the sanity limit.
         if *n > crate::unit::TILE_SANITY_LIMIT {
             say(
                 "tile-room",
@@ -88,8 +74,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
     }
 
-    // Held items: an item held by a hero's slot or a player is named by the holder's
-    // `ItemSlots` or `PlayerItems`, and every name there is an item held so.
     {
         use crate::item::entity::{slots_of, HeldBy, ItemSlots, PlayerItems};
         let items = w.items();
@@ -153,7 +137,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
     }
 
-    // Cities: an owner that exists, one to a square, on land, within the size limit, a number of their own.
     let economy = w.economy();
     let mut city_squares = HashSet::new();
     for (city, info, at) in economy.cities() {
@@ -195,8 +178,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
                 format!("{} shares its creation number", info.name),
             );
         }
-        // A build queue waits behind an item that can be finished, holds nothing behind Trade
-        // Goods or Housing, and has a building once.
         if !economy.city_queue(city).is_empty() {
             let list = economy.build_list(city);
             let head = economy.city_production(city).item;
@@ -218,7 +199,6 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
     }
 
-    // Players: the units and cities named above are theirs; a wizard has its fortress where a city of theirs is.
     for &p in &players {
         if w.is_neutral_player(p) {
             continue;
@@ -234,10 +214,7 @@ pub fn world_problems(w: &World) -> Vec<String> {
             }
         }
     }
-    // The ledgers: each player's lists its units and no others.
     bad.extend(army_problems(w));
-    // The indexes of squares and cities: a missed update lives until the round end, so one
-    // comparison with an index built afresh finds it (`unit/occupancy.rs`, `city/index.rs`).
     for d in w.occupancy.differences(&w.ecs) {
         bad.push(format!("unit-index: {d}"));
     }
@@ -248,13 +225,8 @@ pub fn world_problems(w: &World) -> Vec<String> {
     bad
 }
 
-/// The digest of a game: its saved text cut at the fields of the snapshot, each field hashed (FNV-1a,
-/// sixteen hex digits). Two games that are the same have the same digest, and a game that drifted shows
-/// which fields moved (`units`, `cities`, `draws`) without a whole text to compare. The pinned digests of
-/// `tests/it/c8_drift.rs` are made from it (`docs/f4x-core-test-design.md`, class 8).
 pub fn digest(w: &World) -> Vec<(String, String)> {
     let text = w.snapshot().to_text().expect("a game writes as text");
-    // The first line carries the checksum of the rest; the fields start at four spaces.
     let body = text.split_once('\n').map_or("", |(_, b)| b);
     let mut fields: Vec<(String, String)> = Vec::new();
     for line in body.lines() {
@@ -273,7 +245,6 @@ pub fn digest(w: &World) -> Vec<(String, String)> {
             (None, None) => {}
         }
     }
-    // The versions are no drift of the game: a release moves every pin otherwise.
     fields
         .into_iter()
         .filter(|(k, _)| !matches!(k.as_str(), "version" | "game_version"))
@@ -298,7 +269,6 @@ mod tests {
         fresh(3, 7).expect("the fresh game").world
     }
 
-    /// Did the checker find the rule, and only it?
     fn only(w: &World, rule: &str) {
         let bad = world_problems(w);
         assert!(!bad.is_empty(), "{rule} was not found");

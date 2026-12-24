@@ -1,5 +1,4 @@
-//! Class 4 (`docs/f4x-newgame-test-design.md`): whole new games with heroes and items off, and
-//! with lairs off, through the public interface only.
+//! Class 4: new games with heroes, items or lairs off.
 
 use f4x_core::player::PlayerId;
 use f4x_core::world::World;
@@ -99,7 +98,6 @@ fn a_custom_wizard_cannot_pick_a_retort_that_needs_heroes_without_them() -> Test
     Ok(())
 }
 
-/// The number of encounter sites and of guarded towers and nodes of a game.
 fn sites(w: &World) -> (usize, usize) {
     let economy = w.economy();
     let encounters = economy
@@ -120,7 +118,6 @@ fn without_lairs_the_map_has_towers_and_nodes_but_no_encounter_sites() -> TestRe
         for lairs in [true, false] {
             let w = game(seed, |s| {
                 s.settings.world.lairs_enabled = lairs;
-                // The counts asked for are not read without lairs.
                 s.settings.world.strong_sites = Some(20);
                 s.settings.world.weak_sites = Some(20);
             })?;

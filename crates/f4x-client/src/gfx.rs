@@ -1,17 +1,5 @@
 //! The client's one door to macroquad's window: drawing, the clock, the window's size, textures and
-//! the bitmap fonts.
-//!
-//! Every function here has the name and the signature of the macroquad function it stands for, so a
-//! file takes it with `use crate::gfx::draw_rectangle;` in place of the prelude's. Macroquad keeps
-//! its graphics context in a private static that only a running window fills, so a call of
-//! `draw_rectangle` in a test panics. Here the call goes to the window when there is one, and
-//! otherwise (after [`headless::on`], which `App::for_test` does) is *recorded*: the test reads
-//! what was drawn with [`headless::draws`], sets the clock with [`headless::set_time`] and the
-//! window with [`headless::set_screen`]. A texture or a font made then is a [`Texture2D`] or a
-//! [`BmFont`] with the real size and metrics and nothing on the graphics card.
-//!
-//! `clippy.toml` forbids the macroquad originals in every other file, so the seam stays whole.
-//! Design: `docs/f4x-client-test-design.md`, "The seam".
+//! the bitmap fonts (`docs/f4x-client-test-design.md`).
 
 #![allow(clippy::disallowed_methods)]
 
@@ -22,13 +10,11 @@ use macroquad::prelude as mq;
 use macroquad::prelude::{Color, DrawTextureParams, FilterMode, Image, ImageFormat, Vec2};
 use macroquad_bitmap_font_engine as bm;
 
-/// One thing a frame drew, as the test sees it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Draw {
     Rect {
         rect: (f32, f32, f32, f32),
         color: Color,
-        /// `true` for the outline.
         outline: bool,
     },
     Triangle(Color),
@@ -42,25 +28,19 @@ pub(crate) enum Draw {
         radius: f32,
         color: Color,
     },
-    /// A texture, at its position, `size` as drawn.
     Texture {
         at: (f32, f32),
         size: (f32, f32),
     },
-    /// A line of text: its anchor and the span it covers across, left and right (`align` is why the
-    /// anchor is not always the left end).
     Text {
         text: String,
         at: (f32, f32),
         span: (f32, f32),
     },
     Clear(Color),
-    /// The clip rectangle was set (`None`: lifted).
     Clip(Option<(i32, i32, i32, i32)>),
 }
 
-/// What a headless run keeps: the draws since the last [`headless::take_draws`], the clock and the
-/// window.
 struct State {
     draws: Vec<Draw>,
     time: f64,
@@ -71,12 +51,10 @@ thread_local! {
     static HEADLESS: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
-/// Whether this thread draws to nothing and records instead.
 fn is_headless() -> bool {
     HEADLESS.with(|h| h.borrow().is_some())
 }
 
-/// Run `f` on the headless state, or `other` when there is a window.
 fn with<T>(other: impl FnOnce() -> T, f: impl FnOnce(&mut State) -> T) -> T {
     HEADLESS.with(|h| match h.borrow_mut().as_mut() {
         Some(state) => f(state),
@@ -92,18 +70,13 @@ fn record(draw: Draw) {
     });
 }
 
-/// The window a headless run starts with.
 #[cfg(test)]
 const TEST_WINDOW: (f32, f32) = (1280.0, 720.0);
 
-/// The headless mode, for the tests (`docs/f4x-client-test-design.md`).
 #[cfg(test)]
 pub(crate) mod headless {
     use super::*;
 
-    /// Draw to nothing on this thread from now on, with nothing drawn, the clock at 0 and the
-    /// window at its first size: every app a test builds starts from the same state, whatever the
-    /// thread ran before.
     pub(crate) fn on() {
         HEADLESS.with(|h| {
             *h.borrow_mut() = Some(State {
@@ -114,7 +87,6 @@ pub(crate) mod headless {
         });
     }
 
-    /// Everything drawn since the last call, in order.
     pub(crate) fn take_draws() -> Vec<Draw> {
         with(Vec::new, |s| std::mem::take(&mut s.draws))
     }
@@ -128,8 +100,6 @@ pub(crate) mod headless {
     }
 }
 
-// ---- the clock, the window ------------------------------------------------------------------
-
 pub(crate) fn get_time() -> f64 {
     with(mq::get_time, |s| s.time)
 }
@@ -138,8 +108,6 @@ pub(crate) fn get_frame_time() -> f32 {
     with(mq::get_frame_time, |_| 1.0 / 60.0)
 }
 
-/// The window's width. A test that did not turn the headless mode on still has the test window: no test has a
-/// real one, and asking macroquad for it would panic.
 pub(crate) fn screen_width() -> f32 {
     #[cfg(test)]
     if !headless_on() {
@@ -173,14 +141,11 @@ pub(crate) fn show_mouse(shown: bool) {
     with(|| mq::show_mouse(shown), |_| ());
 }
 
-/// The picture of the window now; blank when headless.
 pub(crate) fn get_screen_data() -> Image {
     with(mq::get_screen_data, |s| {
         mq::Image::gen_image_color(s.screen.0 as u16, s.screen.1 as u16, mq::BLANK)
     })
 }
-
-// ---- drawing -----------------------------------------------------------------------------------
 
 pub(crate) fn clear_background(color: Color) {
     if is_headless() {
@@ -268,7 +233,6 @@ pub(crate) fn draw_texture_ex(
     }
 }
 
-/// Clip what is drawn next to `rect` (in window pixels), or lift the clip.
 pub(crate) fn clip(rect: Option<(i32, i32, i32, i32)>) {
     if is_headless() {
         record(Draw::Clip(rect));
@@ -279,9 +243,6 @@ pub(crate) fn clip(rect: Option<(i32, i32, i32, i32)>) {
     }
 }
 
-// ---- render targets -----------------------------------------------------------------------------
-
-/// A picture the next draws go to, read afterwards as a texture.
 #[derive(Clone)]
 pub(crate) struct RenderTarget {
     pub texture: Texture2D,
@@ -304,7 +265,6 @@ pub(crate) fn render_target(width: u32, height: u32) -> RenderTarget {
     }
 }
 
-/// Draw next into `target` through a camera of `zoom` centred on `at`.
 pub(crate) fn set_camera(zoom: Vec2, at: Vec2, target: &RenderTarget) {
     if is_headless() {
         return;
@@ -317,23 +277,18 @@ pub(crate) fn set_camera(zoom: Vec2, at: Vec2, target: &RenderTarget) {
     });
 }
 
-/// Draw to the window again.
 pub(crate) fn set_default_camera() {
     if !is_headless() {
         mq::set_default_camera();
     }
 }
 
-// ---- textures --------------------------------------------------------------------------------------
-
 #[derive(Clone)]
 enum Tex {
     Real(mq::Texture2D),
-    /// A headless texture: its pixels, nothing on the graphics card.
     Null(Rc<Image>),
 }
 
-/// A picture for drawing: macroquad's texture in a window, its pixels alone when headless.
 #[derive(Clone)]
 pub(crate) struct Texture2D(Tex);
 
@@ -406,7 +361,6 @@ impl Texture2D {
         }
     }
 
-    /// The texture of the window, for the font engine; never made headless.
     fn real(&self) -> mq::Texture2D {
         match &self.0 {
             Tex::Real(t) => t.clone(),
@@ -415,10 +369,6 @@ impl Texture2D {
     }
 }
 
-// ---- the bitmap fonts ----------------------------------------------------------------------------
-
-/// A bitmap font: the engine's in a window; the glyph data alone when headless (the same
-/// measures, no drawing).
 pub(crate) struct BmFont {
     pub line_height: f32,
     pub base: f32,
@@ -438,7 +388,6 @@ impl BmFont {
         ))
     }
 
-    /// A font of parsed data and its atlas.
     pub(crate) fn from_data(data: bm::FontData, texture: Texture2D) -> Self {
         match &texture.0 {
             Tex::Real(_) => {
@@ -450,7 +399,6 @@ impl BmFont {
                 }
             }
             Tex::Null(image) => {
-                // The engine's own rule for the colour sets stacked in the atlas.
                 let ratio = if data.scale_w > 0 {
                     (image.width() as f32 / data.scale_w as f32).max(1.0)
                 } else {

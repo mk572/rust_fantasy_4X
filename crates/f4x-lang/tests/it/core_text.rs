@@ -1,6 +1,4 @@
-//! The refusals of `f4x-core` name their text by a key (`Rejection::key`); core cannot read the language
-//! files (this crate depends on it), so the check is here: every key core names exists in English and in
-//! German, so that no refusal reaches the player as a bare key.
+//! Every refusal key of `f4x-core` exists in English and German.
 
 use std::path::{Path, PathBuf};
 
@@ -15,7 +13,6 @@ fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every string of the form `"refuse_x.name"` in the source of core.
 fn refusal_keys() -> Vec<String> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-core/src");
     let mut files = Vec::new();

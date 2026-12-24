@@ -1,7 +1,5 @@
-//! The client's own settings (`crates/f4x-client/content/client_settings.ron`): the language of
-//! the messages and the starting state of the Settings screen's switches. None of it changes the
-//! rules of a game; the choices that do (starting gold, map size, difficulty) are in the rules'
-//! `rules_settings.ron`.
+//! The client's own settings (`crates/f4x-client/content/client_settings.ron`): the language of the
+//! messages and the starting state of the Settings screen's switches.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -11,14 +9,11 @@ use serde::Deserialize;
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ClientSettings {
-    /// The language of the messages: a folder of `content/text/` (two letters, `en`).
     pub language: String,
-    /// The Settings screen's switches by name (the client knows the names), on or off.
     pub preferences: BTreeMap<String, bool>,
 }
 
 impl Default for ClientSettings {
-    /// Without a file: the fallback language, every switch at the client's own default.
     fn default() -> Self {
         Self {
             language: f4x_def::text::FALLBACK_LANGUAGE.into(),
@@ -28,9 +23,6 @@ impl Default for ClientSettings {
 }
 
 impl ClientSettings {
-    /// Read `client_settings.ron` from every one of `dirs`, the game's first: a switch a mod names
-    /// replaces the game's, and so does the language it names. The file is optional; one that is
-    /// there must parse.
     pub fn load(dirs: &[&Path]) -> Result<Self, String> {
         let mut all = Self::default();
         for dir in dirs.iter().rev() {
@@ -51,7 +43,6 @@ impl ClientSettings {
     }
 }
 
-/// One file of `client_settings.ron`: what it names.
 #[derive(serde::Deserialize)]
 struct Layer {
     #[serde(default)]

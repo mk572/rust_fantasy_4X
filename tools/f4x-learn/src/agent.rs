@@ -1,14 +1,4 @@
-//! Playing a battle as a series of decisions for the agent (`docs/learning-ai.md` 7.3 and 9).
-//!
-//! A [`Driver`] runs a [`BattleEnv`] until the agent has to decide something, hands that over as a
-//! [`Pending`] decision (the observation, what is allowed, and the scripted AI's advice), and
-//! applies the answer. Sides the agent does not play are played by a function the caller gives
-//! (the scripted AI, a random player, or another network).
-//!
-//! The unit that decides is the one the scripted battle AI would move next, so the agent chooses
-//! what that unit does, not which unit goes (a pointer over the units is a later step); the
-//! scripted AI's own order for that unit is the *advice*. A turn ends by itself when the
-//! scripted AI has nothing left to move.
+//! Plays a battle as a series of agent decisions (`docs/learning-ai.md` 7.3 and 9).
 
 use f4x_core::battle::spell::LegalCast;
 use f4x_core::battle::{Battle, BattleCommand, Side};
@@ -19,21 +9,16 @@ use crate::env::BattleEnv;
 use crate::obs::{Brief, ObsSpec, Observation};
 use crate::policy;
 
-/// What the agent is asked.
 #[derive(Debug, Clone)]
 pub enum Request {
-    /// The wizard: cast nothing, flee, or cast. Once at the start of the side's turn.
     Wizard {
         options: WizardOptions,
         casts: Vec<LegalCast>,
     },
-    /// The unit `unit` (a battle unit number) gives an order.
     Unit {
         unit: usize,
-        /// The unit's token in the observation.
         slot: usize,
         mask: Vec<bool>,
-        /// The index in the unit vocabulary of the scripted AI's order, if it has one.
         advice: Option<usize>,
     },
 }
@@ -45,15 +30,11 @@ pub struct Pending {
     pub request: Request,
 }
 
-/// What the agent's side is to do next.
 pub enum Next {
-    /// A command that needs no decision (the turn ends when the scripted AI has nothing to move).
     Auto(BattleCommand),
     Ask(Box<Pending>),
 }
 
-/// The next step for `side` in the battle of `game`, played by the agent: the wizard's decision
-/// once a turn (`wizard_turn` remembers the turn of the last one), then the units'.
 pub fn next_for_agent(
     world: &World,
     spec: &ObsSpec,
@@ -63,7 +44,6 @@ pub fn next_for_agent(
 ) -> Result<Next, String> {
     let battle = world.battle().ok_or("no battle")?;
     let turn = battle.turn;
-    // A new battle starts again from turn 1.
     if wizard_turn.iter().any(|&t| t > turn) {
         *wizard_turn = [0; 2];
     }
@@ -113,9 +93,7 @@ pub fn next_for_agent(
 pub struct Driver<'a> {
     pub env: BattleEnv,
     spec: &'a ObsSpec,
-    /// What each side's strategic AI asked of it.
     pub briefs: [Brief; 2],
-    /// The turn of each side's last wizard decision.
     wizard_turn: [u32; 2],
 }
 
@@ -129,7 +107,6 @@ impl<'a> Driver<'a> {
         }
     }
 
-    /// Give `side` a brief: its mana budget limits the wizard's casting in the game.
     pub fn set_brief(&mut self, side: Side, brief: Brief) {
         self.briefs[side.index()] = brief;
         self.env
@@ -137,8 +114,6 @@ impl<'a> Driver<'a> {
             .set_battle_mana_budget(side, brief.mana_budget);
     }
 
-    /// Play on until a side in `agents` has a decision, or the battle is over (`None`). The
-    /// sides not in `agents` give their commands through `opponent`.
     pub fn advance(
         &mut self,
         agents: [bool; 2],
@@ -172,7 +147,6 @@ impl<'a> Driver<'a> {
         }
     }
 
-    /// Answer a unit decision.
     pub fn answer_unit(&mut self, pending: &Pending, index: usize) -> Result<(), String> {
         let Request::Unit { unit, .. } = &pending.request else {
             return Err("not a unit decision".into());
@@ -182,8 +156,6 @@ impl<'a> Driver<'a> {
         Ok(())
     }
 
-    /// Answer a wizard decision: `choice` over the wizard vocabulary, then (for a spell) the aim
-    /// and the mana bin.
     pub fn answer_wizard(
         &mut self,
         pending: &Pending,

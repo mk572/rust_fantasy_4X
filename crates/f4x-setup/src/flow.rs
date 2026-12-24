@@ -1,5 +1,4 @@
-//! The order of things in the setup, apart from how it is shown: the player is asked through the
-//! [`Ui`] trait (windows in the GUI, the terminal in `--cli`, a script in the tests).
+//! The order of the setup steps, apart from how they are shown (the [`Ui`] trait).
 
 use std::path::{Path, PathBuf};
 
@@ -11,57 +10,38 @@ use crate::roms::{self, Fetch};
 use crate::say::Say;
 use crate::sound;
 
-/// What the setup asks of the player.
 pub trait Ui {
-    /// Say what is about to happen and where the pictures will go. `false`: the player stops.
     fn welcome(&mut self, folder: &Path) -> bool;
-    /// Ask for the folder with the original; `start` is where to begin looking. `None`: cancelled.
     fn choose_folder(&mut self, start: Option<&Path>) -> Option<PathBuf>;
-    /// Show a problem with the chosen folder and ask whether to choose another. `false`: stop.
     fn try_again(&mut self, problem: &str) -> bool;
-    /// Show a problem and go on (nothing to choose).
     fn problem(&mut self, text: &str);
-    /// Ask where the MT-32 ROMs for the music come from (the download is confirmed here).
     fn music(&mut self) -> MusicChoice;
 }
 
-/// Where the ROMs for the music come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MusicChoice {
-    /// Make no music.
     Skip,
-    /// Download them from the Internet Archive (the player agreed).
     Download,
-    /// Use the files in this folder.
     Folder(PathBuf),
 }
 
-/// What the work does about the music.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MusicPlan {
     Skip,
-    /// The checked ROMs are in the data folder already.
     Ready,
-    /// Download them first.
     Download,
 }
 
-/// Why the setup did not go on to the work.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Stopped {
-    /// The player cancelled a dialog.
     Cancelled,
-    /// A problem was shown and the player did not want another try (the text is what was shown).
     Declined(String),
 }
 
-/// The pictures go here, inside the data folder.
 pub fn target(data: &Path) -> PathBuf {
     data.join(install::ASSETS)
 }
 
-/// Welcome the player, then find a folder of the original that is complete. `first` is a folder
-/// given on the command line; later folders are asked for through `ui`.
 pub fn choose_original(
     ui: &mut dyn Ui,
     say: &Say,
@@ -95,9 +75,7 @@ pub fn choose_original(
     }
 }
 
-/// Settle where the music comes from. ROMs already in the data folder are used without asking.
-/// `preset` is the answer given on the command line: it is not asked again, and a problem with it
-/// ends the setup instead of asking.
+/// ROMs already in the data folder are used without asking; a `preset` problem ends the setup.
 pub fn choose_music(
     ui: &mut dyn Ui,
     say: &Say,
@@ -119,7 +97,6 @@ pub fn choose_music(
                 Err(error) => {
                     let problem = error.explain(say);
                     ui.problem(&problem);
-                    // A player is asked the question again; a command line has no one to ask.
                     if from_command_line {
                         return Err(Stopped::Declined(problem));
                     }
@@ -129,7 +106,6 @@ pub fn choose_music(
     }
 }
 
-/// Everything the work needs.
 pub struct Job<'a> {
     pub say: &'a Say,
     pub original: &'a Path,
@@ -137,11 +113,9 @@ pub struct Job<'a> {
     pub game: &'a Path,
     pub music: MusicPlan,
     pub fetch: &'a dyn Fetch,
-    /// The running program, to find the music program beside it.
     pub exe: &'a Path,
 }
 
-/// Do the work. `report` gets a sentence when each stage starts (and as the music advances).
 /// Returns the closing sentences, or the problem in plain words.
 pub fn run(job: &Job, report: &mut dyn FnMut(&str)) -> Result<String, String> {
     let say = job.say;
@@ -174,7 +148,6 @@ pub fn run(job: &Job, report: &mut dyn FnMut(&str)) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-/// The music step. `None` when none was asked for; otherwise how many songs.
 fn make_music(job: &Job, report: &mut dyn FnMut(&str)) -> Result<Option<usize>, String> {
     let say = job.say;
     let roms_folder = roms::folder(job.data);
@@ -219,7 +192,6 @@ mod tests {
     use crate::say::test_say;
     use std::fs;
 
-    /// A player who gives the folders in order and answers the questions as told.
     struct Script {
         welcome: bool,
         folders: Vec<Option<PathBuf>>,
@@ -299,7 +271,6 @@ mod tests {
             "{:?}",
             ui.problems
         );
-        // The picker starts where the player looked last.
         assert_eq!(ui.started_at, [None, Some(wrong)]);
     }
 
@@ -397,7 +368,6 @@ mod tests {
             choose_music(&mut ui, &say, &data, None),
             Ok(MusicPlan::Download)
         );
-        // A preset is not asked again.
         let mut ui = Script::new(Vec::new());
         assert_eq!(
             choose_music(&mut ui, &say, &data, Some(MusicChoice::Skip)),
@@ -423,7 +393,6 @@ mod tests {
             "{:?}",
             ui.problems
         );
-        // The same from the command line ends the setup.
         let mut ui = Script::new(Vec::new());
         let stopped =
             choose_music(&mut ui, &say, &data, Some(MusicChoice::Folder(wrong))).unwrap_err();

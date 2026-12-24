@@ -1,5 +1,4 @@
-//! What the war jobs share (`war.rs`, `attack.rs`, `site.rs`, `monster.rs`): the stacks of a
-//! square, the battle and the strength a defence is expected to have.
+//! What the war jobs share.
 
 use crate::lever::Levered;
 use std::collections::HashMap;
@@ -12,7 +11,6 @@ use crate::view::{fighting_strength, is_fighter, unit_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// The eight squares round a square, as steps.
 pub(crate) const NEIGHBOURS: [(i32, i32); 8] = [
     (-1, -1),
     (0, -1),
@@ -31,7 +29,6 @@ pub(crate) fn neighbours(view: &PlayerView, at: Position) -> Vec<Position> {
         .collect()
 }
 
-/// The units grouped by square, in a stable order.
 pub(crate) fn stacks(
     view: &PlayerView,
     units: Vec<hecs::Entity>,
@@ -50,9 +47,6 @@ pub(crate) fn stacks(
     list
 }
 
-/// Whether the defenders belong to a wizard the AI has a pact or an alliance with: the game refuses an
-/// attack on them until a player has broken the treaty, and the AI declares war (which breaks it) before it
-/// chooses to attack, never by a stray order (task 776).
 pub(crate) fn held_by_treaty(view: &PlayerView, defenders: &[hecs::Entity]) -> bool {
     defenders
         .first()
@@ -60,9 +54,6 @@ pub(crate) fn held_by_treaty(view: &PlayerView, defenders: &[hecs::Entity]) -> b
         .is_some_and(|owner| view.bound_by_treaty(owner))
 }
 
-/// Attack: the battle is fought at once, the mana the wizard may spend in it set by `budget.rs`
-/// (a hard fight for a city gets all it may, a sure win in the open little). An attack on the
-/// human waits for its answer instead (`f4x-master`, `Game::waiting_attack`).
 pub(crate) fn engage(
     ai: &mut Ai,
     game: &mut Seat,
@@ -85,8 +76,6 @@ pub(crate) fn engage(
     );
 }
 
-/// The own cities an enemy stack within `near_city_radius` could take: the strength near is more
-/// than `threat_ratio` of the strength at home. With the strength still wanted.
 pub(crate) fn threats(view: &PlayerView) -> Vec<(Position, f32)> {
     let radius = view.levers().shared.near_city_radius;
     let ratio = view.levers().attack.threat_ratio;
@@ -113,12 +102,8 @@ pub(crate) fn threats(view: &PlayerView) -> Vec<(Position, f32)> {
     found
 }
 
-/// The least strength, in spearmen, an average is taken as when something is divided by it: a
-/// guard against fighters that are worth nothing.
 pub(crate) const LEAST_STRENGTH: f32 = 0.01;
 
-/// The mean strength of the AI's fighters (`no_fighter_strength` with none). Worked out once for a view: it walks
-/// every own unit, and the plans ask for it once per target.
 pub(crate) fn average_strength(view: &PlayerView) -> f32 {
     let mean = view.memo(|| {
         let units: Vec<_> = view
@@ -134,9 +119,6 @@ pub(crate) fn average_strength(view: &PlayerView) -> f32 {
     mean.unwrap_or(view.levers().attack.no_fighter_strength)
 }
 
-/// What the AI expects to meet in an enemy city: the strength it last saw there (with the city's
-/// own walls counted in), or a guess of a few average units if it never saw it or saw it long
-/// ago.
 pub(crate) fn expected_defence(
     view: &PlayerView,
     memory: &HashMap<Position, (f32, u32)>,
@@ -145,7 +127,6 @@ pub(crate) fn expected_defence(
 ) -> f32 {
     let levers = view.levers();
     let in_city = levers.shared.city_defence_factor;
-    // What the enemy city screen shows a human of a city it has explored: the units in it.
     if let Some(report) = view.city_at(at).and_then(|c| view.city_report(c)) {
         return fighting_strength(view, &report.garrison) * in_city;
     }
@@ -154,18 +135,16 @@ pub(crate) fn expected_defence(
     }
     match memory.get(&at) {
         Some(&(s, seen)) if turn.saturating_sub(seen) <= levers.attack.memory_turns => s * in_city,
-        // A guess of a few average units: only now is the average worked out.
         _ => levers.attack.guess * average_strength(view),
     }
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use f4x_core::world::World;
 
-    /// An attack on a pact or alliance partner is never sent (the game would refuse it); at war it is.
     #[test]
     fn no_attack_is_sent_on_a_treaty_partner() {
         use crate::testworld::{at, spawn, COAST_CITY, P0, P1};
@@ -179,7 +158,6 @@ mod tests {
             .into_iter()
             .filter(|&u| w.units().unit_owner(u) == Some(P0))
             .collect();
-        // Defenders the attackers see: beside their city.
         let defenders = spawn(&mut w, P1, at(COAST_CITY.0 + 1, COAST_CITY.1), 95, 1);
         for treaty in [Treaty::Pact, Treaty::Alliance] {
             w.start_treaty(P0, P1, treaty);

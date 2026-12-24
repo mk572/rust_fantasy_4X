@@ -1,8 +1,4 @@
-//! Class 9, the city: what a player sees of one. A city grows and starves, builds and buys, sells
-//! a building and renames itself. Where its figures come from, the auto-builder's choice, a neutral
-//! city's start and the gates. The numbers come from the shipped content and the game's own
-//! tallies (`city_economy`); the rules the outcomes are checked against are written here from
-//! the content, not read back from the code that keeps them.
+//! Class 9: cities.
 
 use f4x_core::city::autobuild::{choose, AutoBuild, BuildPlan, CityFacts, Focus, Mix};
 use f4x_core::city::economy::{Item, Line, Resource};
@@ -23,7 +19,6 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::map::TerrainClass;
 use f4x_def::rules::UnitKind;
 
-/// The wizards of a game.
 fn wizards(w: &World) -> Vec<PlayerId> {
     w.player_ids()
         .into_iter()
@@ -31,7 +26,6 @@ fn wizards(w: &World) -> Vec<PlayerId> {
         .collect()
 }
 
-/// The cities of a wizard.
 fn cities_of(w: &World, p: PlayerId) -> Vec<hecs::Entity> {
     w.economy().cities_of(p).into_iter().map(|c| c.0).collect()
 }
@@ -47,10 +41,6 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
     })
 }
 
-// ---- what a city may build ----
-
-/// Whether `item` may be built in `city`, from the content: the race, the buildings it needs, the shore, the land,
-/// the citizens a settler takes with it.
 fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), ProductionError> {
     let rules = &w.content().rules;
     let eco = w.economy();
@@ -100,7 +90,6 @@ fn may_build(w: &World, city: hecs::Entity, item: ProductionItem) -> Result<(), 
     }
 }
 
-/// Whether a square of the city's area, not corrupted, is of one of `classes` (none: any land).
 fn land_has(w: &World, city: hecs::Entity, classes: &[TerrainClass]) -> bool {
     let map = w.map().expect("a map");
     let at = w.city_position(city).expect("a city");
@@ -177,7 +166,6 @@ fn a_city_takes_what_the_content_lets_it_build_and_refuses_the_rest_with_the_rea
         }
     }
     assert!(accepted > 100, "only {accepted} items were accepted");
-    // The kinds of refusal the shipped content gives a fresh city.
     for kind in ["AlreadyBuilt", "WrongRace", "MissingBuilding"] {
         assert!(
             reasons.contains(kind),
@@ -186,8 +174,6 @@ fn a_city_takes_what_the_content_lets_it_build_and_refuses_the_rest_with_the_rea
     }
 }
 
-/// Make every square of the city's area grassland (a class no building asks for), or one of them
-/// `class`.
 fn reland(w: &mut World, city: hecs::Entity, class: Option<TerrainClass>) {
     let at = w.city_position(city).expect("a city");
     let area: Vec<_> = w
@@ -207,7 +193,6 @@ fn reland(w: &mut World, city: hecs::Entity, class: Option<TerrainClass>) {
         assert!(w.cheat_set_terrain(p, grass));
     }
     if let Some(c) = class {
-        // The last square: not the city's own.
         let p = *area.last().expect("an area");
         assert_ne!(p, at);
         assert!(w.cheat_set_terrain(p, terrain(w, c)));
@@ -246,7 +231,6 @@ fn a_building_that_asks_for_land_starts_only_where_the_area_holds_it_and_stays_w
                     "{name}: {b:?} with one square of {class:?}"
                 );
             }
-            // One the city starts stays when the land goes, and the city may keep it in its list.
             if w.economy().can_build(city, item).is_err() {
                 continue;
             }
@@ -272,9 +256,6 @@ fn a_building_that_asks_for_land_starts_only_where_the_area_holds_it_and_stays_w
     assert!(checked >= 1, "no building that asks for land was started");
 }
 
-// ---- building ----
-
-/// The cheapest building the city may build (its cost, from the content).
 fn cheapest_building(w: &World, city: hecs::Entity) -> (BuildingId, u32) {
     w.content()
         .rules
@@ -310,7 +291,6 @@ fn an_item_is_finished_the_turn_the_production_covers_its_cost() {
                 matches!(e, Event::ProductionCompleted { city: c, item }
                     if *c == city && *item == ProductionItem::Building(building))
             });
-            // Done exactly when what was gathered and what the city made cover the cost.
             assert_eq!(
                 done,
                 gathered + made >= cost,
@@ -349,7 +329,6 @@ fn a_unit_appears_in_the_city_when_it_is_finished_and_a_settler_takes_a_citizen(
             .filter(|&u| may_build(&w, city, ProductionItem::Unit(u)).is_ok())
             .collect();
         assert!(!units.is_empty(), "{name}: the city builds no unit");
-        // The cheapest unit that costs no citizen, and the cheapest that does.
         for want_citizen in [false, true] {
             let pick = units
                 .iter()
@@ -391,10 +370,6 @@ fn a_unit_appears_in_the_city_when_it_is_finished_and_a_settler_takes_a_citizen(
     assert!(finished >= 2);
 }
 
-// ---- buying ----
-
-/// What finishing the item costs, from the rule of the original: four times what is left from scratch,
-/// three times when less than half of it is done, else two.
 fn price(remaining: HalfInt, gathered: HalfInt) -> HalfInt {
     if gathered == HalfInt::ZERO {
         remaining * 4
@@ -411,7 +386,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
     for (name, mut w) in worlds().into_iter().step_by(2) {
         let p = wizards(&w)[0];
         let city = cities_of(&w, p)[0];
-        // The dearest building, so that it takes several turns and passes each stage.
         let (building, cost) = w
             .content()
             .rules
@@ -430,7 +404,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
             let gathered = w.economy().city_production(city).progress;
             let remaining = (cost - gathered).max(HalfInt::ZERO);
             let wanted = price(remaining, gathered);
-            // With too little gold nothing is bought and nothing changes.
             w.treasury_mut(p).expect("a treasury").gold = wanted - HalfInt::HALF;
             let before = (gold(&w, p), w.economy().city_production(city));
             let refused = refusal(&w.apply(Command::BuyProduction { city }));
@@ -444,7 +417,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
                 before,
                 "{name}"
             );
-            // With enough, the price is taken and the rest of the cost is made up.
             w.treasury_mut(p).expect("a treasury").gold = wanted + HalfInt::from_int(5);
             let events = w.apply(Command::BuyProduction { city });
             assert_eq!(refusal(&events), None, "{name}, turn {turn}");
@@ -458,7 +430,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
                 Event::ProductionBought { city: c, cost: paid, .. }
                     if *c == city && *paid == wanted.floor() as u32
             )));
-            // Another purchase has nothing left to finish.
             assert_eq!(
                 refusal(&w.apply(Command::BuyProduction { city })),
                 Some(Rejection::Production(ProductionError::NothingToBuy)),
@@ -470,7 +441,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
                 .any(|e| matches!(e, Event::ProductionCompleted { city: c, .. } if *c == city));
             assert!(done, "{name}: the building bought was not finished");
             bought += 1;
-            // The next stage: start the same kind of item again, a turn further on.
             w.scenario_set_building(city, building, false);
             w.apply(Command::SetProduction {
                 city,
@@ -482,7 +452,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
         }
     }
     assert!(bought >= 12);
-    // Nothing can be bought of what costs nothing.
     let (_, mut w) = worlds().remove(0);
     let p = wizards(&w)[0];
     let city = cities_of(&w, p)[0];
@@ -496,9 +465,6 @@ fn buying_costs_what_the_rule_says_at_each_stage_and_finishes_the_item_at_the_tu
     }
 }
 
-// ---- selling ----
-
-/// What a sale brings, from the content: a third of the cost, walls half of that, never under one.
 fn sale(cost: u32, walls: bool) -> i32 {
     let third = cost / 3;
     (if walls { third / 2 } else { third }).max(1) as i32
@@ -511,7 +477,6 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
         let p = wizards(&w)[0];
         let city = cities_of(&w, p)[0];
         let rules = w.content().rules.clone();
-        // A pair of buildings of the content, one needing the other, both of this city's race.
         let race = w.economy().city_race(city).expect("a race");
         let pair = rules.buildings.iter().find_map(|(_, d)| {
             let needs = *d.requires.first()?;
@@ -522,7 +487,6 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
         for b in [base, upper] {
             w.scenario_set_building(city, b, true);
         }
-        // The one that is needed is not for sale.
         let before = gold(&w, p);
         assert_eq!(
             refusal(&w.apply(Command::SellBuilding {
@@ -534,7 +498,6 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
         );
         assert_eq!(gold(&w, p), before);
         assert!(w.economy().has_building(city, base));
-        // The one that needs it is: its price is a third of its cost.
         let def = rules.buildings.get(upper);
         let price = sale(def.cost, def.num == 32 /* city_walls */);
         assert_eq!(
@@ -547,7 +510,6 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
         assert_eq!(gold(&w, p), before + HalfInt::from_int(price), "{name}");
         assert!(!w.economy().has_building(city, upper));
         sold += 1;
-        // Only one a turn: the base is free of what needed it, and still not for sale today.
         assert_eq!(
             refusal(&w.apply(Command::SellBuilding {
                 city,
@@ -556,7 +518,6 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
             Some(Rejection::Production(ProductionError::AlreadySold)),
             "{name}"
         );
-        // The next turn of the wizard opens the sale again.
         w.start_round(2);
         w.start_player_turn(p, 2);
         let def = rules.buildings.get(base);
@@ -575,17 +536,12 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
     assert!(sold >= 4);
 }
 
-// ---- growth ----
-
-/// The people of a city after a turn, from the definition: tens of a hundred make a citizen up to the cap,
-/// and a city never goes below one citizen.
 fn after_growth(figures: u32, tens: u32, delta: i32, cap: u32) -> (u32, u32) {
     let total = (i64::from(figures) * 100 + i64::from(tens) + i64::from(delta))
         .clamp(100, i64::from(cap) * 100 + 99);
     ((total / 100) as u32, (total % 100) as u32)
 }
 
-/// The worlds, each with the size to put its cities at: one citizen, half the cap and the cap.
 fn sizes() -> Vec<(String, Table, u32)> {
     let mut out = Vec::new();
     for fraction in [0, 1, 2] {
@@ -649,9 +605,6 @@ fn a_city_grows_or_shrinks_by_what_its_economy_says_and_stays_within_one_and_the
     );
 }
 
-// ---- farmers and names ----
-
-/// The game saves and loads: the loader refuses a city with more farmers than citizens.
 fn saves_and_loads(w: &Table, name: &str) {
     let text = w.snapshot().to_text().expect("a save");
     let back = Snapshot::from_text(&text).and_then(|s| s.restore(content()));
@@ -664,7 +617,6 @@ fn a_change_of_citizens_up_or_down_readjusts_the_farmers() {
         let p = wizards(&w)[0];
         for city in cities_of(&w, p) {
             let largest = u32::from(w.settings().rules.max_city_size);
-            // From the fewest and from all farming, to fewer citizens and to more.
             for farm_all in [false, true] {
                 for (from, to) in [(largest, 1), (largest, largest / 2), (1, largest)] {
                     assert!(w.cheat_set_citizens(city, from));
@@ -687,7 +639,6 @@ fn a_change_of_citizens_up_or_down_readjusts_the_farmers() {
     }
 }
 
-/// A settler takes a citizen with it (task 841: the farmers stayed, and the save did not load).
 #[test]
 fn a_city_where_all_farm_loses_a_farmer_with_its_settler() {
     for (name, mut w) in worlds().into_iter().step_by(2) {
@@ -752,7 +703,6 @@ fn farmers_are_kept_between_what_the_city_needs_and_its_people() {
                     "{name}: asked for {want}"
                 );
             }
-            // More farmers feed more: the food never falls as one more citizen goes to the fields.
             let mut last = None;
             for f in min..=people {
                 let food = w
@@ -803,7 +753,6 @@ fn a_city_is_renamed_trimmed_and_cut_and_an_empty_name_changes_nothing() {
     assert_ne!(was, now);
 }
 
-/// The one shape of a city's area, which the game and the AI both ask for.
 #[test]
 fn a_city_works_the_squares_of_its_area_round_the_edge_of_the_map_and_no_corner() {
     use f4x_core::city::economy::{area_offsets, works, AREA_RADIUS};
@@ -832,8 +781,6 @@ fn a_city_works_the_squares_of_its_area_round_the_edge_of_the_map_and_no_corner(
 
 #[test]
 fn a_square_of_a_city_area_is_shared_when_another_city_works_it_too() {
-    // Task 902: city_area looks at the nearby cities only; the answer is the same as asking
-    // every city of the world.
     let mut shared = 0;
     for (name, w) in worlds() {
         let width = w.map().expect("a map").width();
@@ -851,9 +798,6 @@ fn a_square_of_a_city_area_is_shared_when_another_city_works_it_too() {
     assert!(shared > 0, "no test world has a shared square");
 }
 
-// ---- where a city's figures come from ------------------------------------------------------------
-
-/// The resources a city makes, with the figure of each that the city's economy shows.
 fn figures(w: &World, city: hecs::Entity) -> Vec<(Resource, HalfInt, HalfInt)> {
     let eco = w.economy().city_economy(city).expect("a city");
     vec![
@@ -873,9 +817,6 @@ fn figures(w: &World, city: hecs::Entity) -> Vec<(Resource, HalfInt, HalfInt)> {
     ]
 }
 
-/// Check the breakdowns of every city of `w`: each sums to the city's figure, names what is taken
-/// off it, has one line per source and none of nothing. A city of a player with no difficulty
-/// bonus has no line the sources leave unexplained. Returns the lines of `watch`.
 fn check_breakdowns(name: &str, w: &World, watch: Option<hecs::Entity>) -> Vec<(Resource, Line)> {
     let mut seen = Vec::new();
     let all: Vec<_> = w.economy().cities().into_iter().map(|c| c.0).collect();
@@ -930,12 +871,9 @@ fn check_breakdowns(name: &str, w: &World, watch: Option<hecs::Entity>) -> Vec<(
 fn a_citys_figures_are_the_sum_of_their_sources_and_only_a_difficulty_bonus_is_left_unexplained() {
     for (name, mut w) in worlds() {
         let p = wizards(&w)[0];
-        // The first wizard is the human: no difficulty bonus.
         w.set_human(Some(p));
         w.apply_wizard_settings();
         check_breakdowns(&name, &w, None);
-        // With every building, each that adds to a figure has its line, and a city making trade
-        // goods has a line for the gold they bring.
         let city = cities_of(&w, p)[0];
         let ids: Vec<BuildingId> = w
             .content()
@@ -973,9 +911,6 @@ fn a_citys_figures_are_the_sum_of_their_sources_and_only_a_difficulty_bonus_is_l
     }
 }
 
-// ---- the auto-builder's choice ---------------------------------------------------------------------
-
-/// What a building's rows change `stat` by.
 fn building_changes(w: &World, b: BuildingId, stat: Stat) -> Vec<HalfInt> {
     w.content()
         .rules
@@ -990,7 +925,6 @@ fn building_changes(w: &World, b: BuildingId, stat: Stat) -> Vec<HalfInt> {
         .collect()
 }
 
-/// Every plan the dialog and the AI can set: each mix, focus and settler choice.
 fn plans() -> Vec<BuildPlan> {
     let mut out = Vec::new();
     for mix in [Mix::Both, Mix::Units, Mix::Buildings] {
@@ -1009,7 +943,6 @@ fn plans() -> Vec<BuildPlan> {
     out
 }
 
-/// The facts of every wizard's city in every world: one entry per city.
 fn city_facts() -> Vec<(String, Table, Vec<CityFacts>)> {
     let out: Vec<_> = worlds()
         .into_iter()
@@ -1093,7 +1026,6 @@ fn the_auto_builder_fills_the_garrison_then_calms_unrest_then_minds_the_gold_the
                 ..plan
             };
             let rich = HalfInt::from_int(1000);
-            // An empty garrison in a city big enough to need one: a fighter, unless units are off.
             let most = w.economy().max_city_size();
             let bare = CityFacts {
                 defenders: 0,
@@ -1106,7 +1038,6 @@ fn the_auto_builder_fills_the_garrison_then_calms_unrest_then_minds_the_gold_the
                 assert!(first.is_some_and(|d| d.is_fighter()), "{name}: {first:?}");
                 assert!(unit(pick(&w, buildings, &bare)).is_none(), "{name}");
             }
-            // A full garrison and rebels: a building that calms them, when one is open.
             let manned = CityFacts {
                 defenders: most,
                 net_gold: rich,
@@ -1117,8 +1048,6 @@ fn the_auto_builder_fills_the_garrison_then_calms_unrest_then_minds_the_gold_the
                     .iter()
                     .any(|&v| v < HalfInt::ZERO)
             };
-            // Every building that calms is open (the choice asks only the facts), and the plan
-            // is after gold, which none of them serves first.
             let mut open = base.buildable.clone();
             for d in rules.buildings.defs() {
                 let b = BuildingId::new(d.num);
@@ -1141,7 +1070,6 @@ fn the_auto_builder_fills_the_garrison_then_calms_unrest_then_minds_the_gold_the
                 matches!(got, ProductionItem::Building(b) if calms(b)),
                 "{name}: {got:?}"
             );
-            // Short of gold: a building that adds gold, or trade goods.
             let pays = |b: BuildingId| {
                 building_changes(&w, b, Stat::CityGold)
                     .iter()
@@ -1162,7 +1090,6 @@ fn the_auto_builder_fills_the_garrison_then_calms_unrest_then_minds_the_gold_the
                 ..manned.clone()
             };
             assert_eq!(pick(&w, plan, &broke), ProductionItem::TradeGoods, "{name}");
-            // Settlers where there are open sites and none on the way, under a plan that wants them.
             let settling = BuildPlan {
                 settlers: true,
                 eager_settlers: true,
@@ -1233,8 +1160,6 @@ fn the_auto_builder_keeps_both_sides_even_and_ends_its_list_with_housing_or_trad
                     "{name}: buildings behind"
                 );
             }
-            // Nothing left to build: housing where the city can grow and the plan cares for
-            // population, trade goods otherwise.
             let done = CityFacts {
                 buildable: Vec::new(),
                 possible: Vec::new(),
@@ -1270,14 +1195,10 @@ fn the_auto_builder_keeps_both_sides_even_and_ends_its_list_with_housing_or_trad
     }
 }
 
-// ---- a neutral city -------------------------------------------------------------------------------
-
 #[test]
 fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for_and_a_garrison_it_pays(
 ) {
     for (name, mut w) in worlds() {
-        // The biggest cities the settings allow, on the land that feeds the most: every starting
-        // building comes into question.
         w.scenario_change_settings(|s| {
             s.world.neutral_city_size_bonus = u8::MAX;
             *s = (*s).normalised();
@@ -1352,8 +1273,6 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
                     def.id
                 );
             }
-            // Founding sets no farmers and no taxes for the race: the city starts with the fewest
-            // farmers that feed its people, and the race's own turn sets them and its taxes.
             assert_eq!(
                 w.city_farmers(city),
                 w.economy().city_min_farmers(city),
@@ -1366,14 +1285,12 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
                 "{name}: the taxes were set for the race"
             );
             if !garrison.is_empty() {
-                // With its farmers and taxes set the race feeds and pays its soldiers.
                 let budget = w.fed_budget(owner);
                 assert!(
                     budget.pays_its_way(),
                     "{name}: a garrison the race cannot keep: {budget:?}"
                 );
             }
-            // Nor what it builds: it starts on housing, as a city with nothing chosen does.
             assert_eq!(
                 w.economy().city_production(city).item,
                 Some(ProductionItem::Housing),
@@ -1388,9 +1305,6 @@ fn a_neutral_city_starts_with_what_its_land_holds_buildings_it_has_the_needs_for
     }
 }
 
-// ---- the gates ------------------------------------------------------------------------------------
-
-/// A spell of the content with the gate hook of `kind`.
 fn gate_spell(w: &World, kind: &str) -> SpellId {
     w.content()
         .rules
@@ -1402,7 +1316,6 @@ fn gate_spell(w: &World, kind: &str) -> SpellId {
         .unwrap_or_else(|| panic!("no {kind} gate in the content"))
 }
 
-/// A soldier of the city's race made in the city, with nothing that lets it cross planes itself.
 fn soldier_in(w: &mut Table, owner: PlayerId, city: hecs::Entity) -> hecs::Entity {
     let pos = w.city_position(city).expect("a square");
     let race = w.economy().city_race(city).expect("a race");
@@ -1443,7 +1356,6 @@ fn an_earth_gate_takes_a_stack_to_another_gated_city_of_its_wizard_for_one_move(
                 to,
             }))
         };
-        // A gate at one end only is no way through.
         w.scenario_enchant_city(home, gate, p);
         assert_eq!(go(&mut w), Some(MoveError::NoGate), "{name}");
         w.scenario_enchant_city(town, gate, p);
@@ -1465,7 +1377,6 @@ fn an_earth_gate_takes_a_stack_to_another_gated_city_of_its_wizard_for_one_move(
             (moves - HalfInt::from_int(1)).max(HalfInt::ZERO),
             "{name}: one move"
         );
-        // Back again only while it has a move left.
         if w.units().unit_moves_left(soldier) == HalfInt::ZERO {
             assert_eq!(
                 gate_refusal(&w.apply(Command::EarthGate {
@@ -1476,8 +1387,6 @@ fn an_earth_gate_takes_a_stack_to_another_gated_city_of_its_wizard_for_one_move(
                 "{name}"
             );
         }
-        // A gate belongs to its caster and works in the caster's own cities: the rival who takes
-        // two gated towns has no use of the gates, nor of its own gate in a city it does not hold.
         let Some(third) = crate::support::another_city(&mut w, p, 4) else {
             continue;
         };
@@ -1485,8 +1394,6 @@ fn an_earth_gate_takes_a_stack_to_another_gated_city_of_its_wizard_for_one_move(
         w.cheat_remove_unit(soldier);
         w.capture_city(town, rival);
         w.capture_city(third, rival);
-        // Taking a city ends the loser's spells on it; the gates of another caster are put back
-        // by hand to see that they still do nothing for the city's owner.
         for city in [town, third] {
             w.scenario_enchant_city(city, gate, p);
         }
@@ -1517,8 +1424,6 @@ fn an_earth_gate_takes_a_stack_to_another_gated_city_of_its_wizard_for_one_move(
     assert!(tried > 0, "no world had room for a second city");
 }
 
-/// The first wizard's home city with a soldier in it and the square across on the other plane laid
-/// with grassland; none where a city or a feature stands across.
 fn astral_setup(w: &mut Table) -> Option<(PlayerId, hecs::Entity, hecs::Entity, Position)> {
     let p = wizards(w)[0];
     let home = cities_of(w, p)[0];
@@ -1565,7 +1470,6 @@ fn an_astral_gate_lets_a_stack_change_plane_in_its_city_unless_a_city_stands_acr
         w.scenario_enchant_city(home, gate, p);
         assert_eq!(shift(&mut w, soldier), None, "{name}");
         assert_eq!(w.units().unit_position(soldier), Some(across), "{name}");
-        // A city across the gate closes it, even one of the wizard's own.
         let (p, home, soldier, across) = astral_setup(&mut closed).expect("the same world");
         closed.scenario_enchant_city(home, gate, p);
         let founded = closed.apply(Command::FoundCity {
@@ -1585,9 +1489,6 @@ fn an_astral_gate_lets_a_stack_change_plane_in_its_city_unless_a_city_stands_acr
     assert!(tried > 0, "no world had open land across a home city");
 }
 
-/// The farmers' and the workers' line of a city's breakdown is their number times their race's own
-/// value (halflings grow more food, dwarves and klackons make more) or, for a race with none, the
-/// fixed base (`rules::FARMER_FOOD`, `rules::WORKER_PRODUCTION`).
 #[test]
 fn farmers_and_workers_yield_their_races_value_or_the_base() {
     let line = |w: &Table, city, resource, item| {
@@ -1657,7 +1558,6 @@ fn a_player_sees_the_gates_of_its_own_cities_only_and_the_curses_of_others_on_th
         let home = cities_of(&w, p)[0];
         let at = w.city_position(home).expect("a square");
         let gate = gate_spell(&w, EARTH_GATE);
-        // No gate yet, in any form: and no gate on a square without a city.
         assert!(!PlayerView::new(&w, p).has_gate(at, EARTH_GATE), "{name}");
         w.scenario_enchant_city(home, gate, p);
         let view = PlayerView::new(&w, p);
@@ -1671,12 +1571,10 @@ fn a_player_sees_the_gates_of_its_own_cities_only_and_the_curses_of_others_on_th
                 "{name}: no city there"
             );
         }
-        // The rival's view of the same city: the gate is not theirs.
         assert!(
             !PlayerView::new(&w, rival).has_gate(at, EARTH_GATE),
             "{name}"
         );
-        // Curses: what others cast on the city, with who cast each; the owner's own are not.
         let city_spell = |n: usize| {
             w.content()
                 .rules
@@ -1740,8 +1638,6 @@ fn the_exploration_focus_keeps_a_third_of_the_cities_in_engineers_and_other_focu
             .collect();
         assert!(normal.iter().any(|&u| engineer(u)), "{name}: no engineer");
         for base in all {
-            // Seven cities want three engineers by a third and two by a quarter, and the player
-            // has two. Nothing else comes first: a garrison, no rebels, gold, no settlers.
             let f = CityFacts {
                 defenders: 99,
                 rebels: 0,
@@ -1779,8 +1675,6 @@ fn the_exploration_focus_keeps_a_third_of_the_cities_in_engineers_and_other_focu
     assert_eq!(without, 0, "a focus that does not explore built one");
 }
 
-/// No base building asks for a river, so the test makes one that does of each that asks for no
-/// land.
 #[test]
 fn a_building_that_asks_for_a_river_starts_only_with_one_in_the_area() {
     let mut checked = 0;
@@ -1817,7 +1711,6 @@ fn a_building_that_asks_for_a_river_starts_only_with_one_in_the_area() {
                 .expect("a building")
                 .river = true;
         }
-        // A copy of a game's content names the content it was made from; this one is its own.
         content.loaded = None;
         w.set_content(content);
         let mut map = w.map().expect("a map").clone();
@@ -1832,7 +1725,6 @@ fn a_building_that_asks_for_a_river_starts_only_with_one_in_the_area() {
                 "{name}: {b:?} with no river"
             );
         }
-        // The last square: not the city's own.
         let s = *area.last().expect("an area");
         map.plane_mut(s.plane).set_river(s.x, s.y, true);
         w.set_map(map);

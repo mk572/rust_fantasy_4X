@@ -1,10 +1,7 @@
-//! The enemy city screen, the original's `Enemy_City_Screen` (`City_ovr55.c`): what
-//! the wizard knows of another wizard's city: its size and name, race, citizens, the units that
-//! stand in it (none unseen: "No Report" for a square never scouted; invisible units are left
-//! out), its enchantments and its cityscape. A click anywhere or Esc leaves. Positions are the
-//! original's.
-//!
-//! Tests: none, because it only draws and needs a window.
+//! The enemy city screen, the original's `Enemy_City_Screen` (`City_ovr55.c`): what the wizard
+//! knows of another wizard's city: its size and name, race, citizens, the units that stand in it
+//! (none unseen: "No Report" for a square never scouted; invisible units are left out), its
+//! enchantments and its cityscape.
 
 use crate::font::Style;
 use crate::gfx::clear_background;
@@ -18,11 +15,8 @@ use macroquad::prelude::*;
 use crate::city_screen::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// The window's left edge (`x_start`; the picture is drawn one pixel left of it).
 const X: f32 = 60.0;
 
-/// The citizens' icons: the farmers' first in `backgrnd` 45, the workers' in 59, the rebels'
-/// in 74, one for each race.
 const JOBS: &[usize] = &[45, 59, 74];
 
 impl App {
@@ -30,7 +24,6 @@ impl App {
         self.open_page(Screen::EnemyCity, EnemyCityPage { city });
     }
 
-    /// For the screenshot check: show the first city of another wizard, or the first city.
     pub fn open_first_enemy_city(&mut self) {
         let cities = self.game.economy().cities();
         let pick = cities
@@ -39,7 +32,6 @@ impl App {
             .or_else(|| cities.first());
         if let Some((city, ..)) = pick {
             let city = *city;
-            // A human opens the screen of a city it has seen: the check explores it first.
             let at = self.city_position(city);
             self.game
                 .world_mut()
@@ -49,7 +41,6 @@ impl App {
     }
 }
 
-/// The city being looked at.
 struct EnemyCityPage {
     city: hecs::Entity,
 }
@@ -67,7 +58,6 @@ impl Page for EnemyCityPage {
         let lay = Layout::new();
         let view = App::view(lay);
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
-        // The picture without its headings (`scripts/city_headings_text_free.py`).
         let corner = lay.rect(X - 1.0, 0.0, 0.0, 0.0);
         crate::city_screen::draw_plain(
             crate::city_screen::Plain::Enemy,
@@ -75,8 +65,6 @@ impl Page for EnemyCityPage {
             lay.scale,
         );
 
-        // What a human may know of the city is the report of the view, the same the AI reads
-        // (`PlayerView::city_report`); a square never scouted gives none ("No Report").
         let report = PlayerView::new(&app.game, HUMAN).city_report(city);
         let Some(report) = report else {
             let none = app.text("enemy_city.no_report");
@@ -87,7 +75,6 @@ impl Page for EnemyCityPage {
             return;
         };
 
-        // The title: the size and the name.
         let title = app.text_with(
             "city.title",
             &Args::new()
@@ -109,7 +96,6 @@ impl Page for EnemyCityPage {
             app.draw_styled(view, &heading, &text, x, y);
         }
 
-        // The citizens, farmers then workers then rebels.
         let total = (report.farmers + report.workers + report.rebels).max(1) as f32;
         let step = 11.0f32.min(196.0 / total);
         let mut x = X + 4.0;
@@ -124,7 +110,6 @@ impl Page for EnemyCityPage {
             }
         }
 
-        // The garrison.
         let layout = crate::frame::Layout::new();
         for (i, &unit) in report.garrison.iter().take(12).enumerate() {
             let (ux, uy) = (
@@ -148,7 +133,6 @@ impl Page for EnemyCityPage {
             }
         }
 
-        // The enchantments, in the colour of whoever cast them.
         for (k, &(spell, caster)) in report.enchantments.iter().take(6).enumerate() {
             let name = app
                 .names

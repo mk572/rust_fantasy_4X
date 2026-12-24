@@ -1,7 +1,4 @@
-//! Road-building mode. B with engineers selected opens the mode; a click on the map picks the far
-//! end, the squares between are marked (blue where a road can be built, red where it cannot) with
-//! the turns each takes, and OK builds the whole path with `Command::BuildRoad`. Cancel, Escape or
-//! a right-click leave the mode.
+//! Road-building mode.
 
 use crate::font::Style;
 use crate::gfx::{draw_line, get_time, screen_width};
@@ -16,32 +13,22 @@ use crate::frame::Layout;
 use crate::ui::{self, button, GOLD};
 use crate::view::App;
 
-/// A road being planned.
 #[derive(Debug, Clone)]
 pub struct RoadPlan {
-    /// The engineers (the selection when the mode was opened).
     pub units: Vec<hecs::Entity>,
-    /// Where they stand.
     pub start: Position,
-    /// The squares to build on after `start`; empty until a far end is picked.
     pub path: Vec<Position>,
 }
 
-/// The most turns a plan may add up to; the path is cut short before it passes this.
 const MAX_TURNS: u32 = 120;
 
 const OK_AT: (f32, f32) = (246.0, 181.0);
 const CANCEL_AT: (f32, f32) = (280.0, 181.0);
-/// Both buttons are 33 by 9.
 const BUTTON_SIZE: (f32, f32) = (33.0, 9.0);
 
-/// What a plan comes to.
 struct Summary {
-    /// Turns in all, over the squares up to where the path is cut.
     turns: u32,
-    /// A square on the path cannot hold a road.
     blocked: bool,
-    /// How many squares of the path count (the path is cut at water or past the turn limit).
     shown: usize,
 }
 
@@ -50,7 +37,6 @@ fn button_rect(lay: &Layout, (x, y): (f32, f32)) -> Rect {
 }
 
 impl App {
-    /// Open the mode for the selected engineers.
     pub(crate) fn start_road_plan(&mut self) {
         let Some(&first) = self.selection.first() else {
             return;
@@ -67,7 +53,6 @@ impl App {
         self.log.push(self.text("road.start"));
     }
 
-    /// Whether a click at the mouse falls on one of the mode's buttons.
     pub(crate) fn road_plan_on_button(&self, input: &Input) -> bool {
         let lay = Layout::new();
         self.road_plan.is_some()
@@ -76,7 +61,6 @@ impl App {
                 .any(|at| ui::hit(button_rect(&lay, at), true, input).hovered())
     }
 
-    /// A developer aid for screenshots (`--road`): the first stack plans a road three squares east.
     pub fn open_test_road(&mut self) {
         self.select_first_stack();
         self.start_road_plan();
@@ -86,7 +70,6 @@ impl App {
         }
     }
 
-    /// A map click in the mode: plan the road to that square.
     pub(crate) fn road_plan_click(&mut self, pos: Position) {
         let Some(plan) = self.road_plan.as_mut() else {
             return;
@@ -104,14 +87,11 @@ impl App {
         }
     }
 
-    /// Build the planned road and leave the mode.
     pub(crate) fn road_plan_confirm(&mut self) {
         let Some(mut plan) = self.road_plan.take() else {
             return;
         };
         let sum = self.road_summary(&plan);
-        // Nothing is done when there is no time to spend (nothing picked, or only squares that have
-        // their road already) or the way is blocked.
         if sum.turns == 0 || sum.blocked {
             self.road_plan = Some(plan);
             return;
@@ -124,19 +104,16 @@ impl App {
         self.note(events);
     }
 
-    /// Leave the mode without building.
     pub(crate) fn road_plan_cancel(&mut self) {
         if self.road_plan.take().is_some() {
             self.log.push(self.text("road.cancelled"));
         }
     }
 
-    /// Keys of the mode: Enter or B builds.
     pub(crate) fn road_plan_keys(&mut self, input: &Input) {
         if self.road_plan.is_none() {
             return;
         }
-        // The engineers must still be where the plan began.
         let moved = self.road_plan.as_ref().is_some_and(|p| {
             p.units
                 .first()
@@ -154,7 +131,6 @@ impl App {
         }
     }
 
-    /// Turns, whether water blocks the way, and how much of the path counts.
     fn road_summary(&self, plan: &RoadPlan) -> Summary {
         let mut turns = u32::from(self.game.road_turns(&plan.units, plan.start).unwrap_or(0));
         let mut sum = Summary {
@@ -180,9 +156,6 @@ impl App {
         sum
     }
 
-    /// The path as a line from the engineers' square through the squares to build on,
-    /// blue (red where it is blocked), its four shades running along it. Called inside the
-    /// map's clip, with the position of a square's top left on screen.
     pub(crate) fn draw_road_plan(&self, screen_of: &dyn Fn(u32, u32) -> Vec2, t: Vec2) {
         let Some(plan) = &self.road_plan else {
             return;
@@ -203,7 +176,6 @@ impl App {
                 Color::new(0.7, 0.8, 1.0, 1.0),
             ]
         };
-        // The shades step along the line, and the line moves with the clock.
         let phase = 4 - (get_time() * 10.0) as usize % 4;
         let step = (t.x / 8.0).max(2.0);
         let mut n = 0;
@@ -212,7 +184,6 @@ impl App {
         for &to in &plan.path[..sum.shown] {
             let (a, b) = (centre(from), centre(to));
             from = to;
-            // A step across the map's seam would draw a line over the whole map.
             if (b - a).length() > t.x * 2.0 || to.plane != self.plane {
                 continue;
             }
@@ -235,7 +206,6 @@ impl App {
         }
     }
 
-    /// The panel over the side column: the title, the turns it will take and the buttons.
     pub(crate) fn road_plan_bar(&mut self, input: &Input) {
         let Some(plan) = self.road_plan.clone() else {
             return;
@@ -246,11 +216,9 @@ impl App {
         let ok_rect = button_rect(&lay, OK_AT);
         let can = sum.turns > 0 && !sum.blocked;
 
-        // The panel hides Next Turn, then the buttons sit on the border at the bottom.
         let art = self.draw_pic(&lay, "main", 44, 0, 242.0, 173.0).is_some()
             && self.draw_pic(&lay, "main", 45, 0, 240.0, 76.0).is_some();
         if !art {
-            // No pictures extracted: the plain buttons and a line of text.
             let text = self.text_with(
                 if sum.blocked {
                     "road.summary_blocked"
@@ -359,7 +327,6 @@ mod tests {
     fn confirming_without_a_far_end_asks_for_the_road_under_the_stack_and_leaves_the_mode(
     ) -> TestResult {
         let mut app = App::for_test();
-        // The fortress stands on a road (a new world has roads under its cities): step off it.
         let u = *app
             .game
             .units()

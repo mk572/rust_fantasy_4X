@@ -1,12 +1,4 @@
-//! A settler does not walk to its site alone: a soldier goes with it (`Role::Escort`) and the two
-//! walk as one stack, the slower setting the pace. The escort ends when its charge is gone (it
-//! founded its city, or died); the soldier is then a free unit in the new city or where it stands.
-//!
-//! Who is escorted: a healer or a weak hero standing alone outside a city (`stragglers`), an engineer in the field, a spirit bound
-//! for a node, and the settlers that have a site (`Role::Settle` with a target) and leave a city.
-//! Where a settler is sent (`walk`), the escort is taken from the city's soldiers above what the city wants (`garrison_wanted`); a
-//! city with none to spare sends its settler alone. The registry ties the escort to its charge
-//! (`with`); see `docs/ai-design.md` 13.
+//! A settler walks to its site with a soldier.
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -19,9 +11,6 @@ use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
-/// Send a settler (or a spirit), whose task names `to`, on its way, with an escort when it leaves a city that has a soldier to spare:
-/// the two walk as one stack. Whether the order was accepted. (`expand.rs` calls this where it
-/// would send the settler alone.)
 pub fn walk(
     ai: &mut Ai,
     game: &mut Seat,
@@ -41,7 +30,6 @@ pub fn walk(
                 join(ai, game, serial, charge);
             }
         }
-        // The escort goes along when it stands with its charge.
         let view = game.view();
         let guard = ai.tasks(game).roles.escort_of(charge);
         if let Some(escort) = guard.and_then(|e| {
@@ -51,8 +39,6 @@ pub fn walk(
             units.push(escort);
         }
     }
-    // A charge that can cross what its escort cannot (a swimming settler, a walking soldier) goes
-    // alone: a stack moves like its slowest member, and one that has no way is no escort.
     if units.len() > 1
         && !game.view().reaches_any(&units, &[to])
         && game.view().reaches_any(&units[..1], &[to])
@@ -63,15 +49,12 @@ pub fn walk(
         }
         units.truncate(1);
     }
-    // With no escort at its side and an enemy near, the charge waits where it stands (the order
-    // is asked again next turn, when a soldier may be spare).
     if units.len() == 1 && at.is_some_and(|at| enemy_near(&game.view(), at)) {
         return true;
     }
     ai.walk(game, units, events).is_ok()
 }
 
-/// Make the unit `escort` the guard of `charge`, if it may take the job.
 fn join(ai: &Ai, game: &mut Seat, escort: Serial, charge: Serial) {
     if ai.write(game).claim(escort, Role::Escort, None).is_ok() {
         let party = ai.tasks(game).roles.new_party();
@@ -80,7 +63,6 @@ fn join(ai: &Ai, game: &mut Seat, escort: Serial, charge: Serial) {
     }
 }
 
-/// Whether an enemy unit the wizard sees stands within `escort_enemy_near` squares of `at`.
 fn enemy_near(view: &PlayerView, at: Position) -> bool {
     let range = view.levers().care.escort_enemy_near;
     (-range..=range).any(|dy| {
@@ -92,8 +74,6 @@ fn enemy_near(view: &PlayerView, at: Position) -> bool {
     })
 }
 
-/// Whether the unit holds a role whose bearer is escorted: a settler on its way, an engineer on
-/// the road, a spirit bound for a node.
 fn guarded(view: &PlayerView, charge: Serial) -> bool {
     let tasks = view.tasks();
     if [Role::Settle, Role::Road, Role::Meld]
@@ -102,7 +82,6 @@ fn guarded(view: &PlayerView, charge: Serial) -> bool {
     {
         return true;
     }
-    // A healer or a weak hero alone in the field (`stragglers`) keeps its guard on the way home.
     matches!(
         tasks.roles.role_of(charge),
         Some(Role::MoveTo | Role::AwaitingOrders)
@@ -114,8 +93,6 @@ fn guarded(view: &PlayerView, charge: Serial) -> bool {
     })
 }
 
-/// Whether the unit cannot defend itself and is worth a guard when it stands alone in the field:
-/// a healer, or a hero much weaker than the army.
 fn needs_escort(view: &PlayerView, unit: hecs::Entity) -> bool {
     if view.unit_is_healer(unit) {
         return true;
@@ -144,7 +121,6 @@ fn needs_escort(view: &PlayerView, unit: hecs::Entity) -> bool {
     unit_strength(view, unit) < average * view.levers().care.weak_hero
 }
 
-/// The healers and weak heroes that stand alone outside a city.
 fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
     let tasks = view.tasks();
     let mut out: Vec<hecs::Entity> = view
@@ -153,7 +129,6 @@ fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
         .filter(|&u| needs_escort(view, u))
         .filter(|&u| {
             let s = view.serial_of(u);
-            // A unit with a task of its own travels with the party of that task.
             matches!(
                 tasks.roles.role_of(s),
                 Some(Role::MoveTo | Role::AwaitingOrders)
@@ -173,9 +148,6 @@ fn stragglers(view: &PlayerView) -> Vec<hecs::Entity> {
     out
 }
 
-/// Make sure a unit that works away from any city (an engineer on a road toward the enemy) has an
-/// escort standing with it: one is taken from the nearest own city that can spare a soldier and
-/// sent to it. Whether the escort is with its charge now.
 pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Vec<Event>) -> bool {
     let (serial, at) = {
         let view = game.view();
@@ -210,9 +182,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
     match (unit, there) {
         (Some(_), Some(p)) if p == at => true,
         (Some(u), _) => {
-            // A square with no room for it is not asked: the escort waits till one leaves.
             if !game.view().unit_has_order(u) && game.view().room_at(at, 1) {
-                // A refused walk is in the refused-order log; the escort tries again later.
                 let _ = ai.walk(game, vec![u], events);
             }
             false
@@ -221,7 +191,6 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
     }
 }
 
-/// The soldier a city can spare for an escort: the strongest free one above what the city wants.
 fn spare_soldier(view: &PlayerView, at: Position) -> Option<hecs::Entity> {
     view.city_at(at)?;
     let tasks = view.tasks();
@@ -238,12 +207,7 @@ fn spare_soldier(view: &PlayerView, at: Position) -> Option<hecs::Entity> {
     free.first().copied()
 }
 
-/// One turn of the escorts after the settlers have moved: end the ones whose charge is gone, give
-/// a charge an escort, stop a charge with no escort when an enemy is near. (An escort that fell
-/// behind is sent after its charge by `dispatch::repair_escorts`.)
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    // A charge that no longer settles (founded its city, died, was taken over by a voyage) frees
-    // its escort.
     let gone: Vec<Serial> = {
         let view = game.view();
         let tasks = view.tasks();
@@ -265,9 +229,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .collect()
     };
     ai.write(game).release_many(&gone, Role::Escort);
-    // A settler or a spirit walking with no escort stops when an enemy comes near. One booked on a
-    // ship walks on to its boarding tile: stopped, it would be dropped from the ship's list and
-    // walked there again in the same turn, every turn (task 915).
     let stop: Vec<hecs::Entity> = {
         let view = game.view();
         let tasks = view.tasks();
@@ -286,14 +247,13 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     if !stop.is_empty() {
         ai.order(game, Command::ClearOrders { units: stop }, events);
     }
-    // A healer or a weak hero alone in the field is given a soldier.
     for unit in stragglers(&game.view()) {
         guard(ai, game, unit, events);
     }
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
@@ -310,8 +270,6 @@ mod tests {
         (w, settler, soldiers)
     }
 
-    /// A settler leaving a city with soldiers to spare is given one as its escort, and they walk
-    /// out together.
     #[test]
     fn a_settler_leaving_a_city_gets_an_escort_and_they_walk_as_one() -> TestResult {
         let (mut w, settler, _) = world();
@@ -330,7 +288,6 @@ mod tests {
         assert_eq!(ai.tasks(&w).roles.with_of(escort), Some(charge));
         let escort_unit = view.my_unit(escort).ok_or("the escort lives")?;
         assert!(view.unit_has_order(settler) && view.unit_has_order(escort_unit));
-        // The city keeps the soldiers it wants.
         let city = at(COAST_CITY.0, COAST_CITY.1);
         assert!(
             view.garrison(city)
@@ -342,7 +299,6 @@ mod tests {
         Ok(())
     }
 
-    /// With no soldier to spare the settler goes alone.
     #[test]
     fn a_city_with_no_soldier_to_spare_sends_its_settler_alone() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -361,14 +317,12 @@ mod tests {
     #[test]
     fn a_swimming_settler_does_not_take_a_walking_escort_over_the_sea() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        // The player knows the ground it plays on (task 953: it plans over what it has explored).
         w.reveal_map(P0);
         let city = at(COAST_CITY.0, COAST_CITY.1);
         spawn(&mut w, P0, city, 113 /* high_men_paladins */, 2);
         let settler = spawn(&mut w, P0, city, 125 /* lizardman_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
         let charge = PlayerView::new(&w, P0).serial_of(settler);
-        // A square of the east island that the swimmer can walk to and the soldiers cannot.
         let walker = w.units().units_at(city)[0];
         let swims = w.reachable_squares(&[settler]);
         let walks = w.reachable_squares(&[walker]);
@@ -396,8 +350,6 @@ mod tests {
         Ok(())
     }
 
-    /// A settler walking alone stops when an enemy comes near, but not one walking to the ship it
-    /// is booked on (task 915: stopped every turn, it was dropped from the ship's list each time).
     #[test]
     fn a_lone_settler_stops_near_an_enemy_unless_it_walks_to_its_ship() {
         let stopped = |booked: bool| {
@@ -416,7 +368,6 @@ mod tests {
                 ai.write(&mut Seat::new(&mut w, P0))
                     .board_at(charge, charge, at(5, 8));
             }
-            // An order the settler holds on: it has no moves left this turn.
             w.scenario_set_moves_left(settler, f4x_def::half_int::HalfInt::ZERO);
             w.command(Command::GoTo {
                 units: vec![settler],
@@ -430,8 +381,6 @@ mod tests {
         assert!(!stopped(true), "booked on a ship, it walks on");
     }
 
-    /// The escort is released when its charge is gone, and an escort apart from its charge
-    /// walks to it.
     #[test]
     fn an_escort_is_freed_when_its_charge_is_gone_and_follows_it_when_apart() -> TestResult {
         let (mut w, settler, soldiers) = world();
@@ -448,11 +397,9 @@ mod tests {
             .claim(escort, Role::Escort, None);
         ai.write(&mut Seat::new(&mut w, P0))
             .group(&[escort], Role::Escort, 1, Some(charge));
-        // The charge steps away: the escort is sent after it.
         w.cheat_move_unit(settler, at(7, 6));
         crate::dispatch::repair_escorts(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(PlayerView::new(&w, P0).unit_has_order(soldiers[0]));
-        // The charge founds its city (is gone): the escort is a free soldier again.
         ai.write(&mut Seat::new(&mut w, P0))
             .release(charge, Role::Settle);
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -463,8 +410,6 @@ mod tests {
         Ok(())
     }
 
-    /// An engineer at work away from the cities is given the soldier a city can spare, which walks
-    /// to it.
     #[test]
     fn an_engineer_in_the_field_is_given_an_escort_from_the_nearest_city() -> TestResult {
         let (mut w, _, soldiers) = world();
@@ -485,7 +430,6 @@ mod tests {
             .escort_of(charge)
             .ok_or("an escort was chosen")?;
         assert!(soldiers.iter().any(|&s| view.serial_of(s) == escort));
-        // Once it stands with the engineer the engineer may work.
         let escort_unit = soldiers
             .iter()
             .copied()
@@ -501,8 +445,6 @@ mod tests {
         Ok(())
     }
 
-    /// A healer on its own in the field is given a soldier from the nearest city; one in a city
-    /// or in a stack of fighters is left alone.
     #[test]
     fn a_healer_alone_in_the_field_is_given_an_escort() -> TestResult {
         let (mut w, _, soldiers) = world();
@@ -518,7 +460,6 @@ mod tests {
             .escort_of(charge)
             .ok_or("an escort was chosen")?;
         assert!(soldiers.iter().any(|&s| view.serial_of(s) == escort));
-        // In a city it needs none.
         let mut w = world().0;
         let in_city = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 7, 1)[0];
         let mut ai = Ai::new(P0);
@@ -529,8 +470,6 @@ mod tests {
         Ok(())
     }
 
-    /// With no soldier to spare and an enemy near, the settler waits instead of walking alone;
-    /// without the enemy it goes.
     #[test]
     fn a_charge_with_no_escort_waits_while_an_enemy_is_near() -> TestResult {
         use crate::testworld::P1;

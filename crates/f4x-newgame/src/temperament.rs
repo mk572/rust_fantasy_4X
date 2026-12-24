@@ -1,9 +1,5 @@
-//! A wizard's personality and objective, as the original's `Init_Magic_Personalities_Objectives`
-//! draws them at game start (`INITGAME.c`). The personality steers diplomacy; the
-//! objective is recorded and shown on a rival's wizard sheet. The kinds are
-//! `f4x_core::wizard::objective`.
-//!
-//! Tests: below.
+//! A wizard's personality and objective, after the original's
+//! `Init_Magic_Personalities_Objectives` (`INITGAME.c`).
 
 use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
@@ -11,11 +7,9 @@ use f4x_core::wizard::objective::{Objective, Personality};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 
-/// The original's realm order, which its weight table is indexed by (`sbr_Nature` to `sbr_Death`).
 const REALMS: &[Realm] = f4x_core::rules::BOOK_REALMS;
 
-/// `TBL_AI_Realm_OBJ`: the base weight of each objective by primary realm
-/// (Pragmatist, Militarist, Theurgist, Perfectionist, Expansionist).
+/// `TBL_AI_Realm_OBJ`: rows by primary realm in the original's realm order.
 const REALM_WEIGHTS: &[[i32; 5]] = &[
     [0, 2, 2, 4, 2],
     [0, 1, 4, 2, 3],
@@ -24,7 +18,6 @@ const REALM_WEIGHTS: &[[i32; 5]] = &[
     [0, 4, 1, 1, 4],
 ];
 
-/// The index (in `REALMS`) of the realm with most books; the earlier one on a tie.
 fn primary_realm(books: &impl Fn(Realm) -> i32) -> usize {
     let mut primary = 0;
     for (i, realm) in REALMS.iter().enumerate().skip(1) {
@@ -35,8 +28,7 @@ fn primary_realm(books: &impl Fn(Realm) -> i32) -> usize {
     primary
 }
 
-/// `TBL_AI_Realm_PRS`: the base weight of each personality by primary realm (Maniacal, Ruthless,
-/// Aggressive, Chaotic, Lawful, Peaceful).
+/// `TBL_AI_Realm_PRS`.
 const PERSONALITY_WEIGHTS: &[[i32; 6]] = &[
     [0, 1, 1, 1, 5, 2],
     [1, 2, 3, 1, 2, 1],
@@ -54,8 +46,6 @@ const PERSONALITIES: &[Personality] = &[
     Personality::Peaceful,
 ];
 
-/// The weight of each personality: the primary realm's row plus the retorts' bonuses; a Life
-/// wizard is never Maniacal and a Death wizard never Peaceful.
 pub fn personality_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 6] {
     let primary = primary_realm(&books);
     let mut w = PERSONALITY_WEIGHTS[primary];
@@ -87,7 +77,6 @@ pub fn personality_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) ->
     w
 }
 
-/// The original's weighted pick for personalities (same walk as [`pick_objective`]).
 pub fn pick_personality(weights: &[i32; 6], roll: i32) -> Personality {
     let mut left = roll - weights[0];
     let mut picked = 0;
@@ -98,8 +87,6 @@ pub fn pick_personality(weights: &[i32; 6], roll: i32) -> Personality {
     PERSONALITIES[picked]
 }
 
-/// The weight of each objective for a wizard with these books and retorts: the table row of the
-/// primary realm (the realm with most books, the earlier one on a tie) plus the retorts' bonuses.
 pub fn objective_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 5] {
     let primary = primary_realm(&books);
     let mut w = REALM_WEIGHTS[primary];
@@ -129,7 +116,7 @@ pub fn objective_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> b
     w
 }
 
-/// A weighted pick: a roll of `1..=total` walks down the weights.
+/// A roll of 0 (weights summing to nothing) must not panic.
 pub fn pick_objective(weights: &[i32; 5], roll: i32) -> Objective {
     let mut left = roll - weights[0];
     let mut picked = 0;
@@ -142,8 +129,6 @@ pub fn pick_objective(weights: &[i32; 5], roll: i32) -> Objective {
         .unwrap_or(Objective::Pragmatist)
 }
 
-/// Draw a personality, then an objective, for every wizard but the human, in turn order. Called
-/// when a game starts.
 pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
     for id in world.player_ids() {
         if world.human() == Some(id) {

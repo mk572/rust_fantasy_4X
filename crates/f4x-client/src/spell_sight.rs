@@ -1,7 +1,7 @@
 //! Whether the human sees another wizard's spell being cast on the map: the original's test
 //! (`OverSpel.c`, `Spells129.c`, `Spells130.c`, `Spells132.c`) is Enemy Spells on, the human's
-//! Detect Magic active, and for a summon contact with the caster, for a spell on the map the
-//! square explored. The human's own casts need no test (the callers check that first).
+//! Detect Magic active, and for a summon contact with the caster, for a spell on the map the square
+//! explored.
 
 use crate::preferences::Pref;
 use crate::view::{App, HUMAN};
@@ -10,8 +10,6 @@ use f4x_core::player::PlayerId;
 use f4x_core::spell::global_enchantment::GlobalEffect;
 
 impl App {
-    /// `at` is the square the spell lands on when it must be explored; `contact` asks for contact
-    /// with the caster (summons).
     pub(crate) fn rival_spell_seen(
         &self,
         caster: PlayerId,

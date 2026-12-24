@@ -1,8 +1,4 @@
-//! Change Terrain (task 642): the AI casts it to put out another wizard's volcano on its land and
-//! to feed its cities. The rule (which square first, which squares are left alone) is in
-//! `docs/archive/ai-design.md` section 17.
-//!
-//! Tests: at the end of this file, on the shipped rules.
+//! Change Terrain casting (`docs/archive/ai-design.md` 17).
 
 use crate::rank::Rank;
 use f4x_core::city::economy::area_offsets;
@@ -13,19 +9,13 @@ use f4x_core::rules::exec::Target;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::SpellId;
 
-/// How much a square is wanted for the spell, the more wanted first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Tier {
-    /// Another wizard's volcano: it gives them power.
     Volcano,
-    /// A desert or a swamp: nothing is lost with it.
     Poor,
-    /// A forest, hills or mountains: only for a city at its food limit, when no city has a poor
-    /// square left.
     Other,
 }
 
-/// The classes a city keeps at least one square of: its buildings and its production want them.
 const KEPT: [TerrainClass; 3] = [
     TerrainClass::Forest,
     TerrainClass::Hills,
@@ -36,15 +26,12 @@ fn tier(class: TerrainClass) -> Option<Tier> {
     match class {
         TerrainClass::Desert | TerrainClass::Swamp => Some(Tier::Poor),
         c if KEPT.contains(&c) => Some(Tier::Other),
-        // Grassland would turn into forest; the rest cannot be changed.
         _ => None,
     }
 }
 
-/// The squares a city works, its own included, nearest first, in a fixed order.
 fn worked(view: &PlayerView, city: Position) -> Vec<Position> {
     let mut offsets: Vec<(i32, i32)> = area_offsets().collect();
-    // A stable sort: the squares of one distance stay row by row.
     offsets.sort_by_key(|&(dx, dy)| dx.abs().max(dy.abs()));
     offsets
         .into_iter()
@@ -52,7 +39,6 @@ fn worked(view: &PlayerView, city: Position) -> Vec<Position> {
         .collect()
 }
 
-/// The food the ground of this class gives on the square's plane.
 fn food(view: &PlayerView, class: TerrainClass, at: Position) -> HalfInt {
     let terrains = &view.content().terrains;
     terrains
@@ -61,8 +47,6 @@ fn food(view: &PlayerView, class: TerrainClass, at: Position) -> HalfInt {
         .map_or(HalfInt::ZERO, |d| d.food)
 }
 
-/// Whether changing the square leaves each of the own cities that work it another square of its
-/// class (a river square gives no production, so it does not count as one).
 fn spares_the_last(
     view: &PlayerView,
     cities: &[Vec<Position>],
@@ -76,14 +60,6 @@ fn spares_the_last(
     })
 }
 
-/// The square to cast on and how much it is wanted. First another wizard's volcano on the land of
-/// any own city, the fortress city first. Then the food, for a city that more of it would let
-/// grow: a poor square of any such city before any other square, and the other land only of a
-/// city whose population has reached what it is fed for. Among cities the one nearest that limit
-/// first; in a city the square the spell does most for (`spellhelper::land_worth`) of the squares
-/// that gain more food, of equals the one that gains more, then the nearer. Left alone: a river
-/// square (it gives its food whatever the ground), corrupted land (it feeds no one after the cast
-/// either), the wizard's own volcano, and the last forest, hills or mountains of an own city.
 pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)> {
     let fortress = view.fortress();
     let mut cities = view.my_cities();
@@ -101,7 +77,6 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
     if let Some(target) = volcano {
         return Some((Tier::Volcano, target));
     }
-    // The room each city has to grow, and its place in `areas`.
     let mut hungry: Vec<(u32, usize)> = cities
         .iter()
         .enumerate()
@@ -135,10 +110,7 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
                     })
                     .filter(|&(gain, _)| gain > HalfInt::ZERO)
                     .collect();
-                // A stable sort: the nearer of two equal gains stays first.
                 squares.sort_by_key(|&(gain, _)| std::cmp::Reverse(gain));
-                // Of the squares that feed the city more, the one the spell does most for
-                // (`spellhelper::land_worth`, task 889); of equals the one that gains more food.
                 let mut aimed: Vec<(f32, Target)> = squares
                     .into_iter()
                     .map(|(_, p)| Target::Tile(p))
@@ -152,7 +124,7 @@ pub(crate) fn choice(view: &PlayerView, spell: SpellId) -> Option<(Tier, Target)
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, COAST_CITY, P0, P1};
@@ -172,7 +144,6 @@ mod tests {
             .ok_or("Change Terrain is shipped".into())
     }
 
-    /// The square `(dx, dy)` away from the home city.
     fn by_home(dx: i32, dy: i32) -> Position {
         at(
             HOME.0.saturating_add_signed(dx),
@@ -180,7 +151,6 @@ mod tests {
         )
     }
 
-    /// A game with the land of the home city all grassland but for the squares given.
     fn land(squares: &[(Position, TerrainClass)]) -> Result<Game, Box<dyn std::error::Error>> {
         let mut w = game(HOME, 8 /* high_men */);
         w.reveal_map(P0);
@@ -200,7 +170,6 @@ mod tests {
         Ok(())
     }
 
-    /// The home city's population grows to what it is fed for.
     fn fill_home(w: &mut Game) -> TestResult {
         let view = PlayerView::new(w, P0);
         let city = view.city_at(by_home(0, 0)).ok_or("the home city")?;
@@ -332,7 +301,6 @@ mod tests {
         cast_now(&mut w, P0, 97 /* raise_volcano */, volcano)?;
         assert_eq!(PlayerView::new(&w, P0).volcano_owner(volcano), Some(P0));
         fill_home(&mut w)?;
-        // The volcano is mountains too, so the other mountains are not the city's last.
         assert_eq!(pick(&w)?, Some((Tier::Other, by_home(0, 1))));
         Ok(())
     }
@@ -383,7 +351,6 @@ mod tests {
         Ok(())
     }
 
-    /// The wizard casts the spell on the square, paid at once.
     fn cast_now(w: &mut Game, caster: PlayerId, number: u16, square: Position) -> TestResult {
         let id = w
             .content()

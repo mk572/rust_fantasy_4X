@@ -1,8 +1,4 @@
-//! The war job (task 646, `docs/ai-design.md` sections 3 and 4): the target
-//! the war plan names, the soldiers it needs, gathered on the way of the one that arrives last, and
-//! the march on the square beside the target. How a force gathers is `assembly.rs`'s, the attack is
-//! `attack.rs`'s, and `military.rs` keeps what the war jobs share: the stacks, the battle and the
-//! strength a defence is expected to have.
+//! The war job (`docs/ai-design.md` 3 and 4).
 
 use crate::assembly;
 use crate::lever::Levered;
@@ -28,13 +24,10 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         .map(|(_, p)| p)
         .collect();
 
-    // The army's soldiers are the pool's (free, or gathering for the campaign). A unit with a task
-    // of another job is not the army's.
     let pool = crate::dispatch::soldiers(&game.view(), |roles, s| {
         roles.is_free(s) || roles.in_muster(s, MusterKind::Campaign)
     });
 
-    // The pool is free to campaign.
     let (free, capital) = {
         let view = game.view();
         let free: Vec<hecs::Entity> = stacks(&view, pool)
@@ -50,10 +43,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
     choose_target(ai, game, events, capital, &free);
     let Some(target) = ai.campaign else {
-        // Nothing to march on: the army raids the sites and towers, which also opens the way to
-        // the other plane.
-        // A march whose target has fallen is over: its units are available again where they
-        // stand, for the dispatcher to garrison or send on.
         ai.write(game)
             .end_musters(crate::roles::MusterKind::Campaign);
         ai.write(game).release_role(crate::roles::Role::March);
@@ -64,8 +53,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     march_on(ai, game, events, &free, capital, target);
 }
 
-/// Choose (or keep) the city to attack, in `ai.campaign`: the war plan's, or a city across a
-/// plane, or the landing in preparation. What is seen of enemy cities is remembered.
 fn choose_target(
     ai: &mut Ai,
     game: &mut Seat,
@@ -90,7 +77,6 @@ fn choose_target(
         }) {
             ai.campaign = None;
         }
-        // A crossing square that can no longer be used: the campaign across is chosen anew.
         if ai
             .crossing
             .is_some_and(|c| !crate::wizardry::crossing_stands(&view, c))
@@ -98,8 +84,6 @@ fn choose_target(
             ai.campaign = None;
             ai.crossing = None;
         }
-        // A campaign against another wizard's city gives way to one against the wizard casting
-        // the Spell of Mastery, when a city of theirs can be reached.
         if let (Some(c), Some(f)) = (ai.campaign, race::enemy(ai, &view)) {
             let owner = view.city_at(c).and_then(|e| view.city_owner(e));
             let other = view
@@ -110,13 +94,9 @@ fn choose_target(
                 ai.campaign = None;
             }
         }
-        // The war plan names the town to march on (`war_plan.rs`): it is revised every turn, and
-        // keeps its choice until another is clearly better. A campaign the ships or a tower
-        // carry (a landing, a crossing) is not the plan's to change.
         if ai.naval.is_none() && ai.crossing.is_none() {
             ai.campaign = None;
         }
-        // The towns the army cannot walk to are put aside for the ships.
         while ai.campaign.is_none() {
             let focus = race::enemy(ai, &view);
             let towns = crate::war_plan::towns(
@@ -140,8 +120,6 @@ fn choose_target(
             match revised {
                 Some(c) => ai.campaign = Some(c),
                 None => {
-                    // A goal on the other plane is the planar logic's below; one on this plane
-                    // that cannot be walked to is left to the ships.
                     let Some(goal) = ai.war_plan.goal.filter(|g| g.plane == capital.plane) else {
                         break;
                     };
@@ -150,8 +128,6 @@ fn choose_target(
                 }
             }
         }
-        // Nothing to walk to: a rival's city on the other plane, by an open tower. A rival's stack
-        // standing in the tower is on both planes: the army meets it on the way and fights it.
         if ai.campaign.is_none() {
             if let Some((tower, city)) = planar_target(
                 &view,
@@ -165,8 +141,6 @@ fn choose_target(
                 new_crossing = Some(city);
             }
         }
-        // No tower to cross by: a wizard that knows Plane Shift or Astral Gate carries the army
-        // over, to a rival's city on the other plane.
         if ai.campaign.is_none() {
             let far = mirror(capital);
             if let Some((city, square)) = best_enemy_city(
@@ -183,7 +157,6 @@ fn choose_target(
                 ai.crossing = Some(square);
             }
         }
-        // A landing in preparation is the campaign.
         if let Some(plan) = ai.naval {
             ai.campaign = Some(plan.target);
         }
@@ -191,9 +164,6 @@ fn choose_target(
             ai.crossing = None;
         }
     }
-    // The crossing is an attack: the war comes first, so that what stands in the way (a rival's
-    // unit on a tower) can be attacked. A pact or an alliance is not broken for it: the city is
-    // given up.
     if let Some(city) = new_crossing {
         if !crate::naval::declare_war_on_city(ai, game, city, events) {
             ai.campaign = None;
@@ -204,8 +174,6 @@ fn choose_target(
     }
 }
 
-/// Call a march off when it is time, then gather the soldiers the target needs and march on it
-/// when they are enough: over land, or to a landing for the ships (`land_on`).
 fn march_on(
     ai: &mut Ai,
     game: &mut Seat,
@@ -215,13 +183,9 @@ fn march_on(
     target: Position,
 ) {
     let me = ai.player;
-    // Targets that could not be reached are tried again after a while.
     if game.round().saturating_sub(ai.unreachable_since) > game.levers().attack.unreachable_turns {
         ai.unreachable.clear();
     }
-    // A march that has gone on too long, or whose target has changed, is called off. A far
-    // target gets the walk to it on top of the usual time (the slowest unit covers a square
-    // a turn), or the stack would turn back before it arrived.
     let trip = {
         let view = game.view();
         let from = assembly::rally_of(&view.tasks(), target).unwrap_or(capital);
@@ -255,14 +219,10 @@ fn march_on(
     }
 }
 
-/// What the campaign has against its target already, and what it asks for.
 struct Need {
-    /// The strength and number of the units on the march against the target.
     strength: f32,
     units: usize,
-    /// The strength the march waits for.
     wanted: f32,
-    /// The strength soldiers are gathered up to.
     gathered: f32,
 }
 
@@ -277,10 +237,6 @@ impl Need {
             .filter_map(|s| view.my_unit(s))
             .collect();
         let wanted = crate::war_plan::strength_wanted(view, &ai.city_memory, round, target);
-        // In the win phase the wizard sends every free soldier it has, up to a full party:
-        // stacks that wait for more than the march needs while the rivals build theirs stall the
-        // late game (task 697). The march itself still leaves only when the force is strong
-        // enough.
         let gathered = if crate::phase::phase(view, round) == crate::phase::Phase::Win {
             f32::INFINITY
         } else {
@@ -294,13 +250,10 @@ impl Need {
         }
     }
 
-    /// Whether a force of `count` units of `strength`, the marching ones included, may march.
     fn enough(&self, view: &PlayerView, strength: f32, count: usize) -> bool {
         strength >= self.wanted && count >= view.levers().attack.min_march
     }
 
-    /// The force picked by need from `candidates`, which come in the order they are wanted:
-    /// until the strength to gather and a march's units are there, at most what a battle holds.
     fn pick(&self, view: &PlayerView, candidates: &[hecs::Entity]) -> Vec<hecs::Entity> {
         let (mut strength, mut count) = (self.strength, self.units);
         let mut picked = Vec::new();
@@ -318,8 +271,6 @@ impl Need {
     }
 }
 
-/// The soldiers of the campaign's muster come first (they are not swapped for others every turn),
-/// then those that are there soonest.
 fn by_arrival(view: &PlayerView, mut timed: Vec<(u32, hecs::Entity)>) -> Vec<hecs::Entity> {
     let tasks = view.tasks();
     timed.sort_by_key(|&(turns, u)| {
@@ -330,8 +281,6 @@ fn by_arrival(view: &PlayerView, mut timed: Vec<(u32, hecs::Entity)>) -> Vec<hec
     timed.into_iter().map(|(_, u)| u).collect()
 }
 
-/// The army over land, a tower or a gate: the soldiers that are there soonest gather at the rally
-/// point, and march on the square beside the target when what is there and on the march is enough.
 fn gather(
     ai: &mut Ai,
     game: &mut Seat,
@@ -339,7 +288,6 @@ fn gather(
     free: &[hecs::Entity],
     target: Position,
 ) {
-    // The units on the march that came beside the target on another square join the others.
     let stragglers: Vec<hecs::Entity> = {
         let view = game.view();
         let tasks = view.tasks();
@@ -357,7 +305,6 @@ fn gather(
             .collect()
     };
     if !stragglers.is_empty() {
-        // One that cannot get to the square attacks from where it is, when that is enough.
         let _ = assembly::march(ai, game, Role::March, &stragglers, target, events);
     }
     let mut candidates: Vec<hecs::Entity> = {
@@ -382,7 +329,6 @@ fn gather(
             .collect();
         let min = view.levers().attack.min_march;
         let none_gets_there = timed.is_empty() && candidates.len() >= min;
-        // Nothing is sent while too few units are free to make a march at all.
         let force = if timed.len() + need.units < min {
             Vec::new()
         } else {
@@ -400,8 +346,6 @@ fn gather(
         give_up(ai, game.round(), target);
         return;
     };
-    // Those beside the target are there; the others gather on the rally point, or go straight
-    // to the square beside the target when no square serves as one.
     let (near, away): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
         let view = game.view();
         force.iter().copied().partition(|&u| {
@@ -411,7 +355,6 @@ fn gather(
     };
     let point = assembly::rally(ai, game, &mut travel, target, beside, &away).unwrap_or(beside);
     let crossing_and_point: Vec<Position> = [Some(point), crossing].into_iter().flatten().collect();
-    // Those beside the target are on the march at once, from the square beside it.
     if !near.is_empty() && !ai.tasks(game).roles.any(Role::March) {
         ai.march_started = game.round();
     }
@@ -422,7 +365,6 @@ fn gather(
             (view.own_position(u), view.unit_has_order(u))
         };
         if at != Some(beside) && !ordered {
-            // One that cannot get to the square attacks from where it is, when that is enough.
             let _ = assembly::send(ai, game, &[u], beside, events);
         }
     }
@@ -447,7 +389,6 @@ fn gather(
     set_out(ai, game, events, &ready, target);
 }
 
-/// The units march on the square beside the target.
 fn set_out(
     ai: &mut Ai,
     game: &mut Seat,
@@ -458,7 +399,6 @@ fn set_out(
     let me = ai.player;
     match assembly::march(ai, game, Role::March, units, target, events) {
         Ok(()) => {}
-        // A square that is full for now: the next turn tries again.
         Err(assembly::MarchError::Refused(_)) => return,
         Err(_) => {
             give_up(ai, game.round(), target);
@@ -474,9 +414,6 @@ fn set_out(
     ai.march_started = game.round();
 }
 
-/// Make the unit part of the campaign's muster at `rally` (`rallies` are the ones that stand) and
-/// walk it there, when it is not there and has no walk. One that cannot set out does not join.
-/// Returns why it did not.
 fn muster_and_walk(
     ai: &mut Ai,
     game: &mut Seat,
@@ -504,18 +441,12 @@ fn muster_and_walk(
     Some(why)
 }
 
-/// No way leads to the target: it is put aside for a while and the army goes for another city
-/// (ships or a gate may open the way later).
 fn give_up(ai: &mut Ai, round: u32, target: Position) {
     ai.unreachable.push(target);
     ai.unreachable_since = round;
     ai.campaign = None;
 }
 
-/// The soldiers on the near side of the campaign's crossing walk to it and cross: through a
-/// tower or an Astral Gate in parties, or with the Plane Shift cast on them there
-/// (`wizardry::shift_target`). Returns the soldiers on the target's side, those that have just
-/// crossed among them.
 fn cross(
     ai: &mut Ai,
     game: &mut Seat,
@@ -538,8 +469,6 @@ fn cross(
     let side = game.view().max_battle_side();
     let mut there: Vec<hecs::Entity> = Vec::new();
     let mut members: Vec<Serial> = Vec::new();
-    // Set when the square refused a unit for want of room: no other unit is sent this turn (a
-    // full square stays full, and each refusal was one more ignored order).
     let mut full = false;
     for &u in &near {
         let (serial, at, ordered, by_itself) = {
@@ -552,7 +481,6 @@ fn cross(
                     && view.can_shift_plane(&[u]),
             )
         };
-        // A unit that travels between the planes by itself needs no crossing square.
         if by_itself {
             ai.order(game, Command::ShiftPlane { units: vec![u] }, events);
             continue;
@@ -582,7 +510,6 @@ fn cross(
     let point = assembly::rally_of(&ai.tasks(game), target);
     let rallies: Vec<Position> = [Some(square), point].into_iter().flatten().collect();
     assembly::campaign_muster(ai, game, target, square, &rallies, &members);
-    // The troops cross in stacks of what a battle holds.
     let min = game.levers().attack.min_crossing.min(near.len());
     for chunk in there.chunks(side) {
         if chunk.len() < min || !game.view().can_shift_plane(chunk) {
@@ -607,10 +534,6 @@ fn cross(
         .collect()
 }
 
-/// The army across the sea: the landing site `land` is where it gathers and where it attacks
-/// from. When the soldiers it can send are enough, war is declared (a pact or an alliance is not
-/// broken for a landing: the city is given up) and they gather there, those that cannot walk
-/// tagged for a ship (`pickup.rs`). What has landed marches when it is enough.
 fn land_on(
     ai: &mut Ai,
     game: &mut Seat,
@@ -680,7 +603,6 @@ fn land_on(
         if at == Some(land) {
             ai.write(game).set_crossing(serial, None);
         } else if !walks && walker {
-            // Only walkers wait for the ships; the fliers and swimmers cross by themselves.
             ai.write(game)
                 .set_crossing(serial, Some(crate::roles::Crossing::Sea));
         } else if !ordered {
@@ -690,8 +612,6 @@ fn land_on(
             }
         }
     }
-    // What has landed marches when it is enough: from the landing site, or on to the square
-    // beside the target.
     let ashore: Vec<hecs::Entity> = {
         let view = game.view();
         let ashore: Vec<hecs::Entity> = force
@@ -711,15 +631,10 @@ fn land_on(
     set_out(ai, game, events, &ashore, target);
 }
 
-/// Has a march gone on too long? It has `march_turns` and the walk to a far target on top (the
-/// slowest unit covers a square a turn), so a stack bound for a distant city is not called back
-/// on the way.
 fn march_called_off(now: u32, started: u32, trip: u32, march_turns: u32) -> bool {
     now.saturating_sub(started) > march_turns + trip
 }
 
-/// The towers the wizard has cleared, on the plane of its capital, that its troops can walk to,
-/// the nearest first.
 fn open_towers(view: &PlayerView, capital: Position) -> Vec<Position> {
     let Some(walker) = view
         .garrison(capital)
@@ -738,8 +653,6 @@ fn open_towers(view: &PlayerView, capital: Position) -> Vec<Position> {
     towers
 }
 
-/// A rival's city on the other plane worth crossing for, and the open tower to cross by: the
-/// nearest tower from whose far side a city can be walked to.
 fn planar_target(
     view: &PlayerView,
     capital: Position,
@@ -749,7 +662,6 @@ fn planar_target(
 ) -> Option<(Position, Position)> {
     let towers = view.towers();
     open_towers(view, capital).into_iter().find_map(|tower| {
-        // The far side of the tower must be seen, or the army would cross blind.
         let far = towers
             .iter()
             .map(|&(p, _)| p)
@@ -759,9 +671,6 @@ fn planar_target(
     })
 }
 
-/// What a city is worth beyond its distance and its garrison (task 502): the rival's fortress city
-/// first, then the cities that lie between the army and that fortress. The nearest known fortress
-/// city of the same owner is the one the road leads to.
 fn strategic_bonus(view: &PlayerView, from: Position, owner: PlayerId, city: Position) -> f32 {
     if !view.is_rival_wizard(owner) {
         return 0.0;
@@ -790,8 +699,6 @@ fn strategic_bonus(view: &PlayerView, from: Position, owner: PlayerId, city: Pos
     }
 }
 
-/// The enemy city worth marching on: near, and lightly held as far as the AI knows. Each average
-/// unit of garrison counts as a few squares of walking.
 fn best_enemy_city(
     view: &PlayerView,
     from: Position,
@@ -801,7 +708,6 @@ fn best_enemy_city(
 ) -> Option<Position> {
     let average = average_strength(view).max(crate::military::LEAST_STRENGTH);
     let cities = view.known_cities();
-    // A wizard about to win with the Spell of Mastery comes first, if any of its cities is known.
     let focus = focus.filter(|&f| {
         cities
             .iter()
@@ -810,7 +716,6 @@ fn best_enemy_city(
     cities
         .into_iter()
         .filter(|(_, owner, p)| !skip.contains(p) && focus.is_none_or(|f| *owner == f))
-        // Not the cities it may not attack: a pact, an alliance or a peace period.
         .filter(|&(_, owner, _)| crate::attack::may_target(view, owner))
         .filter_map(|(_, owner, p)| {
             let d = distance(view, from, p)? as f32;
@@ -827,7 +732,7 @@ fn best_enemy_city(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
 
@@ -853,8 +758,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// P1 has its capital in the west of the east island and a second city, its seat, at `seat`;
-    /// P0 sees both and is at war with it.
     fn rival_with_a_seat(seat: (u32, u32)) -> Result<Game, Box<dyn std::error::Error>> {
         use f4x_core::wizard::fortress::Fortress;
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -889,7 +792,6 @@ mod tests {
         let w = rival_with_a_seat((30, 10))?;
         let here = at(COAST_CITY.0, COAST_CITY.1);
         let pick = best_enemy_city(&PlayerView::new(&w, P0), here, &[], &HashMap::new(), None);
-        // The capital is nearer (18 squares, the seat 20) but is not the seat.
         assert_eq!(pick, Some(at(30, 10)));
         Ok(())
     }
@@ -915,7 +817,6 @@ mod tests {
         assert_eq!(pick(&w), Some(east));
     }
 
-    /// How many of the units the campaign has taken: gathering or on the march.
     fn taken(ai: &Ai, w: &World, units: &[hecs::Entity]) -> usize {
         use crate::roles::Role;
         let view = PlayerView::new(w, P0);
@@ -928,8 +829,6 @@ mod tests {
             .count()
     }
 
-    /// The same soldiers, the same target: a wizard that wins the game sends them all, one that
-    /// builds up only the few the march needs (task 697).
     #[test]
     fn in_the_win_phase_every_free_soldier_is_sent_and_early_only_those_needed() -> TestResult {
         let sent = |turn: u32| -> Result<usize, Box<dyn std::error::Error>> {
@@ -951,7 +850,6 @@ mod tests {
     #[test]
     fn soldiers_gathering_for_the_campaign_hold_a_muster_until_the_march_leaves() -> TestResult {
         use crate::roles::Role;
-        // A rival city on the west island, and soldiers apart from each other.
         let mut w = rival_with_a_seat((4, 4))?;
         let target = at(4, 4);
         let mut troops = Vec::new();
@@ -973,7 +871,6 @@ mod tests {
             crate::assembly::rally_of(&ai.tasks(&w), target),
             "the rally point"
         );
-        // Only the units the march needs are taken; the others stay where they are, available.
         assert_eq!(members.len(), min_march(), "{members:?}");
         let view = PlayerView::new(&w, P0);
         assert!(view.city_at(muster.rally).is_none(), "no city: {muster:?}");
@@ -985,7 +882,6 @@ mod tests {
         for u in left {
             assert!(!view.unit_has_order(u), "left alone");
         }
-        // They arrive and are strong enough: the march leaves and the muster is over.
         let rally = muster.rally;
         for &u in &sent {
             w.cheat_move_unit(u, rally);
@@ -1002,7 +898,6 @@ mod tests {
         Ok(())
     }
 
-    /// A force that stands together needs no rally point of its own: it marches at once.
     #[test]
     fn a_force_that_stands_together_marches_at_once() -> TestResult {
         use crate::roles::Role;
@@ -1025,7 +920,6 @@ mod tests {
         Ok(())
     }
 
-    /// A force beside its target that is too weak gets more soldiers: they march to its square.
     #[test]
     fn a_weak_force_at_the_target_gets_more_units() -> TestResult {
         use crate::roles::Role;
@@ -1063,8 +957,6 @@ mod tests {
         Ok(())
     }
 
-    /// Units that need rest are not mustered: they keep no role and no order while the healthy
-    /// ones of the same square are sent.
     #[test]
     fn hurt_soldiers_are_kept_out_of_the_muster() -> TestResult {
         use crate::roles::Role;
@@ -1099,15 +991,10 @@ mod tests {
         Ok(())
     }
 
-    /// When the march's target falls, its units stay where they stand with no role and no order:
-    /// the dispatcher decides what they do next (garrison, a new target).
     #[test]
     fn after_a_capture_the_marching_units_stay_put_and_are_available() -> TestResult {
         use crate::roles::Role;
-        // P1's second city is the only one P0 knows, and it is not a fortress: taking it does
-        // not end the game.
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        // The player knows the ground it plays on (task 953: it plans over what it has explored).
         w.reveal_map(P0);
         w.make_contact(P0, P1);
         let town = at(4, 4);
@@ -1150,8 +1037,6 @@ mod tests {
         assert_ne!(ai.campaign, Some(town), "the taken town is no target");
         assert!(!ai.tasks(&w).roles.any(Role::March), "the march is over");
         assert!(ai.tasks(&w).roles.musters().is_empty());
-        // Nothing sends the soldiers anywhere: they stay where they are with no task, for the
-        // dispatcher to keep as a garrison or give a new target.
         let view = PlayerView::new(&w, P0);
         for (&u, was) in troops.iter().zip(before) {
             assert_eq!(view.own_position(u), was, "stays where it stands");
@@ -1164,8 +1049,6 @@ mod tests {
         Ok(())
     }
 
-    /// West's city holds one spearman; four of East's swordsmen stand two squares away and three
-    /// of West's own wait four squares from the city.
     fn besieged(war: bool) -> (Game, Vec<hecs::Entity>) {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, at(10, 6), 104 /* high_men_spearmen */, 1);
@@ -1183,7 +1066,6 @@ mod tests {
         let (mut w, spare) = besieged(true);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
-        // The dispatcher's job 0 calls the troops in; the army follows.
         crate::dispatch::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.threatened, vec![at(10, 6)], "{events:?}");
         let view = PlayerView::new(&w, P0);
@@ -1200,8 +1082,6 @@ mod tests {
         let mut events = Vec::new();
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(ai.threatened.is_empty());
-        // No relief is called in: the spare troops are no part of a march or a raid. (Idle
-        // soldiers outside a city go home, which is no relief either.)
         let _ = spare;
         assert!(
             !ai.tasks(&w).roles.any(crate::roles::Role::March)
@@ -1237,13 +1117,9 @@ mod tests {
                     .target
                     .max_force
         );
-        // The army attacks from one square: no more is wanted than a square holds.
         assert!(wanted(&strong) <= view.max_battle_side());
     }
 
-    /// The march is one stack on one square: the strongest units of the rally square up to what a
-    /// square holds; a unit standing beside the rally is not counted as gathered, and what is
-    /// left over keeps no order.
     #[test]
     fn the_march_is_one_stack_from_the_rally_square_and_the_rest_stay_available() -> TestResult {
         use crate::roles::Role;
@@ -1266,7 +1142,6 @@ mod tests {
             .collect();
         assert!(!marching.is_empty(), "the march left");
         assert!(marching.len() <= max);
-        // The registry knows where the march goes, so a lost walk can be given again.
         let ahead = ai.campaign;
         assert!(ahead.is_some());
         assert!(marching.iter().all(|&u| ai
@@ -1274,7 +1149,6 @@ mod tests {
             .roles
             .objective_of(view.serial_of(u), Role::March)
             == ahead));
-        // The task's own square is the one the force attacks from.
         assert!(marching.iter().all(|&u| ai
             .tasks(&w)
             .roles
@@ -1334,7 +1208,6 @@ mod tests {
                 .any(|&u| PlayerView::new(&w, P0).unit_has_order(u)),
             "the troops walk to the tower"
         );
-        // Standing on the tower they cross.
         let party = spawn(&mut w, P0, tower, 104 /* high_men_spearmen */, 4);
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
         assert!(
@@ -1346,8 +1219,6 @@ mod tests {
         Ok(())
     }
 
-    /// A crossing is an attack on the wizard whose city is the target: the war is declared before
-    /// the army goes, so that what stands in its way can be attacked.
     #[test]
     fn a_crossing_to_a_rivals_city_declares_war_first() -> Result<(), Box<dyn std::error::Error>> {
         use crate::testworld::spawn_tower;
@@ -1381,9 +1252,7 @@ mod tests {
         Ok(())
     }
 
-    /// A rival's stack standing in the nearest tower is on both planes (the original's
-    /// `in_tower`): the army does not set the tower aside, it walks onto it and the move is an
-    /// attack on the holder.
+    /// A rival's stack in the nearest tower is on both planes (the original's `in_tower`).
     #[test]
     fn a_tower_held_by_a_rival_is_walked_onto_and_fought() -> Result<(), Box<dyn std::error::Error>>
     {
@@ -1407,7 +1276,6 @@ mod tests {
         for p in [near, on_myrror(near), far_city, at(28, 6)] {
             w.explore(P0, p, HalfInt::from_raw(3));
         }
-        // The rival's unit stands in the tower, on the far plane's side of it.
         let holder = spawn(
             &mut w,
             P1,
@@ -1425,7 +1293,6 @@ mod tests {
             Some(near),
             "the tower is not set aside: {events:?}"
         );
-        // The way onto the tower from our side ends in the holder.
         let mover = spawn(&mut w, P0, at(7, 6), 104 /* high_men_spearmen */, 1)[0];
         assert!(!troops.is_empty());
         match w.economy().plan_step(&[mover], near) {
@@ -1435,9 +1302,6 @@ mod tests {
         Ok(())
     }
 
-    /// Units that travel between the planes themselves need no tower and no spell: when the
-    /// campaign is on the other plane (set by a means the plan knows), they get across with no
-    /// order of the war job's own and no spell cast for them.
     #[test]
     fn shadow_demons_shift_to_the_plane_of_the_campaign_by_themselves(
     ) -> Result<(), Box<dyn std::error::Error>> {
@@ -1455,7 +1319,6 @@ mod tests {
             population: 3,
         });
         w.explore(P0, far_city, HalfInt::from_raw(3));
-        // The campaign is set by a means the plan knows (Plane Shift); the demons need none of it.
         w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(131 /* plane_shift */));
         w.treasury_mut(P0).ok_or("a treasury")?.mana = HalfInt::from_int(5_000);
         w.wizard_mut(P0)
@@ -1526,7 +1389,6 @@ mod tests {
             "no city: {square:?}"
         );
         assert_eq!(square.plane, Plane::Arcanus);
-        // The army walks to the square and the spell is paid for over some turns.
         for _ in 0..30 {
             run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
             crate::wizardry::run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
@@ -1546,8 +1408,6 @@ mod tests {
         Ok(())
     }
 
-    /// A target far from the rally square: a march that has gone on past the usual time but not
-    /// past the usual time plus the walk is not called back on the way (task 436).
     #[test]
     fn a_march_to_a_target_far_from_the_cities_is_not_called_off_on_the_way() -> TestResult {
         use crate::roles::Role;
@@ -1563,7 +1423,6 @@ mod tests {
         let target = ai.campaign.ok_or("a campaign")?;
         let trip = distance(&PlayerView::new(&w, P0), capital, target).ok_or("a way")?;
         assert!(trip > 3, "the target is far from the rally: {trip}");
-        // Past the usual time, within the walk on top of it.
         ai.march_started = w.round();
         for _ in 0..=march_turns() {
             w.play_round();
@@ -1583,7 +1442,6 @@ mod tests {
 
     #[test]
     fn a_march_to_a_far_target_gets_the_walk_on_top_of_the_usual_time() {
-        // A near target: called off one turn past the usual time.
         assert!(!march_called_off(
             100 + march_turns(),
             100,
@@ -1596,7 +1454,6 @@ mod tests {
             0,
             march_turns()
         ));
-        // A target 30 squares away has 30 turns more.
         assert!(!march_called_off(
             100 + march_turns() + 30,
             100,
@@ -1609,12 +1466,9 @@ mod tests {
             30,
             march_turns()
         ));
-        // A clock that ran backwards (a loaded save) does not call it off.
         assert!(!march_called_off(5, 100, 0, march_turns()));
     }
 
-    /// A rival's city across the sea: the army, strong enough, is tagged for a ship to the
-    /// landing site and the war is declared (task 647). Nothing is loaded by hand any more.
     fn landing_world(n: usize) -> Result<(Game, Ai), Box<dyn std::error::Error>> {
         use crate::testworld::{build, ENEMY_CITY};
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -1637,7 +1491,6 @@ mod tests {
             36, /* galley */
             1,
         );
-        // One stays as the garrison; the others are the army.
         let keep =
             crate::view::garrison_wanted(&PlayerView::new(&w, P0), at(COAST_CITY.0, COAST_CITY.1));
         spawn(
@@ -1666,7 +1519,6 @@ mod tests {
         assert_eq!(w.treaty(P0, P1), f4x_core::diplomacy::Treaty::War);
         let tagged = ai.tasks(&w).roles.needing(Crossing::Sea);
         assert!(tagged.len() >= min_march(), "{:?}", ai.tasks(&w).roles);
-        // Their muster is the landing site, which they are bound for.
         let land = ai.naval.ok_or("a landing")?.land;
         assert!(tagged
             .iter()
@@ -1674,7 +1526,6 @@ mod tests {
         Ok(())
     }
 
-    /// A pact is not broken for a landing: the city is put aside.
     #[test]
     fn a_pact_stops_the_landing_before_the_army_is_tagged() -> TestResult {
         use crate::roles::Crossing;
@@ -1690,8 +1541,6 @@ mod tests {
         Ok(())
     }
 
-    /// The whole landing: the army is tagged, a ship fetches it and puts it ashore beside the
-    /// city, and from there it attacks.
     #[test]
     fn the_army_is_carried_across_the_sea_and_lands_beside_the_city() -> TestResult {
         use crate::testworld::ENEMY_CITY;
@@ -1747,8 +1596,6 @@ mod tests {
         Ok(())
     }
 
-    /// A guarded tower across the sea, with no rival known: the army is tagged and carried like
-    /// any landing (task 647), and comes ashore beside the tower.
     #[test]
     fn the_army_is_carried_across_the_sea_to_a_guarded_tower() -> TestResult {
         use crate::testworld::{build, spawn_tower};
@@ -1758,8 +1605,6 @@ mod tests {
         let tower = at(33, 9);
         spawn_tower(&mut w, tower, true)?;
         w.explore(P0, tower, HalfInt::from_raw(5));
-        // The wizard has explored its own coast and the sea route to the tower (task 953: it plans
-        // over what it has explored), but not the rival's city beside the landing: no rival is known.
         for (x, y) in [
             (10, 6),
             (14, 8),
@@ -1775,7 +1620,6 @@ mod tests {
         w.treasury_mut(P0).ok_or("a treasury")?.gold = HalfInt::from_int(1_000_000);
         spawn(&mut w, P0, port, 36 /* galley */, 1);
         let keep = crate::view::garrison_wanted(&PlayerView::new(&w, P0), port);
-        // A full battle side of paladins: enough for what is guessed of the guards.
         let side = w.max_battle_side();
         spawn(
             &mut w,
@@ -1784,7 +1628,6 @@ mod tests {
             113, /* high_men_paladins */
             side + keep,
         );
-        // Enough citizens that the army and the ship are fed: a ship eats too.
         feed(&mut w, port);
         let mut ai = Ai::new(P0);
         let mut landed = false;

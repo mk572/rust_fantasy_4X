@@ -1,11 +1,5 @@
 //! The screen that lists what is wrong with the game's files or with a saved game (task 768,
-//! `docs/content-policy.md`). It is drawn with the window's plain font and nothing from the game's
-//! art, because it has to work when the content (or the pictures) cannot be loaded.
-//!
-//! The text of an issue is the message of its kind (`content_issue.<kind>`) with the details as
-//! arguments; `f4x-def` never writes the sentence.
-//!
-//! Tests: below, for the text of every kind.
+//! `docs/content-policy.md`).
 
 use crate::gfx::{
     clear_background, draw_rectangle, draw_rectangle_lines, mouse_wheel, screen_height,
@@ -16,30 +10,23 @@ use f4x_def::modding::ModList;
 use f4x_lang::text::{Args, Texts};
 use macroquad::prelude::*;
 
-/// One issue as the screen shows it: where, and what.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub place: String,
     pub sentence: String,
 }
 
-/// What the screen shows.
 #[derive(Debug, Clone)]
 pub struct View {
     pub title: String,
     pub intro: String,
     pub rows: Vec<Row>,
-    /// The buttons from left to right: the last is the one that confirms (it is on the right), the
-    /// first of two cancels.
     pub buttons: Vec<String>,
 }
 
-/// The sentence of an issue: the message of its kind when the details are the ones that message
-/// takes, else the details as they are.
 pub fn sentence(issue: &ContentIssue, texts: &Texts) -> String {
     let d = |i: usize| issue.detail.get(i).cloned().unwrap_or_default();
     let key = match (issue.kind, issue.detail.len()) {
-        // A bare issue has nothing to say beyond its kind: the kind's name is the detail.
         (_, 0) => {
             return texts.get(
                 "content_issue.plain",
@@ -62,7 +49,6 @@ pub fn sentence(issue: &ContentIssue, texts: &Texts) -> String {
     texts.get(key, &args)
 }
 
-/// The rows for `issues`; `layer` names the folder a file came from (`content_issue.layer_*`).
 pub fn rows(issues: &[ContentIssue], texts: &Texts, layer: impl Fn(&str) -> String) -> Vec<Row> {
     issues
         .iter()
@@ -84,7 +70,6 @@ pub fn rows(issues: &[ContentIssue], texts: &Texts, layer: impl Fn(&str) -> Stri
         .collect()
 }
 
-/// Break `text` into lines no wider than `width` pixels at `size`.
 fn wrap(text: &str, size: u16, width: f32) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.split('\n') {
@@ -107,8 +92,6 @@ fn wrap(text: &str, size: u16, width: f32) -> Vec<String> {
     lines
 }
 
-/// Show the screen until a button is chosen; the answer is the button's place in `view.buttons`.
-/// Enter takes the last button, Escape the first of two (the last when there is one).
 pub async fn show(view: &View) -> usize {
     let mut scroll = 0.0_f32;
     loop {
@@ -119,7 +102,6 @@ pub async fn show(view: &View) -> usize {
     }
 }
 
-/// Draw the screen once and read the keys and the mouse: the chosen button, if one was.
 pub fn frame(view: &View, scroll: &mut f32) -> Option<usize> {
     clear_background(Color::new(0.08, 0.07, 0.1, 1.0));
     let margin = 24.0;
@@ -140,7 +122,6 @@ pub fn frame(view: &View, scroll: &mut f32) -> Option<usize> {
         draw_text(&line, margin, y, 20.0, WHITE);
     }
     y += 20.0;
-    // The list scrolls with the wheel, the arrows and the page keys.
     let mut lines: Vec<(String, Color)> = Vec::new();
     for row in &view.rows {
         if !row.place.is_empty() {
@@ -176,7 +157,6 @@ pub fn frame(view: &View, scroll: &mut f32) -> Option<usize> {
         }
         draw_text(line, margin, ly, 20.0, *colour);
     }
-    // The buttons, the confirming one on the right.
     let (bw, gap) = (210.0, 14.0);
     let mut chosen = None;
     let n = view.buttons.len();
@@ -218,19 +198,13 @@ pub fn frame(view: &View, scroll: &mut f32) -> Option<usize> {
     chosen
 }
 
-/// What happens when the player answers a [`Dialog`] with its last button.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Then {
-    /// Nothing more: the list was only to be read.
     Nothing,
-    /// Load the save again without the check of the content files.
     LoadAnyway(std::path::PathBuf),
-    /// The mods differ: the player may load the save with the mods it was made with (button 1) or
-    /// without the check (button 2).
     LoadWithMods(std::path::PathBuf),
 }
 
-/// A list of problems or notes about a load that waits for the player's answer.
 #[derive(Debug, Clone)]
 pub struct Dialog {
     pub view: View,
@@ -238,7 +212,6 @@ pub struct Dialog {
     pub scroll: f32,
 }
 
-/// The folder a row of a load names: the save, or the game's files.
 fn load_layer(file: &str, texts: &Texts) -> String {
     let key = if file == "save" {
         "content_issue.layer_save"
@@ -249,9 +222,6 @@ fn load_layer(file: &str, texts: &Texts) -> String {
 }
 
 impl Dialog {
-    /// A save that was refused. When the only trouble is content files that are not the ones the
-    /// game was made with, the player may load it anyway; when the mods differ, with the save's own
-    /// mods. With `offer` false nothing is offered (the save was just tried with the mods it names).
     pub fn refused_load(
         issues: &[ContentIssue],
         texts: &Texts,
@@ -303,7 +273,6 @@ impl Dialog {
         }
     }
 
-    /// What the player should know about a game that loaded.
     pub fn notes(issues: &[ContentIssue], texts: &Texts) -> Dialog {
         let get = |key: &str| texts.get(key, &Args::new());
         Dialog {
@@ -318,14 +287,11 @@ impl Dialog {
         }
     }
 
-    /// One frame of the dialog: the answer (the place of the button), when there is one.
     pub fn frame(&mut self) -> Option<usize> {
         frame(&self.view, &mut self.scroll)
     }
 }
 
-/// The name of the folder a content file is read from: the mod that wins and has the file, else the
-/// shipped one (`content_issue.layer_*`).
 pub fn layer_name(file: &str, mods: &ModList, texts: &Texts) -> String {
     match mods.owner_of(file) {
         Some(m) => mod_layer(&m.manifest.name, texts),
@@ -333,8 +299,6 @@ pub fn layer_name(file: &str, mods: &ModList, texts: &Texts) -> String {
     }
 }
 
-/// The layer of an issue of a mod list that did not load: no names are known, so the layer is the
-/// folder the manifest is in.
 pub fn unloaded_mod_layer(file: &str, texts: &Texts) -> String {
     let path = std::path::Path::new(file);
     let folder = path.parent().unwrap_or(path);
@@ -348,8 +312,6 @@ fn mod_layer(name: &str, texts: &Texts) -> String {
     texts.get("content_issue.layer_mod", &Args::new().text("mod", name))
 }
 
-/// A row for a failure that is not an issue of a content file (a file of the client, the pictures):
-/// the words as they are.
 pub fn plain_row(words: String) -> Row {
     Row {
         place: String::new(),
@@ -357,8 +319,6 @@ pub fn plain_row(words: String) -> Row {
     }
 }
 
-/// Show the problems and stop: the game cannot start. `automated` runs (a screenshot, a sound test)
-/// print them and stop without waiting for a click.
 pub async fn stop(texts: &Texts, automated: bool, title: &str, intro: &str, rows: Vec<Row>) -> ! {
     let view = View {
         title: texts.get(title, &Args::new()),
@@ -375,7 +335,6 @@ pub async fn stop(texts: &Texts, automated: bool, title: &str, intro: &str, rows
     std::process::exit(1);
 }
 
-/// Show what the game goes on without, and wait for Continue.
 pub async fn tell(texts: &Texts, automated: bool, title: &str, intro: &str, rows: Vec<Row>) {
     let view = View {
         title: texts.get(title, &Args::new()),
@@ -456,7 +415,6 @@ mod tests {
     #[test]
     fn details_that_do_not_fit_the_message_are_shown_as_they_are() {
         let t = texts();
-        // A syntax error is an OutOfRange or Duplicate kind with one detail: the ron message.
         let one = ContentIssue::new("a.ron", "", IssueKind::OutOfRange).with(["too big"]);
         assert_eq!(sentence(&one, &t), "too big");
         let bare = ContentIssue::new("a.ron", "", IssueKind::Corrupt);

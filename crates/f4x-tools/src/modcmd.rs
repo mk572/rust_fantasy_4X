@@ -1,14 +1,9 @@
-//! The tools for mod makers (`docs/modding.md` "Tools and tests"): `validate` with mods, which
-//! loads a list of mods over the shipped content and tells what is wrong, and `mod new`, which
-//! makes the folder of a new mod.
-//!
-//! Tests: below.
+//! Tools for mod makers: `validate` and `mod new` (`docs/modding.md`).
 
 use std::path::{Path, PathBuf};
 
 use f4x_def::modding::{untested, ModList, Part, GAME_VERSION, MANIFEST};
 
-/// The arguments of `validate`: an optional content folder and `--mod DIR` as often as wanted.
 pub fn parse_validate(args: &[String]) -> Result<(Option<String>, Vec<PathBuf>, bool), String> {
     let mut content = None;
     let mut mods = Vec::new();
@@ -29,9 +24,6 @@ pub fn parse_validate(args: &[String]) -> Result<(Option<String>, Vec<PathBuf>, 
     Ok((content, mods, anyway))
 }
 
-/// Load `mods` (in load order) over the content folder (the shipped one when none is given) and
-/// say what came out: the mods, the size of the merged content and the fields two mods set. Every
-/// problem of every manifest and file is in the error.
 pub fn validate_mods(
     content: Option<&str>,
     mods: &[PathBuf],
@@ -77,8 +69,6 @@ pub fn validate_mods(
     Ok(out)
 }
 
-/// The hooks the Rust code implements (`Effect::Custom` of a spell, `f4x_core::hook::CUSTOM_HOOKS`), one
-/// line each: the name, and the arguments it takes. A mod's spell may use these and nothing else.
 pub fn hooks() -> String {
     use f4x_core::hook::CUSTOM_HOOKS;
     let mut out = String::new();
@@ -94,8 +84,6 @@ pub fn hooks() -> String {
     out
 }
 
-/// Make the folder `root/<id>` with a manifest and an empty `content/`; it is refused when the
-/// id is not `[a-z0-9_]` or the folder is there.
 pub fn new_mod(root: &Path, id: &str) -> Result<PathBuf, String> {
     if id.is_empty()
         || !id

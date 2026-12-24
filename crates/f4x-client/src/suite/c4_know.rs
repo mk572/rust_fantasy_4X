@@ -1,7 +1,4 @@
-//! Class 4 of `docs/f4x-client-test-design.md`: the client shows only what the player knows. The seam records
-//! every text a frame draws, so the test reads what a player would read: in a game where the human has met no
-//! one, no screen and no prompt names a rival wizard or a rival's city; after contact the rival may be named
-//! (the same scan finds the name, which is what makes the first half worth anything).
+//! Class 4 of `docs/f4x-client-test-design.md`: the client shows only what the player knows.
 
 use crate::gfx::{headless, Draw};
 use crate::input::Input;
@@ -9,7 +6,6 @@ use crate::view::{App, HUMAN};
 
 use super::support::{app, frame, OPENERS};
 
-/// The words a rival's name is made of, longer than three letters, and the names of the rivals' cities.
 fn secrets(app: &App) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let rivals: Vec<_> = app
@@ -43,7 +39,6 @@ fn texts(draws: &[Draw]) -> Vec<String> {
         .collect()
 }
 
-/// Every text of the map and of every screen and prompt, in a game as it is.
 fn everything_shown(app: &mut App) -> Vec<(String, String)> {
     let mut shown = Vec::new();
     for t in texts(&frame(app, &Input::default())) {
@@ -61,7 +56,6 @@ fn everything_shown(app: &mut App) -> Vec<(String, String)> {
     shown
 }
 
-/// A copy of the game's state in a new app: the same save, loaded.
 fn fork(from: &mut App) -> App {
     let dir = f4x_def::testdir::TestDir::new("client-know");
     let file = dir.join("fork.save");
@@ -72,9 +66,6 @@ fn fork(from: &mut App) -> App {
     app
 }
 
-/// Openers that set up what they show themselves, so that the screenshot flags have something to draw: they make
-/// contact, explore the rival's square, put units on it or name a rival in a made-up notice. What a player
-/// reaches the same screens with is covered by the map, the other screens, and the contact test below.
 const FIXTURES: [&str; 7] = [
     "wizard pick",
     "astrologer",
@@ -151,7 +142,6 @@ fn what_a_rival_does_before_contact_makes_no_line_and_no_box() {
         city: theirs,
         item: ProductionItem::Housing,
     }];
-    // The turn's filter (`concerns_human`) drops it before anything is shown.
     let shown: Vec<Event> = events
         .into_iter()
         .filter(|e| app.concerns_human(e))
@@ -160,7 +150,6 @@ fn what_a_rival_does_before_contact_makes_no_line_and_no_box() {
     assert_eq!(app.log.len(), lines);
 }
 
-/// A game of three rivals, met one: the wizard pick lists all three, and it may name only the one met.
 #[test]
 fn the_wizard_pick_names_only_the_rivals_the_player_has_met() {
     let mut app = super::support::app_with_rivals(3);

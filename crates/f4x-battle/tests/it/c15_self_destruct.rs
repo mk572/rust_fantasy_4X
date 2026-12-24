@@ -1,6 +1,4 @@
-//! Class 15: Big Red Button and Zeal (task 1123, `docs/warlord.md`): a unit at half its hit points or
-//! fewer blows itself up and hurts every unit next to it; Zeal gives a unit First Strike and Negate
-//! First Strike.
+//! Class 15: Big Red Button and Zeal (`docs/warlord.md`).
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::SpellAim;
@@ -17,7 +15,6 @@ use std::sync::{Arc, OnceLock};
 const SPEARS: u16 = 104; // high_men_spearmen
 const HOST: (i32, i32) = (10, 10);
 
-/// The sandbox's content: both are Warlord spells, which the original's version does not have.
 fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     Arc::clone(CONTENT.get_or_init(|| Arc::new(f4x_def::testdir::shipped_base().clone())))
@@ -27,7 +24,6 @@ fn spell(number: u16) -> SpellId {
     content().rules.spells.id_numbered(number).expect("a spell")
 }
 
-/// Units: 0 the attacker's caster at `HOST`, 1 its friend next to it, 2 an enemy next to it, 3 an enemy two squares off.
 fn battle(spell_number: u16) -> Battle {
     let content = content();
     let mut units = Vec::new();
@@ -112,7 +108,6 @@ fn a_hurt_unit_blows_up_and_hurts_every_unit_next_to_it() {
 #[test]
 fn zeal_gives_first_strike_and_negate_first_strike() {
     let mut b = battle(ZEAL);
-    // A unit that has neither ability yet (a spearman has First Strike).
     let (first, negate) = (
         Ability::new(22 /* first_strike */),
         Ability::new(47 /* negate_first_strike */),

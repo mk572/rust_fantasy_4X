@@ -1,15 +1,4 @@
-//! Two networks against each other, in pairs of battles (task 804).
-//!
-//! A *pair* is one scenario played twice with the same dice, the networks swapping sides in the
-//! second battle. The side with more wins takes the pair. When the wins are level (one each, or
-//! two battles that hit the step limit), the tie-breaks decide, in order, over the two battles:
-//! more enemy units killed, more own units surviving, more hit points at the end (own minus
-//! enemy), less mana spent; if all are level the pair is a draw and each side gets half. A *match*
-//! is a batch of pairs; whoever has more pair points wins it, and only a level batch is settled
-//! by a coin flip.
-//!
-//! The networks play as the game would play them (`brain.rs`): greedy, no advice, the default
-//! brief (may flee, stakes one half, no mana budget).
+//! Two networks against each other in pairs of battles: the same scenario and dice, sides swapped.
 
 use burn::prelude::*;
 use rand::Rng;
@@ -29,28 +18,19 @@ use crate::policy;
 use crate::scenario::Odds;
 use crate::train::choose;
 
-/// What one battle came to, by *entry* (0 or 1: the two networks of the pair, not the sides).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameRecord {
-    /// The entry that won, or `None` for a battle that hit the step limit.
     pub winner: Option<usize>,
-    /// Enemy units each entry destroyed.
     pub kills: [u32; 2],
-    /// Units each entry lost (died).
     pub lost: [u32; 2],
-    /// Units each entry had left (those that got away count, less the ones lost on the way).
     pub survivors: [u32; 2],
-    /// Hit points each entry's units had left at the end.
     pub hit_points: [i32; 2],
     pub mana: [i32; 2],
-    /// Wizard decisions to cast, and to flee.
     pub casts: [u32; 2],
     pub flees: [u32; 2],
-    /// Commands the battle took.
     pub steps: u32,
 }
 
-/// What settled a pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Decider {
     Wins,
@@ -58,28 +38,22 @@ pub enum Decider {
     Survivors,
     HitPoints,
     Mana,
-    /// Everything level: half a point each.
     Draw,
 }
 
-/// A scenario played twice: in `games[0]` entry 0 is the attacker, in `games[1]` entry 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PairRecord {
     pub seed: u64,
-    /// The scenario's odds class for the attacker: 0 even, 1 overwhelming, 2 overwhelmed.
     pub odds: u8,
     pub games: [GameRecord; 2],
     pub decided_by: Decider,
-    /// Points of each entry: 1 for the pair, ½ each for a draw.
     pub points: [f32; 2],
 }
 
-/// The entry that plays `side` in game `game` of a pair.
 pub fn entry_of(game: usize, side: Side) -> usize {
     (game + usize::from(side == Side::Defender)) % 2
 }
 
-/// The side `entry` plays in game `game` of a pair.
 pub fn side_of(game: usize, entry: usize) -> Side {
     if (entry == 0) == (game == 0) {
         Side::Attacker
@@ -88,7 +62,6 @@ pub fn side_of(game: usize, entry: usize) -> Side {
     }
 }
 
-/// Settle a pair from its two battles.
 pub fn settle(games: &[GameRecord; 2]) -> (Decider, [f32; 2]) {
     let sum = |f: &dyn Fn(&GameRecord) -> [i64; 2]| {
         let (a, b) = (f(&games[0]), f(&games[1]));
@@ -113,14 +86,12 @@ pub fn settle(games: &[GameRecord; 2]) -> (Decider, [f32; 2]) {
     by(Decider::Wins, wins[0], wins[1])
         .or_else(|| by(Decider::Kills, kills[0], kills[1]))
         .or_else(|| by(Decider::Survivors, alive[0], alive[1]))
-        // Own minus enemy is the same comparison as own against enemy.
         .or_else(|| by(Decider::HitPoints, hp[0], hp[1]))
         // Less mana is better.
         .or_else(|| by(Decider::Mana, mana[1], mana[0]))
         .unwrap_or((Decider::Draw, [0.5, 0.5]))
 }
 
-/// The result of a batch of pairs: points, whether the coin was needed, and the winner.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct MatchResult {
     pub points: [f32; 2],
@@ -128,7 +99,6 @@ pub struct MatchResult {
     pub winner: usize,
 }
 
-/// Total the pairs; a level batch is settled by a coin flip from `rng`.
 pub fn tally(pairs: &[PairRecord], rng: &mut impl Rng) -> MatchResult {
     let mut points = [0.0f32; 2];
     for p in pairs {
@@ -167,7 +137,6 @@ fn odds_number(o: Odds) -> u8 {
     }
 }
 
-/// How many pairs are in play at once (two battles each).
 const CHUNK: usize = 16;
 
 fn record(s: &Slot) -> GameRecord {
@@ -195,9 +164,6 @@ fn record(s: &Slot) -> GameRecord {
     g
 }
 
-/// Play `pairs` pairs between `nets` (entry 0 and entry 1) on scenarios from `bank`, with the dice
-/// seeds from `first_seed` on; a battle still going after `step_limit` commands is stopped with no
-/// winner. The same arguments give the same records.
 #[allow(clippy::too_many_arguments)]
 pub fn play_pairs(
     nets: [&PolicyNet; 2],
@@ -357,7 +323,6 @@ mod tests {
         a.mana = [0, 99];
         let b = game(Some(0));
         assert_eq!(settle(&[a.clone(), b]), (Decider::Wins, [1.0, 0.0]));
-        // A win and a step-limit draw: the win takes it, whatever the tie-break numbers say.
         let mut d = game(None);
         d.kills = [0, 9];
         assert_eq!(settle(&[a, d]), (Decider::Wins, [1.0, 0.0]));
@@ -370,27 +335,21 @@ mod tests {
             f(&mut a, &mut b);
             settle(&[a, b])
         };
-        // Kills first, over both battles.
         let r = split(&|a, b| {
             a.kills = [3, 0];
             b.kills = [0, 1];
-            // Later tie-breaks point the other way and are not reached.
             a.survivors = [0, 9];
         });
         assert_eq!(r, (Decider::Kills, [1.0, 0.0]));
-        // Kills level: survivors.
         let r = split(&|a, _| a.survivors = [1, 5]);
         assert_eq!(r, (Decider::Survivors, [0.0, 1.0]));
-        // Then hit points.
         let r = split(&|a, b| {
             a.hit_points = [10, 4];
             b.hit_points = [3, 4];
         });
         assert_eq!(r, (Decider::HitPoints, [1.0, 0.0]));
-        // Then mana: less is better.
         let r = split(&|a, _| a.mana = [30, 10]);
         assert_eq!(r, (Decider::Mana, [0.0, 1.0]));
-        // All level: a draw.
         assert_eq!(split(&|_, _| {}), (Decider::Draw, [0.5, 0.5]));
     }
 
@@ -420,8 +379,6 @@ mod tests {
         assert!(m.coin_flip);
     }
 
-    /// The same network on both seats plays complete pairs, the records add up, and the same
-    /// arguments give the same records.
     #[test]
     fn a_network_plays_pairs_against_itself_and_the_records_repeat() {
         use rand::SeedableRng;
@@ -456,7 +413,6 @@ mod tests {
         for p in &a {
             assert!((p.points[0] + p.points[1] - 1.0).abs() < 1e-6);
             for g in &p.games {
-                // Units killed by one entry are the units the other lost.
                 assert_eq!(g.kills[0], g.lost[1]);
                 assert_eq!(g.kills[1], g.lost[0]);
                 assert!(g.steps > 0);

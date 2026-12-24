@@ -1,29 +1,12 @@
-//! The wizards' gems (task 570): a wizard's portrait in a diamond of its banner colour, put together
-//! when it is first drawn, so a new portrait needs one picture, not one for each colour.
-//!
-//! The parts: the five diamonds of the original (`assets/gem/frame.sheet.png`, a sprite sheet of
-//! `f4x_extract::pack`; no portrait in them), the five newer colours made from them by turning the
-//! hue (the turns of `make_banner_colours.py`), and the portrait of the wizard (33 x 35, rounded
-//! corners; `art/wizards/<id>/face_00.png`, the original's `magic` 18 to 31 for the ready-made
-//! wizards).
-//!
-//! The portrait goes on the diamond at the place the wizard's table gives (`WizardPictures::face_origin`).
-//! The original blends the portrait's outer three rows and columns into the frame; so does this: the
-//! weights ([`RAMP`]) are what the original's gems show, measured over six wizards and five colours
-//! (`docs/extract-art.md`), the pixels that are only partly shown take the hue of the diamond under
-//! them (the original's grey border would show as a line), and the middle third of the top and the
-//! bottom is shown fuller ([`MIDDLE`]), so the top of the head is not covered by the frame.
-//!
-//! Tests: the pack, the turned frames and the composition on a made-up portrait, in this file.
+//! The wizards' gems (task 570): a wizard's portrait in a diamond of its banner colour, put
+//! together when it is first drawn, so a new portrait needs one picture, not one for each colour
+//! (`docs/extract-art.md`).
 
 use std::sync::OnceLock;
 
 use f4x_extract::pack::Sheet;
 use macroquad::prelude::{Image, ImageFormat};
 
-// The size of a gem: 41 x 43 pixels. The frame sheet's diamonds have it; nothing in the client reads
-// it, the tests below check it.
-/// The size of a portrait.
 pub const FACE_WIDTH: usize = 33;
 pub const FACE_HEIGHT: usize = 35;
 
@@ -38,13 +21,9 @@ const TURNS: [(usize, f32, f32); 5] = [
     (4, -18.0, 1.0),
 ];
 
-/// How much of the portrait shows 0, 1 and 2 pixels from its edge (from 3 pixels in, all of it), at
-/// the left, right, top and bottom edge.
 const RAMP_SIDE: [f32; 3] = [0.1, 0.45, 0.8];
 const RAMP_TOP: [f32; 3] = [0.0, 0.6, 0.85];
 const RAMP_BOTTOM: [f32; 3] = [0.1, 0.4, 0.7];
-/// The same three rows in the middle third of the top and the bottom (the top of the head), eased
-/// in over [`EASE`] pixels on each side of the middle third.
 const MIDDLE: [f32; 3] = [0.5, 1.0, 1.0];
 const EASE: f32 = 3.0;
 
@@ -79,7 +58,6 @@ fn crop(image: &Image, x: usize, y: usize, w: usize, h: usize) -> Image {
     }
 }
 
-/// An image that was enlarged by `by` (each pixel `by` x `by`), back at its own size.
 pub fn shrunk(image: &Image, by: usize) -> Image {
     if by <= 1 {
         return image.clone();
@@ -103,8 +81,6 @@ pub fn shrunk(image: &Image, by: usize) -> Image {
     }
 }
 
-/// The diamond of a banner colour: the original's for 0 to 4, the original's turned in hue for 5 to
-/// 9, `None` for the neutral banner (it has no gem) or when the pack is missing.
 pub fn frame(banner: u8) -> Option<Image> {
     let banner = usize::from(banner);
     if banner < ORIGINAL_FRAMES {
@@ -121,7 +97,6 @@ pub fn frame(banner: u8) -> Option<Image> {
     Some(image)
 }
 
-/// A colour with its hue turned by `degrees` and its brightness times `value` (at most full).
 fn turn(rgb: [u8; 3], degrees: f32, value: f32) -> [u8; 3] {
     let (h, s, v) = rgb_to_hsv(rgb);
     hsv_to_rgb((
@@ -167,8 +142,6 @@ fn hsv_to_rgb((h, s, v): (f32, f32, f32)) -> [u8; 3] {
     [r, g, b].map(|c| (c * 255.0).round() as u8)
 }
 
-/// How much of the portrait shows at `distance` pixels from an edge with this ramp; the middle third
-/// of the top and the bottom is fuller (`across`: the pixel's column).
 fn ramp(ramp: &[f32; 3], distance: usize, across: Option<usize>) -> f32 {
     let Some(&weight) = ramp.get(distance) else {
         return 1.0;
@@ -187,8 +160,6 @@ fn ramp(ramp: &[f32; 3], distance: usize, across: Option<usize>) -> f32 {
     }
 }
 
-/// How much of the portrait shows at its pixel `(x, y)`: the least of the four edges, so the
-/// corners show less than the sides.
 fn shown(x: usize, y: usize) -> f32 {
     ramp(&RAMP_SIDE, x, None)
         .min(ramp(&RAMP_SIDE, FACE_WIDTH - 1 - x, None))
@@ -200,9 +171,6 @@ fn mix(under: u8, over: u8, weight: f32) -> u8 {
     (f32::from(under) * (1.0 - weight) + f32::from(over) * weight).round() as u8
 }
 
-/// The diamond with the portrait on it, its top left corner `at` pixels from the diamond's. A
-/// portrait pixel that is transparent leaves the diamond as it is; one that is only partly shown is
-/// turned to the diamond's hue by the share that is not shown, so no grey edge is left.
 pub fn compose(frame: &Image, face: &Image, at: (usize, usize)) -> Image {
     let mut gem = frame.clone();
     let (frame_w, frame_h) = (usize::from(frame.width), usize::from(frame.height));
@@ -219,7 +187,6 @@ pub fn compose(frame: &Image, face: &Image, at: (usize, usize)) -> Image {
             let weight =
                 shown(x.min(FACE_WIDTH - 1), y.min(FACE_HEIGHT - 1)) * f32::from(pixel[3]) / 255.0;
             let under = [gem.bytes[to], gem.bytes[to + 1], gem.bytes[to + 2]];
-            // The portrait's pixel with the hue of the diamond's, by the share that is covered.
             let (_, saturation, value) = rgb_to_hsv([pixel[0], pixel[1], pixel[2]]);
             let (hue, _, _) = rgb_to_hsv(under);
             let turned = hsv_to_rgb((hue, saturation, value));
@@ -237,11 +204,9 @@ pub fn compose(frame: &Image, face: &Image, at: (usize, usize)) -> Image {
 mod tests {
     use super::*;
 
-    /// The size of a gem (see the note above the portrait size).
     const WIDTH: usize = 41;
     const HEIGHT: usize = 43;
 
-    /// A portrait of one colour with the corners cut.
     fn portrait(colour: [u8; 3]) -> Image {
         let mut bytes = Vec::new();
         for y in 0..FACE_HEIGHT {
@@ -279,12 +244,10 @@ mod tests {
                 (usize::from(frame.width), usize::from(frame.height)),
                 (WIDTH, HEIGHT)
             );
-            // The corners are cut: the gem is a diamond with rounded corners.
             assert_eq!(at(&frame, 0, 0)[3], 0);
             assert_eq!(at(&frame, 20, 21)[3], 255);
         }
         assert!(frame(10).is_none(), "the neutral banner has no gem");
-        // Pink is the green one turned: the same shape, other colours.
         let (green, pink) = (frame(1).map(|f| f.bytes), frame(5).map(|f| f.bytes));
         assert_ne!(green, pink);
         let alpha = |bytes: &Option<Vec<u8>>| {
@@ -303,7 +266,6 @@ mod tests {
     fn a_turn_of_the_hue_keeps_grey_and_black() {
         assert_eq!(turn([0, 0, 0], 210.0, 1.0), [0, 0, 0]);
         assert_eq!(turn([128, 128, 128], 150.0, 1.0), [128, 128, 128]);
-        // Red turned by 120 degrees is green; the brightness only ever goes down to its factor.
         assert_eq!(turn([255, 0, 0], 120.0, 1.0), [0, 255, 0]);
         assert_eq!(turn([255, 0, 0], 0.0, 0.5), [128, 0, 0]);
     }
@@ -314,10 +276,8 @@ mod tests {
         let blue = frame(0).ok_or("a frame")?;
         let face = portrait([200, 120, 40]);
         let gem = compose(&blue, &face, (4, 5));
-        // Inside, three or more pixels from the edge: the portrait's own colour.
         assert_eq!(at(&gem, 4 + 16, 5 + 17), [200, 120, 40, 255]);
         assert_eq!(at(&gem, 4 + 3, 5 + 3), [200, 120, 40, 255]);
-        // Outside the portrait: the diamond, pixel for pixel.
         for (x, y) in [
             (0, 10),
             (2, 2),
@@ -328,7 +288,6 @@ mod tests {
         ] {
             assert_eq!(at(&gem, x, y), at(&blue, x, y), "({x}, {y})");
         }
-        // The portrait's cut corners leave the diamond.
         assert_eq!(at(&gem, 4, 5), at(&blue, 4, 5));
         Ok(())
     }
@@ -339,8 +298,6 @@ mod tests {
         let blue = frame(0).ok_or("a frame")?;
         let face = portrait([90, 82, 78]);
         let gem = compose(&blue, &face, (4, 5));
-        // The first column of the portrait shows a tenth of it; the colour is the diamond's with a
-        // trace of the portrait, and no grey: the red and green stay near the diamond's.
         let (edge, under) = (at(&gem, 4, 5 + 17), at(&blue, 4, 5 + 17));
         for c in 0..3 {
             assert!(
@@ -348,13 +305,11 @@ mod tests {
                 "channel {c}: {edge:?} {under:?}"
             );
         }
-        // The second row at the top: 0.6 at the sides, the whole in the middle third.
         let side = at(&gem, 4 + 6, 5 + 1);
         let middle = at(&gem, 4 + 16, 5 + 1);
         let under_side = at(&blue, 4 + 6, 5 + 1);
         assert_ne!(side, under_side);
         assert_eq!(&middle[..3], &[90, 82, 78]);
-        // The bottom row's middle is not covered as much as its sides.
         let (bottom_side, bottom_middle) = (at(&gem, 4 + 6, 5 + 34), at(&gem, 4 + 16, 5 + 34));
         let distance = |a: [u8; 4], b: [u8; 4]| {
             (0..3)
@@ -373,7 +328,6 @@ mod tests {
     ) -> Result<(), String> {
         let blue = frame(0).ok_or("a frame")?;
         let face = portrait([10, 200, 10]);
-        // Moved so that it hangs out over the right and the bottom: no panic, the part inside is drawn.
         let gem = compose(&blue, &face, (20, 20));
         assert_eq!(at(&gem, 30, 30), [10, 200, 10, 255]);
         let mut soft = portrait([10, 200, 10]);

@@ -1,7 +1,5 @@
-//! What the interface calls each thing of the rules, by the thing's number (`num`): the tables
-//! `text/<language>/name/*.ron` of the client's content. The rules carry no display name and
-//! nothing below the client reads one; the client looks the name up here when it draws.
-//! A language that lacks a table or a number falls back to English.
+//! Display names of the rules' things by number, from `text/<language>/name/*.ron`, with English as
+//! the fallback.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -15,16 +13,13 @@ use serde::de::DeserializeOwned;
 
 type Table<V> = BTreeMap<u16, V>;
 
-/// The names of one language over those of the fallback language.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Names {
     unit: Table<Term>,
     ability: Table<Term>,
     building: Table<Term>,
     race: Table<(Term, Term, Term)>,
-    /// By realm: `text/<language>/name/realm.ron` keys its rows `Nature:` and so on.
     realm: BTreeMap<Realm, Term>,
-    /// By resource: `text/<language>/name/resource.ron`, a resource's name and abbreviation.
     resource: BTreeMap<Resource, ResourceName>,
     retort: Table<Term>,
     wizard: Table<String>,
@@ -33,22 +28,13 @@ pub struct Names {
     item_power: Table<Term>,
     terrain: Table<Term>,
     feature: Table<Term>,
-    /// Common words the sentences put in (a city size, a resource, an ore), by key
-    /// (`city_size.town`, `resource.gold`): `text/<language>/name/word.ron`.
     word: BTreeMap<String, Term>,
-    /// The levels of a level path in order, then its bonus levels.
     level_path: Table<Vec<String>>,
-    /// The city names of a race, in the order they are handed out.
     city: Table<Vec<String>>,
-    /// The names of a hero unit; the first is the name the hero takes.
     hero: Table<Vec<String>>,
-    /// The rival wizards' names, one list for each slot (a list of the table is a slot).
     rival: Vec<Vec<(String, Gender)>>,
 }
 
-/// A resource's row of `text/<language>/name/resource.ron`: its name and, if the language has
-/// one, its abbreviation ("MP"), which messages put in as `{#mana}` ([`expand_shorts`]); empty
-/// where it has none.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 pub struct ResourceName {
     pub name: Term,
@@ -56,8 +42,6 @@ pub struct ResourceName {
     pub short: String,
 }
 
-/// The resources' abbreviations in `lang` (a row the language has replaces the fallback
-/// language's), for [`expand_shorts`].
 pub fn resource_shorts(dirs: &[&Path], lang: &str) -> Result<BTreeMap<Resource, String>, String> {
     let rows: BTreeMap<Resource, ResourceName> = table_by(dirs, lang, "resource")?;
     Ok(rows
@@ -67,9 +51,6 @@ pub fn resource_shorts(dirs: &[&Path], lang: &str) -> Result<BTreeMap<Resource, 
         .collect())
 }
 
-/// `text` with every `{#name}` replaced by the abbreviation of the resource whose alias is `name`
-/// (`{#mana}` is "MP" in English). A name that is no resource, or a resource the language gives no
-/// abbreviation, is an error, so the load stops instead of showing the markup.
 pub fn expand_shorts(text: &str, shorts: &BTreeMap<Resource, String>) -> Result<String, String> {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -94,18 +75,14 @@ pub fn expand_shorts(text: &str, shorts: &BTreeMap<Resource, String>) -> Result<
     Ok(out)
 }
 
-/// The table `text/<lang>/name/<file>.ron` of every one of `dirs` (the winner first), row by row,
-/// over the same table of the fallback language.
 fn table<V: DeserializeOwned>(dirs: &[&Path], lang: &str, file: &str) -> Result<Table<V>, String> {
     table_by::<u16, V>(dirs, lang, file)
 }
 
-/// The keyed words `text/<lang>/name/word.ron`, the language's over the fallback's.
 fn word_table(dirs: &[&Path], lang: &str) -> Result<BTreeMap<String, Term>, String> {
     table_by::<String, Term>(dirs, lang, "word")
 }
 
-/// A table of any key type, laid like [`table`].
 fn table_by<K: DeserializeOwned + Ord, V: DeserializeOwned>(
     dirs: &[&Path],
     lang: &str,
@@ -130,8 +107,6 @@ fn table_by<K: DeserializeOwned + Ord, V: DeserializeOwned>(
     Ok(all)
 }
 
-/// The rival wizards' lists: `text/<lang>/name/rival.ron` of the first directory that has it,
-/// else the fallback language's.
 fn rival_lists(dirs: &[&Path], lang: &str) -> Result<Vec<Vec<(String, Gender)>>, String> {
     for l in [lang, FALLBACK_LANGUAGE] {
         let rel = format!("text/{l}/name/rival.ron");
@@ -146,8 +121,7 @@ fn rival_lists(dirs: &[&Path], lang: &str) -> Result<Vec<Vec<(String, Gender)>>,
 }
 
 impl Names {
-    /// The names in `lang`: each table is the rows of every one of `dirs` (a row of an earlier
-    /// directory wins), over the fallback language's. Rows are keyed by the row's number.
+    /// A row of an earlier directory wins.
     pub fn load(dirs: &[&Path], lang: &str) -> Result<Self, String> {
         Ok(Self {
             unit: table(dirs, lang, "unit")?,
@@ -171,7 +145,6 @@ impl Names {
         })
     }
 
-    /// The name lists a new game draws from (`f4x_newgame::setup::NewGame::names`).
     pub fn bundle(&self) -> NameBundle {
         NameBundle {
             cities: self.city.clone(),
@@ -181,18 +154,15 @@ impl Names {
     }
 }
 
-/// A name by number; a number the table lacks gives "" (the start-up check, `asset_check`,
-/// reports every number of the rules that has no name).
+/// A missing number gives ""; `asset_check` reports it at start-up.
 fn get(table: &Table<String>, num: u16) -> &str {
     table.get(&num).map_or("", String::as_str)
 }
 
-/// A term's plain text by number, "" when the table lacks it.
 fn get_term(table: &Table<Term>, num: u16) -> &str {
     table.get(&num).map_or("", |t| t.text.as_str())
 }
 
-/// A term by number; a number the table lacks gives an empty one.
 fn term(table: &Table<Term>, num: u16) -> Term {
     table.get(&num).cloned().unwrap_or_default()
 }
@@ -202,8 +172,6 @@ impl Names {
         get_term(&self.unit, num)
     }
 
-    /// The unit's name with its forms and gender, for a message that names a case or a form
-    /// (`Args::term`, `{unit:dat}`). The whole name is here, race included ("Dwarven Swordsmen").
     pub fn unit_term(&self, num: u16) -> Term {
         term(&self.unit, num)
     }
@@ -226,14 +194,12 @@ impl Names {
     pub fn realm_term(&self, realm: Realm) -> Term {
         self.realm.get(&realm).cloned().unwrap_or_default()
     }
-    /// A resource's name with its forms and gender ("mana", for a sentence).
     pub fn resource_term(&self, resource: Resource) -> Term {
         self.resource
             .get(&resource)
             .map(|r| r.name.clone())
             .unwrap_or_default()
     }
-    /// A resource's abbreviation ("MP"), or its name where the language has none.
     pub fn resource_short(&self, resource: Resource) -> &str {
         self.resource.get(&resource).map_or("", |r| {
             if r.short.is_empty() {
@@ -267,8 +233,6 @@ impl Names {
     pub fn item_power(&self, num: u16) -> &str {
         get_term(&self.item_power, num)
     }
-    /// The power's name with its forms: `of` is what follows the item in a made item's name
-    /// ("Schwert der Flammen").
     pub fn item_power_term(&self, num: u16) -> Term {
         term(&self.item_power, num)
     }
@@ -285,8 +249,6 @@ impl Names {
         term(&self.feature, num)
     }
 
-    /// A common word by key (`city_size.town`); a key the table lacks gives the key itself, so a
-    /// missing word shows (and `problems` names it).
     pub fn word(&self, key: &str) -> Term {
         self.word
             .get(key)
@@ -294,12 +256,10 @@ impl Names {
             .unwrap_or_else(|| Term::plain(key))
     }
 
-    /// A race's name.
     pub fn race(&self, num: u16) -> &str {
         self.race.get(&num).map_or("", |r| r.0.text.as_str())
     }
 
-    /// A race's adjective with its forms and gender; its name when the table has none.
     pub fn race_adjective_term(&self, num: u16) -> Term {
         match self.race.get(&num) {
             Some((name, _, adjective)) if adjective.text.is_empty() => name.clone(),
@@ -308,7 +268,6 @@ impl Names {
         }
     }
 
-    /// A race's plural with its forms and gender; its name when the table has none.
     pub fn race_plural_term(&self, num: u16) -> Term {
         match self.race.get(&num) {
             Some((name, plural, _)) if plural.text.is_empty() => name.clone(),
@@ -317,7 +276,6 @@ impl Names {
         }
     }
 
-    /// A race's adjective ("Dwarven", for "Dwarven Spearmen"); its name when the table has none.
     pub fn race_adjective(&self, num: u16) -> &str {
         match self.race.get(&num) {
             Some((name, _, adjective)) if adjective.text.is_empty() => &name.text,
@@ -326,7 +284,6 @@ impl Names {
         }
     }
 
-    /// A race's name for more than one ("Barbarians"); its name when the table has no plural.
     pub fn race_plural(&self, num: u16) -> &str {
         match self.race.get(&num) {
             Some((name, plural, _)) if plural.text.is_empty() => &name.text,
@@ -335,7 +292,6 @@ impl Names {
         }
     }
 
-    /// The name of level `index` (0-based, bonus levels last) of a level path.
     pub fn level(&self, path_num: u16, index: usize) -> &str {
         self.level_path
             .get(&path_num)
@@ -343,8 +299,6 @@ impl Names {
             .map_or("", String::as_str)
     }
 
-    /// What is wrong with the tables next to the rules: a thing of the rules with no name, or a
-    /// name for a number the rules do not have.
     pub fn problems(&self, content: &Content) -> Vec<String> {
         let rules = &content.rules;
         let mut out = Vec::new();
@@ -369,7 +323,7 @@ impl Names {
                 "level_path" => "level_paths.ron",
                 other => other,
             };
-            // A row a mod took out, or switched off (a game version has not got it), keeps its names.
+            // A row a mod took out or switched off keeps its names.
             let off: Vec<u16> = match table {
                 "units.ron" => rules.units.off_nums().collect(),
                 "abilities.ron" => rules.abilities.off_nums().collect(),
@@ -508,8 +462,6 @@ use f4x_core::item::crafting::{MadeName, Suffix};
 use f4x_core::item::Item;
 
 impl Names {
-    /// What an item is called: the name it was given, the name of the prefab item it is a copy
-    /// of, or the default name made from its parts.
     pub fn item_name(&self, item: &Item, texts: &Texts) -> String {
         if !item.name.is_empty() {
             return item.name.clone();
@@ -521,8 +473,6 @@ impl Names {
             .map_or_else(String::new, |id| self.item(id.num()).to_string())
     }
 
-    /// The item's name with its forms and gender (`{item:def_acc}`); an item the player named or
-    /// made has the plain name.
     pub fn item_term(&self, item: &Item, texts: &Texts) -> Term {
         if item.name.is_empty() && item.made.is_none() {
             if let Some(id) = item.prefab {
@@ -532,8 +482,7 @@ impl Names {
         Term::plain(self.item_name(item, texts))
     }
 
-    /// The default name of an item made without one, in the language of the texts, at most thirty
-    /// letters.
+    /// At most thirty letters.
     pub fn made_name(&self, made: &MadeName, texts: &Texts) -> String {
         let kind = texts.get(made.kind.key(), &Args::new());
         let mut name = match made.bonus {
@@ -654,7 +603,6 @@ mod tests {
         let swordsmen = names.unit_term(76);
         assert_eq!(swordsmen.form("dat_pl"), "Zwergischen Schwertkämpfern");
         assert_eq!(swordsmen.gender, Some(Gender::Masculine));
-        // A unit the language has not written is the English one.
         assert_eq!(names.unit(77), "Dwarven Halberdiers");
         assert_eq!(names.race_adjective_term(4).form("gen"), "zwergischen");
         assert_eq!(names.race_plural(4), "Zwerge");
@@ -720,7 +668,6 @@ mod tests {
             shipped.unit(second.num),
             "the rest stays"
         );
-        // Another language of the mod: English stays behind it.
         let xx = Names::load(&[own.as_ref(), game], "xx")?;
         assert_eq!(xx.unit(second.num), "Number");
         assert_eq!(xx.unit(first.num), "Renamed");
@@ -782,7 +729,6 @@ mod tests {
         assert!(!names.item_name(&item, texts).is_empty());
         item.name = "Rex's Blade".into();
         assert_eq!(names.item_name(&item, texts), "Rex's Blade");
-        // A power and a spell name their suffix in the words of the text.
         item.name.clear();
         item.prefab = None;
         item.made = Some(MadeName {

@@ -1,20 +1,4 @@
-//! Dispelling: the one formula, the spells that use it, and Spell Blast.
-//!
-//! A dispel of strength `s` against a spell of difficulty `d` works with chance `s / (s + d)`
-//! (the original rolls 1 to 250 against `250 s / (s + d)`). A spell's difficulty is its cost,
-//! doubled again for each of its caster's masteries that applies: the mastery of the spell's
-//! realm (nature, sorcery, chaos) and Archmage each add one more times the cost. A spell's
-//! dispel strength is the mana put into it: overland its base cost and the extra mana the caster adds (`CastSpell::extra`), in a battle whatever the
-//! wizard puts in (`battle/spells.rs`); the "True" spells count every point as three.
-//!
-//! Users: Dispel Magic (units), Disenchant Area and True (a map square), Disjunction and True
-//! (an enemy wizard's global enchantment), Spell Binding (the same, but the caster takes the
-//! spell), Suppress Magic (a standing strength-500 dispel against enemy overland spells),
-//! Counter Magic (a battlefield reserve, `battle::Battle::counter_magic_stops`) and
-//! nightshade (`city/nightshade.rs`). Spell Blast cancels the spell another wizard is casting.
-//!
-//! Tests: `tests/it/c9_spell.rs`, and the counters of Suppress Magic, Life Force and Tranquility in
-//! `tests/it/c9_spell_global.rs`.
+//! Dispelling: chance `s / (s + d)`.
 
 use crate::world::rng::GameRng;
 use rand::Rng;
@@ -31,12 +15,9 @@ use crate::world::{DispelSite, Event, World};
 pub use f4x_def::rules::counter_effect::{CounterEffect, COUNTER_EFFECT};
 pub use f4x_def::rules::resistance::dispel_roll;
 
-/// Enchantments with the wizard who cast each.
 pub(crate) type Spells = Vec<(SpellId, PlayerId)>;
 
 impl World {
-    /// A wizard turns off one of their own spells on a city (the city screen's list of
-    /// enchantments): it ends, and so does its upkeep.
     pub fn turn_off_city_spell(
         &mut self,
         player: PlayerId,
@@ -52,10 +33,7 @@ impl World {
         Ok(vec![Event::EnchantmentLapsed { player, spell }])
     }
 
-    /// How many land units would drown if `spell` were turned off on `unit`: the question the
-    /// sheet asks before it warns the wizard. Nothing is changed.
     pub fn drowned_if_off(&mut self, unit: hecs::Entity, spell: SpellId) -> usize {
-        // The spell is taken off for a moment: the unit's list of instances goes without it.
         let held: Vec<hecs::Entity> = self
             .spells()
             .on(SpellTarget::Unit(unit))
@@ -69,9 +47,6 @@ impl World {
         lost
     }
 
-    /// Turn off one of the wizard's own spells on a unit (`UV_Remove_Unit_Enchantment`). The
-    /// unit may be left at sea without what kept it afloat; it drowns at once, and with it
-    /// any other land unit of the square that no longer has what it needs.
     pub fn turn_off_unit_spell(
         &mut self,
         player: PlayerId,
@@ -87,9 +62,6 @@ impl World {
         Ok(events)
     }
 
-    /// The percent of its cost a spell cast by `caster` resists a dispel with: 100 times one,
-    /// plus one for the caster's mastery of its realm and one for Archmage
-    /// (`DispelMultiplier`), and more by the percents of Runemaster and Specialist.
     pub fn dispel_percent(
         &self,
         realm: Option<crate::rules::Realm>,
@@ -102,7 +74,6 @@ impl World {
             realm,
             ..Default::default()
         };
-        // The retorts and reforms, and the global enchantments the wizard keeps (Domain of Enchanter).
         let mut changes = f4x_def::rules::retort_stat::stat_modifiers(
             &self.content.rules,
             m.retorts().iter().copied(),
@@ -120,10 +91,6 @@ impl World {
         u32::try_from(times).unwrap_or(1) * (100 + extra)
     }
 
-    /// How many times as strong the dispels `player` casts are (Runemaster and AEther Binding: twice each). The same for
-    /// every wizard, human or AI, overland and in a battle; it is for Dispel Magic, Disenchant
-    /// Area and Disjunction and their True versions, which count it on top of their own factor
-    /// (the wiki: a Runemaster's Disenchant True works as six times the mana).
     pub fn dispel_power(&self, player: PlayerId) -> u32 {
         let Some(m) = self.wizard(player) else {
             return 1;
@@ -144,9 +111,6 @@ impl World {
         u32::try_from(times).unwrap_or(1).max(1) * bound
     }
 
-    /// The strength `by` attacks a global enchantment with when it casts `spell` with `extra`
-    /// mana put in: the mana times the spell's factor, and for Disjunction (not Spell Binding)
-    /// times the caster's `dispel_power`. `None` for a spell that makes no such attack.
     pub fn global_attack_strength(&self, by: PlayerId, spell: SpellId, extra: u32) -> Option<u32> {
         let def = self.content.rules.spells.get(spell);
         let (effect, number) = CounterEffect::of(def)?;
@@ -158,8 +122,6 @@ impl World {
         Some((def.cost + extra) * number.max(1) * power)
     }
 
-    /// What the extra mana adds to the strength of an overland dispel (Disenchant Area and True):
-    /// in proportion to the spell's cost.
     pub(crate) fn dispel_boost(def: &crate::rules::SpellDef, extra: u32) -> u32 {
         match CounterEffect::of(def) {
             Some((CounterEffect::Dispel, strength)) if def.cost > 0 => extra * strength / def.cost,
@@ -167,9 +129,6 @@ impl World {
         }
     }
 
-    /// The strength of `spell` cast overland by `by` with `extra` mana against an enchantment: a
-    /// dispel's number and boost times the caster's dispel power, an attack on a global
-    /// enchantment [`World::global_attack_strength`]; `None` for a spell that dispels nothing.
     pub fn dispel_strength(&self, by: PlayerId, spell: SpellId, extra: u32) -> Option<u32> {
         let def = self.content.rules.spells.get(spell);
         match CounterEffect::of(def)? {
@@ -181,7 +140,6 @@ impl World {
         }
     }
 
-    /// The chance (0 to 1) that `spell` cast overland by `by` ends `held`, cast by `caster`.
     pub fn dispel_odds(
         &self,
         by: PlayerId,
@@ -216,8 +174,7 @@ impl World {
         })
     }
 
-    /// Whether the attack `spell` makes on a global enchantment cannot fail: Spell Binding, when
-    /// the setting says so (patch 1.50, note 269).
+    /// Patch 1.50, note 269.
     pub fn global_attack_certain(&self, spell: SpellId) -> bool {
         let def = self.content.rules.spells.get(spell);
         matches!(
@@ -226,7 +183,6 @@ impl World {
         ) && self.settings.rules.spell_binding_always_succeeds
     }
 
-    /// The difficulty of dispelling `spell` cast by `caster` (`None` for no caster's retorts).
     pub fn dispel_difficulty(&self, spell: SpellId, caster: Option<PlayerId>) -> u32 {
         let def = self.content.rules.spells.get(spell);
         let base = if def.dispel_difficulty > 0 {
@@ -237,9 +193,6 @@ impl World {
         base * self.dispel_percent(Some(def.realm), caster) / 100
     }
 
-    /// Try each enchantment in `list` cast by someone other than `by`; returns what is left
-    /// and what was removed. A unit under another wizard's Spell Lock can only have the
-    /// lock attacked, at difficulty 150.
     pub(crate) fn dispel_list(
         &self,
         list: Vec<(SpellId, PlayerId)>,
@@ -279,9 +232,6 @@ impl World {
         (kept, removed)
     }
 
-    /// A dispel of `strength` by wizard `by` on a unit, a city or everything on a map square
-    /// (the city, the units, a warped node). Only enchantments cast by other wizards are
-    /// attacked. Returns how many were removed, and notes each spell that went in `gone`.
     pub(crate) fn dispel_target(
         &mut self,
         who: Target,
@@ -291,7 +241,6 @@ impl World {
         gone: &mut Vec<Event>,
     ) -> u32 {
         match who {
-            // Spell Lock guards a unit's spells, not a city's.
             Target::Unit(u) => {
                 self.dispel_enchantments(SpellTarget::Unit(u), strength, by, false, rng, gone)
             }
@@ -327,7 +276,6 @@ impl World {
         }
     }
 
-    /// A dispel attacks the enchantments on a unit or a city, cast by other wizards.
     fn dispel_enchantments(
         &mut self,
         target: SpellTarget,
@@ -364,9 +312,7 @@ impl World {
         removed.len() as u32
     }
 
-    /// Dispel an enchanted road on the square, against the difficulty of Enchant Road. The
-    /// road keeps no caster, so any dispel may attack it (the original's cannot be dispelled
-    /// at all; divergence 27). Myrror's roads are magic by the plane and stay so.
+    /// The original's enchanted roads cannot be dispelled (divergence 27).
     fn dispel_road(&mut self, at: Position, strength: u32, rng: &mut dyn Rng) -> u32 {
         let enchanted = self.map.as_ref().is_some_and(|m| {
             m.plane(at.plane)
@@ -390,7 +336,6 @@ impl World {
         1
     }
 
-    /// Dispel a warped node on the square, against the cost of Warp Node.
     fn dispel_node(&mut self, at: Position, strength: u32, rng: &mut dyn Rng) -> u32 {
         let warp = self
             .content
@@ -411,10 +356,6 @@ impl World {
         0
     }
 
-    /// Disjunction and Spell Binding: attack the global enchantment `instance` of another
-    /// wizard with a dispel of `strength`. When `steal` is set, a success hands the spell to `by`
-    /// (the instance gets a new caster) instead of ending it. Returns whether it worked, or
-    /// `None` if the instance is no global enchantment of another wizard.
     pub(crate) fn attack_global(
         &mut self,
         by: PlayerId,
@@ -432,7 +373,6 @@ impl World {
             return None;
         }
         let difficulty = self.dispel_difficulty(spell, Some(victim));
-        // Spell Binding never fails when the setting says so (`global_attack_certain`).
         if steal
             && self
                 .content
@@ -447,7 +387,6 @@ impl World {
             return Some(true);
         }
         let certain = steal && self.settings.rules.spell_binding_always_succeeds;
-        // Under `disjunction_percent` the chance is the strength over so much of the difficulty.
         let ratio = self
             .content
             .rules
@@ -473,8 +412,6 @@ impl World {
         Some(true)
     }
 
-    /// Spell Binding under `binding_copies`: `by` learns the spell, its owner keeps it, and the
-    /// next use waits.
     fn bind_copy(&mut self, by: PlayerId, spell: SpellId) {
         let content = std::sync::Arc::clone(&self.content);
         if let Some(mut w) = self.wizard_mut(by) {
@@ -485,7 +422,6 @@ impl World {
         *uses = (uses.0 + 1, round);
     }
 
-    /// Whether Spell Binding's wizard must still wait, or has used it for the last time.
     pub fn binding_recharges(&self, by: PlayerId) -> bool {
         let Some((first, later, most)) = self
             .content
@@ -503,15 +439,11 @@ impl World {
         })
     }
 
-    /// Spell Blast: the mana `victim` has put into the spell being cast, if any.
     pub fn mana_spent_casting(&self, victim: PlayerId) -> Option<i32> {
         let c = self.wizard(victim)?.casting()?;
         Some((self.casting_cost(victim, c.spell, false) - c.remaining).max(0))
     }
 
-    /// Spell Blast by `by` on `victim`: pays as much mana as the victim has spent on the spell
-    /// being cast and ends it. Returns the spell and the mana paid, or `None` if the victim
-    /// is casting nothing or `by` cannot pay.
     pub(crate) fn spell_blast(&mut self, by: PlayerId, victim: PlayerId) -> Option<(SpellId, i32)> {
         if victim == by {
             return None;
@@ -543,8 +475,6 @@ impl World {
         }
     }
 
-    /// Disenchant Area needs something of another wizard's to attack on the square: an
-    /// enchantment on the city or a unit there, a warped node or an enchanted road.
     pub fn check_dispel_area(
         &self,
         at: Position,
@@ -612,12 +542,7 @@ impl World {
         }
     }
 
-    /// Another wizard's standing dispel of strength 500 against every overland spell cast:
-    /// Suppress Magic against all spells, Life Force against death spells, Tranquility against
-    /// chaos spells. Returns the wizard whose enchantment stopped `spell`, and that enchantment,
-    /// if any. The dispel difficulty is read from `cost` when given: a crafting spell is
-    /// resisted at the mana the item costs, not at the spell's own small cost (patch 1.50, note
-    /// 270); `None`: the spell's own difficulty.
+    /// Patch 1.50, note 270.
     pub(crate) fn suppressed_at_cost(
         &mut self,
         caster: PlayerId,
@@ -691,7 +616,6 @@ impl World {
     }
 }
 
-/// What a hook reports about the attack on a global enchantment.
 pub(crate) fn global_attack_events(
     by: PlayerId,
     victim: PlayerId,

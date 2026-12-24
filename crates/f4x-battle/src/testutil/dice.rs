@@ -1,13 +1,10 @@
-//! A generator that hands out chosen values, to roll chosen faces of a die
-//! (`docs/f4x-battle-test-design.md`, class 7: the thresholds as a rule).
+//! A generator that hands out chosen values.
 
 use std::collections::VecDeque;
 use std::convert::Infallible;
 
 use rand::TryRng;
 
-/// Hands out the values it was given, in order. Running out is a mistake of the test: it panics,
-/// naming how many values were drawn.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptedRng {
     values: VecDeque<u64>,
@@ -15,16 +12,12 @@ pub struct ScriptedRng {
 }
 
 impl ScriptedRng {
-    /// The rolls `faces` (each from 1) of a die of `sides` sides drawn as `rng.random_range(1..=sides)`
-    /// draws an `i32`: the value whose widening multiply by the range lands on the face, with no
-    /// rejection.
     pub fn faces(sides: i32, faces: &[i32]) -> ScriptedRng {
         let mut rng = ScriptedRng::default();
         rng.push_faces(sides, faces);
         rng
     }
 
-    /// More rolls of a die, after those already given.
     pub fn push_faces(&mut self, sides: i32, faces: &[i32]) {
         let range = u64::from(sides.max(1) as u32);
         for &f in faces {
@@ -37,17 +30,14 @@ impl ScriptedRng {
         }
     }
 
-    /// Raw values for `next_u64` (a dispel's roll is the value modulo the die).
     pub fn push_raw(&mut self, values: &[u64]) {
         self.values.extend(values);
     }
 
-    /// Values drawn so far.
     pub fn drawn(&self) -> usize {
         self.drawn
     }
 
-    /// Values given and not drawn.
     pub fn left(&self) -> usize {
         self.values.len()
     }

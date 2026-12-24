@@ -1,6 +1,4 @@
-//! Class 9, the random events (`docs/game-flow.md` 13): the draw each turn, whom it falls on, what each
-//! event does, how the lasting ones end and who is told. The events are made to happen with
-//! `cheat_event`, which draws them as the game does; the turns pass with `start_round`.
+//! Class 9: random events.
 
 use crate::support::{another_city, around, content, text, worlds};
 use f4x_core::check::world_problems;
@@ -22,13 +20,10 @@ use f4x_def::testdir::{deep, sample};
 struct Game {
     name: String,
     w: Table,
-    /// The human wizard.
     p: PlayerId,
-    /// A computer wizard the human has not met.
     other: PlayerId,
 }
 
-/// The worlds with random events off (the tests make their own) and the first wizard human.
 fn games() -> Vec<Game> {
     worlds()
         .into_iter()
@@ -95,7 +90,6 @@ fn create(w: &mut Table, owner: PlayerId, pos: Position, unit: u16) -> hecs::Ent
     made.unwrap_or_else(|| panic!("no unit was made: {events:?}"))
 }
 
-/// A second city of the player with `figures` citizens: not its fortress city.
 fn town(g: &mut Game, figures: u32) -> (hecs::Entity, Position) {
     let city = another_city(&mut g.w, g.p, figures)
         .unwrap_or_else(|| panic!("{}: no room for a city", g.name));
@@ -118,13 +112,11 @@ fn buildings(w: &World, city: hecs::Entity) -> usize {
         .count()
 }
 
-/// A round starts as the game starts it: the world is tidied up after, as after a command.
 fn start_round(w: &mut Table, round: u32) -> Vec<Event> {
     let (world, rng) = w.world_and_rng();
     world.advance(|world| world.start_round(round, rng))
 }
 
-/// Rounds pass until `done` holds, at most `most`; the notices told on the way.
 fn pass_until(w: &mut Table, most: u32, mut done: impl FnMut(&Table) -> bool) -> Vec<EventNotice> {
     let mut told = Vec::new();
     for round in 2..2 + most {
@@ -135,8 +127,6 @@ fn pass_until(w: &mut Table, most: u32, mut done: impl FnMut(&Table) -> bool) ->
     }
     panic!("not done after {most} rounds");
 }
-
-// ---- the plain rules ----
 
 #[test]
 fn the_pressure_grows_with_the_quiet_turns_and_the_settings() {
@@ -158,7 +148,6 @@ fn the_pressure_grows_with_the_quiet_turns_and_the_settings() {
         }
         assert_eq!(scaled_pressure(0, percent, F::Double), 0);
     }
-    // No pressure never fires; a roll of one fires with any; the higher the likelier.
     let die = content().rules.config.events.pressure_die;
     for roll in 1..=die {
         assert!(!fires(0, roll));
@@ -190,7 +179,6 @@ fn good_events_favour_the_weak_and_bad_ones_the_strong() {
                 }
             }
         }
-        // Each roll lands on one wizard, each wizard on as many rolls as its weight.
         let total: i32 = weights.iter().sum();
         let mut hits = vec![0; powers.len()];
         for roll in 1..=total {
@@ -206,11 +194,9 @@ fn good_events_favour_the_weak_and_bad_ones_the_strong() {
 fn weights_that_add_up_to_the_most_are_left_as_they_are_and_one_more_halves_them() {
     let rules = content().rules.config.events;
     let most = rules.weight_most;
-    // A bad event: the weights are the powers.
     assert_eq!(victim_weights(&rules, &[most - 1, 1], false), [most - 1, 1]);
     let over = victim_weights(&rules, &[most, 1], false);
     assert_eq!(over, [most / 2, 0]);
-    // A good event: the weight is `good_weight_from` less the power.
     let from = rules.good_weight_from;
     assert_eq!(victim_weights(&rules, &[from - most], true), [most]);
     assert_eq!(
@@ -303,8 +289,6 @@ fn only_what_the_table_names_is_drawn_and_not_before_its_turn() {
     }
 }
 
-// ---- gold and things ----
-
 #[test]
 fn a_donation_pays_the_wizard_what_the_notice_says() {
     let rules = content().rules.config.events;
@@ -386,7 +370,6 @@ fn minerals_are_found_and_used_up_in_the_wizards_land() {
                 })
                 .collect()
         };
-        // Hills round the home, where minerals can lie.
         let (_, home) = g.w.economy().cities_of(g.p)[0];
         let hills =
             g.w.content()
@@ -423,8 +406,6 @@ fn minerals_are_found_and_used_up_in_the_wizards_land() {
     }
 }
 
-// ---- cities ----
-
 #[test]
 fn a_marriage_gives_a_neutral_city_and_its_units_to_the_wizard() {
     for mut g in games() {
@@ -436,7 +417,6 @@ fn a_marriage_gives_a_neutral_city_and_its_units_to_the_wizard() {
                 .filter(|c| g.w.is_neutral_player(c.1.owner))
                 .map(|c| c.0)
                 .collect();
-        // A guard in every neutral city, so the one that marries has one.
         for &city in &neutrals {
             let info = g.w.economy().cities().into_iter().find(|c| c.0 == city);
             let (_, info, at) = info.expect("a city");
@@ -477,12 +457,10 @@ fn a_marriage_gives_a_neutral_city_and_its_units_to_the_wizard() {
 #[test]
 fn a_rebel_city_goes_neutral_with_its_soldiers_and_dismisses_the_conjured() {
     for mut g in games() {
-        // Only the fortress city: nothing can rise.
         refused(&mut g.w, EventKind::Rebellion, g.p, &g.name);
         let (city, at) = town(&mut g, 4);
         let soldiers = [(); 2].map(|_| create(&mut g.w, g.p, at, 104 /* high_men_spearmen */));
         let spirit = create(&mut g.w, g.p, at, 154 /* magic_spirit */);
-        // The draw picks one of the cities: the fortress city refuses, so try until it rises.
         let told = (0..200)
             .find_map(|_| g.w.cheat_event(EventKind::Rebellion, g.p).ok())
             .unwrap_or_else(|| panic!("{}: never rose", g.name));
@@ -519,7 +497,6 @@ fn a_hero_or_a_conjured_majority_holds_a_city_back_from_rebelling() {
 #[test]
 fn a_meteor_and_an_earthquake_tell_what_the_city_lost() {
     for kind in [EventKind::GreatMeteor, EventKind::Earthquake] {
-        // How many losses were seen at all, over the worlds.
         let mut lost = 0;
         for mut g in games() {
             for _ in 0..sample(6, 2) {
@@ -542,7 +519,6 @@ fn a_meteor_and_an_earthquake_tell_what_the_city_lost() {
                     continue;
                 };
                 let Some(told) = notices(&events).pop() else {
-                    // An earthquake that took nothing is not told of.
                     assert_eq!(kind, EventKind::Earthquake, "{}", g.name);
                     continue;
                 };
@@ -582,7 +558,6 @@ fn a_plague_thins_its_city_but_not_below_two_and_ends() {
             g.name
         );
         refused(&mut g.w, EventKind::Plague, g.p, &g.name);
-        // The one city is struck: no boom can share it.
         refused(&mut g.w, EventKind::PopulationBoom, g.p, &g.name);
         let mut fewest = 12;
         let told = pass_until(&mut g.w, 600, |w| {
@@ -614,7 +589,6 @@ fn a_population_boom_speeds_the_growth_of_its_city_until_it_ends() {
         let (city, _) = g.w.economy().cities_of(g.p)[0];
         let growth = |w: &World| w.economy().city_economy(city).expect("a city").growth_tens;
         let before = growth(&g.w);
-        // A slow race on a small site may not grow at all: nothing to speed up.
         if before == 0 {
             continue;
         }
@@ -632,8 +606,6 @@ fn a_population_boom_speeds_the_growth_of_its_city_until_it_ends() {
     assert!(tried > 0, "no world had a growing capital");
 }
 
-// ---- the world events ----
-
 #[test]
 fn only_one_world_event_goes_on_at_a_time_and_each_ends_with_a_message() {
     for kind in EventKind::all().filter(|k| k.is_world()) {
@@ -645,7 +617,6 @@ fn only_one_world_event_goes_on_at_a_time_and_each_ends_with_a_message() {
             for second in EventKind::all().filter(|k| k.is_world()) {
                 refused(&mut g.w, second, g.p, &g.name);
             }
-            // Another sort of event can happen beside it.
             happen(&mut g.w, EventKind::Donation, g.p);
             let told = pass_until(&mut g.w, 200, |w| w.events().world_event().is_none());
             assert_eq!(told.len(), 1, "{}: {kind:?} {told:?}", g.name);
@@ -664,7 +635,6 @@ fn a_conjunction_doubles_its_own_nodes_and_halves_the_others() {
     for (kind, realm) in conjunctions {
         for mut g in games() {
             let nodes: Vec<_> = g.w.economy().nodes();
-            // Every free node melded.
             for node in &nodes {
                 if g.w
                     .units()
@@ -751,8 +721,6 @@ fn a_moon_raises_the_religious_mana_of_its_realm_and_lowers_the_other() {
     }
 }
 
-// ---- who is told ----
-
 #[test]
 fn news_of_another_wizard_reaches_only_those_who_have_met_it() {
     for mut g in games() {
@@ -766,7 +734,6 @@ fn news_of_another_wizard_reaches_only_those_who_have_met_it() {
         let told = happen(&mut g.w, EventKind::Donation, g.other);
         assert_eq!(told.voice, Voice::Elsewhere, "{}", g.name);
         assert_eq!(told.player, Some(g.other), "{}", g.name);
-        // A game with no human tells nobody.
         g.w.set_human(None);
         for kind in [EventKind::Donation, EventKind::ManaShort] {
             let events = g.w.cheat_event(kind, g.p).expect("an event");
@@ -776,9 +743,6 @@ fn news_of_another_wizard_reaches_only_those_who_have_met_it() {
     }
 }
 
-// ---- the draw ----
-
-/// The rounds of a game with events often, with what was told and the state kept sound.
 fn drawn(g: &mut Game, rounds: u32, mut each: impl FnMut(&Table, u32, &[EventNotice])) {
     g.w.scenario_change_settings(|s| {
         s.events.random_events = true;
@@ -875,7 +839,6 @@ fn the_events_going_on_survive_a_save() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
-/// A gift is an item: without heroes and items it cannot happen.
 #[test]
 fn without_heroes_nobody_receives_a_gift() {
     for (name, mut w) in worlds() {
@@ -890,7 +853,6 @@ fn without_heroes_nobody_receives_a_gift() {
 
 #[test]
 fn no_event_touches_the_guards_hiding_in_their_lairs() {
-    // Task 829: the random events pass hiding units by.
     for kind in EventKind::all() {
         for mut g in games() {
             let hiding = |w: &Table| -> Vec<(hecs::Entity, f4x_core::map::Position, PlayerId)> {

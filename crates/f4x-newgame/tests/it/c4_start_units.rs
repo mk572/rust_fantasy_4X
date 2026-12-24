@@ -1,5 +1,4 @@
-//! The settings `starting_units` (`docs/game-settings.md` 4.2): the settlers, the Magic Spirit and
-//! the Trireme a wizard may start with, off by default.
+//! The `starting_units` settings (`docs/game-settings.md` 4.2).
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
@@ -19,7 +18,6 @@ fn start(seed: u64, units: StartingUnits) -> Result<World, Box<dyn std::error::E
     Ok(new_game(shipped(), &spec)?.0)
 }
 
-/// The wizard's units as `(unit number, square)`, sorted.
 fn army(w: &World, player: PlayerId) -> Vec<(u16, Position)> {
     let units = w.units();
     let mut out: Vec<_> = units

@@ -1,6 +1,4 @@
 //! The question before a spell is cast that would do nothing: the target has its effect already.
-//! The game refuses such a cast (`MagicError::is_pointless`); the player may go on anyway, which
-//! sends the same command wrapped in `Command::Anyway`. The AI never does.
 
 use crate::frame::Layout;
 use crate::input::Input;
@@ -10,11 +8,9 @@ use crate::text::Args;
 use crate::view::{App, HUMAN};
 use f4x_core::world::{Command, Event, Rejection};
 
-/// The spell cast on a target that has its effect: the command waits for the answer.
 pub(crate) struct CastAnyway {
     command: Command,
     spell_name: f4x_lang::text::Term,
-    /// The targeting to go back to when the answer is No.
     again: Option<Targeting>,
 }
 
@@ -46,14 +42,12 @@ impl Modal for CastAnyway {
 }
 
 impl App {
-    /// Whether the events refuse a cast only because it would do nothing.
     pub(crate) fn refused_as_pointless(events: &[Event]) -> bool {
         events
             .iter()
             .any(|e| matches!(e, Event::Rejected(Rejection::Magic(why)) if why.is_pointless()))
     }
 
-    /// Ask whether to cast anyway; `again` is the targeting to resume on No.
     pub(crate) fn ask_cast_anyway(
         &mut self,
         command: Command,

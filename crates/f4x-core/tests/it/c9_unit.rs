@@ -1,7 +1,4 @@
-//! Class 9, the unit: what a player sees when a unit walks, flies, swims or sails, runs out of moves, is
-//! refilled at the turn and is hurt and healed; why a stack finds no way, a party's pace, and the
-//! turn's experience and healing. The costs are worked out here from the content (the
-//! terrain table, the movement type of the unit) and compared with what the game charges.
+//! Class 9: units.
 
 use crate::support::{around, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -23,10 +20,7 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
     })
 }
 
-/// Whether a unit's movement depends on anything but its movement type and the ground: the abilities that
-/// change a step (flying, water walking, forest and mountain walking, pathfinding, no body).
 fn plain(w: &World, unit: hecs::Entity) -> bool {
-    // A flier flies by its movement type; the flag only repeats it.
     let flies = w
         .units()
         .unit_def(unit)
@@ -55,7 +49,6 @@ fn plain(w: &World, unit: hecs::Entity) -> bool {
     .any(|&f| changes_a_step(f) && w.units().unit_has_flag(unit, f))
 }
 
-/// What a step onto `to` costs a plain unit of `movement`, from the content; `Err` when it may not enter.
 fn cost(
     w: &World,
     movement: MovementType,
@@ -76,7 +69,6 @@ fn cost(
     match movement {
         MovementType::Flying => return Ok(HalfInt::from_int(1)),
         MovementType::Swimming if water => return Ok(HalfInt::from_int(1)),
-        // A ship: open to water, and to land only in a city of its owner (the squares tried have none).
         MovementType::Sailing if water => return Ok(HalfInt::from_int(1)),
         MovementType::Sailing => return Err(MoveError::Impassable),
         _ => {}
@@ -87,7 +79,6 @@ fn cost(
     let both_roads = map.plane(from.plane).has_road(from.x as i32, from.y as i32)
         && map.plane(to.plane).has_road(to.x as i32, to.y as i32);
     if both_roads {
-        // A road halves the step; on Myrror every road is enchanted and the step is free.
         return Ok(if to.plane == f4x_core::map::Plane::Myrror {
             HalfInt::ZERO
         } else {
@@ -97,7 +88,6 @@ fn cost(
     Ok(HalfInt::from_int(i32::from(terrain.move_cost).max(1)))
 }
 
-/// A new plain unit of the movement type at `at`, the first the content has.
 fn make_plain(
     w: &mut Table,
     owner: f4x_core::player::PlayerId,
@@ -128,7 +118,6 @@ fn make_plain(
     None
 }
 
-/// An empty square next to `from` that a move can be tried on: no army, no lair, no city, no other feature.
 fn open_neighbours(w: &World, from: Position) -> Vec<Position> {
     around(w, from)
         .into_iter()
@@ -256,7 +245,6 @@ fn a_stack_moves_together_and_each_unit_pays_its_own_cost() {
             .find(|&p| !w.is_neutral_player(p) && w.wizard(p).is_some())
             .expect("a wizard");
         let from = w.economy().cities_of(wizard)[0].1;
-        // A walker and a flier together, onto a square that costs the walker more than one move or less.
         for to in open_neighbours(&w, from) {
             let Ok(walk) = cost(&w, MovementType::Walking, from, to) else {
                 continue;
@@ -292,7 +280,6 @@ fn a_stack_moves_together_and_each_unit_pays_its_own_cost() {
     assert!(mixed >= 2, "{mixed} mixed stacks were moved");
 }
 
-/// The moves a new walking unit spends on a move from `from` to `to`; `None` when it does not get there.
 fn spent(
     w: &mut Table,
     owner: f4x_core::player::PlayerId,
@@ -319,7 +306,6 @@ fn a_step_between_two_river_squares_costs_half_a_move_with_the_river_roads_setti
             .expect("a wizard");
         let city = w.economy().cities_of(wizard)[0].1;
         for first in open_neighbours(&w, city) {
-            // Three squares in a line: the city's neighbour and the one beyond it.
             let beyond = Position {
                 x: (2 * first.x + w.map().expect("a map").width() - city.x)
                     % w.map().expect("a map").width(),
@@ -335,7 +321,6 @@ fn a_step_between_two_river_squares_costs_half_a_move_with_the_river_roads_setti
             for p in [city, a, b] {
                 w.scenario_set_road(p, false);
             }
-            // Only plain land walks: a river square with the road gone costs its terrain.
             let Some(off) = spent(&mut w, wizard, a, b) else {
                 continue;
             };
@@ -349,7 +334,6 @@ fn a_step_between_two_river_squares_costs_half_a_move_with_the_river_roads_setti
                 on == HalfInt::HALF.min(off),
                 "{name}: {a:?} to {b:?} along a river: {on:?} (off: {off:?})"
             );
-            // One end off the river: the plain cost again.
             w.cheat_set_river(b, false);
             assert_eq!(
                 spent(&mut w, wizard, a, b),
@@ -366,8 +350,6 @@ fn a_step_between_two_river_squares_costs_half_a_move_with_the_river_roads_setti
     );
 }
 
-/// A loaded galley of `owner` on a sea square, and every land square beside it filled to the limit
-/// with the owner's units, so that whoever comes ashore comes to a full square.
 pub(crate) struct ShipByAFullShore {
     pub(crate) ship: hecs::Entity,
     pub(crate) owner: PlayerId,
@@ -451,7 +433,6 @@ fn units_whose_ship_is_lost_scramble_ashore_onto_a_full_square() {
         w.scenario_remove_unit(case.ship);
         w.start_player_turn(case.owner, 2);
         for &u in &case.aboard {
-            // Some drown on the way (the fleeing odds); the rest are on the shore.
             if let Some(at) = w.units().unit_position(u) {
                 assert!(case.shore.contains(&at), "{name}: left at {at:?}");
                 assert!(w.units().units_at(at).len() > w.tile_limit(at), "{name}");
@@ -469,7 +450,6 @@ fn a_ship_let_go_at_sea_drifts_ashore_and_lands_everyone_on_a_full_square() {
         let Some(case) = ships_by_a_full_shore(&mut w) else {
             continue;
         };
-        // Let go for lack of pay: a loaded ship at sea turns neutral and makes for the shore.
         let events = w.apply(Command::ReleaseTroops {
             player: case.owner,
             units: vec![case.ship],
@@ -487,10 +467,6 @@ fn a_ship_let_go_at_sea_drifts_ashore_and_lands_everyone_on_a_full_square() {
     assert!(tried > 0, "no world had a shore to try");
 }
 
-// ---- why a stack has no way, and how fast a party goes ----------------------------------------------
-
-/// The square at the middle of a stretch of open land laid out for a test: every square within
-/// `reach` of it grassland, with no city, unit or feature, on the plane of the first city.
 fn laid_field(w: &mut Table, reach: i32) -> Option<Position> {
     let plane = w.economy().cities()[0].2.plane;
     let map = w.map().expect("a map");
@@ -577,7 +553,6 @@ fn a_stack_with_no_way_is_told_why_the_target_the_full_squares_or_where_it_is_cu
             ..start
         };
         assert_eq!(why(&w, across), NoPath::OtherPlane, "{name}");
-        // The target: water, and a square full of the player's own units.
         let target = shifted(&w, start, 3, 0);
         w.scenario_set_terrain(target, ocean);
         assert_eq!(why(&w, target), NoPath::Target(Blocker::Water), "{name}");
@@ -613,13 +588,11 @@ fn a_stack_with_no_way_is_told_why_the_target_the_full_squares_or_where_it_is_cu
             limit: limit as u32,
         };
         assert_eq!(w.blocker_at(&[walker], target), Some(full), "{name}");
-        // (The search itself does not ask whether the target has room: only the reason does.)
         assert_eq!(
             w.why_no_path(&[walker], target),
             NoPath::Target(full),
             "{name}"
         );
-        // Water all round the target but one square, and that one full: a way only through it.
         for &u in &crowd {
             w.scenario_remove_unit(u);
         }
@@ -640,7 +613,6 @@ fn a_stack_with_no_way_is_told_why_the_target_the_full_squares_or_where_it_is_cu
             });
         }
         assert_eq!(why(&w, target), NoPath::OnlyThroughFullSquares, "{name}");
-        // The gap closed by water too: cut off, with the water beyond the last square reached.
         for u in w.units().units_at(gap) {
             w.scenario_remove_unit(u);
         }
@@ -709,12 +681,10 @@ fn a_party_goes_as_fast_as_its_slowest_unit_unless_one_of_them_carries_the_stack
             slow.min(fast),
             "{name}: the slowest sets the pace"
         );
-        // Flying makes a unit quicker than its moves alone.
         let moves = |u| units.unit_stat(u, Stat::Moves) as f32;
         if abilities.flying_movement_pct > 100 {
             assert!(fast > moves(flier), "{name}");
         }
-        // A unit that carries the stack lifts the walker to the pace of a flier of its moves.
         let flying = abilities.flying_movement_pct as f32 / 100.0;
         let carried = units.party_mobility(&[walker, carrier]);
         assert!(carried >= slow.min(units.unit_mobility(carrier)), "{name}");
@@ -732,9 +702,6 @@ fn a_party_goes_as_fast_as_its_slowest_unit_unless_one_of_them_carries_the_stack
     assert!(tried > 0, "no world had open land");
 }
 
-// ---- the turn's experience and healing ------------------------------------------------------------
-
-/// A unit of `kind` for `owner` on `at`.
 fn make(w: &mut Table, owner: PlayerId, at: Position, kind: UnitId) -> Option<hecs::Entity> {
     w.apply(Command::CreateUnit {
         owner,
@@ -789,7 +756,6 @@ fn a_living_normal_unit_gains_the_turns_experience_up_to_the_last_level_and_a_cr
     }
 }
 
-/// The mean of what `unit`, hurt by `wound` each time, mends in `turns` turn changes of `p`.
 fn mean_heal(w: &mut Table, p: PlayerId, unit: hecs::Entity, wound: u32, turns: u32) -> f32 {
     let mut mended = 0;
     for round in 0..turns {
@@ -812,7 +778,6 @@ fn a_hurt_unit_mends_faster_in_its_city_than_in_the_field_and_faster_with_a_heal
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         let home = w.economy().cities_of(p)[0].1;
-        // The normal unit with the most hit points, so that the rates differ by whole points.
         let kinds: Vec<UnitId> = w
             .content()
             .rules
@@ -865,7 +830,6 @@ fn a_hurt_unit_mends_faster_in_its_city_than_in_the_field_and_faster_with_a_heal
             in_city > in_field,
             "{name}: {in_city} in the city, {in_field} in the field"
         );
-        // A healer in the stack adds to what it mends.
         let all: Vec<UnitId> = w
             .content()
             .rules
@@ -897,7 +861,6 @@ fn a_hurt_unit_mends_faster_in_its_city_than_in_the_field_and_faster_with_a_heal
 
 #[test]
 fn a_stream_of_life_heals_a_creature_of_death_only_where_the_rules_say() {
-    // The shipped game leaves such creatures alone; Caster of Magic heals them.
     let modded = crate::support::with_mod("caster_of_magic");
     assert!(modded.rules.config.spell_effects.stream_heals_death);
     for (with_mod, games) in [

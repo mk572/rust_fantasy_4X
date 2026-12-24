@@ -1,8 +1,5 @@
-//! Regression tests on the whole game, without the client (`docs/testing.md`).
-//!
-//! Each scenario loads a prepared save from `tests/regression/<name>.save`, applies a fixed list
-//! of commands and compares the resulting game with `tests/regression/<name>.target`. To change
-//! a target on purpose or rebuild the saves, see `docs/testing.md` (`F4X_REFRESH_REGRESSION`).
+//! Whole-game regressions: `tests/regression/<name>.save` plus fixed commands must give
+//! `<name>.target` (`docs/testing.md`, `F4X_REFRESH_REGRESSION`).
 
 use std::path::{Path, PathBuf};
 
@@ -40,14 +37,12 @@ fn fresh(seed: u64) -> Result<Game, f4x_newgame::error::NewGameError> {
     .map(Game::from)
 }
 
-/// A game a few turns old: the first ten turns of the AI's opening.
 fn early() -> Result<Game, String> {
     let mut w = fresh(11)?;
     end_turns(&mut w, 2);
     Ok(w)
 }
 
-/// A game in the middle, with the first two wizards at war.
 fn war() -> Result<Game, String> {
     let mut w = fresh(21)?;
     end_turns(&mut w, 40);
@@ -57,7 +52,6 @@ fn war() -> Result<Game, String> {
     Ok(w)
 }
 
-/// A game in which the first wizard keeps three global enchantments going.
 fn enchanted() -> Result<Game, String> {
     let mut w = fresh(32)?;
     let me = w.player_ids()[0];
@@ -87,7 +81,6 @@ fn enchanted() -> Result<Game, String> {
                     .any(|e| matches!(e, f4x_core::world::Event::Rejected(_))),
             "{events:?}"
         );
-        // The cast is paid over the turns the wizard's skill needs.
         for _ in 0..80 {
             if w.global_instance(me, spell).is_some() {
                 break;
@@ -108,7 +101,6 @@ fn enchanted() -> Result<Game, String> {
     Ok(w)
 }
 
-/// The commands each scenario plays on its prepared save.
 fn play(name: &str, w: &mut Game) {
     match name {
         "early" => end_turns(w, 15),
@@ -124,11 +116,7 @@ fn money(w: &World, id: PlayerId) -> String {
     })
 }
 
-/// The readable summary of a game: the turn, the draws of the random generator, the totals of the
-/// save and, for each player, what it holds (cities, citizens, buildings, units, their hit points
-/// and squares, spells, gold and mana), then how many units there are of each kind. A change shows
-/// as the line that moved, so the diff of a target says what a change did (the save text itself
-/// is not compared: a new field in the format is not a change of a rule).
+/// A summary, not the save text: a new field in the format is not a change of a rule.
 fn digest(w: &Game) -> Result<String, Box<dyn std::error::Error>> {
     let snap = w.snapshot();
     let mut out = format!(

@@ -1,10 +1,4 @@
-//! What the battle agent sees (`docs/learning-ai.md` 7.2), as plain `f32` buffers.
-//!
-//! A battle is shown to the side to play as: a picture of the field (channels over the 21 x 22
-//! squares), one token for each unit (the stats of the unit and a multi-hot of its abilities, so
-//! a unit nobody has seen is read from its numbers), one token for each spell the wizard can
-//! cast, and a few numbers for the rest (casting skill, mana, the turn, the brief).
-//! Everything shown is on the battle screen or in the console's `battle` query.
+//! What the battle agent sees, as `f32` buffers (`docs/learning-ai.md` 7.2).
 
 use f4x_core::battle::immunity::Realm;
 use f4x_core::battle::map::{in_city_area, GRID_H, GRID_W};
@@ -16,23 +10,14 @@ use f4x_def::rules::defs::SpellTarget;
 
 use crate::reward::{is_hurt, unit_value, FLEE_SURVIVAL, HURT_ENEMY_CREDIT, HURT_OWN_DISCOUNT};
 
-/// Channels of the field picture.
 pub const GRID_CHANNELS: usize = 6;
-/// Most unit tokens (two stacks of nine and what is summoned).
 pub const MAX_UNITS: usize = 32;
-/// Most spell tokens: the two largest realms (sorcery 20, chaos 18) and the arcane spell come
-/// to 39, so a wizard of one or two realms never overflows (a test checks it).
 pub const MAX_SPELLS: usize = 40;
-/// Numbers of the global vector.
 pub const GLOBALS: usize = 17;
-/// Features of a unit before its abilities.
 pub const UNIT_BASE: usize = 28;
-/// The place of "what fleeing now would score" among the globals.
 pub const FLEE_VALUE: usize = 16;
-/// Features of a spell token.
 pub const SPELL_FEATURES: usize = 16;
 
-/// The brief the strategic AI gives (task 171); zeros mean "no brief".
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Brief {
     pub mana_budget: Option<u32>,
@@ -40,32 +25,21 @@ pub struct Brief {
     pub may_flee: bool,
 }
 
-/// What the agent sees now.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Observation {
-    /// `GRID_CHANNELS` x `GRID_H` x `GRID_W`, channel first.
     pub grid: Vec<f32>,
-    /// `MAX_UNITS` x `unit_features`.
     pub units: Vec<f32>,
-    /// Which unit tokens are real.
     pub unit_mask: Vec<bool>,
-    /// The battle unit number of each token.
     pub unit_ids: Vec<usize>,
-    /// `MAX_SPELLS` x `SPELL_FEATURES`.
     pub spells: Vec<f32>,
     pub spell_mask: Vec<bool>,
-    /// The spell of each token.
     pub spell_ids: Vec<f4x_def::rules::SpellId>,
     pub globals: Vec<f32>,
 }
 
-/// How to read a battle: the ability vocabulary of the content.
 #[derive(Debug, Clone)]
 pub struct ObsSpec {
-    /// The abilities in the order of the rules table, by number.
     abilities: Vec<f4x_def::rules::Ability>,
-    /// The same abilities' aliases, kept in a checkpoint's signature so a difference can be told
-    /// in words (a checkpoint saved with the aliases stays readable).
     names: Vec<String>,
 }
 
@@ -98,7 +72,6 @@ impl ObsSpec {
         }
     }
 
-    /// The observation for `side` (the side to play, usually).
     pub fn observe(&self, world: &World, side: Side, brief: Brief) -> Option<Observation> {
         let b = world.battle()?;
         let uf = self.unit_features();
@@ -117,9 +90,7 @@ impl ObsSpec {
         let mut units = vec![0.0f32; MAX_UNITS * uf];
         let mut unit_mask = vec![false; MAX_UNITS];
         let mut unit_ids = vec![0usize; MAX_UNITS];
-        // The units on the field first, then the dead of this side that Animate Dead could raise
-        // (their `figures` is 0, which tells them apart; they have no square and no moves).
-        // The wizard aims the spell at one of them like at any other token.
+        // The side's raisable dead follow the units on the field (`figures` 0).
         let fallen = |u: &&f4x_core::battle::BattleUnit| {
             u.side == side
                 && u.status == f4x_core::battle::Status::Dead
@@ -200,7 +171,6 @@ impl ObsSpec {
             unit_mask[token] = true;
             unit_ids[token] = u.id;
         }
-        // The spells of the wizard.
         let player = b.player_of(side);
         let mut spells = vec![0.0f32; MAX_SPELLS * SPELL_FEATURES];
         let mut spell_mask = vec![false; MAX_SPELLS];
@@ -234,9 +204,6 @@ impl ObsSpec {
             spell_ids.push(s.spell);
         }
         let caster = b.caster(side);
-        // What fleeing now would score (`reward.rs`): the value of the units of both sides
-        // counts, only `FLEE_SURVIVAL` of the units that flee gets away, and units below half
-        // their hit points count as the reward says.
         let flee_value = {
             let content = world.content();
             let sum = |s: Side, f: &dyn Fn(&f4x_core::battle::BattleUnit) -> bool| {
@@ -266,7 +233,6 @@ impl ObsSpec {
             f32::from(b.wall_of_fire),
             f32::from(b.wall_of_darkness),
             f32::from(b.map.is_walled()),
-            // The mana still allowed for the wizard in this battle.
             caster
                 .and_then(|c| c.budget)
                 .map_or(1.0, |m| (m.as_f32() / 500.0).min(4.0)),
@@ -289,7 +255,6 @@ impl ObsSpec {
     }
 }
 
-/// The battle's own view for tests: how many tokens an observation fills.
 pub fn tokens(b: &Battle) -> usize {
     b.units
         .iter()
@@ -298,18 +263,13 @@ pub fn tokens(b: &Battle) -> usize {
         .min(MAX_UNITS)
 }
 
-/// What a network was built to read: the ability vocabulary and the sizes of the tokens, grids
-/// and vocabularies. A checkpoint is saved with its signature and refused when it differs from
-/// the game's now, since its weights would be read with the wrong meaning (or not fit at all).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Signature {
     pub abilities: Vec<String>,
-    /// Named sizes (`MAX_UNITS`, `MAX_SPELLS` and so on).
     pub sizes: Vec<(String, usize)>,
 }
 
 impl Signature {
-    /// What differs from `now`, in words; empty when they are the same.
     pub fn differences(&self, now: &Signature) -> Vec<String> {
         let mut out = Vec::new();
         for (name, n) in &now.sizes {
@@ -343,7 +303,6 @@ impl Signature {
 }
 
 impl ObsSpec {
-    /// What a network built for this spec reads (see [`Signature`]).
     pub fn signature(&self) -> Signature {
         let sizes = [
             ("GRID_CHANNELS", GRID_CHANNELS),

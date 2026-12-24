@@ -1,13 +1,4 @@
 //! Which of the original's terrain pictures a map square gets.
-//!
-//! The original stores a terrain *type number* per square (762 of them per plane): the base
-//! kinds, several look-alike variants of grass, forest, swamp, desert and tundra, edge pieces
-//! for mountains, hills, deserts, tundra and ocean shores chosen by which of the eight
-//! neighbours differ, and river pieces by which of the four sides the river leaves through.
-//! Here the map keeps only the class (and flags for rivers and volcanoes), so the type is
-//! worked out when drawing, with the original's tables and rules (`Simtex_Autotiling` and its
-//! passes in ReMoM `MAPGEN.c`). Look-alike variants are picked from the square's position so
-//! they stay put.
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Grid;
@@ -24,17 +15,10 @@ pub const VOLCANO: usize = 0xB3;
 pub const SORCERY_NODE: usize = 0xA8;
 pub const NATURE_NODE: usize = 0xA9;
 pub const CHAOS_NODE: usize = 0xAA;
-/// First of the desert edge pieces (`_Desert00001000`), whose table index is 2-based.
 const DESERT_FIRST: usize = 0x124;
-/// Tundra edge pieces start at 602 (`_Tundra00001000`) for a table value of 2.
 const TUNDRA_BASE: usize = 600;
-/// The mountain edge pieces, and the hills that follow them sixteen types later.
 const MOUNTAIN_EDGES: std::ops::RangeInclusive<usize> = 0x103..=0x112;
 
-/// The shore pieces with a river reaching the sea (`_ShoreNNNNNNNN` with an `R` in place of the
-/// digit of the side the river comes from), by pattern, with their terrain type numbers
-/// (`TerrType.h`). The pattern's digits are the neighbours that are land, in the order of the
-/// mask bits, NW N NE E SE S SW W.
 const RIVER_MOUTHS: &[(&str, usize)] = &[
     ("1R00000R", 201),
     ("1R10000R", 202),
@@ -214,8 +198,6 @@ const RIVER_MOUTHS: &[(&str, usize)] = &[
     ("001R1001", 600),
 ];
 
-/// The eight neighbours in the order of the mask bits: NW 1, N 2, NE 4, E 8, SE 16, S 32,
-/// SW 64, W 128.
 pub const AROUND: &[(i32, i32)] = &[
     (-1, -1),
     (0, -1),
@@ -233,7 +215,6 @@ pub fn class_at(grid: &Grid, content: &Content, x: i32, y: i32) -> Option<Terrai
         .map(|d| d.class)
 }
 
-/// A number from the square's place, for choosing among look-alikes.
 pub fn variation(x: i32, y: i32, plane: usize) -> usize {
     let h = (x as u32).wrapping_mul(73_856_093)
         ^ (y as u32).wrapping_mul(19_349_663)
@@ -241,7 +222,6 @@ pub fn variation(x: i32, y: i32, plane: usize) -> usize {
     (h ^ (h >> 13)).wrapping_mul(2_654_435_761) as usize >> 4
 }
 
-/// The mask of neighbours for which `test(class)` holds; squares off the map never count.
 fn mask_of(
     grid: &Grid,
     content: &Content,
@@ -256,15 +236,8 @@ fn mask_of(
         .fold(0, |m, (bit, _)| m | (1 << bit))
 }
 
-/// The shore piece of a sea square whose land neighbours are `land` (the mask of table 0) and
-/// that a river runs into from the sides in `rivers` (bits N 1, E 2, S 4, W 8, each a side with
-/// land). The original's `River_Autotile` swaps the `R` piece in for the plain one; when it has
-/// no piece for the combination, the river-mouth pieces for fewer sides are tried, and last the
-/// plain shore.
 pub fn shore_with_rivers(land: usize, rivers: usize, plain: usize) -> usize {
-    // Pattern position of each cardinal side: N 1, E 3, S 5, W 7.
     const SIDES: &[(usize, usize)] = &[(1, 1), (2, 3), (4, 5), (8, 7)];
-    // Only a side with land can have a river.
     let cardinal_land = (land >> 1 & 1) | (land >> 2 & 2) | (land >> 3 & 4) | (land >> 4 & 8);
     let mut sides = rivers & cardinal_land;
     loop {
@@ -285,15 +258,10 @@ pub fn shore_with_rivers(land: usize, rivers: usize, plain: usize) -> usize {
         {
             return t;
         }
-        // Drop the highest side and try again.
         sides &= !(1 << (usize::BITS - 1 - sides.leading_zeros()));
     }
 }
 
-/// The lake (a sea square with land all round) that a river runs into, for the sides in
-/// `rivers` (bits N 1, E 2, S 4, W 8): `_1LakeRiv_N/E/S/W`. Where more than one river runs in the
-/// original keeps one and turns the others to grassland (`River_Autotile`, block 1); ours keeps
-/// them all, so the same side is drawn, the north one first, then west, south, east.
 pub fn lake_with_river(rivers: usize) -> usize {
     match rivers {
         r if r & 1 != 0 => LAKE_RIVER_N,
@@ -308,7 +276,6 @@ const LAKE_RIVER_N: usize = 0xC6;
 const LAKE_RIVER_E: usize = 0xC7;
 const LAKE_RIVER_S: usize = 0xC8;
 
-/// The terrain type of a square on Arcanus (add 762 for Myrror).
 pub fn ground_type(
     grid: &Grid,
     content: &Content,
@@ -320,11 +287,9 @@ pub fn ground_type(
     let class = class_at(grid, content, x, y)?;
     let v = variation(x, y, plane);
     Some(match class {
-        // Water: the shore piece for the land around it (a lake is water with land all round).
         TerrainClass::Ocean => {
             let land = mask_of(grid, content, x, y, |c| c != TerrainClass::Ocean);
             let plain = table(0, land);
-            // A river reaching the sea gives the shore piece its mouth.
             let rivers = [(0, -1, 1), (1, 0, 2), (0, 1, 4), (-1, 0, 8)]
                 .iter()
                 .filter(|&&(dx, dy, _)| {
@@ -373,7 +338,6 @@ pub fn ground_type(
         TerrainClass::Hills => {
             let m = mask_of(grid, content, x, y, |c| c == TerrainClass::Hills);
             let t = table(1, m);
-            // The hill pieces sit sixteen types after the mountain pieces.
             if m > 0 && MOUNTAIN_EDGES.contains(&t) {
                 t + 16
             } else {
@@ -383,8 +347,6 @@ pub fn ground_type(
     })
 }
 
-/// The river piece for the sides a river leaves a square by (north, east, south, west), picked
-/// among its look-alikes by `v`.
 pub fn river_type(n: bool, e: bool, s: bool, w: bool, v: usize) -> usize {
     let pick = |list: &[usize]| list[v % list.len()];
     match (n, e, s, w) {
@@ -407,7 +369,6 @@ pub fn river_type(n: bool, e: bool, s: bool, w: bool, v: usize) -> usize {
     }
 }
 
-/// Which `mapback.lbx` picture shows an encounter site, by the feature's id.
 pub fn site_sprite(id: &str) -> usize {
     if id.contains("fallen") {
         75
@@ -427,8 +388,6 @@ mod tests {
     use super::*;
     use f4x_core::map::terrain::{TerrainClass as C, Terrains};
 
-    /// A content with the eight terrain classes in a known order, and a grid built from rows
-    /// of letters: o ocean, g grass, f forest, h hills, m mountains, s swamp, d desert, t tundra.
     fn world(rows: &[&str]) -> (Grid, Content) {
         let content = crate::test_app::shipped::content().clone();
         let terrains: &Terrains = &content.terrains;
@@ -456,7 +415,6 @@ mod tests {
         (grid, content)
     }
 
-    /// Tables that return the mask itself plus a marker, so the tests see what was asked.
     fn table(t: usize, mask: usize) -> usize {
         match t {
             1 => 0x103 + (mask % 16),
@@ -556,17 +514,13 @@ mod tests {
 
     #[test]
     fn a_river_into_the_sea_gives_the_shore_its_mouth() {
-        // Land to the south and south-east (mask 48, plain piece 3); a river on the south
-        // square is `_Shore00001R00`.
         assert_eq!(shore_with_rivers(48, 4, 3), 0xDA);
-        // Land north-west, north and west: a river from the north is `_Shore1R000001`.
         let n_mouth = RIVER_MOUTHS
             .iter()
             .find(|(n, _)| *n == "1R000001")
             .expect("the piece for a river from the north")
             .1;
         assert_eq!(shore_with_rivers(1 | 2 | 128, 1, 99), n_mouth);
-        // No river, or a combination without a piece, keeps the plain piece.
         assert_eq!(shore_with_rivers(48, 0, 3), 3);
         assert_eq!(shore_with_rivers(48, 1, 77), 77, "no piece for it");
         let (mut g, c) = world(&["ooo", "ooo", "ogg"]);
@@ -581,7 +535,6 @@ mod tests {
         assert!([0xED, 0xEE, 0xEF].contains(&river_type(true, false, true, false, 5)));
         assert!((0x1D4..=0x1D8).contains(&river_type(true, true, true, true, 3)));
         assert!((0xF3..=0xF6).contains(&river_type(true, true, false, true, 2)));
-        // Every possible combination has a piece.
         for bits in 0..16 {
             let t = river_type(bits & 1 > 0, bits & 2 > 0, bits & 4 > 0, bits & 8 > 0, 7);
             assert!((0xB9..=0x102).contains(&t) || (0x1D4..=0x1D8).contains(&t));

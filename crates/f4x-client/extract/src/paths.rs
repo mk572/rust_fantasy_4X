@@ -1,36 +1,16 @@
 //! Where the game finds its files (`docs/installer-design.md` 3.5).
-//!
-//! Two folders: the **game folder** holds the shipped files (`crates/f4x-def/content`,
-//! `crates/f4x-lang/content`, `crates/f4x-client/content`), the **data folder** holds what belongs to
-//! the player (`assets-local/`, `saves/`). The program changes its working directory to the data
-//! folder, so the relative `assets-local/...` and `saves/...` paths keep working, and reads the
-//! shipped files through [`game_file`].
-//!
-//! [`locate`] decides, in this order:
-//! 1. a checkout of the repository (the working directory has `crates/f4x-def/content`): both
-//!    folders are the working directory, as before. `--data DIR` still moves the data folder;
-//! 2. an installed game: the game folder is the one beside the program (macOS: the `Resources` of
-//!    the `.app`; Windows and Linux: the folder of the program, then `../share/fantasy4x`), the data
-//!    folder is the per-user one (macOS `~/Library/Application Support/Fantasy4X`, Windows
-//!    `%APPDATA%\Fantasy4X`, Linux `$XDG_DATA_HOME/fantasy4x` or `~/.local/share/fantasy4x`), or
-//!    `--data DIR`.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// A file of the rules, without which the game does not start; its presence marks a game folder.
 const MARKER: &str = "crates/f4x-def/content";
 
-/// The folders the program works with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Roots {
-    /// Where `crates/...` (the shipped files) are.
     pub game: PathBuf,
-    /// Where `assets-local/` and `saves/` are.
     pub data: PathBuf,
 }
 
-/// The operating systems with a data-folder rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
     Mac,
@@ -39,7 +19,6 @@ pub enum Os {
 }
 
 impl Os {
-    /// The system this program was built for.
     pub fn current() -> Os {
         if cfg!(target_os = "macos") {
             Os::Mac
@@ -51,20 +30,14 @@ impl Os {
     }
 }
 
-/// The inputs of [`locate`], so a test can give them without touching the real system.
 pub struct Inputs<'a> {
     pub os: Os,
-    /// The working directory.
     pub cwd: &'a Path,
-    /// The path of the running program.
     pub exe: &'a Path,
-    /// An environment variable.
     pub env: &'a dyn Fn(&str) -> Option<String>,
-    /// `--data DIR`.
     pub data_override: Option<&'a Path>,
 }
 
-/// The per-user data folder of `os`, or `None` when the variables it needs are not set.
 pub fn user_data_dir(os: Os, env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     let var = |name: &str| env(name).filter(|v| !v.is_empty());
     match os {
@@ -77,14 +50,12 @@ pub fn user_data_dir(os: Os, env: &dyn Fn(&str) -> Option<String>) -> Option<Pat
     }
 }
 
-/// The folders of the shipped files that an installed program has, nearest first.
 fn game_candidates(os: Os, exe: &Path) -> Vec<PathBuf> {
     let Some(dir) = exe.parent() else {
         return Vec::new();
     };
     let mut found = Vec::new();
     if os == Os::Mac {
-        // Fantasy4X.app/Contents/MacOS/<program> -> Fantasy4X.app/Contents/Resources
         found.push(dir.join("../Resources"));
     }
     found.push(dir.to_path_buf());
@@ -92,8 +63,6 @@ fn game_candidates(os: Os, exe: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Decide the two folders (see the module text). Fails with a sentence for the player when no
-/// game folder or data folder can be found.
 pub fn locate(inputs: &Inputs) -> Result<Roots, String> {
     let has_game = |dir: &Path| dir.join(MARKER).is_dir();
     if has_game(inputs.cwd) {
@@ -124,13 +93,10 @@ pub fn locate(inputs: &Inputs) -> Result<Roots, String> {
 
 static GAME: OnceLock<PathBuf> = OnceLock::new();
 
-/// Make `game` the folder [`game_file`] reads from. Call once, at start-up; later calls are ignored.
 pub fn set_game_dir(game: PathBuf) {
     let _ = GAME.set(game);
 }
 
-/// The path of a shipped file (`crates/f4x-def/content`...): under the game folder once
-/// [`set_game_dir`] was called, otherwise relative to the working directory.
 pub fn game_file(relative: &str) -> PathBuf {
     GAME.get()
         .map_or_else(|| PathBuf::from(relative), |g| g.join(relative))

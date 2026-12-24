@@ -1,11 +1,4 @@
 //! A city of the human's that has finished its production has nothing in hand (`game-flow.md` 6).
-//! At the start of the turn its screen opens, one city
-//! after the other, with the message "<city> has finished <item>" over it, and the player
-//! chooses the next thing to build there. (The original shows the building's box over the map
-//! first and opens the city screen after it; this game shows the message over the city screen.)
-//!
-//! A city that has an item again (the auto-builder picked one) does not open: a finished
-//! building is announced over the map, a finished unit only in the log.
 
 use crate::built_popup::FinishedNotice;
 use crate::preferences::Pref;
@@ -13,16 +6,12 @@ use crate::view::{App, Screen, HUMAN};
 use f4x_core::city::production::ProductionItem;
 
 impl App {
-    /// Remember a finished item of a city of the human's, to be announced at the start of the turn.
     pub(crate) fn note_finished(&mut self, city: hecs::Entity, item: ProductionItem) {
         if self.game.economy().city_owner(city) == Some(HUMAN) {
             self.finished_cities.push_back((city, item));
         }
     }
 
-    /// Announce the next finished item and, for a city with nothing in hand, open its screen
-    /// with the message over it. A city that has an item again (the auto-builder picked one)
-    /// only gets the message of a building over the map, as before. True when it did something.
     pub(crate) fn finished_city_frame(&mut self) -> bool {
         if self.finished_cities.is_empty()
             || self.game.in_battle()

@@ -1,13 +1,4 @@
 //! Decode the original's bitmap fonts (FONTS.LBX entry 0) into texture atlases.
-//!
-//! The file holds eight font styles of 96 glyphs (ASCII 32 to 127). Each glyph is stored by
-//! columns: a byte `0x80` ends a column, `0x80 | n` skips `n` rows, and any other byte draws
-//! `high nibble` pixels downward in the colour given by its `low nibble`; that colour index
-//! maps to a palette index through one of 16 colour sets (entry 2 at offset `0x300`, 16 sets of
-//! 16 bytes). An atlas per style stacks the glyph strip once per colour set, so a client can
-//! draw in any of the original's text colours; `metrics.tsv` gives the glyph positions.
-//! `fonts/bmfont/style{N}.fnt` and `.png` repeat each style as an AngelCode text BMFont: the glyphs on a
-//! grid, the 16 colour sets stacked (the `.fnt` describes the first; the atlas is 16 times its `scaleH`).
 
 use std::fs;
 use std::path::Path;
@@ -30,7 +21,6 @@ fn u16_at(d: &[u8], at: usize) -> usize {
         .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize)
 }
 
-/// One glyph as a `width * height` grid of colour indexes (0 = nothing drawn).
 pub fn decode_glyph(data: &[u8], start: usize, width: usize, height: usize) -> Vec<u8> {
     let mut px = vec![0u8; width * height];
     let mut at = start;
@@ -57,10 +47,8 @@ pub fn decode_glyph(data: &[u8], start: usize, width: usize, height: usize) -> V
     px
 }
 
-/// Writes a PNG: path, width, height, RGBA bytes.
 pub type PngWriter<'a> = &'a dyn Fn(&Path, usize, usize, &[u8]) -> Result<(), String>;
 
-/// Write `fonts/style{N}.png` and `fonts/metrics.tsv` under `out_dir`.
 pub fn extract_fonts(
     fonts: &[u8],
     palette_entry: &[u8],
@@ -84,7 +72,6 @@ pub fn extract_fonts(
             continue;
         }
         metrics.push_str(&format!("S\t{style}\t{height}\t{hspacing}\t{vspacing}\n"));
-        // Glyphs and where each goes in the strip.
         let mut glyphs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
         let mut x = 0;
         for g in 0..GLYPHS {
@@ -158,9 +145,6 @@ pub fn extract_fonts(
     Ok(count)
 }
 
-/// The 16 colour sets as RON: for each set the RGB (0 to 255) of the glyph colour indexes 1 to
-/// 15, by way of the colour set table and the base palette. This is the one part of the font
-/// data that is only numbers, so `crates/f4x-client/content/font_colour_sets.ron` is a committed copy of it.
 pub fn colour_sets_ron(palette_entry: &[u8], pal: &[u8]) -> String {
     let mut out = String::from(
         "// The original's 16 font colour sets (FONTS.LBX entry 2 at 0x300, through its base palette;\n\
@@ -184,19 +168,13 @@ pub fn colour_sets_ron(palette_entry: &[u8], pal: &[u8]) -> String {
     out
 }
 
-/// Glyphs per row of a colour set in the atlas: wide, so that the stacked sets stay under the
-/// 16384 pixel texture limit of the graphics cards.
 const BM_COLUMNS: usize = 48;
 
-/// The styles that are letters (0 to 5); 6 and 7 are rune fonts and get no extra letters.
 const LETTER_STYLES: usize = 6;
 
-/// The styles (0 to 5) the screens draw with a ramp; the runes get none.
 const RAMP_STYLES: usize = 6;
 
-/// A colour set of its own that follows the 16 of the original in the BMFont atlases: what a screen
-/// makes with `Set_Font_Colors_15` (`crates/f4x-client/content/font_colour_ramps.ron`, written by
-/// `scripts/font_ramps.py`), the colours of glyph colour indexes 1 to 15.
+/// `Set_Font_Colors_15`.
 #[derive(Debug, serde::Deserialize)]
 pub struct Ramp {
     pub name: String,
@@ -213,7 +191,6 @@ impl Ramp {
     }
 }
 
-/// The ramps in `crates/f4x-client/content/font_colour_ramps.ron`: `(ramps: [(name: "...", colours: [(r, g, b) x 15])])`.
 pub fn read_ramps(text: &str) -> Result<Vec<Ramp>, String> {
     #[derive(serde::Deserialize)]
     struct File {
@@ -226,7 +203,6 @@ pub fn read_ramps(text: &str) -> Result<Vec<Ramp>, String> {
     }
 }
 
-/// The RGBA of each colour index 1 to 15 in each of the 16 colour sets (index 0 is clear).
 fn set_colours(palette_entry: &[u8], pal: &[u8]) -> Vec<[[u8; 4]; 16]> {
     (0..SETS)
         .map(|set| {
@@ -243,11 +219,6 @@ fn set_colours(palette_entry: &[u8], pal: &[u8]) -> Vec<[[u8; 4]; 16]> {
         .collect()
 }
 
-/// A style as an AngelCode text BMFont: the atlas `(width, height, RGBA)` and the `.fnt` text.
-/// The glyphs go into a grid with a one pixel gap, so nearest scaling does not bleed, and the
-/// grid is stacked once per colour set. The `.fnt` describes the first grid. `xadvance` is the
-/// glyph's advance (its width plus the style's horizontal spacing), `lineHeight` the style's
-/// height plus the vertical spacing.
 fn bmfont(
     style: usize,
     height: usize,
@@ -290,8 +261,6 @@ fn bmfont(
 mod tests {
     use super::*;
 
-    /// The committed `font_colour_sets.ron`, written by `f4x-extract art`: sixteen colour sets of
-    /// fifteen colours each (a glyph colour index 1 to 15 picks one), the first one white.
     #[test]
     fn the_shipped_colour_sets_are_sixteen_sets_of_fifteen_colours() -> crate::testutil::TestResult
     {
@@ -312,18 +281,14 @@ mod tests {
 
     #[test]
     fn glyph_columns_decode_skips_runs_and_ends() {
-        // Two columns, height 4. Column 0: skip 1 row, then 2 pixels of colour 5, end.
-        // Column 1: 3 pixels of colour 2, end.
         let data = [0x81, 0x25, 0x80, 0x32, 0x80];
         let px = decode_glyph(&data, 0, 2, 4);
         assert_eq!(px, vec![0, 2, 5, 2, 5, 2, 0, 0]);
-        // A glyph cannot draw below its height.
         let px = decode_glyph(&[0x75, 0x80], 0, 1, 3);
         assert_eq!(px, vec![5, 5, 5]);
     }
 
     fn glyph(ch: char, width: usize, height: usize, rows: &[&str]) -> BmGlyph {
-        // Each row of `rows` is a string of colour indexes, `.` for clear.
         let px = rows
             .iter()
             .flat_map(|r| r.chars().map(|c| c.to_digit(10).map_or(0, |d| d as u8)))
@@ -354,7 +319,6 @@ mod tests {
         assert!(fnt.contains("char id=65 x=0 y=0 width=2 height=2 xoffset=0 yoffset=0 xadvance=3"));
         assert!(fnt.contains("char id=86 x=4 y=0 width=3 height=2 xoffset=0 yoffset=0 xadvance=4"));
         let pixel = |x: usize, y: usize| rgba[(y * aw + x) * 4..(y * aw + x) * 4 + 4].to_vec();
-        // 'V' draws its top row in set 0 and the same pixels in set 1 (3 rows down), in red.
         assert_eq!(pixel(4, 0), [200, 200, 200, 255]);
         assert_eq!(pixel(4, 1), [0, 0, 0, 0]);
         assert_eq!(pixel(4, 3), [255, 0, 0, 255]);
@@ -376,7 +340,6 @@ mod tests {
 
     #[test]
     fn the_colour_sets_file_has_sixteen_sets_of_fifteen_colours() {
-        // Colour set 1 maps index 3 to palette entry 2, which is (63, 0, 31) in 6-bit values.
         let mut entry = vec![0u8; OFS_COLOR_SETS + SETS * 16];
         entry[OFS_COLOR_SETS + 16 + 3] = 2;
         let mut pal = vec![0u8; 768];

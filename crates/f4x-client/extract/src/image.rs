@@ -1,12 +1,6 @@
 //! Decoder for the picture/animation entries inside `.lbx` files.
-//!
-//! An entry is a 16-byte header, an optional palette block, a table of frame
-//! offsets and column-oriented run-length data. Pixels are 8-bit palette
-//! indices; index 0 is transparent. Entries that are not pictures (text, data
-//! tables, sound) fail [`decode`], which is how the extractor tells them apart.
 
 pub struct Frame {
-    /// `width * height` palette indices, row-major, 0 = transparent.
     pub pixels: Vec<u8>,
 }
 
@@ -14,7 +8,6 @@ pub struct Picture {
     pub width: usize,
     pub height: usize,
     pub frames: Vec<Frame>,
-    /// Palette entries this picture sets itself: `(first colour, 6-bit RGB triples)`.
     pub palette: Option<(usize, Vec<u8>)>,
 }
 
@@ -28,8 +21,6 @@ fn u32_at(d: &[u8], i: usize) -> Option<usize> {
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
 }
 
-/// Decode one column-RLE frame into `buf` (`width * height`, row-major).
-/// Returns `None` if the data is malformed.
 fn draw_frame(data: &[u8], width: usize, height: usize, buf: &mut [u8]) -> Option<()> {
     let mut p = 0;
     for x in 0..width {
@@ -85,7 +76,6 @@ fn draw_frame(data: &[u8], width: usize, height: usize, buf: &mut [u8]) -> Optio
     Some(())
 }
 
-/// Try to decode an entry as a picture; `None` if it does not look like one.
 pub fn decode(entry: &[u8]) -> Option<Picture> {
     let width = u16_at(entry, 0)?;
     let height = u16_at(entry, 2)?;
@@ -96,7 +86,6 @@ pub fn decode(entry: &[u8]) -> Option<Picture> {
     }
     let frame_type = *entry.get(16)?;
     let table = 18;
-    // Offsets for count frames (plus an end marker the format keeps in the table).
     let offs: Vec<usize> = (0..count)
         .map(|i| u32_at(entry, table + 4 * i))
         .collect::<Option<_>>()?;
@@ -117,7 +106,6 @@ pub fn decode(entry: &[u8]) -> Option<Picture> {
     let mut frames = Vec::with_capacity(count);
     let mut buf = vec![0u8; width * height];
     for &o in &offs {
-        // Frame type 0: each frame is a delta drawn over the previous one.
         if frame_type != 0 {
             buf.iter_mut().for_each(|b| *b = 0);
         }
@@ -134,13 +122,11 @@ pub fn decode(entry: &[u8]) -> Option<Picture> {
     })
 }
 
-/// Expand a 6-bit VGA colour (0..=63) to 8 bits.
 pub fn vga_to_rgb8(v: u8) -> u8 {
     let v = v & 0x3F;
     (v << 2) | (v >> 4)
 }
 
-/// Turn palette indices into RGBA using `palette` (256 6-bit RGB triples).
 pub fn to_rgba(pixels: &[u8], palette: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(pixels.len() * 4);
     for &i in pixels {
@@ -159,13 +145,8 @@ pub fn to_rgba(pixels: &[u8], palette: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A colour of the original's glass table: pixels with the indexes from 232 on do not paint a
-/// colour, they tint what is under them (`Create_Remap_Palette`): a colour and how many percent of
-/// it is mixed in.
 pub const GLASS_FIRST: u8 = 232;
 
-/// [`to_rgba`] with the glass indexes (232 on) as translucent colours: `glass[n]` is the
-/// 6-bit red, green and blue and the percent of block `n` (`remap_colors` in `Fonts.c`).
 pub fn to_rgba_glass(pixels: &[u8], palette: &[u8], glass: &[[u8; 4]]) -> Vec<u8> {
     let mut out = to_rgba(pixels, palette);
     for (k, &i) in pixels.iter().enumerate().filter(|(_, &i)| i >= GLASS_FIRST) {
@@ -182,11 +163,6 @@ pub fn to_rgba_glass(pixels: &[u8], palette: &[u8], glass: &[[u8; 4]]) -> Vec<u8
     out
 }
 
-/// The colour the original's selection box shows for a glass index (232 on) in its frame pieces
-/// (`resource.lbx` 5, 6, 8, 9 and 10). Over the screen the frame is not a tint but dark indigo
-/// stone: the white blocks darken it by their percent (40 to 70), the coloured ones lighten it a
-/// little. Measured against the original's own screenshot (flat patches of the frame, medians
-/// of each block's pixels); the blocks the pieces do not use are interpolated.
 pub fn stone_glass_colour(index: u8) -> [u8; 3] {
     match index {
         233 => [10, 8, 17],
@@ -204,8 +180,6 @@ pub fn stone_glass_colour(index: u8) -> [u8; 3] {
     }
 }
 
-/// [`to_rgba`] for the selection box's frame pieces: the glass indexes (232 on) are the opaque
-/// indigo of [`stone_glass_colour`], not a tint of what lies under.
 pub fn to_rgba_stone(pixels: &[u8], palette: &[u8]) -> Vec<u8> {
     let mut out = to_rgba(pixels, palette);
     for (k, &i) in pixels.iter().enumerate().filter(|(_, &i)| i >= GLASS_FIRST) {
@@ -219,8 +193,6 @@ pub fn to_rgba_stone(pixels: &[u8], palette: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// A 2x2 picture, one frame, copy packets: column 0 = [1,2], column 1 skips
-    /// the first row then writes [3].
     fn tiny() -> Vec<u8> {
         let mut e = vec![0u8; 18 + 4];
         e[0..2].copy_from_slice(&2u16.to_le_bytes());
@@ -230,9 +202,7 @@ mod tests {
         let frame_at = (18 + 4) as u32;
         e[18..22].copy_from_slice(&frame_at.to_le_bytes());
         e.push(1); // frame lead byte
-                   // column 0: op copy, packet length 4 (2 + 2 header), seq 2, skip 0, data 1 2
         e.extend([0x00, 4, 2, 0, 1, 2]);
-        // column 1: op copy, packet 3, seq 1, skip 1, data 3
         e.extend([0x00, 3, 1, 1, 3]);
         e
     }
@@ -255,7 +225,6 @@ mod tests {
     #[test]
     fn decodes_run_length_packets() {
         let mut e = tiny();
-        // Replace column 0 with an RLE run of three (op 0x80): 225 -> repeat 2, value 9.
         let at = 22 + 1;
         e.truncate(at);
         e.extend([0x80, 4, 2, 0, 225, 9]);

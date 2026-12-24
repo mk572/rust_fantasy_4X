@@ -1,9 +1,4 @@
-//! Enchant Road (task 642): the AI casts it to make its armies and settlers fast along the roads
-//! between the places that matter. The rule (what is joined to what, in which order, and where
-//! the cast square lies) is in `docs/archive/ai-design.md` section 16. The roads are the ones the
-//! engineers have built (`road.rs`); this only enchants what is there.
-//!
-//! Tests: at the end of this file, on the shipped rules.
+//! Enchant Road casting (`docs/archive/ai-design.md`).
 
 use crate::lever::Levered;
 use f4x_core::fast::{FastMap, FastSet};
@@ -18,7 +13,6 @@ use f4x_def::rules::SpellId;
 use crate::military::NEIGHBOURS;
 use crate::view::is_coastal;
 
-/// What a place is, for the order of the joining.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Rank {
     Harbour,
@@ -27,11 +21,8 @@ enum Rank {
     Tower,
 }
 
-/// The sort key of a place: another continent last, then the rank, the larger first, the nearer
-/// to its root, the square.
 type Order = (bool, Rank, std::cmp::Reverse<u32>, u32, u32, u32);
 
-/// The squares of the land the position stands on, as far as it is explored (the continent).
 fn continent(view: &PlayerView, from: Position) -> FastSet<Position> {
     let land = |p: Position| {
         view.terrain_class(p)
@@ -56,7 +47,6 @@ fn continent(view: &PlayerView, from: Position) -> FastSet<Position> {
     seen
 }
 
-/// The squares of enchanted road joined to `root` (itself included) by enchanted road.
 fn network(view: &PlayerView, root: Position) -> FastSet<Position> {
     let mut seen: FastSet<Position> = FastSet::default();
     let mut queue = VecDeque::new();
@@ -75,9 +65,6 @@ fn network(view: &PlayerView, root: Position) -> FastSet<Position> {
     seen
 }
 
-/// The shortest way over the roads from a square of `start` to `to`: the squares in order, from
-/// the one in `start` (and `to` itself), `None` when no road joins them. A place stands on a road
-/// of its own.
 fn road_between(
     view: &PlayerView,
     start: &FastSet<Position>,
@@ -116,7 +103,6 @@ fn road_between(
     None
 }
 
-/// The places to join, with the root of the network each belongs to, in the order of the joining.
 fn places(view: &PlayerView, fortress: Position) -> Vec<(Position, Position)> {
     let own: Vec<(hecs::Entity, Position)> = view
         .my_cities()
@@ -156,15 +142,12 @@ fn places(view: &PlayerView, fortress: Position) -> Vec<(Position, Position)> {
             ranked.push((Rank::Tower, 0, p));
         }
     }
-    // The fortress's own continent first; within it the order of the ranks, the larger first,
-    // the nearer to the fortress next.
     let mut roots: FastMap<Position, Position> = FastMap::default();
     let mut out: Vec<(Order, Position, Position)> = Vec::new();
     for (rank, citizens, p) in ranked {
         let root = if home.contains(&p) {
             fortress
         } else {
-            // Another continent: the network is around its largest city.
             *roots.entry(p).or_insert_with(|| {
                 let land = continent(view, p);
                 own.iter()
@@ -194,9 +177,6 @@ fn places(view: &PlayerView, fortress: Position) -> Vec<(Position, Position)> {
     out.into_iter().map(|(_, p, root)| (p, root)).collect()
 }
 
-/// The square to cast Enchant Road on: on the road between the first place that is not yet
-/// joined to its network and that network, `None` when every place is joined or has no road to
-/// the network (the engineers build it first).
 pub(crate) fn target(view: &PlayerView, spell: SpellId) -> Option<Target> {
     let fortress = view.fortress().filter(|f| f.plane == Plane::Arcanus)?;
     let list = places(view, fortress);
@@ -214,8 +194,6 @@ pub(crate) fn target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         let Some(path) = road_between(view, net, place, &seen_places) else {
             continue;
         };
-        // The first square of the road that is not enchanted; the cast is aimed the spell's
-        // radius on from it, so that the stretch behind the aim is not enchanted already.
         let Some(first) = path.iter().position(|&p| !view.has_enchanted_road(p)) else {
             continue;
         };
@@ -235,7 +213,7 @@ pub(crate) fn target(view: &PlayerView, spell: SpellId) -> Option<Target> {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn_tower, COAST_CITY, INLAND_CITY, P0};
@@ -252,15 +230,12 @@ mod tests {
             .ok_or("no enchant road")?)
     }
 
-    /// A road along row 6 from the inland city to the coast city, as the engineers would leave it.
     fn with_road(w: &mut Game) {
         for x in INLAND_CITY.0..=COAST_CITY.0 {
             w.scenario_set_road(at(x, 6), true);
         }
     }
 
-    /// The wizard's fortress inland at (6, 6), its other city on the coast at (10, 6) and a road
-    /// between them along row 6, as the engineers would leave it.
     fn world() -> Result<Game, Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
@@ -306,9 +281,6 @@ mod tests {
         Ok(())
     }
 
-    /// The fortress inland at (4, 4), the harbour on the coast at (10, 6) with a road along row
-    /// 4 and down column 10, and a second city of the given size inland at (4, 9) with a road
-    /// down column 4.
     fn wide_world(population: u32) -> Result<Game, Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
@@ -354,7 +326,6 @@ mod tests {
     fn the_harbour_is_joined_before_a_large_city_and_the_network_grows_from_the_fortress(
     ) -> TestResult {
         let mut w = wide_world(9)?;
-        // Both roads are unenchanted: the harbour's comes first, two squares on from the fortress.
         assert_eq!(next(&w)?, Some(at(6, 4)));
         let mut casts = 0;
         let mut order = Vec::new();
@@ -371,8 +342,6 @@ mod tests {
         for y in 4..=9 {
             assert!(view.has_enchanted_road(at(4, y)), "column 4 square {y}");
         }
-        // The harbour's road took two casts, the large city's one: the city was joined to the
-        // network at the fortress, not by a road of its own all the way.
         assert_eq!(order.len(), 3, "{order:?}");
         assert_eq!(order[2].x, 4, "the last cast is on the large city's road");
         Ok(())
@@ -419,7 +388,6 @@ mod tests {
     fn a_place_already_in_the_network_is_not_joined_again() -> TestResult {
         let mut w = world()?;
         let spell = spell(&w)?;
-        // The whole road is enchanted at once (cast in the middle of it).
         w.scenario_enchant_roads(at(8, 6));
         w.scenario_enchant_roads(at(6, 6));
         w.scenario_enchant_roads(at(10, 6));

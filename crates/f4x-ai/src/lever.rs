@@ -1,8 +1,4 @@
-//! The strategic AI's levers as it plays them: those of the content (`ai_strategy.ron`), with the
-//! environment's overrides (`AIS_<NAME>`, read once; one that cannot be taken is reported on
-//! stderr).
-//!
-//! Tests: at the end of this file.
+//! The strategic AI's levers, with `AIS_<NAME>` overrides.
 
 use std::sync::{Mutex, OnceLock, PoisonError};
 
@@ -12,7 +8,6 @@ use f4x_def::rules::ai_strategy::StrategyAiRules;
 
 use crate::overrides::{self, Override, STRATEGIC};
 
-/// What gives the strategic AI its levers.
 pub(crate) trait Levered {
     fn levers(&self) -> &StrategyAiRules;
 }
@@ -31,7 +26,6 @@ impl Levered for Rules {
     }
 }
 
-/// Test support: a test reads the levers of the world it built.
 #[cfg(test)]
 #[allow(clippy::disallowed_types)]
 impl Levered for f4x_core::world::World {
@@ -52,8 +46,6 @@ impl Levered for PlayerView<'_> {
     }
 }
 
-/// The content's levers with the overrides, made once for each content and kept until the
-/// program ends (a run has one content).
 fn overridden(content: &StrategyAiRules, found: &[Override]) -> &'static StrategyAiRules {
     type Made = Vec<(StrategyAiRules, &'static StrategyAiRules)>;
     static MADE: Mutex<Made> = Mutex::new(Vec::new());
@@ -68,7 +60,7 @@ fn overridden(content: &StrategyAiRules, found: &[Override]) -> &'static Strateg
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::shipped;

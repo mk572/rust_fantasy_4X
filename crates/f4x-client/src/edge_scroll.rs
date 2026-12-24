@@ -1,18 +1,12 @@
 //! Edge scrolling (patch 1.60, a preference): with the pointer on the edge of the window the
-//! overland map scrolls that way, after the pointer has stayed there for a moment so that a
-//! pointer passing the edge does not move the map.
-//!
-//! Tests: below.
+//! overland map scrolls that way, after the pointer has stayed there for a moment so that a pointer
+//! passing the edge does not move the map.
 
 use macroquad::prelude::{vec2, Vec2};
 
-/// How close to the window's edge the pointer is on it, in window pixels.
 const BAND: f32 = 2.0;
-/// How long the pointer stays on the edge before the map starts to scroll, in seconds.
 pub(crate) const DELAY: f32 = 0.4;
 
-/// Which way the edge the pointer is on points: (-1, 0) the left edge, (1, 1) the bottom right
-/// corner; zero when it is not on an edge, or outside the window.
 pub(crate) fn direction(mouse: (f32, f32), size: (f32, f32)) -> Vec2 {
     let (x, y) = mouse;
     let (w, h) = size;
@@ -31,15 +25,12 @@ pub(crate) fn direction(mouse: (f32, f32), size: (f32, f32)) -> Vec2 {
     vec2(axis(x, w), axis(y, h))
 }
 
-/// How long the pointer has stayed on an edge.
 #[derive(Debug, Default)]
 pub(crate) struct EdgeScroll {
     waited: f32,
 }
 
 impl EdgeScroll {
-    /// The scroll for a frame of `dt` seconds with the pointer pointing `dir`: nothing until the
-    /// delay is over, then `dir` (the caller sets the speed).
     pub(crate) fn step(&mut self, dir: Vec2, dt: f32) -> Vec2 {
         if dir == Vec2::ZERO {
             self.waited = 0.0;

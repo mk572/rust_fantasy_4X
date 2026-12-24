@@ -1,12 +1,10 @@
-//! Writing the AI's plans to a save: maps go out in key order, so the same plans always give the
-//! same text (a save has a checksum, and two saves are compared).
+//! Writes AI plans in key order, so equal plans give equal saves.
 
 use std::collections::HashMap;
 use std::hash::Hash;
 
 use serde::{Serialize, Serializer};
 
-/// A `HashMap` as a map sorted by the text of its keys.
 pub(crate) fn sorted<K, V, S>(map: &HashMap<K, V>, out: S) -> Result<S::Ok, S::Error>
 where
     K: Serialize + Eq + Hash,

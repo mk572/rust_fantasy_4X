@@ -2,7 +2,7 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
-    // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI`, tasks 1242, 1243).
+    // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI`).
     city: (volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
@@ -29,7 +29,7 @@ Patch(
     outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
         spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],
         curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (188 /* famine */, 15), (109 /* chaos_rift */, 12)]),
-    // The DLC's clocks and budgets, read from `WIZARDS.EXE` overlay 164 (`docs/caster_of_magic_gaps.md`): the
+    // The DLC's clocks and budgets, read from `WIZARDS.EXE` overlay 164 (`docs/archive/caster_of_magic_gaps.md`): the
     // monsters leave from turn 32 and the raiders from 26, a clock keeps its count until then, a lair of Life
     // guards sends monsters too, more than three lairs must be intact, the raiders' clock goes off at 20, a
     // fortress and Myrror send as many raiders as any city, and the computer wizards' land has no cut budget.
@@ -38,7 +38,7 @@ Patch(
             raider_first_turn: 26, clocks_keep_count: true, monster_lairs_over: 3,
             monster_budget: Some((2, -24, 16)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
-    // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`, task 1244).
+    // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
     wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
         cost_cuts_multiply: true,
@@ -46,7 +46,7 @@ Patch(
         fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
         hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2,
-        // What `wizards.outlanders` of the settings makes (task 1207).
+        // What `wizards.outlanders` of the settings makes.
         outlander: Some(300 /* outlander */)),
     // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
     offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33),
@@ -86,18 +86,18 @@ Patch(
         earthquake_building_percent: 40, earthquake_unit_percent: 4,
         void_building_percent: 66, void_unit_damage: 12, void_citizen_percent: 66,
         chaos_rift_strength: 11, meteor_strength: 6,
-        // One time in 200 each turn (the program's `Cool_Off_Volcanoes`, task 1097).
+        // One time in 200 each turn (the program's `Cool_Off_Volcanoes`).
         cool_per_mille: 5,
-        // A new volcano brings a mineral one time in ten (`ore.ini` `[Volcano]`: ores 75 of 750; Caster of Magic's 75 of 375; task 1242).
+        // A new volcano brings a mineral one time in ten (`ore.ini` `[Volcano]`: ores 75 of 750; Caster of Magic's 75 of 375).
         mineral_percent: 10,
-        // Stream of Life heals Death creatures but not undead (task 1099).
+        // Stream of Life heals Death creatures but not undead.
         stream_heals_death: true,
         // Lycanthropy ends Flame Blade, Holy Weapon, Heroism and Holy Armor on the unit, takes
-        // off the armor the ores gave it and the quality of its weapons (task 1105).
+        // off the armor the ores gave it and the quality of its weapons.
         lycanthropy_clears: (spells: [93 /* flame_blade */, 123 /* holy_weapon */, 129 /* heroism */, 125 /* holy_armor */],
             abilities: [147 /* orihalcon_armor */], weapon_quality: true),
         // The program's Great Wasting (Doomsday here) and Armageddon: 120 tries a square, and
-        // (land size + 1) times 4 and times 8 squares a turn (task 1098).
+        // (land size + 1) times 4 and times 8 squares a turn.
         scatter_tries: 120, doomsday_per_land_size: 4, armageddon_per_land_size: 8,
         unsummoning_modifier: -3, unsummoning_strikes_own: false,
         evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane], life_force_realms: [],
@@ -180,7 +180,7 @@ Patch(
     mineral_amount_percent: [40, 100, 160],
     // Hills and mountains of Myrror turn adamantium one time in 40, 20 and 10 (the program leaves out the
     // mountains at Rich, which looks like a slip of its own).
-    // The minerals are rolled in blocks of land (`ore.ini`, task 1244): blocks 5 apart, each a ten by ten of squares, rolling
+    // The minerals are rolled in blocks of land (`ore.ini`): blocks 5 apart, each a ten by ten of squares, rolling
     // the percent of an ore of `OreAmount` (Arcanus 50, 125 and 200, Myrror 75, 187 and 300 for a poor, fair and rich setting);
     // wild game on half the forests and nightshade on every swamp that is rolled, hills or mountains on the rest, and grassland
     // becomes a forest, swamp, desert, hills or mountains (1, 1, 2, 4 and 2 of ten) first.

@@ -1,23 +1,4 @@
-//! The combat information window: every global and battlefield enchantment in force, split
-//! between the two wizards (`Combat_Information_Window`, `Combat_Info_Effects_Base` and
-//! `Combat_Info_Effects` in ReMoM `Combat.c`).
-//!
-//! The first section holds what belongs to the field itself: the node's dispelling and aura,
-//! the besieged city's Cloud of Shadow and Heavenly Light, and the two spells that touch every
-//! fight, Chaos Surge and Eternal Night. Under it each wizard's own spells follow: Crusade,
-//! Holy Arms, Charm of Life and Zombie Mastery, the opponent's on the left and the viewer's on
-//! the right.
-//!
-//! Divergence: the original lists neither Evil Omens nor Spell Wards (`OGBUG: INCONSISTENT`);
-//! Evil Omens is shown here, among the common effects, since it changes what every spell
-//! costs. The original's drawing loop stops short of the per-side cells (its bound is half the
-//! rows); the window here shows all of them.
-//!
-//! The layout (`InfoItem`, `BattleInfo`, `build`) is in `f4x-battle` (`battle/info.rs`) and is
-//! re-exported here at the old path; this file gathers the facts from the game.
-//!
-//! Tests: in battle/tests.rs, on real battles (the spells of two wizards, a besieged city, a
-//! node, an empty window, a monster opponent).
+//! The combat information window (`Combat_Information_Window` in ReMoM `Combat.c`).
 
 pub use f4x_battle::battle::info::*;
 
@@ -26,7 +7,6 @@ use crate::player::PlayerId;
 use crate::world::World;
 
 impl World {
-    /// The combat information window for `viewer`, a wizard in `battle`, the battle being fought.
     pub fn battle_info(&self, battle: &Battle, viewer: PlayerId) -> Option<BattleInfo> {
         let opponent = if battle.attacker == viewer {
             battle.defender
@@ -60,8 +40,6 @@ impl World {
                 },
             ))
         };
-        // The city's own spells are listed only against a city that is not the viewer's: the
-        // viewer sees theirs among their own enchantments.
         let city = battle
             .site
             .and_then(|s| self.economy().city_at(s))

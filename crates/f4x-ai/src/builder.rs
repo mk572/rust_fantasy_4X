@@ -1,14 +1,4 @@
-//! What a city builds next, chosen by the AI (`docs/design.md`, the rule for a finished item).
-//!
-//! A finished item leaves the city with nothing in hand. At the start of its turn the AI looks at
-//! the cities with nothing, Housing or Trade Goods (never at a standing order) and picks the next
-//! item here: the garrison first, then the basics (gold, production, food), then settlers, then
-//! (in a military city) the way to the race's strongest unit, then the specialty of the city's
-//! special tiles, then what the plan of the city asks for. The plan is the AI's own (`economy::plan_for`); the
-//! auto-builder of the core is a helper for the human player and the AI does not use it.
-//!
-//! Engineers and ships are not chosen here: their own modules order them (`road`, `naval`), so
-//! that nothing builds them as a side effect of ranking units.
+//! What a city with nothing in hand builds next (`docs/design.md`).
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -19,33 +9,19 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::{BuildingId, ModOp, Stat, UnitDef, UnitId};
 
-/// What the city needs to know besides its plan.
 #[derive(Clone, Copy)]
 pub struct Need {
-    /// The treasury's net gold per turn.
     pub net_gold: HalfInt,
-    /// A rival wizard's city is near.
     pub rival_near: bool,
-    /// The most soldiers the garrison floor asks of the city: while the wizard builds up and no enemy
-    /// is near, the soldiers `garrison::wanted_share` gives it, rounded up (`u32::MAX` otherwise).
     pub garrison_cap: u32,
-    /// The wizard holds one city: its second city comes before the basics (the opening of a 4X game).
     pub settler_first: bool,
-    /// The food the empire has left once the units it has and the units it has in production
-    /// are fed: a unit that eats more than this is not started (it would be let go at the turn
-    /// change).
     pub spare_food: HalfInt,
 }
 
-/// The food the empire has left over once the units it has are fed (negative when they starve),
-/// counting what its cities would grow with half of their workers in the fields: the balance of
-/// farmers puts people there as the army needs them, so a surplus of nothing is not yet a want.
 pub fn spare_food(view: &PlayerView) -> HalfInt {
     view.budget().food_surplus - view.food_of(&view.my_units()) + view.farming_headroom()
 }
 
-/// Whether production in this city is for the AI to decide at the start of its turn: nothing in
-/// hand, Housing or Trade Goods. A standing order is left alone.
 pub fn is_open(item: Option<ProductionItem>) -> bool {
     matches!(
         item,
@@ -53,8 +29,6 @@ pub fn is_open(item: Option<ProductionItem>) -> bool {
     )
 }
 
-/// What the building adds to the stats: a flat value as it is, a percentage as a tenth of it (half
-/// as much again on a city's gold is worth about five points).
 fn effect_total(view: &PlayerView, b: BuildingId, wanted: &[Stat]) -> f32 {
     view.content()
         .rules
@@ -82,9 +56,6 @@ fn effect_total(view: &PlayerView, b: BuildingId, wanted: &[Stat]) -> f32 {
         .sum()
 }
 
-/// The best building of those the city may start that adds one of the stats, by what it adds for
-/// the price; buildings the treasury cannot carry are left out. When none can be started yet, the
-/// building it waits for (a marketplace asks for a builders hall) is the one to build.
 fn best_adding(
     view: &PlayerView,
     city: hecs::Entity,
@@ -113,7 +84,6 @@ fn best_adding(
     if let Some(b) = best(direct) {
         return Some(b);
     }
-    // Nothing to start that adds the stat: what is missing for one that does.
     let opening: Vec<(BuildingId, f32)> = rules
         .buildings
         .iter()
@@ -133,7 +103,6 @@ fn best_adding(
     best(opening)
 }
 
-/// Whether the empire has the food to keep a unit of this kind (`Need::spare_food`).
 fn fed(d: &UnitDef, need: Need) -> bool {
     d.upkeep.food <= need.spare_food
 }
@@ -149,8 +118,6 @@ fn soldiers(view: &PlayerView, city: hecs::Entity, need: Need) -> Vec<UnitId> {
         .collect()
 }
 
-/// The soldier that is best for the price: `strength / sqrt(cost over its life)`. An elite army
-/// takes the dear ones (a tenth power of the cost only).
 fn best_soldier(view: &PlayerView, pool: &[UnitId], elite: bool, walks: bool) -> Option<UnitId> {
     let rules = &view.content().rules;
     pool.iter()
@@ -166,21 +133,11 @@ fn best_soldier(view: &PlayerView, pool: &[UnitId], elite: bool, walks: bool) ->
         .map(|(u, _)| u)
 }
 
-/// What a recruit of this kind is worth in a fight for what it costs to keep (task 730): its
-/// combat rating at the first level (measured, or estimated for a mod's unit, task 899) over its
-/// lifetime cost (`autobuild::lifetime_cost`: the base cost and `upkeep_turns` turns of upkeep,
-/// gold, food and mana counting alike; the cost `unit_efficiency.ron` records, worked out here so
-/// that a unit with no row has one). Not the file's `per_100`, which averages the levels: a
-/// garrison unit is built as a recruit and fights little. `None` for a unit with no rating.
 fn recruit_efficiency(rules: &f4x_def::rules::Rules, d: &UnitDef) -> Option<f32> {
     let cost = f4x_core::city::autobuild::lifetime_cost(d, rules);
     rules.combat_rating(d, 0).map(|r| r / cost)
 }
 
-/// The unit a garrison is built from: the most efficient of the normal units the city may build
-/// (a creature of the fantastic kind keeps no order and costs mana: not for a garrison), the one
-/// with the most strength for the resources it eats. Falls back to [`best_soldier`] when the pool
-/// has no rated normal unit.
 fn best_garrison_soldier(view: &PlayerView, pool: &[UnitId]) -> Option<UnitId> {
     let rules = &view.content().rules;
     pool.iter()
@@ -197,8 +154,6 @@ fn best_garrison_soldier(view: &PlayerView, pool: &[UnitId]) -> Option<UnitId> {
         .or_else(|| best_soldier(view, pool, false, false))
 }
 
-/// The cheapest settlers the city may build. They are not held to the food rule of the soldiers:
-/// they leave to found a city (`plan_for` builds them only with food to spare).
 fn cheapest_settler(view: &PlayerView, city: hecs::Entity) -> Option<UnitId> {
     let rules = &view.content().rules;
     rules
@@ -210,8 +165,6 @@ fn cheapest_settler(view: &PlayerView, city: hecs::Entity) -> Option<UnitId> {
         .map(|(u, _)| u)
 }
 
-/// The buildings the city may start and the treasury carries, in the order of the rules'
-/// `autobuild_order` (those not listed after, in the order of the content).
 fn listed_buildings(view: &PlayerView, city: hecs::Entity, need: Need) -> Vec<BuildingId> {
     let rules = &view.content().rules;
     let place = |b: BuildingId| rules.buildings.get(b).autobuild_rank.unwrap_or(u32::MAX);
@@ -226,8 +179,6 @@ fn listed_buildings(view: &PlayerView, city: hecs::Entity, need: Need) -> Vec<Bu
     v
 }
 
-/// What the rivers of a city are worth to its choice of food buildings: nothing below
-/// `rivers_min` squares.
 fn river_worth(view: &PlayerView, rivers: u32) -> f32 {
     if rivers >= view.levers().building.rivers_min {
         rivers as f32 * view.levers().shared.river_worth
@@ -236,9 +187,6 @@ fn river_worth(view: &PlayerView, rivers: u32) -> f32 {
     }
 }
 
-/// Land that gives production (forests, hills, mountains, desert) is a specialty only when there
-/// is a good deal of it: a point of worth for each `land_production_per_point` percent, and
-/// nothing below `land_production_min`.
 fn terrain_production_worth(view: &PlayerView, percent: f32) -> f32 {
     if percent >= view.levers().building.land_production_min {
         percent / view.levers().building.land_production_per_point
@@ -247,10 +195,6 @@ fn terrain_production_worth(view: &PlayerView, percent: f32) -> f32 {
     }
 }
 
-/// What the special tiles of a city make worth building, the strongest first: gold and mana from
-/// ore and gems (gold and mana buildings, and the miners guild), wild game (food buildings), coal
-/// and iron (production buildings and the miners guild), nightshade (the buildings that let a
-/// city use it). `None` when the city has no special tile or has built what there is to build.
 fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<BuildingId> {
     let sp = view.city_specials(city)?;
     let startable = |b: BuildingId| {
@@ -258,7 +202,6 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
             && need.net_gold
                 >= HalfInt::from_int(view.content().rules.buildings.get(b).upkeep_gold as i32)
     };
-    // The Miners' Guild adds to what the ores and gems of the city's area give.
     let guild = view.content().rules.config.targets.miners_guild;
     let miners = startable(guild).then_some(guild);
     let nightshade = || {
@@ -271,8 +214,6 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
             .filter(|&b| startable(b))
             .min_by_key(|&b| (view.content().rules.buildings.get(b).cost, b))
     };
-    // The worth of each special, in points: a point of gold or mana, a food, some percent off the
-    // unit cost, some points a nightshade plant (the levers).
     let levers = view.levers().building;
     let mut wants: Vec<(f32, Option<BuildingId>)> = vec![
         (
@@ -304,7 +245,6 @@ fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<Buildi
     wants.first().and_then(|&(_, b)| b)
 }
 
-/// What the city builds next. `defenders` is the number of soldiers standing in it.
 pub fn next_item(
     view: &PlayerView,
     city: hecs::Entity,
@@ -317,7 +257,6 @@ pub fn next_item(
     let buildings_ok = plan.mix != Mix::Units;
     let pool = soldiers(view, city, need);
 
-    // 1. The garrison.
     let mut minimum = garrison_minimum(&view.content().rules, eco.figures).min(need.garrison_cap);
     if minimum > 0 {
         let levers = view.levers().building;
@@ -334,22 +273,18 @@ pub fn next_item(
         }
     }
 
-    // 1b. The opening: a wizard with one city builds its first settler before anything else.
     if need.settler_first && units_ok && plan.settlers && eco.figures >= plan.min_settler_pop {
         if let Some(u) = cheapest_settler(view, city) {
             return ProductionItem::Unit(u);
         }
     }
 
-    // 2. Unrest.
     if eco.rebels > 0 {
         if let Some(b) = best_adding_unrest(view, city, need) {
             return ProductionItem::Building(b);
         }
     }
 
-    // 3. The basics, before anything the plan wants: gold when the treasury runs short, then
-    // production, food where the city is stuck, and gold again.
     if buildings_ok {
         if need.net_gold < HalfInt::from_int(view.levers().building.gold_floor) {
             if let Some(b) = best_adding(view, city, need, &[Stat::CityGold]) {
@@ -377,26 +312,22 @@ pub fn next_item(
         }
     }
 
-    // 4. Settlers, where the plan lets this city build them.
     if units_ok && plan.settlers && eco.figures >= plan.min_settler_pop {
         if let Some(u) = cheapest_settler(view, city) {
             return ProductionItem::Unit(u);
         }
     }
 
-    // 4a. A military city aims at the strongest unit of its race: the buildings it needs, then it.
     if let Some(item) = military(view, city, plan, need) {
         return item;
     }
 
-    // 4b. The specialty: a city with special tiles builds what makes more of them.
     if buildings_ok {
         if let Some(b) = specialty(view, city, need) {
             return ProductionItem::Building(b);
         }
     }
 
-    // 5. What the plan asks for: soldiers when the army is short, buildings otherwise.
     let building = buildings_ok
         .then(|| listed_buildings(view, city, need).first().copied())
         .flatten()
@@ -413,7 +344,6 @@ pub fn next_item(
         return item;
     }
 
-    // 6. Nothing left: housing where the city can still grow, else trade goods.
     if eco.figures < eco.max_size {
         ProductionItem::Housing
     } else {
@@ -421,10 +351,6 @@ pub fn next_item(
     }
 }
 
-/// What a military city (a plan whose first focus is Offense: the wizard's objective gives it a
-/// share of its cities, and a rival's city near gives it one too) builds toward the strongest unit
-/// its race can have (`forge::step`): the cheapest missing building on the way that the treasury
-/// can carry, then the unit, unless the plan allows only buildings.
 fn military(
     view: &PlayerView,
     city: hecs::Entity,
@@ -450,7 +376,6 @@ fn military(
     }
 }
 
-/// A building that lowers unrest, the cheapest of those the city may start.
 fn best_adding_unrest(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<BuildingId> {
     let rules = &view.content().rules;
     rules
@@ -468,24 +393,18 @@ fn best_adding_unrest(view: &PlayerView, city: hecs::Entity, need: Need) -> Opti
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, plant_forest, spawn, COAST_CITY, P0};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// The buildings the builder has no reason of its own to choose, and why (class 7 of
-    /// `docs/f4x-ai-test-design.md`). Each is built only when the list of the buildings a city may
-    /// start comes to it (`listed_buildings`: the autobuild order, then the rest by number).
     const BY_THE_LIST_ONLY: &[(u16, &str)] = &[(
         4, /* war_college */
         "no stat the builder asks for, no unit needs it, not in the autobuild order",
     )];
 
-    /// Every building has a place in what the builder chooses: it is in the autobuild order, adds to a
-    /// stat the builder asks for (gold, mana, food, production), lowers unrest, or is a step to a unit
-    /// (`forge`); or it is named as one the builder takes only from the list.
     #[test]
     fn every_building_has_a_place_in_the_builder_or_is_named() {
         let rules = &f4x_def::testdir::shipped().rules;
@@ -517,8 +436,6 @@ mod tests {
         assert_eq!(unplaced, named, "a building gained or lost its place");
     }
 
-    /// Every unit a city builds or hires is one the army, the settling, the works or the sea has a
-    /// use for: a fighter, a settler, a worker (an engineer, a spirit) or a ship.
     #[test]
     fn every_unit_has_a_use_the_ai_knows() {
         let rules = &f4x_def::testdir::shipped().rules;
@@ -584,12 +501,10 @@ mod tests {
                 0,
             )
         };
-        // The city has no defender, so with food to spare its first item is a soldier.
         let ProductionItem::Unit(fed) = pick(HalfInt::from_int(10)) else {
             return Err("a soldier was expected with food to spare".into());
         };
         assert!(view.content().rules.units.get(fed).upkeep.food > HalfInt::ZERO);
-        // With none to spare it builds no unit that eats.
         if let ProductionItem::Unit(u) = pick(HalfInt::ZERO) {
             assert_eq!(
                 view.content().rules.units.get(u).upkeep.food,
@@ -642,7 +557,6 @@ mod tests {
     #[test]
     fn a_garrisoned_city_builds_a_basic_building_before_the_rest_of_the_list() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        // A forest, so the Sawmill is open to the city.
         plant_forest(&mut w, at(COAST_CITY.0 - 1, COAST_CITY.1 - 1));
         let city = w
             .economy()
@@ -667,7 +581,6 @@ mod tests {
         let ProductionItem::Building(b) = item else {
             return Err(format!("a building was expected: {item:?}").into());
         };
-        // A basic: it adds gold, production or food (the list of the rules comes after).
         let basics = [
             Stat::CityGold,
             Stat::CityProduction,
@@ -761,7 +674,6 @@ mod tests {
         Ok(())
     }
 
-    /// A city whose area gets the special `change` puts on the map, and what it specializes in.
     fn specialty_after(
         change: impl Fn(&mut f4x_core::map::Grid, u32, u32),
     ) -> Result<(Option<BuildingId>, f4x_master::Game), Box<dyn std::error::Error>> {

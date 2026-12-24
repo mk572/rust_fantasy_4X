@@ -1,6 +1,4 @@
-//! `f4x-extract refile`: move the pictures `f4x-extract art` already wrote to where its current
-//! rules put them, so a change of the rules (a new spell folder. Only a picture whose place changed
-//! is touched; `index.tsv` is rewritten.
+//! `f4x-extract refile`: moves already extracted pictures to where the current rules put them.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -8,8 +6,6 @@ use std::path::{Path, PathBuf};
 
 use crate::screens::Placer;
 
-/// The files one picture may have for each frame: the picture, its colour-cycle mask, its banner
-/// mask, the eight steps of the node box's colour slide and the six palettes of the summon scene.
 const SUFFIXES: [&str; 17] = [
     "",
     "_cycle",
@@ -30,7 +26,6 @@ const SUFFIXES: [&str; 17] = [
     "_summon_66",
 ];
 
-/// Where a picture's frames are: a folder and the file name without the frame.
 fn location(
     art_dir: &Path,
     root: &Path,
@@ -47,7 +42,6 @@ fn location(
     }
 }
 
-/// The pictures that have files in `art/<lbx>/`: `(lbx, entry)` and the number of frames.
 fn loose_pictures(art_dir: &Path) -> BTreeMap<(String, usize), usize> {
     let mut found = BTreeMap::new();
     let Ok(dirs) = fs::read_dir(art_dir) else {
@@ -60,7 +54,6 @@ fn loose_pictures(art_dir: &Path) -> BTreeMap<(String, usize), usize> {
         };
         for file in files.flatten() {
             let name = file.file_name().to_string_lossy().into_owned();
-            // `<entry>_<frame>.png`, three and two digits; the masks have a suffix and are skipped.
             let Some((entry, frame)) = name.strip_suffix(".png").and_then(|n| n.split_once('_'))
             else {
                 continue;
@@ -79,7 +72,6 @@ fn loose_pictures(art_dir: &Path) -> BTreeMap<(String, usize), usize> {
     found
 }
 
-/// Move what has to move. Returns how many pictures moved.
 pub fn refile(art_dir: &Path, placer: &Placer) -> Result<usize, String> {
     let root = art_dir.with_file_name("");
     let index_path = root.join("index.tsv");
@@ -105,8 +97,6 @@ pub fn refile(art_dir: &Path, placer: &Placer) -> Result<usize, String> {
             pictures.insert((lbx.to_string(), entry), frames);
         }
     }
-    // Pictures a script made beside the extracted ones (`make_banner_colours.py` writes more gems
-    // into `lilwiz/`) are not in the manifest; the files in `art/<lbx>/` say what they are.
     for (key, frames) in loose_pictures(art_dir) {
         pictures.entry(key).or_insert(frames);
     }
@@ -154,7 +144,6 @@ pub fn refile(art_dir: &Path, placer: &Placer) -> Result<usize, String> {
         .map(|((lbx, entry), place)| format!("{lbx}\t{entry}\t{place}\n"))
         .collect();
     fs::write(&index_path, text).map_err(|e| e.to_string())?;
-    // A folder `art/<lbx>/` is dropped once every picture in it has moved out.
     if let Ok(dirs) = fs::read_dir(art_dir) {
         for d in dirs.flatten() {
             let _ = fs::remove_dir(d.path());
@@ -174,7 +163,6 @@ mod tests {
 
     #[test]
     fn a_picture_moves_to_its_spell_folder_with_its_masks_and_the_index_follows() -> TestResult {
-        // A folder of this test's own: the process id keeps parallel test runs apart.
         let root = std::env::temp_dir().join(format!("f4x-extract-refile-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root)?;
@@ -201,7 +189,6 @@ mod tests {
         assert!(art_dir.join("cmbtfx/001_00.png").exists());
         let index = fs::read_to_string(root.join("index.tsv"))?;
         assert_eq!(index, "cmbtfx\t0\tart/spells/fire_bolt/cmbtfx_000\n");
-        // Run again: nothing is left to move.
         assert_eq!(refile(&art_dir, &placer)?, 0);
         fs::remove_dir_all(&root)?;
         Ok(())
@@ -213,7 +200,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         let art_dir = root.join("art");
         fs::create_dir_all(art_dir.join("magic"))?;
-        // Entry 18 is in the manifest; entry 118 (a portrait a script made) is only a file.
         fs::write(art_dir.join("magic/018_00.png"), b"x")?;
         fs::write(art_dir.join("magic/118_00.png"), b"x")?;
         fs::write(art_dir.join("magic/118_00_cycle.png"), b"x")?;

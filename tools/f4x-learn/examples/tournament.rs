@@ -1,28 +1,6 @@
-//! A tournament of trained battle networks, neural against neural (task 804).
-//!
-//! `tournament rank OUT_DIR --entries FILE [--pairs 15] [--top K] [options]`
-//!     every entry plays every other in a short match; the standings say who is best, and
-//!     `--top K` writes the best K as `parents.txt` (an entries file for `make_variants`).
-//! `tournament run OUT_DIR --entries FILE [--swiss-rounds 6] [--swiss-pairs 15] [--ko 8]
-//!     [--ko-pairs 101] [options]`
-//!     a Swiss stage (rated by a Bradley-Terry fit of the pair results), then the top `--ko`
-//!     entries play single-elimination knockout seeded by that rating.
-//!
-//! `tournament vs OUT_DIR --entries FILE --against NAME [--pairs 15]`
-//!     every other entry plays the entry NAME in a short match; the profiles show what each
-//!     did against it (use it to measure what a nudge or noise does to a parent).
-//!
-//! Options: `--bank FILE` (default models-local/bank-final.ron), `--seed N`, `--step-limit N`
-//! (commands after which a battle is stopped as a draw, default 3000), `--vs-scripted N` (battles
-//! each knockout entry plays against the scripted AI at the end, for information only; 0 skips).
-//!
-//! `--entries FILE`: one entry per line, `name<TAB>checkpoint<TAB>parent<TAB>note` (what
-//! `make_variants` writes; the last two columns are optional).
-//!
-//! A pair is one scenario played twice with the sides swapped; the rules of a pair and a match
-//! are in `f4x_learn::duel`. Finished matches are kept in OUT_DIR/matches, so a stopped run
-//! continues where it was when started again with the same options. Run it through
-//! `scripts/cool_run.sh` (or `scripts/tournament.sh`).
+//! A tournament of trained battle networks: `tournament rank|run|vs OUT_DIR --entries FILE`.
+//! Entry lines: `name<TAB>checkpoint<TAB>parent<TAB>note`. Finished matches are kept, so a stopped
+//! run resumes. Run via `scripts/cool_run.sh` or `scripts/tournament.sh`.
 
 use std::collections::{BTreeMap, HashSet};
 use std::io::Write;
@@ -47,7 +25,6 @@ struct Entry {
     net: PolicyNet,
 }
 
-/// A finished match, as kept on disk.
 #[derive(Serialize, Deserialize)]
 struct MatchRec {
     label: String,
@@ -66,7 +43,6 @@ struct Ctx {
     step_limit: u32,
     seed: u64,
     entries: Vec<Entry>,
-    /// Every match played or loaded, in order.
     done: Vec<MatchRec>,
     log: std::fs::File,
 }
@@ -77,8 +53,6 @@ impl Ctx {
         let _ = writeln!(self.log, "{}", line.as_ref());
     }
 
-    /// Play (or load) the match of entries `a` and `b`: `pairs` pairs on the scenarios of
-    /// `slot`. `a` is entry 0 of every pair.
     fn play(
         &mut self,
         label: &str,
@@ -151,7 +125,6 @@ impl Ctx {
     }
 }
 
-/// A match in words, pair by pair.
 fn describe(m: &MatchRec) -> String {
     let mut s = format!(
         "{}: {} (entry 0) against {} (entry 1)\npoints {:.1} - {:.1}, winner {}{}\n\n",
@@ -202,8 +175,6 @@ fn describe(m: &MatchRec) -> String {
     s
 }
 
-// ---- standings and rating ---------------------------------------------------------------
-
 #[derive(Default, Clone)]
 struct Line {
     matches: f32,
@@ -226,9 +197,7 @@ fn lines(n: usize, ctx: &Ctx) -> Vec<Line> {
     v
 }
 
-/// A Bradley-Terry strength for each entry from the pair points of every match, as an Elo-like
-/// number (1500 at the average). One imaginary even draw against a phantom of average strength
-/// keeps an unbeaten or winless entry finite.
+/// A phantom draw keeps an unbeaten or winless entry finite.
 fn ratings(n: usize, ctx: &Ctx) -> Vec<f64> {
     let mut table = vec![vec![0.0f64; n]; n];
     for m in &ctx.done {
@@ -258,7 +227,6 @@ fn ratings(n: usize, ctx: &Ctx) -> Vec<f64> {
     p.iter().map(|x| 1500.0 + 400.0 * x.log10()).collect()
 }
 
-/// Entry numbers best first: by rating.
 fn order_by_rating(n: usize, ctx: &Ctx) -> (Vec<usize>, Vec<f64>) {
     let r = ratings(n, ctx);
     let mut idx: Vec<usize> = (0..n).collect();
@@ -290,7 +258,6 @@ fn standings_text(ctx: &Ctx, title: &str) -> String {
     s
 }
 
-/// What each entry did over all its battles: the style profile.
 fn profiles_text(ctx: &Ctx) -> String {
     let n = ctx.entries.len();
     #[derive(Default, Clone)]
@@ -377,8 +344,6 @@ fn deciders_text(ctx: &Ctx) -> String {
     s
 }
 
-// ---- stages -----------------------------------------------------------------------------
-
 fn swiss(ctx: &mut Ctx, rounds: usize, pairs: usize) -> Result<(), String> {
     let n = ctx.entries.len();
     let mut points = vec![0.0f32; n];
@@ -396,7 +361,6 @@ fn swiss(ctx: &mut Ctx, rounds: usize, pairs: usize) -> Result<(), String> {
                     .then(pair_pts[b].total_cmp(&pair_pts[a]))
             });
         }
-        // An odd number: the lowest entry without a bye sits out and scores a match win.
         if n % 2 == 1 {
             let k = order.iter().rposition(|&i| !had_bye[i]).unwrap_or(n - 1);
             let bye = order.remove(k);
@@ -432,8 +396,6 @@ fn swiss(ctx: &mut Ctx, rounds: usize, pairs: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// Seeds (from 1) in bracket order, so that neighbours meet in round one and the top seeds meet
-/// as late as possible.
 fn bracket_order(k: usize) -> Vec<usize> {
     let mut order = vec![1usize];
     while order.len() < k {
@@ -656,7 +618,6 @@ fn main() -> Result<(), String> {
         return Ok(());
     }
 
-    // ---- run: Swiss, then the knockout -----------------------------------------------------
     let k = {
         let mut k = 1;
         while k * 2 <= ko.min(n) {
@@ -681,7 +642,6 @@ fn main() -> Result<(), String> {
     std::fs::write(out.join("deciders.txt"), deciders_text(&ctx)).map_err(|e| e.to_string())?;
     ctx.say(deciders_text(&ctx));
 
-    // The champion's weights.
     let champ_name = ctx.entries[placing[0]].name.clone();
     let champ = &ctx.entries[placing[0]];
     let from = PathBuf::from(&champ.path);
@@ -691,7 +651,6 @@ fn main() -> Result<(), String> {
         let _ = std::fs::copy(&shape, out.join("winner.shape.ron"));
     }
 
-    // For information only: how the knockout entries do against the scripted AI.
     let mut vs = String::new();
     if vs_scripted > 0 {
         let mut rng = Pcg64Mcg::seed_from_u64(seed);

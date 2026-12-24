@@ -1,77 +1,53 @@
-//! Exact fixed-point values with a resolution of one quarter.
-//!
-//! QuarterInt stores four times the represented value in an i32: raw value 7 represents 1.75. In a
-//! file it is the amount itself: `1`, `0.5`, `0.25`, `1.75`. It is the type of an amount that is
-//! half of a [`HalfInt`] (a square shared by two cities gives half of its food, and half of 0.5
-//! food is 0.25), so that such an amount stays exact until it is added up. Convert back with
-//! [`QuarterInt::floor_half`] or [`QuarterInt::floor`].
+//! Fixed-point values in quarters.
 use crate::half_int::HalfInt;
 use std::fmt;
 use std::iter::Sum;
 use std::ops::{Add, AddAssign, Neg, Sub, SubAssign};
 
-/// A signed fixed-point value whose smallest step is 0.25.
-///
-/// The inner integer is four times the represented value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct QuarterInt(i32);
 
 impl QuarterInt {
-    /// The value zero.
     pub const ZERO: Self = Self(0);
 
-    /// One quarter.
     pub const QUARTER: Self = Self(1);
 
-    /// Creates a value from an integer that has already been multiplied by four.
-    ///
-    /// For example, raw value 7 represents 1.75.
     pub const fn from_raw(raw: i32) -> Self {
         Self(raw)
     }
 
-    /// Creates a value from a whole number.
     pub const fn from_int(value: i32) -> Self {
         Self(value.saturating_mul(4))
     }
 
-    /// The same amount as a `HalfInt`, exact.
     pub const fn from_half(value: HalfInt) -> Self {
         Self(value.raw().saturating_mul(2))
     }
 
-    /// Half of a `HalfInt`, exact: half of 0.5 is 0.25, half of 3 is 1.5.
     pub const fn half_of(value: HalfInt) -> Self {
         Self(value.raw())
     }
 
-    /// Returns the quadrupled integer representation.
     pub const fn raw(self) -> i32 {
         self.0
     }
 
-    /// Returns whether this value represents a whole number.
     pub const fn is_whole(self) -> bool {
         self.0 % 4 == 0
     }
 
-    /// The value rounded down to a half (towards negative infinity): 1.75 is 1.5, 0.25 is 0.
     pub const fn floor_half(self) -> HalfInt {
         HalfInt::from_raw(self.0.div_euclid(2))
     }
 
-    /// The value rounded down to a whole number (towards negative infinity).
     pub const fn floor(self) -> i32 {
         self.0.div_euclid(4)
     }
 
-    /// The value rounded up to a whole number (towards positive infinity): 1.25 is 2.
     pub const fn ceil(self) -> i32 {
         (self.0 as i64 + 3).div_euclid(4) as i32
     }
 
-    /// The value times `percent` over 100, rounded down to a quarter: 1.5 at 150 is 2.25. A result
-    /// the type cannot hold is the nearest value it can.
     pub const fn percent(self, percent: i32) -> Self {
         let raw = (self.0 as i64 * percent as i64).div_euclid(100);
         Self(if raw > i32::MAX as i64 {
@@ -83,7 +59,6 @@ impl QuarterInt {
         })
     }
 
-    /// Converts this value to a floating-point number, e.g. for display.
     pub fn as_f32(self) -> f32 {
         self.0 as f32 / 4.0
     }
@@ -145,7 +120,6 @@ impl Sum for QuarterInt {
     }
 }
 
-/// Shows the amount as `3`, `3.25`, `3.5` or `3.75`.
 impl fmt::Display for QuarterInt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sign = match (self.0 < 0, f.sign_plus()) {
@@ -164,8 +138,6 @@ impl fmt::Display for QuarterInt {
     }
 }
 
-/// Written and read as the amount itself, not the quadrupled count. A number that is not a
-/// multiple of 0.25 is an error.
 impl serde::Serialize for QuarterInt {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         if self.is_whole() {

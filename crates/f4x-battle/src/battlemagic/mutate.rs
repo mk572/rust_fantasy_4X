@@ -1,10 +1,4 @@
-//! Chaos Channels and Call Chaos inside the battle (task 945). A normal unit that is channelled
-//! becomes a creature of chaos and gains one of three mutations, drawn from the battle's own dice
-//! among those that suit it: demon-skin armour, demon wings or fiery breath (the numbers are
-//! `config.abilities.mutation` of the content). The battle unit is changed here; the world gives the
-//! overland unit the same mutation at the outcome (`UnitOutcome::mutation`).
-//!
-//! Tests: `tests/it/c14_cast.rs`, `c1_refusal.rs`; `f4x-core`'s `c9_battle.rs`.
+//! Chaos Channels and Call Chaos inside a battle.
 
 use f4x_def::id::PlayerId;
 use f4x_def::rules::mutation::Mutation;
@@ -15,8 +9,6 @@ use crate::battle::{Battle, BattleEvent};
 use crate::side::Side;
 
 impl Battle {
-    /// The mutations that suit the unit: wings not for a flier or a ship, breath only for a unit
-    /// with no ranged attack (a weak thrown one will do).
     fn mutations_for(&self, id: usize) -> Vec<Mutation> {
         let rules = &self.content.rules;
         let m = &rules.config.abilities.mutation;
@@ -31,7 +23,6 @@ impl Battle {
         if !flies {
             options.push(Mutation::Wings);
         }
-        // A unit with no shot, and no thrown or breath attack or only a weak thrown one.
         if u.own_ranged <= 0
             && (u.own_thrown <= 0 || (u.has(m.thrown_ability) && u.own_thrown <= m.thrown_most))
         {
@@ -40,8 +31,6 @@ impl Battle {
         options
     }
 
-    /// Chaos Channels on a unit: it is mutated for good (the world follows at the outcome).
-    /// Whether it was.
     pub(crate) fn channel_unit(&mut self, id: usize) -> bool {
         let Some(unit) = self.units.get(id) else {
             return false;
@@ -68,8 +57,6 @@ impl Battle {
         true
     }
 
-    /// What the mutation does to a unit's sheet: the change in its numbers and the abilities that
-    /// name it.
     pub(crate) fn mutate_sheet(&self, sheet: &mut crate::unit::Sheet, pick: Mutation) {
         let rules = &self.content.rules;
         let m = rules.config.abilities.mutation.clone();
@@ -113,7 +100,6 @@ impl Battle {
         grant(sheet, pick.marker(&m));
     }
 
-    /// Chaos Channels cast on a unit: the event that names it, if the unit was mutated.
     pub(crate) fn channel_event(&mut self, spell: SpellId, id: usize) -> Vec<BattleEvent> {
         if self.channel_unit(id) {
             vec![BattleEvent::SpellEnchanted { unit: id, spell }]
@@ -122,10 +108,6 @@ impl Battle {
         }
     }
 
-    /// Call Chaos: every enemy unit gets one of eight effects at random: nothing, healing (not
-    /// the dead), Chaos Channels, Warp Creature, a Fire Bolt, Warp Lightning, a Doom Bolt, or
-    /// Disintegrate (the numbers are `spells.call_chaos` of `battle.ron`). Chaos Channels and Warp Creature work
-    /// as the spells do, on a normal unit that has not got the change already.
     pub(crate) fn call_chaos(&mut self, side: Side, player: PlayerId) -> Vec<BattleEvent> {
         let numbers = self.content.rules.battle.spells.call_chaos;
         let mut events = Vec::new();

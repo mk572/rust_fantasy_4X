@@ -1,4 +1,4 @@
-//! Class 9, diplomacy: meeting, proposals and their answers, treaties, war and peace, gifts, trades, threats.
+//! Class 9: diplomacy.
 
 use crate::support::{another_city, around, content, state, text, worlds};
 use f4x_core::diplomacy::{
@@ -13,7 +13,6 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, Rejection, World};
 use f4x_def::half_int::HalfInt;
 
-/// The result of a diplomacy command: the reason it was refused, if it was.
 fn run(w: &mut Table, command: D) -> Option<DiplomacyError> {
     w.apply(Command::Diplomacy(command))
         .iter()
@@ -23,7 +22,6 @@ fn run(w: &mut Table, command: D) -> Option<DiplomacyError> {
         })
 }
 
-/// Every world with its wizards, that have all met.
 fn met() -> Vec<(String, Table, Vec<PlayerId>)> {
     worlds()
         .into_iter()
@@ -95,7 +93,6 @@ fn a_pact_comes_when_it_is_answered_yes_and_not_when_it_is_answered_no() {
             None,
             "{name}"
         );
-        // One offer at a time from a to b; nothing is settled until it is answered.
         assert_eq!(
             run(
                 &mut w,
@@ -109,7 +106,6 @@ fn a_pact_comes_when_it_is_answered_yes_and_not_when_it_is_answered_no() {
             "{name}"
         );
         assert_eq!(w.treaty(a, b), Treaty::None);
-        // It is the receiver who answers.
         assert_eq!(
             run(
                 &mut w,
@@ -135,7 +131,6 @@ fn a_pact_comes_when_it_is_answered_yes_and_not_when_it_is_answered_no() {
             "{name}"
         );
         assert_eq!(w.treaty(a, b), Treaty::None, "{name}: turned down");
-        // The answer used the offer up.
         assert_eq!(
             run(
                 &mut w,
@@ -170,7 +165,6 @@ fn a_pact_comes_when_it_is_answered_yes_and_not_when_it_is_answered_no() {
         );
         assert_eq!(w.treaty(a, b), Treaty::Pact, "{name}");
         assert_eq!(w.treaty(b, a), Treaty::Pact, "{name}: both ways");
-        // What the treaty allows is asked of the game: a pact once more is not.
         assert_eq!(
             w.check_proposal(a, b, ProposalKind::Pact),
             Err(DiplomacyError::NotAllowed),
@@ -204,7 +198,6 @@ fn breaking_a_treaty_is_told_and_only_a_treaty_can_be_broken() {
         assert!(!events.iter().any(|e| matches!(e, Event::Rejected(_))));
         assert_eq!(w.treaty(a, b), Treaty::None, "{name}");
         assert_eq!(w.treaty(b, a), Treaty::None, "{name}");
-        // The break is told in the events of the command.
         let broken = events.into_iter().any(|e| {
             matches!(
                 e,
@@ -235,7 +228,6 @@ fn war_is_declared_once_ends_a_treaty_and_ends_in_peace() {
             Some(DiplomacyError::NotAllowed),
             "{name}: already at war"
         );
-        // At war only peace may be asked, and no treaty can be broken.
         assert_eq!(
             w.check_proposal(a, b, ProposalKind::Pact),
             Err(DiplomacyError::NotAllowed),
@@ -281,7 +273,6 @@ fn a_war_on_a_third_wizard_is_asked_only_of_one_who_knows_them_both() {
     for (name, mut w, ids) in met() {
         let (a, b) = (ids[0], ids[1]);
         let Some(&c) = ids.get(2) else {
-            // With two wizards there is no third to name.
             assert_eq!(
                 w.check_proposal(a, b, ProposalKind::WarOn(a)),
                 Err(DiplomacyError::NotAllowed),
@@ -299,7 +290,6 @@ fn a_war_on_a_third_wizard_is_asked_only_of_one_who_knows_them_both() {
             Err(DiplomacyError::NotAllowed),
             "{name}: not on the one asked"
         );
-        // Asked to break an alliance that is not there, or to go to war with an ally.
         assert_eq!(
             w.check_proposal(a, b, ProposalKind::BreakAllianceWith(c)),
             Err(DiplomacyError::NotAllowed),
@@ -316,7 +306,6 @@ fn a_war_on_a_third_wizard_is_asked_only_of_one_who_knows_them_both() {
             Ok(()),
             "{name}"
         );
-        // Accepted, the one asked breaks the alliance.
         run(
             &mut w,
             D::Propose {
@@ -360,7 +349,6 @@ fn a_gift_of_gold_moves_the_gold_and_is_told() {
         );
         assert_eq!(gold(&w, a), had_a - HalfInt::from_int(40), "{name}");
         assert_eq!(gold(&w, b), had_b + HalfInt::from_int(40), "{name}");
-        // What the giver has not got, or nothing, or less than nothing, cannot be given.
         for amount in [101, 0, -5, i32::MAX, i32::MIN] {
             let (ga, gb) = (gold(&w, a), gold(&w, b));
             assert_eq!(
@@ -419,7 +407,6 @@ fn a_demand_is_paid_when_it_is_yielded_to_and_not_when_the_receiver_cannot_pay()
         );
         assert_eq!(gold(&w, b), had_b - HalfInt::from_int(30), "{name}");
         assert_eq!(gold(&w, a), had_a + HalfInt::from_int(30), "{name}");
-        // Twenty is left: a demand for more than that is answered yes, and not paid.
         let (ga, gb) = (gold(&w, a), gold(&w, b));
         run(
             &mut w,
@@ -438,7 +425,6 @@ fn a_demand_is_paid_when_it_is_yielded_to_and_not_when_the_receiver_cannot_pay()
             },
         );
         assert_eq!((gold(&w, a), gold(&w, b)), (ga, gb), "{name}");
-        // A demand for nothing is no demand.
         assert_eq!(
             run(
                 &mut w,
@@ -466,7 +452,6 @@ fn a_banished_wizard_starts_nothing_but_still_answers() {
                 kind: ProposalKind::Pact,
             },
         );
-        // The fortress of a falls: a snapshot of the game with a banished is restored.
         let mut snap = w.snapshot();
         let save = snap
             .wizards
@@ -517,7 +502,6 @@ fn a_banished_wizard_starts_nothing_but_still_answers() {
     }
 }
 
-/// A race player with a city, of those in the world.
 fn race_with_a_city(w: &World) -> PlayerId {
     w.player_ids()
         .into_iter()
@@ -671,7 +655,6 @@ fn a_razed_or_ruined_last_city_ends_the_relations_too() {
             );
         }
         assert_eq!(w.treaty(a, race), Treaty::None, "{name}");
-        // The race is not out of the game: what it has elsewhere stays.
         assert!(!w.player(race).expect("a player").is_defeated(), "{name}");
         assert!(w.units().player_units(race).contains(&abroad), "{name}");
         assert!(!w.is_dormant(race), "{name}");
@@ -687,7 +670,6 @@ fn a_race_without_a_city_that_loses_its_last_unit_has_no_relations_left() {
             .into_iter()
             .find(|&p| w.is_dormant(p))
             .expect("a race with nothing");
-        // It has a unit and no city, as a raiding party does.
         let (kind, at) = w
             .units()
             .all_units()
@@ -720,7 +702,6 @@ fn an_attack_on_a_treaty_partner_is_refused_until_a_player_breaks_the_treaty() {
         };
         let at = w.units().unit_position(mover).expect("a position");
         let kind = w.units().unit_kind_id(mover).expect("a kind");
-        // A unit of b on a square next to it that the mover can attack.
         let Some(to) = around(&w, at).into_iter().find(|&to| {
             let made = w.apply(Command::CreateUnit {
                 owner: b,
@@ -764,7 +745,6 @@ fn an_attack_on_a_treaty_partner_is_refused_until_a_player_breaks_the_treaty() {
             );
             assert_eq!(w.treaty(a, b), treaty, "{name}: the game broke the treaty");
         }
-        // The player breaks it, and the attack is asked for.
         assert_eq!(
             run(&mut w, D::BreakTreaty { player: a, with: b }),
             None,
@@ -806,7 +786,6 @@ fn what_happened_is_told_in_events_and_no_feeling_is_kept_by_the_game() {
                 .any(|e| matches!(e, Event::Diplomacy(E::WarDeclared { attacker, defender }) if *attacker == a && *defender == b)),
             "{name}: a war is told"
         );
-        // No event says how a wizard feels: that is for each AI to decide.
         assert!(
             !format!("{gift:?}{war:?}").contains("RelationChanged"),
             "{name}"
@@ -814,8 +793,6 @@ fn what_happened_is_told_in_events_and_no_feeling_is_kept_by_the_game() {
     }
 }
 
-/// Every world in which the second wizard has a spearman next to a city of the first, the two
-/// bound by a pact, with that unit.
 fn neighbours() -> Vec<(String, Table, PlayerId, PlayerId, hecs::Entity)> {
     let found: Vec<_> = met()
         .into_iter()
@@ -831,7 +808,6 @@ fn neighbours() -> Vec<(String, Table, PlayerId, PlayerId, hecs::Entity)> {
     found
 }
 
-/// A new unit of `owner` on a square next to a city of `host`.
 fn beside_city(w: &mut Table, host: PlayerId, owner: PlayerId, unit: u16) -> Option<hecs::Entity> {
     let (_, city) = w.economy().cities_of(host).first().copied()?;
     let unit = w.content().rules.units.id_numbered(unit)?;
@@ -845,7 +821,6 @@ fn beside_city(w: &mut Table, host: PlayerId, owner: PlayerId, unit: u16) -> Opt
     })
 }
 
-/// The warnings the start of `owner`'s turn raises.
 fn warnings(w: &mut Table, owner: PlayerId) -> Vec<(PlayerId, u8)> {
     w.start_player_turn(owner, 2);
     w.drain_diplomacy_events()
@@ -861,7 +836,6 @@ fn warnings(w: &mut Table, owner: PlayerId) -> Vec<(PlayerId, u8)> {
         .collect()
 }
 
-/// Warn `b` until `a` has to choose.
 fn warn_to_the_last(w: &mut Table, a: PlayerId, b: PlayerId) {
     let last = w.content().rules.config.diplomacy.trespass_warnings;
     for n in 1..=last {
@@ -907,7 +881,6 @@ fn a_warned_partner_that_leaves_starts_again_at_the_first_warning() {
 fn a_unit_with_ignore_pact_does_not_trespass() {
     for (name, mut w, a, b, unit) in neighbours() {
         assert!(w.trespassers(a).contains(&b), "{name}");
-        // Its kind of unit gets the ability.
         let num = w.units().unit_def(unit).expect("a unit").num;
         let mut content = w.content().clone();
         let ignore = content
@@ -1055,12 +1028,10 @@ fn a_warned_wizard_that_is_defeated_is_no_choice_and_nobody_deals_with_it() {
             continue;
         };
         warn_to_the_last(&mut w, a, b);
-        // A wizard that cannot pay for the Spell of Return is defeated when its fortress falls.
         w.scenario_set_casting_skill(b, 1);
         w.treasury_mut(b).expect("a treasury").mana = HalfInt::ZERO;
         w.capture_city(capital, a);
         if !w.player(b).is_some_and(|p| p.is_defeated()) {
-            // A retort that adds skill: this wizard is banished, not defeated.
             continue;
         }
         tried += 1;
@@ -1076,8 +1047,6 @@ fn a_warned_wizard_that_is_defeated_is_no_choice_and_nobody_deals_with_it() {
     assert!(tried > 0, "no world defeated the wizard");
 }
 
-/// A defeated wizard is out of diplomacy: every proposal from it, to it or about it lapses when
-/// it falls, so nobody is left to answer one the game would refuse (task 924).
 #[test]
 fn the_proposals_of_a_defeated_wizard_lapse() {
     let mut tried = 0;
@@ -1150,7 +1119,6 @@ fn the_proposals_of_a_defeated_wizard_lapse() {
     assert!(tried > 0, "no world with two wizards");
 }
 
-/// A price of `gold` the proposer of the counter asks for the treaty.
 fn asking(deal: Deal, gold: i32) -> ProposalKind {
     ProposalKind::Priced {
         deal,
@@ -1253,7 +1221,6 @@ fn a_treaty_is_haggled_over_for_the_rounds_of_the_rules_and_no_more() {
                 (from, to) = (to, from);
             }
         }
-        // The last price waits, saved with the game.
         let copy = Snapshot::from_text(&text(&w))
             .and_then(|s| s.restore(content()))
             .expect("the game reads back");
@@ -1265,8 +1232,6 @@ fn a_treaty_is_haggled_over_for_the_rounds_of_the_rules_and_no_more() {
     }
 }
 
-/// Every world with a third wizard in which the first, at war with the third, is allied with the
-/// second and has called it to arms.
 fn called() -> Vec<(String, Table, [PlayerId; 3])> {
     let found: Vec<_> = met()
         .into_iter()
@@ -1297,7 +1262,6 @@ fn answer(player: PlayerId, from: PlayerId, accept: bool) -> D {
     }
 }
 
-/// The price `ally` asks of `caller` for joining the war on `third`.
 fn name_price(ally: PlayerId, caller: PlayerId, third: PlayerId, gold: i32) -> D {
     D::Counter {
         player: ally,
@@ -1332,7 +1296,6 @@ fn an_ally_called_to_arms_joins_the_war_or_ends_the_alliance_by_refusing() {
 
 #[test]
 fn a_request_for_a_war_that_is_no_call_to_arms_is_refused_without_harm() {
-    // Allies with no war on the third, and a pact partner of one that is at war.
     for (treaty, at_war) in [(Treaty::Alliance, false), (Treaty::Pact, true)] {
         for (name, mut w, ids) in met() {
             if ids.len() < 3 {
@@ -1376,7 +1339,6 @@ fn a_call_to_arms_that_lapses_or_is_overtaken_ends_no_alliance() {
         assert_eq!(w.treaty(a, b), Treaty::Alliance, "{name}");
     }
     for (name, mut w, [a, b, c]) in called() {
-        // The caller has made peace in the meantime.
         w.start_treaty(a, c, Treaty::None);
         assert_eq!(run(&mut w, answer(b, a, false)), None, "{name}");
         assert_eq!(w.treaty(a, b), Treaty::Alliance, "{name}");
@@ -1414,7 +1376,6 @@ fn a_price_not_paid_puts_the_call_again_to_be_joined_or_refused() {
         assert_eq!(again.len(), 1, "{name}");
         assert_eq!((again[0].from, again[0].to), (a, b), "{name}");
         assert!(w.is_call_to_arms(again[0]), "{name}");
-        // One price to a call.
         assert!(run(&mut w, name_price(b, a, c, 1)).is_some(), "{name}");
         assert_eq!(run(&mut w, answer(b, a, false)), None, "{name}");
         assert_eq!(w.treaty(a, b), Treaty::None, "{name}");
@@ -1452,8 +1413,6 @@ fn a_price_for_a_war_is_only_ever_an_answer_to_a_call_and_is_kept_in_a_save() {
     }
 }
 
-/// Every world with the expanded diplomacy options on, in which the first two wizards have a
-/// pact and each has explored squares the other has not, on both planes.
 fn map_partners() -> Vec<(String, Table, PlayerId, PlayerId)> {
     met()
         .into_iter()
@@ -1479,7 +1438,6 @@ fn map_partners() -> Vec<(String, Table, PlayerId, PlayerId)> {
         .collect()
 }
 
-/// Every square of both planes.
 fn squares(w: &World) -> Vec<Position> {
     let map = w.map().expect("a map");
     let (width, height) = (map.width(), map.height());
@@ -1539,7 +1497,6 @@ fn an_agreed_swap_shows_each_the_squares_the_other_has_explored() {
         assert_eq!(known(&w, a), both, "{name}");
         assert_eq!(known(&w, b), both, "{name}");
         assert_eq!((w.map_news(a, b), w.map_news(b, a)), (0, 0), "{name}");
-        // A map shows the land, not what moves on it.
         let view = PlayerView::new(&w, a);
         let now: Vec<bool> = all.iter().map(|&at| view.sees(at)).collect();
         assert_eq!(now, seen, "{name}: sight is unchanged");
@@ -1600,9 +1557,6 @@ fn agreed_and_waiting_trade_and_research_pacts_are_kept_in_a_save() {
     }
 }
 
-// ---- unit lots (task 910) ----------------------------------------------------------------------
-
-/// `count` new units of one kind in the first city of `owner`, oldest first.
 fn units_at_home(w: &mut Table, owner: PlayerId, count: usize) -> Vec<hecs::Entity> {
     let pos = w.economy().cities_of(owner)[0].1;
     (0..count)
@@ -1617,13 +1571,10 @@ fn units_at_home(w: &mut Table, owner: PlayerId, count: usize) -> Vec<hecs::Enti
         .collect()
 }
 
-/// The lot of a unit, as a trade names it.
 fn lot(w: &World, unit: hecs::Entity) -> f4x_core::diplomacy::trade::UnitLot {
     f4x_core::diplomacy::trade::UnitLot::of(w, unit).expect("a lot")
 }
 
-/// `a` offers `b` a lot of `unit`'s kind and level for a gold piece; `pick` is the unit `a`
-/// chooses, if it chooses one. `b` accepts.
 fn trade_lot(
     w: &mut Table,
     a: PlayerId,
@@ -1857,9 +1808,6 @@ fn the_unit_a_giver_picked_is_kept_in_a_save() {
     }
 }
 
-// ---- spells given and traded, open trades, threats ---------------------------------------------
-
-/// Arcane spells, which any wizard's books allow, that neither `a` nor `b` knows yet.
 fn unknown_arcane(w: &World, a: PlayerId, b: PlayerId) -> Vec<SpellId> {
     let knows = |p: PlayerId, s: SpellId| w.wizard(p).is_some_and(|m| m.knows(s));
     w.content()
@@ -1897,8 +1845,6 @@ fn a_spell_given_is_learned_by_the_receiver_and_kept_by_the_giver() {
             "{name}: {events:?}"
         );
         assert!(knows(&w, b, spell) && knows(&w, a, spell), "{name}");
-        // Neither a spell the receiver knows, nor one the giver lacks, nor one the receiver's
-        // books do not allow can be given.
         let (locked, realm) = w
             .content()
             .rules
@@ -1953,7 +1899,6 @@ fn a_trade_hands_each_side_its_part_and_only_what_can_be_handed_over_is_offered(
             from: a,
             accept: true,
         };
-        // A swap of two spells.
         assert_eq!(
             run(&mut w, propose(Goods::spell(mine), Goods::spell(theirs))),
             None,
@@ -1963,7 +1908,6 @@ fn a_trade_hands_each_side_its_part_and_only_what_can_be_handed_over_is_offered(
         for p in [a, b] {
             assert!(knows(&w, p, mine) && knows(&w, p, theirs), "{name}: {p:?}");
         }
-        // A spell for gold.
         w.cheat_learn_spell(a, third);
         w.treasury_mut(b).expect("a treasury").gold = HalfInt::from_int(100);
         let held = (gold(&w, a), gold(&w, b));
@@ -1980,9 +1924,6 @@ fn a_trade_hands_each_side_its_part_and_only_what_can_be_handed_over_is_offered(
             (held.0 + paid, held.1 - paid),
             "{name}"
         );
-        // What nobody can hand over is no trade: gold for gold, nothing for nothing, a spell the
-        // receiver knows, one the giver lacks, one the receiver's books do not allow, more gold
-        // than the treasury holds.
         let locked = w
             .content()
             .rules
@@ -2010,7 +1951,6 @@ fn a_trade_hands_each_side_its_part_and_only_what_can_be_handed_over_is_offered(
                 "{name}: {give:?} for {get:?}"
             );
         }
-        // Nor is anything traded in a war.
         w.declare_war(a, b);
         w.cheat_learn_spell(a, spells[3]);
         assert_eq!(
@@ -2028,7 +1968,6 @@ fn an_open_trade_is_answered_with_a_counter_and_never_agreed_as_it_stands() {
         let spell = unknown_arcane(&w, a, b)[0];
         w.cheat_learn_spell(a, spell);
         w.treasury_mut(b).expect("a treasury").gold = HalfInt::from_int(100);
-        // What would you give for this?
         let open = ProposalKind::Trade {
             give: Goods::spell(spell),
             get: Goods::NONE,
@@ -2055,7 +1994,6 @@ fn an_open_trade_is_answered_with_a_counter_and_never_agreed_as_it_stands() {
             from: a,
             kind,
         };
-        // A trade is answered with a trade, nothing else.
         assert_eq!(
             run(&mut w, counter(asking(Deal::Pact, 10))),
             Some(DiplomacyError::NotAllowed),
@@ -2110,7 +2048,6 @@ fn a_threatened_wizard_that_yields_leaves_the_threatener_in_peace_and_one_that_r
             Treaty::None,
             "{name}: no treaty comes of it"
         );
-        // A wizard at war is fought, not threatened.
         w.declare_war(a, b);
         assert_eq!(
             run(&mut w, threaten(a, b)),
@@ -2120,7 +2057,6 @@ fn a_threatened_wizard_that_yields_leaves_the_threatener_in_peace_and_one_that_r
     }
 }
 
-/// The rounds `p` leaves `o` alone, counted round end by round end.
 fn rounds_left_alone(w: &mut Table, p: PlayerId, o: PlayerId) -> u32 {
     let mut rounds = 0;
     while PlayerView::new(w, p).peace_period_with(o) {
@@ -2172,7 +2108,6 @@ fn the_peace_after_a_war_or_a_yielded_threat_lasts_as_many_rounds_as_the_content
             );
             seen.push(rounds);
         }
-        // The die is rolled: not the same length every time.
         let (low, high) = (seen.iter().min(), seen.iter().max());
         assert!(low < high, "{name}: {what}: always {low:?}");
     }
@@ -2198,7 +2133,6 @@ fn a_defeated_wizards_proposals_lapse_with_those_about_it_and_the_others_stay() 
             let result = run(&mut w, D::Propose { from, to, kind });
             assert_eq!(result, None, "{name}: {kind:?}");
         }
-        // A wizard that cannot pay for the Spell of Return is defeated when its fortress falls.
         w.scenario_set_casting_skill(c, 1);
         w.treasury_mut(c).expect("a treasury").mana = HalfInt::ZERO;
         w.capture_city(capital, a);
@@ -2231,11 +2165,9 @@ fn a_wizard_whose_fortress_falls_is_defeated_only_with_less_casting_skill_than_t
             let Some(capital) = w.economy().fortress_city(c) else {
                 continue;
             };
-            // With no city left it is defeated whatever its skill: it has a second one.
             if another_city(&mut w, c, 1).is_none() {
                 continue;
             }
-            // The points that make exactly this skill, with the wizard's retorts.
             let Some(points) = (0..=target + 3).find(|&s| {
                 w.scenario_set_casting_skill(c, s);
                 w.wizard(c).expect("a wizard").casting_skill(&rules) == target
@@ -2243,7 +2175,6 @@ fn a_wizard_whose_fortress_falls_is_defeated_only_with_less_casting_skill_than_t
                 continue;
             };
             w.scenario_set_casting_skill(c, points);
-            // Mana for the Spell of Return, so the skill is all that decides.
             w.treasury_mut(c).expect("a treasury").mana = HalfInt::from_int(1000);
             w.capture_city(capital, a);
             let gone = w.player(c).is_some_and(|p| p.is_defeated());
@@ -2265,22 +2196,17 @@ fn the_cities_gained_in_a_war_are_counted_from_the_day_it_began_and_from_no_othe
         assert_eq!(w.war_gain(a, b), None, "{name}: no war yet");
         w.start_treaty(a, b, Treaty::Pact);
         assert_eq!(w.war_gain(a, b), None, "{name}: a pact is no war");
-        // A second city of b, there founded after the pact and before the war, to be taken in it.
         let Some(town) = crate::support::another_city(&mut w, b, 1) else {
             continue;
         };
-        // War straight from the pact, as a treaty is set, not through a declaration that ends the pact first.
         w.start_treaty(a, b, Treaty::War);
         assert_eq!(w.war_gain(a, b), Some(0), "{name}");
         assert_eq!(w.war_gain(b, a), Some(0), "{name}");
-        // A city of b taken by a: a has gained one, b lost one.
         w.capture_city(town, a);
         assert_eq!(w.war_gain(a, b), Some(1), "{name}");
         assert_eq!(w.war_gain(b, a), Some(-1), "{name}");
-        // The war goes on under a declaration again: the count is not started afresh.
         w.start_treaty(a, b, Treaty::War);
         assert_eq!(w.war_gain(a, b), Some(1), "{name}: the same war");
-        // Peace ends the war and its count.
         w.start_treaty(a, b, Treaty::Pact);
         assert_eq!(w.war_gain(a, b), None, "{name}: at peace");
     }
@@ -2292,7 +2218,6 @@ fn a_gift_unit_appears_in_the_receivers_nearest_city_on_the_plane_it_came_from_f
     let mut checked = 0;
     for (name, mut w, ids) in met() {
         let (giver, receiver) = (ids[0], ids[1]);
-        // A second city of the receiver on the other plane than its first, when there is room for one.
         let _ = another_city(&mut w, receiver, 1);
         let theirs: Vec<Position> = w
             .economy()
@@ -2310,12 +2235,10 @@ fn a_gift_unit_appears_in_the_receivers_nearest_city_on_the_plane_it_came_from_f
             if same_plane.is_empty() {
                 continue;
             }
-            // On its own plane first, and the nearest there.
             assert_eq!(to.plane, from.plane, "{name}");
             assert!(same_plane.iter().all(|p| reach(&to) <= reach(p)), "{name}");
             checked += 1;
         }
-        // A player with no city has no square to give to.
         assert_eq!(
             delivery_square(
                 &w,

@@ -1,70 +1,41 @@
-//! Where a city's food, production, gold, power and research come from: the lines that add up to
-//! the figure on the city screen.
-//!
-//! A line is a source and the amount it brings. The lines are worked out from the same inputs as
-//! [`Economy::city_economy_with`] and each modifier is applied in turn, its line being what it
-//! added, so the lines always sum to the figure; what no line explains (a computer wizard's
-//! difficulty bonus, a cap) is the last line, [`Item::Adjustment`].
-//!
-//! Tests: `tests/it/c9_city.rs` (where a city's figures come from).
+//! The lines that add up to the figures on the city screen.
 
 use super::*;
 use crate::rules::{BuildingId, RaceId, SpellId};
 pub use f4x_def::rules::Resource;
 
-/// What a line of the breakdown stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
-    /// The food or the half production the farmers make; the food they make by race.
     Farmers,
-    /// The production the workers make.
     Workers,
-    /// The gold of the tax rate.
     Taxes,
-    /// What a dwarvish city's taxes bring on top.
     Dwarves,
-    /// Mines in the area (gold, power).
     Mines,
-    /// The trade of the site: shore, river and roads.
     Trade,
-    /// The land's percent of the production.
     Terrain,
-    /// Wild game in the area.
     WildGame,
-    /// The power or research each citizen makes.
     Citizens,
-    /// The gold a city making Trade Goods gets from its production.
     TradeGoods,
-    /// The food the farmers make beyond what the land feeds, which is halved.
     BeyondLand,
     Race(RaceId),
     Building(BuildingId),
     Spell(SpellId),
-    /// A modifier with no source of its own (a moon, a religious bonus).
     Other,
-    /// What the city loses for its distance from the fortress of its wizard, or for the
-    /// wizard's banishment (`DistancePenalty`).
     Remote,
-    /// What the lines above do not explain: a difficulty bonus, a cap.
     Adjustment,
 }
 
-/// One line of a breakdown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Line {
     pub item: Item,
     pub amount: HalfInt,
 }
 
-/// The lines of one resource and what they add up to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Breakdown {
     pub resource: Resource,
     pub lines: Vec<Line>,
-    /// The sum of the lines: the figure the city screen shows.
     pub total: HalfInt,
-    /// What is taken off it: the food the citizens eat, the gold the buildings cost. Nothing for
-    /// the others.
     pub upkeep: HalfInt,
 }
 
@@ -77,7 +48,6 @@ fn item_of(source: Source) -> Item {
     }
 }
 
-/// The modifiers of `stat` with the item each stands for.
 fn tagged(stat: Stat, mods: &[Modifier]) -> Vec<(Item, Modifier)> {
     mods.iter()
         .filter(|m| m.stat == stat)
@@ -85,9 +55,6 @@ fn tagged(stat: Stat, mods: &[Modifier]) -> Vec<(Item, Modifier)> {
         .collect()
 }
 
-/// Add the lines of `mods` to `lines`: each is applied in turn (the adds, then the percents, then
-/// the bounds) and its line is what the figure changed by. `eval` works the figure out from a
-/// list of modifiers. Returns the figure with them all.
 fn stepped(
     lines: &mut Vec<Line>,
     mods: &[(Item, Modifier)],
@@ -113,7 +80,6 @@ fn stepped(
     before
 }
 
-/// A line, joined to the one of the same item.
 fn put(lines: &mut Vec<Line>, item: Item, amount: HalfInt) {
     if amount == HalfInt::ZERO {
         return;
@@ -125,8 +91,6 @@ fn put(lines: &mut Vec<Line>, item: Item, amount: HalfInt) {
 }
 
 impl Economy<'_> {
-    /// Where `resource` of `city` comes from, with `farmers` farming as the city has them. None
-    /// for mana and skill, which a city does not make (its power is the row).
     pub fn city_breakdown(&self, city: hecs::Entity, resource: Resource) -> Option<Breakdown> {
         if matches!(resource, Resource::Mana | Resource::Skill) {
             return None;
@@ -152,7 +116,6 @@ impl Economy<'_> {
             Resource::Food => {
                 let rate = self.farmer_food(race);
                 put(&mut lines, Item::Farmers, rate * farmers as i32);
-                // What each farmer's food gains by the buildings, for all the farmers.
                 let mut rate_lines = Vec::new();
                 stepped(&mut rate_lines, &tagged(Stat::FarmerFood, &mods), &|m| {
                     compute_half(Stat::FarmerFood, rate, m)

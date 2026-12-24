@@ -1,8 +1,4 @@
-//! `f4x-tools queries --from SAVE [--player N] [--repeat N]`: the time of the game queries the
-//! client asks for in every frame (the map, the units, the summary panel, the pointer), on a
-//! saved game, to see which of them a late game cannot afford at 60 frames a second (task 476).
-//!
-//! Tests: in the module below (a small game, every query answers).
+//! `f4x-tools queries`: times the game queries the client makes every frame.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -14,7 +10,6 @@ use f4x_core::world::World;
 pub const USAGE: &str =
     "usage: f4x-tools queries --from SAVE [--player N] [--repeat N] [--content DIR]";
 
-/// Run each query `repeat` times and print the microseconds one call took.
 pub fn run(args: &[String]) -> Result<(), String> {
     let (mut from, mut player, mut repeat, mut dir) = (
         None::<PathBuf>,
@@ -54,7 +49,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The queries of a frame, each timed: name and microseconds a call.
 pub fn measure(world: &World, human: PlayerId, repeat: u32) -> Vec<(&'static str, f64)> {
     let plane = Plane::Arcanus;
     let mut out = Vec::new();

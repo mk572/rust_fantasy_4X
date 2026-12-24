@@ -1,12 +1,10 @@
-//! A mod writes numbers, never names, and the notes of what two mods set to the same field
-//! (`docs/modding.md`, "Numbers" and "Order and conflicts"; task 999).
+//! A mod writes numbers, never names; conflicts between mods are noted.
 
 use crate::c10_patch::{issues, layer, load, one};
 use f4x_def::issue::IssueKind;
 use f4x_def::rules::UnitDef;
 use f4x_def::testdir::{shipped_base as shipped, shipped_dir, TestDir};
 
-/// A shipped unit with at least two abilities.
 fn unit() -> &'static UnitDef {
     shipped()
         .rules
@@ -60,7 +58,6 @@ fn two_mods_that_set_the_same_field_leave_a_note_naming_both_and_the_later_wins(
         n.earlier.contains("/a/") && n.later.contains("/b/"),
         "{n:?}"
     );
-    // The other order names them the other way.
     let c = load(&[&b, &a]).expect("loads");
     assert!(c.notes[0].earlier.contains("/b/") && c.notes[0].later.contains("/a/"));
 }
@@ -86,7 +83,6 @@ fn no_note_for_other_fields_other_rows_one_mod_or_a_complete_file_between() {
     assert!(load(&[&a, &other_row]).expect("loads").notes.is_empty());
     assert!(load(&[&a, &other_field]).expect("loads").notes.is_empty());
     assert!(load(&[&a]).expect("loads").notes.is_empty());
-    // A complete file between the two forgets what was set below it.
     let whole = std::fs::read_to_string(shipped_dir().join("units.ron")).expect("units");
     let w = layer(&root, "w", &[("units.ron", &whole)]);
     let b = layer(&root, "b", &[("units.ron", &cost(u.num, u.cost + 2))]);

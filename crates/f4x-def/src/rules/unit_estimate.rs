@@ -1,12 +1,4 @@
-//! An estimate of a unit's combat rating from its stats and abilities: `unit_estimate.ron`, fitted to
-//! the ratings the ladder measured (the tool's reference, `crates/f4x-tools/reference/unit_ratings.ron`)
-//! by `f4x-tools duel ladder --estimate FILE`. The game rates every unit this way, so a unit a mod
-//! adds or changes is rated like the shipped ones. The log of the rating is a sum
-//! of weighted inputs ([`Term`]): the attack and toughness of the unit at its level with their
-//! squares and products, what a hero brings, and the abilities by the parts of their definition.
-//! `docs/combat.md` 10; task 899.
-//!
-//! Tests: at the end of this file.
+//! An estimate of a unit's combat rating, fitted to the measured ladder.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,48 +7,26 @@ use super::side_bonus::{Receiver, SideBonus};
 use super::stats::{compute, compute_half, passive_modifiers, Modifier, Source, Stat};
 use super::{Ability, MovementType, Rules, UnitDef, UnitKind};
 
-/// The weights of the estimate and the choices made by hand that the fit works around.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct UnitEstimate {
-    /// What a hero is worth beyond its estimate (the rows were fought without the abilities, spells
-    /// and items the game rolls for a hero): a hero's rating is its estimate times this.
     pub hero_factor: f32,
-    /// What each item a hero carries adds to its worth, as a share of its rating. A placeholder
-    /// until it is measured (task 724).
     pub item_share: f32,
-    /// What each lasting spell of its own side adds to a unit's worth, as a share of its rating
-    /// (Heroism is in the unit's level instead). A placeholder until it is measured (task 870).
     pub spell_share: f32,
-    /// What each lasting spell of another side (a curse) takes from a unit's worth, as a share of
-    /// its rating. A placeholder until it is measured (task 870).
     pub curse_share: f32,
-    /// The most shots of a ranged attack that count (a unit with more fires them in no battle
-    /// the ladder fought).
     pub shot_cap: u32,
-    /// The resistance the kill chance of a figure-killing ability is worked out against: the
-    /// median resistance of the rated units (written by the fit).
     pub reference_resistance: i32,
-    /// Abilities that get no input: what acts only on the map, in one scenario of battle (walls),
-    /// or for the other units of the side (the ladder fights one unit against one; task 900).
     #[serde(default)]
     pub ignored: Vec<Ability>,
-    /// Abilities that kill whole figures on a failed resistance roll: one input for them all,
-    /// the chance that a figure of `reference_resistance` fails against the unit's special level.
     #[serde(default)]
     pub figure_killers: Vec<Ability>,
-    /// Abilities whose worth is set by hand, as a factor on the rating (too few units have them
-    /// to measure it); the fit keeps them and fits the rest around them.
     #[serde(default)]
     pub fixed: Vec<FixedWeight>,
-    /// The fitted weights; an input with no weight counts nothing.
     #[serde(default)]
     pub weights: Vec<Weight>,
 }
 
 impl UnitEstimate {
-    /// What a unit's rating is multiplied by for what it carries beyond its level: `items` items,
-    /// `spells` lasting spells of its own side and `curses` of another side. Never below 0.
     pub fn carried_factor(&self, items: usize, spells: usize, curses: usize) -> f32 {
         (1.0 + self.item_share * items as f32 + self.spell_share * spells as f32
             - self.curse_share * curses as f32)
@@ -64,7 +34,6 @@ impl UnitEstimate {
     }
 }
 
-/// A factor on the rating set by hand for each unit with the ability.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FixedWeight {
@@ -72,7 +41,6 @@ pub struct FixedWeight {
     pub factor: f32,
 }
 
-/// The weight of one input in the log of the rating.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Weight {
@@ -80,15 +48,10 @@ pub struct Weight {
     pub weight: f32,
 }
 
-/// A stat-like input, also used in pairs ([`Term::Product`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Base {
-    /// ln(1 + melee x hit odds x the figures' worth over the unit's life, (figures + 1) / 2): a
-    /// unit loses its attack with its figures, a single figure fights at full strength to the end.
     LogMelee,
-    /// The same for the ranged attack, times its shots (up to `shot_cap`).
     LogRanged,
-    /// ln(figures x hit points), at least 0.
     LogHits,
     Defense,
     Resistance,
@@ -106,52 +69,30 @@ impl Base {
     ];
 }
 
-/// One input of the estimate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Term {
-    /// Always 1.
     Bias,
     Base(Base),
-    /// The product of two inputs (a square when they are the same).
     Product(Base, Base),
-    /// 1 for a hero: what its rolled abilities and spells bring on average.
     Hero,
-    /// A hero's random ability picks times its level (from 1): what they give grows with it.
     PicksByLevel,
-    /// ln(1 + a hero's casting skill).
     LogCastingSkill,
-    /// 1 for an ability whose working is in the code, not in its definition.
     Ability(Ability),
-    /// The unit has a ranged attack of this kind (`AbilityAttack::kind`).
     RangedKind(RangedKind),
-    /// The unit has a thrown, breath or gaze attack (`AbilityDef::thrown_attack`).
     Thrown,
-    /// An attack of the unit is made of this damage type.
     AttackType(DamageType),
-    /// An attack of the unit halves the defence it meets.
     ArmourPiercing,
-    /// A ranged attack of the unit is thrown by its body (rocks), not shot.
     Bodily,
-    /// An attack of the unit passes magic immunity.
     PassesMagicImmunity,
-    /// The unit is immune to attacks of this type.
     Immune(DamageType),
-    /// The unit sees through attacks of this type (illusions).
     SeesThrough(DamageType),
-    /// Defence the unit's abilities add against some attacks, in points.
     DefenceBonus,
-    /// Defence a floor of the unit's abilities lifts it by against some attacks (weapon
-    /// immunity), over its own defence, in points.
     DefenceFloorGain,
-    /// Resistance the unit's abilities add against some attacks, in points.
     ResistanceBonus,
-    /// The chance that a figure of `reference_resistance` fails against the unit's
-    /// figure-killing ability.
     FigureKiller,
 }
 
 impl UnitEstimate {
-    /// The weight of an input (0 when the file has none).
     pub fn weight(&self, term: Term) -> f32 {
         self.weights
             .iter()
@@ -161,8 +102,6 @@ impl UnitEstimate {
 }
 
 impl Rules {
-    /// The weight of an input: the fitted one, or for a new ability that has none yet
-    /// (`unmeasured`) the mean of the fitted ability weights.
     pub fn term_weight(&self, term: Term) -> f32 {
         let new = matches!(term, Term::Ability(a)
             if self.abilities.try_get(a).is_some_and(|d| d.unmeasured));
@@ -178,9 +117,6 @@ impl Rules {
         sum / f32::from(n.max(1))
     }
 
-    /// The estimated combat rating of a unit at a level (from 0), in spearmen, before the hero
-    /// factor: `None` without weights (no `unit_estimate.ron`) and for a ship, which fights at sea,
-    /// where the ladder has measured nothing (task 869).
     pub fn estimated_rating(&self, unit: &UnitDef, level: usize) -> Option<f32> {
         if self.estimate.weights.is_empty() || unit.movement == MovementType::Sailing {
             return None;
@@ -190,8 +126,6 @@ impl Rules {
         Some((sum + fixed).exp())
     }
 
-    /// The inputs of the estimate for a unit at a level (from 0), and the log of the factors
-    /// set by hand that its abilities carry. The fit (`f4x-tools`) reads the same inputs.
     pub fn estimate_inputs(&self, unit: &UnitDef, level: usize) -> (Vec<(Term, f32)>, f32) {
         let e = &self.estimate;
         let template = (unit.kind == UnitKind::Hero)
@@ -219,7 +153,6 @@ impl Rules {
         } else {
             0.0
         };
-        // A thrown or breath attack is made once, without ammunition.
         let thrown = (s(Stat::Thrown).max(0.0) + s(Stat::ThrownSecond).max(0.0))
             * die.odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32)
             * life;
@@ -338,9 +271,6 @@ impl Rules {
         (out, fixed)
     }
 
-    /// The stats of a unit at a level (already within its path) as the battle sees them, but for
-    /// spells, items and fields: its own, its level's, its abilities', a hero's abilities' and its
-    /// own share of the side bonuses ([`SideBonus`]).
     fn estimate_stats(
         &self,
         unit: &UnitDef,
@@ -351,7 +281,6 @@ impl Rules {
         if let Some(path) = unit.level_path.and_then(|p| self.level_paths.try_get(p)) {
             for i in 0..=level {
                 if let Some(effects) = path.level(i) {
-                    // A level's attack plus only counts for a unit that has the attack.
                     mods.extend(
                         passive_modifiers(effects, Source::Level(i as u8))
                             .into_iter()
@@ -377,7 +306,6 @@ impl Rules {
         });
         let hero = template.map(|t| crate::hero::HeroAbilities::from_ids(&t.abilities));
         if let Some(h) = &hero {
-            // Not `ranged_kind_of`: a dangling ability number is a check's problem, not a panic.
             let kind = [RangedKind::Magic, RangedKind::Missile]
                 .into_iter()
                 .find(|&k| {

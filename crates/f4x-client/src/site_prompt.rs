@@ -1,9 +1,4 @@
-//! The boxes of a guarded site (ReMoM `Lair.c`): "You have found a mysterious cave.
-//! Scouts have spotted 4 Skeletons within the mysterious cave.  Do you wish to enter?" with a
-//! Yes and a No (`Do_Lair_Confirm`), and after the fight "Inside you find 120 gold and a Sword."
-//! (`Lair_Treasure_Popup`, the original's `Notify1` box with the treasure picture). An unguarded
-//! site shows the first box without buttons on arrival. The boxes come one after another over
-//! the map, in the order the events arrived.
+//! The boxes of a guarded site (ReMoM `Lair.c`).
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
@@ -21,23 +16,23 @@ use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, Screen};
 
-/// How many steps of the slide a second shows: our own pace.
 const SLIDE_PER_SECOND: f64 = 8.0;
 
-/// One box waiting to be shown.
 #[derive(Debug, Clone)]
 pub enum SiteNotice {
-    /// A guarded site is in the way: fight for it?
     Ask {
         units: Vec<hecs::Entity>,
         to: Position,
         text: String,
         site: u16,
     },
-    /// An unguarded site has been found: no choice to make.
-    Found { text: String, site: u16 },
-    /// What the cleared site held.
-    Treasure { text: String },
+    Found {
+        text: String,
+        site: u16,
+    },
+    Treasure {
+        text: String,
+    },
 }
 
 impl Modal for SiteNotice {
@@ -52,8 +47,6 @@ impl Modal for SiteNotice {
     }
 }
 
-/// The question of the box: "You have found a mysterious cave." and, for a guarded site, what the
-/// scouts saw and "Do you wish to enter?".
 pub(crate) fn found_text(
     texts: &Texts,
     site: u16,
@@ -76,7 +69,6 @@ pub(crate) fn found_text(
     texts.get("site.ask", &args)
 }
 
-/// The words for an item kind in the treasure box.
 fn kind_key(kind: f4x_def::rules::ItemKind) -> &'static str {
     use f4x_def::rules::ItemKind as K;
     match kind {
@@ -93,9 +85,6 @@ fn kind_key(kind: f4x_def::rules::ItemKind) -> &'static str {
     }
 }
 
-/// What the treasure box says (`Lair_Treasure_Popup`): the things found as a list, or "absolutely
-/// nothing". A single gold piece or mana crystal is not mentioned (the original's test is "more
-/// than one").
 pub(crate) fn treasure_text(
     texts: &Texts,
     loot: &Loot,
@@ -141,21 +130,17 @@ pub(crate) fn treasure_text(
     texts.get("site.treasure", &Args::new().list("things", parts))
 }
 
-/// Where the box sits and how the text runs round the picture in its corner.
 const BOX_X: f32 = 68.0;
 const TEXT_WIDTH: f32 = 166.0;
-/// The picture corner the first lines keep clear of: 57 wide from the box edge, 55 high.
 const PICTURE_CLEAR: (f32, f32) = (49.0, 45.0);
 
 impl App {
-    /// Which wording of the question the guards call for (`wording_from` of `lairs.ron`).
     fn lair_wording(&self, guards: &Option<(Term, u32)>) -> u32 {
         guards.as_ref().map_or(0, |(_, figures)| {
             self.game.content().rules.lairs.wording(*figures)
         })
     }
 
-    /// The news of a site event, for the log and the boxes.
     pub(crate) fn site_encounter(&mut self, units: Vec<hecs::Entity>, to: Position) {
         let Some(lair) = self.game.economy().lair_at(to) else {
             return;
@@ -179,7 +164,6 @@ impl App {
         });
     }
 
-    /// A site was cleared by the human: the box for an unguarded one first, then the treasure.
     pub(crate) fn site_cleared(
         &mut self,
         site: f4x_core::map::FeatureId,
@@ -211,10 +195,7 @@ impl App {
         }
     }
 
-    /// For the screenshot check: the box of kind `ask`, `found` or `treasure` for the first
-    /// guarded site of the map (the treasure is a made-up one).
     pub fn open_test_site(&mut self, kind: &str) {
-        // A tower's box differs from an ordinary site's: the check shows the ordinary one.
         let features = &self.game.content().features;
         let is_tower = |site| {
             features
@@ -268,8 +249,6 @@ impl App {
         }
     }
 
-    /// The items awarded by a site wait for the boxes before them, and for the hero, if there is
-    /// one, to be dealt with first. True while this took the frame.
     pub(crate) fn open_test_warning(&mut self) {
         self.item_pool_pending = true;
         self.item_pool_warning = true;
@@ -295,7 +274,6 @@ impl App {
         true
     }
 
-    /// Show a box over the map; what is left of it while it is not answered.
     pub(crate) fn site_notice_frame(
         &mut self,
         notice: SiteNotice,
@@ -316,7 +294,6 @@ impl App {
         };
         if let SiteNotice::Ask { units, to, .. } = notice {
             if yes && units.len() > self.game.max_battle_side() {
-                // More than a battle side could go in: who does is asked first.
                 let pick = self.new_fighter_pick(&units, true, false);
                 self.modals.open(crate::fighter_pick::SitePick { pick, to });
             } else if yes {
@@ -326,8 +303,6 @@ impl App {
         None
     }
 
-    /// `Lair_Confirm`: the box with the site's picture; with buttons it returns the answer
-    /// (`Some(true)` for Yes), without any click or key closes it.
     fn confirm_site_box(
         &mut self,
         lay: &Layout,
@@ -400,9 +375,6 @@ impl App {
         }
     }
 
-    /// `Lair_Treasure_Popup`'s `Notify1` box: a strip of the notify art as wide as the widest
-    /// line, the picture box at its right end holding the treasure picture. A click or a key
-    /// closes it.
     fn treasure_box(&mut self, lay: &Layout, text: &str, input: &Input) -> Option<bool> {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let line = self.art.text_height(4) + 2.0;
@@ -432,7 +404,6 @@ impl App {
         .then_some(true)
     }
 
-    /// The text of a box: a dark shadow a pixel right and below, then the light text.
     pub(crate) fn draw_box_text(
         &mut self,
         view: (f32, f32, f32),
@@ -441,8 +412,6 @@ impl App {
         y: f32,
         line: f32,
     ) {
-        // `Notify1_Draw`: the text in the gold ramp `notify_text_colors`, over copies in the shadow
-        // colour 240 (black) a pixel right and below.
         let style = Style::inked(4, Ink::Set(font_ramp::NOTIFY_TEXT))
             .shadow()
             .edge(rgb(0, 0, 0));
@@ -452,8 +421,6 @@ impl App {
         }
     }
 
-    /// The words of `text` in lines of the box's width, the first ones narrower so they keep
-    /// clear of the picture in the corner. Each line comes with its indent.
     fn wrap_round_picture(&self, text: &str, line: f32) -> Vec<(f32, String)> {
         let mut lines: Vec<(f32, String)> = Vec::new();
         let mut current = String::new();
@@ -511,8 +478,6 @@ mod tests {
         let words = rules.wording_from.len() as u32;
         let most = rules.wording_from.iter().copied().max().unwrap_or(1);
         let all: std::collections::BTreeSet<String> = (1..=most + 1).map(ask).collect();
-        // Every wording the rules can pick has its own words (a one-guard question reads differently, so
-        // from the second count on).
         assert!(all.len() as u32 > words, "{all:?}");
     }
 

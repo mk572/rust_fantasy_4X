@@ -1,6 +1,4 @@
-//! What a player can see right now (as opposed to merely having explored), worked out by the
-//! `Economy` handle (world, map, content, players) without a `World`.
-//! Tests: `tests/it/c9_map.rs` (what a player sees), `tests/it/c9_knowledge.rs`.
+//! What a player can see now.
 
 use crate::city::economy::Economy;
 use crate::fast::FastMap;
@@ -14,16 +12,11 @@ use f4x_def::half_int::HalfInt;
 use crate::rules::stats::compute_half;
 use crate::rules::Stat;
 
-/// Sight of a city (squares) before walls, an Oracle or Nature's Eye raise it.
 const CITY_SIGHT: HalfInt = HalfInt::from_raw(5);
 
 impl Economy<'_> {
-    /// Can `viewer` make out `unit`? One's own units always (a hiding guard to its owner only), others unless invisible; an
-    /// invisible unit shows to a viewer who has a unit immune to illusions in sight of it.
     pub fn unit_visible_to(&self, unit: hecs::Entity, viewer: PlayerId) -> bool {
         let units = self.units();
-        // A guard hides in its lair from everyone but its owner, unless a spell shows the units
-        // there (Nature Awareness, Nature's Eye).
         if units.unit_is_hiding(unit) {
             return units.unit_owner(unit) == Some(viewer)
                 || units
@@ -55,12 +48,6 @@ impl Economy<'_> {
         })
     }
 
-    /// Those of `watchers` that themselves see units of other players that `counts` (asked with
-    /// the watcher's owner and the other's), each with those units: the ones within its own sight
-    /// that its owner can make out. What the owner's other units and cities see does not count.
-    ///
-    /// Asked after every change of the world while an order or a patrol is out, so what costs
-    /// (a unit's sight) is worked out only where a unit that counts could be seen.
     pub(crate) fn company_of(
         &self,
         watchers: &[hecs::Entity],
@@ -78,8 +65,6 @@ impl Economy<'_> {
         let mut owners: Vec<PlayerId> = watching.iter().map(|w| w.1).collect();
         owners.sort_unstable_by_key(|p| p.0);
         owners.dedup();
-        // For each owner entity met: the player, and which of `owners` count its units, a bit
-        // each (a game has far fewer players than the bits). Asked once for each owner: the answer costs more than the look at a square.
         let mut met: Vec<(hecs::Entity, Option<(PlayerId, u64)>)> = Vec::new();
         let standing: Vec<(hecs::Entity, u64, Position)> =
             self.ecs
@@ -124,7 +109,6 @@ impl Economy<'_> {
                             return false;
                         }
                         let sight = *sight.get_or_insert_with(|| units.unit_sight(watcher));
-                        // The shorter way round: the map wraps sideways.
                         let east = (p.x as i32 - at.x as i32).rem_euclid(width);
                         crate::map::fog::in_sight(
                             east.min(width - east),
@@ -140,20 +124,14 @@ impl Economy<'_> {
             .collect()
     }
 
-    /// How far a city sees, in squares: 2.5, or more with an Oracle (4.5), City Walls (3.5) or
-    /// Nature's Eye (4.5).
     pub fn city_sight(&self, city: hecs::Entity) -> HalfInt {
         compute_half(Stat::CitySight, CITY_SIGHT, &self.city_modifiers(city))
     }
 
-    /// Visible tiles on one plane as a row-major grid of `width * height` flags: the
-    /// squares around each of the player's units and cities.
     pub fn visibility(&self, player: PlayerId, plane: Plane) -> Vec<bool> {
         self.vision_grid(player, Some(plane)).flags(plane)
     }
 
-    /// What `player` sees on `only` plane (both when `None`), with the sight of each of its units
-    /// kept so that [`VisionGrid::restamp`] can move one without a new count.
     pub fn vision_grid(&self, player: PlayerId, only: Option<Plane>) -> VisionGrid {
         let Some(map) = self.map else {
             return VisionGrid::default();
@@ -180,8 +158,6 @@ impl Economy<'_> {
         }
         let units = self.units();
         for unit in units.player_units(player) {
-            // The sight is the dear part (it adds up the unit's items and spells): ask only for
-            // the units on a plane that is wanted.
             if let Some(at) = units
                 .unit_position(unit)
                 .filter(|at| only.is_none_or(|p| p == at.plane))
@@ -191,7 +167,6 @@ impl Economy<'_> {
                 grid.sights.insert(unit, (at, sight));
             }
         }
-        // The counts do not depend on the order of the stamps: no names, no sorting (task 903).
         let owner = crate::player::find_entity(self.ecs, player);
         let rows = self.city_rows();
         let mine: Vec<(hecs::Entity, Position)> = rows
@@ -206,23 +181,17 @@ impl Economy<'_> {
     }
 }
 
-/// How many of a player's units and cities see each square, per plane. A square is in sight when
-/// the count is above 0. Keeping counts and not flags is what lets one unit's sight be taken off
-/// where it stood and put on where it stands, leaving the rest alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VisionGrid {
     w: i32,
     h: i32,
     diagonal_extra: bool,
-    /// Nature Awareness: everything is in sight and nothing is counted.
     all: bool,
     counts: [Vec<u16>; 2],
-    /// Each counted unit: where it was put on and with what sight.
     sights: FastMap<hecs::Entity, (Position, HalfInt)>,
 }
 
 impl VisionGrid {
-    /// Put the sight of one source on the counts (`add`), or take it off.
     fn stamp(&mut self, at: Position, sight: HalfInt, add: bool) {
         let counts = &mut self.counts[at.plane.index()];
         if counts.is_empty() {
@@ -245,7 +214,6 @@ impl VisionGrid {
         }
     }
 
-    /// Is the square in sight?
     pub fn sees(&self, at: Position) -> bool {
         if self.all {
             return true;
@@ -255,7 +223,6 @@ impl VisionGrid {
             .is_some_and(|&n| n > 0)
     }
 
-    /// The squares in sight on a plane, row by row.
     pub fn flags(&self, plane: Plane) -> Vec<bool> {
         if self.all {
             return vec![true; (self.w * self.h) as usize];
@@ -263,17 +230,14 @@ impl VisionGrid {
         self.counts[plane.index()].iter().map(|&n| n > 0).collect()
     }
 
-    /// Where a unit was put on the counts, if it was.
     pub(crate) fn tracked_at(&self, unit: hecs::Entity) -> Option<Position> {
         self.sights.get(&unit).map(|&(p, _)| p)
     }
 
-    /// The units that were put on the counts.
     pub(crate) fn tracked(&self) -> impl Iterator<Item = (hecs::Entity, Position)> + '_ {
         self.sights.iter().map(|(&u, &(p, _))| (u, p))
     }
 
-    /// Take a unit's sight off where it was put on; `false` when it was not on.
     pub(crate) fn lift(&mut self, unit: hecs::Entity) -> bool {
         let Some((at, sight)) = self.sights.remove(&unit) else {
             return false;
@@ -284,7 +248,6 @@ impl VisionGrid {
         true
     }
 
-    /// Put a unit's sight on at `at`.
     pub(crate) fn put(&mut self, unit: hecs::Entity, at: Position, sight: HalfInt) {
         if !self.all {
             self.stamp(at, sight, true);
@@ -293,22 +256,14 @@ impl VisionGrid {
     }
 }
 
-/// What a command does to what the player sees, as far as the cache of the player's vision is
-/// concerned (see [`VisionCache`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VisionEffect {
-    /// Nothing: no unit or city comes, goes, moves or changes its sight.
     None,
-    /// Units walk: take each unit's sight off where it stood and put it on where it stands.
     Walk,
-    /// Anything else: count again at the next look.
     Recount,
 }
 
 impl VisionEffect {
-    /// The effect a command can have, by its kind alone. Only commands that cannot touch a unit,
-    /// a city or a spell on either are `None`; the walking commands are `Walk`; every other
-    /// command, and any command not named here, is `Recount`.
     pub(crate) fn of(command: &crate::world::Command) -> Self {
         use crate::world::Command as C;
         match command {
@@ -337,8 +292,6 @@ impl VisionEffect {
         }
     }
 
-    /// The effect once the events of the command are known: a command that raised an event
-    /// outside the few that cannot change the sight is a `Recount` whatever its kind says.
     pub(crate) fn with_events(self, events: &[crate::world::Event]) -> Self {
         use crate::world::Event as E;
         let harmless = |e: &E| match self {
@@ -361,11 +314,6 @@ impl VisionEffect {
     }
 }
 
-/// The vision of one player, kept while a computer wizard plays its turn. Its views are made over
-/// and over, each wanting what the player sees; counting it afresh for each is a tenth of a whole
-/// game. Between two of the wizard's commands nothing else changes the game, so the count is kept,
-/// patched after a command that only moved units ([`VisionEffect::Walk`]), and dropped after any
-/// other that is not harmless ([`VisionEffect`]). Off unless [`World::keep_for_turn`] is called.
 #[derive(Default)]
 pub(crate) struct VisionCache {
     player: Option<PlayerId>,
@@ -373,8 +321,6 @@ pub(crate) struct VisionCache {
 }
 
 impl crate::world::World {
-    /// Those of `watchers` that see units of other players that `counts`, each with the creation
-    /// numbers of those (`Economy::company_of`).
     pub(crate) fn serials_seen_by(
         &self,
         watchers: &[hecs::Entity],
@@ -390,8 +336,6 @@ impl crate::world::World {
             .collect()
     }
 
-    /// What is in sight of any of `watchers` now: what an order or a patrol given to them starts
-    /// with, in a fixed order.
     pub(crate) fn in_sight_of(
         &self,
         watchers: &[hecs::Entity],
@@ -407,8 +351,6 @@ impl crate::world::World {
         seen
     }
 
-    /// A unit on patrol is on patrol no longer when a unit of another player comes into its
-    /// sight that was not in view when the patrol was set.
     pub(crate) fn end_patrols_on_sight(&mut self) {
         let mut patrols: Vec<hecs::Entity> = self
             .ecs
@@ -433,9 +375,6 @@ impl crate::world::World {
         }
     }
 
-    /// Keep what `player` sees, and what its units' stats are made of (`unit::kept`), from now
-    /// until [`World::drop_kept`]: for the length of a computer wizard's turn, in which every
-    /// change of the game is a command it sends.
     pub fn keep_for_turn(&self, player: PlayerId) {
         crate::unit::kept::arm(&self.ecs, player);
         *self.vision.borrow_mut() = VisionCache {
@@ -444,13 +383,11 @@ impl crate::world::World {
         };
     }
 
-    /// Stop keeping.
     pub fn drop_kept(&self) {
         crate::unit::kept::disarm();
         *self.vision.borrow_mut() = VisionCache::default();
     }
 
-    /// Whether `player` sees the square, when its vision is kept; `None` when it is not.
     pub(crate) fn cached_sees(&self, player: PlayerId, at: Position) -> Option<bool> {
         let mut cache = self.vision.borrow_mut();
         if cache.player != Some(player) {
@@ -462,10 +399,8 @@ impl crate::world::World {
         Some(grid.sees(at))
     }
 
-    /// Bring the kept vision up to date after a command.
     pub(crate) fn vision_after(&mut self, effect: VisionEffect, events: &[crate::world::Event]) {
         let effect = effect.with_events(events);
-        // A walk or a harmless command leaves what a unit's stats are made of as it was.
         if effect == VisionEffect::Recount {
             crate::unit::kept::clear();
         }
@@ -479,15 +414,12 @@ impl crate::world::World {
             VisionEffect::None => true,
             VisionEffect::Recount => false,
             VisionEffect::Walk => {
-                // Every unit of the player now, where it stands (no order is needed).
                 let units = self.units();
                 let now: FastMap<hecs::Entity, Option<Position>> = units
                     .player_units(player)
                     .into_iter()
                     .map(|u| (u, units.unit_position(u)))
                     .collect();
-                // A unit that was counted and is no longer one of the player's: the command did
-                // more than walk, so count again.
                 let intact = grid.tracked().all(|(u, _)| now.contains_key(&u));
                 if intact {
                     let moved: Vec<(hecs::Entity, Option<Position>)> = now
@@ -523,8 +455,6 @@ impl crate::world::World {
     }
 }
 
-/// Set `F4X_CHECK_VISION` to count the vision again after every command and compare it with the
-/// kept one (a test of the cache, slow).
 fn check_vision() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("F4X_CHECK_VISION").is_some())

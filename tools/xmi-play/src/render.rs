@@ -1,4 +1,4 @@
-//! Rendering one song on a fresh emulated unit.
+//! Renders one song on a fresh emulated unit.
 
 use std::path::{Path, PathBuf};
 
@@ -12,27 +12,18 @@ use mt32_rs::midi::{Parser, Sink};
 use crate::driver::Driver;
 use crate::xmi::{self, Event, Library, Timing};
 
-/// The two ROM files the renderer reads (the new revision).
 pub const CONTROL_ROM: &str = "mt32_ctrl_2_07.rom";
 pub const PCM_ROM: &str = "mt32_pcm.rom";
-/// The ROMs and the timbre library, read once; the library is checked whole when read, and the
-/// game's startup setup (`startup`) applied once to check it.
 pub struct Unit {
     pub control: Vec<u8>,
     pub pcm: Vec<u8>,
     pub library: Library,
-    /// Whether the game's startup setup is applied before every song; without it the songs play on
-    /// the unit as it comes out of reset.
     pub startup: bool,
-    /// The timbres the startup setup puts into the unit: (slot, patch, bank, name).
     pub startup_timbres: Vec<(usize, u8, u8, String)>,
-    /// What the startup setup could not do as asked. The same before every song, so kept here once.
     pub startup_warnings: Vec<String>,
 }
 
 impl Unit {
-    /// Read the ROMs from `roms` and the timbre library from `timbres`; `startup` applies the game's
-    /// startup setup before every song.
     pub fn read(roms: &Path, timbres: &Path, startup: bool) -> Result<Unit, String> {
         let read =
             |p: PathBuf| std::fs::read(&p).map_err(|e| format!("cannot read {}: {e}", p.display()));
@@ -64,7 +55,6 @@ impl Unit {
         Ok(unit)
     }
 
-    /// One line for the console: what the startup song sets up.
     pub fn startup_summary(&self) -> String {
         if !self.startup {
             return "no startup setup: the songs play on the unit as it comes out of reset".into();
@@ -85,22 +75,16 @@ impl Unit {
     }
 }
 
-/// What the rendering of one song used and what it had to leave out.
 #[derive(Debug, Default)]
 pub struct Report {
-    /// The slots the startup setup filled before the song's timbres.
     pub startup_slots: usize,
-    /// The song's timbres put into the unit: (patch, bank, slot, name).
     pub installed: Vec<(u8, u8, usize, String)>,
-    /// The rhythm keys the song names (bank 127): they sound as the rhythm setup has them.
     pub rhythm_keys: Vec<u8>,
     pub tempo_events: usize,
-    /// Everything dropped or replaced by a default: the reader's, the driver's and the unit's.
     pub warnings: Vec<String>,
 }
 
 impl Report {
-    /// One line for the console: what was installed and what the unit's own sounds stand in for.
     pub fn summary(&self, timing: Timing) -> String {
         let names: Vec<&str> = self.installed.iter().map(|u| u.3.as_str()).collect();
         let tempo = match (timing, self.tempo_events) {
@@ -126,7 +110,6 @@ impl Report {
     }
 }
 
-/// A rendered song.
 pub struct Rendered {
     pub samples: Vec<(i16, i16)>,
     pub rate: u32,
@@ -134,12 +117,10 @@ pub struct Rendered {
     pub report: Report,
 }
 
-/// How to render.
 #[derive(Debug, Clone, Copy)]
 pub struct Options {
     pub sequence: usize,
     pub timing: Timing,
-    /// Print the timbres and every event.
     pub verbose: bool,
 }
 
@@ -153,8 +134,6 @@ impl Default for Options {
     }
 }
 
-/// Hands the parser's messages to the engine and keeps what the parser had to drop: every message
-/// is built here, so a dropped one is a bug of this program, not of the song.
 struct Checked<'a> {
     engine: &'a mut Engine,
     dropped: Vec<&'static str>,
@@ -172,7 +151,6 @@ impl Sink for Checked<'_> {
     }
 }
 
-/// The songs played on one unit through the driver, and every SysEx the unit got, to read back.
 #[derive(Default)]
 struct Play {
     driver: Driver,
@@ -181,7 +159,6 @@ struct Play {
 }
 
 impl Play {
-    /// Install a song's timbres at once (the game does it before the song starts).
     fn install(&mut self, unit: &Unit, engine: &mut Engine, timbres: &[(u8, u8)], verbose: bool) {
         for message in self.driver.install(timbres, &unit.library) {
             if verbose {
@@ -192,7 +169,6 @@ impl Play {
         }
     }
 
-    /// Play the events of a song into `samples`, from where it is.
     fn events(
         &mut self,
         engine: &mut Engine,
@@ -236,8 +212,6 @@ impl Play {
         Ok(())
     }
 
-    /// Apply the game's startup setup, if the unit has it, and render a second after it, into
-    /// nothing: the game does it long before any music.
     fn start(&mut self, unit: &Unit, engine: &mut Engine, verbose: bool) {
         if !unit.startup {
             return;
@@ -249,15 +223,11 @@ impl Play {
             engine.play_sysex_now(&message);
             self.sent.push(message);
         }
-        // A second of silence, into nothing, before the song: the unit settles after the setup.
         let second = engine.output_sample_rate() as usize;
         render_frames(engine, second, &mut Vec::new());
     }
 
-    /// Read back every byte of every SysEx the unit got, as the last message left it. A byte that
-    /// reads back lower than it was sent is a value the unit clamps to its range, as the real one
-    /// does: a warning. A byte outside the unit's memory is dropped by the unit: a warning. Anything
-    /// else means a message did not land: an error.
+    /// A clamped or dropped byte is a warning; a message that did not land is an error.
     fn check(&self, memory: &mut Memory) -> Result<Vec<String>, String> {
         let mut expected = BTreeMap::new();
         let mut warnings = Vec::new();
@@ -304,7 +274,6 @@ impl Play {
         Ok(warnings)
     }
 
-    /// What a flat address of the unit's memory holds.
     fn describe(&self, at: usize) -> String {
         let timbres = xmi::timbre_address(0)..xmi::timbre_address(xmi::SLOTS);
         let patches = xmi::patch_address(0)..xmi::patch_address(127) + 8;
@@ -332,8 +301,6 @@ fn render_frames(engine: &mut Engine, frames: usize, samples: &mut Vec<(i16, i16
     engine.render(&mut samples[at..]);
 }
 
-/// Which part of an MT-32 timbre byte `at` belongs to: the common part (name, structures, partial
-/// mute, envelope mode) or a partial's parameter.
 fn timbre_byte(at: usize) -> String {
     match at {
         0..=9 => "name".into(),
@@ -352,14 +319,12 @@ fn timbre_byte(at: usize) -> String {
     }
 }
 
-/// Render a song of the song file `song` on a fresh unit, after the startup setup.
 pub fn render(unit: &Unit, song: &Path, options: Options) -> Result<Rendered, String> {
     let bytes = std::fs::read(song).map_err(|e| format!("cannot read {}: {e}", song.display()))?;
     let file = xmi::parse(&bytes, options.sequence, options.timing)?;
     let mut engine = unit.engine()?;
     let mut play = Play::default();
     play.start(unit, &mut engine, options.verbose);
-    // The startup setup's warnings are the unit's, reported once.
     play.driver.warnings.clear();
     let startup_slots = play.driver.slots.len();
     if options.verbose {
@@ -373,7 +338,6 @@ pub fn render(unit: &Unit, song: &Path, options: Options) -> Result<Rendered, St
     let mut warnings = file.warnings.clone();
     warnings.append(&mut play.driver.warnings);
     let checked = play.check(engine.memory())?;
-    // The startup setup's own clamps are in the unit's warnings already.
     warnings.extend(
         checked
             .into_iter()
@@ -397,7 +361,6 @@ pub fn render(unit: &Unit, song: &Path, options: Options) -> Result<Rendered, St
     })
 }
 
-/// The `.xmi` files of a folder, sorted.
 pub fn xmi_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let mut songs: Vec<PathBuf> = std::fs::read_dir(dir)
         .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
@@ -411,7 +374,6 @@ pub fn xmi_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(songs)
 }
 
-/// A 16-bit stereo PCM WAV file.
 pub fn wav_bytes(samples: &[(i16, i16)], rate: u32) -> Vec<u8> {
     let data = (samples.len() * 4) as u32;
     let mut b = Vec::with_capacity(44 + data as usize);

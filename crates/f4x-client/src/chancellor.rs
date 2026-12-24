@@ -1,8 +1,6 @@
-//! The Chancellor's scroll (the original's `Chancellor_Screen__WIP(0)` in
-//! `REPORT.c`): after a turn is processed a scroll unrolls over the map with the news in
-//! sections: units disbanded, city growth and deaths, buildings lost, spells that dissipated.
-//! Escape, Enter or a click rolls it up; U, D, the arrows or the wheel scroll a long one.
-//! The "End of Turn Summary" switch of the Settings page turns it off.
+//! The Chancellor's scroll (the original's `Chancellor_Screen__WIP(0)` in `REPORT.c`): after a turn
+//! is processed a scroll unrolls over the map with the news in sections: units disbanded, city
+//! growth and deaths, buildings lost, spells that dissipated.
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -19,18 +17,15 @@ use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::view::{App, HUMAN};
 
-/// One heading and its lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Section {
     pub title: String,
     pub lines: Vec<String>,
 }
 
-/// A scroll being shown.
 #[derive(Debug, Clone)]
 pub(crate) struct Chancellor {
     pub sections: Vec<Section>,
-    /// When it began to unroll, in seconds of the clock.
     pub opened: f64,
     pub scrolled: f32,
 }
@@ -44,20 +39,15 @@ impl Modal for Chancellor {
     }
 }
 
-/// The paper's place and size, and the text's start inside it.
 const PAPER: (f32, f32, f32, f32) = (62.0, 29.0, 196.0, 148.0);
-/// The window the text is read through when the scroll is fully open.
 const WINDOW_HEIGHT: f32 = 127.0;
-/// Pixels from a heading to its first line, from a line to the next, after a section.
 const HEADING_STEP: f32 = 11.0;
 const LINE_STEP: f32 = 7.0;
 const SECTION_GAP: f32 = 2.0;
-/// Frames of the unrolling rods (`scroll` entry 2) and seconds each lasts.
 const ROD_FRAMES: usize = 17;
 const FRAME_SECONDS: f64 = 0.035;
 
 impl Chancellor {
-    /// Height of all the text.
     fn text_height(&self) -> f32 {
         if self.sections.is_empty() {
             return HEADING_STEP + SECTION_GAP;
@@ -68,14 +58,12 @@ impl Chancellor {
             .sum()
     }
 
-    /// The furthest the text can be scrolled.
     fn max_scroll(&self) -> f32 {
         (self.text_height() - WINDOW_HEIGHT).max(0.0)
     }
 }
 
 impl App {
-    /// What the player should be told about a turn change, from its events.
     pub(crate) fn collect_report(&self, events: &[Event]) -> Vec<Section> {
         let rules = &self.game.content().rules;
         let mine = |city: hecs::Entity| self.game.economy().city_owner(city) == Some(HUMAN);
@@ -85,7 +73,6 @@ impl App {
         let mut buildings = Vec::new();
         let mut rivals = Vec::new();
         let mut ships = Vec::new();
-        // Wizards we have met are known by name; their shortages are news.
         let rival_name = |player: &f4x_core::player::PlayerId| {
             (*player != HUMAN && self.game.have_met(HUMAN, *player))
                 .then(|| self.player_name(*player))
@@ -229,8 +216,6 @@ impl App {
         .collect()
     }
 
-    /// The lines of the events that are going on: the world event, and the plague and the
-    /// population boom in the human's cities (`REPORT.c`).
     fn running_events(&self) -> Vec<String> {
         let events = self.game.events();
         let mut lines = Vec::new();
@@ -264,7 +249,6 @@ impl App {
         lines
     }
 
-    /// Show the scroll for a turn's news, when the switch is on and there is any.
     pub(crate) fn open_chancellor(&mut self, sections: Vec<Section>) {
         if self.prefs.get(Pref::EndOfTurnSummary) && !sections.is_empty() {
             self.modals.enqueue(Chancellor {
@@ -275,8 +259,6 @@ impl App {
         }
     }
 
-    /// The Chancellor from the advisor list (F6): the last turn's news again, or a line saying
-    /// there was none.
     pub(crate) fn open_chancellor_advisor(&mut self) {
         let mut sections = self.last_news.clone();
         if let Some(warning) = self.shortfall_forecast() {
@@ -289,7 +271,6 @@ impl App {
         });
     }
 
-    /// What the next turn change cannot pay for, if anything.
     fn shortfall_forecast(&self) -> Option<Section> {
         let mut lines = Vec::new();
         if let Some(m) = self.game.upkeep_shortfall(HUMAN) {
@@ -320,7 +301,6 @@ impl App {
         })
     }
 
-    /// A made-up report, for `--shot ... --scroll`.
     pub(crate) fn open_test_chancellor(&mut self, long: bool) {
         let grew = |city: &str, figures: u32| {
             self.text_with(
@@ -346,7 +326,6 @@ impl App {
                 lines: growth,
             },
         ];
-        // Already unrolled, so a screenshot shows the text.
         self.modals.open(Chancellor {
             sections,
             opened: get_time() - 5.0,
@@ -354,7 +333,6 @@ impl App {
         });
     }
 
-    /// Draw the scroll over the screen and handle its keys; it stays while it is returned.
     pub(crate) fn chancellor_frame(
         &mut self,
         mut scroll: Chancellor,
@@ -363,7 +341,6 @@ impl App {
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let frame = (((get_time() - scroll.opened) / FRAME_SECONDS) as usize).min(ROD_FRAMES - 1);
-        // The paper is uncovered from the middle outwards as the rods part.
         let half = (10.0 + 4.0 * frame as f32).min(PAPER.3 / 2.0);
         let window = (88.0 + 10.0 - half, half * 2.0);
         let (px, py, pw, ph) = PAPER;
@@ -433,7 +410,6 @@ impl App {
         (!leave).then_some(scroll)
     }
 
-    /// Run `draw` with everything outside `r` (screen pixels) cut away.
     pub(crate) fn clipped(&mut self, orig: (f32, f32, f32, f32), draw: impl FnOnce(&mut Self)) {
         let lay = Layout::new();
         let r = lay.rect(orig);

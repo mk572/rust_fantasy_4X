@@ -1,5 +1,5 @@
-//! The dialog that sets a city's auto-builder plan (docs/game-flow.md 6.1), opened from the
-//! city screen. Left-click a row for the next value, right-click for the previous one.
+//! The dialog that sets a city's auto-builder plan (docs/game-flow.md 6.1), opened from the city
+//! screen.
 
 use crate::gfx::draw_rectangle;
 use crate::input::Input;
@@ -15,7 +15,6 @@ use crate::font_ramp;
 use crate::frame::{Align, Layout as FrameLayout};
 use crate::view::{App, Screen, HUMAN};
 
-/// The plan being edited, and whether the city had one when the dialog opened.
 pub(crate) struct AutoDialog {
     pub plan: BuildPlan,
     pub had_plan: bool,
@@ -25,21 +24,18 @@ const MIXES: &[Mix] = &[Mix::Both, Mix::Buildings, Mix::Units];
 const ROW: f32 = 10.0;
 const POPULATIONS: std::ops::RangeInclusive<u32> = 2..=12;
 
-/// The next or previous of `all` after `current`, wrapping.
 fn step<T: Copy + PartialEq>(all: &[T], current: T, back: bool) -> T {
     let at = all.iter().position(|&x| x == current).unwrap_or(0);
     let len = all.len();
     all[(at + if back { len - 1 } else { 1 }) % len]
 }
 
-/// Balanced first, then the seven focuses.
 fn primaries() -> Vec<Focus> {
     std::iter::once(Focus::Balanced)
         .chain(Focus::choosable())
         .collect()
 }
 
-/// What the button on the city screen says.
 pub(crate) fn label(texts: &Texts, plan: Option<&BuildPlan>) -> String {
     let focus = |f: Focus| texts.get(f.key(), &Args::new());
     match plan {
@@ -60,7 +56,6 @@ pub(crate) fn label(texts: &Texts, plan: Option<&BuildPlan>) -> String {
 }
 
 impl App {
-    /// The first city's screen with the dialog open on a plan (the `--autobuild` screenshot).
     pub(crate) fn open_test_autobuild(&mut self) {
         let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
             return;
@@ -78,8 +73,6 @@ impl App {
         self.open_page(Screen::City(city), page);
     }
 
-    /// The "Auto" button of the production screen, at `(x, y)` and `width` wide; opens the
-    /// dialog when clicked, and answers whether it did.
     pub(crate) fn draw_autobuild_button(
         &mut self,
         page: &mut CityPage,
@@ -102,11 +95,6 @@ impl App {
         clicked
     }
 
-    /// Draw the dialog and handle it. Returns true while it is open.
-    ///
-    /// The box is the stone of the original's confirmation boxes (`resource.lbx` 0), the text its
-    /// readable font 1 in the colours of those boxes, the buttons the red ones of the production
-    /// screen.
     pub(crate) fn draw_autobuild_dialog(&mut self, page: &mut CityPage, input: &Input) -> bool {
         let city = page.city;
         let Some(mut d) = page.autobuild.take() else {
@@ -257,7 +245,6 @@ impl App {
         ];
         let mut chosen: Option<usize> = None;
         for (k, (name, enabled)) in labels.iter().enumerate() {
-            // OK on the right, Cancel on the left.
             let x = bx + 10.0 + (2 - k) as f32 * 57.0;
             if self.red_button_face_sized(&lay, name, (x, by + bh - 24.0), *enabled, 52.0, input) {
                 chosen = Some(k);
@@ -295,7 +282,6 @@ impl App {
     }
 }
 
-/// One line on what the plan will do.
 fn hint(texts: &Texts, plan: &BuildPlan) -> String {
     texts.get(
         match plan.mix {

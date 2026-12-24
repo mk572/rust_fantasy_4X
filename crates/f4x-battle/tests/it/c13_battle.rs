@@ -1,11 +1,4 @@
-//! Class 13: behaviour, one rule and its outcome (`docs/f4x-battle-test-design.md`), from the old
-//! suite's `tests/it/battle.rs` without the tests classes 1 to 12 replace (the table in the design), on `testutil`.
-//!
-//! The battle's own rules, fought on real units of the shipped content on an open field: moving,
-//! attacking, turns, fleeing, merging, teleporting, deployment, nodes, gazes, life steal, webs,
-//! binding and seizing, vortices, invisibility and the legal commands.
-//!
-//! Tests: this is the test file; the units come from `f4x_battle::testutil`.
+//! Class 13: the battle's own rules on shipped units.
 
 use f4x_battle::battle::{Battle, BattleCommand, BattleError, BattleEvent};
 use f4x_battle::battlemagic::caster::BattleCaster;
@@ -69,8 +62,6 @@ fn a_melee_attack_hurts_both_sides_and_costs_half_the_allowance() -> TestResult 
         b.unit(0).ok_or("unit is missing")?.hit_points(),
         ours - taken
     );
-    // The blow costs half the allowance; what is left may strike again, and with none left
-    // there is no attack (ReMoM `Battle_Unit_Attack`, wiki "Melee Attack").
     let me = b.unit(0).ok_or("unit is missing")?;
     assert!(!me.attacked);
     assert_eq!(me.moves_left, me.moves - me.moves.half());
@@ -160,7 +151,6 @@ fn fleeing_hands_the_battle_to_the_other_side() -> TestResult {
     Ok(())
 }
 
-/// 1.50 note 747: a ranged attack uses up all the unit's movement, as a melee attack does.
 #[test]
 fn a_ranged_attack_uses_up_the_rest_of_the_movement() -> TestResult {
     let mut b = battle_of(
@@ -190,7 +180,6 @@ fn merging_needs_the_ability_and_half_a_move() -> TestResult {
         Err(BattleError::CannotMerge),
         "no move left"
     );
-    // Half a move is enough.
     let mut b = merging_battle();
     b.units[0].set_moves_left(HalfInt::from_raw(1));
     assert!(b.units[0].moves_left > 0);
@@ -231,7 +220,6 @@ fn a_teleporter_cannot_go_into_rock_and_a_walker_cannot_teleport() {
 #[test]
 fn units_deploy_melee_first_and_shooters_behind_them() {
     use f4x_battle::map::deployment_order;
-    // Spearmen and bowmen, alternately.
     let all = battle_of(
         &[
             (104 /* high_men_spearmen */, (3, 10)),
@@ -258,8 +246,6 @@ fn units_deploy_melee_first_and_shooters_behind_them() {
         deployment_order(&units, rules),
         vec![1, 3, 5, 7, 0, 2, 4, 6]
     );
-    // Six shooters and one melee unit: the two strongest in melee move up front. The shooters
-    // are bowmen of growing strength in melee: 1, 2, 3, 4, 8 and 10.
     let shooters = [
         106, // high_men_bowmen
         49,  // beastmen_bowmen
@@ -285,7 +271,6 @@ fn units_deploy_melee_first_and_shooters_behind_them() {
 
 #[test]
 fn a_nodes_aura_helps_its_realms_creatures_on_both_sides() {
-    // A chaos creature with a ranged attack against a nature creature.
     let mut b = battle_of(
         &[(159 /* chaos_spawn */, (3, 10))],
         &[(180 /* sprites */, (17, 10))],
@@ -309,14 +294,12 @@ fn a_nodes_aura_helps_its_realms_creatures_on_both_sides() {
         (melee + plus, ranged + plus, defense + plus, resist + plus)
     );
     assert_eq!(now(&b, 1), theirs);
-    // Gone with the aura, with nothing to take off.
     b.node_aura = None;
     assert_eq!(now(&b, 0), (melee, ranged, defense, resist));
 }
 
 #[test]
 fn the_log_names_the_immunity_that_stopped_a_shot() {
-    // Longbowmen against a necromancer: the arrow is stopped by missile immunity (a missile).
     let proof = battle_of(
         &[(101 /* high_elf_longbowmen */, (3, 10))],
         &[(32 /* necromancer */, (5, 10))],
@@ -337,7 +320,6 @@ fn the_log_names_the_immunity_that_stopped_a_shot() {
         )),
         "{events:?}"
     );
-    // Without the immunity nothing is reported as stopped.
     let open = without(&proof, 1, 43 /* missile_immunity */);
     let events = reseeded(&open, 1)
         .apply(BattleCommand::Shoot { unit: 0, target: 1 })
@@ -352,7 +334,6 @@ fn the_log_names_the_immunity_that_stopped_a_shot() {
 
 #[test]
 fn a_defender_with_a_gaze_stones_the_attackers_before_they_strike() -> TestResult {
-    // Spearmen attack a basilisk.
     let start = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(182 /* basilisk */, (4, 10))],
@@ -369,15 +350,12 @@ fn a_defender_with_a_gaze_stones_the_attackers_before_they_strike() -> TestResul
             *total += figures - b.unit(0).ok_or("unit is missing")?.figures;
         }
     }
-    // The basilisk's blows kill figures too; the gaze adds to them.
     assert!(lost * 2 > gazeless_lost * 3, "{lost} vs {gazeless_lost}");
     Ok(())
 }
 
 #[test]
 fn a_gaze_works_when_the_attack_strength_is_down_to_zero() -> TestResult {
-    // A basilisk under Weakness or Mind Storm has no ranged strength left, but its gaze does
-    // not need any (1.50 note 153).
     let mut start = battle_of(
         &[(104 /* high_men_spearmen */, (3, 10))],
         &[(182 /* basilisk */, (4, 10))],
@@ -402,7 +380,6 @@ fn a_gaze_works_when_the_attack_strength_is_down_to_zero() -> TestResult {
 
 #[test]
 fn a_life_stealing_shot_heals_the_shooter() -> TestResult {
-    // A demon lord, hurt, shoots a spearman.
     let mut start = battle_of(
         &[(173 /* demon_lord */, (3, 10))],
         &[(104 /* high_men_spearmen */, (5, 10))],
@@ -422,7 +399,6 @@ fn a_life_stealing_shot_heals_the_shooter() -> TestResult {
 
 #[test]
 fn a_spell_save_makes_the_resistance_checks_of_the_cast_harder() {
-    // War bears have a resistance of 6.
     let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (1, 1))],
         &[(179 /* war_bears */, (5, 5))],
@@ -436,7 +412,6 @@ fn a_spell_save_makes_the_resistance_checks_of_the_cast_harder() {
 
 #[test]
 fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResult {
-    // An efreet casts fireballs: twenty mana, three a shot.
     let mut b = battle_of(
         &[(162 /* efreet */, (3, 10))],
         &[(104 /* high_men_spearmen */, (4, 10))],
@@ -453,12 +428,10 @@ fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResul
         (mana - shot, ammo - 1),
         "a shot costs mana"
     );
-    // Mana leak takes mana, and the shots follow it.
     b.units[0].leak_mana(leak, &shipped().rules);
     let u = b.unit(0).ok_or("unit is missing")?;
     assert_eq!(u.mana, mana - shot - leak);
     assert_eq!(u.ammo, (ammo - 1).min((mana - shot - leak) / shot));
-    // With no mana left it cannot shoot.
     b.units[0].leak_mana(1000, &shipped().rules);
     assert_eq!(
         (
@@ -467,7 +440,6 @@ fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResul
         ),
         (0, 0)
     );
-    // A unit with spell shots but no mana of its own (the magicians) simply loses one.
     let mut plain = unit_as(51 /* beastmen_magicians */, Side::Attacker);
     let shots = plain.ammo;
     assert_eq!(plain.mana, 0);
@@ -481,11 +453,9 @@ fn a_spell_caster_shoots_with_its_mana_and_mana_leak_costs_a_shot() -> TestResul
 
 #[test]
 fn healing_cannot_bring_back_what_was_destroyed() {
-    // Four troll figures.
     let mut u = unit_as(147 /* troll_spearmen */, Side::Attacker);
     let (figures, h) = (u.figures_start, u.hits);
     assert_eq!(u.figures, figures);
-    // One figure lost to destruction, one to ordinary blows.
     u.set_figures(figures - 2);
     u.record(f4x_battle::attack::Damage {
         points: 2 * h,
@@ -502,9 +472,7 @@ fn healing_cannot_bring_back_what_was_destroyed() {
     assert_eq!(u.figures, figures - 1);
     assert_eq!(u.healable(), 0);
     assert_eq!(u.damage_kinds, [0, 0, h]);
-    // Life steal can overheal, but not past the figures it has: the surplus becomes extra hits.
     let gained = u.heal_points(h + figures as i32, true);
-    // One figure comes back, the rest is one more hit point for each of the figures.
     assert_eq!(
         (gained, u.figures, u.extra_hits()),
         (h + figures as i32, figures, 1)
@@ -514,7 +482,6 @@ fn healing_cannot_bring_back_what_was_destroyed() {
 
 #[test]
 fn extra_hits_do_not_count_as_the_units_real_strength() {
-    // War bears: two figures.
     let mut u = unit_as(179 /* war_bears */, Side::Attacker);
     let max = u.max_hit_points();
     assert_eq!(u.figures_start, 2);
@@ -536,7 +503,6 @@ fn a_vortex_crushes_the_unit_it_lands_on_and_is_steered_once_a_turn_by_its_owner
     assert!(b.is_occupied((10, 10)));
     assert!(!b.can_make_vortex((10, 10)), "not on another vortex");
     assert!(!b.can_make_vortex((11, 10)), "not on a unit");
-    // Only a square next to it, and only its owner.
     assert_eq!(
         b.apply(BattleCommand::MoveVortex {
             index: 0,
@@ -558,7 +524,6 @@ fn a_vortex_crushes_the_unit_it_lands_on_and_is_steered_once_a_turn_by_its_owner
         after < before || !b.unit(1).ok_or("unit is missing")?.is_active(),
         "{before} -> {after}"
     );
-    // Once a turn.
     assert_eq!(
         b.apply(BattleCommand::MoveVortex {
             index: 0,
@@ -569,7 +534,6 @@ fn a_vortex_crushes_the_unit_it_lands_on_and_is_steered_once_a_turn_by_its_owner
     Ok(())
 }
 
-/// Task 711: the Magic Vortex does nothing to a magic-immune unit it lands on or passes.
 #[test]
 fn a_vortex_does_nothing_to_a_magic_immune_unit() -> TestResult {
     let mut b = battle_of(
@@ -592,8 +556,6 @@ fn a_vortex_does_nothing_to_a_magic_immune_unit() -> TestResult {
 #[test]
 fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who_see_through(
 ) -> TestResult {
-    // Whatever the dice: a second spearman far off keeps the battle going if the strike kills the
-    // first.
     for seed in 0..f4x_def::testdir::sample(64, 8) as u64 {
         let mut b = battle_of(
             &[
@@ -606,7 +568,6 @@ fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who
         let stalker = 2;
         b.apply(BattleCommand::EndTurn)
             .map_err(|e| format!("{e:?}"))?;
-        // The night stalker walks up to the spearman and strikes it.
         b.apply(BattleCommand::Move {
             unit: stalker,
             to: (4, 10),
@@ -618,7 +579,7 @@ fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who
         })
         .map_err(|e| format!("{e:?}"))?;
         assert!(b.units[stalker].revealed, "seed {seed}");
-        b.units[0].cell = (3, 3); // out of reach of its square, so only the strike shows it
+        b.units[0].cell = (3, 3);
         assert!(
             b.seen_by(Side::Attacker, stalker),
             "seed {seed}: seen after attacking"
@@ -637,7 +598,6 @@ fn an_invisible_unit_shows_after_it_attacks_until_its_next_turn_and_to_those_who
         );
         assert!(!b.seen_by(Side::Attacker, stalker), "seed {seed}");
     }
-    // Skeletons are immune to illusions: they see it from the start.
     let b = battle_of(
         &[(165 /* skeletons */, (3, 10))],
         &[(167 /* night_stalker */, (17, 10))],
@@ -669,9 +629,6 @@ fn invisibility_that_begins_in_battle_hides_the_unit_at_once() {
     assert!(!b.seen_by(Side::Attacker, 1));
 }
 
-/// Patch 1.50, note 177: a unit that resists Call Chaos's Disintegrate is not destroyed. The spell
-/// is Disintegrate's own effect (the whole unit goes when its resistance is under 10), and a Great
-/// Drake (resistance 12) shrugs it off while spearmen do not.
 #[test]
 fn disintegrate_as_call_chaos_throws_it_spares_the_unit_that_resists() -> TestResult {
     let mut b = battle_of(
@@ -701,8 +658,6 @@ fn disintegrate_as_call_chaos_throws_it_spares_the_unit_that_resists() -> TestRe
     Ok(())
 }
 
-/// 1.50 note 720: a reserve that holds exactly what a spell costs, halves included (x0.5, x1.5,
-/// x2.5 make them), casts it, and one half point less does not.
 #[test]
 fn a_reserve_that_exactly_pays_a_spell_casts_it_at_any_distance() {
     let half = HalfInt::from_raw(1);
@@ -733,7 +688,6 @@ fn flame_blade_and_the_flaming_power_add_fire_dice() {
     use f4x_def::rules::effects::Effect;
     use f4x_def::rules::stats::{ModOp, Stat};
     let rules = &shipped().rules;
-    // Flame Blade: the dice it adds to the blow and to the shot are fire.
     let spell = rules
         .spells
         .iter()
@@ -760,7 +714,6 @@ fn flame_blade_and_the_flaming_power_add_fire_dice() {
         let dice = added(stat);
         assert!(!dice.is_empty() && dice.iter().all(|(n, t)| *n > 0 && *t == fire));
     }
-    // Flaming: its whole bonus is fire.
     let flaming = rules
         .item_powers
         .iter()
@@ -771,8 +724,6 @@ fn flame_blade_and_the_flaming_power_add_fire_dice() {
     assert!(flaming.melee_bonus > 0);
 }
 
-/// A Vampiric weapon (life steal given by an item) costs the target no more resistance than the
-/// unit's own level does, as in the original and on the wiki.
 #[test]
 fn an_item_gives_life_steal_no_extra_penalty() {
     let level = 3;
@@ -787,8 +738,6 @@ fn an_item_gives_life_steal_no_extra_penalty() {
     assert_eq!(given.penalty, level, "the unit's own level, nothing more");
 }
 
-/// Hit points that unit 1 of the battle `start` lost over many one-round fights from different
-/// seeds: unit 0 strikes (or shoots) at it.
 fn damage_over_seeds(start: &Battle, shoot: bool) -> i32 {
     let mut total = 0;
     for seed in 0..300 {
@@ -807,7 +756,6 @@ fn damage_over_seeds(start: &Battle, shoot: bool) -> i32 {
 
 #[test]
 fn archers_shoot_with_ammunition_and_range_costs_accuracy() -> TestResult {
-    // Longbowmen against a lone troll settler, who has the hit points to take every volley.
     let battle = |range: i32| {
         battle_of(
             &[(101 /* high_elf_longbowmen */, (3, 10))],
@@ -816,7 +764,6 @@ fn archers_shoot_with_ammunition_and_range_costs_accuracy() -> TestResult {
         )
     };
     let (near, far) = (battle(1), battle(9));
-    // Average damage at point blank against far away over many seeds.
     let mut near_total = 0;
     let mut far_total = 0;
     for seed in 0..200 {
@@ -837,7 +784,6 @@ fn archers_shoot_with_ammunition_and_range_costs_accuracy() -> TestResult {
         far_total += f;
     }
     assert!(near_total > far_total, "{near_total} vs {far_total}");
-    // Ammunition runs out: one volley a turn, as many as the unit has shots.
     let mut b = battle(5);
     let shots = b.units[0].ammo;
     assert!(shots > 1);
@@ -879,8 +825,6 @@ fn a_walkers_melee_against_a_flier_follows_the_setting_and_the_flier_hits_back()
         b.melee_vs_fliers = rule;
         assert_eq!(b.fighter(0, true).melee.strength, strength, "{rule:?}");
     }
-    // Setting `melee_vs_fliers` `zero`: the walker deals nothing, and the flier answers at full
-    // strength.
     b.melee_vs_fliers = MeleeVsFliers::Zero;
     let e = b
         .apply(BattleCommand::Attack { unit: 0, target: 1 })
@@ -937,7 +881,6 @@ fn a_merged_unit_leaves_the_field_and_comes_up_on_the_next_turn_wherever_it_like
     assert_eq!(gone.status, Status::Merged);
     assert!(b.unit_at((3, 10)).is_none(), "its square is free");
     assert!(b.active_units(Side::Attacker).all(|u| u.id != 0));
-    // It cannot come up on the turn it went down, and a unit that is not merged cannot come up.
     assert_eq!(
         b.apply(BattleCommand::Surface {
             unit: 0,
@@ -954,14 +897,12 @@ fn a_merged_unit_leaves_the_field_and_comes_up_on_the_next_turn_wherever_it_like
     );
     b.apply(BattleCommand::EndTurn)
         .map_err(|e| format!("{e:?}"))?;
-    // The enemy cannot touch it: nothing to attack, and it is not on the legal lists.
     assert!(b
         .legal_commands()
         .iter()
         .all(|c| !matches!(c, BattleCommand::Attack { target: 0, .. })));
     b.apply(BattleCommand::EndTurn)
         .map_err(|e| format!("{e:?}"))?;
-    // Its own side's next turn: it comes up anywhere free, beside an enemy if it likes.
     assert!(b.legal_commands().contains(&BattleCommand::Surface {
         unit: 0,
         to: (16, 10)
@@ -986,7 +927,6 @@ fn a_merged_unit_leaves_the_field_and_comes_up_on_the_next_turn_wherever_it_like
     assert!(!up.attacked, "it can strike at once");
     b.apply(BattleCommand::Attack { unit: 0, target: 2 })
         .map_err(|e| format!("{e:?}"))?;
-    // It cannot go down again on the turn it came up.
     assert_eq!(
         b.apply(BattleCommand::Merge { unit: 0 }),
         Err(BattleError::CannotMerge)
@@ -994,7 +934,6 @@ fn a_merged_unit_leaves_the_field_and_comes_up_on_the_next_turn_wherever_it_like
     assert!(!b
         .legal_commands()
         .contains(&BattleCommand::Merge { unit: 0 }));
-    // Next turn it can.
     b.apply(BattleCommand::EndTurn)
         .map_err(|e| format!("{e:?}"))?;
     b.apply(BattleCommand::EndTurn)
@@ -1007,7 +946,6 @@ fn a_merged_unit_leaves_the_field_and_comes_up_on_the_next_turn_wherever_it_like
 
 #[test]
 fn weapon_immunity_blunts_normal_blows_but_not_magical_ones() {
-    // Swordsmen against werewolves, who are immune to weapons.
     let stone = battle_of(
         &[(105 /* high_men_swordsmen */, (3, 10))],
         &[(168 /* werewolves */, (4, 10))],
@@ -1028,7 +966,6 @@ fn weapon_immunity_blunts_normal_blows_but_not_magical_ones() {
 
 #[test]
 fn missile_immunity_stops_arrows_completely() {
-    // Longbowmen against a necromancer, who is immune to missiles.
     let proof = battle_of(
         &[(101 /* high_elf_longbowmen */, (3, 10))],
         &[(32 /* necromancer */, (5, 10))],
@@ -1045,7 +982,6 @@ fn missile_immunity_stops_arrows_completely() {
 
 #[test]
 fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
-    // Magicians' fireballs against paladins (magic immunity) and a fire elemental (fire immunity).
     let warded = battle_of(
         &[(51 /* beastmen_magicians */, (3, 10))],
         &[(113 /* high_men_paladins */, (5, 10))],
@@ -1059,7 +995,6 @@ fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
         &[(158 /* fire_elemental */, (5, 10))],
         1,
     );
-    // The fireball is fire as well as magic, so fire immunity stops it too.
     let open = damage_over_seeds(&without(&fireproof, 1, 20 /* fire_immunity */), true);
     assert!(open > 20, "{open}");
     assert_eq!(damage_over_seeds(&fireproof, true), 0);
@@ -1067,7 +1002,6 @@ fn magic_immunity_and_fire_immunity_each_stop_a_fireball() {
 
 #[test]
 fn fire_breath_is_stopped_by_fire_immunity_and_magic_immunity() {
-    // Doom drakes (fire breath, then melee) against a fire elemental and against paladins.
     for (foe, ability) in [
         (158 /* fire_elemental */, 20 /* fire_immunity */),
         (
@@ -1083,14 +1017,12 @@ fn fire_breath_is_stopped_by_fire_immunity_and_magic_immunity() {
         let open = damage_over_seeds(&without(&shielded, 1, ability), false);
         let shielded = damage_over_seeds(&shielded, false);
         assert!(open > 0);
-        // The melee blow that follows the breath still lands: only the breath's share is gone.
         assert!(shielded < open, "{ability}: {shielded} vs {open}");
     }
 }
 
 #[test]
 fn an_illusion_ignores_armor_unless_the_defender_sees_through_it() {
-    // Phantom warriors against skeletons, who see through illusions.
     let seen = battle_of(
         &[(192 /* phantom_warriors */, (3, 10))],
         &[(165 /* skeletons */, (4, 10))],
@@ -1138,7 +1070,6 @@ fn an_invisible_unit_is_unseen_and_cannot_be_aimed_at_until_it_gives_itself_away
         c,
         BattleCommand::Attack { target: 1, .. } | BattleCommand::Shoot { target: 1, .. }
     )));
-    // An enemy unit next to it sees it, and any attacker may then aim at it.
     b.units[0].cell = (16, 10);
     assert!(b.seen_by(Side::Attacker, 1));
     assert!(b
@@ -1147,8 +1078,6 @@ fn an_invisible_unit_is_unseen_and_cannot_be_aimed_at_until_it_gives_itself_away
         .any(|c| matches!(c, BattleCommand::Attack { target: 1, .. })));
 }
 
-/// The same for attacks: the content marks the attacks of the magic type that get through magic
-/// immunity, and the rule takes the magic type off exactly those.
 #[test]
 fn the_magic_type_of_the_marked_attacks_goes_when_the_exceptions_are_on() {
     let rules = &shipped().rules;
@@ -1178,8 +1107,6 @@ fn the_magic_type_of_the_marked_attacks_goes_when_the_exceptions_are_on() {
     }
 }
 
-/// A battle of one Merging unit and one spearman each side, and a second spearman for each
-/// side so that one unit lost does not end it.
 fn merging_battle() -> Battle {
     battle_of(
         &[
@@ -1196,7 +1123,6 @@ fn merging_battle() -> Battle {
 
 #[test]
 fn a_unit_brought_in_stasis_neither_moves_nor_acts_on_any_turn_of_the_battle() {
-    // Ours far from theirs; theirs held in Stasis.
     let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (3, 5))],
         &[(104 /* high_men_spearmen */, (17, 5))],
@@ -1205,7 +1131,6 @@ fn a_unit_brought_in_stasis_neither_moves_nor_acts_on_any_turn_of_the_battle() {
     b.units[1].in_stasis = true;
     let to = (16, 5);
     for turn in 0..4 {
-        // The attacker's turn ends; the held unit's side begins.
         b.apply(BattleCommand::EndTurn).expect("the turn ends");
         assert_eq!(b.active, Side::Defender);
         let held = &b.units[1];
@@ -1218,14 +1143,11 @@ fn a_unit_brought_in_stasis_neither_moves_nor_acts_on_any_turn_of_the_battle() {
         );
         b.apply(BattleCommand::EndTurn).expect("the turn ends");
     }
-    // The same unit not held moves on its side's turn.
     b.units[1].in_stasis = false;
     b.apply(BattleCommand::EndTurn).expect("the turn ends");
     assert!(b.apply(BattleCommand::Move { unit: 1, to }).is_ok());
 }
 
-/// The preview of a melee attack is what the attack does on average (it is worked out by the
-/// same steps with odds for dice), for every unit pairing tried.
 #[test]
 fn the_preview_of_a_melee_attack_is_what_the_attack_does_on_average() -> TestResult {
     let pairs = [
@@ -1249,8 +1171,6 @@ fn the_preview_of_a_melee_attack_is_what_the_attack_does_on_average() -> TestRes
             total += dealt;
         }
         let mean = total as f32 / runs as f32;
-        // The preview leaves out the damage a figure that dies passes on, and the hits that a
-        // kill leaves unused: it is the roll's mean, within a fifth.
         let expected = want.damage;
         assert!(
             (mean - expected).abs() <= 0.2 * expected.max(1.0) + 0.3,
@@ -1260,9 +1180,6 @@ fn the_preview_of_a_melee_attack_is_what_the_attack_does_on_average() -> TestRes
     Ok(())
 }
 
-/// The same for the special attacks: a touch of death or stone, a gaze, poison, a life steal, a
-/// dispelling of evil and immolation, and the figures the attack kills. The attack is `process_attack`
-/// itself, with the figures and the defender the preview reads (no counter-attack comes between).
 #[test]
 fn the_preview_counts_the_special_attacks_and_the_figures_they_kill() -> TestResult {
     use rand::SeedableRng;
@@ -1290,7 +1207,6 @@ fn the_preview_counts_the_special_attacks_and_the_figures_they_kill() -> TestRes
         let (mut points, mut kills) = (0, 0);
         for seed in 0..runs {
             let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(seed);
-            // The thrown or breath attack first, then the blows, on the one defender.
             let mut state = d.state.clone();
             let mut total = f4x_battle::attack::Damage::default();
             if let Some(thrown) = &a.thrown {
@@ -1327,7 +1243,6 @@ fn the_preview_counts_the_special_attacks_and_the_figures_they_kill() -> TestRes
     Ok(())
 }
 
-/// The same for a shot: a near one and a far one (the distance takes from the chance to hit).
 #[test]
 fn the_preview_of_a_shot_is_what_the_shot_does_on_average_and_falls_with_distance() -> TestResult {
     let mut previews = Vec::new();

@@ -1,12 +1,5 @@
 //! The screen that picks a rival's overland enchantment (`Spell_Target_Global_Enchantment_Screen`,
-//! `SPLMASTR.c`): Disjunction (and its True version) ends one, Spell Binding takes one over. The
-//! original's panel (`spellscr` 1) has a row for each rival: its gem and up to three of its
-//! enchantments in a brown box, with a pair of arrows when it has more. The panel is drawn in two
-//! pieces so it is as tall as the rows need (up to four). A click on an enchantment casts, Esc
-//! gives up; Up and Down move a highlight through the enchantments and Enter casts.
-//!
-//! The original has four rivals at most; here the rows scroll with the arrows at the panel's
-//! right (`spellscr` 43 and 44), the mouse wheel and the keys when there are more (task 644).
+//! `SPLMASTR.c`): Disjunction (and its True version) ends one, Spell Binding takes one over.
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
@@ -24,13 +17,10 @@ use macroquad::prelude::*;
 
 const X: f32 = 50.0;
 const PANEL_W: f32 = 210.0;
-/// The rows of rivals in view at most, and the height of one.
 const ROWS: usize = 4;
 const ROW_H: f32 = 46.0;
-/// The enchantments in view for one rival, the height of one and where the list starts in the row.
 const SPELLS: usize = 3;
 const SPELL_H: f32 = 13.0;
-/// Where the pieces of a row are (from the panel's left edge and the row's top).
 const GEM_AT: (f32, f32) = (8.0, 14.0);
 const NAMES_AT: (f32, f32) = (76.0, 18.0);
 const HIT_AT: (f32, f32) = (74.0, 16.0);
@@ -39,27 +29,20 @@ const HIGHLIGHT_AT: (f32, f32) = (73.0, 16.0);
 const SPELL_ARROW_X: f32 = 61.0;
 const SPELL_ARROW_UP_Y: f32 = 19.0;
 const SPELL_ARROW_DOWN_Y: f32 = 43.0;
-/// The arrows for the rows of rivals, at the right of the panel.
 const ROW_ARROW_X: f32 = 197.0;
-/// The panel's top piece ends 56 pixels below its top plus a row for each row after the first; the
-/// bottom border, 6 pixels, comes after that.
 const TOP_PIECE: f32 = 56.0;
 const BOTTOM_PIECE_FROM: f32 = 194.0;
 
-/// The rival's row of the list: who, and which of their enchantments (the instances).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Group {
     pub(crate) who: PlayerId,
     pub(crate) spells: Vec<hecs::Entity>,
 }
 
-/// The rival's enchantments picked, and what is scrolled where.
 pub(crate) struct Global {
     spell: SpellId,
     resolve: bool,
-    /// The highlighted enchantment, counted over all the rows.
     row: usize,
-    /// The first rival in view, and the first enchantment in view for each rival.
     first_rival: usize,
     firsts: Vec<usize>,
 }
@@ -76,24 +59,18 @@ impl Global {
     }
 }
 
-/// Where the panel starts down the screen for `rows` rows in view: it is centred by the original's
-/// `(5 - players) x 23`, which is 23 for each row short of four.
 pub(crate) fn panel_top(rows: usize) -> f32 {
     (ROWS.saturating_sub(rows)) as f32 * 23.0
 }
 
-/// The panel's height for `rows` rows: the top piece, a row for each row after the first, and the
-/// bottom border.
 pub(crate) fn panel_height(rows: usize) -> f32 {
     TOP_PIECE + ROW_H * rows.saturating_sub(1) as f32 + (200.0 - BOTTOM_PIECE_FROM)
 }
 
-/// The top of the row `n` (in view) of a panel that starts at `top`.
 pub(crate) fn row_top(top: f32, n: usize) -> f32 {
     top + ROW_H * n as f32
 }
 
-/// The rectangle (x, y, w, h) of the enchantment `j` of the rival in row `n`.
 pub(crate) fn spell_rect(top: f32, n: usize, j: usize) -> (f32, f32, f32, f32) {
     (
         X + HIT_AT.0,
@@ -103,9 +80,6 @@ pub(crate) fn spell_rect(top: f32, n: usize, j: usize) -> (f32, f32, f32, f32) {
     )
 }
 
-/// The enchantments of the rivals, grouped by rival in the order of the players, every rival wizard
-/// with a row, the ones with none an empty one. `held` is what the game lists (`rival_globals`) with
-/// its owner.
 pub(crate) fn groups(
     rivals: &[(PlayerId, crate::wizard_pick::Standing)],
     held: &[(hecs::Entity, PlayerId)],
@@ -123,7 +97,6 @@ pub(crate) fn groups(
         .collect()
 }
 
-/// The highlighted enchantment `row` (counted over all) as (rival, enchantment in the rival's list).
 pub(crate) fn locate(groups: &[Group], row: usize) -> Option<(usize, usize)> {
     let mut left = row;
     for (g, group) in groups.iter().enumerate() {
@@ -135,12 +108,10 @@ pub(crate) fn locate(groups: &[Group], row: usize) -> Option<(usize, usize)> {
     None
 }
 
-/// How many enchantments there are in all.
 pub(crate) fn total(groups: &[Group]) -> usize {
     groups.iter().map(|g| g.spells.len()).sum()
 }
 
-/// The first enchantment in view for a rival with `count`, so that `item` is in view.
 pub(crate) fn keep_in_view(first: usize, item: usize, count: usize) -> usize {
     Window::new(first, SPELLS, count)
         .moved(if item < first {
@@ -154,7 +125,6 @@ pub(crate) fn keep_in_view(first: usize, item: usize, count: usize) -> usize {
 }
 
 impl App {
-    /// The enchantments of the rivals with their owners, in the order the game lists them.
     fn rival_enchantments(&self) -> Vec<(hecs::Entity, PlayerId)> {
         let spells = self.game.spells();
         self.game
@@ -164,13 +134,11 @@ impl App {
             .collect()
     }
 
-    /// Whether `spell` takes the enchantment over (Spell Binding) and not ends it.
     fn is_binding(&self, spell: SpellId) -> bool {
         f4x_core::spell::dispel::CounterEffect::SpellBinding
             .is_in(self.game.content().rules.spells.get(spell))
     }
 
-    /// The panel in two pieces, the top and the bottom border, so that it is `rows` rows tall.
     fn draw_global_panel(&mut self, lay: &Layout, rows: usize) {
         let top = panel_top(rows);
         let split = top + TOP_PIECE + ROW_H * rows.saturating_sub(1) as f32;
@@ -186,7 +154,6 @@ impl App {
         }
     }
 
-    /// An arrow button at `at` (7 x 9 or the resource arrows' own size); true when it was clicked.
     pub(crate) fn arrow(
         &mut self,
         lay: &Layout,
@@ -217,7 +184,6 @@ impl App {
         let top = panel_top(rows_in_view);
         let mut window = Window::new(pick.first_rival, ROWS, groups.len());
 
-        // The highlight moves with Up and Down and the view follows it.
         let mut moved = false;
         if input.key_pressed(KeyCode::Up) && pick.row > 0 {
             pick.row -= 1;
@@ -265,7 +231,6 @@ impl App {
             top + 3.0,
         );
 
-        // The arrows for the rows of rivals, when there are more than four.
         if window.scrolls() {
             let mut by = 0;
             if window.can_up()
@@ -304,8 +269,6 @@ impl App {
                 .game
                 .player(group.who)
                 .map_or((0, 0), |p| (p.portrait(), p.banner()));
-            // A rival still met or with enchantments shows its own gem, the grey one when not, the
-            // broken one when gone.
             let own =
                 standing == crate::wizard_pick::Standing::Pickable || !group.spells.is_empty();
             let gem = (X + GEM_AT.0, y + GEM_AT.1);
@@ -321,7 +284,6 @@ impl App {
             } else {
                 self.draw_pic(&lay, "magic", 51, 0, gem.0, gem.1);
             }
-            // The rival's own list scrolls with a pair of arrows when it has more than three.
             let spell_window = Window::new(pick.firsts[g], SPELLS, group.spells.len());
             if spell_window.scrolls() {
                 let mut by = 0;
@@ -415,8 +377,6 @@ impl App {
         Some(pick)
     }
 
-    /// For screenshots: Disjunction against the rivals, each given a few global enchantments (the
-    /// first four rows of the list get 1, 4, 2 and 0 so the arrows of a long list show).
     pub(crate) fn open_test_global_pick(&mut self) {
         let rules = &self.game.content().rules;
         let Some(spell) = rules.spells.id_numbered(209 /* disjunction */) else {
@@ -441,8 +401,6 @@ impl App {
         self.open_global_pick(spell, false);
     }
 
-    /// Ask which of the rivals' global enchantments `spell` is for; `resolve` for a spell paid over
-    /// turns. Says so in the log when there is none.
     pub(crate) fn open_global_pick(&mut self, spell: SpellId, resolve: bool) {
         self.screen = Screen::Map;
         if self.game.rival_globals(HUMAN).is_empty() {
@@ -482,7 +440,6 @@ mod tests {
         assert_eq!((panel_top(4), panel_height(4)), (0.0, 200.0));
         assert_eq!((panel_top(3), panel_height(3)), (23.0, 154.0));
         assert_eq!((panel_top(1), panel_height(1)), (69.0, 62.0));
-        // The panel stays on the screen.
         for rows in 1..=4 {
             assert!(panel_top(rows) + panel_height(rows) <= 200.0, "{rows}");
         }
@@ -493,7 +450,6 @@ mod tests {
         let (x, y, w, h) = spell_rect(0.0, 0, 0);
         assert_eq!((x, y, w, h), (124.0, 16.0, 120.0, 13.0));
         assert_eq!(spell_rect(0.0, 1, 2).1, 46.0 + 16.0 + 26.0);
-        // The third box of a row ends above the next row's first.
         assert!(spell_rect(0.0, 0, 2).1 + SPELL_H <= spell_rect(0.0, 1, 0).1);
     }
 

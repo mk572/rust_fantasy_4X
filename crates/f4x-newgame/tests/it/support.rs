@@ -1,6 +1,4 @@
-//! What the tests share: the matrix of worlds, a cache so that a world is made once per run, the
-//! settings of a variant, and the distances the checkers measure with (written here from their
-//! definition, not taken from the crate under test).
+//! Test support: the matrix of worlds, cached, and distances written from their definitions.
 
 use f4x_core::world::setting::GameSettings;
 use f4x_core::world::testutil::Table;
@@ -14,8 +12,6 @@ pub use f4x_newgame::testutil::{most_wizards, sizes, standard, Variant, WorldCas
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// The seeds the matrix tries: small ones, a spread, and both ends of the range, where an addition
-/// or a shift of the seed goes wrong.
 pub const SEEDS: &[u64] = &[
     0,
     1,
@@ -33,14 +29,10 @@ pub const SEEDS: &[u64] = &[
     u64::MAX,
 ];
 
-/// The land shares the settings allow at their ends, and the standard one.
 pub fn lands() -> Vec<u8> {
     vec![1, standard().land, 99]
 }
 
-/// The worlds of the normal run: a cut of the matrix of `docs/f4x-newgame-test-design.md`. The
-/// standard size over every seed; every corner size and land share over three seeds; every variant
-/// over two seeds. `F4X_WORLDS=N` adds N more worlds from a generator (the seed is in the failure).
 pub fn worlds() -> Vec<WorldCase> {
     let std = standard();
     let mut out = Vec::new();
@@ -69,7 +61,6 @@ pub fn worlds() -> Vec<WorldCase> {
             });
         }
     }
-    // Both generators at the ends of the land share.
     for &land in &lands() {
         for &variant in &[
             Variant::OriginalGenerator,
@@ -100,7 +91,6 @@ pub fn worlds() -> Vec<WorldCase> {
     out
 }
 
-/// `F4X_WORLDS=N` more worlds, from a generator seeded by `F4X_WORLDS_SEED` (default 1).
 fn extra_worlds() -> Vec<WorldCase> {
     let n: usize = std::env::var("F4X_WORLDS")
         .ok()
@@ -138,7 +128,6 @@ fn cached<T>(cache: &'static Cache<T>, case: WorldCase, make: impl FnOnce() -> T
     if let Some(found) = map.lock().expect("the cache").get(&case) {
         return found.clone();
     }
-    // Made outside the lock: two tests may make the same world at once, and both are the same.
     let made = Arc::new(make());
     map.lock()
         .expect("the cache")
@@ -147,7 +136,6 @@ fn cached<T>(cache: &'static Cache<T>, case: WorldCase, make: impl FnOnce() -> T
         .clone()
 }
 
-/// The map of a world, as the generator makes it (the parameters the settings give).
 pub fn generated(case: WorldCase) -> Arc<Generated> {
     static CACHE: Cache<Generated> = OnceLock::new();
     cached(&CACHE, case, || {
@@ -156,13 +144,10 @@ pub fn generated(case: WorldCase) -> Arc<Generated> {
     })
 }
 
-/// What the generator is asked for by the settings of the world.
 pub fn params(case: WorldCase) -> GenParams {
     gen_params(&case.settings())
 }
 
-/// A game of the world, new. A game is not `Sync`, so the cache is the thread's own; the games
-/// are read only (a test that changes one makes its own with [`fresh_game`]).
 pub fn game(case: WorldCase) -> std::rc::Rc<World> {
     thread_local! {
         static CACHE: std::cell::RefCell<HashMap<WorldCase, std::rc::Rc<World>>> = Default::default();
@@ -175,7 +160,6 @@ pub fn game(case: WorldCase) -> std::rc::Rc<World> {
     made
 }
 
-/// A game of the world, made again, for a test that changes it.
 pub fn fresh_game(case: WorldCase) -> Table {
     new_game(shipped(), &case.spec())
         .unwrap_or_else(|e| panic!("{case:?}: the game is refused: {e}"))
@@ -186,34 +170,25 @@ pub fn content() -> &'static Content {
     shipped()
 }
 
-/// The short way round a map that wraps east and west: the difference of two columns.
 pub fn dx(width: u32, a: u32, b: u32) -> u32 {
     let d = a.abs_diff(b);
     d.min(width - d)
 }
 
-/// Squared distance on a map that wraps east and west.
 pub fn dist_sq(width: u32, a: (u32, u32), b: (u32, u32)) -> u32 {
     let (x, y) = (dx(width, a.0, b.0), a.1.abs_diff(b.1));
     x * x + y * y
 }
 
-/// The larger of the two differences (a square ring round a point), on a map that wraps.
 pub fn chebyshev(width: u32, a: (u32, u32), b: (u32, u32)) -> u32 {
     dx(width, a.0, b.0).max(a.1.abs_diff(b.1))
 }
 
-/// The original's range: the longer side plus half the shorter.
 pub fn range(width: u32, a: (u32, u32), b: (u32, u32)) -> u32 {
     let (x, y) = (dx(width, a.0, b.0), a.1.abs_diff(b.1));
     x.max(y) + x.min(y) / 2
 }
 
-// ---- the limits of the settings, as the validator has them ----
-
-/// A setting by the name the validator gives it, a way to put a number in it (saturating at what
-/// the field holds) and what it holds at most. The ends are not written here: they are found by
-/// asking `GameSettings::validate`, so a limit lives in one place.
 pub struct Knob {
     pub name: &'static str,
     pub cap: u32,
@@ -232,7 +207,6 @@ macro_rules! knob {
     };
 }
 
-/// Each setting the placement or the start reads.
 pub fn knobs() -> Vec<Knob> {
     vec![
         knob!("difficulty", u8, basic.difficulty),
@@ -318,8 +292,6 @@ pub fn knobs() -> Vec<Knob> {
     ]
 }
 
-/// Whether the settings of the standard game, with `knob` at `v`, pass the validators: the
-/// record's own and the game's (a difficulty has to be a level of the content).
 pub fn accepted(knob: &Knob, v: u32) -> bool {
     let mut s = standard().settings();
     (knob.set)(&mut s, v);
@@ -328,8 +300,6 @@ pub fn accepted(knob: &Knob, v: u32) -> bool {
             .is_none()
 }
 
-/// The lowest and the highest value the validator takes for `knob` (the range is one run of
-/// numbers round the standard game's own value, which it must take).
 pub fn limits(knob: &Knob) -> (u32, u32) {
     let start = (knob.start)(&standard().settings());
     assert!(
@@ -337,7 +307,6 @@ pub fn limits(knob: &Knob) -> (u32, u32) {
         "{}: the standard value {start} is refused",
         knob.name
     );
-    // Largest accepted at or above the start, smallest accepted at or below it.
     let (mut ok, mut bad) = (start, knob.cap + 1);
     while bad - ok > 1 {
         let mid = ok + (bad - ok) / 2;
@@ -364,7 +333,6 @@ pub fn limits(knob: &Knob) -> (u32, u32) {
     (if bad.is_some() { ok } else { 0 }, high)
 }
 
-/// The shipped game with one version or other mod on it, as the mods screen would load it.
 pub fn with_mod(name: &str) -> Content {
     use f4x_def::modding::{ModList, Part, GAME_VERSION};
     let dirs = [f4x_def::testdir::mods_dir().join(name)];

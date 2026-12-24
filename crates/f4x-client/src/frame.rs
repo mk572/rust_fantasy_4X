@@ -16,16 +16,10 @@ use crate::view::{App, HUMAN};
 pub use crate::resolution::{DESIGN_H as ORIGINAL_H, DESIGN_W as ORIGINAL_W};
 
 pub mod spot {
-    /// The window onto the map.
     pub const MAP: (f32, f32, f32, f32) = (0.0, 20.0, 240.0, 180.0);
-    /// The minimap's hole in the frame.
     pub const MINIMAP: (f32, f32, f32, f32) = (251.0, 21.0, 58.0, 30.0);
-    /// The gold and mana boxes below it (the numbers go inside).
-    /// The gold, food and mana panels (one picture, three thirds).
     pub const PANELS: (f32, f32) = (240.0, 76.0);
-    /// The Next Turn button.
     pub const NEXT_TURN: (f32, f32) = (240.0, 173.0);
-    /// The menu buttons: `main.lbx` entries 1 to 7 at these x positions, all at y = 4.
     pub const MENU_Y: f32 = 4.0;
     pub const MENU_X: &[f32] = &[7.0, 47.0, 89.0, 140.0, 184.0, 226.0, 270.0];
 }
@@ -36,15 +30,12 @@ pub struct Layout {
     pub origin: Vec2,
 }
 
-/// How a picture button looks when it is disabled.
 #[derive(Clone, Copy)]
 pub(crate) enum Disabled {
-    /// The picture faded to this opacity.
     Fade(f32),
     Frame(usize),
 }
 
-/// The window's size; in a test it is the test's (`gfx::headless::set_screen`, 1280 by 720 to begin with).
 pub fn window_size() -> (f32, f32) {
     (screen_width(), screen_height())
 }
@@ -62,8 +53,6 @@ impl Layout {
         }
     }
 
-    /// The layout for a screen `width` original pixels wide (and as high as the original's): a
-    /// wider window than the original's 320, for screens the original never had.
     pub fn with_width(width: f32) -> Self {
         let (w, h) = window_size();
         let scale = (w / width).min(h / ORIGINAL_H).max(0.5);
@@ -90,7 +79,6 @@ impl Layout {
     }
 }
 
-/// Text centred on `cx`, with a dark shadow so it reads on any background.
 pub fn text_centered(text: &str, cx: f32, baseline: f32, size: f32, color: Color) {
     let w = crate::font::plain_size(text, size).0;
     let x = cx - w / 2.0;
@@ -126,9 +114,6 @@ impl App {
         self.draw_pic_tinted(lay, lbx, entry, frame, x, y, WHITE)
     }
 
-    /// The picture of a line of the abilities list at the original's `(x, y)`: an ability's or a
-    /// lasting spell's from the art tables, any other line's the picture of its `icon` key. False when there
-    /// is none.
     pub(crate) fn draw_special_icon(
         &mut self,
         lay: &Layout,
@@ -166,8 +151,6 @@ impl App {
         icon.is_some_and(|key| self.draw_line_picture(lay, key, x, y))
     }
 
-    /// The picture of the list line `key` at the original's `(x, y)`; false when the table has
-    /// none.
     pub(crate) fn draw_line_picture(&mut self, lay: &Layout, key: &str, x: f32, y: f32) -> bool {
         let Some((file, entry)) = self.art.line_picture(key) else {
             return false;
@@ -176,7 +159,6 @@ impl App {
         true
     }
 
-    /// Draw the picture `at` of a table's file at the original's `(x, y)`.
     pub(crate) fn draw_file(&mut self, lay: &Layout, file: &str, at: usize, x: f32, y: f32) {
         if let Some(tex) = self.art.file_picture(file, at).cloned() {
             let to = lay.point(x, y);
@@ -193,15 +175,12 @@ impl App {
         }
     }
 
-    /// The portrait of the unit of `row` of the art table.
     pub(crate) fn draw_portrait(&mut self, lay: &Layout, row: usize, x: f32, y: f32) {
         if let Some(file) = self.art.portrait_file(row).map(str::to_string) {
             self.draw_file(lay, &file, 0, x, y);
         }
     }
 
-    /// Draw the gem of the wizard with `portrait` in the colour of `banner` (`gem.rs`) at the
-    /// original's `(x, y)`. None for the neutral banner or a wizard without its portrait.
     pub(crate) fn draw_gem(
         &mut self,
         lay: &Layout,
@@ -226,7 +205,6 @@ impl App {
         Some(Rect::new(at.x, at.y, size.x, size.y))
     }
 
-    /// Draw the picture for `role` that belongs to no one spell (a box, the sparkle).
     pub(crate) fn draw_shared_pic(
         &mut self,
         lay: &Layout,
@@ -239,7 +217,6 @@ impl App {
         self.draw_pic(lay, &lbx, entry, frame, x, y)
     }
 
-    /// A picture button that is always enabled (`pic_button` without a disabled look).
     pub(crate) fn pic_button_on(
         &mut self,
         lay: &Layout,
@@ -250,8 +227,6 @@ impl App {
         self.pic_button(lay, pic, at, (true, Disabled::Frame(0)), input)
     }
 
-    /// A picture button of the original: frame 0 at rest, frame 1 while the left button is held
-    /// on it, and `disabled` when it is not enabled. True on the frame it is clicked.
     pub(crate) fn pic_button(
         &mut self,
         lay: &Layout,
@@ -286,7 +261,6 @@ impl App {
         state.clicked()
     }
 
-    /// `draw_pic` multiplied by a colour (a faded one shows a disabled control).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_pic_tinted(
         &mut self,
@@ -331,14 +305,11 @@ impl App {
         Some(Rect::new(at.x, at.y, size.x, size.y))
     }
 
-    /// The frame, menu, side column and everything drawn over the map. Returns what the
-    /// player clicked this frame.
     pub(crate) fn draw_frame(&mut self, input: &Input) -> FrameClick {
         let lay = Layout::new();
         let mut click = FrameClick::default();
         let s = lay.scale;
 
-        // The frame itself; flat panels when the art is missing.
         if self.draw_pic(&lay, "main", 0, 0, 0.0, 0.0).is_none() {
             let dark = Color::new(0.1, 0.09, 0.08, 1.0);
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), dark);
@@ -346,8 +317,6 @@ impl App {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.03, 0.03, 0.05, 1.0));
         }
 
-        // The menu bar: Game, Spells, Armies, Cities, Magic, Info, Plane. The pictures carry no
-        // lettering; the label is a text key drawn over them (`menu_bar_art`).
         for (i, &x) in spot::MENU_X.iter().enumerate() {
             let up = crate::menu_bar_art::texture(i);
             let size = vec2(up.width(), up.height()) * s;
@@ -367,9 +336,6 @@ impl App {
             }
         }
 
-        // Gold and mana in the boxes under the minimap (`Main_Screen_Draw_Status_Window`): the
-        // figures right-aligned in white, the units after them; the narrow font when a figure
-        // has five digits.
         let gold = self
             .game
             .player(HUMAN)
@@ -415,9 +381,6 @@ impl App {
         click
     }
 
-    /// One income figure in the summary column (`Main_Screen_Draw_Summary_Window`): the number
-    /// right-aligned at 273, the word at 278, in the outlined narrow font, colour set 4 (dark gold); a loss pulses
-    /// red with the palette cycle.
     fn income_text(&mut self, view: (f32, f32, f32), number: String, label: &str, y: f32) {
         let colour = number
             .starts_with('-')
@@ -446,12 +409,9 @@ impl App {
         }
     }
 
-    /// The gold, food and mana panels, the locked action buttons and the Next Turn button: the
-    /// column while no stack is selected.
     fn draw_summary(&mut self, lay: &Layout, click: &mut FrameClick, input: &Input) {
         let s = lay.scale;
         let view = (lay.origin.x, lay.origin.y, s);
-        // Resource panels with this turn's income in each.
         let t = self.cache.budget(&self.game, HUMAN);
         let income = self.cache.income(&self.game, HUMAN);
         let net_mana = income.split.mana - income.mana_upkeep;
@@ -471,7 +431,6 @@ impl App {
             self.income_text(view, value, &label, 101.0 + 32.0 * k as f32);
         }
 
-        // The locked buttons (done, order, wait and build).
         for (action, at) in [
             (Action::Done, (246.0, 176.0)),
             (Action::Order, (280.0, 176.0)),
@@ -481,7 +440,6 @@ impl App {
             self.draw_action_button(lay, action, at, true, input);
         }
 
-        // While a wizard's Time Stop runs, a note says whose it is.
         if let Some(stopper) = self.game.time_stopper() {
             let args = self.wizard_arg(Args::new(), "wizard", stopper);
             let note = self.text_with("ui.time_stop_note", &args);
@@ -489,13 +447,11 @@ impl App {
             let r = lay.rect((nx, ny - 14.0, 80.0, 12.0));
             text_centered(&note, r.x + r.w / 2.0, r.y + r.h * 0.7, 3.2 * s, GOLD);
         }
-        // Next Turn, over them, once no unit is left that waits for orders.
         if !self.all_units_moved() {
             return;
         }
         let (nx, ny) = spot::NEXT_TURN;
         if self.draw_pic(lay, "main", 35, 0, nx, ny).is_some() {
-            // The button has one picture; it sits 2 px down and right while it is held.
             let (bx, by) = (nx + 6.0, ny + 5.0);
             let tex = crate::action_button_art::next_turn_texture();
             let size = vec2(tex.width(), tex.height());
@@ -538,11 +494,6 @@ impl App {
         }
     }
 
-    /// The minimap as the original draws it (`Create_Reduced_Map_Picture`, `Draw_World_Window`):
-    /// one pixel for each of the 58 by 30 squares round the middle of the map window, black where
-    /// unexplored, in the colour of the terrain type, the cities in their banner's colour, and
-    /// ticks at the corners of the box that shows the map window. Pressing or dragging on it centres
-    /// the map there.
     fn draw_minimap(&mut self, lay: &Layout, input: &Input) {
         const COLS: i32 = 58;
         const ROWS: i32 = 30;
@@ -623,7 +574,6 @@ impl App {
                 pixel(i, j, self.art.minimap().city(banner));
             }
         }
-        // The selected stack blinks.
         if let Some(at) = self
             .selection_position()
             .filter(|a| a.plane == self.plane || self.in_tower_of_plane(*a, self.plane))
@@ -636,7 +586,6 @@ impl App {
                 pixel(i, j, self.art.minimap().mark());
             }
         }
-        // The box round the map window: three pixels at each corner.
         let (box_w, box_h) = (cols.round() as i32, rows.round() as i32);
         let (left, top) = (COLS / 2 - box_w / 2, ROWS / 2 - box_h / 2);
         let colour = self.art.minimap().window_box();
@@ -651,8 +600,6 @@ impl App {
                 pixel(cx, cy + dy * k, colour);
             }
         }
-        // Pressing the minimap centres the map there, and so does holding the button while the
-        // pointer moves over it.
         let mouse: Vec2 = input.mouse_position().into();
         if ui::hit(r, true, input).held() {
             let (i, j) = (
@@ -667,7 +614,6 @@ impl App {
     }
 }
 
-/// The colour of a terrain on the minimap and the Cartographer's map.
 pub(crate) fn mini_terrain_color(class: f4x_core::map::terrain::TerrainClass) -> Color {
     use f4x_core::map::terrain::TerrainClass as T;
     match class {
@@ -686,18 +632,13 @@ pub enum Align {
     Right,
 }
 
-/// What was clicked on the frame this frame.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FrameClick {
-    /// The menu button's index: Game, Spells, Armies, Cities, Magic, Info, Plane.
     pub menu: Option<usize>,
     pub next_turn: bool,
-    /// A unit of the unit window that was clicked, or right-clicked.
     pub slot: Option<hecs::Entity>,
     pub slot_info: Option<hecs::Entity>,
-    /// The click was on a unit while all of the stack was picked: pick only that one.
     pub pick_only: bool,
-    /// An action button of the unit window.
     pub button: Option<crate::unit_window::StackButton>,
 }
 

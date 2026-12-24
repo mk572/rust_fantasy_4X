@@ -1,7 +1,4 @@
-//! The learned battle player for the game (task 171): it plays the battles of AI wizards.
-//!
-//! `LearnedBrain::load` reads a checkpoint written by training; `World::set_battle_brain` plugs it
-//! in. Without a checkpoint nothing changes: the game plays battles with the plain AI.
+//! The learned battle player for AI wizards.
 
 use std::path::Path;
 
@@ -23,12 +20,9 @@ pub struct LearnedBrain {
     net: PolicyNet,
     spec: ObsSpec,
     device: Device,
-    /// What the strategic AI asks of the battle: the default is to win with some care and to
-    /// be allowed to flee.
     pub brief: Brief,
     wizard_turn: [u32; 2],
     rng: Pcg64Mcg,
-    /// Show the network the scripted AI's advice (the network was trained both ways).
     pub advice: bool,
 }
 

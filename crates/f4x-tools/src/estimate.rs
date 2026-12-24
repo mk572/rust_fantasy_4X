@@ -1,10 +1,4 @@
-//! The fit of the unit estimate (`unit_estimate.ron`, task 899, `docs/combat.md` 10): every measured level of every rated unit is a row (its inputs,
-//! `Rules::estimate_inputs`, and the log of its rating less the factors set by hand), and a ridge
-//! regression finds the weights. The hand-kept parts of the file (`shot_cap`, `ignored`,
-//! `figure_killers`, `fixed`) stay as they are; `reference_resistance` and `weights` are written.
-//! The report says how far off a unit is when the fit has not seen it (all its levels held out).
-//!
-//! Tests: at the end of this file.
+//! Fits `unit_estimate.ron` to the measured ratings by ridge regression (`docs/combat.md` 10).
 
 use std::path::Path;
 
@@ -14,30 +8,22 @@ use f4x_def::rules::{MovementType, Rules, UnitKind};
 
 use crate::reference::Ratings;
 
-/// The ridge penalty of every input but the bias, on inputs brought to a common size (the stat
-/// inputs to a standard deviation of one, the ability inputs to a largest value of one): it keeps
-/// an ability that few units have from taking all of their error.
+/// Keeps an ability that few units have from taking all of their error.
 const RIDGE: f64 = 1.0;
 
-/// One measured level of a rated unit.
 struct Row {
     unit: u16,
     kind: UnitKind,
     inputs: Vec<(Term, f32)>,
-    /// ln(rating) less the log of the factors set by hand.
     target: f64,
 }
 
-/// The inputs as columns, brought to a common size.
 struct Columns {
     terms: Vec<Term>,
-    /// What is taken off a column before it is divided by its scale (the mean of a stat input).
     shift: Vec<f64>,
     scale: Vec<f64>,
 }
 
-/// Whether an input is a stat-like one (brought to a standard deviation of one) rather than an
-/// ability one (brought to a largest value of one).
 fn stat_like(t: Term) -> bool {
     matches!(
         t,
@@ -45,7 +31,6 @@ fn stat_like(t: Term) -> bool {
     )
 }
 
-/// The median resistance of the rated units, the reference of the figure-killing input.
 fn median_resistance(rules: &Rules, ratings: &Ratings) -> Option<i32> {
     let mut r: Vec<i32> = rated(rules, ratings)
         .map(|u| u.stat(f4x_def::rules::Stat::Resistance) as i32)
@@ -54,7 +39,6 @@ fn median_resistance(rules: &Rules, ratings: &Ratings) -> Option<i32> {
     r.get(r.len() / 2).copied()
 }
 
-/// The units with a measured row that fight on land.
 fn rated<'a>(
     rules: &'a Rules,
     ratings: &'a Ratings,
@@ -89,7 +73,6 @@ fn rows(rules: &Rules, ratings: &Ratings) -> Vec<Row> {
 }
 
 impl Columns {
-    /// The inputs that are not 0 in some row, in the order they first appear.
     fn new(rows: &[Row]) -> Self {
         let mut terms: Vec<Term> = Vec::new();
         for r in rows {
@@ -132,7 +115,6 @@ impl Columns {
             .collect()
     }
 
-    /// The weights of the inputs as they are, from those of the scaled columns.
     fn raw(&self, w: &[f64]) -> Vec<Weight> {
         let mut out: Vec<Weight> = Vec::new();
         let mut bias = 0.0;
@@ -165,7 +147,6 @@ fn value(r: &Row, t: Term) -> f64 {
         .map_or(0.0, |&(_, v)| f64::from(v))
 }
 
-/// Solve `a x = b` (a square, not singular) by elimination with partial pivoting.
 fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Vec<f64> {
     let n = b.len();
     for c in 0..n {
@@ -201,7 +182,6 @@ fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Vec<f64> {
     x
 }
 
-/// The ridge solution from the sums of the rows' products (`gram`, `cross`).
 fn ridge(cols: &Columns, mut gram: Vec<Vec<f64>>, cross: Vec<f64>) -> Vec<f64> {
     for (j, &t) in cols.terms.iter().enumerate() {
         if t != Term::Bias {
@@ -211,7 +191,6 @@ fn ridge(cols: &Columns, mut gram: Vec<Vec<f64>>, cross: Vec<f64>) -> Vec<f64> {
     solve(gram, cross)
 }
 
-/// The sums of the products of the rows' columns, and of the columns with the target.
 fn sums<'a>(m: usize, rows: impl Iterator<Item = (&'a [f64], f64)>) -> (Vec<Vec<f64>>, Vec<f64>) {
     let mut gram = vec![vec![0.0; m]; m];
     let mut cross = vec![0.0; m];
@@ -229,8 +208,6 @@ fn sums<'a>(m: usize, rows: impl Iterator<Item = (&'a [f64], f64)>) -> (Vec<Vec<
     (gram, cross)
 }
 
-/// What the fit found: the weights, and how far off each row is when its unit is held out
-/// (the log of estimate over rating).
 struct Fitted {
     weights: Vec<Weight>,
     held_out: Vec<f64>,
@@ -271,12 +248,10 @@ fn fit(rows: &[Row]) -> Fitted {
     }
 }
 
-/// The share `q` (0 to 1) of the sorted numbers.
 fn quantile(sorted: &[f64], q: f64) -> f64 {
     sorted[((sorted.len() - 1) as f64 * q).round() as usize]
 }
 
-/// The held-out accuracy as text: the factor a unit is off by at the median, 75%, 90% and worst.
 fn accuracy(errors: &[f64]) -> String {
     let mut a: Vec<f64> = errors.iter().map(|e| e.abs()).collect();
     a.sort_by(f64::total_cmp);
@@ -292,7 +267,6 @@ fn accuracy(errors: &[f64]) -> String {
     )
 }
 
-/// Fit the estimate of the units of `content` to the measured `ratings` and write it to `path`.
 pub fn write_estimate(content: &Content, ratings: &Ratings, path: &Path) -> Result<(), String> {
     let mut rules = content.rules.clone();
     rules.estimate.reference_resistance =
@@ -353,7 +327,6 @@ pub fn write_estimate(content: &Content, ratings: &Ratings, path: &Path) -> Resu
     );
     rules.estimate.weights = fitted.weights;
     let text = ron_text(&rules, &all);
-    // What is written must give the estimate the fit found.
     let back: UnitEstimate = ron::from_str(&text).map_err(|e| e.to_string())?;
     if back != rules.estimate {
         return Err("the written estimate does not read back the same".into());
@@ -363,7 +336,6 @@ pub fn write_estimate(content: &Content, ratings: &Ratings, path: &Path) -> Resu
     Ok(())
 }
 
-/// The name of an ability, for the comments of the file.
 fn ability_name(rules: &Rules, a: f4x_def::rules::Ability) -> String {
     rules
         .abilities
@@ -385,7 +357,6 @@ fn term_text(t: Term) -> String {
     }
 }
 
-/// The file as text, with the ability names as comments.
 fn ron_text(rules: &Rules, accuracy: &str) -> String {
     let e = &rules.estimate;
     let list = |v: &[f4x_def::rules::Ability]| {
@@ -397,7 +368,7 @@ fn ron_text(rules: &Rules, accuracy: &str) -> String {
         "// The estimate of a unit's combat rating from its stats and abilities, for every unit (the game\n\
          // rates no unit by a table of its own, so a mod's units are rated like the shipped ones): the log of\n\
          // the rating is the sum of the weights times the inputs (`Rules::estimate_inputs`,\n\
-         // `docs/combat.md` 10, task 899).\n\
+         // `docs/combat.md` 10).\n\
          // `weights` and `reference_resistance` are written by `f4x-tools duel ladder --estimate FILE` from the\n\
          // measured ratings (`crates/f4x-tools/reference/unit_ratings.ron`); the rest is kept by hand and the\n\
          // fit works around it.\n",
@@ -405,7 +376,7 @@ fn ron_text(rules: &Rules, accuracy: &str) -> String {
     s += &format!("// Held out by unit when it was fitted: {accuracy}.\n(\n");
     s += "    // What a hero is worth beyond its estimate (the ladder fought heroes with the abilities and spells\n    // the game rolls for one, no items).\n";
     s += &format!("    hero_factor: {:?},\n", e.hero_factor);
-    s += "    // Placeholders until measured: what each item a hero carries (task 724), each lasting spell of the\n    // unit's own side and each curse of another side (task 870) add to or take from a unit's worth, as\n    // shares of its rating.\n";
+    s += "    // Placeholders until measured: what each item a hero carries, each lasting spell of the\n    // unit's own side and each curse of another side add to or take from a unit's worth, as\n    // shares of its rating.\n";
     s += &format!(
         "    item_share: {:?},\n    spell_share: {:?},\n    curse_share: {:?},\n",
         e.item_share, e.spell_share, e.curse_share
@@ -414,7 +385,7 @@ fn ron_text(rules: &Rules, accuracy: &str) -> String {
     s += &format!("    shot_cap: {},\n", e.shot_cap);
     s += "    // The resistance the kill chance of a figure-killing ability is worked out against.\n";
     s += &format!("    reference_resistance: {},\n", e.reference_resistance);
-    s += "    // No input: what acts only on the map, in one kind of battle (walls), or for the other units of\n    // the side (the ladder fights one against one, task 900; the bearer's own share is in its stats).\n";
+    s += "    // No input: what acts only on the map, in one kind of battle (walls), or for the other units of\n    // the side (the ladder fights one against one; the bearer's own share is in its stats).\n";
     s += &format!("    ignored: [\n{}    ],\n", list(&e.ignored));
     s += "    // Kill whole figures on a failed resistance roll: one input, the kill chance.\n";
     s += &format!("    figure_killers: [\n{}    ],\n", list(&e.figure_killers));
@@ -481,7 +452,6 @@ mod tests {
         fitted_rules.estimate.weights = fitted.weights;
         let back: UnitEstimate = ron::from_str(&ron_text(&fitted_rules, "test")).unwrap();
         assert_eq!(back, fitted_rules.estimate);
-        // A rated unit read through the estimate is a positive number.
         let (_, spearmen) = rules
             .units
             .iter()

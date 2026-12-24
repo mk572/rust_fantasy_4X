@@ -1,9 +1,5 @@
 //! The city screen's wooden buttons (Buy, Change and OK) without their labels: 30 or 36 by 10
-//! pictures (`scripts/button_text_free.py`, files `assets/button/city_<name>.png`). The label is a
-//! text key drawn over the picture by the font engine in the 5 px font (style 1). The pressed look
-//! is the up picture moved a pixel (`menu_bar_art::draw_button`).
-//!
-//! Tests: none of its own, because it only draws; the city screen that shows the buttons is opened, drawn and clicked by `suite/c1_control` and `suite/c2_leave`.
+//! pictures (`scripts/button_text_free.py`, files `assets/button/city_<name>.png`).
 
 use crate::gfx::{BmFont, Texture2D};
 use macroquad::prelude::*;
@@ -30,7 +26,6 @@ const PICTURES: &[&[u8]] = &[
 ];
 
 impl Wood {
-    /// The text key of the label.
     fn key(self) -> &'static str {
         match self {
             Wood::Buy => "ui.button_buy",
@@ -39,7 +34,6 @@ impl Wood {
         }
     }
 
-    /// Where the label's middle sits against the picture's, in pixels.
     fn nudge(self) -> f32 {
         match self {
             Wood::Change => 0.0,
@@ -92,8 +86,6 @@ fn label_font() -> Rc<BmFont> {
 }
 
 impl App {
-    /// Draw the button with its top left at `at` in the original's pixels; true when clicked. A
-    /// disabled button is drawn faded and does not answer the pointer.
     pub(crate) fn draw_wood_button(
         &mut self,
         lay: &Layout,

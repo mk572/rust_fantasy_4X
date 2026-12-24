@@ -1,32 +1,21 @@
-//! Shortest ways over a grid of numbers: a cost to enter each square, roads, squares nothing can
-//! enter, and a plane that wraps east and west. It knows nothing of units or rules; a caller
-//! turns what a walker can do into a [`PathGrid`] (one grid for each kind of mover, and
-//! [`PathGrid::slowest`] for a group of them) and what stops it into a closure.
-//!
-//! Tests: random grids against a plain Dijkstra, `tests/it/c9_path.rs`.
+//! Shortest ways over a grid of costs; knows nothing of units or rules.
 
 use f4x_def::half_int::HalfInt;
 
-/// A square of the grid: `y * width + x`.
 pub type Square = u32;
 
-/// A cost in moves.
 pub type Cost = HalfInt;
 
-/// What a square's road lets a step cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Road {
     #[default]
     None,
     Plain,
-    /// A step between two enchanted squares costs nothing.
     Enchanted,
 }
 
-/// No square (the start of a path, the region of a blocked square).
 const NONE: u32 = u32::MAX;
 
-/// The eight squares round one: the count is the point.
 const AROUND: &[(i32, i32)] = &[
     (-1, -1),
     (0, -1),
@@ -41,18 +30,10 @@ const AROUND: &[(i32, i32)] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PathGridError {
     Empty,
-    /// A table has not one entry for each square.
-    Size {
-        expected: usize,
-        got: usize,
-    },
-    /// Grids that are not of one plane cannot be put together.
+    Size { expected: usize, got: usize },
     Mismatch,
 }
 
-/// What it costs a walker, in moves, to enter each square (row by row, `None` where it
-/// cannot), and to enter it along a road: from a square with a road, or two with enchanted roads.
-/// A road bears on a step only when both squares have one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Costs {
     pub enter: Vec<Option<Cost>>,
@@ -61,7 +42,6 @@ pub struct Costs {
 }
 
 impl Costs {
-    /// The costs of a walker for whom a road step costs half a move and an enchanted one nothing.
     pub fn with_ordinary_roads(enter: Vec<Option<Cost>>) -> Self {
         let by = |cost: Cost| enter.iter().map(|e| e.map(|_| cost)).collect();
         Self {
@@ -72,27 +52,20 @@ impl Costs {
     }
 }
 
-/// The cost of entering each square, fixed until the map or the walker changes.
 #[derive(Debug, Clone)]
 pub struct PathGrid {
     width: u32,
     height: u32,
     costs: Costs,
     roads: Vec<Road>,
-    /// A river runs through the square (empty: the rivers do not help a step, `with_rivers`).
     rivers: Vec<bool>,
     diagonal_extra: bool,
-    /// The connected piece of the squares a walker can enter each square lies in (not counting
-    /// what stops a walk); `NONE` for a blocked square. Labelled at the first question, as a grid
-    /// that only walks never asks.
     region: std::cell::OnceCell<Vec<u32>>,
-    /// The least and the most one step costs, for the heuristic and the size of the queue.
     min_step: Cost,
     max_step: Cost,
 }
 
 impl PartialEq for PathGrid {
-    /// Equal when the squares cost the same; the labels follow from the costs.
     fn eq(&self, other: &Self) -> bool {
         (
             self.width,
@@ -115,8 +88,6 @@ impl PartialEq for PathGrid {
 impl Eq for PathGrid {}
 
 impl PathGrid {
-    /// `costs` and `roads` have one entry per square, row by row. With `diagonal_extra` a
-    /// diagonal step costs one and a half times as much, rounded up to a half.
     pub fn new(
         width: u32,
         height: u32,
@@ -153,9 +124,6 @@ impl PathGrid {
         Ok(grid)
     }
 
-    /// The same grid where a step between two river squares costs what a road step does, never
-    /// more than entering the square (`rivers` has one entry per square; the wrong size is
-    /// ignored).
     pub fn with_rivers(mut self, rivers: Vec<bool>) -> Self {
         if rivers.len() == self.squares() {
             self.rivers = rivers;
@@ -192,8 +160,6 @@ impl PathGrid {
         self.costs.enter[square as usize].is_none()
     }
 
-    /// The cost of the step from `from` to the square next to it, `None` when it cannot be
-    /// taken.
     pub fn step_cost(&self, from: Square, to: Square) -> Option<Cost> {
         let ((fx, fy), (tx, ty)) = (self.xy(from), self.xy(to));
         self.step(from, to, fx != tx && fy != ty)
@@ -219,8 +185,6 @@ impl PathGrid {
         })
     }
 
-    /// The cost of a step onto a square the walker knows nothing of (task 953): open ground at one
-    /// ordinary step, within what the grid's own steps cost (so the queue of a search holds it).
     pub fn flat_step(&self, diagonal: bool) -> Cost {
         let flat = Cost::from_int(1).clamp(self.min_step, self.max_step.max(self.min_step));
         if diagonal && self.diagonal_extra {
@@ -230,8 +194,6 @@ impl PathGrid {
         }
     }
 
-    /// The cost of a step onto a known square from one the walker knows nothing of: no road of
-    /// the square it starts on is counted.
     pub fn entry_step(&self, to: Square, diagonal: bool) -> Option<Cost> {
         let cost = self.costs.enter[to as usize]?;
         Some(if diagonal && self.diagonal_extra {
@@ -241,15 +203,11 @@ impl PathGrid {
         })
     }
 
-    /// The region a square lies in: squares in different regions cannot be walked between, with
-    /// nothing in the way. `None` for a square nothing can enter.
     pub fn region(&self, square: Square) -> Option<u32> {
         let r = self.regions()[square as usize];
         (r != NONE).then_some(r)
     }
 
-    /// `false` only when there is no way from `from` to `to` even with nothing in the way. A
-    /// walker that stands on a square it could not enter has no region, and then this cannot say.
     pub fn maybe_reachable(&self, from: Square, to: Square) -> bool {
         if self.is_blocked(to) {
             return false;
@@ -276,7 +234,6 @@ impl PathGrid {
             if self.river(i as Square) {
                 note(self.costs.by_road[i]);
             }
-            // A road step needs a road at both ends: the cheaper kind only where there is one.
             match self.roads[i] {
                 Road::None => {}
                 Road::Plain => note(self.costs.by_road[i]),
@@ -297,9 +254,6 @@ impl PathGrid {
         };
     }
 
-    /// The grid of a group that moves together, at the pace of the slowest: a step costs what the
-    /// dearest of the parts pays for it, and a square any part cannot enter is blocked to all.
-    /// The parts must share the plane (size, roads, the diagonal rule).
     pub fn slowest(parts: &[&PathGrid]) -> Result<Self, PathGridError> {
         let Some((first, rest)) = parts.split_first() else {
             return Err(PathGridError::Empty);
@@ -319,7 +273,6 @@ impl PathGrid {
                 (&mut costs.by_enchanted_road, &part.costs.by_enchanted_road),
             ] {
                 for (m, &t) in mine.iter_mut().zip(theirs) {
-                    // A square either part cannot enter is shut; otherwise the dearer cost.
                     *m = m.zip(t).map(|(a, b)| a.max(b));
                 }
             }
@@ -367,8 +320,6 @@ impl PathGrid {
         region
     }
 
-    /// The squares round `square` (the plane wraps east and west and stops at the north and the
-    /// south) with whether the step to each is diagonal.
     fn around(&self, square: Square) -> impl Iterator<Item = (Square, bool)> + '_ {
         let (x, y) = self.xy(square);
         AROUND.iter().filter_map(move |&(dx, dy)| {
@@ -379,8 +330,6 @@ impl PathGrid {
         })
     }
 
-    /// The least a walk from `from` to `to` can cost: the squares in between, each at the least a
-    /// step costs.
     fn estimate(&self, from: Square, to: (u32, u32)) -> Cost {
         let (x, y) = self.xy(from);
         let dx = x.abs_diff(to.0);
@@ -388,9 +337,6 @@ impl PathGrid {
     }
 }
 
-/// The queue of a search whose costs are few: one list for each cost (a bucket for each half
-/// move), in a ring as long as the greatest jump from one cost to the next, so a push and a pop
-/// take no searching. The bucket numbers are the only place a cost is counted in halves.
 #[derive(Default)]
 struct Buckets {
     ring: Vec<Vec<(Square, Cost)>>,
@@ -403,7 +349,6 @@ impl Buckets {
         cost.raw().max(0) as u32
     }
 
-    /// Empty, with room for jumps of up to `jump`.
     fn reset(&mut self, jump: Cost) {
         let size = Self::bucket(jump) as usize + 1;
         if self.ring.len() == size {
@@ -437,18 +382,12 @@ impl Buckets {
     }
 }
 
-/// What a search looks for.
 enum Goal<'a> {
-    /// One square, which stops do not apply to; the search is an A*.
     Square(Square),
-    /// Any of some squares.
     Any(&'a [Square]),
-    /// Everything that can be walked to.
     Everything,
 }
 
-/// The tables of searches, kept between them: nothing is cleared, a square's entry counts only
-/// when it carries the stamp of the search.
 #[derive(Default)]
 pub struct Searcher {
     stamp: u32,
@@ -496,7 +435,6 @@ impl Searcher {
         self.came[square as usize] = came;
     }
 
-    /// Whether `stops` holds for the square, asked once in a search.
     fn stopped(&mut self, square: Square, stops: &impl Fn(Square) -> bool) -> bool {
         let i = square as usize;
         if self.stop_mark[i] != self.stamp {
@@ -506,9 +444,6 @@ impl Searcher {
         self.stop[i]
     }
 
-    /// The cheapest way from `from` to `to`, without `from`; `None` when there is none, or
-    /// `from == to`. A square that `stops` holds for cannot be walked through, only ended on;
-    /// one that `closed` holds for cannot be entered at all.
     pub fn path(
         &mut self,
         grid: &PathGrid,
@@ -523,9 +458,6 @@ impl Searcher {
         self.path_over(grid, from, to, &stops, &closed, &|_| false)
     }
 
-    /// [`Searcher::path`] over squares that `flat` holds for as if they were open ground at one
-    /// ordinary step each, whatever the grid says of them (the grid's own pieces say nothing of
-    /// them either: no shortcut by them is taken), for a walker that does not know what is there.
     pub fn path_flat(
         &mut self,
         grid: &PathGrid,
@@ -561,8 +493,6 @@ impl Searcher {
         Some(path)
     }
 
-    /// Whether any of `targets` can be walked to (`from` among them counts). A square that
-    /// `stops` holds for is not entered, targets included.
     pub fn reaches_any(
         &mut self,
         grid: &PathGrid,
@@ -582,7 +512,6 @@ impl Searcher {
         .is_some()
     }
 
-    /// [`Searcher::reaches_any`] over the squares `closed` does not hold for.
     pub fn reaches_any_closed(
         &mut self,
         grid: &PathGrid,
@@ -601,8 +530,6 @@ impl Searcher {
             .is_some()
     }
 
-    /// Walk over everything that can be reached from `from`, or until one of `targets` is; the
-    /// squares walked over are [`Searcher::settled`]. Whether a target was found.
     pub fn walk(
         &mut self,
         grid: &PathGrid,
@@ -613,7 +540,6 @@ impl Searcher {
         self.walk_closed(grid, from, targets, stops, |_| false)
     }
 
-    /// [`Searcher::walk`] over the squares `closed` does not hold for.
     pub fn walk_closed(
         &mut self,
         grid: &PathGrid,
@@ -631,7 +557,6 @@ impl Searcher {
             .is_some()
     }
 
-    /// The squares the last [`Searcher::walk`] went over, the start first.
     pub fn settled(&self) -> &[Square] {
         &self.settled
     }
@@ -696,10 +621,6 @@ impl Searcher {
         None
     }
 
-    /// What every square costs to walk to `targets`, which a lookup with [`Searcher::distance`]
-    /// gives: one search for any number of walkers. The cost is that of the steps a walker takes
-    /// from the square on, so a walker standing on a square that `stops` holds for gets its cost
-    /// too, and only squares it has no way through are left out.
     pub fn distance_field(
         &mut self,
         grid: &PathGrid,
@@ -715,7 +636,6 @@ impl Searcher {
             if self.known(here).is_some_and(|best| spent > best) {
                 continue;
             }
-            // Only a target can be the end of a walk that is stopped there.
             if self.came[here as usize] != NONE && self.stopped(here, &stops) {
                 continue;
             }
@@ -732,7 +652,6 @@ impl Searcher {
         }
     }
 
-    /// The cost from `square` to the targets of the last [`Searcher::distance_field`].
     pub fn distance(&self, square: Square) -> Option<Cost> {
         self.known(square)
     }

@@ -1,8 +1,7 @@
 //! The main screen's right column while a stack is selected (`Main_Screen_Draw_Unit_Window`,
-//! `Main_Screen_Draw_Unit_Action_Buttons`, `Main_Screen_Draw_Movement_Bar` in `MainScr.c`): up
-//! to nine unit pictures in a grid of three, the Done, Order, Wait and Build buttons and the
-//! stack's moves. A click on a picture picks that unit and wakes it, a right-click opens its
-//! sheet.
+//! `Main_Screen_Draw_Unit_Action_Buttons`, `Main_Screen_Draw_Movement_Bar` in `MainScr.c`): up to
+//! nine unit pictures in a grid of three, the Done, Order, Wait and Build buttons and the stack's
+//! moves.
 
 use crate::action_button_art::Action;
 use crate::font::{rgb, Effect, Ink, Style};
@@ -21,16 +20,13 @@ use macroquad::prelude::*;
 use crate::frame::{FrameClick, Layout};
 use crate::view::{App, HUMAN};
 
-/// The top left of the first picture, and the step between pictures (`Unit_Window_Picture_Coords`).
 const START: (f32, f32) = (247.0, 79.0);
 const STEP: (f32, f32) = (23.0, 29.0);
-/// Where the four buttons sit.
 const DONE: (f32, f32) = (246.0, 176.0);
 const ORDER: (f32, f32) = (280.0, 176.0);
 const WAIT: (f32, f32) = (246.0, 186.0);
 const SPECIAL: (f32, f32) = (280.0, 186.0);
 
-/// The button a click on the column pressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StackButton {
     Done,
@@ -39,7 +35,6 @@ pub enum StackButton {
     Special,
 }
 
-/// What the fourth button does for the selected units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Special {
     None,
@@ -49,7 +44,6 @@ pub(crate) enum Special {
 }
 
 impl App {
-    /// Which special action the selected units have (the original's `special_action_flag`).
     pub(crate) fn special_action(&self) -> Special {
         let units = self.game.units();
         let any = |ability: Ability| {
@@ -71,7 +65,6 @@ impl App {
         }
     }
 
-    /// The units of the selected stack, in the order the window shows them.
     fn stack_units(&self) -> Vec<hecs::Entity> {
         let Some(at) = self.selection_position() else {
             return Vec::new();
@@ -83,8 +76,6 @@ impl App {
             .collect()
     }
 
-    /// One unit's picture on its background, as `Draw_Unit_Picture` does: a selected unit has
-    /// the background of its banner under it.
     pub(crate) fn draw_unit_picture(
         &mut self,
         lay: &Layout,
@@ -135,8 +126,6 @@ impl App {
         }
     }
 
-    /// The damage bar, experience medals and weapon icon of one picture
-    /// (`Unit_Window_Draw_Unit_Attributes`).
     fn draw_unit_attributes(&mut self, lay: &Layout, unit: hecs::Entity, at: (f32, f32)) {
         let (hits, max) = self.game.units().unit_hits(unit);
         if hits < max && hits > 0 {
@@ -182,7 +171,6 @@ impl App {
         }
     }
 
-    /// Draw the unit window, the buttons and the moves, and say what was clicked.
     pub(crate) fn draw_unit_window(&mut self, lay: &Layout, click: &mut FrameClick, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let right = input.mouse_pressed(MouseButton::Right);
@@ -193,7 +181,6 @@ impl App {
                 START.0 + (i % 3) as f32 * STEP.0,
                 START.1 + (i / 3) as f32 * STEP.1,
             );
-            // The slot's own background is one pixel up and left of the picture.
             self.draw_pic(lay, "main", 24 + i, 0, at.0 - 1.0, at.1 - 1.0);
             let selected = self.selection.contains(&unit);
             let patrolling = self.game.units().unit_standby(unit) == Some(Standby::Patrol);
@@ -227,7 +214,6 @@ impl App {
                 );
             }
             if patrolling {
-                // A patrolling unit also carries a white P with a black outline.
                 self.draw_styled(
                     view,
                     &Style::flat(0, WHITE)
@@ -251,7 +237,6 @@ impl App {
             }
         }
 
-        // The buttons.
         let special = self.special_action();
         let mut button = |app: &mut App, action: Action, at: (f32, f32), which: StackButton| {
             let state = app.draw_action_button(lay, action, at, false, input);
@@ -271,7 +256,6 @@ impl App {
             Special::Purify => button(self, Action::Purify, SPECIAL, StackButton::Special),
         }
 
-        // "Moves:" and what the active units have left, in whole and half moves.
         let moves = self
             .selection
             .iter()
@@ -292,7 +276,6 @@ impl App {
         }
     }
 
-    /// What a click on the unit window or its buttons does.
     pub(crate) fn unit_window_click(&mut self, click: FrameClick) {
         if let Some(unit) = click.slot {
             if click.pick_only {
@@ -304,8 +287,7 @@ impl App {
             } else {
                 self.selection.push(unit);
             }
-            // A unit picked by its picture awaits orders again (see ReMoM `UNITSTK.c`,
-            // `Update_Stack_Active`).
+            // See ReMoM `UNITSTK.c`, `Update_Stack_Active`.
             if self.selection.contains(&unit) {
                 self.wake(vec![unit]);
             }
@@ -324,14 +306,11 @@ impl App {
         }
     }
 
-    /// The Done button and the Patrol order: the units are skipped, and the next stack is picked.
     pub(crate) fn stand_by(&mut self, units: Vec<hecs::Entity>, standby: Standby) {
         self.set_standby(units, standby);
         self.select_next_idle(false);
     }
 
-    /// Pick the next stack with units waiting for orders after the selected one, or deselect
-    /// when there is none. `keep` leaves the current stack alone if it is the only one (Wait).
     pub(crate) fn select_next_idle(&mut self, keep: bool) {
         let from = self.selection_position();
         let mut idle: Vec<Position> = Vec::new();
@@ -343,7 +322,6 @@ impl App {
                 idle.push(at);
             }
         }
-        // Start after the current stack in the list, wrapping round.
         let start = from.and_then(|f| idle.iter().position(|&p| p == f));
         let candidates =
             (0..idle.len()).map(|i| idle[(start.map_or(0, |s| s + 1) + i) % idle.len()]);
@@ -358,7 +336,6 @@ impl App {
         }
     }
 
-    /// Whether the human has no unit left that waits for orders (the Next Turn button shows).
     pub(crate) fn all_units_moved(&self) -> bool {
         !self
             .game
@@ -374,7 +351,6 @@ mod tests {
     use super::*;
     use f4x_def::testdir::TestResult;
 
-    /// The human's first unit stands on a square; `unit` is put there and selected alone.
     fn select_new(app: &mut App, unit: u16) -> Result<(), Box<dyn std::error::Error>> {
         let at = app
             .game

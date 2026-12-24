@@ -1,4 +1,4 @@
-// Kept by hand (the importer no longer writes this file). `num` is the building number, `id` an alias for editing, not a second numbering.
+// `num` is the building number, `id` an alias for editing, not a second numbering.
 [
     (num: 0, id: "barracks", help: Some(2303), cost: 200, shape: 0, races: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], tags: [], neutral_from: Some(0), autobuild_rank: Some(60), upkeep_gold: 1, requires: [1 /* armory */], replaces: None, effects: [(effect: Modify(stat: StartingXp, op: Min, value: 30))], coastal: false, terrain: [], discounts: [Race(8, 15), Retort(1 /* warlord */, 15)]),
     (num: 1, id: "armory", help: Some(2304), cost: 150, upkeep_gold: 1, requires: [5 /* smithy */], replaces: Some(5 /* smithy */), races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], neutral_from: Some(3), autobuild_rank: Some(170), effects: [], shape: 0, coastal: false, terrain: [], discounts: [Race(8, 15), Retort(1 /* warlord */, 15)]),

@@ -1,5 +1,4 @@
-//! What does a checkpoint do at the first decision of the wizard: how often does it flee, by the
-//! odds of the scenario? `probe CHECKPOINT [BANK]`.
+//! How often a checkpoint flees at the wizard's first decision, by odds: `probe CHECKPOINT [BANK]`.
 
 use std::path::Path;
 
@@ -41,7 +40,6 @@ fn main() -> Result<(), String> {
             };
             let mut d = Driver::new(env, &spec, brief);
             let mut none = |_: &f4x_core::battle::Battle, _: Side| BattleCommand::EndTurn;
-            // The first wizard decision of the attacker.
             while let Ok(Some(p)) = d.advance([true, false], &mut none) {
                 if let Request::Wizard { .. } = p.request {
                     for _ in 0..20 {
@@ -61,7 +59,6 @@ fn main() -> Result<(), String> {
             }
         }
         println!("{odds:?}: first wizard decision flees {flees}/{asks}, casts {casts}/{asks}");
-        // What fleeing at once is worth, against the scripted AI playing the attacker to the end.
         let (mut flee_r, mut fight_r, mut n) = (0.0f32, 0.0f32, 0);
         for s in bank.scenarios.iter().filter(|s| s.odds == odds).take(60) {
             for flee in [true, false] {

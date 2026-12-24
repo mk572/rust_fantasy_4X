@@ -1,11 +1,5 @@
 //! One list for choosing a city: the cities it may pick come in, the city picked (or none, on
-//! cancel) goes out through a callback. The Summoning Circle, Move Fortress and Spell of Return
-//! spells use it for the city they are cast on, and a summoning, when the wizard has several
-//! summoning circles (`multiple_summoning_circles`), for the city the creature appears in.
-//! Up and Down move, Enter or a click picks, Escape gives up.
-//!
-//! Tests: below. What the keys and a click decide is `decide`, which rows show is `window`; the
-//! drawing is left to the screenshots.
+//! cancel) goes out through a callback.
 
 use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_width};
 use crate::input::Input;
@@ -19,22 +13,17 @@ use macroquad::prelude::*;
 use crate::spellbook::Targeting;
 use crate::text::Args;
 
-/// The rows in view at most.
 const ROWS: usize = 9;
 
-/// What is done with the answer: the city picked, or `None` when the player gave up.
 pub(crate) type Answer = Box<dyn FnOnce(&mut App, Option<hecs::Entity>)>;
 
-/// The cities to choose from, the row picked, and what is done with the answer.
 pub(crate) struct CityPick {
-    /// The question, already in words.
     prompt: String,
     cities: Vec<hecs::Entity>,
     row: usize,
     answer: Answer,
 }
 
-/// What a frame of the list decides.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     Stay,
@@ -42,8 +31,6 @@ pub(crate) enum Step {
     Pick,
 }
 
-/// The row picked after a frame, and what the frame decides: Up and Down move it, a click on a row
-/// picks it, Enter picks the highlighted one, Escape (or no city to pick) gives up.
 fn decide(row: usize, clicked: Option<usize>, cities: usize, input: &Input) -> (usize, Step) {
     let last = cities.saturating_sub(1);
     let mut pick = clicked.unwrap_or(row).min(last);
@@ -63,8 +50,6 @@ fn decide(row: usize, clicked: Option<usize>, cities: usize, input: &Input) -> (
     (pick, step)
 }
 
-/// The first row in view when `pick` is highlighted among `len` rows and `ROWS` fit: the highlight
-/// stays in view and the list does not scroll past its end.
 fn window(pick: usize, len: usize) -> usize {
     pick.saturating_sub(ROWS - 1).min(len.saturating_sub(ROWS))
 }
@@ -79,8 +64,6 @@ impl Modal for CityPick {
 }
 
 impl App {
-    /// Ask the player for one of `cities`; `answer` gets it, or `None` on cancel. With no city to
-    /// choose from `answer` runs at once with `None`.
     pub(crate) fn pick_city(
         &mut self,
         prompt: String,
@@ -100,9 +83,6 @@ impl App {
         });
     }
 
-    /// The cities `spell` may be cast on by the human wizard when it is aimed at a city and the player
-    /// chooses it in the side panel (`city_select`), or `None` when the spell is aimed in another way.
-    /// Only the cities the game accepts are listed; an enemy city must have been explored.
     pub(crate) fn city_choices(&self, spell: SpellId) -> Option<Vec<hecs::Entity>> {
         use f4x_core::spell::special;
         use f4x_def::rules::SpellTarget;
@@ -136,7 +116,6 @@ impl App {
         )
     }
 
-    /// The cities of the human wizard that hold a summoning circle.
     pub(crate) fn circle_cities(&self) -> Vec<hecs::Entity> {
         self.game
             .economy()
@@ -147,13 +126,10 @@ impl App {
             .collect()
     }
 
-    /// Where the summoning circle of `city` stands.
     pub(crate) fn circle_position(&self, city: hecs::Entity) -> Option<f4x_core::map::Position> {
         self.game.circle_in(HUMAN, city)
     }
 
-    /// Choose the city for `spell` in the side panel and cast it there once OK is clicked. A Spell
-    /// Ward then asks for its realm.
     pub(crate) fn pick_city_for(&mut self, t: Targeting, cities: Vec<hecs::Entity>) {
         self.screen = Screen::Map;
         if cities.is_empty() {
@@ -181,7 +157,6 @@ impl App {
         });
     }
 
-    /// The list over the map.
     fn city_pick_frame(&mut self, pick: CityPick, input: &Input) -> Option<CityPick> {
         let CityPick {
             prompt,
@@ -212,8 +187,6 @@ impl App {
         }
     }
 
-    /// A box over the screen with a question and the lines to choose from, `row` highlighted:
-    /// the row highlighted now and what this frame decides.
     pub(crate) fn pick_list(
         &mut self,
         prompt: &str,
@@ -238,7 +211,6 @@ impl App {
             .then_some(first + n)
         });
         let (pick_row, step_taken) = decide(row, clicked, lines.len(), input);
-        // The frame draws the list as it was before the keys of this frame moved the highlight.
         let height = 110.0 + step * shown as f32;
         draw_rectangle(
             w / 2.0 - 280.0,

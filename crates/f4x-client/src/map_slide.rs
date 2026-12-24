@@ -1,9 +1,5 @@
 //! A stack that slides from square to square on the map, and the glow of enchanted units
 //! (`Move_Units_Draw`, `Draw_Unit_Enchantment_Outline` in the original).
-//!
-//! The core moves units at once; the client keeps what it was told (`Event::UnitsMoved`) as
-//! slides and draws each moving unit part of the way along its step until the slide is over.
-//! The original takes five or six screen flips a step; ours takes `STEP_SECONDS`.
 
 use crate::gfx::get_time;
 use f4x_core::map::Position;
@@ -13,10 +9,8 @@ use macroquad::prelude::*;
 use crate::preferences::Pref;
 use crate::view::{App, HUMAN};
 
-/// How long a unit takes to cross one square.
 pub(crate) const STEP_SECONDS: f64 = 0.16;
 
-/// Units that moved one square, from `get_time()` `start` on.
 #[derive(Debug, Clone)]
 pub(crate) struct Slide {
     pub units: Vec<hecs::Entity>,
@@ -32,9 +26,6 @@ impl Slide {
 }
 
 impl App {
-    /// Note a move the player should see. Your own units always slide; another wizard's or a
-    /// monster's only with Enemy Moves on, on squares you have explored, and when you can see
-    /// one of the units.
     pub(crate) fn start_slide(&mut self, event: &Event) {
         let Event::UnitsMoved { units, from, to } = event else {
             return;
@@ -54,10 +45,8 @@ impl App {
             if !(self.prefs.get(Pref::EnemyMoves) && seen && visible) {
                 return;
             }
-            // "Your view will be moved while other detected enemy troops move."
             self.center_on(*to);
         }
-        // Behind an earlier step of the same units.
         let now = get_time();
         let start = self
             .slides
@@ -73,19 +62,15 @@ impl App {
         });
     }
 
-    /// Forget the slides that are over.
     pub(crate) fn finish_slides(&mut self) {
         let now = get_time();
         self.slides.retain(|s| s.end() > now);
     }
 
-    /// The slides on show now, one for each group of units: where it is on its way, as a square
-    /// with a fraction, and the slide.
     pub(crate) fn sliding(&self, plane: f4x_core::map::Plane) -> Vec<(Vec2, &Slide)> {
         let now = get_time();
         let mut shown: Vec<(Vec2, &Slide)> = Vec::new();
         for (i, s) in self.slides.iter().enumerate() {
-            // A unit is drawn by the first of its slides that is not over.
             let earlier = self.slides[..i]
                 .iter()
                 .any(|e| e.end() > now && e.units.iter().any(|u| s.units.contains(u)));
@@ -102,7 +87,6 @@ impl App {
         shown
     }
 
-    /// Whether a slide still holds the unit away from its square.
     pub(crate) fn is_sliding(&self, unit: hecs::Entity) -> bool {
         let now = get_time();
         self.slides
@@ -110,8 +94,6 @@ impl App {
             .any(|s| s.end() > now && s.units.contains(&unit))
     }
 
-    /// The realm of the glow round a unit on the map (0 chaos to 4 sorcery), when an
-    /// enchantment of its own is on it.
     pub(crate) fn unit_glow_realm(&self, unit: hecs::Entity) -> Option<usize> {
         let ids: Vec<f4x_def::rules::SpellId> = self
             .game
@@ -134,8 +116,6 @@ mod tests {
     use f4x_core::map::Plane;
     use f4x_def::testdir::TestResult;
 
-    // The slide of a step that is shown reads the clock, which needs a window; these are the
-    // moves that are not shown at all.
     #[test]
     fn only_a_single_step_on_one_plane_slides() -> TestResult {
         let mut app = App::for_test();

@@ -1,7 +1,4 @@
-//! Class 9, the wizard's fall: a city taken, the fortress lost, banishment, defeat and resigning, what the
-//! winner takes, and the end of the game by conquest.
-//!
-//! Each world has the first wizard take cities of the second, who has the fortress city and a second city.
+//! Class 9: the wizard's fall.
 
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
@@ -16,10 +13,8 @@ use f4x_def::half_int::HalfInt;
 struct Fall {
     name: String,
     w: Table,
-    /// The one who takes, and the one who loses.
     a: PlayerId,
     b: PlayerId,
-    /// The loser's fortress city and its second city.
     capital: hecs::Entity,
     town: hecs::Entity,
 }
@@ -35,7 +30,6 @@ fn falls() -> Vec<Fall> {
         let Some(town) = crate::support::another_city(&mut w, b, 4) else {
             continue;
         };
-        // A wizard that can pay for the Spell of Return: skill and mana to cast it.
         let need = w.content().rules.config.wizard.resign_below_skill;
         w.scenario_set_casting_skill(b, need);
         w.treasury_mut(b).expect("a treasury").mana = HalfInt::from_int(1000);
@@ -65,7 +59,6 @@ fn gold(w: &World, p: PlayerId) -> HalfInt {
     w.player(p).expect("a player").treasury().gold
 }
 
-/// Whether the content's rule would let the wizard pay for the Spell of Return after the loss.
 fn can_pay_for_return(w: &World, p: PlayerId) -> bool {
     let skill = w
         .wizard(p)
@@ -125,7 +118,6 @@ fn taking_an_ordinary_city_changes_its_owner_and_ends_the_losers_spells_on_it() 
             "{}: the taker's own spell went",
             f.name
         );
-        // The wizard still has its fortress.
         assert!(f.w.economy().fortress_city(f.b).is_some(), "{}", f.name);
         assert!(
             !f.w.wizard(f.b).expect("a wizard").is_banished(),
@@ -169,7 +161,6 @@ fn losing_the_fortress_banishes_a_wizard_who_can_pay_for_the_return_and_the_winn
         );
         assert!(f.w.economy().fortress_city(f.b).is_none(), "{}", f.name);
         assert_eq!(f.w.fame(f.a), fame + prize, "{}: the prize in fame", f.name);
-        // Half the mana, no gold, from a wizard who is banished and not defeated.
         assert_eq!(
             mana(&f.w, f.a),
             mana_a + mana_b.half(),
@@ -183,7 +174,6 @@ fn losing_the_fortress_banishes_a_wizard_who_can_pay_for_the_return_and_the_winn
             f.name
         );
         assert_eq!(gold(&f.w, f.b), gold_b, "{}", f.name);
-        // The rest of the wizard's cities stay.
         assert_eq!(
             f.w.economy().cities_of(f.b).len(),
             cities_b - 1,
@@ -202,7 +192,6 @@ fn a_wizard_who_cannot_pay_for_the_return_is_defeated_at_once_and_the_cities_go_
             if weak_skill {
                 f.w.scenario_set_casting_skill(f.b, 1);
                 if can_pay_for_return(&f.w, f.b) {
-                    // A retort that adds skill: the wizard is strong whatever the points are.
                     continue;
                 }
             }
@@ -233,7 +222,6 @@ fn a_wizard_who_cannot_pay_for_the_return_is_defeated_at_once_and_the_cities_go_
                 "{}",
                 f.name
             );
-            // The second city lives on as a neutral city; nothing of the wizard's own is left.
             let owner = f.w.economy().city_owner(f.town).expect("an owner");
             assert!(
                 f.w.race_of_player(owner).is_some() && owner != f.b,
@@ -260,7 +248,6 @@ fn a_wizard_who_cannot_pay_for_the_return_is_defeated_at_once_and_the_cities_go_
 #[test]
 fn taking_the_last_city_of_a_wizard_without_a_fortress_defeats_it() {
     for mut f in falls() {
-        // The wizard's capital goes first (banished), then its remaining city falls.
         f.w.capture_city(f.capital, f.a);
         assert!(
             f.w.wizard(f.b).expect("a wizard").is_banished(),
@@ -292,7 +279,6 @@ fn a_fortress_city_cannot_be_destroyed_and_keeps_a_citizen() {
         assert_eq!(why, FortressError::CannotDestroyFortress, "{}", f.name);
         assert!(f.w.economy().city_owner(f.capital).is_some(), "{}", f.name);
         assert!(f.w.economy().citizens(f.capital) >= 1, "{}", f.name);
-        // An ordinary city can.
         let events = f.w.destroy_city(f.town).expect("destroyed");
         assert!(
             told(&events, |e| matches!(e, Event::CityDestroyed { .. })),
@@ -513,7 +499,6 @@ fn place_refusal(w: &mut Table, player: PlayerId, pos: Position) -> Option<Fortr
 fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_and_its_race() {
     for mut f in falls() {
         let pos = |w: &World, city| w.city_position(city).expect("a city square");
-        // The town it returns to is of another race than its fortress city.
         let first = f.w.economy().city_race(f.capital);
         let other =
             f.w.content()
@@ -526,7 +511,6 @@ fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_a
         let home = crate::support::another_city_of(&mut f.w, f.b, 4, Some(other)).expect("room");
         let town = pos(&f.w, home);
         f.town = home;
-        // A wizard with a fortress neither places another nor returns.
         assert_eq!(
             place_refusal(&mut f.w, f.b, town),
             Some(FortressError::NotAllowed),
@@ -546,7 +530,6 @@ fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_a
             "{}",
             f.name
         );
-        // Banished, it places no fortress: it returns, and only to a city of its own.
         assert_eq!(
             place_refusal(&mut f.w, f.b, town),
             Some(FortressError::NotAllowed),
@@ -578,7 +561,6 @@ fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_a
         assert_eq!(wizard.summon_circles(), [town], "{}", f.name);
         assert_eq!(wizard.capital_race(), Some(other), "{}", f.name);
         assert_eq!(f.w.economy().fortress_city(f.b), Some(f.town), "{}", f.name);
-        // Back, it does not return twice.
         assert_eq!(
             f.w.return_to_fortress(f.b, f.town).expect_err("returned"),
             FortressError::WrongState,
@@ -588,7 +570,6 @@ fn a_banished_wizard_returns_to_a_city_of_its_own_with_the_fortress_the_circle_a
     }
 }
 
-/// The buildings the fighting destroyed in the cities `f.a` takes from `f.b`, and how many stood.
 fn ruined(toll: u8) -> (usize, usize) {
     let (mut lost, mut stood) = (0, 0);
     for mut f in falls() {
@@ -610,8 +591,6 @@ fn the_ruin_a_wizards_conquest_adds_is_the_levels_and_none_at_no_damage_means_no
     let (lost, stood) = ruined(0);
     assert!(stood >= 12, "the cities have too few buildings to tell");
     assert_eq!(lost, 0, "no damage and no toll lost a building");
-    // The most the content allows: a chance a building in every four goes, so of a dozen or more
-    // buildings some do.
     let (lost, stood) = ruined(75);
     assert!(
         lost > 0,

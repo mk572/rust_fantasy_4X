@@ -1,13 +1,10 @@
-//! Class 3: the events do not tell what happened. The events of every command of the matrix's
-//! random plays are held against the change of the battle by `step_problems` (run by `c2_invariant`);
-//! here the orders and interactions that a random play reaches too seldom.
+//! Class 3: the events tell what happened.
 
 use f4x_battle::battle::{BattleCommand, BattleError, BattleEvent, SpellAim};
 use f4x_battle::testutil::{act, battle_of, spell_id, step_problems, Case, StubWorld};
 use f4x_battle::unit::Status;
 use f4x_battle::Side;
 
-/// Play `command`, and give what the checker finds of the step.
 fn checked(b: &mut f4x_battle::battle::Battle, command: BattleCommand) -> Vec<BattleEvent> {
     let world = StubWorld::sourced(b);
     let before = b.clone();
@@ -19,7 +16,6 @@ fn checked(b: &mut f4x_battle::battle::Battle, command: BattleCommand) -> Vec<Ba
 
 #[test]
 fn the_start_of_the_first_turn_tells_what_it_did() {
-    // A wounded regenerating unit of the attacker heals as its first turn begins.
     let mut case = Case::new(
         &[147 /* troll_spearmen */],
         &[104 /* high_men_spearmen */],
@@ -40,7 +36,6 @@ fn the_start_of_the_first_turn_tells_what_it_did() {
     assert_eq!(b.units[0].hit_points(), was + healed);
 }
 
-/// What a wounded unit of the case has: a figure less and a hit point off the front.
 fn unwounded_less_one(b: &f4x_battle::battle::Battle) -> i32 {
     let u = &b.units[0];
     (u.figures_start as i32 - 1) * u.hits - 1
@@ -48,8 +43,6 @@ fn unwounded_less_one(b: &f4x_battle::battle::Battle) -> i32 {
 
 #[test]
 fn a_side_left_with_only_units_lent_to_the_enemy_loses_them_with_a_death_for_each() {
-    // Confusion has lent the attacker's only unit to the defender: the attacker has lost, and the
-    // unit is destroyed, which the events tell (finding 4).
     let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (5, 10))],
         &[(104 /* high_men_spearmen */, (15, 10))],
@@ -75,8 +68,6 @@ fn a_side_left_with_only_units_lent_to_the_enemy_loses_them_with_a_death_for_eac
 
 #[test]
 fn a_creature_still_bound_at_the_end_is_destroyed_with_a_death() {
-    // The attacker binds the defender's second creature, then the defender flees: the bound one
-    // dies at the end.
     let mut b = battle_of(
         &[(104 /* high_men_spearmen */, (5, 10))],
         &[
@@ -92,7 +83,6 @@ fn a_creature_still_bound_at_the_end_is_destroyed_with_a_death() {
         aim: SpellAim::Unit(1),
         mana: 0,
     };
-    // The unit may resist: try seeds until it is bound.
     for seed in 0..50 {
         let mut c = b.clone();
         c.rng = f4x_def::rng::GameRng::new(seed);

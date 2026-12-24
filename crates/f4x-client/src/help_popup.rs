@@ -1,13 +1,5 @@
-//! Help pop-ups: a right-click on a button, icon or figure opens the help for it, as
-//! in the original. Each screen has a list of areas in the original's 320 by 200 pixels
-//! (`crates/f4x-client/content/help_screens.ron`, from `HLPENTRY.LBX`) that name the topic they open; the topic's
-//! text is the game's own (`crates/f4x-lang/content/text/en/help/help.ron`; the original's is never read). A topic with no text opens nothing. A click or a key closes the pop-up.
-//!
-//! A spell listed in a book has its own scroll on the same paper (`spell_help.rs`).
-//!
-//! The screen under it is frozen: the frame it opened on is kept as a picture, so a click that
-//! closes the pop-up cannot reach a button below. With Expanding Help on, the box grows out of the
-//! area that was asked about, with lines from the area's corners to the box's.
+//! Help pop-ups: a right-click on a button, icon or figure opens the help for it, as in the
+//! original.
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -26,9 +18,6 @@ use crate::spell_help::{SpellHit, SpellPicture, FIGURE};
 use crate::view::{App, Screen};
 use f4x_core::world_event::EventKind;
 
-/// The scroll the help is drawn on (`Draw_Help_Entry`): its left edge, the text column and the
-/// title's indent from that edge, the height of its top and bottom roll, the height a title
-/// takes (the font's 9 and 2), the room after an entry, and the lines under the last.
 const SCROLL_LEFT: f32 = 50.0;
 const TEXT_WIDTH: f32 = 180.0;
 const TEXT_LEFT: f32 = 20.0;
@@ -36,40 +25,28 @@ const TITLE_LEFT: f32 = 18.0;
 const ROLL: f32 = 24.0;
 const TITLE_HEIGHT: f32 = 11.0;
 const ENTRY_GAP: f32 = 6.0;
-/// The room above the first title and below the last entry.
 const SPACE_ABOVE: f32 = 2.0;
 const SPACE_BELOW: f32 = 5.0;
-/// The scroll's paper, from `help.lbx` entry 0, is this wide.
 const PAPER_WIDTH: f32 = 217.0;
-/// The tallest the text on the scroll may be before it scrolls.
 const MAX_TEXT: f32 = 200.0 - 2.0 * ROLL - SPACE_ABOVE - TITLE_HEIGHT - ENTRY_GAP - SPACE_BELOW;
-/// The room between the facts of a spell and its picture at their right.
 const FIGURE_GAP: f32 = 4.0;
 
-/// Seconds the box takes to grow out of the area.
 const GROW_SECONDS: f64 = 0.25;
 
-/// What was asked, to be turned into a pop-up once the frame is on the screen.
 #[derive(Debug, Clone)]
 pub(crate) struct HelpRequest {
     topic: u16,
-    /// A second topic shown under the first (the weapon of the melee row).
     extra: Option<u16>,
     from: (f32, f32, f32, f32),
 }
 
-/// The pop-up on show.
 pub(crate) struct HelpPopup {
     title: String,
     lines: Vec<String>,
-    /// The first line shown, for a text taller than the screen.
     scroll: usize,
-    /// The area asked about, as left, top, width, height.
     from: (f32, f32, f32, f32),
     opened: f64,
-    /// The frame that was on the screen when it opened.
     frozen: Texture2D,
-    /// A spell's picture, at the top right of its scroll.
     figure: Option<SpellPicture>,
 }
 
@@ -85,28 +62,17 @@ impl Modal for HelpPopup {
     }
 }
 
-/// What is asked and not yet opened; empty without help.
 #[derive(Default)]
 pub(crate) struct HelpUi {
     pub request: Option<HelpRequest>,
-    /// A spell's scroll that was asked for.
     pub spell: Option<SpellHit>,
-    /// For the screenshot check (`--help X,Y`): ask about this point at once, and skip the
-    /// growing.
     pub probe: Option<(i32, i32)>,
-    /// The name and description of the building under the mouse on the city screen, set while
-    /// that screen is drawn.
     pub building: Option<u16>,
-    /// For the screenshot check (`--help-building ID`): open the description of this building
-    /// on the city screen at once.
     pub probe_building: Option<String>,
 }
 
-/// The topic of the melee row on the unit sheet.
 const MELEE_TOPIC: u16 = 383;
 
-/// The help topic of the weapon a melee icon shows (`unitview` stat icon 0 sword, 3 magic,
-/// 2 mithril, 4 adamantium): Sword, Magic Weapon, Mithril Weapon, Adamantium Weapon.
 fn weapon_topic(icon: char) -> Option<u16> {
     match icon {
         stat::MELEE => Some(384),
@@ -118,7 +84,6 @@ fn weapon_topic(icon: char) -> Option<u16> {
 }
 
 impl App {
-    /// The help screen of `HLPENTRY.LBX` that describes the screen on show, if there is one.
     fn help_screen_id(&self) -> Option<u16> {
         Some(match self.screen {
             Screen::Spellbook => 0,
@@ -143,13 +108,10 @@ impl App {
         })
     }
 
-    /// Ask for the scroll of a spell, out of the area it is listed in.
     pub(crate) fn ask_spell_help(&mut self, hit: SpellHit) {
         self.help_ui.spell = Some(hit);
     }
 
-    /// The help of a random event under the point (320x200 coordinates): the world event's name
-    /// under the minimap, and the Plague or Pop. Boom mark after the race on the city screen.
     fn event_help_at(&self, x: f32, y: f32) -> Option<(u16, (f32, f32, f32, f32))> {
         let events = self.game.events();
         match self.screen {
@@ -177,7 +139,6 @@ impl App {
         }
     }
 
-    /// Look for a right-click on a help area. Called once a frame, before the screen reacts.
     pub(crate) fn watch_for_help(&mut self, input: &Input) {
         let probe = self.help_ui.probe;
         if matches!(self.screen, Screen::City(_)) {
@@ -240,7 +201,6 @@ impl App {
             ((mx - lay.origin.x) / lay.scale).floor() as i32,
             ((my - lay.origin.y) / lay.scale).floor() as i32,
         ));
-        // A listed spell opens its own scroll.
         let spell = self
             .pages
             .get(&self.screen)
@@ -269,11 +229,7 @@ impl App {
                 return;
             }
         }
-        // On the main screen Next Turn replaces Done, Order, Wait and Build once every unit has
-        // moved, and is not there before.
         let next_turn_shown = matches!(self.screen, Screen::Map) && self.all_units_moved();
-        // The income, food and mana panels (233 to 235) are the summary column's, drawn while no
-        // stack is selected; the moves line (236) belongs to the selected stack's window.
         let selected = !self.selection.is_empty();
         let allowed = |topic: i32| {
             if !matches!(self.screen, Screen::Map) {
@@ -304,7 +260,6 @@ impl App {
         }
     }
 
-    /// After the frame is drawn: keep it as a picture and open the pop-up that was asked for.
     pub(crate) fn open_help_after_frame(&mut self) {
         if let Some(hit) = self.help_ui.spell.take() {
             self.open_spell_popup(hit);
@@ -328,13 +283,11 @@ impl App {
         self.open_popup(parts[0].title.clone(), lines, request.from, None);
     }
 
-    /// The scroll of a spell: its picture beside the facts, then the text of its help topic.
     fn open_spell_popup(&mut self, hit: SpellHit) {
         let def = self.game.content().rules.spells.get(hit.spell);
         let (title, help) = (self.names.spell(def.num).to_string(), def.help);
         let figure = self.spell_figure(hit.spell);
         let line = self.art.text_height(1) + 1.0;
-        // The lines beside the picture are narrower.
         let beside = (FIGURE.1 / line).ceil() as usize;
         let mut lines = Vec::new();
         for fact in self.spell_fact_lines(hit.spell, hit.cost_here) {
@@ -352,13 +305,11 @@ impl App {
                 parts.push(more.clone());
             }
         }
-        // The text starts under the picture, after a blank line.
         lines.resize((lines.len() + 1).max(beside), String::new());
         lines.extend(self.help_lines(&parts));
         self.open_popup(title, lines, hit.area, figure);
     }
 
-    /// The wrapped lines of the topics, each after the first under its title.
     fn help_lines(&self, parts: &[f4x_def::help::HelpTopic]) -> Vec<String> {
         let mut lines = Vec::new();
         for (i, part) in parts.iter().enumerate() {
@@ -398,7 +349,6 @@ impl App {
         });
     }
 
-    /// The pop-up over the frozen frame; what is left of it until it is closed.
     pub(crate) fn help_popup_frame(
         &mut self,
         mut popup: HelpPopup,
@@ -418,11 +368,8 @@ impl App {
                 ..Default::default()
             },
         );
-        // The scroll's height follows the text, as the original grows it (`Draw_Help_Entry`):
-        // a title and its text for each entry, between the rolls, centred on the screen.
         let line = self.art.text_height(1) + 1.0;
         let rows = row_heights(&popup.lines, line);
-        // A text taller than the scroll scrolls: the lines from the first one shown that fit.
         let top_line = popup.scroll.min(popup.lines.len().saturating_sub(1));
         let shown = lines_that_fit(&rows, top_line, MAX_TEXT);
         let shown = shown.max(1);
@@ -444,16 +391,12 @@ impl App {
         let ease = 1.0 - (1.0 - grown) * (1.0 - grown);
         let mix = |a: f32, b: f32| a + (b - a) * ease;
         let (x, y, w, h) = (mix(fx, left), mix(fy, top), mix(fw, width), mix(fh, height));
-        // The scroll: the paper cut to the text's height, its bottom roll under it. While it
-        // grows out of the area only that much of the paper shows. Without the picture a flat
-        // rectangle stands in.
         let paper_height = ROLL + text_height;
         let mut drawn = false;
         let clip_h = (top + paper_height - y).min(h).max(0.0);
         self.clipped((x, y, w, clip_h), |app| {
             drawn = app.draw_pic(&lay, "help", 0, 0, left, top).is_some();
         });
-        // The paper is cut where the text ends; the picture is taller than any text.
         if drawn {
             if grown >= 1.0 {
                 self.draw_pic(&lay, "help", 1, 0, left, top + paper_height);
@@ -464,7 +407,6 @@ impl App {
             draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.35, 0.22, 0.1, 1.0));
         }
         if grown < 1.0 {
-            // The growth lines: from each corner of the area to the same corner of the box.
             let from = lay.rect((fx, fy, fw, fh));
             let r = lay.rect((x, y, w, h));
             let rim = Color::new(0.95, 0.85, 0.45, 1.0);
@@ -484,7 +426,6 @@ impl App {
             let heading = popup.title.clone();
             let body: Vec<String> = popup.lines[top_line..top_line + shown].to_vec();
             let more = top_line + shown < popup.lines.len();
-            // Small arrows at the right edge show that the text goes on above or below.
             let mark = Color::new(0.4, 0.05, 0.02, 1.0);
             let (cx, s) = (left + width - 30.0, 3.0);
             if more {
@@ -505,7 +446,6 @@ impl App {
                 );
                 draw_triangle(a, b, c, mark);
             }
-            // The title at its indent, then the text in its column of 180.
             let mut y = top + ROLL + SPACE_ABOVE;
             self.draw_styled(
                 view,
@@ -515,7 +455,6 @@ impl App {
                 y,
             );
             y += TITLE_HEIGHT;
-            // The picture scrolls out of sight with the first line.
             if let Some(figure) = popup.figure.as_ref().filter(|_| top_line == 0) {
                 let at = (left + TEXT_LEFT + TEXT_WIDTH - FIGURE.0, y);
                 self.draw_spell_figure(&lay, figure, at, get_time() - popup.opened);
@@ -541,7 +480,6 @@ impl App {
                 y += rows[top_line + i];
             }
         }
-        // The wheel and the arrow keys scroll a long text; any other key or a click closes it.
         let wheel = input.mouse_wheel().1;
         let scrolled =
             input.key_pressed(KeyCode::Down) || input.key_pressed(KeyCode::PageDown) || wheel < 0.0;
@@ -561,8 +499,6 @@ impl App {
     }
 }
 
-/// The height of each line of a help text: a heading takes a title's, the blank line before one
-/// the room between entries, and any other line `line`.
 fn row_heights(lines: &[String], line: f32) -> Vec<f32> {
     lines
         .iter()
@@ -579,7 +515,6 @@ fn row_heights(lines: &[String], line: f32) -> Vec<f32> {
         .collect()
 }
 
-/// How many of the lines from `first` fit in `room` pixels (at least one).
 fn lines_that_fit(rows: &[f32], first: usize, room: f32) -> usize {
     let mut used = 0.0;
     let mut n = 0;
@@ -590,7 +525,6 @@ fn lines_that_fit(rows: &[f32], first: usize, room: f32) -> usize {
     n.max(1)
 }
 
-/// The help topic of a random event (`HLP_PLAGUE` and the ones after it, 768 to 775).
 fn event_topic(kind: EventKind) -> u16 {
     match kind {
         EventKind::Plague => 768,
@@ -600,7 +534,6 @@ fn event_topic(kind: EventKind) -> u16 {
         EventKind::ConjunctionNature => 772,
         EventKind::BadMoon => 773,
         EventKind::GoodMoon => 774,
-        // Caster of Magic's help has it, with the mod's own topics.
         EventKind::AetherFlux => 3060,
         _ => 775,
     }

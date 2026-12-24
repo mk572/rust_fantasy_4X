@@ -1,10 +1,4 @@
-//! A Dispel inside the battle (task 946): the strength it has, the difficulty of each spell it
-//! meets, the dice (the battle's own) and what is taken off, the lasting spells on a unit (those
-//! cast in the battle and those on its overland unit, which the facts name) and the battlefield
-//! spells of the other side. The battle unit is rebuilt without them; the overland spells that
-//! went are named in the outcome (`UnitOutcome::dispelled`) and the world takes them off then.
-//!
-//! Tests: `tests/it/c14_cast.rs`; `f4x-core`'s `c9_battle.rs`.
+//! A Dispel inside the battle.
 
 use f4x_def::id::PlayerId;
 use f4x_def::rules::realm::Realm;
@@ -18,22 +12,17 @@ use crate::side::Side;
 use crate::unit::{BattleUnit, Lasting, Sheet};
 use f4x_def::rules::resistance::dispel_roll;
 
-/// A lasting spell a dispel meets, with how hard it is to dispel.
 #[derive(Debug, Clone)]
 struct Met {
     spell: SpellId,
     caster: PlayerId,
     difficulty: u32,
-    /// For a Spell Lock: the difficulty of the lock itself.
     lock_difficulty: u32,
 }
 
 impl Battle {
-    /// How hard the spell `spell` cast by `caster` is to dispel: its own number (its cost when it
-    /// has none) times how many times its cost the caster's retorts make a spell of its realm resist.
     pub fn dispel_difficulty_of(&self, spell: SpellId, caster: PlayerId) -> u32 {
-        // A battlefield enchantment a building raises may be of a spell the version has switched
-        // off (True Light under Warlord): its row is still the spell's data.
+        // A building may raise a spell the version switched off (True Light under Warlord).
         let def = self.content.rules.spells.try_get(spell).expect("a spell");
         let base = if def.dispel_difficulty > 0 {
             def.dispel_difficulty
@@ -46,7 +35,6 @@ impl Battle {
             / 100
     }
 
-    /// A lasting spell cast in the battle, as a dispel meets it.
     fn met(&self, spell: SpellId, caster: PlayerId) -> Met {
         let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
         let lock_difficulty = if Some(spell) == lock {
@@ -70,8 +58,6 @@ impl Battle {
         }
     }
 
-    /// Try each spell of `list` cast by someone other than `by`; returns what is left and what
-    /// was removed. A unit under another wizard's Spell Lock can only have the lock attacked.
     fn dispel_list(&mut self, list: Vec<Met>, strength: u32, by: PlayerId) -> (Vec<Met>, Vec<Met>) {
         let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
         if let Some(l) = list
@@ -113,8 +99,6 @@ impl Battle {
         (kept, removed)
     }
 
-    /// A dispel of `strength` by `by` on a unit: the spells cast on it in the battle, and the
-    /// lasting spells on the overland unit it was copied from, if another wizard cast them.
     pub fn dispel_unit(&mut self, target: usize, strength: u32, by: PlayerId) -> Vec<BattleEvent> {
         let unit = self.units[target].clone();
         let combat: Vec<Met> = unit
@@ -155,7 +139,6 @@ impl Battle {
             return vec![event];
         }
         self.units[target].dispelled.extend(taken.iter().copied());
-        // Rebuild the unit: from the overland unit without what is gone, or from its saved numbers.
         let mut base: Sheet = unit.sheet().clone();
         if let (Some(o), false) = (&overland, taken.is_empty()) {
             let all = &self.units[target].dispelled;
@@ -169,7 +152,6 @@ impl Battle {
                 return vec![event];
             };
             base = without.clone();
-            // What the battle did to the unit besides (Chaos Channels) stays.
             if let Some(m) = unit.mutation {
                 self.mutate_sheet(&mut base, m);
             }
@@ -194,15 +176,12 @@ impl Battle {
         }
         self.note_invisibility();
         let mut events = vec![event];
-        // Taking off hit points can leave a unit with none.
         if !self.units[target].is_active() {
             events.push(BattleEvent::UnitDied { unit: target });
         }
         events
     }
 
-    /// The lasting spells a battle unit keeps on top of `base`, for `rebuild_unit`, from the spells
-    /// `kept` on it, with what each does to the numbers. `unit` is the unit as it was before.
     fn lasting_for(
         &self,
         unit: &BattleUnit,
@@ -217,7 +196,6 @@ impl Battle {
                 let (mods, grants) = match SpellType::of(spell, def)? {
                     SpellType::Enchant { mods, grants, .. } => (mods, grants),
                     SpellType::Turn { bind: true, .. } => (Vec::new(), Vec::new()),
-                    // The warp it got is kept among the unit's enchantment ids.
                     SpellType::Warp { .. } => (
                         warp_mods(unit.warp?, spell, &self.content.rules.battle),
                         Vec::new(),
@@ -232,7 +210,6 @@ impl Battle {
                 })
             })
             .collect();
-        // A spell that gives way to another on the unit stays out of the numbers, as in the cast.
         let mut present = base.enchantments.clone();
         present.extend(lasting.iter().map(|l| l.spell));
         for l in &mut lasting {
@@ -242,9 +219,6 @@ impl Battle {
         lasting
     }
 
-    /// A dispel of `strength` by `side`'s wizard on the battlefield enchantments the other side has
-    /// up (`Combat_Cast_Dispel`): each is tried at its spell's difficulty, with the retorts of the
-    /// wizard that cast it, and a success takes it down.
     pub(crate) fn dispel_fields(&mut self, side: Side, strength: u32) -> Vec<BattleEvent> {
         let theirs = side.other();
         let victim = self.player_of(theirs);
@@ -267,9 +241,7 @@ impl Battle {
                 });
             }
         }
-        // The defender's Wall of Fire and Wall of Darkness, cast in the battle or on the city
-        // before it, are battlefield spells too, as hard to dispel as the spells themselves (1.50
-        // note 742).
+        // City walls of fire and darkness are dispelled like battlefield spells (1.50 note 742).
         if theirs == Side::Defender {
             for (number, wall) in [
                 (86 /* wall_of_fire */, true),

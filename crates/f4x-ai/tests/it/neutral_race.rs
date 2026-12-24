@@ -1,5 +1,4 @@
-//! The neutral player of a race plays as any AI does (tasks 522 and 908): its own `Ai` at a seat of
-//! its own, the same turn, without a wizard, so no spells, no research and no crafting.
+//! The neutral race player plays as any AI.
 
 use f4x_ai::{computer_ais, play_round, Ai};
 use f4x_core::player::PlayerId;
@@ -21,19 +20,16 @@ fn world(seed: u64) -> Game {
     )
 }
 
-/// Play `rounds` rounds with an AI for every player a computer plays; the events come back.
 fn play(w: &mut Game, ais: &mut [Ai], rounds: u32) -> Vec<Event> {
     (0..rounds).flat_map(|_| play_round(w, ais)).collect()
 }
 
-/// The race players of `ais`.
 fn races<'a>(w: &Game, ais: &'a mut [Ai]) -> Vec<&'a mut Ai> {
     ais.iter_mut()
         .filter(|ai| w.race_of_player(ai.player).is_some())
         .collect()
 }
 
-/// The first race player of `ais` that has something to play with (not dormant).
 fn first_race(w: &Game, ais: &[Ai]) -> PlayerId {
     ais.iter()
         .map(|ai| ai.player)
@@ -148,7 +144,6 @@ fn a_neutral_player_meets_answers_proposals_and_trades_no_spells() {
     assert!(f4x_core::player::view::PlayerView::new(&w, race)
         .proposals_to_me()
         .is_empty());
-    // No spells to trade: a swap is not valid with a neutral player.
     let swap = w.check_proposal(
         PlayerId(0),
         race,

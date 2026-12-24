@@ -1,7 +1,4 @@
-//! Class 9, the turn: the world's operations at the boundaries of a turn and what each one touches
-//! (the round's start and end, one player's start and end), Time Stop, standing orders, standby, and
-//! a treasury that cannot pay. The order of the operations and the round counter are the game's
-//! (`f4x-master/tests/it`).
+//! Class 9: the turn boundaries.
 
 use crate::support::{another_city, around, content, state, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -32,14 +29,12 @@ fn mana(w: &World, p: PlayerId) -> HalfInt {
     w.player(p).expect("a player").treasury().mana
 }
 
-/// No city has anything in hand, so that no item is finished and changes the gold at a turn's end.
 fn idle_cities(w: &mut World) {
     for (city, _, _) in w.economy().cities() {
         w.scenario_clear_production(city);
     }
 }
 
-/// The population of every city: (figures, tens of growth), by owner.
 fn people(w: &World, p: PlayerId) -> Vec<(u32, u32)> {
     w.economy()
         .cities_of(p)
@@ -190,7 +185,6 @@ fn the_player_of_the_monsters_has_no_turn_end() {
     }
 }
 
-/// Wizard 0 keeps Time Stop (spell 79, `time_stop`) with mana to pay for it.
 fn stopped() -> Vec<(String, Table, Vec<PlayerId>)> {
     worlds()
         .into_iter()
@@ -222,7 +216,6 @@ fn a_standing_order_does_not_move_a_unit_while_another_wizard_keeps_time_stop() 
                         .is_some_and(|d| d.movement == f4x_def::rules::MovementType::Walking)
             })?;
             let at = w.units().unit_position(u)?;
-            // A square three steps off, so that the order is still running after its first step.
             let ring = |w: &World, from: Vec<_>| -> Vec<_> {
                 from.into_iter().flat_map(|q| around(w, q)).collect()
             };
@@ -238,7 +231,6 @@ fn a_standing_order_does_not_move_a_unit_while_another_wizard_keeps_time_stop() 
                     && w.economy().terrain_class_at(q) == Some(TerrainClass::Grassland)
             })?;
             let events = w.apply(Command::GoTo { units: vec![u], to });
-            // The order takes its first step when it is given: the test starts from where that left the unit.
             let ordered = events.iter().all(|e| !matches!(e, Event::Rejected(_)));
             ordered.then(|| (u, w.units().unit_position(u).expect("a position"), to))
         };
@@ -267,7 +259,6 @@ fn a_standing_order_does_not_move_a_unit_while_another_wizard_keeps_time_stop() 
     assert!(tried > 0, "no world had two walkers with room to go");
 }
 
-/// Units are added for `p` on the square of their first city until the treasury cannot pay.
 fn overloaded(w: &mut Table, p: PlayerId) -> Option<()> {
     let (_, at) = w.economy().cities_of(p).first().copied()?;
     let kind = w.units().unit_kind_id(w.units().player_units(p)[0])?;
@@ -369,7 +360,6 @@ fn a_player_may_choose_who_goes_and_only_among_their_own_units() {
             before,
             "{name}: a refused release changed the game"
         );
-        // The newest own unit, which the turn's end would let go of first, stays if the player says so.
         let own = w.units().player_units(p);
         let chosen = own[0];
         let events = w.apply(Command::ReleaseTroops {
@@ -388,8 +378,6 @@ fn a_player_may_choose_who_goes_and_only_among_their_own_units() {
     assert!(tried > 0, "no world could be overloaded");
 }
 
-/// An empty field: no unit in the world, and a stretch of grassland far from every city and lair.
-/// Returns the square in its middle.
 fn open_field(w: &mut Table) -> Position {
     for u in w.units().unsorted_units() {
         w.scenario_remove_unit(u);
@@ -421,7 +409,6 @@ fn open_field(w: &mut Table) -> Position {
     middle
 }
 
-/// How far the field reaches from its middle, in squares: past the sight of the units used here.
 const FIELD: i32 = 4;
 
 fn put(w: &mut Table, owner: PlayerId, at: Position, unit: u16) -> hecs::Entity {
@@ -438,7 +425,6 @@ fn put(w: &mut Table, owner: PlayerId, at: Position, unit: u16) -> hecs::Entity 
     .expect("a unit is made")
 }
 
-/// `at` moved by `dx`, `dy`.
 fn off(w: &World, at: Position, dx: i32, dy: i32) -> Position {
     let width = w.map().expect("a game has a map").width() as i32;
     Position {
@@ -469,8 +455,6 @@ fn patrol_ends_when_another_players_unit_comes_into_sight() {
         });
         let far = w.units().unit_sight(watcher).floor() + 1;
 
-        // One's own unit is company enough to stay, and so is a stranger just out of sight, even
-        // when another unit of the owner stands beside it.
         let beyond = off(&w, at, far, 0);
         let square = off(&w, at, 1, 0);
         put(&mut w, p, square, 104 /* high_men_spearmen */);
@@ -497,7 +481,6 @@ fn patrol_ends_when_another_players_unit_comes_into_sight() {
             "{name}: Done is not ended by what is seen"
         );
 
-        // Set again with the stranger still there, it holds: that one is known.
         patrol(&mut w, watcher);
         assert_eq!(
             w.units().unit_standby(watcher),
@@ -518,7 +501,6 @@ fn patrol_ends_when_another_players_unit_comes_into_sight() {
             Some(Standby::Patrol),
             "{name}: the loaded game forgot what the patrol knew"
         );
-        // Another one ends it.
         let square = off(&w, at, 0, 1);
         put(&mut w, MONSTERS, square, 104 /* high_men_spearmen */);
         assert_eq!(
@@ -559,8 +541,6 @@ fn patrol_ends_for_a_unit_that_only_passes_by() {
         let at = open_field(&mut w);
         let watcher = put(&mut w, p, at, 104 /* high_men_spearmen */);
         let far = w.units().unit_sight(watcher).floor() + 1;
-        // A way of two steps, the first into the watcher's sight and the second out of it again,
-        // with sea on every other side.
         let way = [
             off(&w, at, far, -1),
             off(&w, at, far - 1, 0),
@@ -595,7 +575,6 @@ fn patrol_ends_for_a_unit_that_only_passes_by() {
     }
 }
 
-/// Whether a go-to for `unit` alone was taken.
 fn go_to(w: &mut Table, unit: hecs::Entity, to: Position) -> bool {
     !w.apply(Command::GoTo {
         units: vec![unit],
@@ -605,8 +584,6 @@ fn go_to(w: &mut Table, unit: hecs::Entity, to: Position) -> bool {
     .any(|e| matches!(e, Event::Rejected(_)))
 }
 
-/// A walk planned over ground its player has not explored goes on as the unit explores, and stops
-/// where an enemy comes into sight on the way: the owner is told (task 953).
 #[test]
 fn a_walk_over_unexplored_ground_stops_where_an_enemy_comes_into_sight() {
     for (name, mut w) in worlds() {
@@ -634,9 +611,6 @@ fn a_walk_over_unexplored_ground_stops_where_an_enemy_comes_into_sight() {
     }
 }
 
-/// What the player has not explored is not told by a refused order (task 955): a walk to an
-/// unexplored square is taken whether the square is water or land, and stops where it meets what
-/// is there.
 #[test]
 fn a_go_to_an_unexplored_square_is_answered_the_same_whatever_is_there() {
     let mut tried = 0;
@@ -662,7 +636,6 @@ fn a_go_to_an_unexplored_square_is_answered_the_same_whatever_is_there() {
         for under in [water, land] {
             w.scenario_set_terrain(to, under);
             let walker = put(&mut w, p, from, 104 /* high_men_spearmen */);
-            // What the view tells of why there is no way is told of the squares it knows only.
             reasons.push(PlayerView::new(&w, p).why_no_path(&[walker], to));
             answers.push(go_to(&mut w, walker, to));
             w.scenario_remove_unit(walker);
@@ -745,7 +718,6 @@ fn an_order_ends_when_the_unit_is_moved_by_hand_or_told_to_patrol() {
         };
         assert!(go_to(&mut w, walker, to), "{name}");
         w.start_player_turn(p, 2);
-        // A move the game refuses changes nothing.
         w.apply(Command::MoveStack {
             units: vec![walker],
             to,
@@ -769,10 +741,6 @@ fn an_order_ends_when_the_unit_is_moved_by_hand_or_told_to_patrol() {
     }
 }
 
-/// The start of a round takes the tally (`world/tally.rs`), once for all players: what every city
-/// makes and each player's strength, its army, its cities and what they make together, the same
-/// whoever asks. A city founded within the round is not in it until the next round starts, a save
-/// keeps the round's tally, and a player reads the output of its own cities only.
 #[test]
 fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
     use f4x_core::player::view::PlayerView;
@@ -806,7 +774,6 @@ fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
             assert_eq!(strength.made(), made, "{name}: {p:?}");
             let army = f4x_core::diplomacy::army_strength(&w, p);
             assert!((strength.army() - army).abs() <= 0.05, "{name}: {p:?}");
-            // The military is the army and what the cities raise in a war's turns.
             let config = &w.content().rules.config;
             let raised = made * config.war_turns as f32 / config.trade.gold_per_rating as f32;
             assert!(
@@ -859,9 +826,6 @@ fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
     }
 }
 
-/// A wizard's turns to the Spell of Mastery (task 880) fall as it gains a spell: the spell need not
-/// be researched any more, and it takes half its cost off the Spell of Mastery. Every wizard of a
-/// fresh game is on its way (research, skill and mana all move).
 #[test]
 fn a_wizard_that_gains_a_spell_is_nearer_the_spell_of_mastery() {
     for (name, mut w) in worlds() {

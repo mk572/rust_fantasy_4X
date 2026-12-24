@@ -1,10 +1,4 @@
-//! Running short of mana, gold or food: the AI chooses what to give up as a
-//! player does, through `ReleaseUpkeep` and `ReleaseTroops`, instead of leaving it to the turn
-//! end. The choice is the AI's own (the game's default is only a fallback), and plain and fixed,
-//! so the scripted AI is deterministic: what costs the most of the missing resource goes first
-//! and, among equals, what is cheapest to replace, then the newest; ships with passengers and
-//! heroes last. Mana: spells and summons; gold: first sell buildings that do the AI no good,
-//! then let go of units; food: units that eat.
+//! Choosing what to give up when mana, gold or food run short.
 
 use f4x_core::player::shortfall::TreasuryShortfall;
 use f4x_core::player::upkeep::Shortfall;
@@ -17,7 +11,6 @@ use std::cmp::Reverse;
 use crate::Ai;
 use f4x_master::Seat;
 
-/// Buildings the AI sells first when the gold runs out, most dispensable first.
 const SELL_ORDER: &[&str] = &[
     "university",
     "sages_guild",
@@ -57,7 +50,6 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     );
 }
 
-/// Sell dispensable buildings while the gold is short, one at a time.
 fn sell_for_gold(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     loop {
         let missing = game
@@ -87,7 +79,6 @@ fn next_sale(view: &PlayerView) -> Option<(hecs::Entity, f4x_def::rules::Buildin
             if view.sold_this_turn(city) {
                 continue;
             }
-            // Not one that another building of the city needs: the sale would be refused.
             if let Some(b) = view.city_buildings(city).into_iter().find(|&b| {
                 rules.buildings.get(b).id == *name
                     && rules.buildings.get(b).upkeep_gold > 0
@@ -100,8 +91,6 @@ fn next_sale(view: &PlayerView) -> Option<(hecs::Entity, f4x_def::rules::Buildin
     None
 }
 
-/// The spells and summons to give up: the highest mana upkeep first, then the cheapest to
-/// replace, then the newest, until the reserve covers the rest.
 fn choose_upkeep(short: &Shortfall) -> Vec<UpkeepKind> {
     let mut order: Vec<usize> = (0..short.lines.len()).collect();
     order.sort_by_key(|&i| {
@@ -120,9 +109,6 @@ fn choose_upkeep(short: &Shortfall) -> Vec<UpkeepKind> {
     items
 }
 
-/// The units to let go: those with the highest upkeep in the missing resource first, then the
-/// cheapest to make, then the newest; ships carrying passengers and heroes last. Food is settled
-/// first, and a unit let go for food no longer counts for gold.
 fn choose_troops(short: &TreasuryShortfall) -> Vec<hecs::Entity> {
     let mut released: Vec<hecs::Entity> = Vec::new();
     for want_food in [true, false] {
@@ -134,8 +120,6 @@ fn choose_troops(short: &TreasuryShortfall) -> Vec<hecs::Entity> {
             } else {
                 t.gold.raw()
             };
-            // The least worth for what it costs to keep goes first: a spearman before a dragon,
-            // whatever the dragon's upkeep. Units that do not cost the resource are not let go.
             let worth_per_upkeep = if upkeep > 0 {
                 t.cost.saturating_mul(100) / upkeep as u32
             } else {
@@ -174,7 +158,7 @@ fn choose_troops(short: &TreasuryShortfall) -> Vec<hecs::Entity> {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0};
@@ -210,7 +194,6 @@ mod tests {
                 ..
             }
         )));
-        // Those let go are the last made: the oldest stay as long as any do.
         let kept: Vec<_> = army
             .iter()
             .map(|&u| w.units().unit_owner(u).is_some())
@@ -238,11 +221,9 @@ mod tests {
         let name = |w: &World, b| w.content().rules.buildings.get(b).id.clone();
         let sale = |w: &World| next_sale(&PlayerView::new(w, P0)).map(|(_, b)| name(w, b));
         assert_eq!(sale(&w).as_deref(), Some("library"));
-        // The stables need the smithy: the smithy is no longer on offer, the library still is.
         crate::testworld::build(&mut w, pos, &[6 /* stables */]);
         assert!(w.economy().sale_price(city, smithy).is_err());
         assert_eq!(sale(&w).as_deref(), Some("library"));
-        // Without the library nothing else is both dispensable and free to sell.
         w.scenario_set_building(city, library, false);
         assert_eq!(sale(&w), None);
         Ok(())
@@ -275,7 +256,6 @@ mod tests {
             ],
             default_release: Vec::new(),
         };
-        // Four gold of upkeep against one: three must go, the hero stays.
         assert_eq!(choose_troops(&short), vec![e[3], e[2], e[1]]);
     }
 }

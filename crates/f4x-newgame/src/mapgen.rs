@@ -1,7 +1,5 @@
-//! Deterministic procedural map generation.
-//!
-//! Integer-only value noise (no floats) so a seed gives the same map on every
-//! platform. Noise wraps horizontally so the world has no seam.
+//! Deterministic map generation: integer-only value noise (same map on every platform), wrapping
+//! horizontally.
 
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
@@ -16,12 +14,9 @@ use f4x_core::map::{Grid, Map, Plane, Position, TerrainId};
 use f4x_def::content::Content;
 use f4x_def::rules::Climate;
 
-/// Per-plane feature settings; Myrror is denser in minerals than Arcanus by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlaneParams {
-    /// Share of mineral-capable land tiles that get a mineral, 0..=100.
     pub mineral_percent: u8,
-    /// Number of magic nodes to place.
     pub node_count: u8,
 }
 
@@ -29,35 +24,19 @@ pub struct PlaneParams {
 pub struct GenParams {
     pub width: u32,
     pub height: u32,
-    /// Share of tiles that are land, 1..=99.
     pub land_percent: u8,
-    /// Towers placed at identical coordinates on both planes.
     pub tower_count: u8,
-    /// Strong and weak random encounter sites, on either plane.
     pub strong_sites: u32,
     pub weak_sites: u32,
-    /// The game's difficulty, 0 (intro) to 5 (impossible), as `World::with_generated_map` records
-    /// it. The lairs read the two percents below, not this.
     pub difficulty: u8,
-    /// Guards of lairs, towers and nodes as a percent of the budget (`world.lair_guard_percent`).
     pub lair_guard_percent: u16,
-    /// Treasure of lairs as a percent (`world.lair_treasure_percent`).
     pub lair_treasure_percent: u16,
-    /// Which of patch 1.50's lair changes apply (`rules.stronger_lairs`, `rules.treasure_patch_150`).
     pub lair_style: f4x_core::rules::lair::LairStyle,
-    /// The game's node setting, 0 weak to 2 powerful.
     pub magic_strength: u8,
-    /// The mineral and climate settings (0 poor or dry, 1 fair or normal, 2 rich or wet); the
-    /// content keeps them to the levels it has (`rules.mineral_amount_percent`, `rules.climates`).
     pub mineral_level: u8,
     pub climate: u8,
-    /// Make the land with the random-walk generator (`mapgen/original.rs`) instead of the
-    /// noise-based one.
     pub original_generator: bool,
-    /// Build out the land mass of every tower and node to `island::MIN_LAND` squares
-    /// (`rules.extend_tiny_islands`).
     pub extend_tiny_islands: bool,
-    /// Indexed by [`Plane::index`].
     pub planes: [PlaneParams; 2],
 }
 
@@ -93,28 +72,19 @@ impl Default for GenParams {
     }
 }
 
-/// How the noise generator shares out the land it keeps off the polar caps, in thousandths
-/// (`f4x-tools mapgen-stats` compares it with the random-walk generator).
 const MOUNTAIN_SHARE: u32 = 165;
 const HILL_SHARE: u32 = 165;
 const DESERT_SHARE: u32 = 110;
 const SWAMP_SHARE: u32 = 57;
 const FOREST_SHARE: u32 = 320;
-/// Deserts lie in belts this many percent of the way from the equator to a pole, and the pull
-/// that drives a square out of the belt, in tenths of a moisture step per percent.
 const DESERT_BELT: i32 = 40;
 const DESERT_PULL: i32 = 30;
-/// The noise lattice of the land across a 60-wide map: more of it, more and smaller continents.
 const LAND_LATTICE: u32 = 6;
-/// The tundra gradient: a square of grass or forest this many rows from the pole or fewer
-/// turns to tundra with the chance that a roll of 1 to this beats its row.
 const TUNDRA_REACH: u32 = 3;
 
 pub use f4x_def::settings::{scaled_count, REFERENCE_AREA};
 
 impl GenParams {
-    /// The parameters for a map of `width` by `height`: the counts of towers, nodes and
-    /// encounter sites (which are the original's for 60 by 40) follow the area.
     pub fn sized(width: u32, height: u32) -> Self {
         let d = Self::default();
         let nodes = |p: PlaneParams| PlaneParams {
@@ -154,18 +124,14 @@ impl std::fmt::Display for GenError {
 
 impl std::error::Error for GenError {}
 
-/// A generated map: the terrain layers, with the minerals, and the features to spawn as entities.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Generated {
     pub map: Map,
     pub placements: Vec<Placement>,
 }
 
-/// What the generator takes on a side of the map (the settings allow far less).
 pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 8..=1024;
-/// The share of land it takes.
 pub const LAND_RANGE: std::ops::RangeInclusive<u8> = 1..=99;
-/// The most it takes for the share of minerals.
 pub const MINERAL_MOST: u8 = 100;
 
 pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Generated, GenError> {
@@ -193,8 +159,7 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
             "mineral_percent must be at most {MINERAL_MOST}"
         )));
     }
-    // One stream for the whole map, drawn in this order: Arcanus, Myrror, features, nodes, the
-    // original generator's islands, the islands of towers and nodes, lairs.
+    // One stream for the whole map; the order of the draws matters.
     let mut rng = Pcg64Mcg::seed_from_u64(seed);
     let rng = &mut rng;
     let climate = content.rules.config.climate(params.climate);
@@ -206,8 +171,6 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
     if params.original_generator {
         original::extend_islands(rng, &mut map, &placed, content);
     }
-    // With the setting, a tower or a node on a speck of land gets its island built out, whichever
-    // generator made it.
     if params.extend_tiny_islands {
         let mut sites = Vec::new();
         for plane in Plane::all() {
@@ -241,7 +204,6 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
                 let at = Position { plane, x, y };
                 match def.kind {
                     FeatureKind::Mineral => map.plane_mut(plane).set_mineral(x, y, Some(feature)),
-                    // A tower is one entity, made for its Arcanus square.
                     FeatureKind::Tower if plane == Plane::Myrror => {}
                     _ => placements.push(Placement {
                         at,
@@ -276,7 +238,6 @@ fn generate_plane(
             .first_of_class(class, plane)
             .ok_or(GenError::MissingTerrain { class, plane })
     };
-    // Fail early if anything is missing, even if the generator wouldn't place it.
     for &class in REQUIRED_CLASSES {
         pick(class)?;
     }
@@ -309,14 +270,11 @@ fn generate_plane(
             },
         ));
     }
-    // The noise lattice is counted across the width: a wider map gets more of it, so the
-    // continents keep their size in squares.
     let across = |freq: u32| ((freq * w + 30) / 60).max(2);
     let elevation = noise_field(rng, w, h, across(LAND_LATTICE), 4);
     let moisture = noise_field(rng, w, h, across(5), 3);
 
-    // Land is the top `land_percent` of elevation, and the polar caps come on top of it, as in
-    // the original: the top and bottom rows are tundra, with short tundra strips on the next ones.
+    // The polar caps come on top of `land_percent`, as in the original.
     let mut cap = vec![false; (w * h) as usize];
     for x in 0..w {
         for row in [0, h - 1] {
@@ -344,9 +302,6 @@ fn generate_plane(
         *land |= c;
     }
 
-    // The rest of the land is shared out by rank: the highest ground is mountains, then hills;
-    // the driest ground in the desert belts either side of the equator is desert, the wettest
-    // swamp, then forest, and what is left grassland.
     let mut core: Vec<usize> = (0..(w * h) as usize)
         .filter(|&i| is_land[i] && !cap[i])
         .collect();
@@ -364,7 +319,6 @@ fn generate_plane(
     };
     core.sort_by_key(|&i| (belt(i), i));
     let rest = 1000 - MOUNTAIN_SHARE - HILL_SHARE;
-    // The climate scales the deserts and the swamps, leaving at least the forest's share.
     let desert_share = (DESERT_SHARE * climate.desert_percent / 100).min(rest - FOREST_SHARE);
     let swamp_share =
         (SWAMP_SHARE * climate.swamp_percent / 100).min(rest - desert_share - FOREST_SHARE);
@@ -413,9 +367,6 @@ fn generate_plane(
     Ok(grid)
 }
 
-/// Rivers start on mountain and hill tiles and run downhill (4-neighbour steps, lowest
-/// neighbour first) until they reach the sea or another river. Only gentle land carries the
-/// flag: hills, mountains and ocean never do.
 fn place_rivers(
     grid: &mut Grid,
     elevation: &[i32],
@@ -438,7 +389,6 @@ fn place_rivers(
     for i in (1..sources.len()).rev() {
         sources.swap(i, rng.random_range(0..=i));
     }
-    // The climate's share of the rivers (none at 0, else at least one).
     let rivers = (land / 80).max(1) * river_percent as usize / 100;
     sources.truncate(if river_percent == 0 { 0 } else { rivers.max(1) });
     for (sx, sy) in sources {
@@ -470,7 +420,6 @@ fn place_rivers(
                 .filter(|p| !seen.contains(p))
                 .min_by_key(|&(nx, ny)| (elevation[(ny * w + nx) as usize], ny, nx));
             match next {
-                // A basin: the water has nowhere lower to go, so it pools into a lake.
                 Some((nx, ny))
                     if elevation[(ny * w + nx) as usize] > elevation[i]
                         && flagged.len() >= 3
@@ -493,12 +442,12 @@ fn place_rivers(
                 grid.set_lake(lx, ly, true);
             }
         }
-        // A river that never reaches water or another river would be a puddle: drop it.
+        // A river that reaches no water would be a puddle.
         if !reached_water {
             continue;
         }
         for (x, y) in flagged {
-            // Never on open sea; a lake (ocean ground with the lake flag) may be crossed.
+            // Never on open sea; a lake may be crossed.
             let open_sea =
                 grid.get(x as i32, y as i32) == Some(ocean) && !grid.is_lake(x as i32, y as i32);
             if grid
@@ -512,8 +461,6 @@ fn place_rivers(
     }
 }
 
-/// A few standalone lakes: single water squares with land on every side, away from
-/// rivers and from each other.
 fn place_lakes(grid: &mut Grid, ocean: TerrainId, steep: [TerrainId; 2], rng: &mut Pcg64Mcg) {
     let (w, h) = (grid.width(), grid.height());
     let land = (0..h)
@@ -554,14 +501,12 @@ fn percentile(values: &[i32], pct: usize) -> i32 {
     sorted[(sorted.len() * pct / 100).min(sorted.len() - 1)]
 }
 
-/// Multi-octave value noise in `0..=255`, wrapping horizontally.
 fn noise_field(rng: &mut Pcg64Mcg, w: u32, h: u32, base_freq: u32, octaves: u32) -> Vec<i32> {
     let total_weight: i32 = (1 << octaves) - 1;
     let mut out = vec![0i32; (w * h) as usize];
     for o in 0..octaves {
         let freq = base_freq << o;
         let weight = 1 << (octaves - 1 - o);
-        // Cells are square: `freq` cells span the width, so y needs freq*h/w of them.
         let rows = (freq as u64 * h as u64 / w as u64) as u32 + 2;
         let lattice: Vec<i32> = (0..freq * rows)
             .map(|_| rng.random_range(0..=255))
@@ -583,17 +528,14 @@ fn noise_field(rng: &mut Pcg64Mcg, w: u32, h: u32, base_freq: u32, octaves: u32)
     out
 }
 
-/// Smoothstep on a 0..=256 fixed-point fraction.
 fn smooth(t: i32) -> i32 {
     (t * t * (3 * 256 - 2 * t)) >> 16
 }
 
-/// Linear interpolation with a 0..=256 fixed-point fraction.
 fn lerp(a: i32, b: i32, t: i32) -> i32 {
     a + (((b - a) * t) >> 8)
 }
 
-/// Fraction of land tiles on a grid, in percent (for tests and tooling).
 pub fn land_percent(grid: &Grid, terrains: &Terrains) -> u32 {
     let mut land = 0;
     for y in 0..grid.height() {
@@ -630,7 +572,6 @@ mod tests {
         let map = generate(1, &p, c)?.map;
         for plane in Plane::all() {
             let pct = land_percent(map.plane(plane), &c.terrains);
-            // The polar caps come on top of the share asked for.
             assert!(
                 (p.land_percent as u32..=p.land_percent as u32 + 10).contains(&pct),
                 "land {pct}%"

@@ -10,9 +10,9 @@
         (num: 9 /* earth_lore */, cost: 40, research_cost: 160),
         (num: 10 /* cracks_call */, cost: 25, research_cost: 1280),
         (num: 11 /* natures_eye */, upkeep: 0, cost: 40, research_cost: 200, rarity: Common, effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5)), (effect: Modify(stat: CityResearch, op: Add, value: 4)), (effect: Custom(name: "city_effect", args: ["natures_eye"]))]),
-        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine (task 1075). It halves nothing (`City_Food_Production`,
+        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine. It halves nothing (`City_Food_Production`,
         // `City_Maximum_Size`, `City_Minimum_Farmers`) and works as Drought: 6 off the most citizens, no production bonus, 120 people a turn
-        // lost above the limit, a neutral garrison deserts (`City_Growth_Rate`, `City_Production_Production`; task 1094).
+        // lost above the limit, a neutral garrison deserts (`City_Growth_Rate`, `City_Production_Production`).
         (num: 188 /* famine */, effects: [(effect: Custom(name: "city_effect", args: ["drought"]))]),
         (num: 12 /* ice_bolt */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 35, types: [Cold, Magic, NatureRealm], resistible: true))], cost: 25, research_cost: 1280),
         (num: 13 /* giant_spiders */, cost: 90, research_cost: 420),
@@ -180,7 +180,7 @@
         (num: 213 /* spell_of_return */, ai_cost_exempt: true),
     ],
     // The spells the program's spell table (SPELLDAT.LBX) no longer holds: its slots went to the
-    // DLC's own spells, which are rows of their own here (task 1110).
+    // DLC's own spells, which are rows of their own here.
     disable: [
         2 /* wall_of_stone */, 3 /* giant_strength */, 6 /* stone_skin */, 15 /* path_finding */, 19 /* basilisk */,
         24 /* ice_storm */, 27 /* move_fortress */, 33 /* nature_awareness */, 39 /* natures_wrath */,

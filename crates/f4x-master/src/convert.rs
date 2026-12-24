@@ -1,12 +1,5 @@
-//! Saves written before game version 0.0.8 (save version 4), where the round, the end of the game,
-//! the master's place in the round and the computer players' plans were fields of the world, a war
-//! was saved with the round it began (`docs/turn-structure.md` 10.8), and the place in the round
-//! named a seat: a wizard's, or the one after them that played every other player at once.
-//!
-//! This module is the only one that knows that form, so that it can be retired (task 823):
-//! `SaveFile::from_text` is its one caller.
-//!
-//! Tests: in tests/it/convert.rs.
+//! Converts saves from before game version 0.0.8 (save version 4, `docs/turn-structure.md` 10.8).
+//! `SaveFile::from_text` is the one caller, so the module can be retired.
 
 mod flow;
 mod race_player;
@@ -24,24 +17,18 @@ use serde::Deserialize;
 use crate::game::end::GameOver;
 use crate::game::save::{GameState, Plans, SaveFile};
 
-/// The save layout this module reads.
 const OLD_SAVE_VERSION: u32 = 4;
-/// The oldest game version it reads.
 const OLDEST: &str = "0.0.2";
-/// The first game version that writes the current layout.
 const CURRENT_SINCE: &str = "0.0.8";
 
-/// Whether a save of this layout version is one to convert.
 pub(crate) fn is_old(version: u32) -> bool {
     version == OLD_SAVE_VERSION
 }
 
-/// `"0.0.4"` as numbers, to compare versions (`"0.0.10"` is newer than `"0.0.9"`).
 fn version_parts(version: &str) -> Option<Vec<u32>> {
     version.split('.').map(|p| p.parse().ok()).collect()
 }
 
-/// A world as it was saved then.
 #[derive(Deserialize)]
 #[serde(rename = "Snapshot")]
 struct OldSnapshot {
@@ -98,15 +85,12 @@ struct OldDiplomacy {
 struct OldPair {
     contacted: bool,
     status: Treaty,
-    /// The round the war began, while the two are at war.
     #[serde(default)]
     war_since: Option<u32>,
     #[serde(default)]
     war_cities: [u16; 2],
 }
 
-/// The save of the current layout that holds what the old save `text`, written by `game_version`,
-/// held.
 pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadError> {
     let found = version_parts(game_version);
     if found < version_parts(OLDEST) || found >= version_parts(CURRENT_SINCE) {
@@ -146,7 +130,6 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
     };
     let mut world = Snapshot {
         version: SAVE_VERSION,
-        // What comes out is a save of this version, which can be written and read again.
         game_version: GAME_VERSION.to_string(),
         next_serial: old.next_serial,
         settings: old.settings,
@@ -161,7 +144,6 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
         diplomacy,
         events: old.events,
         threat: old.threat,
-        // An old save has none: it is worked out at the load.
         tally: None,
         extras: Default::default(),
         locations: old.locations,
@@ -186,17 +168,14 @@ pub(crate) fn from_old(text: &str, game_version: &str) -> Result<SaveFile, LoadE
     let game = GameState {
         rng: GameRng::resume(old.seed, old.draws),
         round,
-        // A place in the round that cannot be read is no place: the first wizard plays.
         phase: flow
             .as_deref()
             .and_then(|flow| flow::phase(flow, &world.players)),
         game_over: old.game_over,
-        // The restored save makes the list.
         players: Vec::new(),
         reactions: Vec::new(),
         attacks: Vec::new(),
     };
-    // Each player's kind, as a save of this version writes it (task 908).
     for p in &mut world.players {
         p.saved_kind = p.kind();
         p.neutral = false;

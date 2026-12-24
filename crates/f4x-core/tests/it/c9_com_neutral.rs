@@ -1,5 +1,4 @@
-//! Class 9, the neutral cities of Caster of Magic and Warlord: how many citizens, which buildings,
-//! and their garrison. The numbers are read from the mods.
+//! Class 9: the mods' neutral cities.
 
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
@@ -65,8 +64,6 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
                     .into_iter()
                     .filter_map(|u| w.units().unit_def(u).map(|d| UnitId::new(d.num)))
                     .collect();
-                // A founding keeps only the soldiers its player can feed and pay, so a small
-                // city may have fewer, or none.
                 let count = match size.garrison {
                     NeutralGarrison::OneKind { min, max } => figures.clamp(min, max),
                     NeutralGarrison::Halves { max } => figures.min(max),
@@ -75,7 +72,6 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
                 assert!(garrison.len() <= count, "{who}: {garrison:?}");
                 full += usize::from(garrison.len() == count);
 
-                // Each unit is the dearest of its kind, shooting or not, that the city can build.
                 let shoots = |id: UnitId| {
                     let def = rules.units.get(id);
                     def.stats.get(&Stat::Ranged).map_or(0, |v| v.floor()) > 0
@@ -83,11 +79,9 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
                 let cans: Vec<UnitId> = (rules.races.get(race).units.iter().copied())
                     .filter(|&u| {
                         let def = rules.units.get(u);
-                        // Ships are left out: whether a city can build one hangs on its coast.
                         def.is_fighter()
                             && def.requires.iter().all(|b| built.contains(b))
                             && def.movement != MovementType::Sailing
-                            // Some units also need citizens, or land the city may not have.
                             && figures >= def.min_citizens
                             && eco.can_build(city, ProductionItem::Unit(u))
                                 != Err(ProductionError::WrongTerrain)

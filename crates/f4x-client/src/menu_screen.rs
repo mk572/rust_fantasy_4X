@@ -1,10 +1,4 @@
 //! The start menu and the save slots (`docs/screen_list.md`).
-//!
-//! Both follow the original: the menu is `Main_Menu_Screen` (Continue, Load Game, New Game, Hall
-//! of Fame, Quit; Continue loads the auto-save, Load Game opens the slots) and the slots are
-//! `Load_Screen` (eight slots, with Quit, Load, Save, Settings and OK). Both are drawn on the
-//! original's 320 by 200 layout with its pictures, or with plain boxes when the art is missing.
-//! Unlike the original, a slot's name is not typed: it shows the wizard, the turn and the date.
 
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -24,33 +18,25 @@ use crate::frame::Layout;
 use crate::ui::GOLD;
 use crate::view::{App, Screen};
 
-/// Save slots on the Load / Save screen.
 pub const SLOTS: usize = 8;
 
-/// Where slot `n` (from 0) is kept.
 pub fn slot_path(n: usize) -> PathBuf {
     PathBuf::from(format!("saves/slot{}.ron", n + 1))
 }
 
-/// What one slot holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Slot {
     Empty,
     Filled {
         summary: SaveSummary,
-        /// Seconds since 1970 when the file was last written.
         saved_at: Option<u64>,
     },
-    /// The file is there but cannot be read.
     Damaged,
-    /// Written by another version of the game (or another save layout): `version` is the game
-    /// version the file names, or empty when it names none.
     Incompatible {
         version: String,
     },
 }
 
-/// The game version a save file names (`game_version: "0.0.1"`), if it does.
 fn game_version_of(path: &Path) -> String {
     std::fs::read_to_string(path)
         .ok()
@@ -86,7 +72,6 @@ impl Slot {
         }
     }
 
-    /// The row's text.
     pub fn label(&self, texts: &Texts, n: usize) -> String {
         let args = Args::new().count("slot", n + 1);
         match self {
@@ -120,11 +105,9 @@ impl Slot {
     }
 }
 
-/// `YYYY-MM-DD HH:MM` (UTC) for seconds since 1970.
 pub fn format_time(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rest = secs % 86_400;
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -141,28 +124,18 @@ pub fn format_time(secs: u64) -> String {
     )
 }
 
-/// State of the menu and the slots.
 #[derive(Default)]
 pub struct MenuState {
-    /// An auto-save exists, so Continue is offered.
     pub can_continue: bool,
     pub slots: Vec<Slot>,
     pub selected: Option<usize>,
-    /// The slots were opened from the start menu: nothing to save, and OK goes back to it.
     pub from_menu: bool,
-    /// A Save onto a filled slot waits for a second click.
     pub confirm_overwrite: bool,
-    /// The Settings screen was opened from the start menu (Back returns there), not from the
-    /// save slots.
     pub settings_from_menu: bool,
-    /// What went wrong, shown at the bottom.
     pub message: String,
-    /// No version mod is on, so the game is the union of every version (`docs/modding.md`);
-    /// worked out when the start menu or the new-game screen opens.
     pub sandbox: bool,
 }
 
-/// A row of the start menu.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Entry {
     Continue,
@@ -186,7 +159,6 @@ impl App {
         self.open_page(Screen::MainMenu, MainMenuPage);
     }
 
-    /// Open the save slots; `from_menu` when reached from the start menu.
     pub fn open_slots(&mut self, from_menu: bool) {
         self.menu.slots = (0..SLOTS)
             .map(|n| Slot::read(&self.player_dir.join(slot_path(n))))
@@ -198,8 +170,6 @@ impl App {
         self.open_page(Screen::Slots, SlotsPage);
     }
 
-    /// A text-free plank button (`plank_button_art`) at `at` with the label of text key `key`; it
-    /// moves a pixel while held and fades when disabled. True when clicked.
     pub(crate) fn plank_button(
         &mut self,
         lay: &Layout,
@@ -216,7 +186,6 @@ impl App {
     }
 }
 
-/// Draw and run the start menu. Quit sets `quit`.
 pub(crate) struct MainMenuPage;
 
 impl Page for MainMenuPage {
@@ -229,7 +198,6 @@ impl Page for MainMenuPage {
             rows.push(Entry::Load);
         }
         if app.menu.can_continue {
-            // Continue sits above Load, or takes its place.
             rows.insert(0, Entry::Continue);
         }
         rows.extend([
@@ -241,7 +209,6 @@ impl Page for MainMenuPage {
             Entry::Quit,
         ]);
 
-        // The logo and the picture behind the entries.
         if app.draw_pic(&lay, "mainscrn", 0, 0, 0.0, 0.0).is_some() {
             app.draw_pic(&lay, "mainscrn", 5, 0, 0.0, 41.0);
         } else {
@@ -255,8 +222,6 @@ impl Page for MainMenuPage {
             );
         }
 
-        // The entries: the original puts them 12 pixels apart from y = 141; the words are drawn by
-        // the font engine (`start_menu_art.rs`) in the place of the original's `vortex.lbx` pictures.
         let mut chosen = None;
         let top = 141.0 + 12.0 * (5.0 - rows.len() as f32);
         for (i, &entry) in rows.iter().enumerate() {
@@ -328,8 +293,6 @@ impl Page for MainMenuPage {
     }
 }
 
-/// "Quit to the desktop?" over the start menu. Yes ends the program. The game that was left
-/// for this menu is already in the auto-save (leaving it writes one), so a quit loses nothing.
 pub(crate) struct QuitAsk(pub(crate) &'static str);
 
 impl Modal for QuitAsk {
@@ -345,7 +308,6 @@ impl Modal for QuitAsk {
 }
 
 impl QuitAsk {
-    /// What the answer does: Yes ends the program, No closes the box, no answer keeps it.
     fn answered(self: Box<Self>, app: &mut App, answer: Option<bool>) -> Option<Box<dyn Modal>> {
         match answer {
             Some(true) => {
@@ -358,7 +320,6 @@ impl QuitAsk {
     }
 }
 
-/// Draw and run the Load / Save screen.
 pub(crate) struct SlotsPage;
 
 impl Page for SlotsPage {
@@ -378,7 +339,6 @@ impl Page for SlotsPage {
             );
         }
 
-        // The slots: rows 15 pixels apart from y = 47.
         for n in 0..SLOTS {
             let y = 47.0 + 15.0 * n as f32;
             let slot = app.menu.slots.get(n).cloned().unwrap_or(Slot::Empty);
@@ -421,7 +381,6 @@ impl Page for SlotsPage {
         let in_game = !app.menu.from_menu;
         let can_save = in_game && selected.is_some() && app.game.game_over().is_none();
 
-        // Buttons along y = 171: Quit, Load, Save, Settings, OK.
         let quit_key = if app.menu.from_menu {
             "ui.back"
         } else {
@@ -491,7 +450,6 @@ impl Page for SlotsPage {
             if app.menu.from_menu {
                 app.open_main_menu();
             } else {
-                // Leaving the game keeps it as the one Continue offers.
                 if app.game.game_over().is_none() {
                     app.save_to(&app.autosave.clone());
                 }

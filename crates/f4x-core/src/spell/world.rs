@@ -1,8 +1,4 @@
-//! Spells that work on the whole world or hit a city from afar: the global enchantments Meteor
-//! Storm, Great Wasting and Armageddon (once a turn, while kept going), Call the Void, and
-//! Nature's Wrath (when another wizard casts a death or chaos spell).
-//!
-//! Tests: `tests/it/c9_spell_strike.rs`.
+//! World-wide spells and strikes on cities from afar.
 
 use crate::rules::damage_type::DamageType;
 use rand::Rng as _;
@@ -19,7 +15,6 @@ use crate::unit::Hurt;
 use crate::world::{Event, World};
 
 impl World {
-    /// One turn of the world-scale enchantments every wizard keeps going.
     pub(crate) fn process_world_enchantments(&mut self, rng: &mut GameRng) -> Vec<Event> {
         let mut events = Vec::new();
         let players: Vec<PlayerId> = crate::player::ids(&self.ecs);
@@ -52,7 +47,6 @@ impl World {
         events
     }
 
-    /// Whether `at` lies within the safe distance of one of `player`'s cities.
     fn near_city_of(&self, player: PlayerId, at: Position) -> bool {
         let Some(map) = self.map.as_ref() else {
             return false;
@@ -70,8 +64,6 @@ impl World {
             })
     }
 
-    /// Up to `3..=6` random squares on either plane that pass `fit`, and with `spare_cities`
-    /// not within two squares of `player`'s cities.
     fn pick_squares(
         &mut self,
         player: PlayerId,
@@ -118,8 +110,6 @@ impl World {
         found
     }
 
-    /// Great Wasting: any land squares, the caster's own cities' too, are corrupted (the caster
-    /// is proof against it, see `city/economy.rs`).
     fn great_wasting(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let spells = &self.content.rules.config.spell_effects;
         let count = (0, spells.min_squares, spells.square_spread);
@@ -137,7 +127,6 @@ impl World {
             .collect()
     }
 
-    /// Doomsday: land squares away from the caster's cities are corrupted.
     fn doomsday(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let spells = &self.content.rules.config.spell_effects;
         let count = (
@@ -159,8 +148,6 @@ impl World {
             .collect()
     }
 
-    /// Armageddon: volcanoes rise on any square, the caster's cities included and the sea too
-    /// (seldom), owned by the caster, who gains a point of power from each.
     fn armageddon(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let spells = &self.content.rules.config.spell_effects;
         let count = (
@@ -183,8 +170,6 @@ impl World {
             .collect()
     }
 
-    /// Meteor Storm: every unit outside a city is struck, the caster's too, and buildings of
-    /// other wizards' cities may fall. The caster's cities are safe.
     fn meteor_storm(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let Some(spell) = self.content.rules.spells.id_numbered(112)
         /* meteor_storm */
@@ -253,10 +238,6 @@ impl World {
         }]
     }
 
-    /// Call the Void on a city: the land around it is half corrupted, every unit inside takes 10
-    /// points of damage whatever its defence, each citizen but the first has an even chance of
-    /// dying (`Apply_Call_The_Void`: a city is never emptied), and each building has an even
-    /// chance of falling. Returns the units, buildings and citizens lost.
     pub(crate) fn call_the_void(
         &mut self,
         city: hecs::Entity,
@@ -326,7 +307,6 @@ impl World {
             .unwrap_or_default()
     }
 
-    /// Damage that ignores defence: the unit is destroyed if it takes all its hit points.
     fn hurt_directly(&mut self, unit: hecs::Entity, amount: u32) -> bool {
         let (left, _) = self.units().unit_hits(unit);
         let hurt = self.ecs.get::<&Hurt>(unit).map_or(0, |h| h.0);
@@ -339,8 +319,6 @@ impl World {
         false
     }
 
-    /// Nature's Wrath: `caster` has cast a death or chaos spell while another wizard keeps
-    /// Nature's Wrath going, so all the caster's cities shake.
     pub(crate) fn natures_wrath_strikes(
         &mut self,
         caster: PlayerId,
@@ -375,7 +353,6 @@ impl World {
             .collect();
         let (mut units_lost, mut buildings_lost) = (0, 0);
         for city in cities {
-            // The cities come from the economy: one that cannot be shaken is skipped.
             if let Ok((u, b)) = self.shake_city(
                 city,
                 self.content.rules.config.spell_effects.wrath_unit_percent,

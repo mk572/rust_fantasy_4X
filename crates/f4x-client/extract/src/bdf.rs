@@ -1,17 +1,13 @@
-//! A reader for BDF (Glyph Bitmap Distribution Format) bitmap fonts, the text format of X11 and
-//! of fonts such as Spleen. Only what a game font needs: the ascent and descent, and per glyph
-//! its code point, size, offset, advance and bitmap. See `docs/fonts.md`.
+//! A reader for BDF (Glyph Bitmap Distribution Format) bitmap fonts, the text format of X11 and of
+//! fonts such as Spleen (`docs/fonts.md`).
 
 use std::collections::BTreeMap;
 
-/// One glyph: a bitmap `width` by `height` (alpha 0 or 255) and where it sits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BdfGlyph {
     pub width: usize,
     pub height: usize,
-    /// Left edge of the bitmap from the pen (`BBX` x offset).
     pub x_offset: i32,
-    /// Bottom edge of the bitmap above the baseline (`BBX` y offset).
     pub y_offset: i32,
     pub advance: i32,
     pub alpha: Vec<u8>,
@@ -25,7 +21,6 @@ pub struct BdfFont {
     pub glyphs: BTreeMap<char, BdfGlyph>,
 }
 
-/// The numbers after a keyword, or an error naming the line.
 fn numbers(line: &str, count: usize) -> Result<Vec<i32>, String> {
     let values: Vec<i32> = line
         .split_whitespace()
@@ -38,7 +33,6 @@ fn numbers(line: &str, count: usize) -> Result<Vec<i32>, String> {
     Ok(values)
 }
 
-/// One bitmap row: `width` bits, most significant first, in whole bytes of hex.
 fn bitmap_row(hex: &str, width: usize) -> Result<Vec<u8>, String> {
     let bytes = width.div_ceil(8);
     if hex.len() != bytes * 2 {
@@ -69,7 +63,6 @@ pub fn parse(text: &str) -> Result<BdfFont, String> {
     if !lines.next().is_some_and(|l| l.starts_with("STARTFONT")) {
         return Err("not a BDF font (no STARTFONT)".to_string());
     }
-    // The glyph being read: code point, size, offsets, advance.
     let mut current: Option<(i32, [i32; 4], i32)> = None;
     while let Some(line) = lines.next() {
         let key = line.split_whitespace().next().unwrap_or("");
@@ -104,7 +97,6 @@ pub fn parse(text: &str) -> Result<BdfFont, String> {
                     let row = lines.next().ok_or("BDF bitmap ends early")?.trim();
                     alpha.extend(bitmap_row(row, width)?);
                 }
-                // A code point of -1, or one that is no character, is left out.
                 if let Some(ch) = u32::try_from(code).ok().and_then(char::from_u32) {
                     font.glyphs.insert(
                         ch,
@@ -126,7 +118,6 @@ pub fn parse(text: &str) -> Result<BdfFont, String> {
     if font.glyphs.is_empty() {
         return Err("BDF font has no glyphs".to_string());
     }
-    // Without FONT_ASCENT and FONT_DESCENT the bounding box gives the line.
     if font.ascent == 0 && font.descent == 0 {
         let b = bounding_box.ok_or("BDF font has no ascent and no FONTBOUNDINGBOX")?;
         font.ascent = b[1] + b[3];
@@ -180,7 +171,6 @@ ENDFONT
             (a.width, a.height, a.x_offset, a.y_offset, a.advance),
             (3, 2, 1, -1, 4)
         );
-        // 0xA0 = 101 and 0x40 = 010 in the first three bits.
         assert_eq!(a.alpha, vec![255, 0, 255, 0, 255, 0]);
     }
 

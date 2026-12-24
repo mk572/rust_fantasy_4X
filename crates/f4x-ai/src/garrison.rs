@@ -1,8 +1,4 @@
-//! How many units stand in a city: what its defence wants (`wanted_strength`, `post`), the
-//! late-game dismissal of cheap units (`thin_out`). Sending soldiers to a
-//! city that holds too little is `reinforce.rs`.
-//!
-//! Tests: below, on the shipped content, with a second city.
+//! How many units a city wants in it.
 
 use crate::lever::Levered;
 use crate::rank::Rank;
@@ -14,13 +10,10 @@ use crate::view::{base_garrison, garrison_wanted, is_fighter, unit_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// How many units the AI lets stand on `at`: what a square lets in (the game's `tile_limit`).
 pub fn city_cap(view: &PlayerView, at: Position) -> usize {
     view.tile_limit(at)
 }
 
-/// The strength an average soldier of the wizard has: the unit the defence wanted of a city is
-/// counted in.
 fn typical_strength(view: &PlayerView) -> f32 {
     let each: Vec<f32> = view
         .my_units()
@@ -34,8 +27,6 @@ fn typical_strength(view: &PlayerView) -> f32 {
     each.iter().sum::<f32>() / each.len() as f32
 }
 
-/// What share of the peace-time defence a wizard in `phase` keeps (task 645): while it builds, a
-/// young city is held by little and the gold goes to settlers and buildings (`build_garrison`).
 fn phase_factor(view: &PlayerView, phase: crate::phase::Phase) -> f32 {
     match phase {
         crate::phase::Phase::Build => view.levers().garrison.build_garrison,
@@ -43,29 +34,17 @@ fn phase_factor(view: &PlayerView, phase: crate::phase::Phase) -> f32 {
     }
 }
 
-/// The defence strength a city wants: the soldiers `garrison_wanted` asks for, each of the
-/// strength of an average soldier of the wizard (so a few strong units or many weak ones meet it
-/// alike). A city with no enemy near it (the base count) wants the share its phase gives; a
-/// city near the border keeps what the border asks.
 pub fn wanted_strength(view: &PlayerView, at: Position, round: u32) -> f32 {
     wanted_share(view, at, round) * typical_strength(view)
 }
 
-/// How many average soldiers a city wants: `garrison_wanted`, less the share a building wizard
-/// does not keep in a city with no enemy near it. The autobuilder counts the same.
 pub fn wanted_share(view: &PlayerView, at: Position, round: u32) -> f32 {
     let wanted = garrison_wanted(view, at);
     let base = base_garrison(view, at);
     if wanted != base {
-        // Late in the game a city near a foe keeps less of what the border asks beyond its peace
-        // garrison (`late_garrison_cut`), so more soldiers march.
         let cut = view.levers().planning.late_garrison_cut * crate::phase::boldness(view, round);
         return wanted as f32 - cut * wanted.saturating_sub(base) as f32;
     }
-    // While the wizard builds up, a city with no enemy near it holds the share of its defence the
-    // phase gives; above one soldier the share is rounded down to whole soldiers: the two units a
-    // wizard starts with are one garrison and one scout, not two garrisons (and `reinforce.rs` does
-    // not call the scout back to make up the difference).
     let share = wanted as f32 * phase_factor(view, crate::phase::phase(view, round));
     if share > 1.0 {
         share.floor()
@@ -74,14 +53,6 @@ pub fn wanted_share(view: &PlayerView, at: Position, round: u32) -> f32 {
     }
 }
 
-/// The soldiers of `at` that are its garrison (`Role::Garrison`): the slow, defensive units
-/// first, a hero or a fast unit only when nothing else makes the strength wanted. The others of
-/// the city are free for the dispatcher's jobs (task 645).
-///
-/// A city with rebels keeps its police first (task 730): only normal units and heroes keep order,
-/// half a rebel each (`UnitView::is_garrison`), so the normal units that stand in it stay (up to
-/// what a battle side holds, the most that calms it) and a fantastic creature, however strong,
-/// does not take their place. Heroes keep order too but are the first to be sent off.
 pub fn post(
     view: &PlayerView,
     at: Position,
@@ -97,7 +68,6 @@ pub fn post(
         .city_at(at)
         .and_then(|c| view.city_economy(c))
         .is_some_and(|e| e.rebels > 0);
-    // The units the city's order needs: the normal units, while it has rebels.
     let police = |u: hecs::Entity| rebels && view.is_garrison(u) && !hero(u);
     let mut order: Vec<hecs::Entity> = soldiers.to_vec();
     order.sort_by(|&a, &b| {
@@ -128,10 +98,6 @@ pub fn post(
     kept
 }
 
-/// Late in the game the cheap units (spearmen, swordsmen) are let go: they cost gold and food, take
-/// room in the city's stack and fight no tower or city. A city keeps at least what it wants and the
-/// stronger units; the weakest low-tier ones beyond that are dismissed. Not in a threatened city, and
-/// not a unit with a task.
 pub fn thin_out(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let dismissed: Vec<hecs::Entity> = {
         let view = game.view();
@@ -182,7 +148,7 @@ pub fn thin_out(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0};
@@ -192,7 +158,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// Player 0 with a city on the coast and a second one inland, and its circle on the coast.
     fn two_cities() -> Result<Game, Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let events = w.command(Command::FoundCity {
@@ -226,7 +191,6 @@ mod tests {
         thin_out(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let view = PlayerView::new(&w, P0);
         let left = view.garrison(coast);
-        // Wanted is one at peace and a spare: two stay, and they are the better of the cheap.
         assert!(left.len() < 8, "{} units left", left.len());
         assert!(paladins.iter().all(|p| left.contains(p)));
         assert!(left.len() >= garrison_wanted(&view, coast) + view.levers().garrison.late_spare);
@@ -249,7 +213,6 @@ mod tests {
         Ok(())
     }
 
-    /// The rate of tax that stirs the most unrest, whatever the rules table holds.
     fn harshest_tax(w: &World) -> u8 {
         (w.content().rules.config.tax_unrest_percent.len() - 1) as u8
     }
@@ -269,14 +232,12 @@ mod tests {
             let city = view.city_at(inland).ok_or("no city")?;
             Ok(view.city_economy(city).ok_or("no economy")?.rebels)
         };
-        // On the gentlest tax nothing stirs, and the garrison is what defence wants: not everyone.
         w.command(Command::SetTaxRate {
             player: P0,
             rate: 0,
         });
         assert_eq!(rebels(&w)?, 0);
         assert!(kept(&w).len() < all.len(), "{:?}", kept(&w));
-        // With rebels the normal units stay: they keep order, half a rebel each.
         let rate = harshest_tax(&w);
         w.command(Command::SetTaxRate { player: P0, rate });
         assert!(rebels(&w)? > 0, "the harshest tax stirs no unrest");
@@ -288,8 +249,6 @@ mod tests {
         Ok(())
     }
 
-    /// A wizard that is still building holds its cities with less than one that has settled; a
-    /// city near an enemy asks the same in both.
     #[test]
     fn a_building_wizard_wants_less_in_a_quiet_city_than_a_settled_one() -> TestResult {
         let mut w = two_cities()?;

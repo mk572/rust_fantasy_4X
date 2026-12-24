@@ -1,12 +1,5 @@
-//! Deterministic game simulation. No I/O, no rendering.
-//!
-//! All state changes go through [`world::World::apply`] as [`world::Command`]s, which yield
-//! [`world::Event`]s. The command log plus the seed fully reproduces a game.
-//!
-//! Tests: none, because it only declares modules.
+//! Deterministic game simulation without I/O: all changes go through [`world::World::apply`].
 
-/// The handle of a unit or a city in the world (`hecs::Entity`), for callers that hold one without
-/// depending on `hecs`.
 pub use hecs::Entity;
 
 pub mod battle;

@@ -1,5 +1,4 @@
-//! Class 2: what must hold in every world holds turn after turn. The fresh worlds are core's
-//! (`f4x-core/tests/it/c2_invariant.rs`).
+//! Class 2: invariants hold turn after turn.
 
 use crate::support::games;
 use f4x_core::check::world_problems;

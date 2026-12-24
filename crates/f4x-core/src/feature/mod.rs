@@ -1,6 +1,4 @@
-//! The features of the map: towers, nodes, lairs and the other places.
-//!
-//! Tests: none, because it only declares modules.
+//! The features of the map.
 
 pub use f4x_def::feature as def;
 pub mod entity;

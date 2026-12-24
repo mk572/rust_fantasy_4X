@@ -1,7 +1,4 @@
 //! `f4x-extract`: read the original game's files and write the client's local assets.
-//!
-//! Tests: in the modules (`art`, `audio`, `image`, `lbx`, `refile`, `screens`); this file only
-//! dispatches and prints.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -11,7 +8,6 @@ use f4x_extract::{
     wizard_art,
 };
 
-/// The units', spells' and wizards' pictures.
 type TableSet = (
     Vec<unit_art::UnitArt>,
     spell_art::SpellArt,
@@ -125,7 +121,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// The extractor's tables of which game element uses which picture of the original.
 fn tables() -> Result<TableSet, String> {
     Ok((
         unit_art::shipped()?,

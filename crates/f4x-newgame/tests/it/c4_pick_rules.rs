@@ -1,5 +1,4 @@
-//! Class 4 (`docs/f4x-newgame-test-design.md`): the rules of the start that the settings name (the
-//! counts of towers and cities, the picks, the book limits), through the public interface only.
+//! Class 4 (`docs/f4x-newgame-test-design.md`): the start rules the settings name.
 
 use crate::support::{knobs, limits};
 use f4x_core::wizard::BuildError;
@@ -14,7 +13,6 @@ fn shipped() -> &'static Content {
     f4x_def::testdir::shipped()
 }
 
-/// A new game on the shipped content with the map-size counts set by hand.
 fn game_with_counts(
     seed: u64,
     towers: Option<u8>,
@@ -72,7 +70,6 @@ fn the_settings_say_how_many_towers_a_map_gets() -> TestResult {
             towers_in(&w)
         );
     }
-    // The default follows the area: six on the normal map.
     assert!(towers_in(&game_with_counts(4, None, None)?) >= 4);
     Ok(())
 }
@@ -104,7 +101,6 @@ fn a_myrran_wizard_that_fits_only_at_the_option_s_cost_needs_the_option_to_be_ma
     use f4x_core::rules::Realm;
     use f4x_core::wizard::magic::Retort;
     let picks = NewGame::default().settings.wizards.picks.human;
-    // The cost the option gives Myrran, read from a game made with it.
     let optional = {
         let mut spec = NewGame {
             seed: 5,
@@ -119,7 +115,6 @@ fn a_myrran_wizard_that_fits_only_at_the_option_s_cost_needs_the_option_to_be_ma
     };
     let normal = f4x_core::wizard::retort_cost(&shipped().rules, Retort::new(9 /* myrran */));
     assert!(optional < normal, "the option makes Myrran cheaper");
-    // Books that use up the picks together with the cheaper Myrran, and overspend with the dearer.
     let books = picks - optional;
     let make = |two_pick: bool| {
         let mut spec = NewGame {
@@ -136,7 +131,6 @@ fn a_myrran_wizard_that_fits_only_at_the_option_s_cost_needs_the_option_to_be_ma
     Ok(())
 }
 
-/// The most picks a game's settings let a wizard have (what the validator takes).
 fn most_picks() -> u8 {
     let picks = knobs()
         .into_iter()
@@ -145,7 +139,6 @@ fn most_picks() -> u8 {
     u8::try_from(limits(&picks).1).expect("picks fit a byte")
 }
 
-/// The fewest picks a ready-made wizard spends (the computer's wizards are no poorer than these).
 fn fewest_ready_made_picks() -> u8 {
     let rules = &shipped().rules;
     (rules.wizards.defs().iter())
@@ -195,8 +188,6 @@ fn no_wizard_starts_with_more_books_in_a_realm_than_the_setting_allows() -> Test
                             .iter()
                             .map(|&r| f4x_core::wizard::retort_cost(&w.content().rules, r))
                             .sum::<u8>();
-                    // Whatever the cap took off is spent again: no wizard spends fewer picks
-                    // than the poorest ready-made one, nor more than there are.
                     assert!(
                         (fewest_ready_made_picks()..=picks).contains(&spent),
                         "seed {seed}, at most {most}: {books:?} spent {spent}"
@@ -210,7 +201,6 @@ fn no_wizard_starts_with_more_books_in_a_realm_than_the_setting_allows() -> Test
 
 #[test]
 fn a_ready_made_human_wizard_over_the_most_books_is_asked_to_spend_the_picks() -> TestResult {
-    // A ready-made wizard with a realm of many books (a number of the content).
     let rules = &shipped().rules;
     let (preset, books) = rules
         .wizards

@@ -1,7 +1,4 @@
-//! Class 4: the list of legal commands disagrees with `apply`. At every step of the random plays of
-//! the matrix: every listed command is accepted (on a copy), a sample of the commands not listed is
-//! refused (all of them now and then), the list is the same on a copy, and it holds `EndTurn` and
-//! `Flee` while the battle is on and nothing once it is over.
+//! Class 4: the legal command list agrees with `apply`.
 
 use f4x_battle::battle::{Battle, BattleCommand};
 use f4x_battle::map::{GRID_H, GRID_W};
@@ -12,8 +9,6 @@ use rand_pcg::Pcg64Mcg;
 
 use crate::support::{cut, matrix, play_limit};
 
-/// Every command that could be written for the units and squares of a battle (and one unit past the
-/// end), the spells aside.
 fn every_command(b: &Battle) -> Vec<BattleCommand> {
     let mut all = vec![BattleCommand::EndTurn, BattleCommand::Flee];
     for unit in 0..=b.units.len() {
@@ -37,8 +32,6 @@ fn every_command(b: &Battle) -> Vec<BattleCommand> {
     all
 }
 
-/// One command that could be written, at random: of a unit (or one past the end), at a target or a
-/// square of the field.
 fn random_command(b: &Battle, rng: &mut Pcg64Mcg) -> BattleCommand {
     use rand::RngExt;
     let unit = rng.random_range(0..=b.units.len());
@@ -56,8 +49,6 @@ fn random_command(b: &Battle, rng: &mut Pcg64Mcg) -> BattleCommand {
     }
 }
 
-/// What is wrong with the list of `b`; `all` compares every command that could be written,
-/// otherwise a sample of them.
 fn list_problems(b: &Battle, rng: &mut Pcg64Mcg, all: bool) -> Vec<String> {
     let mut out = Vec::new();
     let legal = b.legal_commands();
@@ -75,7 +66,6 @@ fn list_problems(b: &Battle, rng: &mut Pcg64Mcg, all: bool) -> Vec<String> {
             out.push(format!("{must:?} is not listed"));
         }
     }
-    // Every listed command in the deep run, a sample in the normal one.
     let mut listed = legal.clone();
     if !all && !f4x_def::testdir::deep() {
         listed.shuffle(rng);
@@ -107,8 +97,6 @@ fn list_problems(b: &Battle, rng: &mut Pcg64Mcg, all: bool) -> Vec<String> {
 
 #[test]
 fn the_legal_list_is_what_apply_accepts_at_every_step_of_the_matrix() {
-    // Each case plays with its own generator, so the cases run on every core (`par_map`); what each
-    // found is put together in the order of the cases, the first 40 kept as the loop kept them.
     let cases = cut(matrix());
     let per_case = f4x_def::testdir::par_map(&cases, |case| {
         let mut found = Vec::new();

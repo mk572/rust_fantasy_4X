@@ -1,9 +1,7 @@
-//! Class 9 (`docs/f4x-client-test-design.md`): the lists and the window of rows over them. The
-//! rectangles of the screens come with the control tables (class 1).
+//! Class 9 (`docs/f4x-client-test-design.md`): the lists and the window of rows over them.
 
 use crate::scroll::{step, Window};
 
-/// Every window over every short list, moved by every step: the whole small space.
 fn windows() -> impl Iterator<Item = Window> {
     (0..8).flat_map(|first| {
         (0..6).flat_map(move |shown| (0..8).map(move |total| Window::new(first, shown, total)))
@@ -29,18 +27,15 @@ fn moving_never_leaves_the_list_and_the_arrows_tell_the_truth() {
                 moved.first <= w.total.saturating_sub(w.shown),
                 "{w:?} by {by}"
             );
-            // The arrow is drawn exactly when moving that way changes the window.
             assert_eq!(w.can_up(), w.moved(-1) != w, "{w:?}");
             assert_eq!(w.can_down(), w.moved(1) != w, "{w:?}");
         }
         assert_eq!(w.scrolls(), w.total > w.shown, "{w:?}");
-        // Every row can be brought into view.
         for row in 0..w.total {
             let reaches = (0..=w.total)
                 .any(|first| Window::new(first, w.shown, w.total).rows().contains(&row));
             assert!(w.shown == 0 || reaches, "{w:?}: row {row} cannot be shown");
         }
-        // A step down then up is the identity unless an end was hit.
         let down = w.moved(1);
         if down != w {
             assert_eq!(down.moved(-1), w, "{w:?}");
@@ -60,9 +55,6 @@ fn a_wheel_or_a_key_moves_at_most_two_rows_and_the_wheel_has_a_direction() {
     }
 }
 
-/// Every screen and prompt, at the sizes a window has: the design's own, a quarter and four times it, a tall
-/// one and a wide one. The layout takes its scale from the smaller side (`Layout::new`); nothing may draw a number
-/// that is not finite, panic, or leave the window with no draw at all.
 #[test]
 fn every_screen_and_prompt_draws_at_every_window_size() {
     use super::support::{app, finite, frame, OPENERS};

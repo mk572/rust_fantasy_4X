@@ -1,15 +1,4 @@
-//! Guarded sites: who guards towers, magic nodes and encounter sites, what treasure they hold,
-//! and what clearing one does.
-//!
-//! The original gives every tower, node and encounter site a record with up to two kinds of
-//! guard and a hoard, made from a budget when the map is generated (ReMoM `Create_Lair`).
-//! The guards are not on the map: they are created as neutral units when a stack enters the
-//! site (`Lair_Make_Guardians`), fight the stack, and are removed again afterwards. A stack that
-//! wins takes the hoard and the site is cleared; an encounter site then disappears from the map.
-//!
-//! Differences from the original are listed in `docs/game-flow.md` 12.
-//!
-//! Tests: `tests/it/c9_feature.rs`.
+//! Guarded sites: guards, treasure and clearing.
 
 use crate::world::rng::GameRng;
 use rand::{Rng, RngExt, SeedableRng};
@@ -30,8 +19,6 @@ use crate::unit::movement::MoveError;
 use crate::wizard::{all_retorts, retort_available, retort_cost, retort_excluded, retort_in_game};
 use crate::world::{Event, World};
 
-/// Units that can guard a site of `realm`: summoned creatures of that realm that are not
-/// transports, with their costs, in the data's order.
 pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
     content
         .rules
@@ -47,11 +34,6 @@ pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
         .collect()
 }
 
-/// What the loot a winner cannot use turns into: the hoard's own table over `value`, without
-/// the kinds a winner has no use for. Gold and mana are always of use; an item only when `items`
-/// has room (at most that many, and each of `item_min` or more); no spell, book, retort or
-/// prisoner. The table, the prices and the least value are those of `lairs.ron`. Returns the
-/// gold, the mana and the values of the items.
 pub(crate) fn reroll_hoard(
     rules: &crate::rules::lair::LairRules,
     rng: &mut impl RngExt,
@@ -63,7 +45,6 @@ pub(crate) fn reroll_hoard(
     let mut loot = value;
     let (mut gold, mut mana) = (0, 0);
     let mut made = Vec::new();
-    // A bound on the rounds of the table, against a table that never pays.
     for _ in 0..2000 {
         if loot < rules.min_loot || total == 0 {
             break;
@@ -100,44 +81,26 @@ pub(crate) fn reroll_hoard(
             _ => {}
         }
     }
-    // A value too small for the table pays out as gold (`unused_gold_percent` of it), so that
-    // nothing is lost to the roll.
     if gold + mana == 0 && made.is_empty() {
         gold = (value.max(0) * rules.unused_gold_percent / 100) as u32;
     }
     (gold, mana, made)
 }
 
-/// What a guarded site holds: its treasure. Its guards are units of the monsters' player standing on
-/// its square, hiding until a stack tries to enter (`unit::Hiding`). Towers, magic nodes and the encounter
-/// sites each have one, a component of their entity.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lair {
-    /// False once cleared.
     pub intact: bool,
     pub gold: u32,
     pub mana: u32,
-    /// The value of each magic item inside (items themselves wait for the hero tasks).
     pub items: Vec<u32>,
-    /// A hero is held prisoner here.
     pub prisoner: bool,
-    /// 0 nothing, 1 to 4 a spell of that rarity (1 common), 5 a spell book or a retort,
-    /// 6 a spell book or retort worth two picks.
     pub special: u8,
-    /// The players who have fought for this site once, or been shown its guards (Earth Lore in
-    /// Caster of Magic): they know what guards it.
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
-    /// What the guards looked to be worth when they came ([`apparent_strength`]): what a player
-    /// that has not seen them judges the site by. `None` only until the site is placed.
     #[serde(default)]
     pub apparent: Option<u32>,
 }
 
-/// What a new set of `guards` on `at` looks to be worth: their strength
-/// (`Rules::unit_worth`) times one of the percentages of
-/// `LairRules::apparent_percent`, in whole spearmen (it is a guess anyway). Which one follows from the square and the guards, so it draws
-/// from no stream of the game and the same site looks the same every time.
 pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32)]) -> u32 {
     let rules = &content.rules;
     let strength: f32 = guards
@@ -159,39 +122,30 @@ pub fn apparent_strength(content: &Content, at: Position, guards: &[(UnitId, u32
 }
 
 impl Lair {
-    /// The guards are new on `at`: judge how strong they look.
     pub(crate) fn look(&mut self, content: &Content, at: Position, guards: &[(UnitId, u32)]) {
         self.apparent = Some(apparent_strength(content, at, guards));
     }
 }
 
-/// What a cleared site gave its conqueror.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Loot {
     pub gold: u32,
     pub mana: u32,
-    /// The magic items found, made from the values in the hoard; they are in the armory.
     pub items: Vec<crate::item::Item>,
-    /// A prisoner hero was found and freed: it now serves the winner on the square of the lair.
     pub prisoner: bool,
     pub spell: Option<SpellId>,
-    /// Spell books gained, by realm.
     pub books: Vec<Realm>,
     pub retorts: Vec<crate::wizard::magic::Retort>,
 }
 
-/// Why a stack could not enter a site.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SiteError {
     Move(MoveError),
-    /// No guarded site on that square.
     NoSite,
-    /// A battle is already being fought.
     Busy,
 }
 
 impl SiteError {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Move(e) => e.key(),
@@ -201,12 +155,7 @@ impl SiteError {
     }
 }
 
-/// A random spell of about `rarity` from a realm the wizard has books in, or arcane, that the
-/// wizard does not know yet; the wizard learns it. A realm with one book gives up to uncommon
-/// spells, two books up to rare, more up to very rare; arcane up to rare (ReMoM
-/// `WIZ_RollSpellReward`, whose realm test is inverted and whose index arithmetic is muddled:
-/// this follows its rarity caps and gives only spells the wizard can use). When the rarity has
-/// nothing new, dearer ones are tried, then cheaper ones; none at all gives `None`.
+/// ReMoM `WIZ_RollSpellReward`; its inverted realm test and muddled index are not copied.
 pub(crate) fn award_spell(
     wizard: &mut crate::wizard::sheet::WizardMut<'_>,
     content: &Content,
@@ -256,8 +205,6 @@ pub(crate) fn award_spell(
     None
 }
 
-/// Whether a retort found in a site clashes with one the wizard holds: the pairs of `retort_clashes` when the
-/// rules name them, else the retorts' own `excludes`.
 fn retort_clash(
     rules: &crate::rules::Rules,
     retort: crate::wizard::magic::Retort,
@@ -273,11 +220,7 @@ fn retort_clash(
     }
 }
 
-/// Spell book and retort treasure, pick by pick: three times in four a book of the site's realm
-/// (never life with death or the reverse, nor to a wizard with more than `books_limit` books
-/// already, `max_books_total`), otherwise a retort. A two-pick retort needs both picks. The
-/// original's version loops and awards oddly (its own comments call these bugs). Returns the
-/// picks that gave nothing.
+/// The original's version loops and awards oddly (its own comments call these bugs).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn award_special(
     rules: &crate::rules::Rules,
@@ -297,8 +240,6 @@ pub(crate) fn award_special(
     let mut left = picks;
     let mut wasted = 0;
     while left > 0 {
-        // A book turns to the other kind when the wizard is at the limit of six retorts or more
-        // than twelve books.
         let wants_retort = if wizard.view().retorts().len() >= rules.config.wizard.max_retorts {
             false
         } else if wizard.view().total_books() > books_limit {
@@ -345,8 +286,6 @@ pub(crate) fn award_special(
 }
 
 impl World {
-    /// Fight the guards of the site on `to`, which a stack next to it has been stopped at.
-    /// The guards are created as neutral units on the site for the battle.
     pub fn enter_site(
         &mut self,
         slot: &mut Option<crate::battle::world::ActiveBattle>,
@@ -362,7 +301,6 @@ impl World {
         if lair.guards.is_empty() {
             return Err(SiteError::NoSite);
         }
-        // The stack must be able to make the step (adjacent, moves left, and so on).
         let (_, entry) = self
             .economy()
             .plan_step(units, to)
@@ -370,8 +308,6 @@ impl World {
         if !matches!(entry, crate::unit::movement::Entry::Site(e) if e == site) {
             return Err(SiteError::NoSite);
         }
-        // The guards are the monsters' units standing on the site: all of them defend, those that
-        // do not fit in the battle wait as a reserve like other defenders.
         let mut defenders: Vec<hecs::Entity> = self
             .units()
             .units_at(lair.pos)
@@ -383,7 +319,6 @@ impl World {
         self.units().sort_by_serial(&mut defenders);
         match self.start_battle(slot, units, &defenders, rng) {
             Ok(events) => {
-                // Whoever fights for a site, win or lose, knows what guards it from then on.
                 if let Some(player) = units.first().and_then(|&u| self.units().unit_owner(u)) {
                     if let Ok(mut l) = self.ecs.get::<&mut Lair>(site) {
                         if !l.fought_by.contains(&player) {
@@ -400,7 +335,6 @@ impl World {
         }
     }
 
-    /// A stack that has just arrived on a square with an unguarded site takes the treasure.
     pub(crate) fn collect_site(
         &mut self,
         units: &[hecs::Entity],
@@ -419,7 +353,6 @@ impl World {
         }
     }
 
-    /// The lair rules this game's settings pick.
     pub(crate) fn lair_style(&self) -> LairStyle {
         LairStyle {
             stronger: self.settings.rules.stronger_lairs,
@@ -428,9 +361,6 @@ impl World {
         }
     }
 
-    /// Clear the guarded site on an entity: it stops being intact, and an encounter site vanishes
-    /// from the map (towers and nodes stay). Returns the site as it was, with its treasure;
-    /// `None` if there is none or it is cleared already.
     pub(crate) fn clear_site(&mut self, entity: hecs::Entity) -> Option<LairInfo> {
         let lair = self.economy().lair_of(entity).filter(|l| l.intact)?;
         if let Ok(mut l) = self.ecs.get::<&mut Lair>(entity) {
@@ -444,8 +374,6 @@ impl World {
         Some(lair)
     }
 
-    /// Whether a prisoner of the lair can be freed for `player`: a hero is left to free (every one
-    /// serves, or is gone for good). Otherwise the prisoner is rerolled into the hoard.
     fn can_free_prisoner(&self, player: PlayerId) -> bool {
         self.settings.world.heroes_enabled
             && self
@@ -453,8 +381,6 @@ impl World {
                 .hero_summonable(player, crate::hero::kind::Class::Any)
     }
 
-    /// Clear a lair and give `player` its treasure. What the winner cannot use is rerolled from
-    /// its value (`reroll_hoard`).
     pub(crate) fn claim_lair(
         &mut self,
         site: hecs::Entity,
@@ -467,10 +393,8 @@ impl World {
         };
         let pos = lair.pos;
         let wizard = self.wizard(player).is_some();
-        // What a winner cannot use is valued at the hoard's own prices (`lairs.ron`).
         let content = std::sync::Arc::clone(&self.content);
         let lair_rules = &content.rules.lairs;
-        // A young game lowers the tiers (task 1084): see `YoungGame`.
         if let Some(young) = lair_rules.young_game {
             let limit = young.limit(i32::from(self.difficulty_level()));
             let round = i64::from(self.round());
@@ -502,13 +426,11 @@ impl World {
             };
             lair.special = 0;
         }
-        // A wizard's spell comes first: a hoard with no spell the wizard can use pays its value.
         let mut spell = None;
         if wizard && matches!(lair.special, 1..=4) {
             spell = self.award_lair_spell(player, lair.special, rng);
             if spell.is_none() {
                 if let Some(failed) = lair_rules.failed_reward {
-                    // The program pays an item of 300 a tier (mana when the hoard holds the most items).
                     let value = failed.spell_per_tier * u32::from(lair.special);
                     if self.settings.world.heroes_enabled && lair.items.len() < lair_rules.max_items
                     {
@@ -523,7 +445,6 @@ impl World {
             }
             lair.special = 0;
         }
-        // Nobody to carry an item, or no items in this game: the item's value pays out otherwise.
         let heroes = self.settings.world.heroes_enabled;
         let has_hero =
             heroes && (wizard || prisoner || !self.units().hero_units(player).is_empty());
@@ -584,11 +505,9 @@ impl World {
                         self.settings.world.heroes_enabled,
                         &mut loot,
                     );
-                    // A book found opens more of its realm's spells to research.
                     for &realm in &loot.books {
                         w.open_book_spells(&self.content, rng, realm);
                     }
-                    // A retort found may bring fame with it (Famous: ten points).
                     let fame = crate::wizard::retort::stat(
                         &self.content.rules,
                         &loot.retorts.iter().copied().collect(),
@@ -601,8 +520,6 @@ impl World {
                 _ => {}
             }
         }
-        // A retort found brings the spells the retort starts a wizard with (an Artificer's
-        // Enchant Item and Create Artifact).
         let found: Vec<_> = loot.retorts.clone();
         let gifted: Vec<SpellId> = found
             .into_iter()
@@ -611,9 +528,7 @@ impl World {
         if !loot.books.is_empty() || !gifted.is_empty() {
             self.refill_research(player, rng);
         }
-        // A book or retort pick that gave nothing pays an item worth `wasted_pick_item` instead (one
-        // for the hoard), or `wasted_pick_mana` when the hoard is full of items (the original writes the
-        // item past the end of its list: ReMoM marks it a bug) or the game has no items.
+        // The original writes past its item list here (ReMoM marks it a bug).
         if wasted > 0 {
             let lair_rules = &self.content.rules.lairs;
             if heroes && items.len() < lair_rules.max_items {
@@ -640,8 +555,7 @@ impl World {
             self.give_item(player, item.clone());
         }
         loot.items = items;
-        // A prisoner is a hero for nothing: freed on the square of the lair, in the service of the
-        // winner, as in the original. The square may hold more than a stack walks in with.
+        // As in the original, the square may hold more than a stack walks in with.
         if prisoner {
             if let Some(kind) = self.pick_hero(player, true, crate::hero::kind::Class::Any, rng) {
                 loot.prisoner = self.spawn_hero(player, pos, kind).is_ok();
@@ -662,7 +576,6 @@ impl World {
         events
     }
 
-    /// A spell for the wizard `player` from a hoard of `rarity` (`award_spell`).
     fn award_lair_spell(
         &mut self,
         player: PlayerId,
@@ -675,7 +588,6 @@ impl World {
         award_spell(&mut w, &self.content, rng, i32::from(rarity))
     }
 
-    /// After a battle at a site: the guards go, and a win clears the site.
     pub(crate) fn finish_site_battle(
         &mut self,
         site: hecs::Entity,
@@ -688,9 +600,6 @@ impl World {
             return Vec::new();
         };
         let pos = lair.pos;
-        // The guards that lived through it stop hiding and await orders on the site (the dead are
-        // gone already): the monsters' player garrisons it with them. Other units of the monsters
-        // on the square (the undead raised for them) count as guards too.
         let _ = guards;
         let mut left = false;
         for u in self.units().units_at(pos) {
@@ -703,7 +612,6 @@ impl World {
         let Some(winner) = winner.filter(|&w| w != MONSTERS) else {
             return Vec::new();
         };
-        // The site is cleared when no monster is left on its square.
         if left {
             return Vec::new();
         }
@@ -732,8 +640,6 @@ impl World {
 pub mod create;
 
 impl World {
-    /// The spells a retort starts a wizard with (`spell_library.retort_known`), taught to a wizard
-    /// who gains the retort later and does not know them yet. Returns the spells learned.
     pub(crate) fn grant_retort_spells(
         &mut self,
         player: PlayerId,
@@ -763,8 +669,6 @@ impl World {
 mod tests {
     use super::*;
 
-    /// What a winner who cannot use a lair's loot gets in its place (`reroll_hoard`): the shipped
-    /// table, over many values and draws.
     #[test]
     fn what_a_winner_cannot_use_is_rerolled_into_tens_and_items_of_the_least_worth_within_the_value(
     ) {
@@ -787,7 +691,6 @@ mod tests {
                         "{what}: an item below the least"
                     );
                 }
-                // The items are paid out of the value: they never come to more than it.
                 assert!(made.iter().sum::<u32>() as i32 <= value, "{what}");
                 items += made.len();
                 coins += usize::from(gold + mana > 0);

@@ -1,8 +1,4 @@
-//! The astrologer's comparison of the wizards and the history of their power: the
-//! original's `Record_History` and `Astrologer_*` in `CITYCALC.c`. The Astrologer screen shows
-//! the three scores, the History screen the power over the turns.
-//!
-//! Tests: `tests/it/c9_magic.rs`, `tests/it/c9_knowledge.rs` (who sees the table).
+//! Astrologer scores and power history (`Record_History`, `Astrologer_*`).
 
 use f4x_def::half_int::HalfInt;
 use std::collections::BTreeMap;
@@ -11,27 +7,16 @@ use crate::player::PlayerId;
 use crate::rules::{Realm, SpellId};
 use crate::world::World;
 
-/// Turns the history keeps; the oldest drop off after that.
 pub const HISTORY_TURNS: usize = 288;
 
-/// The three scores of the Astrologer screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Astrology {
-    /// Magic power drawn each turn, less ten.
     pub power: i32,
-    /// The army: gold upkeep plus twice the mana upkeep of the units, over five.
     pub strength: i32,
-    /// The spells known, each worth its place in its realm, over eight.
     pub research: i32,
 }
 
 impl World {
-    /// How many turns `player` would take to complete the Spell of Mastery as things stand (task
-    /// 880): the research left before it (every spell its books still allow, the one being
-    /// researched by what is left of it) and on it (its cost, `Sheet::research_cost`, less half of
-    /// each of those spells, as each spell gained takes that off) at its research a turn, then its
-    /// casting cost at its casting skill and the mana it has and gains. `None` when it never would:
-    /// the spell is not open to it, or its research, skill or mana does not move.
     pub fn mastery_turns(&self, player: PlayerId) -> Option<u32> {
         let content = &self.content;
         let rules = &content.rules;
@@ -91,7 +76,6 @@ impl World {
         Some((research_turns + by_skill.max(by_mana)) as u32)
     }
 
-    /// The raw scores of one wizard.
     pub fn astrology(&self, player: PlayerId) -> Astrology {
         let upkeep: HalfInt = self
             .units()
@@ -120,9 +104,6 @@ impl World {
         }
     }
 
-    /// Every wizard's scores, each column cut back so its highest is 200 at most (what the
-    /// Astrologer screen draws), and the power for the history: the three scores and the
-    /// population over seven, the highest cut to 160.
     pub fn astrology_table(&self) -> Vec<(PlayerId, Astrology, u8)> {
         let wizards: Vec<PlayerId> = self
             .player_ids()
@@ -172,7 +153,6 @@ impl World {
             .collect()
     }
 
-    /// Add this turn's power to every wizard's history.
     pub(crate) fn record_history(&mut self) {
         for (id, _, power) in self.astrology_table() {
             if let Some(h) = self.player_component_mut::<crate::player::History>(id) {
@@ -185,7 +165,6 @@ impl World {
     }
 }
 
-/// `a / b` rounded up, for `a` at least 0 and `b` above 0.
 fn ceil_div(a: i32, b: i32) -> i32 {
     (a + b - 1) / b
 }

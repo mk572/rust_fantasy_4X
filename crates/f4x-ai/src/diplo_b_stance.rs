@@ -1,17 +1,4 @@
-//! Who to fight and who to befriend (`docs/diplomacy.md` 8), from the three values of
-//! `diplo_b::Regard`. Every few turns each other wizard gets an **enemy value** and
-//! a **friend value**; at most one is the **main enemy** (kept for a while, so the choice does not flip each
-//! turn), which a war is declared on; the rest are courted by their friend value: a pact,
-//! an alliance, a gift.
-//!
-//! * **Enemy value**: a weak, reachable neighbour is prey (the more so the weaker); hostility (a negative
-//!   friendship); the leader and the Mastery caster; the one already fought; and, when it fears the other
-//!   and is not the weaker, the wish to strike first. A wizard much stronger is not a target, and a treaty
-//!   partner is spared (a pact more, an alliance most).
-//! * **Friend value**: the friendship; a shared enemy; the fear of a stronger neighbour (to grovel to it);
-//!   the weaker wizards leaguing against the leader.
-//!
-//! Tests: below.
+//! Who to fight and who to befriend (`docs/diplomacy.md` 8).
 
 use crate::known;
 use crate::lever::Levered;
@@ -26,14 +13,12 @@ use crate::statecraft::{can_attack, leader_of, propose, remark, Power, Scene};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// What `me` makes of `other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Values {
     pub enemy: i32,
     pub friend: i32,
 }
 
-/// The enemy and the friend value of `other` for `me`. `reachable` is whether an army can get there.
 pub(crate) fn values(
     view: &PlayerView,
     me: PlayerId,
@@ -55,7 +40,6 @@ pub(crate) fn values(
     let treaty = known::treaty(view, me, other);
 
     let mut enemy = 0;
-    // Prey: weaker than we are and within reach; the weaker, the better.
     if reachable && t < m {
         enemy += (m - t) * k.prey_value / m;
     }
@@ -69,7 +53,6 @@ pub(crate) fn values(
     if treaty == Treaty::War {
         enemy += k.at_war;
     }
-    // An ally of mine fights it: a friend's war is joined.
     if known::players(view).into_iter().any(|a| {
         a != me
             && a != other
@@ -78,11 +61,9 @@ pub(crate) fn values(
     }) {
         enemy += k.ally_war;
     }
-    // Afraid of an equal or a weaker one: strike before it does.
     if t * 100 <= m * k.equal_pct && r.fear >= k.strike_fear {
         enemy += r.fear / k.strike_fear_divisor;
     }
-    // Not the one that is much stronger.
     if t * 100 > m * k.too_strong_pct {
         enemy -= (t - m) * 100 / t;
     }
@@ -96,7 +77,6 @@ pub(crate) fn values(
     }
 
     let mut friend = r.friendship * k.stance_friend_pct / 100;
-    // A shared enemy: it fights someone I fight (or my chosen enemy).
     let wars: Vec<PlayerId> = scene
         .others
         .iter()
@@ -112,23 +92,18 @@ pub(crate) fn values(
     {
         friend += k.common_enemy;
     }
-    // Grovelling: the stronger neighbour that is near is made friends with.
     if t > m {
         friend += r.fear * k.grovel_pct / 100;
     }
-    // The league against the leader.
     if leader.is_some_and(|l| l != other && l != me) {
         friend += k.league;
     }
-    // The leader is not courted by those it threatens, and a chosen enemy is not courted.
     if leader == Some(other) || memory.enemy.is_some_and(|(e, _)| e == other) {
         friend -= k.league;
     }
     Values { enemy, friend }
 }
 
-/// The wizard `me` keeps or chooses as its enemy: kept while it lives, is still worth fighting and has been
-/// held for `hold` turns; otherwise the best of those worth `enemy_min`.
 fn choose_enemy(
     view: &PlayerView,
     me: PlayerId,
@@ -139,8 +114,6 @@ fn choose_enemy(
 ) -> Option<(PlayerId, u32)> {
     let k = view.levers().diplomacy_b;
     let value = |p| values(view, me, p, scene, memory, reach(p), round).enemy;
-    // A pact or alliance partner is no enemy: the AI breaks no treaty to attack (the game refuses it), and
-    // a treaty is ended by the talk (`diplo_b_talk`) before a war is chosen (task 776).
     let free = |p: PlayerId| !matches!(known::treaty(view, me, p), Treaty::Pact | Treaty::Alliance);
     if let Some((e, since)) = memory.enemy {
         let alive = scene.others.contains(&e) && free(e);
@@ -159,8 +132,6 @@ fn choose_enemy(
         .map(|(_, p)| (p, round))
 }
 
-/// Once a turn (`statecraft::run`): look at the others now and then, choose the enemy and declare
-/// the war. The friends are courted at the end of the turn (`diplo_b_talk::approach`).
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, scene: &Scene) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
@@ -168,7 +139,6 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, scene: 
         return;
     }
     ai.memory.put().reviewed = game.round();
-    // Which of the others an army could reach, asked once.
     let reach: Vec<(PlayerId, bool)> = scene
         .others
         .iter()
@@ -185,7 +155,6 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, scene: 
     }
 }
 
-/// War on `enemy` now, without the choice of `run` (the friendship has fallen too far).
 pub(crate) fn declare_on(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, enemy: PlayerId) {
     let me = ai.player;
     if ai
@@ -203,9 +172,6 @@ pub(crate) fn declare_on(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, enem
     }
 }
 
-/// Would the AI declare war on `other` now? The game is past the opening, there is no treaty, no
-/// war has just ended between the two, the enemy value is high enough and no war is on that the
-/// army could not spare (a front at a time, but for a straggler).
 pub(crate) fn open_to_war(
     ai: &Ai,
     view: &PlayerView,
@@ -234,7 +200,6 @@ pub(crate) fn open_to_war(
     !busy && reachable && v as f32 >= k.declare as f32 - late
 }
 
-/// War on the chosen enemy, when it is time ([`open_to_war`]).
 fn declare(
     ai: &mut Ai,
     game: &mut Seat,
@@ -262,8 +227,6 @@ fn declare(
     }
 }
 
-/// Court a wizard that is no enemy by its friend value: a pact, then an alliance, or a gift where the
-/// relation is too low for a pact; once in `court_cool` turns. Whether something was done.
 pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
@@ -273,7 +236,6 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
         let due = memory
             .with(other)
             .is_none_or(|d| d.courted == 0 || game.round() >= d.courted + k.court_cool);
-        // Reach counts for the enemy value only.
         (
             values(
                 &game.view(),
@@ -303,7 +265,6 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
     };
     let done = match kind {
         Some(kind) => propose(ai, game, events, other, kind),
-        // Too low a relation for a pact: a gift wins it over.
         None if game.view().treaty_with(other) == Treaty::None && relation <= pact_floor => {
             crate::statecraft::gift_gold(ai, game, events, other, Remark::Appeasing)
         }
@@ -316,7 +277,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 pub(crate) mod tests {
     use super::*;
     use crate::testworld::levers;
@@ -339,8 +300,6 @@ pub(crate) mod tests {
         });
     }
 
-    /// P0 and P1 have met, no treaty, armies of these sizes, a city each on the west island (P1's
-    /// at `RIVAL`) and one more for each (P1's on the east island); turn `turn`.
     pub(crate) fn pair(army0: usize, army1: usize, turn: u32) -> Game {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         found(&mut w, P0, 10, 10);
@@ -420,7 +379,6 @@ pub(crate) mod tests {
         assert!(prey.enemy > strong.enemy, "{prey:?} against {strong:?}");
         assert!(prey.enemy >= levers().diplomacy_b.enemy_min, "{prey:?}");
         assert!(strong.enemy < levers().diplomacy_b.enemy_min, "{strong:?}");
-        // Out of reach nobody is a target, however weak.
         assert!(value(&w, P0, P1, false).enemy < levers().diplomacy_b.enemy_min);
     }
 
@@ -444,8 +402,6 @@ pub(crate) mod tests {
         assert!(ally < pact, "{ally} allied, {pact} with a pact");
     }
 
-    /// A third player that `P0` and `P1` have met, with an army of this size and a city on the east
-    /// island that `P0` has not seen (so it is not near enough to be feared).
     fn third(w: &mut Game, army: usize) -> PlayerId {
         let race = w
             .content()
@@ -463,15 +419,12 @@ pub(crate) mod tests {
         id
     }
 
-    /// `P0`'s memory with this feeling about `P1`, so that the ill will stays put while a test
-    /// changes the world.
     fn feeling(w: &Game, friendship: i32) -> Memory {
         let mut m = Memory::default();
         m.set_friendship(&PlayerView::new(w, P0), P0, P1, friendship);
         m
     }
 
-    /// What `P0` makes of `other`, which an army can reach.
     fn seen(w: &Game, other: PlayerId, memory: &Memory) -> Values {
         let scene = Scene::new(&PlayerView::new(w, P0));
         values(
@@ -497,8 +450,6 @@ pub(crate) mod tests {
         )
     }
 
-    /// A feeling of `P0` about `P1`, no better than indifference, at which the enemy value is in
-    /// `range`.
     fn ill_will_for(w: &Game, range: std::ops::Range<i32>) -> i32 {
         (-100..=0)
             .rev()
@@ -586,7 +537,6 @@ pub(crate) mod tests {
             "the strong one leads"
         );
         let (leading, with_leader) = (seen(&w, P1, &memory), seen(&w, other, &memory));
-        // The third catches up, so nobody leads; what stands between `P0` and `P1` is unchanged.
         spawn(
             &mut w,
             other,
@@ -603,7 +553,6 @@ pub(crate) mod tests {
         let (level, without_leader) = (seen(&w, P1, &memory), seen(&w, other, &memory));
         assert_eq!(leading.enemy - level.enemy, k.leader_enemy);
         assert_eq!(level.friend - leading.friend, k.league, "not courted");
-        // The third is now strong too, but its cities are unseen: no fear to grovel by.
         assert_eq!(with_leader.friend - without_leader.friend, k.league);
     }
 
@@ -625,7 +574,6 @@ pub(crate) mod tests {
         );
         let before = seen(&w, P1, &memory).enemy;
         w.scenario_casting(P1, mastery, 5000);
-        // The caster counts as the leader too.
         assert_eq!(
             seen(&w, P1, &memory).enemy - before,
             k.mastery_enemy + k.leader_enemy
@@ -678,7 +626,6 @@ pub(crate) mod tests {
     fn a_feared_neighbour_that_is_no_stronger_is_struck_first() {
         let k = &levers().diplomacy_b;
         let mut w = pair(8, 8, 100);
-        // A city of P1 close by, so that what it does is felt.
         found(&mut w, P1, 7, 10);
         w.explore(P0, at(7, 10), HalfInt::from_raw(3));
         let calm = feeling(&w, 0);
@@ -690,7 +637,6 @@ pub(crate) mod tests {
         };
         let enough = vec![razed; (k.ruth_cap / k.ruth_raze + 1) as usize];
         afraid.notice(P0, &PlayerView::new(&w, P0), w.round(), &enough);
-        // Only the memory of what it did differs, not the feeling.
         afraid.opinions = calm.opinions.clone();
         let scene = Scene::new(&PlayerView::new(&w, P0));
         let fear = |m: &Memory| regard(&PlayerView::new(&w, P0), P0, P1, &scene, m, w.round()).fear;
@@ -706,7 +652,6 @@ pub(crate) mod tests {
     fn a_second_war_asks_for_more_than_a_first() {
         let k = &levers().diplomacy_b;
         let mut w = pair(8, 8, 100);
-        // So weak that the army is not busy with it.
         let other = third(&mut w, 1);
         let ai = Ai::new(P0);
         let willing = ill_will_for(&w, k.declare..k.declare + k.war_damp);
@@ -766,7 +711,6 @@ pub(crate) mod tests {
     #[test]
     fn the_others_are_looked_at_only_now_and_then() {
         let k = &levers().diplomacy_b;
-        // Far the stronger army: the cities, alike, narrow the gap.
         let mut w = pair(60, 1, 100);
         let mut ai = Ai::new(P0);
         let looked = w.round();
@@ -780,13 +724,11 @@ pub(crate) mod tests {
         assert_eq!(ai.memory.get().enemy.map(|e| e.0), Some(P1));
     }
 
-    /// The feeling that alone is worth this friend value.
     fn friendship_worth(friend: i32) -> i32 {
         let pct = levers().diplomacy_b.stance_friend_pct;
         (friend * 100 + pct - 1) / pct
     }
 
-    /// `P0` courts `P1`, with a full treasury: what was put to `P1` and whether gold was given.
     fn courting(w: &mut Game, ai: &Ai) -> (bool, Vec<ProposalKind>, bool) {
         let rich = w.levers().diplomacy.gift_least_gold;
         w.treasury_mut(P0).expect("a treasury").gold = HalfInt::from_int(2 * rich);
@@ -811,7 +753,6 @@ pub(crate) mod tests {
     #[test]
     fn a_friend_is_asked_for_a_pact_and_not_before() {
         let k = &levers().diplomacy_b;
-        // `P0` a little the stronger, so that it fears nobody.
         let mut w = pair(16, 8, 100);
         let ai = Ai::new(P0);
         let short = friendship_worth(k.pact_min) - 100 / k.stance_friend_pct - 1;
@@ -887,7 +828,6 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wizard_on_b_declares_war_on_the_prey_it_can_reach() {
-        // Far the stronger army: the cities, alike, narrow the gap.
         let mut w = pair(60, 1, 100);
         let mut ai = Ai::new(P0);
         let scene = Scene::new(&PlayerView::new(&w, P0));

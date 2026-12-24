@@ -1,9 +1,4 @@
-//! Special overland spells with no home of their own: Transmute, Earth Lore, Nature's Cures,
-//! Word of Recall, Plane Shift and Floating Island. Each is a hook the spell runs; the targets they
-//! accept are checked by `check_target` in `spell/cast.rs`.
-//!
-//! Tests: `tests/it/c9_map.rs` (Transmute, Earth Lore, Floating Island), `tests/it/c9_spell_unit.rs` (Nature's
-//! Cures, Plane Shift) and `tests/it/c9_spell.rs` (Word of Recall).
+//! Overland spells with no home of their own.
 
 use crate::map::{Plane, Position};
 
@@ -12,32 +7,24 @@ use crate::unit::Hurt;
 use crate::world::{Event, World};
 
 pub use f4x_def::rules::hook_name::{RECALL, RECALL_ANYONE, RECALL_HERO};
-/// The hook of the Spell of Mastery, which wins the game when the casting is done.
 pub const SPELL_OF_MASTERY: &str = "spell_of_mastery";
-/// The hook of the Spell of Return, which brings a banished wizard home.
 pub const SPELL_OF_RETURN: &str = "spell_of_return";
-/// The hook of Plane Shift.
 pub const PLANE_SHIFT: &str = "plane_shift";
-/// The hook of the spells that move a building of the wizard to a city: the argument is the
-/// building, `fortress` or `summoning_circle`.
 pub const MOVE_BUILDING: &str = "move_building";
 pub const MOVE_FORTRESS: &str = "fortress";
 pub const MOVE_CIRCLE: &str = "summoning_circle";
 
 impl World {
-    /// The mineral Transmute makes of the one on `at`, or why there is none it can change.
     pub fn transmute_result(&self, at: Position) -> Result<crate::map::FeatureId, TargetError> {
         let map = self.map.as_ref().ok_or(TargetError::OffMap)?;
         (|| {
             let here = map.plane(at.plane).mineral(at.x as i32, at.y as i32)?;
-            // The mineral's row says what Transmute makes of it; adamantium and the crystals have none.
             let to = self.content.features.try_get(here)?.transmute?;
             self.content.features.id_numbered(to)
         })()
         .ok_or(TargetError::NothingToTransmute)
     }
 
-    /// [`Economy::city_ore_weapons`](crate::city::economy::Economy) under the game's settings.
     pub(crate) fn city_ore_weapons(
         &self,
         city: hecs::Entity,
@@ -47,8 +34,6 @@ impl World {
             .city_ore_weapons(city, owner, self.settings.rules.adamant_alchemy)
     }
 
-    /// Floating Island needs a water square with no enemy units on it and room for the island:
-    /// it is raised where the wizard aims.
     pub fn check_floating_island(
         &self,
         owner: crate::player::PlayerId,
@@ -85,7 +70,6 @@ impl World {
         vec![Event::TerrainChanged { pos: at }]
     }
 
-    /// Earth Lore: the wizard explores the whole block around the target tile.
     pub(crate) fn earth_lore(&mut self, caster: crate::player::PlayerId, at: Position) {
         let effects = &self.content.rules.config.spell_effects;
         let (width, height) = (effects.earth_lore_width, effects.earth_lore_height);
@@ -95,8 +79,6 @@ impl World {
         }
     }
 
-    /// The wizard learns what guards each intact site in the block round `at` (the players in
-    /// `Lair::fought_by` know the guards).
     fn show_guards_in_block(
         &mut self,
         caster: crate::player::PlayerId,
@@ -132,8 +114,6 @@ impl World {
         }
     }
 
-    /// Nature's Cures: every unit on the target's tile is healed in full, except creatures
-    /// of the Death realm and the undead.
     pub(crate) fn natures_cures(&mut self, unit: hecs::Entity) {
         let Some(at) = self.units().unit_position(unit) else {
             return;
@@ -149,9 +129,6 @@ impl World {
         }
     }
 
-    /// Where Word of Recall would send a unit of `player`: the summoning circle, if the wizard has
-    /// one. With several circles (`multiple_summoning_circles`) `at` names the one, and is asked for. A
-    /// full circle takes the unit all the same (`unit/sanity.rs`).
     pub fn recall_destination(
         &self,
         player: crate::player::PlayerId,
@@ -167,7 +144,6 @@ impl World {
         }
     }
 
-    /// Send the unit to the summoning circle, or say why it cannot go (nothing is changed then).
     pub(crate) fn word_of_recall(
         &mut self,
         caster: crate::player::PlayerId,
@@ -180,9 +156,6 @@ impl World {
         Ok(())
     }
 
-    /// Where Plane Shift would take the stack `unit` stands in, or why it cannot go:
-    /// the Planar Seal is up, an enemy holds the square on the other plane, the stack would
-    /// not fit, or one of its units could not stand there.
     pub fn plane_shift_destination(&self, unit: hecs::Entity) -> Result<Position, TargetError> {
         if self.units().planar_seal_active() {
             return Err(TargetError::PlanarSeal);
@@ -217,8 +190,6 @@ impl World {
             .ok_or(TargetError::CannotStandThere)
     }
 
-    /// Moves the whole stack `unit` stands in to the other plane; the event names the stack and
-    /// the two squares. `None` when it cannot go.
     pub(crate) fn plane_shift(
         &mut self,
         caster: crate::player::PlayerId,

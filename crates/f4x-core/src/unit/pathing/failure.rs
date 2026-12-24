@@ -1,32 +1,20 @@
-//! Why a stack has no way to a square (task 668): the facts a refused go-to order carries, so that
-//! the log says "the target is water" or "cut off at (12, 7), a lair on (13, 7)" and not only
-//! "impassable".
-//!
-//! Tests: `tests/it/c9_unit.rs`, on the shipped rules.
+//! Why a stack has no way to a square.
 
 use crate::map::Position;
 use crate::unit::pathing::grid::Known;
 use crate::world::World;
 
-/// What keeps a stack out of a square.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blocker {
-    /// Open sea, and nothing in the stack can cross it (no ship with room, no flight).
     Water,
-    /// Dry land to a ship that has no city there.
     Land,
-    /// Ground the stack cannot enter (mountains and the like for a walker).
     Terrain,
-    /// An enemy unit or city stands there.
     Hostile,
-    /// A guarded site: its guards have to be fought first.
     Lair,
-    /// `present` units stand there and the stack would pass the `limit` of a square.
     Full { present: u32, limit: u32 },
 }
 
 impl Blocker {
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Water => "refuse_map.blocker_water",
@@ -39,22 +27,13 @@ impl Blocker {
     }
 }
 
-/// Why `Command::GoTo` found no path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoPath {
-    /// No unit, or one that is not on the map.
     NoUnits,
-    /// The units already stand on the target square.
     AlreadyThere,
-    /// The target is on the other plane (a tower is needed first).
     OtherPlane,
-    /// The target square itself cannot be entered.
     Target(Blocker),
-    /// A way exists only through squares that are full for this stack.
     OnlyThroughFullSquares,
-    /// The target can be entered but the squares the stack walks to do not touch it: the search
-    /// stopped at `stopped` (the square it reached nearest to the target, `region` squares in all);
-    /// `beyond` is the square next to it, towards the target, that it could not enter.
     CutOff {
         stopped: Position,
         region: u32,
@@ -63,7 +42,6 @@ pub enum NoPath {
 }
 
 impl NoPath {
-    /// The name of the kind, without the squares: what the logs group by.
     pub fn name(self) -> &'static str {
         match self {
             Self::NoUnits => "NoUnits",
@@ -75,7 +53,6 @@ impl NoPath {
         }
     }
 
-    /// The key of its sentence in `content/text`.
     pub fn key(self) -> &'static str {
         match self {
             Self::NoUnits => "refuse_map.no_path_no_units",
@@ -92,7 +69,6 @@ fn square(p: Position) -> String {
     format!("({}, {})", p.x, p.y)
 }
 
-/// A short line for the logs of the tools (not the player's text, which is `key`).
 impl std::fmt::Display for Blocker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -106,7 +82,6 @@ impl std::fmt::Display for Blocker {
     }
 }
 
-/// A short line for the logs of the tools.
 impl std::fmt::Display for NoPath {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -131,7 +106,6 @@ impl std::fmt::Display for NoPath {
 }
 
 impl World {
-    /// What keeps the stack out of `at`, or `None` when it can step in.
     pub fn blocker_at(&self, units: &[hecs::Entity], at: Position) -> Option<Blocker> {
         let economy = self.economy();
         let owner = units.first().and_then(|&u| self.units().unit_owner(u))?;
@@ -163,8 +137,6 @@ impl World {
         })
     }
 
-    /// Why an order of the stack found no way, told as its owner can know it (task 955): a player
-    /// plans over what it knows, the monsters know the whole map (as `order_path` does).
     pub(crate) fn why_no_path_for(&self, units: &[hecs::Entity], to: Position) -> NoPath {
         match units.first().and_then(|&u| self.units().unit_owner(u)) {
             Some(owner) if owner != crate::player::MONSTERS => {
@@ -174,8 +146,6 @@ impl World {
         }
     }
 
-    /// [`World::blocker_at`] as the player knows it (task 955): nothing on a square it has not
-    /// explored, and a unit only where it sees (or a city it has explored).
     pub(crate) fn blocker_at_known(
         &self,
         units: &[hecs::Entity],
@@ -193,9 +163,6 @@ impl World {
         }
     }
 
-    /// [`World::why_no_path`] for an order planned over what the player knows (task 955): the
-    /// squares it has not explored are open ground, so none of them is the reason, and what it
-    /// tells of the others is what the player has explored or sees.
     pub(crate) fn why_no_path_known(
         &self,
         units: &[hecs::Entity],
@@ -231,8 +198,6 @@ impl World {
         })
     }
 
-    /// The `CutOff` of a way that stops at the edge of `region`, with what keeps the stack from
-    /// the square beyond it that `blocker` names.
     fn cut_off(
         &self,
         map: &crate::map::Map,
@@ -259,7 +224,6 @@ impl World {
         }
     }
 
-    /// Why [`World::find_path`] found no way for the stack to `to`.
     pub fn why_no_path(&self, units: &[hecs::Entity], to: Position) -> NoPath {
         let Some(start) = units.first().and_then(|&u| self.units().unit_position(u)) else {
             return NoPath::NoUnits;
@@ -270,8 +234,6 @@ impl World {
         if start.plane != to.plane {
             return NoPath::OtherPlane;
         }
-        // A full target is entered by the last step only when there is room; a path to it
-        // does not exist otherwise.
         if let Some(blocker) = self.blocker_at(units, to) {
             if !matches!(blocker, Blocker::Hostile | Blocker::Lair) {
                 return NoPath::Target(blocker);

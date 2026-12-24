@@ -1,6 +1,4 @@
-//! How well does the scenario generator's idea of "odds" predict who wins when the scripted AI
-//! plays both sides? Prints the attacker's win rate by the generator's class and by the strength
-//! ratio it aimed for.
+//! How well the scenario generator's odds predict the scripted AI's win rate.
 
 use std::path::Path;
 

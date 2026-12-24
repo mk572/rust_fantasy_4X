@@ -1,6 +1,4 @@
-//! Class 5 of `docs/f4x-client-test-design.md`: every shipped message renders. Each key of each shipped
-//! language is rendered with values for every argument it names, over the counts, genders and plural tags
-//! its choices read, and the result must hold no placeholder, no brace and no key.
+//! Every shipped message renders (`docs/f4x-client-test-design.md` class 5).
 
 use std::path::Path;
 
@@ -9,7 +7,6 @@ use f4x_lang::text::{load_texts, plural, Args, Entry, Plural, Term, Texts};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// The counts that tell the plural rules of the languages apart.
 const COUNTS: [i64; 9] = [0, 1, 2, 5, 11, 21, 22, 100, 101];
 
 fn content() -> &'static Path {
@@ -69,11 +66,9 @@ fn leaves(e: &Entry, out: &mut Vec<String>) {
     }
 }
 
-/// Every combination of the values the entry's choices read, as the arguments to render it with.
 fn combinations(e: &Entry) -> Vec<Args> {
     let k = e.reads();
     let mut all = vec![Args::new()];
-    // A name only a text puts in is plain text; a name a choice reads is given as what the choice reads.
     for name in &k.in_text {
         if k.counts.contains(name) || k.genders.contains(name) || k.terms.contains(name) {
             continue;
@@ -155,8 +150,7 @@ fn every_message_of_every_language_renders_without_a_placeholder_left() -> TestR
 
 #[test]
 fn no_message_is_empty_unless_its_entry_says_nothing_on_purpose() -> TestResult {
-    // A text that is empty for one form of a choice is allowed (a plural that adds nothing); a message whose
-    // every form is empty is not a message.
+    // A text may be empty for one form of a choice, not for all.
     let mut problems = Vec::new();
     for lang in languages()? {
         let t = texts(&lang)?;
@@ -173,7 +167,6 @@ fn no_message_is_empty_unless_its_entry_says_nothing_on_purpose() -> TestResult 
     Ok(())
 }
 
-/// The plural forms a choice may name, by what the language ever picks.
 fn forms_of(e: &Entry, out: &mut Vec<(String, bool, bool)>) {
     match e {
         Entry::Count {

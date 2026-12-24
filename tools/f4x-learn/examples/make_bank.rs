@@ -1,5 +1,4 @@
-//! Make a bank of scenarios with measured odds: `make_bank OUT.ron [count] [first_seed]`.
-//! Run it through `scripts/cool_run.sh`; it uses three threads.
+//! Makes a bank of scenarios with measured odds: `make_bank OUT.ron [count] [first_seed]`.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};

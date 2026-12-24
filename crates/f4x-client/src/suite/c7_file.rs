@@ -1,5 +1,4 @@
-//! Class 7 (`docs/f4x-client-test-design.md`): the player's files. Today: a test app never writes
-//! the working folder.
+//! Class 7 (`docs/f4x-client-test-design.md`): the player's files.
 
 use super::support::{app, OPENERS};
 use crate::input::Input;
@@ -17,8 +16,6 @@ fn a_test_app_keeps_the_players_files_in_a_folder_of_its_own() {
 
 #[test]
 fn opening_and_answering_every_screen_leaves_the_working_folder_alone() {
-    // What the working folder holds before: the player's files of a real run are in its `settings/`.
-    // The folders a real run keeps the player's files in: what they hold is not touched.
     let folders = [Path::new(crate::player_files::FOLDER), Path::new("saves")];
     let state = || -> Vec<_> {
         folders

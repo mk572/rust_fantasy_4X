@@ -1,9 +1,9 @@
 // Spells: Caster of Magic's (Warlord is on top of it), but for Warlord's Tree of Knowledge, which stays.
 (
     change: [
-        // `sealable: true`: the common unit enchantments that Tattoo Magic makes permanent when cast on the map (`OLSpell.CAS`, task 1181).
+        // `sealable: true`: the common unit enchantments that Tattoo Magic makes permanent when cast on the map (`OLSpell.CAS`).
         // Survival Instinct also makes the units trained afterwards harder to hit by the ores around the city (`CreateUnit.CAS`:
-        // 7 * gems / 2 + 5 * gold / 2 + 3 * silver / 2, whole; the help says 7, 5 and 3 percent a vein, `HELP.TXT`; task 1126).
+        // 7 * gems / 2 + 5 * gold / 2 + 3 * silver / 2, whole; the help says 7, 5 and 3 percent a vein, `HELP.TXT`).
         // Focus Magic also gives a unit that casts a spell of its own one more charge (`UnitCalc.CAS` "Modified Focus Magic").
         (num: 250 /* focus_magic */, effects: [(effect: Custom(name: "unit_effect", args: ["focus_magic"])), (effect: Modify(stat: Charges, op: Add, value: 1))]),
         (num: 228 /* survival_instinct */, trained: [ByOre(stat: BlockPercent, op: Add, per: [(19 /* silver_ore */, 3), (10 /* gold_ore */, 5), (9 /* gem */, 7)], divide: 2)]),
@@ -16,9 +16,9 @@
         (num: 9 /* earth_lore */, cost: 40, research_cost: 160),
         (num: 10 /* cracks_call */, cost: 25, research_cost: 1280),
         (num: 11 /* natures_eye */, upkeep: 0, cost: 40, research_cost: 200, rarity: Common, effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5)), (effect: Modify(stat: CityResearch, op: Add, value: 4)), (effect: Custom(name: "city_effect", args: ["natures_eye"]))]),
-        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine (task 1075). It halves nothing (`City_Food_Production`,
+        // The program (`City_Rebel_Count`) no longer adds 25 percent unrest for Famine. It halves nothing (`City_Food_Production`,
         // `City_Maximum_Size`, `City_Minimum_Farmers`) and works as Drought: 6 off the most citizens, no production bonus, 120 people a turn
-        // lost above the limit, a neutral garrison deserts (`City_Growth_Rate`, `City_Production_Production`; task 1094).
+        // lost above the limit, a neutral garrison deserts (`City_Growth_Rate`, `City_Production_Production`).
         (num: 188 /* famine */, effects: [(effect: Custom(name: "city_effect", args: ["drought"]))]),
         (num: 12 /* ice_bolt */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 35, types: [Cold, Magic, NatureRealm], resistible: true))], cost: 25, research_cost: 1280),
         (num: 13 /* giant_spiders */, cost: 90, research_cost: 420),
@@ -190,12 +190,12 @@
     add: [
         // Artificer: "+50 production" (`HELP.TXT`).
         (num: 300, id: "clockwork_factory", help: Some(3700), realm: Arcane, rarity: VeryRare, cost: 200, research_cost: 8000, retorts: [17 /* artificer */], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 4, dispel_difficulty: 200, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 50))]),
-        // The Sage Master's Education Reform (task 1195): it changes buildings (`BuildingDef::reformed`), no wizard stat.
+        // The Sage Master's Education Reform: it changes buildings (`BuildingDef::reformed`), no wizard stat.
         (num: 318, id: "education_reform", help: Some(3706), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 1800, retorts: [7 /* sage_master */], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
-        // The Archmage's Guidance (task 1196; `MASTER.CAS` calls it Mentorship): every hero of the wizard has 40 more mana (`UnitCalc.CAS`).
+        // The Archmage's Guidance (`MASTER.CAS` calls it Mentorship): every hero of the wizard has 40 more mana (`UnitCalc.CAS`).
         (num: 334, id: "archmages_guidance", help: Some(3707), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 15000, retorts: [10 /* archmage */], reform: true, contexts: [], target: None, duration: Permanent,
             effects: [(condition: KindIs(Hero), target: AllOwnUnits, effect: Modify(stat: CasterMana, op: Add, value: 40))]),
-        // The Guardian's reforms (task 1198; battle rules, `UnitCalcPre.CAS`). Lord Liberator: the Guardian attacking a city of its
+        // The Guardian's reforms (battle rules, `UnitCalcPre.CAS`). Lord Liberator: the Guardian attacking a city of its
         // home race or of a race it already holds a city of makes the defenders -1 attack, ranged attack, armor and resistance.
         (num: 331, id: "lord_liberator", help: Some(3710), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 1400, retorts: [21 /* guardian */], reform: true, contexts: [], target: None, duration: Permanent,
             effects: [(condition: All([Fights(Attacker), AtCityOfHeldRace]), target: AllEnemyUnits, effect: Modify(stat: Melee, op: Add, value: -1)),
@@ -208,12 +208,12 @@
             effects: [(condition: All([Fights(Defender), OfHomeRace, Not(AtCityOfHomeRace)]), target: AllOwnUnits, effect: Modify(stat: ToHit, op: Add, value: 1)),
             (condition: All([Fights(Defender), OfHomeRace, Not(AtCityOfHomeRace)]), target: AllOwnUnits, effect: Modify(stat: BlockPercent, op: Add, value: 10)),
             (condition: All([Fights(Defender), OfHomeRace, Not(AtCityOfHomeRace)]), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 1))]),
-        // The Outlander's technologies (task 1200; `MASTER.CAS` 369 to 400, `OverlandEndTurn.CAS`): reforms of the Outlander alone, the
+        // The Outlander's technologies (`MASTER.CAS` 369 to 400, `OverlandEndTurn.CAS`): reforms of the Outlander alone, the
         // first six offered from the start. Conscription: units cost a fifth less to train (`ProdCost.CAS`).
         (num: 388, id: "conscription", help: Some(3713), realm: Arcane, rarity: Rare, cost: 0, research_cost: 1100, retorts: [300 /* outlander */], reform: true, contexts: [], target: None, duration: Permanent,
             effects: [(effect: Modify(stat: UnitCostPercent, op: Add, value: -20))]),
-        // The rest of the Outlander's technologies (task 1208; `MASTER.CAS` 369 to 400): each after the technologies in `needs`
-        // (`OverlandEndTurn.CAS`); their effects are tasks 1209 to 1233, 1165, 1193 (a reform with no effects does nothing yet).
+        // The rest of the Outlander's technologies (`MASTER.CAS` 369 to 400): each after the technologies in `needs`
+        // (`OverlandEndTurn.CAS`); (a reform with no effects does nothing yet).
         (num: 369, id: "crop_rotation", help: Some(3714), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 440, retorts: [300 /* outlander */], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 370, id: "fertilizer", help: Some(3715), realm: Arcane, rarity: Rare, cost: 0, research_cost: 1600, retorts: [300 /* outlander */], needs: [Known(369), Known(381)], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 371, id: "concrete_construction", help: Some(3716), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 320, retorts: [300 /* outlander */], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
@@ -244,7 +244,7 @@
         (num: 398, id: "energy_beam_weapons", help: Some(3741), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [300 /* outlander */], needs: [Known(395), BooksIn(Chaos,2)], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 399, id: "psycho_converter", help: Some(3742), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [300 /* outlander */], needs: [Known(395), BooksIn(Life,2)], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 400, id: "pneuma_reactor", help: Some(3743), realm: Arcane, rarity: VeryRare, cost: 0, research_cost: 40000, retorts: [300 /* outlander */], needs: [Known(395), BooksIn(Death,2)], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
-        // Placeholders (task 1237): every spell of Warlord's `spells.ini` that the game has no row for, so that its number is
+        // Placeholders: every spell of Warlord's `spells.ini` that the game has no row for, so that its number is
         // set. Number = the script's from 300 on, the script's + 400 below (Windows Caster of Magic's own spells, which the
         // game's DOS-based list lacks); realm, rarity, cost and research cost from `spells.ini`; no effect, no cast; all of them
         // in `disable` below, so that nothing offers them. A task that builds one changes its row and takes it out of `disable`.
@@ -385,13 +385,13 @@
         (num: 697, id: "incinerate", realm: Chaos, rarity: Rare, cost: 55, research_cost: 6000, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 698, id: "arch_liches", realm: Death, rarity: Rare, cost: 360, research_cost: 4000, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 699, id: "necropolis", realm: Death, rarity: Rare, cost: 222, research_cost: 6000, contexts: [], target: None, duration: Permanent, effects: []),
-        // The Enchanter's Tattoo Magic (task 1181; a reform): the sealable unit enchantments it casts on the map stay for good (`OLSpell.CAS`).
+        // The Enchanter's Tattoo Magic (a reform): the sealable unit enchantments it casts on the map stay for good (`OLSpell.CAS`).
         (num: 347, id: "tattoo_magic", help: Some(3708), realm: Arcane, rarity: Rare, cost: 0, research_cost: 3500, retorts: [19 /* spellweaver, Warlord's Enchanter */], reform: true, contexts: [], target: None, duration: Permanent,
             effects: [(effect: Modify(stat: SealsEnchantments, op: Add, value: 1))]),
-        // The Enchanter's Domain of Enchanter (task 1181): every enchantment of the wizard resists a dispel twice as strongly (`DResist.CAS`: the whole of the resistance, so one more times of `DispelMultiplier`).
+        // The Enchanter's Domain of Enchanter: every enchantment of the wizard resists a dispel twice as strongly (`DResist.CAS`: the whole of the resistance, so one more times of `DispelMultiplier`).
         (num: 348, id: "domain_of_enchanter", help: Some(3709), realm: Arcane, rarity: VeryRare, cost: 800, research_cost: 15000, retorts: [19 /* spellweaver, Warlord's Enchanter */], contexts: [Overland], target: None, duration: Permanent, upkeep: 10, dispel_difficulty: 800,
             effects: [(effect: Modify(stat: DispelMultiplier, op: Add, value: 1))]),
-        // The Specialist's reforms (task 1190; a reform is researched and never cast, `SpellDef::reform`): half the cost of the
+        // The Specialist's reforms (a reform is researched and never cast, `SpellDef::reform`): half the cost of the
         // spells of the realm, +100% dispel resistance for its enchantments (`DResist.CAS`), and +10% to hit, +10% to defend and
         // +2 resistance for the wizard's creatures of the realm (`UnitCalcPre.CAS`; the rule aimed at units: `AllOwnUnits`);
         // a Specialist researches the one of its primary realm only (`primary_only`, `EnterGame.CAS`).
@@ -422,7 +422,7 @@
             (condition: RealmIs(Death), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
     ],
     // The spells the program's spell table (SPELLDAT.LBX) no longer holds: its slots went to the
-    // DLC's own spells, which are rows of their own here (task 1110).
+    // DLC's own spells, which are rows of their own here.
     disable: [
         2 /* wall_of_stone */, 3 /* giant_strength */, 6 /* stone_skin */, 15 /* path_finding */, 19 /* basilisk */,
         24 /* ice_storm */, 27 /* move_fortress */, 33 /* nature_awareness */, 39 /* natures_wrath */,
@@ -434,7 +434,7 @@
         176 /* subversion */, 178 /* berserk */, 181 /* wrack */, 186 /* black_wind */, 188 /* famine */,
         189 /* cursed_lands */, 190 /* cruel_unminding */, 191 /* word_of_death */, 193 /* death_spell */,
         198 /* death_wish */, 204 /* recall_hero */, 208 /* awareness */,
-    // The placeholders above (task 1237): rows that only hold a number.
+    // The placeholders above: rows that only hold a number.
         301 /* death_reckoning */, 302 /* great_unbinding */, 303 /* ice_age */, 304 /* wargs */, 305 /* seraph */,
         306 /* arch_demon_lord */, 307 /* lesser_aether_lord */, 308 /* great_aether_lord */, 309 /* lesser_gaia_lord */,
         310 /* great_gaia_lord */, 311 /* lesser_chaos_lord */, 312 /* great_chaos_lord */, 313 /* ghost_ship */,

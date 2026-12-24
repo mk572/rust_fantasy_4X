@@ -1,5 +1,4 @@
-//! The treasuries through the turn order: each player's turn changes its own by what its budget
-//! said, and the order in which the players take their turns does not matter to them.
+//! Each player's turn changes its own treasury, whatever the turn order.
 
 use f4x_core::player::PlayerId;
 use f4x_core::world::save::ContentCheck;
@@ -9,7 +8,6 @@ use f4x_master::{turn_players, Game, SaveFile};
 
 use crate::support::{content, games, gold, idle_cities, mana, wizards};
 
-/// The turn of one player as the master runs it: the player's start, then the player's end.
 fn play_turn_of(w: &mut Game, p: PlayerId) -> Vec<Event> {
     let mut events = w.start_player_turn(p);
     events.extend(w.end_player_turn(p));
@@ -35,7 +33,6 @@ fn the_treasury_after_a_turn_is_what_the_budget_said_once() {
                 let let_go = events
                     .iter()
                     .any(|e| matches!(e, Event::Shortage { .. } | Event::UnitsDisbanded { .. }));
-                // A shortage lets units go and changes the sum; the plain case is the one to hold.
                 if !let_go {
                     let wanted = (before + net).max(HalfInt::ZERO);
                     assert_eq!(

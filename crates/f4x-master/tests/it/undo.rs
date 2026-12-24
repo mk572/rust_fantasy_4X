@@ -19,7 +19,6 @@ fn undo_gives_back_the_game_as_it_was() {
 #[test]
 fn the_name_lists_stay_after_an_undo() {
     let (_, mut game) = games().remove(0);
-    // A list of one name nothing ships, to know it again.
     let mut names = NameBundle::default();
     names.cities.insert(0, vec![String::from("Kept")]);
     game.world_mut().set_names(names.clone());

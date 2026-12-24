@@ -1,11 +1,9 @@
-//! How a spell cast in a battle is played (`Combat_Spell_Animation`, `Spell_Animation_Load_Graphics`
-//! in ReMoM): how its animation moves. Which file and entry hold its pictures is in
-//! `crates/f4x-client/content/spell_art.ron` (`crate::spell_art`), under the files `cmbtfx` and `specfx`.
+//! How a spell cast in a battle is played (`Combat_Spell_Animation`,
+//! `Spell_Animation_Load_Graphics` in ReMoM): how its animation moves.
 
 use crate::spell_art::{Motion, Role, SpellArt};
 use serde::Deserialize;
 
-/// The four ways a picture flies in from the top right (Ice Bolt's from the top left) (`Combat_Spell_Animation_Bolt`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub enum Bolt {
     Fire,
@@ -15,7 +13,6 @@ pub enum Bolt {
 }
 
 impl Bolt {
-    /// Frames of the animation (`frame_count`).
     pub fn frames(self) -> usize {
         match self {
             Bolt::Fire | Bolt::Ice => 11,
@@ -24,8 +21,6 @@ impl Bolt {
         }
     }
 
-    /// Where the picture rests, from the target square's point (the picture's top left), where
-    /// it starts and the step it flies in each frame.
     pub fn path(self) -> ((f32, f32), (f32, f32), (f32, f32)) {
         match self {
             Bolt::Fire => ((-16.0, -20.0), (110.0, -66.0), (-10.0, 6.0)),
@@ -36,34 +31,29 @@ impl Bolt {
     }
 }
 
-/// How a spell's animation plays.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpellFx {
-    /// The picture plays once on the target square; `big` pictures (60 by 54) are centred on it,
-    /// the others (28 by 34) stand on it.
     Cell {
         lbx: String,
         entry: usize,
         big: bool,
     },
-    /// A picture that flies in and bursts on the target.
     Bolt {
         lbx: String,
         entry: usize,
         bolt: Bolt,
     },
-    /// Cracks Call: the picture plays slowly on the ground of the square.
-    Ground { lbx: String, entry: usize },
-    /// Call Chaos: each of the opponent's units gets one of eight effects, by luck.
+    Ground {
+        lbx: String,
+        entry: usize,
+    },
     Chaos,
-    /// Lightning Bolt: a stroke of Call Lightning's picture down onto the square.
     Lightning,
-    /// A battlefield spell: the screen is tinted in the realm's colour and back, with the message.
-    Tint { realm: usize },
+    Tint {
+        realm: usize,
+    },
 }
 
-/// The realm numbers of `specfx.lbx`'s first six pictures: nature, sorcery, chaos, life, death,
-/// arcane.
 pub fn realm_number(realm: &str) -> usize {
     ["nature", "sorcery", "chaos", "life", "death", "arcane"]
         .iter()
@@ -81,20 +71,14 @@ pub fn realm_tint(realm: usize) -> (f32, f32, f32) {
     }
 }
 
-/// Whether the picture of each of Call Chaos's eight outcomes (`Cast_Call_Chaos`: nothing, healing,
-/// chaos channels, warp creature, fire bolt, warp lightning, doom bolt, disintegrate) is a big one.
 const CHAOS_BIG: &[bool] = &[false, true, true, true, false, false, false, false];
 
-/// The picture of one of Call Chaos's outcomes (0, which does nothing, has none): file, entry and
-/// whether it is a big picture.
 pub fn chaos_effect(art: &SpellArt, outcome: u8) -> Option<(String, usize, bool)> {
     let outcome = outcome % 8;
     let (lbx, entry) = art.chaos(outcome)?;
     Some((lbx.to_string(), entry, CHAOS_BIG[usize::from(outcome)]))
 }
 
-/// What the spell numbered `spell` looks like. `summons` is whether it brings a creature in; `field`
-/// whether it is a spell that works on the whole field.
 pub fn fx_for(art: &SpellArt, spell: u16, realm: &str, summons: bool, field: bool) -> SpellFx {
     let play = art.play(spell);
     if play.side.is_none() && (field || play.motion == Some(Motion::Tint)) {
@@ -120,7 +104,6 @@ pub fn fx_for(art: &SpellArt, spell: u16, realm: &str, summons: bool, field: boo
         Some(Motion::Tint | Motion::Rise(_)) | None => own.clone().map(|pic| cell(pic, false)),
     }
     .or_else(|| {
-        // A summon plays the summon flame, any other spell the picture of its realm.
         if summons && !play.no_summon_flame {
             art.shared(&Role::Summon)
                 .map(|(lbx, entry)| cell((lbx.to_string(), entry), false))
@@ -152,7 +135,6 @@ mod tests {
         crate::test_app::shipped::spell_art()
     }
 
-    /// The table's own picture of `spell` for `role`, as an effect takes it.
     fn own(spell: u16, role: Role) -> (String, usize) {
         let (file, entry) = art().picture(spell, &role).expect("a picture in the table");
         (file.to_string(), entry)
@@ -179,12 +161,10 @@ mod tests {
             fx_for(art, 139 /* prayer */, "life", false, true),
             SpellFx::Tint { realm: 3 }
         ));
-        // A spell without a picture of its own plays its realm's.
         assert_eq!(
             fx_for(art, 129 /* heroism */, "life", false, false),
             cell(realm("life"), true)
         );
-        // Recall Hero has none, so it plays the Arcane picture on the hero it takes out.
         assert_eq!(
             fx_for(art, 204 /* recall_hero */, "arcane", false, false),
             cell(realm("arcane"), true)
@@ -194,7 +174,6 @@ mod tests {
             fx_for(art, 110 /* hydra */, "chaos", true, false),
             cell((summon.0.to_string(), summon.1), false)
         );
-        // Flame Strike plays over each unit, not as a tint.
         let flame = own(108 /* flame_strike */, Role::Cast).0;
         assert!(matches!(
             fx_for(art, 108 /* flame_strike */, "chaos", false, false),

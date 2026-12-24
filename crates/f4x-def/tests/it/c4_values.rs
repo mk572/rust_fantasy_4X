@@ -1,10 +1,4 @@
-//! Class 4: the derived values are wrong. The fixed-point numbers, the stat arithmetic, the bit
-//! sets and the verdict of a forecast are checked against what they are defined to be, by property
-//! over many values (a fixed seed, so a failure repeats) and at the edges of what they hold.
-//!
-//! The oracle is the definition (`HalfInt` is twice its value in an `i32`, a stat is its base plus
-//! adds, times the percent, then the bounds), worked out in `i128` or in plain loops, not a copy
-//! of the implementation.
+//! Class 4: derived values are wrong.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::quarter_int::QuarterInt;
@@ -16,7 +10,6 @@ use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 
-/// A small deterministic generator (xorshift), so no test depends on chance.
 struct Rng(u64);
 
 impl Rng {
@@ -29,27 +22,22 @@ impl Rng {
         self.0 ^= self.0 << 17;
         self.0
     }
-    /// A number in `lo..=hi`.
     fn between(&mut self, lo: i64, hi: i64) -> i64 {
         lo + (self.next() % (hi - lo + 1) as u64) as i64
     }
 }
 
-/// Raw halves that a game can hold with room to add and scale (no overflow in the test itself).
 const ROOM: i64 = 1 << 24;
 
 fn halves(rng: &mut Rng) -> HalfInt {
     HalfInt::from_raw(rng.between(-ROOM, ROOM) as i32)
 }
 
-/// The edges of the raw range, plus the small values around zero.
 fn edge_raws() -> Vec<i32> {
     let mut v = vec![i32::MIN, i32::MIN + 1, i32::MAX - 1, i32::MAX];
     v.extend(-9..=9);
     v
 }
-
-// ---- HalfInt ----
 
 #[test]
 fn a_half_int_is_twice_its_value() {
@@ -84,7 +72,6 @@ fn sums_and_products_stop_at_the_ends_of_the_range() {
     held -= HalfInt::HALF;
     assert_eq!(held, bottom);
     assert_eq!([top, top].into_iter().sum::<HalfInt>(), top);
-    // Away from the ends they are the plain arithmetic.
     for raw in edge_raws()
         .into_iter()
         .filter(|r| r.unsigned_abs() < 1 << 20)
@@ -122,7 +109,6 @@ fn half_is_half_rounded_up_to_the_next_half() {
         let v = halves(&mut rng);
         let h = i64::from(v.half().raw());
         let raw = i64::from(v.raw());
-        // Twice the result is the value or the value plus one step: never less, never more.
         assert!((0..=1).contains(&(2 * h - raw)), "{v}: {}", v.half());
     }
 }
@@ -135,7 +121,6 @@ fn scaled_is_the_exact_product_over_the_divisor_rounded_down() {
         let num = rng.between(-100_000, 100_000);
         let den = rng.between(1, 1000);
         let exact = i128::from(v.raw()) * i128::from(num);
-        // The exact result, or the nearest value the type holds when it is out of range.
         let expect = exact
             .div_euclid(i128::from(den))
             .clamp(i128::from(i32::MIN), i128::from(i32::MAX));
@@ -226,7 +211,6 @@ fn multiplying_and_dividing_by_a_whole_number() {
         let v = HalfInt::from_raw(rng.between(-100_000, 100_000) as i32);
         let k = rng.between(1, 1000) as i32;
         assert_eq!((v * k).raw(), v.raw() * k);
-        // Division is by whole units and rounds towards zero.
         assert_eq!((v / k).raw(), v.raw() / k);
         assert!(((v / k).raw().abs()) <= v.raw().abs());
     }
@@ -291,7 +275,6 @@ fn display_shows_wholes_and_halves_and_agrees_with_the_value() {
         }
     }
     for raw in edge_raws() {
-        // Even the edges are shown, without a panic.
         let _ = HalfInt::from_raw(raw).to_string();
     }
 }
@@ -312,7 +295,6 @@ fn a_half_int_is_written_as_its_amount_and_read_back() {
         let text = ron::to_string(&Holder(v)).expect("written");
         let back: Holder = ron::from_str(&text).unwrap_or_else(|e| panic!("{text}: {e}"));
         assert_eq!(back.0, v, "{text}");
-        // A save writes moves as this; an old one wrote the half-moves.
         let saved = ron::to_string(&SavedMoves(v)).expect("written");
         assert_eq!(saved, text);
         assert_eq!(ron::from_str::<SavedMoves>(&saved).expect("read").0, v);
@@ -367,14 +349,12 @@ fn an_amount_that_is_not_a_whole_or_a_half_is_refused() {
 
 #[test]
 fn the_largest_amount_that_fits_is_read_and_one_more_is_refused() {
-    let top = i64::from(i32::MAX) / 2; // whole units that fit when doubled
+    let top = i64::from(i32::MAX) / 2;
     assert!(ron::from_str::<HalfInt>(&top.to_string()).is_ok());
     assert!(ron::from_str::<HalfInt>(&(top + 1).to_string()).is_err());
     assert!(ron::from_str::<HalfInt>(&(-top).to_string()).is_ok());
     assert!(ron::from_str::<HalfInt>(&(-top - 2).to_string()).is_err());
 }
-
-// ---- QuarterInt ----
 
 fn quarters(rng: &mut Rng) -> QuarterInt {
     QuarterInt::from_raw(rng.between(-ROOM, ROOM) as i32)
@@ -399,7 +379,6 @@ fn a_half_int_becomes_the_same_amount_in_quarters_and_half_of_it_is_exact() {
         let h = halves(&mut rng);
         assert_eq!(QuarterInt::from_half(h).raw(), 2 * h.raw());
         assert_eq!(QuarterInt::from(h), QuarterInt::from_half(h));
-        // Half of an amount, twice, is the amount.
         assert_eq!(
             QuarterInt::half_of(h) + QuarterInt::half_of(h),
             QuarterInt::from_half(h)
@@ -492,15 +471,10 @@ fn an_amount_that_is_not_a_multiple_of_a_quarter_is_refused() {
     }
 }
 
-// ---- stats ----
-
 fn modifier(stat: Stat, op: ModOp, value: i32) -> Modifier {
     Modifier::new(stat, op, value, Source::Other)
 }
 
-/// The stat as its definition says: base plus adds, times (100 plus the percents) over 100 rounded
-/// down, then the lowest Max and the highest Min, then the lowest Set, then the stat's floor.
-/// A Min on the moves raises the base before the adds.
 fn model(stat: Stat, base: i64, mods: &[Modifier]) -> i64 {
     let of = |op: ModOp| -> Vec<i64> {
         mods.iter()
@@ -676,7 +650,6 @@ fn the_half_form_agrees_with_the_whole_form_on_whole_amounts() {
         for _ in 0..100 {
             let base = rng.between(0, 60) as i32;
             let mods = random_mods(&mut rng, stat);
-            // Only adds, bounds and sets that are whole: percent of a whole may leave a half.
             let mods: Vec<Modifier> = mods
                 .into_iter()
                 .filter(|m| m.op != ModOp::Percent)
@@ -718,8 +691,6 @@ fn half_amounts_are_added_exactly_and_the_percent_rounds_down_to_a_half() {
     }
 }
 
-// ---- bit sets ----
-
 #[test]
 fn a_bit_set_holds_what_was_put_in_and_nothing_else() {
     for a in DamageType::iter() {
@@ -749,7 +720,6 @@ fn a_bit_set_holds_what_was_put_in_and_nothing_else() {
 
 #[test]
 fn every_variant_of_a_bit_set_has_a_bit_of_its_own_that_fits() {
-    // A new variant that does not fit the width of its set would shift out of range.
     assert!(DamageType::iter().count() <= 32);
     assert!(UnitFlag::iter().count() <= 16);
     assert!(UnitEffect::NAMES.len() <= 32);
@@ -799,7 +769,6 @@ fn a_damage_type_set_is_written_as_its_list_and_read_back() {
         let text = ron::to_string(&set).expect("written");
         assert_eq!(ron::from_str::<DamageTypes>(&text).expect("read"), set);
     }
-    // A repeated type in a file is one type.
     let twice: DamageTypes = ron::from_str("[Fire, Fire]").expect("read");
     assert_eq!(twice, DamageTypes::of(&[DamageType::Fire]));
     assert!(ron::from_str::<DamageTypes>("[NoSuchType]").is_err());
@@ -825,8 +794,6 @@ fn the_realm_damage_types_and_the_realm_numbers_map_both_ways() {
     );
 }
 
-// ---- forecast ----
-
 #[test]
 fn a_forecast_follows_the_ratio_of_the_worths() {
     let bands = [20, 50, 80];
@@ -835,7 +802,6 @@ fn a_forecast_follows_the_ratio_of_the_worths() {
     let mut rng = Rng::new(50);
     let mut last: Option<Forecast> = None;
     let enemy = 100.0;
-    // As our worth rises past the enemy's, the verdict never gets worse.
     for own in (0..=1000).map(|n| n as f32) {
         let f = Forecast::of_worths(own, enemy, bands).expect("a verdict");
         if let Some(l) = last {
@@ -851,7 +817,6 @@ fn a_forecast_follows_the_ratio_of_the_worths() {
         let (a, b) = (rng.between(1, 10_000) as f32, rng.between(1, 10_000) as f32);
         let ab = Forecast::of_worths(a, b, bands).expect("a verdict");
         let ba = Forecast::of_worths(b, a, bands).expect("a verdict");
-        // Swapping the sides mirrors the verdict (the list is ordered worst to best, mirrored).
         let mirror = |f: Forecast| match f {
             Forecast::CompletelyOutmatched => Forecast::OtherOutmatched,
             Forecast::MuchWeaker => Forecast::MuchStronger,
@@ -891,8 +856,6 @@ fn every_forecast_has_its_own_message_key() {
     let keys: std::collections::BTreeSet<_> = all.iter().map(|f| f.text_key()).collect();
     assert_eq!(keys.len(), all.len());
 }
-
-// ---- the edges of the types ----
 
 #[test]
 fn the_pure_functions_of_a_half_int_hold_at_the_edges_of_the_type() {
@@ -999,8 +962,6 @@ fn the_smallest_and_largest_amounts_are_read_back_and_one_beyond_is_refused() {
     }
 }
 
-// ---- the settings arithmetic ----
-
 #[test]
 fn counts_scaled_to_a_map_do_not_overflow_for_any_size() {
     use f4x_def::settings::{scaled_count, BasicSettings, GameSettings};
@@ -1048,7 +1009,6 @@ fn counts_scaled_to_a_map_do_not_overflow_for_any_size() {
     }
 }
 
-/// The default game as the text of a file, to change one number of at a time.
 fn default_game_text() -> String {
     ron::ser::to_string_pretty(
         &f4x_def::settings::GameSettings::default(),
@@ -1096,7 +1056,6 @@ fn whatever_numbers_a_settings_record_holds_it_is_brought_into_range_and_only_th
             }
         }
     }
-    // The settings that are unset by default are not in the text: set them.
     for v in 0..=u8::MAX {
         let mut g = GameSettings::default();
         g.world.nodes_arcanus = Some(v);

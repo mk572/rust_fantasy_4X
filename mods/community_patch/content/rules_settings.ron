@@ -1,9 +1,9 @@
 // The community patch's rule set: the setting set a new game starts with while this mod is on
-// (`docs/mod-versions.md`), and its five difficulty levels. The set is the one the base content still holds as "v160"; the base's
+// (`docs/modding.md`), and its five difficulty levels. The set is the one the base content still holds as "v160"; the base's
 // own sets are not offered while a version of the original game is the game.
 Patch(
     setting_sets: [
-        // The community patch's rule changes, as far as they are defined (task 530).
+        // The community patch's rule changes, as far as they are defined.
         (id: "v160", changes: {
             "trireme_capacity": 8, // IW003: ships carry eight
             "galley_capacity": 8,
@@ -27,7 +27,7 @@ Patch(
 
     // A new game starts at Normal, the second level (the original's Normal was the third: Intro is gone).
     new_game: (difficulty: 1),
-    // The levels of the program (`MAGIC.EXE`, `WIZARDS.EXE` of the 1.6 folder; task 1083, `docs/divergences.md` section 59)
+    // The levels of the program (`MAGIC.EXE`, `WIZARDS.EXE` of the 1.6 folder, `docs/divergences.md` section 59)
     // Easy, Normal, Hard, Extreme and Impossible; the original's Intro
     // is gone and Extreme is new. The ranks are the ones the original's formulas read (`rank` of the base's
     // list): the patch's own formulas read the level's index plus one where the original read its index, so
@@ -38,7 +38,7 @@ Patch(
     // Myrran rule (from Hard), the human's gold (125 down to 25, 25 a level by index), the raiders'
     // party (`(rank + 1) / 6` of the troops), the score (50, 75, 100, 200, 300 percent, a switch by index), the
     // event pressure (50, 66, 75, 80, 100, by index) and the safe flee (Easy only).
-    // Taken from the base's list by name, not read yet (task 1136): the lair guards and treasure, the stronger
+    // Taken from the base's list by name, not read yet: the lair guards and treasure, the stronger
     // guards, the size bonus of the neutral cities, the monsters' start turn.
     levels: [
         // 0: Easy
@@ -202,7 +202,7 @@ Patch(
         ),
         // 3: Extreme
         // (growth, outposts, production, gold, mana and food 300, research 130, maintenance 40).
-        // The other figures sit between Hard and Impossible (chosen with the user, 10 November 2026):
+        // The other figures sit between Hard and Impossible:
         // the midpoints, rounded; raiders 60.
         (
             id: "extreme", rank: 4, stronger_guard_percent: 125,

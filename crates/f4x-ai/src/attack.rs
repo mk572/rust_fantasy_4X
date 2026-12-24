@@ -1,30 +1,4 @@
-//! The attack job (task 836, `docs/ai-design.md` section 4): the one place an AI player decides to
-//! attack on the map, and carries the attack out. The other jobs gather their units and walk them to
-//! a square beside the target; here a stack standing beside something its roles let it attack does
-//! so when it is at least `attack_force` times as strong as the defence. (The roaming monsters have
-//! their own, `monster.rs`.)
-//!
-//! It runs twice a turn (`dispatch::run`): first, while the units have all their moves, and after
-//! the last job, for the units that arrived with moves left.
-//!
-//! Who may attack what ([`Claim`]):
-//!
-//! - a lair or tower: the force sent against that one (a raid party, a landing);
-//! - an enemy at war and a roaming band of monsters: the free soldiers, those gathering or marching
-//!   for the campaign, the perimeter's, those sent to a city and the garrisons;
-//! - a city of a player not at war: the campaign force sent against it, which declares war first;
-//! - units of a player not at war near an own city: the perimeter, only when the AI is open to war
-//!   on that player, which it declares first.
-//!
-//! No war is declared on a partner of a pact or an alliance, nor in a peace period.
-//!
-//! The attack changes almost nothing in the registry: the units keep their roles and targets. A unit
-//! that walks into an empty city, or wins a fight and stands on the enemy's square, leaves the ship
-//! that was to carry it (the pickup plan counts only the units that stand on its boarding tile or sit
-//! aboard). A city's soldier that went out is sent
-//! back at once.
-//!
-//! Tests: below, on shipped units.
+//! The attack job (`docs/ai-design.md` 4): the one place an AI attacks on the map.
 
 use std::cell::OnceCell;
 
@@ -46,30 +20,20 @@ use crate::view::{fighting_strength, party, stack_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// What lets a unit attack a square.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Claim {
-    /// A lair or tower: the force sent against it.
     Site,
-    /// An enemy at war or a roaming band: any soldier on war duty.
     Open,
-    /// A city of a player not at war: the campaign force sent against it, war first.
     Campaign,
-    /// Units of a player not at war near an own city: the perimeter, war first.
     Perimeter,
 }
 
-/// What stands on a square, as an attack sees it.
 enum Stand {
-    /// A lair or tower: what its guards are worth depends on who attacks.
     Site,
-    /// A city with no one in it: it is walked into.
     EmptyCity,
-    /// Units and what they are worth in defence, the city counted in.
     Defended(Vec<hecs::Entity>, f32),
 }
 
-/// Something beside a stack that some of its units may attack.
 struct Target {
     square: Position,
     owner: PlayerId,
@@ -77,26 +41,20 @@ struct Target {
     stand: Stand,
 }
 
-/// Is the owner one to be attacked with no more said: the monsters, or a player at war?
 fn at_war(view: &PlayerView, owner: PlayerId) -> bool {
     owner == MONSTERS || view.treaty_with(owner) == Treaty::War
 }
 
-/// Whether the AI may declare war on `owner` to attack it: a player of diplomacy with no treaty,
-/// and no peace period running.
 pub(crate) fn may_declare(view: &PlayerView, owner: PlayerId) -> bool {
     view.is_diplomat(owner)
         && view.treaty_with(owner) == Treaty::None
         && !view.peace_period_with(owner)
 }
 
-/// Whether a campaign may aim at a city of `owner`: it is at war, or war may be declared on it.
 pub(crate) fn may_target(view: &PlayerView, owner: PlayerId) -> bool {
     at_war(view, owner) || may_declare(view, owner)
 }
 
-/// Whether units of `owner` standing in the open are to be dealt with: the monsters and the players
-/// at war always; another player's only near an own city, and only when the AI is open to war on it.
 fn claim_on_units(
     ai: &Ai,
     view: &PlayerView,
@@ -115,8 +73,6 @@ fn claim_on_units(
         .then_some(Claim::Perimeter)
 }
 
-/// The units on a square in the open near an own city that the perimeter is to go for
-/// (`perimeter.rs`).
 pub(crate) fn threat_at(
     ai: &Ai,
     view: &PlayerView,
@@ -131,8 +87,6 @@ pub(crate) fn threat_at(
     claim_on_units(ai, view, round, owner, || true).map(|_| units)
 }
 
-/// What stands on `square` that somebody may attack. `near_city` says whether the square is in the
-/// zone of an own city.
 fn target_at(
     ai: &Ai,
     view: &PlayerView,
@@ -153,7 +107,6 @@ fn target_at(
         let stand = if defenders.is_empty() {
             Stand::EmptyCity
         } else {
-            // A square we see is a square we know the defence of.
             let theirs =
                 fighting_strength(view, &defenders) * view.levers().shared.city_defence_factor;
             Stand::Defended(defenders, theirs)
@@ -185,7 +138,6 @@ fn target_at(
     })
 }
 
-/// Is the unit part of the campaign force sent against `square`?
 fn campaigns_against(roles: &Registry, unit: Serial, square: Position) -> bool {
     roles.objective_of(unit, Role::March) == Some(square)
         || roles
@@ -193,19 +145,15 @@ fn campaigns_against(roles: &Registry, unit: Serial, square: Position) -> bool {
             .is_some_and(|(_, m)| m.kind == MusterKind::Campaign && m.objective == Some(square))
 }
 
-/// Was the unit sent against what stands on `square`, with the campaign or a raid?
 fn sent_against(roles: &Registry, unit: Serial, square: Position) -> bool {
     roles.objective_of(unit, Role::Raid) == Some(square) || campaigns_against(roles, unit, square)
 }
 
-/// Do the unit's roles let it attack the target?
 fn may_attack(roles: &Registry, unit: Serial, target: &Target) -> bool {
     match target.claim {
         Claim::Site => sent_against(roles, unit, target.square),
         Claim::Campaign => campaigns_against(roles, unit, target.square),
         Claim::Open => {
-            // Those sent against the square fight what stands on it (task 918: monsters on the
-            // emptied lair a raid was sent to).
             sent_against(roles, unit, target.square)
                 || roles.is_free(unit)
                 || roles.in_muster(unit, MusterKind::Campaign)
@@ -222,21 +170,15 @@ fn may_attack(roles: &Registry, unit: Serial, target: &Target) -> bool {
     }
 }
 
-/// Whether the garrison of the city at `pos` may go out against the stack on `target`: no other
-/// enemy is near the city that the soldiers who stay could not meet.
 fn city_safe_without(view: &PlayerView, pos: Position, target: Position) -> bool {
     view.foes_near(pos, view.levers().shared.near_city_radius)
         .into_iter()
         .all(|(square, _)| square == target)
 }
 
-/// How far an attempt to attack went.
 enum Went {
-    /// Nothing was sent.
     No,
-    /// The attack was made and its battle is over (or there was none).
     Yes,
-    /// A battle is open: the rest of the attack waits for it ([`After`]).
     Fighting,
 }
 
@@ -250,7 +192,6 @@ impl Went {
     }
 }
 
-/// The stacks of the soldiers that may attack, as a pass over them begins.
 fn begin_pass(game: &Seat) -> Pass {
     let view = game.view();
     let cities = view.my_cities().into_iter().map(|(_, p)| p).collect();
@@ -274,17 +215,12 @@ fn begin_pass(game: &Seat) -> Pass {
     Pass { cities, rest }
 }
 
-/// One round of attacks: every stack with something beside it that it is strong enough for. It
-/// stops when an attack opens a battle the master is to fight, and goes on with the stacks left
-/// when it is called again ([`Flow::Fighting`], task 942).
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow {
-    // What the battle that stopped the last call leaves to do.
     for after in std::mem::take(&mut ai.turn.after) {
         after_fight(ai, game, after, None, events);
     }
     let mut pass = ai.turn.pass.take().unwrap_or_else(|| begin_pass(game));
     let own_cities = pass.cities.clone();
-    // The squares near the own cities, worked out only if a player not at war stands by.
     let zone: OnceCell<Vec<Position>> = OnceCell::new();
     while !pass.rest.is_empty() {
         let (pos, serials) = pass.rest.remove(0);
@@ -298,8 +234,6 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
         if game.game_over().is_some() {
             return Flow::Done;
         }
-        // The targets beside the stack with the units that may attack each, those the units were
-        // sent against first.
         let mut plans: Vec<(bool, Target, Vec<hecs::Entity>)> = {
             let view = game.view();
             let tasks = view.tasks();
@@ -346,7 +280,6 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
                     fight(ai, game, force, &target, (defenders, *theirs), events)
                 }
             };
-            // A stack makes one attack in a round.
             match went {
                 Went::No => {}
                 Went::Yes => break,
@@ -360,13 +293,11 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
     Flow::Done
 }
 
-/// Declare war on `owner` where that is still to be done. Whether the two are at war now.
 fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Event>) -> bool {
     let me = ai.player;
     if owner == MONSTERS || game.view().treaty_with(owner) == Treaty::War {
         return true;
     }
-    // A banished wizard declares no war (the game refuses it, task 930): its force waits.
     if game.view().wizard().is_some_and(|w| w.is_banished()) {
         return false;
     }
@@ -380,8 +311,6 @@ fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Eve
     game.view().treaty_with(owner) == Treaty::War
 }
 
-/// The force sent against a lair or tower goes in, when it is enough: the best nine of it, with the
-/// wizard's spells. A force with a unit that has no moves left waits for it.
 fn assault_site(
     ai: &mut Ai,
     game: &mut Seat,
@@ -407,7 +336,6 @@ fn assault_site(
     };
     let before = events.len();
     if let Some(ours) = assault(ai, game, &band, site, events) {
-        // An unseen stack on the site, too strong for the force: a lost try, as a lost battle is.
         ai.site_losses.retain(|&(p, _)| p != site);
         ai.site_losses.push((site, ours));
         return Went::No;
@@ -418,7 +346,6 @@ fn assault_site(
         strength,
     };
     if game.view().in_battle() {
-        // The master fights it; the rest waits for its end.
         ai.turn.fought = Fought::default();
         ai.turn.after.push(after);
         return Went::Fighting;
@@ -434,9 +361,6 @@ fn assault_site(
     Went::Yes
 }
 
-/// What follows a fight, once it is over. `told` says whether the AI lost it and whether it
-/// cleared a site, as the events of the battle did when the AI saw them; without it the master's
-/// report is read ([`Fought`]).
 fn after_fight(
     ai: &mut Ai,
     game: &mut Seat,
@@ -451,14 +375,10 @@ fn after_fight(
             strength,
         } => {
             let (lost, cleared) = told.unwrap_or((ai.turn.fought.lost, ai.turn.fought.cleared));
-            // A force that lost the assault (no site cleared, the battle won by the guards) does
-            // not go again until it is much stronger.
             if lost && !cleared {
                 ai.site_losses.retain(|&(p, _)| p != site);
                 ai.site_losses.push((site, strength));
             }
-            // A cleared site is the party's work done: it has not stalled, so its time limit
-            // starts again (`plan_clock.rs`).
             if cleared {
                 for serial in force {
                     ai.write(game).restart_plan(serial);
@@ -466,8 +386,6 @@ fn after_fight(
             }
         }
         After::Fight { band, from, lent } => {
-            // The winners stand on the enemy's square, off their ship's boarding tile: its pickup
-            // plan must not count them any more, as for a walk into a city (task 915).
             let moved: Vec<Serial> = {
                 let view = game.view();
                 band.iter()
@@ -482,7 +400,6 @@ fn after_fight(
             for serial in moved {
                 ai.write(game).unboard(serial);
             }
-            // A city's soldier goes home.
             let out: Vec<hecs::Entity> = {
                 let view = game.view();
                 lent.iter()
@@ -498,15 +415,12 @@ fn after_fight(
                         .collect()
                 };
                 ai.write(game).set_bases(posts);
-                // A refused walk is in the refused-order log; the next turn starts from where
-                // they are.
                 let _ = ai.walk(game, out, events);
             }
         }
     }
 }
 
-/// Walk into a city with nobody in it, with the units that can still move. A garrison stays home.
 fn walk_in(
     ai: &mut Ai,
     game: &mut Seat,
@@ -539,23 +453,18 @@ fn walk_in(
     if ai.send(game, walk, events).is_err() {
         return false;
     }
-    // The units are off the ship, or off its boarding tile: its pickup plan must not count them
-    // any more.
     for serial in serials {
         ai.write(game).unboard(serial);
     }
     true
 }
 
-/// The units of one square that may attack a target.
 struct Force<'a> {
     from: Position,
-    /// Whether they stand in an own city.
     at_city: bool,
     units: &'a [hecs::Entity],
 }
 
-/// Fight the defenders, when the best nine of the force are enough.
 fn fight(
     ai: &mut Ai,
     game: &mut Seat,
@@ -564,7 +473,6 @@ fn fight(
     (defenders, theirs): (&[hecs::Entity], f32),
     events: &mut Vec<Event>,
 ) -> Went {
-    // A city's garrison goes out only when the city is safe without it.
     let (band, lent) = {
         let view = game.view();
         let tasks = view.tasks();
@@ -578,7 +486,6 @@ fn fight(
                     && (lend || !tasks.roles.is(view.serial_of(u), Role::Garrison))
             })
             .collect();
-        // Only those that can go where the defenders stand count: land units not onto the sea.
         let band = party(&view, &view.attackers_reaching(&fit, target.square));
         let needed = theirs * crate::phase::attack_force(&view, game.round());
         if band.is_empty()
@@ -607,7 +514,6 @@ fn fight(
         }
     };
     if game.view().in_battle() {
-        // The master fights it; the rest waits for its end.
         ai.turn.fought = Fought::default();
         ai.turn.after.push(after);
         return Went::Fighting;
@@ -617,7 +523,7 @@ fn fight(
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, spawn_site, COAST_CITY, ENEMY_CITY, P0, P1};
@@ -630,7 +536,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// The independent player whose city these tests found.
     fn independent() -> PlayerId {
         race_player_id(f4x_def::rules::RaceId::new(8 /* high_men */))
     }
@@ -645,7 +550,6 @@ mod tests {
         events
     }
 
-    /// Give the units a role with a target.
     fn tag(ai: &mut Ai, w: &mut Game, units: &[hecs::Entity], role: Role, to: Position) {
         for &u in units {
             let serial = PlayerView::new(w, ai.player).serial_of(u);
@@ -660,7 +564,6 @@ mod tests {
         units.iter().all(|&u| w.units().unit_owner(u).is_some())
     }
 
-    /// West's six swordsmen stand next to one of East's spearmen, away from every city.
     fn field(war: bool) -> (Game, Vec<hecs::Entity>, Vec<hecs::Entity>) {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let ours = spawn(&mut w, P0, at(6, 3), 105 /* high_men_swordsmen */, 6);
@@ -672,8 +575,6 @@ mod tests {
         (w, ours, theirs)
     }
 
-    /// A stack of a square's size attacks with the nine a battle holds and the rest stay on the
-    /// square, available.
     #[test]
     fn a_stack_attacks_with_a_battle_party_and_leaves_the_rest_on_its_square() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -688,7 +589,6 @@ mod tests {
         spawn(&mut w, P1, at(7, 3), 104 /* high_men_spearmen */, 1);
         w.make_contact(P0, P1);
         w.declare_war(P0, P1);
-        // The attack waits for the human, so that it can be looked at.
         w.set_human(Some(P1));
         strike(&mut w, &mut Ai::new(P0));
         let attack = w.waiting_attack().ok_or("an attack")?;
@@ -727,8 +627,6 @@ mod tests {
         assert!(!whole(&w, &theirs), "the spearman fell: {events:?}");
     }
 
-    /// The same stack beside a wizard it is at peace with, away from every own city, leaves it
-    /// alone.
     #[test]
     fn units_of_a_wizard_not_at_war_are_left_alone_in_the_open() {
         let (mut w, _, theirs) = field(false);
@@ -738,7 +636,6 @@ mod tests {
         assert_eq!(w.treaty(P0, P1), Treaty::None);
     }
 
-    /// The force marching on a city attacks it from beside it: the war target is the army's.
     #[test]
     fn a_march_beside_its_target_attacks_it() {
         let (mut w, ours, theirs) = field(true);
@@ -750,7 +647,6 @@ mod tests {
         assert!(!whole(&w, &theirs));
     }
 
-    /// A force that is not `attack_force` times as strong as the defence waits beside it.
     #[test]
     fn a_force_that_is_too_weak_waits() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -766,7 +662,6 @@ mod tests {
         assert!(whole(&w, &ours) && whole(&w, &theirs));
     }
 
-    /// A roaming band of monsters is struck; the guards of a lair are not struck in passing.
     #[test]
     fn a_roaming_band_is_struck_and_a_lair_is_not_attacked_in_passing() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -782,7 +677,6 @@ mod tests {
         spawn_site(&mut w, at(7, 8), zombies(1), Vec::new())?;
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        // A raid party sent against another site passes this one.
         tag(&mut ai, &mut w, &passing, Role::Raid, at(3, 3));
         let events = strike(&mut w, &mut ai);
         assert!(!whole(&w, &band), "the band fell: {events:?}");
@@ -790,7 +684,6 @@ mod tests {
         Ok(())
     }
 
-    /// The raid party sent against a site clears it from beside it.
     #[test]
     fn the_party_sent_against_a_site_clears_it_and_gets_a_fresh_time() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -800,7 +693,6 @@ mod tests {
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
         tag(&mut ai, &mut w, &party, Role::Raid, site);
-        // The party has been out for 90 turns when it clears the site.
         let planning = w.levers().planning;
         ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
         w.set_round(w.round() + 90);
@@ -810,7 +702,6 @@ mod tests {
         assert!(events
             .iter()
             .any(|e| matches!(e, Event::SiteCleared { player, .. } if *player == P0)));
-        // Twenty turns later it would be 110 turns out, but the clear started the time again.
         w.set_round(w.round() + 20);
         let planning = w.levers().planning;
         ai.drop_stale_plans(&mut Seat::new(&mut w, P0), &planning);
@@ -822,9 +713,6 @@ mod tests {
         Ok(())
     }
 
-    /// Monsters standing on a site with no guards left are fought by the party sent against the
-    /// site: no probe of the site, which the game refuses (`Site(NoSite)`) and whose walk onto it
-    /// only asked for the attack, round after round (task 918).
     #[test]
     fn the_raid_fights_monsters_on_its_emptied_site() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -843,9 +731,7 @@ mod tests {
         Ok(())
     }
 
-    /// The attacks of a turn that stops at each battle and goes on after it (task 942) are the
-    /// attacks of one that does not stop: the same commands, in the same order, and the same
-    /// world at the end.
+    /// A turn that stops at each battle must give the same commands and world as one that does not.
     #[test]
     fn a_turn_that_stops_at_an_attack_plays_as_one_that_does_not() -> TestResult {
         type Scene = fn(&mut Game) -> Result<Vec<hecs::Entity>, Box<dyn std::error::Error>>;
@@ -881,7 +767,6 @@ mod tests {
                         break;
                     }
                     stopped += 1;
-                    // The plans are saved while the turn waits, and the turn goes on from the save.
                     let text = ai.to_text()?;
                     ai = Ai::from_text(&text)?;
                     while w.in_battle() {
@@ -904,8 +789,6 @@ mod tests {
         Ok(())
     }
 
-    /// A raid party with a unit that has no moves left waits, and goes in the next turn with its
-    /// moves whole.
     #[test]
     fn a_party_with_a_tired_unit_waits_before_its_site() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
@@ -927,13 +810,11 @@ mod tests {
         Ok(())
     }
 
-    /// A party that loses its assault is remembered with its strength, and does not go again.
     #[test]
     fn a_lost_assault_is_remembered_and_not_repeated() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let party = spawn(&mut w, P0, at(6, 3), 105 /* high_men_swordsmen */, 9);
         let site = at(7, 3);
-        // Guards it has never seen, far stronger than they look.
         crate::testworld::spawn_site_looking(
             &mut w,
             site,
@@ -950,7 +831,6 @@ mod tests {
         Ok(())
     }
 
-    /// A game with an empty independent city at `pos`, its owner met by P0.
     fn independent_city(pos: Position) -> Game {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.add_race_players();
@@ -967,7 +847,6 @@ mod tests {
         w
     }
 
-    /// No raid party and no passing stack attacks the city of a player not at war.
     #[test]
     fn a_city_of_a_player_not_at_war_is_not_attacked_by_a_raid_or_in_passing() {
         let town = Position {
@@ -986,7 +865,6 @@ mod tests {
         assert!(view.my_cities().into_iter().all(|(_, p)| p != town));
     }
 
-    /// The campaign force declares war on its target's owner before it takes the city.
     #[test]
     fn the_campaign_declares_war_before_it_attacks_an_independent_city() {
         let town = at(33, 6);
@@ -995,7 +873,6 @@ mod tests {
         let mut ai = Ai::new(P0);
         tag(&mut ai, &mut w, &army, Role::March, town);
         let events = strike(&mut w, &mut ai);
-        // The independent loses its last city, and with it the war: the events tell both.
         let position = |wanted: fn(&Event) -> bool| events.iter().position(wanted);
         let declared = position(|e| {
             matches!(
@@ -1010,8 +887,6 @@ mod tests {
         );
     }
 
-    /// A banished wizard's campaign declares no war, which the game refuses (task 930: 45 refused
-    /// declarations in one game): its force waits beside the city.
     #[test]
     fn a_banished_wizards_campaign_declares_no_war() -> TestResult {
         let town = at(33, 6);
@@ -1030,7 +905,6 @@ mod tests {
         Ok(())
     }
 
-    /// No war for a campaign against a partner, or in a peace period: the force waits.
     #[test]
     fn a_treaty_or_a_peace_period_stops_the_campaigns_attack() {
         for treaty in [Some(Treaty::Pact), Some(Treaty::Alliance), None] {
@@ -1057,8 +931,6 @@ mod tests {
         }
     }
 
-    /// West holds a large army and East one spearman that stands in the zone of West's city, with
-    /// West's perimeter beside it; no treaty.
     fn intruder(turn: u32) -> (Game, Ai, Vec<hecs::Entity>) {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 9);
@@ -1071,8 +943,6 @@ mod tests {
         (w, ai, theirs)
     }
 
-    /// Units that come near a city are struck, after a declaration of war, only when the AI is
-    /// open to war on their owner: not in the opening turns, and not in a peace period.
     #[test]
     fn an_intruder_not_at_war_is_struck_only_when_the_ai_is_open_to_war_on_its_owner() {
         let late = 100;
@@ -1105,9 +975,6 @@ mod tests {
         assert!(whole(&w, &theirs) && w.treaty(P0, P1) != Treaty::War);
     }
 
-    /// A unit booked on a ship that wins a fight stands on the enemy's square: it is off the
-    /// ship's passenger list, as one that walks into a city (task 915: the sweep of the passengers
-    /// found it astray, `BadPassenger`).
     #[test]
     fn a_unit_that_wins_a_fight_off_its_boarding_tile_leaves_the_ships_passenger_list() {
         let (mut w, ours, theirs) = field(true);
@@ -1140,15 +1007,11 @@ mod tests {
         }
     }
 
-    /// A unit booked on a ship that walks into an empty enemy city is off the ship's passenger
-    /// list: the pickup plan does not wait for it or walk it back.
     #[test]
     fn a_unit_that_walks_into_an_empty_city_leaves_the_ships_passenger_list() {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let beside = at(ENEMY_CITY.0 - 1, ENEMY_CITY.1);
         let soldier = spawn(&mut w, P0, beside, 105 /* high_men_swordsmen */, 1);
-        // A second city, so that taking this one does not end the game (a game that is over
-        // takes no command, none that changes a task either).
         w.command(Command::FoundCity {
             owner: P1,
             pos: at(ENEMY_CITY.0, ENEMY_CITY.1 + 4),

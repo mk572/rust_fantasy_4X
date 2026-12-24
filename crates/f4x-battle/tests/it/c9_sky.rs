@@ -1,6 +1,4 @@
-//! Class 9, what the events going on in the world change in a battle (`Battle::sky`): the Bad
-//! Moon's resistance, the Nature Conjunction's creatures and the Chaos Conjunction's stronger
-//! damage spells. The amounts are made up here: the shipped rules give none, a mod does.
+//! Class 9: what world events change in a battle.
 
 use f4x_battle::battle::Battle;
 use f4x_battle::testutil::face_to_face;
@@ -20,7 +18,6 @@ fn the_sky_takes_resistance_from_all_and_gives_to_the_creatures_not_of_death() {
         creature_bonus: 3,
         ..EventSky::default()
     };
-    // A normal unit, a creature of Nature and one of Death.
     for (unit, given) in [
         (104 /* high_men_spearmen */, 0),
         (184 /* stone_giant */, sky.creature_bonus),

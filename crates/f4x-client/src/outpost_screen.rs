@@ -1,9 +1,6 @@
-//! The Outpost screen, the original's `Outpost_Screen` (`Outpost.c`): a small window
-//! for an outpost with its reduced cityscape, the houses it has grown (bright) and has still to
-//! grow (dark), the garrison and the enchantments on it. A newly founded outpost is named in the
-//! box of `Change_City_Name_Popup` first; its header reads "New Outpost Founded" until the
-//! screen is left. A click anywhere or Esc leaves, a click on a garrison unit selects the stack
-//! on the map, a right-click on one opens its sheet. Positions are the original's.
+//! The Outpost screen, the original's `Outpost_Screen` (`Outpost.c`): a small window for an outpost
+//! with its reduced cityscape, the houses it has grown (bright) and has still to grow (dark), the
+//! garrison and the enchantments on it.
 
 use crate::audio::{music, Track};
 use crate::font::{rgb, Ink, Style};
@@ -20,32 +17,23 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::view::{App, Screen, HUMAN};
 
-/// The window's top-left corner.
 const WINDOW: (f32, f32) = (30.0, 50.0);
-/// The reduced cityscape's window (`Outpost_Cityscape`): 72 by 66 at +185, +30.
 const SCAPE: (f32, f32, f32, f32) = (215.0, 80.0, 72.0, 66.0);
-/// Where the name box is (`Change_City_Name_Popup`).
 const NAME_BOX: (f32, f32) = (85.0, 100.0);
 
-/// What the screen remembers while it is open.
 #[derive(Debug, Clone)]
 pub(crate) struct OutpostUi {
     pub city: hecs::Entity,
-    /// A freshly founded outpost: "New Outpost Founded", no garrison shown.
     pub new: bool,
-    /// The name box is up; `name` is what has been typed.
     pub naming: bool,
     pub name: String,
-    /// The question box and the enchantment list, as the city screen has them.
     pub panel: crate::sell_prompt::CityPanel,
 }
 
-/// Houses lit on the row of ten: one for each hundred people.
 pub(crate) fn houses(tens: u32) -> usize {
     (tens / 10).min(10) as usize
 }
 
-/// Turn 1: the box that lets the player rename the capital, with the name typed so far.
 pub(crate) struct CapitalName {
     city: hecs::Entity,
     name: String,
@@ -61,7 +49,6 @@ impl Modal for CapitalName {
 }
 
 impl App {
-    /// Show an outpost; `new` for one just founded, which is named first.
     pub(crate) fn open_outpost(&mut self, city: hecs::Entity, new: bool) {
         let ui = OutpostUi {
             city,
@@ -77,12 +64,10 @@ impl App {
         self.open_page(Screen::Outpost, ui);
     }
 
-    /// For the screenshot check: show the wizard's first city as an outpost.
     pub fn open_first_outpost(&mut self, new: bool) {
         if let Some((city, ..)) = self.game.economy().cities().first() {
             let city = *city;
             if !new {
-                // Eight city spells of the player's own, to see the list page and turn off.
                 let spells: Vec<_> = self
                     .game
                     .content()
@@ -106,8 +91,7 @@ impl App {
         }
     }
 
-    /// The square of garrison slot `slot`: 5 to a row. The original's `Outpost_Garrison_Picture_Coords`
-    /// divides x by 5 as well as y (a typo: slots 0 to 4 would share one spot).
+    /// `Outpost_Garrison_Picture_Coords` divides x by 5 too, a typo we do not copy.
     fn outpost_slot(slot: usize) -> (f32, f32, f32, f32) {
         (
             WINDOW.0 + 6.0 + (slot % 5) as f32 * 20.0,
@@ -117,7 +101,6 @@ impl App {
         )
     }
 
-    /// The reduced cityscape: the ground, hills or mountains to the north, a house.
     fn draw_outpost_scape(&mut self, lay: &Layout, city: hecs::Entity) {
         let at = self.city_position(city);
         let myrror = at.plane == f4x_core::map::Plane::Myrror;
@@ -163,8 +146,6 @@ impl App {
         draw_rectangle_lines(f.x, f.y, f.w, f.h, 1.0, BLACK);
     }
 
-    /// The original's name box (`outpost_name_background`, `backgrnd` 33) with `title` at `at`:
-    /// types into `name`, and returns true when Enter ends it.
     pub(crate) fn name_box(
         &mut self,
         lay: &Layout,
@@ -194,8 +175,6 @@ impl App {
         input.key_pressed(KeyCode::Enter) || input.key_pressed(KeyCode::KpEnter)
     }
 
-    /// Turn 1: the box over the screen that lets the player rename the capital
-    /// (`Change_Home_City_Name_Popup`, the box at (60,30) titled "Name Starting City").
     pub(crate) fn capital_name_frame(
         &mut self,
         CapitalName { city, mut name }: CapitalName,
@@ -212,7 +191,6 @@ impl App {
         }
     }
 
-    /// Offer the naming box for the human capital, if there is one.
     pub(crate) fn offer_capital_naming(&mut self) {
         let capital = self
             .game
@@ -247,7 +225,6 @@ impl Page for OutpostUi {
 
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
         app.draw_map();
-        // The window without its headings (`scripts/city_headings_text_free.py`).
         crate::city_screen::draw_plain(
             crate::city_screen::Plain::Outpost,
             lay.point(wx, wy),
@@ -263,7 +240,6 @@ impl Page for OutpostUi {
         }
         app.draw_outpost_scape(&lay, city);
 
-        // The houses: bright for those grown, dark for the rest.
         let pop = app.game.city_population(city);
         let house_type = app
             .game
@@ -284,7 +260,6 @@ impl Page for OutpostUi {
             );
         }
 
-        // The header and the race.
         let title = if ui.new {
             app.text("outpost.founded")
         } else {
@@ -308,7 +283,6 @@ impl Page for OutpostUi {
             .unwrap_or_default();
         app.draw_styled(view, &Style::city_figures(), &race, wx + 6.0, wy + 23.0);
 
-        // The garrison (a new outpost shows none) and the enchantments.
         let units: Vec<_> = if ui.new {
             Vec::new()
         } else {
@@ -328,8 +302,6 @@ impl Page for OutpostUi {
                 }
             }
         }
-        // The enchantments page and turn off as the city screen's do; a click on one is not the
-        // click that leaves. A question opened by a click waits a frame before it draws.
         let asking = self.panel.sell.is_some();
         let city_lay = crate::city_screen::Layout::new();
         let on_list = app.city_enchantment_list(
@@ -363,8 +335,6 @@ impl Page for OutpostUi {
 }
 
 impl OutpostUi {
-    /// `Change_City_Name_Popup`: the box with "New Outpost" and a field for the name. Enter
-    /// keeps what is typed (an empty name keeps the one the game chose).
     fn name_box(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let city = self.city;
         let mut name = std::mem::take(&mut self.name);

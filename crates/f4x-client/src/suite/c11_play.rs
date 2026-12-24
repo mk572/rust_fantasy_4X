@@ -1,6 +1,5 @@
 //! Class 11 (`docs/f4x-client-test-design.md`): a played game does not panic and does not get
-//! stuck. A seeded monkey sends random keys and clicks through the real frame, with the clock
-//! running, the way a player in a hurry would.
+//! stuck.
 
 use super::support::{app, finite, frame};
 use crate::gfx::headless;
@@ -13,7 +12,6 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-/// The keys the monkey presses: the ones the game uses, and a few it does not.
 const KEYS: &[KeyCode] = &[
     KeyCode::Enter,
     KeyCode::Escape,
@@ -53,7 +51,6 @@ const KEYS: &[KeyCode] = &[
     KeyCode::Z,
 ];
 
-/// One frame's input: nothing, a key, or a click, at a random place of the window.
 fn random_input(rng: &mut Pcg64, (width, height): (f32, f32)) -> Input {
     let at = (rng.random_range(0.0..width), rng.random_range(0.0..height));
     let mut input = match rng.random_range(0..10) {
@@ -77,7 +74,6 @@ fn random_input(rng: &mut Pcg64, (width, height): (f32, f32)) -> Input {
     input
 }
 
-/// How far a monkey got: the harness is only worth something if it reaches more than the first screen.
 #[derive(Default)]
 struct Reached {
     rounds: u32,
@@ -85,19 +81,16 @@ struct Reached {
     kinds: BTreeSet<&'static str>,
 }
 
-/// Play `frames` frames of a new game with the monkey of `seed`; what went wrong, if anything.
 fn monkey(seed: u64, frames: u32, policy: bool) -> Result<Reached, String> {
     let at = Cell::new(0u32);
     let run = catch_unwind(AssertUnwindSafe(|| {
         let mut rng = Pcg64::seed_from_u64(seed);
-        // A choice that no key leaves has a picture button: with no art there is nothing to click.
         let with_art = if policy {
             crate::view::App::for_test_with_art()
         } else {
             None
         };
         let have_art = with_art.is_some();
-        // Every other seed plays a game with the most rivals the settings allow.
         let mut app = with_art.unwrap_or_else(|| {
             if seed % 2 == 1 {
                 let most = app().game.content().settings.max_opponents;
@@ -130,7 +123,6 @@ fn monkey(seed: u64, frames: u32, policy: bool) -> Result<Reached, String> {
                     .unwrap_or("")
                     .to_string(),
             );
-            // No stale handle: what is selected is alive and the human's.
             for &unit in &app.selection {
                 let owner = app.game.units().unit_owner(unit);
                 if owner != Some(crate::view::HUMAN)
@@ -143,7 +135,6 @@ fn monkey(seed: u64, frames: u32, policy: bool) -> Result<Reached, String> {
             }
             reached.kinds.extend(app.modals.kinds());
             reached.rounds = app.game.round();
-            // A policy player that answers whatever is up must not stay on the same thing for ever.
             if policy {
                 let now = (
                     format!("{:?}", app.screen),
@@ -215,8 +206,6 @@ fn a_monkey_at_the_keys_and_the_mouse_breaks_nothing() {
     );
 }
 
-/// A player who answers whatever is up: a prompt gets one of the keys that answer prompts, a screen gets
-/// Escape (and Yes when it asks), and the map gets an end of turn now and then, else a random input.
 fn policy_input(
     rng: &mut Pcg64,
     app: &crate::view::App,
@@ -233,10 +222,8 @@ fn policy_input(
         KeyCode::N,
     ];
     let up = !app.modals.is_empty() || !matches!(app.screen, Screen::Map);
-    // Something no key leaves (a choice that must be made): click what is drawn, the way a player would.
     if up && same > 30 {
         let mut controls = super::c1_control::centres(shown);
-        // A row of a list is words with no rectangle of their own: click on the words.
         controls.extend(shown.iter().filter_map(|d| match d {
             crate::gfx::Draw::Text { at, .. } => Some((at.0 + 6.0, at.1 - 4.0)),
             _ => None,
@@ -249,7 +236,6 @@ fn policy_input(
         }
     }
     if up {
-        // Alternate the leave key and a yes, so that a question asked by Escape is answered.
         let key = if n.is_multiple_of(2) {
             KeyCode::Escape
         } else {

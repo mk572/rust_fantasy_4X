@@ -1,9 +1,4 @@
 //! Class 4 (`docs/f4x-newgame-test-design.md`): the start is playable.
-//!
-//! `start_problems` reads a new game through the public interface of `f4x-core` and the content
-//! and returns every rule a wizard's or a neutral city's start breaks, as `rule: what`. It calls
-//! nothing of the setup code. The tests run it on every world of the matrix, show with a broken
-//! game that each rule can fire, and play a few turns on a cut of the worlds.
 
 use crate::support::*;
 use f4x_core::map::terrain::TerrainClass;
@@ -20,7 +15,6 @@ fn class_at(w: &World, c: &f4x_def::content::Content, p: Position) -> Option<Ter
     Some(c.terrains.get(id)?.class)
 }
 
-/// Every rule the started game breaks, as `rule: what`.
 pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
     let c = w.content();
     let rules = &c.rules;
@@ -52,7 +46,6 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
         );
     }
 
-    // Each wizard: the fortress, the plane, the books and retorts, the purse, the army.
     let mut fortresses: Vec<(PlayerId, Position)> = Vec::new();
     let mut myrrans = 0;
     for &id in &wizards {
@@ -92,8 +85,7 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
                         format!("{id:?}: the city at {at:?} is another's"),
                     );
                 }
-                // A start on land that feeds less than the least is the last resort, and right only
-                // when no square of the plane that can take a city feeds that many.
+                // A start on poorer land is the last resort, right only when no square feeds enough.
                 let least = w.content().rules.config.wizard.min_start_size;
                 if w.economy().site_max_size(at) < least {
                     if let Some(better) = (0..map.height())
@@ -171,7 +163,6 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
         }
     }
 
-    // The Myrran retort is shared out as evenly as it allows.
     let n = wizards.len();
     let (least, most) = (n.saturating_sub(2).div_ceil(2), n.div_ceil(2));
     if !(least..=most).contains(&myrrans) {
@@ -180,7 +171,6 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             format!("{myrrans} of {n}, allowed {least} to {most}"),
         );
     }
-    // Fortresses are different squares, and keep the distance between cities.
     let min_distance = u32::from(s.rules.min_city_distance);
     for (i, &(a, pa)) in fortresses.iter().enumerate() {
         for &(b, pb) in &fortresses[i + 1..] {
@@ -192,7 +182,6 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             }
         }
     }
-    // A banner and a portrait for each, different while there are enough.
     let mut banners = std::collections::BTreeSet::new();
     let mut portraits = std::collections::BTreeSet::new();
     for &id in &wizards {
@@ -213,7 +202,6 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             format!("{} portraits for {n} wizards", portraits.len()),
         );
     }
-    // The races: no two wizards on a plane have the same one while the plane has a free one.
     for plane in Plane::all() {
         let mut taken = Vec::new();
         let mut here = 0;
@@ -242,7 +230,6 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
         }
     }
 
-    // The independent cities.
     let sites = w.economy().site_squares();
     let target = s.basic.neutral_city_count() as usize;
     let mut neutral: Vec<Position> = Vec::new();
@@ -300,13 +287,11 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             say("neutral-count", format!("{n} on {plane:?} for {target}"));
         }
     }
-    // Every site square is on land.
     for sq in &sites {
         if class_at(w, c, *sq) == Some(TerrainClass::Ocean) {
             say("site-land", format!("{sq:?} is in the sea"));
         }
     }
-    // One of each hero.
     let heroes = w.units().all_heroes().len();
     if heroes != rules.hero_templates.len() {
         say(
@@ -344,7 +329,6 @@ fn has_rule(problems: &[String], rule: &str) -> bool {
 fn a_wizard_with_a_book_too_many_is_found() {
     let case = standard();
     let mut w = fresh_game(case);
-    // The limit comes down under what a wizard holds: the same as a wizard over the limit.
     let most = w
         .wizard(PlayerId(0))
         .expect("a wizard")
@@ -388,7 +372,6 @@ fn a_neutral_city_beside_a_fortress_is_found() {
         .races
         .id_numbered(w.content().rules.races.defs()[0].num)
         .expect("a race");
-    // The nearest square a city may be founded on that is closer than the clearance asks.
     let mut founded = false;
     'find: for d in 1..5i32 {
         for dy in -d..=d {
@@ -452,9 +435,6 @@ fn a_new_game_saves_and_loads_into_the_same_game() {
     }
 }
 
-/// A neutral player for each race that is on, whatever the variant: the limit of the computer
-/// wizards' races, the mix of the independent cities and the difficulty change who the wizards
-/// are and where cities stand, not who the race players are.
 #[test]
 fn every_world_of_the_matrix_has_a_race_player_for_each_race_that_is_on_and_for_no_other() {
     let mut failures = Vec::new();

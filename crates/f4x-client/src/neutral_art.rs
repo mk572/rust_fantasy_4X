@@ -1,7 +1,5 @@
 //! The pictures of the neutral players (task 522, 523): a portrait, gem and hall picture for each
-//! race, named by the race table (`race_art.ron`). The client carries the new art of the shipped
-//! races (`assets/neutral/`, installed by `scripts/neutral_art.py`). The diplomacy screen shows the portrait; the gem and the hall
-//! picture are the sizes of a wizard's `lilwiz` and `halofam` pictures.
+//! race, named by the race table (`race_art.ron`).
 
 use crate::gfx::{draw_texture_ex, Texture2D};
 use macroquad::prelude::*;
@@ -11,19 +9,14 @@ use std::collections::HashMap;
 use crate::frame::Layout;
 use crate::view::App;
 
-/// Which picture of a race. The hall picture is not drawn anywhere yet.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
-    /// 109x109, for the diplomacy screen.
     Portrait,
-    /// 41x43, for lists.
     Gem,
-    /// 30x32, for the hall of fame.
     Hall,
 }
 
-/// The pictures the client carries, by the name the race table (`race_art.ron`) asks for them.
 const CARRIED: &[(&str, &[u8])] = &[
     (
         "neutral/barbarian/portrait",
@@ -251,7 +244,6 @@ thread_local! {
     static TEXTURES: RefCell<HashMap<&'static str, Texture2D>> = RefCell::new(HashMap::new());
 }
 
-/// A carried picture, made into a texture the first time.
 fn texture(name: &str) -> Option<Texture2D> {
     TEXTURES.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -267,7 +259,6 @@ fn texture(name: &str) -> Option<Texture2D> {
 }
 
 impl App {
-    /// Draw a race's neutral picture with its top left at (`x`, `y`) in the original's pixels.
     pub(crate) fn draw_neutral(
         &mut self,
         lay: &Layout,
@@ -283,8 +274,6 @@ impl App {
             Kind::Hall => &row.hall,
         }
         .clone()?;
-        // A picture of a mod's or the player's own folders first, then the client's.
-        // A file's picture is enlarged to the art scale; a carried one is not.
         let (tex, size) = match self.art.file_picture(&name, 0) {
             Some(tex) => (tex.clone(), crate::resolution::logical_size(tex)),
             None => texture(&name).map(|tex| {
@@ -312,7 +301,6 @@ impl App {
 mod tests {
     use super::*;
 
-    /// The size a PNG says in its header.
     fn size(png: &[u8]) -> (u32, u32) {
         let at = |i: usize| u32::from_be_bytes([png[i], png[i + 1], png[i + 2], png[i + 3]]);
         (at(16), at(20))

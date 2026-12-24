@@ -1,5 +1,4 @@
-//! Class 9, Caster of Magic's events (`mods/caster_of_magic`): AEther Flux and Stroke of Genius,
-//! and what the moons and conjunctions add. The numbers are read from the mod.
+//! Class 9: Caster of Magic's events.
 
 use f4x_core::player::PlayerId;
 use f4x_core::rules::{Duration, SpellId, SpellTarget};
@@ -13,14 +12,12 @@ fn caster_of_magic() -> Content {
     with_mod("caster_of_magic")
 }
 
-/// The worlds of the tests, playing Caster of Magic with random events off, and a wizard each.
 fn games() -> Vec<(String, Table, PlayerId)> {
     mod_worlds("caster_of_magic")
         .into_iter()
         .map(|(name, mut w)| {
             let p = w.wizards()[0];
             w.set_human(Some(p));
-            // A human wizard has no computer level's shares.
             w.apply_wizard_settings();
             w.scenario_change_settings(|g| g.events.random_events = false);
             (name, w, p)
@@ -28,7 +25,6 @@ fn games() -> Vec<(String, Table, PlayerId)> {
         .collect()
 }
 
-/// The costs of the spells a fixed price does not cover, and which of them enchant a unit.
 fn costs(w: &Table, p: PlayerId) -> Vec<(SpellId, bool, i32)> {
     let spells = w.content().rules.spells.iter();
     spells
@@ -122,7 +118,6 @@ fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_cha
         for level in 0..=settings.last_level() {
             let ai = settings.level(level).expect("the level is listed").ai;
             w.scenario_change_settings(|g| g.ai = ai);
-            // The same wizard, now one the computer plays.
             w.set_human(Some(other));
             w.apply_wizard_settings();
             let as_computer = costs(&w, p);
@@ -136,7 +131,6 @@ fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_cha
                 };
                 assert_eq!(*computer, want, "{name}, level {level}, {}", def.id);
             }
-            // In a battle the price is the same for the computer wizard.
             for (id, human) in &in_battle {
                 assert_eq!(
                     w.casting_cost(p, *id, true),
@@ -147,14 +141,10 @@ fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_cha
             w.set_human(Some(p));
             w.apply_wizard_settings();
         }
-        // The human wizard never gets it, whatever the level.
         assert_eq!(costs(&w, p), as_human, "{name}");
     }
 }
 
-/// One turn of growth of the first outpost-to-be of each world's first wizard, played by the
-/// computer with a bonus of `bonus` percent, from an empty outpost and the same draws every time:
-/// for each world its name, the largest size of the city, and the tens it grew.
 fn outpost_tens(bonus: u16) -> Vec<(String, i32, u32)> {
     let mut out = Vec::new();
     for (name, mut w, p) in games() {
@@ -195,8 +185,6 @@ fn a_computer_wizards_outpost_adds_its_levels_excess_over_a_hundred_to_the_growt
     );
     for more in [10u16, 30, 50] {
         for ((name, size, was), (_, _, got)) in base.iter().zip(outpost_tens(100 + more)) {
-            // The level's excess over 100 adds that many points to the percent of the people
-            // the outpost grows by: that share of them, in tens, to within a ten's rounding.
             let people = i64::from((size + steady.extra_size) * steady.factor);
             let want = people * i64::from(more) / 1000;
             let moved = i64::from(got) - i64::from(*was);

@@ -10,7 +10,6 @@ use f4x_master::Game;
 use crate::setup::{NewGame, HUMAN};
 use crate::{commands, Access, Console, ConsoleError, Kind, Mode};
 
-/// A new game as `setup::new_game` makes its world.
 fn new_game(content: &Content, spec: &NewGame) -> Result<Game, f4x_newgame::error::NewGameError> {
     let mut game = Game::from(crate::setup::new_game(content, spec)?);
     game.set_battle_brain(Some(f4x_ai::battle::brain()));
@@ -18,7 +17,6 @@ fn new_game(content: &Content, spec: &NewGame) -> Result<Game, f4x_newgame::erro
     Ok(game)
 }
 
-/// The shipped content, read once per test run.
 fn content() -> &'static Content {
     f4x_def::testdir::shipped()
 }
@@ -34,7 +32,6 @@ fn game() -> Game {
     .expect("the shipped content starts a game")
 }
 
-/// The wizards of a game (the independent cities have players of their own).
 fn wizards(w: &World) -> usize {
     w.player_ids()
         .into_iter()
@@ -42,7 +39,6 @@ fn wizards(w: &World) -> usize {
         .count()
 }
 
-/// A console that keeps its saves in the crate's permanent `tests/saves`, never in `saves`.
 fn console() -> Console {
     console_for(Access::Full)
 }
@@ -144,7 +140,6 @@ fn legal_commands_check_ownership() {
             .id_numbered(39)
             .expect("the shipped content has it"),
     });
-    // The rival's unit is the newest one.
     let newest = w
         .units()
         .all_units()
@@ -203,7 +198,6 @@ fn unknown_and_malformed_lines_are_errors_not_panics() {
 #[test]
 fn moving_into_an_enemy_starts_a_battle_you_can_fight_by_text() -> TestResult {
     let (mut w, mut c) = (game(), console());
-    // A city with land beside it, where the enemy is put.
     let cities = c.execute(&mut w, "cities");
     let (x, y, nx, ny): (u32, u32, u32, u32) = cities
         .lines
@@ -251,14 +245,12 @@ fn moving_into_an_enemy_starts_a_battle_you_can_fight_by_text() -> TestResult {
     assert!(r.ok, "{}", r.text());
     assert!(w.in_battle(), "{}", r.text());
     assert!(c.execute(&mut w, "battle").ok);
-    // Fight on by text until it ends.
     for _ in 0..400 {
         if !w.in_battle() {
             break;
         }
         let b = w.battle().expect("a battle is on");
         if b.player_of(b.active) == PlayerId(1) {
-            // The opponent's side: let the console play it as that player.
             let order = f4x_ai::battle::order::next_command(b);
             w.command(f4x_core::world::Command::Battle(order));
             continue;
@@ -332,7 +324,6 @@ fn read_only_mode_runs_queries_and_nothing_else() {
     assert!(c.execute(&mut w, "mode legal").ok);
     assert!(c.execute(&mut w, "end").ok);
     assert_eq!(w.round(), 2);
-    // A console limited to read-only access starts there and cannot leave.
     let mut spectator = console_for(Access::ReadOnly);
     assert_eq!(spectator.session.mode, Mode::ReadOnly);
     assert!(!spectator.execute(&mut w, "mode legal").ok);
@@ -389,7 +380,6 @@ fn new_game_settings_reach_the_game() -> TestResult {
             &w.content().terrains,
         )
     };
-    // The share asked for, and the polar caps on top of it (about 7%).
     let near = |got: u32, asked: u32| (asked..=asked + 10).contains(&got);
     assert!(near(land(&small), 15), "small land {}", land(&small));
     assert!(near(land(&base), 30), "large land {}", land(&base));
@@ -417,7 +407,6 @@ fn up_to_ten_wizards_start_shared_between_the_planes_evenly() -> TestResult {
                         .plane
                 })
                 .collect();
-            // Every wizard has a colour of their own, and none has the neutral one.
             let mut banners: Vec<u8> = (0..wizards)
                 .map(|k| {
                     w.wizard(PlayerId(k))
@@ -546,8 +535,6 @@ fn computer_wizards_are_made_to_the_levels_pick_budget() -> TestResult {
                         .filter(|&r| p.has(r))
                         .map(|r| i32::from(retort_cost(&w.content().rules, r)))
                         .sum::<i32>();
-                // Erasure takes books and refilling puts them back; a wizard may end a pick or
-                // two over when the last retort did not fit, never under.
                 assert!(
                     (picks..=picks + 1).contains(&spent),
                     "level {level} seed {seed}: {} spent {spent} of {picks}",
@@ -644,7 +631,6 @@ fn the_vizier_command_turns_the_vizier_on_and_off() {
     assert!(c.execute(&mut w, "vizier maybe").error.is_some());
 }
 
-/// The number the console gives the first city (its creation number).
 fn first_city(w: &World) -> u64 {
     w.units().serial_of(w.economy().cities()[0].0).0
 }
@@ -699,7 +685,6 @@ fn a_global_enchantment_is_a_target_by_wizard_and_spell() -> TestResult {
     );
     assert!(crate::args::parse_target(&w, "global:1").is_err());
     assert!(crate::args::parse_target(&w, "global:1:no_such_spell").is_err());
-    // A wizard that keeps nothing of the kind going has nothing to name.
     assert!(crate::args::parse_target(&w, "global:2:awareness").is_err());
     Ok(())
 }
@@ -707,7 +692,6 @@ fn a_global_enchantment_is_a_target_by_wizard_and_spell() -> TestResult {
 #[test]
 fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult {
     use f4x_core::rules::exec::Target;
-    // Casting takes skill, and skill comes from books: a nature wizard.
     let mut w = new_game(
         content(),
         &NewGame {
@@ -745,7 +729,6 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         x: (home.x + dx) % width,
         ..home
     };
-    // What the wizard makes out: the square is in sight and the unit is not hidden.
     let sees = |w: &World, unit: hecs::Entity| {
         let at = w
             .units()
@@ -764,7 +747,6 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         .mana = f4x_def::half_int::HalfInt::from_int(5000);
     w.start_cast(HUMAN, eye, Some(Target::City(city)))
         .map_err(|e| format!("{e:?}"))?;
-    // Paid over turns by the casting skill, then aimed.
     for _ in 0..60 {
         if w.spells()
             .city_enchantments(city)
@@ -788,9 +770,6 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         w.economy().city_sight(city),
         f4x_def::half_int::HalfInt::from_raw(9)
     );
-    // A rival's plain unit four squares away and an invisible one three squares away, and a
-    // plain one five squares away. They come once the eye is cast: their player would move them
-    // in the rounds before.
     let spawn = |w: &mut Game, id: u16, dx: u32| {
         let def = w
             .content()
@@ -826,7 +805,6 @@ fn a_new_world_has_neutral_cities_on_both_planes() -> TestResult {
     for plane in [Plane::Arcanus, Plane::Myrror] {
         let here: Vec<_> = cities.iter().filter(|(_, p)| p.plane == plane).collect();
         assert!((2..=15).contains(&here.len()), "{plane:?}: {}", here.len());
-        // Cities keep their distance from each other and from every fortress.
         let grid = w.map().expect("the game has a map").plane(plane);
         for (i, (_, a)) in here.iter().enumerate() {
             for (_, b) in &here[i + 1..] {
@@ -837,7 +815,6 @@ fn a_new_world_has_neutral_cities_on_both_planes() -> TestResult {
                 .into_iter()
                 .filter_map(|id| w.wizard(id)?.fortress())
             {
-                // The original's `Range`: the longer way plus half the shorter.
                 let (dx, dy) = (a.x.abs_diff(f.x), a.y.abs_diff(f.y));
                 let dx = dx.min(grid.width() - dx);
                 assert!(
@@ -873,7 +850,6 @@ fn a_new_world_has_neutral_cities_on_both_planes() -> TestResult {
             .expect("the entity has it")
             .figures;
         assert!((2..=14).contains(&pop), "population {pop}");
-        // Garrison: a quarter of the population, once for each of the two kinds.
         let garrison = w.units().units_at(*p).len() as u32;
         assert!(garrison <= 2 * (pop / 4), "{garrison} units for {pop}");
         for u in w.units().units_at(*p) {
@@ -943,7 +919,6 @@ fn neutral_cities_play_by_the_ordinary_rules() {
     for _ in 0..40 {
         f4x_ai::play_round(&mut w, &mut races);
     }
-    // (The neutral players play like any AI now: they may take or found a city.)
     assert!(
         neutral_cities(&w).len() >= before.len(),
         "no neutral city is lost on its own"
@@ -963,8 +938,6 @@ fn neutral_cities_play_by_the_ordinary_rules() {
     });
     assert!(grew, "a neutral city grew");
     assert!(built, "a neutral city built something");
-    // (The wizards here play no turns, so the neutral players may well beat one: only a neutral
-    // player must not be defeated.)
     assert!(w
         .player_ids()
         .iter()
@@ -994,7 +967,6 @@ fn every_neutral_city_has_the_player_and_treasury_of_its_race() {
         assert!(!w.living_wizards().contains(&o), "not a wizard");
     }
     assert_eq!(wizards(&w), 2);
-    // Their taxes and upkeep move their own gold, and nobody else's.
     let wizard_gold: Vec<_> = w
         .player_ids()
         .into_iter()
@@ -1029,7 +1001,6 @@ fn a_neutral_city_that_cannot_pay_loses_its_garrison() {
         .expect("a garrisoned city");
     let owner = w.economy().city_owner(city).expect("the city has an owner");
     let units = w.units().units_at(pos).len();
-    // Buildings the city's taxes cannot carry, and an empty treasury.
     let all: Vec<_> = w
         .content()
         .rules
@@ -1061,7 +1032,6 @@ fn taking_a_neutral_city_changes_its_owner_and_the_race_player_stays_without_one
     assert!(events
         .iter()
         .all(|e| matches!(e, f4x_core::world::Event::CityCaptured { .. })));
-    // Even when the last one falls nobody is "defeated".
     for (c, _) in neutral_cities(&w) {
         assert!(w
             .capture_city(c, PlayerId(0))
@@ -1070,7 +1040,7 @@ fn taking_a_neutral_city_changes_its_owner_and_the_race_player_stays_without_one
     }
     assert!(neutral_cities(&w).is_empty());
     w.end_round();
-    // (No battle was fought here, so its garrison stays with it.)
+    // No battle was fought here, so its garrison stays with it.
     assert!(w.has_player(owner), "a race keeps its player");
     assert_eq!(
         w.is_dormant(owner),
@@ -1093,7 +1063,6 @@ fn neutral_cities_survive_a_save() -> TestResult {
     Ok(())
 }
 
-/// The units, in the order they were made, of a player's starting army.
 fn start_army(w: &World, p: PlayerId) -> Vec<String> {
     w.units()
         .player_units(p)
@@ -1102,7 +1071,6 @@ fn start_army(w: &World, p: PlayerId) -> Vec<String> {
         .collect()
 }
 
-/// A wizard's capital and what is in it.
 fn capital(w: &World, p: PlayerId) -> (hecs::Entity, f4x_core::map::Position) {
     w.economy()
         .cities()
@@ -1126,7 +1094,6 @@ fn the_starting_army_and_capital_pay_their_way() -> TestResult {
         let t = w.budget(HUMAN);
         assert!(t.food_surplus >= t.food_upkeep, "seed {seed}: {t:?}");
         assert!(t.net_gold() >= 0, "seed {seed}: {t:?}");
-        // Growth makes new mouths, so a careful ruler keeps putting people on the farms.
         for _ in 0..8 {
             w.balance_farmers(HUMAN);
             w.play_round();
@@ -1160,7 +1127,6 @@ fn a_myrran_wizard_starts_on_myrror_with_a_myrror_race() -> TestResult {
     let w = new_game(content, &wizard(Some(4 /* dwarven */)))?;
     let (city, at) = capital(&w, HUMAN);
     assert_eq!(at.plane, Plane::Myrror);
-    // Dwarves have no spearmen: two swordsmen.
     assert_eq!(
         start_army(&w, HUMAN),
         ["dwarven_swordsmen", "dwarven_swordsmen"]
@@ -1172,9 +1138,7 @@ fn a_myrran_wizard_starts_on_myrror_with_a_myrror_race() -> TestResult {
             .max_size
             >= 7
     );
-    // The rival is no Myrran and starts on Arcanus.
     assert_eq!(capital(&w, PlayerId(1)).1.plane, Plane::Arcanus);
-    // Nobody picks an Arcanus race for a Myrran wizard.
     assert!(new_game(content, &wizard(Some(8 /* high_men */))).is_err());
     let any = new_game(content, &wizard(None))?;
     assert_eq!(capital(&any, HUMAN).1.plane, Plane::Myrror);
@@ -1299,7 +1263,6 @@ fn battle_units_carry_the_numbers_of_their_special_attacks() -> TestResult {
     Ok(())
 }
 
-/// A two-wizard game, the rival's capital with `citizens` citizens and the buildings given.
 fn siege_world(citizens: u32, extra: &[u16]) -> (Game, hecs::Entity) {
     let mut w = game();
     let city = capital(&w, PlayerId(1)).0;
@@ -1320,11 +1283,8 @@ fn siege_world(citizens: u32, extra: &[u16]) -> (Game, hecs::Entity) {
     (w, city)
 }
 
-/// A game with an independent city of `citizens` citizens and the given buildings (the
-/// rival's capital is the last city of a wizard, whose fall ends the game).
 fn neutral_world(citizens: u32, extra: &[u16]) -> (Game, hecs::Entity) {
     let mut w = game();
-    // The first city with a garrison: a small one may have none.
     let city = neutral_cities(&w)
         .into_iter()
         .find(|(_, p)| !w.units().units_at(*p).is_empty())
@@ -1347,7 +1307,6 @@ fn neutral_world(citizens: u32, extra: &[u16]) -> (Game, hecs::Entity) {
     (w, city)
 }
 
-/// A land square next to `at`, preferring the east one.
 fn land_beside(w: &World, at: f4x_core::map::Position) -> f4x_core::map::Position {
     use f4x_core::map::terrain::TerrainClass;
     let grid = w.map().expect("the game has a map").plane(at.plane);
@@ -1366,7 +1325,6 @@ fn land_beside(w: &World, at: f4x_core::map::Position) -> f4x_core::map::Positio
         .expect("a city has land beside it")
 }
 
-/// Put the human wizard's two units on the square next to the city and start the battle.
 fn start_siege(w: &mut Game, city: hecs::Entity) {
     let at = *w
         .component::<f4x_core::map::Position>(city)
@@ -1394,7 +1352,6 @@ fn a_battle_at_a_walled_city_is_fought_round_its_walls() {
     let b = w.battle().expect("a battle is on");
     assert!(b.map.is_walled());
     assert!(!b.map.standing_walls().is_empty(), "the walls stand");
-    // The same city without walls: a city battle, but nothing to climb.
     let (mut w, city) = siege_world(6, &[]);
     start_siege(&mut w, city);
     let b = w.battle().expect("a battle is on");
@@ -1411,7 +1368,6 @@ fn taking_a_city_loots_gold_costs_fame_and_hurts_the_city() {
             f4x_def::half_int::HalfInt::from_int(gold);
         w.set_fame(p, fame);
     }
-    // The rival's other cities share the gold out by citizens: the capital is all of theirs.
     let total: u32 = w
         .economy()
         .cities()
@@ -1439,7 +1395,6 @@ fn taking_a_city_loots_gold_costs_fame_and_hurts_the_city() {
         })
         .expect("the city was looted");
     assert_eq!(looted.0, 200);
-    // The event carries the fame the results scroll reports.
     assert!(events.iter().any(|e| matches!(
         e,
         f4x_core::world::Event::CityLooted {
@@ -1456,14 +1411,11 @@ fn taking_a_city_loots_gold_costs_fame_and_hurts_the_city() {
         w.player(loser).expect("the player exists").treasury().gold,
         0
     );
-    // A city of 12 is size 3: the loser loses 3 fame (5 -> 2), the taker gains 1, and taking a
-    // wizard's fortress is worth the fortress prize more.
     assert_eq!(w.wizard(loser).expect("the player is a wizard").fame(), 2);
     assert_eq!(
         w.wizard(HUMAN).expect("the player is a wizard").fame(),
         1 + w.content().rules.config.renown.fortress_prize_fame
     );
-    // It is the taker's, with 50 percent as the most citizens lost and the rest alive.
     assert_eq!(w.economy().city_owner(city), Some(HUMAN));
     let now = w
         .component::<f4x_core::city::economy::Population>(city)
@@ -1522,7 +1474,6 @@ fn more_city_damage_means_more_lost_citizens_and_buildings() {
     let (c40, b40) = lost(40);
     assert!(c40 > c0 * 2, "{c40} vs {c0}");
     assert!(b40 > b0 * 2, "{b40} vs {b0}");
-    // Never more than half the citizens (and one stays) or three quarters of the buildings.
     let (cmax, bmax) = lost(400);
     assert!(cmax <= 10 * 16 / 2 + 40, "{cmax}");
     assert!(bmax <= 10 * 6, "{bmax}");
@@ -1553,8 +1504,6 @@ fn a_taken_city_can_be_razed_until_the_turn_ends() -> TestResult {
         player: PlayerId(2),
         city,
     });
-    // (Taking the city of a neutral player also made contact and war with it: those events wait
-    // in the queue.)
     let rejected: Vec<_> = events
         .iter()
         .filter(|e| !matches!(e, f4x_core::world::Event::Diplomacy(_)))
@@ -1563,8 +1512,6 @@ fn a_taken_city_can_be_razed_until_the_turn_ends() -> TestResult {
         matches!(rejected[..], [f4x_core::world::Event::Rejected(_)]),
         "{events:?}"
     );
-    // The taker razes it: the size in fame is lost (the fighting leaves a size that
-    // depends on the dice), and a tenth of each building's cost is looted.
     let size = f4x_core::city::conquest::city_size_class(
         &w.content().rules,
         w.component::<f4x_core::city::economy::Population>(city)
@@ -1588,7 +1535,6 @@ fn a_taken_city_can_be_razed_until_the_turn_ends() -> TestResult {
     );
     assert!(w.player(HUMAN).expect("the player exists").treasury().gold > gold_after_taking);
 
-    // Wait a turn and the window is shut.
     let (mut w, city) = neutral_world(12, &[]);
     w.conquer_city(city, HUMAN, 0);
     let snap = w.snapshot();
@@ -1616,7 +1562,6 @@ fn a_taken_city_can_be_razed_until_the_turn_ends() -> TestResult {
 #[test]
 fn razing_a_wizards_fortress_city_leaves_the_wizard_banished_and_the_winner_unharmed() -> TestResult
 {
-    // Three wizards, so that the game goes on when one is out.
     let content = content();
     let mut w = new_game(
         content,
@@ -1630,7 +1575,6 @@ fn razing_a_wizards_fortress_city_leaves_the_wizard_banished_and_the_winner_unha
     let own_fortress = w.wizard(HUMAN).expect("the player is a wizard").fortress();
     assert!(own_fortress.is_some());
     w.conquer_city(city, HUMAN, 0);
-    // The fortress fell at the taking, not at the razing.
     assert!(w
         .wizard(loser)
         .expect("the player is a wizard")
@@ -1654,7 +1598,6 @@ fn razing_a_wizards_fortress_city_leaves_the_wizard_banished_and_the_winner_unha
         "{events:?}"
     );
     assert!(w.component::<f4x_core::city::City>(city).is_none());
-    // The winner keeps their fortress, circle and place in the game.
     assert_eq!(
         w.wizard(HUMAN).expect("the player is a wizard").fortress(),
         own_fortress
@@ -1667,7 +1610,6 @@ fn razing_a_wizards_fortress_city_leaves_the_wizard_banished_and_the_winner_unha
     Ok(())
 }
 
-/// The one city marked as just taken (found again after a save: entities change).
 fn conquered_city(w: &World) -> hecs::Entity {
     w.economy()
         .cities()
@@ -1727,10 +1669,6 @@ fn an_auto_resolved_siege_of_a_walled_city_ends_and_may_take_it() {
     assert!(taken + held == 4);
 }
 
-// ---- casting in battle ----------------------------------------------------------------
-
-/// A siege of the rival's capital in which the human wizard knows `spells`, with plenty of
-/// mana and skill; returns the game.
 fn casting_siege(spells: &[u16]) -> Game {
     let (mut w, city) = siege_world(6, &[]);
     arm_human(&mut w, spells);
@@ -1738,7 +1676,6 @@ fn casting_siege(spells: &[u16]) -> Game {
     w
 }
 
-/// The human wizard knows `spells` and has the mana and skill to cast them.
 fn arm_human(w: &mut Game, spells: &[u16]) {
     let ids: Vec<_> = spells
         .iter()
@@ -1773,14 +1710,12 @@ fn units_list_and_cast_their_own_spells_by_text() {
     let r = cast(&mut w, &format!("uspells {mine}"));
     assert!(r.ok, "{}", r.text());
     assert!(r.text().contains("mana"), "{}", r.text());
-    // A plain unit knows no spell of its own: the order is refused, not misread.
     let r = cast(&mut w, &format!("ucast {mine} fire bolt unit:0 mana:10"));
     assert!(!r.ok, "{}", r.text());
     assert!(cast(&mut w, "ucast 99 fire bolt").error.is_some());
     assert!(cast(&mut w, "blegal").ok);
 }
 
-/// The human side ends its turn and the rival's does too, so the human wizard casts again.
 fn pass_turn(w: &mut Game) {
     let r = cast(w, "bend");
     assert!(r.ok, "{}", r.text());
@@ -1814,7 +1749,6 @@ fn a_wizard_goes_into_battle_with_skill_mana_and_a_range_cost() {
     assert_eq!(mine.mana, 5000);
     assert!(mine.range >= 5 && mine.range <= 30 && mine.range % 5 == 0);
     assert!(b.caster(Side::Defender).is_some(), "so does the rival");
-    // Independent cities have no wizard.
     let (mut w, city) = neutral_world(6, &[]);
     start_siege(&mut w, city);
     assert!(w
@@ -1841,7 +1775,6 @@ fn a_spell_costs_skill_and_range_priced_mana_and_only_one_a_turn() {
         .expect("a battle is on")
         .caster(Side::Attacker)
         .expect("the side has a caster");
-    // Fire Bolt costs 5; the mana is that times the range multiplier (in tenths), halves kept.
     assert_eq!(before.skill_left - after.skill_left, 5);
     assert_eq!(
         before.mana - after.mana,
@@ -1853,7 +1786,6 @@ fn a_spell_costs_skill_and_range_priced_mana_and_only_one_a_turn() {
         "the reserve pays"
     );
     assert!(r.text().contains("casts fire_bolt"), "{}", r.text());
-    // A second spell in the same turn is refused; the next turn allows one.
     let again = cast(&mut w, &format!("bcast fire bolt unit:{enemy}"));
     assert!(!again.ok, "{}", again.text());
     pass_turn(&mut w);
@@ -1864,7 +1796,6 @@ fn a_spell_costs_skill_and_range_priced_mana_and_only_one_a_turn() {
 #[test]
 fn a_battle_spell_is_refused_for_the_reason_it_cannot_be_cast() {
     use f4x_battle::Side;
-    // Warp Wood needs a target with missiles, Earth Lore is overland only, Fireball is not known.
     let mut w = casting_siege(&[80 /* warp_wood */, 9 /* earth_lore */]);
     let enemy = battle_units_of(&w, Side::Defender)[0];
     for (spell, why) in [
@@ -1888,7 +1819,6 @@ fn a_spell_that_costs_more_than_the_wizard_has_is_refused() {
     use f4x_battle::Side;
     let mut w = casting_siege(&[82 /* fire_bolt */]);
     let enemy = battle_units_of(&w, Side::Defender)[0];
-    // A reserve too small for the mana the spell takes at this range.
     w.battle_mut().expect("a battle is on").casters[Side::Attacker.index()]
         .as_mut()
         .expect("the value is there")
@@ -1955,7 +1885,6 @@ fn counter_magic_is_a_reserve_of_the_mana_put_in() {
         w.battle().expect("a battle is on").counter_magic[Side::Attacker.index()],
         25
     );
-    // Less than the cost cannot be put in.
     let mut w = casting_siege(&[47 /* counter_magic */]);
     assert!(!cast(&mut w, "bcast counter magic mana:3").ok);
 }
@@ -1980,7 +1909,6 @@ fn a_summoned_creature_joins_the_side_and_goes_with_the_battle() {
         (Side::Attacker, (4, 8), None)
     );
     assert_eq!(w.entity_count(), overland, "no unit is left on the map");
-    // Not on the enemy's half, nor on an occupied square.
     let mut w = casting_siege(&[44 /* phantom_warriors */]);
     assert!(!cast(&mut w, "bcast phantom warriors tile:19,5").ok);
     let own = w.battle().expect("a battle is on").units[0].cell;
@@ -2014,7 +1942,6 @@ fn a_lasting_spell_changes_a_unit_until_a_dispel_takes_it_off() {
             .melee(),
         melee + 1
     );
-    // Not twice on one unit, and not on the enemy's.
     pass_turn(&mut w);
     assert!(!cast(&mut w, &format!("bcast giant strength unit:{mine}")).ok);
     let enemy = battle_units_of(&w, Side::Defender)[0];
@@ -2151,7 +2078,6 @@ fn a_dispel_in_battle_also_takes_the_overland_spells_off_the_unit_it_copied() {
             .melee(),
         plain
     );
-    // The overland unit keeps it in the fight and loses it when the fight is over.
     assert!(!w.units().unit_enchantments(defender).is_empty());
     let r = cast(&mut w, "bflee");
     assert!(r.ok, "{}", r.text());
@@ -2195,10 +2121,8 @@ fn a_bolt_hurts_by_its_strength_and_star_fires_only_burns_chaos_and_death() {
         "doom damage ignores the defence: {}",
         r.text()
     );
-    // Star Fires: not on ordinary units.
     pass_turn(&mut w);
     assert!(!cast(&mut w, &format!("bcast star fires unit:{enemy}")).ok);
-    // Healing: one's own units only, and it brings figures back.
     let mine = battle_units_of(&w, Side::Attacker)[0];
     w.battle_mut().expect("a battle is on").units[mine].set_front_damage(1);
     assert!(!cast(&mut w, &format!("bcast healing unit:{enemy}")).ok);
@@ -2219,7 +2143,6 @@ fn a_spell_that_kills_the_last_enemy_ends_the_battle() {
     use f4x_battle::Side;
     let mut w = casting_siege(&[103 /* doom_bolt */]);
     let enemies = battle_units_of(&w, Side::Defender);
-    // Leave one frail defender.
     {
         let b = &mut w.battle_mut().expect("a battle is on");
         for &e in &enemies[1..] {
@@ -2239,7 +2162,7 @@ fn a_spell_that_kills_the_last_enemy_ends_the_battle() {
 fn a_unit_standing_on_hit_points_a_spell_added_is_dead_when_the_battle_is_over() {
     use f4x_battle::Side;
     let mut w = casting_siege(&[140 /* lionheart */]);
-    // Fleeing may lose the unit by chance; this test is about its hit points, not that roll.
+    // Fleeing may lose the unit by chance, which this test is not about.
     w.scenario_set_safe_flee(true);
     let mine = battle_units_of(&w, Side::Attacker)[0];
     let entity = {
@@ -2256,7 +2179,6 @@ fn a_unit_standing_on_hit_points_a_spell_added_is_dead_when_the_battle_is_over()
     {
         let u = &mut w.battle_mut().expect("a battle is on").units[mine];
         assert!(u.hits > 1 && u.figures_start > 1, "{u:?}");
-        // One figure left, and all its hit points are the spell's or less (divergence 45).
         u.set_figures(1);
         let own = u.max_hit_points_without_lasting();
         let spell_gave = u.max_hit_points() - own;
@@ -2269,8 +2191,6 @@ fn a_unit_standing_on_hit_points_a_spell_added_is_dead_when_the_battle_is_over()
         "the hit points were the spell's, and they went with the battle"
     );
 }
-
-// ---- battlefield and destroying spells (tasks 44 and 159) --------------------------------
 
 #[test]
 fn a_battlefield_enchantment_goes_up_once_and_changes_the_units() {
@@ -2300,7 +2220,6 @@ fn a_battlefield_enchantment_goes_up_once_and_changes_the_units() {
         b.now(mine).expect("the unit is alive").defense(),
         defense + 2
     );
-    // Not again; and the enemy's units are not blessed.
     pass_turn(&mut w);
     assert!(!cast(&mut w, "bcast high prayer").ok);
     assert_eq!(
@@ -2320,14 +2239,12 @@ fn mana_leak_drains_the_rivals_reserve_in_the_game_too() {
     w.treasury_mut(PlayerId(1))
         .expect("the player has a treasury")
         .mana = f4x_def::half_int::HalfInt::from_int(100);
-    // The rival's wizard in the battle has its reserve from the game.
     w.battle_mut().expect("a battle is on").casters[Side::Defender.index()]
         .as_mut()
         .expect("the value is there")
         .mana = f4x_def::half_int::HalfInt::from_int(100);
     assert!(cast(&mut w, "bcast mana leak").ok);
     pass_turn(&mut w);
-    // The rival's turn began a new turn: the attacker's.
     assert_eq!(
         w.player(PlayerId(1))
             .expect("the player exists")
@@ -2426,7 +2343,6 @@ fn death_spell_and_word_of_death_destroy_the_figures_that_cannot_resist() {
         w.battle_mut().expect("a battle is on").units[e]
             .force(f4x_def::rules::stats::Stat::Resistance, 0);
     }
-    // One enemy that cannot fall keeps the battle going.
     let last = *enemies.last().expect("there is one");
     w.battle_mut().expect("a battle is on").units[last].grant(Ability::new(15));
     let r = cast(&mut w, "bcast death spell");
@@ -2436,8 +2352,6 @@ fn death_spell_and_word_of_death_destroy_the_figures_that_cannot_resist() {
         .iter()
         .filter(|&&e| !b.unit(e).expect("the unit is alive").is_active())
         .count();
-    // A penalty of two against resistance zero: a ten-sided die over two kills a figure about
-    // eight times in ten, so most of every unit goes.
     let left: u32 = enemies
         .iter()
         .map(|&e| b.unit(e).expect("the unit is alive").figures)
@@ -2458,9 +2372,7 @@ fn a_curse_can_be_resisted_and_banish_only_touches_fantastic_creatures() {
         66,  /* mind_storm */
     ]);
     let enemy = battle_units_of(&w, Side::Defender)[0];
-    // Banish needs a fantastic creature.
     assert!(!cast(&mut w, &format!("bcast banish unit:{enemy}")).ok);
-    // A unit with no resistance cannot save against Weakness.
     w.battle_mut().expect("a battle is on").units[enemy]
         .force(f4x_def::rules::stats::Stat::Resistance, 0);
     let melee = w
@@ -2486,7 +2398,6 @@ fn a_curse_can_be_resisted_and_banish_only_touches_fantastic_creatures() {
         pass_turn(&mut w);
     }
     assert!(weakened, "an unresisting unit is weakened soon enough");
-    // Mind Storm: no save, and illusion immunity refuses it before it costs mana.
     let other = battle_units_of(&w, Side::Defender)[1];
     w.battle_mut().expect("a battle is on").units[other].grant(Ability::new(30));
     pass_turn(&mut w);
@@ -2523,7 +2434,6 @@ fn shatter_warp_wood_and_warp_creature_harm_a_unit_for_the_battle() {
         units[b].force(f4x_def::rules::stats::Stat::Melee, 6);
         units[b].force(f4x_def::rules::stats::Stat::Defense, 4);
     }
-    // Warp Wood takes the arrows, and refuses a unit that has none left.
     let r = cast(&mut w, &format!("bcast warp wood unit:{a}"));
     assert!(r.ok, "{}", r.text());
     assert_eq!(
@@ -2536,7 +2446,6 @@ fn shatter_warp_wood_and_warp_creature_harm_a_unit_for_the_battle() {
     );
     pass_turn(&mut w);
     assert!(!cast(&mut w, &format!("bcast warp wood unit:{a}")).ok);
-    // Shatter: attacks drop to one, though the unit gets a resistance roll.
     let mut shattered = false;
     for _ in 0..8 {
         let r = cast(&mut w, &format!("bcast shatter unit:{a}"));
@@ -2554,7 +2463,6 @@ fn shatter_warp_wood_and_warp_creature_harm_a_unit_for_the_battle() {
         pass_turn(&mut w);
     }
     assert!(shattered, "an unresisting unit is shattered soon enough");
-    // Warp Creature: one of three harms, once.
     let (melee, defense, resistance) = {
         let u = w
             .battle()
@@ -2596,8 +2504,6 @@ fn shatter_warp_wood_and_warp_creature_harm_a_unit_for_the_battle() {
 fn creature_binding_and_possession_turn_a_unit_for_the_battle() {
     use f4x_battle::Side;
     use f4x_def::rules::realm::Realm;
-    // Two rival units: `a` a normal one, `b` a fantastic one, neither with resistance. The
-    // spell is cast until it takes (they get a roll), the other unit keeping the fight going.
     for (spell, name, turned, other) in [
         (72 /* creature_binding */, "creature binding", 1, 0),
         (171 /* possession */, "possession", 0, 1),
@@ -2612,7 +2518,6 @@ fn creature_binding_and_possession_turn_a_unit_for_the_battle() {
             (units[a].realm, units[b].realm) = (None, Some(Realm::Chaos));
         }
         let (target, spared) = ([a, b][turned], [a, b][other]);
-        // The wrong kind of unit is refused.
         assert!(!cast(&mut w, &format!("bcast {name} unit:{spared}")).ok);
         let mut done = false;
         for _ in 0..12 {
@@ -2709,10 +2614,8 @@ fn a_proposal_waits_and_an_answer_signs_it() {
     assert!(again.text().contains("already waiting"), "{}", again.text());
     let list = c.execute(&mut w, "diplomacy");
     assert!(list.text().contains("waiting"), "{}", list.text());
-    // Nothing they have proposed to us yet.
     let none = c.execute(&mut w, &format!("answer {number} yes"));
     assert!(none.text().contains("proposed nothing"), "{}", none.text());
-    // The other wizard proposes to us: we accept.
     w.command(f4x_core::world::Command::Diplomacy(
         f4x_core::diplomacy::DiplomacyCommand::Propose {
             from: other,
@@ -2933,7 +2836,6 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
         let def = w.content().rules.spells.get(lc.spell).id.clone();
         assert!(!lc.aims.is_empty(), "{def}");
         assert!(lc.least_mana <= lc.most_mana, "{def}");
-        // The first and last aim, at the least and the most mana, are accepted.
         let picks = [lc.aims[0], *lc.aims.last().expect("there is one")];
         for aim in picks {
             for mana in [0, lc.most_mana] {
@@ -2946,7 +2848,6 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
                 assert!(r.is_ok(), "{def} {aim:?} mana {mana}: {r:?}");
             }
         }
-        // One mana too many is refused when the spell takes extra mana within a limit.
         if lc.most_mana > lc.least_mana {
             let mut fresh = casting_siege(&known);
             let r = fresh.battle_command(BattleCommand::Cast {
@@ -2957,7 +2858,6 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
             assert!(r.is_err(), "{def}: more than the most is refused");
         }
     }
-    // An aim that is not listed is refused: a bolt at one's own unit.
     let bolt = w
         .content()
         .rules
@@ -2977,7 +2877,6 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
             mana: 0
         })
         .is_err());
-    // After a cast the wizard has none left this turn.
     let mut w = casting_siege(&known);
     w.battle_command(BattleCommand::Cast {
         spell: bolt,
@@ -2999,7 +2898,6 @@ fn healing_does_not_work_on_a_death_creature() {
     use f4x_def::rules::realm::Realm;
     let mut w = casting_siege(&[124 /* healing */]);
     let own = battle_units_of(&w, Side::Attacker)[0];
-    // A wounded living unit can be healed; the same unit as a death creature cannot.
     w.battle_mut().expect("a battle is on").units[own].realm = Some(Realm::Death);
     let r = cast(&mut w, &format!("bcast healing unit:{own}"));
     assert!(!r.ok, "{}", r.text());
@@ -3026,7 +2924,6 @@ fn blegal_lists_what_the_game_allows_and_the_listed_orders_work() {
         "{}",
         one.text()
     );
-    // The first listed square is accepted by bmove.
     let line = one.text();
     let first = line
         .split("move to ")
@@ -3036,16 +2933,12 @@ fn blegal_lists_what_the_game_allows_and_the_listed_orders_work() {
         .to_string();
     let r = cast(&mut w, &format!("bmove {mine} {first}"));
     assert!(r.ok, "{} / {}", first, r.text());
-    // The side that does not play gets no list.
     assert!(cast(&mut w, "bend").ok);
     let mut play = console_for(Access::Play);
     let refused = play.execute(&mut w, "blegal");
     assert!(!refused.ok, "{}", refused.text());
 }
 
-// ---- Animate Dead and the drained dead (tasks 157 and 159) ------------------------------
-
-/// Strike one of the human side's units down by the given kinds of damage.
 fn fell(w: &mut Game, id: usize, kinds: [i32; 3]) {
     let u = &mut w.battle_mut().expect("a battle is on").units[id];
     u.set_figures(0);
@@ -3059,10 +2952,8 @@ fn animate_dead_raises_a_fallen_unit_of_the_wizard_as_undead() {
     let mut w = casting_siege(&[194 /* animate_dead */]);
     let mine = battle_units_of(&w, Side::Attacker);
     let (fallen, standing) = (mine[0], mine[1]);
-    // Nobody has fallen yet.
     assert!(!cast(&mut w, &format!("bcast animate dead unit:{fallen}")).ok);
     fell(&mut w, fallen, [4, 0, 0]);
-    // Not a unit that stands, nor an enemy's dead.
     assert!(!cast(&mut w, &format!("bcast animate dead unit:{standing}")).ok);
     let enemy = battle_units_of(&w, Side::Defender)[0];
     fell(&mut w, enemy, [4, 0, 0]);
@@ -3079,8 +2970,6 @@ fn animate_dead_raises_a_fallen_unit_of_the_wizard_as_undead() {
     assert_eq!(u.resurrected, Some(f4x_battle::Resurrection::Animated));
     let entity = w.active_battle().expect("a battle is on").sources
         [u.source.expect("the fighter has a source")];
-    // The overland unit is left alone in the fight, and undead for good once it is over (a safe
-    // flight, so that no unit is lost on the way, whatever the dice).
     assert!(!w.units().unit_is_undead(entity));
     w.scenario_set_safe_flee(true);
     let r = cast(&mut w, "bflee");
@@ -3112,7 +3001,6 @@ fn raise_dead_brings_a_fallen_normal_unit_back_with_half_its_figures() {
         .figures_start;
     fell(&mut w, fallen, [4, 0, 0]);
     fell(&mut w, fantastic, [4, 0, 0]);
-    // Fantastic creatures go home when slain; destroyed units cannot return.
     assert!(!cast(&mut w, &format!("bcast raise dead unit:{fantastic}")).ok);
     let r = cast(&mut w, &format!("bcast raise dead unit:{fallen}"));
     assert!(r.ok, "{}", r.text());
@@ -3142,7 +3030,6 @@ fn animate_dead_cannot_raise_what_was_destroyed_outright() {
     let fallen = battle_units_of(&w, Side::Attacker)[0];
     fell(&mut w, fallen, [1, 0, 6]);
     assert!(!cast(&mut w, &format!("bcast animate dead unit:{fallen}")).ok);
-    // Drained to death is another matter.
     fell(&mut w, fallen, [1, 6, 0]);
     let r = cast(&mut w, &format!("bcast animate dead unit:{fallen}"));
     assert!(r.ok, "{}", r.text());
@@ -3226,7 +3113,6 @@ fn eligibility_two_and_three_spells_are_battle_spells_and_dear_on_the_map() {
             w.casting_cost(HUMAN, id, in_battle),
         )
     };
-    // Eligibility 2 (Flight) and 0 (Giant Strength): more away from a battle.
     let factor = w.content().rules.config.wizard.overland_cost_factor;
     for name in [55 /* flight */, 3 /* giant_strength */] {
         let (base, battle) = cost(name, true);
@@ -3236,13 +3122,11 @@ fn eligibility_two_and_three_spells_are_battle_spells_and_dear_on_the_map() {
             "{name}: {base} {battle} {map}"
         );
     }
-    // Overland-only (Wall of Stone) and battle-only (Ice Bolt) spells are not dearer.
     for name in [2 /* wall_of_stone */, 12 /* ice_bolt */] {
         let (_, battle) = cost(name, true);
         let (_, map) = cost(name, false);
         assert_eq!(battle, map, "{name}");
     }
-    // Flight can now be cast in a battle.
     let flight = w
         .content()
         .rules
@@ -3308,9 +3192,7 @@ fn ai_wizards_get_a_personality_and_an_objective_at_the_start() -> TestResult {
 #[test]
 fn rivals_without_ready_made_wizards_draw_a_name_from_their_list() -> TestResult {
     let mut content = content().clone();
-    // The fallback is for a rule set with no ready-made wizards.
     content.rules.wizards = f4x_def::rules::Registry::new(Vec::new());
-    // The lists a client would hand over: four slots of ten names.
     let lists: Vec<Vec<(String, f4x_def::text::Gender)>> = (0..4)
         .map(|slot| {
             (0..10)
@@ -3382,7 +3264,6 @@ fn recall_hero_takes_a_hero_off_the_field_to_the_summoning_circle() -> TestResul
         .find(|&&id| source_of(&w, id) == hero)
         .expect("the hero fights");
     let other = *mine.iter().find(|&&id| id != hero_id).expect("it is there");
-    // Only a hero of the wizard's own can be recalled.
     assert!(!cast(&mut w, &format!("bcast recall hero unit:{other}")).ok);
     let enemy = battle_units_of(&w, Side::Defender)[0];
     assert!(!cast(&mut w, &format!("bcast recall hero unit:{enemy}")).ok);
@@ -3396,7 +3277,6 @@ fn recall_hero_takes_a_hero_off_the_field_to_the_summoning_circle() -> TestResul
             .status,
         Status::Recalled
     );
-    // The rest of the army gives up: the hero is not among those who flee and risk their lives.
     w.command(f4x_core::world::Command::Battle(
         f4x_battle::battle::BattleCommand::Flee,
     ));
@@ -3435,11 +3315,8 @@ fn an_offer_can_be_listed_and_taken_by_number() {
         taken.text()
     );
     assert!(c.execute(&mut w, "offers").text().contains("no offers"));
-    // An answer to an offer that is gone is refused, and so is a number below one.
     assert!(c.execute(&mut w, "accept 1").error.is_some());
     assert!(c.execute(&mut w, "reject 0").error.is_some());
-    // The merchant's item and a rejection; the item's price is rolled, so there is gold enough
-    // for any.
     w.treasury_mut(HUMAN)
         .expect("the player has a treasury")
         .gold += 50_000;
@@ -3457,7 +3334,6 @@ fn a_recorded_game_is_played_again_by_text() {
     assert!(c.execute(&mut w, "tax 2").ok);
     assert!(c.execute(&mut w, "end").ok);
     let r = c.execute(&mut w, "record status");
-    // The tax rate and the end of the turn, and what the independent cities' AI ordered.
     let kept: u32 = r
         .text()
         .split_whitespace()
@@ -3493,8 +3369,6 @@ fn a_recorded_game_is_played_again_by_text() {
 #[test]
 fn a_neutral_city_whose_garrison_is_gone_trains_a_new_one() {
     let mut w = game();
-    // A city's plan decides whether it trains units at all (some only build), so every garrisoned
-    // city loses its garrison and at least one has to train a new one.
     let cities: Vec<_> = neutral_cities(&w)
         .into_iter()
         .filter(|(_, p)| w.units().units_at(*p).len() >= 2)
@@ -3543,12 +3417,9 @@ fn the_start_gives_the_settings_mana_and_reveals_only_the_start_radius() -> Test
         assert_eq!(w.player(ai).expect("the player exists").treasury().mana, 7);
         w.explored_squares(human)
     };
-    // With a diagonal step costing extra: a plus of 5, the 3 by 3 block, and the 5 by 5 block
-    // without its corners (the fortress is not at the map's edge, which would cut them).
     assert_eq!(known(1.0, 0, true), 5);
     assert_eq!(known(1.5, 30, true), 9);
     assert_eq!(known(2.5, 0, true), 21);
-    // Without it, a diagonal square is as near as a straight one: whole blocks.
     assert_eq!(known(1.0, 0, false), 9);
     assert_eq!(known(2.5, 0, false), 25);
     Ok(())
@@ -3592,7 +3463,6 @@ fn items_are_listed_equipped_and_scrapped_by_place() -> TestResult {
         listed.text()
     );
     assert!(listed.text().contains(&format!("hero:{serial}:3")));
-    // Every hero's last slot takes a miscellaneous item.
     let put = c.execute(&mut w, &format!("equip vault:1 hero:{serial}:3"));
     assert!(put.ok, "{}", put.text());
     let listed = c.execute(&mut w, "items");
@@ -3603,7 +3473,6 @@ fn items_are_listed_equipped_and_scrapped_by_place() -> TestResult {
         "{}",
         listed.text()
     );
-    // A hero's item is not scrapped from there, a bad place is refused.
     assert!(c
         .execute(&mut w, &format!("scrap hero:{serial}:3"))
         .error
@@ -3636,7 +3505,6 @@ fn an_item_is_designed_and_cast_from_the_console() {
     w.treasury_mut(HUMAN)
         .expect("the player has a treasury")
         .mana += 5000;
-    // No power, a power the kind cannot have, and the wrong spell name are refused.
     assert!(!c.execute(&mut w, "craft enchant misc -").ok);
     assert!(!c.execute(&mut w, "craft enchant misc attack_6").ok);
     assert!(c
@@ -3724,7 +3592,6 @@ fn every_map_size_makes_a_game_with_the_counts_in_proportion() -> TestResult {
         assert_eq!(wizards(&world), 5);
         let cities = world.economy().cities();
         let (w, h) = (u32::from(size.width), u32::from(size.height));
-        // Five fortresses, and the neutral cities of both planes scale with the area.
         let neutral = cities
             .iter()
             .filter(|(c, _, _)| {
@@ -3735,16 +3602,12 @@ fn every_map_size_makes_a_game_with_the_counts_in_proportion() -> TestResult {
             })
             .count() as u32;
         let wanted = 2 * f4x_newgame::neutral::neutral_city_count(w, h);
-        // The row scan keeps its distances and stops at the target or the last row, so a small
-        // map with five fortresses on it gets few: some at every size, never more than the
-        // target.
         assert!(
             neutral >= 2 && neutral <= wanted,
             "{}: {neutral} neutral cities of {wanted}",
             size.id
         );
         assert_eq!(cities.len() as u32, 5 + neutral, "{}", size.id);
-        // A save and a load keep the size.
         let back = world.snapshot().restore(content.clone())?;
         assert_eq!(back.map().expect("the game has a map").width(), w);
     }
@@ -3787,7 +3650,6 @@ fn an_allys_call_to_war_is_answered_with_a_price_or_ends_the_alliance() {
     use f4x_core::world::Command;
     let called = || {
         let (mut w, mut c) = (game(), console());
-        // The game of a test has one rival: a third wizard joins it.
         let third = (2..u8::MAX)
             .map(PlayerId)
             .find(|&p| w.player(p).is_none())
@@ -3899,12 +3761,10 @@ fn a_reply_prints_its_lines_and_then_its_error_on_a_line_of_its_own() {
     assert_eq!(&printed[..2], ["one", "two"]);
     assert_eq!(printed.len(), 3, "the error is one more line: {text:?}");
     assert!(printed[2].contains("the reason"), "{text:?}");
-    // With nothing printed before it, the error is the whole text and no empty line leads it.
     let text = failed(&[]).text();
     assert!(!text.starts_with('\n'), "{text:?}");
     assert_eq!(text.lines().count(), 1, "{text:?}");
     assert!(text.contains("the reason"), "{text:?}");
-    // No error: the lines alone.
     let quiet = crate::Reply {
         ok: true,
         lines: vec!["a".into(), "b".into()],

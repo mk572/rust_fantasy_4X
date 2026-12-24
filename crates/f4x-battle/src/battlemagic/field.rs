@@ -1,7 +1,4 @@
-//! The battlefield enchantments: spells that act on the whole field, each cast by one side. What they
-//! do to a battle is in `f4x-core`'s `battle/field.rs`.
-//!
-//! Tests: `tests/it/c10_magic.rs`, `c13_fields.rs`.
+//! The battlefield enchantments.
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;
@@ -19,10 +16,8 @@ use crate::side::Side;
 use crate::unit::UnitNow;
 use crate::unit::{BattleUnit, Confusion, FieldBonus};
 
-/// Hooks the spell data names.
 pub use f4x_def::rules::hook_name::BATTLEFIELD;
 
-/// The battlefield enchantments.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumIter,
 )]
@@ -47,7 +42,6 @@ pub enum Field {
 }
 
 impl Field {
-    /// The argument of the `battlefield` hook for each enchantment, in the enum's order.
     pub const NAMES: &[&'static str] = &[
         "true_light",
         "darkness",
@@ -68,7 +62,6 @@ impl Field {
         "supreme_light",
     ];
 
-    /// The argument of the `battlefield` hook for this enchantment.
     pub fn name(self) -> &'static str {
         match self {
             Field::TrueLight => "true_light",
@@ -91,7 +84,6 @@ impl Field {
         }
     }
 
-    /// The enchantment named by a hook argument.
     pub fn named(name: &str) -> Option<Field> {
         match name {
             "true_light" => Some(Field::TrueLight),
@@ -115,21 +107,16 @@ impl Field {
         }
     }
 
-    /// The enchantment a spell puts up: the argument of its `battlefield` hook.
     pub fn of(def: &SpellDef) -> Option<Field> {
         Field::named(def.hook_args(BATTLEFIELD)?.first()?)
     }
 }
 
 impl Battle {
-    /// Whether `side` has put up the enchantment.
     pub fn has_field(&self, side: Side, field: Field) -> bool {
         self.fields[side.index()].iter().any(|&(f, _)| f == field)
     }
 
-    /// Whether the unit is spared by the spell: it is immune to a type the spell harms with
-    /// (`harm_types`), less the types the spell is an exception for while the rule for it is on
-    /// (`death_immunity_exceptions`, `magic_immunity_exceptions`).
     pub fn spares(&self, u: &BattleUnit, spell: SpellId) -> bool {
         let types = self
             .content
@@ -144,9 +131,7 @@ impl Battle {
         u.is_immune_to_set(types, &self.content.rules)
     }
 
-    /// Whether the unit is spared by the battlefield enchantment `field` (the spell that raises it).
     pub fn field_spares(&self, u: &BattleUnit, field: Field) -> bool {
-        // The spells the version has switched off count: a building raises their fields too.
         let spells = &self.content.rules.spells;
         spells
             .iter()
@@ -160,12 +145,10 @@ impl Battle {
             .any(|id| self.spares(u, id))
     }
 
-    /// Whether either side has put it up.
     pub fn has_field_either(&self, field: Field) -> bool {
         self.has_field(Side::Attacker, field) || self.has_field(Side::Defender, field)
     }
 
-    /// The enchantments on the field, with who cast each and the spell that did.
     pub fn fields(&self) -> impl Iterator<Item = (Side, Field, SpellId)> + '_ {
         [Side::Attacker, Side::Defender]
             .into_iter()
@@ -176,7 +159,6 @@ impl Battle {
             })
     }
 
-    /// Put an enchantment up for `side`; false if it already has it.
     pub fn raise_field(&mut self, side: Side, field: Field, spell: SpellId) -> bool {
         if self.has_field(side, field) {
             return false;
@@ -186,8 +168,6 @@ impl Battle {
         true
     }
 
-    /// Take an enchantment of `side` down, and its changes off the units. Returns the spell that
-    /// had put it up, or `None` if `side` had not.
     pub fn take_down_field(&mut self, side: Side, field: Field) -> Option<SpellId> {
         let list = &mut self.fields[side.index()];
         let at = list.iter().position(|&(f, _)| f == field)?;
@@ -196,7 +176,6 @@ impl Battle {
         Some(spell)
     }
 
-    /// What the battlefield spells do to this unit's numbers now.
     pub fn field_bonus_for(&self, u: &BattleUnit) -> FieldBonus {
         let mine = u.side;
         let fields = &self.rules().fields;
@@ -206,7 +185,6 @@ impl Battle {
         if theirs(Field::Terror) && !self.field_spares(u, Field::Terror) {
             b.to_hit += fields.terror_to_hit;
         }
-        // Light and darkness: life and death creatures gain and lose by turns.
         let light = i32::from(
             self.has_field_either(Field::TrueLight) && !self.field_spares(u, Field::TrueLight),
         );
@@ -220,7 +198,6 @@ impl Battle {
         };
         for _ in 0..swing.abs() {
             let step = swing.signum() * fields.light_and_darkness;
-            // A gain only helps an attack the creature has; a loss is felt anyway.
             b.melee += if step > 0 && u.own_melee <= 0 {
                 0
             } else {
@@ -243,7 +220,6 @@ impl Battle {
         if theirs(Field::BlackPrayer) && !self.field_spares(u, Field::BlackPrayer) {
             b.add(fields.black_prayer, true, true);
         }
-        // A gain only helps an attack the creature has.
         if own(Field::HighPrayer) {
             b.add(fields.high_prayer, u.own_melee > 0, u.has_ranged_attack());
         } else if own(Field::Prayer) {
@@ -257,15 +233,12 @@ impl Battle {
             b.add(fields.metal_fires, u.own_melee > 0, shoots);
             b.magical = true;
         }
-        // Every unit of the side, creatures and Flame Blade's too.
         if own(Field::BlazingMarch) {
             let shoots = f4x_def::rules::weapon::drawn_shot_of(&u.abilities, &self.content.rules);
             b.add(fields.blazing_march, u.own_melee > 0, shoots);
             b.magical = true;
         }
-        // Holy Bonus and Resistance to All: the highest level among the side's standing units,
-        // never added up. Holy Bonus gives attack (melee), defence and resistance, and counts
-        // towards resistance to all (`Update_Battlefield_Bonuses`, `COMBINIT.c`).
+        // Highest level among standing units, never added up (`Update_Battlefield_Bonuses`, `COMBINIT.c`).
         let level = |ability: Ability| {
             self.units
                 .iter()
@@ -283,10 +256,7 @@ impl Battle {
                 .max()
                 .unwrap_or(0)
         };
-        // A hero's Prayermaster counts as Resistance to All; the better of the two applies.
         let resist_all = level(Ability::new(55 /* resist_all */)).max(best(|x| x.prayermaster));
-        // Leadership: the best hero's bonus to the melee (and a part of it to the ranged, but not
-        // magic) attack of every normal unit, not the fantastic ones or the undead.
         let side = f4x_def::rules::side_bonus::SideBonus {
             holy,
             resist_all,
@@ -321,25 +291,20 @@ impl Battle {
             b.defense +=
                 (u.own_resistance + b.resistance).max(0) / light.resistance_per_defense.max(1);
         }
-        // The army abilities of the side's heroes, the best of each.
         if u.has_ranged_attack() {
             b.ranged += best(|x| x.beacon);
         }
         b.defense += best(|x| x.barrier);
         if u.is_fantastic() {
-            // In turn one to hit and one to defend.
             let steps = best(|x| x.linker);
             b.to_hit += (steps + 1) / 2;
             b.to_block += steps / 2;
         }
-        // The Bad Moon and the Nature Conjunction, where the rules give them a part in battle.
         b.resistance -= self.sky.resistance_loss;
         if u.is_fantastic() && u.realm != Some(Realm::Death) {
             b.defense += self.sky.creature_bonus;
             b.resistance += self.sky.creature_bonus;
         }
-        // Mechanical Expert and its like: the best each of the side's standing bearers gives a
-        // unit with the mark, never added up.
         let (to_hit, to_block) = self
             .units
             .iter()
@@ -352,17 +317,13 @@ impl Battle {
             });
         b.to_hit += to_hit;
         b.to_block += to_block;
-        // A percent to hit or to block, in sides of the combat die: Warlord's bonuses are percents.
         let die = self.rules().combat_die;
         let sides_of = |percent: i32| die.sides_of_percent(percent);
-        // What the unit was trained with: a percent more to block.
         b.block_sides += sides_of(u.own_block_percent);
-        // Warlord's unit abilities: the horde of a boss, the pox of a host, night vision and rage.
         {
             let rules = &self.content.rules;
             let race = u.race();
             let standing = |x: &&BattleUnit| x.is_active();
-            // Goblin Horde: the best percent among the side's bearers, for the units of their race.
             let horde = self
                 .units
                 .iter()
@@ -375,7 +336,7 @@ impl Battle {
                     let units = self
                         .units
                         .iter()
-                        // Budded units are not counted (their help text: "not budding during combat").
+                        // Budded units are not counted (their help text).
                         .filter(|y| {
                             y.side == mine
                                 && y.is_active()
@@ -389,7 +350,6 @@ impl Battle {
                 .unwrap_or(0);
             b.hit_sides += sides_of(horde);
             b.block_sides += sides_of(horde);
-            // Pox Host: every unit of the battle, the bearer's race less so.
             for bearer in self.units.iter().filter(standing) {
                 for pox in bearer
                     .abilities
@@ -409,7 +369,6 @@ impl Battle {
                     b.resistance -= loss.resistance;
                 }
             }
-            // Night Vision: in Darkness or Eternal Night.
             let night = self.has_field_either(Field::Darkness)
                 || self.wizards.iter().any(|w| {
                     w.globals.iter().any(|&s| {
@@ -428,7 +387,6 @@ impl Battle {
                 b.hit_sides += sides_of(vision);
                 b.block_sides += sides_of(vision);
             }
-            // Rage: a figure lost is a point of attack.
             if u.abilities
                 .iter()
                 .any(|&a| rules.abilities.try_get(a).is_some_and(|d| d.rage))
@@ -442,7 +400,6 @@ impl Battle {
                 }
             }
         }
-        // Warlord's hero abilities: the best bearer of each aura on the side counts, never added up.
         let mut best_of: Vec<(Ability, i32)> = Vec::new();
         for (a, v) in self
             .units
@@ -473,13 +430,11 @@ impl Battle {
                     }
                 }
             }
-            // Irresistible Charge: a normal unit hits harder for each move it has spent.
             if def.charge > 0 && !u.is_fantastic() {
                 let spent = (u.moves.raw() - u.moves_left.raw()).max(0);
                 b.melee += def.charge * spent / 20;
             }
         }
-        // Rampage: a hero fights harder for the damage it has taken.
         for &(a, v) in &u.hero_values {
             let Some(rampage) = self
                 .content
@@ -504,7 +459,6 @@ impl Battle {
                 }
             }
         }
-        // A node's aura: its own realm's creatures fight harder, on either side.
         if u.realm.is_some() && u.realm == self.node_aura {
             b.melee += self.rules().node_aura_bonus;
             if u.has_ranged_attack() {
@@ -518,18 +472,14 @@ impl Battle {
         b
     }
 
-    /// A unit as it stands in this battle now: its own numbers with what the battlefield adds.
     pub fn now(&self, id: usize) -> Option<UnitNow<'_>> {
         Some(self.now_of(self.unit(id)?))
     }
 
-    /// [`Battle::now`] for a unit of this battle that is at hand.
     pub fn now_of<'a>(&'a self, unit: &'a BattleUnit) -> UnitNow<'a> {
         UnitNow::new(unit, self.field_bonus_for(unit))
     }
 
-    /// Invisibility that begins now (a field or a spell) hides the unit at once, whatever it
-    /// showed before: call it after anything that can make a unit invisible.
     pub fn note_invisibility(&mut self) {
         for i in 0..self.units.len() {
             let invisible = self.now_of(&self.units[i]).is_invisible();
@@ -541,8 +491,6 @@ impl Battle {
         }
     }
 
-    /// What happens when a new turn begins (the attacker's start): Mana Leak, Call Lightning and
-    /// Wrack, for each side that has put them up.
     pub fn turn_effects(&mut self) -> Vec<BattleEvent> {
         let mut events = Vec::new();
         for caster in [Side::Attacker, Side::Defender] {
@@ -568,7 +516,6 @@ impl Battle {
         events
     }
 
-    /// The side's wizard loses mana and its units with spell shots lose a shot.
     pub fn mana_leak(&mut self, victim: Side) -> Vec<BattleEvent> {
         let drain = self.rules().mana_leak_drain;
         if let Some(c) = self.casters[victim.index()].as_mut() {
@@ -584,8 +531,6 @@ impl Battle {
         vec![BattleEvent::ManaLeaked { side: victim }]
     }
 
-    /// Bolts of lightning strike random enemy units: how many, and the odds that a try uses the
-    /// unit it lands on, are `fields.call_lightning` of `battle.ron`.
     pub fn call_lightning(&mut self, caster: Side) -> Vec<BattleEvent> {
         let mut events = Vec::new();
         let rules = self.rules().fields.call_lightning;
@@ -618,8 +563,6 @@ impl Battle {
         events
     }
 
-    /// The defender's fortress throws a bolt at a random enemy in the first turns of a fight at it
-    /// (`fields.fortress_lightning`): armor piercing, like Call Lightning's.
     pub fn fortress_lightning(&mut self) -> Vec<BattleEvent> {
         let Some(rules) = self.rules().fields.fortress_lightning else {
             return Vec::new();
@@ -660,8 +603,6 @@ impl Battle {
         events
     }
 
-    /// Whether Supreme Light of its side shines on the unit: a creature of life, or one that
-    /// casts or shoots magic.
     pub fn lit_by_supreme_light(&self, u: &BattleUnit) -> bool {
         self.has_field(u.side, Field::SupremeLight)
             && (u.realm == Some(Realm::Life)
@@ -669,31 +610,24 @@ impl Battle {
                 || f4x_def::rules::weapon::caster_mana_of(&u.abilities, &self.content.rules) > 0)
     }
 
-    /// Whether the unit comes back to full health, or from the dead, when the battle ends.
     pub fn regenerates_at_end(&self, u: &BattleUnit) -> bool {
         u.regenerates(&self.content.rules) || self.lit_by_supreme_light(u)
     }
 
-    /// Every figure of every enemy unit without death immunity must resist (`wrack_modifier`) or
-    /// lose hit points (`wrack_damage`). Wraith Form gives no shelter: the original's code skips such units and marks that
-    /// as a bug, and Call Lightning's identical skip is fixed by the Unofficial Patch.
+    /// Wraith Form is no shelter: the original's skip is a bug.
     pub fn wrack(&mut self, caster: Side) -> Vec<BattleEvent> {
         let fields = &self.content.rules.battle.fields;
         let (modifier, damage) = (fields.wrack_modifier, fields.wrack_damage);
         self.wither(caster, Field::Wrack, modifier, damage, false)
     }
 
-    /// Gate of Hades: as [`Battle::wrack`], with its own numbers (`gate_of_hades_modifier`,
-    /// `gate_of_hades_damage`), and what it takes cannot be healed or brought back. The spell
-    /// has no `harm_types`, so death immunity does not stop it.
+    /// No `harm_types`, so death immunity does not stop it.
     pub fn gate_of_hades(&mut self, caster: Side) -> Vec<BattleEvent> {
         let fields = &self.content.rules.battle.fields;
         let (modifier, damage) = (fields.gate_of_hades_modifier, fields.gate_of_hades_damage);
         self.wither(caster, Field::GateOfHades, modifier, damage, true)
     }
 
-    /// A resistance check for every figure of the caster's enemies that `field` does not spare:
-    /// a figure that fails costs its unit `damage` hit points.
     fn wither(
         &mut self,
         caster: Side,
@@ -736,8 +670,6 @@ impl Battle {
         events
     }
 
-    /// What the side's enchantments from the other side do as its turn begins: Terror and
-    /// Entangle.
     pub fn side_turn_effects(&mut self, side: Side) -> Vec<BattleEvent> {
         let mut events = Vec::new();
         let terror = self.has_field(side.other(), Field::Terror);
@@ -746,8 +678,7 @@ impl Battle {
             if self.units[id].side != side || !self.units[id].is_active() {
                 continue;
             }
-            // Death immunity "negates all spells which cause death and fear" (the help; the
-            // original's Terror ignores it, and `death_immunity_exceptions` brings that back).
+            // Death immunity stops fear (the help); `death_immunity_exceptions` restores the original.
             if terror && !self.field_spares(&self.units[id], Field::Terror) {
                 let state = self.units[id]
                     .defender_state(&self.content.rules, self.field_bonus_for(&self.units[id]));
@@ -761,7 +692,7 @@ impl Battle {
                     events.push(BattleEvent::Terrified { unit: id });
                 }
             }
-            // Entangle holds only walkers with a body: the help says so.
+            // Entangle holds only walkers with a body (the help).
             if entangle
                 && !self.field_spares(&self.units[id], Field::Entangle)
                 && (self.content.rules.battle.fields.entangle_fliers
@@ -771,7 +702,6 @@ impl Battle {
                 let moves = self.content.rules.battle.fields.entangle_moves;
                 self.units[id].spend_moves(moves);
             }
-            // A unit in a web spends its whole turn striking at it.
             if self.units[id].held_by_web(&self.content.rules) {
                 let strength = self
                     .now(id)
@@ -789,7 +719,6 @@ impl Battle {
             }
             events.extend(self.regenerate(id));
             events.extend(self.herbal_healing(id));
-            // A sleeper (Black Sleep, or Stasis brought into the battle) neither moves nor acts.
             if self.units[id]
                 .effects(&self.content.rules)
                 .contains(f4x_def::rules::unit_effect::UnitEffect::BlackSleep)
@@ -805,8 +734,6 @@ impl Battle {
             }
             events.extend(self.confusion(id));
         }
-        // The enemy's units that confusion has put in this side's hands (they go back as the
-        // next turn begins).
         for u in &mut self.units {
             if u.seized && u.side == side.other() && u.is_active() {
                 u.seized = false;
@@ -819,8 +746,6 @@ impl Battle {
         events
     }
 
-    /// A confused unit does one of four things each turn, each as likely: nothing, a move to a
-    /// random free square, the enemy's orders, or its own business as usual.
     pub fn confusion(&mut self, id: usize) -> Option<BattleEvent> {
         if !self.units[id]
             .enchantments
@@ -862,8 +787,6 @@ impl Battle {
         })
     }
 
-    /// A regenerating unit (the ability, or the Regeneration spell) heals as its side's turn
-    /// begins (`regeneration_heals`).
     pub fn herbal_healing(&mut self, id: usize) -> Option<BattleEvent> {
         let heals = self.content.rules.battle.changes.herb_mastery_heals;
         if heals == 0 || !self.keeps_herb_mastery(self.units[id].side) {
@@ -887,7 +810,6 @@ impl Battle {
             .filter_map(|&a| rules.abilities.try_get(a))
             .filter_map(|d| d.regeneration_heals)
             .max();
-        // Where several apply only the most counts, what Herb Mastery has healed included.
         let herbs = if kept {
             rules.battle.changes.herb_mastery_heals
         } else {

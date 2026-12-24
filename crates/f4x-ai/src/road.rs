@@ -1,17 +1,4 @@
-//! Engineers build roads (`Role::Road`): first the links between the wizard's own cities, then the
-//! way toward the city its army is gathering against. The roads halve the walking of every army
-//! and settler after them.
-//!
-//! Nothing is planned and kept but which cities have been looked at. An engineer standing in an
-//! own city takes the nearest few cities, asks the game for the way it would walk there, and builds
-//! a road along it when any square of it has none. When the city has no such link it is marked
-//! looked at and the engineer walks to the nearest city not yet looked at. When every city has been
-//! looked at the engineer works toward the campaign target, else the nearest tower, a stretch at a
-//! time, from wherever it stands; within `engineer_escort_range` squares of a rival's city it works only with
-//! an escort (`escort::guard`) and waits for one. With nothing left it gives the role back. The marks are cleared when the number of
-//! cities changes. One engineer unit is built (`build_engineer`) while there is work and none exists.
-//!
-//! See `docs/ai-design.md` 13.
+//! Engineers building roads.
 
 use f4x_def::rules::ai_strategy::EngineerLevers;
 
@@ -25,14 +12,10 @@ use f4x_core::rules::Stat;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
-/// The engineers: units that build roads.
 fn is_engineer(view: &PlayerView, unit: hecs::Entity) -> bool {
     view.unit_stat(unit, Stat::Construction) > 0
 }
 
-/// Whether this wizard can have roads built at all: an engineer is alive, or an own city can
-/// build engineers (or the hall that makes them). Some races have none (`engineer_item`), and a
-/// wizard of one has them only through cities of another race.
 pub(crate) fn engineers_possible(view: &PlayerView) -> bool {
     view.my_units().into_iter().any(|u| is_engineer(view, u))
         || view
@@ -41,7 +24,6 @@ pub(crate) fn engineers_possible(view: &PlayerView) -> bool {
             .any(|(c, _)| engineer_item(view, c).is_some())
 }
 
-/// One turn of the engineers: each that is idle gets a road to build, or a place to walk to.
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let (count, engineers) = {
         let view = game.view();
@@ -69,7 +51,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let _ = ai.write(game).claim(serial, Role::Road, None);
             continue;
         }
-        // An engineer aboard a ship at sea has no road to build.
         let afloat = {
             let view = game.view();
             view.own_position(engineer)
@@ -89,7 +70,6 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// Give one idle engineer its work: the square it works toward, when it found some.
 fn work(
     ai: &mut Ai,
     game: &mut Seat,
@@ -102,7 +82,6 @@ fn work(
         cities.sort_by_key(|&(c, _)| view.serial_of(c));
         (view.own_position(engineer)?, cities)
     };
-    // In a city: build the first link that lacks a road.
     if let Some(&(city, _)) = cities.iter().find(|&&(_, p)| p == here) {
         let mut near: Vec<(u32, Position)> = {
             let view = game.view();
@@ -114,7 +93,6 @@ fn work(
                 .collect()
         };
         near.sort_by_key(|&(d, p)| (d, p.plane as u8, p.y, p.x));
-        // A link another engineer is on its way to or building is left to it.
         let others: Vec<Position> = {
             let serial = game.view().serial_of(engineer);
             ai.tasks(game)
@@ -149,22 +127,18 @@ fn work(
             ai.road_checked.push(serial);
         }
     }
-    // Every city looked at: toward the campaign target.
     if cities
         .iter()
         .all(|&(c, _)| ai.road_checked.contains(&game.view().serial_of(c)))
     {
         return frontier(ai, game, engineer, events);
     }
-    // Else to the nearest city not looked at, that has room for the engineer (a full city
-    // refuses it, `StackFull`; the cities with no room wait). With none left, to the frontier.
     let Some(next) = nearest_unchecked(ai, &game.view(), engineer, here, &cities) else {
         return frontier(ai, game, engineer, events);
     };
     walk_to(ai, game, engineer, next, events)
 }
 
-/// Record where the engineer's work takes it and walk it there: the square, when it set out.
 fn walk_to(
     ai: &mut Ai,
     game: &mut Seat,
@@ -177,8 +151,6 @@ fn walk_to(
     ai.walk(game, vec![engineer], events).ok().map(|()| to)
 }
 
-/// The nearest of the `cities` the wizard has not looked at for roads, that the engineer can
-/// reach and that has room for it.
 fn nearest_unchecked(
     ai: &Ai,
     view: &PlayerView,
@@ -196,7 +168,6 @@ fn nearest_unchecked(
         .map(|(_, p)| p)
 }
 
-/// Build a road along `path`: whether the game took the order.
 fn build(
     ai: &Ai,
     game: &mut Seat,
@@ -215,9 +186,6 @@ fn build(
     .is_ok()
 }
 
-/// The way a road is built toward: the campaign target, else the nearest tower, whichever has a
-/// way to it that lacks a road. The squares of that way, the last (the city or tower itself) left
-/// out, and the first without a road.
 fn frontier_way(
     ai: &Ai,
     view: &PlayerView,
@@ -242,9 +210,6 @@ fn frontier_way(
     })
 }
 
-/// A stretch of road toward the campaign target or a tower: built from where the engineer
-/// stands when the first square has none, else the engineer walks to the last square that has
-/// one. Near a rival's cities it works only with an escort.
 fn frontier(
     ai: &mut Ai,
     game: &mut Seat,
@@ -253,7 +218,6 @@ fn frontier(
 ) -> Option<Position> {
     let me = ai.player;
     let (path, first) = frontier_way(ai, &game.view(), engineer)?;
-    // The stretch another engineer is on is left to it.
     {
         let serial = game.view().serial_of(engineer);
         if ai
@@ -284,7 +248,6 @@ fn frontier(
             })
         };
         if near_enemy && !crate::escort::guard(ai, game, engineer, events) {
-            // It waits where it stands for the escort to come.
             return game.view().own_position(engineer);
         }
         return build(ai, game, engineer, stretch, events).then_some(end);
@@ -293,14 +256,10 @@ fn frontier(
     walk_to(ai, game, engineer, to, events)
 }
 
-/// How many engineers the wizard wants while there is road to build: one for each
-/// `cities_per_engineer` cities, one at least.
 fn engineers_wanted(levers: &EngineerLevers, cities: usize) -> usize {
     cities.div_ceil(levers.cities_per_engineer).max(1)
 }
 
-/// The engineers' production: while there is road to build and fewer engineers than
-/// [`engineers_wanted`], the city of most people that can make them builds one.
 pub fn build_engineer(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let city = {
         let view = game.view();
@@ -327,21 +286,17 @@ pub fn build_engineer(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let Some(item) = engineer_item(&view, city) else {
                 continue;
             };
-            // An engineer the empire cannot feed is let go at the turn change, and the next one
-            // is started at once.
             if let ProductionItem::Unit(u) = item {
                 if view.content().rules.units.get(u).upkeep.food > spare {
                     continue;
                 }
             }
-            // A building under way is not thrown away for the hall.
             if (matches!(current, Some(ProductionItem::Building(_))) && current != Some(item))
                 || ai.threatened.contains(&pos)
             {
                 continue;
             }
             let size = view.city_economy(city).map_or(0, |e| e.figures);
-            // A city already at it goes first.
             let score = size + if current == Some(item) { 1000 } else { 0 };
             if best.is_none_or(|(s, _, _)| score > s) {
                 best = Some((score, city, item));
@@ -356,8 +311,6 @@ pub fn build_engineer(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-/// What the city builds toward engineers: the cheapest engineers of its race when it can build
-/// them, else the cheapest building of the chain they need (the builders' hall).
 fn engineer_item(view: &PlayerView, city: hecs::Entity) -> Option<ProductionItem> {
     let rules = &view.content().rules;
     let race = rules.races.get(view.city_race(city)?);
@@ -387,7 +340,7 @@ fn engineer_item(view: &PlayerView, city: hecs::Entity) -> Option<ProductionItem
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
 
@@ -397,7 +350,6 @@ mod tests {
     use crate::testworld::{at, game, spawn, COAST_CITY, INLAND_CITY, P0};
     use f4x_master::Game;
 
-    /// A race with engineers can have roads built; one without can not, until an engineer exists.
     #[test]
     fn roads_are_possible_only_with_a_race_that_has_engineers_or_an_engineer() {
         let possible = |race: u16| {
@@ -422,7 +374,6 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// Two cities of player 0 and engineers (high men) in the first.
     fn world() -> Result<(Game, hecs::Entity), Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let race = w.content().rules.races.id_numbered(8).ok_or("high men")?;
@@ -442,7 +393,6 @@ mod tests {
         Ok((w, engineer))
     }
 
-    /// An engineer in a city with another own city near, and no road between them, builds one.
     #[test]
     fn an_engineer_builds_the_road_to_the_next_city() -> TestResult {
         let (mut w, engineer) = world()?;
@@ -459,7 +409,6 @@ mod tests {
         Ok(())
     }
 
-    /// A city with no room for one more unit is not the engineer's next stop (`StackFull`).
     #[test]
     fn an_engineer_does_not_walk_to_a_full_city() -> TestResult {
         let (mut w, engineer) = world()?;
@@ -484,7 +433,6 @@ mod tests {
         Ok(())
     }
 
-    /// Engineers are not soldiers: no escort, march or garrison count takes them.
     #[test]
     fn an_engineer_is_no_fighter() -> TestResult {
         let (w, engineer) = world()?;
@@ -493,21 +441,17 @@ mod tests {
         Ok(())
     }
 
-    /// With every link done and no campaign the engineer gives the role back, and the cities
-    /// are marked as looked at.
     #[test]
     fn an_engineer_with_nothing_to_build_gives_the_role_back() -> TestResult {
         let (mut w, engineer) = world()?;
         let mut ai = Ai::new(P0);
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
-        // Let the work finish.
         for _ in 0..30 {
             if !PlayerView::new(&w, P0).unit_builds_road(engineer) {
                 break;
             }
             w.play_round();
         }
-        // It looks at the other city, finds the link done and has nothing left.
         let serial = PlayerView::new(&w, P0).serial_of(engineer);
         for _ in 0..10 {
             run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
@@ -519,7 +463,6 @@ mod tests {
         let view = PlayerView::new(&w, P0);
         assert!(!ai.tasks(&w).roles.has_role(serial));
         assert!(!view.unit_builds_road(engineer));
-        // The road between the cities is there.
         let roads = (4..=12)
             .flat_map(|x| (4..=8).map(move |y| (x, y)))
             .filter(|&(x, y)| view.has_road(at(x, y)))
@@ -528,7 +471,6 @@ mod tests {
         Ok(())
     }
 
-    /// A wizard with two cities and no engineers makes its biggest city build them.
     #[test]
     fn a_wizard_with_roads_to_build_and_no_engineer_builds_one() -> TestResult {
         let (mut w, engineer) = world()?;
@@ -540,7 +482,6 @@ mod tests {
             .city_at(at(COAST_CITY.0, COAST_CITY.1))
             .ok_or("city")?;
         let item = w.economy().city_production(city).item;
-        // The city has no builders' hall yet: it builds that toward the engineers.
         assert!(
             matches!(item, Some(ProductionItem::Building(_))),
             "{item:?}"
@@ -548,7 +489,6 @@ mod tests {
         Ok(())
     }
 
-    /// The wizard wants one engineer for each `cities_per_engineer` cities, and one at least.
     #[test]
     fn a_wizard_wants_one_engineer_for_every_few_cities() {
         assert_eq!(engineers_wanted(&engineers(), 1), 1);
@@ -566,7 +506,6 @@ mod tests {
         );
     }
 
-    /// Two engineers in a city take two different links.
     #[test]
     fn two_engineers_take_different_links() -> TestResult {
         let (mut w, first) = world()?;
@@ -598,7 +537,6 @@ mod tests {
         Ok(())
     }
 
-    /// With every city looked at and no campaign, the engineer builds toward the nearest tower.
     #[test]
     fn an_engineer_builds_toward_a_tower_when_the_cities_are_linked() -> TestResult {
         let (mut w, engineer) = world()?;

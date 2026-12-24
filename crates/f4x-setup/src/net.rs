@@ -1,11 +1,9 @@
-//! Getting a file from the Internet (`ureq`, TLS by rustls). Only the ROM download uses it, and only
-//! after the player agreed (`docs/installer-design.md` 3.2). Nothing about the player is sent.
+//! File download, used only for the ROMs after the player agreed; nothing about the player is sent.
 
 use std::io::Read;
 
 use f4x_setup::roms::Fetch;
 
-/// The real download.
 pub struct Http;
 
 impl Fetch for Http {

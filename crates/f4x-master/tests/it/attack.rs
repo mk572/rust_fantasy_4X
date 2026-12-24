@@ -1,5 +1,4 @@
-//! An attack on the human waits for its answer (`docs/turn-structure.md` 10.4): the game holds it,
-//! the defender says who fights and how, and the master asks before the attacker's turn ends.
+//! An attack on the human waits for its answer (`docs/turn-structure.md` 10.4).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -169,14 +168,12 @@ fn a_held_attack_is_saved_with_the_game() {
     assert_eq!(serials(&loaded), serials(&f.game));
 }
 
-/// How a controller answers the attack it is asked about.
 #[derive(Clone, Copy, PartialEq)]
 enum Answer {
     Wait,
     Leave,
 }
 
-/// Sends its command on its turn.
 struct Sides {
     send: Option<Command>,
     answer: Rc<RefCell<Answer>>,
@@ -199,7 +196,6 @@ impl Controller for Sides {
         }
     }
 
-    /// A human plays the battle on their screen; a computer leaves it to the master.
     fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
         self.react(seat, events)
     }
@@ -226,7 +222,6 @@ fn the_attackers_turn_does_not_end_until_the_defender_has_answered_and_fought() 
     assert_eq!(progress.stopped, Stopped::Waiting(f.b));
     assert_eq!(master.state().phase, held);
 
-    // In person: the turn waits for the battle too.
     let command = f.defend(&f.defenders, false);
     takes(&mut f.game, f.b, command);
     let progress = master.step(&mut f.game);
@@ -256,7 +251,6 @@ fn an_attack_that_is_left_is_fought_by_the_computer() {
     let mut f = field();
     let answer = Rc::new(RefCell::new(Answer::Leave));
     let mut master = master(&f, &answer);
-    // The turn's start, its play and its end.
     let mut events = Vec::new();
     for _ in 0..3 {
         events.extend(master.step(&mut f.game).events);
@@ -273,7 +267,6 @@ fn a_battle_nobody_takes_is_played_by_the_master_command_by_command() {
     let answer = Rc::new(RefCell::new(Answer::Wait));
     let mut master = master(&f, &answer);
     master.run(&mut f.game, Until::Waiting);
-    // The defender fights in person; then nobody takes the fight, and the master plays it.
     let command = f.defend(&f.defenders, false);
     takes(&mut f.game, f.b, command);
     assert!(f.game.in_battle());

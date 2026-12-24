@@ -1,10 +1,4 @@
-//! Class 8: a change moves the game without being seen. The commands of the sweep are run on the
-//! fresh saves, digested (`check::digest`: the saved text cut at the fields of
-//! the snapshot, each hashed) and pinned in `tests/pins/core_drift.txt`. A rule change that moves a game
-//! fails here, naming the plays and the fields that moved. The pins are no rule: they record what the game
-//! does today. The plays with turns are the game's (`f4x-master/tests/it/drift.rs`). When a move is
-//! meant, regenerate the pins and review the diff of the file:
-//!
+//! Class 8: digests of sweep commands, pinned in `tests/pins/core_drift.txt`. Refresh:
 //! `F4X_REFRESH_PINS=1 cargo test -p f4x-core --features testutil --test it c8_`
 
 use crate::support::{commands, text, worlds};
@@ -15,15 +9,12 @@ use std::collections::BTreeMap;
 
 const PINS: &str = "tests/pins/core_drift.txt";
 
-/// The line of a world at a checkpoint: its generator, then `field=hash` for each field of its
-/// digest.
 fn line(w: &Table) -> String {
     let mut parts = vec![format!("seed={}", w.seed()), format!("draws={}", w.draws())];
     parts.extend(digest(w).into_iter().map(|(k, v)| format!("{k}={v}")));
     parts.join(" ")
 }
 
-/// Every command of the sweep on every world, as `world play@checkpoint` and its line.
 fn today() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for (world, mut w) in worlds() {
@@ -61,7 +52,6 @@ fn the_digest_is_the_same_for_the_same_game_and_names_what_differs() {
             "no field {wanted}: {names:?}"
         );
     }
-    // A unit more moves the units, not the settings.
     let mut later = Table::new(copy, w.rng.clone());
     let unit = *later.units().all_units().first().expect("a unit");
     let kind = later.units().unit_kind_id(unit).expect("its kind");

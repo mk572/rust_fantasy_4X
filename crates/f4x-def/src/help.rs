@@ -1,4 +1,4 @@
-//! In-game help: topics and which screen areas open them. Content, not rules.
+//! In-game help topics. Content, not rules.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,23 +8,18 @@ pub struct HelpTopic {
     pub index: u16,
     pub title: String,
     pub text: String,
-    /// `(picture file, entry)` shown beside the text.
     #[serde(default)]
     pub picture: Option<(String, u16)>,
-    /// Another topic whose text is shown with this one.
     #[serde(default)]
     pub include: Option<u16>,
 }
 
-/// Left, top, right and bottom in 320 by 200 screen coordinates.
 pub type Rect = (i32, i32, i32, i32);
 
-/// A clickable area of a screen. `help` is a topic index, or -1 for "no help here".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HelpField {
     pub help: i32,
-    /// `(x1, y1, x2, y2)` in 320x200 screen coordinates.
     pub rect: (i32, i32, i32, i32),
 }
 
@@ -47,26 +42,18 @@ impl Help {
         self.topics.iter().find(|t| t.index == index)
     }
 
-    /// The topic an entity's `help` names, if it names one.
     pub fn topic_of(&self, index: Option<u16>) -> Option<&HelpTopic> {
         self.topic(index?)
     }
 
-    /// The areas of `screen` (a [`HelpScreen::id`]).
     pub fn screen(&self, id: u16) -> Option<&HelpScreen> {
         self.screens.iter().find(|s| s.id == id)
     }
 
-    /// The topic a click at `(x, y)` (320 by 200 coordinates) opens on `screen`: the first area
-    /// that holds the point, if it names a topic. An area of -1 holds the point and opens none,
-    /// so a click there is left to the game.
     pub fn at(&self, screen: u16, x: i32, y: i32) -> Option<(&HelpTopic, Rect)> {
         self.at_where(screen, x, y, |_| true)
     }
 
-    /// [`Help::at`], looking only at the areas whose topic number `allowed` accepts: a screen
-    /// that shows one button instead of others (the main screen's Next Turn over Done, Patrol,
-    /// Wait and Build) leaves the covered areas out.
     pub fn at_where(
         &self,
         screen: u16,
@@ -82,7 +69,6 @@ impl Help {
         Some((topic, field.rect))
     }
 
-    /// The topics the screens' areas open that have no text yet, in order, once each.
     pub fn unwritten(&self) -> Vec<u16> {
         let mut out: Vec<u16> = self
             .screens
@@ -96,9 +82,6 @@ impl Help {
         out
     }
 
-    /// Cross-reference problems; empty means consistent. An area may open a topic that is not
-    /// written yet (see [`Help::unwritten`]); it then opens nothing. A topic number is used once,
-    /// and no two topics repeat the same title and text.
     pub fn problems(&self) -> Vec<crate::issue::ContentIssue> {
         let mut p = crate::issue::Issues::new();
         for i in self.twice() {
@@ -119,15 +102,10 @@ impl Help {
         p.into_vec()
     }
 
-    /// The help with every bad part left out, and what was left out (each a `Degrade` issue of
-    /// [`Element::Help`]): a topic that repeats a number or another topic's words is dropped, the first
-    /// stays; an `include` of nothing or in a circle, and a picture that is not a plain file name, are
-    /// cleared. The area of a screen that opens a topic that is gone opens nothing.
     pub fn repaired(mut self) -> (Help, Vec<crate::issue::ContentIssue>) {
         use crate::issue::Element;
         let mut out = Vec::new();
         let degrade = |i: crate::issue::ContentIssue| i.degrading(Element::Help);
-        // Topics out: repeated numbers and repeated words (the later of the two).
         let twice = self.twice();
         let same: Vec<usize> = self.same_words().into_iter().map(|(i, _)| i).collect();
         for &i in &twice {
@@ -146,12 +124,10 @@ impl Help {
             at += 1;
             !twice.contains(&(at - 1)) && !same.contains(&(at - 1))
         });
-        // Includes of nothing (also of a topic that has just gone).
         for i in self.unknown_includes() {
             out.push(degrade(unknown_include(&self.topics[i])));
             self.topics[i].include = None;
         }
-        // Circles: clear the include of one topic of a circle until none is left.
         while let Some(&i) = self.circles().first() {
             out.push(degrade(circle(self.topics[i].index)));
             self.topics[i].include = None;
@@ -163,7 +139,6 @@ impl Help {
         (self, out)
     }
 
-    /// The topics (by position) whose number an earlier topic has.
     fn twice(&self) -> Vec<usize> {
         let mut seen = std::collections::HashSet::new();
         (0..self.topics.len())
@@ -171,7 +146,6 @@ impl Help {
             .collect()
     }
 
-    /// `(later, earlier)` topics that have the same title and text.
     fn same_words(&self) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
         for (i, t) in self.topics.iter().enumerate() {
@@ -195,7 +169,6 @@ impl Help {
             .collect()
     }
 
-    /// The topics whose chain of includes comes back to them.
     fn circles(&self) -> Vec<usize> {
         let mut out = Vec::new();
         for (i, t) in self.topics.iter().enumerate() {
@@ -214,7 +187,6 @@ impl Help {
         out
     }
 
-    /// The picture is a file name, not a path: it is looked up in one folder.
     fn bad_pictures(&self) -> Vec<usize> {
         (0..self.topics.len())
             .filter(|&i| {

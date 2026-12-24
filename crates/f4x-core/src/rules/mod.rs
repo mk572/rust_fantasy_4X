@@ -1,8 +1,4 @@
-//! The rules framework: definitions, registries, stats and effects. The definitions are in
-//! `f4x-def` and re-exported here under their old paths; `exec` runs the effects. See
-//! `docs/ecs-structure.md` 4.
-//!
-//! Tests: none, because it only declares modules.
+//! The rules framework.
 
 pub mod exec;
 

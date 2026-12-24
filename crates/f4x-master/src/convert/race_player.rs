@@ -1,11 +1,5 @@
-//! The upgrade of a save from before game version 0.0.6, where every independent city was a
-//! player of its own: the cities of a race now belong to one player (task 522), numbered
-//! `FIRST_RACE_PLAYER` plus the race. Each old city player is mapped to the player of its first
-//! city's race; their treasuries are added up; their units, cities, nodes and items go with
-//! them; the fog of the old players is dropped (the new player sees what its cities and units
-//! see); a city player with no city is dropped with its units.
-//!
-//! Tests: below.
+//! Upgrades saves from before 0.0.6, where each independent city was its own player, to one player
+//! per race.
 
 use f4x_core::player::race_player::FIRST_RACE_PLAYER;
 use f4x_core::player::MONSTERS;
@@ -14,11 +8,8 @@ use std::collections::BTreeMap;
 
 use crate::game::save::Plans;
 
-/// The first game version with one player for each race.
 pub(super) const SINCE: &str = "0.0.6";
 
-/// Bring a world of an older game version, and the plans saved with it, to one player for each
-/// race.
 pub(super) fn upgrade(snapshot: &mut Snapshot, plans: &mut Plans) {
     let old: Vec<u8> = snapshot
         .players
@@ -48,7 +39,6 @@ pub(super) fn upgrade(snapshot: &mut Snapshot, plans: &mut Plans) {
             None => Some(id),
         }
     };
-    // The players: one for each target, with the gold and mana of the old ones added up.
     let mut merged: BTreeMap<u8, PlayerSave> = BTreeMap::new();
     snapshot.players.retain_mut(|p| {
         let Some(&Some(to)) = target.get(&p.id) else {
@@ -69,7 +59,6 @@ pub(super) fn upgrade(snapshot: &mut Snapshot, plans: &mut Plans) {
         false
     });
     snapshot.players.extend(merged.into_values());
-    // Whatever belonged to a dropped player goes with it.
     snapshot.units.retain_mut(|u| match map(u.owner) {
         Some(to) => {
             u.owner = to;
@@ -130,12 +119,10 @@ mod tests {
                 })
                 .cloned()
         };
-        // A player of two independent cities, one of which gets a player of its own.
         let (base, race_player) = FRESH_WORLDS
             .iter()
             .find_map(|&(wizards, seed)| {
                 let mut base = fresh(wizards, seed).expect("a fresh world").snapshot();
-                // As an old save had it: a flag for the players without a wizard, no kind.
                 for p in &mut base.players {
                     p.neutral = p.kind() != Some(KindSave::Wizard);
                     p.saved_kind = None;
@@ -149,7 +136,6 @@ mod tests {
             .find(|c| c.owner == race_player.id)
             .expect("a city of it")
             .pos;
-        // The old world: that city has a player of its own, with a treasury of its own.
         let own = (FIRST_RACE_PLAYER..MONSTERS.0)
             .find(|id| base.players.iter().all(|p| p.id != *id))
             .expect("a free player number");

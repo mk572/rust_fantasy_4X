@@ -1,5 +1,4 @@
-//! Class 6: where the outcome depends on a setting, run the action under each value of its range and
-//! check the outcome follows. The range and the defaults are read from the settings, never copied.
+//! Class 6: outcomes follow each setting's range.
 
 use crate::support::worlds;
 use f4x_core::city::FoundCityError;
@@ -7,8 +6,6 @@ use f4x_core::map::{Plane, Position};
 use f4x_core::world::Command;
 use f4x_def::half_int::HalfInt;
 
-/// `min_city_distance`: a square that could hold a city under the loosest value holds one exactly
-/// when it is at least the setting away from every city, and is "too close" otherwise.
 #[test]
 fn the_least_distance_between_cities_follows_its_setting() {
     for (name, mut w) in worlds().into_iter().step_by(2) {
@@ -19,7 +16,6 @@ fn the_least_distance_between_cities_follows_its_setting() {
             (m.width(), m.height())
         };
         let range = f4x_def::settings::MIN_CITY_DISTANCE_RANGE;
-        // The squares, with their distance to the nearest city.
         let mut squares = Vec::new();
         for plane in [Plane::Arcanus, Plane::Myrror] {
             let grid = w.map().expect("a map").plane(plane);
@@ -43,8 +39,6 @@ fn the_least_distance_between_cities_follows_its_setting() {
                 let result = w.can_found_city(pos);
                 match result {
                     Err(FoundCityError::TooCloseToCity) => {
-                        // (A square with a city on it can also be too close to another: either
-                        // reason is true.)
                         assert!(
                             d < u32::from(setting),
                             "{name}: {pos:?} at {d} is too close under {setting}"
@@ -58,14 +52,11 @@ fn the_least_distance_between_cities_follows_its_setting() {
                             "{name}: {pos:?} at {d} may hold a city under {setting}"
                         );
                     }
-                    // Water, a node, a lair: the ground says no whatever the setting.
                     Err(_) => {}
                 }
             }
         }
         assert!(tested > 100, "{name}: only {tested} squares were allowed");
-        // And the setting does change something: the loosest value allows squares the strictest
-        // does not.
         let count = |w: &mut f4x_core::world::World, s: u8| {
             w.scenario_change_settings(|x| x.rules.min_city_distance = s);
             squares
@@ -79,8 +70,6 @@ fn the_least_distance_between_cities_follows_its_setting() {
     }
 }
 
-/// `max_tile`: a square takes units walking onto it up to the setting and refuses the next one with the
-/// stack-full reason, under each value of the range.
 #[test]
 fn the_most_units_on_a_square_follows_its_setting() {
     use crate::support::around;
@@ -102,7 +91,6 @@ fn the_most_units_on_a_square_follows_its_setting() {
         .find(|c| c.1.owner == wizard)
         .expect("a city")
         .2;
-    // A unit that walks, and a neighbouring square it can walk to: found by trying.
     let walker = |w: &mut f4x_core::world::testutil::Table, unit: UnitId, to| {
         w.apply(Command::CreateUnit {
             owner: wizard,
@@ -155,8 +143,6 @@ fn the_most_units_on_a_square_follows_its_setting() {
     }
 }
 
-/// `settlers_cost_citizen`: Settlers are refused to a city of one citizen and take a citizen when
-/// they are finished exactly when the setting is on.
 #[test]
 fn settlers_cost_a_citizen_exactly_when_the_setting_says_so() {
     use f4x_core::city::production::{ProductionError, ProductionItem};
@@ -187,7 +173,6 @@ fn settlers_cost_a_citizen_exactly_when_the_setting_says_so() {
             .map(|u| ProductionItem::Unit(UnitId::from(u)))
             .expect("the race has settlers");
         for cost in [true, false] {
-            // Of one citizen.
             let mut w = fresh();
             w.scenario_change_settings(|s| s.rules.settlers_cost_citizen = cost);
             w.scenario_set_citizens(city, 1);
@@ -197,7 +182,6 @@ fn settlers_cost_a_citizen_exactly_when_the_setting_says_so() {
             }));
             let expected = cost.then_some(Rejection::Production(ProductionError::TooSmall));
             assert_eq!(refused, expected, "{name}, cost {cost}");
-            // Of four: settlers bought and finished, against a twin making Trade Goods.
             let mut figures = Vec::new();
             for item in [settlers, ProductionItem::TradeGoods] {
                 let mut w = fresh();
@@ -232,8 +216,6 @@ fn settlers_cost_a_citizen_exactly_when_the_setting_says_so() {
     }
 }
 
-/// `trireme_capacity`, `galley_capacity`: a ship at sea takes land units stepping aboard up to the
-/// setting and refuses the next, under each value of its range.
 #[test]
 fn a_ship_carries_as_many_units_as_its_setting() {
     use crate::support::around;
@@ -257,7 +239,6 @@ fn a_ship_carries_as_many_units_as_its_setting() {
         let map = base.map().expect("a map");
         (map.width(), map.height())
     };
-    // An empty sea square with an empty shore beside it.
     let (sea, land) = (0..height)
         .flat_map(|y| {
             (0..width).map(move |x| Position {
@@ -316,8 +297,6 @@ fn a_ship_carries_as_many_units_as_its_setting() {
                 );
             };
             assert_eq!(aboard, capacity, "{name}: ship {ship} under {capacity}");
-            // A full ship is told as impassable, the reason of a sea with no ship; "no room" is only
-            // told for land units sailing out in a ship's stack (task 974).
             assert!(
                 matches!(
                     refusal,

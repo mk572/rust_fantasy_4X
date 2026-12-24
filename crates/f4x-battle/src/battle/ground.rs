@@ -1,6 +1,4 @@
-//! What the place of a fight does to the units in it, under the rule set's `battle.changes`.
-//!
-//! Tests: `f4x-ai`'s `mod_caster_of_magic.rs`.
+//! What the place of a fight does to its units (`battle.changes`).
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};

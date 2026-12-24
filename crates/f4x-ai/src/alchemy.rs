@@ -1,14 +1,9 @@
-//! A neutral player's alchemy (task 522): it has no wizard, no spells and no use for mana, so the
-//! AI turns all its mana into gold every turn, at the rate of any player
-//! (`World::alchemy_percent`), with the ordinary `Alchemy` command. The game has no rule for this.
-//!
-//! Tests: in this file.
+//! A neutral player turns all its mana into gold each turn.
 
 use crate::Ai;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
 
-/// Turn the whole mana of a player without a wizard into gold.
 pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let mana = {
         let view = game.view();
@@ -31,7 +26,7 @@ pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use f4x_core::world::World;

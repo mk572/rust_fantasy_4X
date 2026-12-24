@@ -1,8 +1,6 @@
 //! The box that announces a hero's new level (`Hero_LevelUp_Popup` in ReMoM `LVLMAKE.c`): the
-//! hero's portrait, "X has made a level." and what the level gives, over the map, with the
-//! fanfare (an event piece). The original checks at each turn change whether the level its
-//! experience gives is higher than the one it last noted; so does this, from the level each of the
-//! human's heroes had at the last turn. A click or a key closes it.
+//! hero's portrait, "X has made a level." and what the level gives, over the map, with the fanfare
+//! (an event piece).
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
@@ -16,18 +14,13 @@ use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::view::{App, HUMAN};
 
-/// Where the box starts (`lvlmake_base_x`, `lvlmake_base_y`) and its width.
 const BASE: (f32, f32) = (31.0, 41.0);
 const WIDTH: f32 = 251.0;
-/// The portrait's frame in the box: a hero's portrait fills it.
 const FRAME: (f32, f32) = (33.0, 32.0);
-/// The most lines of what the hero gets.
 const MOST: usize = 8;
-/// Height of a row of two lines and of the part above them.
 const ROW: f32 = 17.0;
 const HEAD: f32 = 49.0;
 
-/// A hero (or other unit) of the human's that has made a level.
 pub(crate) struct LevelUp(pub(crate) hecs::Entity);
 
 impl Modal for LevelUp {
@@ -48,8 +41,6 @@ impl Modal for LevelUp {
 }
 
 impl App {
-    /// Note each hero's level at a new turn, and queue a box for each that has gone up. The first
-    /// look at a game only notes the levels.
     pub(crate) fn check_hero_levels(&mut self) {
         if self.game.round() == self.levels_turn {
             return;
@@ -65,7 +56,6 @@ impl App {
         }
     }
 
-    /// For screenshots and checks: announce the first unit of the human's as if it had made a level.
     pub fn open_test_level_up(&mut self) {
         let unit = self
             .game
@@ -79,8 +69,6 @@ impl App {
         }
     }
 
-    /// A unit that is no hero has no portrait: its map sprite, a half larger, centred in the
-    /// portrait's frame.
     fn draw_sprite_in_frame(&mut self, lay: &Layout, unit: hecs::Entity, at: (f32, f32)) {
         let Some(row) = self
             .game
@@ -113,7 +101,6 @@ impl App {
         );
     }
 
-    /// The announcement over the map; what is left of it until it is read.
     pub(crate) fn level_up_frame(
         &mut self,
         LevelUp(unit): LevelUp,
@@ -161,7 +148,6 @@ impl App {
             ("levelup.resistance", bx + 47.0, by + 34.0),
             ("levelup.attack", bx + 139.0, by + 24.0),
         ];
-        // The levels that give a point of defense: the 1, 3, 5 and 7th, counting from 1.
         let defense = (1..=7).contains(&level) && (level - 1).is_multiple_of(2);
         if defense {
             gains.push(("levelup.defense", bx + 139.0, by + 34.0));
@@ -189,7 +175,6 @@ impl App {
                 x + 19.0,
                 y + 5.0,
             );
-            // Two to a row: the first on the right of the first row, then left and right in turn.
             x = bx + 13.0;
             if i % 2 == 0 {
                 x += 115.0;
@@ -205,7 +190,6 @@ impl App {
     }
 }
 
-// Eight lines are four rows: 49 + 4 * 17 = 117, inside the 128 pixel picture.
 const _: () = assert!(HEAD + 4.0 * ROW <= 128.0);
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! What the city enchantments of Altar of Peace and Uranus' Blessing add to their owner's income.
+//! Income of Altar of Peace and Uranus' Blessing.
 
 use crate::diplomacy::Treaty;
 use crate::player::PlayerId;
@@ -6,7 +6,6 @@ use crate::rules::BuildingTag;
 use crate::spell::city::CityEffect;
 use crate::world::World;
 
-/// What a wizard's blessed cities add each turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BlessedYield {
     pub power: i32,
@@ -15,8 +14,6 @@ pub struct BlessedYield {
 }
 
 impl World {
-    /// The research an Altar of Peace of `player` gives: more, the friendlier the other wizards
-    /// they have met are.
     pub fn altar_research(&self, player: PlayerId) -> i32 {
         let numbers = self.content.rules.config.spell_effects.altar_of_peace;
         let standings: Vec<i32> = self
@@ -39,7 +36,6 @@ impl World {
         (numbers.base + average * numbers.percent / 100).clamp(0, numbers.most)
     }
 
-    /// What the blessed cities of `player` add to their power, research and casting skill.
     pub fn blessed_yield(&self, player: PlayerId) -> BlessedYield {
         let uranus = &self.content.rules.config.spell_effects.uranus;
         let economy = self.economy();

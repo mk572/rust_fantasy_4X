@@ -1,5 +1,5 @@
-//! The new-game options step: difficulty, opponents, land size and node strength, shown
-//! before the wizard is made (the original's `Newgame_Screen_0`).
+//! The new-game options step: difficulty, opponents, land size and node strength, shown before the
+//! wizard is made (the original's `Newgame_Screen_0`).
 
 use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
@@ -15,14 +15,11 @@ use crate::newgame_flow::ng_ink;
 use crate::ui::{self, PANEL};
 use crate::view::{App, Screen};
 
-/// The message keys of the difficulty names, easiest first.
-/// The text key of a difficulty level's word on the options step, by the level's id.
 pub(crate) fn difficulty_key(settings: &SettingsDef, level: u8) -> String {
     let id = settings.level(level).map_or("", |l| l.id.as_str());
     format!("options.difficulty_{id}")
 }
 
-/// The text key of a difficulty level's word on the Custom screen, by the level's id.
 pub(crate) fn level_key(settings: &SettingsDef, level: u8) -> String {
     let id = settings.level(level).map_or("", |l| l.id.as_str());
     format!("options.level_{id}")
@@ -39,31 +36,19 @@ const OPPONENT_NAMES: &[&str] = &[
     "options.nine",
 ];
 
-/// The choices made on the options step; they start as `rules_settings.ron` says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OptionsState {
-    /// Index into `settings.levels`.
     pub difficulty: u8,
-    /// Computer wizards, 1 to 4.
     pub opponents: u8,
-    /// Index into `settings.land_sizes`.
     pub land: u8,
-    /// Index into `rules.magic_levels`.
     pub magic: u8,
-    /// Index into `settings.map_sizes`.
     pub map: u8,
-    /// Make the land with the random-walk generator.
     pub original_generator: bool,
-    /// The settings of the Custom screen, when the player kept some: they replace the level's
-    /// figures for the new game.
     pub custom: Option<f4x_core::world::setting::GameSettings>,
-    /// The setting set applied last (the Custom screen's Version tab).
     pub set: SettingSet,
 }
 
 impl OptionsState {
-    /// The choices of `settings.new_game`; a land share that is none of the three sizes takes
-    /// the nearest size.
     pub fn from_settings(settings: &SettingsDef) -> Self {
         let b = settings.new_game;
         let land = (0..settings.land_sizes.len())
@@ -86,8 +71,6 @@ impl OptionsState {
         }
     }
 
-    /// The settings these choices make: the level's figures under the set with the basic choices on top, or
-    /// the Custom screen's record when the player kept one.
     pub fn settings(&self, settings: &SettingsDef) -> GameSettings {
         if let Some(custom) = self.custom {
             return custom;
@@ -104,9 +87,6 @@ impl OptionsState {
         s
     }
 
-    /// Keep the Custom screen's record, and show its basic choices on the options step: the
-    /// opponents, the magic power and the generator as they are, the land and the map the
-    /// nearest size.
     pub fn keep_custom(&mut self, custom: GameSettings, set: SettingSet, settings: &SettingsDef) {
         self.set = set;
         self.difficulty = custom.basic.difficulty.min(settings.last_level());
@@ -123,8 +103,6 @@ impl OptionsState {
         self.custom = Some(custom);
     }
 
-    /// A click on one of the four buttons of the options step (from the top: difficulty,
-    /// opponents, land size, magic power): on to the next choice, the last followed by the first.
     pub fn click(&mut self, button: usize, settings: &SettingsDef, magic_levels: usize) {
         let most = settings.max_opponents;
         match button {
@@ -137,8 +115,6 @@ impl OptionsState {
         self.changed_here(button == 0, settings);
     }
 
-    /// A change on the options step itself: the Custom record follows the basic choices, and a
-    /// new difficulty fills in its figures under the set, with the player's own changes on top.
     pub fn changed_here(&mut self, difficulty_changed: bool, settings: &SettingsDef) {
         let Some(custom) = self.custom else {
             return;
@@ -161,21 +137,18 @@ impl OptionsState {
         }
     }
 
-    /// The squares across and down of the chosen map size.
     pub fn map_size(&self, settings: &SettingsDef) -> (u16, u16) {
         let sizes = &settings.map_sizes;
         let m = &sizes[usize::from(self.map).min(sizes.len() - 1)];
         (m.width, m.height)
     }
 
-    /// The towers and the most neutral cities on each plane of the chosen map size.
     pub fn map_counts(&self, settings: &SettingsDef) -> (u8, u8) {
         let sizes = &settings.map_sizes;
         let m = &sizes[usize::from(self.map).min(sizes.len() - 1)];
         (m.towers, m.neutral_cities)
     }
 
-    /// The land share of the chosen size.
     pub fn land_percent(&self, settings: &SettingsDef) -> u8 {
         let sizes = &settings.land_sizes;
         sizes[usize::from(self.land).min(sizes.len() - 1)].land_percent
@@ -183,8 +156,6 @@ impl OptionsState {
 }
 
 impl App {
-    /// Make `rec` the default game settings: the next new game starts from them, and a
-    /// difficulty chosen on the options step keeps what `rec` changed.
     pub(crate) fn apply_default_game(&mut self, rec: f4x_def::settings::DefaultGame) {
         let def = self.game.content().as_loaded().settings.clone();
         let mut o = OptionsState::from_settings(&def);
@@ -201,12 +172,8 @@ impl App {
     }
 }
 
-/// The options step on the original's picture (`Newgame_Screen_0`): four buttons on the
-/// right whose text is the current choice, a click goes on to the next one; OK and Cancel
-/// under them. Positions are the original's.
 pub(crate) struct OptionsPage;
 
-/// Where the Custom button is, in the dark square under the picture, above the gargoyles.
 const CUSTOM_AT: (f32, f32) = (50.0, 139.0);
 
 impl Page for OptionsPage {
@@ -270,7 +237,6 @@ impl Page for OptionsPage {
                 changed = Some(i);
             }
         }
-        // Too little land for each wizard: the game still starts, but the player is told.
         let crowded = {
             o.settings(&app.game.content().as_loaded().settings)
                 .basic
@@ -316,8 +282,6 @@ impl Page for OptionsPage {
     }
 }
 
-/// The text key of a land size of `rules_settings.ron`, by its id (`options.land_<id>`); a language
-/// with no words for it shows the key.
 fn land_key(id: &str) -> String {
     format!("options.land_{id}")
 }
@@ -375,7 +339,6 @@ mod tests {
         let mut expected: Vec<u8> = (1..levels as u8).collect();
         expected.push(0);
         assert_eq!(seen, expected);
-        // Every level has a word in the texts.
         let texts = crate::test_app::shipped::version_texts();
         for key in config.magic_keys() {
             assert!(texts.has(&key), "no text for {key}");
@@ -456,17 +419,14 @@ mod tests {
         o.keep_custom(custom, settings.base_set().clone(), settings);
         let made = o.settings(settings);
         assert_eq!(made, custom);
-        // The options step shows what the record says.
         assert_eq!((o.opponents, o.map_size(settings)), (3, (75, 50)));
         assert_eq!(o.difficulty, 5);
-        // A change of opponents on the options step reaches the record and keeps the rest.
         o.opponents = 5;
         o.changed_here(false, settings);
         let made = o.settings(settings);
         assert_eq!(made.basic.opponents, 5);
         assert_eq!(made.wizards.starting_gold.human, 300);
         assert!(made.basic.diagonal_extra_cost);
-        // A new difficulty fills in its figures and keeps the player's own changes.
         o.difficulty = 1;
         o.changed_here(true, settings);
         let made = o.settings(settings);
@@ -480,14 +440,11 @@ mod tests {
     fn default_game_settings_start_a_new_game_and_survive_a_new_difficulty() {
         use f4x_def::settings::DefaultGame;
         let mut app = crate::view::App::for_test();
-        // The game's own settings: the shipped base with the version the game is played in.
         let settings = app.game.content().as_loaded().settings.clone();
         let mut rec = DefaultGame::factory(&settings);
         let shipped = rec.settings.rules.limit_ai_races;
-        // Untouched defaults change nothing.
         app.apply_default_game(rec.clone());
         assert!(app.options.custom.is_none());
-        // "Limit AI races" changed in the defaults: the new game has it so, at any difficulty.
         rec.settings.rules.limit_ai_races = !shipped;
         app.apply_default_game(rec);
         let o = &mut app.options;

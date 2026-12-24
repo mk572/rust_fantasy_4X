@@ -1,10 +1,5 @@
-//! Class 3 (`docs/f4x-newgame-test-design.md`): the generated world keeps its own placement rules.
-//!
-//! `map_problems` reads a finished map and its placements through public types and the content,
-//! and re-derives each rule from the terrain classes and the feature kinds. It calls nothing of
-//! the placement code. It returns every violation as `rule: what`, so one test runs it on every
-//! world of the matrix and a failure names the world and the rule; the negative tests break a
-//! finished world in one way each and show that the matching rule fires.
+//! Class 3 (`docs/f4x-newgame-test-design.md`): the generated world keeps its placement rules,
+//! re-derived without calling the placement code.
 
 use crate::support::*;
 use f4x_core::map::terrain::TerrainClass;
@@ -14,7 +9,6 @@ use f4x_def::feature::FeatureKind;
 use f4x_newgame::mapgen::{GenParams, Generated};
 use f4x_newgame::place::{NODE_SPACING, POLE_MARGIN, SITE_MARGIN, SITE_SPACING, TOWER_SPACING};
 
-/// Everything a placement says about the square it is on.
 struct Site<'a> {
     at: Position,
     kind: FeatureKind,
@@ -26,8 +20,6 @@ fn class_at(g: &Generated, c: &Content, plane: Plane, x: u32, y: u32) -> Option<
     Some(c.terrains.get(id)?.class)
 }
 
-/// Every rule the map and its placements break, as `rule: what`. `count_rules` also compares the
-/// numbers of towers, nodes and sites with what the parameters ask for.
 pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool) -> Vec<String> {
     let mut bad = Vec::new();
     let (width, h) = (g.map.width(), g.map.height());
@@ -68,11 +60,10 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
             "a placement names a feature that is not there".into(),
         );
     }
-    // Land is added after the placing by the island setting, and by the original's own islands.
+    // Land is added after placing by the island setting and the original's islands.
     let grown = p.extend_tiny_islands || p.original_generator;
     let of_kind = |k: FeatureKind| sites.iter().filter(move |s| s.kind == k);
 
-    // Every placement is on the map, on land, and not on another placement.
     let mut seen = std::collections::BTreeSet::new();
     for s in &sites {
         let (plane, x, y) = (s.at.plane, s.at.x, s.at.y);
@@ -92,7 +83,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         if s.kind == FeatureKind::Tower && plane != Plane::Arcanus {
             say("tower-once", format!("a tower entity on Myrror at {x},{y}"));
         }
-        // A tower stands on both planes: its Myrror square is land as well.
         if s.kind == FeatureKind::Tower
             && class_at(g, c, Plane::Myrror, x, y) == Some(TerrainClass::Ocean)
         {
@@ -103,7 +93,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         }
     }
 
-    // Towers: apart from each other, away from the poles.
     let towers: Vec<(u32, u32)> = of_kind(FeatureKind::Tower)
         .map(|s| (s.at.x, s.at.y))
         .collect();
@@ -122,7 +111,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         if towers.len() > want {
             say("tower-count", format!("{} towers for {want}", towers.len()));
         }
-        // Fewer is right only when the map has no square left that is far enough from the others.
         if towers.len() < want {
             let free = (POLE_MARGIN..h.saturating_sub(POLE_MARGIN))
                 .flat_map(|y| (0..width).map(move |x| (x, y)))
@@ -140,8 +128,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         }
     }
 
-    // Nodes: the square's own terrain, no river, apart from towers and each other, off the poles;
-    // each has a node record whose aura lies on the map.
     for s in of_kind(FeatureKind::Node) {
         let (plane, x, y) = (s.at.plane, s.at.x, s.at.y);
         let def = c.features.try_get(s.p.feature).expect("a node feature");
@@ -224,9 +210,7 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
             if n > want {
                 say("node-count", format!("{n} nodes on {plane:?} for {want}"));
             }
-            // Fewer is right only when the land has no square left where one more could stand.
-            // (Not asked where an island is built out after the placing: the land that was added
-            // was sea when the nodes were placed.)
+            // Not asked where islands are built out: that land was sea when the nodes were placed.
             if n < want && !grown {
                 if let Some((x, y)) = free_node_square(g, c, plane, &sites) {
                     say(
@@ -238,7 +222,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         }
     }
 
-    // Encounter sites: off the margins, apart from everything else that is a site.
     let every: Vec<&Site> = sites
         .iter()
         .filter(|s| {
@@ -254,7 +237,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
             say("site-margin", format!("site at {at:?}"));
         }
         for o in &every {
-            // Apart from every tower, node and site of either plane, the one square counted once.
             if o.at != s.at && chebyshev(width, (o.at.x, o.at.y), at) < SITE_SPACING {
                 say("site-spacing", format!("site {at:?} near {:?}", o.kind));
             }
@@ -279,7 +261,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         }
     }
 
-    // Every tower, node and site has its lair; nothing else has one; nothing else has a node record.
     for s in &sites {
         let has_lair = s.p.lair.is_some();
         let needs = matches!(
@@ -297,7 +278,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         }
     }
 
-    // Minerals: on land, of a kind that is allowed there, never under a placement.
     for plane in Plane::all() {
         let grid = g.map.plane(plane);
         for y in 0..h {
@@ -349,8 +329,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         }
     }
 
-    // Rivers run on land or cross a lake, never on open sea; a lake touches no sea (only land, or another lake); the poles are
-    // tundra or sea.
     for plane in Plane::all() {
         let grid = g.map.plane(plane);
         for y in 0..h {
@@ -376,9 +354,7 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
                 }
             }
         }
-        // The original generator's desert walks may paint a pole row (ReMoM `MAPGEN.c`,
-        // `Generate_Climate_Terrain_Types`: a walk of up to ten steps from a square eight or more rows
-        // in, with nothing to stop it at the pole). The rule is the noise generator's.
+        // The original's desert walks may paint a pole row (ReMoM `MAPGEN.c`).
         for y in [0, h - 1].into_iter().filter(|_| !p.original_generator) {
             for x in 0..width {
                 let class = class_at(g, c, plane, x, y);
@@ -391,9 +367,6 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
     bad
 }
 
-/// A square where one more node could stand on `plane`, by the placement rules: land, off the
-/// polar rows, apart from the towers and the nodes of the plane, and not under another feature
-/// (an encounter site counts as free: sites are placed after the nodes).
 fn free_node_square(
     g: &Generated,
     c: &Content,
@@ -425,8 +398,6 @@ fn free_node_square(
     None
 }
 
-/// A square where one more encounter site could stand, by the rules: land that some site kind is
-/// allowed on, off the margins, apart from every tower, node and site of either plane.
 fn free_site_square(g: &Generated, c: &Content, sites: &[Site]) -> Option<(Plane, u32, u32)> {
     let (width, h) = (g.map.width(), g.map.height());
     for plane in Plane::all() {
@@ -465,7 +436,6 @@ fn tag(problems: &[String], rule: &str) -> bool {
     problems.iter().any(|p| p.starts_with(&format!("{rule}:")))
 }
 
-/// What the problems of a world say, with the world, so a failure can be repeated.
 fn report(case: WorldCase, problems: &[String]) -> String {
     format!("{case:?}\n  {}", problems.join("\n  "))
 }
@@ -496,7 +466,6 @@ fn the_standard_world_has_no_problem_to_start_from() {
     assert_eq!(problems_of(&standard_map()), Vec::<String>::new());
 }
 
-/// The first placement of this kind.
 fn first(g: &Generated, kind: FeatureKind) -> usize {
     g.placements
         .iter()
@@ -575,7 +544,6 @@ fn a_node_on_the_wrong_ground_is_found() {
     let mut g = standard_map();
     let n = first(&g, FeatureKind::Node);
     let at = g.placements[n].at;
-    // Another node kind's terrain under it.
     let other = content()
         .terrains
         .first_of_class(TerrainClass::Grassland, at.plane)
@@ -681,7 +649,6 @@ fn a_river_in_the_sea_is_found() {
 
 #[test]
 fn a_pole_of_grass_is_found() {
-    // The rule of the polar rows is the noise generator's.
     let case = WorldCase {
         variant: Variant::NoiseGenerator,
         ..standard()
@@ -696,14 +663,10 @@ fn a_pole_of_grass_is_found() {
     assert!(tag(&problems, "pole"));
 }
 
-// ---- properties of the map over the matrix ----
-
 use f4x_newgame::mapgen::land_percent;
 
 #[test]
 fn the_land_is_the_share_asked_for_or_a_little_more() {
-    // The noise generator takes the top share of the open sea and adds the polar caps on top; the
-    // original's walks stop short by at most a point. Never less than asked, less one.
     let mut failures = Vec::new();
     for case in worlds() {
         let g = generated(case);
@@ -732,12 +695,10 @@ fn more_land_asked_for_is_more_land_made() {
             &content().terrains,
         )
     };
-    // The noise generator: every step up is more land, all the way to 99.
     let noise: Vec<u32> = [10, 30, 60, 90, 99]
         .map(|l| share(Variant::NoiseGenerator, l))
         .into();
     assert!(noise.windows(2).all(|p| p[0] < p[1]), "{noise:?}");
-    // The original's walks, up to the most the settings let it be asked for.
     let most = f4x_def::settings::ORIGINAL_GENERATOR_MAX_LAND;
     let original: Vec<u32> = [10, 20, 30, most]
         .map(|l| share(Variant::OriginalGenerator, l))
@@ -753,7 +714,6 @@ fn the_two_planes_are_not_the_same_land() {
     {
         let g = generated(case);
         let (a, b) = (g.map.plane(Plane::Arcanus), g.map.plane(Plane::Myrror));
-        // Their terrain ids differ by plane, so compare the land and the sea.
         let is_land = |grid: &f4x_core::map::Grid, x, y| {
             class_at_grid(grid, x, y) != Some(TerrainClass::Ocean)
         };
@@ -770,8 +730,6 @@ fn class_at_grid(grid: &f4x_core::map::Grid, x: u32, y: u32) -> Option<TerrainCl
 
 #[test]
 fn the_minerals_are_the_share_of_the_land_the_settings_ask_for() {
-    // Without an island built out afterwards, the number of minerals of a plane is the share of
-    // the free land squares a mineral may stand on, rounded down (what the placing could use).
     let c = content();
     for case in worlds().into_iter().filter(|case| {
         !matches!(
@@ -787,8 +745,6 @@ fn the_minerals_are_the_share_of_the_land_the_settings_ask_for() {
                 .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
                 .filter(|&(x, y)| grid.mineral(x as i32, y as i32).is_some())
                 .count();
-            // The squares a mineral could be on: land that no placement is on, that has a mineral
-            // allowed on its class. Squares with a mineral count as free (they were, before).
             let free = (0..grid.height())
                 .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
                 .filter(|&(x, y)| {
@@ -816,8 +772,6 @@ fn the_minerals_are_the_share_of_the_land_the_settings_ask_for() {
                 })
                 .count();
             let share = usize::from(p.planes[plane.index()].mineral_percent);
-            // The share is taken of the squares before the minerals were laid, and a mineral
-            // square is among those `free` now: the count is that share of `free`.
             assert_eq!(minerals, free * share / 100, "{case:?} {plane:?}");
         }
     }
@@ -825,8 +779,6 @@ fn the_minerals_are_the_share_of_the_land_the_settings_ask_for() {
 
 #[test]
 fn every_node_kind_has_its_share_of_the_nodes() {
-    // "Every kind of node gets the same share of the map's nodes": the kinds differ by one at
-    // most, when the land had room for them all.
     let c = content();
     for case in worlds().into_iter().filter(|case| case.land >= 30) {
         let g = generated(case);
@@ -843,7 +795,7 @@ fn every_node_kind_has_its_share_of_the_nodes() {
         }
         let have: usize = by_kind.values().sum();
         if have < want {
-            continue; // the land had no room: the share is of what was placed
+            continue;
         }
         let (min, max) = (
             by_kind.values().min().copied().unwrap_or(0),
@@ -870,7 +822,6 @@ fn nodes_of_myrror_are_stronger_than_nodes_of_arcanus_on_the_whole() {
         }
     }
     assert!(arcanus.1 > 0 && myrror.1 > 0);
-    // Compare the means without a division: mean_m > mean_a  <=>  sum_m * n_a > sum_a * n_m.
     assert!(
         myrror.0 * arcanus.1 > arcanus.0 * myrror.1,
         "{arcanus:?} {myrror:?}"
@@ -882,7 +833,6 @@ fn the_setting_scales_the_guards_of_the_sites() {
     let guards = |percent: u16| -> usize {
         let mut s = standard().settings();
         s.world.lair_guard_percent = percent;
-        // The patch scale of guards by difficulty replaces the percent: the plain rule is tested.
         s.rules.stronger_lairs = false;
         let g = f4x_newgame::mapgen::generate(3, &f4x_newgame::setup::gen_params(&s), content())
             .expect("a map");
@@ -892,7 +842,6 @@ fn the_setting_scales_the_guards_of_the_sites() {
             .map(|p| p.guards.iter().map(|&(_, n)| n as usize).sum::<usize>())
             .sum()
     };
-    // The content's own percent is the normal; none and double are either side of it.
     let normal_percent = standard().settings().world.lair_guard_percent;
     let (none, normal, most) = (
         guards(0),
@@ -905,7 +854,6 @@ fn the_setting_scales_the_guards_of_the_sites() {
 
 #[test]
 fn rivers_and_lakes_exist_on_the_standard_map() {
-    // A generator that drew no river would pass every rule above; the standard map has both.
     let g = generated(standard());
     let count = |f: &dyn Fn(&f4x_core::map::Grid, i32, i32) -> bool| -> usize {
         Plane::all()
@@ -967,7 +915,6 @@ fn every_mineral_kind_a_plane_allows_is_made_on_it_somewhere_in_the_matrix() {
 
 #[test]
 fn every_size_the_settings_allow_makes_a_map_that_keeps_the_rules() {
-    // Every seventh width and height, so each end and the odd and the even sizes are met.
     let std = standard();
     let (ws, hs) = (
         f4x_def::settings::MAP_WIDTHS,

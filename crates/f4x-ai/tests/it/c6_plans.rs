@@ -1,9 +1,4 @@
-//! Class 6 (`docs/f4x-ai-test-design.md`): plans that never end, and units left without a task.
-//!
-//! [`plan_problems`] is the independent checker: it reads the plans of an AI as the text a save
-//! keeps (`Ai::to_text`, not its fields) and the game as the host sees it, and says what the plans
-//! cannot mean. Each rule has a negative test that breaks a plan on purpose. The checker runs
-//! after every AI's turn of the shared play of the cut (`support::Watched`).
+//! Class 6: plans that never end, and units without a task.
 
 use std::collections::BTreeMap;
 
@@ -19,10 +14,8 @@ use f4x_master::Game;
 
 use crate::support::{cut, play, played};
 
-/// A position or nothing, as the plans write it.
 type Square = Option<Position>;
 
-/// The parts of an AI's plans the checker reads, as the save text has them.
 #[derive(Debug, Clone, Deserialize)]
 struct Plans {
     player: PlayerId,
@@ -39,7 +32,6 @@ struct Plans {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 struct Sites {
-    /// How many cities there were, own and known, when the book was made.
     #[serde(default)]
     cities: usize,
     #[serde(default)]
@@ -62,14 +54,11 @@ struct WarPlan {
     next: Square,
 }
 
-/// The plan clock: the kind of each standing plan (by the name of its variant) and the round it
-/// began.
 #[derive(Debug, Clone, Deserialize)]
 struct Clock {
     started: Vec<(Kind, (u64, u64), u32)>,
 }
 
-/// The kinds of plan the clock watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 enum Kind {
     Campaign,
@@ -80,7 +69,6 @@ enum Kind {
     Planar,
 }
 
-/// What the ledger holds of one unit.
 #[derive(Debug, Clone, Deserialize)]
 struct Assignment {
     role: Role,
@@ -99,44 +87,27 @@ struct Tasks {
     roles: Registry,
 }
 
-/// What the checker knows of a unit the player has.
 #[derive(Debug, Clone, Default)]
 struct Owned {
-    /// Its type, for the messages.
     kind: String,
-    /// Whether it founds cities: a settler whose site went to another waits for the next (task 986).
     settler: bool,
-    /// Whether it stands in a city of its own: the spare a city keeps on purpose (`garrison.late_spare`)
-    /// waits there, and `garrison::thin_out` decides when it goes (task 971).
     in_city: bool,
-    /// The land square it stands on; `None` at sea.
     at: Option<Position>,
-    /// Whether it stays where it is: no order, and no ship it waits for.
     stays: bool,
 }
 
-/// What the host sees of the game when it checks.
 struct Facts<'a> {
     round: u32,
-    /// Whether the player is at war with a foe of which it knows a city: at peace a unit with no
-    /// job may wait as long as the peace lasts (task 986; a city that wants a defender gets one by
-    /// `reinforce.rs`), and in a war with foes it has not found, until they are found (task 987).
     at_war: bool,
-    /// The most units a square holds.
     max_tile: usize,
     plan_timeout: u32,
     scout_timeout: u32,
-    /// The units the player has.
-    /// With the type of each, for the messages.
     owned: BTreeMap<Serial, Owned>,
-    /// Whether the player has explored a square.
     explored: &'a dyn Fn(Position) -> bool,
     own_cities: Vec<Position>,
-    /// Every city the player knows of, its own included.
     cities: Vec<Position>,
 }
 
-/// The rounds a plan of this kind may stand: the clock's limit for it.
 fn limit(kind: Kind, facts: &Facts) -> u32 {
     match kind {
         Kind::Scout => facts.scout_timeout,
@@ -144,12 +115,9 @@ fn limit(kind: Kind, facts: &Facts) -> u32 {
     }
 }
 
-/// What is wrong with the plans, as lines of text; nothing when they are sound. Written from what
-/// the plans mean, not from how the AI keeps them.
 fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
     let mut found = Vec::new();
     let who = plans.player.0;
-    // Every unit in the ledger exists and is the player's.
     for serial in tasks.roles.map.keys() {
         if !facts.owned.contains_key(serial) {
             found.push(format!(
@@ -158,7 +126,6 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
-    // The places the plans go to are places the player has seen.
     let mut targets = vec![
         ("campaign", plans.campaign),
         ("march target", plans.march_target),
@@ -173,7 +140,6 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             found.push(format!("player {who}: the {name} {at:?} is not explored"));
         }
     }
-    // No plan stands past its limit on the plan clock.
     for (kind, _, since) in &plans.clock.started {
         let age = facts.round.saturating_sub(*since);
         if age > limit(*kind, facts) {
@@ -198,16 +164,12 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
-    // No city is in the site book: while the book agrees with the world on how many cities there
-    // are. A city founded or seen since makes the book old, and the AI makes it anew on its next
-    // turn (`SiteBook::refreshed`).
     let current = plans.sites.cities == facts.cities.len();
     for site in plans.sites.list.iter().filter(|_| current) {
         if facts.cities.contains(&site.at) {
             found.push(format!("player {who}: the site {:?} is a city", site.at));
         }
     }
-    // A city marked threatened is the player's.
     for at in &plans.threatened {
         if !facts.own_cities.contains(at) {
             found.push(format!(
@@ -215,8 +177,6 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
-    // At war with a foe of which a city is known, a unit without a task stays so for no longer than
-    // a plan may stand: a settler, and a spare in a city, may wait longer.
     for (serial, held) in tasks.roles.map.iter().filter(|_| facts.at_war) {
         let waited = facts.round.saturating_sub(held.since);
         let afield = facts
@@ -231,9 +191,6 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             ));
         }
     }
-    // A full square holds no unit that awaits orders where it stands: idle units leave room for
-    // the walks of the others (task 970, `crowd.rs`). Full is full with the units that stay: one
-    // with an order walks on (a unit that came this turn with no move left leaves next turn).
     let mut on: BTreeMap<(u8, i32, i32), Vec<Serial>> = BTreeMap::new();
     for (serial, owned) in facts.owned.iter().filter(|(_, o)| o.stays) {
         if let Some(at) = owned.at {
@@ -261,13 +218,11 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
     found
 }
 
-/// The plans and tasks as the checker reads them, and what it finds wrong with them.
 #[allow(clippy::disallowed_methods)]
 pub fn plan_problems(ai: &Ai, game: &Game) -> Vec<String> {
     problems_of(&ai.to_text().expect("plans write as text"), game)
 }
 
-/// [`plan_problems`] of plans as the text a save keeps.
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let (plans, tasks) = read(text, game);
@@ -278,8 +233,6 @@ pub(crate) fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let facts = Facts {
         round: game.round(),
         max_tile: view.max_tile(),
-        // A war with a foe of which no city is known gives the soldiers no job: they wait for
-        // the search (the sea scout) to find one (task 987).
         at_war: {
             let foes = view.foes_at_war();
             view.known_cities().iter().any(|(_, o, _)| foes.contains(o))
@@ -331,13 +284,9 @@ fn read(text: &str, game: &Game) -> (Plans, Tasks) {
     (plans, tasks)
 }
 
-/// The games of the cut: the plans are sound at the end of every turn. The shared play runs the
-/// checker after each AI's turn (`support::Watched`), so the games are played once for every test
-/// of the cut.
 #[test]
 fn the_plans_are_sound_after_every_turn() {
     let found: Vec<&String> = played().iter().flat_map(|g| &g.plan_problems).collect();
-    // Each problem once, from the round it began (a unit that waits is found every round).
     let mut first: Vec<&String> = Vec::new();
     for &line in &found {
         let (game, rest) = line.split_once(", round ").unwrap_or(("", line));
@@ -356,7 +305,6 @@ fn the_plans_are_sound_after_every_turn() {
     );
 }
 
-/// The negative tests: a sound set of plans, and each rule broken on purpose.
 mod negative {
     use super::*;
     use f4x_core::map::Plane;
@@ -371,7 +319,6 @@ mod negative {
 
     const ROUND: u32 = 100;
 
-    /// Plans with a campaign, a landing, a war plan and a plan on the clock, a ledger of two units.
     fn sound() -> (Plans, Tasks) {
         let plans = ron::de::from_str(
             "(player:(0),campaign:Some((plane:Arcanus,x:5,y:5)),march_target:None,\
@@ -404,7 +351,6 @@ mod negative {
         }
     }
 
-    /// The problems of `sound` after `broken` has had its way with it.
     fn broken(
         how: impl FnOnce(&mut Plans, &mut Tasks, &mut Facts),
         explored: &dyn Fn(Position) -> bool,
@@ -476,7 +422,6 @@ mod negative {
 
     #[test]
     fn a_scout_has_the_shorter_limit() {
-        // 15 rounds old: past a scout's limit of 10, within a raid's of 20.
         let scout = |_: &mut Plans, t: &mut Tasks, f: &mut Facts| {
             f.round = 95 + 15;
             t.roles.map.get_mut(&Serial(1)).unwrap().role = Role::Scout;
@@ -497,7 +442,6 @@ mod negative {
             &all,
         );
         assert!(found.iter().any(|l| l.contains("is a city")), "{found:?}");
-        // A book made when there were fewer cities is old, and is made anew on the next turn.
         let found = broken(
             |p, _, f| {
                 f.cities.push(at(9, 9));
@@ -523,7 +467,6 @@ mod negative {
         assert!(found.iter().any(|l| l.contains("unit 2 (")), "{found:?}");
         let found = broken(|_, _, f| f.round = 99 + 20, &all);
         assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
-        // A settler waits for a site as long as it takes, and at peace any unit may wait (task 986).
         let found = broken(
             |_, _, f| {
                 f.round = 99 + 21;
@@ -540,7 +483,6 @@ mod negative {
             &all,
         );
         assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
-        // A soldier in a city is the city's spare, not adrift (task 971).
         let found = broken(
             |_, _, f| {
                 f.round = 99 + 21;
@@ -551,7 +493,6 @@ mod negative {
         assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
     }
 
-    /// Idle units that fill a square are found; a full stack with a task, or one on its way, is not.
     #[test]
     fn an_idle_unit_on_a_full_square_is_found() {
         let crowd = |stays: bool| {
@@ -570,7 +511,6 @@ mod negative {
                 .any(|l| l.contains("unit 2 awaits orders on a full square")),
             "{found:?}"
         );
-        // Unit 1 raids: it may stand in a full stack.
         assert!(
             !found.iter().any(|l| l.contains("unit 1 awaits")),
             "{found:?}"
@@ -593,7 +533,6 @@ mod negative {
         );
     }
 
-    /// The path from an AI to the checker: plans of an AI of a played game, broken in their text.
     #[test]
     fn the_checker_reads_the_plans_of_an_ai() {
         let mut seen = false;

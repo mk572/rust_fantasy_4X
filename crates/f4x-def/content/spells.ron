@@ -1,4 +1,4 @@
-// The game's spells, kept by hand (the importer does not write this file), in the order of the
+// The game's spells, In the order of the
 // original's numbers (`num`, the record of SPELLDAT.LBX; `id` is the alias for editing, not a
 // second numbering). The abilities spells grant are in abilities.ron.
 [

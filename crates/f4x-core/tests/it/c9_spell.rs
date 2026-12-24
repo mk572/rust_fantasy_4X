@@ -1,10 +1,4 @@
-//! Class 9, the spell: what the content says a spell may be cast on, what casting and keeping it costs,
-//! what the wizard gives up when the mana runs short, and how dispels fare.
-//!
-//! The matrix is every spell of the shipped content against every kind of target the world has (an own
-//! unit, an enemy unit, an own city, an enemy city, an empty square, the caster, another wizard): a spell
-//! is never cast on a kind of target its definition (`target`) does not name, and a spell that names it is
-//! not refused for the kind.
+//! Class 9: casting, costs and dispels.
 
 use crate::support::{content, state, text, worlds};
 use f4x_core::item::crafting::Craft;
@@ -23,7 +17,6 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::effects::{Effect, EffectRule, Trigger};
 use f4x_def::rules::{CastContext, ModOp, RaceId, SpellTarget, Stat, UnitId};
 
-/// What a target is, for the table of what each spell takes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     OwnUnit,
@@ -45,7 +38,6 @@ const KINDS: [Kind; 7] = [
     Kind::OtherWizard,
 ];
 
-/// Whether a spell whose definition names `wanted` may be aimed at a target of `kind`.
 fn named(wanted: SpellTarget, kind: Kind) -> bool {
     match wanted {
         SpellTarget::OwnUnit => kind == Kind::OwnUnit,
@@ -55,12 +47,10 @@ fn named(wanted: SpellTarget, kind: Kind) -> bool {
         SpellTarget::EnemyCity => kind == Kind::EnemyCity,
         SpellTarget::Tile => kind == Kind::Tile,
         SpellTarget::EnemyWizard => kind == Kind::OtherWizard,
-        // The others take no target of these kinds, or none at all.
         _ => false,
     }
 }
 
-/// The target of each kind in the game, for the wizard `p` against the wizard `other`.
 fn target_of(w: &World, p: PlayerId, other: PlayerId, kind: Kind) -> Option<Target> {
     let unit_of = |who: PlayerId| w.units().player_units(who).into_iter().next();
     let city_of = |who: PlayerId| w.economy().cities_of(who).into_iter().next().map(|c| c.0);
@@ -72,7 +62,6 @@ fn target_of(w: &World, p: PlayerId, other: PlayerId, kind: Kind) -> Option<Targ
         Kind::SelfWizard => Some(Target::Player(p)),
         Kind::OtherWizard => Some(Target::Player(other)),
         Kind::Tile => {
-            // An empty land square next to the caster's first city.
             let at = w.economy().cities_of(p).first()?.1;
             f4x_core_around(w, at)
                 .into_iter()
@@ -86,7 +75,6 @@ fn f4x_core_around(w: &World, at: Position) -> Vec<Position> {
     crate::support::around(w, at)
 }
 
-/// Whether the refusal is about the kind of target, not about something else the spell asks.
 fn about_the_kind(why: MagicError) -> bool {
     matches!(
         why,
@@ -99,14 +87,11 @@ fn about_the_kind(why: MagicError) -> bool {
                     | TargetError::NotEnemyCity
                     | TargetError::NotEnemyWizard
                     | TargetError::NotGlobalSpell
-                    // Evil Presence names an enemy city; on a city of a wizard with death magic it is
-                    // refused as wasted before the owner is looked at (`spell/cast.rs`).
                     | TargetError::EvilPresenceWasted
             )
     )
 }
 
-/// The game of `snapshot`, with the dice of the game it was taken from.
 fn restored(snapshot: &Snapshot, base: &Table) -> Table {
     let world = snapshot.clone().restore(content()).expect("restores");
     Table::new(world, base.rng.clone())
@@ -135,7 +120,6 @@ fn a_spell_is_cast_only_on_the_kinds_of_target_its_definition_names() {
     let (mut accepted, mut refused_kind, mut tried) = (0, 0, 0);
     for spell in spells.into_iter().step_by(stride) {
         let def = base.content().rules.spells.get(spell).clone();
-        // The spells that name no target, or a hero, a fortress or a circle, are not in the table.
         if !matches!(
             def.target,
             SpellTarget::OwnUnit
@@ -153,13 +137,11 @@ fn a_spell_is_cast_only_on_the_kinds_of_target_its_definition_names() {
             let Some(target) = target_of(&w, p, other, kind) else {
                 continue;
             };
-            // A summoning spell takes no target while its wizard has a circle to summon at.
             if !w.spell_needs_target(p, spell) {
                 continue;
             }
             w.cheat_learn_spell(p, spell);
             w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
-            // Paid for, so that the target is chosen now.
             w.scenario_casting(p, spell, 0);
             let before = state(&w);
             let events = w.apply(Command::ResolveCast { player: p, target });
@@ -184,7 +166,6 @@ fn a_spell_is_cast_only_on_the_kinds_of_target_its_definition_names() {
                     refused_kind += 1;
                 }
                 (true, None) => accepted += 1,
-                // A Spell Ward is aimed at a city and a realm (`Target::CityRealm`), not at a city alone.
                 (true, Some(why)) => assert!(
                     def.id == "spell_ward"
                         || !matches!(why, MagicError::Target(TargetError::WrongTarget)),
@@ -207,7 +188,6 @@ fn refusal(events: &[Event]) -> Option<Rejection> {
     })
 }
 
-/// Found a city of `race` for the wizard a few squares from their first one.
 fn found_near(w: &mut Table, p: PlayerId, race: Option<RaceId>) -> hecs::Entity {
     let home = w.economy().cities_of(p)[0].1;
     for dx in -6i32..=6 {
@@ -236,14 +216,12 @@ fn found_near(w: &mut Table, p: PlayerId, race: Option<RaceId>) -> hecs::Entity 
     panic!("no city could be founded");
 }
 
-/// A wizard with two cities, the circle in the first, and a summoning spell they know.
 pub(crate) fn two_cities(w: &mut Table) -> (PlayerId, hecs::Entity, hecs::Entity, SpellId) {
     let p = w
         .player_ids()
         .into_iter()
         .find(|&p| !w.is_neutral_player(p) && w.wizard(p).is_some())
         .expect("a wizard");
-    // A second city, a few squares from the first.
     found_near(w, p, None);
     let cities = w.economy().cities_of(p);
     assert!(cities.len() >= 2, "no second city could be founded");
@@ -289,13 +267,10 @@ fn a_second_summoning_circle_replaces_the_first_unless_the_setting_keeps_both() 
         assert_eq!(circles(&w, p), [a]);
         w.move_summoning_circle(p, second).expect("moved");
         assert_eq!(circles(&w, p), if keep { vec![a, b] } else { vec![b] });
-        // Again in the same city: still one circle there.
         w.move_summoning_circle(p, second).expect("moved");
         assert_eq!(circles(&w, p).iter().filter(|&&c| c == b).count(), 1);
-        // The fortress moved to the second city keeps the circles too.
         w.move_fortress(p, second).expect("moved");
         assert_eq!(circles(&w, p).contains(&a), keep);
-        // The text of the save keeps them.
         let again = Snapshot::from_text(&text(&w))
             .expect("reads")
             .restore(content())
@@ -320,16 +295,13 @@ fn a_moved_fortress_takes_the_citys_race_and_leaves_a_circle_that_stood_elsewher
     let third = found_near(&mut w, p, Some(other));
     let (b, c) = (pos_of(&w, p, second), pos_of(&w, p, third));
 
-    // The circle stands in the second city, the fortress in the first.
     w.move_summoning_circle(p, second).expect("moved");
     w.move_fortress(p, third).expect("moved");
     assert_eq!(w.wizard(p).expect("a wizard").capital_race(), Some(other));
     assert_eq!(circles(&w, p), [b]);
 
-    // A city with no race leaves the capital race as it was.
     w.move_fortress(p, second).expect("moved");
     assert_eq!(w.wizard(p).expect("a wizard").capital_race(), Some(other));
-    // Now the circle stands with the fortress and goes with it.
     w.move_fortress(p, third).expect("moved");
     assert_eq!(circles(&w, p), [c]);
     let first_race = w.economy().city_race(first);
@@ -347,7 +319,6 @@ fn with_several_circles_a_summoning_asks_for_the_city_and_the_creature_appears_t
     w.scenario_change_settings(|s| s.rules.multiple_summoning_circles = true);
     let (p, first, second, spell) = two_cities(&mut w);
     let (a, b) = (pos_of(&w, p, first), pos_of(&w, p, second));
-    // The spell is paid for, so that its target is chosen now.
     let cast = |w: &mut Table, target: Option<Target>| match target {
         Some(target) => w.apply(Command::ResolveCast { player: p, target }),
         None => vec![Event::Rejected(Rejection::Magic(
@@ -356,9 +327,7 @@ fn with_several_circles_a_summoning_asks_for_the_city_and_the_creature_appears_t
         ))],
     };
 
-    // One circle: no target is asked.
     assert!(!w.spell_needs_target(p, spell));
-    // Two: the city is asked for, and only a city with a circle will do.
     w.move_summoning_circle(p, second).expect("moved");
     assert!(w.spell_needs_target(p, spell));
     let third = w
@@ -438,8 +407,6 @@ fn with_several_circles_word_of_recall_asks_for_the_circle_and_sends_the_unit_th
     assert_eq!(w.units().unit_position(unit), Some(b));
 }
 
-/// A wizard who knows Time Stop (spell 79, `time_stop`, the dearest spell with no target) and has the
-/// mana for it: a cast that takes many turns to pay.
 fn slow_caster() -> Vec<(String, Table, PlayerId, SpellId)> {
     worlds()
         .into_iter()
@@ -546,8 +513,6 @@ fn a_wizard_who_cannot_pay_the_upkeep_gives_up_the_dearest_spells_first() {
     let mut tried = 0;
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
-        // Lasting spells of the world, in the order they were cast: those of the content that are
-        // global and cost upkeep.
         let held: Vec<SpellId> = w
             .content()
             .rules
@@ -558,7 +523,6 @@ fn a_wizard_who_cannot_pay_the_upkeep_gives_up_the_dearest_spells_first() {
                 d.contexts.contains(&CastContext::Overland)
                     && d.target == SpellTarget::None
                     && d.upkeep > 0
-                    // Its keeper pays for that spell alone.
                     && d.num != 79 /* time_stop */
                     && d.duration == f4x_def::rules::Duration::Permanent
             })
@@ -591,8 +555,6 @@ fn a_wizard_who_cannot_pay_the_upkeep_gives_up_the_dearest_spells_first() {
             .filter(|&i| w.has_global(p, kept_before[i]))
             .collect();
         assert!(!gone.is_empty(), "{name}: nothing was given up");
-        // The order of giving up: the highest upkeep, then the cheapest to replace, then the newest
-        // (`upkeep_release_order`). Whatever went comes before whatever stayed in it.
         let rules = &w.content().rules;
         let key = |i: usize| {
             let d = rules.spells.get(kept_before[i]);
@@ -640,7 +602,6 @@ fn a_lasting_spell_takes_hold_on_its_target_once_and_turning_it_off_ends_it() {
         .collect();
     for spell in spells.into_iter().step_by(stride) {
         let def = base.content().rules.spells.get(spell).clone();
-        // The kind of target each names; the spells with no target or another kind are not in this table.
         let kind = match def.target {
             SpellTarget::OwnUnit | SpellTarget::AnyUnit => Kind::OwnUnit,
             SpellTarget::EnemyUnit => Kind::EnemyUnit,
@@ -657,7 +618,6 @@ fn a_lasting_spell_takes_hold_on_its_target_once_and_turning_it_off_ends_it() {
         w.scenario_casting(p, spell, 0);
         let events = w.apply(Command::ResolveCast { player: p, target });
         if refusal(&events).is_some() {
-            // A refusal for what the target is (a unit the spell does not take) is the matrix's.
             continue;
         }
         let on = match target {
@@ -681,7 +641,6 @@ fn a_lasting_spell_takes_hold_on_its_target_once_and_turning_it_off_ends_it() {
             .collect();
         assert_eq!(mine.len(), 1, "{}: on {kind:?}: {events:?}", def.id);
         held += 1;
-        // A second cast on the same target never doubles it.
         w.scenario_casting(p, spell, 0);
         w.apply(Command::ResolveCast { player: p, target });
         assert_eq!(
@@ -694,7 +653,6 @@ fn a_lasting_spell_takes_hold_on_its_target_once_and_turning_it_off_ends_it() {
             "{}: the spell is on the target twice",
             def.id
         );
-        // The wizard turns it off.
         let off = match target {
             Target::Unit(unit) => Command::TurnOffUnitSpell {
                 player: p,
@@ -722,7 +680,6 @@ fn a_lasting_spell_takes_hold_on_its_target_once_and_turning_it_off_ends_it() {
     assert!(held > 10 && ended == held, "{held} held, {ended} ended");
 }
 
-/// The first lasting spells of the content that name a city of their own caster, for a city to carry.
 fn city_spells(w: &World, n: usize) -> Vec<SpellId> {
     w.content()
         .rules
@@ -739,7 +696,6 @@ fn city_spells(w: &World, n: usize) -> Vec<SpellId> {
         .collect()
 }
 
-/// Two wizards who have met, the first with plenty of mana.
 fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
     worlds()
         .into_iter()
@@ -757,7 +713,6 @@ fn rivals() -> Vec<(String, Table, PlayerId, PlayerId)> {
         .collect()
 }
 
-/// `player` casts spell `number` on `target` with `extra` mana in it, paid at once.
 fn cast_at(w: &mut Table, player: PlayerId, number: u16, target: Target, extra: i32) -> Vec<Event> {
     let spell = SpellId::new(number);
     w.cheat_learn_spell(player, spell);
@@ -947,7 +902,6 @@ fn a_spell_gives_way_to_the_stronger_ones_it_is_not_cumulative_with_and_not_the_
         let Target::Unit(unit) = target else { continue };
         w.cheat_learn_spell(p, newer);
         w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
-        // What it must give way to: on the unit, or among the caster's global enchantments.
         if unit_target(held_def.target) {
             w.scenario_enchant_unit(unit, held, p);
         } else if held_def.target == SpellTarget::None {
@@ -959,14 +913,12 @@ fn a_spell_gives_way_to_the_stronger_ones_it_is_not_cumulative_with_and_not_the_
         let events = w.apply(Command::ResolveCast { player: p, target });
         match refusal(&events) {
             Some(Rejection::Magic(MagicError::NotCumulative)) => refused += 1,
-            // The unit may not be the kind the spell takes at all: the matrix's business.
             Some(Rejection::Magic(MagicError::Target(_))) => {}
             other => panic!(
                 "{} over {}: not refused for being not cumulative: {other:?}",
                 new_def.id, held_def.id
             ),
         }
-        // The other way round: the stronger spell goes on over the weaker one, unless it too names it.
         if unit_target(held_def.target) && !held_def.not_with.contains(&newer) {
             let mut w = restored(&snapshot, &base);
             let Some(Target::Unit(unit)) = target_of(&w, p, other, kind) else {
@@ -993,13 +945,10 @@ fn a_spell_gives_way_to_the_stronger_ones_it_is_not_cumulative_with_and_not_the_
     assert!(refused > 0 && free > 0, "{refused} refused, {free} free");
 }
 
-/// A computer wizard's turn keeps what units are made of between its commands; the rules that run
-/// inside a command must not read what was kept before it.
 #[test]
 fn a_unit_alive_only_by_a_spell_dies_when_it_is_turned_off_in_a_computer_wizards_turn() {
     let (_, mut w) = worlds().remove(0);
     let p = w.wizards()[0];
-    // A lasting spell of the content that gives an own unit more hit points.
     let adds_hits = |r: &EffectRule| {
         r.when == Trigger::Passive
             && matches!(
@@ -1030,7 +979,6 @@ fn a_unit_alive_only_by_a_spell_dies_when_it_is_turned_off_in_a_computer_wizards
     w.scenario_enchant_unit(unit, spell, p);
     let (_, with) = w.units().unit_hits(unit);
     assert!(with > without, "the spell adds no hit points");
-    // All the hits it has of its own are taken: it lives by the spell's.
     w.scenario_set_hurt(unit, without);
     w.keep_for_turn(p);
     assert_eq!(w.units().unit_hits(unit), (with - without, with));
@@ -1064,7 +1012,6 @@ fn the_strength_against_a_global_spell_is_the_mana_times_the_spells_factor_and_a
                 "{name}"
             );
             w.cheat_set_retort(p, runemaster, true);
-            // Spell Binding is no dispel: the retort does not strengthen it.
             let power = match effect {
                 CounterEffect::SpellBinding => 1,
                 _ => w.dispel_power(p),
@@ -1257,7 +1204,6 @@ fn the_facts_say_how_the_wizard_can_come_by_a_spell() {
             );
         }
 
-        // The same spell as the wizard comes to have it.
         let (id, _) = w
             .content()
             .rules
@@ -1293,7 +1239,6 @@ fn the_facts_say_how_the_wizard_can_come_by_a_spell() {
     }
 }
 
-/// The lasting spells a city's economy may read (task 875): on a city, or kept by a wizard.
 fn lasting_city_and_global_spells() -> Vec<(SpellId, bool)> {
     content()
         .rules
@@ -1323,12 +1268,9 @@ fn the_preview_of_a_lasting_spell_is_the_city_as_it_is_once_the_spell_is_cast() 
         let (owner, other) = (wizards[0], wizards[1]);
         let city = base.economy().cities_of(owner)[0].0;
         let now = base.economy().city_economy(city);
-        // How many spells change the city, on it and kept by a wizard.
         let (mut by_city, mut by_global) = (0, 0);
         for &(spell, on_city) in &spells {
             let def = content.rules.spells.get(spell);
-            // A curse on a city is cast by another; a global by either (Armageddon falls on the
-            // cities of the others).
             let casters = if !on_city {
                 vec![owner, other]
             } else if def.target == SpellTarget::EnemyCity {
@@ -1343,7 +1285,6 @@ fn the_preview_of_a_lasting_spell_is_the_city_as_it_is_once_the_spell_is_cast() 
                     Supposed::Global(caster, spell)
                 };
                 let preview = base.city_economy_supposing(city, supposed);
-                // The preview leaves the world as it was.
                 assert_eq!(base.economy().city_economy(city), now, "{name}: {}", def.id);
                 let mut cast = restored(&snapshot, &base);
                 let there = cast.economy().cities_of(owner)[0].0;
@@ -1367,7 +1308,6 @@ fn the_preview_of_a_lasting_spell_is_the_city_as_it_is_once_the_spell_is_cast() 
                 }
             }
         }
-        // Not a test of nothing: spells of both sorts change what the city makes.
         assert!(
             by_city > 0 && by_global > 0,
             "{name}: {by_city} {by_global}"
@@ -1398,8 +1338,6 @@ fn a_spell_already_on_the_city_changes_nothing_in_its_preview() {
     }
 }
 
-/// A lasting spell supposed lifted (task 892, what a dispel would end) gives the city as it was
-/// before the spell: on the city, and kept on the world by another wizard.
 #[test]
 fn a_spell_supposed_lifted_gives_the_city_as_it_was_before() {
     use f4x_core::city::economy::Supposed;
@@ -1478,8 +1416,6 @@ fn the_preview_of_a_city_spell_gives_the_experience_its_recruits_start_with_once
     }
 }
 
-/// How often a plain Disenchant Area (spell 203, no extra mana) of `p` takes `spell` of `other` off its city,
-/// in `casts` tries.
 fn dispel_rate(w: &mut Table, p: PlayerId, other: PlayerId, spell: SpellId, casts: u32) -> f32 {
     use f4x_core::spell::instance::SpellTarget as On;
     let (city, at) = w.economy().cities_of(other)[0];
@@ -1508,7 +1444,6 @@ fn a_dispel_succeeds_as_often_as_its_odds_say_and_the_retorts_move_them() {
     }
     let dispel = SpellId::new(203 /* disenchant_area */);
     let casts = 400;
-    // Each rate within a margin of its odds that a fair draw leaves only once in many thousand runs.
     let margin = 4.0 * (0.25 / casts as f32).sqrt();
     let mut measured = Vec::new();
     for (who, retort) in [
@@ -1530,7 +1465,6 @@ fn a_dispel_succeeds_as_often_as_its_odds_say_and_the_retorts_move_them() {
             w.cheat_set_retort(who, retort, false);
         }
     }
-    // The holder's Archmage makes the spell harder to dispel, the caster's Runemaster easier.
     assert!(
         measured[1] < measured[0] && measured[0] < measured[2],
         "{name}: odds plain, against an archmage, by a runemaster: {measured:?}"
@@ -1541,8 +1475,6 @@ fn a_dispel_succeeds_as_often_as_its_odds_say_and_the_retorts_move_them() {
 fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_not_pay_for() {
     use f4x_core::spell::cast::UpkeepKind;
     let (name, mut w, p, other) = rivals().remove(0);
-    // The lasting global spells of the content that cost upkeep, and a creature of a summoning spell
-    // (spell 5, war_bears).
     let held: Vec<SpellId> = w
         .content()
         .rules
@@ -1591,7 +1523,6 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
     let line = |kind| short.lines.iter().find(|l| l.kind == kind).map(|l| l.mana);
     let creature_upkeep = line(UpkeepKind::Unit(creature)).expect("the creature costs upkeep");
     assert!(creature_upkeep > HalfInt::ZERO, "{name}");
-    // A spell the turn change would not give up first: the wizard's choice, not the default.
     let default = short.default_release();
     let chosen = held
         .iter()
@@ -1599,7 +1530,6 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
         .find(|k| line(*k).is_some() && default.first() != Some(k))
         .expect("a spell the turn change would not give up first");
 
-    // Something the wizard does not pay for: refused, nothing given up.
     let theirs = w.units().player_units(other)[0];
     let before = state(&w);
     let events = w.apply(Command::ReleaseUpkeep {
@@ -1651,8 +1581,6 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
     );
 }
 
-/// A spell the content makes free (Caster of Magic's Summoning Circle) is cast at once with an empty
-/// reserve, and takes mana from nobody.
 #[test]
 fn a_spell_that_costs_nothing_takes_effect_at_once_without_mana() {
     use crate::support::with_mod;

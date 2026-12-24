@@ -1,6 +1,4 @@
-//! The setup in windows: the system's own dialogs for the questions (`rfd`: a folder picker and
-//! message boxes, with Cancel on the left and the confirming button on the right as the system
-//! lays them out) and a small window for the work (`macroquad`).
+//! The setup in windows: system dialogs (`rfd`) and a progress window (`macroquad`).
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -21,7 +19,6 @@ struct Dialogs<'a> {
 }
 
 impl Dialogs<'_> {
-    /// A message box with a confirming and a cancelling button; `true` when confirmed.
     fn ask(&self, level: MessageLevel, text: &str, confirm_key: &str) -> bool {
         let confirm = self.say.plain(confirm_key);
         let result = MessageDialog::new()
@@ -119,13 +116,11 @@ impl Ui for Dialogs<'_> {
     }
 }
 
-/// What the work window shows.
 enum Progress {
     Working(String),
     Finished(Result<String, String>),
 }
 
-/// Choose the folder in dialogs, then run the work behind a progress window.
 pub fn run(say: Say, roots: Roots) -> Result<(), String> {
     let (folder, plan) = {
         let mut ui = Dialogs { say: &say };
@@ -171,7 +166,6 @@ pub fn run(say: Say, roots: Roots) -> Result<(), String> {
     result
 }
 
-/// Draw `text` wrapped to `width` characters, from `y`; returns the next free line's y.
 fn paragraph(text: &str, x: f32, mut y: f32, width: usize, size: f32, colour: Color) -> f32 {
     for line in text.lines() {
         let mut current = String::new();
@@ -193,7 +187,7 @@ fn paragraph(text: &str, x: f32, mut y: f32, width: usize, size: f32, colour: Co
 }
 
 async fn window(say: Say, receiver: Receiver<Progress>, outcome: Arc<Mutex<Result<(), String>>>) {
-    // The window stays until the work is over: closing it would leave half the pictures made.
+    // Closing the window mid-work would leave half the pictures made.
     prevent_quit();
     let mut sentence = String::new();
     let mut finished: Option<Result<String, String>> = None;
@@ -214,7 +208,6 @@ async fn window(say: Say, receiver: Receiver<Progress>, outcome: Arc<Mutex<Resul
             None => {
                 paragraph(&sentence, 30.0, 100.0, 70, 24.0, ink);
                 paragraph(&say.plain("setup.working"), 30.0, 170.0, 70, 20.0, gold);
-                // A bar that moves, since the stages have no count.
                 let t = get_time() as f32;
                 let x = 30.0 + ((t * 0.8).sin() * 0.5 + 0.5) * 540.0;
                 draw_rectangle(30.0, 215.0, 660.0, 8.0, Color::from_rgba(50, 54, 76, 255));

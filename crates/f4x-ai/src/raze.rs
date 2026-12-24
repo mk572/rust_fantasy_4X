@@ -1,10 +1,4 @@
-//! Whether to keep or raze a city just taken (`docs/ai-design.md` section 4). The decision is the AI's: the
-//! core only offers the window (`Command::RazeCity`) to the taker until its turn ends. The AI weighs
-//! the wizard's temper, how the two races get on, what the land is worth, the city's people and
-//! buildings, how well it can be held and the soldiers there are to hold it; nothing is left to
-//! chance. A city of the independents is never razed.
-//!
-//! Tests: below.
+//! Whether to keep or raze a taken city (`docs/ai-design.md` 4).
 
 use f4x_def::rules::ai_strategy::RazeLevers;
 
@@ -20,7 +14,6 @@ use crate::view::{is_fighter, stack_strength};
 use crate::Ai;
 use f4x_master::Seat;
 
-/// What speaks for razing a city, by reason; a negative part speaks for keeping it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Case {
     temper: i32,
@@ -37,8 +30,6 @@ impl Case {
     }
 }
 
-/// What the wizard's temper says, or `None` for one that keeps the city whatever else speaks:
-/// a peaceful wizard always, a lawful one unless it fights the former owner.
 fn temper_part(view: &PlayerView, from: PlayerId, k: &RazeLevers) -> Option<i32> {
     let temper = view
         .wizard()
@@ -50,12 +41,10 @@ fn temper_part(view: &PlayerView, from: PlayerId, k: &RazeLevers) -> Option<i32>
         Some(Personality::Ruthless) => Some(k.ruthless),
         Some(Personality::Chaotic) => Some(k.chaotic),
         Some(Personality::Aggressive) => Some(k.aggressive),
-        // An independent race has no temper.
         None => Some(0),
     }
 }
 
-/// How the city's people get on with the wizard's (the game's racial unrest between them).
 fn race_part(view: &PlayerView, city: hecs::Entity, k: &RazeLevers) -> i32 {
     let (Some(mine), Some(theirs)) = (view.my_race(), view.city_race(city)) else {
         return 0;
@@ -69,13 +58,11 @@ fn race_part(view: &PlayerView, city: hecs::Entity, k: &RazeLevers) -> i32 {
     steps * k.race_step
 }
 
-/// Poor land speaks for razing, good land for keeping.
 fn land_part(view: &PlayerView, at: Position, k: &RazeLevers) -> i32 {
     let worth = crate::city_site::land_worth(view, at).round() as i32;
     ((k.land_fair - worth) * k.land_pct / 100).clamp(-k.land_cap, k.land_cap)
 }
 
-/// The more people live in the city and the more is built there, the more speaks for keeping it.
 fn size_part(view: &PlayerView, city: hecs::Entity, k: &RazeLevers) -> i32 {
     let citizens = view.city_economy(city).map_or(0, |e| e.figures);
     let built: u32 = view
@@ -88,8 +75,6 @@ fn size_part(view: &PlayerView, city: hecs::Entity, k: &RazeLevers) -> i32 {
     -(worth.min(i64::from(k.size_cap)) as i32)
 }
 
-/// How hard the city is to hold: its distance from the own cities, the enemy cities round it
-/// against the own ones, and its walls.
 fn defence_part(
     view: &PlayerView,
     city: hecs::Entity,
@@ -124,8 +109,6 @@ fn defence_part(
     part
 }
 
-/// How much of the defence the city wants is missing: the soldiers in it and near it count, those
-/// that hold another own city do not.
 fn garrison_part(view: &PlayerView, at: Position, k: &RazeLevers, round: u32) -> i32 {
     let cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
     let there: Vec<hecs::Entity> = view
@@ -154,8 +137,6 @@ fn garrison_part(view: &PlayerView, at: Position, k: &RazeLevers, round: u32) ->
     (missing * k.unheld as f32).round() as i32
 }
 
-/// The case for razing `city` at `at`, which `from` held until now; the city is the taker's.
-/// `None` when the wizard's temper keeps it whatever else speaks.
 fn case(
     view: &PlayerView,
     city: hecs::Entity,
@@ -174,7 +155,6 @@ fn case(
     })
 }
 
-/// Decide for every city of a wizard taken in the events so far this turn.
 pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     let k = game.levers().raze;
@@ -208,7 +188,7 @@ pub(crate) fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::disallowed_types)] // a test builds the world, then plays through a seat (task 906)
+#[allow(clippy::disallowed_types)]
 mod tests {
     use super::*;
     use crate::testworld::{at, game, spawn, COAST_CITY, P0, P1};
@@ -220,12 +200,9 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    /// A square on the east island: near the former owner's other city, far from the taker's.
     const FAR: (u32, u32) = (32, 6);
-    /// A square on the west island: near the taker's own city.
     const HOME: (u32, u32) = (4, 6);
 
-    /// A wizard of the high men, of this temper, has just taken a city of `race` at `square`.
     struct Taken {
         w: Game,
         city: hecs::Entity,
@@ -251,7 +228,6 @@ mod tests {
                 population: 8,
             });
             let city = w.economy().city_at(at).ok_or("the city is founded")?;
-            // The taker has seen the land round the city, as an attacker that came to it has.
             for scout in spawn(&mut w, P0, at, 104 /* high_men_spearmen */, 1) {
                 w.scenario_remove_unit(scout);
             }
@@ -283,7 +259,6 @@ mod tests {
             self.case().ok_or("this temper weighs the city")
         }
 
-        /// Let the AI decide; whether the city is gone.
         fn decide(&mut self) -> bool {
             let ai = Ai::new(P0);
             run(&ai, &mut Seat::new(&mut self.w, P0), &mut self.events);
@@ -291,7 +266,6 @@ mod tests {
         }
     }
 
-    /// The race whose cities the high men's people get on with worst.
     fn hated_race() -> Result<u16, &'static str> {
         let content = crate::testworld::shipped();
         let row = (content.rules.config.racial_unrest)
@@ -389,7 +363,6 @@ mod tests {
         t.w.scenario_set_citizens(t.city, most);
         let large = t.parts()?.size;
         assert!(large < small, "{small} then {large}");
-        // On a small city, so that the size has not reached the most it can say.
         t.w.scenario_set_citizens(t.city, 2);
         t.w.scenario_set_building(
             t.city,

@@ -1,8 +1,4 @@
-//! Class 5 (`docs/f4x-ai-test-design.md`): the battle AI on both sides of the battles of `f4x-battle`'s
-//! matrix (its `testutil`), each command carried out the way the game does and checked by that
-//! crate's independent checker. The AI's choices are no test here; what it must never do is give a
-//! command the battle refuses, leave a battle the checker finds wrong, or play a battle that does
-//! not end.
+//! Class 5: the battle AI on the battle matrix.
 
 use f4x_ai::battle::cast::next_command;
 use f4x_battle::battle::{Battle, BattleCommand};
@@ -15,23 +11,16 @@ use f4x_battle::Side;
 use f4x_def::half_int::HalfInt;
 use f4x_def::testdir::deep;
 
-/// How many problems a test lists before it stops listing.
 const LISTED: usize = 20;
 
-/// Of the cases of the deep matrix, one in this many is played.
 const DEEP_STRIDE: usize = 24;
 
-/// What a played battle came to.
 struct Fought {
-    /// Whether the battle had a winner when the play stopped.
     ended: bool,
-    /// Whether, at some moment, a unit was lent to the other side (Confusion).
     lent: bool,
-    /// The mana each side's wizard paid from its reserve for its casts (not what a field drains).
     spent: [HalfInt; 2],
 }
 
-/// The unit a command orders, if it orders one.
 fn ordered(command: &BattleCommand) -> Option<usize> {
     use BattleCommand::*;
     match *command {
@@ -49,14 +38,10 @@ fn ordered(command: &BattleCommand) -> Option<usize> {
     }
 }
 
-/// The reserve of each side's wizard.
 fn reserves(b: &Battle) -> [HalfInt; 2] {
     [Side::Attacker, Side::Defender].map(|s| b.caster(s).map_or_else(HalfInt::default, |c| c.mana))
 }
 
-/// Play the battle with the AI on both sides until it is over or past the commands an endless
-/// battle gives (`play_limit`), carrying out each command as the game does and noting in `found`
-/// every refusal and every rule the checker finds broken.
 fn fight(mut b: Battle, label: &str, found: &mut Vec<String>) -> Fought {
     let world = StubWorld::sourced(&b);
     let mut spent = [HalfInt::default(); 2];
@@ -116,16 +101,10 @@ fn fight(mut b: Battle, label: &str, found: &mut Vec<String>) -> Fought {
     }
 }
 
-/// Every case of the matrix, built, with each wizard knowing every spell a battle can play at its
-/// listed cost (the matrix's wizards know none, so that the battle's own tests do not cast by
-/// accident; here the casting is what is tried).
 fn cases() -> Vec<(String, Battle)> {
     every_nth(1)
 }
 
-/// Every `n`th case of the matrix in the normal run (a test that plays each case several times takes
-/// a part), every `DEEP_STRIDE`th in the deep run: the deep matrix is some 39,000 battles, and the AI
-/// searches every spell and aim at each command, so all of them would take hours.
 fn every_nth(n: usize) -> Vec<(String, Battle)> {
     let spells = battle_spells();
     let all = matrix();
@@ -159,9 +138,6 @@ fn assert_none(found: Vec<String>) {
     );
 }
 
-/// The core of the class: every case of the matrix, played by the AI on both sides. Every command
-/// is accepted (a cast passes the battle's own checks of its aim), the checker finds nothing after
-/// any, and the battle ends, by the turn limit at the latest.
 #[test]
 fn the_battle_ai_plays_every_case_of_the_matrix_to_its_end() {
     let mut found = Vec::new();
@@ -178,8 +154,6 @@ fn the_battle_ai_plays_every_case_of_the_matrix_to_its_end() {
     assert!(endless.is_empty(), "battles that did not end: {endless:?}");
 }
 
-/// The wizard's spending stays within the budget the strategic AI gave it. A budget is made for each
-/// case from what the same battle costs unlimited (half of it), so that it binds.
 #[test]
 fn the_wizard_spends_no_more_than_its_budget_in_every_case() {
     let mut found = Vec::new();
@@ -211,10 +185,6 @@ fn the_wizard_spends_no_more_than_its_budget_in_every_case() {
     assert!(bound > 0, "no case has a wizard that spends");
 }
 
-/// A side under Confusion: every unit of every case enchanted with it, so units wander, idle and
-/// are lent to the enemy. Each command is for a unit of the side to move (a lent unit is one of
-/// its own for that turn), the battle accepts it, and the battle ends, the side whose units are
-/// all lent losing on the spot.
 #[test]
 fn a_side_under_confusion_is_ordered_as_its_rules_say() {
     let mut found = Vec::new();
@@ -237,9 +207,6 @@ fn a_side_under_confusion_is_ordered_as_its_rules_say() {
     assert!(lent, "no unit was lent to the enemy in any case");
 }
 
-/// A side with a unit taken by Possession (or Creature Binding): in every case with two or more
-/// units on a side, the first unit of each side is taken by the other. The taken unit is ordered
-/// by the side it fights for, and the battle ends with it back or destroyed.
 #[test]
 fn a_side_with_a_taken_unit_is_ordered_as_its_rules_say() {
     let mut found = Vec::new();
@@ -248,11 +215,9 @@ fn a_side_with_a_taken_unit_is_ordered_as_its_rules_say() {
         if found.len() >= LISTED {
             break;
         }
-        // A battle that is over before it begins (land units on a water field) takes no unit.
         if battle.winner.is_some() {
             continue;
         }
-        // Both are picked before either is taken.
         let picks: Vec<(usize, Side)> = [Side::Attacker, Side::Defender]
             .into_iter()
             .filter(|&side| battle.units.iter().filter(|u| u.side == side).count() >= 2)

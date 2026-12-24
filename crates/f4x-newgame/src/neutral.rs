@@ -1,15 +1,5 @@
-//! Neutral cities of a new world: where the independent cities go, as the original's
-//! `Generate_Neutral_Cities` places them, and which race each has.
-//!
-//! Each plane gets up to 15, on land away from fortresses, cities, nodes, towers and lairs, in
-//! four steps: (1) the squares are chosen, with the founded cities left for the last; (2) each
-//! square rolls a race from the races of its plane; (3) the races go to the squares: a race with
-//! a favoured terrain (`home_terrain` in `races.ron`: High Elves forest, Dwarves mountains, ...)
-//! takes the square with the most of that terrain round it, the rest take what is left, in the
-//! order they were rolled; (4) the cities are founded. How one city starts (its player,
-//! population, buildings and garrison) is `World::found_neutral_city` in core.
-//!
-//! Tests: below.
+//! Neutral cities of a new world, after the original's `Generate_Neutral_Cities`, except that a race
+//! with a favoured terrain (`home_terrain`) is put where that terrain is.
 
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
@@ -19,27 +9,21 @@ use f4x_core::world::World;
 
 pub use f4x_def::settings::NEUTRAL_CITIES_PER_PLANE;
 
-/// Neutral cities on a plane of `width` by `height`: 15 for every 60 by 40 squares.
 pub fn neutral_city_count(width: u32, height: u32) -> u32 {
     crate::mapgen::scaled_count(NEUTRAL_CITIES_PER_PLANE, width, height)
 }
 
-/// The original's `Range`: the longer side plus half the shorter, with no wrap-around. Squares
-/// at a range under 4 form a diamond-cornered block, smaller than a square of 7 by 7.
+/// The original's `Range`: longer side plus half the shorter; the map wraps east and west.
 pub fn range(width: u32, x1: u32, y1: u32, x2: u32, y2: u32) -> u32 {
-    // The map wraps east and west: the short way round counts.
     let dx = x1.abs_diff(x2);
     let (dx, dy) = (dx.min(width - dx), y1.abs_diff(y2));
     dx.max(dy) + dx.min(dy) / 2
 }
 
-/// Whether no node, tower or lair on `pos`'s plane is within `distance` (the original's
-/// `Range`).
 pub fn clear_of_sites(world: &World, pos: Position, distance: u32) -> bool {
     let Some(width) = world.map().map(|m| m.width()) else {
         return false;
     };
-    // Towers stand on both planes at the same place.
     !world
         .economy()
         .site_squares()
@@ -47,15 +31,11 @@ pub fn clear_of_sites(world: &World, pos: Position, distance: u32) -> bool {
         .any(|s| s.plane == pos.plane && range(width, s.x, s.y, pos.x, pos.y) < distance)
 }
 
-/// The fewest citizens the land round a neutral city must be able to feed: its start population
-/// is up to 5, and a city that starves loses its garrison.
+/// A city that starves loses its garrison.
 const MIN_SITE_SIZE: u32 = 5;
 
-/// Rows at each pole that get no neutral city: tundra and ice.
 pub const POLAR_ROWS: u8 = 4;
 
-/// The rows a plane of `height` rows is searched in: the equator row, then the one below, the
-/// one above, two below and so on, to the polar rows.
 fn scan_rows(height: u32) -> Vec<u32> {
     let polar = u32::from(POLAR_ROWS);
     let equator = height / 2;
@@ -70,27 +50,16 @@ fn scan_rows(height: u32) -> Vec<u32> {
     rows
 }
 
-/// Squares between a neutral city and a node, tower or lair.
 pub const SITE_CLEARANCE: u32 = 4;
 
-/// The row scan of the custom generator keeps a little more room: squares between two cities,
-/// between a city and a fortress, and between a city and a node, tower or lair, so that the 15
-/// cities of a plane do not crowd it.
 const STRICT_CITY_CLEARANCE: u32 = 6;
 const STRICT_FORTRESS_CLEARANCE: u32 = 6;
 const STRICT_SITE_CLEARANCE: u32 = 5;
 
-/// Placement attempts of the random placement on a plane of 60 by 40 squares; a bigger map gets
-/// more, a smaller one the same.
 const MAX_TRIES: u32 = 1000;
 
-/// Squares between a neutral city and a wizard's fortress.
 pub const FORTRESS_CLEARANCE: u32 = 5;
 
-/// Whether a neutral city may stand on `pos`: any city site, clear of the wizards' fortresses
-/// and of nodes, towers and lairs; `strict` asks for more room all round (the row scan). The
-/// cities of the plane are not founded yet, so `chosen` holds the squares picked so far: the
-/// same spacing applies to them as to cities.
 fn neutral_site_ok(world: &World, pos: Position, strict: bool, chosen: &[Position]) -> bool {
     if world.can_found_city(pos).is_err() {
         return false;
@@ -134,9 +103,7 @@ fn neutral_site_ok(world: &World, pos: Position, strict: bool, chosen: &[Positio
     clear_of_sites(world, pos, site)
 }
 
-/// The races neutral cities of `plane` may have: the plane's races, one slot each (the
-/// original gave High Men two slots and made the second High Elves where the land was forest;
-/// now a race with a favoured terrain is put where its terrain is, see [`assign_races`]).
+/// One slot per race (the original gave High Men two and made the second High Elves in forest).
 fn neutral_races(world: &World, plane: Plane) -> Vec<RaceId> {
     let rules = &world.content().rules;
     rules
@@ -148,7 +115,6 @@ fn neutral_races(world: &World, plane: Plane) -> Vec<RaceId> {
         .collect()
 }
 
-/// How many of the squares a city on `at` works are of `class` (`area_offsets`).
 fn terrain_round(world: &World, at: Position, class: TerrainClass) -> u32 {
     let Some(grid) = world.map().map(|m| m.plane(at.plane)) else {
         return 0;
@@ -171,9 +137,6 @@ fn terrain_round(world: &World, at: Position, class: TerrainClass) -> u32 {
     count
 }
 
-/// With the setting `mix_neutral_races`: every race that has a weight on `plane`, with it.
-/// `None` when the setting is off, or no race has a weight (content without them): the plane's
-/// own races are then rolled, each as likely as the next.
 fn weighted_races(world: &World, plane: Plane) -> Option<Vec<(RaceId, u32)>> {
     if !world.settings().rules.mix_neutral_races {
         return None;
@@ -194,7 +157,6 @@ fn weighted_races(world: &World, plane: Plane) -> Option<Vec<(RaceId, u32)>> {
     (!list.is_empty()).then_some(list)
 }
 
-/// The race a roll of 1 to the sum of the weights lands on.
 fn pick_weighted<T: Copy>(weights: &[(T, u32)], roll: u32) -> T {
     let mut left = roll;
     for &(item, weight) in weights {
@@ -209,11 +171,6 @@ fn pick_weighted<T: Copy>(weights: &[(T, u32)], roll: u32) -> T {
         .expect("a weight to roll on")
 }
 
-/// Step 3: which of the rolled races goes to which site. A race with a favoured terrain, in the
-/// order the races were rolled, takes the free site with the most of it (the first of equals);
-/// a race whose terrain is nowhere left, or that has none, takes what is left, again in the
-/// order rolled. `score(site, class)` is how much of `class` the site has. Returns the race of
-/// each site.
 fn assign_races<T: Copy>(
     rolled: &[(T, Vec<TerrainClass>)],
     sites: usize,
@@ -246,17 +203,12 @@ fn assign_races<T: Copy>(
         .collect()
 }
 
-/// Step 1: the squares of the plane's neutral cities, `target` of them at most (fewer when the
-/// land runs out).
 fn choose_sites(world: &mut World, plane: Plane, target: u32, rng: &mut GameRng) -> Vec<Position> {
     let Some(map) = world.map() else {
         return Vec::new();
     };
     let (w, h) = (map.width(), map.height());
     let mut chosen: Vec<Position> = Vec::new();
-    // The land of the custom generator is searched row by row from the equator outward, a row south
-    // and then a row north, each from west to east: a city goes on the first square that will do,
-    // or a better one within two squares of it. The polar rows are left out.
     let original = world.settings().basic.original_map_generator;
     let max_tries = crate::mapgen::scaled_count(MAX_TRIES, w, h).max(MAX_TRIES);
     let rows = scan_rows(h);
@@ -300,7 +252,6 @@ fn choose_sites(world: &mut World, plane: Plane, target: u32, rng: &mut GameRng)
     chosen
 }
 
-/// Place a plane's neutral cities. Returns how many were made.
 pub fn generate_neutral_cities(world: &mut World, plane: Plane, rng: &mut GameRng) -> u32 {
     let Some(map) = world.map() else {
         return 0;
@@ -319,10 +270,7 @@ pub fn generate_neutral_cities(world: &mut World, plane: Plane, rng: &mut GameRn
         let per_plane = world.content().settings.neutral_cities_per_plane;
         crate::mapgen::scaled_count(per_plane, w, h)
     };
-    // Step 1: the squares. Step 2: a race rolled for each. Step 3: the races to the squares by
-    // their favoured terrain. Step 4: the cities.
     let sites = choose_sites(world, plane, target, rng);
-    // With the setting a city on a speck of land gets its island built out, as a start town does.
     if world.settings().rules.extend_tiny_islands {
         for &site in &sites {
             crate::island::build_out(world, site, rng);
@@ -349,8 +297,6 @@ pub fn generate_neutral_cities(world: &mut World, plane: Plane, rng: &mut GameRn
     sites.len() as u32
 }
 
-/// The site within two squares of `at` (itself included) where the most citizens could live;
-/// `at` unless another is better.
 fn best_site_near(world: &World, at: Position, height: u32, chosen: &[Position]) -> Position {
     let mut best = (world.economy().site_max_size(at), at);
     for dy in -2i32..=2 {
@@ -419,9 +365,7 @@ mod tests {
     fn the_range_between_squares_is_the_short_way_round_a_wrapping_map() {
         assert_eq!(range(60, 5, 5, 5, 5), 0);
         assert_eq!(range(60, 0, 0, 3, 0), 3);
-        // The seam: 2 and 58 are four apart, not fifty-six.
         assert_eq!(range(60, 2, 7, 58, 7), 4);
-        // Diagonals count the longer side and half the shorter one.
         assert_eq!(range(60, 0, 0, 4, 2), 5);
     }
 
@@ -494,10 +438,6 @@ mod tests {
         Ok(())
     }
 
-    /// The roads a new world starts with (`roads_at_start`, `f4x_core::map::start_road`): every
-    /// city stands on a road; two neutral cities on one landmass within ten squares are joined
-    /// when the straight line between them is dry; Myrror's are enchanted; and with the setting
-    /// off there is no road at all.
     #[test]
     fn a_new_world_has_roads_between_near_neutral_cities_when_the_setting_is_on() -> TestResult {
         use f4x_core::map::Plane;
@@ -555,8 +495,6 @@ mod tests {
             roads > cities.len(),
             "roads beyond the squares under the cities"
         );
-        // Every pair of near neutral cities on one landmass with a dry straight line is joined;
-        // over a few worlds there are such pairs.
         let mut joined = 0;
         for seed in 1..=6 {
             let w = make(seed, true)?;
@@ -608,7 +546,6 @@ mod tests {
 
     #[test]
     fn no_independent_city_starts_with_more_people_than_its_land_holds() -> TestResult {
-        // The hardest difficulty gives the biggest cities (a tenth of them up to ten people).
         for seed in 1..8u64 {
             let mut spec = NewGame {
                 seed,
@@ -635,7 +572,6 @@ mod tests {
     #[test]
     fn a_race_goes_to_the_site_with_most_of_its_terrain_and_the_rest_fill_up_in_order() {
         use TerrainClass::{Forest, Hills};
-        // Sites 0 to 3 have this much forest; site 2 has the most.
         let forest = [1, 3, 9, 3];
         let score =
             |site: usize, class: TerrainClass| if class == Forest { forest[site] } else { 0 };
@@ -651,15 +587,12 @@ mod tests {
             at[1], "fey",
             "the next takes the best of what is left, the first of equals"
         );
-        // No hills anywhere: the dwarf takes what is left, after the orc, in the order rolled.
         assert_eq!(at, ["orc", "fey", "elf", "dwarf"]);
     }
 
     #[test]
     fn a_race_with_a_terrain_of_its_own_is_found_among_it_more_than_chance_would_have_it(
     ) -> TestResult {
-        // For every neutral city: whether its own race's terrain is near, and the share of the
-        // plane's races whose terrain is near (what a random race would have had).
         let (mut among, mut chance) = (0.0, 0.0);
         let mut total = 0.0;
         for seed in 1..7u64 {
@@ -695,7 +628,6 @@ mod tests {
     #[test]
     fn the_races_rolled_from_are_those_with_a_weight_on_the_plane_and_only_with_the_mix_setting(
     ) -> TestResult {
-        // `neutral_weight` of each row of `races.ron`.
         let game = |mix: bool| -> Result<World, NewGameError> {
             let mut spec = NewGame {
                 seed: 1,

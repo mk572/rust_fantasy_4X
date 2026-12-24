@@ -1,17 +1,11 @@
-//! The player's own files. The game saves are in `saves/`; what the player chose (the preferences,
-//! the default game settings, the keys, the language) is in `settings/`. Files an earlier version
-//! kept in `saves/` are moved over once.
+//! The player's own files.
 
 use std::path::Path;
 
-/// The folder of the player's settings, under the data folder.
 pub(crate) const FOLDER: &str = "settings";
 
-/// The files that used to be in `saves/`.
 const MOVED: &[&str] = &["preferences.txt", "default_game.ron", "hotkeys.ron"];
 
-/// Move each of the old files from `saves/` of `base` to `settings/`, unless the new place has the
-/// file already (then it wins and the old one stays where it is). Returns the names it moved.
 pub(crate) fn migrate(base: &Path) -> std::io::Result<Vec<&'static str>> {
     let mut moved = Vec::new();
     for &name in MOVED {
@@ -45,7 +39,6 @@ mod tests {
             "sound_effects=0\n"
         );
         assert!(!dir.join("saves/preferences.txt").exists());
-        // A game save stays where it is.
         assert!(dir.join("saves/slot1.ron").exists());
         assert!(migrate(&dir)?.is_empty());
         Ok(())

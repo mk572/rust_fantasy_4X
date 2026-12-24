@@ -1,7 +1,4 @@
-//! Class 4, the small rules the definitions answer with: which features can spawn where, what a
-//! condition says, what a unit's defence rules do to an attack, what a retort needs, which spells
-//! stack. Each is held against its definition read straight off the shipped rows, not against a copy
-//! of the code.
+//! Class 4: the small rules definitions answer with.
 
 use f4x_def::feature::FeatureKind;
 use f4x_def::half_int::HalfInt;
@@ -20,8 +17,6 @@ use f4x_def::rules::{Ability, Id, Realm, SpellId, UnitKind};
 use f4x_def::settings::{MeleeVsFliers, Rarities, SpellLibraryDef};
 use f4x_def::testdir::shipped;
 use strum::IntoEnumIterator;
-
-// ---- features ----
 
 #[test]
 fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
@@ -80,8 +75,6 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
     assert!(f.first_of_kind(FeatureKind::Tower).is_some());
 }
 
-// ---- terrain classes ----
-
 #[test]
 fn a_node_realm_has_its_own_node_terrain_and_no_other_realm_has_one() {
     let of = |alias: &str| TerrainClass::of_node_realm(Realm::from_alias(alias).expect("a realm"));
@@ -123,8 +116,6 @@ fn a_node_realm_has_its_own_node_terrain_and_no_other_realm_has_one() {
     }
 }
 
-// ---- conditions ----
-
 #[test]
 fn a_condition_is_true_of_the_facts_it_names() {
     let realm = shipped().rules.realms.defs()[0].realm;
@@ -143,7 +134,6 @@ fn a_condition_is_true_of_the_facts_it_names() {
         level: Some(2),
     };
     let none = Facts::default();
-    // The side a wizard fights, and the race of its people and of the city.
     assert!(
         eval(&Condition::Fights(CombatRole::Defender), &facts)
             && !eval(&Condition::Fights(CombatRole::Attacker), &facts)
@@ -198,8 +188,6 @@ fn a_condition_is_true_of_the_facts_it_names() {
     }
 }
 
-// ---- passive modifiers ----
-
 #[test]
 fn only_a_passive_unconditional_modify_rule_is_a_modifier_and_it_keeps_its_amount_and_source() {
     let modify = |when, condition, value| EffectRule {
@@ -236,8 +224,6 @@ fn only_a_passive_unconditional_modify_rule_is_a_modifier_and_it_keeps_its_amoun
         && m.stat == Stat::Melee));
 }
 
-// ---- unit effects ----
-
 #[test]
 fn a_set_of_unit_effects_covers_what_it_holds() {
     let spells: Vec<UnitEffects> = shipped()
@@ -267,8 +253,6 @@ fn a_set_of_unit_effects_covers_what_it_holds() {
         }
     }
 }
-
-// ---- retorts ----
 
 #[test]
 fn a_retort_is_available_when_the_books_meet_every_need() {
@@ -327,8 +311,6 @@ fn a_retort_is_available_when_the_books_meet_every_need() {
         "some retort has a need"
     );
 }
-
-// ---- defence rules ----
 
 #[test]
 fn what_a_unit_takes_from_an_attack_is_what_its_defence_rules_say() {
@@ -436,7 +418,6 @@ fn what_a_unit_takes_from_an_attack_is_what_its_defence_rules_say() {
         "the content has abilities with defence rules"
     );
     assert!(Immunities::of(&[], &[], rules).is_empty());
-    // A unit's lasting spells add their rules to its abilities'.
     let spell = rules
         .spells
         .defs()
@@ -453,8 +434,6 @@ fn strong_effect(e: &DefenceEffect) -> bool {
         DefenceEffect::Immune | DefenceEffect::SeeThrough | DefenceEffect::DefenceFloor(_)
     )
 }
-
-// ---- stacking ----
 
 #[test]
 fn a_spell_a_unit_already_has_or_cannot_go_with_is_refused_in_the_order_the_rules_name() {
@@ -564,8 +543,6 @@ fn a_spell_a_unit_already_has_or_cannot_go_with_is_refused_in_the_order_the_rule
     );
 }
 
-// ---- settings ----
-
 #[test]
 fn melee_against_a_flier_is_nothing_half_rounded_up_or_all() {
     for full in 0..=40 {
@@ -636,11 +613,8 @@ fn a_setting_a_save_does_not_name_takes_the_fallback_and_else_the_shipped_value(
         named.rules.combat_forecast,
         "a named setting wins"
     );
-    // The fallback is only for the one read.
     assert!(!read(&without).rules.combat_forecast);
 }
-
-// ---- help ----
 
 #[test]
 fn a_click_opens_the_first_area_that_holds_it_and_an_area_without_help_opens_nothing() {
@@ -705,8 +679,6 @@ fn a_click_opens_the_first_area_that_holds_it_and_an_area_without_help_opens_not
     assert_eq!(help.screen(7).map(|s| s.id), Some(7));
 }
 
-// ---- hero abilities ----
-
 #[test]
 fn a_hero_ability_gives_nothing_without_a_tier_and_more_or_equal_at_a_higher_level() {
     use f4x_def::hero::Tier;
@@ -742,8 +714,6 @@ fn a_hero_ability_gives_nothing_without_a_tier_and_more_or_equal_at_a_higher_lev
     assert_eq!(rules.hero_value("not_an_ability", Tier::Super, 3), 0);
 }
 
-// ---- display, forecast, attack nature, defence floors, effect names ----
-
 #[test]
 fn a_half_int_is_shown_with_its_sign_only_when_negative_or_asked_for() {
     for (raw, plain, plus) in [
@@ -762,7 +732,7 @@ fn a_half_int_is_shown_with_its_sign_only_when_negative_or_asked_for() {
 #[test]
 fn a_worth_exactly_on_a_band_edge_is_not_beyond_it() {
     use f4x_def::rules::forecast::Forecast;
-    let bands = [25, 50, 75]; // exact in binary, so the edge is exactly hit
+    let bands = [25, 50, 75];
     assert_eq!(
         Forecast::of_worths(4.0, 1.0, bands),
         Some(Forecast::MuchStronger),
@@ -802,8 +772,6 @@ fn the_nature_of_a_unit_attack_is_what_its_abilities_add_for_that_mode() {
         .filter(|a| a.attack.is_some() || a.thrown_attack.is_some())
     {
         for mode in [Mode::Melee, Mode::ThrownOrBreath, Mode::Ranged] {
-            // The thrown, breath or gaze attack is what an ability gives for that mode alone; the
-            // other attacks are for the others.
             let Some(at) = (if mode == Mode::ThrownOrBreath {
                 a.thrown_attack.as_ref()
             } else {
@@ -852,7 +820,6 @@ fn the_nature_of_a_unit_attack_is_what_its_abilities_add_for_that_mode() {
 #[test]
 fn the_defence_floor_against_an_attack_is_the_highest_floor_of_the_rules_that_match_it() {
     let rules = &shipped().rules;
-    // Every rule that sets a floor, from abilities and from lasting spells.
     let mut sources: Vec<(
         Vec<Ability>,
         Vec<SpellId>,
@@ -913,7 +880,6 @@ fn the_defence_floor_against_an_attack_is_the_highest_floor_of_the_rules_that_ma
             }
         }
     }
-    // The shipped content never puts two floors on one attack, a mod may: the highest holds.
     if !two_floors_met {
         use crate::support::{copy_of_shipped, edit, load};
         use f4x_def::rules::AbilityDef;
@@ -986,7 +952,6 @@ fn a_unit_effect_is_in_exactly_the_spells_that_name_it() {
     for name in UnitEffect::NAMES {
         let e = UnitEffect::named(name).expect("a name");
         let carriers = spells.iter().filter(|s| e.is_in(s)).count();
-        // Some are given by a mod's spell only.
         let modded = matches!(
             e,
             UnitEffect::Sanctify
@@ -1046,7 +1011,6 @@ fn the_limits_of_a_record_hold_at_their_edge_and_fail_one_past_it() {
     use f4x_def::settings::{BasicSettings, GameSettings, MIN_SQUARES_PER_PLAYER};
     let ok = || GameSettings::default();
     assert!(ok().validate().is_empty());
-    // Raiders: the edge is allowed, one past it is not.
     let mut g = ok();
     let edge = (0..=u16::MAX)
         .rev()
@@ -1062,7 +1026,6 @@ fn the_limits_of_a_record_hold_at_their_edge_and_fail_one_past_it() {
         !g.validate().is_empty(),
         "one past the largest raider percent"
     );
-    // Crowding: with one opponent each wizard has width times height squares.
     let mut b = BasicSettings {
         opponents: 1,
         map_width: 30,
@@ -1166,7 +1129,6 @@ fn a_ward_grants_more_as_its_hero_rises_and_the_doubled_one_rises_faster() {
         );
         assert!((0..9).all(|l| d.at(l) >= p.at(l)), "{name}");
         assert!((0..9).any(|l| d.at(l) > p.at(l)), "{name}");
-        // What a ward grants is a spell or an ability that the game has, one of them each.
         for g in &plain.grants_by_level {
             assert!(g.spell.is_some() != g.ability.is_some(), "{name}: {g:?}");
             if let Some(s) = g.spell {

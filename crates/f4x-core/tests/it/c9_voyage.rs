@@ -1,7 +1,4 @@
-//! Class 9, the ship handling: what it reads (`unit/voyage.rs`: the voyages recorded in the army
-//! ledger, the choice of the boarding tile and the square a ship drops its load on) and what the
-//! helper does with it (`unit/voyage_walk.rs`: the passengers looked over, walked aboard and
-//! carried over), and the ship bridges it keeps (`unit/bridge_walk.rs`).
+//! Class 9: ship handling.
 
 use crate::support::{around, worlds};
 use f4x_core::map::terrain::TerrainClass;
@@ -19,7 +16,6 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::half_int::HalfInt;
 
-/// A galley at sea and two spearmen on one square of the shore beside it.
 struct Coast {
     player: PlayerId,
     ship: hecs::Entity,
@@ -47,7 +43,6 @@ fn create(w: &mut Table, owner: PlayerId, pos: Position, unit: u16) -> hecs::Ent
     *w.units().all_units().last().expect("the new unit")
 }
 
-/// The first wizard, who has seen the whole map, beside an empty stretch of coast.
 fn coast(w: &mut Table) -> Option<Coast> {
     let player = w.wizards()[0];
     w.reveal_map(player);
@@ -67,7 +62,6 @@ fn coast(w: &mut Table) -> Option<Coast> {
         if !empty(w, sea) || !near.iter().all(|&p| empty(w, p)) {
             return None;
         }
-        // A shore with room for a second ship beside it, for the tests that put one there.
         near.into_iter()
             .find(|&p| {
                 !ocean(w, p)
@@ -228,8 +222,6 @@ fn check(w: &mut Table, player: PlayerId, check: Check) -> Vec<Event> {
     })
 }
 
-/// The units wait for a ship to take them to `to` and are booked on it, to board at `tile`.
-/// Their creation numbers and the ship's.
 fn book(w: &mut Table, case: &Coast, to: Position, tile: Position) -> (Serial, Vec<Serial>) {
     let player = case.player;
     let ship = w.units().serial_of(case.ship);
@@ -282,7 +274,6 @@ fn book(w: &mut Table, case: &Coast, to: Position, tile: Position) -> (Serial, V
     (ship, group)
 }
 
-/// The empty land squares the units can walk to, their own left out.
 fn walkable(w: &World, units: &[hecs::Entity], from: Position) -> Vec<Position> {
     let mut squares: Vec<Position> = w
         .reachable_squares(units)
@@ -293,7 +284,6 @@ fn walkable(w: &World, units: &[hecs::Entity], from: Position) -> Vec<Position> 
     squares
 }
 
-/// An empty land square of the coast's plane that the units cannot walk to for the water between.
 fn over_the_sea(w: &World, case: &Coast) -> Option<Position> {
     let map = w.map().expect("a map");
     (0..map.height())
@@ -376,8 +366,6 @@ fn a_booked_unit_that_is_not_on_its_way_is_told_and_one_that_can_walk_loses_its_
         let Some(&near) = walkable(&w, &case.units, case.land).first() else {
             continue;
         };
-        // The units stand on their boarding tile and the target needs no ship: the booking is
-        // over, which is the world's doing.
         let (ship, group) = book(&mut w, &case, near, case.land);
         let events = check(&mut w, case.player, Check::Passengers);
         assert_eq!(events, Vec::new(), "{name}");
@@ -402,7 +390,6 @@ fn a_booked_unit_that_is_not_on_its_way_is_told_and_one_that_can_walk_loses_its_
         ) else {
             continue;
         };
-        // Booked to board elsewhere, and standing there with no walk.
         let (ship, group) = book(&mut w, &case, far, tile);
         let events = check(&mut w, case.player, Check::Passengers);
         assert_eq!(events.len(), group.len(), "{name}: {events:?}");
@@ -431,7 +418,6 @@ fn a_booked_unit_that_is_not_on_its_way_is_told_and_one_that_can_walk_loses_its_
     assert!(walking > 0 && astray > 0, "no world had a case to try");
 }
 
-/// A turn of the owner passes: the walks go on and the moves come back.
 fn pass_turn(w: &mut Table, player: PlayerId, turn: u32) {
     w.end_player_turn(player);
     w.start_player_turn(player, turn);
@@ -445,7 +431,6 @@ fn a_voyage_takes_the_units_aboard_sails_and_puts_them_ashore() {
             continue;
         };
         let player = case.player;
-        // A square of another coast the ship can reach.
         let far = {
             let view = PlayerView::new(&w, player);
             walkable(&w, &case.units, case.land).into_iter().find(|&p| {
@@ -502,9 +487,6 @@ fn a_voyage_takes_the_units_aboard_sails_and_puts_them_ashore() {
     assert!(landed > 0, "no world had a voyage to try");
 }
 
-/// A ship that stops in a port on its way keeps its group: in the city the units are no
-/// passengers, yet they are not walked back to their boarding tile, and the ship sails out with
-/// them (task 917: it sailed alone, and the units were called to it over the sea every round).
 #[test]
 fn a_ship_in_a_port_on_its_way_sails_on_with_its_units() {
     let mut tried = 0;
@@ -516,7 +498,6 @@ fn a_ship_in_a_port_on_its_way_sails_on_with_its_units() {
         let Some(&tile) = walkable(&w, &case.units, case.land).first() else {
             continue;
         };
-        // The units stand in a port on the shore, and the ship comes in.
         w.scenario_found_city(player, case.land, "Port", None, 1);
         let entered = w.apply(Command::GoTo {
             units: vec![case.ship],
@@ -553,9 +534,6 @@ fn a_ship_in_a_port_on_its_way_sails_on_with_its_units() {
     assert!(tried > 0, "no world had a port to try");
 }
 
-/// A booked unit that stands where no sea lies between it and its target (it walked ashore beside
-/// the ship, onto its target) has ended its crossing: the booking goes without a word (task 915:
-/// it was told as a passenger astray).
 #[test]
 fn a_booked_unit_whose_crossing_is_over_leaves_its_ship_without_a_fault() {
     let mut tried = 0;
@@ -570,7 +548,6 @@ fn a_booked_unit_whose_crossing_is_over_leaves_its_ship_without_a_fault() {
         else {
             continue;
         };
-        // Their target is the square they stand on.
         let (_, group) = book(&mut w, &case, case.land, tile);
         let told = check(&mut w, player, Check::Passengers);
         assert!(
@@ -591,9 +568,6 @@ fn a_booked_unit_whose_crossing_is_over_leaves_its_ship_without_a_fault() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// A booked unit that still holds a walk to another square (given before it was booked) is sent to
-/// its boarding tile, and is no passenger astray (task 915: it was passed over as walking, its old
-/// walk ended, and the look over the passengers dropped it).
 #[test]
 fn a_booked_unit_walking_elsewhere_is_sent_to_its_boarding_tile() {
     let mut tried = 0;
@@ -611,7 +585,6 @@ fn a_booked_unit_walking_elsewhere_is_sent_to_its_boarding_tile() {
         }
         let (_, group) = book(&mut w, &case, case.sea, tile);
         let unit = case.units[0];
-        // A walk it holds on: no moves are left this turn.
         w.scenario_set_moves_left(unit, HalfInt::ZERO);
         w.apply(Command::GoTo {
             units: vec![unit],
@@ -636,10 +609,6 @@ fn a_booked_unit_walking_elsewhere_is_sent_to_its_boarding_tile() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// A booked unit that stands on its boarding tile and still holds a walk elsewhere has the walk
-/// ended: it would walk on at the end of the turn, off its tile, and the look over the passengers
-/// would drop it (task 937: the ship moves each turn, the tile with it, and the unit's old walk
-/// to its muster point dragged it along the shore).
 #[test]
 fn a_booked_unit_on_its_tile_holding_a_walk_elsewhere_waits_there() {
     let mut tried = 0;
@@ -651,7 +620,6 @@ fn a_booked_unit_on_its_tile_holding_a_walk_elsewhere_waits_there() {
         let Some(&elsewhere) = walkable(&w, &case.units, case.land).last() else {
             continue;
         };
-        // The units stand on the tile they are booked to board at.
         let (_, group) = book(&mut w, &case, case.sea, case.land);
         let unit = case.units[0];
         w.scenario_set_moves_left(unit, HalfInt::ZERO);
@@ -675,9 +643,6 @@ fn a_booked_unit_on_its_tile_holding_a_walk_elsewhere_waits_there() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// A booked unit given another target leaves its ship with its sea tag: the place was for the old
-/// target (task 915: a scout whose target was dropped stayed booked with no tag, and the sweep of
-/// the passengers told it as a fault).
 #[test]
 fn a_booked_unit_given_another_target_leaves_its_ship() {
     let mut tried = 0;
@@ -721,9 +686,6 @@ fn a_booked_unit_given_another_target_leaves_its_ship() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// A ship that ends a turn in a port on its way still holds its order on: the voyage sends it again
-/// with its units, which stand in the city and are no passengers there (task 915: the order took
-/// the ship on alone, and the units left in the port were dropped from its list).
 #[test]
 fn a_ship_with_an_order_in_a_port_on_its_way_takes_its_units_along() {
     let mut tried = 0;
@@ -755,7 +717,6 @@ fn a_ship_with_an_order_in_a_port_on_its_way_takes_its_units_along() {
         };
         book(&mut w, &case, far, tile);
         let drop = drop_for(&PlayerView::new(&w, player), case.ship, far).expect("a drop");
-        // The ship stopped here on its way: it holds its order to the drop, units in the port.
         let ship = w.units().serial_of(case.ship);
         change(&mut w, player, Change::Depart { ship, to: drop });
         w.scenario_set_moves_left(case.ship, HalfInt::ZERO);
@@ -783,9 +744,6 @@ fn a_ship_with_an_order_in_a_port_on_its_way_takes_its_units_along() {
     assert!(tried > 0, "no world had a port to try");
 }
 
-/// A ship in a port sent to its pickup takes along the units of its group that stand with it in the
-/// port: there they are in the city, no passengers (task 915: the ship sailed alone, and the unit
-/// left behind, passed over by the walk to boarding as aboard, was dropped from its list).
 #[test]
 fn a_ship_leaving_a_port_for_its_pickup_takes_the_units_beside_it() {
     let mut tried = 0;
@@ -805,7 +763,6 @@ fn a_ship_leaving_a_port_for_its_pickup_takes_the_units_beside_it() {
         if w.units().unit_position(case.ship) != Some(case.land) {
             continue;
         }
-        // One unit waits in the port with the ship, the other on the boarding tile.
         let in_port = case.units[0];
         let ashore = create(&mut w, player, tile, 104 /* high_men_spearmen */);
         let case = Coast {
@@ -826,8 +783,6 @@ fn a_ship_leaving_a_port_for_its_pickup_takes_the_units_beside_it() {
     assert!(tried > 0, "no world had a port to try");
 }
 
-/// A booked unit aboard another ship than its own walks ashore to its boarding tile, and is no
-/// passenger astray (task 915: it was passed over as aboard, and dropped every turn).
 #[test]
 fn a_booked_unit_aboard_another_ship_walks_to_its_boarding_tile() {
     let mut tried = 0;
@@ -836,7 +791,6 @@ fn a_booked_unit_aboard_another_ship_walks_to_its_boarding_tile() {
             continue;
         };
         let player = case.player;
-        // Another ship beside the boarding tile, and a unit of the group aboard it.
         let Some(&other) = around(&w, case.land)
             .iter()
             .find(|&&p| p != case.sea && ocean(&w, p) && empty(&w, p))
@@ -871,9 +825,6 @@ fn a_booked_unit_aboard_another_ship_walks_to_its_boarding_tile() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// A ship shared by two groups bound for different places sails for the destination its plan was
-/// made for, not the one of the group's first unit (task 933: the plan checked a landing for the
-/// lead group's port, and the voyage sailed for the other group's inland target, with none).
 #[test]
 fn a_shared_ship_sails_for_the_destination_it_was_planned_for() {
     let mut tried = 0;
@@ -900,7 +851,6 @@ fn a_shared_ship_sails_for_the_destination_it_was_planned_for() {
             dest: Some(planned),
         };
         change(&mut w, player, plan);
-        // The first unit (the lower serial) rides along, bound elsewhere; the second leads.
         let group: Vec<Serial> = case.units.iter().map(|&u| w.units().serial_of(u)).collect();
         for (&serial, to) in group.iter().zip([other, planned]) {
             let to = Some(to);
@@ -925,9 +875,6 @@ fn a_shared_ship_sails_for_the_destination_it_was_planned_for() {
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// An inland target with a lake beside it is reached from a coast on the ship's waters: the drop
-/// is a sea square the ship can sail to, not the lake (task 934: the drop was none, and a loaded
-/// ship waited at sea).
 #[test]
 fn an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches() {
     let mut tried = 0;
@@ -936,7 +883,6 @@ fn an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches() {
             continue;
         };
         let player = case.player;
-        // A target deep in a block of land made four squares from the coast, a lake beside it.
         let block = |w: &World, p: Position| {
             let mut squares = around(w, p);
             squares.extend(squares.clone().into_iter().flat_map(|q| around(w, q)));
@@ -987,8 +933,6 @@ fn an_inland_target_beside_a_lake_is_dropped_at_a_coast_the_ship_reaches() {
     assert!(tried > 0, "no world had room for the block");
 }
 
-/// A loaded ship with no landing it can reach for its destination brings its units back ashore
-/// where they boarded, and the voyage ends (task 935: it waited at sea with them for good).
 #[test]
 fn a_loaded_ship_with_no_landing_puts_its_units_back_ashore() {
     let mut tried = 0;
@@ -997,7 +941,6 @@ fn a_loaded_ship_with_no_landing_puts_its_units_back_ashore() {
             continue;
         };
         let player = case.player;
-        // A destination on the other plane: no sea of the ship's lies beside it.
         let Some(far) = w
             .units()
             .all_units()
@@ -1024,7 +967,6 @@ fn a_loaded_ship_with_no_landing_puts_its_units_back_ashore() {
             None,
             "{name}: no landing"
         );
-        // A new turn: the units have their moves again.
         for &u in &case.units {
             w.scenario_set_moves_left(u, HalfInt::from_int(1));
         }
@@ -1046,8 +988,6 @@ fn a_loaded_ship_with_no_landing_puts_its_units_back_ashore() {
     assert!(tried > 0, "no world had a coast and another plane to try");
 }
 
-/// The same from another sea square: the ship sails back to the sea square beside the boarding
-/// tile with its units aboard, and they step ashore there (task 935).
 #[test]
 fn a_loaded_ship_with_no_landing_sails_back_to_where_they_boarded() {
     let mut tried = 0;
@@ -1071,7 +1011,6 @@ fn a_loaded_ship_with_no_landing_sails_back_to_where_they_boarded() {
         else {
             continue;
         };
-        // The units aboard, the ship one square off the pickup.
         w.apply(Command::GoTo {
             units: case.units.clone(),
             to: case.sea,
@@ -1115,7 +1054,6 @@ fn a_walk_of_a_voyage_the_game_refuses_is_told_with_its_units_and_destination() 
         let Some(case) = coast(&mut w) else {
             continue;
         };
-        // Units across the water stand on their boarding tile: the ship's square is no walk away.
         let Some(far) = over_the_sea(&w, &case) else {
             continue;
         };
@@ -1140,7 +1078,6 @@ fn a_walk_of_a_voyage_the_game_refuses_is_told_with_its_units_and_destination() 
     assert!(tried > 0, "no world had land over the sea");
 }
 
-/// The ship of the case holds a bridge role for `post`.
 fn post_at(w: &mut Table, case: &Coast, post: Option<Position>) -> Serial {
     let serial = w.units().serial_of(case.ship);
     let role = Role::Bridge;
@@ -1166,7 +1103,6 @@ fn a_ship_with_a_bridge_role_is_parked_on_its_square_and_taken_off_when_the_role
         let serial = post_at(&mut w, &case, Some(case.sea));
         check(&mut w, case.player, Check::Bridges);
         assert!(w.economy().is_bridge(case.ship), "{name}");
-        // Another look changes nothing.
         assert_eq!(
             check(&mut w, case.player, Check::Bridges),
             Vec::new(),
@@ -1176,7 +1112,6 @@ fn a_ship_with_a_bridge_role_is_parked_on_its_square_and_taken_off_when_the_role
         change(&mut w, case.player, Change::ReleaseAny { serial });
         check(&mut w, case.player, Check::Bridges);
         assert!(!w.economy().is_bridge(case.ship), "{name}");
-        // A bridge role with no square is given back.
         let serial = post_at(&mut w, &case, None);
         check(&mut w, case.player, Check::Bridges);
         assert!(
@@ -1189,9 +1124,6 @@ fn a_ship_with_a_bridge_role_is_parked_on_its_square_and_taken_off_when_the_role
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// One look over the bridges where one ship sails and the other is refused: the command is not
-/// refused for it (the game would drop it from the record, though a ship moved, task 919). The
-/// refusal is told with the order that was refused.
 #[test]
 fn a_helper_order_refused_beside_one_that_moved_refuses_nothing_of_the_command() {
     let mut tried = 0;
@@ -1211,7 +1143,6 @@ fn a_helper_order_refused_beside_one_that_moved_refuses_nothing_of_the_command()
         let Some(post) = post else {
             continue;
         };
-        // The case's ship is posted on land, which no ship reaches; a second one out to sea.
         post_at(&mut w, &case, Some(case.land));
         let sailor = create(&mut w, case.player, case.sea, 36 /* galley */);
         let serial = w.units().serial_of(sailor);
@@ -1247,7 +1178,6 @@ fn a_helper_order_refused_beside_one_that_moved_refuses_nothing_of_the_command()
     assert!(tried > 0, "no world had a coast to try");
 }
 
-/// The squares of open sea two steps from `from`.
 fn seas_two_off(view: &PlayerView, from: Position) -> Vec<Position> {
     (-2i32..=2)
         .flat_map(|dy| (-2i32..=2).map(move |dx| (dx, dy)))
@@ -1265,7 +1195,6 @@ fn a_bridge_ship_away_from_its_square_sails_there_and_a_square_it_cannot_reach_i
         let Some(case) = coast(&mut w) else {
             continue;
         };
-        // A square on land with no city: no ship sails there.
         let serial = post_at(&mut w, &case, Some(case.land));
         if w.economy().city_at(case.land).is_none() {
             let events = check(&mut w, case.player, Check::Bridges);
@@ -1280,7 +1209,6 @@ fn a_bridge_ship_away_from_its_square_sails_there_and_a_square_it_cannot_reach_i
             refused += 1;
         }
         change(&mut w, case.player, Change::ReleaseAny { serial });
-        // A square of open sea two steps off that the ship can reach.
         let post = {
             let view = PlayerView::new(&w, case.player);
             seas_two_off(&view, case.sea)

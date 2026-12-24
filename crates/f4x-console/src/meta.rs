@@ -1,6 +1,4 @@
-//! Commands about the console and the game as a whole: help, mode, save, load, new.
-//!
-//! Tests: in `tests.rs`, through the console.
+//! Commands about the console and the game: help, mode, save, load, new.
 
 use std::path::PathBuf;
 
@@ -124,7 +122,6 @@ fn help(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     Ok(())
 }
 
-/// The text up to the end of its first sentence.
 fn first_sentence(text: &str) -> &str {
     text.find(". ").map_or(text, |i| &text[..=i])
 }
@@ -157,7 +154,6 @@ fn mode(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let wanted = Mode::parse(word).ok_or_else(|| {
         ConsoleError::Usage(format!("mode is readonly, legal or override, not {word:?}"))
     })?;
-    // Going down is always allowed; going up is limited by the console's access.
     let needed = match wanted {
         Mode::ReadOnly => crate::Access::ReadOnly,
         Mode::Legal => crate::Access::Play,
@@ -291,7 +287,6 @@ fn save(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     Ok(())
 }
 
-/// `new` and `load` replace the whole game: only a console with full access may.
 fn replaces_game(ctx: &Ctx) -> Result<(), ConsoleError> {
     if ctx.session.access < crate::Access::Full {
         return Err(ConsoleError::NotAllowed(
@@ -444,7 +439,6 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                 spec.settings.basic.opponents = n - 1;
             }
             "land" => {
-                // The sizes of `rules_settings.ron`, by lower-case name.
                 let sizes = &ctx.game.content().settings.land_sizes;
                 let names: Vec<String> = sizes.iter().map(|s| s.id.clone()).collect();
                 let table: Vec<(&str, u8)> = names
@@ -455,7 +449,6 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                 spec.settings.basic.land_percent = parse_choice(v, "land", &table, 1, 99)?;
             }
             "map" => {
-                // A size of `rules_settings.ron` by lower-case name, or `<width>x<height>`.
                 let lower = v.to_lowercase();
                 let sizes = &ctx.game.content().settings.map_sizes;
                 let by_name = sizes.iter().find(|s| s.id == lower);
@@ -493,7 +486,6 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                 };
             }
             "difficulty" => {
-                // A level brings its figures for it; the other basic choices stay.
                 let settings = &ctx.game.content().as_loaded().settings;
                 let names: Vec<(&str, u8)> = settings
                     .levels
@@ -558,7 +550,7 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     *ctx.game = Game::new(world, rng);
     ctx.game.set_battle_brain(Some(f4x_ai::battle::brain()));
     ctx.session.plans.clear();
-    // Undo takes a snapshot of the whole game for every command: only a person needs it.
+    // Undo snapshots the whole game for every command: only a person needs it.
     ctx.game.set_undo(!spec.all_ai);
     ctx.session.player = crate::setup::HUMAN;
     ctx.say(format!("new game, seed {}", spec.seed));
@@ -572,7 +564,6 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 
 const ON_OFF: &[(&str, u8)] = &[("off", 0), ("on", 1)];
 
-/// A setting given by name or as a number in `min..=max`.
 fn parse_choice(
     v: &str,
     what: &str,

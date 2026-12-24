@@ -1,5 +1,3 @@
-//! Starting a game: the setup lives in the core crate; the console re-exports it.
-//!
-//! Tests: none, because it only re-exports the core setup, whose tests are in the core crate.
+//! Re-exports the game setup of `f4x-newgame`.
 
 pub use f4x_newgame::setup::*;
