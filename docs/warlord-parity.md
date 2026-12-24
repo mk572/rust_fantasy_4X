@@ -70,9 +70,11 @@ From their help texts ("Not in effect yet"):
 - 329 `marionette`: the Wanderer is a summoned creature, not a hero, and does not grow with time or take after her maker.
 - 380 `air_support_doctrine`: the drones do not improve with technology; they can be called from anywhere.
 
+- 479 `rune_formation_array`: Spell Blast is not countered.
+
 ## Still switched off
 
-- **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat), 479 rune_formation_array,
+- **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat),
   695 goblin_pox. 350 to 355 are
   messages. Off in the original too: 330, 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.

@@ -2098,6 +2098,17 @@ pub struct SpellEffectRules {
     /// Power its caster has from each forest square of the world.
     #[serde(default)]
     pub roots_forest_power: i32,
+    /// What a rune array stores of another's overland spell: the base cost times `rune_per_cost`,
+    /// no more than `rune_cost_cap` less the cost, up to `rune_most` in all. A `rune_share`th of
+    /// the store is its wizard's power each turn.
+    #[serde(default)]
+    pub rune_per_cost: i32,
+    #[serde(default)]
+    pub rune_cost_cap: i32,
+    #[serde(default)]
+    pub rune_most: i32,
+    #[serde(default)]
+    pub rune_share: i32,
     pub doomsday_per_land_size: u32,
     pub sea_percent: u32,
     pub sanctify_power: i32,

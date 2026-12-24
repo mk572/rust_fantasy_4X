@@ -1138,6 +1138,7 @@ impl World {
             ..
         } = host;
 
+        self.store_runes(player, spell);
         let mut events = vec![Event::SpellCast { player, spell }];
         if let Some(at) = aimed_at {
             events.push(Event::SpellCastAt { player, spell, at });

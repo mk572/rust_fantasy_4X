@@ -41,6 +41,7 @@ pub(crate) type WizardBundle = (
     Candidates,
     Fame,
     Origin,
+    sheet::RuneStore,
 );
 
 pub fn portrait_of(num: u16) -> u8 {
@@ -53,7 +54,7 @@ pub(crate) fn bundle(
     player: hecs::Entity,
     wizards: &[crate::rules::WizardDef],
 ) -> WizardBundle {
-    let (books, retorts, skill, split, research, spells, candidates, fame, origin) =
+    let (books, retorts, skill, split, research, spells, candidates, fame, origin, runes) =
         sheet::bundle();
     (
         Name(name),
@@ -74,6 +75,7 @@ pub(crate) fn bundle(
         candidates,
         fame,
         origin,
+        runes,
     )
 }
 

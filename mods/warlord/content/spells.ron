@@ -311,7 +311,7 @@
         (num: 437, id: "town_portal", help: Some(3814), realm: Arcane, rarity: VeryRare, cost: 125, research_cost: 10000, retorts: [24 /* omniscient */], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 1, dispel_difficulty: 125, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "gate", args: ["earth"]))]),
         (num: 455, id: "coatl", help: Some(3763), realm: Sorcery, rarity: Uncommon, cost: 150, research_cost: 1280, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1208, count: 1))]),
         (num: 465, id: "cloud_giant", help: Some(3764), realm: Sorcery, rarity: Rare, cost: 330, research_cost: 6000, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1251, count: 1))]),
-        (num: 479, id: "rune_formation_array", realm: Arcane, rarity: VeryRare, cost: 1200, research_cost: 30000, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 479, id: "rune_formation_array", help: Some(3869), realm: Arcane, rarity: VeryRare, cost: 1200, research_cost: 30000, retorts: [14 /* runemaster */], contexts: [Overland], target: None, duration: Permanent, upkeep: 100, dispel_difficulty: 1200, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["rune_array"]))]),
         (num: 481, id: "animate_ammo", help: Some(3750), realm: Chaos, rarity: Common, cost: 5, research_cost: 240, unit_only: [Normal], contexts: [Battle], target: EnemyUnit, duration: Permanent, dispel_difficulty: 5, effects: [(effect: Modify(stat: Ranged, op: Set, value: 0)), (effect: Modify(stat: Thrown, op: Set, value: 0)), (effect: Modify(stat: ThrownSecond, op: Set, value: 0))]),
         (num: 486, id: "fiery_fury", help: Some(3744), realm: Chaos, rarity: Common, cost: 10, research_cost: 360, arms_only: true, not_with: [93 /* flame_blade */], contexts: [Battle, Overland], overland_x5: true, target: OwnUnit, duration: Permanent, upkeep: 1, dispel_difficulty: 10, effects: [(effect: Modify(stat: Melee, op: Add, value: 3, types: [Fire])), (effect: Modify(stat: Ranged, op: Add, value: 2, types: [Fire])), (effect: GrantAbility(40 /* magical_weapon */)), (condition: KindIs(Summoned), effect: GrantAbility(22 /* first_strike */))]),
         (num: 488, id: "rust", help: Some(3816), realm: Chaos, rarity: Common, cost: 7, research_cost: 320, unit_only: [Normal], contexts: [Battle], target: EnemyUnit, duration: Instant, dispel_difficulty: 7, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["rust"]))]),
@@ -446,7 +446,7 @@
         354 /* death_book_found */, 355 /* specialist_retort_learned */, 
         
         
-        479 /* rune_formation_array */,
+        
         
         
         

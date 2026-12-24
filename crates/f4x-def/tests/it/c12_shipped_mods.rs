@@ -598,6 +598,10 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.spell_effects.roots_squares = war.rules.config.spell_effects.roots_squares;
     config.spell_effects.roots_width_divisor = war.rules.config.spell_effects.roots_width_divisor;
     config.spell_effects.roots_forest_power = war.rules.config.spell_effects.roots_forest_power;
+    config.spell_effects.rune_per_cost = war.rules.config.spell_effects.rune_per_cost;
+    config.spell_effects.rune_cost_cap = war.rules.config.spell_effects.rune_cost_cap;
+    config.spell_effects.rune_most = war.rules.config.spell_effects.rune_most;
+    config.spell_effects.rune_share = war.rules.config.spell_effects.rune_share;
     config.city.idle_research_gold_percent = war.rules.config.city.idle_research_gold_percent;
     assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
     fn same<T: std::fmt::Debug>(

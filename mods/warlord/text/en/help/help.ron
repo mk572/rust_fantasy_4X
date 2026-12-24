@@ -210,5 +210,6 @@
     (index: 3866, title: "Altar of Duality", text: "The city studies by your friendships and works by your feuds: among those who stand well with you it gives research, among enemies production, more the stronger the feeling."),
     (index: 3867, title: "Marionette", text: "Crafts the Wanderer, your avatar, at your summoning circle. You have one at a time. Not in effect yet: she does not grow with time or take after her maker."),
     (index: 3868, title: "Air Support Doctrine", text: "In battle, calls a squadron of aerial support drones."),
+    (index: 3869, title: "Rune Formation Array", text: "Stores a part of the power of every overland spell another wizard casts, up to 5000, and gives you a third of the store as power each turn. Not in effect yet: Spell Blast still works against you."),
     (index: 2086, title: "Wall of Fire", text: "Wraps your city in a wall of fire, which burns the units that attack it. The city's normal defenders fight with flaming weapons: +1 attack and shots."),
 ]

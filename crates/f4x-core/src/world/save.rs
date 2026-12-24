@@ -23,7 +23,8 @@ use crate::unit::{Experience, Hurt, MovesLeft, Order, Unit};
 use crate::wizard::entity::Wizard;
 use crate::wizard::magic::Retort;
 use crate::wizard::sheet::{
-    Books, Candidates, KnownSpells, Origin, PowerSplit, Research, Retorts, Skill, WizardMut,
+    Books, Candidates, KnownSpells, Origin, PowerSplit, Research, Retorts, RuneStore, Skill,
+    WizardMut,
 };
 use crate::world::World;
 
@@ -397,6 +398,8 @@ pub struct WizardSave {
     pub candidates: Vec<u16>,
     pub researching: Option<u16>,
     pub research_remaining: i32,
+    #[serde(default, skip_serializing_if = "is_none_stored")]
+    pub rune_store: i32,
     pub fortress: Option<Position>,
     pub summon_at: Option<Position>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -454,6 +457,7 @@ impl WizardSave {
             candidates: w.candidates().iter().map(name).collect(),
             researching: w.researching().as_ref().map(name),
             research_remaining: w.research_remaining(),
+            rune_store: w.rune_store(),
             fortress: w.fortress(),
             summon_at: w.summon_at(),
             more_circles: w.summon_circles().into_iter().skip(1).collect(),
@@ -526,6 +530,7 @@ impl WizardSave {
             spell: self.researching.as_ref().map(id).transpose()?,
             remaining: self.research_remaining,
         };
+        *wizard.get_mut::<RuneStore>() = RuneStore(self.rune_store);
         Ok(())
     }
 }
@@ -2268,4 +2273,8 @@ fn saved_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Order
         Saved::Road(work) => Some(Order::Road(work)),
         _ => None,
     }))
+}
+
+fn is_none_stored(n: &i32) -> bool {
+    *n == 0
 }

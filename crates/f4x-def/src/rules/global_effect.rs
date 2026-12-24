@@ -35,6 +35,7 @@ crate::effect_enum! {
     Enlightenment = "enlightenment",
     Doomsday = "doomsday",
     RootsOfGenesis = "roots_of_genesis",
+    RuneArray = "rune_array",
     AetherBinding = "aether_binding",
     SeismicMastery = "seismic_mastery",
     FairyRing = "fairy_ring",

@@ -68,6 +68,10 @@ pub struct Candidates(pub Vec<SpellId>);
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Fame(pub i32);
 
+/// Power a rune array has stored from the spells of others.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RuneStore(pub i32);
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Origin {
     pub primary: Option<Realm>,
@@ -84,6 +88,7 @@ pub(crate) fn bundle() -> (
     Candidates,
     Fame,
     Origin,
+    RuneStore,
 ) {
     Default::default()
 }
@@ -174,6 +179,10 @@ impl<'a> Wizard<'a> {
         self.component::<Candidates>()
             .map(|c| c.0.clone())
             .unwrap_or_default()
+    }
+
+    pub fn rune_store(&self) -> i32 {
+        self.component::<RuneStore>().map_or(0, |r| r.0)
     }
 
     pub fn researching(&self) -> Option<SpellId> {

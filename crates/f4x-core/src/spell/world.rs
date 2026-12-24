@@ -53,6 +53,42 @@ impl World {
         events
     }
 
+    /// Every rune array but the caster's takes its part of an overland spell.
+    pub(crate) fn store_runes(&mut self, caster: PlayerId, spell: crate::rules::SpellId) {
+        let n = &self.content.rules.config.spell_effects;
+        let cost = self.content.rules.spells.get(spell).cost as i32;
+        let stored = (cost * n.rune_per_cost).min(n.rune_cost_cap - cost).max(0);
+        let most = n.rune_most;
+        for player in crate::player::ids(&self.ecs) {
+            if player == caster
+                || !self.has_global_effect(
+                    player,
+                    crate::spell::global_enchantment::GlobalEffect::RuneArray,
+                )
+            {
+                continue;
+            }
+            if let Some((mut w, _)) = self.wizard_mut_with_rules(player) {
+                let mut store = w.get_mut::<crate::wizard::sheet::RuneStore>();
+                store.0 = (store.0 + stored).min(most);
+            }
+        }
+    }
+
+    /// The power a wizard's rune array gives this turn.
+    pub(crate) fn rune_power(&self, player: PlayerId) -> i32 {
+        let share = self.content.rules.config.spell_effects.rune_share;
+        let kept = share > 0
+            && self.has_global_effect(
+                player,
+                crate::spell::global_enchantment::GlobalEffect::RuneArray,
+            );
+        match self.wizard(player) {
+            Some(w) if kept => w.rune_store() / share,
+            _ => 0,
+        }
+    }
+
     fn near_city_of(&self, player: PlayerId, at: Position) -> bool {
         let Some(map) = self.map.as_ref() else {
             return false;
