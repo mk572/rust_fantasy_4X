@@ -668,6 +668,7 @@ impl<'a> Economy<'a> {
                 self.held_count(city, built, (0, 0), per)
             }));
         }
+        mods.extend(self.relation_modifiers(city));
         if let Ok(buildings) = self.ecs.get::<&Buildings>(city) {
             let evil = self.evil_presence_active(city);
             let owner = self.city_owner(city);
@@ -1651,6 +1652,44 @@ impl<'a> Economy<'a> {
     }
 
     /// The scaled bonuses of the city's enchantments and of its wizard's global ones.
+    fn relation_modifiers(&self, city: hecs::Entity) -> Vec<Modifier> {
+        let mut mods = Vec::new();
+        let (Some(owner), Some(wars)) = (self.city_owner(city), self.wars) else {
+            return mods;
+        };
+        for (spell, _) in self.city_spells(city) {
+            let Some(by) = self.content.rules.spells.get(spell).by_relations else {
+                continue;
+            };
+            let standings: Vec<i32> = crate::player::ids(self.ecs)
+                .into_iter()
+                .filter(|&p| p != owner && self.wizard(p).is_some() && wars.have_met(owner, p))
+                .map(|p| match wars.treaty(owner, p) {
+                    crate::diplomacy::Treaty::War => by.war,
+                    crate::diplomacy::Treaty::None => by.no_treaty,
+                    crate::diplomacy::Treaty::Pact => by.pact,
+                    crate::diplomacy::Treaty::Alliance => by.alliance,
+                })
+                .collect();
+            let standing = match standings.len() {
+                0 => by.no_treaty,
+                n => standings.iter().sum::<i32>() / n as i32,
+            };
+            let sides = [(by.friendly, standing), (by.hostile, -standing)];
+            for ((stat, base, more), toward) in sides {
+                if toward >= 0 {
+                    mods.push(Modifier::new(
+                        stat,
+                        crate::rules::ModOp::Add,
+                        base + toward * more / 100,
+                        Source::Spell(spell),
+                    ));
+                }
+            }
+        }
+        mods
+    }
+
     fn spell_scaled(
         &self,
         city: hecs::Entity,

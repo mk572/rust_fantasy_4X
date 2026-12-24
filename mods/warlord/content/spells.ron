@@ -316,7 +316,7 @@
         (num: 486, id: "fiery_fury", help: Some(3744), realm: Chaos, rarity: Common, cost: 10, research_cost: 360, arms_only: true, not_with: [93 /* flame_blade */], contexts: [Battle, Overland], overland_x5: true, target: OwnUnit, duration: Permanent, upkeep: 1, dispel_difficulty: 10, effects: [(effect: Modify(stat: Melee, op: Add, value: 3, types: [Fire])), (effect: Modify(stat: Ranged, op: Add, value: 2, types: [Fire])), (effect: GrantAbility(40 /* magical_weapon */)), (condition: KindIs(Summoned), effect: GrantAbility(22 /* first_strike */))]),
         (num: 488, id: "rust", help: Some(3816), realm: Chaos, rarity: Common, cost: 7, research_cost: 320, unit_only: [Normal], contexts: [Battle], target: EnemyUnit, duration: Instant, dispel_difficulty: 7, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["rust"]))]),
         (num: 501, id: "lightning_rage", help: Some(3745), realm: Chaos, rarity: Rare, cost: 30, research_cost: 3800, of_units: true, contexts: [Battle], target: EnemyUnit, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 12, types: [Lightning, Magic, ChaosRealm], resistible: false, traits: (armor_piercing: true, decaying: true)))]),
-        (num: 539, id: "altar_of_duality", realm: Life, rarity: Uncommon, cost: 100, research_cost: 1100, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 539, id: "altar_of_duality", help: Some(3866), realm: Life, rarity: Uncommon, cost: 100, research_cost: 1100, by_relations: Some((war: -100, no_treaty: 0, pact: 50, alliance: 100, friendly: (CityResearch, 12, 20), hostile: (CityProduction, 6, 10))), contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 4, dispel_difficulty: 100, effects: []),
         (num: 553, id: "spirit_of_chivalry", help: Some(3765), realm: Life, rarity: VeryRare, cost: 80, research_cost: 18000, contexts: [Battle], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1211, count: 1))]),
         (num: 591, id: "demon", help: Some(3766), realm: Death, rarity: Rare, cost: 50, research_cost: 5500, contexts: [Battle, Overland], overland_factor: Some(3), target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 169, count: 1))]),
         (num: 616, id: "abundance", help: Some(3797), realm: Nature, rarity: Rare, cost: 150, research_cost: 4000, contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 2, dispel_difficulty: 150, effects: [(effect: Modify(stat: CityMaxSize, op: Add, value: 7)), (effect: Modify(stat: CityMaxSize, op: Min, value: 18)), (effect: Modify(stat: OverfarmingReturnPercent, op: Add, value: 100))]),
@@ -447,7 +447,7 @@
         380 /* air_support_doctrine */,
         
         479 /* rune_formation_array */,
-        539 /* altar_of_duality */,
+        
         
         
         

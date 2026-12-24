@@ -716,6 +716,20 @@ pub enum CityCount {
     SurplusFood,
 }
 
+/// The standing of a wizard is the average over those met: these numbers by treaty, from -100 to 100.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ByRelations {
+    pub war: i32,
+    pub no_treaty: i32,
+    pub pact: i32,
+    pub alliance: i32,
+    /// For a standing of nothing or better: the stat, what it is at nothing and what 100 adds.
+    pub friendly: (Stat, i32, i32),
+    /// For a standing of nothing or worse, what 100 adds counted from the other side.
+    pub hostile: (Stat, i32, i32),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scaled {
@@ -1326,6 +1340,9 @@ pub struct SpellDef {
     /// A building the city it is cast on gets at once.
     #[serde(default)]
     pub builds: Option<Id<BuildingDef>>,
+    /// What a city under it gets by how its wizard stands with the others.
+    #[serde(default)]
+    pub by_relations: Option<ByRelations>,
     /// No dispel takes it off a unit.
     #[serde(default)]
     pub undispellable: bool,
