@@ -61,7 +61,7 @@ From their help texts ("Not in effect yet"):
 - 343 `conjuring_pact`: the creature is not learned for summoning.
 - 337 `clockwork_tinmen`: they help no construction.
 - 645 `sacred_ancient`: nothing holds it to its place, and it gives its side no resistance beyond its own gifts.
-- 648 `mariner_mastery`: swimmers and water walkers gain nothing in battles at sea, and summoned ships gain nothing.
+- 648 `mariner_mastery`: swimmers that do not walk on water gain nothing in battles at sea, and summoned ships gain nothing.
 - 661 `angelic_guardians`: those that already do get no harder, and living creatures gain nothing.
 
 ## Still switched off

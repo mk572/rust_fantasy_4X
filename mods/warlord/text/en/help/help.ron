@@ -172,7 +172,7 @@
     (index: 3846, title: "Sacred Ancient", text: "Summons an ancient tree into the battle: it fights, heals and casts Fairy Dust. Not in effect yet: nothing holds it to its place, and it gives its side no resistance beyond its own gifts."),
     (index: 3847, title: "Sea Serpent", text: "Summons a sea serpent into the battle through a portal under water. On land the portal floods the square it comes up in, and the serpent moves on water alone."),
     (index: 3848, title: "Archmage's Tutition", text: "A reform of the Archmage: units trained in the city of the fortress learn from the wizard. Casters have 15 more casting skill and a spell charge more, those with a magic ranged attack 2 more shots."),
-    (index: 3849, title: "Mariner Mastery", text: "Ships trained while it lasts move 2 squares more for good. Not in effect yet: swimmers and water walkers gain nothing in battles at sea, and summoned ships gain nothing."),
+    (index: 3849, title: "Mariner Mastery", text: "Ships trained while it lasts move 2 squares more for good. Not in effect yet: swimmers that do not walk on water gain nothing in battles at sea, and summoned ships gain nothing."),
     (index: 3850, title: "Bountiful Festivity", text: "The city grows by 10 people more a turn for each food it makes beyond what its people eat."),
     (index: 3851, title: "Tabula Rasa", text: "At the start of each of the caster's turns, each enchantment of the other side over the battle may be wiped away, one chance in three."),
     (index: 3852, title: "Angelic Guardians", text: "In combat the regular units of the wizard banish evil creatures (Dispel Evil). Not in effect yet: those that already do get no harder, and living creatures gain nothing."),
