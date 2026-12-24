@@ -725,7 +725,12 @@ fn a_hurricane_grounds_the_fliers_of_both_sides() -> TestResult {
         unit.grant(flight);
     }
     assert!(battle.units.iter().all(|u| u.flag(UnitFlag::Flies)));
+    let calm = battle.shot_of(0, 1).0.to_hit;
     battle.raise_field(Side::Attacker, Field::Hurricane, storm);
+    assert!(
+        battle.shot_of(0, 1).0.to_hit < calm,
+        "shots are blown about"
+    );
     assert!(battle.units.iter().all(|u| !u.flag(UnitFlag::Flies)));
     battle.take_down_field(Side::Attacker, Field::Hurricane);
     assert!(battle.units.iter().all(|u| u.flag(UnitFlag::Flies)));

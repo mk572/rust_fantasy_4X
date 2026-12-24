@@ -1450,7 +1450,7 @@ impl Battle {
         let mut shooter = a.combatant(
             Mode::Ranged,
             a.ranged(),
-            a.to_hit() + plus + a.ranged_plus - penalty,
+            a.to_hit() + a.bonus().shot_to_hit + plus + a.ranged_plus - penalty,
             &self.content.rules,
             self.magic_immunity_exceptions,
             a.bonus(),
