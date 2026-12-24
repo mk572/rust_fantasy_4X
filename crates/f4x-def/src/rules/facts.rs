@@ -31,6 +31,8 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
         Condition::AtCityOfHomeRace => facts.at_city_of_home_race,
         Condition::AtCityOfHeldRace => facts.at_city_of_held_race,
         Condition::LevelAtLeast(n) => facts.level.is_some_and(|l| l >= *n),
+        Condition::Has(a) => facts.abilities.contains(a),
+        Condition::Any(any) => any.iter().any(|c| eval(c, facts)),
         Condition::Not(c) => !eval(c, facts),
         Condition::All(all) => all.iter().all(|c| eval(c, facts)),
     }

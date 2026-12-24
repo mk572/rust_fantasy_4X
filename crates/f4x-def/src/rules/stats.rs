@@ -82,6 +82,7 @@ pub enum Stat {
     CityFoodEaten,
     CityLandSizePercent,
     CityShrinkPercent,
+    BuildingDiscountPercent,
 }
 
 impl Stat {

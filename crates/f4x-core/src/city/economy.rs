@@ -638,6 +638,7 @@ impl<'a> Economy<'a> {
                 mods.extend(found);
             }
             mods.extend(owner.map_or_else(Vec::new, |o| self.book_modifiers(o)));
+            mods.extend(owner.map_or_else(Vec::new, |o| self.realm_wide_modifiers(o)));
             let changes = &rules.config.spell_effects.changes;
             if changes.life_force_power_a_citizen != 0
                 && owner.is_some_and(|o| self.keeps_global(o, GlobalEffect::LifeForce))
@@ -792,6 +793,52 @@ impl<'a> Economy<'a> {
             ));
         }
         mods.extend(self.units().temp_modifiers(city));
+        mods
+    }
+
+    /// What the global enchantments and reforms of every wizard give a city of `owner`
+    /// (`TargetSel::AllOwnCities` of its own, `AllEnemyCities` of the others).
+    fn realm_wide_modifiers(&self, owner: PlayerId) -> Vec<Modifier> {
+        use crate::rules::effects::{Effect, TargetSel, Trigger};
+        let rules = &self.content.rules;
+        let mut mods = Vec::new();
+        for (entity, &player) in self.ecs.query::<(hecs::Entity, &PlayerId)>().iter() {
+            if player == crate::player::MONSTERS {
+                continue;
+            }
+            let Some(wizard) = crate::wizard::entity::of_player(self.ecs, entity)
+                .map(|w| crate::wizard::entity::Wizard::new(self.ecs, w))
+            else {
+                continue;
+            };
+            let wanted = if player == owner {
+                TargetSel::AllOwnCities
+            } else {
+                TargetSel::AllEnemyCities
+            };
+            let reforms = wizard
+                .known()
+                .into_iter()
+                .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform));
+            for spell in wizard.global().into_iter().chain(reforms) {
+                for rule in &rules.spells.get(spell).effects {
+                    if rule.when != Trigger::Passive || rule.target != wanted {
+                        continue;
+                    }
+                    if let Effect::Modify {
+                        stat,
+                        op,
+                        value,
+                        types,
+                    } = rule.effect
+                    {
+                        mods.push(
+                            Modifier::amount(stat, op, value, Source::Spell(spell)).of_types(types),
+                        );
+                    }
+                }
+            }
+        }
         mods
     }
 

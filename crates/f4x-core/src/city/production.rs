@@ -396,19 +396,20 @@ impl Economy<'_> {
     }
 
     fn building_discount(&self, city: hecs::Entity, discounts: &[Discount]) -> u32 {
-        if discounts.is_empty() {
-            return 0;
-        }
         let race = self.city_race(city);
         let wizard = self.city_owner(city).and_then(|o| self.wizard(o));
-        discounts
+        let everywhere = wizard.as_ref().map_or(0, |w| {
+            w.stat(&self.content.rules, Stat::BuildingDiscountPercent, 0)
+        });
+        let named: u32 = discounts
             .iter()
             .map(|d| match *d {
                 Discount::Race(r, percent) if race == Some(r) => percent,
                 Discount::Retort(r, percent) if wizard.is_some_and(|w| w.has(r)) => percent,
                 _ => 0,
             })
-            .sum()
+            .sum();
+        named + everywhere.max(0) as u32
     }
 
     pub fn city_has_river(&self, city: hecs::Entity) -> bool {

@@ -21,6 +21,8 @@ pub enum Condition {
     AtCityOfHomeRace,
     AtCityOfHeldRace,
     LevelAtLeast(usize),
+    Has(super::Ability),
+    Any(Vec<Condition>),
     Not(Box<Condition>),
     All(Vec<Condition>),
 }
@@ -47,6 +49,10 @@ pub enum TargetSel {
     Tile,
     Chosen,
     UnitsOnChosenSquare,
+    /// For a global enchantment or a reform: every city of its wizard.
+    AllOwnCities,
+    /// Every city of the other wizards.
+    AllEnemyCities,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

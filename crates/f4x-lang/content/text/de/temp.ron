@@ -79,4 +79,5 @@
     "temp.stat_city_food_eaten": "Verbrauchte Nahrung",
     "temp.stat_city_land_size_percent": "Platz im Umland",
     "temp.stat_city_shrink_percent": "Bevölkerungsschwund",
+    "temp.stat_building_discount_percent": "Gebäudekosten-Nachlass",
 }

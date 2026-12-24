@@ -135,6 +135,8 @@ pub fn resolve_targets(sel: TargetSel, ctx: &Context, host: &dyn EffectHost) -> 
             Some(p) => host.units_at(p).into_iter().map(Target::Unit).collect(),
             None => Vec::new(),
         },
+        // Standing effects alone (`Economy::city_modifiers`); nothing is cast on them.
+        TargetSel::AllOwnCities | TargetSel::AllEnemyCities => Vec::new(),
     }
 }
 

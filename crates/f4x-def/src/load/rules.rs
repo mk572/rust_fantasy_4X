@@ -1367,12 +1367,14 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
                         rule.target,
                         crate::rules::effects::TargetSel::AllOwnUnits
                             | crate::rules::effects::TargetSel::AllEnemyUnits
+                            | crate::rules::effects::TargetSel::AllOwnCities
+                            | crate::rules::effects::TargetSel::AllEnemyCities
                     ) || (wizard_stat(stat) && !reform_excluded(stat)));
             if !fine {
                 p.conflict(
                     "spells.ron",
                     format!("spell {:?}", spell.id),
-                    "a reform may only change, passively, a wizard stat that is read while the game goes on (not the picks of a new wizard), or a stat of the wizard's units or its enemies' by a rule aimed at them (`AllOwnUnits`, `AllEnemyUnits`)",
+                    "a reform may only change, passively, a wizard stat that is read while the game goes on (not the picks of a new wizard), or a stat of the wizard's units or its enemies' by a rule aimed at them (`AllOwnUnits`, `AllEnemyUnits`), or a city's by one aimed at cities (`AllOwnCities`, `AllEnemyCities`)",
                 );
             }
         }
@@ -1818,6 +1820,7 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::SealsEnchantments
             | Stat::CityUnrest
             | Stat::UnitCostPercent
+            | Stat::BuildingDiscountPercent
     )
 }
 

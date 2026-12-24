@@ -1734,7 +1734,10 @@ fn the_heroes_of_a_wizard_who_knows_a_reform_aimed_at_them_change_with_it() {
                     .iter()
                     .filter(|e| e.target == f4x_def::rules::effects::TargetSel::AllOwnUnits)
                     .filter(|e| {
-                        matches!(e.condition, f4x_def::rules::effects::Condition::KindIs(_))
+                        e.condition
+                            == f4x_def::rules::effects::Condition::KindIs(
+                                f4x_def::rules::UnitKind::Hero,
+                            )
                     })
                     .filter_map(move |e| match e.effect {
                         Effect::Modify { stat, value, .. } => Some((s, stat, value.floor())),
@@ -3131,5 +3134,42 @@ fn discipline_gives_more_for_each_level_the_unit_has_reached() {
             def.unit_modifiers(spell, 0, None).is_empty(),
             "{name}: the first level gives nothing"
         );
+    }
+}
+
+#[test]
+fn what_a_wizard_has_for_every_city_reaches_its_own_or_the_others() {
+    use f4x_def::rules::effects::TargetSel;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let mut own = 0;
+        let mut theirs = 0;
+        for (spell, def) in rules.rules.spells.iter() {
+            let aimed = |t: TargetSel| def.effects.iter().filter(|r| r.target == t).count();
+            let (mine, others) = (
+                aimed(TargetSel::AllOwnCities),
+                aimed(TargetSel::AllEnemyCities),
+            );
+            if mine + others == 0 || !rules.rules.spells.is_on(spell.num()) {
+                continue;
+            }
+            let from = |w: &World| {
+                w.economy()
+                    .city_modifiers(city)
+                    .iter()
+                    .filter(|m| m.source == f4x_core::rules::Source::Spell(spell))
+                    .count()
+            };
+            assert_eq!(from(&w), 0, "{name}: {}", def.id);
+            if def.reform {
+                w.scenario_learn(p, spell);
+            } else {
+                w.scenario_add_global(p, spell);
+            }
+            assert_eq!(from(&w), mine, "{name}: {} on the wizard's city", def.id);
+            own += mine;
+            theirs += others;
+        }
+        assert!(own > 0 && theirs > 0, "{name}: {own} {theirs}");
     }
 }
