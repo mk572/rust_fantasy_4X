@@ -132,4 +132,8 @@
     (index: 3806, title: "Soul Flay", text: "A curse on an enemy regular unit: for each level of experience it has -1 attack, -2 armor and -2 resistance, for as long as the battle lasts."),
     (index: 3807, title: "Revenant", text: "A unit of the caster gets Death Touch and regenerates 1 hit point a turn until the battle ends. Not in effect yet: it does not become Undead."),
     (index: 3808, title: "Vampirism", text: "A regular unit of the caster becomes a lesser vampire: a Bloodsucker, immune to death, illusion and cold. Not in effect yet: it does not become Undead, keeps its experience and thrown attack, and the spell can be dispelled."),
+    (index: 3809, title: "Clairvoyance", text: "The wizard sees the whole world, and every city of theirs has 2 rebels fewer. Not in effect yet: invisible units and guardians stay hidden, nodes counter as before and units gain no Forester."),
+    (index: 3810, title: "Great Unbinding", text: "In combat the fantastic creatures of the other wizards have -20% to hit, -20% to defend and -2 resistance. Not in effect yet: they are not confused as the battle begins."),
+    (index: 3811, title: "Blood and Iron", text: "In combat the regular units of the wizard's own race have +10% to hit, +10% to defend and +1 resistance, those of other races -1 attack, armor and resistance. Not in effect yet: the cities, and Chaos Channels counting as the home race."),
+    (index: 3812, title: "Natural Selection", text: "Units trained while it lasts gain from the ores around their city: +1 melee attack for each coal, +1 armor for each iron, +1 ranged attack for each wild game and +1 resistance for each nightshade. Not in effect yet: Forester, and resistance for the power of minerals."),
 ]

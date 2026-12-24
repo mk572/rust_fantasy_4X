@@ -770,3 +770,40 @@ fn freezing_rain_hurts_the_other_side_as_its_turn_begins() -> TestResult {
     assert!(!struck(&battle.side_turn_effects(Side::Attacker), 0));
     Ok(())
 }
+
+#[test]
+fn an_enchantment_aimed_at_the_others_weakens_their_creatures_and_not_its_casters() -> TestResult {
+    use f4x_def::rules::effects::TargetSel;
+    let content = Arc::new(warlord()?);
+    let (spell, _) = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| {
+            !d.reform
+                && d.effects
+                    .iter()
+                    .any(|r| r.target == TargetSel::AllEnemyUnits)
+                && d.duration == f4x_def::rules::Duration::Permanent
+        })
+        .ok_or("no spell")?;
+    let creature = content
+        .rules
+        .units
+        .iter()
+        .find(|(_, d)| d.kind == f4x_def::rules::UnitKind::Summoned)
+        .ok_or("no creature")?
+        .0
+        .num();
+    let mut battle = playing(face_to_face(creature, creature, 1), &content);
+    let resistance = |b: &Battle, i: usize| b.now_of(&b.units[i]).resistance();
+    let before = (resistance(&battle, 0), resistance(&battle, 1));
+    battle.wizards[Side::Attacker.index()].globals.push(spell);
+    let wizards = battle.wizards.clone();
+    for unit in &mut battle.units {
+        unit.set_wizards(wizards.clone());
+    }
+    assert_eq!(resistance(&battle, 0), before.0, "its caster's creature");
+    assert!(resistance(&battle, 1) < before.1, "the other's creature");
+    Ok(())
+}

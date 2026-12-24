@@ -231,7 +231,11 @@ impl BattleUnit {
         };
         let reforms = reforms_of(owner);
         let enemy_reforms = reforms_of(opponent);
-        if owner.globals.is_empty() && reforms.is_empty() && enemy_reforms.is_empty() {
+        if owner.globals.is_empty()
+            && opponent.globals.is_empty()
+            && reforms.is_empty()
+            && enemy_reforms.is_empty()
+        {
             return Vec::new();
         }
         let facts_for = |w: &WizardSheet, side: Side| {
@@ -263,7 +267,13 @@ impl BattleUnit {
         let of_globals = owner.globals.iter().map(|&s| (s, false, false));
         let of_reforms = reforms.iter().map(|&s| (s, true, false));
         let of_enemy = enemy_reforms.iter().map(|&s| (s, true, true));
-        for (spell, reform, enemy) in of_globals.chain(of_reforms).chain(of_enemy) {
+        // The other side's global enchantments, like its reforms, give only what they aim at these units.
+        let of_enemy_globals = opponent.globals.iter().map(|&s| (s, true, true));
+        let all = of_globals
+            .chain(of_reforms)
+            .chain(of_enemy)
+            .chain(of_enemy_globals);
+        for (spell, reform, enemy) in all {
             let spell_def = rules.spells.get(spell);
             let facts = if enemy { &enemy_facts } else { &own_facts };
             let aimed = if enemy {
@@ -275,7 +285,9 @@ impl BattleUnit {
                 if rule.when != Trigger::Passive || !eval(&rule.condition, facts) {
                     continue;
                 }
-                if reform && rule.target != aimed {
+                let at_the_others =
+                    !enemy && rule.target == f4x_def::rules::effects::TargetSel::AllEnemyUnits;
+                if (reform && rule.target != aimed) || at_the_others {
                     continue;
                 }
                 if let Effect::Modify {

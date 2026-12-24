@@ -3210,7 +3210,7 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
                 w.cheat_add_building(city, needed);
             }
             let item = ProductionItem::Unit(u);
-            let mut train = |w: &mut Table| {
+            let train = |w: &mut Table| {
                 w.apply(Command::SetBuildQueue {
                     city,
                     items: vec![item],
