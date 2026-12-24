@@ -3,15 +3,15 @@
     // upkeep of each, and `EcoRes.CAS` a Wizard's Guild 2 research (its line says "War College"; the check is the Wizard's Guild).
     change: [
         // `CreateUnit.CAS`: what each race's own building gives the units its city trains.
-        (num: 43 /* caravanserai */, trained: [Ashore(Modify(stat: Moves, op: Add, value: 1))]),
-        (num: 50 /* military_workshop */, trained: [
+        (num: 43 /* caravanserai */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])], trained: [Ashore(Modify(stat: Moves, op: Add, value: 1))]),
+        (num: 50 /* military_workshop */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])], trained: [
             When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)]), Any([Has(0 /* armor_piercing */), Has(100 /* doom_damage */)])]), gift: Modify(stat: Ranged, op: Add, value: 2, needs: Some(Ranged))),
             When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)]), Any([Has(0 /* armor_piercing */), Has(100 /* doom_damage */)])]), gift: Modify(stat: Thrown, op: Add, value: 4, needs: Some(Thrown))),
             When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)])]), gift: Modify(stat: Poison, op: Add, value: 1)),
             When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)])]), gift: Grant(0 /* armor_piercing */)),
             When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)])]), gift: Grant(191 /* blackpowder */)),
         ]),
-        (num: 41 /* lava_smelter */, trained: [
+        (num: 41 /* lava_smelter */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])], trained: [
             WithOres(ores: [12 /* mithril_ore */, 2 /* adamantium_ore */], gift: Grant(71 /* weapon_immunity */)),
             WithOres(ores: [12 /* mithril_ore */, 6 /* crysx_crystal */], gift: Grant(43 /* missile_immunity */)),
             WithOres(ores: [12 /* mithril_ore */, 23 /* orihalcon_ore */], gift: Enchant(1 /* resist_elements */)),
@@ -77,8 +77,14 @@
             Only(units: [228 /* lizardman_reptile_riders */], gift: Grant(70 /* water_walking */)),
             Grant(182 /* mariner */),
         ], reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
-        (num: 40 /* brewery */, reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
+        (num: 40 /* brewery */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))]), (reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
         (num: 15 /* oracle */, reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
+        (num: 27 /* farmers_market */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
+        (num: 9 /* ship_wrights_guild */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
+        (num: 10 /* ship_yard */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
+        (num: 5 /* smithy */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
+        (num: 7 /* animists_guild */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
+        (num: 11 /* maritime_guild */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
         (num: 31 /* miners_guild */, reformed: [(reform: 385 /* heat_power_engine */, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 6))], scaled: [(stat: CityProduction, per: Mineral(5 /* coal */), times: Some(3), cap: Some(1))]), (reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
         (num: 30 /* mechanicians_guild */, reformed: [(reform: 385 /* heat_power_engine */, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 6))], scaled: [(stat: CityProduction, per: Mineral(5 /* coal */), times: Some(3), cap: Some(1))]), (reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
         (num: 29 /* builders_hall */, reformed: [(reform: 385 /* heat_power_engine */, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 6))], scaled: [(stat: CityProduction, per: Mineral(5 /* coal */), times: Some(3), cap: Some(1))]), (reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
