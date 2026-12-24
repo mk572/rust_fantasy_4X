@@ -1346,6 +1346,9 @@ pub struct SpellDef {
     /// Cannot be cast while the caster has a unit it summons.
     #[serde(default)]
     pub only_one: bool,
+    /// Power more from each node, for the wizard it is on.
+    #[serde(default)]
+    pub node_power: i32,
     /// What a city under it gets by how its wizard stands with the others.
     #[serde(default)]
     pub by_relations: Option<ByRelations>,

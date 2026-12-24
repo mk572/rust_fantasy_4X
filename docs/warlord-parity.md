@@ -15,7 +15,7 @@ never by the number in a script.
 | `CreateUnit.CAS` | checked: race changes, race buildings, Military Workshop, Caravanserai, starving recruits |
 | `DisAbil.CAS`, `UnitCalcPre.CAS`, `UnitCalc.CAS` | not checked (unit statistics) |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS`, `EndofCombat.CAS` | not checked |
-| `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | partly (the economy rules in `warlord.md`), not audited line by line |
+| `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
 | `OverlandEndTurn.CAS`, `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
 
 ## Judgement calls
@@ -33,7 +33,7 @@ From their help texts ("Not in effect yet"):
 
 - 301 `death_reckoning`: Wrack stands in for its own damage; no Soul Flay or Weakness.
 - 303 `ice_age`: no tundra conversion, no tundra effects, ships not slowed.
-- 434 `planetary_mastery`: node power and earthquakes missing.
+- 434 `planetary_mastery`: great spells raise no earthquake.
 - 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
 - 627 `chaos_embrace`: no Doom Gaze, no damage to others' garrisons.

@@ -107,6 +107,13 @@ impl World {
         } else {
             0
         };
+        let bonus = bonus
+            + self.wizard(player).map_or(0, |w| {
+                w.global()
+                    .into_iter()
+                    .map(|s| self.content.rules.spells.get(s).node_power)
+                    .sum::<i32>()
+            });
         self.economy()
             .nodes()
             .iter()
