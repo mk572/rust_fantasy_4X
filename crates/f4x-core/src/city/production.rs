@@ -1003,6 +1003,20 @@ impl World {
                 givers.push((Source::Retort(retort), gifts));
             }
         }
+        let short = content
+            .rules
+            .config
+            .city
+            .hungry_recruits
+            .as_ref()
+            .filter(|hungry| {
+                self.economy().city_economy(city).is_some_and(|e| {
+                    e.food < HalfInt::from_int((e.figures * hungry.food_per_citizen) as i32)
+                })
+            });
+        if let Some(hungry) = short {
+            givers.push((Source::Other, hungry.gifts.clone()));
+        }
         for (from, gifts) in givers {
             self.apply_gifts(city, unit, owner, from, &gifts, own.as_ref(), rng);
         }

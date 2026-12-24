@@ -2378,9 +2378,20 @@ pub struct VolcanoProduction {
     pub other: i32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HungryRecruits {
+    /// Short is less food than this for each citizen.
+    pub food_per_citizen: u32,
+    pub gifts: Vec<UnitGift>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// What a unit gets that is trained while its city's food is short.
+    #[serde(default)]
+    pub hungry_recruits: Option<HungryRecruits>,
     #[serde(default)]
     pub polar_rows: u32,
     #[serde(default)]

@@ -3,6 +3,14 @@
     // upkeep of each, and `EcoRes.CAS` a Wizard's Guild 2 research (its line says "War College"; the check is the Wizard's Guild).
     change: [
         // `CreateUnit.CAS`: what each race's own building gives the units its city trains.
+        (num: 43 /* caravanserai */, trained: [Ashore(Modify(stat: Moves, op: Add, value: 1))]),
+        (num: 50 /* military_workshop */, trained: [
+            When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)]), Any([Has(0 /* armor_piercing */), Has(100 /* doom_damage */)])]), gift: Modify(stat: Ranged, op: Add, value: 2, needs: Some(Ranged))),
+            When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)]), Any([Has(0 /* armor_piercing */), Has(100 /* doom_damage */)])]), gift: Modify(stat: Thrown, op: Add, value: 4, needs: Some(Thrown))),
+            When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)])]), gift: Modify(stat: Poison, op: Add, value: 1)),
+            When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)])]), gift: Grant(0 /* armor_piercing */)),
+            When(condition: All([KindIs(Normal), Not(Has(191 /* blackpowder */)), Any([Has(2 /* bow */), Has(56 /* rock_throwing */), Has(58 /* sling */), Has(68 /* thrown */), Has(19 /* fire_breath */)])]), gift: Grant(191 /* blackpowder */)),
+        ]),
         (num: 41 /* lava_smelter */, trained: [
             WithOres(ores: [12 /* mithril_ore */, 2 /* adamantium_ore */], gift: Grant(71 /* weapon_immunity */)),
             WithOres(ores: [12 /* mithril_ore */, 6 /* crysx_crystal */], gift: Grant(43 /* missile_immunity */)),
