@@ -93,12 +93,25 @@ and some have signature spells. Reforms are researched spells with passive effec
 on overland or battle. The fourteen ready-made wizards are Warlord's.
 
 **The Outlander:** a wizard with no books or spells but its retorts (`wizards.outlanders`); it researches
-technologies instead, most without effect yet, and the AI does not play it yet (task 1234).
+technologies instead, some without effect yet, and the AI does not play it yet (task 1234). A technology acts
+by passive rules (on the wizard, its units, the others' units or the cities), by `trained` gifts to the units
+built afterwards, or by a building's `reformed` effects.
 
 ## Spells and placeholders
 
 Spells, units, buildings, item powers and premade items that are not built yet are placeholder rows,
 switched off. Own spells are numbered from 300.
+
+A spell that is built only in part says so in its help text ("Not in effect yet: ..."); those sentences and the
+`disable` list of `mods/warlord/content/spells.ron` are the record of what is missing. Rows 350 to 355 (books found,
+retort learned) and the events 682 and 695 are messages and world events rather than spells.
+
+The vocabulary the mod's spells use beyond the base game's: global enchantments and reforms aimed at cities
+(`AllOwnCities`, `AllEnemyCities`) or at the other wizards' units in combat (`AllEnemyUnits`); trained gifts
+(`Enchant`, `When`); battlefield enchantments no base spell raises; damage traits (to hit, chains, bursts, a kind
+of unit destroyed).
+
+The Vampire Lord has no picture in Warlord's files and uses the Wraiths'.
 
 ## Deferred
 
