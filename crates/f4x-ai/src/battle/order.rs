@@ -42,7 +42,7 @@ fn route(battle: &Battle, unit: &BattleUnit, to: Pos) -> Vec<Pos> {
 }
 
 fn wall_order(battle: &Battle, unit: &BattleUnit, enemy: &BattleUnit) -> Option<BattleCommand> {
-    if unit.side != Side::Attacker || !unit.crushes_walls() || !unit.can_attack() {
+    if unit.side != Side::Attacker || !battle.crushes_walls(unit) || !unit.can_attack() {
         return None;
     }
     let walls = battle.map.standing_walls();

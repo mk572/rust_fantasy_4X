@@ -179,6 +179,15 @@ impl Battle {
             .any(|id| self.spares(u, id))
     }
 
+    /// By its own ability, or as a regular unit under its side's Breakthrough.
+    pub fn crushes_walls(&self, u: &BattleUnit) -> bool {
+        u.crushes_walls()
+            || self.has_field(u.side, Field::Breakthrough)
+                && u.unit_id.is_some_and(|id| {
+                    self.content.rules.units.get(id).kind == f4x_def::rules::UnitKind::Normal
+                })
+    }
+
     pub fn has_field_either(&self, field: Field) -> bool {
         self.has_field(Side::Attacker, field) || self.has_field(Side::Defender, field)
     }

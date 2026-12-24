@@ -40,13 +40,12 @@ From their help texts ("Not in effect yet"):
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
 - 397 `temporal_engineering`: the units they carry are not hidden.
-- 486 `fiery_fury`: the first strike a summoned creature gets from it, and the change of a living unit into a Chaos creature.
+- 486 `fiery_fury`: the change of a living unit into a Chaos creature.
 - 481 `animate_ammo`: the caster's magic does not grow by one for each unit it is cast on.
 - 344 `spirit_link`: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones.
 - 629 `apotheosis`: it keeps its realm and experience.
-- 636 `breakthrough`: its regular units do not break down walls.
 - 657 `vampirism`: its thrown attack is not moved into its blows.
-- 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before and units gain no Forester.
+- 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before.
 - 302 `great_unbinding`: they are not confused as the battle begins.
 - 488 `rust`: the loss does not last beyond the battle and its permanent enchantments stay.
 - 630 `liability`: the save gets no harder for the fantastic creatures of the caster.

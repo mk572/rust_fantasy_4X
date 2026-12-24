@@ -36,7 +36,7 @@ impl Battle {
                         out.push(BattleCommand::Shoot { unit, target: t.id });
                     }
                 }
-                if side == Side::Attacker && u.crushes_walls() {
+                if side == Side::Attacker && self.crushes_walls(u) {
                     for y in 0..GRID_H {
                         for x in 0..GRID_W {
                             let cell = (x, y);
