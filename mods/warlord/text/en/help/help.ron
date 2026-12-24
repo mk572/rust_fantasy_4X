@@ -162,7 +162,7 @@
     (index: 3836, title: "Magic Perimeter", text: "Units trained in the city have magic weapons at least."),
     (index: 3837, title: "Pillar of Faith", text: "Units trained in the city have +1 resistance for each religious building there."),
     (index: 3838, title: "Necropolis", text: "The city has no rebels and loses no people, and units trained there are wraiths: bodiless and proof against plain weapons."),
-    (index: 3839, title: "Ruler of Underworld", text: "In combat every unit of the wizard is a ghost: bodiless and proof against plain weapons. Not in effect yet: finer weapons still go through, and oracles give no religious power."),
+    (index: 3839, title: "Ruler of Underworld", text: "In combat every unit of the wizard is a ghost: bodiless and proof against plain weapons. Not in effect yet: finer weapons still go through."),
     (index: 3840, title: "Heart of Solidarity", text: "No city of the wizard is restless because of its race."),
     (index: 3841, title: "Dance of Death", text: "In combat the units of the other wizards must save twice to resist a spell. Not in effect yet: no meteors strike them."),
     (index: 3842, title: "State of Rot", text: "In combat the living units of the other wizards lose regeneration. Not in effect yet: the units of the caster that cannot heal do not mend, and others can still be healed."),

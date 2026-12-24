@@ -54,7 +54,7 @@ From their help texts ("Not in effect yet"):
 - 666 `aether_surge`: slow spells of casters are not recharged.
 - 356 `divine_judgement`: units that would survive a blow of their own size die too.
 - 633 `disillusionise`: the cost does not grow with what there is to end.
-- 625 `ruler_of_underworld`: finer weapons still go through, and oracles give no religious power.
+- 625 `ruler_of_underworld`: finer weapons still go through.
 - 619 `dance_of_death`: no meteors strike them.
 - 669 `state_of_rot`: the units of the caster that cannot heal do not mend, and others can still be healed.
 - 346 `whispering_echo`: no second save against confusion, and no harder save.
@@ -63,11 +63,8 @@ From their help texts ("Not in effect yet"):
 - 645 `sacred_ancient`: nothing holds it to its place, and it gives its side no resistance beyond its own gifts.
 - 648 `mariner_mastery`: swimmers that do not walk on water gain nothing in battles at sea, and summoned ships gain nothing.
 - 661 `angelic_guardians`: those that already do get no harder, and living creatures gain nothing.
-
 - 326 `mark_of_conqueror`: a destroyed hold is not raised again.
-
 - 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
-
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 
 ## Still switched off
