@@ -117,7 +117,14 @@ impl World {
             let siege: Vec<_> = built
                 .iter()
                 .flat_map(|d| d.siege_spells.iter())
-                .filter_map(|&s| Some((s, rules.spells.try_get(s)?)))
+                .copied()
+                .chain(
+                    economy
+                        .city_spells(c)
+                        .into_iter()
+                        .flat_map(|(s, _)| rules.spells.get(s).siege_spells.clone()),
+                )
+                .filter_map(|s| Some((s, rules.spells.try_get(s)?)))
                 .collect();
             let builds_wall = |kind: &str| {
                 siege.iter().any(|(_, d)| {
@@ -151,10 +158,18 @@ impl World {
                     .collect(),
                 cover: built.iter().flat_map(|d| d.cover.clone()).collect(),
                 ground: built.iter().flat_map(|d| d.ground.clone()).collect(),
-                counter_magic: if economy.city_has_effect(c, CityEffect::UranusBlessing) {
-                    self.content.rules.config.spell_effects.uranus.counter_magic
-                } else {
-                    0
+                counter_magic: {
+                    let kept = f4x_def::rules::stats::compute(
+                        crate::rules::Stat::CityCounterMagic,
+                        0,
+                        &economy.city_modifiers(c),
+                    );
+                    let blessed = if economy.city_has_effect(c, CityEffect::UranusBlessing) {
+                        self.content.rules.config.spell_effects.uranus.counter_magic
+                    } else {
+                        0
+                    };
+                    blessed.max(u32::try_from(kept).unwrap_or(0))
                 },
             }
         });

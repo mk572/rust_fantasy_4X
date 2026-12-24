@@ -85,6 +85,16 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::SaveRolls => "temp.stat_save_rolls",
         Stat::NoRacialUnrest => "temp.stat_no_racial_unrest",
         Stat::GrowthPerSurplusFood => "temp.stat_growth_per_surplus_food",
+        Stat::TradeGoldPercent => "temp.stat_trade_gold_percent",
+        Stat::RemotePenaltyCap => "temp.stat_remote_penalty_cap",
+        Stat::OutpostGrowthPercent => "temp.stat_outpost_growth_percent",
+        Stat::PowerDrainPercent => "temp.stat_power_drain_percent",
+        Stat::PowerDrainLeast => "temp.stat_power_drain_least",
+        Stat::ReligiousPowerPercent => "temp.stat_religious_power_percent",
+        Stat::BuildingResearchPercent => "temp.stat_building_research_percent",
+        Stat::PoliceAtLeast => "temp.stat_police_at_least",
+        Stat::FixedGrowth => "temp.stat_fixed_growth",
+        Stat::CityCounterMagic => "temp.stat_city_counter_magic",
     }
 }
 

@@ -3179,7 +3179,18 @@ fn what_a_wizard_has_for_every_city_reaches_its_own_or_the_others() {
             } else {
                 w.scenario_add_global(p, spell);
             }
-            assert_eq!(from(&w), mine, "{name}: {} on the wizard's city", def.id);
+            // A rule with a condition reaches only the cities it holds for.
+            let always = def
+                .effects
+                .iter()
+                .filter(|r| r.target == TargetSel::AllOwnCities)
+                .filter(|r| r.condition == f4x_def::rules::effects::Condition::Always)
+                .count();
+            assert!(
+                (always..=mine).contains(&from(&w)),
+                "{name}: {} on the wizard's city",
+                def.id
+            );
             own += mine;
             theirs += others;
         }
@@ -3324,6 +3335,45 @@ fn a_city_enchantment_shapes_the_units_trained_under_it() {
         let had = w.units().unit_weapon_quality(made);
         assert!(had >= quality, "{name}: {had}");
         tried += 1;
+    }
+    assert!(tried > 0);
+}
+
+#[test]
+fn an_enchantment_that_counts_what_a_city_has_gives_more_with_it() {
+    use f4x_def::rules::CityCount;
+    let mut tried = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        for (spell, def) in rules.rules.spells.iter() {
+            // One bonus for a building, which the city then has or has not.
+            let Some((building, stat, times)) = def.scaled.iter().find_map(|s| match s.per {
+                CityCount::Building(b) => Some((b, s.stat, s.times.unwrap_or(1))),
+                _ => None,
+            }) else {
+                continue;
+            };
+            if !rules.rules.spells.is_on(spell.num()) {
+                continue;
+            }
+            let from = |w: &Table| -> i32 {
+                w.economy()
+                    .city_modifiers(city)
+                    .iter()
+                    .filter(|m| m.source == f4x_core::rules::Source::Spell(spell))
+                    .filter(|m| m.stat == stat)
+                    .filter(|m| m.op == f4x_def::rules::ModOp::Add)
+                    .map(|m| m.value.floor())
+                    .sum()
+            };
+            w.scenario_set_building(city, building, false);
+            w.scenario_enchant_city(city, spell, p);
+            let without = from(&w);
+            w.scenario_set_building(city, building, true);
+            assert_eq!(from(&w) - without, times, "{name}: {}", def.id);
+            w.scenario_set_building(city, building, false);
+            tried += 1;
+        }
     }
     assert!(tried > 0);
 }

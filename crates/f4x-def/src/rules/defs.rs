@@ -664,7 +664,10 @@ pub struct BuildingDef {
 #[serde(deny_unknown_fields)]
 pub struct ReformEffects {
     pub reform: Id<SpellDef>,
+    #[serde(default)]
     pub effects: Vec<EffectRule>,
+    #[serde(default)]
+    pub scaled: Vec<Scaled>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -685,6 +688,15 @@ pub enum CityCount {
     MaxSize,
     Mineral(u16),
     WaterSquares,
+    /// 1 if the city has the building.
+    Building(BuildingId),
+    ReligiousBuildings,
+    /// Power of the religious buildings beyond this much.
+    ReligiousPower(u32),
+    /// Rebels the religious buildings calm.
+    ReligiousCalm,
+    /// Food the city makes beyond what its people eat.
+    SurplusFood,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -702,6 +714,9 @@ pub struct Scaled {
     pub needs: Option<BuildingId>,
     #[serde(default)]
     pub better_with: Option<(BuildingId, u32, u32)>,
+    /// The most that is counted.
+    #[serde(default)]
+    pub cap: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -770,6 +785,20 @@ pub enum UnitGift {
     },
     /// The gift, for a unit trained in the city of its wizard's fortress.
     AtFortress(Box<UnitGift>),
+    /// The gift, in a city that has the building.
+    WithBuilding {
+        building: BuildingId,
+        gift: Box<UnitGift>,
+    },
+    /// The gift, for that many of a hundred new units.
+    Chance {
+        percent: u32,
+        gift: Box<UnitGift>,
+    },
+    /// Weapons this much finer than the unit would start with.
+    BetterWeapons(u8),
+    /// The new unit is undead.
+    Undead,
     /// The gift, for a unit that sails.
     Afloat(Box<UnitGift>),
     /// The unit enchantment, on the new unit.
@@ -1250,6 +1279,16 @@ pub struct SpellDef {
     #[serde(default)]
     pub defence: Vec<super::damage_type::DefenceRule>,
     pub effects: Vec<EffectRule>,
+    /// What a city gets by what it holds: from a city enchantment its city, from a global
+    /// enchantment or reform every city of its wizard.
+    #[serde(default)]
+    pub scaled: Vec<Scaled>,
+    /// Effects that come once however many wizards keep the global enchantment.
+    #[serde(default)]
+    pub once: Vec<EffectRule>,
+    /// Battle spells that guard the city the enchantment lies on.
+    #[serde(default)]
+    pub siege_spells: Vec<Id<SpellDef>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

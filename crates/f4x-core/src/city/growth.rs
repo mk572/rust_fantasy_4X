@@ -128,7 +128,15 @@ impl World {
             .map_or(0, |e| e.max_size as i32);
         let economy = self.economy();
         let percent = economy.outpost_growth_raw(city) + economy.outpost_bonus(city) - 100;
-        let people = (size + steady.extra_size) * steady.factor * (100 + percent).max(0) / 100;
+        // Only what spells and reforms give: race and buildings count for an outpost their own way.
+        let mut mods = economy.city_modifiers(city);
+        mods.retain(|m| matches!(m.source, f4x_def::rules::stats::Source::Spell(_)));
+        let of = |stat| f4x_def::rules::stats::compute(stat, 0, &mods);
+        let more = 100 + of(crate::rules::Stat::OutpostGrowthPercent);
+        let people = (size + steady.extra_size) * steady.factor * (100 + percent).max(0) / 100
+            * more.max(0)
+            / 100
+            + of(crate::rules::Stat::CityGrowth);
         let spells = self.spells().city_enchantments(city);
         let curses: i32 = self
             .content
@@ -148,8 +156,10 @@ impl World {
             .map(|p| *p)
             .unwrap_or_default();
         pop.tens += u32::try_from((people + 5) / 10).unwrap_or(0);
+        let less = of(crate::rules::Stat::CityShrinkPercent).max(-100);
         if rng.roll(100) as i32 <= shrink {
-            pop.tens = pop.tens.saturating_sub(steady.shrink_tens);
+            let lost = steady.shrink_tens as i32 * (100 + less) / 100;
+            pop.tens = pop.tens.saturating_sub(lost.max(0) as u32);
         }
         if pop.tens >= city_tens {
             pop.figures = 1;

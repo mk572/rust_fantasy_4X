@@ -1808,7 +1808,8 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
 fn wizard_stat(stat: Stat) -> bool {
     matches!(
         stat,
-        Stat::SpellCostPercent
+        Stat::RemotePenaltyCap
+            | Stat::SpellCostPercent
             | Stat::SpellUpkeepPercent
             | Stat::UnitManaUpkeepPercent
             | Stat::ManaIncome
@@ -1839,6 +1840,16 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::UnitCostPercent
             | Stat::BuildingDiscountPercent
             | Stat::GrowthPerSurplusFood
+            | Stat::CityCounterMagic
+            | Stat::TradeGoldPercent
+            | Stat::RemotePenaltyCap
+            | Stat::OutpostGrowthPercent
+            | Stat::PowerDrainPercent
+            | Stat::PowerDrainLeast
+            | Stat::ReligiousPowerPercent
+            | Stat::BuildingResearchPercent
+            | Stat::PoliceAtLeast
+            | Stat::FixedGrowth
             | Stat::OverfarmingReturnPercent
             | Stat::CityFoodAfterPercent
     )
@@ -1876,6 +1887,8 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         for gift in &s.trained {
             let mut gift = gift;
             while let crate::rules::UnitGift::When { gift: inner, .. }
+            | crate::rules::UnitGift::Chance { gift: inner, .. }
+            | crate::rules::UnitGift::WithBuilding { gift: inner, .. }
             | crate::rules::UnitGift::AtFortress(inner)
             | crate::rules::UnitGift::Afloat(inner) = gift
             {

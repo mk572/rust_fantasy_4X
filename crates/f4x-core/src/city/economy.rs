@@ -42,6 +42,40 @@ struct Land {
     cost_reduction: i32,
 }
 
+fn scale(
+    scaled: &[crate::rules::Scaled],
+    source: Source,
+    built: &[crate::rules::BuildingId],
+    count_of: impl Fn(CityCount) -> Option<u32>,
+) -> Vec<Modifier> {
+    let mut mods = Vec::new();
+    for s in scaled {
+        if s.needs.is_some_and(|n| !built.contains(&n)) {
+            continue;
+        }
+        let Some(count) = count_of(s.per) else {
+            continue;
+        };
+        let count = s.cap.map_or(count, |c| count.min(c));
+        let (num, den) = match s.better_with {
+            Some((with, num, den)) if built.contains(&with) => (num, den),
+            _ => s.ratio.unwrap_or((1, 1)),
+        };
+        let den = den.max(1);
+        let round = if s.up { den - 1 } else { 0 };
+        let value = s.times.unwrap_or(1) * ((count * num + round) / den) as i32;
+        if value != 0 {
+            mods.push(Modifier::new(
+                s.stat,
+                crate::rules::ModOp::Add,
+                value,
+                source,
+            ));
+        }
+    }
+    mods
+}
+
 fn food_with(
     mods: &[Modifier],
     farmer_rate: HalfInt,
@@ -608,16 +642,15 @@ impl<'a> Economy<'a> {
                 let mut found = passive_modifiers(&def.effects, Source::Building(b));
                 if let Some(m) = owner.and_then(|o| self.wizard(o)) {
                     for re in def.reformed.iter().filter(|re| m.knows(re.reform)) {
-                        found.extend(passive_modifiers(&re.effects, Source::Spell(re.reform)));
+                        let from = Source::Spell(re.reform);
+                        found.extend(passive_modifiers(&re.effects, from));
+                        found.extend(scale(&re.scaled, from, &buildings.0, |per| {
+                            self.held_count(city, &buildings.0, (0, 0), per)
+                        }));
                     }
                 }
-                found.extend(self.scaled_modifiers(&buildings.0, b, |per| match per {
-                    CityCount::Citizens => {
-                        Some(self.ecs.get::<&Population>(city).map_or(0, |p| p.figures))
-                    }
-                    CityCount::Mineral(n) => Some(self.mineral_squares(city, n)),
-                    CityCount::WaterSquares => Some(self.water_squares(city)),
-                    _ => None,
+                found.extend(self.scaled_modifiers(&buildings.0, b, |per| {
+                    self.held_count(city, &buildings.0, (0, 0), per)
                 }));
                 let calm_only = rules.config.spell_effects.changes.evil_presence_calm;
                 if evil && calm_only {
@@ -642,7 +675,7 @@ impl<'a> Economy<'a> {
                 mods.extend(found);
             }
             mods.extend(owner.map_or_else(Vec::new, |o| self.book_modifiers(o)));
-            mods.extend(owner.map_or_else(Vec::new, |o| self.realm_wide_modifiers(o)));
+            mods.extend(owner.map_or_else(Vec::new, |o| self.realm_wide_modifiers(city, o)));
             let changes = &rules.config.spell_effects.changes;
             if changes.life_force_power_a_citizen != 0
                 && owner.is_some_and(|o| self.keeps_global(o, GlobalEffect::LifeForce))
@@ -738,6 +771,34 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
+            let less = compute(Stat::ReligiousPowerPercent, 0, &mods).max(-100);
+            if less != 0 {
+                mods.push(Modifier::new(
+                    Stat::CityMana,
+                    crate::rules::ModOp::Add,
+                    power * less / 100,
+                    Source::Other,
+                ));
+            }
+            let study = compute(Stat::BuildingResearchPercent, 0, &mods).max(-100);
+            if study != 0 {
+                let of_buildings: i32 = mods
+                    .iter()
+                    .filter(|m| m.stat == Stat::CityResearch)
+                    .filter(|m| matches!(m.source, Source::Building(_)))
+                    .map(|m| m.value.floor())
+                    .sum();
+                mods.push(Modifier::new(
+                    Stat::CityResearch,
+                    crate::rules::ModOp::Add,
+                    of_buildings * study / 100,
+                    Source::Other,
+                ));
+            }
+            let scaled = self.spell_scaled(city, &buildings.0, |per| {
+                self.held_count(city, &buildings.0, self.religion_of(&buildings.0), per)
+            });
+            mods.extend(scaled);
             let percent = devout * factor / 100;
             let religious = power * percent / 100;
             if religious > power {
@@ -802,10 +863,19 @@ impl<'a> Economy<'a> {
 
     /// What the global enchantments and reforms of every wizard give a city of `owner`
     /// (`TargetSel::AllOwnCities` of its own, `AllEnemyCities` of the others).
-    fn realm_wide_modifiers(&self, owner: PlayerId) -> Vec<Modifier> {
+    fn realm_wide_modifiers(&self, city: hecs::Entity, owner: PlayerId) -> Vec<Modifier> {
         use crate::rules::effects::{Effect, TargetSel, Trigger};
         let rules = &self.content.rules;
+        let race = self.ecs.get::<&CityRace>(city).ok().map(|r| r.0);
+        let facts = f4x_def::rules::facts::Facts {
+            of_home_race: race.is_some() && self.capital_race(owner) == race,
+            ..Default::default()
+        };
+        let holds = |rule: &f4x_def::rules::effects::EffectRule| {
+            f4x_def::rules::facts::eval(&rule.condition, &facts)
+        };
         let mut mods = Vec::new();
+        let mut once = std::collections::BTreeSet::new();
         for (entity, &player) in self.ecs.query::<(hecs::Entity, &PlayerId)>().iter() {
             if player == crate::player::MONSTERS {
                 continue;
@@ -825,8 +895,14 @@ impl<'a> Economy<'a> {
                 .into_iter()
                 .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform));
             for spell in wizard.global().into_iter().chain(reforms) {
-                for rule in &rules.spells.get(spell).effects {
-                    if rule.when != Trigger::Passive || rule.target != wanted {
+                let def = rules.spells.get(spell);
+                let first: &[_] = if once.insert((spell, player == owner)) {
+                    &def.once
+                } else {
+                    &[]
+                };
+                for rule in def.effects.iter().chain(first) {
+                    if rule.when != Trigger::Passive || rule.target != wanted || !holds(rule) {
                         continue;
                     }
                     if let Effect::Modify {
@@ -1338,6 +1414,7 @@ impl<'a> Economy<'a> {
                 })
                 .count()
                 .min(self.max_battle_side()) as i32;
+            let police = police.max(compute(Stat::PoliceAtLeast, 0, mods));
             pacify += self.police_order(city, owner, police);
         }
         let stream = self.city_has_effect(city, CityEffect::StreamOfLife);
@@ -1354,31 +1431,79 @@ impl<'a> Economy<'a> {
         b: crate::rules::BuildingId,
         count_of: impl Fn(CityCount) -> Option<u32>,
     ) -> Vec<Modifier> {
-        let mut mods = Vec::new();
-        for s in &self.content.rules.buildings.get(b).scaled {
-            if s.needs.is_some_and(|n| !built.contains(&n)) {
+        let scaled = &self.content.rules.buildings.get(b).scaled;
+        scale(scaled, Source::Building(b), built, count_of)
+    }
+
+    /// The count of what a city holds, as far as it is known before its people are set to work.
+    fn held_count(
+        &self,
+        city: hecs::Entity,
+        built: &[crate::rules::BuildingId],
+        (power, calm): (i32, i32),
+        per: CityCount,
+    ) -> Option<u32> {
+        match per {
+            CityCount::Citizens => Some(self.ecs.get::<&Population>(city).map_or(0, |p| p.figures)),
+            CityCount::Mineral(n) => Some(self.mineral_squares(city, n)),
+            CityCount::WaterSquares => Some(self.water_squares(city)),
+            CityCount::Building(b) => Some(u32::from(built.contains(&b))),
+            CityCount::ReligiousBuildings => Some(
+                built
+                    .iter()
+                    .filter(|&&b| {
+                        let def = self.content.rules.buildings.get(b);
+                        def.tags.contains(&crate::rules::BuildingTag::Religious)
+                    })
+                    .count() as u32,
+            ),
+            CityCount::ReligiousPower(beyond) => Some((power.max(0) as u32).saturating_sub(beyond)),
+            CityCount::ReligiousCalm => Some(calm.max(0) as u32),
+            _ => None,
+        }
+    }
+
+    /// Power of the city's religious buildings and the rebels they calm.
+    fn religion_of(&self, built: &[crate::rules::BuildingId]) -> (i32, i32) {
+        let (mut power, mut calm) = (0, 0);
+        for &b in built {
+            let def = self.content.rules.buildings.get(b);
+            if !def.tags.contains(&crate::rules::BuildingTag::Religious) {
                 continue;
             }
-            let Some(count) = count_of(s.per) else {
-                continue;
-            };
-            let (num, den) = match s.better_with {
-                Some((with, num, den)) if built.contains(&with) => (num, den),
-                _ => s.ratio.unwrap_or((1, 1)),
-            };
-            let den = den.max(1);
-            let round = if s.up { den - 1 } else { 0 };
-            let value = s.times.unwrap_or(1) * ((count * num + round) / den) as i32;
-            if value != 0 {
-                mods.push(Modifier::new(
-                    s.stat,
-                    crate::rules::ModOp::Add,
-                    value,
-                    Source::Building(b),
-                ));
+            for m in passive_modifiers(&def.effects, Source::Building(b)) {
+                match m.stat {
+                    Stat::CityMana => power += m.value.floor(),
+                    Stat::CityUnrest => calm -= m.value.floor(),
+                    _ => {}
+                }
             }
         }
-        mods
+        (power, calm)
+    }
+
+    /// The scaled bonuses of the city's enchantments and of its wizard's global ones.
+    fn spell_scaled(
+        &self,
+        city: hecs::Entity,
+        built: &[crate::rules::BuildingId],
+        count_of: impl Fn(CityCount) -> Option<u32>,
+    ) -> Vec<Modifier> {
+        let rules = &self.content.rules;
+        let mut kept: Vec<_> = self.city_spells(city).into_iter().map(|(s, _)| s).collect();
+        if let Some(wizard) = self.city_owner(city).and_then(|o| self.wizard(o)) {
+            kept.extend(wizard.global());
+        }
+        kept.into_iter()
+            .flat_map(|s| {
+                scale(
+                    &rules.spells.get(s).scaled,
+                    Source::Spell(s),
+                    built,
+                    &count_of,
+                )
+            })
+            .collect()
     }
 
     fn staffed_modifiers<'m>(
@@ -1550,9 +1675,20 @@ impl<'a> Economy<'a> {
             let Ok(built) = self.ecs.get::<&Buildings>(city) else {
                 continue;
             };
+            let mut found = self.spell_scaled(city, &built.0, |per| {
+                self.held_count(city, &built.0, self.religion_of(&built.0), per)
+            });
             for &b in &built.0 {
-                let effects = &rules.buildings.get(b).effects;
-                total += passive_modifiers(effects, Source::Building(b))
+                let def = rules.buildings.get(b);
+                found.extend(passive_modifiers(&def.effects, Source::Building(b)));
+                if let Some(m) = self.wizard(owner) {
+                    for re in def.reformed.iter().filter(|re| m.knows(re.reform)) {
+                        found.extend(passive_modifiers(&re.effects, Source::Spell(re.reform)));
+                    }
+                }
+            }
+            {
+                total += found
                     .iter()
                     .filter(|m| m.stat == stat)
                     .map(|m| m.value.floor())
@@ -1672,7 +1808,11 @@ impl<'a> Economy<'a> {
             return 0;
         };
         let more = wizard.stat(rules, Stat::RemotePenaltyPercent, 0);
-        (percent * (100 + more) / 100).max(0)
+        let penalty = (percent * (100 + more) / 100).max(0);
+        match wizard.stat(rules, Stat::RemotePenaltyCap, 0) {
+            0 => penalty,
+            cap => penalty.min(cap),
+        }
     }
 
     pub fn remote_penalty_on(&self, city: hecs::Entity, resource: Resource) -> i32 {
@@ -1726,6 +1866,26 @@ impl<'a> Economy<'a> {
         let terrain_food = terrain_food.floor_half();
 
         let tax_rate = self.tax_rate(owner);
+        let mods = {
+            let mut mods = mods;
+            let (food, _) = food_with(
+                &mods,
+                self.farmer_food(race),
+                terrain_food,
+                wild_food,
+                farmers,
+            );
+            let surplus = u32::try_from(food.floor() - figures as i32).unwrap_or(0);
+            let built = self
+                .ecs
+                .get::<&Buildings>(city)
+                .map(|b| b.0.clone())
+                .unwrap_or_default();
+            mods.extend(self.spell_scaled(city, &built, |per| {
+                (per == CityCount::SurplusFood).then_some(surplus)
+            }));
+            mods
+        };
         let rebels = self.city_rebels(
             city,
             at,
@@ -1797,7 +1957,8 @@ impl<'a> Economy<'a> {
 
         let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
         let gold = Self::race_taxes(taxes, race, self.capital_race(owner) == race_id) + mine_gold;
-        let site_bonus = self.site_trade_percent(city, at, race_id, figures);
+        let site_bonus = self.site_trade_percent(city, at, race_id, figures)
+            + compute(Stat::TradeGoldPercent, 0, &mods);
         let mut gold_mods = mods.clone();
         gold_mods.push(Modifier::new(
             Stat::CityGold,
@@ -1831,6 +1992,16 @@ impl<'a> Economy<'a> {
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
         let mana = mana - remote_loss(mana, self.remote_penalty_on(city, Resource::Power));
+        // A sink takes its share of what religion does not give, past nothing if need be.
+        let drain = compute(Stat::PowerDrainPercent, 0, &mods);
+        let least = compute(Stat::PowerDrainLeast, 0, &mods);
+        let mana = if drain > 0 || least > 0 {
+            let other = mana - HalfInt::from_int(self.religion_of(&built).0);
+            let share = HalfInt::from_int((other.floor().max(0)) * drain / 100);
+            mana - share.max(HalfInt::from_int(least))
+        } else {
+            mana
+        };
 
         let building_housing = self
             .ecs
@@ -1895,7 +2066,14 @@ impl<'a> Economy<'a> {
                 excess_shrink += spells.doomsday_shrink;
             }
         }
-        let growth_tens = growth_tens - excess_shrink;
+        let growth_tens = match compute(Stat::FixedGrowth, 0, &mods) {
+            0 => growth_tens - excess_shrink,
+            // Said in people; the rate is in tens of them.
+            fixed if building_housing && figures < max_size.min(self.max_city_size) => {
+                (fixed + 5) / 10
+            }
+            _ => 0,
+        };
         let growth_tens = if growth_tens < 0 {
             let percent = compute(Stat::CityShrinkPercent, 0, &mods).max(-100);
             growth_tens * (100 + percent) / 100

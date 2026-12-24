@@ -93,6 +93,17 @@ pub enum Stat {
     NoRacialUnrest,
     /// Growth a city gets for each food it makes beyond what its people eat.
     GrowthPerSurplusFood,
+    TradeGoldPercent,
+    RemotePenaltyCap,
+    OutpostGrowthPercent,
+    PowerDrainPercent,
+    PowerDrainLeast,
+    ReligiousPowerPercent,
+    BuildingResearchPercent,
+    PoliceAtLeast,
+    FixedGrowth,
+    /// Strength of the counter magic that guards the city in battle.
+    CityCounterMagic,
 }
 
 impl Stat {

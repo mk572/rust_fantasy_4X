@@ -917,7 +917,13 @@ impl World {
         Some(item)
     }
 
-    fn give_trained_gifts(&mut self, city: hecs::Entity, unit: hecs::Entity, owner: PlayerId) {
+    fn give_trained_gifts(
+        &mut self,
+        city: hecs::Entity,
+        unit: hecs::Entity,
+        owner: PlayerId,
+        rng: &mut GameRng,
+    ) {
         use crate::rules::exec::Target;
         use f4x_def::rules::{ModOp, Modifier, Source, Stat, UnitGift};
         let content = self.content().clone();
@@ -998,6 +1004,10 @@ impl World {
                             (f4x_def::rules::facts::eval(condition, &facts), gift)
                         }
                         UnitGift::AtFortress(gift) => (self.economy().is_fortress_city(city), gift),
+                        UnitGift::Chance { percent, gift } => (rng.roll(100) <= *percent, gift),
+                        UnitGift::WithBuilding { building, gift } => {
+                            (self.economy().city_has_building(city, *building), gift)
+                        }
                         UnitGift::Afloat(gift) => {
                             let sails = self
                                 .units()
@@ -1014,7 +1024,23 @@ impl World {
                 }
                 let change: Option<(Stat, ModOp, i32)> = match gift {
                     // Unwrapped above.
-                    UnitGift::When { .. } | UnitGift::AtFortress(_) | UnitGift::Afloat(_) => None,
+                    UnitGift::When { .. }
+                    | UnitGift::Chance { .. }
+                    | UnitGift::WithBuilding { .. }
+                    | UnitGift::AtFortress(_)
+                    | UnitGift::Afloat(_) => None,
+                    UnitGift::BetterWeapons(finer) => {
+                        let had = self
+                            .ecs
+                            .get::<&crate::unit::WeaponQuality>(unit)
+                            .map_or(0, |w| w.0);
+                        self.put(unit, crate::unit::WeaponQuality(had.saturating_add(*finer)));
+                        None
+                    }
+                    UnitGift::Undead => {
+                        self.make_undead(unit);
+                        None
+                    }
                     UnitGift::Weapons(quality) => {
                         let had = self
                             .ecs
@@ -1170,7 +1196,7 @@ impl World {
                 ) {
                     self.grant_temp_ability(crate::rules::exec::Target::Unit(unit), ability);
                 }
-                self.give_trained_gifts(city, unit, owner);
+                self.give_trained_gifts(city, unit, owner, rng);
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => return None,
         }
