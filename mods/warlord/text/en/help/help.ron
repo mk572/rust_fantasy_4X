@@ -136,4 +136,6 @@
     (index: 3810, title: "Great Unbinding", text: "In combat the fantastic creatures of the other wizards have -20% to hit, -20% to defend and -2 resistance. Not in effect yet: they are not confused as the battle begins."),
     (index: 3811, title: "Blood and Iron", text: "In combat the regular units of the wizard's own race have +10% to hit, +10% to defend and +1 resistance, those of other races -1 attack, armor and resistance. Not in effect yet: the cities, and Chaos Channels counting as the home race."),
     (index: 3812, title: "Natural Selection", text: "Units trained while it lasts gain from the ores around their city: +1 melee attack for each coal, +1 armor for each iron, +1 ranged attack for each wild game and +1 resistance for each nightshade. Not in effect yet: Forester, and resistance for the power of minerals."),
+    (index: 3813, title: "Strategic Recall", text: "A unit of the caster is brought at once from anywhere to the city with the fortress. Not in effect yet: it does not move on in the same turn."),
+    (index: 3814, title: "Town Portal", text: "A gate in a city of the caster: friendly units pass between it and the other cities of the wizard with such a gate or an Earth Gate on the same plane."),
 ]
