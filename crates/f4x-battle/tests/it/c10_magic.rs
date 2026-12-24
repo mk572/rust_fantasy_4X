@@ -63,6 +63,7 @@ fn effect_problems(
             && now.status == f4x_battle::unit::Status::Dead
     };
     match kind {
+        SpellType::Composite | SpellType::AetherSurge => {}
         SpellType::Rust => {
             for u in units {
                 if hp(after, u) != hp(before, u) {

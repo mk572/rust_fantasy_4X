@@ -1852,7 +1852,7 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         } else if s.contexts.is_empty() {
             p.missing(F, &who, "contexts (it can be cast nowhere)");
         }
-        if s.effects.is_empty() && s.duration == Duration::Instant {
+        if s.effects.is_empty() && s.casts.is_empty() && s.duration == Duration::Instant {
             p.missing(F, &who, "effects (it does nothing)");
         }
         for gift in &s.trained {
@@ -1876,6 +1876,24 @@ fn check_spells(r: &Rules, p: &mut Issues) {
                 if r.spells.try_get(*other).is_none() {
                     p.dangling(F, &who, "needs", "spell", other.num());
                 }
+            }
+        }
+        for cast in &s.casts {
+            match r.spells.try_get(*cast) {
+                None => p.dangling(F, &who, "casts", "spell", cast.num()),
+                // One step deep, so that no chain of them turns back on itself.
+                Some(c)
+                    if c.casts
+                        .iter()
+                        .any(|&n| r.spells.try_get(n).is_some_and(|n| !n.casts.is_empty())) =>
+                {
+                    p.conflict(
+                        F,
+                        &who,
+                        "a spell cast together with others may hold one more such step, no more",
+                    )
+                }
+                Some(_) => {}
             }
         }
         if !s.needs.is_empty() && s.retorts.is_empty() {

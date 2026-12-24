@@ -1395,6 +1395,7 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
     use f4x_core::wizard::WizardBuild;
     let mut seen = 0;
     for (name, mut w, p, _) in games() {
+        let rules_content = w.shared_content();
         let rules = w.content().rules.clone();
         for (spell, def) in rules.spells.iter().filter(|(_, d)| !d.retorts.is_empty()) {
             for (retort, row) in rules.retorts.iter() {
@@ -1413,6 +1414,15 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
                     continue;
                 }
                 w.create_wizard(p, &build).expect("a wizard");
+                // What must be known first is given; the retort alone is under test.
+                for need in &def.needs {
+                    if let f4x_core::rules::SpellNeed::Known(other) = need {
+                        w.scenario_learn(p, *other);
+                    }
+                }
+                if let Some(mut wizard) = w.wizard_mut(p) {
+                    wizard.open_with_books(&rules_content);
+                }
                 let wizard = w.wizard(p).expect("a wizard");
                 let may = wizard.researchable().contains(&spell) || wizard.known().contains(&spell);
                 assert_eq!(

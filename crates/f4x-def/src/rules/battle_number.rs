@@ -143,6 +143,10 @@ pub struct FieldRules {
     pub comet_strength: i32,
     #[serde(default)]
     pub tabula_rasa_percent: u32,
+    #[serde(default)]
+    pub surge_mana: i32,
+    #[serde(default)]
+    pub surge_regain: i32,
 }
 
 /// Beat of Swiftness: the moves its side gains (more for a unit with no ranged attack) and the defense

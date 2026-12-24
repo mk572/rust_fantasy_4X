@@ -72,6 +72,8 @@
         comet_strength: 21,
         comet_freeze_turns: 1,
         tabula_rasa_percent: 33,
+        surge_mana: 10,
+        surge_regain: 5,
         // Wrack and Terror: added to the resistance of the check; Wrack takes wrack_damage hit points
         // for each figure that fails.
         wrack_modifier: 1,

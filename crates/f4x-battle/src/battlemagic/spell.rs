@@ -373,6 +373,8 @@ impl Battle {
             (SpellType::Apocalypse, _) => self.apocalypse(side, player),
             (SpellType::Rust, SpellAim::Unit(t)) => self.rust(spell, def, t, player),
             (SpellType::IceComet, SpellAim::Unit(t)) => self.ice_comet(side, t),
+            (SpellType::AetherSurge, _) => self.aether_surge(side),
+            (SpellType::Composite, _) => self.composite(cast),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
             (SpellType::Stasis, SpellAim::Unit(t)) => self.stasis(def.realm, t),
@@ -720,6 +722,56 @@ impl Battle {
             self.units[id].freeze(turns);
         }
         events
+    }
+
+    fn composite(&mut self, cast: &Cast) -> Vec<BattleEvent> {
+        let mut events = Vec::new();
+        for &part in &cast.def.casts {
+            let def = self.content.rules.spells.get(part).clone();
+            let on_units = matches!(def.target, f4x_def::rules::SpellTarget::OwnUnit)
+                && def.duration != f4x_def::rules::Duration::Instant;
+            let kind = SpellType::of(part, &def);
+            if on_units && matches!(kind, None | Some(SpellType::Enchant { .. })) {
+                let targets = match cast.aim {
+                    SpellAim::Unit(t) => vec![t],
+                    _ => self.active_units(cast.side).map(|u| u.id).collect(),
+                };
+                for target in targets {
+                    self.lay_enchantment(target, part, cast.player);
+                }
+            } else if let Some(kind) = kind {
+                events.extend(self.apply_spell(&Cast {
+                    spell: part,
+                    def: &def,
+                    kind,
+                    side: cast.side,
+                    player: cast.player,
+                    aim: cast.aim,
+                    pool: def.cost as i32,
+                }));
+            }
+        }
+        for rule in &cast.def.effects {
+            if let f4x_def::rules::effects::Effect::RevokeAbility(lost) = rule.effect {
+                for target in self.enemies_of(cast.side) {
+                    self.units[target].strip(lost);
+                }
+            }
+        }
+        events
+    }
+
+    fn aether_surge(&mut self, side: Side) -> Vec<BattleEvent> {
+        let (bonus, regain) = {
+            let fields = &self.rules().fields;
+            (fields.surge_mana, fields.surge_regain)
+        };
+        for unit in self.units.iter_mut().filter(|u| u.side == side) {
+            if unit.is_active() {
+                unit.surge_casting(bonus, regain);
+            }
+        }
+        Vec::new()
     }
 
     pub fn warp_creature(

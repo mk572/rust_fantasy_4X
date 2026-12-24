@@ -72,6 +72,11 @@ pub struct BattleUnit {
     /// Turns of its side that frost still holds it.
     #[serde(default)]
     pub frozen: u32,
+    /// Casting skill and the mana it gets back each turn, from an aether surge.
+    #[serde(default)]
+    pub surge_mana: i32,
+    #[serde(default)]
+    pub surge_regain: i32,
     #[serde(default)]
     pub resurrected: Option<Resurrection>,
     #[serde(default)]
@@ -284,6 +289,20 @@ impl BattleUnit {
         self.sheet_mut().abilities.push(ability);
     }
 
+    pub fn surge_casting(&mut self, bonus: i32, regain: i32) {
+        if self.surge_mana == 0 {
+            self.memo.clear();
+        }
+        self.surge_mana = bonus;
+        self.surge_regain = regain;
+    }
+
+    pub fn regain_surge(&mut self) {
+        if self.surge_regain > 0 {
+            self.regain_mana(self.surge_regain);
+        }
+    }
+
     pub fn freeze(&mut self, turns: u32) {
         self.frozen = self.frozen.max(turns);
         self.end_moves();
@@ -337,6 +356,8 @@ impl BattleUnit {
             heroism: Vec::new(),
             lost_to_fields: Default::default(),
             frozen: 0,
+            surge_mana: 0,
+            surge_regain: 0,
             resurrected: None,
             surged: false,
             mutation: None,

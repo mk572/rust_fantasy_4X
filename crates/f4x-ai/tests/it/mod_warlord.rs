@@ -902,3 +902,34 @@ fn a_lucky_star_and_a_jinx_reach_the_whole_side_once() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn every_spell_cast_together_with_others_is_one_a_battle_does_something_with() -> TestResult {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    let content = warlord()?;
+    let mut combined = 0;
+    for (spell, def) in content.rules.spells.iter() {
+        if def.casts.is_empty() {
+            continue;
+        }
+        combined += 1;
+        assert_eq!(SpellType::of(spell, def), Some(SpellType::Composite));
+        for &part in &def.casts {
+            let part_def = content
+                .rules
+                .spells
+                .try_get(part)
+                .ok_or_else(|| format!("{}: no spell {}", def.id, part.num()))?;
+            let enchants = part_def.target == f4x_def::rules::SpellTarget::OwnUnit
+                && part_def.duration != f4x_def::rules::Duration::Instant;
+            assert!(
+                enchants || SpellType::of(part, part_def).is_some(),
+                "{}: {}",
+                def.id,
+                part_def.id
+            );
+        }
+    }
+    assert!(combined > 0);
+    Ok(())
+}

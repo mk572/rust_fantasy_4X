@@ -70,6 +70,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("unit_effect", "jinx"),
                 ("battle_effect", "rust"),
                 ("battle_effect", "ice_comet"),
+                ("battle_effect", "aether_surge"),
                 ("battlefield", "supreme_light"),
                 ("battlefield", "lightning_storm"),
                 ("battlefield", "rally"),

@@ -527,7 +527,7 @@ impl BattleUnit {
             }
             (Some(rules), _) => caster_mana_with(&sheet.abilities, stat(Stat::CasterMana), rules),
             _ => 0,
-        };
+        } + self.surge_mana;
         let shot_mana = rules.map_or(1, |r| r.battle.shot_mana).max(1);
         let mut ammo_max = stat(Stat::Ammo);
         if let (Some(rules), Some(hero)) = (rules, &sheet.hero) {

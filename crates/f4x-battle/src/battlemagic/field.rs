@@ -898,6 +898,7 @@ impl Battle {
                 u.end_moves();
                 u.attacked = true;
             }
+            self.units[id].regain_surge();
             if self.units[id].frozen > 0 {
                 let u = &mut self.units[id];
                 u.frozen -= 1;

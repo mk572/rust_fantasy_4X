@@ -46,6 +46,8 @@ pub enum CityWall {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum SpellType {
+    Composite,
+    AetherSurge,
     Rust,
     IceComet,
     Damage {
@@ -119,6 +121,9 @@ impl SpellType {
     pub fn of(spell: SpellId, def: &SpellDef) -> Option<SpellType> {
         if !def.contexts.contains(&CastContext::Battle) {
             return None;
+        }
+        if !def.casts.is_empty() {
+            return Some(SpellType::Composite);
         }
         if UnitEffect::Stasis.is_in(def) {
             return Some(SpellType::Stasis);
@@ -339,6 +344,7 @@ f4x_def::effect_enum! {
     Apocalypse = "apocalypse",
     Rust = "rust",
     IceComet = "ice_comet",
+    AetherSurge = "aether_surge",
 }
 
 impl BattleEffect {
@@ -375,6 +381,7 @@ impl BattleEffect {
             BattleEffect::Apocalypse => SpellType::Apocalypse,
             BattleEffect::Rust => SpellType::Rust,
             BattleEffect::IceComet => SpellType::IceComet,
+            BattleEffect::AetherSurge => SpellType::AetherSurge,
             BattleEffect::Bud => unreachable!("a bud names its unit"),
         }
     }

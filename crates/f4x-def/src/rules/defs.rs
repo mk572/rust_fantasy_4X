@@ -1182,6 +1182,11 @@ pub struct SpellDef {
     pub primary_only: bool,
     #[serde(default)]
     pub needs: Vec<SpellNeed>,
+    /// The battle spells this one casts together: on its target, on the field, or (for one aimed
+    /// at a unit of the caster's, cast on none) on every unit of the caster. An ability its row
+    /// takes away is then taken from every unit of the other side.
+    #[serde(default)]
+    pub casts: Vec<Id<SpellDef>>,
     #[serde(default)]
     pub reform: bool,
     #[serde(default)]
