@@ -13,7 +13,8 @@ never by the number in a script.
 | Script | State |
 |--------|-------|
 | `CreateUnit.CAS` | checked: race changes, race buildings, Military Workshop, Caravanserai, starving recruits |
-| `DisAbil.CAS`, `UnitCalcPre.CAS`, `UnitCalc.CAS` | not checked (unit statistics) |
+| `UnitCalcPre.CAS` | partly: the enchantments, global enchantments, masteries and lords; not the hero abilities or the score options |
+| `DisAbil.CAS`, `UnitCalc.CAS` | not checked (unit statistics) |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS`, `EndofCombat.CAS` | not checked |
 | `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
 | `OverlandEndTurn.CAS`, `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
