@@ -960,6 +960,9 @@ fn a_unit_effect_is_in_exactly_the_spells_that_name_it() {
                 | UnitEffect::BloodLust
                 | UnitEffect::MysticSurge
                 | UnitEffect::ShadowStrike
+                | UnitEffect::BlazeOfGlory
+                | UnitEffect::LuckyStar
+                | UnitEffect::Jinx
         );
         assert!(carriers >= 1 || modded, "{name}");
         assert!(carriers < spells.len(), "{name} is not in every spell");

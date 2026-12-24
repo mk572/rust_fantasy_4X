@@ -759,6 +759,7 @@ pub enum RingGap {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum UnitGift {
     /// The unit enchantment, on the new unit.
     Enchant(Id<SpellDef>),
@@ -1239,6 +1240,9 @@ pub struct SpellDef {
 #[serde(deny_unknown_fields)]
 pub struct SpellSave {
     pub modifier: i32,
+    /// The part of its resistance the unit saves with, in percent; all of it when not said.
+    #[serde(default)]
+    pub resist_percent: Option<i32>,
     #[serde(default)]
     pub types: Vec<DamageType>,
 }

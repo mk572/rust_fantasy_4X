@@ -69,6 +69,9 @@ pub struct BattleUnit {
     /// What the battlefield enchantments take from the unit while they are up.
     #[serde(default)]
     pub lost_to_fields: f4x_def::rules::unit_flag::UnitFlags,
+    /// Turns of its side that frost still holds it.
+    #[serde(default)]
+    pub frozen: u32,
     #[serde(default)]
     pub resurrected: Option<Resurrection>,
     #[serde(default)]
@@ -281,6 +284,17 @@ impl BattleUnit {
         self.sheet_mut().abilities.push(ability);
     }
 
+    pub fn freeze(&mut self, turns: u32) {
+        self.frozen = self.frozen.max(turns);
+        self.end_moves();
+        self.attacked = true;
+    }
+
+    /// The weapons lose what made them finer than plain ones.
+    pub fn lose_fine_weapons(&mut self) {
+        self.weapon_quality = 0;
+    }
+
     pub fn strip(&mut self, ability: Ability) {
         self.sheet_mut().abilities.retain(|a| *a != ability);
     }
@@ -322,6 +336,7 @@ impl BattleUnit {
             source: None,
             heroism: Vec::new(),
             lost_to_fields: Default::default(),
+            frozen: 0,
             resurrected: None,
             surged: false,
             mutation: None,

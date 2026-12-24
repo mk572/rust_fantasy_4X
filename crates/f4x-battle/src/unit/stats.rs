@@ -65,6 +65,40 @@ pub struct Stats {
 }
 
 impl Stats {
+    fn revoke(&mut self, def: &f4x_def::rules::SpellDef) {
+        for rule in &def.effects {
+            if let f4x_def::rules::effects::Effect::RevokeAbility(a) = rule.effect {
+                self.abilities.retain(|own| *own != a);
+                self.weapon_bound.retain(|b| b.ability != a);
+            }
+        }
+    }
+
+    /// A blaze of glory: the armor goes into the attack and the shot into a throw.
+    fn blaze(&mut self, rules: &Rules) {
+        use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
+        let lit = self
+            .enchantments
+            .iter()
+            .any(|&s| UnitEffects::of(rules.spells.get(s)).contains(UnitEffect::BlazeOfGlory));
+        if !lit {
+            return;
+        }
+        if self.own_melee > 0 {
+            self.own_melee += self.own_defense;
+        }
+        self.own_defense = 0;
+        if self.own_ranged > 0 {
+            self.own_thrown = self.own_thrown.max(self.own_ranged);
+            self.own_ranged = 0;
+            self.ammo = 0;
+            let thrown = Ability::new(68 /* thrown */);
+            if !self.abilities.contains(&thrown) {
+                self.abilities.push(thrown);
+            }
+        }
+    }
+
     pub fn apply(&mut self, mods: &[Modifier], grants: &[Ability]) {
         let comp = |stat: Stat, base: i32| compute(stat, base, mods);
         self.own_melee = comp(Stat::Melee, self.own_melee);
@@ -516,14 +550,19 @@ impl BattleUnit {
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
                     s.apply(&mods, &l.grants);
+                    s.revoke(def);
                 }
                 Some((_, def)) => {
                     let mut mods = l.mods.clone();
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
                     s.apply(&mods, &l.grants);
+                    s.revoke(def);
                 }
                 _ => s.apply(&l.mods, &l.grants),
             }
+        }
+        if let Some(rules) = rules {
+            s.blaze(rules);
         }
         if let Some(rules) = rules {
             if self.owner_has(rules, GlobalEffect::CharmOfLife) {

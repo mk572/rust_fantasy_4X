@@ -807,3 +807,98 @@ fn an_enchantment_aimed_at_the_others_weakens_their_creatures_and_not_its_caster
     assert!(resistance(&battle, 1) < before.1, "the other's creature");
     Ok(())
 }
+
+/// The enchantment of the row, put on a unit as a cast that was not resisted puts it.
+fn enchant(battle: &mut Battle, unit: usize, spell: f4x_def::rules::SpellId) {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    let def = battle.content.rules.spells.get(spell).clone();
+    let Some(SpellType::Enchant { mods, grants, .. }) = SpellType::of(spell, &def) else {
+        panic!("{} is no enchantment of a unit", def.id);
+    };
+    let caster = battle.player_of(Side::Attacker);
+    battle.enchant_unit(unit, spell, caster, &mods, &grants);
+}
+
+fn with_effect(
+    content: &Content,
+    effect: f4x_def::rules::unit_effect::UnitEffect,
+) -> Result<f4x_def::rules::SpellId, &'static str> {
+    Ok(content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| f4x_def::rules::unit_effect::UnitEffect::of(d) == Some(effect))
+        .ok_or("no spell")?
+        .0)
+}
+
+#[test]
+fn an_enchantment_that_takes_abilities_away_takes_them_while_it_is_on() -> TestResult {
+    use f4x_def::rules::effects::Effect;
+    let content = Arc::new(warlord()?);
+    let (spell, lost) = content
+        .rules
+        .spells
+        .iter()
+        .find_map(|(s, d)| {
+            let flight = ability(&content, "flying").ok()?;
+            d.effects
+                .iter()
+                .any(|r| matches!(r.effect, Effect::RevokeAbility(a) if a == flight))
+                .then_some((s, flight))
+        })
+        .ok_or("no spell")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    for unit in &mut battle.units {
+        unit.grant(lost);
+    }
+    let armor = battle.now_of(&battle.units[1]).defense();
+    enchant(&mut battle, 1, spell);
+    assert!(!battle.units[1].abilities.contains(&lost));
+    assert!(battle.units[0].abilities.contains(&lost));
+    assert!(battle.now_of(&battle.units[1]).defense() < armor);
+    Ok(())
+}
+
+#[test]
+fn a_blaze_of_glory_turns_the_armor_into_the_attack() -> TestResult {
+    use f4x_def::rules::unit_effect::UnitEffect;
+    let content = Arc::new(warlord()?);
+    let spell = with_effect(&content, UnitEffect::BlazeOfGlory)?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    let (melee, armor) = {
+        let u = battle.now_of(&battle.units[0]);
+        (u.melee(), u.defense())
+    };
+    enchant(&mut battle, 0, spell);
+    let u = battle.now_of(&battle.units[0]);
+    assert_eq!((u.melee(), u.defense()), (melee + armor, 0));
+    Ok(())
+}
+
+#[test]
+fn a_lucky_star_and_a_jinx_reach_the_whole_side_once() -> TestResult {
+    use f4x_def::rules::unit_effect::UnitEffect;
+    let content = Arc::new(warlord()?);
+    let fields = &content.rules.battle.fields;
+    for (effect, bonus) in [
+        (UnitEffect::LuckyStar, fields.lucky_star),
+        (UnitEffect::Jinx, fields.jinx),
+    ] {
+        let spell = with_effect(&content, effect)?;
+        let pair = [
+            (104 /* high_men_spearmen */, (10, 10)),
+            (104 /* high_men_spearmen */, (10, 11)),
+        ];
+        let foe = [(104 /* high_men_spearmen */, (11, 10))];
+        let mut battle = playing(battle_of(&pair, &foe, 1), &content);
+        let other = 1;
+        let resistance = |b: &Battle, i: usize| b.now_of(&b.units[i]).resistance();
+        let before = resistance(&battle, other);
+        enchant(&mut battle, 0, spell);
+        assert_eq!(resistance(&battle, other), before + bonus.resistance);
+        enchant(&mut battle, other, spell);
+        assert_eq!(resistance(&battle, other), before + bonus.resistance);
+    }
+    Ok(())
+}

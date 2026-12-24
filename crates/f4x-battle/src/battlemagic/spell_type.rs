@@ -46,6 +46,8 @@ pub enum CityWall {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum SpellType {
+    Rust,
+    IceComet,
     Damage {
         strength: i32,
         types: DamageTypes,
@@ -163,6 +165,8 @@ impl SpellType {
                     Effect::GrantAbility(a) => {
                         grants.push(*a);
                     }
+                    // Read from the row as the numbers are worked out (`Stats::enchanted`).
+                    Effect::RevokeAbility(_) => {}
                     Effect::Custom { name, .. } if name == HEROISM => {}
                     Effect::Custom { name, .. } if name == UNIT_EFFECT => {}
                     _ => return None,
@@ -333,6 +337,8 @@ f4x_def::effect_enum! {
     LifeDrain = "life_drain",
     WaveOfDespair = "wave_of_despair",
     Apocalypse = "apocalypse",
+    Rust = "rust",
+    IceComet = "ice_comet",
 }
 
 impl BattleEffect {
@@ -367,6 +373,8 @@ impl BattleEffect {
             BattleEffect::LifeDrain => SpellType::LifeDrain,
             BattleEffect::WaveOfDespair => SpellType::WaveOfDespair,
             BattleEffect::Apocalypse => SpellType::Apocalypse,
+            BattleEffect::Rust => SpellType::Rust,
+            BattleEffect::IceComet => SpellType::IceComet,
             BattleEffect::Bud => unreachable!("a bud names its unit"),
         }
     }

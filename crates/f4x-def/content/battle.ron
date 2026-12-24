@@ -66,6 +66,12 @@
         // To-hit in steps of 10 percent.
         hurricane: (shot_to_hit: -2, breath_to_hit: -3, sailing_moves_percent: 50),
         freezing_rain: (strength: 4, to_hit: 3, freeze_percent: 50),
+        lucky_star: (melee: 1, ranged: 1, defense: 1, resistance: 1),
+        jinx: (melee: -1, ranged: -1, defense: -1, resistance: -1),
+        rust: (first_modifier: -3, second_modifier: -5, attack: 3),
+        comet_strength: 21,
+        comet_freeze_turns: 1,
+        tabula_rasa_percent: 33,
         // Wrack and Terror: added to the resistance of the check; Wrack takes wrack_damage hit points
         // for each figure that fails.
         wrack_modifier: 1,

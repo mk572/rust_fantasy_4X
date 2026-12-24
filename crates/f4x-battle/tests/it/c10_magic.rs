@@ -63,6 +63,21 @@ fn effect_problems(
             && now.status == f4x_battle::unit::Status::Dead
     };
     match kind {
+        SpellType::Rust => {
+            for u in units {
+                if hp(after, u) != hp(before, u) {
+                    fail(format!("rust hurt unit {u}"));
+                }
+            }
+        }
+        SpellType::IceComet => {
+            for u in units {
+                let (was, now) = (hp(before, u), hp(after, u));
+                if now > was || (target != Some(u) && now != was && !ended_taken(u)) {
+                    fail(format!("unit {u} went from {was} to {now}"));
+                }
+            }
+        }
         SpellType::Damage { all, .. } | SpellType::Slay { all, .. } => {
             let targets: BTreeSet<usize> = if *all {
                 before.active_units(side.other()).map(|u| u.id).collect()

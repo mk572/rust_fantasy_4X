@@ -100,6 +100,8 @@ pub enum Effect {
         types: DamageTypes,
     },
     GrantAbility(Id<AbilityDef>),
+    /// Takes an ability away for as long as the enchantment is on the unit (battle).
+    RevokeAbility(Id<AbilityDef>),
     Damage {
         amount: i32,
         types: Vec<super::damage_type::DamageType>,

@@ -167,6 +167,8 @@ fn run_effect(
             );
             out.push(Outcome::Modified { who, stat: *stat });
         }
+        // A battle enchantment's alone; nothing outside a battle takes an ability away.
+        Effect::RevokeAbility(_) => {}
         Effect::GrantAbility(ability) => {
             let ability = *ability;
             host.grant_ability(who, ability);

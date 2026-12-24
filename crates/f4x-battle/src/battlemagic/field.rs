@@ -6,6 +6,7 @@ use f4x_def::rules::battle_number::LightningRules;
 use f4x_def::rules::damage_type::{DamageType, DamageTypes, RangedKind};
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use f4x_def::rules::{Ability, MovementType, SpellDef, SpellId};
 use rand::{Rng, RngExt};
@@ -211,6 +212,17 @@ impl Battle {
         let own = |f| self.has_field(mine, f);
         let theirs = |f| self.has_field(mine.other(), f);
         let mut b = FieldBonus::default();
+        let side_has = |effect| {
+            self.units.iter().any(|o| {
+                o.side == mine && o.is_active() && o.effects(&self.content.rules).contains(effect)
+            })
+        };
+        if side_has(UnitEffect::LuckyStar) {
+            b.add(fields.lucky_star, u.own_melee > 0, u.has_ranged_attack());
+        }
+        if !u.is_fantastic() && side_has(UnitEffect::Jinx) {
+            b.add(fields.jinx, u.own_melee > 0, u.has_ranged_attack());
+        }
         if theirs(Field::Terror) && !self.field_spares(u, Field::Terror) {
             b.to_hit += fields.terror_to_hit;
         }
@@ -883,6 +895,12 @@ impl Battle {
             }
             if self.units[id].in_stasis || self.units[id].trapped > 0 {
                 let u = &mut self.units[id];
+                u.end_moves();
+                u.attacked = true;
+            }
+            if self.units[id].frozen > 0 {
+                let u = &mut self.units[id];
+                u.frozen -= 1;
                 u.end_moves();
                 u.attacked = true;
             }

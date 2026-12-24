@@ -2009,7 +2009,7 @@ fn check_rule(r: &Rules, owner: &str, rule: &EffectRule, p: &mut Issues) {
         }
     };
     match &rule.effect {
-        Effect::GrantAbility(a) => ability(a, p),
+        Effect::GrantAbility(a) | Effect::RevokeAbility(a) => ability(a, p),
         Effect::Summon { unit, count } => {
             if r.units.try_get(*unit).is_none() {
                 p.dangling(file, owner, "effects (summon)", "unit", unit.num());

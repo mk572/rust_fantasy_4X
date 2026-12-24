@@ -128,6 +128,21 @@ pub struct FieldRules {
     pub terror_to_hit: i32,
     pub entangle_moves: HalfInt,
     pub entangle_fliers: bool,
+    /// What Lucky Star gives every unit of its side, once.
+    #[serde(default)]
+    pub lucky_star: StatBonus,
+    /// What a jinxed unit takes from the normal units of its side, once.
+    #[serde(default)]
+    pub jinx: StatBonus,
+    #[serde(default)]
+    pub rust: RustRules,
+    /// Turns a comet's frost holds the units it reaches.
+    #[serde(default)]
+    pub comet_freeze_turns: u32,
+    #[serde(default)]
+    pub comet_strength: i32,
+    #[serde(default)]
+    pub tabula_rasa_percent: u32,
 }
 
 /// Beat of Swiftness: the moves its side gains (more for a unit with no ranged attack) and the defense
@@ -332,4 +347,12 @@ pub(super) fn percent(p: &mut Issues, record: &str, field: &str, value: i64) {
     if !(0..=100).contains(&value) {
         p.out_of_range(FILE, record, field, value, "0 to 100");
     }
+}
+
+/// The two saves against rust: the first costs the fine weapons, the second the edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub struct RustRules {
+    pub first_modifier: i32,
+    pub second_modifier: i32,
+    pub attack: i32,
 }

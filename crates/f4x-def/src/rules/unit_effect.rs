@@ -28,6 +28,9 @@ crate::effect_enum! {
     MysticSurge = "mystic_surge",
     HolyArmor = "holy_armor",
     ShadowStrike = "shadow_strike",
+    BlazeOfGlory = "blaze_of_glory",
+    LuckyStar = "lucky_star",
+    Jinx = "jinx",
 }
 
 impl UnitEffect {

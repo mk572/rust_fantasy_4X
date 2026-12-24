@@ -10,6 +10,8 @@ use f4x_def::rules::immunity::{effective_resistance, Immunities};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
+use f4x_def::rules::unit_flag::UnitFlag;
+use f4x_def::rules::Ability;
 use f4x_def::rules::{SpellDef, SpellId};
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
@@ -369,6 +371,8 @@ impl Battle {
             (SpellType::CallChaos, _) => self.call_chaos(side, player),
             (SpellType::WaveOfDespair, _) => self.wave_of_despair(side),
             (SpellType::Apocalypse, _) => self.apocalypse(side, player),
+            (SpellType::Rust, SpellAim::Unit(t)) => self.rust(spell, def, t, player),
+            (SpellType::IceComet, SpellAim::Unit(t)) => self.ice_comet(side, t),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
             (SpellType::Stasis, SpellAim::Unit(t)) => self.stasis(def.realm, t),
@@ -638,10 +642,84 @@ impl Battle {
                 by: unit.immune_type(&immune_types, &self.content.rules),
             }]);
         }
-        if !self.resist_fails(target, Some(def.realm), save.modifier) {
+        let spared = save.resist_percent.map_or(0, |percent| {
+            let resistance = self.now(target).map_or(0, |u| u.resistance());
+            resistance - resistance * percent / 100
+        });
+        if !self.resist_fails(target, Some(def.realm), save.modifier - spared) {
             return Some(vec![BattleEvent::SpellResisted { unit: target }]);
         }
         None
+    }
+
+    /// Rust: one save keeps the fine weapons, a second, harder one the edge; the thrown weapons
+    /// and the large shield are gone either way.
+    fn rust(
+        &mut self,
+        spell: SpellId,
+        def: &SpellDef,
+        target: usize,
+        player: PlayerId,
+    ) -> Vec<BattleEvent> {
+        let rust = self.rules().fields.rust;
+        if self.units[target].is_immune_to(&[DamageType::ChaosRealm], &self.content.rules) {
+            return vec![BattleEvent::SpellImmune {
+                unit: target,
+                by: self.units[target].immune_type(&[DamageType::ChaosRealm], &self.content.rules),
+            }];
+        }
+        if self.resist_fails(target, Some(def.realm), rust.first_modifier) {
+            self.units[target].lose_fine_weapons();
+        }
+        for lost in [
+            Ability::new(68 /* thrown */),
+            Ability::new(33 /* large_shield */),
+        ] {
+            self.units[target].strip(lost);
+        }
+        let mut mods = Vec::new();
+        if self.resist_fails(target, Some(def.realm), rust.second_modifier) {
+            for stat in [Stat::Melee, Stat::Ranged] {
+                mods.push(Modifier::new(
+                    stat,
+                    ModOp::Add,
+                    -rust.attack,
+                    Source::Spell(spell),
+                ));
+            }
+        }
+        self.enchant_unit(target, spell, player, &mods, &[]);
+        Vec::new()
+    }
+
+    /// A comet of ice: cold, and frost that holds the unit struck and those beside it.
+    fn ice_comet(&mut self, side: Side, target: usize) -> Vec<BattleEvent> {
+        let (strength, turns) = {
+            let fields = &self.rules().fields;
+            (fields.comet_strength, fields.comet_freeze_turns)
+        };
+        let at = self.units[target].cell;
+        let held: Vec<usize> = self
+            .units
+            .iter()
+            .filter(|u| u.is_active() && crate::map::distance(at, u.cell) <= 1)
+            .filter(|u| {
+                !u.is_immune_to(&[DamageType::Cold], &self.content.rules)
+                    && !u.flag(UnitFlag::NonCorporeal)
+            })
+            .map(|u| u.id)
+            .collect();
+        let events = self.strike(
+            side,
+            &[target],
+            strength,
+            DamageTypes::of(&[DamageType::Cold]),
+            &DamageTraits::default(),
+        );
+        for id in held {
+            self.units[id].freeze(turns);
+        }
+        events
     }
 
     pub fn warp_creature(
