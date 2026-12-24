@@ -158,4 +158,8 @@
     (index: 3832, title: "Aether Surge", text: "Every unit of the caster gets 10 casting skill and gets 5 mana back each turn until the battle ends. Not in effect yet: slow spells of casters are not recharged."),
     (index: 3833, title: "Divine Judgement", text: "Every unit of the wizard who owns the city, wherever it is, saves at -1 or dies. Not in effect yet: units that would survive a blow of their own size die too."),
     (index: 3834, title: "Disillusionise", text: "Ends the enchantments that the owner of an enemy city keeps on it. Not in effect yet: the cost does not grow with what there is to end."),
+    (index: 3835, title: "Philosopher's Stone", text: "Units trained in the city have magic weapons at least, and the city makes 12 gold more. Not in effect yet: the gold asks for no Alchemists' Guild and the weapons get no level better."),
+    (index: 3836, title: "Magic Perimeter", text: "Units trained in the city have magic weapons at least. Not in effect yet: the towers of the city give no more, and no counter magic guards it in battle."),
+    (index: 3837, title: "Pillar of Faith", text: "Units trained in the city have +1 resistance for each religious building there. Not in effect yet: they are not Lucky by chance, and the pillar gives no casting skill."),
+    (index: 3838, title: "Necropolis", text: "The city has no rebels and loses no people, and units trained there are wraiths: bodiless and proof against plain weapons. Not in effect yet: they are not Undead, famine still starves, growth stays as it was and no Gate of Hades guards the city."),
 ]

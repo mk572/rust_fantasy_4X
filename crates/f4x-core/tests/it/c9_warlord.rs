@@ -3278,3 +3278,49 @@ fn a_city_emptied_of_illusions_keeps_what_others_laid_on_it() {
         assert!(left.iter().any(|&(s, _)| s == theirs), "{name}");
     }
 }
+
+#[test]
+fn a_city_enchantment_shapes_the_units_trained_under_it() {
+    let mut tried = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let at = w.city_position(city).expect("a city");
+        let race = w.economy().city_race(city).expect("a race");
+        let Some((spell, quality)) = rules.spells.iter().find_map(|(s, d)| {
+            d.trained.iter().find_map(|g| match g {
+                UnitGift::Weapons(q) => Some((s, *q)),
+                _ => None,
+            })
+        }) else {
+            continue;
+        };
+        let Some(u) = rules.units.iter().map(|(u, _)| u).find(|&u| {
+            let d = rules.units.get(u);
+            d.race == Some(race)
+                && d.requires.is_empty()
+                && !w.economy().costs_a_citizen(u)
+                && w.economy().can_build(city, ProductionItem::Unit(u)).is_ok()
+        }) else {
+            continue;
+        };
+        w.scenario_enchant_city(city, spell, p);
+        w.apply(Command::SetBuildQueue {
+            city,
+            items: vec![ProductionItem::Unit(u)],
+        });
+        let before = w.units().units_at(at);
+        let cost = w.economy().item_cost(city, ProductionItem::Unit(u));
+        w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+            .expect("finished");
+        let made = w
+            .units()
+            .units_at(at)
+            .into_iter()
+            .find(|e| !before.contains(e))
+            .expect("a new unit");
+        let had = w.units().unit_weapon_quality(made);
+        assert!(had >= quality, "{name}: {had}");
+        tried += 1;
+    }
+    assert!(tried > 0);
+}

@@ -761,6 +761,13 @@ pub enum RingGap {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum UnitGift {
+    /// Weapons at least this fine (1 magic, 2 mithril, ...).
+    Weapons(u8),
+    /// So much of the stat for each religious building of the city.
+    PerReligiousBuilding {
+        stat: Stat,
+        value: i32,
+    },
     /// The unit enchantment, on the new unit.
     Enchant(Id<SpellDef>),
     /// The gift, for a unit the condition holds for.

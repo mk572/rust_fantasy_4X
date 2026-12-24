@@ -936,6 +936,12 @@ impl World {
                 givers.push((Source::Spell(s), def.trained.clone()));
             }
         }
+        for (s, _) in self.economy().city_spells(city) {
+            let def = content.rules.spells.get(s);
+            if !def.trained.is_empty() {
+                givers.push((Source::Spell(s), def.trained.clone()));
+            }
+        }
         if let (Some(def), Some(race)) = (self.units().unit_def(unit), self.city_race(city)) {
             if def.race.is_none() && !def.is_settler() {
                 let gifts: Vec<UnitGift> = content
@@ -999,6 +1005,29 @@ impl World {
                 let change: Option<(Stat, ModOp, i32)> = match gift {
                     // Unwrapped above.
                     UnitGift::When { .. } => None,
+                    UnitGift::Weapons(quality) => {
+                        let had = self
+                            .ecs
+                            .get::<&crate::unit::WeaponQuality>(unit)
+                            .map_or(0, |q| q.0);
+                        self.put(unit, crate::unit::WeaponQuality(had.max(*quality)));
+                        None
+                    }
+                    UnitGift::PerReligiousBuilding { stat, value } => {
+                        let religious = self
+                            .city_buildings(city)
+                            .into_iter()
+                            .filter(|&b| {
+                                content
+                                    .rules
+                                    .buildings
+                                    .get(b)
+                                    .tags
+                                    .contains(&crate::rules::BuildingTag::Religious)
+                            })
+                            .count() as i32;
+                        (religious > 0).then_some((*stat, ModOp::Add, value * religious))
+                    }
                     UnitGift::Enchant(spell) => {
                         self.add_unit_enchantment(
                             unit,

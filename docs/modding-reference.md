@@ -66,7 +66,7 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 | `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting)`, `Has(ability)`, `LevelAtLeast(n)`, `All(list)`, `Any(list)`, `Not(condition)` |
 | `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOwnCities`, `AllEnemyCities` |
 
-A spell's `trained` list is what units trained under it get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Enchant(spell)`, and `When(condition, gift)` around any of them.
+A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, and `When(condition, gift)` around any of them.
 | `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
 ### The hooks
