@@ -268,6 +268,10 @@ impl World {
         self.add_unit_enchantment(unit, spell, caster);
     }
 
+    pub fn scenario_disillusion(&mut self, city: hecs::Entity) -> u32 {
+        self.disillusion(city)
+    }
+
     pub fn scenario_enchant_city(&mut self, city: hecs::Entity, spell: SpellId, caster: PlayerId) {
         self.add_city_enchantment(city, spell, caster);
     }

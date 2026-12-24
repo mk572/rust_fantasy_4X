@@ -92,7 +92,7 @@ wizard_effect: one of: drain_power, cruel_unminding, spell_blast, subversion
 unit_effect: one or more of: spell_lock, black_channels, berserk, invulnerability, black_sleep, holds, web, natures_cures, lycanthropy, chaos_channels, black_wind, stasis, warp_creature, possession, creature_binding, sanctify, land_linking, focus_magic, blood_lust, mystic_surge, holy_armor, shadow_strike, blaze_of_glory, lucky_star, jinx
 counter_effect: one of: dispel, disjunction, spell_binding, counter_magic, then a number
 summon_hero: one of: hero, champion, torin, resurrection
-city_strike: one of: earthquake, call_the_void
+city_strike: one of: earthquake, call_the_void, divine_judgement, disillusion
 world_kill: one of: great_unsummoning, death_wish
 spell_of_mastery: no arguments
 spell_of_return: no arguments

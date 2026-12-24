@@ -1979,6 +1979,9 @@ pub struct SpellEffectRules {
     pub lycanthropy_clears: LycanthropyClears,
     pub black_wind_modifier: i32,
     pub unsummoning_modifier: i32,
+    /// The save of each unit against a divine judgement.
+    #[serde(default)]
+    pub judgement_modifier: i32,
     pub unsummoning_strikes_own: bool,
     pub drain_rolls: u32,
     pub drain_die: u32,

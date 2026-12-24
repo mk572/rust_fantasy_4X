@@ -27,6 +27,8 @@ crate::hook::effect_enum! {
     pub enum CityStrike in CITY_STRIKE;
     Earthquake = "earthquake",
     CallTheVoid = "call_the_void",
+    DivineJudgement = "divine_judgement",
+    Disillusion = "disillusion",
 }
 
 pub const WORLD_KILL: &str = "world_kill";
@@ -301,6 +303,40 @@ impl World {
             spell,
             move |w, u, owner| (own || owner != caster) && w.units().unit_realm(u).is_some(),
         )
+    }
+
+    /// Every unit of the player that fails its save dies: the blow is as large as the unit.
+    pub(crate) fn divine_judgement(
+        &mut self,
+        victim: PlayerId,
+        spell: crate::rules::SpellId,
+        rng: &mut GameRng,
+    ) -> u32 {
+        let modifier = self.content.rules.config.spell_effects.judgement_modifier;
+        self.slay_units(Realm::Life, modifier, rng, Some(spell), |_, _, owner| {
+            owner == victim
+        })
+    }
+
+    /// Ends the enchantments the owner of the city keeps on it; how many there were.
+    pub(crate) fn disillusion(&mut self, city: hecs::Entity) -> u32 {
+        let Some(owner) = self.economy().city_owner(city) else {
+            return 0;
+        };
+        let spells = self.spells();
+        let own: Vec<hecs::Entity> = spells
+            .all()
+            .into_iter()
+            .filter(|&i| {
+                spells.target(i) == Some(crate::spell::instance::SpellTarget::City(city))
+                    && spells.caster_player(i) == Some(owner)
+            })
+            .collect();
+        for &instance in &own {
+            self.despawn_spell(instance);
+        }
+        self.note_production_change(city);
+        own.len() as u32
     }
 
     pub(crate) fn death_wish(&mut self, caster: PlayerId, rng: &mut GameRng) -> u32 {

@@ -3248,3 +3248,33 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
     }
     assert!(tried > 0);
 }
+
+#[test]
+fn a_city_emptied_of_illusions_keeps_what_others_laid_on_it() {
+    use f4x_core::rules::SpellTarget;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let of = |target: SpellTarget| {
+            rules
+                .spells
+                .iter()
+                .find(|(_, d)| {
+                    d.target == target && d.duration == f4x_def::rules::Duration::Permanent
+                })
+                .map(|(s, _)| s)
+                .expect("a city enchantment")
+        };
+        let (mine, theirs) = (of(SpellTarget::OwnCity), of(SpellTarget::EnemyCity));
+        let foe = w
+            .player_ids()
+            .into_iter()
+            .find(|&o| o != p && o != f4x_core::player::MONSTERS)
+            .expect("another wizard");
+        w.scenario_enchant_city(city, mine, p);
+        w.scenario_enchant_city(city, theirs, foe);
+        assert_eq!(w.scenario_disillusion(city), 1, "{name}");
+        let left: Vec<_> = w.spells().city_enchantments(city);
+        assert!(left.iter().all(|&(s, _)| s != mine), "{name}");
+        assert!(left.iter().any(|&(s, _)| s == theirs), "{name}");
+    }
+}

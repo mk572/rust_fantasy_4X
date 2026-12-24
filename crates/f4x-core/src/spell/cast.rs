@@ -405,6 +405,21 @@ impl WorldHost<'_> {
                         population_lost,
                     }]
                 }
+                Some(CityStrike::DivineJudgement) => {
+                    let Some(victim) = self.world.economy().city_owner(city) else {
+                        return;
+                    };
+                    let count = self.world.divine_judgement(victim, spell, &mut *self.rng);
+                    vec![Event::UnitsSlain {
+                        player,
+                        spell,
+                        count,
+                    }]
+                }
+                Some(CityStrike::Disillusion) => {
+                    self.world.disillusion(city);
+                    Vec::new()
+                }
                 None => Vec::new(),
             }
         } else {

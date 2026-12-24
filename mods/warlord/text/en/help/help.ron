@@ -156,4 +156,6 @@
     (index: 3830, title: "Power of Death", text: "Fills a unit of the caster with the power of Death: it gets at once Cloak Of Fear, Wraith Form, Blood Lust, Shadow Strike, Revenant, Vampirism, until the battle ends. Not in effect yet: similar spells may still be cast on it."),
     (index: 3831, title: "Eye of Heaven", text: "Every unit of the caster gets True Sight, and the units of the other side lose their gazes."),
     (index: 3832, title: "Aether Surge", text: "Every unit of the caster gets 10 casting skill and gets 5 mana back each turn until the battle ends. Not in effect yet: slow spells of casters are not recharged."),
+    (index: 3833, title: "Divine Judgement", text: "Every unit of the wizard who owns the city, wherever it is, saves at -1 or dies. Not in effect yet: units that would survive a blow of their own size die too."),
+    (index: 3834, title: "Disillusionise", text: "Ends the enchantments that the owner of an enemy city keeps on it. Not in effect yet: the cost does not grow with what there is to end."),
 ]
