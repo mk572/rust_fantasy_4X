@@ -41,7 +41,8 @@ In: racial unrest of 18 races, growth, farmer food, worker production, mana per 
 distance penalty from the fortress, trade caps, ore and start rules (volcano production, ore blocks, start
 food and ore limits), Dwarf and Klackon workers and taxes, Goblin tax avoidance (paid in full by the Goblin
 player). Each neighbouring square held by an enemy at war (or by monsters) takes an eighth of a city's food,
-production and gold (`siege_squares`).
+production and gold (`siege_squares`). Nomad cities get food from their grassland, desert and tundra (their
+herds), and a wizard who researches nothing gets half of the research as gold.
 
 **Unit costs** (`World::unit_cost_percent`): the ore cut, the unit's own `cuts`, a settler cut per city and a
 computer difficulty cut, held to a floor (40%, or 20% for a wizard with a cut of its own), never below 5%.

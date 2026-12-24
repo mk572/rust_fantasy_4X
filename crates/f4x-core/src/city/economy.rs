@@ -662,6 +662,11 @@ impl<'a> Economy<'a> {
         if let Ok(race) = self.ecs.get::<&CityRace>(city) {
             let def = rules.races.get(race.0);
             mods.extend(passive_modifiers(&def.effects, Source::Race(race.0)));
+            let built = self.ecs.get::<&Buildings>(city);
+            let built = built.as_ref().map_or(&[][..], |b| &b.0[..]);
+            mods.extend(scale(&def.scaled, Source::Race(race.0), built, |per| {
+                self.held_count(city, built, (0, 0), per)
+            }));
         }
         if let Ok(buildings) = self.ecs.get::<&Buildings>(city) {
             let evil = self.evil_presence_active(city);
@@ -2186,6 +2191,16 @@ impl<'a> Economy<'a> {
             &mods,
         );
         let research = research - remote_loss(HalfInt::from_int(research), remote).floor();
+        let idle = self.content.rules.config.city.idle_research_gold_percent;
+        let gold = if idle > 0
+            && self
+                .wizard(owner)
+                .is_some_and(|w| w.researching().is_none())
+        {
+            gold + HalfInt::from_int(research.max(0) * idle / 100)
+        } else {
+            gold
+        };
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
         let mana = mana - remote_loss(mana, self.remote_penalty_on(city, Resource::Power));

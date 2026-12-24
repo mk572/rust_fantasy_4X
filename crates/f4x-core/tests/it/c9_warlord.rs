@@ -3419,7 +3419,10 @@ fn an_enchantment_that_counts_what_a_city_has_gives_more_with_it() {
 fn enemies_next_to_a_city_cut_what_it_makes() {
     for (name, mut w, _, city) in games() {
         let squares = w.content().rules.config.city.siege_squares;
-        assert!(squares.is_some(), "{name}: Warlord's cities can be besieged");
+        assert!(
+            squares.is_some(),
+            "{name}: Warlord's cities can be besieged"
+        );
         let at = w.city_position(city).expect("a city");
         let near = (at.y.saturating_sub(1)..=at.y + 1)
             .flat_map(|y| [at.x.saturating_sub(1), at.x + 1].map(|x| Position { x, y, ..at }))

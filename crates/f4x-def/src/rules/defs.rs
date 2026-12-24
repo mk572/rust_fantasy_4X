@@ -63,6 +63,9 @@ pub struct RaceDef {
     pub neutral_weight: PlaneWeight,
     #[serde(default)]
     pub effects: Vec<EffectRule>,
+    /// What a city of the race gets for each of something it has.
+    #[serde(default)]
+    pub scaled: Vec<Scaled>,
     #[serde(default)]
     pub farmer_food: Option<HalfInt>,
     #[serde(default)]
@@ -2408,6 +2411,9 @@ pub struct HungryRecruits {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// The share of a city's research that is gold while its wizard researches nothing.
+    #[serde(default)]
+    pub idle_research_gold_percent: i32,
     /// Each neighbouring square with an enemy's units takes one share in this many of a city's
     /// food, production and gold.
     #[serde(default)]
