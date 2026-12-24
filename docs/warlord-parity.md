@@ -63,7 +63,7 @@ From their help texts ("Not in effect yet"):
 - 337 `clockwork_tinmen`: they help no construction.
 - 645 `sacred_ancient`: nothing holds it to its place, and it gives its side no resistance beyond its own gifts.
 - 648 `mariner_mastery`: swimmers that do not walk on water gain nothing in battles at sea, and summoned ships gain nothing.
-- 661 `angelic_guardians`: those that already do get no harder, and living creatures gain nothing.
+- 661 `angelic_guardians`: those that already do get no harder.
 - 326 `mark_of_conqueror`: a destroyed hold is not raised again.
 - 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
