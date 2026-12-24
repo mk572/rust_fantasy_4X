@@ -249,6 +249,37 @@ fn dangling() -> hecs::Entity {
     hecs::Entity::DANGLING
 }
 
+impl BattleUnit {
+    pub fn surge_casting(&mut self, bonus: i32, regain: i32) {
+        if self.surge_mana == 0 {
+            self.memo.clear();
+        }
+        self.surge_mana = bonus;
+        self.surge_regain = regain;
+    }
+
+    pub fn regain_surge(&mut self) {
+        if self.surge_regain > 0 {
+            self.regain_mana(self.surge_regain);
+        }
+    }
+
+    pub fn freeze(&mut self, turns: u32) {
+        self.frozen = self.frozen.max(turns);
+        self.end_moves();
+        self.attacked = true;
+    }
+
+    /// The weapons lose what made them finer than plain ones.
+    pub fn lose_fine_weapons(&mut self) {
+        self.weapon_quality = 0;
+    }
+
+    pub fn strip(&mut self, ability: Ability) {
+        self.sheet_mut().abilities.retain(|a| *a != ability);
+    }
+}
+
 #[cfg(any(test, feature = "testutil"))]
 impl BattleUnit {
     pub fn put_enchantment(&mut self, spell: SpellId) {
@@ -287,35 +318,6 @@ impl BattleUnit {
 
     pub fn grant(&mut self, ability: Ability) {
         self.sheet_mut().abilities.push(ability);
-    }
-
-    pub fn surge_casting(&mut self, bonus: i32, regain: i32) {
-        if self.surge_mana == 0 {
-            self.memo.clear();
-        }
-        self.surge_mana = bonus;
-        self.surge_regain = regain;
-    }
-
-    pub fn regain_surge(&mut self) {
-        if self.surge_regain > 0 {
-            self.regain_mana(self.surge_regain);
-        }
-    }
-
-    pub fn freeze(&mut self, turns: u32) {
-        self.frozen = self.frozen.max(turns);
-        self.end_moves();
-        self.attacked = true;
-    }
-
-    /// The weapons lose what made them finer than plain ones.
-    pub fn lose_fine_weapons(&mut self) {
-        self.weapon_quality = 0;
-    }
-
-    pub fn strip(&mut self, ability: Ability) {
-        self.sheet_mut().abilities.retain(|a| *a != ability);
     }
 
     pub fn max_hit_points_without_lasting(&self) -> i32 {

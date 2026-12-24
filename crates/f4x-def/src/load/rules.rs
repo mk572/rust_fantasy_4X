@@ -1849,14 +1849,9 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::ThrownByFigures
             | Stat::ResolveDivisor
             | Stat::DrainByResistance
-            | Stat::MineralBonusPercent
-            | Stat::MineralPowerPercent
-            | Stat::MinersGuildPercent
-            | Stat::SharesMinerals
             | Stat::ProductionToPowerPercent
             | Stat::ProductionPerPower
             | Stat::TradeGoldPercent
-            | Stat::RemotePenaltyCap
             | Stat::OutpostGrowthPercent
             | Stat::PowerDrainPercent
             | Stat::PowerDrainLeast
