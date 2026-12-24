@@ -987,24 +987,34 @@ impl World {
         }
         for (from, gifts) in givers {
             'gifts: for mut gift in &gifts {
-                while let UnitGift::When {
-                    condition,
-                    gift: inner,
-                } = gift
-                {
-                    let facts = f4x_def::rules::facts::Facts {
-                        abilities: self.units().unit_abilities(unit),
-                        kind: self.units().unit_def(unit).map(|d| d.kind),
-                        ..Default::default()
+                loop {
+                    let (holds, inner) = match gift {
+                        UnitGift::When { condition, gift } => {
+                            let facts = f4x_def::rules::facts::Facts {
+                                abilities: self.units().unit_abilities(unit),
+                                kind: self.units().unit_def(unit).map(|d| d.kind),
+                                ..Default::default()
+                            };
+                            (f4x_def::rules::facts::eval(condition, &facts), gift)
+                        }
+                        UnitGift::AtFortress(gift) => (self.economy().is_fortress_city(city), gift),
+                        UnitGift::Afloat(gift) => {
+                            let sails = self
+                                .units()
+                                .unit_def(unit)
+                                .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
+                            (sails, gift)
+                        }
+                        _ => break,
                     };
-                    if !f4x_def::rules::facts::eval(condition, &facts) {
+                    if !holds {
                         continue 'gifts;
                     }
                     gift = inner;
                 }
                 let change: Option<(Stat, ModOp, i32)> = match gift {
                     // Unwrapped above.
-                    UnitGift::When { .. } => None,
+                    UnitGift::When { .. } | UnitGift::AtFortress(_) | UnitGift::Afloat(_) => None,
                     UnitGift::Weapons(quality) => {
                         let had = self
                             .ecs

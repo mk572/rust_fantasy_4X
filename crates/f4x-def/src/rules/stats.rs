@@ -91,6 +91,8 @@ pub enum Stat {
     SaveRolls,
     /// Above 0, the city's race bears no grudge against the capital's.
     NoRacialUnrest,
+    /// Growth a city gets for each food it makes beyond what its people eat.
+    GrowthPerSurplusFood,
 }
 
 impl Stat {

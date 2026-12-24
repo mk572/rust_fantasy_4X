@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum b1d4bff167b63516
+// f4x save, version 7, game 0.2.0, checksum f3139693c1089ed5
 (
     version: 7,
     game_version: "0.2.0",
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "b1cb7ef9f47952b3b7f54dcef74547bf7ef7bfa4d0207d36559d932099ad38f3",
+    content: "f971e33ccbe6b83725730c061d2e3f973c13f6aa8d13b9aed75056ed4e13c38f",
     human: None,
     diplomacy: (
         pairs: [],
@@ -319,7 +319,7 @@
         research_pct: 34,
         skill_pct: 33,
         known: [4, 5, 7, 8, 42, 44, 45, 48, 49, 200, 201, 213],
-        researchable: [9, 13, 18, 21, 26, 30, 32, 43, 50, 52, 55, 58, 59, 66, 71, 72, 74, 202, 203, 205, 206, 207, 209, 210, 211, 214, 217, 218, 219, 227, 229, 242, 244, 245, 250, 255, 403, 409, 416, 616, 624, 644, 651, 665, 673],
+        researchable: [9, 13, 18, 21, 26, 30, 32, 43, 47, 50, 58, 59, 66, 73, 75, 76, 79, 202, 203, 205, 206, 207, 209, 210, 211, 214, 217, 218, 219, 229, 244, 245, 250, 255, 358, 403, 409, 416, 455, 465, 616, 617, 644, 648, 650, 693],
         starting_spells: [4, 5, 7, 8, 42, 44, 45, 48, 49, 200, 201, 213],
         starting_primary: Some(Sorcery),
         candidates: [202, 9, 43, 219, 409, 255, 250, 50],

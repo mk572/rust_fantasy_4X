@@ -1767,6 +1767,17 @@ impl<'a> Economy<'a> {
         );
         let remote = self.remote_penalty(city);
         let food = food_after_remote(food, figures, remote);
+        let surplus = (food.floor() - figures as i32).max(0);
+        let mut mods = mods;
+        let per_surplus = compute(Stat::GrowthPerSurplusFood, 0, &mods);
+        if per_surplus != 0 && surplus > 0 {
+            mods.push(Modifier::new(
+                Stat::CityGrowth,
+                crate::rules::ModOp::Add,
+                per_surplus * surplus,
+                Source::Other,
+            ));
+        }
 
         let per_worker = self.worker_production(race);
         let base_production = per_worker * workers as i32 + HalfInt::HALF * farmers as i32;

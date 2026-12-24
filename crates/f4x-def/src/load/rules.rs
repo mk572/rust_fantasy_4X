@@ -1828,6 +1828,7 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::CityUnrest
             | Stat::UnitCostPercent
             | Stat::BuildingDiscountPercent
+            | Stat::GrowthPerSurplusFood
             | Stat::OverfarmingReturnPercent
             | Stat::CityFoodAfterPercent
     )
@@ -1864,7 +1865,10 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         }
         for gift in &s.trained {
             let mut gift = gift;
-            while let crate::rules::UnitGift::When { gift: inner, .. } = gift {
+            while let crate::rules::UnitGift::When { gift: inner, .. }
+            | crate::rules::UnitGift::AtFortress(inner)
+            | crate::rules::UnitGift::Afloat(inner) = gift
+            {
                 gift = inner;
             }
             if let crate::rules::UnitGift::Enchant(s) = gift {

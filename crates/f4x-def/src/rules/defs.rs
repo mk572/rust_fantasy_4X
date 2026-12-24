@@ -768,6 +768,10 @@ pub enum UnitGift {
         stat: Stat,
         value: i32,
     },
+    /// The gift, for a unit trained in the city of its wizard's fortress.
+    AtFortress(Box<UnitGift>),
+    /// The gift, for a unit that sails.
+    Afloat(Box<UnitGift>),
     /// The unit enchantment, on the new unit.
     Enchant(Id<SpellDef>),
     /// The gift, for a unit the condition holds for.

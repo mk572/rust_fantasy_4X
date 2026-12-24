@@ -48,6 +48,7 @@ pub enum Field {
     TemporalTwist,
     Hurricane,
     FreezingRain,
+    TabulaRasa,
 }
 
 impl Field {
@@ -76,6 +77,7 @@ impl Field {
         "temporal_twist",
         "hurricane",
         "freezing_rain",
+        "tabula_rasa",
     ];
 
     pub fn name(self) -> &'static str {
@@ -104,6 +106,7 @@ impl Field {
             Field::TemporalTwist => "temporal_twist",
             Field::Hurricane => "hurricane",
             Field::FreezingRain => "freezing_rain",
+            Field::TabulaRasa => "tabula_rasa",
         }
     }
 
@@ -133,6 +136,7 @@ impl Field {
             "temporal_twist" => Some(Field::TemporalTwist),
             "hurricane" => Some(Field::Hurricane),
             "freezing_rain" => Some(Field::FreezingRain),
+            "tabula_rasa" => Some(Field::TabulaRasa),
             _ => None,
         }
     }
@@ -832,8 +836,26 @@ impl Battle {
         events
     }
 
+    /// Tabula Rasa: each enchantment of the other side may be wiped away.
+    fn wipe_the_slate(&mut self, side: Side) {
+        if !self.has_field(side, Field::TabulaRasa) {
+            return;
+        }
+        let percent = self.rules().fields.tabula_rasa_percent;
+        let theirs: Vec<Field> = self.fields[side.other().index()]
+            .iter()
+            .map(|&(f, _)| f)
+            .collect();
+        for field in theirs {
+            if self.roll(100) <= percent {
+                self.take_down_field(side.other(), field);
+            }
+        }
+    }
+
     pub fn side_turn_effects(&mut self, side: Side) -> Vec<BattleEvent> {
         let mut events = Vec::new();
+        self.wipe_the_slate(side);
         let terror = self.has_field(side.other(), Field::Terror);
         let entangle = self.has_field(side.other(), Field::Entangle);
         for id in 0..self.units.len() {

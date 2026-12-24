@@ -66,7 +66,7 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 | `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting)`, `Has(ability)`, `LevelAtLeast(n)`, `All(list)`, `Any(list)`, `Not(condition)` |
 | `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOwnCities`, `AllEnemyCities` |
 
-A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, and `When(condition, gift)` around any of them.
+A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`.
 | `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
 ### The hooks
@@ -81,7 +81,7 @@ craft_item: no arguments
 gate: one of: earth, astral
 heroism: no arguments
 city_effect: one or more of: gaias_blessing, stream_of_life, pestilence, famine, chaos_rift, evil_presence, consecration, natures_eye, dark_rituals, heavenly_light, cloud_of_shadow, flying_fortress, spell_ward, drought, dark_ritual, altar_of_peace, uranus_blessing
-battlefield: one of: true_light, darkness, warp_reality, black_prayer, wrack, metal_fires, blazing_march, prayer, high_prayer, terror, call_lightning, mass_invisibility, entangle, mana_leak, blur, gate_of_hades, supreme_light, lightning_storm, rally, breakthrough, beat_of_swiftness, temporal_twist, hurricane, freezing_rain
+battlefield: one of: true_light, darkness, warp_reality, black_prayer, wrack, metal_fires, blazing_march, prayer, high_prayer, terror, call_lightning, mass_invisibility, entangle, mana_leak, blur, gate_of_hades, supreme_light, lightning_storm, rally, breakthrough, beat_of_swiftness, temporal_twist, hurricane, freezing_rain, tabula_rasa
 terrain_effect: one of: change_terrain, raise_volcano, corruption, enchant_road, warp_node, transmute, earth_lore, floating_island
 global_effect: one or more of: nature_awareness, herb_mastery, natures_wrath, wind_mastery, aura_of_majesty, suppress_magic, time_stop, meteor_storm, great_wasting, chaos_surge, doom_mastery, armageddon, just_cause, planar_seal, holy_arms, life_force, tranquility, crusade, charm_of_life, zombie_mastery, eternal_night, evil_omens, detect_magic, awareness, enlightenment, doomsday, aether_binding, seismic_mastery, fairy_ring, power_link, divine_order, building_tree
 battle_effect: one of: call_chaos, animate, raise, warp_wood, earth_to_mud, cracks_call, install_trap, bud, sapping_wall, big_red_button, tactical_retreat, vortex, disrupt, life_drain, wave_of_despair, apocalypse, rust, ice_comet, aether_surge, whispering_echo, conjuring_pact, then a number

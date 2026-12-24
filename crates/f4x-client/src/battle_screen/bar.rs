@@ -92,7 +92,8 @@ fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static
             Field::CallLightning
             | Field::LightningStorm
             | Field::Hurricane
-            | Field::FreezingRain => (9, BATTLEFIELD, field.name()),
+            | Field::FreezingRain
+            | Field::TabulaRasa => (9, BATTLEFIELD, field.name()),
             Field::Rally | Field::Breakthrough | Field::BeatOfSwiftness => {
                 (6, BATTLEFIELD, field.name())
             }

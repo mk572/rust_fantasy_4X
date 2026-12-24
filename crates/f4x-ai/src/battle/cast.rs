@@ -267,6 +267,8 @@ impl Scene<'_> {
                 let foes = f.blur_share * self.sum(foe, hit);
                 (foes - f.blur_share * self.sum(own, hit), foes)
             }
+            // Worth what it may wipe away of theirs.
+            Field::TabulaRasa => (0.0, f.entangle_share * self.sum(foe, all)),
             Field::FreezingRain => (0.0, f.lightning_share * self.sum(foe, |u| !spared(u))),
             Field::LightningStorm => {
                 // The same storm as Call Lightning, worth as much less as its bolts are weaker.
