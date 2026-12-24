@@ -96,6 +96,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("global_effect", "enlightenment"),
                 ("global_effect", "doomsday"),
                 ("unit_effect", "sanctify"),
+                ("recall", "refreshed"),
             ];
             if modded.contains(&(hook.name, *arg)) {
                 continue;

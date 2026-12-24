@@ -66,7 +66,7 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 | `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting)`, `Has(ability)`, `LevelAtLeast(n)`, `All(list)`, `Any(list)`, `Not(condition)` |
 | `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOwnCities`, `AllEnemyCities` |
 
-A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`.
+A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, `BetterWeapons(steps)`, `Undead`, `Channel`, `PerStat(stat, from)`, `Rearm`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`, `Ashore(gift)`, `Only(units, gift)`, `Except(units, gift)`, `WithBuilding(building, gift)`, `WithOres(ores, gift)`, `IfUndead(gift)`, `Chance(percent, gift)`. A spell may also name `garrison` rules (what its city enchantment does to the defenders in battle), `war_spells` (battlefield spells in each of its wizard's battles) and `siege_spells`, and count what a city has with `scaled`.
 | `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
 ### The hooks
@@ -85,7 +85,7 @@ battlefield: one of: true_light, darkness, warp_reality, black_prayer, wrack, me
 terrain_effect: one of: change_terrain, raise_volcano, corruption, enchant_road, warp_node, transmute, earth_lore, floating_island
 global_effect: one or more of: nature_awareness, herb_mastery, natures_wrath, wind_mastery, aura_of_majesty, suppress_magic, time_stop, meteor_storm, great_wasting, chaos_surge, doom_mastery, armageddon, just_cause, planar_seal, holy_arms, life_force, tranquility, crusade, charm_of_life, zombie_mastery, eternal_night, evil_omens, detect_magic, awareness, enlightenment, doomsday, aether_binding, seismic_mastery, fairy_ring, power_link, divine_order, building_tree
 battle_effect: one of: call_chaos, animate, raise, warp_wood, earth_to_mud, cracks_call, install_trap, bud, sapping_wall, big_red_button, tactical_retreat, vortex, disrupt, life_drain, wave_of_despair, apocalypse, rust, ice_comet, aether_surge, whispering_echo, conjuring_pact, then a number
-recall: one of: anyone, hero
+recall: one or more of: anyone, hero, refreshed
 plane_shift: no arguments
 move_building: one of: fortress, summoning_circle
 wizard_effect: one of: drain_power, cruel_unminding, spell_blast, subversion

@@ -80,8 +80,9 @@ pub const CUSTOM_HOOKS: &[Hook] = &[
         args: &[
             crate::spell::special::RECALL_ANYONE,
             crate::spell::special::RECALL_HERO,
+            crate::spell::special::RECALL_REFRESHED,
         ],
-        several: false,
+        several: true,
         number: false,
     },
     plain(crate::spell::special::PLANE_SHIFT),
