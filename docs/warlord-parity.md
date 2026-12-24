@@ -31,6 +31,7 @@ never by the number in a script.
 
 From their help texts ("Not in effect yet"):
 
+- 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
 - 397 `temporal_engineering`: the units they carry are not hidden.
 - 486 `fiery_fury`: the first strike a summoned creature gets from it, and the change of a living unit into a Chaos creature.
@@ -69,12 +70,12 @@ From their help texts ("Not in effect yet"):
 
 ## Still switched off
 
-- **Spells** (`disable` in `spells.ron`): 301 death_reckoning, 303 ice_age, 319 arcane_conference, 326
-  mark_of_conqueror, 328 tactical_recall, 329 marionette, 330 marionette_ascension, 336 gospel_of_evangelism,
-  340 sabotage, 357 denouncement, 380 air_support_doctrine, 434 planetary_mastery, 479 rune_formation_array,
-  539 altar_of_duality, 623 nature_embrace, 626 roots_of_genesis, 627 chaos_embrace, 649 magocracy, 658
-  chaos_blessing, 664 transmute_equipment, 675 elixir_of_vitality, 682 plague, 695 goblin_pox. 350 to 355 are
-  messages.
+- **Spells** (`disable` in `spells.ron`): 301 death_reckoning, 303 ice_age, 326
+  mark_of_conqueror, 328 tactical_recall, 329 marionette, 336 gospel_of_evangelism,
+  357 denouncement, 380 air_support_doctrine, 434 planetary_mastery, 479 rune_formation_array,
+  539 altar_of_duality, 626 roots_of_genesis, 627 chaos_embrace, 664 transmute_equipment, 695 goblin_pox. 350 to 355 are
+  messages. Off in the original too: 330, 340, 675, 682.
+- A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
 - **Units:** 1362 wanderer, 1364 drones.
 - **Buildings:** the nine myceliums of the goblins (1066 to 1074).
 - **Item powers** (tasks 1039 to 1041): recharge, egoism, dark_force, amplifier, stealth, healing_aura, binder,

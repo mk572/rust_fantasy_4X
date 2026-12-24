@@ -1175,6 +1175,36 @@ impl World {
                     self.put(unit, crate::unit::WeaponQuality(had.saturating_add(*finer)));
                     None
                 }
+                UnitGift::Channel => {
+                    let m = content.rules.config.abilities.mutation.clone();
+                    let (marker, ability, change) = match rng.roll(3) {
+                        1 => (
+                            m.armor_marker,
+                            None,
+                            Some((Stat::Defense, ModOp::Add, m.armor_defense)),
+                        ),
+                        2 => (
+                            m.wings_marker,
+                            Some(m.wings_ability),
+                            Some((Stat::Moves, ModOp::Min, m.wings_moves)),
+                        ),
+                        _ => (
+                            m.breath_marker,
+                            Some(m.breath_ability),
+                            Some((Stat::Thrown, ModOp::Set, m.breath_strength)),
+                        ),
+                    };
+                    for a in [Some(m.mutated), Some(marker), ability]
+                        .into_iter()
+                        .flatten()
+                    {
+                        self.grant_temp_ability(
+                            Target::Unit(unit),
+                            crate::rules::Ability::new(a.num()),
+                        );
+                    }
+                    change
+                }
                 UnitGift::Undead => {
                     self.make_undead(unit);
                     None

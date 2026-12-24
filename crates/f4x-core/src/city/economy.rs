@@ -1520,6 +1520,19 @@ impl<'a> Economy<'a> {
             CityCount::Citizens => Some(self.ecs.get::<&Population>(city).map_or(0, |p| p.figures)),
             CityCount::Mineral(n) => Some(self.mineral_squares(city, n)),
             CityCount::WaterSquares => Some(self.water_squares(city)),
+            CityCount::Terrain(class) => Some(self.terrain_squares(city, class)),
+            CityCount::Volcanoes => Some(self.volcano_squares(city)),
+            CityCount::RetortCitizens(retort) => Some(
+                if self
+                    .city_owner(city)
+                    .and_then(|o| self.wizard(o))
+                    .is_some_and(|w| w.retorts().contains(&retort))
+                {
+                    self.citizens(city)
+                } else {
+                    0
+                },
+            ),
             CityCount::Building(b) => Some(u32::from(built.contains(&b))),
             CityCount::ReligiousBuildings => Some(
                 built
@@ -1623,6 +1636,33 @@ impl<'a> Economy<'a> {
             grid.mineral(x, y)
                 .and_then(|f| self.content.features.try_get(f))
                 .is_some_and(|f| f.num == num)
+        })
+    }
+
+    fn terrain_squares(&self, city: hecs::Entity, class: TerrainClass) -> u32 {
+        self.squares_of(city, |grid, x, y| {
+            grid.get(x, y)
+                .and_then(|t| self.content.terrains.get(t))
+                .is_some_and(|d| d.class == class)
+        })
+    }
+
+    fn volcano_squares(&self, city: hecs::Entity) -> u32 {
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return 0;
+        };
+        self.squares_of(city, |grid, x, y| {
+            let made = match grid.volcano_change(x, y) {
+                Some(changed) => changed,
+                None => u32::try_from(y).ok().and_then(|y| {
+                    self.volcano_at(Position {
+                        plane: at.plane,
+                        x: x.rem_euclid(map.width() as i32) as u32,
+                        y,
+                    })
+                }),
+            };
+            made.is_some()
         })
     }
 

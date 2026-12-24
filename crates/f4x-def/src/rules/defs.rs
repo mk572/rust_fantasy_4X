@@ -693,6 +693,12 @@ pub enum CityCount {
     WaterSquares,
     /// 1 if the city has the building.
     Building(BuildingId),
+    /// The squares of the city's land of that kind.
+    Terrain(crate::map::TerrainClass),
+    /// The volcanoes in the city's land.
+    Volcanoes,
+    /// The citizens, for a wizard with that retort.
+    RetortCitizens(Id<RetortDef>),
     ReligiousBuildings,
     /// Power of the religious buildings beyond this much.
     ReligiousPower(u32),
@@ -828,6 +834,8 @@ pub enum UnitGift {
     Rearm,
     /// The new unit is undead.
     Undead,
+    /// The new unit is changed by one of the Chaos channels.
+    Channel,
     /// The gift, for a unit that sails.
     Afloat(Box<UnitGift>),
     /// The unit enchantment, on the new unit.
