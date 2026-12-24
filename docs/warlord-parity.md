@@ -44,7 +44,6 @@ From their help texts ("Not in effect yet"):
 - 657 `vampirism`: it does not become Undead, keeps its experience and thrown attack, and the spell can be dispelled.
 - 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before and units gain no Forester.
 - 302 `great_unbinding`: they are not confused as the battle begins.
-- 659 `natural_selection`: Forester, and resistance for the power of minerals.
 - 349 `strategic_recall`: it does not move on in the same turn.
 - 488 `rust`: the loss does not last beyond the battle and its permanent enchantments stay.
 - 630 `liability`: the save gets no harder for the fantastic creatures of the caster.

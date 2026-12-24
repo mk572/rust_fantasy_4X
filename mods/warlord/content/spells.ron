@@ -1,6 +1,8 @@
 // Spells: Caster of Magic's (Warlord is on top of it), but for Warlord's Tree of Knowledge, which stays.
 (
     change: [
+        // `CreateUnit.CAS`: units trained under these are born enchanted.
+        (num: 237 /* enlightenment */, trained: [Enchant(671 /* discipline */)]),
         // `sealable: true`: the common unit enchantments that Tattoo Magic makes permanent when cast on the map (`OLSpell.CAS`).
         // Survival Instinct also makes the units trained afterwards harder to hit by the ores around the city (`CreateUnit.CAS`:
         // 7 * gems / 2 + 5 * gold / 2 + 3 * silver / 2, whole; the help says 7, 5 and 3 percent a vein, `HELP.TXT`).
@@ -139,9 +141,9 @@
         (num: 150 /* high_prayer */, cost: 70, research_cost: 15000),
         (num: 151 /* inspirations */, upkeep: 4, cost: 200, research_cost: 5000, rarity: Rare),
         (num: 153 /* holy_arms */, cost: 600, research_cost: 12000),
-        (num: 154 /* consecration */, upkeep: 2, cost: 200, research_cost: 9000),
+        (num: 154 /* consecration */, trained: [WithBuilding(building: 20 /* temple */, gift: Enchant(120 /* bless */)), WithBuilding(building: 22 /* cathedral */, gift: Enchant(120 /* bless */))], upkeep: 2, cost: 200, research_cost: 9000),
         (num: 155 /* life_force */, upkeep: 40, cost: 900, research_cost: 15000),
-        (num: 157 /* crusade */, upkeep: 20, cost: 1200, research_cost: 18000),
+        (num: 157 /* crusade */, trained: [WithBuilding(building: 3 /* armorers_guild */, gift: WithBuilding(building: 20 /* temple */, gift: Enchant(125 /* holy_armor */))), WithBuilding(building: 3 /* armorers_guild */, gift: WithBuilding(building: 22 /* cathedral */, gift: Enchant(125 /* holy_armor */)))], upkeep: 20, cost: 1200, research_cost: 18000),
         (num: 158 /* arch_angel */, cost: 600, research_cost: 21000),
         (num: 159 /* charm_of_life */, upkeep: 30, cost: 1500, research_cost: 24000),
         (num: 160 /* skeletons */, research_cost: 160),
@@ -357,7 +359,7 @@
         (num: 656, id: "revenant", help: Some(3807), realm: Death, rarity: Uncommon, cost: 25, research_cost: 2200, contexts: [Battle], target: OwnUnit, duration: Permanent, dispel_difficulty: 25, effects: [(effect: GrantAbility(98 /* death_touch */)), (effect: GrantAbility(130 /* regeneration_1 */))]),
         (num: 657, id: "vampirism", help: Some(3808), realm: Death, rarity: Rare, cost: 100, research_cost: 5200, unit_only: [Normal], contexts: [Overland], target: OwnUnit, duration: Permanent, upkeep: 3, dispel_difficulty: 100, effects: [(effect: GrantAbility(139 /* bloodsucker */)), (effect: GrantAbility(15 /* death_immunity */)), (effect: GrantAbility(30 /* illusion_immunity */)), (effect: GrantAbility(9 /* cold_immunity */))]),
         (num: 658, id: "chaos_blessing", realm: Chaos, rarity: Rare, cost: 200, research_cost: 3200, contexts: [], target: None, duration: Permanent, effects: []),
-        (num: 659, id: "natural_selection", help: Some(3812), realm: Nature, rarity: Common, cost: 150, research_cost: 480, trained: [ByOre(stat: Melee, op: Add, per: [(5 /* coal */, 1)], divide: 1), ByOre(stat: Defense, op: Add, per: [(11 /* iron_ore */, 1)], divide: 1), ByOre(stat: Ranged, op: Add, per: [(22 /* wild_game */, 1)], divide: 1), ByOre(stat: Resistance, op: Add, per: [(16 /* nightshade */, 1)], divide: 1)], contexts: [Overland], target: None, duration: Permanent, upkeep: 3, dispel_difficulty: 150, effects: []),
+        (num: 659, id: "natural_selection", help: Some(3812), realm: Nature, rarity: Common, cost: 150, research_cost: 480, trained: [ByOre(stat: Melee, op: Add, per: [(5 /* coal */, 1)], divide: 1), ByOre(stat: Defense, op: Add, per: [(11 /* iron_ore */, 1)], divide: 1), ByOre(stat: Ranged, op: Add, per: [(22 /* wild_game */, 1)], divide: 1), ByOre(stat: Resistance, op: Add, per: [(16 /* nightshade */, 1)], divide: 1), ByOre(stat: Resistance, op: Add, per: [(12 /* mithril_ore */, 1), (2 /* adamantium_ore */, 2), (23 /* orihalcon_ore */, 3), (17 /* quork_crystal */, 5), (6 /* crysx_crystal */, 10)], divide: 20), WithOres(ores: [22 /* wild_game */], gift: Grant(24 /* forester */))], contexts: [Overland], target: None, duration: Permanent, upkeep: 3, dispel_difficulty: 150, effects: []),
         (num: 661, id: "angelic_guardians", help: Some(3852), realm: Life, rarity: Rare, cost: 500, research_cost: 3200, contexts: [Overland], target: None, duration: Permanent, upkeep: 35, dispel_difficulty: 500, effects: [(condition: KindIs(Normal), target: AllOwnUnits, effect: GrantAbility(16 /* dispel_evil */))]),
         (num: 662, id: "inquisition", help: Some(3800), realm: Life, rarity: Rare, cost: 200, research_cost: 2600, scaled: [(stat: CityResearch, per: ReligiousPower(6), times: Some(-3)), (stat: CityUnrest, per: ReligiousPower(6), ratio: Some((1, 2)))], contexts: [Overland], target: EnemyCity, duration: Permanent, upkeep: 4, dispel_difficulty: 200, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: 2))]),
         (num: 663, id: "thunderbird", help: Some(3771), realm: Nature, rarity: Rare, cost: 310, research_cost: 4300, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1279, count: 1))]),
