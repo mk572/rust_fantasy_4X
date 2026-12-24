@@ -45,8 +45,6 @@ From their help texts ("Not in effect yet"):
 - 344 `spirit_link`: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones.
 - 629 `apotheosis`: it keeps its realm and experience, and the spell can be dispelled.
 - 636 `breakthrough`: its regular units do not break down walls.
-- 342 `dishearten_prophesy`: its garrison does not lose resistance.
-- 628 `inner_power`: they learn no new way of moving.
 - 656 `revenant`: it does not become Undead.
 - 657 `vampirism`: it does not become Undead, keeps its experience and thrown attack, and the spell can be dispelled.
 - 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before and units gain no Forester.

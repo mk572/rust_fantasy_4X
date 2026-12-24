@@ -104,6 +104,54 @@ impl World {
         })
     }
 
+    /// What the enchantments of the city the unit stands in do to it as its defender.
+    fn garrison_effects(&self, unit: hecs::Entity, kind: UnitKind, sheet: &mut Sheet) {
+        use f4x_def::rules::effects::Effect;
+        let economy = self.economy();
+        let Some(city) = self
+            .ecs
+            .get::<&Position>(unit)
+            .ok()
+            .and_then(|at| economy.city_at(*at))
+        else {
+            return;
+        };
+        if economy.city_owner(city) != self.units().unit_owner(unit) {
+            return;
+        }
+        for (spell, _) in economy.city_spells(city) {
+            for rule in &self.content.rules.spells.get(spell).garrison {
+                let facts = f4x_def::rules::facts::Facts {
+                    abilities: sheet.abilities.clone(),
+                    kind: Some(kind),
+                    ..Default::default()
+                };
+                if !f4x_def::rules::facts::eval(&rule.condition, &facts) {
+                    continue;
+                }
+                match &rule.effect {
+                    Effect::Modify {
+                        stat, op, value, ..
+                    } => sheet
+                        .modifiers
+                        .push(f4x_def::rules::stats::Modifier::amount(
+                            *stat,
+                            *op,
+                            *value,
+                            f4x_def::rules::Source::Spell(spell),
+                        )),
+                    Effect::GrantAbility(a) => {
+                        let ability = crate::rules::Ability::new(a.num());
+                        if !sheet.abilities.contains(&ability) {
+                            sheet.abilities.push(ability);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
     fn war_fields(&self, owner: PlayerId) -> Vec<SpellId> {
         let Some(wizard) = self.wizard(owner) else {
             return Vec::new();
@@ -523,6 +571,9 @@ impl World {
         sheet.items = view.items().carried(unit).len() as u32;
         sheet.ranged_kind = super::world::ranged_kind_of(&abilities, rules);
         sheet.abilities = abilities;
+        if side == Side::Defender {
+            self.garrison_effects(unit, def.kind, &mut sheet);
+        }
         sheet.flags = flags;
         sheet.xp = view.unit_experience(unit);
         sheet.overland_moves = view.unit_max_moves(unit).floor();

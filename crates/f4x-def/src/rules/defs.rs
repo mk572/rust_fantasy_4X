@@ -1328,6 +1328,9 @@ pub struct SpellDef {
     /// Battle spells that guard the city the enchantment lies on.
     #[serde(default)]
     pub siege_spells: Vec<Id<SpellDef>>,
+    /// What a city enchantment does to the units of the city's owner that defend it in battle.
+    #[serde(default)]
+    pub garrison: Vec<EffectRule>,
     /// Battlefield spells that stand for the enchantment's wizard as each of their battles begins.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,

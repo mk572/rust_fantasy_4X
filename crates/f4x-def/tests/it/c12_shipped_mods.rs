@@ -634,6 +634,7 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
             .map(|mut d| {
                 d.trained.clear();
                 d.sealable = false;
+                d.garrison.clear();
                 d.effects.retain(|e| {
                     !matches!(
                         e.effect,
