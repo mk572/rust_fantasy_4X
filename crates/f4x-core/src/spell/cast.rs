@@ -945,6 +945,14 @@ impl World {
             }
             Target::Unit(u) => {
                 self.add_unit_enchantment(u, spell, caster);
+                let quality = self.content.rules.spells.get(spell).weapons;
+                if quality > 0 {
+                    let had = self
+                        .ecs
+                        .get::<&crate::unit::WeaponQuality>(u)
+                        .map_or(0, |q| q.0);
+                    self.put(u, crate::unit::WeaponQuality(had.max(quality)));
+                }
                 if self.content.rules.spells.get(spell).makes_undead {
                     self.put(u, crate::unit::undead::Undead);
                 }

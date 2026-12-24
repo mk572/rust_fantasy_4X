@@ -1320,6 +1320,9 @@ pub struct SpellDef {
     /// A unit it is cast on is Undead for good.
     #[serde(default)]
     pub makes_undead: bool,
+    /// The least weapon quality of a unit it is cast on, for good.
+    #[serde(default)]
+    pub weapons: u8,
     /// No dispel takes it off a unit.
     #[serde(default)]
     pub undispellable: bool,
