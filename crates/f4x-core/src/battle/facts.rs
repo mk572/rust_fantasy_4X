@@ -58,7 +58,7 @@ impl World {
                 magic: self.wizard_magic(owner),
                 summon_circles: self.summon_circles(owner),
                 caster: self.caster_facts(owner, site),
-                war_fields: self.war_fields(owner),
+                war_fields: self.war_fields(owner, group),
             })
         };
         let mut facts = BattleFacts {
@@ -152,17 +152,27 @@ impl World {
         }
     }
 
-    fn war_fields(&self, owner: PlayerId) -> Vec<SpellId> {
-        let Some(wizard) = self.wizard(owner) else {
-            return Vec::new();
-        };
-        let spells = &self.content.rules.spells;
-        wizard
-            .global()
+    fn war_fields(&self, owner: PlayerId, group: &[hecs::Entity]) -> Vec<SpellId> {
+        let rules = &self.content.rules;
+        let of_wizard = self
+            .wizard(owner)
             .into_iter()
-            .flat_map(|s| spells.get(s).war_spells.iter())
+            .flat_map(|w| w.global())
+            .flat_map(|s| rules.spells.get(s).war_spells.clone());
+        let of_units = group.iter().flat_map(|&u| {
+            self.units()
+                .unit_abilities(u)
+                .into_iter()
+                .filter_map(|a| rules.abilities.try_get(a))
+                .flat_map(|d| d.war_spells.clone())
+        });
+        let mut fields: Vec<SpellId> = of_wizard
+            .chain(of_units)
             .map(|s| SpellId::new(s.num()))
-            .collect()
+            .collect();
+        fields.sort();
+        fields.dedup();
+        fields
     }
 
     fn ground_facts(&self, site: Position) -> GroundFacts {

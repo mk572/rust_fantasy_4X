@@ -364,6 +364,9 @@ impl UnitDef {
 pub struct AbilityDef {
     #[serde(default)]
     pub regeneration_heals: Option<i32>,
+    /// Battlefield spells that stand in every battle of a unit with the ability.
+    #[serde(default)]
+    pub war_spells: Vec<Id<SpellDef>>,
     pub num: u16,
     pub id: String,
     #[serde(default)]

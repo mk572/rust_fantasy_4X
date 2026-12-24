@@ -7,4 +7,9 @@
     193: "Energy Cannon",
     194: "Battle Armor",
     195: "Self Repair",
+    196: "Recharge",  // recharge
+    197: "Colossal Power",  // colossal_power
+    198: "Chaos Conduit",  // chaos_conduit
+    199: "Eye of Storm",  // eye_of_storm
+    200: "Sacred",  // sacred
 }

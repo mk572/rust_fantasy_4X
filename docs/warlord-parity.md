@@ -80,8 +80,8 @@ From their help texts ("Not in effect yet"):
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
 - **Units:** 1362 wanderer, 1364 drones.
-- **Item powers** (tasks 1039 to 1041): recharge, egoism, dark_force, amplifier, stealth, healing_aura, binder,
-  sacred, colossal_power, chaos_conduit, plague_lord, eye_of_storm; and the items that carry them.
+- **Item powers:** 1070 egoism (double experience), 1071 dark_force, 1072 amplifier, 1081 binder, 1085
+  plague_lord. Eye of Storm gives Cold Immunity to its bearer only.
 
 ## Other areas (the old "Deferred" list)
 

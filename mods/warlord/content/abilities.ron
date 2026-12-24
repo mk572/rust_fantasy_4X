@@ -9,6 +9,12 @@
         (num: 193, id: "energy_cannon", description: "Beams of pure energy ignore defence.", attack: Some((delivery: Ranged, magic_immunity_exception: true, types: [Magic, Doom])), effects: []),
         (num: 194, id: "battle_armor", description: "Wears armour made with engines.", effects: []),
         (num: 195, id: "self_repair", description: "Mends itself when badly damaged.", repair: Some((mark: 141 /* mechanical */, below_percent: 50, heals: 3, own: true)), effects: []),
+        // The abilities of Warlord's item powers (`itempow.ini`).
+        (num: 196, id: "recharge", description: "Four more shots.", effects: [(effect: Modify(stat: Ammo, op: Add, value: 4))]),
+        (num: 197, id: "colossal_power", description: "Colossal Strength and Iron Skin.", effects: [(effect: Modify(stat: Melee, op: Percent, value: 40)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 5))]),
+        (num: 198, id: "chaos_conduit", description: "Its battles start with Blazing March and Beat of Swiftness.", war_spells: [230 /* blazing_march */, 654 /* beat_of_swiftness */], effects: []),
+        (num: 199, id: "eye_of_storm", description: "Its battles start with Hurricane, Freezing Rain and Lightning Storm.", war_spells: [647 /* hurricane */, 684 /* freezing_rain */, 435 /* lightning_storm */], effects: [(effect: GrantAbility(9 /* cold_immunity */))]),
+        (num: 200, id: "sacred", description: "Chosen by destiny: doubled strength and health, more armor and resistance.", effects: [(effect: Modify(stat: Melee, op: Percent, value: 100)), (effect: Modify(stat: Ranged, op: Percent, value: 100)), (effect: Modify(stat: MaxHp, op: Percent, value: 100)), (effect: Modify(stat: Defense, op: Add, value: 4)), (effect: Modify(stat: Resistance, op: Add, value: 4))]),
     ],
     change: [
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
