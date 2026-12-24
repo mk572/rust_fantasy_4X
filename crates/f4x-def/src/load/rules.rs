@@ -1369,7 +1369,17 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
                             | crate::rules::effects::TargetSel::AllEnemyUnits
                             | crate::rules::effects::TargetSel::AllOwnCities
                             | crate::rules::effects::TargetSel::AllEnemyCities
-                    ) || (wizard_stat(stat) && !reform_excluded(stat)));
+                    ) || (wizard_stat(stat) && !reform_excluded(stat)))
+                || (rule.when == crate::rules::effects::Trigger::Passive
+                    && matches!(
+                        rule.effect,
+                        Effect::GrantAbility(_) | Effect::RevokeAbility(_)
+                    )
+                    && matches!(
+                        rule.target,
+                        crate::rules::effects::TargetSel::AllOwnUnits
+                            | crate::rules::effects::TargetSel::AllEnemyUnits
+                    ));
             if !fine {
                 p.conflict(
                     "spells.ron",

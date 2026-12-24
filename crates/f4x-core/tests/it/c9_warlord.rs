@@ -1718,14 +1718,17 @@ fn a_building_gives_more_to_the_city_of_a_wizard_who_knows_its_reform() {
                     .filter(|m| m.source == Source::Spell(reform))
                     .count()
             };
-            w.scenario_set_building(city, b, true);
+            // Other buildings of the city may answer the same reform.
+            w.scenario_set_building(city, b, false);
             if learned.insert(reform) {
                 assert_eq!(from(&w), 0, "{name}: {id} before the reform");
                 w.scenario_learn(p, reform);
             }
-            assert!(from(&w) > 0, "{name}: {id} after the reform");
+            let without = from(&w);
+            w.scenario_set_building(city, b, true);
+            assert!(from(&w) > without, "{name}: {id} after the reform");
             w.scenario_set_building(city, b, false);
-            assert_eq!(from(&w), 0, "{name}: {id} gone");
+            assert_eq!(from(&w), without, "{name}: {id} gone");
         }
     }
 }

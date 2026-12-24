@@ -108,7 +108,9 @@ retort learned) and the events 682 and 695 are messages and world events rather 
 
 The vocabulary the mod's spells use beyond the base game's: global enchantments and reforms aimed at cities
 (`AllOwnCities`, `AllEnemyCities`) or at the other wizards' units in combat (`AllEnemyUnits`); trained gifts
-(`Enchant`, `When`); battlefield enchantments no base spell raises; damage traits (to hit, chains, bursts, a kind
+(`Enchant`, `When`, `AtFortress`, `Afloat`, `Weapons`, `PerReligiousBuilding`), also from a city enchantment; a row that
+casts other battle spells together (`casts`); enchantments that take abilities away (`RevokeAbility`); battlefield
+enchantments no base spell raises; damage traits (to hit, chains, bursts, a kind
 of unit destroyed).
 
 The Vampire Lord has no picture in Warlord's files and uses the Wraiths'.
