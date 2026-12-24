@@ -4,7 +4,7 @@ Patch(
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI`).
     // `CreateUnit.CAS`: a city that starves (less food than citizens; the script counts food in halves) trains weak units.
-    city: (hungry_recruits: Some((food_per_citizen: 1, gifts: [Modify(stat: Melee, op: Add, value: -1), Modify(stat: Defense, op: Add, value: -2)])), volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
+    city: (siege_squares: Some(8), hungry_recruits: Some((food_per_citizen: 1, gifts: [Modify(stat: Melee, op: Add, value: -1), Modify(stat: Defense, op: Add, value: -2)])), volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
         food_buildings_raise_size: false,

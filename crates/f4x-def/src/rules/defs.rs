@@ -2408,6 +2408,10 @@ pub struct HungryRecruits {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// Each neighbouring square with an enemy's units takes one share in this many of a city's
+    /// food, production and gold.
+    #[serde(default)]
+    pub siege_squares: Option<u32>,
     /// What a unit gets that is trained while its city's food is short.
     #[serde(default)]
     pub hungry_recruits: Option<HungryRecruits>,

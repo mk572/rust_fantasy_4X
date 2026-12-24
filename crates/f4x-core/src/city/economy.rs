@@ -12,6 +12,7 @@ use crate::city::{City, CityInfo};
 use crate::map::ground::{Changed, Ground, SquareChange};
 use crate::map::terrain::TerrainClass;
 use crate::map::{Map, Plane, Position};
+use crate::player::MONSTERS;
 use crate::player::{Owner, PlayerId};
 use f4x_def::content::Content;
 
@@ -95,6 +96,15 @@ fn food_with(
     let flat = compute_half(Stat::CityFoodFlat, HalfInt::ZERO, mods);
     let eaten = compute_half(Stat::CityFoodEaten, HalfInt::ZERO, mods);
     ((food + flat + wild_food - eaten).max(HalfInt::ZERO), flat)
+}
+
+/// The share of an output a siege takes: `squares` out of `of`.
+fn siege_loss(amount: HalfInt, (squares, of): (u32, u32)) -> HalfInt {
+    if amount > HalfInt::ZERO && squares > 0 {
+        amount.scaled(i64::from(squares), i64::from(of))
+    } else {
+        HalfInt::ZERO
+    }
 }
 
 pub(crate) fn remote_loss(amount: HalfInt, percent: i32) -> HalfInt {
@@ -240,6 +250,8 @@ pub struct Economy<'a> {
     pub(crate) content: &'a Content,
     pub(crate) events: &'a crate::world_event::Events,
     pub(crate) trade_pacts: Option<&'a crate::diplomacy::Diplomacy>,
+    /// Who is at war with whom, for a city's siege.
+    pub(crate) wars: Option<&'a crate::diplomacy::Diplomacy>,
     pub(crate) diagonal_extra: bool,
     pub(crate) river_roads: bool,
     pub(crate) settlers_cost_citizen: bool,
@@ -283,6 +295,7 @@ impl<'a> Economy<'a> {
             content,
             events: &crate::world_event::NONE,
             trade_pacts: None,
+            wars: None,
             diagonal_extra: false,
             river_roads: false,
             settlers_cost_citizen: true,
@@ -385,6 +398,11 @@ impl<'a> Economy<'a> {
             return Some(r);
         }
         crate::wizard::entity::find(self.ecs, player).and_then(|w| w.capital_race())
+    }
+
+    pub fn with_wars(mut self, wars: &'a crate::diplomacy::Diplomacy) -> Self {
+        self.wars = Some(wars);
+        self
     }
 
     pub fn with_trade_pacts(mut self, pacts: Option<&'a crate::diplomacy::Diplomacy>) -> Self {
@@ -1508,6 +1526,45 @@ impl<'a> Economy<'a> {
         scale(scaled, Source::Building(b), built, count_of)
     }
 
+    /// The neighbouring squares that enemies hold, out of how many it takes to take it all.
+    fn siege(&self, at: Position, owner: PlayerId) -> (u32, u32) {
+        let Some(of) = self.content.rules.config.city.siege_squares else {
+            return (0, 1);
+        };
+        let Some(map) = self.map.as_ref() else {
+            return (0, of);
+        };
+        let grid = map.plane(at.plane);
+        let mut held = 0;
+        for dy in -1i32..=1 {
+            for dx in -1i32..=1 {
+                let y = at.y as i32 + dy;
+                if (dx, dy) == (0, 0) || !(0..grid.height() as i32).contains(&y) {
+                    continue;
+                }
+                let near = Position {
+                    plane: at.plane,
+                    x: grid.wrap_x(at.x as i32 + dx),
+                    y: y as u32,
+                };
+                let enemy = self
+                    .units()
+                    .units_at(near)
+                    .first()
+                    .and_then(|&u| self.units().unit_owner(u))
+                    .is_some_and(|them| {
+                        them == MONSTERS
+                            || them != owner
+                                && self.wars.is_some_and(|d| {
+                                    d.treaty(owner, them) == crate::diplomacy::Treaty::War
+                                })
+                    });
+                held += u32::from(enemy);
+            }
+        }
+        (held.min(of), of)
+    }
+
     /// The count of what a city holds, as far as it is known before its people are set to work.
     fn held_count(
         &self,
@@ -2053,6 +2110,8 @@ impl<'a> Economy<'a> {
         );
         let remote = self.remote_penalty(city);
         let food = food_after_remote(food, figures, remote);
+        let siege = self.siege(at, owner);
+        let food = food - siege_loss(food, siege);
         let surplus = (food.floor() - figures as i32).max(0);
         let mut mods = mods;
         let per_surplus = compute(Stat::GrowthPerSurplusFood, 0, &mods);
@@ -2080,6 +2139,7 @@ impl<'a> Economy<'a> {
         }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
         let production = production - remote_loss(production, remote);
+        let production = production - siege_loss(production, siege);
         // Part of the work may go to making power instead.
         let taxed = compute(Stat::ProductionToPowerPercent, 0, &mods).clamp(0, 100);
         let spent = production.percent(taxed);
@@ -2117,6 +2177,7 @@ impl<'a> Economy<'a> {
             }
         }
         let gold = gold - remote_loss(gold, remote);
+        let gold = gold - siege_loss(gold, siege);
 
         let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let research = compute(
@@ -2393,6 +2454,7 @@ impl World {
             .with_occupancy(&self.occupancy)
             .with_city_index(&self.city_index)
             .with_events(&self.events)
+            .with_wars(&self.diplomacy)
             .with_trade_pacts(
                 self.settings
                     .rules

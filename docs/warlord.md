@@ -40,7 +40,8 @@ Warlord's Hold; towers adding casting skill.
 In: racial unrest of 18 races, growth, farmer food, worker production, mana per citizen, food and unit upkeep,
 distance penalty from the fortress, trade caps, ore and start rules (volcano production, ore blocks, start
 food and ore limits), Dwarf and Klackon workers and taxes, Goblin tax avoidance (paid in full by the Goblin
-player).
+player). Each neighbouring square held by an enemy at war (or by monsters) takes an eighth of a city's food,
+production and gold (`siege_squares`).
 
 **Unit costs** (`World::unit_cost_percent`): the ore cut, the unit's own `cuts`, a settler cut per city and a
 computer difficulty cut, held to a floor (40%, or 20% for a wizard with a cut of its own), never below 5%.
