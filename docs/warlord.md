@@ -49,7 +49,8 @@ computer difficulty cut, held to a floor (40%, or 20% for a wizard with a cut of
 
 Four new races: Xuanyuan, Rakhshasa, Goblin (Myrran) and Hawkmen, with their own settlers, pictures and
 goblin specialists. A generic unit (catapult, ships) gets the building race's changes (`generic_gifts`).
-New units start at levels 2 to 4 with Barracks, War College or Altar of Battle, by starting experience.
+A race's own building, the Military Workshop, the Caravanserai and a starving city change newly trained units
+(`CreateUnit.CAS`). New units start at levels 2 to 4 with Barracks, War College or Altar of Battle, by starting experience.
 Children of the Mother and Survival Instinct give trained units lasting gifts (`trained`).
 
 A unit may have two ranged attacks (`combat.md`); Poison is its own stat; `ToDefend` is `BlockPercent`.
@@ -117,5 +118,4 @@ The Vampire Lord has no picture in Warlord's files and uses the Wraiths'.
 
 ## Deferred
 
-Book picks and starting power, retort extras, the realms' spell lists, premade items, difficulty levels,
-rampaging lords, new summons and score are decided after playing.
+What is missing for parity with the original is listed in `warlord-parity.md`.
