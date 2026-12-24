@@ -182,6 +182,7 @@ pub enum Delivery {
     #[default]
     Any,
     Ranged,
+    Melee,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

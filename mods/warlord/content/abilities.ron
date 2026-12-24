@@ -1,6 +1,15 @@
 // Abilities Caster of Magic changed (Warlord is on top of it). Hero abilities: what one gives per level,
 // the doubled one half as much again.
 (
+    add: [
+        (num: 189, id: "power_engine", description: "Driven by an engine.", effects: []),
+        (num: 190, id: "armorclad", description: "Clad in armour plates.", effects: []),
+        (num: 191, id: "blackpowder", description: "Armed with black powder.", effects: []),
+        (num: 192, id: "energy_blade", description: "Blows of pure energy ignore defence.", attack: Some((delivery: Melee, magic_immunity_exception: true, types: [Magic, Doom])), effects: []),
+        (num: 193, id: "energy_cannon", description: "Beams of pure energy ignore defence.", attack: Some((delivery: Ranged, magic_immunity_exception: true, types: [Magic, Doom])), effects: []),
+        (num: 194, id: "battle_armor", description: "Wears armour made with engines.", effects: []),
+        (num: 195, id: "self_repair", description: "Mends itself when badly damaged.", repair: Some((mark: 141 /* mechanical */, below_percent: 50, heals: 3, own: true)), effects: []),
+    ],
     change: [
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
         (num: 89 /* super_sage */, per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),

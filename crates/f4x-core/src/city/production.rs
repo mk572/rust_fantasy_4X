@@ -670,7 +670,20 @@ impl Economy<'_> {
             && self.wizard(owner).is_some_and(|m| {
                 m.stat(&self.content.rules, crate::rules::Stat::StartingWeapons, 0) >= 1
             });
-        self.city_weapon_quality_with(city, alchemist)
+        let own = self.city_weapon_quality_with(city, alchemist);
+        let shares = self.wizard(owner).is_some_and(|m| {
+            m.stat(&self.content.rules, crate::rules::Stat::SharesMinerals, 0) > 0
+        });
+        if !shares {
+            return own;
+        }
+        self.cities()
+            .into_iter()
+            .filter(|(_, info, _)| info.owner == owner)
+            .map(|(c, _, _)| self.city_weapon_quality_with(c, alchemist))
+            .max()
+            .unwrap_or(own)
+            .max(own)
     }
 
     pub(crate) fn city_ore_abilities(
@@ -924,8 +937,7 @@ impl World {
         owner: PlayerId,
         rng: &mut GameRng,
     ) {
-        use crate::rules::exec::Target;
-        use f4x_def::rules::{ModOp, Modifier, Source, Stat, UnitGift};
+        use f4x_def::rules::{Source, UnitGift};
         let content = self.content().clone();
         let own = self.units().unit_def(unit).map(|d| d.stats.clone());
         let mut givers: Vec<(Source, Vec<UnitGift>)> = Vec::new();
@@ -992,152 +1004,237 @@ impl World {
             }
         }
         for (from, gifts) in givers {
-            'gifts: for mut gift in &gifts {
-                loop {
-                    let (holds, inner) = match gift {
-                        UnitGift::When { condition, gift } => {
-                            let facts = f4x_def::rules::facts::Facts {
-                                abilities: self.units().unit_abilities(unit),
-                                kind: self.units().unit_def(unit).map(|d| d.kind),
-                                ..Default::default()
-                            };
-                            (f4x_def::rules::facts::eval(condition, &facts), gift)
+            self.apply_gifts(city, unit, owner, from, &gifts, own.as_ref(), rng);
+        }
+    }
+
+    /// What the wizard's reforms give each unit as a turn passes.
+    pub(crate) fn rearm_units(&mut self, player: PlayerId, rng: &mut GameRng) {
+        use f4x_def::rules::{Source, UnitGift};
+        let content = self.content().clone();
+        let known: Vec<_> = content
+            .rules
+            .spells
+            .iter()
+            .filter(|&(s, def)| def.reform && self.wizard(player).is_some_and(|w| w.knows(s)))
+            .collect();
+        let each: Vec<(crate::rules::SpellId, &UnitGift)> = known
+            .iter()
+            .flat_map(|&(s, def)| def.each_turn.iter().map(move |g| (s, g)))
+            .collect();
+        if each.is_empty() {
+            return;
+        }
+        let Some(city) = self.player_cities(player).first().copied() else {
+            return;
+        };
+        for unit in self.units().player_units(player) {
+            let Some(def) = self.units().unit_def(unit) else {
+                continue;
+            };
+            if !def.kind.is_normal() {
+                continue;
+            }
+            let own = def.stats.clone();
+            for &(spell, gift) in &each {
+                if *gift == UnitGift::Rearm {
+                    for &(reform, def) in &known {
+                        if self.lacks_reform_gifts(unit, &def.trained) {
+                            let from = Source::Spell(reform);
+                            let gifts = &def.trained;
+                            self.apply_gifts(city, unit, player, from, gifts, Some(&own), rng);
                         }
-                        UnitGift::AtFortress(gift) => (self.economy().is_fortress_city(city), gift),
-                        UnitGift::Chance { percent, gift } => (rng.roll(100) <= *percent, gift),
-                        UnitGift::WithBuilding { building, gift } => {
-                            (self.economy().city_has_building(city, *building), gift)
-                        }
-                        UnitGift::Afloat(gift) => {
-                            let sails = self
-                                .units()
-                                .unit_def(unit)
-                                .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
-                            (sails, gift)
-                        }
-                        _ => break,
-                    };
-                    if !holds {
-                        continue 'gifts;
                     }
-                    gift = inner;
+                } else if self.lacks_reform_gifts(unit, std::slice::from_ref(gift)) {
+                    let from = Source::Spell(spell);
+                    let gifts = std::slice::from_ref(gift);
+                    self.apply_gifts(city, unit, player, from, gifts, Some(&own), rng);
                 }
-                let change: Option<(Stat, ModOp, i32)> = match gift {
-                    // Unwrapped above.
-                    UnitGift::When { .. }
-                    | UnitGift::Chance { .. }
-                    | UnitGift::WithBuilding { .. }
-                    | UnitGift::AtFortress(_)
-                    | UnitGift::Afloat(_) => None,
-                    UnitGift::BetterWeapons(finer) => {
-                        let had = self
-                            .ecs
-                            .get::<&crate::unit::WeaponQuality>(unit)
-                            .map_or(0, |w| w.0);
-                        self.put(unit, crate::unit::WeaponQuality(had.saturating_add(*finer)));
-                        None
+            }
+        }
+    }
+
+    /// Whether the gifts name an ability or enchantment the unit has not got: what else they
+    /// give cannot be told apart once given, so such gifts are not given late.
+    fn lacks_reform_gifts(&self, unit: hecs::Entity, gifts: &[f4x_def::rules::UnitGift]) -> bool {
+        use f4x_def::rules::UnitGift;
+        gifts.iter().any(|mut gift| {
+            while let UnitGift::When { gift: inner, .. }
+            | UnitGift::Afloat(inner)
+            | UnitGift::IfUndead(inner) = gift
+            {
+                gift = inner;
+            }
+            match gift {
+                UnitGift::Grant(a) => !self
+                    .units()
+                    .unit_abilities(unit)
+                    .contains(&crate::rules::Ability::new(a.num())),
+                UnitGift::Enchant(spell) => !self
+                    .units()
+                    .unit_enchantment_ids(unit)
+                    .contains(&crate::rules::SpellId::new(spell.num())),
+                _ => false,
+            }
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn apply_gifts(
+        &mut self,
+        city: hecs::Entity,
+        unit: hecs::Entity,
+        owner: PlayerId,
+        from: f4x_def::rules::Source,
+        gifts: &[f4x_def::rules::UnitGift],
+        own: Option<&std::collections::BTreeMap<f4x_def::rules::Stat, f4x_def::half_int::HalfInt>>,
+        rng: &mut GameRng,
+    ) {
+        use crate::rules::exec::Target;
+        use f4x_def::rules::{ModOp, Modifier, Stat, UnitGift};
+        let content = self.content().clone();
+        'gifts: for mut gift in gifts {
+            loop {
+                let (holds, inner) = match gift {
+                    UnitGift::When { condition, gift } => {
+                        let facts = f4x_def::rules::facts::Facts {
+                            abilities: self.units().unit_abilities(unit),
+                            kind: self.units().unit_def(unit).map(|d| d.kind),
+                            ..Default::default()
+                        };
+                        (f4x_def::rules::facts::eval(condition, &facts), gift)
                     }
-                    UnitGift::Undead => {
-                        self.make_undead(unit);
-                        None
+                    UnitGift::IfUndead(gift) => (self.units().unit_is_undead(unit), gift),
+                    UnitGift::AtFortress(gift) => (self.economy().is_fortress_city(city), gift),
+                    UnitGift::Chance { percent, gift } => (rng.roll(100) <= *percent, gift),
+                    UnitGift::WithBuilding { building, gift } => {
+                        (self.economy().city_has_building(city, *building), gift)
                     }
-                    UnitGift::Weapons(quality) => {
-                        let had = self
-                            .ecs
-                            .get::<&crate::unit::WeaponQuality>(unit)
-                            .map_or(0, |q| q.0);
-                        self.put(unit, crate::unit::WeaponQuality(had.max(*quality)));
-                        None
+                    UnitGift::Afloat(gift) => {
+                        let sails = self
+                            .units()
+                            .unit_def(unit)
+                            .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
+                        (sails, gift)
                     }
-                    UnitGift::PerReligiousBuilding { stat, value } => {
-                        let religious = self
-                            .city_buildings(city)
-                            .into_iter()
-                            .filter(|&b| {
-                                content
-                                    .rules
-                                    .buildings
-                                    .get(b)
-                                    .tags
-                                    .contains(&crate::rules::BuildingTag::Religious)
-                            })
-                            .count() as i32;
-                        (religious > 0).then_some((*stat, ModOp::Add, value * religious))
-                    }
-                    UnitGift::Enchant(spell) => {
-                        self.add_unit_enchantment(
-                            unit,
-                            crate::rules::SpellId::new(spell.num()),
-                            owner,
-                        );
-                        None
-                    }
-                    UnitGift::Grant(a) => {
-                        self.grant_temp_ability(
-                            Target::Unit(unit),
-                            crate::rules::Ability::new(a.num()),
-                        );
-                        None
-                    }
-                    UnitGift::Revoke(a) => {
-                        self.revoke_temp_ability(
-                            Target::Unit(unit),
-                            crate::rules::Ability::new(a.num()),
-                        );
-                        None
-                    }
-                    UnitGift::Cast { spell, charges } => {
-                        self.grant_temp_cast(
-                            Target::Unit(unit),
-                            crate::rules::SpellId::new(spell.num()),
-                        );
-                        Some((Stat::Charges, ModOp::Add, *charges))
-                    }
-                    UnitGift::Modify {
+                    _ => break,
+                };
+                if !holds {
+                    continue 'gifts;
+                }
+                gift = inner;
+            }
+            let change: Option<(Stat, ModOp, i32)> = match gift {
+                // Unwrapped above.
+                UnitGift::When { .. }
+                | UnitGift::Chance { .. }
+                | UnitGift::WithBuilding { .. }
+                | UnitGift::AtFortress(_)
+                | UnitGift::IfUndead(_)
+                | UnitGift::Rearm
+                | UnitGift::Afloat(_) => None,
+                UnitGift::BetterWeapons(finer) => {
+                    let had = self
+                        .ecs
+                        .get::<&crate::unit::WeaponQuality>(unit)
+                        .map_or(0, |w| w.0);
+                    self.put(unit, crate::unit::WeaponQuality(had.saturating_add(*finer)));
+                    None
+                }
+                UnitGift::Undead => {
+                    self.make_undead(unit);
+                    None
+                }
+                UnitGift::Weapons(quality) => {
+                    let had = self
+                        .ecs
+                        .get::<&crate::unit::WeaponQuality>(unit)
+                        .map_or(0, |q| q.0);
+                    self.put(unit, crate::unit::WeaponQuality(had.max(*quality)));
+                    None
+                }
+                UnitGift::PerReligiousBuilding { stat, value } => {
+                    let religious = self
+                        .city_buildings(city)
+                        .into_iter()
+                        .filter(|&b| {
+                            content
+                                .rules
+                                .buildings
+                                .get(b)
+                                .tags
+                                .contains(&crate::rules::BuildingTag::Religious)
+                        })
+                        .count() as i32;
+                    (religious > 0).then_some((*stat, ModOp::Add, value * religious))
+                }
+                UnitGift::Enchant(spell) => {
+                    self.add_unit_enchantment(unit, crate::rules::SpellId::new(spell.num()), owner);
+                    None
+                }
+                UnitGift::Grant(a) => {
+                    self.grant_temp_ability(
+                        Target::Unit(unit),
+                        crate::rules::Ability::new(a.num()),
+                    );
+                    None
+                }
+                UnitGift::Revoke(a) => {
+                    self.revoke_temp_ability(
+                        Target::Unit(unit),
+                        crate::rules::Ability::new(a.num()),
+                    );
+                    None
+                }
+                UnitGift::Cast { spell, charges } => {
+                    self.grant_temp_cast(
+                        Target::Unit(unit),
+                        crate::rules::SpellId::new(spell.num()),
+                    );
+                    Some((Stat::Charges, ModOp::Add, *charges))
+                }
+                UnitGift::Modify {
+                    stat,
+                    op,
+                    value,
+                    needs,
+                } => {
+                    let has = needs.is_none_or(|n| {
+                        own.as_ref()
+                            .is_some_and(|stats| stats.get(&n).is_some_and(|v| v.floor() > 0))
+                    });
+                    has.then(|| (*stat, *op, value.floor()))
+                }
+                UnitGift::ByOre {
+                    stat,
+                    op,
+                    per,
+                    divide,
+                } => {
+                    let amount: i32 = per
+                        .iter()
+                        .map(|&(feature, each)| each * self.economy().city_ore_veins(city, feature))
+                        .sum::<i32>()
+                        / (*divide).max(1);
+                    (amount != 0).then_some((*stat, *op, amount))
+                }
+            };
+            if let Some((stat, op, amount)) = change {
+                let value = match gift {
+                    UnitGift::Modify { value, .. } => *value,
+                    _ => HalfInt::from_int(amount),
+                };
+                crate::spell::temp_effect::add_modifier(
+                    &mut self.ecs,
+                    Target::Unit(unit),
+                    Modifier {
                         stat,
                         op,
                         value,
-                        needs,
-                    } => {
-                        let has = needs.is_none_or(|n| {
-                            own.as_ref()
-                                .is_some_and(|stats| stats.get(&n).is_some_and(|v| v.floor() > 0))
-                        });
-                        has.then(|| (*stat, *op, value.floor()))
-                    }
-                    UnitGift::ByOre {
-                        stat,
-                        op,
-                        per,
-                        divide,
-                    } => {
-                        let amount: i32 = per
-                            .iter()
-                            .map(|&(feature, each)| {
-                                each * self.economy().city_ore_veins(city, feature)
-                            })
-                            .sum::<i32>()
-                            / (*divide).max(1);
-                        (amount != 0).then_some((*stat, *op, amount))
-                    }
-                };
-                if let Some((stat, op, amount)) = change {
-                    let value = match gift {
-                        UnitGift::Modify { value, .. } => *value,
-                        _ => HalfInt::from_int(amount),
-                    };
-                    crate::spell::temp_effect::add_modifier(
-                        &mut self.ecs,
-                        Target::Unit(unit),
-                        Modifier {
-                            stat,
-                            op,
-                            value,
-                            source: from,
-                            types: Default::default(),
-                        },
-                    );
-                }
+                        source: from,
+                        types: Default::default(),
+                    },
+                );
             }
         }
     }

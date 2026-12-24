@@ -507,6 +507,9 @@ pub struct Repair {
     pub mark: Id<AbilityDef>,
     pub below_percent: i32,
     pub heals: i32,
+    /// Mends only the unit that has it, not every marked one of its side.
+    #[serde(default)]
+    pub own: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -797,6 +800,10 @@ pub enum UnitGift {
     },
     /// Weapons this much finer than the unit would start with.
     BetterWeapons(u8),
+    /// The gift, for a unit that is undead.
+    IfUndead(Box<UnitGift>),
+    /// Every gift of the wizard's reforms that the unit has not had.
+    Rearm,
     /// The new unit is undead.
     Undead,
     /// The gift, for a unit that sails.
@@ -1289,6 +1296,9 @@ pub struct SpellDef {
     /// Battle spells that guard the city the enchantment lies on.
     #[serde(default)]
     pub siege_spells: Vec<Id<SpellDef>>,
+    /// Gifts every unit of the reform's wizard gets as a turn passes.
+    #[serde(default)]
+    pub each_turn: Vec<UnitGift>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

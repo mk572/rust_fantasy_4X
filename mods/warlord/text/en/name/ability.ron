@@ -1,0 +1,10 @@
+// The names of Warlord's own abilities, by the ability's number.
+{
+    189: "Power Engine",
+    190: "Armorclad",
+    191: "Blackpowder Weapon",
+    192: "Energy Weaponry",
+    193: "Energy Cannon",
+    194: "Battle Armor",
+    195: "Self Repair",
+}

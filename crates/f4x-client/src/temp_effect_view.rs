@@ -95,6 +95,16 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::PoliceAtLeast => "temp.stat_police_at_least",
         Stat::FixedGrowth => "temp.stat_fixed_growth",
         Stat::CityCounterMagic => "temp.stat_city_counter_magic",
+        Stat::ThrownToHit => "temp.stat_thrown_to_hit",
+        Stat::ThrownByFigures => "temp.stat_thrown_by_figures",
+        Stat::ResolveDivisor => "temp.stat_resolve_divisor",
+        Stat::DrainByResistance => "temp.stat_drain_by_resistance",
+        Stat::MineralBonusPercent => "temp.stat_mineral_bonus_percent",
+        Stat::MineralPowerPercent => "temp.stat_mineral_power_percent",
+        Stat::MinersGuildPercent => "temp.stat_miners_guild_percent",
+        Stat::SharesMinerals => "temp.stat_shares_minerals",
+        Stat::ProductionToPowerPercent => "temp.stat_production_to_power_percent",
+        Stat::ProductionPerPower => "temp.stat_production_per_power",
     }
 }
 

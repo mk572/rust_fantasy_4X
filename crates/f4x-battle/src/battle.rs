@@ -660,15 +660,16 @@ impl Battle {
         let rules = &self.content.rules;
         let repairs: Vec<_> = self
             .active_units(side)
-            .flat_map(|u| u.abilities.iter())
-            .filter_map(|&a| rules.abilities.try_get(a)?.repair)
+            .flat_map(|u| u.abilities.iter().map(|&a| (u.id, a)))
+            .filter_map(|(by, a)| Some((by, rules.abilities.try_get(a)?.repair?)))
             .collect();
         let mut events = Vec::new();
-        for repair in repairs {
+        for (by, repair) in repairs {
             for id in 0..self.units.len() {
                 let u = &self.units[id];
                 let hurt = u.lost() * 100 > u.max_hit_points() * repair.below_percent;
-                if u.side != side || !u.is_active() || !u.has(repair.mark) || !hurt {
+                let barred = repair.own && id != by;
+                if u.side != side || !u.is_active() || !u.has(repair.mark) || !hurt || barred {
                     continue;
                 }
                 let healed = self.units[id].heal_points(repair.heals, false);

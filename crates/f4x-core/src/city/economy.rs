@@ -137,11 +137,22 @@ pub struct Buildings(pub Vec<crate::rules::BuildingId>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CityRace(pub crate::rules::RaceId);
 
+/// What a wizard's reforms add to minerals, in percent of what the mineral gives by itself.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OreBonus {
+    /// To its gold and to what it takes off the cost of units.
+    pub goods: i32,
+    pub power: i32,
+    /// To what a miners guild adds, to all of them.
+    pub guild: i32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SquareCtx {
     pub gaia: bool,
     pub blight_proof: bool,
     pub miners: bool,
+    pub ore: OreBonus,
     pub dwarf: bool,
     pub half_ore: bool,
     pub owner: Option<(PlayerId, crate::map::Plane)>,
@@ -164,6 +175,11 @@ impl SquareCtx {
         gaia: false,
         blight_proof: false,
         miners: false,
+        ore: OreBonus {
+            goods: 0,
+            power: 0,
+            guild: 0,
+        },
         half_ore: false,
         dwarf: false,
         owner: None,
@@ -1095,6 +1111,11 @@ impl<'a> Economy<'a> {
             miners: self.city_has_building(city, self.content.rules.config.targets.miners_guild),
             dwarf: race.is_some_and(|r| r.double_mining),
             half_ore: self.miners_half_ore || self.content.rules.config.city.miners_guild_half_ore,
+            ore: OreBonus {
+                goods: self.wizard_stat_of(owner, Stat::MineralBonusPercent),
+                power: self.wizard_stat_of(owner, Stat::MineralPowerPercent),
+                guild: self.wizard_stat_of(owner, Stat::MinersGuildPercent),
+            },
             owner: self
                 .ecs
                 .get::<&Position>(city)
@@ -1161,8 +1182,11 @@ impl<'a> Economy<'a> {
                 }
                 v
             };
-            out.gold = scale(b.gold, (3, 2));
-            out.mana = scale(b.mana, (3, 2));
+            let guild = if ctx.miners { ctx.ore.guild } else { 0 };
+            let halved = |v: HalfInt| if shared { v / 2 } else { v };
+            let more = |v: HalfInt, percent: i32| halved(v.percent((percent + guild).max(0)));
+            out.gold = scale(b.gold, (3, 2)) + more(b.gold, ctx.ore.goods);
+            out.mana = scale(b.mana, (3, 2)) + more(b.mana, ctx.ore.power);
             out.wild_food = if shared { b.food / 2 } else { b.food };
             // With `miners_guild_half_ore` (1.50 note 251) the guild adds half instead of doubling.
             let mut cut = b.unit_cost_percent;
@@ -1186,7 +1210,12 @@ impl<'a> Economy<'a> {
             if shared {
                 cut /= 2;
             }
-            out.cost_reduction = cut;
+            let own = if shared {
+                b.unit_cost_percent / 2
+            } else {
+                b.unit_cost_percent
+            };
+            out.cost_reduction = cut + own * (ctx.ore.goods + guild) / 100;
         }
         out
     }
@@ -1343,6 +1372,7 @@ impl<'a> Economy<'a> {
             wild_food += sq.wild_food;
             cost_reduction += sq.cost_reduction;
         }
+        cost_reduction += self.shared_mineral_cut(city);
         let gaia = &self.content.rules.config.spell_effects.changes;
         if gaia.gaia_size_percent.is_none() && self.city_has_effect(city, CityEffect::GaiasBlessing)
         {
@@ -1357,6 +1387,49 @@ impl<'a> Economy<'a> {
             wild_food,
             cost_reduction,
         })
+    }
+
+    fn wizard_stat_of(&self, player: PlayerId, stat: Stat) -> i32 {
+        self.wizard(player)
+            .map_or(0, |m| m.stat(&self.content.rules, stat, 0))
+    }
+
+    /// The minerals in the land of a city.
+    fn minerals_near(&self, city: hecs::Entity) -> std::collections::BTreeSet<u16> {
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return Default::default();
+        };
+        let grid = map.plane(at.plane);
+        self.city_area(at)
+            .into_iter()
+            .filter_map(|(p, _)| grid.mineral(p.x as i32, p.y as i32))
+            .filter_map(|f| self.content.features.try_get(f))
+            .map(|f| f.num)
+            .collect()
+    }
+
+    /// Minerals another city of the wizard holds count half where the city has none itself.
+    fn shared_mineral_cut(&self, city: hecs::Entity) -> i32 {
+        let Some(owner) = self.city_owner(city) else {
+            return 0;
+        };
+        if self.wizard_stat_of(owner, Stat::SharesMinerals) <= 0 {
+            return 0;
+        }
+        let own = self.minerals_near(city);
+        let others: std::collections::BTreeSet<u16> = self
+            .cities()
+            .into_iter()
+            .filter(|(c, info, _)| info.owner == owner && *c != city)
+            .flat_map(|(c, _, _)| self.minerals_near(c))
+            .filter(|n| !own.contains(n))
+            .collect();
+        self.content
+            .features
+            .iter()
+            .filter(|(_, f)| others.contains(&f.num))
+            .map(|(_, f)| f.city.unit_cost_percent / 2)
+            .sum()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1852,6 +1925,7 @@ impl<'a> Economy<'a> {
             dwarf: _,
             half_ore: _,
             owner: _,
+            ore: _,
         } = ctx;
 
         let Land {
@@ -1954,6 +2028,16 @@ impl<'a> Economy<'a> {
         }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
         let production = production - remote_loss(production, remote);
+        // Part of the work may go to making power instead.
+        let taxed = compute(Stat::ProductionToPowerPercent, 0, &mods).clamp(0, 100);
+        let spent = production.percent(taxed);
+        let production = production - spent;
+        let per_power = compute(Stat::ProductionPerPower, 0, &mods);
+        let made = if per_power > 0 {
+            HalfInt::from_int(spent.floor() / per_power)
+        } else {
+            HalfInt::ZERO
+        };
 
         let taxes = self.taxes(tax_rate, figures - rebels.min(figures));
         let gold = Self::race_taxes(taxes, race, self.capital_race(owner) == race_id) + mine_gold;
@@ -1992,6 +2076,7 @@ impl<'a> Economy<'a> {
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
         let mana = mana - remote_loss(mana, self.remote_penalty_on(city, Resource::Power));
+        let mana = mana + made;
         // A sink takes its share of what religion does not give, past nothing if need be.
         let drain = compute(Stat::PowerDrainPercent, 0, &mods);
         let least = compute(Stat::PowerDrainLeast, 0, &mods);

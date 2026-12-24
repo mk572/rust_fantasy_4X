@@ -3212,9 +3212,16 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
             .filter(|(_, d)| d.reform)
             .flat_map(|(s, d)| d.trained.iter().map(move |g| (s, g)))
             .collect();
+        // Once learned a reform stays: one of its gifts is all a world can show before and after.
+        let mut learned = std::collections::BTreeSet::new();
         for (spell, gift) in gifts {
+            if learned.contains(&spell) {
+                continue;
+            }
             let mut inner = gift;
-            while let UnitGift::When { gift, .. } = inner {
+            let mut conditions = Vec::new();
+            while let UnitGift::When { condition, gift } = inner {
+                conditions.push(condition);
                 inner = gift;
             }
             let UnitGift::Grant(a) = *inner else {
@@ -3226,6 +3233,14 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
                 d.race == Some(race)
                     && d.kind == UnitKind::Normal
                     && !d.abilities.contains(&a)
+                    && conditions.iter().all(|c| {
+                        let facts = f4x_def::rules::facts::Facts {
+                            abilities: d.abilities.clone(),
+                            kind: Some(d.kind),
+                            ..Default::default()
+                        };
+                        f4x_def::rules::facts::eval(c, &facts)
+                    })
                     && !w.economy().costs_a_citizen(u)
             }) else {
                 continue;
@@ -3254,9 +3269,18 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
             }
             let plain = train(&mut w);
             w.scenario_learn(p, spell);
+            learned.insert(spell);
             let gifted = train(&mut w);
-            assert!(!w.units().unit_abilities(plain).contains(&a), "{name}");
-            assert!(w.units().unit_abilities(gifted).contains(&a), "{name}");
+            assert!(
+                !w.units().unit_abilities(plain).contains(&a),
+                "{name}: {} {a:?}",
+                rules.spells.get(spell).id
+            );
+            assert!(
+                w.units().unit_abilities(gifted).contains(&a),
+                "{name}: {} {a:?}",
+                rules.spells.get(spell).id
+            );
             tried += 1;
         }
     }

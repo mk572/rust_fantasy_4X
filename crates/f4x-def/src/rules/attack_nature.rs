@@ -78,7 +78,11 @@ impl AttackNature {
                     def.attack.as_ref()
                 }
             })
-            .filter(|a| a.delivery == Delivery::Any || mode != Mode::Melee)
+            .filter(|a| match a.delivery {
+                Delivery::Any => true,
+                Delivery::Ranged => mode != Mode::Melee,
+                Delivery::Melee => mode == Mode::Melee,
+            })
         {
             nature.types.union(DamageTypes::of(&attack.types));
             nature.armor_piercing |= attack.armor_piercing;

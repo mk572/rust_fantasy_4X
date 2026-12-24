@@ -1809,6 +1809,10 @@ fn wizard_stat(stat: Stat) -> bool {
     matches!(
         stat,
         Stat::RemotePenaltyCap
+            | Stat::MineralBonusPercent
+            | Stat::MineralPowerPercent
+            | Stat::MinersGuildPercent
+            | Stat::SharesMinerals
             | Stat::SpellCostPercent
             | Stat::SpellUpkeepPercent
             | Stat::UnitManaUpkeepPercent
@@ -1841,6 +1845,16 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::BuildingDiscountPercent
             | Stat::GrowthPerSurplusFood
             | Stat::CityCounterMagic
+            | Stat::ThrownToHit
+            | Stat::ThrownByFigures
+            | Stat::ResolveDivisor
+            | Stat::DrainByResistance
+            | Stat::MineralBonusPercent
+            | Stat::MineralPowerPercent
+            | Stat::MinersGuildPercent
+            | Stat::SharesMinerals
+            | Stat::ProductionToPowerPercent
+            | Stat::ProductionPerPower
             | Stat::TradeGoldPercent
             | Stat::RemotePenaltyCap
             | Stat::OutpostGrowthPercent
@@ -1890,6 +1904,7 @@ fn check_spells(r: &Rules, p: &mut Issues) {
             | crate::rules::UnitGift::Chance { gift: inner, .. }
             | crate::rules::UnitGift::WithBuilding { gift: inner, .. }
             | crate::rules::UnitGift::AtFortress(inner)
+            | crate::rules::UnitGift::IfUndead(inner)
             | crate::rules::UnitGift::Afloat(inner) = gift
             {
                 gift = inner;

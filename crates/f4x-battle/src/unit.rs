@@ -1089,7 +1089,12 @@ impl BattleUnit {
                 Mode::ThrownOrBreath,
                 slot,
                 thrown,
-                self.own_to_hit + bonus.to_hit + weather + plus + self.ranged_plus,
+                self.own_to_hit
+                    + bonus.to_hit
+                    + weather
+                    + plus
+                    + self.ranged_plus
+                    + self.thrown_plus,
                 rules,
                 magic_exceptions,
                 bonus,

@@ -104,6 +104,16 @@ pub enum Stat {
     FixedGrowth,
     /// Strength of the counter magic that guards the city in battle.
     CityCounterMagic,
+    ThrownToHit,
+    ThrownByFigures,
+    ResolveDivisor,
+    DrainByResistance,
+    MineralBonusPercent,
+    MineralPowerPercent,
+    MinersGuildPercent,
+    SharesMinerals,
+    ProductionToPowerPercent,
+    ProductionPerPower,
 }
 
 impl Stat {

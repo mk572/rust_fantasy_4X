@@ -75,6 +75,7 @@ impl World {
         }
         self.process_experience(player);
         self.heal_units(player, rng);
+        self.rearm_units(player, rng);
         events
     }
 
@@ -141,7 +142,7 @@ impl World {
         events
     }
 
-    fn player_cities(&self, player: PlayerId) -> Vec<hecs::Entity> {
+    pub(crate) fn player_cities(&self, player: PlayerId) -> Vec<hecs::Entity> {
         self.economy()
             .cities_of(player)
             .into_iter()

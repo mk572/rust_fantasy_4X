@@ -64,6 +64,7 @@ pub struct Stats {
     pub mana: i32,
     /// Saving rolls a spell asks of the unit beyond the first, all of which must succeed.
     pub save_rolls: i32,
+    pub thrown_plus: i32,
 }
 
 /// What the global enchantments and reforms of both sides do to a unit.
@@ -579,6 +580,32 @@ impl BattleUnit {
         }
         s.abilities.retain(|a| !of_globals.lost.contains(a));
         s.save_rolls = compute(Stat::SaveRolls, 0, &mods).max(0);
+        s.thrown_plus = compute(Stat::ThrownToHit, 0, &mods);
+        let by_figures = compute(Stat::ThrownByFigures, 0, &mods);
+        if by_figures > 0 {
+            let extra = (by_figures - self.figures_start as i32 / 2).max(0);
+            if extra > 0 {
+                let thrown = Ability::new(68 /* thrown */);
+                s.own_thrown = s.own_thrown.max(0) + extra;
+                if !s.abilities.contains(&thrown) {
+                    s.abilities.push(thrown);
+                }
+            }
+        }
+        let divisor = compute(Stat::ResolveDivisor, 0, &mods);
+        if divisor > 0 {
+            let percent = s.own_resistance.max(0) * level as i32 / divisor;
+            s.own_to_hit += percent / 10;
+            s.own_block_percent += percent;
+        }
+        let drain = compute(Stat::DrainByResistance, 0, &mods);
+        if drain > 0 {
+            let steals = Ability::new(34 /* life_steal */);
+            s.special_level = -(s.special_level.abs() + s.own_resistance.max(0) / drain);
+            if !s.abilities.contains(&steals) {
+                s.abilities.push(steals);
+            }
+        }
         if let Some(rules) = rules {
             s.blaze(rules);
         }
