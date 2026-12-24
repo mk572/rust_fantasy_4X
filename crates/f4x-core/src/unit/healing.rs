@@ -113,6 +113,67 @@ impl World {
         for (unit, hurt) in plan {
             self.put(unit, Hurt(hurt));
         }
+        self.mend_unhealing(player);
+        self.take_rebel_toll(player);
+    }
+
+    fn global_spells_of(&self, player: crate::player::PlayerId) -> Vec<&f4x_def::rules::SpellDef> {
+        self.wizard(player).map_or_else(Vec::new, |w| {
+            w.global()
+                .into_iter()
+                .map(|s| self.content.rules.spells.get(s))
+                .collect()
+        })
+    }
+
+    fn mend_unhealing(&mut self, player: crate::player::PlayerId) {
+        let heals: u32 = self
+            .global_spells_of(player)
+            .iter()
+            .map(|d| d.mends_unhealing)
+            .sum();
+        if heals == 0 {
+            return;
+        }
+        let units = self.units();
+        let mended: Vec<(hecs::Entity, u32)> = units
+            .all_units()
+            .into_iter()
+            .filter(|&u| units.unit_owner(u) == Some(player) && units.unit_is_death(u))
+            .filter_map(|u| {
+                let hurt = self.ecs.get::<&Hurt>(u).ok()?.0;
+                (hurt > 0).then(|| (u, hurt.saturating_sub(heals)))
+            })
+            .collect();
+        for (unit, hurt) in mended {
+            self.put(unit, Hurt(hurt));
+        }
+    }
+
+    fn take_rebel_toll(&mut self, player: crate::player::PlayerId) {
+        if !self.global_spells_of(player).iter().any(|d| d.rebel_toll) {
+            return;
+        }
+        let cities: Vec<(hecs::Entity, crate::player::PlayerId, crate::map::Position)> = self
+            .economy()
+            .cities()
+            .into_iter()
+            .map(|(e, c, p)| (e, c.owner, p))
+            .collect();
+        for (city, owner, at) in cities {
+            if owner == player || self.global_spells_of(owner).iter().any(|d| d.rebel_toll) {
+                continue;
+            }
+            let rebels = self.economy().city_economy(city).map_or(0, |e| e.rebels);
+            let damage = rebels.div_ceil(2);
+            if damage == 0 {
+                continue;
+            }
+            for unit in self.units().units_at(at) {
+                let had = self.ecs.get::<&Hurt>(unit).map_or(0, |h| h.0);
+                self.put(unit, Hurt(had + damage));
+            }
+        }
     }
 }
 

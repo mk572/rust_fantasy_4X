@@ -37,7 +37,7 @@ From their help texts ("Not in effect yet"):
 - 434 `planetary_mastery`: great spells raise no earthquake.
 - 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
-- 627 `chaos_embrace`: no Doom Gaze, no damage to others' garrisons.
+- 627 `chaos_embrace`: no Doom Gaze.
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
 - 397 `temporal_engineering`: the units they carry are not hidden.
@@ -57,7 +57,7 @@ From their help texts ("Not in effect yet"):
 - 633 `disillusionise`: the cost does not grow with what there is to end.
 - 625 `ruler_of_underworld`: finer weapons still go through.
 - 619 `dance_of_death`: no meteors strike them.
-- 669 `state_of_rot`: the units of the caster that cannot heal do not mend, and others can still be healed.
+- 669 `state_of_rot`: others can still be healed.
 - 346 `whispering_echo`: no second save against confusion, and no harder save.
 - 343 `conjuring_pact`: the creature is not learned for summoning.
 - 337 `clockwork_tinmen`: they help no construction.

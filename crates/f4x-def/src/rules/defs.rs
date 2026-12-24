@@ -1349,6 +1349,13 @@ pub struct SpellDef {
     /// Power more from each node, for the wizard it is on.
     #[serde(default)]
     pub node_power: i32,
+    /// Hit points a turn that its wizard's units which never heal get back.
+    #[serde(default)]
+    pub mends_unhealing: u32,
+    /// Each turn the units in other wizards' cities are hurt, by half of one more than the
+    /// city's rebels; a wizard with such a spell is spared.
+    #[serde(default)]
+    pub rebel_toll: bool,
     /// What a city under it gets by how its wizard stands with the others.
     #[serde(default)]
     pub by_relations: Option<ByRelations>,
