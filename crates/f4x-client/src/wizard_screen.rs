@@ -126,7 +126,7 @@ impl Page for WizardUi {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.18, 0.2, 0.3, 1.0));
             let _ = (pw, ph);
         }
-        // What the human knows of the wizard (`docs/player-knowledge.md`).
+        // What the human knows of the wizard (`docs/game-flow.md` 15).
         let Some(sheet) = PlayerView::new(&app.game, HUMAN).mirror(ui.who) else {
             return;
         };

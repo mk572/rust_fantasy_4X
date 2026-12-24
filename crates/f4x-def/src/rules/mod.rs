@@ -1,5 +1,5 @@
 //! The rules framework: definitions, registries, stats and effects.
-//! See `docs/rules-framework.md`.
+//! See `docs/ecs-structure.md` 4.
 //!
 //! Tests: none, because it only declares modules.
 

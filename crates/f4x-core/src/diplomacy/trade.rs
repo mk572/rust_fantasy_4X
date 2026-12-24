@@ -133,7 +133,7 @@ impl Goods {
 
 /// A kind and level of unit: what a trade names of a unit that is not a hero (task 910). The
 /// partner sees each lot once, however many units of it the giver has, and never where they stand
-/// (`docs/player-knowledge.md`).
+/// (`docs/game-flow.md` 15).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct UnitLot {
     pub unit: UnitId,

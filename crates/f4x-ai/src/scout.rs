@@ -411,7 +411,7 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
         }
         None => {
             // Nothing left to explore that this unit can reach: its scouting is over and it
-            // awaits orders (the registry says so, `docs/ai-unit-registry.md`).
+            // awaits orders (the registry says so, `docs/ai-design.md` 13).
             ai.write(game).release(serial, crate::roles::Role::Scout);
             false
         }

@@ -4,7 +4,7 @@
 //! adds or changes is rated like the shipped ones. The log of the rating is a sum
 //! of weighted inputs ([`Term`]): the attack and toughness of the unit at its level with their
 //! squares and products, what a hero brings, and the abilities by the parts of their definition.
-//! `docs/combat-rating.md`, "The estimate"; task 899.
+//! `docs/combat.md` 10; task 899.
 //!
 //! Tests: at the end of this file.
 

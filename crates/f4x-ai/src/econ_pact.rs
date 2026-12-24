@@ -1,4 +1,4 @@
-//! Trade and research pacts (`docs/ai-diplomacy-b.md`): both sides gain, so a computer player
+//! Trade and research pacts (`docs/diplomacy.md` 8): both sides gain, so a computer player
 //! takes either from a treaty partner (`diplo_b_talk::rate`) and offers what the two lack.
 //!
 //! Tests: below.

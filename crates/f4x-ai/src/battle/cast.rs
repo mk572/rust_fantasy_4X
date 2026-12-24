@@ -8,7 +8,7 @@
 //! of the worth of the unit it falls on, Call Chaos by an average hit on every enemy unit, a
 //! Magic Vortex by the enemy and friendly units near the square it is raised on, the battlefield
 //! spells, walls, dispels, counter magic, recalls and the ground spells by the units they act on
-//! (`docs/battle-spell-ai.md` lists every spell). Every spell has a value; one that has none in
+//! (`docs/ai-design.md` 15 lists every spell). Every spell has a value; one that has none in
 //! a fight waits for what it needs (a hurt unit, a lasting spell to dispel, a shooter, a creature
 //! of a realm, an enemy walker on the square).
 //!

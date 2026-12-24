@@ -27,7 +27,7 @@ POLL_S = 5
 EPILOG = """\
 Input: a built release binary (cargo build --release -p f4x-tools) and, with --prior, the folder of
 an earlier run (its ladder_L.csv and cross_A_B.csv files start each pair's ladder where it ended).
-Output: --out gets the files of `f4x-tools duel ladder` (docs/duel.md), one log per bracket in
+Output: --out gets the files of `f4x-tools duel ladder` (docs/combat.md 11), one log per bracket in
 --out/logs/, and ladder_levels.csv from the final fit. Environment: COOL_PAUSE_AT (default
 serious): a bracket waits to start while the thermal state is this or worse.
 Example: scripts/ladder_run.py --out duel-out/2026-11-21-ladder --prior duel-out/2026-11-20-ladder-1-6

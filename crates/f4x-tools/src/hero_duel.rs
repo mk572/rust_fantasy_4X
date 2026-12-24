@@ -9,7 +9,7 @@
 //! fresh dice. The hero that starts (the attacker moves first) alternates by seed, so each
 //! starts in half of them. A seed goes to the hero that wins two fights (nobody if the turn limit
 //! ends the fights); the pair's score is the share of seeds the first hero wins, a drawn seed
-//! half. Documented in `docs/duel.md`.
+//! half. Documented in `docs/combat.md` 11.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

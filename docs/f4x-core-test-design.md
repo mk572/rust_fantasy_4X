@@ -8,29 +8,10 @@ subsystems: map, units and movement, cities and the economy, wizards and spells,
 lairs, diplomacy, world events, battle. It has no I/O and no rendering. The AI and the client drive it; the
 newgame crate makes the world it starts from.
 
-## Why a rebuild, and how
-
-The old suite grew with the code: 1165 tests in 39 test files and 44 inline test modules, `battle/tests.rs` alone
-held 138, written one commit at a time. It has no map of what it guards. Names such as
-`rivers_pay_twenty_percent_and_river_mouths_thirty` or `the_worked_area_is_five_by_five_without_corners` state a rule
-of the game as a fact of the test, which `docs/rust_coding_rules.md` forbids; others test one example where the rule
-is "for every unit, every city, every seed". Nobody could say what was *not* tested.
-
-So the method is a clean sweep, not a port:
-
-1. All 1165 tests were **removed** in one commit (22 November 2026, `d7224b78`): the old files are read with
-   `git show d7224b78^:crates/f4x-core/<path>` (a git-ignored copy in `reference/f4x-core-before-test-rebuild/`
-   was kept for a while). The test helpers stay (`world/testutil.rs`). Where each old file's needs are now:
-   "Old tests and new", below.
-2. A test comes back **only for a need**: a way the crate can fail that this document names. The old names are the
-   checklist of what the game once cared about, read for needs, not copied. Where several old tests say one thing
-   they come back as one; where a test pins a rule it comes back reading that rule from the shipped content, or not
-   at all.
-3. Each subsystem is rebuilt and then **mutation-tested** (`cargo mutants -p f4x-core --file ...`, through
-   `scripts/cool_run.sh`) to see which needs the tests still miss.
-
 The rules of `docs/rust_coding_rules.md` hold: shipped content, no hand-built rule sets, no game rule or default
-value in a test, a test performs an action and checks what the player sees.
+value in a test, a test performs an action and checks what the player sees. A test exists for a need: a way the
+crate can fail that this document names. Subsystems are checked with mutation tests
+(`scripts/test_deep.sh --mutants f4x-core FILE...`, `docs/testing.md`) to see which needs the tests miss.
 
 ## What core can and cannot use
 
@@ -174,19 +155,7 @@ the rebuild reads for needs. A test here is **one action and the outcome the pla
 content *allows* and *refuses*, with the numbers read from the content. Grouped as one `tests/it` module per
 subsystem; unit tests stay inline only for pure private logic that cannot be reached from outside.
 
-The subsystems, with the old suite's size (tests), as the order to work in once classes 1 to 8 stand:
-
-| Subsystem | Old | Subsystem | Old |
-|---|---|---|---|
-| battle | 169 | player (treasury, offers) | 59 |
-| spell | 156 | item | 44 |
-| wizard | 131 | feature (lairs, nodes) | 43 |
-| unit (movement, transport) | 112 | map | 39 |
-| game (save, replay, actor) | 81 | world_event | 37 |
-| turn | 75 | threat | 27 |
-| diplomacy | 71 | hero, rules, path_grid, hook | 43 |
-| city | 62 | | |
-
+One `tests/it` module per subsystem (`c9_battle`, `c9_city`, `c9_spell*`, `c9_unit`, `c9_wizard`, `c9_turn`, ...).
 
 ### 10. A player's view answers what the player may not know
 
@@ -209,7 +178,7 @@ A query added to `PlayerView` is added to the test's list of queries, or the tes
 ## Structure
 
 `crates/f4x-core/tests/it/`, one binary: `main.rs` lists a module per class and subsystem (`c1_refusal`,
-`c2_invariant`, `c4_persist`, `c5_input`, `c6_setting`, `c6_tile`, `c8_drift`, then a `c9_` module per subsystem), and
+`c2_invariant`, `c4_persist`, `c5_input`, `c6_setting`, `c6_tile`, `c8_drift`, then a `c9_` module per subsystem, `c9_warlord` for the Warlord mod), and
 `support` holds the world loader and the matrix of fresh saves. The checkers (`world_problems`, the digest) and the
 command sweep live in core itself behind the `testutil` feature.
 
@@ -226,103 +195,6 @@ What of a class needs turns to pass is in `crates/f4x-master/tests/it`:
 | 8 drift of the turns | `drift` |
 
 Names follow the project's singular rule.
-
-## Order of work
-
-1. `support` and the checkers: the fresh-save matrix, `world_problems` with its negative tests, the digest, the
-   short scripted driver.
-2. Classes 4 and 1 first (the surfaces everything else leans on), then 5, 2, 3.
-3. Classes 6, 7, 8.
-4. The subsystems of class 9, biggest risk first (turn, city, unit, spell, battle), each with a mutation pass.
-5. Mapping table of old tests to new ones, and the findings, added to this document as they come.
-
-## Old tests and new
-
-By file, as the old suite stood before `d7224b78` (the paths of the time: `game/` is now `world/`). A row
-names the modules that hold the needs of the old file now; the old tests were read for needs, so one module
-answers many files and no old test has a twin. Modules without a crate are `f4x-core`'s `tests/it/`.
-
-| Old file (tests) | Now |
-|---|---|
-| `battle/tests.rs` (138), `battle/ability_tests.rs` (14), `battle/immunity/tests.rs` (17) | the fight moved to `f4x-battle` (tasks 938 to 941; `f4x-battle-test-design.md`); here `c9_battle`: how one starts, who is in it, what its end changes |
-| `city/economy.rs` (9), `city/economy/breakdown.rs` (2), `city/growth/tests.rs` (8), `city/mod.rs` (6), `city/production.rs` (7) | `c9_city`, `c9_queue`, `c6_setting` (farmers, workers, Settlers) |
-| `city/autobuild/tests.rs` (19), `tests/it/autobuild.rs` (2) | `c9_city` (the auto-builder's choice) |
-| `city/conquest/tests.rs` (6), `game/endgame.rs` (2) | `c9_conquest` |
-| `city/nightshade.rs` (5), `spell/city/tests.rs` (15) | `c9_spell_city` |
-| `tests/it/city_gate.rs` (6) | `c9_city` (the Earth and Astral Gates) |
-| `diplomacy/tests.rs` (71) | `c9_diplomacy`; the pacts in `diplomacy/pact_tests.rs` |
-| `feature/lair/create.rs` (8), `feature/lair/tests.rs` (29), `feature/node.rs` (6), `tests/it/features.rs` (2) | `c9_feature`; Transmute in `c9_map` |
-| `game/access.rs` (8), `game/cheat.rs` (6), `game/actor/tests.rs` (1) | `c9_world` (whose command, the cheats); the `scenario_*` setters serve every module |
-| `game/save/tests.rs` (37), `game/save/file.rs` (4), `game/replay/tests.rs` (7), `game/undo.rs` (8) | `c4_persist`; `f4x-master` `persist`, `save`, `replay`, `undo`, `convert` |
-| `game/tests.rs` (6) | `c6_setting`, `c3` of `f4x-master` (`determinism`); the cavalry setting in `f4x-master` `matrix` |
-| `game/view.rs` (2), `player/view.rs` (4) | `c9_knowledge` |
-| `hero/game.rs` (17), `hero/kind.rs` (1), `hero/mod.rs` (1), `spell/hero.rs` (15) | `c9_hero` |
-| `hook.rs` (4) | `c9_hook` |
-| `item/armory.rs` (15), `item/crafting.rs` (14), `item/make.rs` (5), `item/mod.rs` (10), `tests/it/shipped_content.rs` (5) | `c9_item`, `c9_hero` (the heroes rolled); what is a fact of the content alone, `f4x-def` |
-| `map/corruption/tests.rs` (9), `map/road/tests.rs` (12), `map/start_road.rs` (1), `map/survey/tests.rs` (3), `map/fog.rs` (5), `map/vision.rs` (7), `map/mod.rs` (2), `spell/terraform.rs` (8) | `c9_map`; the plane's wrap in `c9_path` |
-| `path_grid.rs` (10), `unit/pathing.rs` (1), `unit/pathing/grid.rs` (3) | `c9_path`; why a stack finds no way in `c9_unit` |
-| `player/finance/tests.rs` (16), `player/shortfall/tests.rs` (9) | `c9_player`, `c9_turn` (a treasury that cannot pay), `c9_spell` (what a wizard gives up) |
-| `player/offer/tests.rs` (18) | `c9_player` (the mercenaries); what the computer accepts, `f4x-ai` `offer.rs` |
-| `player/race_player/tests.rs` (12) | `c9_city` (a neutral city's player), `c9_conquest`, `c4_persist` |
-| `rules/exec/tests.rs` (10) | `c9_rules` |
-| `spell/dispel/tests.rs` (28), `spell/stacking/tests.rs` (15), `tests/it/stacking.rs` (1), `spell/instance.rs` (4) | `c9_spell` |
-| `spell/global_enchantment.rs` (12) | `c9_spell_global` |
-| `spell/special.rs` (8), `spell/temp_effect.rs` (7) | `c9_spell_unit` |
-| `spell/wizard/tests.rs` (44) | `c9_spell_strike`, `c9_spell` |
-| `threat/monster.rs` (3), `threat/tests.rs` (24) | `c9_threat` |
-| `turn/tests.rs` (75) | `c9_turn`; what needs turns to pass, `f4x-master` |
-| `unit/crowding/tests.rs` (4) | `c6_tile` |
-| `unit/experience.rs` (6), `unit/healing/tests.rs` (6), `unit/mobility.rs` (5), `unit/mod.rs` (5), `unit/movement/tests.rs` (57) | `c9_unit`, `c9_order` |
-| `unit/transport.rs` (25) | `c9_voyage`, `c9_unit`, `c6_setting` (the ship capacities) |
-| `wizard/tests.rs` (24), `wizard/sheet/tests.rs` (15), `wizard/retort.rs` (4), `wizard/fortress/tests.rs` (40) | `c9_wizard`, `c9_conquest` (the fortress lost) |
-| `wizard/magic.rs` (10), `wizard/magic_command/tests.rs` (4), `wizard/magic_game/tests.rs` (25), `wizard/magic_income/tests.rs` (6), `wizard/astrology/tests.rs` (3) | `c9_magic`, `c9_spell` |
-| `world_event/tests.rs` (17), `world_event/game/tests.rs` (20) | `c9_event` |
-| `tests/it/ability_number.rs` (1) | no test: `scripts/check_id_aliases.py` checks every alias written beside a number, abilities among them, when it is run; `f4x-def` `c5_coupling` holds the two abilities the content helpers name |
-| `tests/it/version.rs` (1) | `c4_persist` (it came back on 11 December 2026, after it was found missing) |
-
-New, with no old file: classes 1 to 8 (`c1_refusal` to `c8_drift`), `c9_ledger`, `c9_task`, `c9_task_walk`.
-
-## Findings
-
-Found by the rebuilt tests, each fixed in the code with the test that found it:
-
-1. `CreateUnit` for a player the game does not have panicked (class 1 sweep). Every command now goes through a
-   gate: a command that acts for a player the game lacks is refused with `Rejection::NoSuchPlayer`.
-2. A command naming a square off the map (`GoTo`, `CreateUnit`, `FoundCity`, `PlaceFortress`, `EnterSite`,
-   `EarthGate`, `BuildRoad`) panicked in the path grid or the map (class 1 sweep). Refused with `MoveError::OffMap`.
-3. A refused lifecycle command (`StartPlayerTurn` for no player, `EndPlayerTurn` and so on) wiped the undo history
-   although it changed nothing (class 1 with undo on).
-4. A cleared site with nothing left to give for its book or retort, and a full hoard of items, told the winner of
-   1000 mana alone although the treasure's own mana was paid too (class 9, feature): the message now holds both.
-
-Found by the rebuilt tests, each made a task for the user to decide (28 November 2026):
-
-5. Raiders and monsters compared landmass numbers without the plane, so a player on one plane counted on the other
-   (class 9, threat): fixed (task 842).
-6. A node or tower cleared by assault kept its guard list, so it never counted as empty (class 9, threat): fixed in `clear_site`; was left to
-   task 829 (its test no longer ignored).
-7. The documents and the code disagreed about the heroes of a defeated wizard and of a city that turns neutral
-   (class 9, hero): they are free (task 844).
-
-Seen, harmless in play and left alone: `World::cheat_add_building` accepts any entity that has an owner, a unit too
-(the console resolves a city first).
-
-## Open questions
-
-- A command that is refused in part (looked for, not found): `forget_if_rejected` drops a whole command from the
-  replay when any event is a `Rejected`, which would lose a command that changed the game and also reported a
-  refusal. The code does not seem to do that: a standing order that cannot go on reports `OrderFailed`, and the only
-  two places that build a `Rejected` after other work (diplomacy, moving a building by spell) report it for an
-  `Err` alone. The refusal sweep, which now includes every diplomacy command, found no refusal that changed the
-  game on the four worlds, at the start (core) and after 4, 12 and 25 rounds of play (the slow variant in
-  `f4x-master`, `refusal.rs`, `--ignored`).
-  If a command ever mixes the two, this sweep is where it shows.
-- Which invariants of class 2 the rules really demand: the list above is a start from reading names, to be checked
-  against `docs/design.md` and the code as the checker is written.
-- Long plays with the AI that call the checkers do not exist. They would belong in `f4x-ai/tests/it`, which has the
-  dependencies, or in a crate of their own (`f4x-tools` has the soaks but is a binary).
-- How much of class 9 survives the first pass: the rebuild decides by need, and a subsystem that already has its needs
-  covered by classes 1 to 8 gets few tests of its own.
 
 ## Normal and deep runs
 

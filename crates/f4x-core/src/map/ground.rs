@@ -1,4 +1,4 @@
-//! The ground a city's land is read from (task 888, `docs/overland-spell-ai.md`, "The land"): a
+//! The ground a city's land is read from (task 888, `docs/ai-design.md` 14): a
 //! plane of the map as it is ([`Grid`]), or as it would be with one square changed by a land spell
 //! ([`Changed`]), so the economy can preview the spell on the one square without a copy of the
 //! world.

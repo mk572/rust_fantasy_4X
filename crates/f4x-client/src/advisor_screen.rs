@@ -2,7 +2,7 @@
 //! Cartographer: full pictures from `reload.lbx` with the map or the wizards' figures drawn over
 //! them; Esc or a click leaves. The Astrologer is a subscreen of the Historian (task 881): a link on
 //! each goes to the other (in the History header, under the Astrologer's picture). It shows what the AI weighs a wizard by (the round's
-//! tally, `docs/ai-diplomacy-b.md` "Strength"), not the original's three scores
+//! tally, `docs/diplomacy.md` 8), not the original's three scores
 //! (`docs/divergences.md`); its place in the advisor list, F5, is the Diplomat
 //! (`diplomacy_list_screen.rs`).
 //!
@@ -56,7 +56,7 @@ impl App {
             .collect()
     }
 
-    /// What the human knows (`docs/player-knowledge.md`): the screens of the others draw from it.
+    /// What the human knows (`docs/game-flow.md` 15): the screens of the others draw from it.
     pub(crate) fn human_view(&self) -> f4x_core::player::view::PlayerView<'_> {
         f4x_core::player::view::PlayerView::new(&self.game, HUMAN)
     }

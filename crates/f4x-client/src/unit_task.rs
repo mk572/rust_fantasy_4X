@@ -381,7 +381,7 @@ impl App {
 
     /// The start of the human's turn: the movement helper looks the tasks over and walks the
     /// units, with the checks and in the order of the computer player's turn
-    /// (`docs/ai-unit-registry.md`).
+    /// (`docs/ai-design.md` 13).
     pub(crate) fn check_unit_tasks(&mut self) -> Vec<Event> {
         let checks = [
             Check::Passengers,

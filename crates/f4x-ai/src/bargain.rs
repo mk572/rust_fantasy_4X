@@ -1,4 +1,4 @@
-//! The price of a treaty (`docs/ai-diplomacy-b.md`): what a wizard answers to a pact, an alliance or
+//! The price of a treaty (`docs/diplomacy.md` 8): what a wizard answers to a pact, an alliance or
 //! a peace, with or without a price. How many points it is short of accepting
 //! (`diplo_b_talk::shortfall`) is worth gold: short of it, it names a price; with points to spare, it
 //! pays up to their worth. Too far short, it refuses whatever is offered.

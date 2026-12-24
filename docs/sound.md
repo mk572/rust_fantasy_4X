@@ -1,5 +1,17 @@
 # Sound and music
 
+## Music and the Roland MT-32 ROMs
+
+The original's music was written for the Roland MT-32. The songs are
+rendered once, from your own copy of the original, by `tools/xmi-play` (`docs/sound.md`), which uses the MT-32
+emulator [`mt32-rs`](https://github.com/CopperlineHQ/mt32-rs) (a git submodule in `third_party/mt32-rs`, with its own
+licence, LGPL-2.1-or-later). The emulator needs the ROM images of a real unit.
+They are Roland's copyright and are **not included**: You can get the MAME-versioned set from
+<https://archive.org/details/mame-versioned-roland-mt-32-and-cm-32l-rom-files> (the author uses the new
+revision: `mt32_ctrl_2_07.rom` and `mt32_pcm.rom`) and put them in `reference/Roland MT-32/rom-new/`.
+Clone with `git clone --recurse-submodules`, or run
+`git submodule update --init` afterwards.
+
 What the original plays and when, taken from ReMoM (`~/projects/ReMoM`: `MoX/src/SOUND.h`, the callers in
 `MoM/src/`, `doc/MoX-Sounds.md`, `doc/Audio/`) and from the original's data files. This is the catalogue the
 audio tasks (76, 97, 266 to 268, 357) build on. The audio files themselves are copyrighted: they are extracted

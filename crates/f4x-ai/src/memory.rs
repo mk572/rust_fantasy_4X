@@ -1,4 +1,4 @@
-//! What a wizard remembers of its dealings with the others (task 760, `docs/ai-diplomacy-b.md`).
+//! What a wizard remembers of its dealings with the others (task 760, `docs/diplomacy.md` 8).
 //!
 //! The wizard's own [`Ai`](crate::Ai) keeps its [`Memory`] and writes it into the save with its plans. No
 //! other AI reads it (task 906): a proposal is answered by the AI of the player asked, and an AI that weighs
@@ -360,7 +360,7 @@ pub(crate) mod shared {
 
 /// The memories a dealing is judged by (`Ai::minds`): the AI's own, and a memory that has just
 /// begun for any other player (task 906). It belongs to the AI of `owner`, which weighs a dealing by
-/// what that player knows (`docs/player-knowledge.md`), also where it guesses another's answer.
+/// what that player knows (`docs/game-flow.md` 15), also where it guesses another's answer.
 #[derive(Debug, Clone)]
 pub(crate) struct Diplomats {
     owner: PlayerId,

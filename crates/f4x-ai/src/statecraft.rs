@@ -1,7 +1,7 @@
 //! What the AI's diplomacy stands on, for the wizards and the neutral races alike: what it sees of
 //! the other players (`Scene`, the leader), the goodwill and the refusal to arm an enemy that the
 //! trades weigh, and the proposals, gifts and remarks it sends. Who to fight and to befriend is in
-//! `diplo_b_stance.rs`, what it says and answers in `diplo_b_talk.rs` (`docs/ai-diplomacy-b.md`).
+//! `diplo_b_stance.rs`, what it says and answers in `diplo_b_talk.rs` (`docs/diplomacy.md` 8).
 //! The numbers are the `diplomacy` levers (`AIS_DIPLO_<NAME>`).
 //!
 //! Tests: in `statecraft/tests.rs`.
@@ -21,7 +21,7 @@ use crate::Ai;
 use f4x_master::Seat;
 
 /// The strength of one player as the round's tally has them (all-seeing, the same for every
-/// observer; `docs/ai-diplomacy-b.md` "Strength"): its military (the army and what its cities
+/// observer; `docs/diplomacy.md` 8): its military (the army and what its cities
 /// raise in `war_turns`), its army alone and its cities, in whole spearmen, and its turns to the
 /// Spell of Mastery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,7 +115,7 @@ impl Scene {
     }
 }
 
-/// The wizard that leads the game as `observer` sees it (`docs/ai-diplomacy-b.md` "Strength"):
+/// The wizard that leads the game as `observer` sees it (`docs/diplomacy.md` 8):
 /// casting the Spell of Mastery; or within `mastery_near` turns of it and the next best needing
 /// `mastery_margin` percent of that; or `leader_margin` percent of the next best's military.
 /// `None` when the observer leads or nobody does. Judged by what the viewer knows, also when the

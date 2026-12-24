@@ -157,7 +157,7 @@ pub struct MenuState {
     pub settings_from_menu: bool,
     /// What went wrong, shown at the bottom.
     pub message: String,
-    /// No version mod is on, so the game is the union of every version (`docs/mod-versions.md`);
+    /// No version mod is on, so the game is the union of every version (`docs/modding.md`);
     /// worked out when the start menu or the new-game screen opens.
     pub sandbox: bool,
 }

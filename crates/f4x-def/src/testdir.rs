@@ -29,7 +29,7 @@ pub fn small_mod_dir() -> PathBuf {
     mods_dir().join("half_upkeep")
 }
 
-/// The folder of the version mod the tests play: the original game, 1.31 (`docs/mod-versions.md`).
+/// The folder of the version mod the tests play: the original game, 1.31 (`docs/modding.md`).
 /// A game is played with one version mod on, so the content a test reads is the base content with a
 /// version mod over it; the base alone is the sandbox with the rows of every version (`shipped_base`).
 pub fn shipped_version_dir() -> PathBuf {

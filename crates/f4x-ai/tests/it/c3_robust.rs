@@ -116,7 +116,7 @@ fn scores_are_ranked_only_through_the_shared_helper() {
 const SLOWEST: usize = 10;
 
 /// The deep run reports its slowest calls, so that one path search too many shows up
-/// (`headless-ai-performance.md`). No wall clock is asserted: the report is printed (run with
+///. No wall clock is asserted: the report is printed (run with
 /// `--no-capture`: `scripts/test_deep.sh --no-capture`) and the test passes whatever it shows.
 #[test]
 fn the_deep_run_reports_its_slowest_turns() {

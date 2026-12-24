@@ -237,7 +237,7 @@ pub enum Command {
         race: Option<rules::RaceId>,
         population: u32,
     },
-    /// Give a city an auto-builder plan, or switch it off with `None` (docs/auto-builder.md).
+    /// Give a city an auto-builder plan, or switch it off with `None` (docs/game-flow.md 6.1).
     SetAutoBuild {
         #[serde(with = "world::stable_ref::one")]
         city: hecs::Entity,

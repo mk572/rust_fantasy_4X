@@ -1,6 +1,6 @@
 //! Random events on the game: the draw each turn (`Determine_Event`) and the playing out of what
 //! was drawn and of the events that last (`Event_Twiddle`). The state and the plain rules are in
-//! `world_event/mod.rs`; `docs/events.md` has the whole model.
+//! `world_event/mod.rs`; `docs/game-flow.md` 13 has the whole model.
 //!
 //! The draw picks a kind and a victim and vetoes what cannot happen; what it arms is played out
 //! at once, in the order of the table, together with the lasting events that were already going.

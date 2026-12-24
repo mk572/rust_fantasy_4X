@@ -1,7 +1,6 @@
 //! What the ship handling reads: the voyages recorded in the army ledger (a ship, the units tied
 //! to it, the shore tile where they board and the squares), the choice of that tile, and where a
-//! ship drops its load. A player's [`PlayerView`] gives all it knows (`docs/ai-unit-registry.md`,
-//! "Ships"). Nothing here changes the world.
+//! ship drops its load. A player's [`PlayerView`] gives all it knows (`docs/ai-design.md`, "Ships"). Nothing here changes the world.
 //!
 //! Tests: in `tests/it/c9_voyage.rs`, and the voyages of the computer player in `f4x-ai`,
 //! `pickup.rs`.

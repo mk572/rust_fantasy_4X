@@ -1820,7 +1820,7 @@ impl ItemKind {
     }
 
     /// The pictures of `ITEMS.LBX` that belong to the kind, first and last (the crafting
-    /// screen's arrows step through them; `docs/heroes-items-design.md` section 6).
+    /// screen's arrows step through them; `docs/magic.md` 16).
     pub fn icon_range(self) -> (u16, u16) {
         match self {
             Self::Sword => (0, 8),

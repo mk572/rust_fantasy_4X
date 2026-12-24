@@ -114,7 +114,7 @@ pub struct ModManifest {
     pub compatible: Vec<String>,
     /// The reference version of the original game this mod makes the game (`"Master of Magic 1.31"`):
     /// the base holds everything the versions have and such a mod switches off what its version lacks
-    /// (`docs/mod-versions.md`). At most one active mod has it; another one is refused with it, and
+    /// (`docs/modding.md`). At most one active mod has it; another one is refused with it, and
     /// the player is not asked to accept the pair.
     #[serde(default)]
     pub version_of: Option<String>,

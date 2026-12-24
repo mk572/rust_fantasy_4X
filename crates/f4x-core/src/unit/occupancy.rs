@@ -1,5 +1,5 @@
 //! Which units stand on each square, kept by the world so that a question about one square need
-//! not look at every unit (task 901, `docs/headless-ai-performance.md`).
+//! not look at every unit (task 901).
 //!
 //! The ECS stays the truth, the index is exact within a turn and is built afresh at each round end
 //! ([`Occupancy::build`], `World::end_round`). Only units are in it, and an answer is read from it

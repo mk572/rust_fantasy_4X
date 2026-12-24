@@ -321,7 +321,7 @@ correctly on the replayed position and did nothing in the game).
   ability gets no input rather than a learned near-zero weight. Same for walls (wall crusher).
 - A hero's fixed abilities, picks, casting skill and spells are in `heroes.ron`, not in its `units.ron` row;
   anything that judges a hero from `units.ron` alone misses most of it.
-- Details and the numbers: `docs/combat-rating.md`, "The estimate".
+- Details and the numbers: `docs/combat.md` 10.
 
 ## Who a unit fights for at the end of a battle (task 866)
 

@@ -400,7 +400,7 @@ levers!(
 );
 
 levers!(
-    /// Feelings, peace, friends and enemies (`diplo_b*.rs`, `docs/ai-diplomacy-b.md`).
+    /// Feelings, peace, friends and enemies (`diplo_b*.rs`, `docs/diplomacy.md` 8).
     DiplomacyBLevers {
         offer: i32,
         accept: i32,

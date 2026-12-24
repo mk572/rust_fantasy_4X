@@ -84,7 +84,7 @@ pub(crate) fn verdict(
 pub(crate) fn will_give(view: &PlayerView, judge: PlayerId, goods: Goods) -> bool {
     let at_war = known::at_war(view, judge);
     // Whether the unit is not the last in its city: the owner knows; of another's units the
-    // Trade list shows the kind and level, not where they stand (`docs/player-knowledge.md`, task
+    // Trade list shows the kind and level, not where they stand (`docs/game-flow.md` 15, task
     // 910), so the AI asks and the owner decides when it answers.
     let defended = |serial| {
         judge != view.me()

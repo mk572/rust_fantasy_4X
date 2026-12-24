@@ -59,8 +59,6 @@ A player turn is the time in which that player can act. It includes:
 - city-management decisions and other player-controlled choices;
 - spellcasting, research/casting choices and diplomacy actions, subject to the rules for when those actions are available.
 
-The AI must not plan every wizard's turn from a common pre-movement snapshot. When A starts its turn, it observes the state after B's preceding turn, including units that moved, battles that ended, cities that changed hands and other completed actions. If a target has moved or disappeared, A's action is validated and resolved against the current state; an old plan does not guarantee that the target is still there.
-
 Human and AI turns use the same core lifecycle and command validation. The AI differs in how it chooses commands, not in when its turn takes place or which lifecycle rules apply.
 
 ## 4. Round-start and round-end responsibilities
@@ -84,9 +82,13 @@ The rules framework should distinguish player-turn timing from round timing. The
 - `OnRoundStart`
 - `OnRoundEnd`
 
-These names describe lifecycle points; they do not imply that the current rules executor already dispatches them. The current trigger system is caller-driven, as documented in [rules-framework.md](rules-framework.md). Implementation must add explicit call sites and context (especially the player whose turn is starting or ending), not turn notifications into an implicit event bus.
+These names describe lifecycle points; they do not imply that the current rules executor already dispatches them. The current trigger system is caller-driven, as documented in [ecs-structure.md](ecs-structure.md) section 4. Implementation must add explicit call sites and context (especially the player whose turn is starting or ending), not turn notifications into an implicit event bus.
 
 Not every subsystem needs generic effect rules. Existing specialised systems may continue to perform their work directly at the appropriate lifecycle point.
+
+Phases (core operations, orchestrated by `f4x-master`): `start_round`, `start_player_turn(p)`,
+`end_player_turn(p)`, `end_round`.
+
 
 ## 6. Core ownership and state
 
@@ -122,18 +124,11 @@ For each operation added to a turn, decide and record:
 
 ### 7.1 Inventory of the current pipeline (decided 6 November 2026)
 
-Decisions: the economy of a player runs **per player** (at that player's turn end); the world-wide
+Decisions: the economy of a player runs per player (at that player's turn end); the world-wide
 work runs once per round; the order of players is fixed (the wizards, the human first), and the
 players without a wizard (independent race players, then the monsters) act after them, each in a
 turn of its own (10.11), before round-end work. Since task 822 the round counter is the game's and the
 composition of all four phases for tests and tools is `Game::play_round` (section 10).
-
-**Revision (7 November 2026, replaces the table's cadence for the steps below).** The original's
-turn change (`NEXTTURN.c`) is: gold income, mana income and research and casting, upkeep (food,
-gold, mana), then per city growth and production. What a unit or building needs to defend must
-exist before the rivals act, and a shortage must cost its units before the rivals act. So the
-**income, the bills and the production are the player's turn end**, and what *changes the land and
-the people* is the next turn start:
 
 | Turn end (`end_player_turn`) | Turn start (`start_player_turn`) |
 |---|---|
@@ -144,29 +139,6 @@ the people* is the next turn start:
 | `process_magic`: mana income, research points, mana upkeep, casting (a summon or ward finished now defends) | experience, healing |
 | city production: units and buildings finish, so they defend (`produce_city`) | moves refill (units finished at the end move now), offers, workers |
 
-The first round skips the start-of-turn work (the game begins with the first turn), and the end
-work runs from the first turn on, so the number of ticks stays what it was. The research points
-arrive with the mana income at the end; learning the spell is the start's, because it has nothing
-to do with defence and the player sees it, and picks the next one, when they begin to act. Mana
-upkeep stays before casting, so the shortage preview is exact.
-
-**Shortages (decided 7 November 2026).** Every wizard pays, as today. The original drops the
-newest unit (it walks the unit table from the end) and only for the human, and for mana only the
-summons (the enchantment branches are stubs); ours releases the items that cost most of the
-missing resource, since those are the likely cause of the shortage:
-- *Default release, for gold, food and mana alike:* the **highest upkeep first** in the resource
-  that is short (gold upkeep for gold, food for food, mana for mana; summons and lasting spells
-  rank together for mana), until the books balance. Ties: the **lowest production cost first**
-  (the cheapest to replace; a spell's cost is its casting mana), then the newest. Heroes and loaded
-  ships stay last. The rule is `finance::release_order` and `magic::upkeep_release_order`; it
-  pre-marks the human's dialog and is the game's fallback.
-- *The AI's choice sits in `f4x-ai`* (`shortfall.rs`): it applies the same rule itself and
-  releases through `ReleaseTroops` and `ReleaseUpkeep` before it ends its turn; the game's
-  default is only the fallback for a wizard who did not choose (the human who closes the dialog,
-  a script).
-
-Phases (core operations, orchestrated by `f4x-master`): `start_round`, `start_player_turn(p)`,
-`end_player_turn(p)`, `end_round`.
 
 | Step (today, in order) | New cadence | Phase | Scope / note |
 |---|---|---|---|
@@ -196,6 +168,30 @@ Phases (core operations, orchestrated by `f4x-master`): `start_round`, `start_pl
 | `process_purify`, `process_road_work` | player | `start_player_turn(p)` | `p`'s workers |
 | `sail_marooned`, `drown_stranded` | player | `start_player_turn(p)` | `p`'s ships and units |
 | `walk_orders` | player | `end_player_turn(p)` | `p`'s units with standing orders, first; never attacks (moved from the turn start, task 830, 27 November 2026) |
+
+
+
+The first round skips the start-of-turn work (the game begins with the first turn), and the end
+work runs from the first turn on. The research points
+arrive with the mana income at the end; learning the spell is the start's, because it has nothing
+to do with defence and the player sees it, and picks the next one, when they begin to act. Mana
+upkeep stays before casting, so the shortage preview is exact.
+
+**Shortages** Every wizard pays, as today. The original drops the
+newest unit (it walks the unit table from the end) and only for the human, and for mana only the
+summons (the enchantment branches are stubs); ours releases the items that cost most of the
+missing resource, since those are the likely cause of the shortage:
+- *Default release, for gold, food and mana alike:* the **highest upkeep first** in the resource
+  that is short (gold upkeep for gold, food for food, mana for mana; summons and lasting spells
+  rank together for mana), until the books balance. Ties: the **lowest production cost first**
+  (the cheapest to replace; a spell's cost is its casting mana), then the newest. Heroes and loaded
+  ships stay last. The rule is `finance::release_order` and `magic::upkeep_release_order`; it
+  pre-marks the human's dialog and is the game's fallback.
+- *The AI's choice sits in `f4x-ai`* (`shortfall.rs`): it applies the same rule itself and
+  releases through `ReleaseTroops` and `ReleaseUpkeep` before it ends its turn; the game's
+  default is only the fallback for a wizard who did not choose (the human who closes the dialog,
+  a script).
+
 
 Elimination: a defeated player gets no `start_player_turn`/`end_player_turn`; its cities and units
 are already gone or neutral. Time Stop: while it lasts, other wizards' turns still run their
@@ -312,7 +308,6 @@ The game does not take a sender's word that something is a reaction. An event th
 - Items won go to the vault first and the events do not say which they were, so the winner may move (not from a hero), sell or scrap anything in its armory until the turn ends.
 - Refused with `Rejection::NotYourTurn`. A command that opens or answers a reaction ends the undo history.
 - The console in override mode gives an order the game refuses for this reason by hand, as it does a cheat: it is not part of a replay.
-- Two things a player does in a front end go to the world directly (`Game::world_mut`), not as commands, so the turn check does not see them and no replay holds them: saving a map location (`World::save_location`, a bookmark of the view that changes nothing in play; an undo leaves the saved locations as they are), and the unit sheet's question who would drown if a spell were turned off (`World::drowned_if_off`, which takes the spell off for a moment and puts it back).
 
 **Built (27 November 2026): the attack as a request** (`game/attack.rs`):
 
@@ -320,8 +315,6 @@ The game does not take a sender's word that something is a reaction. An event th
 - The defender answers with `Command::Defend`: who fights, and in person or left to the computer, with its own limit of mana. A computer attacker's limit is not kept: the one limit is the defender's.
 - The master asks the defender's controller before the attacker's turn ends, and holds the turn while a battle is fought: it asks the controller of each side to take the fight (`Controller::fight`, the defender first; a human's screen answers `Waiting`), and when neither does, plays the next battle command with the battle AI itself (`Game::play_battle_command`), one step at a time. An attack that is left is fought by the computer. A controller that `defers_fights` (the AI) has the battle of its own attack left open: its `play` returns `Waiting`, the master fights the battle and calls `play` again in the same turn (task 942). The console, which cannot ask, has an attack it causes fought at once.
 - The AI sends every attack the same way (`military::engage`) and knows nothing of who answers in person.
-
-**A command in another's name:** the battle AI of an attacking AI gives the orders of both sides, and the client gives the orders of the other side in the human's battle.
 
 ### 10.5 Game, master and the save (decided 26 November 2026)
 
@@ -391,10 +384,10 @@ No command takes a round.
 
 There is no neutral seat. The players are the wizards, the independent race players (no wizard, one for each race, each played by an AI) and the monster player, and each has a turn of its own, with its own start, play, end and reactions.
 
-- Every race has its player from the start of the game to its end (decided 27 November 2026); the monster player exists from the start too. None is made or removed during a game.
+- Every race has its player from the start of the game to its end; the monster player exists from the start too. None is made or removed during a game.
 - The `Game` keeps the list of the players in the order of their turns and saves it (`GameState::players`, `Game::turn_players`): the wizards, the race players by player number, the monster player last. The list is made when the game begins and does not change.
 - A player is skipped, with no start, play or end of a turn, when it is defeated, or is a race with no city and no unit when its place comes (`Game::takes_turn`, `World::is_dormant`). A race that gets one later plays the next time its place comes.
-- A dormant race keeps what it owns (decided 27 November 2026: no reset): treasury, vault and its AI's memory. Its treaties and wars end when it loses its last city, and nobody deals with it until it returns (`diplomacy.md` "Neutral players").
+- A dormant race keeps what it owns: treasury, vault and its AI's memory. Its treaties and wars end when it loses its last city, and nobody deals with it until it returns (`diplomacy.md` 1).
 - The saved phase names the player whose turn it is, not a position in a list.
 - A seat of the master (`PlayerSeat`) says who plays a player's turns: every player has one, a wizard, a race player and the monsters alike (task 908). `f4x_ai::seats` makes them for a list of AIs: `AiController` over each player's own `Ai` (a wizard or a race player), `AiController` over the monsters' own `Ai` too (task 829), `Pass` for any other. When it asks a controller to play or to answer, the master hands it a `Seat` (`f4x-master/src/seat.rs`, task 906): the player, what it knows (`view`) and `send(Command)`, as a client of a game server has them.
 - The converter of old saves (10.8) turns a seat number into a player; a restored old save gets the race players it lacks and its list of players. A save made while the old shared seat was playing goes on in the monsters' turn, the last of the round, so that no turn is started twice.

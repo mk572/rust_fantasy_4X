@@ -1,6 +1,6 @@
 //! What a city is worth, in spearmen (task 873): what it makes over the horizon
 //! (`upkeep_turns`), every resource alike, by the output measure of the spells
-//! (`docs/overland-spell-ai.md`, "The measure", task 884): `resources_per_rating` resources a
+//! (`docs/ai-design.md` 14, task 884): `resources_per_rating` resources a
 //! spearman, at `output_time_value`. An own city is read from its economy.
 
 use crate::lever::Levered;

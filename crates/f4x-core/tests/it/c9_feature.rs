@@ -1,5 +1,5 @@
 //! Class 9, the sites: lairs, magic nodes and towers. Who guards a site and what it holds, what a
-//! fight for it changes, melding and node power, and who owns a tower (`docs/lairs.md`). The
+//! fight for it changes, melding and node power, and who owns a tower (`docs/game-flow.md` 12). The
 //! numbers are the content's (`lairs.ron`, `units.ron`, `features.ron`).
 //!
 //! The sites are put on the fresh worlds by `cheat_add_lair`, which makes them as a new world does.

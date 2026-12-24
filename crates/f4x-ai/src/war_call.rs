@@ -1,4 +1,4 @@
-//! The call to arms (`docs/ai-diplomacy-b.md`): a wizard at war asks its ally to join. The ally
+//! The call to arms (`docs/diplomacy.md` 8): a wizard at war asks its ally to join. The ally
 //! joins, ends the alliance, or names a price for joining; the caller pays it or not, and an ally
 //! whose price is not paid chooses between the other two.
 //!

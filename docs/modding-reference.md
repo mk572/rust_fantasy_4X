@@ -3,7 +3,7 @@
 For the modder who knows the idea (`docs/modding.md`: what a mod is, how patches, assets, text and saves work). This page is the
 list of what a mod may use: the files and their keys, the vocabulary of effects, the hooks the Rust code implements, and the tools.
 A mod is data only: `.ron` files and pictures and sounds. Anything a file can say is below; what no file can say needs a change of
-the game's code and is not a mod (`docs/modding.md` "Not in this work").
+the game's code and is not a mod (`docs/modding.md`, "Not planned").
 
 ## Tools
 

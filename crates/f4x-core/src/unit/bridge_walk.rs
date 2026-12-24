@@ -2,7 +2,7 @@
 //! `Role::Bridge` sails to the square of its task and parks there (`transport::Bridge`); one
 //! parked without that role is taken off its post. A player calls it with `Command::CheckTasks`
 //! (`Check::Bridges`). Which ship bridges which strait, and for how long, is the player's choice
-//! (`docs/ai-unit-registry.md`, "Ships").
+//! (`docs/ai-design.md`, "Ships").
 //!
 //! Tests: in `tests/it/c9_voyage.rs`, and the bridges of the computer player in `f4x-ai`,
 //! `bridge.rs`.

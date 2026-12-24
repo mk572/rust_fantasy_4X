@@ -1,5 +1,5 @@
 //! The forecast of a fight: how two sides compare by the unit combat ratings (`unit_ratings.ron`,
-//! `docs/combat-rating.md`), for the question before an attack when the setting `combat_forecast`
+//! `docs/combat.md` 10), for the question before an attack when the setting `combat_forecast`
 //! is on. Walls, terrain, spells and the players' skill are not in it, so it is a hint, not a
 //! promise. This file is the verdict on the worths: the bands (`config.forecast.bands_pct`) that
 //! split the ratio of two worths, and the key of the message for each. What a side is worth is

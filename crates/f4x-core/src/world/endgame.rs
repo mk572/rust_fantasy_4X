@@ -1,5 +1,5 @@
 //! What the world knows about the end of a game, and what a game was worth (the rules are in
-//! `docs/game_end.md`).
+//! `docs/game-flow.md` 14).
 //!
 //! The world keeps the facts: who is defeated and by whom, and who has completed the Spell of
 //! Mastery. Whether the game is over, and who won, is the game's to say (`f4x-master`). A defeated

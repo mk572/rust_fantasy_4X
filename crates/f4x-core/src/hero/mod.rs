@@ -4,7 +4,7 @@
 //! carries the unit components (`Unit`, `Position`...), and it loses them when the body dies.
 //!
 //! What the abilities are, so the roster, the save and `unit_abilities` read one type, and what
-//! they do: one pure function per row of the table in `heroes-items-design.md` 2.3,
+//! they do: one pure function per row of the table in `magic.md` 17.2,
 //! which `unit/mod.rs` (the hero's own stats), `battle/field.rs` (Leadership, Prayermaster),
 //! `unit/mod.rs` (fame) and `wizard/magic_income.rs` (research) call. A hero's three items are the
 //! separate [`HeroItems`](crate::item::HeroItems) component.

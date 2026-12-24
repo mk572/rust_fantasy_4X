@@ -1,5 +1,5 @@
-//! A city of the human's that has finished its production has nothing in hand (design.md,
-//! "A finished item ends the production"). At the start of the turn its screen opens, one city
+//! A city of the human's that has finished its production has nothing in hand (`game-flow.md` 6).
+//! At the start of the turn its screen opens, one city
 //! after the other, with the message "<city> has finished <item>" over it, and the player
 //! chooses the next thing to build there. (The original shows the building's box over the map
 //! first and opens the city screen after it; this game shows the message over the city screen.)

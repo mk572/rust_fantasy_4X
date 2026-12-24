@@ -1,4 +1,4 @@
-//! Random events (`docs/events.md`): the state of the events that are going on, and the plain
+//! Random events (`docs/game-flow.md` 13): the state of the events that are going on, and the plain
 //! rules about them (how likely one is, who it falls on, when a lasting one ends).
 //!
 //! The original keeps one table of statuses (`events_table`), not enchantments with timers, and

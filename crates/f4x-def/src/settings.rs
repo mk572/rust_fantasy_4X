@@ -620,7 +620,7 @@ pub struct RuleSettings {
     /// Patch 1.50 (notes 013, 015, 001): stronger lairs. Off (the original): the budgets, divisors,
     /// creature costs and difficulty scale of version 1.31. On: those of the patch (towers and
     /// sites with far larger budgets, up to six of the first kind of guard, the patch's costs, the
-    /// guards at 150 percent on Impossible). `docs/lairs.md`, "Patch 1.50".
+    /// guards at 150 percent on Impossible). `docs/game-flow.md` 12.
     #[serde(default = "fb_stronger_lairs")]
     pub stronger_lairs: bool,
     /// Patch 1.50 (notes 016 to 025): the patch's treasure. Off (the original): the budget is the
@@ -639,7 +639,7 @@ pub struct RuleSettings {
     #[serde(default = "fb_allied_trespass_penalty")]
     pub allied_trespass_penalty: bool,
     /// Whether diplomacy offers what the original does not have, such as an exchange of world
-    /// maps (`docs/diplomacy.md`, "Expanded diplomacy options"). Off under v1.31, on in the
+    /// maps (`docs/diplomacy.md` 4). Off under v1.31, on in the
     /// other shipped sets.
     #[serde(default = "fb_expanded_diplomacy")]
     pub expanded_diplomacy: bool,

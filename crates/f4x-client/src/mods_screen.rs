@@ -181,7 +181,7 @@ pub(crate) fn report(
 
 impl App {
     /// Whether no version mod is on (`version_of` in a manifest): the game is then the union of the
-    /// versions, the sandbox of `docs/mod-versions.md`.
+    /// versions, the sandbox of `docs/modding.md`.
     pub(crate) fn plays_the_sandbox(&self) -> bool {
         !self.active_mods.iter().any(|dir| {
             std::fs::read_to_string(dir.join("mod.ron"))

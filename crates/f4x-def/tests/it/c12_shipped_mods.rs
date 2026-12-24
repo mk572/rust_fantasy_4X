@@ -284,7 +284,7 @@ fn warlord_says_power_by_power_what_needs_create_artifact() {
     assert!(either.iter().all(|p| p.cost <= limit));
 }
 
-// ---- the versions of the original game (docs/mod-versions.md) ----
+// ---- the versions of the original game (docs/modding.md) ----
 
 /// The ids of the mods that are a version of the original game.
 fn version_mods() -> Vec<String> {

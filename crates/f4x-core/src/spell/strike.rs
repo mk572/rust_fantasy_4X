@@ -1,5 +1,4 @@
-//! What a strike is expected to cost those it hits (task 886, `docs/overland-spell-ai.md`,
-//! "Strikes"): each unit's chance to die and the wounds it is expected to take, each building's
+//! What a strike is expected to cost those it hits (task 886, `docs/ai-design.md` 14): each unit's chance to die and the wounds it is expected to take, each building's
 //! chance to fall, the citizens and the land lost, by the numbers the spell itself uses. A lasting
 //! strike (Chaos Rift, Meteor Storm, Great Wasting, Armageddon) for one turn of it. Nothing is
 //! rolled on the game's stream: the resistance checks are counted as odds, and a damage roll is

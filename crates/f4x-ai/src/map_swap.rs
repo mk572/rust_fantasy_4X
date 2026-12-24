@@ -1,4 +1,4 @@
-//! The swap of world maps (`docs/ai-diplomacy-b.md`): a wizard takes it unless it knows far more
+//! The swap of world maps (`docs/diplomacy.md` 8): a wizard takes it unless it knows far more
 //! of the world than the other, and offers it to a partner whose map would show it enough.
 //!
 //! Tests: below.

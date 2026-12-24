@@ -1,4 +1,4 @@
-//! Who to fight and who to befriend (`docs/ai-diplomacy-b.md`), from the three values of
+//! Who to fight and who to befriend (`docs/diplomacy.md` 8), from the three values of
 //! `diplo_b::Regard`. Every few turns each other wizard gets an **enemy value** and
 //! a **friend value**; at most one is the **main enemy** (kept for a while, so the choice does not flip each
 //! turn), which a war is declared on; the rest are courted by their friend value: a pact,

@@ -723,7 +723,7 @@ fn a_realm_row_is_changed_by_its_realm_and_cannot_be_removed() {
     );
 }
 
-// ---- disable and enable (docs/mod-versions.md, task 1062) ----
+// ---- disable and enable (docs/modding.md, task 1062) ----
 
 #[test]
 fn a_disabled_row_is_not_offered_but_is_still_found_by_its_number() {

@@ -18,7 +18,7 @@ pub struct Registry<T> {
     defs: Vec<T>,
     /// The row of each number (`NO_ROW` where there is none).
     rows: Vec<u16>,
-    /// The rows a mod switched off (`disable` of a patch, `docs/mod-versions.md`), by number. They are
+    /// The rows a mod switched off (`disable` of a patch, `docs/modding.md`), by number. They are
     /// not in `defs`, so no iteration offers them; a lookup by number still finds them, so a save,
     /// a name or a reference to one goes on working.
     off: Vec<T>,

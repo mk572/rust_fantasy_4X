@@ -8,7 +8,7 @@
 //! It reports the fights, the ones that never ended, the orders the engine refused, who won, and
 //! a table of the win rate of each unit (`--csv FILE` writes all of it; it is the data for task
 //! 655, the unit strength measure). What the checker finds (`f4x_battle::testutil`:
-//! `step_problems` and `battle_problems`, `docs/duel.md`) is listed as violations and makes the
+//! `step_problems` and `battle_problems`, `docs/combat.md` 11) is listed as violations and makes the
 //! command fail.
 //!
 //! Tests: in the module below (a small set plays through and breaks no invariant).

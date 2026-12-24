@@ -354,7 +354,7 @@ fn out_of_order<T>(
     });
 }
 
-/// What a switched-off row takes with it (`docs/mod-versions.md`, decision 3), worked out once at
+/// What a switched-off row takes with it (`docs/modding.md`), worked out once at
 /// load so that no reader needs a test of its own: a building that requires an off building is off;
 /// a unit of an off race, or that needs an off building, is off; the lists of the rows that are
 /// on drop what is off (a race's units, starting army, buildings and neutral buildings, a building's

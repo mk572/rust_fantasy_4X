@@ -1,4 +1,4 @@
-//! The three values for each other wizard ([`Regard`], `docs/ai-diplomacy-b.md`), the weariness of
+//! The three values for each other wizard ([`Regard`], `docs/diplomacy.md` 8), the weariness of
 //! each war, and **one peace score** ([`peace_wish`]) that decides both when the wizard offers peace
 //! and whether it accepts one.
 //!

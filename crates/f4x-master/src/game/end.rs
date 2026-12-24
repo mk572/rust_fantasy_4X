@@ -1,4 +1,4 @@
-//! Whether the game is over, and who won (`docs/game_end.md`). The world keeps the facts; the game
+//! Whether the game is over, and who won (`docs/game-flow.md` 14). The world keeps the facts; the game
 //! looks at them after each command and each step of the turn order.
 //!
 //! Tests: in tests/it/end.rs.

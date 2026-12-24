@@ -1,4 +1,4 @@
-//! The kinds of random event (`docs/events.md`), named by the content's table of what is drawn.
+//! The kinds of random event (`docs/game-flow.md` 13), named by the content's table of what is drawn.
 
 use serde::{Deserialize, Serialize};
 

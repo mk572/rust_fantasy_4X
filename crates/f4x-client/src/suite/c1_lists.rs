@@ -1,5 +1,5 @@
 //! Class 1 (`docs/f4x-client-test-design.md`), the two list screens that were found weak by a mutation
-//! pass (`docs/mutation-testing.md`): the language box and the hall of fame. A row answers a click on
+//! pass (`docs/testing.md`): the language box and the hall of fame. A row answers a click on
 //! its own words, the rows keep their order and their spacing, and the table's columns stay in order.
 
 use super::support::{app, frame};

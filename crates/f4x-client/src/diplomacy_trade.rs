@@ -196,7 +196,7 @@ impl App {
             Cat::Unit => GoodsKind::Unit,
             Cat::Hero => GoodsKind::Hero,
         };
-        // What the human knows it could trade (`docs/player-knowledge.md`).
+        // What the human knows it could trade (`docs/game-flow.md` 15).
         let listed =
             f4x_core::player::view::PlayerView::new(&self.game, HUMAN).trade_goods(owner, to, kind);
         let rules = &self.game.content().rules;

@@ -7,7 +7,7 @@
 //! site (`Lair_Make_Guardians`), fight the stack, and are removed again afterwards. A stack that
 //! wins takes the hoard and the site is cleared; an encounter site then disappears from the map.
 //!
-//! Differences from the original are listed in `docs/lairs.md`.
+//! Differences from the original are listed in `docs/game-flow.md` 12.
 //!
 //! Tests: `tests/it/c9_feature.rs`.
 

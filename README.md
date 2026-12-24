@@ -2,31 +2,28 @@
 
 **Version: 0.2.0**
 
-A fantasy 4X strategy game written in Rust. It starts from a Master of Magic-style design (two planes, wizards and spell-casting, heroes, tactical battles) but is expected to deviate over time. It is a gameplay-inspired reimagining, not a port: no original game IP is committed to this repository: no original art, music, sound or help text, and no original code.
+This game is a reimplementation of the 1993 Microprose game Master of Magic in Rust.
+It's a 4X strategy game where the player takes the role of a wizard who controls cities 
+and armies and casts powerful, world-breaking spells, with the goal of defeating their
+enemies through either conquest or casting the Spell of Mastery.
 
-- Design: [`docs/design.md`](docs/design.md), rules layer: [`docs/rules-framework.md`](docs/rules-framework.md), map: [`docs/map-layers.md`](docs/map-layers.md), game flow: [`docs/game-flow.md`](docs/game-flow.md), state storage and ECS: [`docs/ecs-structure.md`](docs/ecs-structure.md), all screens of the original and their status: [`docs/screen_list.md`](docs/screen_list.md), the original's hotkeys: [`docs/hotkeys.md`](docs/hotkeys.md)
+The game follows the original game rules and imports its graphics and sound assets.
+It does not use any of the original code (which was in Borland C++).
+
+There are a number of changes and improvements:
+
+- Fully moddable
+- Fully open source
+- Fully localizable (replacing hardcoded text with fonts)
+- Choose between the original game's last release version (1.3), the community patch, the popular Caster of Magic and Warlord mods, or your own mods.
+- The AI plays by the same rules as the human: AI players take their own turns, they use the full diplomacy rules among each other, they don't ignore fog of war.
+- The game rules never prescribe AI player action.
+- Independent cities play by the full player rules and you can ally them or declare war.
+- Removed restrictions: you can hire more than six heroes, put more than four items into the armory, produce more than 255 gold in one city ... You can even allow more than nine units per square in the settings.
+- Roland MT-32 synthesizer sound (better than Soundblaster)
+
+References:
+- Design: [`docs/design.md`](docs/design.md), rules layer: [`docs/ecs-structure.md`](docs/ecs-structure.md) section 4, map: [`docs/game-flow.md`](docs/game-flow.md) section 10, game flow: [`docs/game-flow.md`](docs/game-flow.md), state storage and ECS: [`docs/ecs-structure.md`](docs/ecs-structure.md), all screens of the original and their status: [`docs/screen_list.md`](docs/screen_list.md), the original's hotkeys: [`docs/hotkeys.md`](docs/hotkeys.md)
 - Modding: a mod is a folder of `.ron` files and assets, no code: [`docs/modding.md`](docs/modding.md), the list of what a mod may use [`docs/modding-reference.md`](docs/modding-reference.md), working examples in `mods/`; `f4x-tools mod new <id>` starts one.
 - Local-only original assets and data: [`docs/local-assets.md`](docs/local-assets.md), art extraction, palettes and fonts: [`docs/extract-art.md`](docs/extract-art.md), sound and music catalogue: [`docs/sound.md`](docs/sound.md)
 
-## Run
-
-```
-cargo test --workspace
-cargo run -p f4x-client            # uses assets-local/ (art, audio) if present
-```
-
-Client keys follow the original's (the original's against ours: `docs/hotkeys.md`): N or Enter end turn, M magic screen, S spells, B found a city, arrows or numpad move the selected stack (arrows scroll when nothing is selected), P or Tab switch plane, +/- zoom, F10 quick-save, Ctrl-L quick-load (also autosaved each turn to `saves/`), Esc game menu. The keys can be changed (`crates/f4x-client/content/hotkeys.ron`, `docs/hotkey-settings.md`).
-
-Use ` (backtick) to open the in-game console.
-
-## Music and the Roland MT-32 ROMs
-
-The original's music was written for the Roland MT-32. The songs are
-rendered once, from your own copy of the original, by `tools/xmi-play` (`docs/sound.md`), which uses the MT-32
-emulator [`mt32-rs`](https://github.com/CopperlineHQ/mt32-rs) (a git submodule in `third_party/mt32-rs`, with its own
-licence, LGPL-2.1-or-later). The emulator needs the ROM images of a real unit.
-They are Roland's copyright and are **not included**: You can get the MAME-versioned set from
-<https://archive.org/details/mame-versioned-roland-mt-32-and-cm-32l-rom-files> (the author uses the new
-revision: `mt32_ctrl_2_07.rom` and `mt32_pcm.rom`) and put them in `reference/Roland MT-32/rom-new/`.
-Clone with `git clone --recurse-submodules`, or run
-`git submodule update --init` afterwards.

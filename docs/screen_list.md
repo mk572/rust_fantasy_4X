@@ -170,13 +170,8 @@ Not part of the `e_SCREENS` loop. The "entered" column says what leads to each.
 | **Game over** (`game_over_screen.rs`) | The score, after the end scenes of section 6. | When the core reports the game ended. |
 | **Wizard creation** (`create_screen.rs`) | Only the state of the steps; the steps are the original's, section 3. | At start. |
 
-## 8. What is still missing
 
-Every screen and window above is done except these (each is a task in `TASKS.md`: 396 to 401 except 398, done; the evict box is part of task 378):
-
-- a box of its own for the units evicted from a full city.
-
-## 9. How the client shows a window
+## 8. How the client shows a window
 
 The original calls each window as a function from inside a screen. This client has one stack of
 modals instead (`modal.rs`, task 389, done): a window is a struct that implements `Modal`, opened

@@ -487,7 +487,7 @@ fn blast_worth(view: &PlayerView, rival: PlayerId) -> f32 {
 // ---- moving by magic (task 894) -----------------------------------------------------------
 
 /// What a spell that moves units is worth at `target`, in spearmen (task 894,
-/// `docs/overland-spell-ai.md`, "Moving"): `move_share` of the worth of the wizard's units it
+/// `docs/ai-design.md` 14): `move_share` of the worth of the wizard's units it
 /// carries. A unit's stack where the spell takes the stack (Wind Walking, Word of Recall, Plane
 /// Shift), the unit alone where it takes one (Water Walking, Flight), the units waiting for a
 /// ship where it raises an island, the fighters in the city where it raises a gate.
@@ -621,8 +621,7 @@ fn resurrection_worth(view: &PlayerView, spell: SpellId) -> f32 {
         / lifetime_mana(view, spell, upkeep)
 }
 
-/// What a spell of sight or standing is worth, in spearmen (task 891, `docs/overland-spell-ai.md`,
-/// "Sight, diplomacy and fame"), by levers: Detect Magic once the wizard knows Spell Blast,
+/// What a spell of sight or standing is worth, in spearmen (task 891, `docs/ai-design.md` 14), by levers: Detect Magic once the wizard knows Spell Blast,
 /// Awareness and Nature Awareness until the wizard has cast it once (`cast_before`), Aura of
 /// Majesty times the factor of the wizard's personality. Nothing for another spell.
 fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32 {
@@ -663,8 +662,7 @@ fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32
     0.0
 }
 
-/// What a mastery that changes the units to come is worth (task 890, `docs/overland-spell-ai.md`,
-/// "Spells on every unit"): Doom Mastery as Altar of Battle, the army the military share of the
+/// What a mastery that changes the units to come is worth (task 890, `docs/ai-design.md` 14): Doom Mastery as Altar of Battle, the army the military share of the
 /// cities' production buys by the output measure, grown by the mean gain of a mutation (Chaos
 /// Channels on the wizard's normal fighters); Zombie Mastery, at war only, `zombies_at_war` a turn
 /// over the horizon, each worth the mean of the wizard's normal fighters. Nothing for another
@@ -788,7 +786,7 @@ fn citizen_output(view: &PlayerView) -> f32 {
 }
 
 /// What the losses of a strike are worth to the wizard, in spearmen (task 887,
-/// `docs/overland-spell-ai.md`, "Strikes"): core's preview of them at `target`
+/// `docs/ai-design.md` 14): core's preview of them at `target`
 /// (`PlayerView::strike_preview`), priced as a unit killed its worth, a wound its share of hit
 /// points of the worth at `wound_share`, a building its cost at `resources_per_rating`, the
 /// citizens and the land a city loses as the output they made by the output measure (a square
@@ -863,7 +861,7 @@ fn priced_strike(
 // ---- the land and the fortress (task 889) ----------------------------------------------
 
 /// What a spell that changes the land or moves the fortress is worth at `target`, in spearmen
-/// (task 889, `docs/overland-spell-ai.md`, "The land"): from core's preview of the change (task
+/// (task 889, `docs/ai-design.md` 14): from core's preview of the change (task
 /// 888: the one square a land spell changes, `PlayerView::square_change`, or the capital race of
 /// a moved fortress, `PlayerView::fortress_change`), the change of what the wizard's own cities
 /// that it reaches make over the horizon ([`city_worth`], their growth too) and of its power
@@ -1707,14 +1705,14 @@ mod tests {
         Ok(())
     }
 
-    /// The table of `docs/overland-spell-ai.md` holds (task 896): every overland spell is of a
+    /// The table of `docs/ai-design.md` 14 holds (task 896): every overland spell is of a
     /// kind the AI values (`worth_at` names every kind), or one of the rules outside the score
     /// that the doc names, or waits for the task that values it.
     #[test]
     fn every_overland_spell_has_a_value_or_is_a_rule() -> TestResult {
         let doc = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../docs/overland-spell-ai.md"
+            "/../../docs/ai-design.md"
         ))?;
         let rules_part = doc
             .split("## Outside the score")

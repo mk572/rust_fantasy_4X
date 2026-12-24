@@ -3,7 +3,7 @@
 //! aboard and step ashore. A player calls it with `Command::CheckTasks` (`Check::Passengers`,
 //! `Check::Boarding`, `Check::Voyages`). It reads the voyages from the army ledger
 //! (`unit/voyage.rs`), takes off a ship's list who cannot be carried and moves the units that can
-//! move; which ship takes whom is the player's choice (`docs/ai-unit-registry.md`, "Ships").
+//! move; which ship takes whom is the player's choice (`docs/ai-design.md`, "Ships").
 //!
 //! Tests: in `tests/it/c9_voyage.rs`, and the voyages of the computer player in `f4x-ai`,
 //! `pickup.rs`.

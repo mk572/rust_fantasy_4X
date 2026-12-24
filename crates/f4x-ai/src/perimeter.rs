@@ -13,7 +13,7 @@
 //! Units of a player not at war count only when the AI is open to war on it (`attack.rs`).
 //!
 //! A holder whose enemy is gone gives the role back. `Ai::threatened` (the cities the economy
-//! builds soldiers for) is set here from the same look. See `docs/ai-unit-registry.md`.
+//! builds soldiers for) is set here from the same look. See `docs/ai-design.md` 13.
 
 use crate::lever::Levered;
 use crate::rank::Rank;

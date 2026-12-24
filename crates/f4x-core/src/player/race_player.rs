@@ -3,7 +3,7 @@
 //! player from the start of the game to its end. While one has no city and no unit it is dormant
 //! ([`World::is_dormant`]): it takes no turn and nobody deals with it, but it keeps what it has
 //! (treasury, vault). Its treaties and wars end when it loses its last city
-//! (`docs/diplomacy.md`, "Neutral players"). Its number is [`FIRST_RACE_PLAYER`] plus the race's
+//! (`docs/diplomacy.md` 1). Its number is [`FIRST_RACE_PLAYER`] plus the race's
 //! number, so it is the same in every game and save; that it is a race's player is its
 //! [`PlayerKind`](crate::player::PlayerKind), which no rule reads from the number (task 908). The
 //! monsters' owner stays a player of its own.

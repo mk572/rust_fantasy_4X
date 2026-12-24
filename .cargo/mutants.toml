@@ -1,4 +1,4 @@
-# Mutants that change nothing the game can show (docs/mutation-testing.md, "Equivalent mutants").
+# Mutants that change nothing the game can show (docs/testing.md).
 # A name is matched whole: `path:line:col: replace ... in Function`; the line numbers move, so the
 # patterns name the replacement and the function.
 exclude_re = [

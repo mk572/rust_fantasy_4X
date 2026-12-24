@@ -714,7 +714,7 @@ fn category(rules: &Rules, def: &SpellDef) -> (Kind, bool) {
 }
 
 /// What researching a candidate is worth for each point of research (task 878,
-/// `docs/overland-spell-ai.md`, "Research"), higher first: what the spell is worth to the wizard
+/// `docs/ai-design.md` 14), higher first: what the spell is worth to the wizard
 /// as of now for one cast, in spearmen (`spellhelper::worth_at` at its aim, as the cast loop
 /// appraises it, times its lifetime mana), or for a spell that harms in battle only, what the
 /// wizard's mana adds to a fight once it has a battle spell (`spellhelper::battle_spell_gain`);
@@ -1608,7 +1608,7 @@ fn time_stops(def: &SpellDef) -> bool {
     f4x_core::spell::global_enchantment::GlobalEffect::TimeStop.is_in(def)
 }
 
-/// Time Stop, a rule outside the score (task 895, `docs/overland-spell-ai.md`, "Magic contests"):
+/// Time Stop, a rule outside the score (task 895, `docs/ai-design.md` 14):
 /// the wizard begins it when the pool pays the cast and, with the income less the upkeep it pays
 /// now, keeps it going `time_stop_turns` turns, unless it is going for the Spell of Mastery itself
 /// (researching it). Every other wizard stands still while it lasts.
@@ -1674,7 +1674,7 @@ struct Appraised {
 
 /// The appraisal of the known spells (`options`: kind, cost, spell) for the turn's choice of a
 /// cast: each spell's aim found once, and its worth at that aim, so that nothing is worked out
-/// twice (task 896, `docs/overland-spell-ai.md`, "One appraisal a turn"). A spell the `mana` in
+/// twice (task 896, `docs/ai-design.md` 14). A spell the `mana` in
 /// the pool cannot pay is not begun, so it is neither aimed nor valued; the summons are, as the wizard saves up for
 /// them, and the Spell of Mastery goes on whatever the pool.
 fn appraise(

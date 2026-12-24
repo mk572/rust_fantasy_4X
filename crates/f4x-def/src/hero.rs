@@ -1,5 +1,5 @@
 //! What a hero's abilities are, so the roster, the save, the data checks and `unit_abilities` read one
-//! type, and what they do: one pure function per row of the table in `heroes-items-design.md` 2.3,
+//! type, and what they do: one pure function per row of the table in `magic.md` 17.2,
 //! which the hero's own stats, the battlefield (Leadership, Prayermaster), fame and research call.
 
 use serde::{Deserialize, Serialize};

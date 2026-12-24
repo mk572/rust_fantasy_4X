@@ -3,7 +3,7 @@
 //! `Command::CheckTasks` (look the tasks over). It reads the targets from the army ledger, checks
 //! them, ends the walks and tasks that have no target any more and moves the units that can move.
 //! It changes nothing else about a task, chooses no target and calls no attack
-//! (`docs/ai-unit-registry.md`).
+//! (`docs/ai-design.md` 13).
 //!
 //! A raider, a marcher, a perimeter soldier and a muster go by the shorter way, through Earth
 //! Gates, towers and gates ([`crate::unit::travel`]); the others walk.

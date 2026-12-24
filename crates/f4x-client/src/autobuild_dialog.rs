@@ -1,4 +1,4 @@
-//! The dialog that sets a city's auto-builder plan (docs/auto-builder.md), opened from the
+//! The dialog that sets a city's auto-builder plan (docs/game-flow.md 6.1), opened from the
 //! city screen. Left-click a row for the next value, right-click for the previous one.
 
 use crate::gfx::draw_rectangle;

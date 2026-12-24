@@ -11,7 +11,7 @@
 //! an escort (`escort::guard`) and waits for one. With nothing left it gives the role back. The marks are cleared when the number of
 //! cities changes. One engineer unit is built (`build_engineer`) while there is work and none exists.
 //!
-//! See `docs/ai-unit-registry.md`.
+//! See `docs/ai-design.md` 13.
 
 use f4x_def::rules::ai_strategy::EngineerLevers;
 

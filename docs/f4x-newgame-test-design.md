@@ -13,35 +13,7 @@ fifty turns later in a soak, or never, as a game that is quietly unfair. So the 
 the world that is made**, over many seeds and settings, and the **ways the call fails**, not a handful of maps
 on chosen seeds.
 
-The old suite (86 unit tests in the modules and 22 in `tests/it`, 108 in all) is kept for reference, git-ignored,
-in `reference/f4x-newgame-before-test-rebuild/`. The suite was rebuilt from the objectives below (November 2026),
-in the way of `docs/f4x-def-test-design.md`.
-
-## What the old suite did, and what it left open
-
-Good, and kept in some form: it ran on the shipped content, never on a hand-built rule set; most tests read the
-count or the limit from the settings; there is a drift guard (`fixtures.rs`, and `regression.rs`, today in
-`f4x-master`).
-
-Weak:
-
-- **Chosen seeds, one setting each.** Most tests make one or two worlds (`seed 7`, `seed 11`) at the standard size
-  and say something about them. A rule that holds on seed 7 and fails on seed 8 is not seen. No test tries a seed at
-  the end of its range, a small or a large map, an extreme land share, ten wizards, either generator against the
-  other, or the settings that change the placement (`extend_tiny_islands`, `roads_at_start`, `mix_neutral_races`).
-- **No input attack.** Nothing feeds `new_game` a bad preset, a race of the wrong plane, a wizard build over the
-  limits, a settings record out of range through `NewGame` (one test does it for two values), or a content that
-  lacks a terrain class, a tower, a race of a plane, or the wizard presets.
-- **Examples instead of properties.** "the_start_points_are_spread_round_the_middle_and_inside_the_map",
-  "a_myrran_wizard_starts_on_myrror_and_the_others_on_arcanus" look at one game. The rule is "for every wizard in
-  every game", which is a loop over a matrix of games.
-- **The numbers in the code are not checked against the content.** `Retort::new(9) /* myrran */`,
-  `Retort::new(15) /* conjurer */` and the `OPPOSED` table of realms are numbers the content must agree with (the
-  realms themselves are the `Realm` enum since December 2026, with no number to get wrong). If a row is renumbered, the world is built with the wrong retort and no test fails.
-- **The seed is used as a number.** A seed is added to a count in the race and preset choice without care for the
-  end of the range (found when this design was written: see Findings).
-- **Hard-coded rules inside tests** (`the_counts_follow_the_area_with_the_originals_for_60_by_40` and a few more)
-  restate the figures of the original game; `scripts/imaginary_tests.py` flags the pattern.
+The tests are built from the failure classes below, in the way of `docs/f4x-def-test-design.md`.
 
 ## The failure classes (objectives)
 
@@ -199,21 +171,18 @@ beside another, a wizard given a twelfth book, a neutral city beside a fortress:
 the game and of `Map`, not by building a map by hand) and shows the checker returns that violation. It is the
 mutation check for the checker.
 
-## Attack catalogue
+## Attacks
 
-After the suite is built it is attacked, as `f4x-def` was. Two kinds:
-
-1. **Attacks on the input** (part of the suite, class 2): extreme seeds; every settings value at both ends of its
-   range, one at a time; every value just outside; `NewGame` fields out of agreement (a preset and a build, a race
-   of the wrong plane, `all_ai` with a preset); the names bundle empty, with an empty list, with one name, with
-   very long and unicode names; the content with a row removed (a race, a preset, a terrain class, a tower, a
-   node kind, a hero template, a spell of a realm, the five retorts the crate names) and with a row's number
-   changed; `generate` at 8 by 8, 1024 by 8, a land of 1 and 99 and a mineral share of 100.
-2. **Mutations of the code**: a sample of the mutation sites of `src` (operator swaps, off-by-one literals, a
-   dropped check, a `<` for `<=`), one at a time on a copy, the suite run on each: a mutant that is not caught is
-   a hole, a test is added, or the mutant is shown dead or equivalent. `cargo-mutants` is not installed; the
-   machine rule is to ask before installing it, so the first pass uses the throwaway script that `f4x-def`'s pass
-   used (not in the repo). The result is written under **Findings**.
+1. **On the input** (part of the suite, class 2): extreme seeds; every settings value at both ends of its range,
+   one at a time, and just outside; `NewGame` fields out of agreement (a preset and a build, a race of the wrong
+   plane, `all_ai` with a preset); the names bundle empty, with one name, with very long and unicode names; the
+   content with a row removed (a race, a preset, a terrain class, a tower, a node kind, a hero template, a spell
+   of a realm, the retorts the crate names) and with a row's number changed; `generate` at its extreme sizes,
+   land of 1 and 99, mineral share 100.
+2. **Mutations of the code** (`scripts/cool_run.sh cargo mutants -p f4x-newgame --shard K/10 --jobs 4`,
+   `docs/testing.md`): a mutant that is not caught is a hole, or is shown dead or equivalent. The
+   mixing of the seed into the generator and the direction of the four sides of a symmetric list are known
+   equivalents.
 
 ## The suite
 
@@ -228,103 +197,25 @@ After the suite is built it is attacked, as `f4x-def` was. Two kinds:
 | `c4_start.rs` | 4 | `start_problems(&World)`: the same for a started game; save and load |
 | `c5_algorithms.rs` | 5 | the algorithms reachable from outside (`neutral::range`, `neutral::neutral_city_count`, `temperament::*`, `island::growth` through `grow_site_islands`, `computer_wizard` through `new_game`); the private ones are inline tests |
 | `c6_coupling.rs` | 6 | the numbers the crate names against the rows of the shipped content |
-| `c7_drift.rs` | 7 | `fixtures` of the old suite, and the proof that the comparison can fail |
+| `c7_drift.rs` | 7 | the fixtures, and the proof that the comparison can fail |
+| `c4_pick_rules.rs`, `c4_without.rs` | 4 | picks and book limits; a start without a part of the setting |
 
 In the modules of `src` only the inline tests of private algorithms stay (class 5), each short, each a property.
 Every `mod tests` that only made a game and looked at it is dropped: `c3` and `c4` do it for every world.
 
-## Order of work
+## Accepted on purpose
 
-1. This document; the reference copy of the old suite.
-2. `support.rs` (the matrix, the world cache, the copy of the content), then `c3_map.rs` and `c4_start.rs` with their
-   checkers, since every other class uses a checker or a world.
-3. `c2_input.rs` and the first run of the attacks. **The holes it finds are fixed in the code** (with a test that
-   fails without the fix) and listed below.
-4. `c1`, `c5`, `c6`, `c7`.
-5. The old tests are removed from `src` and `tests/it` once every one of them is covered by a property above or
-   shown to be an example of one (a table in this document maps the old test to its successor; a test that
-   restated a rule of the original is dropped with a line saying so).
-6. The mutation pass; its findings.
-7. The cost: the cut of the matrix runs in the time the doc states; the old suite ran in about one second, the new
-   one must stay under ten with nextest.
-
-## Findings
-
-What the suite found (the six from reading the code, and those the matrix and the attacks added). Each is fixed with a
-test that fails without the fix, unless "left" is in the last column (then see the next section).
-
-| # | Hole | Class | Test | Outcome |
-|---|------|-------|------|---------|
-| 1 | A seed near `u64::MAX` made `new_game` panic (`seed as usize + k` overflow) | 2 | `c2_input` seeds at the range ends | fixed: `seed_offset` (wrapping) |
-| 2 | `setup::anchor` used `f32` trig; `sin(PI)` is not 0, so the odd-height first start row (x.5) rounded by a half-ulp | 1 | inline `a_start_row_that_is_exactly_a_half_goes_up_on_every_odd_height`, `the_start_spot_is_stable_over_every_size` | fixed: `f64`, 0 and 1 snapped, half rounds up (the margin otherwise is at least 6.3e-4) |
-| 3 | `race` was applied and `preset` ignored in an all-AI game | 2 | `c2_input` all-AI choices refused | fixed: `new_game` refuses the combination |
-| 4 | 1000 by 1000 at 1 percent land took 10 to 21 s (site check scanned all placements) | 2 | `c2_input` 1000x1000 under 10 s | fixed: `Taken` occupancy grid (0.36 s) |
-| 5 | `new_game` returned `String`: a bad input could not be told from an unfit content, and the client could not key the message | 2 | `c2_input` (variants asserted), `c6_coupling` (every error has its message, names only what it gives) | fixed: `NewGameError` (`error.rs`) with `text_key()` and `args()`, messages in `new_game_error.ron`, the client shows them keyed |
-| 6 | Towers and sites fell short with free squares left (200 random tries, then quiet) | 3 | `c3_map` matrix at 1 percent land | fixed: a fallback scan over a shuffled list of the squares; maps without shortfall are unchanged |
-| 7 | A river could be flagged on open-sea squares (a later river's path over water made by an earlier one); a river may cross a lake, so lakes stay allowed | 3 | `c3_map` rule `river` (open sea only) | fixed in `mapgen` |
-| 8 | Content without a named retort or realm started a game that silently misbehaved | 6 | `c6_coupling`, `c2_input` damaged content | fixed: `coupling::problems` makes `new_game` refuse |
-| 9 | The original generator reaches only 53 to 61 percent land whatever is asked | 3 | `c2_input` refusal above the limit, `...makes_the_land_it_may_be_asked_for_on_every_size` | fixed: `ORIGINAL_GENERATOR_MAX_LAND` (50) in `f4x-def`; the settings refuse more for that generator and the custom screen clamps |
-
-Fixtures: none moved in the end (the river fix, narrowed to open sea, leaves the pinned games as they were). The three played
-scenarios of `c7_drift` did not move either.
-
-## What was done with the old tests
-
-| Old | Successor |
-|---|---|
-| `shipped_content.rs` (placement rules, minerals of Myrror) | `c3_map` checker over the matrix, mineral tests |
-| `shipped_game.rs`: turns pass, save loads, same seed | `f4x-master` `start`, `c4_start`, `c1_determinism` |
-| `shipped_game.rs`: counts, picks, book limits | kept as `c4_pick_rules.rs`; the games played with many books are in `f4x-master` `start` |
-| `world_settings.rs`: the default counts are the original's | dropped (restates numbers of the original); the rest is `c3_counts.rs` |
-| `fixtures.rs`, `regression.rs` | `c7_drift/`, `f4x-master` `regression` |
-| inline `anchor` test | three property tests in `setup.rs` |
-
-## Left as they are, on purpose
-
-- Desert on pole rows of the original generator stays as the original has it; the pole rule is for the noise generator.
+- Desert on pole rows of the original generator stays as the original has it; the pole rule is for the noise
+  generator.
 - `GenParams::default()` carries tuning numbers; the suite uses `gen_params(&settings)`.
 - No negative test for the hero count (no public way to change it).
 - `f32` trig elsewhere cannot be tested across platforms.
 
-## The pairs of realms that may be merged
-
-`OPPOSED` (the realm pairs a computer wizard's books may be merged in) was a table of the code that the content could
-state. It moved into `rules.ron` as `mergeable_realms` (22 November 2026), checked on load like the other references
-(`f4x-def`: a realm that is not there, a realm with itself, a pair twice are refused), and the crate reads it. The
-games made are unchanged (same pairs in the same order, so the same draws); only the content fingerprint, and with it
-the four fresh-game fixtures of `f4x-core`, moved.
-
 ## No copied numbers
 
-A review of the new tests for values copied from the game (22 November 2026) changed these:
-
-- The ends of the settings are found by asking `GameSettings::validate` (`support::knobs`, `limits`): the lowest and highest
-  value it takes, and the value just outside. No range is written in a test.
-- The generator's own limits are constants of `mapgen` (`SIDE_RANGE`, `LAND_RANGE`, `MINERAL_MOST`) and of `node`
-  (`AURA_REACH`) that the tests read.
-- The pick tests read the picks, the books and the cost of Myrran from the settings and the content (the fewest picks a
-  ready-made wizard spends, the ready-made wizard with the most books in a realm).
-- The tests that restated a range (`a_number_out_of_range_is_refused`) or the default wizard are gone.
-
-What stays: the numbers of the retorts and realms the code names (`c6_coupling` checks them against the content), the
-seeds and sizes that are samples, not rules.
-
-## Mutation pass
-
-`cargo mutants -p f4x-newgame --shard 1/10` (155 of 1544 mutants, 22 November 2026): 140 caught, 6 timeouts (an endless
-loop is a catch), 5 unviable, 4 missed. The misses:
-
-- `error.rs`, the English `Display` of three reasons: not worth a test (the message of the player is keyed and tested).
-- `island.rs` `land_near`, `+` to `-` on a symmetric loop: an equivalent mutant.
-- `island.rs` `growth`, `<` to `==` on the row check: a gap, closed with `growth_may_use_the_top_row_of_the_map`.
-
-A second pass over `growth` and `land_near` found more (that shard had missed none of them because they were not in it);
-three tests close the real ones (`a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it`,
-`ground_to_work_comes_first_and_nothing_more_than_needed_is_added`, `growth_may_use_the_top_row_of_the_map`). What is
-left there: the mixing of the seed into the random generator (`^`, `<<`; any mixing is as good), the direction of the four
-sides (`+` to `-` over a symmetric list), and three tie details of the first-the-ground-to-work rule (`||` for `&&` at the
-start, `<=` for `<` where the ground is exactly enough, `||` for `&&` on the frontier of a truncated mass). None of them
-changes what a player can see on a map more than the choice of one random square.
-
-The other nine tenths of the mutants were not run. To run one: `scripts/cool_run.sh cargo mutants -p f4x-newgame --shard
-K/10 --jobs 4 -o <dir>` (about half an hour).
+The ends of the settings are found by asking `GameSettings::validate` (`support::knobs`, `limits`): the lowest and
+highest value it takes, and the value just outside. The generator's own limits are constants of `mapgen`
+(`SIDE_RANGE`, `LAND_RANGE`, `MINERAL_MOST`) and of `node` (`AURA_REACH`) that the tests read. The pick tests read
+the picks, the books and the cost of Myrran from the settings and the content. What stays written in a test: the
+numbers of the retorts and realms the code names (`c6_coupling` checks them against the content), and seeds and
+sizes that are samples, not rules.

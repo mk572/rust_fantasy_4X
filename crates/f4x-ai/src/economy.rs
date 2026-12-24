@@ -167,7 +167,7 @@ fn more_settlers(levers: &EconomyLevers, wide: f32) -> usize {
     }
 }
 
-/// Give every city its auto-builder plan (`docs/auto-builder.md`); the cities then pick what to
+/// Give every city its auto-builder plan (`docs/game-flow.md` 6.1); the cities then pick what to
 /// build by themselves each time they finish something. The AI's own part is the plan: what
 /// matters (war, expansion or both), how much of the production goes to the army, and which
 /// cities may build settlers. It keeps the port that builds the ship, and buys what it can.

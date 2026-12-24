@@ -1,5 +1,5 @@
 // What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the
-// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at
+// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/combat.md` 11). `levels` is the worth at
 // experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a
 // creature, which does not level); a higher level takes the last number. It is a rough guide, a
 // few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases

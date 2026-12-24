@@ -3,7 +3,7 @@
 //! fills the hoard. The unit list is not here: the guards come from `units.ron`.
 //!
 //! The defaults are the original's values (ReMoM `Create_Lair`, `Lair_Make_Guardians`,
-//! `Generate_Lairs`; differences in `docs/lairs.md`), and `crates/f4x-def/content/lairs.ron` repeats them; a
+//! `Generate_Lairs`; differences in `docs/game-flow.md` 12), and `crates/f4x-def/content/lairs.ron` repeats them; a
 //! test keeps the two equal.
 //!
 //! Tests: in feature/lair/tests.rs.
@@ -101,7 +101,7 @@ pub struct LairStyle {
     pub no_heroes: bool,
 }
 
-/// What patch 1.50 changes in the lairs (`docs/lairs.md`, "Patch 1.50"). The ranges of the wiki's
+/// What patch 1.50 changes in the lairs (`docs/game-flow.md` 12). The ranges of the wiki's
 /// Encounter Zone article fix these numbers; the budget steps are the ones that fit the ranges.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]

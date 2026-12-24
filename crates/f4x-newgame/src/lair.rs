@@ -3,7 +3,7 @@
 //! `f4x_core::feature::lair::create` (the original's `Create_Lair`). What a site does in play
 //! (entering it, the fight, the loot) is `f4x_core::feature::lair`.
 //!
-//! Differences from the original are listed in `docs/lairs.md`.
+//! Differences from the original are listed in `docs/game-flow.md` 12.
 //!
 //! Tests: below.
 

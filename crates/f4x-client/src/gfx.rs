@@ -11,7 +11,7 @@
 //! [`BmFont`] with the real size and metrics and nothing on the graphics card.
 //!
 //! `clippy.toml` forbids the macroquad originals in every other file, so the seam stays whole.
-//! Design: `docs/f4x-client-test-design.md`, open question 2.
+//! Design: `docs/f4x-client-test-design.md`, "The seam".
 
 #![allow(clippy::disallowed_methods)]
 

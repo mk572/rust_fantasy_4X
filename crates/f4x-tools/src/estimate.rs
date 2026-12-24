@@ -1,5 +1,4 @@
-//! The fit of the unit estimate (`unit_estimate.ron`, task 899, `docs/combat-rating.md`, "The
-//! estimate"): every measured level of every rated unit is a row (its inputs,
+//! The fit of the unit estimate (`unit_estimate.ron`, task 899, `docs/combat.md` 10): every measured level of every rated unit is a row (its inputs,
 //! `Rules::estimate_inputs`, and the log of its rating less the factors set by hand), and a ridge
 //! regression finds the weights. The hand-kept parts of the file (`shot_cap`, `ignored`,
 //! `figure_killers`, `fixed`) stay as they are; `reference_resistance` and `weights` are written.
@@ -398,7 +397,7 @@ fn ron_text(rules: &Rules, accuracy: &str) -> String {
         "// The estimate of a unit's combat rating from its stats and abilities, for every unit (the game\n\
          // rates no unit by a table of its own, so a mod's units are rated like the shipped ones): the log of\n\
          // the rating is the sum of the weights times the inputs (`Rules::estimate_inputs`,\n\
-         // `docs/combat-rating.md`, section The estimate, task 899).\n\
+         // `docs/combat.md` 10, task 899).\n\
          // `weights` and `reference_resistance` are written by `f4x-tools duel ladder --estimate FILE` from the\n\
          // measured ratings (`crates/f4x-tools/reference/unit_ratings.ron`); the rest is kept by hand and the\n\
          // fit works around it.\n",

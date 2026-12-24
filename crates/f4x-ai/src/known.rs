@@ -1,5 +1,5 @@
 //! What the computer player knows of the others, in the words its diplomacy is written in: each a
-//! question to its view (`docs/player-knowledge.md`), which answers only for the players it knows.
+//! question to its view (`docs/game-flow.md` 15), which answers only for the players it knows.
 
 use f4x_core::diplomacy::Treaty;
 use f4x_core::player::view::{GoodsKind, PlayerView};

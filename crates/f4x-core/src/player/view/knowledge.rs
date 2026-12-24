@@ -1,5 +1,5 @@
 //! What a player knows of the others: what the client's screens show the human, the Astrologer,
-//! History, the Mirror, the Diplomat list and the Trade lists (`docs/player-knowledge.md`). The
+//! History, the Mirror, the Diplomat list and the Trade lists (`docs/game-flow.md` 15). The
 //! computer player and the client read it here alike, so neither knows more than the other.
 //!
 //! Tests: in tests/it/c9_knowledge.rs.

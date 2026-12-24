@@ -15,7 +15,7 @@
 //! its features (kind, realm, abilities, stats), so a rule such as "against undead, spells A, B and
 //! C gain the most" can be read off it. A spell for one's own unit is put on before the battle, as
 //! an overland cast would be; a spell for an enemy unit is cast in the battle (the wizard of the
-//! casting side knows it and has the mana), on its first turn. Documented in `docs/duel.md`.
+//! casting side knows it and has the mana), on its first turn. Documented in `docs/combat.md` 11.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};

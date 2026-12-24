@@ -1,5 +1,5 @@
 //! What a land spell or Move Fortress would change, without casting it (task 888,
-//! `docs/overland-spell-ai.md`, "The land" and "Moving"). A land spell changes one square
+//! `docs/ai-design.md` 14). A land spell changes one square
 //! ([`SquareChange`], from the spell's own rule); the economy reads the land through that change
 //! (`economy::Supposed::Square`, `map::ground::Changed`), so a preview recomputes only the cities
 //! that work the square, and no copy of the world is made. Move Fortress changes the capital race

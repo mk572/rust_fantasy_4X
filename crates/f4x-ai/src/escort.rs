@@ -6,7 +6,7 @@
 //! for a node, and the settlers that have a site (`Role::Settle` with a target) and leave a city.
 //! Where a settler is sent (`walk`), the escort is taken from the city's soldiers above what the city wants (`garrison_wanted`); a
 //! city with none to spare sends its settler alone. The registry ties the escort to its charge
-//! (`with`); see `docs/ai-unit-registry.md`.
+//! (`with`); see `docs/ai-design.md` 13.
 
 use crate::lever::Levered;
 use crate::rank::Rank;

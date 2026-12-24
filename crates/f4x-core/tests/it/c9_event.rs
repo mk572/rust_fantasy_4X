@@ -1,4 +1,4 @@
-//! Class 9, the random events (`docs/events.md`): the draw each turn, whom it falls on, what each
+//! Class 9, the random events (`docs/game-flow.md` 13): the draw each turn, whom it falls on, what each
 //! event does, how the lasting ones end and who is told. The events are made to happen with
 //! `cheat_event`, which draws them as the game does; the turns pass with `start_round`.
 

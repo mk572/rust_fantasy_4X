@@ -3,7 +3,7 @@
 //! The wizard designs an item ([`ItemDesign`]): a kind, up to four powers and, for a staff or wand,
 //! a spell with charges. [`check`] says whether the wizard may have it, [`cost`] what it is worth,
 //! and [`build`] makes the [`Item`]. The rules are those of `ItemMake.c` (design in
-//! `docs/heroes-items-design.md` section 3.3). `World::craft_item` (below) starts the casting; the
+//! `docs/magic.md` 16.2). `World::craft_item` (below) starts the casting; the
 //! item waits with the cast in progress until the spell has been paid for, then goes to the armory.
 //!
 //! Tests: `tests/it/c9_item.rs` (designs, crafting at once and over turns).

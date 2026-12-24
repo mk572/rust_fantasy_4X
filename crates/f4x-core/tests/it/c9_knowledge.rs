@@ -1,5 +1,5 @@
 //! Class 9, what a player knows of the others (`player/view/knowledge.rs`,
-//! `docs/player-knowledge.md`): the Astrologer, History, the Mirror, the Diplomat list and the
+//! `docs/game-flow.md` 15): the Astrologer, History, the Mirror, the Diplomat list and the
 //! Trade lists, of the players it has met and of no other.
 
 use crate::support::worlds;

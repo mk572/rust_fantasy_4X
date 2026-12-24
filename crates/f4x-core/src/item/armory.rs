@@ -1,6 +1,6 @@
 //! Where a wizard's items are: the fortress vault, which has no limit, and the three slots of each
 //! hero (the [`HeroItems`] component), with the rules of the item screen for moving one between
-//! them (`ItemScrn.c`, design in `docs/heroes-items-design.md` section 3.4). The original's award
+//! them (`ItemScrn.c`, design in `docs/magic.md` 16.3). The original's award
 //! list, where an item waited while its four vault slots were full, has no use with a vault
 //! without a limit and is gone.
 //!

@@ -3,7 +3,7 @@
 //! For every pair of units (A, B) at one experience level the ladder fights real battles on open
 //! ground with the 1.3 rules (`settings`), played by the battle AI with the units' own spells (no
 //! wizard casts), and finds how many of A are worth how many of B, from 4 against 4 down to a
-//! wipeout or a stalemate. The steps and the ratio notation are in `docs/duel.md`; tests below.
+//! wipeout or a stalemate. The steps and the ratio notation are in `docs/combat.md` 11; tests below.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -1329,7 +1329,7 @@ fn combine_levels(
         let mut sorted: Vec<u16> = set;
         sorted.sort_unstable();
         let mut ron = format!(
-            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/duel.md`). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items).\n// Reference data of the tool, not game content: the game rates every unit by `unit_estimate.ron`,\n// which `f4x-tools duel ladder --estimate FILE` fits to these rows.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    units: [\n",
+            "// What a unit is worth in a fight, in High Men spearmen (a recruit High Men spearman is 1): the\n// fit of `f4x-tools duel ladder` over real battles (task 655, `docs/combat.md` 11). `levels` is the worth at\n// experience level 1, 2, ... as far as it was measured (6 for a normal unit, 9 for a hero, one number for a\n// creature, which does not level); a higher level takes the last number. It is a rough guide, a\n// few percent either way: two units of 100 are worth one of 200, and rock-paper-scissors cases\n// (immunities, special attacks) can overturn it. A hero was fought with the abilities and spells the\n// game rolls for a hero (no items).\n// Reference data of the tool, not game content: the game rates every unit by `unit_estimate.ron`,\n// which `f4x-tools duel ladder --estimate FILE` fits to these rows.\n// Written by `f4x-tools duel ladder --combine {}-{} --ratings FILE`; no unit of the settler kind.\n{}(\n    units: [\n",
             range[0],
             range[range.len() - 1],
             made_for(content_dir),

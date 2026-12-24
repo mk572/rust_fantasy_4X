@@ -1,4 +1,4 @@
-//! Diplomacy system B, part 3 (task 779, `docs/ai-diplomacy-b.md`): how a wizard rates what it is asked,
+//! Diplomacy system B, part 3 (task 779, `docs/diplomacy.md` 8): how a wizard rates what it is asked,
 //! what it does at the last warning of a trespass, and what it says to the others at the end of its turn,
 //! the same for the human and for a computer player. No dice: every answer is a rule of the three values
 //! of `diplo_b::Regard` and of `diplo_b_stance::values`, with its numbers in the `diplomacy_b` levers.

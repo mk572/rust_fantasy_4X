@@ -1,7 +1,7 @@
 //! Unit tasks: what a player has set each of its units to do, the parties being assembled and
 //! the squares a force gathers on. The player keeps them in its army ledger, reads them there and
 //! changes them with `Command::Task`, one [`Change`] at a time; the computer player chooses them
-//! (`docs/ai-unit-registry.md`). A task orders no unit about by itself: the movement helper walks
+//! (`docs/ai-design.md` 13). A task orders no unit about by itself: the movement helper walks
 //! the units when the player calls it (`unit/task_walk.rs`). The turns an entry records are the
 //! round the game gives the world with the command.
 //!
