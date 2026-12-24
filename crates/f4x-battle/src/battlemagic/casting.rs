@@ -48,7 +48,7 @@ pub fn damage_state_with_spell(
     nature: AttackNature,
     rng: &mut dyn Rng,
 ) -> Option<Damage> {
-    if state.immunities.has(DamageType::Magic)
+    if (nature.types.contains(DamageType::Magic) && state.immunities.has(DamageType::Magic))
         || state
             .immunities
             .stops(nature.types.with(DamageType::Ranged))
@@ -64,7 +64,7 @@ pub fn damage_state_with_spell(
     };
     let spell = Combatant {
         strength,
-        to_hit: 0,
+        to_hit: traits.to_hit,
         mode: Mode::Ranged,
         nature: AttackNature {
             armor_piercing: traits.armor_piercing,
@@ -73,7 +73,12 @@ pub fn damage_state_with_spell(
         special: Default::default(),
         ..Combatant::default()
     };
-    Some(spell_attack(&rules.battle, &spell, volley, state, rng))
+    let dealt = spell_attack(&rules.battle, &spell, volley, state, rng);
+    Some(if traits.for_good {
+        dealt.all_gone()
+    } else {
+        dealt
+    })
 }
 
 impl Battle {

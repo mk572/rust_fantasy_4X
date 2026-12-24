@@ -63,6 +63,16 @@ pub struct DamageTraits {
     pub area: bool,
     pub decaying: bool,
     pub mana_per_point: u32,
+    /// Added to the to-hit of the blows, in the steps of the combat die.
+    pub to_hit: i32,
+    /// The damage is never healed and the figures it kills stay dead.
+    pub for_good: bool,
+    /// After the target, this many more of its side are struck, the nearest first.
+    pub chain: u8,
+    /// Then the target and every unit next to it are struck again, without the magic of the first blow.
+    pub burst: bool,
+    /// A unit with this ability that it strikes is destroyed for good.
+    pub destroys: Option<Id<AbilityDef>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

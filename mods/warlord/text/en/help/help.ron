@@ -108,4 +108,9 @@
     (index: 3782, title: "Tactical Drill", text: "A unit of regular troops is drilled into discipline: +1 defense; another from the second level; +1 melee and ranged attack from the third; +1 movement from the fourth."),
     (index: 3783, title: "Spirit Link", text: "The unit is bound to the mind of the wizard: +2 resistance for good. Not in effect yet: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones."),
     (index: 3784, title: "Apotheosis", text: "A unit of regular troops is raised above mortals: its melee and ranged attacks and hit points double, +4 defense and resistance, supernatural. Not in effect yet: it keeps its realm and experience, and the spell can be dispelled."),
+    (index: 3785, title: "Sabotage", text: "A spell of units alone: clockwork gremlins strike the unit with strength 10, hitting twice as often. A machine is destroyed for good."),
+    (index: 3786, title: "Chain Lightning", text: "Lightning of strength 20, hitting twice as often, strikes the target and the two enemy units nearest to it."),
+    (index: 3787, title: "Dissolution", text: "Each figure of the unit takes 9 damage that nothing blocks. It is never healed and the dead are not raised."),
+    (index: 3788, title: "Corrosive Blast", text: "A blast of corrosive chemicals of strength 20, hitting twice as often. It is no magic attack, so immunity to magic does not help, and its damage is never healed."),
+    (index: 3789, title: "Incinerate", text: "A magical fire of strength 18, hitting twice as often, strikes the target; then an ordinary fire of the same strength strikes it and every unit next to it, friend or foe."),
 ]

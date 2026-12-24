@@ -133,11 +133,63 @@ impl Battle {
         };
         let mut events = Vec::new();
         for &t in targets {
-            let dmg = self.spell_damage(t, strength, traits, nature);
+            let mut dmg = self.spell_damage(t, strength, traits, nature);
+            if traits.destroys.is_some_and(|a| self.units[t].has(a)) {
+                dmg = Some(self.wreck(t));
+            }
             let dmg = dmg.map(|d| self.amplified_damage(side, t, d));
             events.extend(self.spell_events_for_damage(t, dmg, nature.types));
         }
         events
+    }
+
+    /// Destroys a unit, leaving nothing to heal or raise.
+    fn wreck(&mut self, target: usize) -> crate::attack::Damage {
+        let u = &self.units[target];
+        let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
+        let all = state.hit_points();
+        let dealt = crate::attack::unblockable(&mut state, all).all_gone();
+        self.units[target].set_from(&state);
+        self.units[target].record(dealt);
+        dealt
+    }
+
+    /// The units a spell aimed at `target` strikes: it, and the `chain` nearest others of its side.
+    fn chained(&self, target: usize, chain: u8) -> Vec<usize> {
+        let (side, cell) = (self.units[target].side, self.units[target].cell);
+        let mut others: Vec<usize> = self
+            .active_units(side)
+            .filter(|u| u.id != target)
+            .map(|u| u.id)
+            .collect();
+        others.sort_by_key(|&u| (crate::map::distance(self.units[u].cell, cell), u));
+        others.truncate(chain as usize);
+        others.insert(0, target);
+        others
+    }
+
+    /// The second blow of a burst: on the unit and everything next to it, of either side.
+    fn burst(
+        &mut self,
+        side: Side,
+        cell: crate::map::Pos,
+        strength: i32,
+        types: DamageTypes,
+        traits: &DamageTraits,
+    ) -> Vec<BattleEvent> {
+        let around: Vec<usize> = self
+            .units
+            .iter()
+            .filter(|u| u.is_active() && crate::map::distance(u.cell, cell) <= 1)
+            .map(|u| u.id)
+            .collect();
+        self.strike(
+            side,
+            &around,
+            strength,
+            types.without(DamageType::Magic),
+            traits,
+        )
     }
 
     pub fn amplified(&self, side: Side) -> bool {
@@ -241,11 +293,16 @@ impl Battle {
                 };
                 let targets = match (all, aim) {
                     (true, _) => self.enemies_of(side),
-                    (false, SpellAim::Unit(t)) => vec![t],
+                    (false, SpellAim::Unit(t)) => self.chained(t, traits.chain),
                     _ => return Vec::new(),
                 };
                 let strength = self.boosted(strength + extra);
-                self.strike(side, &targets, strength, *types, traits)
+                let cell = targets.first().map(|&t| self.units[t].cell);
+                let mut events = self.strike(side, &targets, strength, *types, traits);
+                if let Some(cell) = cell.filter(|_| traits.burst) {
+                    events.extend(self.burst(side, cell, strength, *types, traits));
+                }
+                events
             }
             (
                 SpellType::Heal {

@@ -655,3 +655,23 @@ fn a_spell_gives_a_fantastic_creature_what_it_gives_its_kind_alone() -> TestResu
         .is_empty());
     Ok(())
 }
+
+#[test]
+fn a_blow_that_destroys_a_kind_of_unit_leaves_nothing_of_it() -> TestResult {
+    use f4x_def::rules::damage_type::{DamageType, DamageTypes};
+    use f4x_def::rules::effects::DamageTraits;
+    let content = Arc::new(warlord()?);
+    let machine = ability(&content, "mechanical")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    let traits = DamageTraits {
+        destroys: Some(machine),
+        ..Default::default()
+    };
+    let types = DamageTypes::of(&[DamageType::ChaosRealm]);
+    battle.strike(Side::Attacker, &[1], 1, types, &traits);
+    assert!(battle.units[1].is_active(), "not a machine");
+    battle.units[1].grant(machine);
+    battle.strike(Side::Attacker, &[1], 1, types, &traits);
+    assert!(!battle.units[1].is_active());
+    Ok(())
+}
