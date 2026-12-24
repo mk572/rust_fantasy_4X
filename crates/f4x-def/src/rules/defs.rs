@@ -1323,6 +1323,9 @@ pub struct SpellDef {
     /// The least weapon quality of a unit it is cast on, for good.
     #[serde(default)]
     pub weapons: u8,
+    /// A building the city it is cast on gets at once.
+    #[serde(default)]
+    pub builds: Option<Id<BuildingDef>>,
     /// No dispel takes it off a unit.
     #[serde(default)]
     pub undispellable: bool,

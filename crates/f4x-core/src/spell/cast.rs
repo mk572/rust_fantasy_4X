@@ -941,7 +941,10 @@ impl World {
     pub fn attach_enchantment(&mut self, who: Target, spell: SpellId, caster: PlayerId) {
         match who {
             Target::City(c) | Target::CityRealm(c, _) => {
-                self.add_city_enchantment(c, spell, caster)
+                self.add_city_enchantment(c, spell, caster);
+                if let Some(built) = self.content.rules.spells.get(spell).builds {
+                    self.add_building(c, crate::rules::BuildingId::new(built.num()));
+                }
             }
             Target::Unit(u) => {
                 self.add_unit_enchantment(u, spell, caster);

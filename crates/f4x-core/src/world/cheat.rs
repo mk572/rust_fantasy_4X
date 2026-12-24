@@ -188,10 +188,7 @@ impl World {
         }
     }
 
-    pub fn cheat_add_building(&mut self, city: hecs::Entity, building: BuildingId) -> bool {
-        if self.economy().city_owner(city).is_none() {
-            return false;
-        }
+    pub(crate) fn add_building(&mut self, city: hecs::Entity, building: BuildingId) -> bool {
         let mut list = self
             .ecs
             .get::<&Buildings>(city)
@@ -201,6 +198,13 @@ impl World {
             list.push(building);
         }
         self.ecs.insert_one(city, Buildings(list)).is_ok()
+    }
+
+    pub fn cheat_add_building(&mut self, city: hecs::Entity, building: BuildingId) -> bool {
+        if self.economy().city_owner(city).is_none() {
+            return false;
+        }
+        self.add_building(city, building)
     }
 
     pub fn cheat_learn_spell(&mut self, player: PlayerId, spell: SpellId) -> bool {
