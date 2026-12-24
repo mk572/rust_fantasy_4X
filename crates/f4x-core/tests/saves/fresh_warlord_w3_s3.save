@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum d1be8def5a5574c4
+// f4x save, version 7, game 0.2.0, checksum 8cee4c0fe7ebf6bf
 (
     version: 7,
     game_version: "0.2.0",
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "53660b0b588d730040e921899979c8a81b058c5e6fc05d0268e575f4e7f7064d",
+    content: "11745f696a205cb61f85c69f8de3528af39daa7b23938ef895e405a7ead00512",
     human: None,
     diplomacy: (
         pairs: [],
@@ -330,10 +330,10 @@
         research_pct: 34,
         skill_pct: 33,
         known: [80, 81, 82, 83, 84, 86, 87, 88, 89, 200, 213],
-        researchable: [90, 91, 92, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 119, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 229, 230, 238, 252, 253, 627, 628, 635, 638, 652, 653, 654, 658, 667, 685, 697],
+        researchable: [90, 91, 92, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 119, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 229, 230, 238, 252, 253, 329, 627, 628, 635, 638, 652, 653, 654, 658, 667, 685, 697],
         starting_spells: [80, 81, 82, 83, 84, 86, 87, 88, 89, 200, 213],
         starting_primary: Some(Chaos),
-        candidates: [653, 229, 201, 91, 97, 90, 99, 106],
+        candidates: [202, 653, 329, 229, 201, 98, 652, 214],
         researching: None,
         research_remaining: 0,
         fortress: Some((plane: Arcanus, x: 53, y: 6)),

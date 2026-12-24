@@ -67,14 +67,16 @@ From their help texts ("Not in effect yet"):
 - 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 
+- 329 `marionette`: the Wanderer is a summoned creature, not a hero, and does not grow with time or take after her maker.
+- 380 `air_support_doctrine`: the drones do not improve with technology; they can be called from anywhere.
+
 ## Still switched off
 
-- **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat), 329 marionette, 380 air_support_doctrine, 479 rune_formation_array,
+- **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat), 479 rune_formation_array,
   695 goblin_pox. 350 to 355 are
   messages. Off in the original too: 330, 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
-- **Units:** 1362 wanderer, 1364 drones.
 - **Item powers:** 1081 binder, 1085 plague_lord. Eye of Storm gives Cold Immunity to its bearer only;
   Dark Force neither heals its bearer at the start of a battle nor wounds it each turn.
 

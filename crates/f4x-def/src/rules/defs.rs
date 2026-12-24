@@ -1343,6 +1343,9 @@ pub struct SpellDef {
     /// A building the city it is cast on gets at once.
     #[serde(default)]
     pub builds: Option<Id<BuildingDef>>,
+    /// Cannot be cast while the caster has a unit it summons.
+    #[serde(default)]
+    pub only_one: bool,
     /// What a city under it gets by how its wizard stands with the others.
     #[serde(default)]
     pub by_relations: Option<ByRelations>,

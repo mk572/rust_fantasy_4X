@@ -626,6 +626,21 @@ impl World {
         )
     }
 
+    fn has_the_only_one(&self, player: PlayerId, spell: SpellId) -> bool {
+        let def = self.content.rules.spells.get(spell);
+        def.only_one
+            && def.effects.iter().any(|r| {
+                let crate::rules::effects::Effect::Summon { unit, .. } = r.effect else {
+                    return false;
+                };
+                let units = self.units();
+                units.all_units().into_iter().any(|u| {
+                    units.unit_owner(u) == Some(player)
+                        && units.unit_def(u).is_some_and(|d| d.num == unit.num())
+                })
+            })
+    }
+
     pub fn check_target(
         &self,
         player: PlayerId,
@@ -652,6 +667,9 @@ impl World {
         if crate::spell::hero::HeroSummon::of(self.content.rules.spells.get(spell)).is_some()
             && self.units().hero_spell_blocked(player, spell).is_some()
         {
+            return Err(MagicError::NotAvailable);
+        }
+        if self.has_the_only_one(player, spell) {
             return Err(MagicError::NotAvailable);
         }
         let wanted = self.content.rules.spells.get(spell).target;
