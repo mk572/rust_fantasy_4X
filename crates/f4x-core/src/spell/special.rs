@@ -6,7 +6,7 @@ use crate::spell::target_error::TargetError;
 use crate::unit::Hurt;
 use crate::world::{Event, World};
 
-pub use f4x_def::rules::hook_name::{RECALL, RECALL_ANYONE, RECALL_HERO};
+pub use f4x_def::rules::hook_name::{RECALL, RECALL_ANYONE, RECALL_HERO, RECALL_REFRESHED};
 pub const SPELL_OF_MASTERY: &str = "spell_of_mastery";
 pub const SPELL_OF_RETURN: &str = "spell_of_return";
 pub const PLANE_SHIFT: &str = "plane_shift";
@@ -154,6 +154,12 @@ impl World {
         self.put(unit, to);
         self.explore(caster, to, crate::map::fog::sight_for(1));
         Ok(())
+    }
+
+    /// The unit has all its moves of a turn again.
+    pub(crate) fn refresh_moves(&mut self, unit: hecs::Entity) {
+        let moves = self.units().unit_max_moves(unit);
+        self.put(unit, crate::unit::MovesLeft(moves));
     }
 
     pub fn plane_shift_destination(&self, unit: hecs::Entity) -> Result<Position, TargetError> {

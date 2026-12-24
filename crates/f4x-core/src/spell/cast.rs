@@ -268,6 +268,12 @@ impl EffectHost for WorldHost<'_> {
                     sent.is_ok(),
                     "Word of Recall failed after its check: {sent:?}"
                 );
+                if args
+                    .iter()
+                    .any(|a| a == crate::spell::special::RECALL_REFRESHED)
+                {
+                    self.world.refresh_moves(unit);
+                }
             }
         }
         if hook == crate::spell::special::PLANE_SHIFT {
