@@ -566,3 +566,53 @@ fn animate_ammo_takes_the_ranged_and_thrown_attacks_of_the_unit_it_is_cast_on() 
     assert!(!battle.units[1].has_ranged_attack());
     Ok(())
 }
+
+#[test]
+fn a_lightning_storm_strikes_the_other_side_at_the_start_of_a_turn() -> TestResult {
+    use f4x_battle::battlemagic::field::Field;
+    let content = Arc::new(warlord()?);
+    let (storm, _) = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| Field::of(d) == Some(Field::LightningStorm))
+        .ok_or("no storm spell")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    assert!(battle.raise_field(Side::Attacker, Field::LightningStorm, storm));
+    let events = battle.turn_effects();
+    let struck: Vec<usize> = events
+        .iter()
+        .filter_map(|e| match e {
+            f4x_battle::battle::BattleEvent::LightningStruck { unit } => Some(*unit),
+            _ => None,
+        })
+        .collect();
+    assert!(!struck.is_empty());
+    assert!(struck
+        .iter()
+        .all(|&u| battle.units[u].side == Side::Defender));
+    Ok(())
+}
+
+#[test]
+fn every_unit_a_spell_summons_or_casts_for_is_in_the_game() -> TestResult {
+    use f4x_def::rules::effects::Effect;
+    let content = Arc::new(warlord()?);
+    let units = &content.rules.units;
+    let mut summons = 0;
+    for (_, spell) in content.rules.spells.iter() {
+        for rule in &spell.effects {
+            if let Effect::Summon { unit, .. } = rule.effect {
+                summons += 1;
+                assert!(
+                    units.iter().any(|(_, d)| d.num == unit.num()),
+                    "{} summons unit {}, which is off",
+                    spell.id,
+                    unit.num()
+                );
+            }
+        }
+    }
+    assert!(summons > 0);
+    Ok(())
+}

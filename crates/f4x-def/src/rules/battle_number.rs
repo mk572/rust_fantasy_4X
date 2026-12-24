@@ -109,6 +109,8 @@ pub struct FieldRules {
     pub blazing_march: StatBonus,
     pub leadership_ranged_percent: i32,
     pub call_lightning: LightningRules,
+    pub lightning_storm: LightningRules,
+    pub lightning_storm_strength: i32,
     #[serde(default)]
     pub fortress_lightning: Option<FortressLightningRules>,
     pub wrack_modifier: i32,

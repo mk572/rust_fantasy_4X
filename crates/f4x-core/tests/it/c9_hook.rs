@@ -66,6 +66,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("unit_effect", "mystic_surge"),
                 ("unit_effect", "shadow_strike"),
                 ("battlefield", "supreme_light"),
+                ("battlefield", "lightning_storm"),
                 ("battle_effect", "apocalypse"),
                 ("battle_effect", "install_trap"),
                 ("battle_effect", "bud"),

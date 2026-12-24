@@ -1467,13 +1467,19 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 p.missing(F, &who, &format!("stats: {stat:?}"));
             }
         }
-        for (stat, &v) in &u.stats {
-            let (least, range) = if stat.floor().is_none() {
-                (HalfInt::from_int(-99), "-99 to 99")
+        for (&stat, &v) in &u.stats {
+            // Hit points and casting pools run higher than the other numbers of a unit.
+            let most = if matches!(stat, Stat::MaxHp | Stat::CasterMana) {
+                999
             } else {
-                (HalfInt::ZERO, "0 to 99")
+                99
             };
-            if !(least..=HalfInt::from_int(99)).contains(&v) {
+            let (least, range) = if stat.floor().is_none() {
+                (HalfInt::from_int(-most), format!("-{most} to {most}"))
+            } else {
+                (HalfInt::ZERO, format!("0 to {most}"))
+            };
+            if !(least..=HalfInt::from_int(most)).contains(&v) {
                 p.out_of_range(F, &who, &format!("{stat:?}"), v, range);
             }
         }

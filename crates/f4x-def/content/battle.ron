@@ -56,6 +56,9 @@
         // Call Lightning: this many bolts a turn; each try picks a unit, which is struck one time in
         // one_in, and the bolts end after tries picks in a row that struck nothing.
         call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 2, tries: 30),
+        // Lightning Storm: the bolts of Call Lightning, weaker.
+        lightning_storm: (least_bolts: 3, most_bolts: 5, one_in: 2, tries: 30),
+        lightning_storm_strength: 7,
         // Wrack and Terror: added to the resistance of the check; Wrack takes wrack_damage hit points
         // for each figure that fails.
         wrack_modifier: 1,

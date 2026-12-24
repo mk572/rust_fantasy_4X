@@ -256,6 +256,13 @@ impl Scene<'_> {
                 (0.0, f.wrack_share * self.sum(foe, |u| !spared(u)))
             }
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),
+            Field::LightningStorm => {
+                // The same storm as Call Lightning, worth as much less as its bolts are weaker.
+                let rules = &self.battle.content.rules.battle;
+                let weaker = rules.fields.lightning_storm_strength as f32
+                    / rules.call_lightning_strength.max(1) as f32;
+                (0.0, weaker * f.lightning_share * self.sum(foe, all))
+            }
             Field::SupremeLight => (
                 f.high_prayer_share
                     * self.sum(own, |u| {

@@ -60,7 +60,11 @@ pub fn matrix() -> Vec<Case> {
         .filter(|&f| {
             !matches!(
                 f,
-                Field::BlazingMarch | Field::GateOfHades | Field::SupremeLight
+                Field::BlazingMarch
+                    | Field::GateOfHades
+                    | Field::SupremeLight
+                    // Warlord's own: no spell of the base raises it.
+                    | Field::LightningStorm
             )
         })
         .enumerate()

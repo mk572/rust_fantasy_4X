@@ -2,6 +2,7 @@
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;
+use f4x_def::rules::battle_number::LightningRules;
 use f4x_def::rules::damage_type::{DamageType, RangedKind};
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
@@ -39,6 +40,7 @@ pub enum Field {
     Blur,
     GateOfHades,
     SupremeLight,
+    LightningStorm,
 }
 
 impl Field {
@@ -60,6 +62,7 @@ impl Field {
         "blur",
         "gate_of_hades",
         "supreme_light",
+        "lightning_storm",
     ];
 
     pub fn name(self) -> &'static str {
@@ -81,6 +84,7 @@ impl Field {
             Field::Blur => "blur",
             Field::GateOfHades => "gate_of_hades",
             Field::SupremeLight => "supreme_light",
+            Field::LightningStorm => "lightning_storm",
         }
     }
 
@@ -103,6 +107,7 @@ impl Field {
             "blur" => Some(Field::Blur),
             "gate_of_hades" => Some(Field::GateOfHades),
             "supreme_light" => Some(Field::SupremeLight),
+            "lightning_storm" => Some(Field::LightningStorm),
             _ => None,
         }
     }
@@ -502,6 +507,9 @@ impl Battle {
             if self.has_field(caster, Field::CallLightning) {
                 events.extend(self.call_lightning(caster));
             }
+            if self.has_field(caster, Field::LightningStorm) {
+                events.extend(self.lightning_storm(caster));
+            }
         }
         events.extend(self.fortress_lightning());
         for caster in [Side::Attacker, Side::Defender] {
@@ -532,8 +540,26 @@ impl Battle {
     }
 
     pub fn call_lightning(&mut self, caster: Side) -> Vec<BattleEvent> {
-        let mut events = Vec::new();
         let rules = self.rules().fields.call_lightning;
+        let strength = self.rules().call_lightning_strength;
+        self.bolts(caster, Field::CallLightning, rules, strength)
+    }
+
+    pub fn lightning_storm(&mut self, caster: Side) -> Vec<BattleEvent> {
+        let rules = self.rules().fields.lightning_storm;
+        let strength = self.rules().fields.lightning_storm_strength;
+        self.bolts(caster, Field::LightningStorm, rules, strength)
+    }
+
+    /// The bolts a storm of `caster` throws at the other side in one turn.
+    fn bolts(
+        &mut self,
+        caster: Side,
+        field: Field,
+        rules: LightningRules,
+        strength: i32,
+    ) -> Vec<BattleEvent> {
+        let mut events = Vec::new();
         let mut bolts = self
             .rng
             .random_range(rules.least_bolts as i32..=rules.most_bolts as i32);
@@ -549,12 +575,12 @@ impl Battle {
             let u = &self.units[id];
             if u.side == caster
                 || !u.is_active()
-                || self.field_spares(u, Field::CallLightning)
+                || self.field_spares(u, field)
                 || self.rng.random_range(1..=rules.one_in.max(1) as i32) != 1
             {
                 continue;
             }
-            let dmg = self.spell_damage(id, self.rules().call_lightning_strength, &traits, nature);
+            let dmg = self.spell_damage(id, strength, &traits, nature);
             events.push(BattleEvent::LightningStruck { unit: id });
             events.extend(self.spell_events_for_damage(id, dmg, nature.types));
             bolts -= 1;
