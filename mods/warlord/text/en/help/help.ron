@@ -168,4 +168,7 @@
     (index: 3842, title: "State of Rot", text: "In combat the living units of the other wizards lose regeneration. Not in effect yet: the units of the caster that cannot heal do not mend, and others can still be healed."),
     (index: 3843, title: "Whispering Echo", text: "Every unit of the other side saves or comes over to the caster. Not in effect yet: no second save against confusion, and no harder save."),
     (index: 3844, title: "Conjuring Pact", text: "An enemy unit saves or falls to the caster: a creature changes sides, any other unit has -10% to hit and to defend. Not in effect yet: the creature is not learned for summoning."),
+    (index: 3845, title: "Clockwork Tinmen", text: "Summons Clockwork Tinmen, mechanical workers that break walls and can light a Lucky Star. Not in effect yet: they help no construction."),
+    (index: 3846, title: "Sacred Ancient", text: "Summons an ancient tree into the battle: it fights, heals and casts Fairy Dust. Not in effect yet: nothing holds it to its place, and it gives its side no resistance beyond its own gifts."),
+    (index: 3847, title: "Sea Serpent", text: "Summons a sea serpent into the battle through a portal under water. On land the portal floods the square it comes up in, and the serpent moves on water alone."),
 ]

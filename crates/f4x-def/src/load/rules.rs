@@ -1486,10 +1486,17 @@ fn check_units(r: &Rules, p: &mut Issues) {
             }
         }
         let stat = |s: Stat| u.stats.get(&s).map_or(0, |v| v.floor());
-        for s in [Stat::MaxHp, Stat::Figures, Stat::Moves] {
+        for s in [Stat::MaxHp, Stat::Figures] {
             if stat(s) < 1 {
                 p.out_of_range(F, &who, &format!("{s:?}"), stat(s), "at least 1");
             }
+        }
+        // Half a move is a unit that drifts.
+        if u.stats
+            .get(&Stat::Moves)
+            .is_some_and(|&m| m <= HalfInt::ZERO)
+        {
+            p.out_of_range(F, &who, "Moves", 0, "above 0");
         }
         if stat(Stat::Ranged) > 0 && stat(Stat::Ammo) < 1 {
             p.conflict(F, &who, "it has a ranged attack but no ammo");

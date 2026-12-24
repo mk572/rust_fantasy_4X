@@ -575,6 +575,11 @@ impl Battle {
             }
             (SpellType::Summon(unit_id), SpellAim::Tile(cell)) => {
                 let unit = BattleUnit::from_def(&self.content.rules, *unit_id, side);
+                let sails = self.content.rules.units.get(*unit_id).movement
+                    == f4x_def::rules::MovementType::Sailing;
+                if sails {
+                    self.map.flood(cell);
+                }
                 let id = self.add_summoned(side, unit, cell);
                 vec![BattleEvent::Summoned { unit: id }]
             }

@@ -255,6 +255,13 @@ impl BattleMap {
         }
     }
 
+    /// The cell turns to water: what sails may come up there.
+    pub fn flood(&mut self, pos: Pos) {
+        if self.get(pos) != Some(Cell::Blocked) {
+            self.turn_ground(pos, f4x_def::rules::GroundKind::Water);
+        }
+    }
+
     fn turn_ground(&mut self, pos: Pos, kind: f4x_def::rules::GroundKind) {
         use f4x_def::rules::GroundKind;
         if !self.is_playable(pos) {

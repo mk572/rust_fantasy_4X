@@ -277,7 +277,6 @@
     // Warlord's units of the same places), and its heroes 337 to 342.
     disable: [182 /* basilisk */, 327 /* carrack */, 328 /* dark_elf_apprentices */, 329 /* draconian_saints */, 330 /* orc_horde */, 331 /* halfling_magicians */, 332 /* barbarian_spellzerkers */, 333 /* troll_magicians */, 337 /* beast_hunter */, 338 /* orc_archer */, 339 /* spellsword */, 340 /* templar */, 341 /* arcane_archer */, 342 /* death_lord */,
     // The placeholders above:
-        1270 /* sacred_ancient */, 1331 /* sea_serpent */,
-        1362 /* wanderer */, 1363 /* clockwork_tinmen */, 1364 /* aerial_support_drones */,
+        1362 /* wanderer */, 1364 /* aerial_support_drones */,
     ],
 )

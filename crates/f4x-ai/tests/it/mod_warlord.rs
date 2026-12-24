@@ -964,3 +964,41 @@ fn an_enchantment_over_the_world_gives_and_takes_abilities_in_its_battles() -> T
     assert!(gave && took, "{gave} {took}");
     Ok(())
 }
+
+#[test]
+fn a_summoned_swimmer_comes_up_in_water_of_its_own_making() -> TestResult {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    use f4x_def::rules::MovementType;
+    let content = Arc::new(warlord()?);
+    let (spell, unit) = content
+        .rules
+        .spells
+        .iter()
+        .find_map(|(s, d)| match SpellType::of(s, d) {
+            Some(SpellType::Summon(u))
+                if content.rules.units.get(u).movement == MovementType::Sailing =>
+            {
+                Some((s, u))
+            }
+            _ => None,
+        })
+        .ok_or("no spell")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    let cell = (10, 12);
+    assert!(!battle.map.is_flooded(cell), "land before the portal opens");
+    let def = content.rules.spells.get(spell);
+    let player = battle.player_of(Side::Attacker);
+    battle.apply_spell(&f4x_battle::battlemagic::spell::Cast {
+        spell,
+        def,
+        kind: SpellType::Summon(unit),
+        side: Side::Attacker,
+        player,
+        aim: f4x_battle::battlemagic::caster::SpellAim::Tile(cell),
+        pool: def.cost as i32,
+    });
+    assert!(battle.map.is_flooded(cell));
+    let made = battle.units.last().ok_or("no unit")?;
+    assert_eq!((made.unit_id, made.cell), (Some(unit), cell));
+    Ok(())
+}
