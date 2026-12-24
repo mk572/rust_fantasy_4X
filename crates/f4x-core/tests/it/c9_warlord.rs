@@ -3119,7 +3119,7 @@ fn discipline_gives_more_for_each_level_the_unit_has_reached() {
             .unwrap_or(0);
         let mut last = 0;
         for level in 0..levels {
-            let now = def.level_modifiers(spell, level).len();
+            let now = def.unit_modifiers(spell, level, None).len();
             assert!(
                 now >= last,
                 "{name}: level {level} gives less than the one before"
@@ -3128,7 +3128,7 @@ fn discipline_gives_more_for_each_level_the_unit_has_reached() {
         }
         assert!(last > 0, "{name}: the higher levels give something");
         assert!(
-            def.level_modifiers(spell, 0).is_empty(),
+            def.unit_modifiers(spell, 0, None).is_empty(),
             "{name}: the first level gives nothing"
         );
     }

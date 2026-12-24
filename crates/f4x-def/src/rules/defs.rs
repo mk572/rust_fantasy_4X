@@ -2674,20 +2674,28 @@ impl Def for BuildingDef {
 }
 
 impl SpellDef {
-    pub fn level_modifiers(&self, spell: SpellId, level: usize) -> Vec<Modifier> {
+    /// What the passive effects with a condition on the unit itself give one of this level and kind.
+    pub fn unit_modifiers(
+        &self,
+        spell: SpellId,
+        level: usize,
+        kind: Option<UnitKind>,
+    ) -> Vec<Modifier> {
         self.effects
             .iter()
             .filter(|r| r.when == Trigger::Passive)
-            .filter_map(|r| match (&r.condition, &r.effect) {
-                (
-                    Condition::LevelAtLeast(least),
-                    Effect::Modify {
-                        stat,
-                        op,
-                        value,
-                        types,
-                    },
-                ) if level >= *least => Some(
+            .filter(|r| match &r.condition {
+                Condition::LevelAtLeast(least) => level >= *least,
+                Condition::KindIs(k) => kind.is_some_and(|kind| kind.is(*k)),
+                _ => false,
+            })
+            .filter_map(|r| match &r.effect {
+                Effect::Modify {
+                    stat,
+                    op,
+                    value,
+                    types,
+                } => Some(
                     Modifier::amount(*stat, *op, *value, Source::Spell(spell)).of_types(*types),
                 ),
                 _ => None,

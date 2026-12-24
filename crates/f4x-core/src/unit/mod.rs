@@ -505,7 +505,8 @@ impl<'a> UnitView<'a> {
             }
             let def = rules.spells.get(spell);
             let mut found = passive_modifiers(&def.effects, Source::Spell(spell));
-            found.extend(def.level_modifiers(spell, self.unit_level(unit)));
+            let kind = self.unit_def(unit).map(|d| d.kind);
+            found.extend(def.unit_modifiers(spell, self.unit_level(unit), kind));
             if def.arms_only {
                 let melee = self
                     .unit_def(unit)

@@ -100,4 +100,12 @@
     (index: 3774, title: "Simurgh", text: "Summons a wise Simurgh, which heals, and whose presence makes the spells of its side stronger."),
     (index: 3775, title: "Arch Liches", text: "Summons a congregation of Arch Liches, priests of death who shoot, cast and raise the dead."),
     (index: 3776, title: "Lightning Storm", text: "A battle enchantment: at the start of each turn three to five armor piercing lightning bolts of strength 7 strike enemy units at random."),
+    (index: 3777, title: "Insulation", text: "A magical insulation: the unit is immune to fire and cold and resists lightning, for as long as the spell is kept up."),
+    (index: 3778, title: "Divine Protection", text: "A unit of regular troops becomes lucky and immune to death magic, for as long as the spell is kept up."),
+    (index: 3779, title: "Nature Link", text: "The unit moves over any land at one movement point a tile and gains +1 resistance. A fantastic creature also gains +2 defense, melee attack and breath."),
+    (index: 3780, title: "Colossal Strength", text: "The strength of a colossus: the melee, ranged and thrown attacks of the unit grow by 1 and then by 40 percent, for as long as the spell is kept up."),
+    (index: 3781, title: "Rebuild", text: "The unit is rebuilt as half a machine: +2 melee attack and defense, armor piercing, immunity to illusion and death, and it counts as mechanical."),
+    (index: 3782, title: "Tactical Drill", text: "A unit of regular troops is drilled into discipline: +1 defense; another from the second level; +1 melee and ranged attack from the third; +1 movement from the fourth."),
+    (index: 3783, title: "Spirit Link", text: "The unit is bound to the mind of the wizard: +2 resistance for good. Not in effect yet: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones."),
+    (index: 3784, title: "Apotheosis", text: "A unit of regular troops is raised above mortals: its melee and ranged attacks and hit points double, +4 defense and resistance, supernatural. Not in effect yet: it keeps its realm and experience, and the spell can be dispelled."),
 ]

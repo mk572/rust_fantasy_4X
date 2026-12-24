@@ -616,3 +616,42 @@ fn every_unit_a_spell_summons_or_casts_for_is_in_the_game() -> TestResult {
     assert!(summons > 0);
     Ok(())
 }
+
+#[test]
+fn every_spell_cast_in_a_battle_is_one_the_battle_plays() -> TestResult {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    use f4x_def::rules::defs::CastContext;
+    let content = Arc::new(warlord()?);
+    let mut unplayed = Vec::new();
+    for (spell, def) in content.rules.spells.iter() {
+        if def.contexts.contains(&CastContext::Battle) && SpellType::of(spell, def).is_none() {
+            unplayed.push(def.id.clone());
+        }
+    }
+    assert!(unplayed.is_empty(), "{unplayed:?}");
+    Ok(())
+}
+
+#[test]
+fn a_spell_gives_a_fantastic_creature_what_it_gives_its_kind_alone() -> TestResult {
+    use f4x_def::rules::effects::Condition;
+    use f4x_def::rules::UnitKind;
+    let content = Arc::new(warlord()?);
+    let (spell, def) = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| {
+            d.effects
+                .iter()
+                .any(|r| matches!(r.condition, Condition::KindIs(UnitKind::Summoned)))
+        })
+        .ok_or("no such spell")?;
+    assert!(!def
+        .unit_modifiers(spell, 0, Some(UnitKind::Summoned))
+        .is_empty());
+    assert!(def
+        .unit_modifiers(spell, 0, Some(UnitKind::Normal))
+        .is_empty());
+    Ok(())
+}

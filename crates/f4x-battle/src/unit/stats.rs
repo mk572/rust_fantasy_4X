@@ -494,19 +494,20 @@ impl BattleUnit {
         if sheet.ranged_kind == RangedKind::Magic && mana_max > 0 && !own_ammo {
             ammo_max = mana_max / shot_mana;
         }
+        let kind = def.map(|d| d.kind);
         for l in &self.lasting {
             s.enchantments.push(l.spell);
             match rules.map(|r| (r, r.spells.get(l.spell))) {
                 Some((rules, def)) if def.arms_only => {
                     let mut mods = l.mods.clone();
-                    mods.extend(def.level_modifiers(l.spell, level));
+                    mods.extend(def.unit_modifiers(l.spell, level, kind));
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
                     s.apply(&mods, &l.grants);
                 }
                 Some((_, def)) => {
                     let mut mods = l.mods.clone();
-                    mods.extend(def.level_modifiers(l.spell, level));
+                    mods.extend(def.unit_modifiers(l.spell, level, kind));
                     s.apply(&mods, &l.grants);
                 }
                 _ => s.apply(&l.mods, &l.grants),
