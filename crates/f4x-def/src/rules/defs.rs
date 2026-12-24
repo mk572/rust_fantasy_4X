@@ -788,6 +788,28 @@ pub enum UnitGift {
     },
     /// The gift, for a unit trained in the city of its wizard's fortress.
     AtFortress(Box<UnitGift>),
+    /// The gift, for these units only.
+    Only {
+        units: Vec<Id<UnitDef>>,
+        gift: Box<UnitGift>,
+    },
+    /// The gift, for every unit but these.
+    Except {
+        units: Vec<Id<UnitDef>>,
+        gift: Box<UnitGift>,
+    },
+    /// The gift, for a unit that does not sail.
+    Ashore(Box<UnitGift>),
+    /// The gift, in a city with a vein of each of these in reach.
+    WithOres {
+        ores: Vec<crate::map::FeatureId>,
+        gift: Box<UnitGift>,
+    },
+    /// As much more of the stat as the unit starts with of another.
+    PerStat {
+        stat: Stat,
+        from: Stat,
+    },
     /// The gift, in a city that has the building.
     WithBuilding {
         building: BuildingId,

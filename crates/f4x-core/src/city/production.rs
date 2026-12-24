@@ -1061,7 +1061,10 @@ impl World {
         gifts.iter().any(|mut gift| {
             while let UnitGift::When { gift: inner, .. }
             | UnitGift::Afloat(inner)
-            | UnitGift::IfUndead(inner) = gift
+            | UnitGift::IfUndead(inner)
+            | UnitGift::Ashore(inner)
+            | UnitGift::Only { gift: inner, .. }
+            | UnitGift::Except { gift: inner, .. } = gift
             {
                 gift = inner;
             }
@@ -1093,6 +1096,11 @@ impl World {
         use crate::rules::exec::Target;
         use f4x_def::rules::{ModOp, Modifier, Stat, UnitGift};
         let content = self.content().clone();
+        let num = self.units().unit_def(unit).map(|d| d.num);
+        let sails = self
+            .units()
+            .unit_def(unit)
+            .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
         'gifts: for mut gift in gifts {
             loop {
                 let (holds, inner) = match gift {
@@ -1110,13 +1118,21 @@ impl World {
                     UnitGift::WithBuilding { building, gift } => {
                         (self.economy().city_has_building(city, *building), gift)
                     }
-                    UnitGift::Afloat(gift) => {
-                        let sails = self
-                            .units()
-                            .unit_def(unit)
-                            .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
-                        (sails, gift)
-                    }
+                    UnitGift::Only { units, gift } => (
+                        num.is_some_and(|n| units.contains(&f4x_def::rules::Id::new(n))),
+                        gift,
+                    ),
+                    UnitGift::Except { units, gift } => (
+                        num.is_some_and(|n| !units.contains(&f4x_def::rules::Id::new(n))),
+                        gift,
+                    ),
+                    UnitGift::Ashore(gift) => (!sails, gift),
+                    UnitGift::WithOres { ores, gift } => (
+                        ores.iter()
+                            .all(|&o| self.economy().city_ore_veins(city, o) > 0),
+                        gift,
+                    ),
+                    UnitGift::Afloat(gift) => (sails, gift),
                     _ => break,
                 };
                 if !holds {
@@ -1129,6 +1145,10 @@ impl World {
                 UnitGift::When { .. }
                 | UnitGift::Chance { .. }
                 | UnitGift::WithBuilding { .. }
+                | UnitGift::Only { .. }
+                | UnitGift::Except { .. }
+                | UnitGift::Ashore(_)
+                | UnitGift::WithOres { .. }
                 | UnitGift::AtFortress(_)
                 | UnitGift::IfUndead(_)
                 | UnitGift::Rearm
@@ -1167,6 +1187,12 @@ impl World {
                         })
                         .count() as i32;
                     (religious > 0).then_some((*stat, ModOp::Add, value * religious))
+                }
+                UnitGift::PerStat { stat, from } => {
+                    let amount = own
+                        .and_then(|stats| stats.get(from))
+                        .map_or(0, |v| v.floor());
+                    (amount != 0).then_some((*stat, ModOp::Add, amount))
                 }
                 UnitGift::Enchant(spell) => {
                     self.add_unit_enchantment(unit, crate::rules::SpellId::new(spell.num()), owner);

@@ -2,10 +2,73 @@
     // Education Reform: `EcoGold.CAS` gives a University 1 gold, a Sage's Guild 2 and a Wizard's Guild 3, the
     // upkeep of each, and `EcoRes.CAS` a Wizard's Guild 2 research (its line says "War College"; the check is the Wizard's Guild).
     change: [
+        // `CreateUnit.CAS`: what each race's own building gives the units its city trains.
+        (num: 41 /* lava_smelter */, trained: [
+            WithOres(ores: [12 /* mithril_ore */, 2 /* adamantium_ore */], gift: Grant(71 /* weapon_immunity */)),
+            WithOres(ores: [12 /* mithril_ore */, 6 /* crysx_crystal */], gift: Grant(43 /* missile_immunity */)),
+            WithOres(ores: [12 /* mithril_ore */, 23 /* orihalcon_ore */], gift: Enchant(1 /* resist_elements */)),
+            WithOres(ores: [2 /* adamantium_ore */, 23 /* orihalcon_ore */], gift: Enchant(20 /* elemental_armor */)),
+            WithOres(ores: [2 /* adamantium_ore */, 6 /* crysx_crystal */], gift: Enchant(93 /* flame_blade */)),
+        ]),
+        (num: 51 /* idol_of_divine_bull */, trained: [
+            Modify(stat: MaxHp, op: Percent, value: 25),
+        ]),
+        (num: 52 /* tree_of_magic */, trained: [
+            PerStat(stat: CasterMana, from: Resistance),
+            PerStat(stat: CasterMana, from: Ranged),
+            Modify(stat: Ammo, op: Add, value: 2, needs: Some(Ranged)),
+        ]),
+        (num: 54 /* dragon_mound */, trained: [
+            Modify(stat: Defense, op: Add, value: 1),
+            Modify(stat: Thrown, op: Add, value: 2),
+            Grant(19 /* fire_breath */),
+            Revoke(68 /* thrown */),
+            When(condition: Has(23 /* flying */), gift: Modify(stat: Moves, op: Add, value: 1)),
+        ]),
+        (num: 55 /* altar_of_storm */, trained: [
+            Modify(stat: Thrown, op: Add, value: 1),
+            Grant(36 /* lightning_breath */),
+            Revoke(68 /* thrown */),
+        ]),
+        (num: 57 /* altar_of_the_sun */, trained: [
+            Only(units: [306 /* hawkmen_holy_mother */], gift: Modify(stat: Melee, op: Add, value: 1)),
+            Except(units: [306 /* hawkmen_holy_mother */], gift: Modify(stat: Figures, op: Add, value: 1)),
+        ]),
+        (num: 58 /* altar_of_the_moon */, trained: [
+            Grant(179 /* rage */),
+            Modify(stat: Resistance, op: Add, value: 1),
+            Grant(51 /* poison_immunity */),
+            Modify(stat: Ranged, op: Add, value: 2, needs: Some(Ranged)),
+            Only(units: [220 /* gnoll_hunters */], gift: Grant(52 /* poison_touch */)),
+            Only(units: [220 /* gnoll_hunters */], gift: Modify(stat: Poison, op: Add, value: 2)),
+            Only(units: [214 /* gnoll_witchdoctors */], gift: Revoke(52 /* poison_touch */)),
+            Only(units: [214 /* gnoll_witchdoctors */], gift: Grant(34 /* life_steal */)),
+            Only(units: [214 /* gnoll_witchdoctors */], gift: Modify(stat: SpecialLevel, op: Set, value: 1)),
+        ]),
+        (num: 59 /* frost_club_hall */, trained: [
+            Only(units: [153 /* troll_war_mammoths */], gift: Grant(54 /* regeneration */)),
+            Only(units: [153 /* troll_war_mammoths */], gift: Grant(0 /* armor_piercing */)),
+            Except(units: [153 /* troll_war_mammoths */], gift: Grant(9 /* cold_immunity */)),
+        ]),
+        (num: 60 /* sancta_basilica */, trained: [
+            Modify(stat: Resistance, op: Add, value: 3),
+            Only(units: [108 /* high_men_priests */, 239 /* high_men_inquisitors */], gift: Enchant(234 /* sanctify */)),
+            Only(units: [108 /* high_men_priests */, 239 /* high_men_inquisitors */], gift: Grant(120 /* exorcise */)),
+            Only(units: [108 /* high_men_priests */], gift: Modify(stat: SpecialLevel, op: Set, value: 1)),
+            Only(units: [239 /* high_men_inquisitors */], gift: Modify(stat: SpecialLevel, op: Set, value: 3)),
+            Only(units: [207 /* high_men_crusaders */], gift: Grant(38 /* lucky */)),
+            Only(units: [113 /* high_men_paladins */], gift: Grant(39 /* magic_immunity */)),
+        ]),
         (num: 37 /* linking_towers */, reformed: [(reform: 393 /* techno_geomancy */, effects: [(effect: Modify(stat: CombatSkillPool, op: Add, value: 1200))])]),
         (num: 36 /* monument */, reformed: [(reform: 393 /* techno_geomancy */, effects: [(effect: Modify(stat: CombatSkillPool, op: Add, value: 180))])]),
-        (num: 53 /* pool_of_repentance */, reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
-        (num: 45 /* baray */, reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
+        (num: 53 /* pool_of_repentance */, trained: [
+            Modify(stat: Defense, op: Add, value: 1),
+            Modify(stat: Resistance, op: Add, value: 1),
+        ], reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
+        (num: 45 /* baray */, trained: [
+            Only(units: [228 /* lizardman_reptile_riders */], gift: Grant(70 /* water_walking */)),
+            Grant(182 /* mariner */),
+        ], reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
         (num: 40 /* brewery */, reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
         (num: 15 /* oracle */, reformed: [(reform: 377 /* xenopsychology */, effects: [(effect: Modify(stat: CityUnrest, op: Add, value: -3))])]),
         (num: 31 /* miners_guild */, reformed: [(reform: 385 /* heat_power_engine */, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 6))], scaled: [(stat: CityProduction, per: Mineral(5 /* coal */), times: Some(3), cap: Some(1))]), (reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
@@ -18,8 +81,16 @@
         (num: 12 /* sawmill */, reformed: [(reform: 385 /* heat_power_engine */, effects: [(effect: Modify(stat: CityProduction, op: Add, value: 6))], scaled: [(stat: CityProduction, per: Mineral(5 /* coal */), times: Some(3), cap: Some(1))]), (reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
         (num: 3 /* armorers_guild */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
         (num: 2 /* fighters_guild */, reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))])]),
-        (num: 56 /* ludus_agoge */, reformed: [(reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))])]),
-        (num: 49 /* academy */, reformed: [(reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))])]),
+        (num: 56 /* ludus_agoge */, trained: [
+            Only(units: [211 /* orc_legionary */], gift: Modify(stat: Moves, op: Add, value: 1)),
+            Except(units: [211 /* orc_legionary */], gift: Modify(stat: Melee, op: Add, value: 1)),
+            Except(units: [211 /* orc_legionary */], gift: Modify(stat: Resistance, op: Add, value: 1)),
+            Except(units: [211 /* orc_legionary */], gift: Modify(stat: MaxHp, op: Add, value: 1)),
+            Except(units: [211 /* orc_legionary */], gift: Modify(stat: Ranged, op: Add, value: 1, needs: Some(Ranged))),
+        ], reformed: [(reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))])]),
+        (num: 49 /* academy */, trained: [
+            Only(units: [92 /* halfling_shaman */, 205 /* halfling_magisters */, 230 /* halfling_rocs */, 242 /* halfling_disciples */, 331 /* halfling_magicians */], gift: Modify(stat: Figures, op: Add, value: 2)),
+        ], reformed: [(reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))])]),
         (num: 13 /* library */, reformed: [(reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))])]),
         (num: 14 /* sages_guild */, races: [1,2,3,6,7,8,9,10,11,12,14,15,16,17], reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))]), (reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))]), (reform: 318 /* education_reform */, effects: [(effect: Modify(stat: CityGold, op: Add, value: 2))])]),
         (num: 16 /* alchemists_guild */, races: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17], reformed: [(reform: 374 /* industrialization */, effects: [(effect: Modify(stat: CityProduction, op: Percent, value: 5))]), (reform: 375 /* printing_press */, effects: [(effect: Modify(stat: CityResearch, op: Add, value: 2))])]),

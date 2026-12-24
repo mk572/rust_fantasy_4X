@@ -419,6 +419,7 @@ fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
 #[test]
 fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
     let (mut checked, mut cast, mut shooters, mut granted) = (0, 0, 0, 0);
+    let mut picked = 0;
     for (name, mut w, _, _) in games() {
         w.add_race_players();
         let rules = w.content().rules.clone();
@@ -465,6 +466,18 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
                         .expect("a new unit");
                     let own = |s: Stat| unit_def.stats.get(&s).map_or(0, |v| v.floor());
                     for gift in &def.trained {
+                        // A gift for some units only, or for all but some, is that gift for them.
+                        let id = f4x_def::rules::Id::new(unit_def.num);
+                        let gift = match gift {
+                            UnitGift::Only { units, gift } if units.contains(&id) => {
+                                picked += 1;
+                                gift.as_ref()
+                            }
+                            UnitGift::Except { units, gift } if !units.contains(&id) => {
+                                gift.as_ref()
+                            }
+                            other => other,
+                        };
                         match *gift {
                             UnitGift::Grant(a) => {
                                 let a = Ability::new(a.num());
@@ -521,8 +534,8 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
         }
     }
     assert!(
-        checked > 0 && cast > 0 && shooters > 0 && granted > 0,
-        "{checked} {cast} {shooters} {granted}"
+        checked > 0 && cast > 0 && shooters > 0 && granted > 0 && picked > 0,
+        "{checked} {cast} {shooters} {granted} {picked}"
     );
 }
 
