@@ -1089,7 +1089,7 @@ mod tests {
             let gold = p.work.wizards.starting_gold.human;
             p.work.wizards.starting_gold.human = gold + 100;
             p.change(&mine, mine.kind, false);
-            let own = p.work.clone();
+            let own = p.work;
             p.apply(set.clone(), override_own, def());
             assert_eq!(p.active, set);
             assert_eq!(p.sets(def())[p.selected], p.active);
