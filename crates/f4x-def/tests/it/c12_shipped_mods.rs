@@ -637,6 +637,9 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         &[invisibility],
     );
     let tree = num_of("tree_of_knowledge", w.spells.defs());
+    // Warlord's scripts give these more than Caster of Magic does.
+    let zombies = num_of("zombie_mastery", w.spells.defs());
+    let linking = num_of("land_linking", w.spells.defs());
     let plain = |defs: &[f4x_def::rules::SpellDef]| -> Vec<f4x_def::rules::SpellDef> {
         defs.iter()
             .cloned()
@@ -662,7 +665,7 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
         &plain(c.spells.defs()),
         &plain(w.spells.defs()),
         |d| d.num,
-        &[tree],
+        &[tree, zombies, linking],
     );
     let own: Vec<u16> = [
         "alchemy",
