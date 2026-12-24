@@ -80,6 +80,8 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::CityLandSizePercent => "temp.stat_city_land_size_percent",
         Stat::CityShrinkPercent => "temp.stat_city_shrink_percent",
         Stat::BuildingDiscountPercent => "temp.stat_building_discount_percent",
+        Stat::OverfarmingReturnPercent => "temp.stat_overfarming_return_percent",
+        Stat::CityFoodAfterPercent => "temp.stat_city_food_after_percent",
     }
 }
 

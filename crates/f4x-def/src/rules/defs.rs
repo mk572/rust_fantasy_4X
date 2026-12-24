@@ -760,6 +760,13 @@ pub enum RingGap {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UnitGift {
+    /// The unit enchantment, on the new unit.
+    Enchant(Id<SpellDef>),
+    /// The gift, for a unit the condition holds for.
+    When {
+        condition: super::effects::Condition,
+        gift: Box<UnitGift>,
+    },
     Modify {
         stat: Stat,
         op: ModOp,

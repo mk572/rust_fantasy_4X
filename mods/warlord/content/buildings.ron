@@ -12,7 +12,7 @@
         // The auto-builder knows the Colosseum, Magic Market and Amplifying Tower, and Uranus' Blessing finds the last two (Caster of Magic).
         (num: 33 /* colosseum */, autobuild_rank: Some(280)),
         (num: 34 /* magic_market */, tags: [UranusPower], autobuild_rank: Some(290)),
-        (num: 35 /* amplifying_tower */, tags: [UranusSkill], autobuild_rank: Some(300)),
+        (num: 35 /* amplifying_tower */, tags: [UranusSkill], autobuild_rank: Some(300), reformed: [(reform: 393 /* techno_geomancy */, effects: [(effect: Modify(stat: OverlandSkill, op: Add, value: 7))])]),
     ],
     // Placeholders: rows of Warlord's `buildings.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
     add: [

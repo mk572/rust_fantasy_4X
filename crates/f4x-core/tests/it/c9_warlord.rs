@@ -3173,3 +3173,68 @@ fn what_a_wizard_has_for_every_city_reaches_its_own_or_the_others() {
         assert!(own > 0 && theirs > 0, "{name}: {own} {theirs}");
     }
 }
+
+#[test]
+fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() {
+    use f4x_def::rules::UnitKind;
+    let mut tried = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let at = w.city_position(city).expect("a city");
+        let race = w.economy().city_race(city).expect("a race");
+        let gifts: Vec<_> = rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.reform)
+            .flat_map(|(s, d)| d.trained.iter().map(move |g| (s, g)))
+            .collect();
+        for (spell, gift) in gifts {
+            let mut inner = gift;
+            while let UnitGift::When { gift, .. } = inner {
+                inner = gift;
+            }
+            let UnitGift::Grant(a) = *inner else {
+                continue;
+            };
+            let a = Ability::new(a.num());
+            let Some(u) = rules.units.iter().map(|(u, _)| u).find(|&u| {
+                let d = rules.units.get(u);
+                d.race == Some(race)
+                    && d.kind == UnitKind::Normal
+                    && !d.abilities.contains(&a)
+                    && !w.economy().costs_a_citizen(u)
+            }) else {
+                continue;
+            };
+            for &needed in &rules.units.get(u).requires {
+                w.cheat_add_building(city, needed);
+            }
+            let item = ProductionItem::Unit(u);
+            let mut train = |w: &mut Table| {
+                w.apply(Command::SetBuildQueue {
+                    city,
+                    items: vec![item],
+                });
+                let before = w.units().units_at(at);
+                let cost = w.economy().item_cost(city, item);
+                w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                    .expect("finished");
+                w.units()
+                    .units_at(at)
+                    .into_iter()
+                    .find(|e| !before.contains(e))
+                    .expect("a new unit")
+            };
+            if w.economy().can_build(city, item).is_err() {
+                continue;
+            }
+            let plain = train(&mut w);
+            w.scenario_learn(p, spell);
+            let gifted = train(&mut w);
+            assert!(!w.units().unit_abilities(plain).contains(&a), "{name}");
+            assert!(w.units().unit_abilities(gifted).contains(&a), "{name}");
+            tried += 1;
+        }
+    }
+    assert!(tried > 0);
+}

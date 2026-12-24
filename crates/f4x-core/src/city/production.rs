@@ -930,7 +930,9 @@ impl World {
             ));
         }
         for (s, def) in content.rules.spells.iter() {
-            if !def.trained.is_empty() && self.has_global(owner, s) {
+            let kept = self.has_global(owner, s)
+                || (def.reform && self.wizard(owner).is_some_and(|w| w.knows(s)));
+            if !def.trained.is_empty() && kept {
                 givers.push((Source::Spell(s), def.trained.clone()));
             }
         }
@@ -978,8 +980,33 @@ impl World {
             }
         }
         for (from, gifts) in givers {
-            for gift in &gifts {
+            'gifts: for mut gift in &gifts {
+                while let UnitGift::When {
+                    condition,
+                    gift: inner,
+                } = gift
+                {
+                    let facts = f4x_def::rules::facts::Facts {
+                        abilities: self.units().unit_abilities(unit),
+                        kind: self.units().unit_def(unit).map(|d| d.kind),
+                        ..Default::default()
+                    };
+                    if !f4x_def::rules::facts::eval(condition, &facts) {
+                        continue 'gifts;
+                    }
+                    gift = inner;
+                }
                 let change: Option<(Stat, ModOp, i32)> = match gift {
+                    // Unwrapped above.
+                    UnitGift::When { .. } => None,
+                    UnitGift::Enchant(spell) => {
+                        self.add_unit_enchantment(
+                            unit,
+                            crate::rules::SpellId::new(spell.num()),
+                            owner,
+                        );
+                        None
+                    }
                     UnitGift::Grant(a) => {
                         self.grant_temp_ability(
                             Target::Unit(unit),

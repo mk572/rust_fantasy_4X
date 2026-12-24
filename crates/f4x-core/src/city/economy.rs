@@ -52,8 +52,12 @@ fn food_with(
     let farmer_rate = compute_half(Stat::FarmerFood, farmer_rate, mods);
     let mut food = compute_half(Stat::CityFood, farmer_rate * farmers as i32, mods);
     if food > terrain_food {
-        food = terrain_food + (food - terrain_food) / 2;
+        let over = food - terrain_food;
+        let kept = over / 2;
+        let back = compute(Stat::OverfarmingReturnPercent, 0, mods).max(0);
+        food = terrain_food + kept + (over - kept).percent(back);
     }
+    food = food + food.percent(compute(Stat::CityFoodAfterPercent, 0, mods).max(0));
     let flat = compute_half(Stat::CityFoodFlat, HalfInt::ZERO, mods);
     let eaten = compute_half(Stat::CityFoodEaten, HalfInt::ZERO, mods);
     ((food + flat + wild_food - eaten).max(HalfInt::ZERO), flat)

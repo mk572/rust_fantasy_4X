@@ -83,6 +83,10 @@ pub enum Stat {
     CityLandSizePercent,
     CityShrinkPercent,
     BuildingDiscountPercent,
+    /// Percent of the food lost to overfarming that a city makes after all.
+    OverfarmingReturnPercent,
+    /// Percent added to a city's food after the overfarming penalty.
+    CityFoodAfterPercent,
 }
 
 impl Stat {

@@ -1821,6 +1821,8 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::CityUnrest
             | Stat::UnitCostPercent
             | Stat::BuildingDiscountPercent
+            | Stat::OverfarmingReturnPercent
+            | Stat::CityFoodAfterPercent
     )
 }
 
@@ -1854,6 +1856,15 @@ fn check_spells(r: &Rules, p: &mut Issues) {
             p.missing(F, &who, "effects (it does nothing)");
         }
         for gift in &s.trained {
+            let mut gift = gift;
+            while let crate::rules::UnitGift::When { gift: inner, .. } = gift {
+                gift = inner;
+            }
+            if let crate::rules::UnitGift::Enchant(s) = gift {
+                if r.spells.try_get(*s).is_none() {
+                    p.dangling(F, &who, "trained", "spell", s.num());
+                }
+            }
             if let crate::rules::UnitGift::Grant(a) = gift {
                 if r.abilities.try_get(*a).is_none() {
                     p.dangling(F, &who, "trained", "ability", a.num());
