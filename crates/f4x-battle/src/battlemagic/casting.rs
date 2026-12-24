@@ -469,6 +469,7 @@ impl Battle {
         let web_hits = self.rules().web_hits;
         let unit = &mut self.units[target];
         let effects = UnitEffects::of(self.content.rules.spells.get(spell));
+        unit.made_undead |= self.content.rules.spells.get(spell).makes_undead;
         let webbing = effects.contains(UnitEffect::Web);
         if webbing && unit.enchantments.contains(&spell) {
             unit.web_closes(web_hits);

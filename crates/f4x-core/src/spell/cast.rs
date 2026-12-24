@@ -945,6 +945,9 @@ impl World {
             }
             Target::Unit(u) => {
                 self.add_unit_enchantment(u, spell, caster);
+                if self.content.rules.spells.get(spell).makes_undead {
+                    self.put(u, crate::unit::undead::Undead);
+                }
                 if self.content.rules.spells.get(spell).sealable && self.seals_enchantments(caster)
                 {
                     self.seal_unit_enchantment(u, spell, caster);

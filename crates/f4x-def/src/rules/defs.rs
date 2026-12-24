@@ -1317,6 +1317,12 @@ pub struct SpellDef {
     pub unit_only: Vec<UnitKind>,
     #[serde(default)]
     pub arms_only: bool,
+    /// A unit it is cast on is Undead for good.
+    #[serde(default)]
+    pub makes_undead: bool,
+    /// No dispel takes it off a unit.
+    #[serde(default)]
+    pub undispellable: bool,
     #[serde(default)]
     pub fixed_cost: bool,
     #[serde(default)]

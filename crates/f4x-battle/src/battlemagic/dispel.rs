@@ -104,7 +104,7 @@ impl Battle {
         let combat: Vec<Met> = unit
             .combat_spells()
             .into_iter()
-            .filter(|&(s, _)| !self.is_surge(s))
+            .filter(|&(s, _)| !self.is_surge(s) && !self.content.rules.spells.get(s).undispellable)
             .map(|(s, c)| self.met(s, c))
             .collect();
         let (kept, gone) = self.dispel_list(combat, strength, by);

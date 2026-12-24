@@ -405,9 +405,10 @@ impl World {
         group: &[hecs::Entity],
         lock: Option<SpellId>,
     ) -> Option<Box<Overland>> {
-        let list = self
+        let mut list = self
             .spells()
             .dispellable_on(crate::spell::instance::SpellTarget::Unit(entity));
+        list.retain(|&(s, _)| !self.content.rules.spells.get(s).undispellable);
         if list.is_empty() || list.len() > 4 {
             return None;
         }

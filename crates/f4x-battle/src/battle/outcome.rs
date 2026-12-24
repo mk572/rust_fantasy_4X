@@ -38,6 +38,8 @@ pub struct UnitOutcome {
     pub held: bool,
     pub item_charges: Vec<ItemCharge>,
     pub creates_undead: bool,
+    /// A spell of the battle made it Undead.
+    pub made_undead: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -118,6 +120,7 @@ impl Battle {
                     raised,
                     resurrected: u.resurrected,
                     mutation: u.mutation,
+                    made_undead: u.made_undead,
                     dispelled: u.dispelled.clone(),
                     recalled_to: u.recalled_to,
                     fled: u.status == Status::Fled && !u.slipped,

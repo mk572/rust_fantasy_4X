@@ -83,6 +83,8 @@ pub struct BattleUnit {
     pub surged: bool,
     #[serde(default)]
     pub mutation: Option<f4x_def::rules::mutation::Mutation>,
+    /// A spell of this battle made it Undead for good.
+    pub made_undead: bool,
     #[serde(default)]
     pub dispelled: Vec<(f4x_def::rules::SpellId, f4x_def::id::PlayerId)>,
     pub unit_id: Option<UnitId>,
@@ -363,6 +365,7 @@ impl BattleUnit {
             resurrected: None,
             surged: false,
             mutation: None,
+            made_undead: false,
             dispelled: Vec::new(),
             unit_id: None,
             cell: (0, 0),

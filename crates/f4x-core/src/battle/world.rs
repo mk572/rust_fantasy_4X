@@ -616,6 +616,9 @@ impl World {
             for &(spell, victim) in &u.dispelled {
                 self.remove_unit_enchantment(entity, spell, victim);
             }
+            if u.made_undead {
+                self.put(entity, crate::unit::undead::Undead);
+            }
             if let Some(mutation) = u.mutation {
                 self.apply_mutation(entity, mutation);
             }

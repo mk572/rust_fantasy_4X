@@ -292,6 +292,7 @@ impl World {
             DispelSite::City
         };
         let mut list = self.spells().dispellable_on(target);
+        list.retain(|&(s, _)| !self.content.rules.spells.get(s).undispellable);
         if of_the_square && self.area_dispel_spares_blessings() {
             let owner = self.target_owner(target);
             list.retain(|&(_, caster)| Some(caster) != owner);
@@ -516,10 +517,11 @@ impl World {
                 .area_dispel_spares_blessings()
                 .then(|| self.target_owner(t))
                 .flatten();
-            self.spells()
-                .dispellable_on(t)
-                .iter()
-                .any(|&(_, caster)| caster != by && Some(caster) != owner)
+            self.spells().dispellable_on(t).iter().any(|&(s, caster)| {
+                caster != by
+                    && Some(caster) != owner
+                    && !self.content.rules.spells.get(s).undispellable
+            })
         };
         let node = self.economy().node_at(at).is_some_and(|n| n.warped);
         let road = self.map.as_ref().is_some_and(|m| {
