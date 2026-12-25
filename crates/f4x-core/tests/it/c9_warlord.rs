@@ -3484,6 +3484,22 @@ fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
             w.check_target(p, spell, None).is_err(),
             "{name}: a second one can be called"
         );
+        // A hero is one of a kind also when the content does not say so of the spell.
+        let shipped = w.content().clone();
+        let mut unsaid = shipped.clone();
+        unsaid
+            .rules
+            .spells
+            .by_num_mut(spell.num())
+            .expect("the spell")
+            .only_one = false;
+        unsaid.loaded = None;
+        w.set_content(unsaid);
+        assert!(
+            w.check_target(p, spell, None).is_err(),
+            "{name}: the mana would be spent for nothing"
+        );
+        w.set_content(shipped);
         let hero = serving(&w).expect("the hero");
         assert!(
             w.units().unit_cast(hero).is_some(),
