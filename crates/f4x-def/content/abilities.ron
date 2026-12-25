@@ -80,7 +80,7 @@
     (num: 51, id: "poison_immunity", sheet_line: Some(25), help: Some(1051), description: "Immune to poison.", defence: [(against: [Poison], effect: Immune)], effects: []),
     (num: 52, id: "poison_touch", sheet_line: Some(44), help: Some(1052), description: "Poisons what it hits.", effects: []),
     (num: 53, id: "purify", sheet_line: Some(17), help: Some(1053), description: "Cleanses corrupted land.", effects: []),
-    (num: 54, id: "regeneration", sheet_line: Some(16), help: Some(1054), description: "Heals fully each turn.", effects: []),
+    (num: 54, id: "regeneration", sheet_line: Some(16), help: Some(1054), description: "Heals each combat turn, and fully after a battle.", effects: []),
     (num: 55, id: "resist_all", sheet_line: Some(40), help: Some(1055), description: "Resists every kind of elemental magic.", effects: []),
     (num: 56, id: "rock_throwing", help: Some(1056), description: "Ranged attack type: Rock Throwing.", attack: Some((delivery: Ranged, kind: Missile, bodily: true, types: [Missile, MundaneWeapon])), effects: []),
     (num: 57, id: "shaman_bolt", help: Some(1057), description: "Ranged attack type: Shaman Bolt.", attack: Some((delivery: Ranged, kind: Magic, types: [Magic, NatureRealm])), effects: []),

@@ -24,7 +24,6 @@ never by the number in a script.
 - A script's movement of 2 is one square (its stats count halves), and `CDFOOD` below the citizens (in halves
   twice the citizens) is read as starvation.
 - Idol of Divine Bull: a quarter more hit points, without the original's least of one.
-- Frost Club Hall: the doubled regeneration of trolls is not built (regeneration heals fully here).
 - Altar of the Moon: a Witchdoctor's poison value 100 is read as "no poison"; it steals life at -1.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.
 

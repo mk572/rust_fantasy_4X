@@ -55,6 +55,11 @@
         ]),
         (num: 59 /* frost_club_hall */, trained: [
             Only(units: [153 /* troll_war_mammoths */], gift: Grant(54 /* regeneration */)),
+            Only(units: [153 /* troll_war_mammoths */], gift: Grant(130 /* regeneration_1 */)),
+            // The others' regeneration is doubled (`CreateUnit.CAS`).
+            Only(units: [147 /* troll_spearmen */, 148 /* troll_swordsmen */, 149 /* troll_halberdiers */, 151 /* troll_settlers */, 238 /* troll_shieldbearers */, 254 /* troll_rock_throwers */], gift: Grant(134 /* regeneration_2 */)),
+            Only(units: [150 /* troll_shaman */, 209 /* troll_chieftains */], gift: Grant(204 /* regeneration_4 */)),
+            Only(units: [152 /* troll_war_trolls */], gift: Grant(205 /* regeneration_6 */)),
             Only(units: [153 /* troll_war_mammoths */], gift: Grant(0 /* armor_piercing */)),
             Except(units: [153 /* troll_war_mammoths */], gift: Grant(9 /* cold_immunity */)),
         ]),
