@@ -361,105 +361,24 @@ fn a_banner_and_a_portrait_out_of_range_are_brought_into_it_and_a_feature_off_th
 }
 
 #[test]
-fn a_save_from_before_the_kind_of_a_player_loads_each_player_as_the_kind_it_was() {
-    let (_, w) = worlds().remove(0);
-    let old: String = text(&w)
-        .lines()
-        .map(|line| match line.trim() {
-            l if l.starts_with("kind: Race(") => "neutral: true,",
-            "kind: Wizard," => "neutral: false,",
-            _ => line,
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    assert!(
-        old.contains("neutral: true,"),
-        "the old text has a race's player"
-    );
-    let back = Snapshot::from_text(&old)
-        .expect("reads")
-        .restore(content())
-        .expect("loads");
-    let kinds = |w: &World| {
-        w.player_ids()
-            .into_iter()
-            .map(|p| (p, w.player_kind(p)))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(kinds(&back), kinds(&w));
-    assert!(
-        kinds(&w)
-            .iter()
-            .any(|(_, k)| matches!(k, Some(f4x_core::player::PlayerKind::Race(_)))),
-        "the world has a race's player"
-    );
-    assert!(back
-        .snapshot()
-        .players
-        .iter()
-        .all(|p| p.saved_kind.is_some()));
-}
-
-#[test]
 fn a_saved_race_player_under_another_number_is_refused() {
     let mut s = Snapshot::from_text(&saved()).expect("reads");
     let wizard_number = s
         .players
         .iter()
-        .find(|p| p.saved_kind == Some(f4x_core::world::save::KindSave::Wizard))
+        .find(|p| p.kind == f4x_core::world::save::KindSave::Wizard)
         .expect("a wizard")
         .id;
     let race = s
         .players
         .iter_mut()
-        .find(|p| matches!(p.saved_kind, Some(f4x_core::world::save::KindSave::Race(_))))
+        .find(|p| matches!(p.kind, f4x_core::world::save::KindSave::Race(_)))
         .expect("a race's player");
     race.id = wizard_number.saturating_add(50);
     assert!(matches!(
         s.restore(content()),
         Err(LoadError::Inconsistent(_))
     ));
-}
-
-#[test]
-fn a_save_from_before_the_guards_were_units_gives_each_lair_its_guards_as_hiding_units() {
-    let (_, w) = worlds().remove(0);
-    let mut snap = w.snapshot();
-    let mut wounded = 0;
-    for f in &mut snap.features {
-        let Some(lair) = f.lair.as_mut() else {
-            continue;
-        };
-        let at = f.at;
-        let mut kept = Vec::new();
-        for u in std::mem::take(&mut snap.units) {
-            if u.hiding && u.pos == at {
-                match lair.guards.last_mut() {
-                    Some((num, n)) if *num == u.unit => *n += 1,
-                    _ => lair.guards.push((u.unit, 1)),
-                }
-                lair.hurt.push(u.hurt.max(3));
-                wounded += 1;
-            } else {
-                kept.push(u);
-            }
-        }
-        snap.units = kept;
-        if lair.hurt.iter().all(|&h| h == 0) {
-            lair.hurt.clear();
-        }
-    }
-    assert!(wounded > 0, "the world has guards");
-    let back = snap.restore(content()).expect("the old save loads");
-    for lair in w.economy().lairs() {
-        let now = back.economy().lair_of(lair.entity).expect("the lair");
-        assert_eq!(now.guards, lair.guards, "{:?}", lair.pos);
-        let units = back.units().units_at(lair.pos);
-        assert!(units.iter().all(|&u| back.units().unit_is_hiding(u)));
-        assert!(units.iter().all(|&u| back
-            .component::<f4x_core::unit::Hurt>(u)
-            .is_some_and(|h| h.0 >= 3)));
-    }
 }
 
 #[test]

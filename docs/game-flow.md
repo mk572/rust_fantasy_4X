@@ -136,9 +136,8 @@ items, spells, diplomacy, events, threats, battle) and the AIs' plans. Not conte
   may load anyway). A load checks ranges, positions, unique serials and owners, and leaves the running game on
   error.
 - RON text, written to `.tmp` and renamed. Saves in `saves/`, preferences in `settings/`.
-- `SAVE_VERSION` is bumped for incompatible layout changes; older versions are converted
-  (`f4x-master/convert.rs`). A save records the game version (`Cargo.toml`) and loads if at least
-  `OLDEST_COMPATIBLE_VERSION`.
+- `SAVE_VERSION` is bumped for incompatible layout changes; a save of another layout is refused, not converted.
+  A save records the game version (`Cargo.toml`) and loads if at least `OLDEST_COMPATIBLE_VERSION`.
 - Keys: F10 quick save, Ctrl-L load; autosave each round and on leaving. `--save` and `--load` on the command
   line. Replays are a save plus every command and step.
 

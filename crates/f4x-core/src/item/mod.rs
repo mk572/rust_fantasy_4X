@@ -27,7 +27,6 @@ pub struct ItemBonus {
     pub attack: i32,
     pub to_hit: i32,
     pub defense: i32,
-    #[serde(with = "f4x_def::half_int::saved_moves")]
     pub moves: HalfInt,
     pub resistance: i32,
     pub spell_skill: i32,

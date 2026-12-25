@@ -83,7 +83,6 @@ use std::collections::HashMap;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
-use f4x_core::unit::task::{Assembly, Tasks};
 use f4x_core::unit::task_walk::Check;
 use f4x_core::unit::voyage_walk::PassengerFault;
 use f4x_core::world::serial::Serial;
@@ -266,8 +265,6 @@ pub struct Ai {
     site_losses: Vec<(Position, f32)>,
     #[serde(default)]
     crossing: Option<Position>,
-    #[serde(default, rename = "assemblies", skip_serializing_if = "Vec::is_empty")]
-    old_assemblies: Vec<Assembly>,
     #[serde(default)]
     road_checked: Vec<f4x_core::world::serial::Serial>,
     #[serde(default)]
@@ -301,8 +298,6 @@ pub struct Ai {
     retrying: RefCell<Option<Sender>>,
     #[serde(skip)]
     task_events: RefCell<Vec<Event>>,
-    #[serde(default, rename = "roles", skip_serializing_if = "is_default")]
-    old_roles: roles::Registry,
     #[serde(default)]
     clock: plan_clock::PlanClock,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -452,7 +447,6 @@ impl Ai {
             planar_tower: None,
             tower_blocked: Vec::new(),
             crossing: None,
-            old_assemblies: Vec::new(),
             site_losses: Vec::new(),
             road_checked: Vec::new(),
             road_cities: 0,
@@ -472,7 +466,6 @@ impl Ai {
             blocked: RefCell::new(Vec::new()),
             retrying: RefCell::new(None),
             task_events: RefCell::new(Vec::new()),
-            old_roles: roles::Registry::default(),
             clock: plan_clock::PlanClock::default(),
             unmet_spells: RefCell::default(),
         }
@@ -624,7 +617,6 @@ impl Ai {
             roles::register(self, game);
             return true;
         }
-        self.import_old_tasks(game);
         roles::register(self, game);
         let planning = game.levers().planning;
         let dropped = self.drop_stale_plans(game, &planning);
@@ -679,16 +671,6 @@ impl Ai {
         road::build_engineer(self, game, events);
         shortfall::run(self, game, events);
         diplo_b_talk::approach(self, game, events);
-    }
-
-    fn import_old_tasks(&mut self, game: &mut Seat) {
-        let old = Tasks {
-            roles: std::mem::take(&mut self.old_roles),
-            assemblies: std::mem::take(&mut self.old_assemblies),
-        };
-        if old != Tasks::default() && *self.tasks(game) == Tasks::default() {
-            self.write(game).import(old);
-        }
     }
 
     #[track_caller]
@@ -1210,37 +1192,6 @@ mod send_tests {
             detail.contains(&format!("({}, {})", sea.x, sea.y)),
             "the detail names the square: {detail:?}"
         );
-    }
-
-    #[test]
-    fn the_tasks_in_the_plans_of_an_older_save_go_into_the_army_ledger() -> TestResult {
-        let mut w = game(COAST_CITY, 8 /* high_men */);
-        let units = spawn(&mut w, P0, at(5, 8), 113 /* high_men_paladins */, 1);
-        let serial = PlayerView::new(&w, P0).serial_of(units[0]);
-        let mut older = Ai::new(P0);
-        older
-            .old_roles
-            .claim(serial, roles::Role::Meld, 1, Some(at(5, 9)))
-            .expect("a free unit");
-        older.old_assemblies.push(Assembly {
-            target: at(5, 9),
-            beside: None,
-            rally: Some(at(5, 8)),
-        });
-        let expected = Tasks {
-            roles: older.old_roles.clone(),
-            assemblies: older.old_assemblies.clone(),
-        };
-
-        let mut loaded = Ai::from_text(&older.to_text()?)?;
-        loaded.import_old_tasks(&mut Seat::new(&mut w, P0));
-        assert!(loaded.task_events.borrow().is_empty());
-        assert_eq!(*w.player_tasks(P0), expected);
-        let mut next = Ai::from_text(&loaded.to_text()?)?;
-        assert!(next.old_roles == roles::Registry::default() && next.old_assemblies.is_empty());
-        next.import_old_tasks(&mut Seat::new(&mut w, P0));
-        assert_eq!(*w.player_tasks(P0), expected);
-        Ok(())
     }
 
     #[test]

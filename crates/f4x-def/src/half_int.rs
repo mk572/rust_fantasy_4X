@@ -80,37 +80,6 @@ impl HalfInt {
     }
 }
 
-thread_local! {
-    static IN_HALVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-pub fn read_moves_in_halves<T>(read: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            IN_HALVES.with(|b| b.set(self.0));
-        }
-    }
-    let _restore = Restore(IN_HALVES.with(|b| b.replace(true)));
-    read()
-}
-
-pub mod saved_moves {
-    use super::HalfInt;
-
-    pub fn serialize<S: serde::Serializer>(value: &HalfInt, s: S) -> Result<S::Ok, S::Error> {
-        serde::Serialize::serialize(value, s)
-    }
-
-    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<HalfInt, D::Error> {
-        if super::IN_HALVES.with(std::cell::Cell::get) {
-            <i32 as serde::Deserialize>::deserialize(d).map(HalfInt::from_raw)
-        } else {
-            serde::Deserialize::deserialize(d)
-        }
-    }
-}
-
 impl Add for HalfInt {
     type Output = Self;
 

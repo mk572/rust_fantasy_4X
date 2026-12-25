@@ -359,14 +359,14 @@ No command takes a round.
 | world | everything else; it still loads on its own, for core's tests |
 | plans | one block per computer player |
 
-- **Old saves are converted** by a converter in `f4x-master`: one module that nothing else depends on, so that it can be retired later (task 823). The change bumps the version to 0.0.8.
+- **Saves of another layout are refused.** The converter for saves from before 0.0.8 was removed on 25 December 2026; the oldest game version a save may have is `OLDEST_COMPATIBLE_VERSION`.
 - **Pinned digests** move: `seed`, `draws`, `turn`, `game_over`, `flow` and `plans` leave the world, the war age changes the diplomacy field, and the Spell of Mastery fact is new.
 - **Proof that play is unchanged:** for the same seeds, a converted save from the build before the change is byte-identical to a save from the build after it. Run this on the layout change alone, before any change of behaviour; then refresh the pins and check that no other field moved.
 
 ### 10.9 Replays, undo and tests (decided 26 November 2026)
 
 - **Replays belong to the game**, since a log with turn and round steps cannot be played on a world alone. The log is the starting game followed by entries: a player's command with its sender, or a turn or round step. A command that auto-resolves a battle only begins it; the game then plays it out with the battle AI, each battle command an entry of its own (task 948), so a replay asks no AI. Playback goes through the `Game` and needs no controllers or AI. Writing units and cities as creation numbers stays in core. Cheats are not recorded, as today.
-- **Old replay files are refused**; the converter (10.8) is for saves. A replay written by a 0.0.8 build from before the commands carried their sender is not read either.
+- **Old replay files are refused**, as old saves are. A replay written by a 0.0.8 build from before the commands carried their sender is not read either.
 - **Undo belongs to the game** too: it restores the whole `Game`, open reactions included (the saved map locations stay as they are, 10.4), and takes the command out of the replay log. What cannot be taken back stays as today (a command that explored, drew a random number or started a battle, and everything before it; the end of a turn); the game sees the draws itself, and the world tells it the other facts.
 - **Turn-order, replay and undo tests** move to `f4x-master`.
 - **No crate below master depends on it, for tests either** (27 November 2026, built the same day; during the move core's tests used a dev-dependency). A test that needs the core alone sits in `f4x-core` and calls the single world operations it is about; a test that needs turns to pass, replays or undo sits in `f4x-master`. So do the tests of `f4x-newgame` that let a new game play, with the world cases both use in `f4x_newgame::testutil`. No test helper in core repeats the turn order.
@@ -377,7 +377,6 @@ No command takes a round.
 - The `Game` passes `&mut GameRng` to each world operation that draws, as its last argument; the world keeps none. Whoever changes the world by hand in a way that draws takes both from `Game::world_and_rng`. The order of draws is the same as when the world kept the generator: the saves of the same seeds were compared (10.8).
 - `f4x_newgame::setup::new_game` returns the world with the generator that made it, and the game goes on drawing from it.
 - A test of core has no game to hold the generator: `world::testutil::Table` is a world with one, and the fresh games it loads have theirs beside the save (`fresh_w*_s*.rng`).
-- A save written by a 0.0.8 build from before this step (seed and draws in the world) is not read: the converter takes older versions only.
 - The AI draws no random numbers from the game (its one draw, whether to raze a captured city, is gone: task 824, 26 November 2026).
 
 ### 10.11 Players and seats (26 November 2026, built 27 November 2026)
@@ -390,5 +389,4 @@ There is no neutral seat. The players are the wizards, the independent race play
 - A dormant race keeps what it owns: treasury, vault and its AI's memory. Its treaties and wars end when it loses its last city, and nobody deals with it until it returns (`diplomacy.md` 1).
 - The saved phase names the player whose turn it is, not a position in a list.
 - A seat of the master (`PlayerSeat`) says who plays a player's turns: every player has one, a wizard, a race player and the monsters alike (task 908). `f4x_ai::seats` makes them for a list of AIs: `AiController` over each player's own `Ai` (a wizard or a race player), `AiController` over the monsters' own `Ai` too (task 829), `Pass` for any other. When it asks a controller to play or to answer, the master hands it a `Seat` (`f4x-master/src/seat.rs`, task 906): the player, what it knows (`view`) and `send(Command)`, as a client of a game server has them.
-- The converter of old saves (10.8) turns a seat number into a player; a restored old save gets the race players it lacks and its list of players. A save made while the old shared seat was playing goes on in the monsters' turn, the last of the round, so that no turn is started twice.
 - One turn at a time changed the order of operations and of the random draws, so it came after the comparison of 10.8, as a change of its own.

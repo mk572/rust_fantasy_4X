@@ -9,7 +9,6 @@
 //! round end     (once: durations and world-wide work)
 //! ```
 
-mod convert;
 mod game;
 mod seat;
 

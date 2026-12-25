@@ -36,7 +36,7 @@ pub mod weapon;
 pub use combat_die::CombatDie;
 pub use defs::*;
 pub use ids::Id;
-pub use realm::{read_realms_by_number, Realm};
+pub use realm::Realm;
 pub use resource::Resource;
 
 pub type Ability = Id<AbilityDef>;

@@ -59,10 +59,8 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
 - **Lending state to a domain.** `World::with_diplomacy` takes the state out of the world,
   runs the rules over `&World`, puts it back and applies the outcomes: the domain never sees
   `&mut World`. Rules that draw get the game's generator as an argument.
-- **Saved numbers keep their meaning unless a conversion says otherwise.** `HalfInt` is written as the
-  amount (`1.5`). A field that older saves held as a raw half count uses
-  `#[serde(with = "f4x_def::half_int::raw")]`, so no `save::UPGRADES` entry is needed; use `UPGRADES`
-  only when the saved number itself must change.
+- **Saved numbers keep their meaning.** `HalfInt` is written as the
+  amount (`1.5`). A changed meaning bumps `SAVE_VERSION`, and older saves are refused.
 - **A new saved list that is usually empty is left out when empty** (`#[serde(default, skip_serializing_if =
   "Vec::is_empty")]`, the trade picks of task 910): every save then reads as before, and the fresh-game fixtures
   and the drift digests, which hash the saved text, do not move for a field no game has filled yet.

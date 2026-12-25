@@ -8,7 +8,7 @@
 - **the battle AI** (`battle/order.rs`, `battle/cast.rs`): `next_command(&Battle)` gives the next `BattleCommand`
   of the side to move, and `battle::brain()` is the scripted player a host names for battles no seat plays;
 - **the controllers** (`AiController`, `play_round`), which `f4x-master` calls in each seat's turn;
-- **the plans in a save**: `to_text` and `from_text`, `Ai::recall`, the import of older saves;
+- **the plans in a save**: `to_text` and `from_text`, `Ai::recall`;
 - **the levers**: `ai_strategy.ron` and `ai_battle.ron` in `f4x-def`, which the environment can override
   (`AIS_<NAME>`, `AIK_<NAME>`).
 

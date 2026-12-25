@@ -30,27 +30,9 @@ use crate::world::World;
 
 pub const SAVE_VERSION: u32 = 7;
 
-pub const MOVES_IN_HALVES_UP_TO: u32 = 6;
-
-fn is_read(version: u32) -> bool {
-    (REALMS_BY_NUMBER_UP_TO..=SAVE_VERSION).contains(&version)
-}
-
-pub const REALMS_BY_NUMBER_UP_TO: u32 = 5;
-
-pub fn read_save_body<T>(version: u32, read: impl FnOnce() -> T) -> T {
-    if version <= REALMS_BY_NUMBER_UP_TO {
-        crate::rules::read_realms_by_number(|| f4x_def::half_int::read_moves_in_halves(read))
-    } else if version <= MOVES_IN_HALVES_UP_TO {
-        f4x_def::half_int::read_moves_in_halves(read)
-    } else {
-        read()
-    }
-}
-
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub const OLDEST_COMPATIBLE_VERSION: &str = "0.0.8";
+pub const OLDEST_COMPATIBLE_VERSION: &str = "0.2.0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentCheck {
@@ -167,8 +149,6 @@ pub struct NodeSave {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LairSave {
     pub intact: bool,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub guards: Vec<(u16, u32)>,
     pub gold: u32,
     pub mana: u32,
     pub items: Vec<u32>,
@@ -176,8 +156,6 @@ pub struct LairSave {
     pub special: u8,
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub hurt: Vec<u32>,
     #[serde(default)]
     pub apparent: Option<u32>,
 }
@@ -304,16 +282,7 @@ pub struct PlayerSave {
     pub mana: HalfInt,
     pub tax_rate: u8,
     pub grand_vizier: bool,
-    #[serde(
-        default,
-        rename = "kind",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "write_kind",
-        deserialize_with = "read_kind"
-    )]
-    pub saved_kind: Option<KindSave>,
-    #[serde(default, skip_serializing)]
-    pub neutral: bool,
+    pub kind: KindSave,
     pub history: Vec<u8>,
     pub offers: Vec<crate::player::offer::Offer>,
     pub defeated: bool,
@@ -328,31 +297,6 @@ pub struct PlayerSave {
 pub enum KindSave {
     Wizard,
     Race(u16),
-}
-
-fn write_kind<S: serde::Serializer>(kind: &Option<KindSave>, s: S) -> Result<S::Ok, S::Error> {
-    match kind {
-        Some(kind) => kind.serialize(s),
-        None => s.serialize_none(),
-    }
-}
-
-fn read_kind<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<KindSave>, D::Error> {
-    KindSave::deserialize(d).map(Some)
-}
-
-impl PlayerSave {
-    pub fn kind(&self) -> Option<KindSave> {
-        use crate::player::race_player::FIRST_RACE_PLAYER;
-        match self.saved_kind {
-            Some(kind) => Some(kind),
-            None if !self.neutral => Some(KindSave::Wizard),
-            None if self.id >= FIRST_RACE_PLAYER && self.id != crate::player::MONSTERS.0 => {
-                Some(KindSave::Race(u16::from(self.id - FIRST_RACE_PLAYER)))
-            }
-            None => None,
-        }
-    }
 }
 
 fn is_default_tasks(tasks: &crate::unit::task::Tasks) -> bool {
@@ -554,7 +498,6 @@ pub struct UnitSave {
     pub xp: u32,
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub weapon: u8,
-    #[serde(with = "f4x_def::half_int::saved_moves")]
     pub moves: HalfInt,
     #[serde(
         default,
@@ -876,14 +819,12 @@ impl World {
                     .ok()
                     .map(|l| LairSave {
                         intact: l.intact,
-                        guards: Vec::new(),
                         gold: l.gold,
                         mana: l.mana,
                         items: l.items.clone(),
                         prisoner: l.prisoner,
                         special: l.special,
                         fought_by: l.fought_by.clone(),
-                        hurt: Vec::new(),
                         apparent: l.apparent,
                     });
                 Some(FeatureSave {
@@ -1026,11 +967,10 @@ impl World {
                     .map_or(HalfInt::ZERO, |p| p.treasury().mana),
                 tax_rate: self.player_component::<Tax>(*id).map_or(0, |t| t.0),
                 grand_vizier: self.player(*id).is_some_and(|p| p.has_grand_vizier()),
-                saved_kind: match self.player_kind(*id) {
-                    Some(crate::player::PlayerKind::Race(race)) => Some(KindSave::Race(race.num())),
-                    _ => Some(KindSave::Wizard),
+                kind: match self.player_kind(*id) {
+                    Some(crate::player::PlayerKind::Race(race)) => KindSave::Race(race.num()),
+                    _ => KindSave::Wizard,
                 },
-                neutral: false,
                 history: self
                     .player_component::<History>(*id)
                     .map_or_else(Vec::new, |h| h.0.clone()),
@@ -1251,7 +1191,7 @@ pub fn with_setting_fallback<T>(
 }
 
 pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError> {
-    if !is_read(version) {
+    if version != SAVE_VERSION {
         return Err(LoadError::Version {
             found: version,
             supported: SAVE_VERSION,
@@ -1279,10 +1219,9 @@ pub fn check_versions(version: u32, game_version: &str) -> Result<(), LoadError>
     Ok(())
 }
 
-pub(crate) fn check_snapshot_text(text: &str) -> Result<u32, LoadError> {
+pub(crate) fn check_snapshot_text(text: &str) -> Result<(), LoadError> {
     let h: header::Snapshot = ron::from_str(text).map_err(|e| LoadError::Parse(e.to_string()))?;
-    check_versions(h.version, &h.game_version)?;
-    Ok(h.version)
+    check_versions(h.version, &h.game_version)
 }
 
 impl Snapshot {
@@ -1309,11 +1248,9 @@ impl Snapshot {
     }
 
     pub fn from_text(text: &str) -> Result<Self, LoadError> {
-        let version = check_snapshot_text(text)?;
+        check_snapshot_text(text)?;
         with_setting_fallback(|| {
-            read_save_body(version, || {
-                ron::from_str::<Self>(text).map_err(|e| LoadError::Parse(e.to_string()))
-            })
+            ron::from_str::<Self>(text).map_err(|e| LoadError::Parse(e.to_string()))
         })
     }
 
@@ -1432,7 +1369,7 @@ impl Snapshot {
         self,
         content: std::sync::Arc<Content>,
     ) -> Result<(World, Option<crate::battle::world::ActiveBattle>), LoadError> {
-        if !is_read(self.version) {
+        if self.version != SAVE_VERSION {
             return Err(LoadError::Version {
                 found: self.version,
                 supported: SAVE_VERSION,
@@ -1467,7 +1404,6 @@ impl Snapshot {
         let mut tasks = Vec::new();
         for p in self.players {
             let id = PlayerId(p.id);
-            let kind = p.kind();
             departed.push((id, p.departed));
             if world.player_entity(id).is_some() {
                 return Err(LoadError::Inconsistent(format!(
@@ -1476,9 +1412,9 @@ impl Snapshot {
                 )));
             }
             let wizard = wizards.remove(&p.id);
-            let entity = match (&wizard, kind) {
-                (Some(w), Some(KindSave::Wizard)) => world.add_player(id, w.name.clone()),
-                (None, Some(KindSave::Race(num))) => {
+            let entity = match (&wizard, p.kind) {
+                (Some(w), KindSave::Wizard) => world.add_player(id, w.name.clone()),
+                (None, KindSave::Race(num)) => {
                     let race = world
                         .content
                         .rules
@@ -1591,8 +1527,6 @@ impl Snapshot {
             }
             Ok(Serial(serial))
         };
-        type Legacy = (Position, Vec<(crate::rules::UnitId, u32)>, Vec<u32>);
-        let mut legacy: Vec<Legacy> = Vec::new();
         for f in self.features {
             let serial = take(f.serial, "a feature")?;
             if world
@@ -1611,7 +1545,6 @@ impl Snapshot {
                     return Err(LoadError::Inconsistent("a node is off the map".into()));
                 }
             }
-            let rules = &world.content.rules;
             let node = f
                 .node
                 .map(|n| {
@@ -1625,38 +1558,16 @@ impl Snapshot {
                     })
                 })
                 .transpose()?;
-            let lair = f
-                .lair
-                .map(|l| {
-                    let guards = l
-                        .guards
-                        .iter()
-                        .map(|&(num, n)| {
-                            let unit = rules
-                                .units
-                                .id_numbered(num)
-                                .filter(|_| rules.units.is_on(num))
-                                .ok_or_else(|| LoadError::UnknownId("unit", num.to_string()))?;
-                            Ok((unit, n))
-                        })
-                        .collect::<Result<Vec<_>, LoadError>>()?;
-                    let mut lair = crate::feature::lair::Lair {
-                        intact: l.intact,
-                        gold: l.gold,
-                        mana: l.mana,
-                        items: l.items,
-                        prisoner: l.prisoner,
-                        special: l.special,
-                        fought_by: l.fought_by,
-                        apparent: l.apparent,
-                    };
-                    if lair.apparent.is_none() {
-                        lair.look(&world.content, f.at, &guards);
-                    }
-                    legacy.push((f.at, guards, l.hurt));
-                    Ok(lair)
-                })
-                .transpose()?;
+            let lair = f.lair.map(|l| crate::feature::lair::Lair {
+                intact: l.intact,
+                gold: l.gold,
+                mana: l.mana,
+                items: l.items,
+                prisoner: l.prisoner,
+                special: l.special,
+                fought_by: l.fought_by,
+                apparent: l.apparent,
+            });
             let entity = match &f.feature {
                 Some(num) => {
                     let feature = world
@@ -1692,18 +1603,6 @@ impl Snapshot {
                     return Err(LoadError::Inconsistent("a feature has a bad owner".into()));
                 }
                 world.set_feature_owner(entity, PlayerId(owner));
-            }
-        }
-        for (at, guards, hurt) in legacy {
-            let mut index = 0;
-            for (kind, count) in guards {
-                for _ in 0..count {
-                    let guard = world.spawn_guard(at, kind);
-                    if let Some(&lost) = hurt.get(index).filter(|&&h| h > 0) {
-                        world.put(guard, Hurt(lost));
-                    }
-                    index += 1;
-                }
             }
         }
         for h in self.heroes {

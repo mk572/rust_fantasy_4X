@@ -282,9 +282,6 @@ fn display_shows_wholes_and_halves_and_agrees_with_the_value() {
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Holder(HalfInt);
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
-struct SavedMoves(#[serde(with = "f4x_def::half_int::saved_moves")] HalfInt);
-
 #[test]
 fn a_half_int_is_written_as_its_amount_and_read_back() {
     let mut rng = Rng::new(15);
@@ -295,13 +292,6 @@ fn a_half_int_is_written_as_its_amount_and_read_back() {
         let text = ron::to_string(&Holder(v)).expect("written");
         let back: Holder = ron::from_str(&text).unwrap_or_else(|e| panic!("{text}: {e}"));
         assert_eq!(back.0, v, "{text}");
-        let saved = ron::to_string(&SavedMoves(v)).expect("written");
-        assert_eq!(saved, text);
-        assert_eq!(ron::from_str::<SavedMoves>(&saved).expect("read").0, v);
-        let old = f4x_def::half_int::read_moves_in_halves(|| {
-            ron::from_str::<SavedMoves>(&format!("({raw})"))
-        });
-        assert_eq!(old.expect("read").0, v);
     }
 }
 

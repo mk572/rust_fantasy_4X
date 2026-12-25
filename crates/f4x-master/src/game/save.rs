@@ -7,8 +7,8 @@ use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::save::file::{read_text, with_content_fallback, write_text};
 use f4x_core::world::save::{
-    check_versions, read_save_body, signed, with_setting_fallback, ContentCheck, Integrity,
-    LoadError, SaveError, Snapshot, GAME_VERSION, SAVE_VERSION,
+    check_versions, signed, with_setting_fallback, ContentCheck, Integrity, LoadError, SaveError,
+    Snapshot, GAME_VERSION, SAVE_VERSION,
 };
 use f4x_def::content::Content;
 use f4x_def::load::ContentIssue;
@@ -18,7 +18,7 @@ use super::attack::HeldAttack;
 use super::end::GameOver;
 use super::reaction::Reaction;
 use super::Game;
-use crate::{convert, turn_players, Phase};
+use crate::Phase;
 
 pub type Plans = Vec<(PlayerId, String)>;
 
@@ -103,13 +103,8 @@ impl SaveFile {
     pub fn from_text(text: &str) -> Result<Self, LoadError> {
         let header: Header = ron::from_str(text).map_err(|e| parse_error(e.code))?;
         with_setting_fallback(|| {
-            if convert::is_old(header.version) {
-                return read_save_body(header.version, || {
-                    convert::from_old(text, &header.game_version)
-                });
-            }
             check_versions(header.version, &header.game_version)?;
-            read_save_body(header.version, || ron::from_str(text).map_err(parse_error))
+            ron::from_str(text).map_err(parse_error)
         })
     }
 
@@ -118,13 +113,8 @@ impl SaveFile {
         content: impl Into<Arc<Content>>,
         check: ContentCheck,
     ) -> Result<Restored, LoadError> {
-        let (mut world, battle, notes) = self.world.restore_with_battle(content, check)?;
-        let mut state = self.game;
-        if state.players.is_empty() {
-            // A converted save: older games kept no list of players and made race players only when needed.
-            world.add_race_players();
-            state.players = turn_players(&world);
-        }
+        let (world, battle, notes) = self.world.restore_with_battle(content, check)?;
+        let state = self.game;
         let mut game = Game::new(world, state.rng.clone());
         game.world.set_round(state.round);
         game.state = state;

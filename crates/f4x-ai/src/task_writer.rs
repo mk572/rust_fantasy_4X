@@ -4,7 +4,7 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::unit::ledger::TasksRef;
-use f4x_core::unit::task::{Assembly, Change, Crossing, MusterKind, Role, Tasks};
+use f4x_core::unit::task::{Assembly, Change, Crossing, MusterKind, Role};
 use f4x_core::world::serial::Serial;
 use f4x_core::world::{Command, Event};
 use f4x_master::Seat;
@@ -356,10 +356,5 @@ impl Writer<'_, '_> {
             return;
         }
         self.send(Change::DropAssemblies { targets });
-    }
-
-    #[track_caller]
-    pub fn import(&mut self, tasks: Tasks) {
-        self.send(Change::Import(Box::new(tasks)));
     }
 }

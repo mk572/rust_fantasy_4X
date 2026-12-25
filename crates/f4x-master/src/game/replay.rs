@@ -6,9 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use f4x_core::player::PlayerId;
-use f4x_core::world::save::{
-    check_versions, read_save_body, ContentCheck, LoadError, SAVE_VERSION,
-};
+use f4x_core::world::save::{check_versions, ContentCheck, LoadError, SAVE_VERSION};
 use f4x_core::world::{Command, Event};
 use f4x_def::content::Content;
 
@@ -147,7 +145,7 @@ impl Replay {
         let h: header::Replay =
             ron::from_str(text).map_err(|e| load(LoadError::Parse(e.to_string()).to_string()))?;
         check_versions(h.version, &h.start.game_version).map_err(|e| load(e.to_string()))?;
-        read_save_body(h.version, || ron::from_str(text)).map_err(|e| load(e.to_string()))
+        ron::from_str(text).map_err(|e| load(e.to_string()))
     }
 
     pub fn play(

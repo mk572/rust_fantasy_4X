@@ -91,21 +91,6 @@ impl Realm {
     }
 }
 
-thread_local! {
-    static BY_NUMBER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-pub fn read_realms_by_number<T>(read: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            BY_NUMBER.with(|b| b.set(self.0));
-        }
-    }
-    let _restore = Restore(BY_NUMBER.with(|b| b.replace(true)));
-    read()
-}
-
 #[derive(serde::Deserialize)]
 #[serde(rename = "Realm")]
 enum ByName {
@@ -119,11 +104,6 @@ enum ByName {
 
 impl<'de> serde::Deserialize<'de> for Realm {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        if BY_NUMBER.with(std::cell::Cell::get) {
-            let num = u16::deserialize(d)?;
-            return Realm::from_num(num)
-                .ok_or_else(|| serde::de::Error::custom(format!("no realm numbered {num}")));
-        }
         Ok(match ByName::deserialize(d)? {
             ByName::Nature => Realm::Nature,
             ByName::Sorcery => Realm::Sorcery,
