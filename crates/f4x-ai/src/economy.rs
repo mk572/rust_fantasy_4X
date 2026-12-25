@@ -268,7 +268,11 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         < ships_wanted(ai, &view)
                 });
                 let threatened = ai.threatened.contains(&pos);
-                let mut plan = builder::is_open(current).then(|| {
+                // A city in danger drops what it builds for soldiers: what is stored in it stays.
+                let soldier = matches!(current, Some(ProductionItem::Unit(u))
+                    if view.content().rules.units.get(u).is_fighter());
+                let open = builder::is_open(current) || (threatened && !soldier);
+                let mut plan = open.then(|| {
                     plan_for(
                         &view,
                         &empire,
@@ -539,7 +543,8 @@ fn plan_for(
     } else {
         free_sites.min(more_settlers(&view.levers().economy, wide).max(1))
     };
-    let settlers = *settlers_planned < cap
+    let settlers = !threatened
+        && *settlers_planned < cap
         && size >= levers.settler_size
         && !broke
         && spare_food >= HalfInt::ZERO
@@ -720,6 +725,35 @@ mod tests {
         let _ = w.set_production(city, ProductionItem::Housing);
         cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         assert!(!builds_trireme(&w)?, "one trireme is the ship");
+        Ok(())
+    }
+
+    #[test]
+    fn a_city_in_danger_drops_a_building_for_soldiers_and_plans_no_settlers() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.reveal_map(P0);
+        let city = capital(&w)?;
+        let building = w
+            .content()
+            .rules
+            .buildings
+            .iter()
+            .map(|(b, _)| ProductionItem::Building(b))
+            .find(|&b| w.economy().can_build(city, b).is_ok())
+            .ok_or("a building to begin")?;
+        w.set_production(city, building)
+            .map_err(|e| format!("{e:?}"))?;
+        let mut ai = Ai::new(P0);
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        assert_eq!(w.economy().city_production(city).item, Some(building));
+        ai.threatened = vec![crate::testworld::at(COAST_CITY.0, COAST_CITY.1)];
+        cities(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        let item = w.economy().city_production(city).item;
+        assert!(
+            matches!(item, Some(ProductionItem::Unit(u))
+                if w.content().rules.units.get(u).is_fighter()),
+            "{item:?}"
+        );
         Ok(())
     }
 

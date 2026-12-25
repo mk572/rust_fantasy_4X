@@ -91,6 +91,7 @@ there; `attack.rs` **when**.
 - **Production** (`builder.rs`): for a city with nothing, Housing or Trade Goods: garrison first, then settlers,
   the first building of the build order if it brings `first_gain`, the way to the race's strongest unit in a
   military city, the rest of the build order.
+  A city in danger (`Ai::threatened`) drops a building or settlers for soldiers at once and plans no settlers.
 - **Build order** (`build_order.rs`): the economy itself says what the city would make with each building
   (`PlayerView::city_economy_with_building`), so a mod's building counts for all it does. A plan is worth what its
   buildings bring for the turns left of `horizon`; more production brings the rest sooner. The plan grows by the
@@ -284,7 +285,7 @@ make routines that must leave such units alone ask `has_role`; add it to the tab
 
 Each spell is a worth in spearmen over its lifetime mana at its best target (`spellhelper::worth_at`,
 `lifetime_mana`), worked out once a turn (`wizardry::appraise`) and used by casting and research. A spell the
-pool cannot pay is not aimed (summons are, for saving up). `f4x-tools spell-values --from SAVE` prints the
+pool cannot pay is not aimed (summons are, for saving up). `f4x-tools spell-values [--rules NAME] --from SAVE` prints the
 values. The cast score is worth ÷ lifetime mana, × `need_multiplier` if it answers a present need
 (`wizardry::in_need`), × the objective's liking (1 + `boost_step` × boost).
 
