@@ -1197,7 +1197,7 @@ mod tests {
         use f4x_battle::battle::BattleCommand;
         use f4x_battle::testutil::{open_map, rich_caster, A, D};
         use f4x_battle::unit::AbilityCast;
-        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let content = f4x_def::testdir::shipped_base().clone();
         let trap = content
             .rules
             .spells
@@ -1244,7 +1244,7 @@ mod tests {
         use f4x_battle::battle::BattleCommand;
         use f4x_battle::testutil::{open_map, rich_caster, A, D};
         use f4x_battle::unit::AbilityCast;
-        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let content = f4x_def::testdir::shipped_base().clone();
         let budding = content
             .rules
             .spells
@@ -1303,7 +1303,7 @@ mod tests {
         use f4x_battle::battle::BattleCommand;
         use f4x_battle::testutil::{open_map, rich_caster, A, D};
         use f4x_battle::unit::AbilityCast;
-        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let content = f4x_def::testdir::shipped_base().clone();
         let budding = content
             .rules
             .spells
@@ -1356,7 +1356,7 @@ mod tests {
         use f4x_battle::battle::BattleCommand;
         use f4x_battle::testutil::{rich_caster, A, D};
         use f4x_battle::unit::AbilityCast;
-        let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+        let content = f4x_def::testdir::shipped_base().clone();
         let spell = content
             .rules
             .spells

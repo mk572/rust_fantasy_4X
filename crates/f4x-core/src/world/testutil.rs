@@ -9,7 +9,7 @@ use crate::world::{Command, Event};
 use f4x_def::content::Content;
 pub use hecs::Entity;
 
-pub fn shipped() -> Content {
+pub fn shipped() -> std::sync::Arc<Content> {
     f4x_def::testdir::shipped().clone()
 }
 
@@ -44,11 +44,19 @@ pub fn fresh_mod_file(name: &str, wizards: u8, seed: u64) -> std::path::PathBuf 
     saves_dir().join(format!("fresh_{name}_w{wizards}_s{seed}.save"))
 }
 
-pub fn fresh_mod(name: &str, content: Content, wizards: u8, seed: u64) -> Result<Table, String> {
+pub fn fresh_mod(
+    name: &str,
+    content: impl Into<std::sync::Arc<Content>>,
+    wizards: u8,
+    seed: u64,
+) -> Result<Table, String> {
     load_fresh(&fresh_mod_file(name, wizards, seed), content)
 }
 
-fn load_fresh(path: &std::path::Path, content: Content) -> Result<Table, String> {
+fn load_fresh(
+    path: &std::path::Path,
+    content: impl Into<std::sync::Arc<Content>>,
+) -> Result<Table, String> {
     let failed = |e: String| {
         format!(
             "{}: {e} (rewrite the fresh games with F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures)",

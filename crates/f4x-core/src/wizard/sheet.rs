@@ -1096,7 +1096,8 @@ mod pool_tests {
         let (mut open_cases, mut held_cases) = (0, 0);
         for (wizards, seed) in FRESH_WORLDS {
             let mut w = fresh(wizards, seed).expect("a fresh game");
-            let rules = w.content().rules.clone();
+            let content = w.content().clone();
+            let rules = &content.rules;
             let arcane = |s: &crate::rules::SpellId| rules.spells.get(*s).realm == Realm::Arcane;
             for p in w.wizards() {
                 let view = w.wizard(p).expect("a wizard");

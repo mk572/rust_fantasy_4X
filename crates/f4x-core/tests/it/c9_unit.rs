@@ -720,7 +720,8 @@ fn a_living_normal_unit_gains_the_turns_experience_up_to_the_last_level_and_a_cr
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
         let home = w.economy().cities_of(p)[0].1;
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let per_turn = rules.config.renown.xp_per_turn;
         let soldier = rules
             .units

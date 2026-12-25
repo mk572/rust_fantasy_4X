@@ -25,7 +25,7 @@ pub fn levers() -> &'static f4x_def::rules::ai_strategy::StrategyAiRules {
     &shipped().rules.ai_strategy
 }
 
-pub fn content() -> Content {
+pub fn content() -> std::sync::Arc<Content> {
     shipped().clone()
 }
 

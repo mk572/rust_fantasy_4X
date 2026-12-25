@@ -8,7 +8,7 @@ use f4x_def::testdir::{sample, TestResult};
 use f4x_newgame::error::NewGameError;
 use f4x_newgame::setup::{new_game, NewGame};
 
-fn shipped() -> &'static Content {
+fn shipped() -> &'static std::sync::Arc<Content> {
     f4x_def::testdir::shipped()
 }
 

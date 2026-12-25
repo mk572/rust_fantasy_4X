@@ -7,7 +7,7 @@ use f4x_core::world::setting::AiWizardSettings;
 use f4x_core::world::testutil::Table;
 use std::collections::BTreeSet;
 
-fn shipped() -> f4x_def::content::Content {
+fn shipped() -> std::sync::Arc<f4x_def::content::Content> {
     f4x_def::testdir::shipped().clone()
 }
 
@@ -27,8 +27,8 @@ fn build(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {
     }
 }
 
-fn rules() -> Rules {
-    shipped().rules
+fn rules() -> &'static Rules {
+    &f4x_def::testdir::shipped().rules
 }
 
 fn new_game(seed: u64) -> Table {
@@ -43,7 +43,7 @@ fn myrran(b: &WizardBuild) -> bool {
 
 fn assert_sound(b: &WizardBuild, picks: u8) {
     assert!(
-        b.picks_spent(&rules()) <= picks,
+        b.picks_spent(rules()) <= picks,
         "{b:?} spends over {picks} picks"
     );
     assert!(
@@ -57,7 +57,7 @@ fn assert_sound(b: &WizardBuild, picks: u8) {
     assert!(book_total(b) <= 12, "{b:?} has too many books");
     for &r in &b.retorts {
         assert!(
-            retort_available(&rules(), r, &b.books),
+            retort_available(rules(), r, &b.books),
             "{b:?} holds {r:?} unlawfully"
         );
     }
@@ -167,7 +167,7 @@ fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
         for b in builds.iter().filter(|b| !myrran(b)) {
             assert_sound(b, PICKS);
             assert!(
-                b.picks_spent(&rules()) > 1,
+                b.picks_spent(rules()) > 1,
                 "seed {seed}: not refilled: {b:?}"
             );
         }
@@ -187,7 +187,7 @@ fn the_refill_spends_the_picks_without_breaking_a_rule() {
             b.books_in(Realm::Life) == 0 || b.books_in(Realm::Death) == 0,
             "seed {seed}: opposed realms in {b:?}"
         );
-        spent.insert(b.picks_spent(&rules()));
+        spent.insert(b.picks_spent(rules()));
     }
     assert!(
         spent.contains(&PICKS),

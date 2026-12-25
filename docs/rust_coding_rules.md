@@ -42,6 +42,11 @@ whenever an entry is added, and it says nothing about whether the right entries 
 
 Avoid cloning, especially of large values.
 
+- A large value that many share (loaded data, rule tables) is not `Clone`: it is handed out as an `Arc`, whose
+  `clone` is only a handle, and has a method with a telling name for the rare code that wants a changed copy. A copy
+  by accident then does not compile.
+- Ask the cheap question before the expensive one: whether a thing is concerned at all comes before what it amounts to.
+
 ## Layers of calls
 
 A function gets its information at the source. A function between a caller and the source needs a

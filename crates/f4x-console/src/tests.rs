@@ -10,14 +10,17 @@ use f4x_master::Game;
 use crate::setup::{NewGame, HUMAN};
 use crate::{commands, Access, Console, ConsoleError, Kind, Mode};
 
-fn new_game(content: &Content, spec: &NewGame) -> Result<Game, f4x_newgame::error::NewGameError> {
+fn new_game(
+    content: &std::sync::Arc<Content>,
+    spec: &NewGame,
+) -> Result<Game, f4x_newgame::error::NewGameError> {
     let mut game = Game::from(crate::setup::new_game(content, spec)?);
     game.set_battle_brain(Some(f4x_ai::battle::brain()));
     game.set_undo(!spec.all_ai);
     Ok(game)
 }
 
-fn content() -> &'static Content {
+fn content() -> &'static std::sync::Arc<Content> {
     f4x_def::testdir::shipped()
 }
 
@@ -3194,8 +3197,9 @@ fn ai_wizards_get_a_personality_and_an_objective_at_the_start() -> TestResult {
 
 #[test]
 fn rivals_without_ready_made_wizards_draw_a_name_from_their_list() -> TestResult {
-    let mut content = content().clone();
+    let mut content = content().copy_to_change();
     content.rules.wizards = f4x_def::rules::Registry::new(Vec::new());
+    let content = std::sync::Arc::new(content);
     let lists: Vec<Vec<(String, f4x_def::text::Gender)>> = (0..4)
         .map(|slot| {
             (0..10)

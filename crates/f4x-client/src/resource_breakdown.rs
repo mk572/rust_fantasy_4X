@@ -59,7 +59,8 @@ impl App {
     }
 
     fn breakdown_label(&self, item: Item) -> String {
-        let rules = self.game.content().rules.clone();
+        let content = self.game.content().clone();
+        let rules = &content.rules;
         match item {
             Item::Farmers => self.text("breakdown.farmers"),
             Item::Workers => self.text("breakdown.workers"),

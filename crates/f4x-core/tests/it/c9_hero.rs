@@ -273,10 +273,11 @@ fn fame_books_and_state_decide_who_can_be_offered() {
         );
         let heroes = picks(&mut w, 200, true, Class::Hero);
         let champions = picks(&mut w, 200, true, Class::Champion);
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let (hero_kinds, champion_kinds) = (
-            kind::kinds_of(&rules, Class::Hero),
-            kind::kinds_of(&rules, Class::Champion),
+            kind::kinds_of(rules, Class::Hero),
+            kind::kinds_of(rules, Class::Champion),
         );
         assert!(
             heroes.iter().all(|k| hero_kinds.contains(k)),
@@ -882,10 +883,11 @@ fn summon_hero_and_summon_champion_bring_a_free_hero_of_their_class_to_the_circl
     for (name, mut w) in worlds() {
         let p = computer(&w);
         let circle = w.summon_point(p).expect("a summoning circle");
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         for (spell, types) in [
-            (207, kind::kinds_of(&rules, Class::Hero)),
-            (211, kind::kinds_of(&rules, Class::Champion)),
+            (207, kind::kinds_of(rules, Class::Hero)),
+            (211, kind::kinds_of(rules, Class::Champion)),
         ] {
             let events = cast_hero_spell(&mut w, p, spell, None);
             let (unit, kind) =
@@ -1005,7 +1007,6 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
     let p = w.wizards()[0];
     let at = fortress(&w, p);
     for (name, content) in contents {
-        let content = std::sync::Arc::new(content);
         w.set_content(content.clone());
         let rule = &content.rules.config.wizard;
         let mut with_base = 0;

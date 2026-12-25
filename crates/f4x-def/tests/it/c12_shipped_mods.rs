@@ -447,7 +447,7 @@ fn a_version_offers_land_sizes_and_magic_levels_in_order_and_starts_at_one_of_th
         let c = if id.is_empty() {
             f4x_def::testdir::shipped_base().clone()
         } else {
-            with(&[&id])
+            std::sync::Arc::new(with(&[&id]))
         };
         let sizes = &c.settings.land_sizes;
         assert!(

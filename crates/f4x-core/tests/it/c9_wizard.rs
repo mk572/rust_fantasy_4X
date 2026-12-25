@@ -261,7 +261,8 @@ fn books_of(w: &World, p: PlayerId) -> BTreeMap<Realm, u8> {
 fn a_wizard_is_made_of_a_build_that_spends_every_pick_and_has_what_it_picked() {
     let (name, mut w) = worlds().remove(0);
     let p = wizards(&w)[0];
-    let rules = w.content().rules.clone();
+    let content = w.content().clone();
+    let rules = &content.rules;
     let (fame_retort, fame) = famous(&w);
     let cost = rules.retorts.get(fame_retort).cost;
     let (r1, r2, r3) = (BOOK_REALMS[0], BOOK_REALMS[1], BOOK_REALMS[2]);
@@ -356,7 +357,8 @@ fn a_wizard_is_made_of_a_build_that_spends_every_pick_and_has_what_it_picked() {
 fn a_build_that_breaks_the_pick_rules_is_refused_and_a_ready_made_one_is_not() {
     let (name, mut w) = worlds().remove(0);
     let p = wizards(&w)[0];
-    let rules = w.content().rules.clone();
+    let content = w.content().clone();
+    let rules = &content.rules;
     let settings = w.settings().wizards;
     let (r1, r2) = (BOOK_REALMS[0], BOOK_REALMS[1]);
     let free: Vec<Retort> = rules
@@ -470,7 +472,8 @@ fn each_retort_cuts_the_cost_and_speeds_the_research_of_the_spells_its_row_names
     for r in w.wizard(p).expect("a wizard").retorts() {
         w.cheat_set_retort(p, r, false);
     }
-    let rules = w.content().rules.clone();
+    let content = w.content().clone();
+    let rules = &content.rules;
     let cost_rows = by_spell(&w, Stat::SpellCostPercent);
     let research_rows = by_spell(&w, Stat::ResearchIncome);
     assert!(!cost_rows.is_empty() && !research_rows.is_empty(), "{name}");
@@ -484,7 +487,7 @@ fn each_retort_cuts_the_cost_and_speeds_the_research_of_the_spells_its_row_names
                 let s = SpellId::new(d.num);
                 (
                     w.casting_cost_with_extra(p, s, 0),
-                    sheet.research_bonus(&rules, d),
+                    sheet.research_bonus(rules, d),
                 )
             })
             .collect()

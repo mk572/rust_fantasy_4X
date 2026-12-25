@@ -268,7 +268,7 @@ fn accuracy(errors: &[f64]) -> String {
 }
 
 pub fn write_estimate(content: &Content, ratings: &Ratings, path: &Path) -> Result<(), String> {
-    let mut rules = content.rules.clone();
+    let mut rules = content.rules.copy_to_change();
     rules.estimate.reference_resistance =
         median_resistance(&rules, ratings).ok_or("no rated unit to fit the estimate to")?;
     let rows = rows(&rules, ratings);
@@ -440,7 +440,7 @@ mod tests {
     fn the_written_estimate_reads_back_and_gives_the_fitted_numbers() {
         let content = crate::testutil::shipped();
         let rules = &content.rules;
-        let mut fitted_rules = rules.clone();
+        let mut fitted_rules = rules.copy_to_change();
         let ratings = Ratings::load(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("reference/unit_ratings.ron"),
         )

@@ -14,7 +14,8 @@ use crate::world::rng::GameRng;
 use crate::world::World;
 
 impl World {
-    pub fn content(&self) -> &Content {
+    /// Shared: a `clone` of it is another handle and not a copy (`Content::copy_to_change` is one).
+    pub fn content(&self) -> &std::sync::Arc<Content> {
         &self.content
     }
 
@@ -175,13 +176,13 @@ impl World {
 
     pub fn begin_world(
         settings: crate::world::setting::GameSettings,
-        content: &Content,
+        content: &std::sync::Arc<Content>,
         names: f4x_def::names::NameBundle,
         map: Map,
         placements: Vec<crate::feature::entity::Placement>,
     ) -> World {
         let mut world = World::new();
-        world.set_content(std::sync::Arc::new(content.clone()));
+        world.set_content(content.clone());
         world.settings = settings;
         world.apply_content_settings();
         world.names = names;

@@ -247,11 +247,12 @@ impl App {
     }
 
     fn finish_craft(&mut self, ui: &mut CraftUi) {
-        let rules = self.game.content().rules.clone();
+        let content = self.game.content().clone();
+        let rules = &content.rules;
         let wizard_ok = self
             .game
             .wizard(HUMAN)
-            .map(|m| check(&ui.design, ui.craft, &m, &rules));
+            .map(|m| check(&ui.design, ui.craft, &m, rules));
         if let Some(Err(e)) = wizard_ok {
             ui.message = Some(self.text(e.key()));
             return;
@@ -452,7 +453,8 @@ impl Page for CraftUi {
             15.0,
         );
 
-        let rules = app.game.content().rules.clone();
+        let content = app.game.content().clone();
+        let rules = &content.rules;
         let on_offer: Vec<&ItemPowerDef> = rules
             .item_powers
             .defs()

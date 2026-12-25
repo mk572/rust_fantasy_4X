@@ -32,7 +32,7 @@ impl<'g> Seat<'g> {
         self.game.game_over()
     }
 
-    pub fn content(&self) -> &f4x_def::content::Content {
+    pub fn content(&self) -> &std::sync::Arc<f4x_def::content::Content> {
         self.game.content()
     }
 

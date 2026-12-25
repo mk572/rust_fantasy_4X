@@ -1608,7 +1608,6 @@ fn a_spell_that_costs_nothing_takes_effect_at_once_without_mana() {
             .filter(|d| d.cost == 0 && d.contexts.contains(&CastContext::Overland))
             .map(|d| SpellId::new(d.num))
             .collect();
-        let content = std::sync::Arc::new(content);
         for spell in free {
             let (_, mut w) = crate::support::worlds().remove(0);
             w.set_content(content.clone());

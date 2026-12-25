@@ -100,8 +100,11 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
     }
 }
 
-pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), NewGameError> {
-    let content = content.as_loaded();
+pub fn new_game(
+    content: &std::sync::Arc<Content>,
+    spec: &NewGame,
+) -> Result<(World, GameRng), NewGameError> {
+    let content = content.loaded.as_ref().unwrap_or(content);
     let mut problems = spec.settings.validate();
     problems.extend(f4x_def::settings::difficulty_problem(
         spec.settings.basic.difficulty,
@@ -217,9 +220,10 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                 made.get_or_insert_with(|| {
                     let computers = usize::from(wizards) - usize::from(!spec.all_ai);
                     let first = usize::from(!spec.all_ai);
-                    let rules = world.content().rules.clone();
+                    let content = world.content().clone();
+                    let rules = &content.rules;
                     let plain: Vec<WizardBuild> = (0..computers)
-                        .map(|i| plain_computer_build(&rules, &spec.names, &mut rng, first + i))
+                        .map(|i| plain_computer_build(rules, &spec.names, &mut rng, first + i))
                         .collect();
                     let human_myrran = !spec.all_ai && builds.first().is_some_and(myrran_build);
                     let presets = world.content().rules.wizards.defs().to_vec();

@@ -1223,7 +1223,7 @@ fn lucky_counts_once_however_it_is_granted() {
 fn a_casters_own_mana_is_its_battle_mana() {
     use f4x_def::rules::weapon::caster_mana_of;
     use f4x_def::rules::Stat;
-    let content = std::sync::Arc::new(f4x_def::testdir::shipped_base().clone());
+    let content = f4x_def::testdir::shipped_base().clone();
     let (mut own, mut by_ability) = (0, 0);
     for def in content.rules.units.defs() {
         let stated = def.stats.get(&Stat::CasterMana).map_or(0, |v| v.floor());

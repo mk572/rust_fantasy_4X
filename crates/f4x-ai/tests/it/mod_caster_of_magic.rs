@@ -39,7 +39,7 @@ use f4x_newgame::setup::{new_game, NewGame};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-pub(crate) fn with_mod() -> Result<Content, Box<dyn std::error::Error>> {
+pub(crate) fn with_mod() -> Result<Arc<Content>, Box<dyn std::error::Error>> {
     let list = ModList::load(&[mods_dir().join("caster_of_magic")], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
     let shipped = shipped_dir();
@@ -50,7 +50,7 @@ pub(crate) fn with_mod() -> Result<Content, Box<dyn std::error::Error>> {
         .collect();
     let mut content = load_content_layers(&dirs)?;
     content.mods = list.records();
-    Ok(content)
+    Ok(Arc::new(content))
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn an_invisible_unit_is_missed_by_chance_and_no_longer_by_distance() -> TestResu
 
     let content = with_mod()?;
     let miss = content.rules.abilities.get(invisibility).miss_percent;
-    battle.content = ContentRef::new(Arc::new(content));
+    battle.content = ContentRef::new(content);
     assert_eq!(battle.invisibility_miss(0, 1), miss);
     assert_eq!(battle.invisibility_miss(1, 0), 0, "a unit in plain sight");
     Ok(())
@@ -85,13 +85,14 @@ fn an_armsmaster_trains_the_other_heroes_of_its_square_up_to_its_limit() -> Test
     let mut w = Table::new(world, rng);
     let player = w.wizards()[0];
     let home = w.economy().cities_of(player)[0].1;
-    let rules = w.content().rules.clone();
+    let content = w.content().clone();
+    let rules = &content.rules;
     let names = w.names().clone();
 
     let hero = |w: &mut Table, k: usize, armsmaster: Tier| {
         let mut h = kind::roll_one(
             &mut GameRng::new(1),
-            &rules,
+            rules,
             &names,
             k,
             &rules.hero_templates[k],
@@ -319,7 +320,7 @@ fn dispelling_wave_takes_the_spells_off_every_unit_of_a_battle() -> TestResult {
         104, /* high_men_spearmen */
         1,
     );
-    battle.content = ContentRef::new(Arc::new(content));
+    battle.content = ContentRef::new(content);
     battle.magic[Side::Attacker.index()].spells = vec![KnownSpell {
         spell: wave,
         cost,
@@ -428,7 +429,7 @@ fn blazing_march_strengthens_every_unit_of_its_side_creatures_too() -> TestResul
         .ok_or("no creature")?
         .num;
     let mut battle = face_to_face(creature, 104 /* high_men_spearmen */, 1);
-    battle.content = ContentRef::new(Arc::new(content));
+    battle.content = ContentRef::new(content);
     battle.magic[Side::Attacker.index()].spells = vec![KnownSpell {
         spell: march,
         cost,
@@ -547,14 +548,14 @@ fn doomsday_troubles_the_cities_of_the_others_only() -> TestResult {
 }
 
 fn battle_with(
-    content: Content,
+    content: impl Into<Arc<Content>>,
     id: &str,
     enemy: u16,
 ) -> Result<(f4x_battle::battle::Battle, SpellId), String> {
+    let content = content.into();
     let spell = added_spell(&content, id)?;
     let cost = content.rules.spells.get(spell).cost as i32;
     let mut battle = face_to_face(104 /* high_men_spearmen */, enemy, 1);
-    let content = Arc::new(content);
     for unit in &mut battle.units {
         unit.bind(&content);
     }
@@ -865,7 +866,7 @@ fn mystic_surge_draws_no_spell_that_is_switched_off() -> TestResult {
     let on = pool.iter().find(|s| !spells.is_off(s.num()));
     let on = *on.ok_or("nothing to draw")?;
     for (spell, laid) in [(on, true), (SpellId::new(off), false)] {
-        let mut content = shipped.clone();
+        let mut content = shipped.copy_to_change();
         let numbers = &mut content.rules.battle.spells.mystic_surge;
         numbers.pool = vec![spell; numbers.outcomes as usize];
         let (mut battle, surge) = battle_with(content, "mystic_surge", 104)?;
@@ -1009,10 +1010,11 @@ fn a_raised_unit_does_not_regenerate() -> TestResult {
         "wave_of_despair",
         147, /* troll_spearmen */
     )?;
-    let rules = battle.content.rules.clone();
-    assert!(battle.units[1].regenerates(&rules));
+    let content = battle.content.clone();
+    let rules = &content.rules;
+    assert!(battle.units[1].regenerates(rules));
     battle.units[1].undead = true;
-    assert!(!battle.units[1].regenerates(&rules));
+    assert!(!battle.units[1].regenerates(rules));
     Ok(())
 }
 
@@ -1289,7 +1291,8 @@ fn cut(w: &Table, player: PlayerId, spell: &str) -> Result<i32, String> {
 #[test]
 fn a_conjurers_cut_takes_its_share_of_what_the_books_leave() -> TestResult {
     let (mut w, player, _) = home_game()?;
-    let rules = w.content().rules.clone();
+    let content = w.content().clone();
+    let rules = &content.rules;
     let books = w.settings().wizards.max_books_per_realm;
     for retort in w.wizard(player).ok_or("a wizard")?.retorts() {
         assert!(w.cheat_set_retort(player, retort, false));
@@ -1425,7 +1428,8 @@ fn a_runemasters_library_holds_more_global_enchantments() -> TestResult {
             let (world, rng) = new_game(&content, &spec)?;
             let mut w = Table::new(world, rng);
             let player = w.wizards()[0];
-            let rules = w.content().rules.clone();
+            let content = w.content().clone();
+            let rules = &content.rules;
             let id = rules
                 .retorts
                 .iter()
@@ -1556,7 +1560,7 @@ fn a_regenerating_unit_heals_the_most_of_its_own_amounts() -> TestResult {
 
 #[test]
 fn a_side_that_could_save_nothing_by_fleeing_fights_on() {
-    let content = Arc::new(with_mod().expect("the mod loads"));
+    let content = with_mod().expect("the mod loads");
     let weak = 111; // high_men_settlers
     let strong = 189; // great_wyrm
     let mut battle = battle_of(

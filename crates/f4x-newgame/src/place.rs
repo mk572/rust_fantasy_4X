@@ -605,7 +605,7 @@ mod tests {
     use f4x_def::testdir::shipped;
     use f4x_def::testdir::TestResult;
 
-    fn made(seed: u64) -> Result<(Generated, GenParams, Content), GenError> {
+    fn made(seed: u64) -> Result<(Generated, GenParams, std::sync::Arc<Content>), GenError> {
         let (c, p) = (shipped().clone(), GenParams::default());
         Ok((generate(seed, &p, &c)?, p, c))
     }
@@ -768,7 +768,7 @@ mod tests {
 
     #[test]
     fn a_map_without_a_tower_kind_is_refused() {
-        let (mut c, p) = (shipped().clone(), GenParams::default());
+        let (mut c, p) = (shipped().copy_to_change(), GenParams::default());
         let defs: Vec<_> = c
             .features
             .defs()

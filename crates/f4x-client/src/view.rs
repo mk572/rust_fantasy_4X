@@ -298,12 +298,13 @@ impl App {
     }
 
     pub fn new(
-        content: Content,
+        content: impl Into<std::sync::Arc<Content>>,
         names: crate::names::Names,
         texts: crate::text::Texts,
         art: Art,
         seed: u64,
     ) -> Result<Self, String> {
+        let content = content.into();
         let params = GenParams::default();
         let race = Self::first_race(&content);
         let options = OptionsState::from_settings(&content.settings);
@@ -423,13 +424,13 @@ impl App {
     pub(crate) fn new_game(
         seed: u64,
         options: &OptionsState,
-        content: &Content,
+        content: &std::sync::Arc<Content>,
         names: &f4x_def::names::NameBundle,
         human: Option<(&WizardBuild, Option<u16>)>,
         race: f4x_core::rules::RaceId,
         random_events: bool,
     ) -> Result<(World, GameRng), f4x_newgame::error::NewGameError> {
-        let content = content.as_loaded();
+        let content = content.loaded.as_ref().unwrap_or(content);
         let (human, preset) = human.map_or((None, None), |(b, p)| (Some(b), p));
         let preset = human.filter(|b| b.preset).and(preset);
         let spec = NewGame {
@@ -1264,7 +1265,7 @@ impl App {
     fn load_with_content(
         &mut self,
         path: &Path,
-        content: f4x_def::content::Content,
+        content: std::sync::Arc<Content>,
         check: f4x_core::world::save::ContentCheck,
         offer: bool,
     ) -> Result<(), String> {

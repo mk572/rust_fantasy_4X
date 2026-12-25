@@ -84,7 +84,7 @@ impl<'a> PlayerView<'a> {
         *self.memo.get_or_init(compute)
     }
 
-    pub fn content(&self) -> &'a Content {
+    pub fn content(&self) -> &'a std::sync::Arc<Content> {
         self.world.content()
     }
 

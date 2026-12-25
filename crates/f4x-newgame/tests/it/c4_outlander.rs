@@ -11,7 +11,7 @@ use crate::support::with_mod;
 const WIZARDS: u8 = 4;
 const SEEDS: std::ops::Range<u64> = 1..7;
 
-fn game(content: &Content, seed: u64, human: u8, ai: u8) -> World {
+fn game(content: &std::sync::Arc<Content>, seed: u64, human: u8, ai: u8) -> World {
     let mut spec = NewGame::with_wizards(WIZARDS);
     spec.seed = seed;
     spec.settings.basic.opponents = WIZARDS - 1;

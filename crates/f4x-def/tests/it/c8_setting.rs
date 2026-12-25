@@ -284,9 +284,9 @@ fn the_arcane_cap_stops_one_below_the_research_slots() {
 fn the_content_as_loaded_is_the_one_a_game_keeps_beside_its_own() {
     let loaded = shipped().clone();
     assert!(loaded.loaded.is_none());
-    assert!(std::ptr::eq(loaded.as_loaded(), &loaded));
-    let original = std::sync::Arc::new(shipped().clone());
-    let mut game = shipped().clone();
+    assert!(std::ptr::eq(loaded.as_loaded(), &*loaded));
+    let original = shipped().clone();
+    let mut game = shipped().copy_to_change();
     game.loaded = Some(std::sync::Arc::clone(&original));
     assert!(std::ptr::eq(game.as_loaded(), &*original));
     assert!(!std::ptr::eq(game.as_loaded(), &game));

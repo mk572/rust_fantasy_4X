@@ -9,7 +9,7 @@ use f4x_def::rules::{Stat, UnitDef};
 use std::sync::Arc;
 
 fn contents() -> Vec<Arc<f4x_def::content::Content>> {
-    let mut out = vec![Arc::new(f4x_def::testdir::shipped_base().clone())];
+    let mut out = vec![f4x_def::testdir::shipped_base().clone()];
     for name in [
         "original_1_3",
         "community_patch",

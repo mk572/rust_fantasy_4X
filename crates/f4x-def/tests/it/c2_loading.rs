@@ -323,9 +323,9 @@ fn other_ways_a_text_can_be_spelled_are_still_the_same_content() {
         }
         match attempt(&dir) {
             Outcome::Loaded(c) => {
-                let mut c = (*c).clone();
+                let mut c = c.copy_to_change();
                 c.fingerprint = want.fingerprint.clone();
-                assert!(&c == want, "{what} changed the content");
+                assert!(c == **want, "{what} changed the content");
             }
             other => panic!("{what}: {other:?}"),
         }

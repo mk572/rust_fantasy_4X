@@ -30,7 +30,7 @@ pub fn mod_worlds(name: &str) -> Vec<(String, Table)> {
         .collect()
 }
 
-pub fn content() -> f4x_def::content::Content {
+pub fn content() -> std::sync::Arc<f4x_def::content::Content> {
     f4x_core::world::testutil::shipped()
 }
 
@@ -94,7 +94,7 @@ pub fn another_city_of(
     None
 }
 
-pub fn with_mod(name: &str) -> f4x_def::content::Content {
+pub fn with_mod(name: &str) -> std::sync::Arc<f4x_def::content::Content> {
     use f4x_def::modding::{ModList, Part, GAME_VERSION};
     let dirs = [f4x_def::testdir::mods_dir().join(name)];
     let list = ModList::load(&dirs, GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
@@ -102,5 +102,5 @@ pub fn with_mod(name: &str) -> f4x_def::content::Content {
     let shipped = f4x_def::testdir::shipped_dir();
     let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
     all.push(&shipped);
-    f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
+    std::sync::Arc::new(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")))
 }

@@ -81,8 +81,9 @@ fn a_save_of_another_layout_or_game_version_is_refused_by_name() {
 #[test]
 fn a_save_of_other_content_is_refused_unless_the_player_chose_to_load_it() {
     let snapshot = Snapshot::from_text(&saved()).expect("reads");
-    let mut other = content();
+    let mut other = content().copy_to_change();
     other.fingerprint = "f".repeat(64);
+    let other = std::sync::Arc::new(other);
     assert!(matches!(
         snapshot.clone().restore(other.clone()),
         Err(LoadError::Content(_))
@@ -311,7 +312,7 @@ fn a_refusal_says_what_is_wrong_in_words() {
         .to_string();
     assert!(said.contains("not a readable save"), "{said}");
     let snapshot = Snapshot::from_text(&full).expect("reads");
-    let mut other = content();
+    let mut other = content().copy_to_change();
     other.fingerprint = "abcdef0123456789".repeat(4);
     let Err(LoadError::Content(e)) = snapshot.restore(other) else {
         panic!("other content loaded")
@@ -497,8 +498,9 @@ fn a_save_keeps_the_mods_it_was_made_with_and_a_load_with_other_mods_is_refused_
         version: "1.0.0".into(),
         hash: hash.into(),
     };
-    let mut made_with = content();
+    let mut made_with = content().copy_to_change();
     made_with.mods = vec![record("alpha", "h1"), record("beta", "h2")];
+    let made_with = std::sync::Arc::new(made_with);
     let mut snapshot = Snapshot::from_text(&saved()).expect("reads");
     snapshot.mods = made_with.mods.clone();
     let world = snapshot
@@ -506,14 +508,17 @@ fn a_save_keeps_the_mods_it_was_made_with_and_a_load_with_other_mods_is_refused_
         .restore(made_with.clone())
         .expect("the same mods load");
     assert_eq!(world.snapshot().mods, made_with.mods);
-    let mut other = made_with.clone();
+    let mut other = made_with.copy_to_change();
     other.mods = vec![record("alpha", "changed")];
+    let other = std::sync::Arc::new(other);
     let Err(LoadError::Content(e)) = snapshot.clone().restore(other.clone()) else {
         panic!("other mods loaded")
     };
     let at: Vec<_> = e.issues.iter().map(|i| i.at.as_str()).collect();
     assert_eq!(at, ["mod alpha", "mod beta"], "{e:?}");
+    let mut other = other.copy_to_change();
     other.mods.clear();
+    let other = std::sync::Arc::new(other);
     assert!(snapshot.clone().restore(other.clone()).is_err());
     snapshot
         .restore_with(other, ContentCheck::Ignore)

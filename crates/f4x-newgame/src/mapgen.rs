@@ -589,7 +589,7 @@ mod tests {
         };
         assert!(matches!(generate(1, &tiny, c), Err(GenError::BadParams(_))));
 
-        let mut no_swamp = c.clone();
+        let mut no_swamp = c.copy_to_change();
         no_swamp.terrains = Terrains::new(
             c.terrains
                 .defs()
@@ -606,7 +606,7 @@ mod tests {
             })
         ));
 
-        let mut no_tower = c.clone();
+        let mut no_tower = c.copy_to_change();
         no_tower.features = f4x_core::feature::def::Features::new(
             c.features
                 .defs()

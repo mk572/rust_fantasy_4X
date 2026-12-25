@@ -33,7 +33,7 @@ pub const D: PlayerId = PlayerId(1);
 
 pub fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
-    Arc::clone(CONTENT.get_or_init(|| Arc::new(f4x_def::testdir::shipped().clone())))
+    Arc::clone(CONTENT.get_or_init(|| f4x_def::testdir::shipped().clone()))
 }
 
 pub fn unit_id(number: u16) -> UnitId {

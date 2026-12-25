@@ -913,7 +913,7 @@ fn every_refusal() -> Vec<Refusal> {
         104, /* high_men_spearmen */
         104, /* high_men_spearmen */
     );
-    let mut content = f4x_def::content::Content::clone(&narrowed.content);
+    let mut content = narrowed.content.copy_to_change();
     let heroism = content.rules.spells.by_num_mut(129 /* heroism */);
     heroism.expect("heroism").unit_only = vec![UnitKind::Hero];
     narrowed.content = ContentRef::new(Arc::new(content));
@@ -927,7 +927,7 @@ fn every_refusal() -> Vec<Refusal> {
         104, /* high_men_spearmen */
         104, /* high_men_spearmen */
     );
-    let mut content = f4x_def::content::Content::clone(&creatures_only.content);
+    let mut content = creatures_only.content.copy_to_change();
     let heroism = content.rules.spells.by_num_mut(129 /* heroism */);
     heroism.expect("heroism").unit_only = vec![UnitKind::Summoned];
     creatures_only.content = ContentRef::new(Arc::new(content));

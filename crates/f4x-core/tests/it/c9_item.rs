@@ -1,6 +1,6 @@
 //! Class 9: items.
 
-use crate::support::{around, content, state, text, worlds};
+use crate::support::{around, state, text, worlds};
 use f4x_core::item::armory::{ItemError, ItemSpot, Placed, Spot};
 use f4x_core::item::Item;
 use f4x_core::map::Position;
@@ -396,23 +396,24 @@ fn a_design_is_checked_power_by_power_and_a_good_one_builds_an_item_worth_its_co
     let (mut good, mut bad) = (0, 0);
     for (name, mut w) in worlds() {
         let p = maker(&mut w);
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let magic = w.wizard(p).expect("a wizard");
         for kind in KINDS {
             for craft in [Craft::EnchantItem, Craft::CreateArtifact] {
-                let open: Vec<_> = open_powers(kind, craft, &magic, &rules)
+                let open: Vec<_> = open_powers(kind, craft, &magic, rules)
                     .into_iter()
                     .map(|(id, _)| id)
                     .collect();
                 for (id, power) in rules.item_powers.iter() {
                     let one = design(kind, vec![id]);
-                    let result = crafting::check(&one, craft, &magic, &rules);
+                    let result = crafting::check(&one, craft, &magic, rules);
                     if power.holds_spell {
                         assert_eq!(result, Err(CraftError::UnknownPower), "{name}: {power:?}");
                     } else if open.contains(&id) {
                         assert_eq!(result, Ok(()), "{name}: {kind:?} {craft:?} {id:?}");
-                        let item = crafting::build(&one, &rules);
-                        assert_eq!(item.cost, crafting::cost(&one, &rules), "{name}");
+                        let item = crafting::build(&one, rules);
+                        assert_eq!(item.cost, crafting::cost(&one, rules), "{name}");
                         assert!(
                             item.cost > rules.config.item.base_cost(kind),
                             "{name}: a power adds nothing"
@@ -444,17 +445,18 @@ fn enchant_item_refuses_what_create_artifact_takes_and_the_other_rules_of_a_desi
     let (mut dear, mut grouped) = (0, 0);
     for (name, mut w) in worlds() {
         let p = maker(&mut w);
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let magic = w.wizard(p).expect("a wizard");
-        let check = |d: &ItemDesign, c| crafting::check(d, c, &magic, &rules);
+        let check = |d: &ItemDesign, c| crafting::check(d, c, &magic, rules);
         for kind in KINDS {
             assert_eq!(
                 check(&design(kind, vec![]), Craft::CreateArtifact),
                 Err(CraftError::NoPowers),
                 "{name}"
             );
-            let artifact = open_powers(kind, Craft::CreateArtifact, &magic, &rules);
-            let enchant = open_powers(kind, Craft::EnchantItem, &magic, &rules);
+            let artifact = open_powers(kind, Craft::CreateArtifact, &magic, rules);
+            let enchant = open_powers(kind, Craft::EnchantItem, &magic, rules);
             if let Some(power) = artifact
                 .iter()
                 .find(|(id, _)| !enchant.iter().any(|(e, _)| e == id))
@@ -510,13 +512,14 @@ fn a_wizard_with_the_skill_and_the_mana_makes_the_item_at_once_and_pays_its_pric
     let mut made = 0;
     for (name, mut w) in worlds() {
         let p = maker(&mut w);
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let kind = ItemKind::Sword;
         let Some(power) = open_powers(
             kind,
             Craft::EnchantItem,
             &w.wizard(p).expect("a wizard"),
-            &rules,
+            rules,
         )
         .first()
         .map(|(id, _)| *id) else {
@@ -554,13 +557,14 @@ fn a_wizard_who_cannot_pay_at_once_pays_over_turns_and_the_item_comes_when_it_is
     let mut slow = 0;
     for (name, mut w) in worlds() {
         let p = maker(&mut w);
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let kind = ItemKind::Sword;
         let Some(power) = open_powers(
             kind,
             Craft::CreateArtifact,
             &w.wizard(p).expect("a wizard"),
-            &rules,
+            rules,
         )
         .into_iter()
         .max_by_key(|(_, d)| d.cost)
@@ -626,7 +630,8 @@ fn a_wizard_who_cannot_pay_at_once_pays_over_turns_and_the_item_comes_when_it_is
 fn crafting_without_the_spell_is_refused_and_changes_nothing() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let d = design(
             ItemKind::Sword,
             vec![rules.item_powers.iter().next().expect("a power").0],
@@ -662,11 +667,12 @@ fn an_item_that_keeps_a_hero_afloat_cannot_be_taken_away_over_the_sea() {
     let mut tried = 0;
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let floating: Vec<Item> = items(&w)
             .into_iter()
             .filter(|i| {
-                i.granted_spells(&rules).iter().any(|s| {
+                i.granted_spells(rules).iter().any(|s| {
                     [
                         7,  /* water_walking */
                         55, /* flight */
@@ -776,7 +782,8 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
     use f4x_core::item::make::{make_item, Grade};
     use std::collections::BTreeSet;
     let (_, mut w) = worlds().remove(0);
-    let rules = w.content().rules.clone();
+    let content = w.content().clone();
+    let rules = &content.rules;
     let item_rules = rules.config.item.clone();
     let rng = &mut w.rng;
     let values = [0, 100, 300, 1000, 3000];
@@ -785,7 +792,7 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
             let mut taken = Vec::new();
             let mut prefabs = BTreeSet::new();
             for _ in 0..200 {
-                let item = make_item(rng, &rules, grade, value, &mut taken);
+                let item = make_item(rng, rules, grade, value, &mut taken);
                 match item.prefab {
                     Some(id) => {
                         assert!(prefabs.insert(id), "{id:?} given twice");
@@ -803,7 +810,7 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
                     }
                     None => {
                         let max_cost = match grade {
-                            Grade::Enchant => Craft::EnchantItem.max_power_cost(&rules),
+                            Grade::Enchant => Craft::EnchantItem.max_power_cost(rules),
                             _ => item_rules.random_max_power_cost,
                         };
                         let best = rules
@@ -818,7 +825,7 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
                             .map(|d| {
                                 let mut one = design_of(&item);
                                 one.powers = vec![f4x_def::rules::ItemPowerId::new(d.num)];
-                                figures(&crafting::build(&one, &rules))
+                                figures(&crafting::build(&one, rules))
                             })
                             .fold([0; 7], |a, b| std::array::from_fn(|k| a[k].max(b[k])));
                         let got = figures(&item);
@@ -947,7 +954,8 @@ fn a_swords_attack_ability_is_the_heros_for_its_melee_blows_only() {
         let Some(hero) = hero_at(&mut w, p, home) else {
             continue;
         };
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let own = w.units().unit_abilities(hero);
         let Some(slot) = w
             .units()
@@ -958,13 +966,12 @@ fn a_swords_attack_ability_is_the_heros_for_its_melee_blows_only() {
             continue;
         };
         let Some(sword) = items(&w).into_iter().find(|i| {
-            i.kind == ItemKind::Sword
-                && i.granted_abilities(&rules).iter().any(|a| !own.contains(a))
+            i.kind == ItemKind::Sword && i.granted_abilities(rules).iter().any(|a| !own.contains(a))
         }) else {
             continue;
         };
         let given: Vec<_> = sword
-            .granted_abilities(&rules)
+            .granted_abilities(rules)
             .into_iter()
             .filter(|a| !own.contains(a))
             .collect();
@@ -999,7 +1006,8 @@ fn a_swords_attack_ability_is_the_heros_for_its_melee_blows_only() {
 fn a_prefab_item_is_saved_as_a_reference_and_comes_back_whole_with_its_charges() {
     for (name, mut w) in worlds() {
         let p = w.wizards()[0];
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let def = rules
             .items
             .defs()
@@ -1018,7 +1026,7 @@ fn a_prefab_item_is_saved_as_a_reference_and_comes_back_whole_with_its_charges()
             "{name}: the item written whole"
         );
         let back = f4x_core::world::save::Snapshot::from_text(&saved)
-            .and_then(|s| s.restore(content()))
+            .and_then(|s| s.restore(crate::support::content()))
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(
             back.items().armory(p).vault[0].as_ref(),

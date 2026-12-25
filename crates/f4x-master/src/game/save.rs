@@ -161,9 +161,13 @@ impl std::fmt::Debug for Game {
     }
 }
 
-pub fn load_game(path: &Path, content: Content, check: ContentCheck) -> Result<Loaded, SaveError> {
+pub fn load_game(
+    path: &Path,
+    content: impl Into<Arc<Content>>,
+    check: ContentCheck,
+) -> Result<Loaded, SaveError> {
     let text = read_text(path)?;
-    let content = Arc::new(content);
+    let content = content.into();
     let restored = with_content_fallback(&content, || {
         SaveFile::from_text(&text)?.restore(content.clone(), check)
     })?;

@@ -388,7 +388,7 @@ mod tests {
     use super::*;
     use f4x_core::map::terrain::{TerrainClass as C, Terrains};
 
-    fn world(rows: &[&str]) -> (Grid, Content) {
+    fn world(rows: &[&str]) -> (Grid, std::sync::Arc<Content>) {
         let content = crate::test_app::shipped::content().clone();
         let terrains: &Terrains = &content.terrains;
         let id = |c: C| {

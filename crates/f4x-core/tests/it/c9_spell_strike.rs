@@ -756,7 +756,7 @@ fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the
 
 #[test]
 fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let modded = crate::support::with_mod("caster_of_magic");
     assert!(
         modded
             .rules
@@ -773,7 +773,8 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
         ),
     ] {
         for (name, mut w, p, other) in games {
-            let rules = w.content().rules.clone();
+            let content = w.content().clone();
+            let rules = &content.rules;
             let spell = rules
                 .spells
                 .iter()
@@ -829,7 +830,7 @@ fn a_spell_cast_overland_costs_the_battle_price_times_the_factor_of_the_spell_or
 
 #[test]
 fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_nothing() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let modded = crate::support::with_mod("caster_of_magic");
     let clears = modded.rules.config.spell_effects.lycanthropy_clears.clone();
     let games = [
         (
@@ -925,7 +926,7 @@ fn lycanthropy_in_the_mod_clears_what_the_mod_names_and_the_shipped_rules_clear_
 
 #[test]
 fn the_mods_dispel_of_a_square_asks_whose_square_it_is() {
-    let modded = std::sync::Arc::new(crate::support::with_mod("caster_of_magic"));
+    let modded = crate::support::with_mod("caster_of_magic");
     let asked = &modded.rules.config.spell_effects.changes.dispel_squares;
     let refused = Some(Rejection::Magic(MagicError::Target(
         TargetError::NothingToDispel,

@@ -565,7 +565,7 @@ mod tests {
     use f4x_core::rules::damage_type::DamageType;
 
     fn content() -> Arc<Content> {
-        Arc::new(shipped().clone())
+        shipped().clone()
     }
 
     #[test]

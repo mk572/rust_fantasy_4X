@@ -219,7 +219,7 @@ mod ai_strategy {
     fn an_override_sets_the_lever_it_names_and_no_other() {
         let before = values(shipped());
         for (override_name, _) in &before {
-            let mut after = shipped();
+            let mut after = shipped().clone();
             assert_eq!(after.set(override_name, "1"), Ok(()), "{override_name}");
             for ((name, was), (_, is)) in before.iter().zip(values(after)) {
                 let expected = if name == override_name { 1.0 } else { *was };
@@ -231,7 +231,7 @@ mod ai_strategy {
     #[test]
     fn the_short_names_set_a_number_of_every_objective() {
         for (short, lever) in [("CITIES", "CITIES_WANTED"), ("strike", "STRIKE_BASE")] {
-            let mut after = shipped();
+            let mut after = shipped().clone();
             assert_eq!(after.set(short, "1"), Ok(()), "{short}");
             for ((name, was), (_, is)) in values(shipped()).iter().zip(values(after)) {
                 let expected = if name.ends_with(lever) { 1.0 } else { *was };
@@ -242,7 +242,7 @@ mod ai_strategy {
 
     #[test]
     fn a_name_without_its_prefix_or_a_value_out_of_range_is_not_taken() {
-        let mut levers = shipped();
+        let mut levers = shipped().clone();
         assert_eq!(levers.set("OFFER", "1"), Err(OverrideError::UnknownLever));
         assert_eq!(
             levers.set("NO_SUCH_LEVER", "1"),
@@ -354,8 +354,8 @@ mod unit_estimate {
     use f4x_def::rules::UnitDef;
     use f4x_def::rules::*;
 
-    fn rules() -> Rules {
-        f4x_def::testdir::shipped().rules.clone()
+    fn rules() -> &'static Rules {
+        &f4x_def::testdir::shipped().rules
     }
 
     fn rated(r: &Rules) -> UnitDef {
@@ -405,7 +405,7 @@ mod unit_estimate {
 
     #[test]
     fn a_changed_unit_is_worth_what_its_new_stats_say() {
-        let mut r = rules();
+        let mut r = rules().copy_to_change();
         let unit = rated(&r);
         let before = r.combat_rating(&unit, 0).expect("a rating");
         r.units
@@ -433,7 +433,7 @@ mod unit_estimate {
 
     #[test]
     fn there_is_no_estimate_without_weights_nor_for_a_ship() {
-        let mut r = rules();
+        let mut r = rules().copy_to_change();
         let unit = rated(&r);
         let ship = r
             .units
@@ -483,7 +483,7 @@ mod unit_estimate {
             .find(|t| f4x_def::hero::HeroAbilities::from_ids(&t.abilities).might == might.might)
             .expect("a hero with Might");
         let hero = r.units.get(t.unit).clone();
-        let mut without = r.clone();
+        let mut without = r.copy_to_change();
         without.hero_templates.clear();
         let melee = |rules: &Rules, level| {
             rules
@@ -498,7 +498,7 @@ mod unit_estimate {
             .get(hero.level_path.expect("a hero has a level path"))
             .level_count()
             - 1;
-        assert!(melee(&r, top) > melee(&without, top));
+        assert!(melee(r, top) > melee(&without, top));
     }
 }
 

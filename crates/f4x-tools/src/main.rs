@@ -119,9 +119,10 @@ fn main() -> ExitCode {
     }
 }
 
-fn content(dir: Option<&String>) -> Result<Content, String> {
+fn content(dir: Option<&String>) -> Result<std::sync::Arc<Content>, String> {
     let dir = dir.map_or_else(|| PathBuf::from(f4x_def::SHIPPED_CONTENT), PathBuf::from);
     f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
+        .map(std::sync::Arc::new)
         .map_err(|e| e.to_string())
 }
 

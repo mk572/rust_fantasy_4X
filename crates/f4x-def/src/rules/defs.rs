@@ -3574,7 +3574,8 @@ fn without_quoted(text: &str) -> String {
     out
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+/// Not `Clone` on purpose, like the [`Content`](crate::content::Content) it is a part of.
+#[derive(Debug, PartialEq, Default)]
 pub struct Rules {
     pub config: RulesConfig,
     pub races: Registry<RaceDef>,
@@ -3599,6 +3600,60 @@ pub struct Rules {
     pub lairs: super::lair::LairRules,
     pub ai_strategy: super::ai_strategy::StrategyAiRules,
     pub ai_battle: super::ai_battle::BattleAiRules,
+}
+
+impl Rules {
+    /// A copy of all of it, for one that is then changed.
+    pub fn copy_to_change(&self) -> Rules {
+        let Rules {
+            config,
+            races,
+            units,
+            abilities,
+            buildings,
+            realms,
+            spells,
+            items,
+            item_powers,
+            level_paths,
+            wizards,
+            retorts,
+            hero_templates,
+            estimate,
+            worth,
+            sight_unmodified,
+            reforms,
+            degraded,
+            battle,
+            lairs,
+            ai_strategy,
+            ai_battle,
+        } = self;
+        Rules {
+            config: config.clone(),
+            races: races.clone(),
+            units: units.clone(),
+            abilities: abilities.clone(),
+            buildings: buildings.clone(),
+            realms: realms.clone(),
+            spells: spells.clone(),
+            items: items.clone(),
+            item_powers: item_powers.clone(),
+            level_paths: level_paths.clone(),
+            wizards: wizards.clone(),
+            retorts: retorts.clone(),
+            hero_templates: hero_templates.clone(),
+            estimate: estimate.clone(),
+            worth: worth.clone(),
+            sight_unmodified: *sight_unmodified,
+            reforms: reforms.clone(),
+            degraded: degraded.clone(),
+            battle: battle.clone(),
+            lairs: lairs.clone(),
+            ai_strategy: ai_strategy.clone(),
+            ai_battle: *ai_battle,
+        }
+    }
 }
 
 pub const MONTHS_PER_YEAR: u32 = 12;

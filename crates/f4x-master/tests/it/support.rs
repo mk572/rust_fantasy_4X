@@ -20,7 +20,7 @@ pub fn games() -> Vec<(String, Game)> {
         .collect()
 }
 
-pub fn content() -> f4x_def::content::Content {
+pub fn content() -> std::sync::Arc<f4x_def::content::Content> {
     shipped()
 }
 

@@ -816,12 +816,12 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
         let mut all: Vec<&std::path::Path> =
             layers.iter().map(std::path::PathBuf::as_path).collect();
         all.push(&shipped);
-        contents.push(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")));
+        let loaded = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
+        contents.push(std::sync::Arc::new(loaded));
     }
     let mut seen = 0;
     for content in contents {
         let rule = content.rules.battle.fields.fortress_lightning;
-        let content = std::sync::Arc::new(content);
         if let Some(r) = rule {
             for skill in [0, 40, 400] {
                 let mut before = 0;

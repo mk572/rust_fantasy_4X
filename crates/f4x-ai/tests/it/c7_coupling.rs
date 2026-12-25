@@ -57,7 +57,7 @@ fn reads(code: &str, name: &str) -> bool {
 
 #[test]
 fn every_lever_is_read() {
-    let mut rules = shipped().rules.clone();
+    let mut rules = shipped().rules.copy_to_change();
     let mut names: Vec<(String, String)> = Vec::new();
     rules
         .ai_strategy

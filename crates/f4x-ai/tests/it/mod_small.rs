@@ -11,7 +11,7 @@ use f4x_def::testdir::{sample, shipped_dir, small_mod_dir, TestDir, TestResult};
 use f4x_master::{load_game, save_game, Game};
 use f4x_newgame::setup::{new_game, NewGame};
 
-fn with_small_mod() -> Result<Content, Box<dyn std::error::Error>> {
+fn with_small_mod() -> Result<std::sync::Arc<Content>, Box<dyn std::error::Error>> {
     let list = ModList::load(&[small_mod_dir()], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
     let shipped = shipped_dir();
@@ -22,7 +22,7 @@ fn with_small_mod() -> Result<Content, Box<dyn std::error::Error>> {
         .collect();
     let mut content = load_content_layers(&dirs)?;
     content.mods = list.records();
-    Ok(content)
+    Ok(std::sync::Arc::new(content))
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn a_game_with_a_mod_is_played_saved_and_loaded_back_with_the_mod_only() -> Test
     save_game(&path, &game, Ai::plans_of(&ais))?;
     let back = load_game(&path, content.clone(), ContentCheck::Strict)?;
     assert_eq!(back.game.round(), game.round());
-    let refused = |c: Content| match load_game(&path, c, ContentCheck::Strict) {
+    let refused = |c: std::sync::Arc<Content>| match load_game(&path, c, ContentCheck::Strict) {
         Err(SaveError::Load(LoadError::Content(e))) => {
             e.issues.iter().map(|i| i.at.clone()).collect::<Vec<_>>()
         }
@@ -55,13 +55,13 @@ fn a_game_with_a_mod_is_played_saved_and_loaded_back_with_the_mod_only() -> Test
         refused(f4x_def::testdir::shipped().clone()),
         ["mod half_upkeep"]
     );
-    let mut other = content.clone();
+    let mut other = content.copy_to_change();
     other.mods[0].hash = "0".repeat(64);
-    assert_eq!(refused(other), ["mod half_upkeep"]);
+    assert_eq!(refused(other.into()), ["mod half_upkeep"]);
     Ok(())
 }
 
-fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
+fn with_a_new_hero() -> Result<std::sync::Arc<Content>, Box<dyn std::error::Error>> {
     let shipped = f4x_def::testdir::shipped();
     let model = shipped
         .rules
@@ -99,10 +99,10 @@ fn with_a_new_hero() -> Result<Content, Box<dyn std::error::Error>> {
         format!("(add: [(unit: {free}, picks: 1, paths: [Warrior, Mage], abilities: [], casting_skill: 1, spells: [], gender: Feminine, class: Hero)])"),
     )?;
     let shipped_path = shipped_dir();
-    Ok(load_content_layers(&[
+    Ok(std::sync::Arc::new(load_content_layers(&[
         layer.as_path(),
         shipped_path.as_path(),
-    ])?)
+    ])?))
 }
 
 #[test]

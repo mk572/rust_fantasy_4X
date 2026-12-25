@@ -455,7 +455,8 @@ mod tests {
 
     #[test]
     fn only_nothing_housing_and_trade_goods_are_open() {
-        let rules = game(COAST_CITY, 8).content().rules.clone();
+        let content = game(COAST_CITY, 8).content().clone();
+        let rules = &content.rules;
         let building = rules.buildings.iter().next().map(|(b, _)| b);
         let unit = rules.units.iter().next().map(|(u, _)| u);
         assert!(is_open(None));

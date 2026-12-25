@@ -10,7 +10,7 @@ use crate::support::{mod_worlds, with_mod};
 #[test]
 fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
     for mod_name in ["caster_of_magic", "warlord"] {
-        let content = std::sync::Arc::new(with_mod(mod_name));
+        let content = with_mod(mod_name);
         let rules = &content.rules;
         let size = rules.config.city.neutral;
         for (name, mut w) in mod_worlds(mod_name) {
@@ -118,7 +118,7 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
 
 #[test]
 fn caster_of_magic_has_its_own_number_of_neutral_cities_by_the_area_of_the_map() {
-    let settings = with_mod("caster_of_magic").settings;
+    let settings = with_mod("caster_of_magic").settings.clone();
     let base = &f4x_def::testdir::shipped().settings;
     assert!(settings.neutral_cities_per_plane < base.neutral_cities_per_plane);
     for size in &settings.map_sizes {

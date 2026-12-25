@@ -1392,20 +1392,20 @@ mod tests {
 
     #[test]
     fn the_weapon_and_ranged_icons_follow_the_unit() {
-        let rules = f4x_def::testdir::shipped().rules.clone();
+        let rules = &f4x_def::testdir::shipped().rules;
         assert_eq!(melee_icon(0), stat::MELEE);
         assert_eq!(melee_icon(2), stat::MELEE_MITHRIL);
-        assert_eq!(ranged_icon(&rules, &[Ability::new(2 /* bow */)]), stat::BOW);
+        assert_eq!(ranged_icon(rules, &[Ability::new(2 /* bow */)]), stat::BOW);
         assert_eq!(
-            ranged_icon(&rules, &[Ability::new(19 /* fire_breath */)]),
+            ranged_icon(rules, &[Ability::new(19 /* fire_breath */)]),
             stat::BREATH
         );
         assert_eq!(
-            ranged_icon(&rules, &[Ability::new(56 /* rock_throwing */)]),
+            ranged_icon(rules, &[Ability::new(56 /* rock_throwing */)]),
             stat::ROCK
         );
         assert_eq!(
-            ranged_icon(&rules, &[Ability::new(28 /* ice_bolt */)]),
+            ranged_icon(rules, &[Ability::new(28 /* ice_bolt */)]),
             stat::BOLT
         );
     }
@@ -1473,7 +1473,8 @@ mod tests {
     #[test]
     fn a_hero_type_gets_a_portrait_on_the_sheets_of_offers_and_battles() -> Result<(), String> {
         let app = crate::view::App::for_test();
-        let rules = app.game.content().rules.clone();
+        let content = app.game.content().clone();
+        let rules = &content.rules;
         let template = rules.hero_templates.first().ok_or("no hero type")?;
         let def = rules.units.get(template.unit);
         let view = app

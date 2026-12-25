@@ -882,7 +882,7 @@ fn a_unit_with_ignore_pact_does_not_trespass() {
     for (name, mut w, a, b, unit) in neighbours() {
         assert!(w.trespassers(a).contains(&b), "{name}");
         let num = w.units().unit_def(unit).expect("a unit").num;
-        let mut content = w.content().clone();
+        let mut content = w.content().copy_to_change();
         let ignore = content
             .rules
             .abilities
@@ -2161,7 +2161,8 @@ fn a_wizard_whose_fortress_falls_is_defeated_only_with_less_casting_skill_than_t
     for target in [least, least - 1] {
         for (name, mut w, ids) in met() {
             let (a, c) = (ids[0], ids[1]);
-            let rules = w.content().rules.clone();
+            let content = w.content().clone();
+            let rules = &content.rules;
             let Some(capital) = w.economy().fortress_city(c) else {
                 continue;
             };
@@ -2170,7 +2171,7 @@ fn a_wizard_whose_fortress_falls_is_defeated_only_with_less_casting_skill_than_t
             }
             let Some(points) = (0..=target + 3).find(|&s| {
                 w.scenario_set_casting_skill(c, s);
-                w.wizard(c).expect("a wizard").casting_skill(&rules) == target
+                w.wizard(c).expect("a wizard").casting_skill(rules) == target
             }) else {
                 continue;
             };

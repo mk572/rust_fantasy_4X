@@ -56,9 +56,12 @@ pub fn with_content_fallback<T>(
     .map_err(SaveError::Load)
 }
 
-pub fn load_game(path: &Path, content: Content) -> Result<(World, Integrity), SaveError> {
+pub fn load_game(
+    path: &Path,
+    content: impl Into<std::sync::Arc<Content>>,
+) -> Result<(World, Integrity), SaveError> {
     let text = read_text(path)?;
-    let content = std::sync::Arc::new(content);
+    let content = content.into();
     let world = with_content_fallback(&content, || {
         Snapshot::from_text(&text)?
             .restore_with(content.clone(), ContentCheck::Strict)

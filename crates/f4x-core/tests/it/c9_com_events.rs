@@ -8,7 +8,7 @@ use f4x_def::content::Content;
 
 use crate::support::{mod_worlds, with_mod};
 
-fn caster_of_magic() -> Content {
+fn caster_of_magic() -> std::sync::Arc<Content> {
     with_mod("caster_of_magic")
 }
 
@@ -99,7 +99,7 @@ fn the_sky_says_what_the_running_events_change_in_a_battle() {
 
 #[test]
 fn a_computer_wizards_overland_spells_cost_its_levels_share_and_nothing_else_changes() {
-    let content = std::sync::Arc::new(caster_of_magic());
+    let content = caster_of_magic();
     let settings = content.settings.clone();
     for (name, mut w) in mod_worlds("caster_of_magic") {
         let p = w.wizards()[0];

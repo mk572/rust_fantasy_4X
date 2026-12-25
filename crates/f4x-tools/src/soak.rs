@@ -193,7 +193,7 @@ impl Options {
             .max(1)
     }
 
-    pub fn load_content(&self) -> Result<Content, String> {
+    pub fn load_content(&self) -> Result<std::sync::Arc<Content>, String> {
         use f4x_def::modding::{ModList, Part, GAME_VERSION};
         let version = Path::new(f4x_def::SHIPPED_MODS).join(&self.rules);
         let list = ModList::load(&[version], GAME_VERSION).map_err(|e| e.to_string())?;
@@ -203,7 +203,7 @@ impl Options {
         dirs.push(Path::new(f4x_def::SHIPPED_CONTENT));
         let mut content = f4x_def::load::load_content_layers(&dirs).map_err(|e| e.to_string())?;
         content.mods = list.records();
-        Ok(content)
+        Ok(std::sync::Arc::new(content))
     }
 }
 
@@ -399,7 +399,7 @@ pub fn in_parallel<T: Sync, R: Send>(
 }
 
 pub fn game(
-    content: &Content,
+    content: &std::sync::Arc<Content>,
     seed: u64,
     opts: &Options,
     roster: &Roster,

@@ -23,7 +23,7 @@ fn levels_of(content: &Content, way: WizardWay) -> Vec<u8> {
         .collect()
 }
 
-fn game(content: &Content, level: u8, seed: u64, all_ai: bool) -> World {
+fn game(content: &std::sync::Arc<Content>, level: u8, seed: u64, all_ai: bool) -> World {
     let mut spec = NewGame::with_wizards(WIZARDS);
     spec.seed = seed;
     spec.all_ai = all_ai;

@@ -7,6 +7,8 @@ How `rust_coding_rules.md` applies here. Commands: `CLAUDE.md`. Test design per 
 
 - Tests load the real content with the game's loader: `f4x_def::testdir::shipped()`,
   `world::testutil::shipped()` in core, `tests/it/support.rs`, the client's `test_app.rs`.
+- `Content` and `Rules` are not `Clone`. Read them through the shared handle (`w.content()`, `shipped()`; a `clone`
+  of it copies nothing); only a test that changes the content takes `copy_to_change()`.
 - Do not hand-build units, spells, buildings or terrain. Limits of a game in play come from the game
   (`w.max_tile()`, `w.max_battle_side()`), not from a setting's upper bound.
 - Refer to things by number with the alias as a comment (`104 /* high_men_spearmen */`); no name-to-number

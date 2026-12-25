@@ -58,7 +58,7 @@ fn with_ability(
     ability: Ability,
     on: bool,
 ) -> Result<Arc<Content>, String> {
-    let mut changed = content.clone();
+    let mut changed = content.copy_to_change();
     let unit = changed
         .rules
         .units

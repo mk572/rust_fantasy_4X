@@ -514,7 +514,8 @@ fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_
     use f4x_core::rules::Stat;
     for (name, mut w) in worlds() {
         let p = wizards(&w)[0];
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let offer_rules = rules.config.offer.clone();
         let first = offer_rules.first_turn;
         w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(1_000_000);
@@ -541,14 +542,14 @@ fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_
             }
             on
         };
-        let pool: Vec<u16> = mercenary_pool(&rules, planes.0, planes.1)
+        let pool: Vec<u16> = mercenary_pool(rules, planes.0, planes.1)
             .iter()
             .map(|d| d.num)
             .collect();
         assert!(!pool.is_empty(), "{name}");
         let percent = w
             .wizard(p)
-            .map(|m| m.stat(&rules, Stat::HireCostPercent, 100))
+            .map(|m| m.stat(rules, Stat::HireCostPercent, 100))
             .expect("a wizard");
         let top = mercenary_level(&offer_rules, 100, 0);
         let fame = (0..1000)

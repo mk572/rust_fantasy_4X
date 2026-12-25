@@ -69,7 +69,7 @@ impl Failed {
 
 pub(crate) struct Loaded {
     pub mods: ModList,
-    pub content: Content,
+    pub content: std::sync::Arc<Content>,
     pub help: f4x_def::help::Help,
     pub degraded: Vec<ContentIssue>,
     pub texts: Texts,
@@ -151,7 +151,7 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
         .collect();
     Ok(Loaded {
         mods,
-        content,
+        content: std::sync::Arc::new(content),
         help,
         degraded,
         texts,

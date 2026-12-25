@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_hero_duel_is_repeatable() {
-        let c = Arc::new(crate::testutil::shipped().clone());
+        let c = crate::testutil::shipped().clone();
         let (mut e1, mut e2) = (Vec::new(), Vec::new());
         let one = duel(&c, (0, 1), 5, 2, &mut e1);
         let two = duel(&c, (0, 1), 5, 2, &mut e2);

@@ -167,9 +167,10 @@ fn a_garrison_hall_counts_each_garrison_unit_twice() {
 #[test]
 fn the_towers_add_casting_skill() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let wizard = w.wizard(p).expect("a wizard");
-        let bonus = wizard.stat(&rules, Stat::CastingSkill, 0);
+        let bonus = wizard.stat(rules, Stat::CastingSkill, 0);
         let points = wizard.skill_points();
         let adds = |b: BuildingId, stat: Stat| -> i32 {
             rules
@@ -262,7 +263,7 @@ fn a_unit_with_stealth_shows_only_to_its_owner() {
         };
         assert!(w.economy().unit_visible_to(unit, other), "{name}");
         let num = w.units().unit_def(unit).expect("a unit").num;
-        let mut content = w.content().clone();
+        let mut content = w.content().copy_to_change();
         let mut abilities = content.rules.abilities.defs().iter();
         let stealth = abilities
             .find(|a| a.id == "stealth")
@@ -289,7 +290,8 @@ fn a_unit_that_needs_land_or_citizens_waits_for_them() {
     let (mut small, mut landless, mut made) = (0, 0, 0);
     for (name, mut w, _, _) in games() {
         w.add_race_players();
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
         let picky: Vec<_> = rules
             .units
@@ -378,7 +380,7 @@ fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
         };
         let size = |w: &World| w.economy().city_economy(city).expect("an economy").max_size;
         let set = |w: &mut World, bonus: Option<RoomBonus>| {
-            let mut content = w.content().clone();
+            let mut content = w.content().copy_to_change();
             content
                 .rules
                 .races
@@ -425,7 +427,8 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
     let mut picked = 0;
     for (name, mut w, _, _) in games() {
         w.add_race_players();
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
         let sites: Vec<Position> = (0..height)
             .flat_map(|y| (0..width).map(move |x| (x, y)))
@@ -546,7 +549,8 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
 fn a_spell_that_gives_by_the_ores_gives_the_units_trained_under_it_what_the_veins_make() {
     let (mut with_ore, mut without) = (0, 0);
     for (name, mut w, wizard, _) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let gifts: Vec<_> = rules
             .spells
             .iter()
@@ -635,7 +639,8 @@ fn a_spell_that_gives_by_the_ores_gives_the_units_trained_under_it_what_the_vein
 fn a_spell_that_adds_charges_gives_a_unit_that_casts_a_spell_of_its_own_more() {
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let at = w.city_position(city).expect("a position");
         let adding: Vec<_> = rules
             .spells
@@ -930,7 +935,8 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
     let (mut units, mut gifts_seen) = (0, 0);
     for (name, mut w, _, _) in games() {
         w.add_race_players();
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
         let mut sites = (0..height)
             .flat_map(|y| (0..width).map(move |x| (x, y)))
@@ -1057,7 +1063,8 @@ fn a_unit_starts_at_the_level_its_city_trains_it_to() {
     use f4x_def::rules::effects::Effect;
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let race = w.economy().city_race(city).expect("a race");
         let unit = rules
             .units
@@ -1127,7 +1134,8 @@ fn a_unit_starts_at_the_level_its_city_trains_it_to() {
 fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
     let (mut seen, mut walls) = (0, 0);
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let at = w.city_position(city).expect("a position");
         let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
         let kind = rules
@@ -1256,7 +1264,8 @@ fn a_retort_cuts_the_cost_of_a_spell_by_where_it_is_cast() {
 #[test]
 fn a_retort_that_calms_every_city_takes_that_much_unrest_off_each() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let calming: Vec<_> = rules
             .retorts
             .iter()
@@ -1296,7 +1305,8 @@ fn a_retort_that_calms_every_city_takes_that_much_unrest_off_each() {
 fn a_unit_the_wizard_trains_has_what_the_wizards_retorts_give_it() {
     let mut tested = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let at = w.city_position(city).expect("a city on the map");
         w.cheat_set_citizens(city, 3);
         for (retort, row) in rules.retorts.iter().filter(|(_, d)| !d.trained.is_empty()) {
@@ -1384,7 +1394,8 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
     let mut seen = 0;
     for (name, mut w, p, _) in games() {
         let rules_content = w.shared_content();
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         for (spell, def) in rules.spells.iter().filter(|(_, d)| !d.retorts.is_empty()) {
             for (retort, row) in rules.retorts.iter() {
                 let books = rules.config.wizard.creation_picks - row.cost;
@@ -3068,7 +3079,8 @@ fn a_spell_of_units_alone_is_open_to_no_wizard_and_a_hero_of_the_mod_may_know_it
 fn shadow_strike_adds_a_thrown_attack_of_one_and_a_third_of_the_melee() {
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let at = w.city_position(city).expect("a position");
         let spell = rules
             .spells
@@ -3191,7 +3203,8 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
     use f4x_def::rules::UnitKind;
     let mut tried = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let at = w.city_position(city).expect("a city");
         let race = w.economy().city_race(city).expect("a race");
         let gifts: Vec<_> = rules
@@ -3279,7 +3292,8 @@ fn a_reform_with_gifts_gives_them_to_the_units_trained_under_it_and_no_others() 
 fn a_city_emptied_of_illusions_keeps_what_others_laid_on_it() {
     use f4x_core::rules::SpellTarget;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let of = |target: SpellTarget| {
             rules
                 .spells
@@ -3315,7 +3329,8 @@ fn a_city_emptied_of_illusions_keeps_what_others_laid_on_it() {
 fn a_city_enchantment_shapes_the_units_trained_under_it() {
     let mut tried = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let at = w.city_position(city).expect("a city");
         let race = w.economy().city_race(city).expect("a race");
         let Some((spell, quality)) = rules.spells.iter().find_map(|(s, d)| {
@@ -3486,7 +3501,7 @@ fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
         );
         // A hero is one of a kind also when the content does not say so of the spell.
         let shipped = w.content().clone();
-        let mut unsaid = shipped.clone();
+        let mut unsaid = shipped.copy_to_change();
         unsaid
             .rules
             .spells
@@ -3584,7 +3599,8 @@ fn death_reckoning_wears_down_the_other_side_each_turn() {
     use f4x_def::rules::damage_type::DamageType;
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let reckoning = rules.battle.fields.death_reckoning.expect("its numbers");
         let spell = rules
             .spells
@@ -3615,7 +3631,7 @@ fn death_reckoning_wears_down_the_other_side_each_turn() {
             .iter()
             .position(|u| u.side == f4x_battle::Side::Defender)
             .expect("a defender");
-        assert!(!battle.units[target].is_immune_to(&[DamageType::Death], &rules));
+        assert!(!battle.units[target].is_immune_to(&[DamageType::Death], rules));
         let before = battle.units[target].damage_kinds;
         battle.turn_effects();
         let after = battle.units[target].damage_kinds;
@@ -3634,7 +3650,8 @@ fn a_frozen_flier_comes_down_until_it_thaws() {
     use f4x_def::rules::unit_flag::UnitFlag;
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let flier = rules
             .units
             .iter()
@@ -3661,7 +3678,8 @@ fn chaos_embrace_gives_every_chaos_creature_a_doom_gaze() {
     use f4x_def::rules::realm::Realm;
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let Some(embrace) = rules.spells.id_numbered(627 /* chaos_embrace */) else {
             continue;
         };
@@ -3696,7 +3714,8 @@ fn chaos_embrace_gives_every_chaos_creature_a_doom_gaze() {
 fn what_a_global_enchantment_gives_reaches_its_wizards_units_on_the_map_and_no_others() {
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let Some(spell) = rules.spells.id_numbered(620 /* clairvoyance */) else {
             continue;
         };
@@ -3732,7 +3751,8 @@ fn ice_age_slows_the_other_wizards_ships_and_nothing_of_its_own() {
     use f4x_def::rules::MovementType;
     let mut checked = 0;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let Some(spell) = rules.spells.id_numbered(303 /* ice_age */) else {
             continue;
         };
@@ -4123,8 +4143,9 @@ fn the_spell(
 #[test]
 fn a_mission_gives_its_caster_power_and_weakens_the_citys_defenders_against_them() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| d.mission.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.mission.is_some());
         let mission = rules.spells.get(spell).mission.expect("a mission");
         let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
         let before = w.economy().mission_power(other);
@@ -4141,8 +4162,9 @@ fn a_mission_gives_its_caster_power_and_weakens_the_citys_defenders_against_them
 #[test]
 fn a_raised_building_stands_again_until_its_owner_sells_it() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| d.builds.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.builds.is_some());
         let building = f4x_core::rules::BuildingId::new(
             rules.spells.get(spell).builds.expect("a building").num(),
         );
@@ -4166,8 +4188,9 @@ fn a_raised_building_stands_again_until_its_owner_sells_it() {
 #[test]
 fn a_sentient_creature_learns_by_experience() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| d.sentient.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.sentient.is_some());
         let creature = rules
             .units
             .iter()
@@ -4187,8 +4210,9 @@ fn a_sentient_creature_learns_by_experience() {
 fn whoever_keeps_clairvoyance_sees_all() {
     use f4x_def::rules::global_effect::GlobalEffect;
     for (name, mut w, p, _) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| GlobalEffect::Clairvoyance.is_in(d));
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| GlobalEffect::Clairvoyance.is_in(d));
         assert!(!w.sees_all(p), "{name}");
         w.scenario_add_global(p, spell);
         assert!(w.sees_all(p), "{name}");
@@ -4198,8 +4222,9 @@ fn whoever_keeps_clairvoyance_sees_all() {
 #[test]
 fn the_meteors_of_a_kept_spell_all_fall_in_the_turns_it_names() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| d.meteors.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.meteors.is_some());
         let meteors = rules.spells.get(spell).meteors.expect("meteors");
         let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
         let kind = rules
@@ -4234,9 +4259,10 @@ fn the_meteors_of_a_kept_spell_all_fall_in_the_turns_it_names() {
 #[test]
 fn a_surge_gives_a_slow_spell_back_before_it_recharges_by_itself() {
     for (name, w, _, _) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let surge = rules.battle.fields.surge_recharge.expect("surge recharge");
-        let spell = the_spell(&rules, |d| d.meteors.is_some());
+        let spell = the_spell(rules, |d| d.meteors.is_some());
         let mut casting =
             f4x_battle::unit::UnitCasting::default().with_cast(Some(f4x_def::rules::UnitCast {
                 spell,
@@ -4256,8 +4282,9 @@ fn a_burning_spell_of_one_with_the_physics_reform_strikes_its_target_twice() {
     use f4x_battle::battlemagic::spell_type::SpellType;
     use f4x_def::rules::damage_type::DamageType;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let reform = the_spell(&rules, |d| d.physical_echo.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let reform = the_spell(rules, |d| d.physical_echo.is_some());
         let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
         let kind = rules
             .units
@@ -4310,8 +4337,9 @@ fn a_burning_spell_of_one_with_the_physics_reform_strikes_its_target_twice() {
 fn an_age_of_ice_turns_the_land_of_others_cities_and_not_of_its_wizards() {
     use f4x_core::map::terrain::TerrainClass;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| !d.enemy_scaled.is_empty());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| !d.enemy_scaled.is_empty());
         let at = w.city_position(city).expect("a position");
         let grass = w
             .content()
@@ -4345,8 +4373,9 @@ fn an_age_of_ice_turns_the_land_of_others_cities_and_not_of_its_wizards() {
 #[test]
 fn the_nodes_others_hold_stir_against_a_friend_of_the_wild() {
     for (name, mut w, p, _) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| d.wild.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.wild.is_some());
         w.scenario_add_global(p, spell);
         assert!(w.wild_of(p).is_some(), "{name}");
 
@@ -4362,14 +4391,15 @@ fn those_aboard_an_engine_ship_are_hidden_from_who_keeps_the_engineering_reform(
     use f4x_core::rules::MovementType;
     let mut checked = 0;
     for (name, mut w, p, _) in games() {
-        let rules = w.content().rules.clone();
-        let reform = the_spell(&rules, |d| d.hides_passengers.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let reform = the_spell(rules, |d| d.hides_passengers.is_some());
         let engine = rules
             .spells
             .get(reform)
             .hides_passengers
             .expect("an engine");
-        let gives_engine = the_spell(&rules, |d| {
+        let gives_engine = the_spell(rules, |d| {
             d.trained
                 .iter()
                 .any(|g| format!("{g:?}").contains(&format!("Grant({engine:?})")))
@@ -4446,7 +4476,8 @@ fn a_pact_teaches_the_summoning_of_a_creature_where_the_books_reach_far_enough()
     use f4x_def::rules::effects::Effect;
     let (mut taught, mut refused) = (0, 0);
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let per = rules
             .spells
             .iter()
@@ -4487,10 +4518,11 @@ fn a_pact_teaches_the_summoning_of_a_creature_where_the_books_reach_far_enough()
 #[test]
 fn a_great_spell_of_one_who_masters_the_planet_earns_a_free_earthquake() {
     for (name, mut w, p, _) in games() {
-        let rules = w.content().rules.clone();
-        let mastery = the_spell(&rules, |d| d.follow_up.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let mastery = the_spell(rules, |d| d.follow_up.is_some());
         let follow = rules.spells.get(mastery).follow_up.expect("a follow up");
-        let great = the_spell(&rules, |d| d.cost >= follow.cost_at_least);
+        let great = the_spell(rules, |d| d.cost >= follow.cost_at_least);
         w.earn_follow_up(p, great);
         assert_eq!(w.free_casts(p, follow.spell), 0, "{name}: not kept yet");
         w.scenario_add_global(p, mastery);
@@ -4506,8 +4538,9 @@ fn a_unit_the_tactician_recalls_leaves_the_battle_to_come_back_whole() {
     use f4x_battle::battlemagic::spell::Cast;
     use f4x_battle::battlemagic::spell_type::SpellType;
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| {
             d.hook_args("battle_effect")
                 .and_then(|a| a.first())
                 .is_some_and(|a| a == "tactical_recall")
@@ -4552,8 +4585,9 @@ fn drones_called_to_a_battle_gain_from_what_their_wizard_knows() {
     use f4x_battle::battlemagic::spell_type::SpellType;
     use f4x_def::rules::{MakerGive, MakerNeed};
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| !d.summon_gifts.is_empty());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| !d.summon_gifts.is_empty());
         let def = rules.spells.get(spell);
         let (reform, ability) = def
             .summon_gifts
@@ -4610,8 +4644,9 @@ fn drones_are_fitted_out_from_the_fortress_city() {
     use f4x_battle::battlemagic::spell_type::SpellType;
     use f4x_def::rules::MakerNeed;
     for (name, mut w, p, fortress_city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| !d.summon_gifts.is_empty());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| !d.summon_gifts.is_empty());
         let def = rules.spells.get(spell);
         // Every building the gifts ask for, raised in the fortress city.
         let buildings: Vec<_> = def
@@ -4678,7 +4713,8 @@ fn drones_are_fitted_out_from_the_fortress_city() {
 fn a_champion_summoned_without_the_maker_retort_may_be_a_strayed_hero() {
     use f4x_core::hero::kind::Class;
     for (name, mut w, p, _) in games() {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let (kind, strayed) = rules
             .hero_templates
             .iter()
@@ -4724,8 +4760,9 @@ fn on_map_and_in_battle(w: &World, unit: hecs::Entity, foe: hecs::Entity) -> ([i
 #[test]
 fn a_sentient_creature_has_its_levels_on_the_map_as_in_a_battle() {
     for (name, mut w, p, city) in games() {
-        let rules = w.content().rules.clone();
-        let spell = the_spell(&rules, |d| d.sentient.is_some());
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.sentient.is_some());
         let creature = rules
             .units
             .iter()
@@ -4771,7 +4808,8 @@ fn a_standing_spell_does_the_same_to_a_unit_on_the_map_and_in_a_battle() {
     for of_kind in of_kinds {
         let worlds = ["warlord", "caster_of_magic"].map(mod_worlds);
         for (name, mut w) in worlds.into_iter().flatten() {
-            let rules = w.content().rules.clone();
+            let content = w.content().clone();
+            let rules = &content.rules;
             let (p, other) = (w.wizards()[0], w.wizards()[1]);
             let city = w.economy().cities_of(p)[0].0;
             let home = w.wizard(p).expect("a wizard").capital_race();
@@ -4826,7 +4864,8 @@ fn a_spell_on_everyone_elses_units_reaches_who_its_rules_say_in_whosever_battle(
         .into_iter()
         .flatten()
     {
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let wizards = w.wizards();
         let &[caster, victim, ..] = wizards.as_slice() else {
             continue;

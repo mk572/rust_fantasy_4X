@@ -642,7 +642,7 @@ fn a_unit_with_stealth_in_sight_of_a_site_scouts_its_guards() {
             s.name
         );
         let num = s.w.units().unit_def(units[0]).expect("a unit").num;
-        let mut content = s.w.content().clone();
+        let mut content = s.w.content().copy_to_change();
         let stealth = content
             .rules
             .abilities

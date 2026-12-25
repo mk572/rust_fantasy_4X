@@ -268,7 +268,8 @@ impl App {
     ) -> (bool, bool) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (wx, wy) = WINDOW;
-        let rules = self.game.content().rules.clone();
+        let content = self.game.content().clone();
+        let rules = &content.rules;
         let hero_kind = match offer {
             Offer::Hero { kind, .. } | Offer::Summoned { kind, .. } => Some(*kind),
             _ => None,
@@ -377,7 +378,8 @@ impl App {
         self.draw_pic(lay, &self.art.item_file(item), 0, 0, x + 9.0, y + 6.0);
         let name = self.names.item_name(item, &self.texts);
         self.draw_styled(view, &Style::set(4, 4), &name, x + 31.0, y + 12.0);
-        let rules = self.game.content().rules.clone();
+        let content = self.game.content().clone();
+        let rules = &content.rules;
         let b = item.bonus;
         let mut lines: Vec<String> = Vec::new();
         for (v, what) in [

@@ -1569,7 +1569,7 @@ mod tests {
     use super::*;
 
     fn content() -> Arc<Content> {
-        Arc::new(crate::testutil::shipped().clone())
+        crate::testutil::shipped().clone()
     }
 
     #[test]

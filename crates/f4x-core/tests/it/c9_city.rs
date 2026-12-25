@@ -476,7 +476,8 @@ fn a_building_sells_for_a_third_of_its_cost_once_a_turn_and_not_while_another_ne
     for (name, mut w) in worlds().into_iter().step_by(2) {
         let p = wizards(&w)[0];
         let city = cities_of(&w, p)[0];
-        let rules = w.content().rules.clone();
+        let content = w.content().clone();
+        let rules = &content.rules;
         let race = w.economy().city_race(city).expect("a race");
         let pair = rules.buildings.iter().find_map(|(_, d)| {
             let needs = *d.requires.first()?;
@@ -1690,7 +1691,7 @@ fn a_building_that_asks_for_a_river_starts_only_with_one_in_the_area() {
             .map(|(p, _)| p)
             .collect();
         reland(&mut w, city, None);
-        let mut content = w.content().clone();
+        let mut content = w.content().copy_to_change();
         let asking: Vec<BuildingId> = content
             .rules
             .buildings

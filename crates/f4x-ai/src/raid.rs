@@ -652,7 +652,8 @@ mod tests {
     fn a_party_with_normal_weapons_leaves_guards_that_weapons_barely_hurt_unless_a_spell_arms_it(
     ) -> TestResult {
         use crate::site::{expected_vs, unarmed_share};
-        let rules = &game(COAST_CITY, 8).content().rules.clone();
+        let content = &game(COAST_CITY, 8).content().clone();
+        let rules = &content.rules;
         let ability = rules
             .abilities
             .id_numbered(71 /* weapon_immunity */)

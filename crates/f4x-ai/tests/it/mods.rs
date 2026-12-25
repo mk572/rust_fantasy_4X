@@ -45,7 +45,7 @@ fn the_ais_play_on_with_every_mod_of_the_game_on() -> TestResult {
         let shipped = shipped_dir();
         let mut all: Vec<&std::path::Path> = layers.iter().map(|p| p.as_path()).collect();
         all.push(&shipped);
-        let content = load_content_layers(&all)?;
+        let content = std::sync::Arc::new(load_content_layers(&all)?);
         let spec = NewGame {
             seed: 3,
             all_ai: true,

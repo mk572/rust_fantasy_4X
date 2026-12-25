@@ -166,7 +166,7 @@ pub fn fresh_game(case: WorldCase) -> Table {
         .into()
 }
 
-pub fn content() -> &'static Content {
+pub fn content() -> &'static std::sync::Arc<Content> {
     shipped()
 }
 
@@ -333,7 +333,7 @@ pub fn limits(knob: &Knob) -> (u32, u32) {
     (if bad.is_some() { ok } else { 0 }, high)
 }
 
-pub fn with_mod(name: &str) -> Content {
+pub fn with_mod(name: &str) -> std::sync::Arc<Content> {
     use f4x_def::modding::{ModList, Part, GAME_VERSION};
     let dirs = [f4x_def::testdir::mods_dir().join(name)];
     let list = ModList::load(&dirs, GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
@@ -341,7 +341,7 @@ pub fn with_mod(name: &str) -> Content {
     let shipped = f4x_def::testdir::shipped_dir();
     let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
     all.push(&shipped);
-    f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
+    std::sync::Arc::new(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")))
 }
 
 pub fn map_rules() -> f4x_core::rules::MapRules {

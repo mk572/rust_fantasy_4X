@@ -137,7 +137,9 @@ impl App {
         Self::for_test_with(shipped::content().clone())
     }
 
-    pub(crate) fn for_test_with(content: f4x_def::content::Content) -> App {
+    pub(crate) fn for_test_with(
+        content: impl Into<std::sync::Arc<f4x_def::content::Content>>,
+    ) -> App {
         Self::for_test_in(content, PathBuf::from("no-art-in-tests"))
     }
 
@@ -151,7 +153,10 @@ impl App {
         Self::for_test_in(shipped::content().clone(), dir)
     }
 
-    fn for_test_in(content: f4x_def::content::Content, art_dir: PathBuf) -> App {
+    fn for_test_in(
+        content: impl Into<std::sync::Arc<f4x_def::content::Content>>,
+        art_dir: PathBuf,
+    ) -> App {
         crate::gfx::headless::on();
         let art = Art::load(
             art_dir,

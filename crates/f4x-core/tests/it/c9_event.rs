@@ -158,7 +158,7 @@ fn the_pressure_grows_with_the_quiet_turns_and_the_settings() {
 
 #[test]
 fn good_events_favour_the_weak_and_bad_ones_the_strong() {
-    let rules = content().rules.config.events;
+    let rules = content().rules.config.events.clone();
     let powers = [20, 80, 300, 900, 0];
     for good in [false, true] {
         let weights = victim_weights(&rules, &powers, good);
@@ -192,7 +192,7 @@ fn good_events_favour_the_weak_and_bad_ones_the_strong() {
 
 #[test]
 fn weights_that_add_up_to_the_most_are_left_as_they_are_and_one_more_halves_them() {
-    let rules = content().rules.config.events;
+    let rules = content().rules.config.events.clone();
     let most = rules.weight_most;
     assert_eq!(victim_weights(&rules, &[most - 1, 1], false), [most - 1, 1]);
     let over = victim_weights(&rules, &[most, 1], false);
@@ -207,7 +207,7 @@ fn weights_that_add_up_to_the_most_are_left_as_they_are_and_one_more_halves_them
 
 #[test]
 fn a_lasting_event_ends_only_after_its_first_turns_a_world_event_ever_likelier() {
-    let rules = content().rules.config.events;
+    let rules = content().rules.config.events.clone();
     let die = rules.end_die;
     let ends = |turns, end: fn(&EventRules, u32, u32) -> bool| {
         (1..=die).filter(|&r| end(&rules, r, turns)).count()
@@ -232,7 +232,7 @@ fn a_lasting_event_ends_only_after_its_first_turns_a_world_event_ever_likelier()
 
 #[test]
 fn pirates_take_a_share_of_the_gold_and_a_donation_brings_some() {
-    let rules = content().rules.config.events;
+    let rules = content().rules.config.events.clone();
     for gold in [100, 105, 999, 12_345] {
         for roll in 1..=rules.pirates_die {
             let taken = pirates_take(&rules, gold, roll);
@@ -268,7 +268,7 @@ fn every_event_is_known_by_its_number_and_its_name() {
 fn only_what_the_table_names_is_drawn_and_not_before_its_turn() {
     let from_turn = 20;
     for mut g in games() {
-        let mut content = g.w.content().clone();
+        let mut content = g.w.content().copy_to_change();
         content.loaded = None;
         content.rules.config.events.table = vec![EventRow {
             event: EventKind::Donation,
@@ -291,7 +291,7 @@ fn only_what_the_table_names_is_drawn_and_not_before_its_turn() {
 
 #[test]
 fn a_donation_pays_the_wizard_what_the_notice_says() {
-    let rules = content().rules.config.events;
+    let rules = content().rules.config.events.clone();
     for mut g in games() {
         let before = gold(&g.w, g.p);
         let told = happen(&mut g.w, EventKind::Donation, g.p);
@@ -310,7 +310,7 @@ fn a_donation_pays_the_wizard_what_the_notice_says() {
 
 #[test]
 fn piracy_takes_part_of_the_gold_and_leaves_a_pauper_alone() {
-    let rules = content().rules.config.events;
+    let rules = content().rules.config.events.clone();
     for mut g in games() {
         set_gold(&mut g.w, g.p, 1000);
         let told = happen(&mut g.w, EventKind::Piracy, g.p);

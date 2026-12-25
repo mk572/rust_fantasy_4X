@@ -14,7 +14,7 @@ const RECHARGE: u32 = 3;
 
 fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
-    Arc::clone(CONTENT.get_or_init(|| Arc::new(f4x_def::testdir::shipped_base().clone())))
+    Arc::clone(CONTENT.get_or_init(|| f4x_def::testdir::shipped_base().clone()))
 }
 
 fn zeal() -> SpellId {

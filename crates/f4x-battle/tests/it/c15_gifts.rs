@@ -5,12 +5,11 @@ use f4x_battle::testutil::{open_map, A, D};
 use f4x_battle::{BattleUnit, Side};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{ModOp, Modifier, Source, Stat};
-use std::sync::Arc;
 
 const PERCENT: i32 = 20;
 
 fn block_chance(percent: i32) -> f32 {
-    let content = Arc::new(f4x_def::testdir::shipped_base().clone());
+    let content = f4x_def::testdir::shipped_base().clone();
     let id = content.rules.units.defs()[0].num;
     let id = content.rules.units.id_numbered(id).expect("a unit");
     let mut unit = BattleUnit::from_def(&content.rules, id, Side::Attacker);

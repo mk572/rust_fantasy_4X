@@ -39,8 +39,9 @@ pub fn test_mod() -> Option<(String, PathBuf)> {
 }
 
 /// The game most tests play: the original's version mod on the base, under the test mod if one is on.
-pub fn shipped() -> &'static crate::content::Content {
-    static SHIPPED: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
+pub fn shipped() -> &'static std::sync::Arc<crate::content::Content> {
+    static SHIPPED: std::sync::OnceLock<std::sync::Arc<crate::content::Content>> =
+        std::sync::OnceLock::new();
     SHIPPED.get_or_init(|| {
         let base = shipped_dir();
         let version = shipped_version_dir();
@@ -50,13 +51,20 @@ pub fn shipped() -> &'static crate::content::Content {
             .chain([&version, &base])
             .map(PathBuf::as_path)
             .collect();
-        crate::load::load_content_layers(&layers).expect("the shipped content loads")
+        std::sync::Arc::new(
+            crate::load::load_content_layers(&layers).expect("the shipped content loads"),
+        )
     })
 }
 
-pub fn shipped_base() -> &'static crate::content::Content {
-    static BASE: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
-    BASE.get_or_init(|| crate::load::load_content(&shipped_dir()).expect("the base content loads"))
+pub fn shipped_base() -> &'static std::sync::Arc<crate::content::Content> {
+    static BASE: std::sync::OnceLock<std::sync::Arc<crate::content::Content>> =
+        std::sync::OnceLock::new();
+    BASE.get_or_init(|| {
+        std::sync::Arc::new(
+            crate::load::load_content(&shipped_dir()).expect("the base content loads"),
+        )
+    })
 }
 
 pub fn version_settings() -> &'static crate::settings::SettingsDef {

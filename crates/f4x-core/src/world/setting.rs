@@ -13,8 +13,7 @@ impl crate::world::World {
             .loaded
             .clone()
             .unwrap_or_else(|| std::sync::Arc::clone(&self.content));
-        self.content = std::sync::Arc::new((*loaded).clone());
-        let content = std::sync::Arc::make_mut(&mut self.content);
+        let mut content = loaded.copy_to_change();
         content.loaded = Some(loaded);
         let targets = content.rules.config.targets.clone();
         content.settings.spell_library.arcane_candidate_cap = rules.arcane_candidate_cap;
@@ -39,6 +38,7 @@ impl crate::world::World {
                 );
             }
         }
+        self.content = std::sync::Arc::new(content);
     }
 
     pub fn apply_wizard_settings(&mut self) {

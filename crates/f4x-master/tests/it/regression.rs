@@ -11,7 +11,7 @@ use f4x_def::testdir::TestResult;
 use f4x_master::{Game, SaveFile};
 use f4x_newgame::setup::{new_game, NewGame};
 
-fn shipped() -> &'static Content {
+fn shipped() -> &'static std::sync::Arc<Content> {
     f4x_def::testdir::shipped()
 }
 

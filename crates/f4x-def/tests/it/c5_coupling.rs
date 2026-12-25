@@ -464,7 +464,7 @@ fn the_sight_flag_follows_the_rows_of_the_content() {
 /// A description that told of "True Sight" once switched the short way off for the whole game.
 #[test]
 fn a_text_that_names_a_sight_changes_no_sight() {
-    let mut rules = shipped().rules.clone();
+    let mut rules = shipped().rules.copy_to_change();
     let before = rules.scan_sight_unmodified();
     let nums: Vec<u16> = rules.abilities.iter().map(|(id, _)| id.num()).collect();
     for num in nums {

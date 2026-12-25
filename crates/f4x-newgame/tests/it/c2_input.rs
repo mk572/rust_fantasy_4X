@@ -416,7 +416,7 @@ fn with_damage(label: &str, damage: impl FnOnce(&std::path::Path)) -> String {
     damage(&dir);
     let loaded = match f4x_def::load::load_content(&dir) {
         Err(e) => return format!("the content is refused: {} issues", e.issues.len()),
-        Ok(c) => c,
+        Ok(c) => std::sync::Arc::new(c),
     };
     let spec = NewGame {
         seed: 5,
