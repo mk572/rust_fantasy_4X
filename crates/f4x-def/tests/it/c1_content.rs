@@ -1163,6 +1163,34 @@ fn a_per_level_fraction_of_a_hero_ability_must_have_a_positive_denominator_a_non
 }
 
 #[test]
+fn a_retort_the_settings_or_the_fallback_wizards_name_must_exist() {
+    type Break = fn(&mut RulesConfig);
+    let breaks: [(&str, Break); 3] = [
+        ("alchemy_retort", |c| {
+            c.targets.alchemy_retort = Id::new(NOWHERE)
+        }),
+        ("myrran_retort", |c| {
+            c.targets.myrran_retort = Id::new(NOWHERE)
+        }),
+        ("fallback_wizards", |c| {
+            c.fallback_wizards[0].retorts.push(Id::new(NOWHERE))
+        }),
+    ];
+    for (field, spoil) in breaks {
+        let dir = copy_of_shipped(&format!("c1-retort-{field}"));
+        edit::<RulesConfig>(&dir, "rules.ron", spoil);
+        let e = load(&dir).expect_err("refused");
+        assert!(
+            e.issues
+                .iter()
+                .any(|i| i.kind == IssueKind::Dangling && i.detail[0] == field),
+            "{field}: {:?}",
+            e.issues
+        );
+    }
+}
+
+#[test]
 fn a_check_gives_file_row_kind_and_the_values_and_not_only_a_sentence() {
     let dir = copy_of_shipped("c1-parts");
     let unit_id = shipped().rules.units.defs()[0].id.clone();

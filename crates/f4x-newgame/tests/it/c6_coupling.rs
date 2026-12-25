@@ -1,38 +1,8 @@
-//! Class 6: the numbers the crate names lead to their aliases, and all are on the checked list.
+//! Class 6: code and content agree.
 
 use crate::support::*;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_def::feature::FeatureKind;
-use f4x_newgame::coupling::{problems, RETORTS};
-
-#[test]
-fn the_shipped_content_agrees_with_every_number_the_crate_names() {
-    assert_eq!(problems(&content().rules), Vec::<String>::new());
-}
-
-#[test]
-fn the_list_names_each_number_and_each_alias_once() {
-    let nums: std::collections::BTreeSet<_> = RETORTS.iter().map(|e| e.0).collect();
-    let aliases: std::collections::BTreeSet<_> = RETORTS.iter().map(|e| e.1).collect();
-    assert_eq!(nums.len(), RETORTS.len(), "a number twice");
-    assert_eq!(aliases.len(), RETORTS.len(), "an alias twice");
-}
-
-#[test]
-fn a_renumbered_or_renamed_row_is_found_by_the_check() {
-    let mut rules = content().rules.clone();
-    let myrran = rules
-        .retorts
-        .defs()
-        .iter()
-        .position(|d| d.id == "myrran")
-        .expect("the Myrran retort");
-    let mut defs = rules.retorts.defs().to_vec();
-    defs[myrran].id = "not_myrran".into();
-    rules.retorts = f4x_def::rules::Registry::try_new(defs).expect("a registry");
-    let found = problems(&rules);
-    assert!(found.iter().any(|p| p.contains("myrran")), "{found:?}");
-}
 
 #[test]
 fn every_node_of_the_content_has_a_realm_with_a_ground_of_its_own_on_both_planes() {
@@ -59,73 +29,6 @@ fn every_node_of_the_content_has_a_realm_with_a_ground_of_its_own_on_both_planes
         }
     }
     assert!(nodes > 0);
-}
-
-fn numbers_in_source() -> Vec<(String, &'static str, u16, Option<String>)> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut found = Vec::new();
-    let mut files = vec![dir];
-    while let Some(path) = files.pop() {
-        if path.is_dir() {
-            for e in std::fs::read_dir(&path).expect("the source folder") {
-                files.push(e.expect("an entry").path());
-            }
-            continue;
-        }
-        if path.extension().is_none_or(|e| e != "rs") {
-            continue;
-        }
-        let text = std::fs::read_to_string(&path).expect("a source file");
-        let code = text.split("#[cfg(test)]").next().unwrap_or("");
-        let code: String = code
-            .lines()
-            .filter(|l| !l.trim_start().starts_with("//"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        let code = code.as_str();
-        for (kind, needle) in [("retort", "Retort::new(")] {
-            let mut rest = code;
-            while let Some(at) = rest.find(needle) {
-                rest = &rest[at + needle.len()..];
-                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-                if digits.is_empty() {
-                    continue;
-                }
-                let after = &rest[digits.len()..];
-                let near: String = after.chars().take(60).collect();
-                let alias = near.find("/*").and_then(|a| {
-                    let inner = &near[a + 2..];
-                    inner.find("*/").map(|b| inner[..b].trim().to_string())
-                });
-                found.push((
-                    path.file_name()
-                        .expect("a name")
-                        .to_string_lossy()
-                        .into_owned(),
-                    kind,
-                    digits.parse().expect("a number"),
-                    alias,
-                ));
-            }
-        }
-    }
-    found
-}
-
-#[test]
-fn every_number_in_the_source_is_on_the_list_with_the_alias_written_beside_it() {
-    let uses = numbers_in_source();
-    assert!(!uses.is_empty(), "the scan found no number");
-    for (file, kind, num, alias) in uses {
-        let Some(&(_, listed)) = RETORTS.iter().find(|e| e.0 == num) else {
-            panic!("{file}: {kind} {num} is not on the list of numbers the check covers");
-        };
-        assert_eq!(
-            alias.as_deref(),
-            Some(listed),
-            "{file}: {kind} {num} is {listed}; the comment beside it says {alias:?}"
-        );
-    }
 }
 
 fn every_error() -> Vec<f4x_newgame::error::NewGameError> {

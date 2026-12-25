@@ -51,7 +51,8 @@ pub(crate) fn balance_planes(
     ban: bool,
     rng: &mut GameRng,
 ) {
-    let myrran = |b: &WizardBuild| b.retorts.contains(&Retort::new(9 /* myrran */));
+    let retort = world.content().rules.config.targets.myrran_retort;
+    let myrran = |b: &WizardBuild| b.retorts.contains(&retort);
     let (least, most) = myrran_range(total);
     let count = |builds: &[WizardBuild]| {
         builds.iter().filter(|b| myrran(b)).count() + usize::from(human_myrran)
@@ -80,7 +81,7 @@ pub(crate) fn balance_planes(
             }
         }
         builds[k].books.retain(|_, n| *n > 0);
-        builds[k].retorts.insert(Retort::new(9 /* myrran */));
+        builds[k].retorts.insert(retort);
         drop_unavailable(&world.content().rules, &mut builds[k]);
     }
     while count(builds) > most {
@@ -89,7 +90,7 @@ pub(crate) fn balance_planes(
             break;
         }
         let k = myrrans[rng.roll(myrrans.len() as u32) as usize - 1];
-        builds[k].retorts.remove(&Retort::new(9 /* myrran */));
+        builds[k].retorts.remove(&retort);
         refill(world, &mut builds[k], picks, ban, rng);
     }
 }
@@ -130,9 +131,10 @@ pub(crate) fn make(
     let picks = settings.wizards.picks.ai;
     let ban = settings.rules.ban_life_and_death;
     let ids: Vec<u16> = presets.iter().map(|w| w.num).collect();
+    let retort = world.content().rules.config.targets.myrran_retort;
     let myran = |id: u16| {
         preset_build_of(presets, id, settings.world.heroes_enabled)
-            .is_some_and(|b| b.retorts.contains(&Retort::new(9 /* myrran */)))
+            .is_some_and(|b| b.retorts.contains(&retort))
     };
 
     let mut builds: Vec<WizardBuild> = Vec::new();
@@ -157,7 +159,7 @@ pub(crate) fn make(
         taken.push(id);
         let mut build = build;
         fit_books(world, &mut build);
-        if build.retorts.contains(&Retort::new(9 /* myrran */)) {
+        if build.retorts.contains(&retort) {
             myrrans += 1;
         }
         builds.push(build);
@@ -287,7 +289,7 @@ fn add_retort(world: &mut World, b: &mut WizardBuild, picks: u8, rng: &mut GameR
     let all: Vec<Retort> = all_retorts(&world.content().rules).collect();
     let r = all[rng.roll(all.len() as u32) as usize - 1];
     if b.retorts.len() >= world.content().rules.config.wizard.max_chosen_retorts
-        || r == Retort::new(9 /* myrran */)
+        || r == world.content().rules.config.targets.myrran_retort
     {
         return;
     }

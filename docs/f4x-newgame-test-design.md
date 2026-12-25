@@ -196,7 +196,7 @@ mutation check for the checker.
 | `c3_map.rs` | 3 | `map_problems(&Generated, &Content, &GenParams)`: the independent checker and a test per rule that it fires |
 | `c4_start.rs` | 4 | `start_problems(&World)`: the same for a started game; save and load |
 | `c5_algorithms.rs` | 5 | the algorithms reachable from outside (`neutral::range`, `neutral::neutral_city_count`, `temperament::*`, `island::growth` through `grow_site_islands`, `computer_wizard` through `new_game`); the private ones are inline tests |
-| `c6_coupling.rs` | 6 | the numbers the crate names against the rows of the shipped content |
+| `c6_coupling.rs` | 6 | the nodes of the content have their ground, every error its message |
 | `c7_drift.rs` | 7 | the fixtures, and the proof that the comparison can fail |
 | `c4_pick_rules.rs`, `c4_without.rs` | 4 | picks and book limits; a start without a part of the setting |
 
@@ -217,5 +217,5 @@ The ends of the settings are found by asking `GameSettings::validate` (`support:
 highest value it takes, and the value just outside. The generator's own limits are constants of `mapgen`
 (`SIDE_RANGE`, `LAND_RANGE`, `MINERAL_MOST`) that the tests read. The pick tests read
 the picks, the books and the cost of Myrran from the settings and the content. What stays written in a test: the
-numbers of the retorts and realms the code names (`c6_coupling` checks them against the content), and seeds and
+numbers of retorts a test picks (`scripts/check_id_aliases.py` checks them), and seeds and
 sizes that are samples, not rules.

@@ -991,6 +991,14 @@ fn check_config(r: &Rules, p: &mut Issues) {
     if r.units.try_get(effects.floating_island).is_none() {
         p.dangling(F, "", "floating_island", "unit", effects.floating_island);
     }
+    for (what, retort) in [
+        ("alchemy_retort", c.targets.alchemy_retort),
+        ("myrran_retort", c.targets.myrran_retort),
+    ] {
+        if r.retorts.try_get(retort).is_none() {
+            p.dangling(F, "", what, "retort", retort);
+        }
+    }
     let guild = c.targets.miners_guild;
     if r.buildings.try_get(guild).is_none() {
         p.dangling(F, "", "miners_guild", "building", guild.num());

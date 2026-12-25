@@ -1,5 +1,6 @@
 //! Starts a game without the client: map, wizards, fortresses and starting units.
 
+use f4x_core::rules::Rules;
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -121,10 +122,6 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     if !hooks.is_empty() {
         return Err(NewGameError::Content(hooks));
     }
-    let coupling = crate::coupling::problems(&content.rules);
-    if !coupling.is_empty() {
-        return Err(NewGameError::Content(coupling));
-    }
     if spec.settings.basic.opponents > content.settings.max_opponents {
         return Err(NewGameError::TooManyOpponents {
             asked: spec.settings.basic.opponents,
@@ -182,7 +179,8 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     let mut taken: Vec<u16> = Vec::new();
     let mut builds = Vec::new();
     let mut made: Option<std::collections::VecDeque<WizardBuild>> = None;
-    let myrran_build = |b: &WizardBuild| b.retorts.contains(&Retort::new(9 /* myrran */));
+    let myrran_retort = world.content().rules.config.targets.myrran_retort;
+    let myrran_build = |b: &WizardBuild| b.retorts.contains(&myrran_retort);
     for k in 0..wizards as usize {
         let build = if k == 0 && !spec.all_ai {
             if let Some(build) = &spec.build {
@@ -219,8 +217,9 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                 made.get_or_insert_with(|| {
                     let computers = usize::from(wizards) - usize::from(!spec.all_ai);
                     let first = usize::from(!spec.all_ai);
+                    let rules = world.content().rules.clone();
                     let plain: Vec<WizardBuild> = (0..computers)
-                        .map(|i| plain_computer_build(&spec.names, &mut rng, first + i))
+                        .map(|i| plain_computer_build(&rules, &spec.names, &mut rng, first + i))
                         .collect();
                     let human_myrran = !spec.all_ai && builds.first().is_some_and(myrran_build);
                     let presets = world.content().rules.wizards.defs().to_vec();
@@ -252,7 +251,7 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
                     crate::computer_wizard::fit_books_and_refill(&mut world, &mut b, &mut rng);
                     b
                 }
-                None => plain_computer_build(&spec.names, &mut rng, k),
+                None => plain_computer_build(&world.content().rules, &spec.names, &mut rng, k),
             }
         };
         builds.push(build);
@@ -421,27 +420,19 @@ fn init_heroes(world: &mut World, rng: &mut GameRng) {
 }
 
 fn plain_computer_build(
+    rules: &Rules,
     names: &f4x_def::names::NameBundle,
     rng: &mut GameRng,
     k: usize,
 ) -> WizardBuild {
-    let (books, retort): (&[(Realm, u8)], Retort) = if k % 2 == 1 {
-        (
-            &[(Realm::Chaos, 3), (Realm::Death, 2)],
-            Retort::new(1 /* warlord */),
-        )
-    } else {
-        (
-            &[(Realm::Life, 3), (Realm::Nature, 2)],
-            Retort::new(16 /* charismatic */),
-        )
-    };
+    let plain = &rules.config.fallback_wizards;
+    let plain = &plain[k % plain.len()];
     let (name, gender) = fallback_name(names, rng, k);
     WizardBuild {
         name,
         gender,
-        books: books.iter().map(|&(r, n)| (r, n)).collect(),
-        retorts: [retort].into_iter().collect(),
+        books: plain.books.iter().copied().collect(),
+        retorts: plain.retorts.iter().copied().collect(),
         spells: Vec::new(),
         banner: None,
         portrait: None,
@@ -467,7 +458,7 @@ fn fallback_name(
 fn is_myrran(world: &World, player: PlayerId) -> bool {
     world
         .wizard(player)
-        .is_some_and(|w| w.has(Retort::new(9 /* myrran */)))
+        .is_some_and(|w| w.has(world.content().rules.config.targets.myrran_retort))
 }
 
 /// `sin(PI)` is not exactly 0, which on an odd map size decided the rounding of the start row.
@@ -941,22 +932,16 @@ mod tests {
     }
 
     #[test]
-    fn the_plain_computer_wizards_alternate_between_two_builds() {
-        let one = plain_computer_build(&Default::default(), &mut GameRng::new(4), 1);
-        let two = plain_computer_build(&Default::default(), &mut GameRng::new(4), 2);
-        assert!(
-            one.books.contains_key(&Realm::Chaos)
-                && one.retorts.contains(&Retort::new(1 /* warlord */))
-        );
-        assert!(
-            two.books.contains_key(&Realm::Life)
-                && two.retorts.contains(&Retort::new(16 /* charismatic */))
-        );
-        assert!(one.preset && two.preset);
-        assert_eq!(
-            plain_computer_build(&Default::default(), &mut GameRng::new(4), 3).books,
-            one.books
-        );
+    fn the_plain_computer_wizards_take_the_fallback_builds_in_turn() {
+        let rules = &f4x_def::testdir::shipped().rules;
+        let builds = &rules.config.fallback_wizards;
+        for k in 0..2 * builds.len() {
+            let made = plain_computer_build(rules, &Default::default(), &mut GameRng::new(4), k);
+            let build = &builds[k % builds.len()];
+            assert_eq!(made.books, build.books.iter().copied().collect());
+            assert_eq!(made.retorts, build.retorts.iter().copied().collect());
+            assert!(made.preset);
+        }
     }
 
     #[test]
