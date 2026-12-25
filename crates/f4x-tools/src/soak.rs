@@ -312,7 +312,10 @@ impl Log {
         if !self.live {
             let mut out = std::io::stdout().lock();
             for line in &self.lines {
-                let _ = writeln!(out, "{line}");
+                // Who reads the output may have gone; the lines are returned all the same.
+                if writeln!(out, "{line}").is_err() {
+                    break;
+                }
             }
         }
         self.lines
@@ -364,6 +367,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "the threads end when every item is done"
+)]
 pub fn in_parallel<T: Sync, R: Send>(
     jobs: usize,
     items: &[T],

@@ -1,5 +1,18 @@
 //! Reads the original game's files and writes the client's local assets.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 #[cfg(feature = "extract")]
 pub mod accent;
 #[cfg(feature = "extract")]

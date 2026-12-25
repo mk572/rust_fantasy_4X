@@ -18,7 +18,7 @@ The crates and who may depend on whom: `docs/design.md` section 2. The world (`f
 - **Test on a changed game:** `python3 scripts/test_modded.py` (two minutes) runs the suite with a test mod over the content; what fails only there assumes a setting (`docs/testing.md`, "The changed game"). Run it after adding tests or changing content.
 - **Test what changed:** `python3 scripts/test_changed.py` while working (`--dry-run` shows the plan); the full suite (`cargo test --workspace` or nextest) once the code or content of a change is final; a commit made after a green full run, with only docs or notes changed since, needs no new run.
 - **Soaks and other long runs** go through `scripts/cool_run.sh COMMAND...` (low priority, paused while the Mac is hot, `docs/learning-ai.md` section 3). Soaks use every core with at most 8 jobs: `scripts/cool_run.sh --all-cores target/release/f4x-tools soak --jobs 8 ...`; other runs of hours use the plain mode (efficiency cores) with at most 4 jobs; a single run of minutes (a deep test, one slow test) uses `scripts/cool_run.sh --short`. `scripts/ai_battle.py` does it by itself.
-- **Lint/format:** `cargo fmt --all` and `cargo clippy --workspace --tests`
+- **Lint/format:** `cargo fmt --all` and `cargo clippy --workspace --all-targets` (as in CI; `--tests` alone does not see the main code of the client, the setup and the tools)
 - **Scripts:** `scripts/` (table in `docs/scripts.md`)
 
 ## Conventions

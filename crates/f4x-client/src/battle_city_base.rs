@@ -75,6 +75,10 @@ fn square_before(mut square: Square, quarters: u8) -> Square {
     square
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "every square of the city is on the list of roads"
+)]
 pub(crate) fn pieces(
     road: &dyn Fn(i32, i32) -> bool,
     quarters: u8,

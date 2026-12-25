@@ -272,6 +272,7 @@ impl std::fmt::Debug for Texture2D {
 }
 
 impl Texture2D {
+    #[expect(clippy::expect_used, reason = "only without a window, in the tests")]
     pub(crate) fn from_file_with_format(bytes: &[u8], format: Option<ImageFormat>) -> Self {
         if is_headless() {
             let image = Image::from_file_with_format(bytes, format).expect("a picture decodes");
@@ -334,6 +335,10 @@ impl Texture2D {
         }
     }
 
+    #[expect(
+        clippy::panic,
+        reason = "only with a window; there every texture is real"
+    )]
     fn real(&self) -> mq::Texture2D {
         match &self.0 {
             Tex::Real(t) => t.clone(),

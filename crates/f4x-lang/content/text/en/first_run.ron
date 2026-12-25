@@ -7,5 +7,6 @@
     "first_run.never": "Don't ask again",
     "first_run.hint": "The game has no pictures or sounds yet. Run f4x-setup to make them from your own copy of Master of Magic.",
     "first_run.no_setup": "The setup program was not found. Without it the game runs in plain colours and silent.",
+    "first_run.err_never": "The answer could not be kept, so the question will come again: {why}",
     "first_run.err_start": "The setup could not be started: {why}",
 }

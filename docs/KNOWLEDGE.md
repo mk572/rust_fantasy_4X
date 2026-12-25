@@ -624,10 +624,12 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
 
 ## Results that are dropped, and state in the thread (25 December 2026)
 
-- The game crates (`def`, `core`, `battle`, `ai`, `master`, `newgame`, `lang`, `console`) warn of `unwrap`, `expect`,
+- All crates warn of `unwrap`, `expect`,
   `panic!` and dropped results outside tests. What cannot fail says why with `#[expect(..., reason = "...")]`; what may
   fail goes through a helper that says which failure: `put` and `strip` (a component), `despawn_in` (gone already), the
-  AI's `go_on` (the unit stays and is planned for again).
+  AI's `go_on` (the unit stays and is planned for again), `paths::remove_file_if_there` (only "not there" is fine).
+- `cargo clippy --tests` checks a program's `main.rs` and its modules only as a test, so a lint for `not(test)` never
+  fires there. `--all-targets` checks both.
 - A summoned hero came through a dropped `Result`: a spell without `only_one` would have taken the mana and brought
   nobody. A hero is one of a kind whatever the spell says (`has_the_only_one`).
 - A thread-local that stands in for an argument (`unit/bare.rs`, `settings::with_fallback`) puts back what was there

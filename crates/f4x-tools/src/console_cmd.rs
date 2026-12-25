@@ -88,7 +88,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
         if interactive {
             print!("> ");
-            let _ = out.flush();
+            out.flush().map_err(|e| e.to_string())?;
         }
     }
     Ok(())

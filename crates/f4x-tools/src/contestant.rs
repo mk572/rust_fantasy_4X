@@ -224,6 +224,10 @@ impl Default for Memories {
 }
 
 #[cfg(not(feature = "reference"))]
+#[expect(
+    clippy::panic,
+    reason = "the tool was built without what it was asked to run"
+)]
 fn without_reference() -> ! {
     panic!(
         "the reference AI is not built in; run this through `python3 scripts/ai_battle.py` \

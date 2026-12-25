@@ -244,7 +244,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 let Some(&pair) = todo.get(i) else { break };
                 let mut errors = Vec::new();
                 let d = duel(&content, pair, level, seeds, &mut errors);
-                let mut g = done.lock().expect("the result lock");
+                let mut g = done
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 g.0.push(d);
                 g.1.extend(errors);
                 if i.is_multiple_of(100) {
@@ -253,7 +255,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
             });
         }
     });
-    let (mut duels, errors): (Vec<Duel>, Vec<String>) = done.into_inner().expect("the lock");
+    let (mut duels, errors): (Vec<Duel>, Vec<String>) = done
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     duels.sort_by_key(|d| (d.a, d.b));
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     std::fs::write(

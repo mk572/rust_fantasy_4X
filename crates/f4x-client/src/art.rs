@@ -125,9 +125,15 @@ const FONTS: &[(&str, &[u8])] = &[
     ),
 ];
 
+/// A font whose files are built into the program.
+#[expect(clippy::expect_used, reason = "the font files are built in")]
+pub(crate) fn built_in_font(fnt: &str, png: &[u8]) -> BmFont {
+    BmFont::from_bytes(fnt, png).expect("a built-in font loads")
+}
+
 pub(crate) fn load_font(style: usize) -> BmFont {
     let (fnt, png) = FONTS[style];
-    BmFont::from_bytes(fnt, png).expect("an embedded font loads")
+    built_in_font(fnt, png)
 }
 
 const SYMBOL_FONT: (&str, &[u8]) = (
@@ -136,7 +142,7 @@ const SYMBOL_FONT: (&str, &[u8]) = (
 );
 
 pub(crate) fn load_symbol_font() -> BmFont {
-    BmFont::from_bytes(SYMBOL_FONT.0, SYMBOL_FONT.1).expect("the embedded symbol font loads")
+    built_in_font(SYMBOL_FONT.0, SYMBOL_FONT.1)
 }
 
 pub(crate) fn symbol_runs(text: &str) -> Vec<(bool, &str)> {
@@ -284,6 +290,7 @@ fn parse_banners(text: &str) -> (Vec<[Color; 5]>, Vec<usize>) {
 }
 
 impl Art {
+    #[expect(clippy::expect_used, reason = "the font files are built in")]
     pub fn load(
         dir: PathBuf,
         spells: SpellArt,
@@ -1060,7 +1067,9 @@ fn trace_read(relative: &Path) {
             .append(true)
             .open(path)
     }) {
-        let _ = writeln!(file, "{}", relative.display());
+        if let Err(e) = writeln!(file, "{}", relative.display()) {
+            eprintln!("F4X_TRACE_ART: {e}");
+        }
     }
 }
 

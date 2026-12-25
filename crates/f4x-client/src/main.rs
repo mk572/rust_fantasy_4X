@@ -1,6 +1,19 @@
 //! The desktop client: reads the core's state and draws it, never mutating the world except by
 //! sending commands.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 mod action_button_art;
 mod advisor;
 mod advisor_screen;

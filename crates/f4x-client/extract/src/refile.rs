@@ -146,7 +146,7 @@ pub fn refile(art_dir: &Path, placer: &Placer) -> Result<usize, String> {
     fs::write(&index_path, text).map_err(|e| e.to_string())?;
     if let Ok(dirs) = fs::read_dir(art_dir) {
         for d in dirs.flatten() {
-            let _ = fs::remove_dir(d.path());
+            crate::paths::tidy_dir(&d.path());
         }
     }
     if missing > 0 {

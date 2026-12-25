@@ -254,6 +254,7 @@ pub(crate) struct Hotkeys {
 const SHIPPED: &str = include_str!("../content/hotkeys.ron");
 
 impl Default for Hotkeys {
+    #[expect(clippy::expect_used, reason = "the file is built in")]
     fn default() -> Self {
         Self::from_layers(&[SHIPPED]).expect("crates/f4x-client/content/hotkeys.ron is valid")
     }

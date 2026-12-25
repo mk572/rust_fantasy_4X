@@ -86,6 +86,7 @@ pub(crate) const SELECT_ITEM_HOVER: usize = 96;
 pub(crate) const COUNT: usize = 81;
 
 /// A colour not listed panics: add it to `FLATS` and run the script again.
+#[expect(clippy::panic, reason = "a number written in the code, not in data")]
 pub(crate) fn flat(index: u8) -> usize {
     match index {
         0 => FLAT_0,

@@ -148,10 +148,14 @@ pub fn run(say: Say, roots: Roots) -> Result<(), String> {
             fetch: &Http,
             exe: &exe,
         };
+        let tell = |progress| match sender.send(progress) {
+            // Nobody listens once the window is closed.
+            Ok(()) | Err(_) => {}
+        };
         let result = flow::run(&job, &mut |sentence| {
-            let _ = sender.send(Progress::Working(sentence.to_string()));
+            tell(Progress::Working(sentence.to_string()));
         });
-        let _ = sender.send(Progress::Finished(result));
+        tell(Progress::Finished(result));
     });
     let outcome = Arc::new(Mutex::new(Ok(())));
     let conf = Conf {

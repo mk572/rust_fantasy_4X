@@ -1,6 +1,19 @@
 //! `f4x-setup`: the setup program, in windows or with `--cli` in the terminal
 //! (`docs/installer-design.md`).
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 mod gui;
 mod net;
 mod terminal;

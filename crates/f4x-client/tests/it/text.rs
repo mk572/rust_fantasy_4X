@@ -228,7 +228,7 @@ fn the_client_holds_no_message_in_its_code() -> TestResult {
                 break;
             }
             let trimmed = line.trim_start();
-            let skip = ["//", "use ", "mod ", "#["]
+            let skip = ["//", "use ", "mod ", "#[", "reason = \""]
                 .iter()
                 .any(|p| trimmed.starts_with(p))
                 || ["assert", "expect(", "println", "panic", "unreachable"]

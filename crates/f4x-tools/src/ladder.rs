@@ -748,7 +748,9 @@ fn run_todo(
                 let mut errors = Vec::new();
                 let old = prior.get(a, b, levels);
                 let p = ladder(content, a, b, levels, seeds, old, &mut errors);
-                let mut d = done.lock().expect("the result lock");
+                let mut d = done
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 d.0.push(p);
                 d.1.extend(errors);
                 if i.is_multiple_of(500) {
@@ -757,7 +759,9 @@ fn run_todo(
             });
         }
     });
-    let (mut pairs, errors) = done.into_inner().expect("the result lock");
+    let (mut pairs, errors) = done
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     pairs.sort_by_key(|p| (p.a, p.b));
     (pairs, errors)
 }

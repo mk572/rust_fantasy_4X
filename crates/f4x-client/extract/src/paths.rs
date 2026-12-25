@@ -93,8 +93,37 @@ pub fn locate(inputs: &Inputs) -> Result<Roots, String> {
 
 static GAME: OnceLock<PathBuf> = OnceLock::new();
 
+/// The first folder set stays for the life of the program.
 pub fn set_game_dir(game: PathBuf) {
-    let _ = GAME.set(game);
+    GAME.get_or_init(|| game);
+}
+
+/// Deletes the file. One that is not there is no failure; one that stays is.
+pub fn remove_file_if_there(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("{}: {e}", path.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Deletes the folder and all in it. One that is not there is no failure; one that stays is.
+pub fn remove_dir_if_there(path: &Path) -> Result<(), String> {
+    match std::fs::remove_dir_all(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("{}: {e}", path.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Deletes the folder if it is empty. No failure counts: a folder that stays holds something, or
+/// is empty and harms nothing.
+pub fn tidy_dir(path: &Path) {
+    match std::fs::remove_dir(path) {
+        Ok(()) | Err(_) => {}
+    }
 }
 
 pub fn game_file(relative: &str) -> PathBuf {
@@ -125,6 +154,23 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn deleting_what_is_not_there_is_fine_and_what_stays_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("f4x-remove-{}", std::process::id()));
+        fs::create_dir_all(dir.join("full")).expect("a folder");
+        let file = dir.join("full/file");
+        fs::write(&file, b"x").expect("a file");
+        assert!(remove_file_if_there(&dir).is_err(), "a folder is no file");
+        tidy_dir(&dir.join("full"));
+        assert!(file.exists(), "a folder that holds something stays");
+        assert_eq!(remove_file_if_there(&file), Ok(()));
+        assert_eq!(remove_file_if_there(&file), Ok(()));
+        tidy_dir(&dir.join("full"));
+        assert!(!dir.join("full").exists());
+        assert_eq!(remove_dir_if_there(&dir), Ok(()));
+        assert_eq!(remove_dir_if_there(&dir), Ok(()));
     }
 
     #[test]

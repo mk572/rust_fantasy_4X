@@ -1,5 +1,18 @@
 //! `f4x-extract`: read the original game's files and write the client's local assets.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 

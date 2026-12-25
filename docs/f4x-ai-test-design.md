@@ -30,7 +30,7 @@ The game may one day run as a server, with each computer player a client of it. 
 - **Each AI keeps its own memory** and answers only for its own player; a proposal waits for the player asked until
   the master asks it (`Controller::react`).
 - **Types and lint:** nothing hands the AI a `World` or a `Game`; `crates/f4x-ai/clippy.toml` lists `World`,
-  `Game`, `Game::apply` and `Seat::game_mut` as disallowed, so `cargo clippy --workspace --tests` fails where one
+  `Game`, `Game::apply` and `Seat::game_mut` as disallowed, so `cargo clippy --workspace --all-targets` fails where one
   comes back. The allowances are the test modules (a test builds the world, then hands the AI a `Seat` over it),
   the host's side (`controller.rs`, `offer::answer_resales`) and the battle AI's sender.
 - **Where the view still answers beyond the player's knowledge:** paths over unexplored squares, the positions of

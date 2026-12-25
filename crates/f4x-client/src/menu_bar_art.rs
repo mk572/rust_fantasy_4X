@@ -102,10 +102,10 @@ pub(crate) fn label_font() -> Rc<BmFont> {
                     include_str!("../assets/fonts/style4.fnt"),
                     include_str!("../assets/button/kerning.fnt")
                 );
-                Rc::new(
-                    BmFont::from_bytes(&fnt, include_bytes!("../assets/fonts/style4.png"))
-                        .expect("the menu bar's font loads"),
-                )
+                Rc::new(crate::art::built_in_font(
+                    &fnt,
+                    include_bytes!("../assets/fonts/style4.png"),
+                ))
             })
             .clone()
     })

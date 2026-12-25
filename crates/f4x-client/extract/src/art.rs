@@ -525,7 +525,7 @@ pub fn extract_with(
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let placer = Placer::new(screens::rules()?, units, spell_art, wizards);
     let root = out_dir.with_file_name("");
-    let _ = fs::remove_file(root.join("screens/index.tsv"));
+    crate::paths::remove_file_if_there(&root.join("screens/index.tsv"))?;
     let mut index = String::new();
     let mut manifest = String::new();
     let (mut pictures, mut frames) = (0usize, 0usize);
@@ -605,14 +605,14 @@ pub fn extract_with(
                     &rgba,
                 )?;
                 if placed.is_some() {
-                    let _ = fs::remove_file(dir.join(format!("{i:03}_{f:02}.png")));
+                    crate::paths::remove_file_if_there(&dir.join(format!("{i:03}_{f:02}.png")))?;
                 }
                 frames += 1;
                 let cycle_path = target.join(format!("{name}_{f:02}_cycle.png"));
                 match cycle_mask(&frame.pixels) {
                     Some(mask) => write_png(&cycle_path, pic.width, pic.height, &mask)?,
                     None => {
-                        let _ = fs::remove_file(&cycle_path);
+                        crate::paths::remove_file_if_there(&cycle_path)?;
                     }
                 }
                 if stem == "reload" && (9..=19).contains(&i) && pic.palette.is_some() {
@@ -621,7 +621,7 @@ pub fn extract_with(
                         match slide_frame(&frame.pixels, &pal, step) {
                             Some(rgba) => write_png(&path, pic.width, pic.height, &rgba)?,
                             None => {
-                                let _ = fs::remove_file(&path);
+                                crate::paths::remove_file_if_there(&path)?;
                             }
                         }
                     }
@@ -640,7 +640,9 @@ pub fn extract_with(
                 if stem.starts_with("figure") || stem.starts_with("units") {
                     let mask = banner_mask(&frame.pixels);
                     if placed.is_some() {
-                        let _ = fs::remove_file(dir.join(format!("{i:03}_{f:02}_banner.png")));
+                        crate::paths::remove_file_if_there(
+                            &dir.join(format!("{i:03}_{f:02}_banner.png")),
+                        )?;
                     }
                     write_png(
                         &target.join(format!("{name}_{f:02}_banner.png")),
@@ -661,7 +663,7 @@ pub fn extract_with(
     }
     for path in &lbx_files {
         if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-            let _ = fs::remove_dir(out_dir.join(stem.to_lowercase()));
+            crate::paths::tidy_dir(&out_dir.join(stem.to_lowercase()));
         }
     }
     fs::write(root.join("index.tsv"), index).map_err(|e| e.to_string())?;

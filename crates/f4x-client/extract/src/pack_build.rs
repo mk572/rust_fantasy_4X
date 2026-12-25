@@ -390,7 +390,7 @@ pub fn pack_folder(
             return Err(format!("{base}: a picture does not read back the same"));
         }
         for file in &old {
-            let _ = fs::remove_file(root.join(file));
+            crate::paths::remove_file_if_there(&root.join(file))?;
         }
         let names: Vec<String> = (0..sheets.len()).map(|i| sheet_file(&base, i)).collect();
         for (file, bytes) in names.iter().zip(&sheets) {
@@ -409,7 +409,7 @@ pub fn pack_folder(
             for path in loose {
                 fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
             }
-            let _ = fs::remove_dir(root.join(&dir));
+            crate::paths::tidy_dir(&root.join(&dir));
         }
     }
     write_table(root, &table)?;
@@ -431,7 +431,7 @@ pub fn unpack_tree(root: &Path) -> Result<usize, String> {
             let path = root.join(f);
             fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             if let Some(parent) = path.parent() {
-                let _ = fs::remove_dir(parent);
+                crate::paths::tidy_dir(parent);
             }
         }
     }

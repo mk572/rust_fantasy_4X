@@ -77,6 +77,14 @@ pub fn checked_assets(data: &Path) -> Result<PathBuf, InstallError> {
 }
 
 /// `game` is the folder with the game's own files (`crates/...`).
+/// Deletes the working folder once all is in place. What stays is no failure: the next run starts by
+/// deleting it.
+pub(crate) fn clear_up(staging: &Path) {
+    match fs::remove_dir_all(staging) {
+        Ok(()) | Err(_) => {}
+    }
+}
+
 pub fn install_art(
     original: &Path,
     data: &Path,
@@ -108,8 +116,8 @@ pub fn install_art(
     stage(Stage::Pack);
     let packed = pack_build::pack_tree(&staging, &game.join("crates/f4x-def/content"), false)?;
 
-    let _ = fs::remove_file(staging.join("art/manifest.tsv"));
-    let _ = fs::remove_dir_all(staging.join("art/fonts"));
+    paths::remove_file_if_there(&staging.join("art/manifest.tsv"))?;
+    paths::remove_dir_if_there(&staging.join("art/fonts"))?;
 
     stage(Stage::Place);
     fs::create_dir_all(&assets).map_err(|e| format!("{}: {e}", assets.display()))?;
@@ -125,7 +133,7 @@ pub fn install_art(
             fs::rename(&new, &old).map_err(|e| format!("{}: {e}", old.display()))?;
         }
     }
-    let _ = fs::remove_dir_all(&staging);
+    clear_up(&staging);
     Ok(Summary {
         pictures: packed.pictures,
         packs: packed.packs,

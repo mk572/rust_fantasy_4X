@@ -143,13 +143,10 @@ fn label_font(action: Action) -> Rc<BmFont> {
     SERIF.with(|face| {
         face.borrow_mut()
             .get_or_insert_with(|| {
-                Rc::new(
-                    BmFont::from_bytes(
-                        include_str!("../assets/button/label.fnt"),
-                        include_bytes!("../assets/button/label.png"),
-                    )
-                    .expect("the Build label's font loads"),
-                )
+                Rc::new(crate::art::built_in_font(
+                    include_str!("../assets/button/label.fnt"),
+                    include_bytes!("../assets/button/label.png"),
+                ))
             })
             .clone()
     })
@@ -290,13 +287,10 @@ fn battle_font() -> Rc<BmFont> {
     FONT.with(|font| {
         font.borrow_mut()
             .get_or_insert_with(|| {
-                Rc::new(
-                    BmFont::from_bytes(
-                        include_str!("../assets/button/battle_label.fnt"),
-                        include_bytes!("../assets/button/battle_label.png"),
-                    )
-                    .expect("the battle buttons' font loads"),
-                )
+                Rc::new(crate::art::built_in_font(
+                    include_str!("../assets/button/battle_label.fnt"),
+                    include_bytes!("../assets/button/battle_label.png"),
+                ))
             })
             .clone()
     })

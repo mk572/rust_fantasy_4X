@@ -106,7 +106,10 @@ pub fn offer(facts: &Facts, exe: &Path, os: Os, texts: &Texts) -> bool {
     match answer {
         Answer::Later => false,
         Answer::Never => {
-            let _ = std::fs::write(facts.data.join(DECLINED), b"");
+            if let Err(e) = std::fs::write(facts.data.join(DECLINED), b"") {
+                let why = Args::new().text("why", e.to_string());
+                eprintln!("{}", texts.get("first_run.err_never", &why));
+            }
             false
         }
         Answer::Setup => match launch(os, &setup) {

@@ -73,13 +73,10 @@ fn label_font() -> Rc<BmFont> {
     FACE.with(|face| {
         face.borrow_mut()
             .get_or_insert_with(|| {
-                Rc::new(
-                    BmFont::from_bytes(
-                        include_str!("../assets/button/wood.fnt"),
-                        include_bytes!("../assets/button/wood.png"),
-                    )
-                    .expect("the wooden buttons' font loads"),
-                )
+                Rc::new(crate::art::built_in_font(
+                    include_str!("../assets/button/wood.fnt"),
+                    include_bytes!("../assets/button/wood.png"),
+                ))
             })
             .clone()
     })

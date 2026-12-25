@@ -1,5 +1,18 @@
 //! Developer tooling: content validation, map preview and the other `f4x-tools` commands.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 mod ability_duel;
 mod cache;
 mod console_cmd;

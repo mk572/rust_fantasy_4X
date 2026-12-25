@@ -45,7 +45,7 @@ pub fn install_effects(original: &Path, data: &Path) -> Result<usize, InstallErr
             replace(&staging.join(&folder), &assets.join(AUDIO).join(&folder))?;
         }
     }
-    let _ = fs::remove_dir_all(&staging);
+    crate::install::clear_up(&staging);
     Ok(report.written)
 }
 
@@ -86,7 +86,9 @@ pub fn run_music_tool(
     let reader = thread::spawn(move || {
         let mut text = String::new();
         if let Some(mut stderr) = stderr {
-            let _ = stderr.read_to_string(&mut text);
+            if let Err(e) = stderr.read_to_string(&mut text) {
+                text = format!("its message cannot be read: {e}");
+            }
         }
         text
     });
@@ -149,7 +151,7 @@ pub fn install_music(
         progress,
     )?;
     replace(&rendered, &assets.join(AUDIO).join("music"))?;
-    let _ = fs::remove_dir_all(&staging);
+    crate::install::clear_up(&staging);
     Ok(report.written)
 }
 

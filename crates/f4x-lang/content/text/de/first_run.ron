@@ -7,5 +7,6 @@
     "first_run.never": "Nicht mehr fragen",
     "first_run.hint": "Das Spiel hat noch keine Bilder oder Klänge. Starte f4x-setup, um sie aus deiner eigenen Kopie von Master of Magic zu erzeugen.",
     "first_run.no_setup": "Das Einrichtungsprogramm wurde nicht gefunden. Ohne es läuft das Spiel in einfachen Farben und lautlos.",
+    "first_run.err_never": "Die Antwort konnte nicht gespeichert werden, die Frage kommt daher wieder: {why}",
     "first_run.err_start": "Die Einrichtung konnte nicht gestartet werden: {why}",
 }

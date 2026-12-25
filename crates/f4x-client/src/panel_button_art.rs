@@ -93,6 +93,7 @@ fn sheen_label(app: &mut App, panel: Panel, sheen: &[u8], label: &str, size: Vec
     )
 }
 
+#[expect(clippy::expect_used, reason = "the sheen pictures are built in")]
 pub(crate) fn sheen_text(
     app: &mut App,
     sheen: &[u8],

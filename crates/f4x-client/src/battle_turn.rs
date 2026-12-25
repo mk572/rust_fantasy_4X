@@ -128,6 +128,10 @@ const ROUGH: [(bool, bool, bool, bool); 16] = [
     (false, false, false, false),
 ];
 
+#[expect(
+    clippy::expect_used,
+    reason = "the table has every combination of four"
+)]
 fn rough_variant(neighbours: (bool, bool, bool, bool)) -> usize {
     ROUGH
         .iter()
