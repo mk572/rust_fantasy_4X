@@ -100,6 +100,10 @@ impl Battle {
     }
 
     pub fn dispel_unit(&mut self, target: usize, strength: u32, by: PlayerId) -> Vec<BattleEvent> {
+        // Binding: nothing comes off the units of its bearer's side.
+        if self.side_has(self.units[target].side, |a| a.binds_enchantments) {
+            return Vec::new();
+        }
         let unit = self.units[target].clone();
         let combat: Vec<Met> = unit
             .combat_spells()

@@ -538,8 +538,7 @@ impl<'a> UnitView<'a> {
                         .map_or(0, |v| v.floor());
                     if had > 0 {
                         let moved = had * def.thrown_to_melee_percent / 100;
-                        for (to, op, n) in
-                            [(Stat::Melee, ModOp::Add, moved), (stat, ModOp::Set, 1)]
+                        for (to, op, n) in [(Stat::Melee, ModOp::Add, moved), (stat, ModOp::Set, 1)]
                         {
                             let n = HalfInt::from_int(n);
                             found.push(Modifier::amount(to, op, n, Source::Spell(spell)));

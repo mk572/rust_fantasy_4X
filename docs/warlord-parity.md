@@ -72,8 +72,8 @@ From their help texts ("Not in effect yet"):
   messages. Off in the original too: 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
-- **Item powers:** 1081 binder, 1085 plague_lord. Eye of Storm gives Cold Immunity to its bearer only;
-  Dark Force neither heals its bearer at the start of a battle nor wounds it each turn.
+- **Item powers** are all built. Binding does not keep a Fantastic bearer from being banished and does not draw the
+  computer's dispels.
 
 ## Other areas (the old "Deferred" list)
 

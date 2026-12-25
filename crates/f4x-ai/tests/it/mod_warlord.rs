@@ -1011,3 +1011,41 @@ fn a_summoned_swimmer_comes_up_in_water_of_its_own_making() -> TestResult {
     assert_eq!((made.unit_id, made.cell), (Some(unit), cell));
     Ok(())
 }
+
+/// Two spearmen facing each other, the first with the ability, set up as a battle begins.
+fn readied(id: &str) -> Result<(Arc<Content>, Battle), Box<dyn std::error::Error>> {
+    let content = Arc::new(warlord()?);
+    let given = ability(&content, id)?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    battle.units[0].grant(given);
+    for side in [Side::Attacker, Side::Defender] {
+        battle.ready_side(side);
+    }
+    Ok((content, battle))
+}
+
+#[test]
+fn a_plague_lords_enemies_fight_weakened() -> TestResult {
+    let (content, battle) = readied("plague_lord")?;
+    let plague = ability(&content, "plagued")?;
+    assert!(battle.units[1].abilities.contains(&plague));
+    assert!(!battle.units[0].abilities.contains(&plague));
+    let resistance = |u: usize| battle.now(u).map(|n| n.resistance());
+    assert!(resistance(1) < resistance(0));
+    Ok(())
+}
+
+#[test]
+fn dark_force_wounds_its_bearer_and_no_one_heals_the_rot_bound() -> TestResult {
+    let (content, mut battle) = readied("dark_force")?;
+    let force = ability(&content, "dark_force")?;
+    let wound = content.rules.abilities.get(force).turn_wound as i32;
+    let before = battle.units[0].hit_points();
+    battle.side_turn_effects(Side::Attacker);
+    assert_eq!(battle.units[0].hit_points(), before - wound);
+
+    let (_, mut battle) = readied("rot_bound")?;
+    battle.units[0].set_front_damage(1);
+    assert_eq!(battle.units[0].heal_points(1, false), 0);
+    Ok(())
+}

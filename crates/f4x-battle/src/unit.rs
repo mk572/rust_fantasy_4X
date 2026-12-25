@@ -279,6 +279,22 @@ impl BattleUnit {
         self.weapon_quality = 0;
     }
 
+    /// Gives the unit an ability for the battle, with what it changes of its values.
+    pub fn confer(&mut self, rules: &Rules, ability: Ability) {
+        let Some(def) = rules.abilities.try_get(ability) else {
+            return;
+        };
+        if !self.has(ability) {
+            let changes = f4x_def::rules::stats::passive_modifiers(
+                &def.effects,
+                f4x_def::rules::stats::Source::Ability(ability),
+            );
+            let sheet = self.sheet_mut();
+            sheet.abilities.push(ability);
+            sheet.modifiers.extend(changes);
+        }
+    }
+
     pub fn strip(&mut self, ability: Ability) {
         self.sheet_mut().abilities.retain(|a| *a != ability);
     }

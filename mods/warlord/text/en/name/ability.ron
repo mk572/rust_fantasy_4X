@@ -18,4 +18,7 @@
     204: "Regeneration 4",  // regeneration_4
     205: "Regeneration 6",  // regeneration_6
     206: "Rot-Bound",  // rot_bound
+    207: "Binding",  // binding
+    208: "Plague Lord",  // plague_lord
+    209: "Plague",  // plagued
 }

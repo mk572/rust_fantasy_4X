@@ -424,6 +424,24 @@ pub struct AbilityDef {
     /// Its bearer cannot be healed in a battle.
     #[serde(default)]
     pub no_healing: bool,
+    /// Abilities every unit of the bearer's side has in its battles.
+    #[serde(default)]
+    pub side_grants: Vec<Id<AbilityDef>>,
+    /// Abilities every unit of the other side has in battles against the bearer.
+    #[serde(default)]
+    pub enemy_grants: Vec<Id<AbilityDef>>,
+    /// A hurricane does not trouble the bearer's side.
+    #[serde(default)]
+    pub weathers_hurricane: bool,
+    /// The bearer begins each battle whole.
+    #[serde(default)]
+    pub starts_whole: bool,
+    /// The bearer loses this many hit points as each of its turns begins.
+    #[serde(default)]
+    pub turn_wound: u32,
+    /// The enchantments on the bearer's side cannot be dispelled.
+    #[serde(default)]
+    pub binds_enchantments: bool,
     /// Battlefield spells that stand in every battle of a unit with the ability.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,

@@ -519,13 +519,17 @@ impl Battle {
         for side in [Side::Attacker, Side::Defender] {
             let player = facts.side(side).player;
             for &spell in &facts.side(side).war_fields {
-                let Some(def) = battle.content.rules.spells.try_get(spell) else {
+                let content = battle.content.clone();
+                let Some(def) = content.rules.spells.try_get(spell) else {
                     continue;
                 };
                 if let Some(modifier) = def.confuses_fantastic {
                     battle.unsettle(side, player, def.realm, modifier);
                 }
             }
+        }
+        for side in [Side::Attacker, Side::Defender] {
+            battle.ready_side(side);
         }
         for side in [Side::Attacker, Side::Defender] {
             if let Some(c) = facts.side(side).caster {

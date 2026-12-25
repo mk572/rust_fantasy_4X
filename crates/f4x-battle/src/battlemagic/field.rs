@@ -188,6 +188,87 @@ impl Battle {
                 })
     }
 
+    /// Whether a unit of the side has an ability that `of` holds for.
+    pub(crate) fn side_has(
+        &self,
+        side: Side,
+        of: impl Fn(&f4x_def::rules::AbilityDef) -> bool,
+    ) -> bool {
+        self.units
+            .iter()
+            .filter(|u| u.side == side && u.is_active())
+            .any(|u| {
+                u.abilities
+                    .iter()
+                    .any(|&a| self.content.rules.abilities.try_get(a).is_some_and(&of))
+            })
+    }
+
+    /// What a side's units have as the battle begins: the grants of one to all, and a whole bearer.
+    pub fn ready_side(&mut self, side: Side) {
+        let rules = self.content.clone();
+        let abilities = &rules.rules.abilities;
+        let of_side: Vec<usize> = self
+            .units
+            .iter()
+            .filter(|u| u.side == side)
+            .map(|u| u.id)
+            .collect();
+        let brought: Vec<_> = of_side
+            .iter()
+            .flat_map(|&i| self.units[i].abilities.clone())
+            .filter_map(|a| abilities.try_get(a))
+            .collect();
+        let shared: Vec<_> = brought.iter().flat_map(|d| d.side_grants.clone()).collect();
+        let cursed: Vec<_> = brought
+            .iter()
+            .flat_map(|d| d.enemy_grants.clone())
+            .collect();
+        for i in 0..self.units.len() {
+            if self.units[i].side != side {
+                for &a in &cursed {
+                    self.units[i].confer(&rules.rules, a);
+                }
+            }
+        }
+        for i in of_side {
+            let rotting = self.units[i]
+                .abilities
+                .iter()
+                .any(|&a| abilities.try_get(a).is_some_and(|d| d.no_healing));
+            if rotting {
+                self.units[i].unhealable = true;
+            }
+            let whole = self.units[i]
+                .abilities
+                .iter()
+                .any(|&a| abilities.try_get(a).is_some_and(|d| d.starts_whole));
+            if whole {
+                self.units[i].set_lost(0);
+            }
+            for &a in &shared {
+                self.units[i].confer(&rules.rules, a);
+            }
+        }
+    }
+
+    /// The hit points a unit's own dark power takes as its turn begins.
+    fn turn_wound(&mut self, id: usize) {
+        let wound: u32 = self.units[id]
+            .abilities
+            .iter()
+            .filter_map(|&a| self.content.rules.abilities.try_get(a))
+            .map(|d| d.turn_wound)
+            .sum();
+        if wound == 0 {
+            return;
+        }
+        let u = &mut self.units[id];
+        let mut state = u.defender_state(&self.content.rules, Default::default());
+        crate::attack::unblockable(&mut state, wound as i32);
+        u.set_from(&state);
+    }
+
     pub fn has_field_either(&self, field: Field) -> bool {
         self.has_field(Side::Attacker, field) || self.has_field(Side::Defender, field)
     }
@@ -535,7 +616,9 @@ impl Battle {
         if self.has_field_either(Field::BeatOfSwiftness) {
             b.defense -= u.own_defense * fields.swiftness.defense_percent / 100;
         }
-        if self.has_field_either(Field::Hurricane) {
+        if self.has_field_either(Field::Hurricane)
+            && !self.side_has(u.side, |a| a.weathers_hurricane)
+        {
             b.shot_to_hit += fields.hurricane.shot_to_hit;
             b.breath_to_hit += fields.hurricane.breath_to_hit;
         }
@@ -914,6 +997,7 @@ impl Battle {
             if self.has_field(side.other(), Field::FreezingRain) {
                 events.extend(self.freezing_rain(side.other(), id));
             }
+            self.turn_wound(id);
             events.extend(self.regenerate(id));
             events.extend(self.herbal_healing(id));
             if self.units[id]

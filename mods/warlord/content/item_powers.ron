@@ -8,16 +8,11 @@
         (num: 1072, id: "amplifier", group: 9, cost: 100, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Shield, Misc], abilities: [188 /* amplifier */], realm: Some(Chaos), books: 3),
         (num: 1073, id: "stealth", group: 9, cost: 200, kinds: [Shield, Misc], abilities: [138 /* stealth */], realm: Some(Death), books: 3),
         (num: 1079, id: "healing_aura", group: 9, cost: 700, kinds: [Sword, Staff, Wand, Shield, Misc], abilities: [140 /* healing_aura */], realm: Some(Life), books: 6),
-        (num: 1081, id: "binder", group: 99, cost: 700, kinds: [], realm: Some(Sorcery), books: 7),
+        (num: 1081, id: "binder", group: 99, cost: 700, kinds: [Chainmail, Platemail, Misc], abilities: [207 /* binding */], realm: Some(Sorcery), books: 7),
         (num: 1082, id: "sacred", group: 9, cost: 1800, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Shield, Misc], abilities: [200 /* sacred */], realm: Some(Life), books: 7),
         (num: 1083, id: "colossal_power", group: 9, cost: 1200, kinds: [Misc], abilities: [197 /* colossal_power */], realm: Some(Nature), books: 5),
         (num: 1084, id: "chaos_conduit", group: 9, cost: 1500, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Misc], abilities: [198 /* chaos_conduit */], realm: Some(Chaos), books: 7),
-        (num: 1085, id: "plague_lord", group: 99, cost: 2000, kinds: [], realm: Some(Death), books: 7),
+        (num: 1085, id: "plague_lord", group: 99, cost: 2000, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Misc], abilities: [208 /* plague_lord */], realm: Some(Death), books: 7),
         (num: 1086, id: "eye_of_storm", group: 9, cost: 1500, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Misc], abilities: [199 /* eye_of_storm */], realm: Some(Nature), books: 7),
-    ],
-    disable: [
-        
-        1081 /* binder */, 
-        1085 /* plague_lord */, 
     ],
 )
