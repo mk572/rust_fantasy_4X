@@ -47,7 +47,7 @@ impl World {
                 }
                 let mut faults: Vec<PassengerFault> = Vec::new();
                 let walker = view.is_walker(u);
-                let sea = on_ship || to.is_some_and(|t| needs_the_sea(world, u, t));
+                let sea = on_ship || to.is_some_and(|t| needs_the_sea(&view, u, t));
                 let tag_dies = !tagged || !walker || !sea;
                 let mut over = false;
                 if !walker {
@@ -67,7 +67,7 @@ impl World {
                                 pos == Some(tile)
                                     || walks_to(&view, u, tile)
                                     || places_at(&tasks.roles, &view, world, tile) == 0
-                                    || behind_full_squares(world, &[u], tile)
+                                    || behind_full_squares(&view, &[u], tile)
                             };
                             if !aboard && !can_walk_onto(&view, tile) {
                                 over = true;
@@ -200,7 +200,7 @@ impl World {
             );
             if places == 0
                 || self.find_path_for(&[first], tile).is_some()
-                || behind_full_squares(self, &[first], tile)
+                || behind_full_squares(&PlayerView::new(self, player), &[first], tile)
             {
                 continue;
             }

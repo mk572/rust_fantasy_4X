@@ -252,11 +252,8 @@ fn far_target(
 
 /// Whether the unit cannot get to `to` for want of a ship, not because the square itself is held or shut.
 fn a_ship_helps(view: &PlayerView, unit: hecs::Entity, to: Position) -> bool {
-    use f4x_core::unit::pathing::failure::NoPath;
-    matches!(
-        view.why_no_path(&[unit], to),
-        NoPath::CutOff { .. } | NoPath::OtherPlane
-    )
+    let other_plane = view.own_position(unit).is_some_and(|p| p.plane != to.plane);
+    other_plane || view.is_cut_off(&[unit], to)
 }
 
 fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Event>) -> bool {

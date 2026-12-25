@@ -112,7 +112,9 @@ impl Economy<'_> {
 
     pub fn ship_room(&self, ship: hecs::Entity) -> u32 {
         let cap = self.units().unit_stat(ship, Stat::Transport).max(0) as u32;
-        cap.saturating_sub(self.passengers_of(ship).len() as u32)
+        let serial = self.units().serial_of(ship);
+        let mut aboard = self.ecs.query::<&Aboard>();
+        cap.saturating_sub(aboard.iter().filter(|a| a.0 == serial).count() as u32)
     }
 
     pub fn ships_at(&self, at: Position, owner: PlayerId) -> Vec<hecs::Entity> {

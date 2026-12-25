@@ -38,6 +38,9 @@ whenever an entry is added, and it says nothing about whether the right entries 
   colour (`[f32; 2]`, `[u8; 4]`), the 8 neighbours of a grid cell, a file format's fixed buffer, an
   input of a fixed shape.
 
+- A value for each square of a grid is a type that holds its own width and height and is asked by column and
+  row, never a bare `Vec` whose reader brings the width: with another width it gives the wrong square without a word.
+
 ## Resource efficiency
 
 Avoid cloning, especially of large values.

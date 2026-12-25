@@ -69,6 +69,17 @@ impl PlayerView<'_> {
         self.world.spell_has_target(self.me, spell)
     }
 
+    /// Whether `why_no_path` says the way is cut off, without finding out where.
+    pub fn is_cut_off(&self, units: &[hecs::Entity], to: Position) -> bool {
+        self.planned(|k| self.world.no_path_but_cut_off(units, to, Some(k)))
+            .is_none()
+    }
+
+    pub(crate) fn is_behind_full_squares(&self, units: &[hecs::Entity], to: Position) -> bool {
+        self.planned(|k| self.world.no_path_but_cut_off(units, to, Some(k)))
+            == Some(NoPath::OnlyThroughFullSquares)
+    }
+
     pub fn why_no_path(&self, units: &[hecs::Entity], to: Position) -> NoPath {
         self.planned(|k| self.world.why_no_path_known(units, to, k))
     }

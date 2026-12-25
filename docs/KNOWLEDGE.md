@@ -232,6 +232,9 @@ correctly on the replayed position and did nothing in the game).
   second worktree (`git worktree add DIR HEAD`, `CARGO_TARGET_DIR=OTHER cargo build --release -p
   f4x-tools`), play the bench snapshots with both binaries (`soak --from soak-out/bench/p5/seed25/t0400.f4x
   --players 5 --turns 460 --snapshots-every 20 --out DIR`) and `diff -r` the saves.
+- **A `PlayerView` works out what the player sees on first use, so one view serves a whole read-only pass.** The
+  passenger check made two for each marked unit; that and saying where each way is cut off, which nobody read,
+  took a fifth of a late turn. Ask `is_cut_off`, not `why_no_path`, when only yes or no is wanted.
 - **A cache gets an equality check on the read path, not where the value is made.** The env checks
   (`F4X_CHECK_VISION`, `F4X_CHECK_UNITS`, `F4X_CHECK_BUDGET`) work the answer out afresh and compare.
   The budget check once ran only when the value was worked out, so a stale memo (kept across a building

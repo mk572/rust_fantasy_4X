@@ -232,10 +232,8 @@ pub fn plan_group(
     best.map(|(_, plan)| plan)
 }
 
-pub(crate) fn needs_the_sea(world: &World, unit: hecs::Entity, to: Position) -> bool {
-    use crate::unit::pathing::failure::NoPath;
-    world.find_path_for(&[unit], to).is_none()
-        && matches!(world.why_no_path_for(&[unit], to), NoPath::CutOff { .. })
+pub(crate) fn needs_the_sea(view: &PlayerView, unit: hecs::Entity, to: Position) -> bool {
+    view.plan_path(&[unit], to).is_none() && view.is_cut_off(&[unit], to)
 }
 
 pub(crate) fn places_at(
@@ -260,10 +258,12 @@ pub(crate) fn walks_to(view: &PlayerView, unit: hecs::Entity, tile: Position) ->
     matches!(view.unit_order(unit), Some(crate::unit::Order::GoTo(path)) if path.last() == Some(&tile))
 }
 
-pub(crate) fn behind_full_squares(world: &World, units: &[hecs::Entity], tile: Position) -> bool {
-    use crate::unit::pathing::failure::NoPath;
-    world.find_path_for(units, tile).is_none()
-        && world.why_no_path_for(units, tile) == NoPath::OnlyThroughFullSquares
+pub(crate) fn behind_full_squares(
+    view: &PlayerView,
+    units: &[hecs::Entity],
+    tile: Position,
+) -> bool {
+    view.plan_path(units, tile).is_none() && view.is_behind_full_squares(units, tile)
 }
 
 pub(crate) fn any_at(view: &PlayerView, group: &[Serial], at: Position) -> bool {
