@@ -98,6 +98,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("global_effect", "doomsday"),
                 ("global_effect", "roots_of_genesis"),
                 ("global_effect", "rune_array"),
+                ("global_effect", "clairvoyance"),
                 ("unit_effect", "sanctify"),
                 ("recall", "refreshed"),
             ];

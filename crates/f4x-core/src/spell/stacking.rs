@@ -15,7 +15,7 @@ impl World {
         let def = self.content.rules.spells.get(spell);
         if let Some(Target::Unit(u)) = target {
             let units = self.units();
-            if let Some(kind) = units.unit_def(u).map(|d| d.kind) {
+            if let Some(kind) = units.aimed_kind(u) {
                 if let Some(why) =
                     unit_only_refusal(&def.unit_only, kind, units.unit_counts_as_undead(u))
                 {

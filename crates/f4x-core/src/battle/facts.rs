@@ -511,7 +511,11 @@ impl World {
                 .collect(),
             dispel_percent,
             dispel_power: self.dispel_power(player),
-            node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0,
+            node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0
+                || self.has_global_effect(
+                    player,
+                    crate::spell::global_enchantment::GlobalEffect::Clairvoyance,
+                ),
             researched_mastery: magic
                 .known()
                 .iter()

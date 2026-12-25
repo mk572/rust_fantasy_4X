@@ -357,7 +357,27 @@ impl<'a> UnitView<'a> {
     pub(crate) fn unit_level_path(&self, unit: hecs::Entity) -> Option<&'a LevelPathDef> {
         self.unit_def(unit)?
             .level_path
+            .or_else(|| self.sentient_path(unit))
             .map(|p| self.content.rules.level_paths.get(p))
+    }
+
+    /// The path an enchantment that makes the unit sentient gives.
+    pub(crate) fn sentient_path(
+        &self,
+        unit: hecs::Entity,
+    ) -> Option<f4x_def::rules::Id<f4x_def::rules::LevelPathDef>> {
+        self.unit_enchantments(unit)
+            .iter()
+            .find_map(|&(s, _)| self.content.rules.spells.get(s).sentient)
+    }
+
+    /// The kind spells that aim at one kind of unit take it for.
+    pub(crate) fn aimed_kind(&self, unit: hecs::Entity) -> Option<UnitKind> {
+        let kind = self.unit_def(unit)?.kind;
+        Some(match kind {
+            UnitKind::Summoned if self.sentient_path(unit).is_some() => UnitKind::Normal,
+            _ => kind,
+        })
     }
 
     pub fn unit_experience_ended(&self, unit: hecs::Entity) -> bool {
@@ -371,7 +391,8 @@ impl<'a> UnitView<'a> {
             return 0;
         };
         let xp = self.ecs.get::<&Experience>(unit).map_or(0, |x| x.0);
-        self.content.rules.xp_level(def, xp)
+        let path = def.level_path.or_else(|| self.sentient_path(unit));
+        self.content.rules.xp_level_on(path, xp)
     }
 
     pub fn unit_enchantments(&self, unit: hecs::Entity) -> Vec<(crate::rules::SpellId, PlayerId)> {

@@ -1024,7 +1024,12 @@ impl<'a> PlayerView<'a> {
             .units_at(position)
             .into_iter()
             .filter(|&u| units.unit_owner(u) == Some(owner))
-            .filter(|&u| !units.unit_has_ability(u, Ability::new(32 /* invisibility */)))
+            .filter(|&u| {
+                units.has_global_effect(
+                    self.me,
+                    crate::spell::global_enchantment::GlobalEffect::Clairvoyance,
+                ) || !units.unit_has_ability(u, Ability::new(32 /* invisibility */))
+            })
             .filter(|&u| !units.unit_is_stealthy(u))
             .collect();
         self.sort_by_serial(&mut garrison);

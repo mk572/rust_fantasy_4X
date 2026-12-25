@@ -56,6 +56,7 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         | E::DivineOrder
         | E::Enlightenment
         | E::BuildingTree
+        | E::Clairvoyance
         | E::RuneArray => GlobalUse::Boon,
         E::ChaosSurge | E::DoomMastery | E::ZombieMastery | E::EternalNight => GlobalUse::Realm,
         E::TimeStop

@@ -15,7 +15,7 @@ use f4x_def::rules::stats::{
     compute, compute_half, passive_modifiers, thrown_modifiers, ModOp, Modifier, Source, Stat,
 };
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
-use f4x_def::rules::{Ability, MovementType, Rules, SpellId, UnitDef, UnitKind};
+use f4x_def::rules::{Ability, Id, LevelPathDef, MovementType, Rules, SpellId, UnitDef, UnitKind};
 
 use super::sheet::WizardSheet;
 use super::BattleUnit;
@@ -198,6 +198,15 @@ impl BattleUnit {
         self.unit_id.map(|id| rules.units.get(id))
     }
 
+    /// The path an enchantment that makes it sentient gives.
+    pub(crate) fn sentient_path(&self) -> Option<Id<LevelPathDef>> {
+        let rules = self.rules()?;
+        self.sheet
+            .enchantments
+            .iter()
+            .find_map(|&s| rules.spells.try_get(s)?.sentient)
+    }
+
     pub fn level(&self) -> usize {
         self.rules().map_or(0, |rules| self.level_in(rules))
     }
@@ -206,10 +215,17 @@ impl BattleUnit {
         let Some(def) = self.def(rules) else {
             return 0;
         };
-        let Some(path) = def.level_path.map(|p| rules.level_paths.get(p)) else {
+        let Some(path) = def
+            .level_path
+            .or_else(|| self.sentient_path())
+            .map(|p| rules.level_paths.get(p))
+        else {
             return 0;
         };
-        let mut level = rules.xp_level(def, self.sheet.xp);
+        let mut level = rules.xp_level_on(
+            def.level_path.or_else(|| self.sentient_path()),
+            self.sheet.xp,
+        );
         let lifted = rules.config.renown.heroism_level;
         if level < lifted
             && self
@@ -248,11 +264,16 @@ impl BattleUnit {
     }
 
     fn level_modifiers(
+        sentient: Option<Id<LevelPathDef>>,
         def: &UnitDef,
         rules: &Rules,
         levels: std::ops::Range<usize>,
     ) -> Vec<Modifier> {
-        let Some(path) = def.level_path.map(|p| rules.level_paths.get(p)) else {
+        let Some(path) = def
+            .level_path
+            .or(sentient)
+            .map(|p| rules.level_paths.get(p))
+        else {
             return Vec::new();
         };
         let mut mods = Vec::new();
@@ -397,7 +418,12 @@ impl BattleUnit {
                 let magic = ranged_kind_of(&sheet.abilities, rules);
                 mods.extend(hero.abilities.modifiers(rules, level, magic));
             }
-            mods.extend(Self::level_modifiers(def, rules, 0..level + 1));
+            mods.extend(Self::level_modifiers(
+                self.sentient_path(),
+                def,
+                rules,
+                0..level + 1,
+            ));
         }
         let of_globals = rules.map_or_else(OfGlobals::default, |r| self.global_modifiers(r, def));
         mods.extend(of_globals.mods.iter().cloned());

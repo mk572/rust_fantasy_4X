@@ -1538,6 +1538,10 @@ pub struct SpellDef {
     /// The most extra mana it takes, in times of its cost, if not once. Only a spell that takes extra mana reads it.
     #[serde(default)]
     pub extra_times: Option<u32>,
+    /// The unit it is on is no fantastic creature to what aims at one, and a creature learns on this path; a unit
+    /// that is none still has what its wizard gives creatures.
+    #[serde(default)]
+    pub sentient: Option<Id<super::LevelPathDef>>,
     /// No dispel takes it off a unit.
     #[serde(default)]
     pub undispellable: bool,
@@ -3000,11 +3004,13 @@ impl Rules {
     }
 
     pub fn xp_level(&self, unit: &UnitDef, xp: u32) -> usize {
-        unit.level_path
-            .map(|p| self.level_paths.get(p))
-            .map_or(0, |path| {
-                path.levels.iter().rposition(|l| l.xp <= xp).unwrap_or(0)
-            })
+        self.xp_level_on(unit.level_path, xp)
+    }
+
+    pub fn xp_level_on(&self, path: Option<super::Id<super::LevelPathDef>>, xp: u32) -> usize {
+        path.map(|p| self.level_paths.get(p)).map_or(0, |path| {
+            path.levels.iter().rposition(|l| l.xp <= xp).unwrap_or(0)
+        })
     }
 
     pub fn combat_rating(&self, unit: &UnitDef, level: usize) -> Option<f32> {

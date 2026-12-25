@@ -85,6 +85,7 @@ fn every_global_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect
                 | GlobalEffect::PowerLink
                 | GlobalEffect::DivineOrder
                 | GlobalEffect::BuildingTree
+                | GlobalEffect::Clairvoyance
         ) {
             continue;
         }

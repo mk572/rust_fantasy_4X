@@ -543,7 +543,9 @@ impl WorldHost<'_> {
         player: PlayerId,
     ) {
         use crate::spell::wizard::WizardEffect as W;
-        if matches!(effect, W::DrainPower | W::SpellBlast) && self.world.power_link_counters(player)
+        if (matches!(effect, W::DrainPower | W::SpellBlast)
+            && self.world.power_link_counters(player))
+            || (effect == W::SpellBlast && self.world.rune_array_counters(player))
         {
             return;
         }

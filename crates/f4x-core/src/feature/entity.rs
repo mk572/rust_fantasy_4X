@@ -280,6 +280,7 @@ impl<'a> Economy<'a> {
         let units = self.units();
         if units.has_global_effect(player, GlobalEffect::NatureAwareness)
             || units.has_global_effect(player, GlobalEffect::SeismicMastery)
+            || units.has_global_effect(player, GlobalEffect::Clairvoyance)
         {
             return true;
         }

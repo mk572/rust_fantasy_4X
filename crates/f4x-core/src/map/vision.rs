@@ -27,6 +27,10 @@ impl Economy<'_> {
             return false;
         }
         if units.unit_owner(unit) == Some(viewer)
+            || units.has_global_effect(
+                viewer,
+                crate::spell::global_enchantment::GlobalEffect::Clairvoyance,
+            )
             || !units.unit_has_ability(unit, Ability::new(32 /* invisibility */))
         {
             return true;
@@ -147,7 +151,7 @@ impl Economy<'_> {
         };
         let kept = |e| self.units().has_global_effect(player, e);
         use crate::spell::global_enchantment::GlobalEffect as G;
-        if kept(G::NatureAwareness) || kept(G::SeismicMastery) {
+        if kept(G::NatureAwareness) || kept(G::SeismicMastery) || kept(G::Clairvoyance) {
             grid.all = true;
             return grid;
         }

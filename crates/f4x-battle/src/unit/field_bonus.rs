@@ -43,7 +43,7 @@ impl FieldBonus {
 
 impl BattleUnit {
     pub fn is_fantastic(&self) -> bool {
-        self.realm.is_some() || self.surged
+        (self.realm.is_some() && self.sentient_path().is_none()) || self.surged
     }
 }
 

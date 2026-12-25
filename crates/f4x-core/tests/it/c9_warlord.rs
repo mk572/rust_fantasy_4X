@@ -4104,3 +4104,35 @@ fn a_raised_building_stands_again_until_its_owner_sells_it() {
         );
     }
 }
+
+#[test]
+fn a_sentient_creature_learns_by_experience() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| d.sentient.is_some());
+        let creature = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.kind == f4x_core::rules::UnitKind::Summoned && d.level_path.is_none())
+            .map(|(u, _)| u)
+            .expect("a creature");
+        let at = w.city_position(city).expect("a position");
+        let unit = make_unit(&mut w, p, at, creature);
+        w.scenario_set_experience(unit, u32::MAX);
+        assert_eq!(w.units().unit_level(unit), 0, "{name}: no path");
+        w.scenario_enchant_unit(unit, spell, p);
+        assert!(w.units().unit_level(unit) > 0, "{name}: sentient");
+    }
+}
+
+#[test]
+fn whoever_keeps_clairvoyance_sees_all() {
+    use f4x_def::rules::global_effect::GlobalEffect;
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| GlobalEffect::Clairvoyance.is_in(d));
+        assert!(!w.sees_all(p), "{name}");
+        w.scenario_add_global(p, spell);
+        assert!(w.sees_all(p), "{name}");
+    }
+}

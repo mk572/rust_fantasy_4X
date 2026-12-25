@@ -241,8 +241,11 @@ impl Battle {
                     }
                 }
                 if matches!(kind, SpellType::Enchant { .. }) {
-                    let (unit_kind, undead) =
+                    let (mut unit_kind, undead) =
                         self.source_kind(u).unwrap_or((UnitKind::Summoned, false));
+                    if unit_kind == UnitKind::Summoned && !u.is_fantastic() {
+                        unit_kind = UnitKind::Normal;
+                    }
                     if let Some(why) =
                         unit_only_refusal(&def.unit_only, unit_kind, undead || u.undead)
                     {

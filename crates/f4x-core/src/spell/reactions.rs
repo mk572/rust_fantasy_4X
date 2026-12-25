@@ -176,9 +176,16 @@ impl World {
             .any(|p| p != caster && self.has_global_effect(p, GlobalEffect::PowerLink))
     }
 
+    pub(crate) fn rune_array_counters(&self, caster: PlayerId) -> bool {
+        self.player_ids()
+            .into_iter()
+            .any(|p| p != caster && self.has_global_effect(p, GlobalEffect::RuneArray))
+    }
+
     pub fn sees_all(&self, player: PlayerId) -> bool {
         self.has_global_effect(player, GlobalEffect::NatureAwareness)
             || self.has_global_effect(player, GlobalEffect::SeismicMastery)
+            || self.has_global_effect(player, GlobalEffect::Clairvoyance)
     }
 
     pub(crate) fn divine_order_cost(&self, def: &SpellDef, cost: i32, in_battle: bool) -> i32 {

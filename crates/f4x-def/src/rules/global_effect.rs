@@ -42,4 +42,5 @@ crate::effect_enum! {
     PowerLink = "power_link",
     DivineOrder = "divine_order",
     BuildingTree = "building_tree",
+    Clairvoyance = "clairvoyance",
 }

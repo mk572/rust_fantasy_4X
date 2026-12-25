@@ -282,7 +282,24 @@ impl<'a> UnitView<'a> {
             swims: def.movement == crate::rules::MovementType::Swimming,
             ..Facts::default()
         };
-        standing.retain(|(_, rule)| eval(&rule.condition, &facts));
+        // A sentient unit is a creature for what its wizard gives, and none for what others send against it.
+        if self.sentient_path(unit).is_some() {
+            let as_kind = |kind| Facts {
+                kind: Some(kind),
+                ..facts.clone()
+            };
+            let creature = as_kind(crate::rules::UnitKind::Summoned);
+            let person = as_kind(crate::rules::UnitKind::Normal);
+            standing.retain(|(_, rule)| {
+                if rule.target == TargetSel::AllEnemyUnits {
+                    eval(&rule.condition, &person)
+                } else {
+                    eval(&rule.condition, &creature) || eval(&rule.condition, &facts)
+                }
+            });
+        } else {
+            standing.retain(|(_, rule)| eval(&rule.condition, &facts));
+        }
         standing
     }
 
