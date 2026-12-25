@@ -8,7 +8,7 @@
     "ui.esc_cancel": "Esc: abbrechen",
     "ui.arcanus": "Arcanus",
     "ui.myrror": "Myrror",
-    "ui.status_line": "Runde {turn}   {plane}",
+    "ui.status_line": "{date}   Runde {turn}   {plane}",
     "ui.no_art": "(keine Grafik: f4x-extract art ausführen)",
     "ui.no_units_selected": "Keine Einheiten gewählt",
     "ui.unexplored": "Unerforscht",

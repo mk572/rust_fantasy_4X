@@ -133,13 +133,16 @@ impl UnitView<'_> {
         let magic = self.wizard(player);
         Standing {
             fame: self.fame(player),
-            unknown_reject: magic.as_ref().map_or(0, |m| {
+            unknown_reject: if magic.as_ref().is_some_and(|m| {
                 m.retorts()
                     .iter()
                     .filter_map(|&r| self.content.rules.retorts.try_get(r))
-                    .map(|d| d.unknown_hero_reject_percent)
-                    .sum()
-            }),
+                    .any(|d| d.takes_unknown_heroes)
+            }) {
+                0
+            } else {
+                self.content.rules.config.offer.unknown_hero_reject_percent
+            },
             books: Realm::ALL.map(|realm| magic.as_ref().map_or(0, |m| m.books_in(realm))),
         }
     }
@@ -172,6 +175,14 @@ impl UnitView<'_> {
 
     fn hire_xp(&self, player: PlayerId, kind: usize, hero: hecs::Entity) -> u32 {
         let kept = self.hero_xp(hero);
+        let base = self.wizard(player).map_or(0, |w| {
+            w.retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .map(|d| d.hero_base_levels)
+                .max()
+                .unwrap_or(0)
+        }) as usize;
         let gained = self.wizard(player).map_or(0, |w| w.hero_gain(kind));
         let rules = &self.content.rules;
         let Some(path) = kind::unit_of(rules, kind)
@@ -180,10 +191,11 @@ impl UnitView<'_> {
         else {
             return kept;
         };
-        if gained == 0 {
+        if gained == 0 && base == 0 {
             return kept;
         }
-        let level = path.levels.iter().rposition(|l| l.xp <= kept).unwrap_or(0) + gained as usize;
+        let stands = path.levels.iter().rposition(|l| l.xp <= kept).unwrap_or(0);
+        let level = stands.max(base) + gained as usize;
         let reached = path.levels.get(level).or_else(|| path.levels.last());
         kept.max(reached.map_or(0, |l| l.xp))
     }
@@ -270,12 +282,6 @@ impl World {
         xp: u32,
     ) -> hecs::Entity {
         self.ecs.spawn((serial, hero, state, Experience(xp)))
-    }
-
-    pub(crate) fn any_hero_for(&self, player: PlayerId, rng: &mut GameRng) -> Option<usize> {
-        let standing = self.units().hero_standing(player);
-        let states = self.units().hero_states();
-        kind::any_of(rng, &self.content.rules, &states, &standing)
     }
 
     pub fn pick_hero(

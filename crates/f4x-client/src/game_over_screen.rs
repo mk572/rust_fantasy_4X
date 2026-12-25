@@ -146,7 +146,7 @@ impl Page for GameOverPage {
         let time = app.text_with(
             "end.year",
             &Args::new()
-                .count("year", over.turn / 12 + 1400)
+                .count("year", app.date(over.turn).1)
                 .text("points", format!("{sign}{}", score.time)),
         );
         app.draw_styled(view, &score_style(2), &time, X + 18.0, 147.0);

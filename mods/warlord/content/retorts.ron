@@ -33,12 +33,13 @@
     add: [
         // The three retorts Warlord renames and makes over: numbers of their own, the old ones switched off.
         // Procurator, for Omniscient (`Eco*.CAS`, the manual): the penalties of distance and banishment a quarter less, and three
-        // times the administrative skill (`rules.ron`), Sorcery's counted once more.
-        (num: 301, id: "procurator", help: Some(3900), cost: 1, requires: [], effects: [(effect: Modify(stat: RemotePenaltyPercent, op: Add, value: -25))], admin_skill: Some((times: 3, again: [Sorcery]))),
-        // Benefactor, for Famous (`UnitCalcPre.CAS`, the manual).
-        (num: 302, id: "benefactor", help: Some(3901), cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100)), (effect: Modify(stat: OfferLevels, op: Add, value: 1))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), unknown_hero_reject_percent: 50, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hire_level_free: true,
-            // A hero in January, a merchant in July, mercenaries in April and October, from the third year.
-            sure_offers: Some((from_turn: 24, hero: [1], item: [7], mercenaries: [4, 10]))),
+        // times the administrative skill (`rules.ron`), Sorcery's counted once more and
+        // Chaos's raising the combat casting skill of the cities too (`EcoSkill.CAS`).
+        (num: 301, id: "procurator", help: Some(3900), cost: 1, requires: [], effects: [(effect: Modify(stat: RemotePenaltyPercent, op: Add, value: -25))], admin_skill: Some((times: 3, again: [Sorcery], casting: Some(Chaos)))),
+        // Benefactor, for Famous (`UnitCalcPre.CAS`, `Game.pas`, `MODDING.INI` `Famous*`): as Caster of Magic's Famous, with
+        // merchants twice and mercenaries four times as often, mercenaries a level higher and heroes better in battle.
+        (num: 302, id: "benefactor", help: Some(3901), cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100)), (effect: Modify(stat: OfferLevels, op: Add, value: 1))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), takes_unknown_heroes: true, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hero_base_levels: 2, hire_level_free: true,
+            sure_offers: Some((hero: [1], item: [7], mercenaries: [4, 10]))),
         // Enchanter, for Spellweaver (`CCost.CAS`, `DResist.CAS`): every lasting spell a quarter cheaper and harder to dispel.
         (num: 303, id: "enchanter", help: Some(3902), cost: 2, requires: [], effects: [(condition: SpellIs(Enchantment), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150),
         // The Outlander (`EnterGame.CAS`, `OverlandEndTurn.CAS`, the manual's Wizard of Oz and Among Us): a wizard with no

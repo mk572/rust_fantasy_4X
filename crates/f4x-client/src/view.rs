@@ -73,6 +73,21 @@ pub enum Screen {
     Craft,
 }
 
+const MONTHS: &[&str] = &[
+    "month.january",
+    "month.february",
+    "month.march",
+    "month.april",
+    "month.may",
+    "month.june",
+    "month.july",
+    "month.august",
+    "month.september",
+    "month.october",
+    "month.november",
+    "month.december",
+];
+
 impl Screen {
     pub(crate) fn over_battle(self) -> bool {
         matches!(
@@ -234,6 +249,19 @@ impl Modal for NoTarget {
 }
 
 impl App {
+    /// The month (0 is January) and year of a turn.
+    pub(crate) fn date(&self, turn: u32) -> (u32, u32) {
+        self.game.content().as_loaded().rules.config.date(turn)
+    }
+
+    pub(crate) fn date_text(&self, turn: u32) -> String {
+        let (month, year) = self.date(turn);
+        let args = Args::new()
+            .term("month", self.names.word(MONTHS[month as usize]))
+            .count("year", year);
+        self.text_with("advisor.date", &args)
+    }
+
     pub(crate) fn retort_name(&self, retort: f4x_core::wizard::magic::Retort) -> String {
         self.names
             .retort(self.game.content().rules.retorts.get(retort).num)
@@ -2845,6 +2873,7 @@ impl App {
             "ui.status_line",
             &Args::new()
                 .count("turn", self.game.round())
+                .text("date", self.date_text(self.game.round()))
                 .text("plane", plane),
         );
         self.overlay_line(view, &mut y, &turn, GOLD);

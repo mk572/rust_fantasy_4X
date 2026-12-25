@@ -1372,22 +1372,20 @@ fn the_heroes_waiting_for_a_famous_wizard_gain_levels() -> TestResult {
     let (mut w, player, _) = home_game()?;
     give_retort(&mut w, player, "famous")?;
     let gains = |w: &Table| w.wizard(player).map(|m| m.hero_gains()).unwrap_or_default();
-    let kinds = 0..w.content().rules.hero_templates.len();
-    let prices: Vec<_> = kinds
-        .clone()
-        .map(|k| w.units().hero_hire_price(player, k))
-        .collect();
     for round in 1..=200 {
         w.start_player_turn(player, round);
     }
     let gained = gains(&w);
-    assert!(!gained.is_empty());
-    assert!(
-        kinds
-            .into_iter()
-            .any(|k| w.units().hero_hire_price(player, k) > prices[k]),
-        "{gained:?}"
-    );
+    // A level costs a famous wizard nothing, so it shows on the hero who joins and not in the price.
+    let (mut fresh, other, _) = home_game()?;
+    give_retort(&mut fresh, other, "famous")?;
+    let &(kind, _) = gained.first().ok_or("nobody gained a level")?;
+    let joined = |w: &mut Table, player| -> Result<u32, String> {
+        let hero = w.cheat_hire_hero(player, kind, None)?;
+        Ok(w.units().hero_xp(hero))
+    };
+    let (later, at_once) = (joined(&mut w, player)?, joined(&mut fresh, other)?);
+    assert!(later > at_once, "{gained:?}: {at_once} {later}");
     Ok(())
 }
 

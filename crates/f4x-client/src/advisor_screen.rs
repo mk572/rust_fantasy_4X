@@ -20,21 +20,6 @@ const BANNERS: &[u8] = &[172, 216, 124, 201, 211];
 const CART_BANNERS: &[u8] = &[172, 216, 123, 201, 179, 50];
 const CART_EDGE: Color = rgb(0x08, 0x04, 0x04);
 
-const MONTHS: &[&str] = &[
-    "month.january",
-    "month.february",
-    "month.march",
-    "month.april",
-    "month.may",
-    "month.june",
-    "month.july",
-    "month.august",
-    "month.september",
-    "month.october",
-    "month.november",
-    "month.december",
-];
-
 impl App {
     pub(crate) fn known_wizards(&self) -> Vec<f4x_core::player::PlayerId> {
         let view = self.human_view();
@@ -101,12 +86,7 @@ impl Page for HistoryPage {
             10.0,
         );
         let turn = app.game.round() as usize;
-        let date = app.text_with(
-            "advisor.date",
-            &Args::new()
-                .term("month", app.names.word(MONTHS[turn % 12]))
-                .count("year", 1400 + turn / 12),
-        );
+        let date = app.date_text(app.game.round());
         app.draw_styled(
             view,
             &Style::inked(2, Ink::Set(font_ramp::GOLD_TEXT))
@@ -135,10 +115,10 @@ impl Page for HistoryPage {
         let first_turn = turn.saturating_sub(kept);
         for i in 0..kept {
             let t = first_turn + i;
-            if t % 12 == 0 {
+            let (month, year) = app.date(t as u32);
+            if month == 0 {
                 let x = 16.0 + i as f32;
                 line((x, 182.0), (x, 184.0), grey);
-                let year = 1400 + t / 12;
                 if year % 5 == 0 {
                     app.draw_styled(
                         view,

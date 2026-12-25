@@ -284,7 +284,9 @@ impl World {
         let heroes_on = self.settings.world.heroes_enabled;
         let sure = self.sure_offers(player, round);
         // Each roll is made first, so a sure offer changes no dice.
+        let items_come = round >= self.content.rules.config.offer.item_first_turn;
         if heroes_on
+            && items_come
             && (rng.roll(100) as i32
                 <= item_chance(&self.content.rules.config.offer, fame, percent)
                 || sure.item)
@@ -300,22 +302,15 @@ impl World {
             )
             || sure.mercenaries
         {
-            // A promised company does not wait for the turn mercenaries first come.
-            let since = if sure.mercenaries {
-                round.max(self.content.rules.config.offer.first_turn)
-            } else {
-                round
-            };
-            offers.extend(self.mercenary_offer(player, since, rng));
+            offers.extend(self.mercenary_offer(player, round, rng));
         }
         let heroes = self.units().hero_units(player).len();
-        if heroes_on && (self.hero_calls(fame, percent, computer, heroes, rng) || sure.hero) {
-            let mut hero = self.hero_offer(player, rng);
-            // The random pick may give up; a promised hero is then one of those who would serve.
-            if hero.is_none() && sure.hero {
-                hero = self.sure_hero_offer(player, rng);
-            }
-            offers.extend(hero);
+        let heroes_come = round >= self.content.rules.config.offer.hero_first_turn;
+        if heroes_on
+            && heroes_come
+            && (self.hero_calls(fame, percent, computer, heroes, rng) || sure.hero)
+        {
+            offers.extend(self.hero_offer(player, rng));
         }
         offers
     }
@@ -332,7 +327,7 @@ impl World {
 
     /// Which offers the wizard's retorts bring this turn whatever the dice say.
     fn sure_offers(&self, player: PlayerId, round: u32) -> Sure {
-        let month = (round % 12) as u8 + 1;
+        let month = self.content.rules.config.date(round).0 as u8 + 1;
         let mut sure = Sure::default();
         let Some(wizard) = self.wizard(player) else {
             return sure;
@@ -342,7 +337,6 @@ impl World {
             .iter()
             .filter_map(|&r| self.content.rules.retorts.try_get(r))
             .filter_map(|d| d.sure_offers.as_ref())
-            .filter(|o| round >= o.from_turn)
         {
             sure.hero |= offers.hero.contains(&month);
             sure.item |= offers.item.contains(&month);
@@ -419,12 +413,6 @@ impl World {
         Some(Offer::Hero { kind, price })
     }
 
-    fn sure_hero_offer(&mut self, player: PlayerId, rng: &mut GameRng) -> Option<Offer> {
-        let kind = self.any_hero_for(player, rng)?;
-        let price = self.units().hero_hire_price(player, kind)?;
-        Some(Offer::Hero { kind, price })
-    }
-
     fn mercenary_offer(
         &mut self,
         player: PlayerId,
@@ -449,9 +437,9 @@ impl World {
         let offer = &self.content.rules.config.offer;
         let level = mercenary_level(offer, rng.roll(100) as i32, fame);
         let count = mercenary_count(offer, rng.roll(100) as i32, fame);
-        // A level costs nothing more for some: they pay as for the lowest.
+        // A level costs nothing more for some.
         let priced = if self.units().hires_level_free(player) {
-            1
+            0
         } else {
             level
         };
@@ -459,7 +447,10 @@ impl World {
         let more = self
             .wizard(player)
             .map_or(0, |m| m.stat(&self.content.rules, Stat::OfferLevels, 0));
-        let level = level.saturating_add(u8::try_from(more).unwrap_or(0));
+        // Raised companies come no higher than the highest the dice give.
+        let top = offer.mercenary_level_from.len() + 1;
+        let level = usize::from(level) + usize::try_from(more).unwrap_or(0);
+        let level = level.min(top) as u8;
         self.summon_point(player)?;
         (HalfInt::from_int(price) <= gold).then_some(Offer::Mercenaries {
             unit: id,

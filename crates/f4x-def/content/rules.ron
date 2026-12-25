@@ -1,4 +1,6 @@
 (
+    // The first turn is January of this year.
+    first_year: 1400,
     tax_unrest_percent: [0, 10, 20, 30, 45, 60, 75],
     tax_gold_quarters: [0, 2, 4, 6, 8, 10, 12],
     racial_unrest: {

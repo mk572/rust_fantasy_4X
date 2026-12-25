@@ -124,7 +124,7 @@ impl HeroAbilities {
             let n = id.num();
             for &name in TIERED.iter().chain(SINGLE) {
                 let plain = tiered_number(name);
-                if n == plain || (n == plain + 1 && !SINGLE.contains(&name)) {
+                if n == plain || super_number(name) == Some(n) {
                     if let Some(slot) = out.tier_mut(name) {
                         *slot = if n == plain {
                             Tier::Normal
@@ -225,7 +225,7 @@ impl HeroAbilities {
             let plain = tiered_number(name);
             match self.tier(name) {
                 Some(Tier::Normal) => out.push(Ability::new(plain)),
-                Some(Tier::Super) => out.push(Ability::new(plain + 1)),
+                Some(Tier::Super) => out.extend(super_number(name).map(Ability::new)),
                 _ => {}
             }
         }
@@ -240,6 +240,15 @@ impl HeroAbilities {
             }
         }
         out
+    }
+}
+
+/// The ability that is the doubled form. Logistics has its own far from the plain one, whose neighbour is taken.
+fn super_number(name: &str) -> Option<u16> {
+    match name {
+        "logistics" => Some(215),
+        _ if TIERED.contains(&name) => Some(tiered_number(name) + 1),
+        _ => None,
     }
 }
 
@@ -283,14 +292,16 @@ pub fn tiered_number(name: &str) -> u16 {
 
 impl crate::rules::Rules {
     pub fn hero_value(&self, name: &str, tier: Tier, level: usize) -> i32 {
-        let single = SINGLE.contains(&name);
-        if !(single || TIERED.contains(&name)) || (single && tier == Tier::Super) {
+        if !(SINGLE.contains(&name) || TIERED.contains(&name)) {
             return 0;
         }
         let number = match tier {
             Tier::None => return 0,
             Tier::Normal => tiered_number(name),
-            Tier::Super => tiered_number(name) + 1,
+            Tier::Super => match super_number(name) {
+                Some(number) => number,
+                None => return 0,
+            },
         };
         self.abilities
             .by_num(number)
@@ -304,16 +315,10 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
     let mut p = crate::issue::Issues::new();
     let tiered: Vec<u16> = TIERED
         .iter()
-        .flat_map(|&n| [tiered_number(n), tiered_number(n) + 1])
-        .chain(
-            [
-                "guiding_beacon",
-                "logistics",
-                "chaos_boon",
-                "death_ascension",
-            ]
-            .map(tiered_number),
-        )
+        .chain(SINGLE)
+        .filter(|&&n| !["supply_commander"].contains(&n))
+        .flat_map(|&n| [Some(tiered_number(n)), super_number(n)])
+        .flatten()
         .collect();
     for a in rules.abilities.defs() {
         let at = format!("ability {:?}", a.id);

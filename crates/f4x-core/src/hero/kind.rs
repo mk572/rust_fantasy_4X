@@ -162,20 +162,6 @@ fn keeps(rng: &mut GameRng, rules: &Rules, standing: &Standing, kind: usize) -> 
     }
 }
 
-/// Any hero who would serve, without the picks' rejections.
-pub fn any_of(
-    rng: &mut GameRng,
-    rules: &Rules,
-    states: &[HeroState],
-    standing: &Standing,
-) -> Option<usize> {
-    let found: Vec<usize> = kinds_of(rules, Class::Any)
-        .into_iter()
-        .filter(|&k| can_offer(rules, states, k, standing))
-        .collect();
-    (!found.is_empty()).then(|| found[rng.roll(found.len() as u32) as usize - 1])
-}
-
 pub fn pick(
     rng: &mut GameRng,
     rules: &Rules,

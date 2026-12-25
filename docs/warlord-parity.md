@@ -68,8 +68,15 @@ From their help texts ("Not in effect yet"):
 ## Retorts
 
 The three Warlord renames and makes over have numbers of their own (301 Procurator, 302 Benefactor, 303 Enchanter); the
-other fifteen keep the base game's. Not done: a Procurator's extra combat casting skill from city buildings (Chaos books);
-the administrative skill's gold does not raise the cap on trade gold.
+other fifteen keep the base game's.
+
+Offers, from `Game.pas` and `MODDING.INI` of the Windows game (both mods): heroes and merchants from turn 25 (January
+1502), mercenaries from 25 (Caster of Magic) or 19 (Warlord); the guaranteed months of Famous and Benefactor wait for
+the same turns.
+
+Seen in the same code and not taken over: the chances of an offer. There a mercenary comes on `1 + fame / 5` percent
+(cap 33, computer wizards 10 more) and a hero on one in 6, 12, 24, 36, 48, 48 (computer wizards one in 6); both mods
+still use `1 + fame / 12` (cap 20) and 6, 12, 36, 48, 48, 48, 144.
 
 ## Still switched off
 

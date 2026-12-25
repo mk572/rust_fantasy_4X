@@ -1035,6 +1035,20 @@ impl<'a> Economy<'a> {
             .collect()
     }
 
+    /// How much more the cities' combat casting skill is worth to this wizard.
+    pub(crate) fn admin_casting_percent(&self, owner: PlayerId) -> i32 {
+        let Some(wizard) = self.wizard(owner) else {
+            return 0;
+        };
+        wizard
+            .retorts()
+            .iter()
+            .filter_map(|&r| self.content.rules.retorts.try_get(r))
+            .filter_map(|d| d.admin_skill.as_ref()?.casting)
+            .filter_map(|realm| Some(self.admin_percent(owner, realm)?.0))
+            .sum()
+    }
+
     /// Citizens the administrative skill makes room for.
     fn admin_room(&self, owner: PlayerId) -> u32 {
         let Some(rule) = self.content.rules.config.city.admin_skill.as_ref() else {

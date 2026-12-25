@@ -13,7 +13,7 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{Ability, BuildingDef, Discount, ModOp, Resource, RoomBonus, UnitGift};
-use f4x_def::rules::{Realm, RetortDef};
+use f4x_def::rules::{Realm, RetortDef, SpellNeed};
 
 use crate::support::mod_worlds;
 
@@ -1375,34 +1375,6 @@ fn a_unit_the_wizard_trains_has_what_the_wizards_retorts_give_it() {
         }
     }
     assert!(tested > 0, "no unit has a gift of a retort");
-}
-
-#[test]
-fn a_hero_that_joins_a_wizard_of_higher_offers_comes_a_level_up_at_the_same_price() {
-    for (name, mut w, p, _) in games() {
-        let rules = w.content().rules.clone();
-        let (retort, levels) = rules
-            .retorts
-            .iter()
-            .find_map(|(r, d)| {
-                d.effects.iter().find_map(|e| match e.effect {
-                    Effect::Modify {
-                        stat: Stat::OfferLevels,
-                        value,
-                        ..
-                    } => Some((r, value.floor() as usize)),
-                    _ => None,
-                })
-            })
-            .expect("a retort that raises the levels of those who offer");
-        w.cheat_set_retort(p, retort, false);
-        let price = w.units().hero_hire_price(p, 0).expect("a price");
-        w.cheat_set_retort(p, retort, true);
-        assert_eq!(w.units().hero_hire_price(p, 0), Some(price), "{name}");
-        w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(price);
-        let hero = w.hire_hero(p, 0).expect("hired");
-        assert_eq!(w.units().unit_xp_level(hero), levels, "{name}");
-    }
 }
 
 #[test]
@@ -3810,9 +3782,16 @@ fn a_patron_is_sure_of_offers_in_their_months() {
         let sure = sure.expect("sure offers");
         w.cheat_set_retort(p, patron, true);
         w.set_fame(p, 200);
-        for round in sure.from_turn..sure.from_turn + 24 {
+        let rules = &w.content().rules.config.offer;
+        let since = [
+            rules.first_turn,
+            rules.hero_first_turn,
+            rules.item_first_turn,
+        ];
+        let since = since.into_iter().max().unwrap_or(0);
+        for round in since..since + 24 {
             w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(100_000);
-            let month = (round % 12) as u8 + 1;
+            let month = w.content().rules.config.date(round).0 as u8 + 1;
             let offers: Vec<Offer> = w
                 .start_player_turn(p, round)
                 .into_iter()
@@ -3895,6 +3874,103 @@ fn nothing_hands_out_a_retort_that_is_switched_off() {
         }
         for &(a, b) in rules.lairs.retort_clashes.iter().flatten() {
             assert!(![a, b].iter().any(|&n| rules.retorts.is_off(n)), "{name}");
+        }
+    }
+}
+
+#[test]
+fn nothing_is_offered_before_its_first_turn_even_in_a_sure_month() {
+    for (name, mut w, p, _) in games() {
+        let patron = retort_where(&w, |d| d.sure_offers.is_some());
+        w.cheat_set_retort(p, patron, true);
+        w.set_fame(p, 200);
+        let rules = w.content().rules.config.offer.clone();
+        let earliest = [
+            rules.first_turn,
+            rules.hero_first_turn,
+            rules.item_first_turn,
+        ];
+        let earliest = earliest.into_iter().min().unwrap_or(0);
+        for round in 1..earliest {
+            w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(100_000);
+            let events = w.start_player_turn(p, round);
+            let offered = |e: &Event| matches!(e, Event::OfferMade { .. });
+            assert!(!events.iter().any(offered), "{name}: {round}");
+        }
+    }
+}
+
+#[test]
+fn a_patrons_heroes_wait_at_a_higher_level() {
+    let hired = |with: bool| -> Vec<u32> {
+        games()
+            .into_iter()
+            .map(|(name, mut w, p, _)| {
+                let patron = retort_where(&w, |d| d.hero_base_levels > 0);
+                bare(&mut w, p);
+                w.cheat_set_retort(p, patron, with);
+                let hero = w.cheat_hire_hero(p, 0, None);
+                let hero = hero.unwrap_or_else(|e| panic!("{name}: {e}"));
+                w.units().hero_xp(hero)
+            })
+            .collect()
+    };
+    let (plain, higher) = (hired(false), hired(true));
+    assert!(
+        plain.iter().zip(&higher).all(|(a, b)| a < b),
+        "{plain:?} {higher:?}"
+    );
+}
+
+#[test]
+fn an_administrator_gets_more_casting_skill_from_the_cities() {
+    for (name, mut w, p, city) in games() {
+        let admin = retort_where(&w, |d| {
+            d.admin_skill.as_ref().is_some_and(|a| a.casting.is_some())
+        });
+        let realm = w.content().rules.retorts.get(admin).admin_skill.clone();
+        let realm = realm.and_then(|a| a.casting).expect("a realm");
+        bare(&mut w, p);
+        for b in buildings(&w, |_| true) {
+            w.scenario_set_building(city, b, true);
+        }
+        let books = w.settings().wizards.max_books_per_realm;
+        w.cheat_set_books(p, realm, books);
+        let plain = w.combat_casting_skill(p);
+        w.cheat_set_retort(p, admin, true);
+        let skilled = w.combat_casting_skill(p);
+        assert!(skilled > plain, "{name}: {plain} {skilled}");
+    }
+}
+
+#[test]
+fn a_spell_that_comes_with_what_it_needs_is_known_without_research() {
+    for (name, mut w, p, _) in games() {
+        let ready: Vec<(SpellId, Vec<Retort>, Vec<SpellId>)> = {
+            let spells = &w.content().rules.spells;
+            spells
+                .iter()
+                .filter(|(_, d)| d.known_when_ready)
+                .map(|(id, d)| {
+                    let needs = d.needs.iter().filter_map(|n| match n {
+                        SpellNeed::Known(s) => Some(*s),
+                        _ => None,
+                    });
+                    (id, d.retorts.clone(), needs.collect())
+                })
+                .collect()
+        };
+        assert!(!ready.is_empty(), "{name}");
+        for (spell, retorts, needs) in ready {
+            bare(&mut w, p);
+            w.cheat_forget_spell(p, spell);
+            w.cheat_set_retort(p, retorts[0], true);
+            for &n in &needs {
+                w.cheat_learn_spell(p, n);
+            }
+            w.refill_research(p);
+            let wizard = w.wizard(p).expect("a wizard");
+            assert!(wizard.knows(spell), "{name}: {spell:?}");
         }
     }
 }

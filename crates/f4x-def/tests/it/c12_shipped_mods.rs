@@ -573,6 +573,8 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
     config.city.distance_penalty = war.rules.config.city.distance_penalty;
     config.city.admin_skill = war.rules.config.city.admin_skill.clone();
+    config.offer.first_turn = war.rules.config.offer.first_turn;
+    config.offer.item_chance = war.rules.config.offer.item_chance;
     // The retorts Warlord replaces take their places in the computer wizards' lists.
     config.scratch_wizards.lottery = war.rules.config.scratch_wizards.lottery.clone();
     config.scratch_wizards.two_pick_only = war.rules.config.scratch_wizards.two_pick_only.clone();

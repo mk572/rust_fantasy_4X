@@ -24,6 +24,7 @@
     212: "Guarded Exorcism",  // guarded_exorcism
     213: "Guarded Exorcism",  // guarded_life_exorcism
     214: "Guarded Exorcism",  // lent_exorcism
+    215: "Super Logistics",  // super_logistics
     210: "Underworld Ward",  // underworld_ward
     211: "Dulled Weapons",  // dulled_weapons
 }

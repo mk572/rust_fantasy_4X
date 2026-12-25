@@ -2,6 +2,8 @@
 // the doubled one half as much again.
 (
     add: [
+        // Logistics doubled (`HeroBonus` tier 2), which a Procurator's Wanderer has.
+        (num: 215, id: "super_logistics", help: Some(3903), description: "Hero ability: Super Logistics.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
         (num: 189, id: "power_engine", description: "Driven by an engine.", effects: []),
         (num: 190, id: "armorclad", description: "Clad in armour plates.", effects: []),
         (num: 191, id: "blackpowder", description: "Armed with black powder.", effects: []),

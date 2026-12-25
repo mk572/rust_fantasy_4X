@@ -1,6 +1,7 @@
 // Caster of Magic's rules (Warlord is on top of it), but for Warlord's neutral cities, racial unrest and item limit.
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
+    first_year: 1500,
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI`).
     // `CreateUnit.CAS`: a city that starves (less food than citizens; the script counts food in halves) trains weak units.
@@ -55,7 +56,12 @@ Patch(
         // What `wizards.outlanders` of the settings makes.
         outlander: Some(300 /* outlander */)),
     // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
-    offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33),
+    // Heroes and merchants come from January 1502 and mercenaries from turn 19, and fame counts a quarter more for merchants
+    // (`MODDING.INI` `First*Turn`, `ItemOfferFame`). The rest as Caster of Magic: 200 tries for a hero who will serve, half
+    // the heroes of no renown turning a wizard down, a third more for each level.
+    offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33,
+        first_turn: 19, hero_first_turn: 25, item_first_turn: 25, item_chance: (base: 2, fame_per: 20), hero_tries: 200,
+        unknown_hero_reject_percent: 50, hero_level_percent: 33, mercenary_price_percent: 100, mercenary_level_percent: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
     hero_picks: [
         (gain: Ability(92 /* agility */), needs: [Warrior]),

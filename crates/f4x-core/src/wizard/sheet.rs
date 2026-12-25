@@ -795,7 +795,10 @@ impl<'a> WizardMut<'a> {
             .collect();
         let mut spells = self.get_mut::<KnownSpells>();
         for spell in opened.into_iter().chain(waiting) {
-            if !spells.known.contains(&spell) {
+            if content.rules.spells.get(spell).known_when_ready {
+                spells.researchable.remove(&spell);
+                spells.known.insert(spell);
+            } else if !spells.known.contains(&spell) {
                 spells.researchable.insert(spell);
             }
         }

@@ -1054,8 +1054,13 @@ pub struct RetortDef {
     pub dispel_resist_percent: u32,
     #[serde(default)]
     pub mercenary_percent: Option<u32>,
+    /// Heroes of no renown come to it as readily as any; others turn some of them down
+    /// (`OfferRules::unknown_hero_reject_percent`).
     #[serde(default)]
-    pub unknown_hero_reject_percent: u32,
+    pub takes_unknown_heroes: bool,
+    /// Levels above the first at which every hero stands before this wizard has hired it.
+    #[serde(default)]
+    pub hero_base_levels: u32,
     #[serde(default)]
     pub hero_growth: Option<HeroGrowth>,
     #[serde(default)]
@@ -1081,11 +1086,11 @@ pub struct RetortDef {
     pub admin_skill: Option<AdminRetort>,
 }
 
-/// Offers that come without a roll in the named months (1 to 12), from a turn on. Gold and room still decide.
+/// Offers that come without a roll in the named months (1 to 12), once offers of the kind come at all. Gold and room
+/// still decide.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SureOffers {
-    pub from_turn: u32,
     #[serde(default)]
     pub hero: Vec<u8>,
     #[serde(default)]
@@ -1102,6 +1107,9 @@ pub struct AdminRetort {
     /// Realms whose bonus counts once more.
     #[serde(default)]
     pub again: Vec<Realm>,
+    /// The realm whose percent also raises the combat casting skill that cities give.
+    #[serde(default)]
+    pub casting: Option<Realm>,
 }
 
 /// Every wizard's bonus to its cities by its books: in each realm it has books of, those and
@@ -1417,6 +1425,9 @@ pub struct SpellDef {
     pub casts: Vec<Id<SpellDef>>,
     #[serde(default)]
     pub reform: bool,
+    /// A wizard of its retort knows it as soon as what it needs is known; it is never researched.
+    #[serde(default)]
+    pub known_when_ready: bool,
     #[serde(default)]
     pub sealable: bool,
     pub num: u16,
@@ -1751,6 +1762,8 @@ pub struct MagicLevel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct RulesConfig {
+    /// The year of the first turn, a January.
+    pub first_year: u32,
     pub tax_unrest_percent: Vec<u8>,
     pub tax_gold_quarters: Vec<u32>,
     pub racial_unrest: BTreeMap<u16, BTreeMap<u16, i8>>,
@@ -2504,7 +2517,14 @@ pub struct DiplomacyRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct OfferRules {
+    /// The first turn mercenaries come; heroes and merchants have their own.
     pub first_turn: u32,
+    #[serde(default)]
+    pub hero_first_turn: u32,
+    #[serde(default)]
+    pub item_first_turn: u32,
+    #[serde(default)]
+    pub unknown_hero_reject_percent: u32,
     pub ai_first_turn: u32,
     pub max_chance: i32,
     pub ai_bonus: i32,
@@ -3184,4 +3204,17 @@ pub struct Rules {
     pub lairs: super::lair::LairRules,
     pub ai_strategy: super::ai_strategy::StrategyAiRules,
     pub ai_battle: super::ai_battle::BattleAiRules,
+}
+
+pub const MONTHS_PER_YEAR: u32 = 12;
+
+impl RulesConfig {
+    /// The month (0 is January) and the year of a turn; the first turn is turn 1.
+    pub fn date(&self, turn: u32) -> (u32, u32) {
+        let passed = turn.saturating_sub(1);
+        (
+            passed % MONTHS_PER_YEAR,
+            self.first_year + passed / MONTHS_PER_YEAR,
+        )
+    }
 }

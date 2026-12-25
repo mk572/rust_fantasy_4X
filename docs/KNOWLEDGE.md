@@ -599,3 +599,7 @@ route and not the other works on the map or in battle alone.
 - **A row a mod switches off is still found by `try_get`** (`Registry` parks it; `iter` skips it). What hands things out by
   number (a lottery, a list in content) must ask `is_off`; for retorts `retort_in_game` does. A mod that replaces a row
   also has to repoint the lists that name the old number.
+
+- **Turn 1 is a January** (`RulesConfig::date`, `first_year` in the rules). Do not work out months from `round % 12`.
+- **The Warlord mod is not laid on top of the Caster of Magic mod**: it carries its own copy of those rules, so a change
+  to one is made to both (`c12_shipped_mods` compares them and names what may differ).

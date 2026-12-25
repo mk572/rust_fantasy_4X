@@ -7,7 +7,10 @@
         (num: 8 /* channeler */, cost: 2, requires: [], library_favors: Some((spells: CombatOnly, weight: 4))),
         (num: 9 /* myrran */, cost: 1, requires: []),
         (num: 10 /* archmage */, cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50)), (effect: Modify(stat: StartingSkill, op: Percent, value: 50))]),
-        (num: 13 /* famous */, cost: 1, requires: [], mercenary_percent: Some(200), unknown_hero_reject_percent: 50, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75))),
+        // `Game.pas` and `MODDING.INI` `Famous*`: 30 fame; offers no more often, but sure in their months; heroes stand two levels
+        // higher and more of them wait higher still; no price for a level; heroes of no renown do not turn it down.
+        (num: 13 /* famous */, cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30))], takes_unknown_heroes: true, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hero_base_levels: 2, hire_level_free: true,
+            sure_offers: Some((hero: [1], item: [7], mercenaries: [4, 10]))),
         (num: 14 /* runemaster */, cost: 2, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
         (num: 15 /* conjurer */, cost: 1, requires: []),
         (num: 16 /* charismatic */, cost: 1, requires: []),

@@ -1,5 +1,6 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
+    first_year: 1500,
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI` of Caster of Magic: `River Mouth`, `VolcanoOwnerProduction`).
     city: (volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
@@ -62,7 +63,12 @@ Patch(
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
         hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2),
     // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
-    offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33),
+    // Offers begin in January 1502 (`MODDING.INI` `First*Turn`); the dice try 200 times for a hero who will serve, and half
+    // the heroes of no renown turn a wizard down unless a retort says otherwise (`SummonHeroType`). Each level adds a third
+    // to a hero's or a mercenary's price (`HeroOffer`, `MercenaryOffer`).
+    offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33,
+        first_turn: 25, hero_first_turn: 25, item_first_turn: 25, hero_tries: 200, unknown_hero_reject_percent: 50,
+        hero_level_percent: 33, mercenary_price_percent: 100, mercenary_level_percent: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
     hero_picks: [
         (gain: Ability(92 /* agility */), needs: [Warrior]),

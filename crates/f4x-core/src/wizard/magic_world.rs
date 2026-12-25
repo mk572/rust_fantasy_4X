@@ -175,7 +175,12 @@ impl World {
         {
             events.push(Event::SpellLearned { player, spell });
         }
+        let before = self.wizard(player).map(|w| w.known()).unwrap_or_default();
         self.refill_research(player, rng);
+        let after = self.wizard(player).map(|w| w.known()).unwrap_or_default();
+        for &spell in after.difference(&before) {
+            events.push(Event::SpellLearned { player, spell });
+        }
         events
     }
 
@@ -216,6 +221,8 @@ impl World {
         let pool = self
             .economy()
             .building_total(player, crate::rules::Stat::CombatSkillPool);
+        let more = self.economy().admin_casting_percent(player);
+        let pool = pool * (100 + more) / 100;
         let built = self
             .economy()
             .building_total(player, crate::rules::Stat::CastingSkill);
