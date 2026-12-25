@@ -167,7 +167,7 @@
     (index: 3841, title: "Dance of Death", text: "In combat the units of the other wizards must save twice to resist a spell. Three meteors strike them in each battle, in its first seven turns."),
     (index: 3842, title: "State of Rot", text: "In combat the living units of the other wizards lose regeneration. Your units that cannot heal mend 2 each turn. None of them can be healed in battle."),
     (index: 3843, title: "Whispering Echo", text: "Every unit of the other side saves or comes over to the caster. Each also saves at -3 or is confused; the save to stay loyal is at -2."),
-    (index: 3844, title: "Conjuring Pact", text: "An enemy unit saves or falls to the caster: a creature changes sides, any other unit has -10% to hit and to defend. Not in effect yet: the creature is not learned for summoning."),
+    (index: 3844, title: "Conjuring Pact", text: "An enemy unit saves or falls to the caster: a creature changes sides, any other unit has -10% to hit and to defend. A creature of the realm that is alive when you win teaches you to summon it, if you have twice as many books of its realm as the rarity of its spell, and more for the greatest."),
     (index: 3845, title: "Clockwork Tinmen", text: "Summons Clockwork Tinmen, mechanical workers that break walls, can light a Lucky Star, build roads, and repair and guide the machines of their side."),
     (index: 3846, title: "Sacred Ancient", text: "Summons an ancient tree into the battle: it fights, heals and casts Fairy Dust. It can hardly move, and gives its side +1 resistance."),
     (index: 3847, title: "Sea Serpent", text: "Summons a sea serpent into the battle through a portal under water. On land the portal floods the square it comes up in, and the serpent moves on water alone."),

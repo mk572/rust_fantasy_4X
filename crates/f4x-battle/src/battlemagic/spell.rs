@@ -892,6 +892,7 @@ impl Battle {
         }
         if self.units[target].is_fantastic() {
             self.change_sides(target, side);
+            self.units[target].pacted = true;
         } else {
             let less = |stat, by| Modifier::new(stat, ModOp::Add, by, Source::Spell(spell));
             let mods = [less(Stat::ToHit, -1), less(Stat::BlockPercent, -10)];

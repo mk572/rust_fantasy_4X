@@ -45,7 +45,6 @@ in `Spells.pas`): Warlord still uses the base game's table.
 From their help texts ("Not in effect yet"):
 
 - 434 `planetary_mastery`: great spells raise no earthquake.
-- 343 `conjuring_pact`: the creature is not learned for summoning.
 - 626 `roots_of_genesis`: what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 

@@ -365,6 +365,40 @@ impl World {
         Some(joining)
     }
 
+    /// Teaches the spell that summons a creature a pact won over, if the wizard's books reach far enough.
+    pub fn learn_by_pact(&mut self, player: PlayerId, creature: hecs::Entity) {
+        use f4x_def::rules::effects::Effect;
+        let rules = &self.content.rules;
+        let Some(tier_books) = rules.spells.iter().find_map(|(_, d)| d.pact_tier_books) else {
+            return;
+        };
+        let units = self.units();
+        let Some(def) = units.unit_def(creature) else {
+            return;
+        };
+        let Some(wizard) = self.wizard(player) else {
+            return;
+        };
+        let found = rules.spells.iter().find(|(_, d)| {
+            d.effects
+                .iter()
+                .any(|e| matches!(e.effect, Effect::Summon { unit, .. } if unit.num() == def.num))
+        });
+        let Some((spell, taught)) = found else {
+            return;
+        };
+        let needed = taught
+            .pact_books
+            .unwrap_or(tier_books * (taught.rarity as u32 + 1));
+        if i64::from(wizard.books_in(taught.realm)) < i64::from(needed) {
+            return;
+        }
+        let content = std::sync::Arc::clone(&self.content);
+        if let Some(mut w) = self.wizard_mut(player) {
+            w.learn(&content, spell);
+        }
+    }
+
     pub(super) fn battle_sides(
         &self,
         attackers: &[hecs::Entity],
@@ -659,6 +693,9 @@ impl World {
             }
             if let Some(mutation) = u.mutation {
                 self.apply_mutation(entity, mutation);
+            }
+            if u.pacted && u.status != Status::Dead && outcome.winner == Some(u.side) {
+                self.learn_by_pact(outcome.player_of(u.side), entity);
             }
             if u.regenerates && (u.revived || u.status != Status::Dead) {
                 self.put(entity, Hurt(0));

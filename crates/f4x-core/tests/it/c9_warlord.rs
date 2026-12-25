@@ -4382,3 +4382,46 @@ fn those_aboard_an_engine_ship_are_hidden_from_who_keeps_the_engineering_reform(
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn a_pact_teaches_the_summoning_of_a_creature_where_the_books_reach_far_enough() {
+    use f4x_def::rules::effects::Effect;
+    let (mut taught, mut refused) = (0, 0);
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let per = rules
+            .spells
+            .iter()
+            .find_map(|(_, d)| d.pact_tier_books)
+            .expect("a pact");
+        let at = w.city_position(city).expect("a position");
+        for (spell, def) in rules.spells.iter() {
+            let Some(unit) = def.effects.iter().find_map(|e| match e.effect {
+                Effect::Summon { unit, .. } => Some(unit),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let Some((kind, _)) = rules.units.iter().find(|(_, d)| d.num == unit.num()) else {
+                continue;
+            };
+            let magic = w.wizard(p).expect("a wizard");
+            if magic.known().contains(&spell) {
+                continue;
+            }
+            let needed = def.pact_books.unwrap_or(per * (def.rarity as u32 + 1));
+            let reaches = i64::from(magic.books_in(def.realm)) >= i64::from(needed);
+            let creature = make_unit(&mut w, p, at, kind);
+            w.learn_by_pact(p, creature);
+            let knows = w.wizard(p).expect("a wizard").known().contains(&spell);
+            assert_eq!(knows, reaches, "{name}: {}", def.id);
+            if reaches {
+                taught += 1;
+            } else {
+                refused += 1;
+            }
+            w.scenario_remove_unit(creature);
+        }
+    }
+    assert!(taught > 0 && refused > 0, "{taught} {refused}");
+}

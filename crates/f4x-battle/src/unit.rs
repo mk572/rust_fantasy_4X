@@ -85,6 +85,9 @@ pub struct BattleUnit {
     pub mutation: Option<f4x_def::rules::mutation::Mutation>,
     /// A spell of this battle made it Undead for good.
     pub made_undead: bool,
+    /// A pact turned it to the other side.
+    #[serde(default)]
+    pub pacted: bool,
     /// The spell that took the unit's fine weapons.
     pub rusted: Option<SpellId>,
     #[serde(default)]
@@ -396,6 +399,7 @@ impl BattleUnit {
             surged: false,
             mutation: None,
             made_undead: false,
+            pacted: false,
             rusted: None,
             dispelled: Vec::new(),
             unit_id: None,

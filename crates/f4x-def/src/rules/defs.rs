@@ -1584,6 +1584,13 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// A creature this spell turned, alive after a won battle, teaches its summoning spell to a wizard with this
+    /// many books of its realm for each step of that spell's rarity.
+    #[serde(default)]
+    pub pact_tier_books: Option<u32>,
+    /// The books that learning it that way takes, where its rarity does not say.
+    #[serde(default)]
+    pub pact_books: Option<u32>,
     /// Where its wizard knows it, those aboard a ship with this ability are not seen.
     #[serde(default)]
     pub hides_passengers: Option<crate::rules::Ability>,
