@@ -38,6 +38,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use f4x_core::map::layer::Layer;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Plane;
 use f4x_def::content::Content;
@@ -226,30 +227,29 @@ fn map_counts(c: &Content, g: &f4x_newgame::mapgen::Generated) -> BTreeMap<Strin
                 add("lakes".into(), f64::from(u8::from(grid.is_lake(x, y))));
             }
         }
-        let mut seen = vec![false; (width * h) as usize];
+        let size = grid.size();
+        let mut seen = Layer::new(size, false);
         let (mut count, mut largest, mut total) = (0.0, 0.0f64, 0.0);
-        for y in 0..h {
-            for x in 0..width {
-                if seen[(y * width + x) as usize] || !land(x, y) {
-                    continue;
-                }
-                count += 1.0;
-                let (mut size, mut stack) = (0.0, vec![(x, y)]);
-                seen[(y * width + x) as usize] = true;
-                while let Some((cx, cy)) = stack.pop() {
-                    size += 1.0;
-                    for (dx, dy) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a, b))) {
-                        let (nx, ny) = ((cx + dx).rem_euclid(width), cy + dy);
-                        if (0..h).contains(&ny) && land(nx, ny) && !seen[(ny * width + nx) as usize]
-                        {
-                            seen[(ny * width + nx) as usize] = true;
-                            stack.push((nx, ny));
-                        }
+        for start in size.all() {
+            if seen[start] || !land(start.0 as i32, start.1 as i32) {
+                continue;
+            }
+            count += 1.0;
+            let (mut landmass, mut stack) = (0.0, vec![start]);
+            seen[start] = true;
+            while let Some((cx, cy)) = stack.pop() {
+                landmass += 1.0;
+                for (dx, dy) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a, b))) {
+                    let (nx, ny) = (cx as i32 + dx, cy as i32 + dy);
+                    let there = size.wrap(nx, ny).filter(|_| land(nx, ny));
+                    if let Some(there) = there.filter(|&there| !seen[there]) {
+                        seen[there] = true;
+                        stack.push(there);
                     }
                 }
-                largest = largest.max(size);
-                total += size;
             }
+            largest = largest.max(landmass);
+            total += landmass;
         }
         add("landmasses".into(), count);
         add(
@@ -433,7 +433,11 @@ mod tests {
                 .and_then(|t| c.terrains.get(t))
                 .is_some_and(|d| d.class != TerrainClass::Ocean)
         };
-        let mut parent: Vec<usize> = (0..(w * h) as usize).collect();
+        let slot = |x: i32, y: i32| {
+            let slot = grid.size().slot(x as u32, y as u32);
+            slot.expect("a square of the grid")
+        };
+        let mut parent: Vec<usize> = (0..grid.size().squares()).collect();
         fn root(parent: &mut [usize], mut i: usize) -> usize {
             while parent[i] != i {
                 parent[i] = parent[parent[i]];
@@ -449,8 +453,8 @@ mod tests {
                 for (dx, dy) in [(1, 0), (-1, 1), (0, 1), (1, 1)] {
                     let (nx, ny) = ((x + dx).rem_euclid(w), y + dy);
                     if ny < h && is_land(nx, ny) {
-                        let a = root(&mut parent, (y * w + x) as usize);
-                        let b = root(&mut parent, (ny * w + nx) as usize);
+                        let a = root(&mut parent, slot(x, y));
+                        let b = root(&mut parent, slot(nx, ny));
                         parent[a] = b;
                     }
                 }
@@ -460,9 +464,7 @@ mod tests {
         for y in 0..h {
             for x in 0..w {
                 if is_land(x, y) {
-                    *sizes
-                        .entry(root(&mut parent, (y * w + x) as usize))
-                        .or_default() += 1.0;
+                    *sizes.entry(root(&mut parent, slot(x, y))).or_default() += 1.0;
                 }
             }
         }

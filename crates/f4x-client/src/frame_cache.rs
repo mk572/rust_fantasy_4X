@@ -17,7 +17,7 @@ struct Stamped<T> {
     value: T,
 }
 
-type Layer = Rc<Vec<bool>>;
+type Layer = Rc<f4x_core::map::layer::Layer<bool>>;
 
 #[derive(Default)]
 pub(crate) struct FrameCache {

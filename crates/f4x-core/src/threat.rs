@@ -34,9 +34,9 @@ impl World {
         self.threat
     }
 
-    fn same_land(&self, lands: &[Vec<u32>; 2], a: Position, b: Position) -> bool {
-        let land = self.landmass_in(&lands[a.plane.index()], a);
-        a.plane == b.plane && land != 0 && self.landmass_in(&lands[b.plane.index()], b) == land
+    fn same_land(lands: &[crate::map::layer::Layer<u32>; 2], a: Position, b: Position) -> bool {
+        let land = |p: Position| lands[p.plane.index()].at(p).copied().unwrap_or(0);
+        a.plane == b.plane && land(a) != 0 && land(a) == land(b)
     }
 
     pub(crate) fn adjacent_free_square(&self, at: Position) -> Option<Position> {
@@ -69,7 +69,7 @@ impl World {
         None
     }
 
-    fn all_landmasses(&self) -> [Vec<u32>; 2] {
+    fn all_landmasses(&self) -> [crate::map::layer::Layer<u32>; 2] {
         [Plane::Arcanus, Plane::Myrror].map(|p| self.landmasses(p))
     }
 }

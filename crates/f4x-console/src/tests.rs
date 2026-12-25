@@ -738,11 +738,11 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
             .unit_position(unit)
             .expect("the unit is on the map");
         let seen = w.economy().visibility(HUMAN, at.plane);
-        seen[(at.y * width + at.x) as usize] && w.economy().unit_visible_to(unit, HUMAN)
+        seen[(at.x, at.y)] && w.economy().unit_visible_to(unit, HUMAN)
     };
     let four = beside(4);
     assert!(
-        !w.economy().visibility(HUMAN, four.plane)[(four.y * width + four.x) as usize],
+        !w.economy().visibility(HUMAN, four.plane)[(four.x, four.y)],
         "four squares is out of sight at first"
     );
     w.treasury_mut(HUMAN)

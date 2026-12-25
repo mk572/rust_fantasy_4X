@@ -4,6 +4,7 @@ use crate::world::rng::GameRng;
 use std::collections::VecDeque;
 
 use crate::city::growth::Founding;
+use crate::map::layer::Layer;
 use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
 
@@ -13,50 +14,37 @@ use f4x_def::rules::NeutralGarrison;
 
 impl World {
     pub fn landmass_of(&self, at: Position) -> u32 {
-        self.landmass_in(&self.landmasses(at.plane), at)
+        let landmasses = self.landmasses(at.plane);
+        landmasses.at(at).copied().unwrap_or(0)
     }
 
-    /// The landmass of a square in the list of its plane (`landmasses`); 0 for none.
-    pub(crate) fn landmass_in(&self, landmasses: &[u32], at: Position) -> u32 {
-        let square = |m: &crate::map::Map| (at.y * m.plane(at.plane).width() + at.x) as usize;
-        let place = self.map.as_ref().map(square);
-        place.and_then(|i| landmasses.get(i).copied()).unwrap_or(0)
-    }
-
-    pub fn landmasses(&self, plane: Plane) -> Vec<u32> {
+    /// The landmass of each square of a plane; 0 at sea.
+    pub fn landmasses(&self, plane: Plane) -> Layer<u32> {
         let Some(map) = self.map.as_ref() else {
-            return Vec::new();
+            return Layer::default();
         };
-        let grid = map.plane(plane);
-        let (w, h) = (grid.width() as i32, grid.height() as i32);
-        let land = |x: i32, y: i32| {
-            grid.get(x, y)
-                .and_then(|t| self.content.terrains.get(t))
-                .is_some_and(|t| t.class != TerrainClass::Ocean)
-        };
-        let mut ids = vec![0u32; (w * h) as usize];
+        let size = map.plane(plane).size();
+        let land = map.plane(plane).tiles().map(|&t| {
+            let terrain = self.content.terrains.get(t);
+            terrain.is_some_and(|t| t.class != TerrainClass::Ocean)
+        });
+        let mut ids = Layer::new(size, 0u32);
         let mut next = 0;
-        for y in 0..h {
-            for x in 0..w {
-                if ids[(y * w + x) as usize] != 0 || !land(x, y) {
-                    continue;
-                }
-                next += 1;
-                ids[(y * w + x) as usize] = next;
-                let mut queue = VecDeque::from([(x, y)]);
-                while let Some((cx, cy)) = queue.pop_front() {
-                    for dy in -1..=1 {
-                        for dx in -1..=1 {
-                            let (nx, ny) = ((cx + dx).rem_euclid(w), cy + dy);
-                            if !(0..h).contains(&ny) || !land(nx, ny) {
-                                continue;
-                            }
-                            let slot = &mut ids[(ny * w + nx) as usize];
-                            if *slot == 0 {
-                                *slot = next;
-                                queue.push_back((nx, ny));
-                            }
-                        }
+        for start in size.all() {
+            if ids[start] != 0 || !land[start] {
+                continue;
+            }
+            next += 1;
+            ids[start] = next;
+            let mut queue = VecDeque::from([start]);
+            while let Some((x, y)) = queue.pop_front() {
+                for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
+                    let Some(beside) = size.wrap(x as i32 + dx, y as i32 + dy) else {
+                        continue;
+                    };
+                    if land[beside] && ids[beside] == 0 {
+                        ids[beside] = next;
+                        queue.push_back(beside);
                     }
                 }
             }

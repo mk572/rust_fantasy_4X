@@ -100,7 +100,7 @@ impl World {
             .filter(|l| {
                 cities
                     .iter()
-                    .any(|&(_, p)| self.same_land(&lands, l.pos, p))
+                    .any(|&(_, p)| Self::same_land(&lands, l.pos, p))
             })
             .collect();
         if near_players.is_empty() {
@@ -111,7 +111,7 @@ impl World {
             return Vec::new();
         };
         let human = self.human();
-        let on_land = |p: Position| self.same_land(&lands, zone.pos, p);
+        let on_land = |p: Position| Self::same_land(&lands, zone.pos, p);
         let human_here = cities.iter().any(|&(o, p)| Some(o) == human && on_land(p));
         let ai_here = cities.iter().any(|&(o, p)| Some(o) != human && on_land(p));
         self.send_monsters(

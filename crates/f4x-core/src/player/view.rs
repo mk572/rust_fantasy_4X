@@ -62,7 +62,7 @@ impl CitySpecials {
 pub struct PlayerView<'a> {
     world: &'a World,
     me: PlayerId,
-    seen: [OnceCell<Vec<bool>>; 2],
+    seen: [OnceCell<crate::map::layer::Layer<bool>>; 2],
     memo: OnceCell<Option<f32>>,
 }
 
@@ -888,19 +888,13 @@ impl<'a> PlayerView<'a> {
         }
         let seen = self.seen[at.plane.index()]
             .get_or_init(|| self.world.economy().visibility(self.me, at.plane));
-        let width = self.world.map().map_or(0, |m| m.width());
-        seen.get((at.y * width + at.x) as usize)
-            .copied()
-            .unwrap_or(false)
+        seen.at(at).copied().unwrap_or(false)
     }
 
     fn sees_now(&self, at: Position) -> bool {
         let seen = self.seen[at.plane.index()]
             .get_or_init(|| self.world.economy().visibility(self.me, at.plane));
-        let width = self.world.map().map_or(0, |m| m.width());
-        seen.get((at.y * width + at.x) as usize)
-            .copied()
-            .unwrap_or(false)
+        seen.at(at).copied().unwrap_or(false)
     }
 
     pub fn square_change(

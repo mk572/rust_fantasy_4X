@@ -510,7 +510,7 @@ mod tests {
                     .collect();
                 for (i, a) in near.iter().enumerate() {
                     for b in &near[i + 1..] {
-                        let mass = |p: &Position| land[(p.y * width + p.x) as usize];
+                        let mass = |p: &Position| land[(p.x, p.y)];
                         if mass(a) != mass(b) || range(width, a.x, a.y, b.x, b.y) > 10 {
                             continue;
                         }

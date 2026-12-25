@@ -5,6 +5,7 @@
 use std::rc::Rc;
 
 use f4x_core::city::economy::area_offsets;
+use f4x_core::map::layer::{Layer, Size};
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
@@ -100,31 +101,24 @@ fn shares(claims: &[Claim]) -> [Option<PlayerId>; 8] {
 }
 
 pub(crate) fn edges(width: u32, height: u32, cities: &[(Position, PlayerId)]) -> Vec<Edge> {
-    let (w, h) = (width as i32, height as i32);
-    let index = |x: i32, y: i32| {
-        (0..h)
-            .contains(&y)
-            .then(|| (y * w + x.rem_euclid(w)) as usize)
-    };
-    let mut claims: Vec<Vec<Claim>> = vec![Vec::new(); (width * height) as usize];
+    let mut claims: Layer<Vec<Claim>> = Layer::new(Size::new(width, height), Vec::new());
     for &(city, owner) in cities {
         for offset in area_offsets() {
-            let at = index(city.x as i32 + offset.0, city.y as i32 + offset.1);
-            if let Some(i) = at {
-                claims[i].push(Claim { owner, offset });
+            let at = claims.wrapped_mut(city.x as i32 + offset.0, city.y as i32 + offset.1);
+            if let Some(claims) = at {
+                claims.push(Claim { owner, offset });
             }
         }
     }
-    let land: Vec<[Option<PlayerId>; 8]> = claims.iter().map(|c| shares(c)).collect();
+    let land = claims.map(|c| shares(c));
     let mut out = Vec::new();
-    for (i, square_land) in land.iter().enumerate() {
-        let square = (i as u32 % width, i as u32 / width);
+    for (square, square_land) in land.with_squares() {
         for t in 0..8 {
             let own = square_land[t];
             let ((dx, dy), facing) = ACROSS[t];
-            let beyond = index(square.0 as i32 + dx, square.1 as i32 + dy);
+            let beyond = land.wrapped(square.0 as i32 + dx, square.1 as i32 + dy);
             if let Some(owner) = own {
-                if beyond.and_then(|j| land[j][facing]) != Some(owner) {
+                if beyond.and_then(|there| there[facing]) != Some(owner) {
                     out.push(Edge {
                         owner,
                         square,

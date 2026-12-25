@@ -2660,7 +2660,7 @@ impl App {
             let (cx, cy) = ((at.x + t.x / 2.0) / k, (at.y + t.y) / k - 2.0);
             self.draw_styled((0.0, 0.0, k), &Style::outlined(1).center(), &name, cx, cy);
         }
-        self.draw_units(&screen_of, &visible, width, t);
+        self.draw_units(&screen_of, &visible, t);
         clip(None);
     }
 
@@ -2707,8 +2707,7 @@ impl App {
     fn draw_units(
         &mut self,
         screen_of: &dyn Fn(u32, u32) -> Vec2,
-        visible: &[bool],
-        width: u32,
+        visible: &f4x_core::map::layer::Layer<bool>,
         t: Vec2,
     ) {
         self.finish_slides();
@@ -2724,7 +2723,7 @@ impl App {
             }
             let mine = self.game.units().unit_owner(unit) == Some(HUMAN);
             if !mine
-                && (!visible[(at.y * width + at.x) as usize]
+                && (!visible.at(at).copied().unwrap_or(false)
                     || !self.game.economy().unit_visible_to(unit, HUMAN))
             {
                 continue;

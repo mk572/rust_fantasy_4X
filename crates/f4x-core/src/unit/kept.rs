@@ -2,6 +2,7 @@
 
 use crate::city::economy::CityEconomy;
 use crate::fast::FastMap;
+use crate::map::layer::{Layer, Size};
 use crate::map::Position;
 use crate::player::PlayerId;
 use crate::rules::Ability;
@@ -25,9 +26,7 @@ struct Kept {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Register {
-    width: u32,
-    squares: usize,
-    flags: Vec<u8>,
+    flags: [Layer<u8>; 2],
 }
 
 impl Register {
@@ -35,32 +34,24 @@ impl Register {
     pub const GUARDED: u8 = 2;
 
     pub fn new(width: u32, height: u32) -> Self {
-        let squares = (width * height) as usize;
+        let plane = Layer::new(Size::new(width, height), 0);
         Self {
-            width,
-            squares,
-            flags: vec![0; squares * 2],
+            flags: [plane.clone(), plane],
         }
     }
 
-    fn at(&self, p: Position) -> Option<usize> {
-        (p.x < self.width && (p.y as usize) * (self.width as usize) + (p.x as usize) < self.squares)
-            .then(|| p.plane.index() * self.squares + (p.y * self.width + p.x) as usize)
-    }
-
     pub fn add(&mut self, p: Position, flag: u8) {
-        if let Some(i) = self.at(p) {
-            self.flags[i] |= flag;
+        if let Some(flags) = self.flags[p.plane.index()].get_mut(p.x, p.y) {
+            *flags |= flag;
         }
     }
 
     pub fn flags_at(&self, p: Position) -> u8 {
-        self.at(p).map_or(0, |i| self.flags[i])
+        self.flags[p.plane.index()].at(p).copied().unwrap_or(0)
     }
 
     pub fn contains(&self, p: &Position) -> bool {
-        self.at(*p)
-            .is_some_and(|i| self.flags[i] & Self::HOSTILE != 0)
+        self.flags_at(*p) & Self::HOSTILE != 0
     }
 }
 

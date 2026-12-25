@@ -200,11 +200,10 @@ impl App {
     }
 
     fn guard_names(&self, pos: Position) -> Vec<String> {
-        let width = self.game.map().map_or(0, |m| m.width());
         let seen = self
             .cache
             .visibility(&self.game, HUMAN, pos.plane)
-            .get((pos.y * width + pos.x) as usize)
+            .at(pos)
             .copied()
             .unwrap_or(false);
         if self.game.economy().lair_at(pos).is_none() {

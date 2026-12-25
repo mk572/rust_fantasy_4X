@@ -1,5 +1,6 @@
 //! Shortest ways over a grid of costs; knows nothing of units or rules.
 
+use crate::map::layer::Size;
 use f4x_def::half_int::HalfInt;
 
 /// A square of one plane, by its column and row.
@@ -155,13 +156,16 @@ impl PathGrid {
 
     /// Every square, row by row: the order of the lists of costs, roads and rivers.
     pub fn all(&self) -> impl Iterator<Item = Square> {
-        let (width, height) = (self.width, self.height);
-        (0..height).flat_map(move |y| (0..width).map(move |x| Square { x, y }))
+        self.size().all().map(|(x, y)| Square { x, y })
+    }
+
+    fn size(&self) -> Size {
+        Size::new(self.width, self.height)
     }
 
     /// Where the lists hold a square.
     fn slot(&self, square: Square) -> usize {
-        square.y as usize * self.width as usize + square.x as usize
+        self.size().place(square.x, square.y)
     }
 
     pub fn is_blocked(&self, square: Square) -> bool {
@@ -409,7 +413,7 @@ enum Goal<'a> {
 
 #[derive(Default)]
 pub struct Searcher {
-    width: u32,
+    size: Size,
     stamp: u32,
     mark: Vec<u32>,
     cost: Vec<Cost>,
@@ -445,14 +449,14 @@ impl Searcher {
             self.back_mark.fill(0);
             self.stamp = 1;
         }
-        self.width = grid.width;
+        self.size = grid.size();
         self.settled.clear();
         self.back.clear();
         self.queue.reset(grid.max_step + grid.min_step);
     }
 
     fn slot(&self, square: Square) -> usize {
-        square.y as usize * self.width as usize + square.x as usize
+        self.size.place(square.x, square.y)
     }
 
     fn known(&self, square: Square) -> Option<Cost> {

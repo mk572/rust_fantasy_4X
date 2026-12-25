@@ -119,7 +119,7 @@ impl World {
             if !self.is_raider_owner(owner) {
                 continue;
             }
-            let on_land = |p: Position| self.same_land(&lands, pos, p);
+            let on_land = |p: Position| Self::same_land(&lands, pos, p);
             if !cities
                 .iter()
                 .any(|&(_, o, p)| !self.is_neutral_player(o) && on_land(p))

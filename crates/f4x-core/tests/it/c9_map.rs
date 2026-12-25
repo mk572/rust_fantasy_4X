@@ -1518,9 +1518,13 @@ fn every_land_square_has_a_landmass_with_its_land_neighbours_and_the_sea_has_non
             let ids = w.landmasses(plane);
             let map = w.map().expect("a map");
             let (width, height) = (map.width() as i32, map.height() as i32);
-            assert_eq!(ids.len(), (width * height) as usize, "{name}: {plane:?}");
+            assert_eq!(
+                ids.iter().count(),
+                (width * height) as usize,
+                "{name}: {plane:?}"
+            );
             let land = |x: i32, y: i32| dry(&w, at(plane, x.rem_euclid(width) as u32, y as u32));
-            let id = |x: i32, y: i32| ids[(y * width + x.rem_euclid(width)) as usize];
+            let id = |x: i32, y: i32| ids.wrapped(x, y).copied().expect("a square of the plane");
             for y in 0..height {
                 for x in 0..width {
                     assert_eq!(id(x, y) != 0, land(x, y), "{name}: {plane:?} {x},{y}");

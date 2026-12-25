@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::map::layer::{Layer, Size};
 use crate::map::{Plane, Position};
 use crate::player::PlayerId;
 use f4x_def::half_int::HalfInt;
@@ -49,24 +50,23 @@ pub fn block_offsets(width: u32, height: u32) -> impl Iterator<Item = (i32, i32)
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Fog {
-    width: u32,
-    height: u32,
-    explored: BTreeMap<PlayerId, [Vec<bool>; 2]>,
+    size: Size,
+    explored: BTreeMap<PlayerId, [Layer<bool>; 2]>,
 }
 
 impl Fog {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
-            width,
-            height,
+            size: Size::new(width, height),
             explored: BTreeMap::new(),
         }
     }
 
     #[allow(clippy::type_complexity)]
     pub fn to_parts(&self) -> (u32, u32, Vec<(PlayerId, [Vec<bool>; 2])>) {
-        let players = self.explored.iter().map(|(p, l)| (*p, l.clone())).collect();
-        (self.width, self.height, players)
+        let rows = |l: &[Layer<bool>; 2]| [l[0].rows().to_vec(), l[1].rows().to_vec()];
+        let players = self.explored.iter().map(|(p, l)| (*p, rows(l))).collect();
+        (self.size.width, self.size.height, players)
     }
 
     pub fn from_parts(
@@ -74,30 +74,27 @@ impl Fog {
         height: u32,
         players: Vec<(PlayerId, [Vec<bool>; 2])>,
     ) -> Option<Self> {
-        let len = (width as usize).checked_mul(height as usize)?;
-        if players
-            .iter()
-            .any(|(_, l)| l[0].len() != len || l[1].len() != len)
-        {
-            return None;
-        }
-        Some(Self {
-            width,
-            height,
-            explored: players.into_iter().collect(),
-        })
+        let size = Size::new(width, height);
+        let explored = players
+            .into_iter()
+            .map(|(p, [a, m])| {
+                let layers = [Layer::from_rows(size, a)?, Layer::from_rows(size, m)?];
+                Some((p, layers))
+            })
+            .collect::<Option<_>>()?;
+        Some(Self { size, explored })
     }
 
     pub fn is_empty(&self) -> bool {
-        self.width == 0
+        self.size.width == 0
     }
 
-    fn layer(&mut self, player: PlayerId, plane: Plane) -> &mut Vec<bool> {
-        let len = (self.width * self.height) as usize;
+    fn layer(&mut self, player: PlayerId, plane: Plane) -> &mut Layer<bool> {
+        let size = self.size;
         &mut self
             .explored
             .entry(player)
-            .or_insert_with(|| [vec![false; len], vec![false; len]])[plane.index()]
+            .or_insert_with(|| [Layer::new(size, false), Layer::new(size, false)])[plane.index()]
     }
 
     pub fn explore(
@@ -107,20 +104,16 @@ impl Fog {
         sight: HalfInt,
         diagonal_extra: bool,
     ) {
-        if self.width == 0 {
+        if self.is_empty() {
             return;
         }
-        let (w, h) = (self.width as i32, self.height as i32);
         let layer = self.layer(player, at.plane);
         let r = squares_seen(sight) as i32;
         for dy in -r..=r {
-            let y = at.y as i32 + dy;
-            if !(0..h).contains(&y) {
-                continue;
-            }
             for dx in (-r..=r).filter(|&dx| in_sight(dx, dy, sight, diagonal_extra)) {
-                let x = (at.x as i32 + dx).rem_euclid(w);
-                layer[(y * w + x) as usize] = true;
+                if let Some(known) = layer.wrapped_mut(at.x as i32 + dx, at.y as i32 + dy) {
+                    *known = true;
+                }
             }
         }
     }
@@ -130,7 +123,7 @@ impl Fog {
     }
 
     pub fn share(&mut self, a: PlayerId, b: PlayerId) {
-        if self.width == 0 {
+        if self.is_empty() {
             return;
         }
         for plane in Plane::all() {
@@ -153,8 +146,7 @@ impl Fog {
             .map(|plane| {
                 let i = plane.index();
                 of_from[i]
-                    .iter()
-                    .enumerate()
+                    .with_squares()
                     .filter(|&(square, &known)| known && !of_to.is_some_and(|l| l[i][square]))
                     .count()
             })
@@ -162,15 +154,13 @@ impl Fog {
     }
 
     pub fn explore_block(&mut self, player: PlayerId, at: Position, width: u32, height: u32) {
-        if self.width == 0 {
+        if self.is_empty() {
             return;
         }
-        let (w, h) = (self.width as i32, self.height as i32);
         let layer = self.layer(player, at.plane);
         for (dx, dy) in block_offsets(width, height) {
-            let y = at.y as i32 + dy;
-            if (0..h).contains(&y) {
-                layer[(y * w + (at.x as i32 + dx).rem_euclid(w)) as usize] = true;
+            if let Some(known) = layer.wrapped_mut(at.x as i32 + dx, at.y as i32 + dy) {
+                *known = true;
             }
         }
     }
@@ -178,23 +168,19 @@ impl Fog {
     pub fn is_explored(&self, player: PlayerId, plane: Plane, x: u32, y: u32) -> bool {
         self.explored
             .get(&player)
-            .is_some_and(|p| p[plane.index()][(y * self.width + x) as usize])
+            .and_then(|p| p[plane.index()].get(x, y))
+            .copied()
+            .unwrap_or(false)
     }
 
     pub fn corners(&self, player: PlayerId, plane: Plane, x: u32, y: u32) -> u8 {
         if !self.is_explored(player, plane, x, y) {
             return 0;
         }
-        let (w, h) = (self.width as i32, self.height as i32);
         let unexplored = |dx: i32, dy: i32| {
-            let ny = y as i32 + dy;
-            (0..h).contains(&ny)
-                && !self.is_explored(
-                    player,
-                    plane,
-                    (x as i32 + dx).rem_euclid(w) as u32,
-                    ny as u32,
-                )
+            self.size
+                .wrap(x as i32 + dx, y as i32 + dy)
+                .is_some_and(|(x, y)| !self.is_explored(player, plane, x, y))
         };
         let lit = AT_CORNER
             .iter()

@@ -5,37 +5,30 @@ use rand_pcg::Pcg64Mcg;
 
 use crate::mapgen::{GenError, GenParams};
 use f4x_core::feature::def::FeatureKind;
+use f4x_core::map::layer::{Layer, Size};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{FeatureId, Grid, Map, Plane};
 use f4x_def::content::Content;
 
 #[derive(Debug, Clone)]
 pub struct Placed {
-    width: u32,
-    height: u32,
-    layers: [Vec<Option<FeatureId>>; 2],
+    layers: [Layer<Option<FeatureId>>; 2],
 }
 
 impl Placed {
     pub fn new(width: u32, height: u32) -> Self {
-        let len = (width * height) as usize;
+        let plane = Layer::new(Size::new(width, height), None);
         Self {
-            width,
-            height,
-            layers: [vec![None; len], vec![None; len]],
+            layers: [plane.clone(), plane],
         }
     }
 
     pub fn get(&self, plane: Plane, x: i32, y: i32) -> Option<FeatureId> {
-        if y < 0 || y >= self.height as i32 {
-            return None;
-        }
-        let x = x.rem_euclid(self.width as i32) as u32;
-        self.layers[plane.index()][(y as u32 * self.width + x) as usize]
+        self.layers[plane.index()].wrapped(x, y).copied().flatten()
     }
 
     pub(crate) fn set(&mut self, plane: Plane, x: u32, y: u32, feature: FeatureId) {
-        self.layers[plane.index()][(y * self.width + x) as usize] = Some(feature);
+        self.layers[plane.index()][(x, y)] = Some(feature);
     }
 }
 
@@ -106,35 +99,29 @@ pub fn place_features(
 }
 
 struct Taken {
-    width: u32,
-    height: u32,
     spacing: u32,
-    held: Vec<bool>,
+    held: Layer<bool>,
 }
 
 impl Taken {
     fn new(width: u32, height: u32, spacing: u32) -> Self {
         Taken {
-            width,
-            height,
             spacing,
-            held: vec![false; (width * height) as usize],
+            held: Layer::new(Size::new(width, height), false),
         }
     }
 
     fn add(&mut self, x: u32, y: u32) {
-        self.held[(y * self.width + x) as usize] = true;
+        self.held[(x, y)] = true;
     }
 
     fn near(&self, x: u32, y: u32) -> bool {
         let reach = self.spacing as i32 - 1;
         (-reach..=reach).any(|dy| {
-            let ny = y as i32 + dy;
-            (0..self.height as i32).contains(&ny)
-                && (-reach..=reach).any(|dx| {
-                    let nx = (x as i32 + dx).rem_euclid(self.width as i32);
-                    self.held[(ny as u32 * self.width + nx as u32) as usize]
-                })
+            (-reach..=reach).any(|dx| {
+                let held = self.held.wrapped(x as i32 + dx, y as i32 + dy);
+                held.copied().unwrap_or(false)
+            })
         })
     }
 }

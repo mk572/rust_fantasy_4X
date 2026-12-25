@@ -142,12 +142,11 @@ fn a_wizard_alone_on_an_island_builds_a_ship_and_finds_the_world() -> TestResult
         .ok_or("a game puts the first wizard on land of its own")?;
     let land = w.landmass_of(home);
     let marks = w.landmasses(home.plane);
-    let width = w.map().ok_or("a map")?.plane(home.plane).width();
     let landed = |w: &Game| {
         w.units_of(P0).iter().any(|u| {
             u.pos.plane == home.plane
                 && marks
-                    .get((u.pos.y * width + u.pos.x) as usize)
+                    .at(u.pos)
                     .is_some_and(|&mass| mass != 0 && mass != land)
         })
     };

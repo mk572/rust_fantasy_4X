@@ -9,6 +9,7 @@ mod original;
 use crate::place;
 use f4x_core::feature::def::FeatureKind;
 use f4x_core::feature::entity::Placement;
+use f4x_core::map::layer::{Layer, Size};
 use f4x_core::map::terrain::{TerrainClass, Terrains, REQUIRED_CLASSES};
 use f4x_core::map::{Grid, Map, Plane, Position, TerrainId};
 use f4x_def::content::Content;
@@ -262,25 +263,27 @@ fn generate_plane(
     }
     let numbers = &content.rules.config.map;
     let shares = numbers.shares;
+    let size = Size::new(w, h);
     let across = |freq: u32| ((freq * w + 30) / 60).max(2);
-    let elevation = noise_field(rng, w, h, across(numbers.land_lattice), 4);
-    let moisture = noise_field(rng, w, h, across(5), 3);
+    let elevation = noise_field(rng, size, across(numbers.land_lattice), 4);
+    let moisture = noise_field(rng, size, across(5), 3);
 
     // The polar caps come on top of `land_percent`, as in the original.
-    let mut cap = vec![false; (w * h) as usize];
+    let mut cap = Layer::new(size, false);
     for x in 0..w {
         for row in [0, h - 1] {
-            cap[(row * w + x) as usize] = true;
+            cap[(x, row)] = true;
         }
         for row in [1, h - 2] {
             if rng.random_range(0..4) == 0 {
                 for k in 0..rng.random_range(0..4) {
-                    cap[(row * w + (x + k).min(w - 1)) as usize] = true;
+                    cap[((x + k).min(w - 1), row)] = true;
                 }
             }
         }
     }
-    let open_sea: Vec<i32> = (0..cap.len())
+    let open_sea: Vec<i32> = size
+        .all()
         .filter(|&i| !cap[i])
         .map(|i| elevation[i])
         .collect();
@@ -289,41 +292,41 @@ fn generate_plane(
         &open_sea,
         100 - (wanted * 100 / open_sea.len().max(1)).min(99),
     );
-    let mut is_land: Vec<bool> = elevation.iter().map(|&e| e >= sea_level).collect();
+    let mut is_land = elevation.map(|&e| e >= sea_level);
     for (land, &c) in is_land.iter_mut().zip(&cap) {
         *land |= c;
     }
 
-    let mut core: Vec<usize> = (0..(w * h) as usize)
-        .filter(|&i| is_land[i] && !cap[i])
-        .collect();
-    let take = |core: &mut Vec<usize>, share: u32| -> Vec<usize> {
+    let mut core: Vec<(u32, u32)> = size.all().filter(|&i| is_land[i] && !cap[i]).collect();
+    let take = |core: &mut Vec<(u32, u32)>, share: u32| -> Vec<(u32, u32)> {
         let n = (core.len() * share as usize / 1000).min(core.len());
         core.drain(..n).collect()
     };
-    core.sort_by_key(|&i| std::cmp::Reverse((elevation[i], i)));
+    // Of equal squares the order is that of the rows.
+    let row_first = |(x, y): (u32, u32)| (y, x);
+    core.sort_by_key(|&i| std::cmp::Reverse((elevation[i], row_first(i))));
     let mount = take(&mut core, shares.mountain);
     let hilly = take(&mut core, shares.hill * 1000 / (1000 - shares.mountain));
-    let belt = |i: usize| {
+    let belt = |i: (u32, u32)| {
         let half = (h - 1) as i32;
-        let from_equator = ((i as i32 / w as i32) * 2 - half).abs() * 100 / half;
+        let from_equator = (i.1 as i32 * 2 - half).abs() * 100 / half;
         moisture[i] + (from_equator - numbers.desert_belt).abs() * numbers.desert_pull / 10
     };
-    core.sort_by_key(|&i| (belt(i), i));
+    core.sort_by_key(|&i| (belt(i), row_first(i)));
     let rest = 1000 - shares.mountain - shares.hill;
     let desert_share = (shares.desert * climate.desert_percent / 100).min(rest - shares.forest);
     let swamp_share =
         (shares.swamp * climate.swamp_percent / 100).min(rest - desert_share - shares.forest);
     let dry = take(&mut core, desert_share * 1000 / rest);
-    core.sort_by_key(|&i| std::cmp::Reverse((moisture[i], i)));
+    core.sort_by_key(|&i| std::cmp::Reverse((moisture[i], row_first(i))));
     let rest = rest - desert_share;
     let wet = take(&mut core, swamp_share * 1000 / rest);
     let green = take(&mut core, shares.forest * 1000 / (rest - swamp_share));
 
     let mut grid = Grid::new(w, h, ocean);
-    let mut paint = |tiles: &[usize], t: TerrainId| {
-        for &i in tiles {
-            grid.set(i as u32 % w, i as u32 / w, t);
+    let mut paint = |tiles: &[(u32, u32)], t: TerrainId| {
+        for &(x, y) in tiles {
+            grid.set(x, y, t);
         }
     };
     paint(&mount, mountains);
@@ -335,12 +338,11 @@ fn generate_plane(
     let pole_band = (h / 5).min(8);
     for y in 0..h {
         for x in 0..w {
-            let i = (y * w + x) as usize;
             let from_pole = y.min(h - 1 - y);
             let open = grid
                 .get(x as i32, y as i32)
                 .is_some_and(|t| t == grass || t == forest);
-            if cap[i]
+            if cap[(x, y)]
                 || (from_pole < pole_band
                     && open
                     && rng.random_range(1..=numbers.tundra_reach) > from_pole)
@@ -363,8 +365,8 @@ fn generate_plane(
 
 fn place_rivers(
     grid: &mut Grid,
-    elevation: &[i32],
-    is_land: &[bool],
+    elevation: &Layer<i32>,
+    is_land: &Layer<bool>,
     steep: [TerrainId; 2],
     ocean: TerrainId,
     (rng, river_percent): (&mut Pcg64Mcg, u32),
@@ -373,12 +375,7 @@ fn place_rivers(
     let land = is_land.iter().filter(|&&l| l).count();
     let mut sources: Vec<(u32, u32)> = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
-        .filter(|&(x, y)| {
-            is_land[(y * w + x) as usize]
-                && y >= 2
-                && y + 2 < h
-                && elevation[(y * w + x) as usize] > 150
-        })
+        .filter(|&(x, y)| is_land[(x, y)] && y >= 2 && y + 2 < h && elevation[(x, y)] > 150)
         .collect();
     for i in (1..sources.len()).rev() {
         sources.swap(i, rng.random_range(0..=i));
@@ -395,8 +392,7 @@ fn place_rivers(
             if !seen.insert((x, y)) {
                 break;
             }
-            let i = (y * w + x) as usize;
-            if !is_land[i] {
+            if !is_land[(x, y)] {
                 reached_water = true;
                 break;
             }
@@ -412,10 +408,10 @@ fn place_rivers(
                     (ny >= 0 && ny < h as i32).then(|| (grid.wrap_x(x as i32 + dx), ny as u32))
                 })
                 .filter(|p| !seen.contains(p))
-                .min_by_key(|&(nx, ny)| (elevation[(ny * w + nx) as usize], ny, nx));
+                .min_by_key(|&(nx, ny)| (elevation[(nx, ny)], ny, nx));
             match next {
                 Some((nx, ny))
-                    if elevation[(ny * w + nx) as usize] > elevation[i]
+                    if elevation[(nx, ny)] > elevation[(x, y)]
                         && flagged.len() >= 3
                         && y >= 2
                         && y + 2 < h =>
@@ -495,9 +491,10 @@ fn percentile(values: &[i32], pct: usize) -> i32 {
     sorted[(sorted.len() * pct / 100).min(sorted.len() - 1)]
 }
 
-fn noise_field(rng: &mut Pcg64Mcg, w: u32, h: u32, base_freq: u32, octaves: u32) -> Vec<i32> {
+fn noise_field(rng: &mut Pcg64Mcg, size: Size, base_freq: u32, octaves: u32) -> Layer<i32> {
+    let (w, h) = (size.width, size.height);
     let total_weight: i32 = (1 << octaves) - 1;
-    let mut out = vec![0i32; (w * h) as usize];
+    let mut out = Layer::new(size, 0i32);
     for o in 0..octaves {
         let freq = base_freq << o;
         let weight = 1 << (octaves - 1 - o);
@@ -514,7 +511,7 @@ fn noise_field(rng: &mut Pcg64Mcg, w: u32, h: u32, base_freq: u32, octaves: u32)
                 let (ix, fx) = (xf >> 8, (xf & 255) as i32);
                 let top = lerp(at(ix, iy), at(ix + 1, iy), smooth(fx));
                 let bottom = lerp(at(ix, iy + 1), at(ix + 1, iy + 1), smooth(fx));
-                out[(y * w + x) as usize] += weight * lerp(top, bottom, smooth(fy));
+                out[(x, y)] += weight * lerp(top, bottom, smooth(fy));
             }
         }
     }

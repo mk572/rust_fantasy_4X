@@ -70,7 +70,7 @@ impl Economy<'_> {
         let grid = PathGrid::new(width, height, costs, roads, self.diagonal_extra)
             .map_err(|_| MoveError::OffMap)?;
         Ok(if self.river_roads {
-            grid.with_rivers(ground.rivers())
+            grid.with_rivers(ground.rivers().rows().to_vec())
         } else {
             grid
         })

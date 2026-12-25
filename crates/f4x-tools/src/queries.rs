@@ -89,8 +89,7 @@ pub fn measure(world: &World, human: PlayerId, repeat: u32) -> Vec<(&'static str
                 }
                 let mine = world.units().unit_owner(unit) == Some(human);
                 if !mine
-                    && (!visible[(at.y * width + at.x) as usize]
-                        || !world.economy().unit_visible_to(unit, human))
+                    && (!visible[(at.x, at.y)] || !world.economy().unit_visible_to(unit, human))
                 {
                     continue;
                 }

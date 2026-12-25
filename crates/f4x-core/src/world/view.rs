@@ -43,16 +43,12 @@ impl World {
     }
 
     pub fn foreign_sightings(&self, viewer: PlayerId) -> Vec<Sighting> {
-        let Some(map) = self.map.as_ref() else {
-            return Vec::new();
-        };
-        let width = map.width() as usize;
-        let seen: Vec<Vec<bool>> = crate::map::Plane::all()
+        let seen: Vec<crate::map::layer::Layer<bool>> = crate::map::Plane::all()
             .map(|plane| self.economy().visibility(viewer, plane))
             .collect();
         let sees = |p: Position| {
             seen.get(p.plane.index())
-                .and_then(|grid| grid.get(p.y as usize * width + p.x as usize))
+                .and_then(|layer| layer.at(p))
                 .copied()
                 .unwrap_or(false)
         };

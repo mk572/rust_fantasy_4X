@@ -73,7 +73,7 @@ impl World {
             .filter(|(_, _, p)| p.plane == plane)
             .map(|(_, info, p)| (p, self.is_neutral_player(info.owner)))
             .collect();
-        let mass = |p: Position| land.get((p.y * width + p.x) as usize).copied().unwrap_or(0);
+        let mass = |p: Position| land.at(p).copied().unwrap_or(0);
         let mut roads: Vec<(u32, u32)> = Vec::new();
         for (i, &(from, from_neutral)) in cities.iter().enumerate() {
             for &(to, to_neutral) in &cities[i + 1..] {

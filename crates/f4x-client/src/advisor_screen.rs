@@ -361,10 +361,7 @@ impl Page for CartographerPage {
             ) else {
                 continue;
             };
-            let visible = seen
-                .get((at.y * w + at.x) as usize)
-                .copied()
-                .unwrap_or(false);
+            let visible = seen.at(at).copied().unwrap_or(false);
             if at.plane != plane
                 || !(owner == HUMAN || (visible && !app.game.is_neutral_player(owner)))
             {

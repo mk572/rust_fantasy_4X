@@ -150,16 +150,10 @@ impl Ctx<'_> {
         if self.overriding() {
             return true;
         }
-        let Some(map) = self.game.map() else {
-            return false;
-        };
-        if p.x >= map.width() || p.y >= map.height() {
-            return false;
-        }
         self.game
             .economy()
             .visibility(self.session.player, p.plane)
-            .get((p.y * map.width() + p.x) as usize)
+            .at(p)
             .copied()
             .unwrap_or(false)
     }

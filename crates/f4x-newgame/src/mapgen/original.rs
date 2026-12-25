@@ -6,6 +6,7 @@ use rand_pcg::Pcg64Mcg;
 
 use crate::place::Placed;
 use f4x_core::feature::def::FeatureKind;
+use f4x_core::map::layer::{Layer, Size};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Map, Plane};
 use f4x_core::world::rng::random;
@@ -38,8 +39,8 @@ fn arm_steps(rng: &mut Pcg64Mcg, land_percent: u8) -> i32 {
     base + random(rng, 10)
 }
 
-fn create_lands(rng: &mut Pcg64Mcg, w: i32, h: i32, land_percent: u8) -> Vec<u8> {
-    let mut hits = vec![0u8; (w * h) as usize];
+fn create_lands(rng: &mut Pcg64Mcg, w: i32, h: i32, land_percent: u8) -> Layer<u8> {
+    let mut hits = Layer::new(Size::new(w as u32, h as u32), 0u8);
     let reachable = ((w - 5) * (h - 9)).max(1);
     let wanted = (w * h * i32::from(land_percent) / 100).min(reachable * 7 / 10);
     let (sw, sh) = (16, 11);
@@ -73,7 +74,7 @@ fn create_lands(rng: &mut Pcg64Mcg, w: i32, h: i32, land_percent: u8) -> Vec<u8>
                 if made > wanted {
                     break;
                 }
-                let i = (y * w + x) as usize;
+                let i = (x as u32, y as u32);
                 if hits[i] == 0 {
                     made += 1;
                 }
@@ -186,7 +187,7 @@ pub fn generate_plane(
     let mut grid = Grid::new(w, h, t.ocean);
     for y in 0..h {
         for x in 0..w {
-            let terrain = match hits[(y * w + x) as usize] {
+            let terrain = match hits[(x, y)] {
                 0 => continue,
                 6.. => t.mountains,
                 4..=5 => t.hills,
@@ -211,8 +212,8 @@ pub fn generate_plane(
         }
     }
     climate(rng, &mut grid, &t, weather);
-    let is_land: Vec<bool> = hits.iter().map(|&n| n > 0).collect();
-    let height: Vec<i32> = hits.iter().map(|&n| i32::from(n) * 40).collect();
+    let is_land = hits.map(|&n| n > 0);
+    let height = hits.map(|&n| i32::from(n) * 40);
     place_rivers(
         &mut grid,
         &height,

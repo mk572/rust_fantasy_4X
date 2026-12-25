@@ -2,6 +2,7 @@
 
 use crate::city::economy::Economy;
 use crate::fast::FastMap;
+use crate::map::layer::{Layer, Size};
 use crate::map::{Plane, Position};
 use crate::player::{Owner, PlayerId};
 use crate::rules::unit_flag::UnitFlag;
@@ -132,7 +133,7 @@ impl Economy<'_> {
         compute_half(Stat::CitySight, CITY_SIGHT, &self.city_modifiers(city))
     }
 
-    pub fn visibility(&self, player: PlayerId, plane: Plane) -> Vec<bool> {
+    pub fn visibility(&self, player: PlayerId, plane: Plane) -> Layer<bool> {
         self.vision_grid(player, Some(plane)).flags(plane)
     }
 
@@ -140,13 +141,12 @@ impl Economy<'_> {
         let Some(map) = self.map else {
             return VisionGrid::default();
         };
-        let (w, h) = (map.width() as i32, map.height() as i32);
+        let size = Size::new(map.width(), map.height());
         let mut grid = VisionGrid {
-            w,
-            h,
+            size,
             diagonal_extra: self.diagonal_extra,
             all: false,
-            counts: [Vec::new(), Vec::new()],
+            counts: Default::default(),
             sights: FastMap::default(),
         };
         let kept = |e| self.units().has_global_effect(player, e);
@@ -157,7 +157,7 @@ impl Economy<'_> {
         }
         for plane in Plane::all() {
             if only.is_none_or(|p| p == plane) {
-                grid.counts[plane.index()] = vec![0; (w * h) as usize];
+                grid.counts[plane.index()] = Layer::new(size, 0);
             }
         }
         let units = self.units();
@@ -187,11 +187,10 @@ impl Economy<'_> {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VisionGrid {
-    w: i32,
-    h: i32,
+    size: Size,
     diagonal_extra: bool,
     all: bool,
-    counts: [Vec<u16>; 2],
+    counts: [Layer<u16>; 2],
     sights: FastMap<hecs::Entity, (Position, HalfInt)>,
 }
 
@@ -201,19 +200,14 @@ impl VisionGrid {
         if counts.is_empty() {
             return;
         }
-        let (w, h) = (self.w, self.h);
         let radius = crate::map::fog::squares_seen(sight) as i32;
         for dy in -radius..=radius {
-            let y = at.y as i32 + dy;
-            if !(0..h).contains(&y) {
-                continue;
-            }
             for dx in (-radius..=radius)
                 .filter(|&dx| crate::map::fog::in_sight(dx, dy, sight, self.diagonal_extra))
             {
-                let x = (at.x as i32 + dx).rem_euclid(w);
-                let n = &mut counts[(y * w + x) as usize];
-                *n = if add { *n + 1 } else { n.saturating_sub(1) };
+                if let Some(n) = counts.wrapped_mut(at.x as i32 + dx, at.y as i32 + dy) {
+                    *n = if add { *n + 1 } else { n.saturating_sub(1) };
+                }
             }
         }
     }
@@ -222,16 +216,14 @@ impl VisionGrid {
         if self.all {
             return true;
         }
-        self.counts[at.plane.index()]
-            .get((at.y as i32 * self.w + at.x as i32) as usize)
-            .is_some_and(|&n| n > 0)
+        self.counts[at.plane.index()].at(at).is_some_and(|&n| n > 0)
     }
 
-    pub fn flags(&self, plane: Plane) -> Vec<bool> {
+    pub fn flags(&self, plane: Plane) -> Layer<bool> {
         if self.all {
-            return vec![true; (self.w * self.h) as usize];
+            return Layer::new(self.size, true);
         }
-        self.counts[plane.index()].iter().map(|&n| n > 0).collect()
+        self.counts[plane.index()].map(|&n| n > 0)
     }
 
     pub(crate) fn tracked_at(&self, unit: hecs::Entity) -> Option<Position> {
