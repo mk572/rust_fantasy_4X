@@ -671,3 +671,16 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
 - `Supposed::Building` asks the economy what a city would make with one more building; the AI's build order and the
   production screen ("Provides") use the same answer.
 - Warlord's buildings agree with its `buildings.ini` in requirements, land, cost and upkeep (62 compared).
+
+## What the AI's measurements said (26 December 2026)
+
+- `hero_prospect` (how much more than its rating a summoned hero is worth) at 1.5, 4 and 10, Caster of Magic, 16 maps of
+  200 turns against the reference AI: 2.0, 2.4 and 3.2 heroes a wizard, but score +61, +100 and +81 (+-73 to 102) and no
+  more production or survival. It stays at 1.5.
+- Build order and danger rule together, the same 16 maps: gold +13,482 +-5,480, power +11,680 +-2,994, research
+  +12,846 +-2,594 a wizard; 12 of 64 wizards wiped out, 14 with the reference.
+- `AIS_NAME=VALUE` sets a lever of the live AI for one run. The reference AI (local, not in git) reads `AIRS_NAME`.
+- Buying production only at its lowest price, 16 maps of 200 turns, production a wizard over the reference: base game
+  +5,936 before, +9,296 with the longest item first, +8,308 with the cheapest first (+-777 to 1,195); Warlord +20,614,
+  +17,502, +13,572 (+-4,006 to 5,264); Caster of Magic, where the price never falls, +13,790, +10,079, +12,950
+  (+-5,484 to 7,763), no difference that can be told from chance.

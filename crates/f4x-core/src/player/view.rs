@@ -751,6 +751,13 @@ impl<'a> PlayerView<'a> {
         )
     }
 
+    pub fn production_remaining(&self, city: hecs::Entity) -> HalfInt {
+        if !self.is_my_city(city) {
+            return HalfInt::ZERO;
+        }
+        self.world.economy().production_remaining(city)
+    }
+
     pub fn buy_cost(&self, city: hecs::Entity) -> Option<HalfInt> {
         if !self.is_my_city(city) {
             return None;

@@ -92,6 +92,9 @@ there; `attack.rs` **when**.
   the first building of the build order if it brings `first_gain`, the way to the race's strongest unit in a
   military city, the rest of the build order.
   A city in danger (`Ai::threatened`) drops a building or settlers for soldiers at once and plans no settlers.
+  Gold (`economy.rs::spend_gold`) buys settlers first, then soldiers for a city that is empty or in danger, at any
+  price. Anything else waits for the lowest of the three prices (`buy_factor`); of those, what saves the most turns
+  comes first. What would be ready next turn is not bought.
 - **Build order** (`build_order.rs`): the economy itself says what the city would make with each building
   (`PlayerView::city_economy_with_building`), so a mod's building counts for all it does. A plan is worth what its
   buildings bring for the turns left of `horizon`; more production brings the rest sooner. The plan grows by the

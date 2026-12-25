@@ -570,30 +570,46 @@ pub(crate) fn gold_reserve(view: &PlayerView) -> i32 {
     levers.gold_reserve_base + levers.gold_reserve_income * net
 }
 
+/// Settlers first, then soldiers where they are needed at once, whatever they cost; anything else waits
+/// until it costs the least for each production, and then what saves the most turns comes first.
 fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let reserve = gold_reserve(&game.view());
     let wanted = {
         let view = game.view();
-        let mut wanted: Vec<(u32, HalfInt, hecs::Entity)> = Vec::new();
+        let factors = view.content().rules.config.city.buy_factor;
+        let least = factors.iter().copied().min().unwrap_or(1) as i32;
+        let mut wanted: Vec<(u32, u32, HalfInt, hecs::Entity)> = Vec::new();
         for (city, pos) in view.my_cities() {
             let Some(item) = view.city_production(city).item else {
                 continue;
             };
+            let bare = view.garrison(pos).is_empty() || ai.threatened.contains(&pos);
             let rank = match item {
                 ProductionItem::Unit(u) if is_settler_def(&view, u) => 0,
-                ProductionItem::Unit(_) if view.garrison(pos).is_empty() => 1,
+                ProductionItem::Unit(_) if bare => 1,
                 ProductionItem::Building(_) => 2,
                 ProductionItem::Unit(_) => 3,
                 _ => continue,
             };
-            if let Some(cost) = view.buy_cost(city) {
-                wanted.push((rank, cost, city));
+            let Some(cost) = view.buy_cost(city) else {
+                continue;
+            };
+            let left = view.production_remaining(city);
+            let made = view
+                .city_economy(city)
+                .map_or(HalfInt::ZERO, |e| e.production)
+                .max(HalfInt::from_int(1));
+            let turns = (left.as_f32() / made.as_f32()).ceil() as u32;
+            if turns > 1 && (rank < 2 || cost <= left * least) {
+                wanted.push((rank, turns, cost, city));
             }
         }
-        wanted.sort_by_key(|&(rank, cost, city)| (rank, cost, view.serial_of(city)));
+        wanted.sort_by_key(|&(rank, turns, cost, city)| {
+            (rank, std::cmp::Reverse(turns), cost, view.serial_of(city))
+        });
         wanted
     };
-    for (_, cost, city) in wanted {
+    for (_, _, cost, city) in wanted {
         let gold = game.view().treasury().gold;
         if gold - cost >= HalfInt::from_int(reserve) {
             ai.order(game, Command::BuyProduction { city }, events);
@@ -755,6 +771,54 @@ mod tests {
             "{item:?}"
         );
         Ok(())
+    }
+
+    #[test]
+    fn gold_buys_a_settler_at_once_and_a_building_only_at_its_lowest_price() -> TestResult {
+        let rich = |w: &mut Game| -> TestResult {
+            w.treasury_mut(P0).ok_or("a treasury")?.gold = HalfInt::from_int(50_000);
+            Ok(())
+        };
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let city = capital(&w)?;
+        let settler = settler_item(&PlayerView::new(&w, P0), city).ok_or("a settler")?;
+        w.set_production(city, settler)
+            .map_err(|e| format!("{e:?}"))?;
+        rich(&mut w)?;
+        let mut ai = Ai::new(P0);
+        spend_gold(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        assert_eq!(w.economy().production_remaining(city), HalfInt::ZERO);
+
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let city = capital(&w)?;
+        let dearest = w
+            .content()
+            .rules
+            .buildings
+            .iter()
+            .map(|(b, _)| ProductionItem::Building(b))
+            .filter(|&b| w.economy().can_build(city, b).is_ok())
+            .max_by_key(|&b| w.economy().item_cost(city, b))
+            .ok_or("a building to begin")?;
+        w.set_production(city, dearest)
+            .map_err(|e| format!("{e:?}"))?;
+        let least = w.content().rules.config.city.buy_factor;
+        let least = least.into_iter().min().ok_or("a price")? as i32;
+        while w.economy().city_production(city).item == Some(dearest) {
+            rich(&mut w)?;
+            let left = w.economy().production_remaining(city);
+            let cheap = w
+                .economy()
+                .buy_cost(city)
+                .is_some_and(|c| c <= left * least);
+            spend_gold(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+            if w.economy().production_remaining(city) != left {
+                assert!(cheap, "bought at a high price with {left:?} left");
+                return Ok(());
+            }
+            w.play_round();
+        }
+        Err("the building was never bought".into())
     }
 
     #[test]
