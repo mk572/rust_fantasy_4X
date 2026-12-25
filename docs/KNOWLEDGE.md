@@ -601,3 +601,12 @@ route and not the other works on the map or in battle alone.
 - **Turn 1 is a January** (`RulesConfig::date`, `first_year` in the rules). Do not work out months from `round % 12`.
 - **The Warlord mod is not laid on top of the Caster of Magic mod**: it carries its own copy of those rules, so a change
   to one is made to both (`c12_shipped_mods` compares them and names what may differ).
+
+## A rule asks what a thing does, not which one it is (25 December 2026)
+
+- A number in code misses a mod's replacement: Death Wish is spell 198 in the original and 233 in Caster of Magic and
+  Warlord, and the code read the switched-off 198. Ask `Effect.spell_in(rules)`, `Effect.is_in(def)`, a `UnitFlag` or a
+  field of `rules.ron`. A number stays only for a thing that is meant as itself.
+- `spell_in` finds only what is switched on; `id_numbered` finds parked rows too.
+- The flags of a battle unit are derived again from the abilities it has left. Adding to the old set keeps the flag of
+  an ability that was taken away.

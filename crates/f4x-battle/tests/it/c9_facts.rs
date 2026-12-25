@@ -664,8 +664,8 @@ fn the_ground_of_a_city_battle_is_what_its_buildings_make_of_it() {
 
 #[test]
 fn a_unit_whose_ability_is_taken_away_loses_its_flags_too() {
-    use f4x_def::rules::MovementType;
     use f4x_def::rules::effects::Effect;
+    use f4x_def::rules::MovementType;
     let content = warlord();
     let rules = &content.rules;
     let (bare, _) = (rules.units.iter())

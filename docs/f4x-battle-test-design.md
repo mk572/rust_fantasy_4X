@@ -215,8 +215,8 @@ The crate names rows of the content by number: `SpellId::new(104)` (doom bolt), 
 info lines (`info.rs`), the text keys of `BattleError`, `SpellError` and the info lines, and the eight outcomes of
 `ChaosCalled`.
 
-Guard: one coupling test, as `f4x-newgame`'s `c6_coupling`: every number the crate names resolves to the row
-whose alias is the one in its comment, every key is in the shipped text, every help topic exists. Where a number can
+Guard: every number the crate names is the row of the alias in its comment (`scripts/check_id_aliases.py`, run by
+a test of `f4x-def`), every key is in the shipped text, every help topic exists. Where a number can
 be replaced by a field of the content (memory "game rules live in f4x-def"), that is the better fix, and the test
 then checks the content's own reference. Every battle spell of the content is cast at least once in class 10, and
 every unit of the content fights in the matrix (a report lists what no test reaches).

@@ -1536,12 +1536,8 @@ fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<S
 }
 
 fn grant_mastery_to_all(world: &mut World) {
-    let Some(spell) = world
-        .content()
-        .rules
-        .spells
-        .id_numbered(212 /* spell_of_mastery */)
-    else {
+    let mastery = f4x_core::spell::special::SPELL_OF_MASTERY;
+    let Some(spell) = f4x_core::hook::spell_with_hook(&world.content().rules, mastery) else {
         return;
     };
     let ids: Vec<PlayerId> = world
