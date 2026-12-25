@@ -182,7 +182,7 @@ pub fn new_game(content: &Content, spec: &NewGame) -> Result<(World, GameRng), N
     let mut taken: Vec<u16> = Vec::new();
     let mut builds = Vec::new();
     let mut made: Option<std::collections::VecDeque<WizardBuild>> = None;
-    let myrran_build = |b: &WizardBuild| b.retorts.contains(&Retort::new(9) /* myrran */);
+    let myrran_build = |b: &WizardBuild| b.retorts.contains(&Retort::new(9 /* myrran */));
     for k in 0..wizards as usize {
         let build = if k == 0 && !spec.all_ai {
             if let Some(build) = &spec.build {
@@ -428,12 +428,12 @@ fn plain_computer_build(
     let (books, retort): (&[(Realm, u8)], Retort) = if k % 2 == 1 {
         (
             &[(Realm::Chaos, 3), (Realm::Death, 2)],
-            Retort::new(1), /* warlord */
+            Retort::new(1 /* warlord */),
         )
     } else {
         (
             &[(Realm::Life, 3), (Realm::Nature, 2)],
-            Retort::new(16), /* charismatic */
+            Retort::new(16 /* charismatic */),
         )
     };
     let (name, gender) = fallback_name(names, rng, k);
@@ -467,7 +467,7 @@ fn fallback_name(
 fn is_myrran(world: &World, player: PlayerId) -> bool {
     world
         .wizard(player)
-        .is_some_and(|w| w.has(Retort::new(9) /* myrran */))
+        .is_some_and(|w| w.has(Retort::new(9 /* myrran */)))
 }
 
 /// `sin(PI)` is not exactly 0, which on an odd map size decided the rounding of the start row.
@@ -946,11 +946,11 @@ mod tests {
         let two = plain_computer_build(&Default::default(), &mut GameRng::new(4), 2);
         assert!(
             one.books.contains_key(&Realm::Chaos)
-                && one.retorts.contains(&Retort::new(1) /* warlord */)
+                && one.retorts.contains(&Retort::new(1 /* warlord */))
         );
         assert!(
             two.books.contains_key(&Realm::Life)
-                && two.retorts.contains(&Retort::new(16) /* charismatic */)
+                && two.retorts.contains(&Retort::new(16 /* charismatic */))
         );
         assert!(one.preset && two.preset);
         assert_eq!(
@@ -1106,7 +1106,7 @@ mod tests {
     #[test]
     fn a_myrran_wizard_starts_on_myrror_and_the_others_on_arcanus() -> TestResult {
         let mut s = spec(2, 3);
-        s.retorts.insert(Retort::new(9) /* myrran */);
+        s.retorts.insert(Retort::new(9 /* myrran */));
         s.all_ai = false;
         s.books.insert(Realm::Nature, 8);
         s.settings.ai.wizards.randomise = false;

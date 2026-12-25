@@ -267,7 +267,7 @@ mod tests {
                     owner: P1,
                     pos: town,
                     name: "Town".into(),
-                    race: w.content().rules.races.id_numbered(8),
+                    race: w.content().rules.races.id_numbered(8 /* high_men */),
                     population: 8,
                 });
                 w.explore(P0, town, f4x_def::half_int::HalfInt::from_raw(3));
@@ -283,7 +283,7 @@ mod tests {
             crate::testworld::spawn_site(
                 &mut w,
                 at(COAST_CITY.0 - 2, COAST_CITY.1),
-                vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
+                vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)],
                 Vec::new(),
             )?;
             w.reveal_map(P0);

@@ -861,9 +861,7 @@ impl<'a> WizardMut<'a> {
             *self.get_mut::<Candidates>() = Candidates(candidates.clone());
         }
         if mastery_open && candidates.len() < slots {
-            if let Some(som) = content.rules.spells.id_numbered(212)
-            /* spell_of_mastery */
-            {
+            if let Some(som) = content.rules.spells.id_numbered(212 /* spell_of_mastery */) {
                 if !self.view().knows(som)
                     && !candidates.contains(&som)
                     && self.view().research_pool(content).is_empty()

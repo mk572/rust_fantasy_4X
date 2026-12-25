@@ -164,7 +164,7 @@ mod tests {
             owner: P0,
             pos: at(INLAND_CITY.0, INLAND_CITY.1),
             name: "Inland".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 8,
         });
         assert!(!events.iter().any(|e| matches!(e, Event::Rejected(_))));

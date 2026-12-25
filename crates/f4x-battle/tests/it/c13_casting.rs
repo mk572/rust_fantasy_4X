@@ -76,7 +76,7 @@ fn magic_immunity_and_righteousness_turn_spells_away() {
             1,
         );
         if blessed {
-            b.units[1].put_enchantment(SpellId::new(143));
+            b.units[1].put_enchantment(SpellId::new(143 /* righteousness */));
         }
         let nature = AttackNature::magical(realm, &[]);
         b.spell_damage(1, 10, &DamageTraits::default(), nature)

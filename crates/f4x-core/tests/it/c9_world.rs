@@ -201,7 +201,7 @@ fn a_unit_is_enchanted_by_cheat_only_while_it_is_there() {
         let p = w.wizards()[0];
         let at = beside_home(&w);
         let unit = create(&mut w, p, at);
-        let spell = f4x_core::rules::SpellId::new(1); // resist_elements
+        let spell = f4x_core::rules::SpellId::new(1 /* resist_elements */);
         assert!(w.cheat_enchant_unit(unit, spell, p), "{name}");
         assert_eq!(
             w.spells().unit_enchantments(unit),
@@ -394,7 +394,7 @@ fn spells_books_and_retorts_are_given_and_taken_from_a_wizard() {
         assert_eq!(books(&w), 1, "{name}");
         assert!(!w.cheat_set_books(neutral, Realm::Life, 1), "{name}");
 
-        let retort = Retort::new(16); // charismatic
+        let retort = Retort::new(16 /* charismatic */);
         w.cheat_set_retort(p, retort, false);
         assert!(w.cheat_set_retort(p, retort, true), "{name}");
         assert!(!w.cheat_set_retort(p, retort, true), "{name}: had it");

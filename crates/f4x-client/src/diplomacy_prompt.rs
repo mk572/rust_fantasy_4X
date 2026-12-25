@@ -238,7 +238,7 @@ mod tests {
         let spell = shipped::content()
             .rules
             .spells
-            .id_numbered(82)
+            .id_numbered(82 /* fire_bolt */)
             .ok_or("fire_bolt is not in the content")?;
         let priced = |deal| ProposalKind::Priced {
             deal,

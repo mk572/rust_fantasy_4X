@@ -772,9 +772,7 @@ impl World {
                 None => Err(MagicError::NeedsTarget),
             };
         }
-        if spell == crate::rules::SpellId::new(182)
-        /* evil_presence */
-        {
+        if spell == crate::rules::SpellId::new(182 /* evil_presence */) {
             if let Some(Target::City(c)) = target {
                 if self.economy().evil_presence_is_wasted_on(c) {
                     return Err(MagicError::Target(TargetError::EvilPresenceWasted));
@@ -1233,7 +1231,8 @@ impl World {
                     continue;
                 }
                 if only_time_stop
-                    && !(target == Placed::Global && s == crate::rules::SpellId::new(79)/* time_stop */)
+                    && !(target == Placed::Global
+                        && s == crate::rules::SpellId::new(79 /* time_stop */))
                 {
                     continue;
                 }

@@ -250,7 +250,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(132)
+            .id_numbered(132 /* resurrection */)
             .ok_or("resurrection is not in the content")?;
         assert!(matches!(
             raise_command(spell, true, 7, None),

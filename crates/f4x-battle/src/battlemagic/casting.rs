@@ -185,11 +185,8 @@ impl Battle {
         if let Some(bonus) = self.content.rules.battle.changes.animate_bonus {
             let lasting = self.units[id].lasting().to_vec();
             let mut sheet = self.units[id].sheet().clone();
-            let spell = self
-                .content
-                .rules
-                .spells
-                .id_numbered(192 /* animate_dead */);
+            let spell =
+                crate::battlemagic::spell_type::BattleEffect::Animate.spell_in(&self.content.rules);
             if let Some(spell) = spell {
                 for stat in [Stat::Melee, Stat::Defense, Stat::ToHit] {
                     sheet.modifiers.push(Modifier::new(

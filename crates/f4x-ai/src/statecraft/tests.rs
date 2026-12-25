@@ -21,7 +21,7 @@ fn wizard(
 }
 
 fn found(w: &mut Game, owner: PlayerId, x: u32, y: u32) {
-    let race = w.content().rules.races.id_numbered(8);
+    let race = w.content().rules.races.id_numbered(8 /* high_men */);
     let events = w.command(Command::FoundCity {
         owner,
         pos: at(x, y),
@@ -76,7 +76,7 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
         &mut w,
         P1,
         &[(Realm::Life, 3)],
-        &[Retort::new(16) /* charismatic */],
+        &[Retort::new(16 /* charismatic */)],
         None,
     );
     let charismatic = affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1);
@@ -124,7 +124,12 @@ fn no_trade_arms_an_enemy() -> TestResult {
 #[test]
 fn neutral_races_take_part_too() -> TestResult {
     let mut w = lopsided_at(None)?;
-    let race = w.content().rules.races.id_numbered(3).ok_or("a race")?;
+    let race = w
+        .content()
+        .rules
+        .races
+        .id_numbered(3 /* draconian */)
+        .ok_or("a race")?;
     let neutral = f4x_core::player::race_player::race_player_id(race);
     w.add_race_player(race);
     found(&mut w, neutral, WEST_RIVAL.0, WEST_RIVAL.1);

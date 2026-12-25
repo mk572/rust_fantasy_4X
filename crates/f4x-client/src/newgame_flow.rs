@@ -553,7 +553,7 @@ impl CreateState {
         let myrran = self
             .build
             .retorts
-            .contains(&f4x_core::wizard::magic::Retort::new(9) /* myrran */);
+            .contains(&f4x_core::wizard::magic::Retort::new(9 /* myrran */));
         let (arcanian, myrran_list) = app.race_lists();
         let (step, myrran_heading, myrran_top) = race_places(arcanian.len(), myrran_list.len());
         let myrror: std::collections::BTreeSet<u16> =
@@ -707,7 +707,7 @@ impl CreateState {
             self.build.books.insert(Realm::Nature, 1);
             self.build
                 .retorts
-                .insert(f4x_core::wizard::magic::Retort::new(0) /* alchemy */);
+                .insert(f4x_core::wizard::magic::Retort::new(0 /* alchemy */));
             if name == "longpicks" {
                 self.build.retorts.clear();
                 for n in [4, 3, 2, 11, 12, 5] {

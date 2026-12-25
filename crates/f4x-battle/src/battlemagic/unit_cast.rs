@@ -321,7 +321,7 @@ impl Battle {
 
     pub fn summon_demon(&mut self, unit: usize) -> Result<BattleEvent, BattleError> {
         let squares = self.demon_squares(unit)?;
-        let demon = UnitId::new(169) /* demon */;
+        let demon = UnitId::new(169 /* demon */);
         if self.content.rules.units.id_numbered(demon.num()).is_none() {
             return Err(BattleError::Spell(SpellError::Unsupported));
         }

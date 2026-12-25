@@ -160,7 +160,7 @@ mod tests {
     const RIVAL: (u32, u32) = (3, 8);
 
     fn found(w: &mut Game, owner: PlayerId, x: u32, y: u32) {
-        let race = w.content().rules.races.id_numbered(8);
+        let race = w.content().rules.races.id_numbered(8 /* high_men */);
         w.command(Command::FoundCity {
             owner,
             pos: at(x, y),

@@ -425,7 +425,7 @@ mod tests {
     fn a_strong_party_next_to_an_encounter_site_clears_it() -> TestResult {
         let mut w = world(
             5,
-            vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
+            vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)],
             false,
         )?;
         let mut ai = Ai::new(P0);
@@ -445,7 +445,7 @@ mod tests {
     #[test]
     fn a_party_keeps_the_site_it_is_set_on_while_another_becomes_nearer() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let guards = || vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)];
+        let guards = || vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)];
         spawn_site(&mut w, at(4, 4), guards(), Vec::new())?;
         spawn_site(&mut w, at(4, 9), guards(), Vec::new())?;
         w.reveal_map(P0);
@@ -692,7 +692,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(93)
+            .id_numbered(93 /* flame_blade */)
             .ok_or("no flame blade")?;
         w.cheat_learn_spell(P0, blade);
         w.wizard_mut(P0)
@@ -717,7 +717,7 @@ mod tests {
     fn a_city_keeps_its_garrison_and_waits_for_a_party() -> TestResult {
         let mut w = world(
             2,
-            vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
+            vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)],
             false,
         )?;
         let mut ai = Ai::new(P0);
@@ -729,7 +729,7 @@ mod tests {
 
     #[test]
     fn a_raid_does_not_take_the_soldiers_of_a_campaign_muster() -> TestResult {
-        let guards = vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)];
+        let guards = vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)];
         let city = at(10, 6);
         let serials = |w: &World| {
             let view = PlayerView::new(w, P0);
@@ -773,7 +773,7 @@ mod tests {
     fn the_survivors_are_free_soldiers_again_where_the_raid_ended() -> TestResult {
         let mut w = world(
             6,
-            vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
+            vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)],
             false,
         )?;
         let mut ai = Ai::new(P0);
@@ -835,7 +835,7 @@ mod tests {
             spawn_site_looking(
                 &mut w,
                 pos,
-                vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)],
+                vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)],
                 Vec::new(),
                 Some((looks * one) as u32),
             )?;

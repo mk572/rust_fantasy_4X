@@ -748,10 +748,19 @@ mod tests {
     #[test]
     fn a_placed_layer_reads_none_off_the_map_and_wraps_east_and_west() {
         let mut placed = Placed::new(10, 6);
-        placed.set(Plane::Arcanus, 9, 2, FeatureId::new(4));
-        assert_eq!(placed.get(Plane::Arcanus, 9, 2), Some(FeatureId::new(4)));
-        assert_eq!(placed.get(Plane::Arcanus, -1, 2), Some(FeatureId::new(4)));
-        assert_eq!(placed.get(Plane::Arcanus, 19, 2), Some(FeatureId::new(4)));
+        placed.set(Plane::Arcanus, 9, 2, FeatureId::new(4 /* chaos_node */));
+        assert_eq!(
+            placed.get(Plane::Arcanus, 9, 2),
+            Some(FeatureId::new(4 /* chaos_node */))
+        );
+        assert_eq!(
+            placed.get(Plane::Arcanus, -1, 2),
+            Some(FeatureId::new(4 /* chaos_node */))
+        );
+        assert_eq!(
+            placed.get(Plane::Arcanus, 19, 2),
+            Some(FeatureId::new(4 /* chaos_node */))
+        );
         assert_eq!(placed.get(Plane::Myrror, 9, 2), None, "the other plane");
         assert_eq!(placed.get(Plane::Arcanus, 9, -1), None);
         assert_eq!(placed.get(Plane::Arcanus, 9, 6), None);

@@ -197,7 +197,7 @@ impl App {
             return BookAsk::Say("spell.cannot_learn_yet");
         };
         let realm = Some(self.game.content().rules.spells.get(spell).realm);
-        if realm.is_some_and(|r| r.num() != 5 /* arcane */)
+        if realm.is_some_and(|r| r != Realm::Arcane)
             && realm.is_some_and(|r| m.books().get(&r).copied().unwrap_or(0) == 0)
         {
             return BookAsk::Say("spell.lack_books");

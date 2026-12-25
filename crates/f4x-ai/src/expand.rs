@@ -303,7 +303,7 @@ mod tests {
             .content()
             .rules
             .races
-            .by_num(8)
+            .by_num(8 /* high_men */)
             .ok_or("high_men is shipped")?;
         let used = view.my_cities().len();
         assert_eq!(

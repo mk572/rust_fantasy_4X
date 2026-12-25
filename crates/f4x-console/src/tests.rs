@@ -137,7 +137,7 @@ fn legal_commands_check_ownership() {
             .content()
             .rules
             .units
-            .id_numbered(39)
+            .id_numbered(39 /* barbarian_spearmen */)
             .expect("the shipped content has it"),
     });
     let newest = w
@@ -238,7 +238,7 @@ fn moving_into_an_enemy_starts_a_battle_you_can_fight_by_text() -> TestResult {
             .content()
             .rules
             .units
-            .id_numbered(39)
+            .id_numbered(39 /* barbarian_spearmen */)
             .expect("the shipped content has it"),
     });
     let r = c.execute(&mut w, &format!("attack @{x},{y} {nx},{ny}"));
@@ -561,7 +561,7 @@ fn with_four_wizards_above_average_one_or_two_computer_wizards_are_myrran() {
                 .into_iter()
                 .filter(|&id| id != human)
                 .filter_map(|id| w.wizard(id))
-                .filter(|p| p.has(f4x_core::wizard::magic::Retort::new(9) /* myrran */))
+                .filter(|p| p.has(f4x_core::wizard::magic::Retort::new(9 /* myrran */)))
                 .count();
             assert!(
                 (1..=2).contains(&n),
@@ -673,7 +673,7 @@ fn a_global_enchantment_is_a_target_by_wizard_and_spell() -> TestResult {
         .content()
         .rules
         .spells
-        .id_numbered(208)
+        .id_numbered(208 /* awareness */)
         .expect("the shipped content has it");
     w.attach_enchantment(Target::Player(PlayerId(1)), awareness, PlayerId(1));
     let held = w
@@ -715,7 +715,7 @@ fn nature_s_eye_reveals_visible_units_four_squares_from_the_city() -> TestResult
         .content()
         .rules
         .spells
-        .id_numbered(11)
+        .id_numbered(11 /* natures_eye */)
         .expect("the shipped content has it");
     assert!(w.cheat_learn_spell(HUMAN, eye));
     assert_eq!(
@@ -1120,7 +1120,7 @@ fn a_myrran_wizard_starts_on_myrror_with_a_myrror_race() -> TestResult {
         ]
         .into_iter()
         .collect(),
-        retorts: [Retort::new(9) /* myrran */].into_iter().collect(),
+        retorts: [Retort::new(9 /* myrran */)].into_iter().collect(),
         race,
         ..NewGame::default()
     };
@@ -1160,7 +1160,7 @@ fn battle_units_carry_their_immunities_and_whether_their_weapons_are_magical() -
         .content()
         .rules
         .units
-        .id_numbered(168)
+        .id_numbered(168 /* werewolves */)
         .expect("the shipped content has it");
     w.command(f4x_core::world::Command::CreateUnit {
         owner: HUMAN,
@@ -1196,7 +1196,9 @@ fn battle_units_carry_their_immunities_and_whether_their_weapons_are_magical() -
         wolves.flag(UnitFlag::MagicalWeapon),
         "summoned creatures fight with magical weapons"
     );
-    assert!(wolves.abilities.contains(&Ability::new(71)));
+    assert!(wolves
+        .abilities
+        .contains(&Ability::new(71 /* weapon_immunity */)));
     Ok(())
 }
 
@@ -1635,7 +1637,7 @@ fn an_auto_resolved_siege_of_a_walled_city_ends_and_may_take_it() {
             .content()
             .rules
             .units
-            .id_numbered(193)
+            .id_numbered(193 /* storm_giant */)
             .expect("the shipped content has it");
         for _ in 0..3 {
             w.command(f4x_core::world::Command::CreateUnit {
@@ -1957,7 +1959,7 @@ fn a_dispel_takes_a_spell_cast_in_the_battle_off_an_enemy_unit() {
         .content()
         .rules
         .spells
-        .id_numbered(3)
+        .id_numbered(3 /* giant_strength */)
         .expect("the shipped content has it");
     let rival = PlayerId(1);
     {
@@ -2024,13 +2026,13 @@ fn a_dispel_in_battle_also_takes_the_overland_spells_off_the_unit_it_copied() {
         .content()
         .rules
         .spells
-        .id_numbered(3)
+        .id_numbered(3 /* giant_strength */)
         .expect("the shipped content has it");
     let dispel = w
         .content()
         .rules
         .spells
-        .id_numbered(201)
+        .id_numbered(201 /* dispel_magic */)
         .expect("the shipped content has it");
     w.scenario_enchant_unit(defender, spell, rival);
     let plain = w.units().unit_stat(defender, f4x_def::rules::Stat::Melee) - 1;
@@ -2055,7 +2057,7 @@ fn a_dispel_in_battle_also_takes_the_overland_spells_off_the_unit_it_copied() {
             u.side == Side::Defender
                 && u.own_melee == plain + 1
                 && u.enchantments
-                    .contains(&f4x_def::rules::SpellId::new(3) /* giant_strength */)
+                    .contains(&f4x_def::rules::SpellId::new(3 /* giant_strength */))
         })
         .expect("the copy carries the spell");
     let mut gone = false;
@@ -2344,7 +2346,8 @@ fn death_spell_and_word_of_death_destroy_the_figures_that_cannot_resist() {
             .force(f4x_def::rules::stats::Stat::Resistance, 0);
     }
     let last = *enemies.last().expect("there is one");
-    w.battle_mut().expect("a battle is on").units[last].grant(Ability::new(15));
+    w.battle_mut().expect("a battle is on").units[last]
+        .grant(Ability::new(15 /* death_immunity */));
     let r = cast(&mut w, "bcast death spell");
     assert!(r.ok, "{}", r.text());
     let b = w.battle().expect("a battle is on");
@@ -2399,7 +2402,8 @@ fn a_curse_can_be_resisted_and_banish_only_touches_fantastic_creatures() {
     }
     assert!(weakened, "an unresisting unit is weakened soon enough");
     let other = battle_units_of(&w, Side::Defender)[1];
-    w.battle_mut().expect("a battle is on").units[other].grant(Ability::new(30));
+    w.battle_mut().expect("a battle is on").units[other]
+        .grant(Ability::new(30 /* illusion_immunity */));
     pass_turn(&mut w);
     let mana = w
         .player(f4x_core::player::PlayerId(0))
@@ -2862,7 +2866,7 @@ fn the_legal_casts_are_the_casts_the_game_accepts() -> TestResult {
         .content()
         .rules
         .spells
-        .id_numbered(82)
+        .id_numbered(82 /* fire_bolt */)
         .expect("the shipped content has it");
     let listed = legal.iter().find(|l| l.spell == bolt).expect("fire bolt");
     assert!(listed.aims.iter().all(|a| match a {
@@ -2965,7 +2969,9 @@ fn animate_dead_raises_a_fallen_unit_of_the_wizard_as_undead() {
     assert_eq!(u.status, Status::Active);
     assert_eq!(u.figures, u.figures_start);
     assert!(u.undead && u.realm == Some(f4x_def::rules::realm::Realm::Death));
-    assert!(u.has(Ability::new(15)) && u.has(Ability::new(9)));
+    assert!(
+        u.has(Ability::new(15 /* death_immunity */)) && u.has(Ability::new(9 /* cold_immunity */))
+    );
     assert_eq!(u.side, Side::Attacker);
     assert_eq!(u.resurrected, Some(f4x_battle::Resurrection::Animated));
     let entity = w.active_battle().expect("a battle is on").sources
@@ -2990,7 +2996,7 @@ fn raise_dead_brings_a_fallen_normal_unit_back_with_half_its_figures() {
         b.units[fallen]
             .sheet_mut()
             .enchantments
-            .push(f4x_def::rules::SpellId::new(120) /* bless */);
+            .push(f4x_def::rules::SpellId::new(120 /* bless */));
         b.units[fantastic].realm = Some(Realm::Chaos);
     }
     let start = w
@@ -3015,7 +3021,7 @@ fn raise_dead_brings_a_fallen_normal_unit_back_with_half_its_figures() {
         !u.undead
             && !u
                 .enchantments
-                .contains(&f4x_def::rules::SpellId::new(120) /* bless */)
+                .contains(&f4x_def::rules::SpellId::new(120 /* bless */))
     );
     assert!(
         u.hit_points() < u.max_hit_points(),
@@ -3131,7 +3137,7 @@ fn eligibility_two_and_three_spells_are_battle_spells_and_dear_on_the_map() {
         .content()
         .rules
         .spells
-        .id_numbered(55)
+        .id_numbered(55 /* flight */)
         .expect("the shipped content has it");
     assert!(w
         .battle()
@@ -3499,7 +3505,7 @@ fn an_item_is_designed_and_cast_from_the_console() {
         .content()
         .rules
         .spells
-        .id_numbered(206)
+        .id_numbered(206 /* enchant_item */)
         .expect("the shipped content has it");
     w.cheat_learn_spell(HUMAN, spell);
     w.treasury_mut(HUMAN)
@@ -3543,7 +3549,7 @@ fn a_dead_hero_is_listed_and_raised_from_the_console() -> TestResult {
         .content()
         .rules
         .spells
-        .id_numbered(132)
+        .id_numbered(132 /* resurrection */)
         .expect("the shipped content has it");
     w.cheat_learn_spell(HUMAN, spell);
     w.treasury_mut(HUMAN)

@@ -226,7 +226,9 @@ mod tests {
             app.city_scroll_for(HUMAN, spells.id_numbered(id).expect("spell"), city, None)
         };
         let good = scroll(11 /* natures_eye */).expect("a city spell");
-        let realm = spells.get(spells.id_numbered(11).expect("spell")).realm;
+        let realm = spells
+            .get(spells.id_numbered(11 /* natures_eye */).expect("spell"))
+            .realm;
         assert_eq!(
             good.music,
             Track::piece(GOOD_MUSIC[realm_slot(Some(realm))])

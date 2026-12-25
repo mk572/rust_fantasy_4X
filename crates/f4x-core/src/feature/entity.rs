@@ -485,7 +485,7 @@ mod seam_tests {
             let plane = w.economy().cities_of(p)[0].1.plane;
             let at = |x: u32, y: u32| Position { x, y, plane };
             let city = w.scenario_found_city(p, at(0, height / 2), "Seam", None, 1);
-            w.scenario_enchant_city(city, SpellId::new(11), p);
+            w.scenario_enchant_city(city, SpellId::new(11 /* natures_eye */), p);
             let economy = w.economy();
             assert!(
                 economy.spell_shows_units(at(1, height / 2), p),

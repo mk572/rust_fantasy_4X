@@ -36,7 +36,7 @@ impl Battle {
     }
 
     fn met(&self, spell: SpellId, caster: PlayerId) -> Met {
-        let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
+        let lock = self.content.rules.spells.id_numbered(53 /* spell_lock */);
         let lock_difficulty = if Some(spell) == lock {
             self.content
                 .rules
@@ -59,7 +59,7 @@ impl Battle {
     }
 
     fn dispel_list(&mut self, list: Vec<Met>, strength: u32, by: PlayerId) -> (Vec<Met>, Vec<Met>) {
-        let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
+        let lock = self.content.rules.spells.id_numbered(53 /* spell_lock */);
         if let Some(l) = list
             .iter()
             .find(|m| Some(m.spell) == lock && m.caster != by)

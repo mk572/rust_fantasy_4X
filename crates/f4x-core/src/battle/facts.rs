@@ -414,7 +414,7 @@ impl World {
         if !revive && !dispel {
             return;
         }
-        let lock = rules.spells.id_numbered(53) /* spell_lock */;
+        let lock = rules.spells.id_numbered(53 /* spell_lock */);
         for (side, group, units) in [
             (Side::Attacker, attackers, &mut facts.attackers.units),
             (Side::Defender, defenders, &mut facts.defenders.units),

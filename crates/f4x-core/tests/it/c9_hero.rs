@@ -940,7 +940,7 @@ fn incarnation_brings_torin_once_and_finds_nobody_while_he_serves() {
         );
         let blocked = w
             .units()
-            .hero_spell_blocked(p, f4x_core::rules::SpellId::new(141));
+            .hero_spell_blocked(p, f4x_core::rules::SpellId::new(141 /* incarnation */));
         assert_eq!(
             blocked,
             Some(HeroError::NotAvailable),

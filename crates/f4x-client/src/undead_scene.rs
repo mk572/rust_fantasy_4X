@@ -86,7 +86,7 @@ impl App {
     }
 
     pub fn open_test_undead(&mut self, zombies: bool, units: u32, seconds: f64) {
-        let creator = (!zombies).then(|| UnitId::new(163 /* doom_bat */));
+        let creator = (!zombies).then(|| UnitId::new(161 /* doom_bat */));
         let scene = self.undead_scene_for(
             crate::view::HUMAN,
             units,
@@ -170,7 +170,10 @@ mod tests {
     fn a_creator_without_a_figure_of_its_own_shows_the_blank_picture() {
         let app = App::for_test();
         assert_eq!(app.rising_figure(None), BLANK_FIGURE);
-        assert_eq!(app.rising_figure(Some(UnitId::new(10))), BLANK_FIGURE);
+        assert_eq!(
+            app.rising_figure(Some(UnitId::new(10 /* druid */))),
+            BLANK_FIGURE
+        );
         let zombies = UnitId::new(174 /* zombies */);
         assert_ne!(app.rising_figure(Some(zombies)), BLANK_FIGURE);
     }

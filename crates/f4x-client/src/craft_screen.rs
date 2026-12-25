@@ -614,8 +614,8 @@ mod tests {
         assert_eq!(
             ui.design.powers,
             [
-                ItemPowerId::new(6), /* defense_1 */
-                ItemPowerId::new(1)  /* attack_2 */
+                ItemPowerId::new(6 /* defense_1 */),
+                ItemPowerId::new(1 /* attack_2 */)
             ]
         );
         toggle_power(
@@ -624,7 +624,7 @@ mod tests {
             &group_of,
             &item_rules(),
         )?;
-        assert_eq!(ui.design.powers, [ItemPowerId::new(6) /* defense_1 */]);
+        assert_eq!(ui.design.powers, [ItemPowerId::new(6 /* defense_1 */)]);
         Ok(())
     }
 
@@ -632,7 +632,7 @@ mod tests {
     fn the_places_are_all_there_are_and_the_charges_take_one() -> TestResult {
         let rules = item_rules();
         let mut ui = CraftUi::new(Craft::CreateArtifact);
-        ui.design.charges = Some((SpellId::new(82) /* fire_bolt */, 2));
+        ui.design.charges = Some((SpellId::new(82 /* fire_bolt */), 2));
         let special: Vec<u16> = shipped::content()
             .rules
             .item_powers
@@ -678,16 +678,16 @@ mod tests {
     fn a_new_kind_keeps_the_powers_it_can_have() {
         let mut ui = CraftUi::new(Craft::EnchantItem);
         ui.design.powers = vec![
-            ItemPowerId::new(4), /* attack_5 */
-            ItemPowerId::new(6), /* defense_1 */
+            ItemPowerId::new(4 /* attack_5 */),
+            ItemPowerId::new(6 /* defense_1 */),
         ];
-        ui.design.charges = Some((SpellId::new(82) /* fire_bolt */, 1));
+        ui.design.charges = Some((SpellId::new(82 /* fire_bolt */), 1));
         ui.set_kind(
             ItemKind::Shield,
-            &[ItemPowerId::new(6) /* defense_1 */],
+            &[ItemPowerId::new(6 /* defense_1 */)],
             &shipped::content().rules,
         );
-        assert_eq!(ui.design.powers, [ItemPowerId::new(6) /* defense_1 */]);
+        assert_eq!(ui.design.powers, [ItemPowerId::new(6 /* defense_1 */)]);
         assert_eq!(ui.design.charges, None);
         assert_eq!(ui.design.icon, ItemKind::Shield.icon_range().0);
     }

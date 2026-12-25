@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use f4x_def::content::Content;
 use f4x_def::testdir::shipped;
 
 fn sources(dir: &Path) -> Vec<PathBuf> {
@@ -89,111 +88,5 @@ fn a_lever_is_read_only_as_a_field_of_its_own_name() {
     assert!(
         !reads("levers.reached", "reach"),
         "a longer name is another"
-    );
-}
-
-fn aliases_in(text: &str) -> Vec<(u16, String)> {
-    let mut found = Vec::new();
-    let mut rest = text;
-    while let Some(at) = rest.find("/* ") {
-        let before = rest[..at].trim_end().trim_end_matches(',');
-        let digits: String = before
-            .chars()
-            .rev()
-            .take_while(char::is_ascii_digit)
-            .collect();
-        let after = &rest[at + 3..];
-        rest = after;
-        let Some(end) = after.find(" */") else { break };
-        let alias = &after[..end];
-        if digits.is_empty() || !alias.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
-            continue;
-        }
-        let number: String = digits.chars().rev().collect();
-        found.push((number.parse().expect("a number"), alias.to_string()));
-    }
-    found
-}
-
-#[test]
-fn the_scan_of_aliases_reads_a_number_with_or_without_a_comma() {
-    let text = "spawn(w, 104 /* a_b */, 1); (113, /* c */), x /* d */, 7 /* Not an alias */";
-    assert_eq!(
-        aliases_in(text),
-        [(104, "a_b".to_string()), (113, "c".to_string())]
-    );
-}
-
-fn numbers_with_aliases() -> Vec<(String, u16, String)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut found = Vec::new();
-    for path in sources(&root.join("src"))
-        .into_iter()
-        .chain(sources(&root.join("tests/it")))
-    {
-        let name = path
-            .strip_prefix(root)
-            .expect("under the crate")
-            .to_string_lossy()
-            .to_string();
-        if name.ends_with("c7_coupling.rs") {
-            continue;
-        }
-        let text = std::fs::read_to_string(&path).expect("a source file");
-        found.extend(
-            aliases_in(&text)
-                .into_iter()
-                .map(|(number, alias)| (name.clone(), number, alias)),
-        );
-    }
-    found
-}
-
-fn rows_numbered(content: &Content, number: u16) -> [Option<String>; 8] {
-    let r = &content.rules;
-    let (terrains, features) = (&content.terrains, &content.features);
-    [
-        r.units.by_num(number).map(|d| d.id.clone()),
-        r.spells.by_num(number).map(|d| d.id.clone()),
-        r.abilities.by_num(number).map(|d| d.id.clone()),
-        r.buildings.by_num(number).map(|d| d.id.clone()),
-        r.races.by_num(number).map(|d| d.id.clone()),
-        r.items.by_num(number).map(|d| d.id.clone()),
-        terrains
-            .id_numbered(number)
-            .and_then(|x| terrains.get(x))
-            .map(|d| d.id.clone()),
-        features.by_num(number).map(|d| d.id.clone()),
-    ]
-}
-
-#[test]
-fn every_number_with_an_alias_names_the_row_of_its_alias() {
-    let base = shipped();
-    let modded = crate::mod_caster_of_magic::with_mod().expect("the mod loads");
-    let found = numbers_with_aliases();
-    assert!(
-        found.len() > 200,
-        "the scan finds the numbers ({})",
-        found.len()
-    );
-    let mut wrong = Vec::new();
-    for (file, number, alias) in found {
-        let content = if file.ends_with("mod_caster_of_magic.rs") {
-            &modded
-        } else {
-            base
-        };
-        let ids = rows_numbered(content, number);
-        if !ids.iter().flatten().any(|id| *id == alias) {
-            wrong.push(format!("{file}: {number} /* {alias} */ is none of {ids:?}"));
-        }
-    }
-    wrong.dedup();
-    assert!(
-        wrong.is_empty(),
-        "{} wrong, the first: {:#?}",
-        wrong.len(),
-        &wrong[..wrong.len().min(15)]
     );
 }

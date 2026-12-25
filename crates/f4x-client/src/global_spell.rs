@@ -228,7 +228,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(119)
+            .id_numbered(119 /* armageddon */)
             .ok_or("armageddon is not in the content")
     }
 

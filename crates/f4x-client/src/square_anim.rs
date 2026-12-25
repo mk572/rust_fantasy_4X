@@ -163,7 +163,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(0)
+            .id_numbered(0 /* earth_to_mud */)
             .ok_or("no earth_to_mud")?;
         app.prefs.set(Pref::SpellAnimations, false);
         app.announce_square_spell(HUMAN, spell, at);

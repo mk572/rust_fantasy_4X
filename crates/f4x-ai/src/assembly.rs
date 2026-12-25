@@ -620,7 +620,7 @@ mod tests {
             owner: P0,
             pos: seat,
             name: "Seat".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 6,
         });
         let by_gate = spawn(

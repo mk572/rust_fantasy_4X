@@ -2088,7 +2088,7 @@ mod tests {
     {
         let mut w = fresh_game()?;
         let mut ai = Ai::new(P1);
-        let resurrection = f4x_def::rules::SpellId::new(132) /* resurrection */;
+        let resurrection = f4x_def::rules::SpellId::new(132 /* resurrection */);
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         let hero = w.hire_hero(P1, 1).map_err(|e| format!("{e:?}"))?;
         w.cheat_slay_unit(hero);
@@ -2187,7 +2187,7 @@ mod tests {
     fn a_wizard_that_knows_resurrection_raises_the_last_dead_hero() -> TestResult {
         let mut w = fresh_game()?;
         let mut ai = Ai::new(P1);
-        let resurrection = f4x_def::rules::SpellId::new(132) /* resurrection */;
+        let resurrection = f4x_def::rules::SpellId::new(132 /* resurrection */);
         treasury(&mut w, P1)?.gold = f4x_def::half_int::HalfInt::from_int(50_000);
         treasury(&mut w, P1)?.mana = f4x_def::half_int::HalfInt::from_int(5_000);
         for k in [1, 4] {
@@ -2233,7 +2233,7 @@ mod tests {
 
     #[test]
     fn a_wizard_that_knows_summon_hero_casts_it_whatever_the_number_of_its_heroes() -> TestResult {
-        let summon_hero = f4x_def::rules::SpellId::new(207) /* summon_hero */;
+        let summon_hero = f4x_def::rules::SpellId::new(207 /* summon_hero */);
         for hired in [0, 6] {
             let mut w = fresh_game()?;
             let mut ai = Ai::new(P1);
@@ -2790,7 +2790,7 @@ mod tests {
                     owner: P0,
                     pos,
                     name: "Far".into(),
-                    race: w.content().rules.races.id_numbered(8),
+                    race: w.content().rules.races.id_numbered(8 /* high_men */),
                     population: 6,
                 });
                 !events.iter().any(|e| matches!(e, Event::Rejected(_)))
@@ -2901,7 +2901,7 @@ mod tests {
             owner: P0,
             pos: at(3, 3),
             name: "Second".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 6,
         });
         assert!(
@@ -3211,7 +3211,12 @@ mod tests {
             let rules = &view.content().rules;
             rules
                 .units
-                .get(rules.units.id_numbered(104).ok_or("spearmen")?)
+                .get(
+                    rules
+                        .units
+                        .id_numbered(104 /* high_men_spearmen */)
+                        .ok_or("spearmen")?,
+                )
                 .cost as i32
         };
         drop(view);

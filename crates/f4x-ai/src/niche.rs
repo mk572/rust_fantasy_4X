@@ -215,8 +215,8 @@ mod tests {
         let (mut w, transmute, _) =
             home(game(COAST_CITY, 8 /* high_men */), 17 /* transmute */)?;
         let features = &shipped().features;
-        let silver = features.id_numbered(19); // silver_ore
-        let mithril = features.id_numbered(12); // mithril_ore
+        let silver = features.id_numbered(19 /* silver_ore */);
+        let mithril = features.id_numbered(12 /* mithril_ore */);
         let lay = |w: &mut Game, dx: u32, ore| -> TestResult {
             let square = at(COAST_CITY.0 - dx, COAST_CITY.1);
             let hills = w

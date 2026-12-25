@@ -82,7 +82,7 @@ fn herb_mastery_heals_its_keepers_units_each_round_but_not_the_creatures_of_deat
         for &u in mine.iter().chain([&ghoul]) {
             w.scenario_set_hurt(u, 1);
         }
-        w.scenario_add_global(p, SpellId::new(37));
+        w.scenario_add_global(p, SpellId::new(37 /* herb_mastery */));
         w.end_round();
         let healed = |w: &World, u| {
             let (left, most) = w.units().unit_hits(u);
@@ -122,7 +122,7 @@ fn wind_mastery_speeds_its_keepers_ships_and_fliers_and_slows_the_others() {
             .iter()
             .map(|&(f, s)| (moves(&w, f), moves(&w, s)))
             .collect();
-        w.scenario_add_global(p, SpellId::new(56));
+        w.scenario_add_global(p, SpellId::new(56 /* wind_mastery */));
         let e = w.content().rules.config.spell_effects.clone();
         for (i, percent) in [e.wind_mastery_own_percent, e.wind_mastery_other_percent]
             .into_iter()
@@ -147,7 +147,7 @@ fn wind_mastery_speeds_its_keepers_ships_and_fliers_and_slows_the_others() {
 fn doom_mastery_mutates_the_normal_units_its_keeper_trains() {
     for (name, mut w, p, _) in rivals() {
         let (city, at) = w.economy().cities_of(p)[0];
-        w.scenario_add_global(p, SpellId::new(116));
+        w.scenario_add_global(p, SpellId::new(116 /* doom_mastery */));
         let normals = units_where(&w, |d| d.kind == UnitKind::Normal && d.realm.is_none());
         let item = normals
             .iter()
@@ -176,7 +176,7 @@ fn doom_mastery_mutates_the_normal_units_its_keeper_trains() {
 fn just_cause_adds_its_fame_to_its_keeper_alone() {
     for (name, mut w, p, other) in rivals() {
         let (mine, theirs) = (w.fame(p), w.fame(other));
-        w.scenario_add_global(p, SpellId::new(126));
+        w.scenario_add_global(p, SpellId::new(126 /* just_cause */));
         let more = w.content().rules.config.renown.just_cause_fame;
         assert_eq!(w.fame(p), mine + more, "{name}");
         assert_eq!(w.fame(other), theirs, "{name}");
@@ -215,7 +215,7 @@ fn planar_seal_of_anyone_keeps_every_stack_on_its_plane() {
                 }
             })
             .expect("a unit that could shift");
-        w.scenario_add_global(other, SpellId::new(134));
+        w.scenario_add_global(other, SpellId::new(134 /* planar_seal */));
         let from = w.units().unit_position(unit);
         let spell = SpellId::new(131 /* plane_shift */);
         w.cheat_learn_spell(p, spell);
@@ -254,7 +254,7 @@ fn holy_arms_gives_its_keepers_living_normal_units_magical_weapons() {
                 (!w.units().unit_has_magical_weapon(x)).then_some(x)
             })
             .expect("a rival's unit without magical weapons");
-        w.scenario_add_global(p, SpellId::new(153));
+        w.scenario_add_global(p, SpellId::new(153 /* holy_arms */));
         assert!(
             w.units().unit_has_magical_weapon(unit),
             "{name}: the keeper's unit"
@@ -272,7 +272,7 @@ fn charm_of_life_adds_its_share_of_hit_points_to_its_keepers_units() {
         let units = soldiers(&mut w, &[p, other]);
         let hits = |w: &World, u| w.units().unit_stat(u, Stat::MaxHp);
         let before: Vec<i32> = units.iter().map(|&u| hits(&w, u)).collect();
-        w.scenario_add_global(p, SpellId::new(159));
+        w.scenario_add_global(p, SpellId::new(159 /* charm_of_life */));
         let percent = w.content().rules.config.spell_effects.charm_of_life_percent;
         assert_eq!(
             hits(&w, units[0]),
@@ -294,7 +294,7 @@ fn detect_magic_shows_its_keeper_what_the_others_cast_and_nobody_else() {
             w.detect_magic_view(p).is_empty(),
             "{name}: seen without the spell"
         );
-        w.scenario_add_global(p, SpellId::new(205));
+        w.scenario_add_global(p, SpellId::new(205 /* detect_magic */));
         assert!(w.detect_magic_view(p).contains(&(other, spell)), "{name}");
         assert!(
             w.detect_magic_view(other).is_empty(),
@@ -460,7 +460,7 @@ fn just_cause_calms_every_city_of_its_keeper_by_one_rebel_and_no_other() {
                 .collect()
         };
         let (mine, theirs) = (rebels(&w, p), rebels(&w, other));
-        w.scenario_add_global(p, SpellId::new(126));
+        w.scenario_add_global(p, SpellId::new(126 /* just_cause */));
         let want: Vec<u32> = mine.iter().map(|r| r.saturating_sub(1)).collect();
         assert_eq!(rebels(&w, p), want, "{name}");
         assert_eq!(rebels(&w, other), theirs, "{name}");

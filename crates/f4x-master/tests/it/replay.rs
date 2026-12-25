@@ -217,7 +217,7 @@ fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
             .content()
             .rules
             .spells
-            .get(SpellId::new(5))
+            .get(SpellId::new(5 /* war_bears */))
             .effects
             .iter()
             .find_map(|r| match r.effect {

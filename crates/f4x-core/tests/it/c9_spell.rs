@@ -416,7 +416,12 @@ fn slow_caster() -> Vec<(String, Table, PlayerId, SpellId)> {
                 .into_iter()
                 .find(|&p| w.wizard(p).is_some())
                 .expect("a wizard");
-            let spell = w.content().rules.spells.id_numbered(79).expect("time_stop");
+            let spell = w
+                .content()
+                .rules
+                .spells
+                .id_numbered(79 /* time_stop */)
+                .expect("time_stop");
             w.cheat_learn_spell(p, spell);
             w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
             (name, w, p, spell)
@@ -1497,7 +1502,7 @@ fn a_wizard_short_of_mana_gives_up_what_they_choose_at_once_and_nothing_they_do_
         .content()
         .rules
         .spells
-        .get(SpellId::new(5))
+        .get(SpellId::new(5 /* war_bears */))
         .effects
         .iter()
         .find_map(|r| match r.effect {

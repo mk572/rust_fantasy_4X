@@ -804,7 +804,7 @@ impl Battle {
         }
         if winner.is_some() {
             let changes = self.content.rules.battle.changes.clone();
-            let confusion = self.content.rules.spells.id_numbered(45) /* confusion */;
+            let confusion = self.content.rules.spells.id_numbered(45 /* confusion */);
             for u in &mut self.units {
                 let deserts = changes.confused_desert
                     && confusion.is_some_and(|c| u.enchantments.contains(&c));

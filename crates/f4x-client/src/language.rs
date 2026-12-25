@@ -353,7 +353,7 @@ mod tests {
             .content()
             .rules
             .item_powers
-            .id_numbered(33)
+            .id_numbered(33 /* flaming */)
             .expect("the power exists");
         assert_eq!(
             made(f4x_core::item::crafting::Suffix::Special(flaming)),

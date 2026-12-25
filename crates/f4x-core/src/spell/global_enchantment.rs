@@ -41,7 +41,7 @@ impl World {
     }
 
     fn end_holy_weapons(&mut self, player: PlayerId) {
-        let weapon = self.content.rules.spells.id_numbered(123) /* holy_weapon */;
+        let weapon = self.content.rules.spells.id_numbered(123 /* holy_weapon */);
         let Some(wizard) = self.wizard(player).map(|w| w.entity()) else {
             return;
         };

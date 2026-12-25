@@ -243,7 +243,7 @@ mod tests {
             player: P0,
             pos: at(INLAND_CITY.0, INLAND_CITY.1),
             name: "Capital".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 4,
         });
         assert!(
@@ -288,14 +288,14 @@ mod tests {
             player: P0,
             pos: at(4, 4),
             name: "Capital".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 4,
         });
         w.command(Command::FoundCity {
             owner: P0,
             pos: at(4, 9),
             name: "South".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population,
         });
         assert!(

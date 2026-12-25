@@ -216,7 +216,10 @@ mod tests {
     #[test]
     fn the_fortress_moves_to_a_race_the_empire_likes_better() -> TestResult {
         let rules = &shipped().rules;
-        let high_men = rules.races.id_numbered(8).ok_or("high men")?;
+        let high_men = rules
+            .races
+            .id_numbered(8 /* high_men */)
+            .ok_or("high men")?;
         let feeling = |x: RaceId| {
             (rules.config.unrest_between(x.num(), high_men.num())).expect("the table has the pair")
         };
@@ -246,14 +249,22 @@ mod tests {
 
     #[test]
     fn the_fortress_moves_nearer_the_war_unless_distance_costs_the_wizard_nothing() -> TestResult {
-        let high_men = shipped().rules.races.id_numbered(8).ok_or("high men")?;
+        let high_men = shipped()
+            .rules
+            .races
+            .id_numbered(8 /* high_men */)
+            .ok_or("high men")?;
         let (mut w, fortress) = two_cities(high_men, FAR, FAR, 27 /* move_fortress */)?;
         guard(&mut w, COAST_CITY);
         let front = Some(at(COAST_CITY.0, COAST_CITY.1 + 1));
         let aim = |w: &Game, goal| move_target(&PlayerView::new(w, P0), goal, fortress);
         assert_eq!(aim(&w, None), None, "no campaign");
         assert_eq!(aim(&w, front), Some(city(&w, COAST_CITY)?));
-        let channeler = shipped().rules.retorts.id_numbered(8).ok_or("channeler")?;
+        let channeler = shipped()
+            .rules
+            .retorts
+            .id_numbered(8 /* channeler */)
+            .ok_or("channeler")?;
         w.cheat_set_retort(P0, channeler, true);
         assert_eq!(aim(&w, front), None, "a channeler casts anywhere alike");
         Ok(())
@@ -261,7 +272,11 @@ mod tests {
 
     #[test]
     fn the_circle_goes_toward_the_campaign_and_home_again_in_peace() -> TestResult {
-        let high_men = shipped().rules.races.id_numbered(8).ok_or("high men")?;
+        let high_men = shipped()
+            .rules
+            .races
+            .id_numbered(8 /* high_men */)
+            .ok_or("high men")?;
         let (mut w, circle) = two_cities(high_men, FAR, FAR, 202 /* summoning_circle */)?;
         let goal = Some(at(COAST_CITY.0, COAST_CITY.1 + 1));
         let aim = |w: &Game, goal| circle_target(&PlayerView::new(w, P0), goal, circle);

@@ -535,19 +535,19 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
     let mut seen = (false, false);
     for (spell, target) in tries {
         let sets_off = shaking.contains(&realm(&w, spell));
-        w.scenario_add_global(p, SpellId::new(39));
+        w.scenario_add_global(p, SpellId::new(39 /* natures_wrath */));
         let events = cast_at(&mut w, p, spell, Some(target));
         assert_eq!(
             struck(&events, 39),
             None,
             "{name}: spell {spell}: the keeper's own cast"
         );
-        w.scenario_add_global(other, SpellId::new(39));
+        w.scenario_add_global(other, SpellId::new(39 /* natures_wrath */));
         let events = cast_at(&mut w, p, spell, Some(target));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let wrath = events.iter().any(|e| {
             matches!(e, Event::WorldSpellStruck { spell: s, victim, .. }
-                if *s == SpellId::new(39) && *victim == Some(p))
+                if *s == SpellId::new(39 /* natures_wrath */) && *victim == Some(p))
         });
         assert_eq!(wrath, sets_off, "{name}: spell {spell}: {events:?}");
         if sets_off {
@@ -566,7 +566,7 @@ fn natures_wrath_shakes_the_cities_of_a_wizard_who_casts_a_spell_of_the_realms_i
 #[test]
 fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_what_fell() {
     let (name, mut w, p, other) = rivals().remove(0);
-    w.scenario_add_global(p, SpellId::new(112));
+    w.scenario_add_global(p, SpellId::new(112 /* meteor_storm */));
     let normals = units_of(&w, UnitKind::Normal, false);
     for owner in [p, other] {
         for &u in normals.iter().take(3) {
@@ -630,7 +630,7 @@ fn meteor_storm_spares_the_units_in_cities_and_its_keepers_buildings_and_tells_w
 #[test]
 fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     let (name, mut w, p, other) = rivals().remove(0);
-    w.scenario_add_global(p, SpellId::new(113));
+    w.scenario_add_global(p, SpellId::new(113 /* great_wasting */));
     let mut corrupted = 0;
     for _ in 0..TRIES {
         let events = w.end_round();
@@ -674,7 +674,7 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
     );
     w.apply(Command::TurnOffSpell {
         player: p,
-        spell: SpellId::new(113),
+        spell: SpellId::new(113 /* great_wasting */),
     });
     assert_ne!(
         w.economy().city_economy(city),
@@ -686,7 +686,7 @@ fn great_wasting_corrupts_land_and_its_keeper_is_proof_against_the_blight() {
 #[test]
 fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
     let (name, mut w, p, _) = rivals().remove(0);
-    w.scenario_add_global(p, SpellId::new(119));
+    w.scenario_add_global(p, SpellId::new(119 /* armageddon */));
     for _ in 0..TRIES {
         let events = w.end_round();
         let raised: Vec<_> = events
@@ -707,7 +707,7 @@ fn armageddon_raises_volcanoes_that_belong_to_its_keeper() {
 #[test]
 fn the_blight_a_great_wasting_keeper_works_adds_its_squares_to_the_power_base() {
     let (name, mut w, p, other) = rivals().remove(0);
-    w.scenario_add_global(p, SpellId::new(113));
+    w.scenario_add_global(p, SpellId::new(113 /* great_wasting */));
     let (_, at) = w.economy().cities_of(p)[0];
     let (blight0, base0) = (w.economy().blight_power(p), w.income(p).power_base);
     let worked: Vec<Position> = w
@@ -738,7 +738,7 @@ fn armageddon_raises_as_many_volcanoes_a_turn_as_the_rules_give_each_step_of_the
     let per_land = content.rules.config.spell_effects.armageddon_per_land_size;
     assert!(per_land > 0, "Caster of Magic sets the number of a step");
     for (name, mut w, p, _) in rivals_in(crate::support::mod_worlds("caster_of_magic")) {
-        w.scenario_add_global(p, SpellId::new(119));
+        w.scenario_add_global(p, SpellId::new(119 /* armageddon */));
         let wanted = per_land as usize * (w.land_size() as usize + 1);
         let mut most = 0;
         for _ in 0..TRIES {
@@ -793,7 +793,7 @@ fn evil_omens_makes_its_keepers_own_spells_dearer_only_where_the_rules_say() {
                 w.casting_cost(p, spell, false),
                 w.casting_cost(other, spell, false),
             );
-            w.scenario_add_global(p, SpellId::new(197));
+            w.scenario_add_global(p, SpellId::new(197 /* evil_omens */));
             assert!(
                 w.casting_cost(other, spell, false) > before.1,
                 "{name}: the other wizard pays no more"

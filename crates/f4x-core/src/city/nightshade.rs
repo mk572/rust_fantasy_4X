@@ -20,9 +20,7 @@ impl World {
         let allowed = (self.content.rules.buildings.iter())
             .filter(|(_, d)| d.tags.contains(&crate::rules::BuildingTag::Nightshade))
             .any(|(b, _)| self.economy().has_building(city, b));
-        let Some(plant) = self.content.features.id_numbered(16)
-        /* nightshade */
-        else {
+        let Some(plant) = self.content.features.id_numbered(16 /* nightshade */) else {
             return 0;
         };
         if !allowed {

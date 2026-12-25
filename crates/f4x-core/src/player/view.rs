@@ -1071,7 +1071,7 @@ impl<'a> PlayerView<'a> {
         };
         let grid = map.plane(at.plane);
         let features = &self.world.content().features;
-        let nightshade = features.id_numbered(16); // nightshade
+        let nightshade = features.id_numbered(16 /* nightshade */);
         for (p, _) in self.world.economy().city_area(at) {
             if !self.explored(p) {
                 continue;

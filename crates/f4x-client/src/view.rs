@@ -973,7 +973,12 @@ impl App {
                     Some(self.text_with("log.mastery_started", &args))
                 }
                 Event::StasisEnded { unit } => {
-                    let stasis = self.game.content().rules.spells.id_numbered(67) /* stasis */;
+                    let stasis = self
+                        .game
+                        .content()
+                        .rules
+                        .spells
+                        .id_numbered(67 /* stasis */);
                     if let Some(spell) = stasis {
                         if self.game.units().unit_owner(unit) == Some(HUMAN) {
                             self.announce_dispelled(

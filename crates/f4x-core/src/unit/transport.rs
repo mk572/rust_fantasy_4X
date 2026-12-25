@@ -567,7 +567,7 @@ mod marooned_tests {
             w.apply(Command::CreateUnit {
                 owner: p,
                 pos: first,
-                unit: UnitId::new(36),
+                unit: UnitId::new(36 /* galley */),
             });
             let ship = *w
                 .units()
@@ -578,7 +578,7 @@ mod marooned_tests {
             w.apply(Command::CreateUnit {
                 owner: p,
                 pos: home,
-                unit: UnitId::new(104),
+                unit: UnitId::new(104 /* high_men_spearmen */),
             });
             let passenger = *w.units().all_units().last().expect("a passenger");
             let moves = w.units().unit_max_moves(ship).floor() as usize;

@@ -1536,8 +1536,11 @@ fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<S
 }
 
 fn grant_mastery_to_all(world: &mut World) {
-    let Some(spell) = world.content().rules.spells.id_numbered(212)
-    /* spell_of_mastery */
+    let Some(spell) = world
+        .content()
+        .rules
+        .spells
+        .id_numbered(212 /* spell_of_mastery */)
     else {
         return;
     };

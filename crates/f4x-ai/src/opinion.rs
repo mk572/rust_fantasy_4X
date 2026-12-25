@@ -687,7 +687,7 @@ mod tests {
         use f4x_def::rules::ai_strategy::{EnchantmentFeeling, FeelingScale};
         let (from, step) = (60, 20);
         let entry = |by_feeling| EnchantmentFeeling {
-            spell: f4x_def::rules::Id::new(1),
+            spell: f4x_def::rules::SpellId::new(1 /* resist_elements */),
             value: -7,
             by_feeling,
             ongoing_divisor: None,

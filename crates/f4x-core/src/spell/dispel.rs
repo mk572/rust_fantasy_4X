@@ -201,7 +201,7 @@ impl World {
         guarded_by_lock: bool,
         rng: &mut dyn Rng,
     ) -> (Spells, Spells) {
-        let lock = self.content.rules.spells.id_numbered(53) /* spell_lock */;
+        let lock = self.content.rules.spells.id_numbered(53 /* spell_lock */);
         if guarded_by_lock {
             if let Some(&(_, caster)) = list.iter().find(|&&(s, c)| Some(s) == lock && c != by) {
                 let difficulty = self
@@ -326,7 +326,7 @@ impl World {
             .content
             .rules
             .spells
-            .id_numbered(54) /* enchant_road */
+            .id_numbered(54 /* enchant_road */)
             .map_or(100, |s| self.dispel_difficulty(s, None));
         if !dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
             return 0;

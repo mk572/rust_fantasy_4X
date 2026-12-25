@@ -460,3 +460,20 @@ fn the_sight_flag_follows_the_rows_of_the_content() {
     let changed = load(&dir).expect("the changed content loads");
     assert!(!changed.rules.sight_unmodified);
 }
+
+/// `scripts/check_id_aliases.py`: every content number written in the code has its alias beside it.
+#[test]
+fn every_content_number_in_the_code_has_the_right_alias_beside_it() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let run = std::process::Command::new("python3")
+        .arg("scripts/check_id_aliases.py")
+        .current_dir(root)
+        .output()
+        .expect("python3 runs");
+    let said = String::from_utf8_lossy(&run.stdout);
+    let failed = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        run.status.success(),
+        "`python3 scripts/check_id_aliases.py --fix` puts most of these right:\n{said}{failed}"
+    );
+}

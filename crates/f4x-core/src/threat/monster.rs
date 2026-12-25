@@ -344,7 +344,7 @@ impl World {
             },
         );
         self.change_population(city, |p| p.figures -= toll.citizens_lost);
-        let ruins = self.content.features.id_numbered(18) /* ruins */;
+        let ruins = self.content.features.id_numbered(18 /* ruins */);
         let die = self.content.rules.config.threat.ruins_die;
         let ruined = rng.roll(die) == die
             && !self.economy().is_fortress_city(city)

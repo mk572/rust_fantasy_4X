@@ -2937,7 +2937,7 @@ fn a_volcano_gives_production_to_the_cities_of_its_owner_and_the_other_amount_to
             .expect("grassland");
         for (&s, owner) in squares.iter().zip([p, other]) {
             w.scenario_set_terrain(s, grass);
-            let spell = SpellId::new(97); // raise_volcano
+            let spell = SpellId::new(97 /* raise_volcano */);
             w.cheat_learn_spell(owner, spell);
             w.treasury_mut(owner).expect("a treasury").mana = HalfInt::from_int(100_000);
             w.scenario_casting_with(owner, spell, 0, 0);

@@ -328,7 +328,7 @@ mod tests {
             owner: P0,
             pos: at(second.0, second.1),
             name: "Second".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 1,
         });
         assert!(

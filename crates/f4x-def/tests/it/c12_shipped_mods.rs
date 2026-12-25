@@ -225,7 +225,10 @@ fn the_warlord_units_that_set_traps_are_immune_to_them() {
         assert!(immune(u), "unit {} springs its own trap", u.num);
         assert_eq!(u.cast.map(|c| c.charges), Some(1));
     }
-    let nomad_rangers = rules.units.by_num(135).expect("Nomad Rangers");
+    let nomad_rangers = rules
+        .units
+        .by_num(135 /* nomad_rangers */)
+        .expect("Nomad Rangers");
     assert!(immune(nomad_rangers));
     let original = with(&["original_1_3"]);
     assert!(original.rules.units.iter().all(|(_, u)| u.cast.is_none_or(

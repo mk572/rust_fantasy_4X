@@ -366,7 +366,7 @@ impl Battle {
         }
         if own(Field::MetalFires)
             && !u.is_fantastic()
-            && !u.enchantments.contains(&SpellId::new(93) /* flame_blade */)
+            && !u.enchantments.contains(&SpellId::new(93 /* flame_blade */))
         {
             let shoots = f4x_def::rules::weapon::drawn_shot_of(&u.abilities, &self.content.rules);
             b.add(fields.metal_fires, u.own_melee > 0, shoots);
@@ -1158,7 +1158,7 @@ impl Battle {
     pub fn confusion(&mut self, id: usize) -> Option<BattleEvent> {
         if !self.units[id]
             .enchantments
-            .contains(&SpellId::new(45) /* confusion */)
+            .contains(&SpellId::new(45 /* confusion */))
         {
             return None;
         }

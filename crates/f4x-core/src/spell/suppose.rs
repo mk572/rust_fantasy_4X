@@ -190,7 +190,7 @@ mod tests {
                 .square_change(P0, spell(&w, num)?, at)
                 .ok_or(format!("no change of {num}"))?;
             let settle = move |world: &mut World| {
-                if num == 96
+                if num == 97
                 /* raise_volcano */
                 {
                     if let Some(m) = world.map.as_mut() {

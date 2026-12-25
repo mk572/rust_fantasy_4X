@@ -435,7 +435,11 @@ impl World {
             return self.defeat(loser, winner, Fall::Defeated, rng);
         }
         self.conquest_relations(winner, loser, false);
-        let spell = self.content.rules.spells.id_numbered(213) /* spell_of_return */;
+        let spell = self
+            .content
+            .rules
+            .spells
+            .id_numbered(213 /* spell_of_return */);
         let cost = spell.map(|s| self.casting_cost(loser, s, false));
         if let Some(mut w) = self.wizard_mut(loser) {
             w.clear_casting();
@@ -460,8 +464,11 @@ impl World {
         if !idle || !self.return_open_to(player) {
             return;
         }
-        let Some(spell) = self.content.rules.spells.id_numbered(213)
-        /* spell_of_return */
+        let Some(spell) = self
+            .content
+            .rules
+            .spells
+            .id_numbered(213 /* spell_of_return */)
         else {
             return;
         };
@@ -505,7 +512,7 @@ impl World {
         let race = self
             .ecs
             .get::<&CityRace>(city)
-            .map_or(crate::rules::RaceId::new(0), |r| r.0);
+            .map_or(crate::rules::RaceId::new(0 /* barbarian */), |r| r.0);
         let neutral = self.race_player(race);
         let garrison: Vec<_> = self
             .units()

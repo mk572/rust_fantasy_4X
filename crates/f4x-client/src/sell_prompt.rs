@@ -565,8 +565,8 @@ mod tests {
             .iter()
             .find(|c| c.1.owner == HUMAN)
             .ok_or("the human has no city")?;
-        let smithy = BuildingId::new(5) /* smithy */;
-        let market = BuildingId::new(23) /* marketplace */;
+        let smithy = BuildingId::new(5 /* smithy */);
+        let market = BuildingId::new(23 /* marketplace */);
         app.game.scenario_set_building(city, smithy, true);
         app.game.scenario_set_building(city, market, true);
         Ok((city, smithy, market))

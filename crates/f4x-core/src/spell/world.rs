@@ -365,8 +365,11 @@ impl World {
     }
 
     fn meteor_storm(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
-        let Some(spell) = self.content.rules.spells.id_numbered(112)
-        /* meteor_storm */
+        let Some(spell) = self
+            .content
+            .rules
+            .spells
+            .id_numbered(112 /* meteor_storm */)
         else {
             return Vec::new();
         };
@@ -533,8 +536,11 @@ impl World {
         }) {
             return Vec::new();
         }
-        let Some(wrath) = self.content.rules.spells.id_numbered(39)
-        /* natures_wrath */
+        let Some(wrath) = self
+            .content
+            .rules
+            .spells
+            .id_numbered(39 /* natures_wrath */)
         else {
             return Vec::new();
         };

@@ -430,7 +430,7 @@ fn warlord_lifts_the_units_of_its_wizard_by_a_level_and_no_other() {
     f.attackers.units[1].undead = true;
     let plain = levels(&f);
     f.attackers.wizard = WizardSheet {
-        retorts: vec![rules.retorts.id_numbered(1).expect("Warlord")],
+        retorts: vec![rules.retorts.id_numbered(1 /* warlord */).expect("Warlord")],
         ..Default::default()
     };
     let held = levels(&f);

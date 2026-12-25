@@ -38,7 +38,7 @@ fn new_game(seed: u64) -> Table {
 }
 
 fn myrran(b: &WizardBuild) -> bool {
-    b.retorts.contains(&Retort::new(9) /* myrran */)
+    b.retorts.contains(&Retort::new(9 /* myrran */))
 }
 
 fn assert_sound(b: &WizardBuild, picks: u8) {
@@ -156,7 +156,7 @@ fn the_human_myrran_wizard_counts_toward_the_share() {
 fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut builds = vec![build(&[(Realm::Nature, 1)], &[Retort::new(9) /* myrran */]); 4];
+        let mut builds = vec![build(&[(Realm::Nature, 1)], &[Retort::new(9 /* myrran */)]); 4];
         balance_planes(&mut w.world, &mut builds, false, 4, PICKS, true, &mut w.rng);
         let (_, most) = myrran_range(4);
         assert_eq!(
@@ -293,7 +293,7 @@ fn the_ready_made_wizards_are_drawn_once_each() {
     ];
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut taken = vec![1 /* a */];
+        let mut taken = vec![1];
         let builds = make(
             &mut w.world,
             &defs,
@@ -346,7 +346,7 @@ fn the_same_seed_draws_the_same_wizards() {
                 n,
                 &format!("w{n}"),
                 &[(Realm::Life, 2)],
-                &[Retort::new(0) /* alchemy */],
+                &[Retort::new(0 /* alchemy */)],
             )
         })
         .collect();
@@ -455,10 +455,7 @@ fn the_erasure_dice_take_books_but_never_the_last_of_a_realm() {
         1,
         "a",
         &[(Realm::Life, 4), (Realm::Nature, 4)],
-        &[
-            Retort::new(0), /* alchemy */
-            Retort::new(1), /* warlord */
-        ],
+        &[Retort::new(0 /* alchemy */), Retort::new(1 /* warlord */)],
     );
     let mut lost_books = false;
     let mut lost_retorts = false;
@@ -505,7 +502,7 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
             n,
             &format!("m{n}"),
             &[(Realm::Life, 3)],
-            &[Retort::new(9) /* myrran */],
+            &[Retort::new(9 /* myrran */)],
         ));
     }
     for n in 4..=6 {

@@ -204,8 +204,8 @@ mod tests {
             ],
         );
         let city = w.economy().city_at(pos).ok_or("player 0 has a city")?;
-        let smithy = f4x_def::rules::BuildingId::new(5) /* smithy */;
-        let library = f4x_def::rules::BuildingId::new(13) /* library */;
+        let smithy = f4x_def::rules::BuildingId::new(5 /* smithy */);
+        let library = f4x_def::rules::BuildingId::new(13 /* library */);
         let name = |w: &World, b| w.content().rules.buildings.get(b).id.clone();
         let sale = |w: &World| next_sale(&PlayerView::new(w, P0)).map(|(_, b)| name(w, b));
         assert_eq!(sale(&w).as_deref(), Some("library"));

@@ -335,7 +335,7 @@ fn engineer_item(view: &PlayerView, city: hecs::Entity) -> Option<ProductionItem
         .filter(|&i| view.can_build(city, i).is_ok())
         .min_by_key(|&i| match i {
             ProductionItem::Building(b) => (rules.buildings.get(b).cost, b),
-            _ => (0, f4x_def::rules::BuildingId::new(0)),
+            _ => (0, f4x_def::rules::BuildingId::new(0 /* barracks */)),
         })
 }
 
@@ -376,7 +376,12 @@ mod tests {
 
     fn world() -> Result<(Game, hecs::Entity), Box<dyn std::error::Error>> {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let race = w.content().rules.races.id_numbered(8).ok_or("high men")?;
+        let race = w
+            .content()
+            .rules
+            .races
+            .id_numbered(8 /* high_men */)
+            .ok_or("high men")?;
         let events = w.command(Command::FoundCity {
             owner: P0,
             pos: at(INLAND_CITY.0, INLAND_CITY.1),
@@ -509,7 +514,12 @@ mod tests {
     #[test]
     fn two_engineers_take_different_links() -> TestResult {
         let (mut w, first) = world()?;
-        let race = w.content().rules.races.id_numbered(8).ok_or("high men")?;
+        let race = w
+            .content()
+            .rules
+            .races
+            .id_numbered(8 /* high_men */)
+            .ok_or("high men")?;
         for (x, y) in [(6, 10), (10, 10)] {
             let events = w.command(Command::FoundCity {
                 owner: P0,

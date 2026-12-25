@@ -290,7 +290,7 @@ pub(crate) mod tests {
     pub(crate) const RIVAL: (u32, u32) = (3, 8);
 
     fn found(game: &mut Game, owner: PlayerId, x: u32, y: u32) {
-        let race = game.content().rules.races.id_numbered(8);
+        let race = game.content().rules.races.id_numbered(8 /* high_men */);
         game.command(Command::FoundCity {
             owner,
             pos: at(x, y),
@@ -407,7 +407,7 @@ pub(crate) mod tests {
             .content()
             .rules
             .races
-            .id_numbered(3)
+            .id_numbered(3 /* draconian */)
             .expect("a third race");
         let id = f4x_core::player::race_player::race_player_id(race);
         w.add_race_player(race);

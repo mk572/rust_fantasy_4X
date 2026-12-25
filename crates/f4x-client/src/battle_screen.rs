@@ -621,7 +621,7 @@ impl App {
             self.game.world_mut().cheat_move_unit(unit, to);
         }
         if kind.starts_with("river") {
-            let grass = self.game.content().terrains.id_numbered(4) /* grassland */;
+            let grass = self.game.content().terrains.id_numbered(4 /* grassland */);
             if let Some(t) = grass {
                 self.game.world_mut().cheat_set_terrain(to, t);
             }
@@ -633,16 +633,12 @@ impl App {
                 self.game.world_mut().cheat_set_river(at, true);
             }
         } else {
-            if let Some(t) = self.game.content().terrains.id_numbered(8)
-            /* ocean */
-            {
+            if let Some(t) = self.game.content().terrains.id_numbered(8 /* ocean */) {
                 self.game.world_mut().cheat_set_terrain(to, t);
             }
             let walkers = self.game.units().player_units(HUMAN);
             let shore = f4x_core::map::Position { x: to.x - 1, ..to };
-            if let Some(t) = self.game.content().terrains.id_numbered(4)
-            /* grassland */
-            {
+            if let Some(t) = self.game.content().terrains.id_numbered(4 /* grassland */) {
                 self.game.world_mut().cheat_set_terrain(shore, t);
             }
             for &unit in &walkers {
@@ -692,11 +688,11 @@ impl App {
         use f4x_battle::battlemagic::field::Field;
         let spells = &self.game.content().rules.spells;
         let raised: Vec<_> = [
-            (Side::Attacker, SpellId::new(139) /* prayer */),
-            (Side::Attacker, SpellId::new(50) /* blur */),
-            (Side::Defender, SpellId::new(181) /* wrack */),
-            (Side::Defender, SpellId::new(167) /* terror */),
-            (Side::Defender, SpellId::new(32) /* entangle */),
+            (Side::Attacker, SpellId::new(139 /* prayer */)),
+            (Side::Attacker, SpellId::new(50 /* blur */)),
+            (Side::Defender, SpellId::new(181 /* wrack */)),
+            (Side::Defender, SpellId::new(167 /* terror */)),
+            (Side::Defender, SpellId::new(32 /* entangle */)),
         ]
         .into_iter()
         .filter_map(|(side, spell)| Some((side, Field::of(spells.get(spell))?, spell)))
@@ -733,11 +729,11 @@ impl App {
             }
             "glow" => {
                 for (u, spell) in battle.units.iter_mut().zip([
-                    SpellId::new(120), /* bless */
-                    SpellId::new(93),  /* flame_blade */
-                    SpellId::new(30),  /* regeneration */
-                    SpellId::new(180), /* wraith_form */
-                    SpellId::new(55),  /* flight */
+                    SpellId::new(120 /* bless */),
+                    SpellId::new(93 /* flame_blade */),
+                    SpellId::new(30 /* regeneration */),
+                    SpellId::new(180 /* wraith_form */),
+                    SpellId::new(55 /* flight */),
                 ]) {
                     u.sheet_mut().enchantments.push(spell);
                 }
@@ -2826,7 +2822,7 @@ mod tests {
             .content()
             .rules
             .units
-            .id_numbered(39)
+            .id_numbered(39 /* barbarian_spearmen */)
             .ok_or("barbarian_spearmen is not in the content")?;
         let defenders = vec![app.game.spawn_unit(f4x_core::player::MONSTERS, pos, kind)];
         app.game.apply(

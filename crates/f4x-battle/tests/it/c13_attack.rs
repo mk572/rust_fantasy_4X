@@ -495,7 +495,7 @@ fn invulnerability_blocks_two_more_points_of_each_hit() {
     for _ in 0..2_000 {
         let mut a = def(100, 100, 0);
         let mut b = def(100, 100, 0);
-        b.put_enchantment(SpellId::new(142));
+        b.put_enchantment(SpellId::new(142 /* invulnerability */));
         plain += process_attack(&rules(), &combatant(5, 0), 4, &mut a, &mut r).points;
         invulnerable += process_attack(&rules(), &combatant(5, 0), 4, &mut b, &mut r).points;
     }
@@ -506,7 +506,7 @@ fn invulnerability_blocks_two_more_points_of_each_hit() {
 fn a_sleeper_takes_every_blow_at_full_strength() {
     let mut r = rng(5);
     let mut d = def(1, 100, 100);
-    d.put_enchantment(SpellId::new(164));
+    d.put_enchantment(SpellId::new(164 /* black_sleep */));
     d.figures = 1;
     d.figures_max = 1;
     let hit = process_attack(&rules(), &combatant(5, 0), 1, &mut d, &mut r);

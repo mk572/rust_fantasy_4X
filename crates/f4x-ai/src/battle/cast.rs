@@ -882,7 +882,11 @@ mod tests {
             .left = 500;
         w.treasury_mut(P0).ok_or("no treasury")?.mana =
             f4x_def::half_int::HalfInt::from_int(reserve);
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let ours = w.spawn_unit(P0, at(4, 4), walker);
         w.scenario_set_hurt(ours, hurt);
         let theirs: Vec<_> = (0..foes)
@@ -907,7 +911,7 @@ mod tests {
         let bolt = shipped()
             .rules
             .spells
-            .id_numbered(82)
+            .id_numbered(82 /* fire_bolt */)
             .ok_or("no fire bolt")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
             next_command(w.battle().expect("a battle"))
@@ -1067,7 +1071,11 @@ mod tests {
             w.cheat_learn_spell(P0, id);
         }
         w.treasury_mut(P0).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(mana);
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let ours: Vec<_> = (0..3).map(|_| w.spawn_unit(P0, at(4, 4), walker)).collect();
         let theirs: Vec<_> = (0..6).map(|_| w.spawn_unit(P1, at(5, 4), walker)).collect();
         Ok((w, ours, theirs))
@@ -1151,8 +1159,14 @@ mod tests {
     #[test]
     fn a_unit_that_casts_by_its_ability_makes_the_cast_at_the_enemy() -> TestResult {
         let rules = &shipped().rules;
-        let ability = rules.abilities.id_numbered(4).ok_or("no casts_fireball")?;
-        let fireball = rules.spells.id_numbered(95).ok_or("no fireball")?;
+        let ability = rules
+            .abilities
+            .id_numbered(4 /* casts_fireball */)
+            .ok_or("no casts_fireball")?;
+        let fireball = rules
+            .spells
+            .id_numbered(95 /* fireball */)
+            .ok_or("no fireball")?;
         let caster = rules
             .units
             .defs()
@@ -1160,7 +1174,10 @@ mod tests {
             .find(|d| d.abilities.contains(&ability))
             .ok_or("no unit casts fireball")?;
         let mut w = game(COAST_CITY, 7);
-        let walker = rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let ours = w.spawn_unit(P0, at(4, 4), f4x_core::rules::UnitId::new(caster.num));
         let theirs = w.spawn_unit(P1, at(5, 4), walker);
         w.command(Command::BeginBattle {
@@ -1416,7 +1433,11 @@ mod tests {
             .get_mut::<f4x_core::wizard::sheet::Skill>()
             .left = 500;
         w.treasury_mut(P0).ok_or("no treasury")?.mana = f4x_def::half_int::HalfInt::from_int(200);
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let ours = w.spawn_unit(P0, at(4, 4), walker);
         let theirs = w.spawn_unit(P1, at(5, 4), foe);
         prepare(&mut w, ours, theirs);
@@ -1480,7 +1501,11 @@ mod tests {
     }
 
     fn cavalry() -> Result<f4x_core::rules::UnitId, Box<dyn std::error::Error>> {
-        Ok(shipped().rules.units.id_numbered(107).ok_or("no cavalry")?)
+        Ok(shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?)
     }
 
     fn unit_with_ability(num: u16) -> Result<f4x_core::rules::UnitId, Box<dyn std::error::Error>> {
@@ -1500,7 +1525,7 @@ mod tests {
         let flame_blade = shipped()
             .rules
             .spells
-            .id_numbered(93)
+            .id_numbered(93 /* flame_blade */)
             .ok_or("no flame blade")?;
         let immune = unit_with_ability(71 /* weapon_immunity */)?;
         let w = duel_with(&[82 /* fire_bolt */, 93 /* flame_blade */], immune)?;
@@ -1542,7 +1567,11 @@ mod tests {
             next_command(w.battle().expect("a battle"))
         );
         let w = duel_with(&[82 /* fire_bolt */, 120 /* bless */], foe)?;
-        let bless = shipped().rules.spells.id_numbered(120).ok_or("no bless")?;
+        let bless = shipped()
+            .rules
+            .spells
+            .id_numbered(120 /* bless */)
+            .ok_or("no bless")?;
         let Some(BattleCommand::Cast { spell, aim, .. }) =
             next_command(w.battle().expect("a battle"))
         else {
@@ -1681,7 +1710,11 @@ mod tests {
 
     fn unvalued_in_a_plain_duel() -> Result<Vec<String>, Box<dyn std::error::Error>> {
         use f4x_core::rules::defs::CastContext;
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let w = duel_with(&[], walker)?;
         let battle = w.battle().ok_or("no battle")?;
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
@@ -1762,7 +1795,10 @@ mod tests {
     fn healer_hero_battle(hurt: u32) -> Result<Game, Box<dyn std::error::Error>> {
         use f4x_core::hero::{Hero, HeroAbilities};
         let rules = &shipped().rules;
-        let healing = rules.spells.id_numbered(124).ok_or("no healing")?;
+        let healing = rules
+            .spells
+            .id_numbered(124 /* healing */)
+            .ok_or("no healing")?;
         let kind = rules
             .units
             .defs()
@@ -1782,7 +1818,10 @@ mod tests {
         let hero = w
             .spawn_hero(P0, at(4, 4), kind)
             .map_err(|e| format!("{e:?}"))?;
-        let walker = rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let friend = w.spawn_unit(P0, at(4, 4), walker);
         w.scenario_set_hurt(friend, hurt);
         let foe = w.spawn_unit(P1, at(5, 4), walker);
@@ -1802,7 +1841,7 @@ mod tests {
         assert!(
             !matches!(
                 unit_cast_choice(b),
-                Some(BattleCommand::UnitCast { spell, .. }) if spell == shipped().rules.spells.id_numbered(124).ok_or("no healing")?
+                Some(BattleCommand::UnitCast { spell, .. }) if spell == shipped().rules.spells.id_numbered(124 /* healing */).ok_or("no healing")?
             ),
             "a friend above half health is left alone"
         );
@@ -1824,7 +1863,11 @@ mod tests {
 
     #[test]
     fn a_dispel_is_worth_something_only_against_a_lasting_spell_on_an_enemy() -> TestResult {
-        let bless = shipped().rules.spells.id_numbered(120).ok_or("no bless")?;
+        let bless = shipped()
+            .rules
+            .spells
+            .id_numbered(120 /* bless */)
+            .ok_or("no bless")?;
         for spell in [201 /* dispel_magic */, 41 /* dispel_magic_true */] {
             needs(spell, cavalry()?, |w, _, theirs| {
                 w.scenario_enchant_unit(theirs, bless, P1);
@@ -1862,8 +1905,11 @@ mod tests {
     fn light_and_the_slays_of_a_realm_are_worth_something_only_against_its_creatures() -> TestResult
     {
         let rules = &shipped().rules;
-        let skeletons = rules.units.id_numbered(165).ok_or("no skeletons")?;
-        let angel = rules.units.id_numbered(177).ok_or("no angel")?;
+        let skeletons = rules
+            .units
+            .id_numbered(165 /* skeletons */)
+            .ok_or("no skeletons")?;
+        let angel = rules.units.id_numbered(177 /* angel */).ok_or("no angel")?;
         needs_foe(127 /* true_light */, skeletons)?;
         needs_foe(168 /* darkness */, angel)?;
         for spell in [
@@ -1893,7 +1939,11 @@ mod tests {
     #[test]
     fn the_ground_spells_are_worth_something_only_against_an_enemy_walker_on_the_square(
     ) -> TestResult {
-        let mammoth = shipped().rules.units.id_numbered(153).ok_or("no mammoth")?;
+        let mammoth = shipped()
+            .rules
+            .units
+            .id_numbered(153 /* troll_war_mammoths */)
+            .ok_or("no mammoth")?;
         for spell in [
             0,   /* earth_to_mud */
             10,  /* cracks_call */
@@ -1913,7 +1963,11 @@ mod tests {
     #[test]
     fn counter_magic_and_mana_leak_are_worth_something_once_the_enemy_wizard_has_mana() -> TestResult
     {
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let mut w = duel_with(&[], walker)?;
         w.scenario_battle_caster(Side::Defender, 100);
         let battle = w.battle().ok_or("no battle")?;
@@ -1948,7 +2002,11 @@ mod tests {
 
     #[test]
     fn a_damage_spell_that_cannot_kill_is_fed_mana_until_it_does() -> TestResult {
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let w = duel_with(&[82 /* fire_bolt */], walker)?;
         let battle = w.battle().ok_or("no battle")?;
         let enemy: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
@@ -1959,7 +2017,11 @@ mod tests {
             friends: &friends,
             enemies: &enemy,
         };
-        let bolt = shipped().rules.spells.id_numbered(82).ok_or("no bolt")?;
+        let bolt = shipped()
+            .rules
+            .spells
+            .id_numbered(82 /* fire_bolt */)
+            .ok_or("no bolt")?;
         let def = w.content().rules.spells.get(bolt);
         let aim = SpellAim::Unit(enemy[0].id);
         let cheap = scene.judge(bolt, def, aim, 5, 5);
@@ -1975,12 +2037,16 @@ mod tests {
 
     #[test]
     fn warp_wood_is_worth_something_only_against_archers_with_arrows() -> TestResult {
-        let walker = shipped().rules.units.id_numbered(107).ok_or("no cavalry")?;
+        let walker = shipped()
+            .rules
+            .units
+            .id_numbered(107 /* high_men_cavalry */)
+            .ok_or("no cavalry")?;
         let w = duel_with(&[80 /* warp_wood */], walker)?;
         let wood = shipped()
             .rules
             .spells
-            .id_numbered(80)
+            .id_numbered(80 /* warp_wood */)
             .ok_or("no warp wood")?;
         let def = w.content().rules.spells.get(wood);
         let mut archer = crate::testworld::real_battle(

@@ -160,9 +160,19 @@ pub fn make_battle(
     theirs: &[(u16, Pos)],
     seed: u64,
 ) -> Result<Battle, String> {
-    let ocean = content.terrains.id_numbered(8).ok_or("no ocean")?;
-    let grass = content.terrains.id_numbered(4).ok_or("no grassland")?;
-    let race = content.rules.races.id_numbered(7).ok_or("no race 7")?;
+    let ocean = content
+        .terrains
+        .id_numbered(8 /* ocean */)
+        .ok_or("no ocean")?;
+    let grass = content
+        .terrains
+        .id_numbered(4 /* grassland */)
+        .ok_or("no grassland")?;
+    let race = content
+        .rules
+        .races
+        .id_numbered(7 /* high_elf */)
+        .ok_or("no race 7")?;
     let grid = || {
         let mut g = Grid::new(40, 14, ocean);
         for y in 3..=10 {

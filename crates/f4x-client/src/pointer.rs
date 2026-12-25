@@ -147,7 +147,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(95)
+            .id_numbered(95 /* fireball */)
             .ok_or("fireball is not in the content")?;
         app.targeting = Some(crate::spellbook::Targeting {
             spell,

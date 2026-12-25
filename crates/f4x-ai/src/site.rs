@@ -102,7 +102,7 @@ mod tests {
     fn an_unseen_site_is_judged_by_how_it_looks_and_a_fought_one_by_its_guards() -> TestResult {
         use crate::testworld::spawn_site_looking;
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let guards = vec![(f4x_def::rules::UnitId::new(164) /* great_drake */, 2)];
+        let guards = vec![(f4x_def::rules::UnitId::new(164 /* great_drake */), 2)];
         let (unseen, fought) = (at(12, 6), at(14, 6));
         spawn_site_looking(&mut w, unseen, guards.clone(), Vec::new(), Some(7))?;
         spawn_site_looking(&mut w, fought, guards, vec![P0], Some(7))?;

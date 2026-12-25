@@ -541,7 +541,7 @@ mod tests {
     }
 
     fn zombies(n: u32) -> Vec<(UnitId, u32)> {
-        vec![(UnitId::new(174) /* zombies */, n)]
+        vec![(UnitId::new(174 /* zombies */), n)]
     }
 
     fn strike(w: &mut Game, ai: &mut Ai) -> Vec<Event> {
@@ -818,7 +818,7 @@ mod tests {
         crate::testworld::spawn_site_looking(
             &mut w,
             site,
-            vec![(UnitId::new(164) /* great_drake */, 3)],
+            vec![(UnitId::new(164 /* great_drake */), 3)],
             Vec::new(),
             Some(1),
         )?;
@@ -839,7 +839,7 @@ mod tests {
             owner,
             pos,
             name: "Greyhold".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 8,
         });
         w.make_contact(P0, owner);
@@ -1016,7 +1016,7 @@ mod tests {
             owner: P1,
             pos: at(ENEMY_CITY.0, ENEMY_CITY.1 + 4),
             name: "Eastholm".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 6,
         });
         w.make_contact(P0, P1);

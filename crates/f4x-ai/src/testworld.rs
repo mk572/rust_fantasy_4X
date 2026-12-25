@@ -95,8 +95,11 @@ fn build_game_in(
     strait: bool,
 ) -> Game {
     let content = content();
-    let ocean = content.terrains.id_numbered(8).expect("ocean");
-    let grass = content.terrains.id_numbered(4).expect("grassland");
+    let ocean = content.terrains.id_numbered(8 /* ocean */).expect("ocean");
+    let grass = content
+        .terrains
+        .id_numbered(4 /* grassland */)
+        .expect("grassland");
     let build = |rivers: &[(u32, u32)]| {
         let mut grid = Grid::new(WIDTH, HEIGHT, ocean);
         for y in ROWS {
@@ -217,7 +220,7 @@ pub fn spawn_site_looking(
     let feature = world
         .content()
         .features
-        .id_numbered(13)
+        .id_numbered(13 /* monster_lair */)
         .ok_or("monster_lair is shipped")?;
     Ok(world.spawn_feature(Placement {
         at: pos,
@@ -254,7 +257,7 @@ pub fn spawn_tower_looking(
     let feature = world
         .content()
         .features
-        .id_numbered(21)
+        .id_numbered(21 /* tower */)
         .ok_or("tower is shipped")?;
     Ok(world.spawn_feature(Placement {
         at: pos,
@@ -271,7 +274,7 @@ pub fn spawn_tower_looking(
             apparent,
         }),
         guards: if intact {
-            vec![(f4x_def::rules::UnitId::new(174) /* zombies */, 1)]
+            vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)]
         } else {
             Vec::new()
         },
@@ -349,7 +352,7 @@ pub fn learn_a_battle_spell(w: &mut World) -> Result<(), Box<dyn std::error::Err
         .content()
         .rules
         .spells
-        .id_numbered(4)
+        .id_numbered(4 /* web */)
         .ok_or("a battle spell is in the content")?;
     let spell = w.content().rules.spells.get(id);
     assert!(spell
@@ -371,7 +374,7 @@ pub fn set_mana(w: &mut World, mana: i32) -> Result<(), Box<dyn std::error::Erro
 }
 
 pub fn fill_west(w: &mut Game) {
-    let race = w.content().rules.races.id_numbered(8);
+    let race = w.content().rules.races.id_numbered(8 /* high_men */);
     for x in 3..=10 {
         for y in 3..=10 {
             w.command(Command::FoundCity {

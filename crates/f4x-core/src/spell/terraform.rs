@@ -237,9 +237,7 @@ impl World {
         caster: PlayerId,
         rng: &mut dyn Rng,
     ) -> Vec<Event> {
-        let Some(spell) = self.content.rules.spells.id_numbered(119)
-        /* armageddon */
-        else {
+        let Some(spell) = self.content.rules.spells.id_numbered(119 /* armageddon */) else {
             return Vec::new();
         };
         let Ok(at) = self.ecs.get::<&Position>(city).map(|p| *p) else {

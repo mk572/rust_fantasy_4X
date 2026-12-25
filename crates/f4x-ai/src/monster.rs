@@ -339,7 +339,7 @@ mod tests {
         let feature = w
             .content()
             .features
-            .id_numbered(4)
+            .id_numbered(4 /* chaos_node */)
             .ok_or("chaos_node is shipped")?;
         let site = w.spawn_feature(Placement {
             at: node_at,

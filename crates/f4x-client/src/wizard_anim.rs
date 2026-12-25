@@ -115,7 +115,7 @@ mod tests {
             .content()
             .rules
             .spells
-            .id_numbered(63)
+            .id_numbered(63 /* banish */)
             .ok_or("no banish")?;
         app.prefs.set(Pref::SpellAnimations, false);
         app.announce_wizard_spell(PlayerId(1), spell, HUMAN);

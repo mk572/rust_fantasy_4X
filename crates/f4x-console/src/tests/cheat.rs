@@ -855,7 +855,7 @@ fn a_retort_is_given_and_taken_away_and_the_skill_follows() {
 #[test]
 fn a_spell_is_given_and_taken_away() {
     let (mut w, mut c) = (game(), console());
-    let (spell, name) = spell_text(&w, 12 /* nature_s_eye */);
+    let (spell, name) = spell_text(&w, 11 /* natures_eye */);
     assert!(
         !c.execute(&mut w, &format!("give spell {name}")).ok,
         "needs override"

@@ -637,8 +637,8 @@ mod tests {
             .map(|c| c.0)
             .ok_or("the new game has no city")?;
         let rules = &app.game.content().rules;
-        let barracks = f4x_def::rules::BuildingId::new(0) /* barracks */;
-        let armory = f4x_def::rules::BuildingId::new(1) /* armory */;
+        let barracks = f4x_def::rules::BuildingId::new(0 /* barracks */);
+        let armory = f4x_def::rules::BuildingId::new(1 /* armory */);
         let armory_name = app
             .names
             .building(rules.buildings.get(armory).num)
@@ -700,8 +700,10 @@ mod tests {
     fn a_short_name_stands_in_where_space_is_tight() {
         let app = App::for_test();
         let unit = |id| ProductionItem::Unit(id);
-        let spearmen = unit(f4x_def::rules::UnitId::new(39)) /* barbarian_spearmen */;
-        let trireme = unit(f4x_def::rules::UnitId::new(35)) /* trireme */;
+        let spearmen = unit(f4x_def::rules::UnitId::new(
+            39, /* barbarian_spearmen */
+        ));
+        let trireme = unit(f4x_def::rules::UnitId::new(35 /* trireme */));
         assert!(app
             .item_name(spearmen)
             .ends_with(&app.item_short_name(spearmen)));
@@ -712,8 +714,9 @@ mod tests {
     #[test]
     fn a_question_names_what_goes_with_the_item() -> TestResult {
         let app = App::for_test();
-        let barracks = ProductionItem::Building(f4x_def::rules::BuildingId::new(0)) /* barracks */;
-        let armory = ProductionItem::Building(f4x_def::rules::BuildingId::new(1)) /* armory */;
+        let barracks =
+            ProductionItem::Building(f4x_def::rules::BuildingId::new(0 /* barracks */));
+        let armory = ProductionItem::Building(f4x_def::rules::BuildingId::new(1 /* armory */));
         let text = app.question_text(&Question::Remove {
             item: barracks,
             also: vec![armory],

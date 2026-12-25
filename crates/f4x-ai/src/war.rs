@@ -770,7 +770,7 @@ mod tests {
             owner: P1,
             pos: at(seat.0, seat.1),
             name: "Seat".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 8,
         });
         assert!(
@@ -1002,7 +1002,7 @@ mod tests {
             owner: P1,
             pos: town,
             name: "Town".into(),
-            race: w.content().rules.races.id_numbered(8),
+            race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 8,
         });
         assert!(
@@ -1366,7 +1366,7 @@ mod tests {
             population: 3,
         });
         w.explore(P0, far_city, HalfInt::from_raw(3));
-        w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(131) /* plane_shift */);
+        w.cheat_learn_spell(P0, f4x_def::rules::SpellId::new(131 /* plane_shift */));
         w.treasury_mut(P0).ok_or("a treasury")?.mana = HalfInt::from_int(5_000);
         w.wizard_mut(P0)
             .ok_or("a wizard")?

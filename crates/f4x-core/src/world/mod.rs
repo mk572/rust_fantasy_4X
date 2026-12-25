@@ -1076,7 +1076,7 @@ mod kept_tests {
             let events = w.apply(Command::CreateUnit {
                 owner: p,
                 pos: home,
-                unit: crate::rules::UnitId::new(104),
+                unit: crate::rules::UnitId::new(104 /* high_men_spearmen */),
             });
             let walker = w.units().units_at(home).into_iter().next_back();
             let walker = walker.unwrap_or_else(|| panic!("no unit was made: {events:?}"));
