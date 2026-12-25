@@ -76,7 +76,7 @@ const USAGE: &str = "usage:
   f4x-tools queries --from SAVE [--player N] [--repeat N]
                                               time the game queries the client asks for in every frame
                                               on a saved game (task 476)
-  f4x-tools spell-values --from SAVE [--from SAVE ...]
+  f4x-tools spell-values [--rules NAME] --from SAVE [--from SAVE ...]
                                               every overland spell as each AI wizard of a saved game
                                               weighs it now: kind, known, score, lifetime mana (task 879)
   f4x-tools soak-versus [--seeds A..B] [--turns N] [--players 2..5] [--snapshots-every N] [--out DIR]

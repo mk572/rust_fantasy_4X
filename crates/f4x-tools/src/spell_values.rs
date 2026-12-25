@@ -5,14 +5,17 @@ use std::path::PathBuf;
 
 use f4x_core::player::PlayerId;
 
-pub const USAGE: &str = "usage: f4x-tools spell-values --from SAVE [--from SAVE ...]";
+pub const USAGE: &str =
+    "usage: f4x-tools spell-values [--rules NAME] --from SAVE [--from SAVE ...]";
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut saves: Vec<PathBuf> = Vec::new();
+    let mut options = crate::soak::Options::parse(&[], USAGE)?;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--from" => saves.push(it.next().ok_or("--from needs a value")?.into()),
+            "--rules" => options.rules = it.next().ok_or("--rules needs a value")?.clone(),
             other => return Err(format!("unknown option {other:?}\n{USAGE}")),
         }
     }
@@ -21,9 +24,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     println!("save\tplayer\tspell\tid\tkind\tknown\tscore\tlifetime_mana\tvalue");
     for path in saves {
-        let content =
-            f4x_def::load::load_content_layers(&[std::path::Path::new(f4x_def::SHIPPED_CONTENT)])
-                .map_err(|e| e.to_string())?;
+        let content = options.load_content()?;
         let world =
             f4x_master::load_game(&path, content, f4x_core::world::save::ContentCheck::Strict)
                 .map_err(|e| format!("{}: {e}", path.display()))?
