@@ -530,6 +530,9 @@ pub struct AbilityDef {
     pub magic_ranged_bonus: i32,
     #[serde(default)]
     pub summons_per_battle: u32,
+    /// The battle spell the bearer casts once in each battle.
+    #[serde(default)]
+    pub casts: Option<SpellId>,
     #[serde(default)]
     pub ranged_percent: i32,
     #[serde(default)]
@@ -828,6 +831,8 @@ pub enum BuildingTag {
     Religious,
     Nightshade,
     CapitalStart,
+    /// Gives the units trained in its city magic weapons, or those of the best ore near the city.
+    Weapons,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -60,8 +60,6 @@ pub struct WeaponQuality(pub u8);
 pub(crate) use f4x_def::rules::hook_name::HEROISM;
 
 pub const WEAPON_MAGIC: u8 = 1;
-pub const WEAPON_MITHRIL: u8 = 2;
-pub const WEAPON_ADAMANTIUM: u8 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct MovesLeft(pub HalfInt);

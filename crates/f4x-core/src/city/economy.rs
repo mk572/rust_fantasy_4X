@@ -1100,6 +1100,13 @@ impl<'a> Economy<'a> {
             .is_ok_and(|b| b.0.contains(&building))
     }
 
+    pub fn city_has_tag(&self, city: hecs::Entity, tag: crate::rules::BuildingTag) -> bool {
+        self.ecs.get::<&Buildings>(city).is_ok_and(|b| {
+            b.0.iter()
+                .any(|&b| self.content.rules.buildings.get(b).tags.contains(&tag))
+        })
+    }
+
     fn road_trade(
         &self,
         city: hecs::Entity,

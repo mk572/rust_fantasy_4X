@@ -94,21 +94,19 @@ fn every_number_the_code_names_is_the_row_its_comment_says() {
 }
 
 #[test]
-fn an_ability_that_casts_a_spell_casts_the_one_its_name_says() {
+fn a_unit_with_an_ability_that_casts_has_its_spell_once_in_a_battle() {
     let c = content();
     let mut casters = 0;
     for (id, def) in c.rules.abilities.iter() {
-        let Some(spell) = def.id.strip_prefix("casts_") else {
-            continue;
-        };
-        casters += 1;
         let casting = UnitCasting::of_abilities(&[id], &c.rules);
-        let named: Vec<String> = casting
+        let spells: Vec<_> = casting
             .abilities
             .iter()
-            .map(|a| c.rules.spells.get(a.spell).id.clone())
+            .map(|a| (a.spell, a.left))
             .collect();
-        assert_eq!(named, [spell.to_string()], "{}", def.id);
+        let expected: Vec<_> = def.casts.iter().map(|&s| (s, 1)).collect();
+        assert_eq!(spells, expected, "{}", def.id);
+        casters += expected.len();
     }
     assert!(casters > 0, "the content has abilities that cast");
 }

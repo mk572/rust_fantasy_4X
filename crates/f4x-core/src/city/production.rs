@@ -542,7 +542,7 @@ impl Economy<'_> {
     }
 
     pub fn city_weapon_quality_with(&self, city: hecs::Entity, without_guild: bool) -> u8 {
-        use crate::unit::{WEAPON_ADAMANTIUM, WEAPON_MAGIC, WEAPON_MITHRIL};
+        use crate::unit::WEAPON_MAGIC;
         if self
             .content
             .rules
@@ -554,12 +554,7 @@ impl Economy<'_> {
         {
             return 0;
         }
-        if !without_guild
-            && !self.city_has_building(
-                city,
-                crate::rules::BuildingId::new(16), /* alchemists_guild */
-            )
-        {
+        if !without_guild && !self.city_has_tag(city, crate::rules::BuildingTag::Weapons) {
             return 0;
         }
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
@@ -574,15 +569,11 @@ impl Economy<'_> {
             {
                 continue;
             }
-            let id = grid
+            let ore = grid
                 .mineral(p.x as i32, p.y as i32)
                 .and_then(|f| self.content.features.try_get(f))
-                .map(|f| f.id.as_str());
-            match id {
-                Some("adamantium_ore") => quality = WEAPON_ADAMANTIUM,
-                Some("mithril_ore") if quality != WEAPON_ADAMANTIUM => quality = WEAPON_MITHRIL,
-                _ => {}
-            }
+                .map_or(0, |f| f.weapons);
+            quality = quality.max(ore);
         }
         quality
     }

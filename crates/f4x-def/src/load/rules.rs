@@ -396,6 +396,9 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     for power in &mut p.item_powers {
         power.abilities.retain(|a| !abilities.contains(&a.num()));
     }
+    for a in &mut p.abilities {
+        a.casts = a.casts.filter(|s| !spells.contains(&s.num()));
+    }
     for u in &mut p.units {
         u.abilities.retain(|a| !abilities.contains(&a.num()));
     }
@@ -1247,6 +1250,18 @@ fn check_items(r: &Rules, p: &mut Issues) {
         }
     }
     for ability in r.abilities.defs() {
+        if let Some(spell) = ability.casts {
+            let battle = |d: &SpellDef| d.contexts.contains(&crate::rules::CastContext::Battle);
+            if !r.spells.try_get(spell).is_some_and(battle) {
+                p.dangling(
+                    "abilities.ron",
+                    &ability.id,
+                    "casts",
+                    "battle spell",
+                    spell.num(),
+                );
+            }
+        }
         if let Some(skill) = ability.side_skill {
             if r.abilities.try_get(skill.mark).is_none() {
                 let who = ability.id.clone();

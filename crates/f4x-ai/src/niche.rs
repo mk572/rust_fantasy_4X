@@ -16,7 +16,11 @@ use crate::phase::{Goal, Phase};
 use crate::view::{is_fighter, unit_strength};
 
 pub(crate) fn transmute_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
-    let mithril = view.content().features.id_numbered(12)?; // mithril_ore
+    let features = &view.content().features;
+    let arms = |p| {
+        view.transmute_result(p)
+            .is_some_and(|ore| features.get(ore).weapons > WEAPON_MAGIC)
+    };
     let rivals: Vec<Position> = view
         .known_cities()
         .into_iter()
@@ -38,7 +42,7 @@ pub(crate) fn transmute_target(view: &PlayerView, spell: SpellId) -> Option<Targ
     cities.into_iter().find_map(|(_, at)| {
         area_offsets()
             .filter_map(|(dx, dy)| view.shift(at, dx, dy))
-            .filter(|&p| view.transmute_result(p) == Some(mithril) && !view.is_corrupted(p))
+            .filter(|&p| arms(p) && !view.is_corrupted(p))
             .filter(|&p| {
                 !rivals
                     .iter()

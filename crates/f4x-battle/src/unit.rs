@@ -170,25 +170,15 @@ pub struct UnitCasting {
 
 impl UnitCasting {
     pub fn of_abilities(abilities: &[Ability], rules: &f4x_def::rules::Rules) -> Self {
-        let mut casting = Self {
-            demons: abilities
-                .iter()
-                .map(|&a| rules.abilities.get(a).summons_per_battle)
-                .max()
-                .unwrap_or(0),
+        let defs = || abilities.iter().map(|&a| rules.abilities.get(a));
+        Self {
+            demons: defs().map(|d| d.summons_per_battle).max().unwrap_or(0),
+            abilities: defs()
+                .filter_map(|d| d.casts)
+                .map(AbilityCast::once)
+                .collect(),
             ..Self::default()
-        };
-        for ability in abilities {
-            let spell = match ability.num() {
-                3 => SpellId::new(103), /* doom_bolt */
-                4 => SpellId::new(95),  /* fireball */
-                5 => SpellId::new(124), /* healing */
-                6 => SpellId::new(4),   /* web */
-                _ => continue,
-            };
-            casting.abilities.push(AbilityCast::once(spell));
         }
-        casting
     }
 
     pub fn with_cast(mut self, cast: Option<f4x_def::rules::UnitCast>) -> Self {

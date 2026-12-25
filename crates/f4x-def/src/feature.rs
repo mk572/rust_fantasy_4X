@@ -51,6 +51,9 @@ pub struct FeatureDef {
     pub transmute: Option<u16>,
     #[serde(default)]
     pub start_value: u32,
+    /// The quality of the weapons made of it, for a city with a building of the tag `Weapons`.
+    #[serde(default)]
+    pub weapons: u8,
     #[serde(default)]
     pub city: CityBonus,
     #[serde(default)]

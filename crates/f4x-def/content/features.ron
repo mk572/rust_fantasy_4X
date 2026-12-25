@@ -36,14 +36,14 @@
         (terrain: [Hills],     planes: [Myrror],  weight: 40),
         (terrain: [Mountains], planes: [Myrror],  weight: 20),
     ]),
-    (id: "mithril_ore", num: 12, kind: Mineral, transmute: Some(19) /* silver_ore */, city: (mana: 1, outpost_growth: 10), spawn: [
+    (id: "mithril_ore", num: 12, kind: Mineral, weapons: 2, transmute: Some(19) /* silver_ore */, city: (mana: 1, outpost_growth: 10), spawn: [
         (terrain: [Hills],     planes: [Arcanus], weight: 33),
         (terrain: [Mountains], planes: [Arcanus], weight: 100),
         (terrain: [Hills],     planes: [Myrror],  weight: 20),
         (terrain: [Mountains], planes: [Myrror],  weight: 30),
     ]),
     // Myrror only.
-    (id: "adamantium_ore", num: 2, kind: Mineral, city: (mana: 2, outpost_growth: 10), spawn: [
+    (id: "adamantium_ore", num: 2, kind: Mineral, weapons: 3, city: (mana: 2, outpost_growth: 10), spawn: [
         (terrain: [Hills],     planes: [Myrror], weight: 10),
         (terrain: [Mountains], planes: [Myrror], weight: 20),
     ]),
