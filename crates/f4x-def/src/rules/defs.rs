@@ -1584,6 +1584,9 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// Where its wizard knows it, those aboard a ship with this ability are not seen.
+    #[serde(default)]
+    pub hides_passengers: Option<crate::rules::Ability>,
     /// What a Subversion by this spell takes off the target's relations, where it is not the usual.
     #[serde(default)]
     pub relation_penalty: Option<i32>,

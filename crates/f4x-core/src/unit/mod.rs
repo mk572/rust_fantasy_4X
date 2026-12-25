@@ -311,6 +311,34 @@ impl<'a> UnitView<'a> {
     }
 
     pub fn unit_is_stealthy(&self, unit: hecs::Entity) -> bool {
+        self.hidden_by_carrier(unit) || self.stealthy_by_itself(unit)
+    }
+
+    fn hidden_by_carrier(&self, unit: hecs::Entity) -> bool {
+        let Ok(serial) = self
+            .ecs
+            .get::<&crate::unit::transport::Aboard>(unit)
+            .map(|a| a.0)
+        else {
+            return false;
+        };
+        let (Some(ship), Some(owner)) = (self.entity_of_serial(serial), self.unit_owner(unit))
+        else {
+            return false;
+        };
+        self.wizard(owner).is_some_and(|w| {
+            w.known().into_iter().any(|s| {
+                self.content
+                    .rules
+                    .spells
+                    .get(s)
+                    .hides_passengers
+                    .is_some_and(|a| self.unit_has_ability(ship, a))
+            })
+        })
+    }
+
+    fn stealthy_by_itself(&self, unit: hecs::Entity) -> bool {
         self.unit_def(unit).is_some()
             && self
                 .abilities_shared(unit)

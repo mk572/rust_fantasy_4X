@@ -4298,3 +4298,87 @@ fn the_nodes_others_hold_stir_against_a_friend_of_the_wild() {
         assert!(raided, "{name}");
     }
 }
+
+#[test]
+fn those_aboard_an_engine_ship_are_hidden_from_who_keeps_the_engineering_reform() {
+    use f4x_core::rules::MovementType;
+    let mut checked = 0;
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        let reform = the_spell(&rules, |d| d.hides_passengers.is_some());
+        let engine = rules
+            .spells
+            .get(reform)
+            .hides_passengers
+            .expect("an engine");
+        let gives_engine = the_spell(&rules, |d| {
+            d.trained
+                .iter()
+                .any(|g| format!("{g:?}").contains(&format!("Grant({engine:?})")))
+        });
+        w.scenario_learn(p, gives_engine);
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let ships: Vec<_> = rules
+            .units
+            .iter()
+            .filter(|(_, d)| d.movement == MovementType::Sailing && d.race.is_some())
+            .collect();
+        for (u, def) in ships {
+            let site = (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .map(|(x, y)| Position {
+                    plane: Plane::Arcanus,
+                    x,
+                    y,
+                })
+                .filter(|&at| w.can_found_city(at).is_ok())
+                .find(|&at| {
+                    w.economy().city_area(at).iter().any(|&(s, _)| {
+                        w.economy().terrain_class_at(s)
+                            == Some(f4x_core::map::terrain::TerrainClass::Ocean)
+                    })
+                });
+            let Some(at) = site else {
+                break;
+            };
+            let city = w.scenario_found_city(p, at, "Port", def.race, def.min_citizens.max(8));
+            for (b, _) in rules.buildings.iter() {
+                w.cheat_add_building(city, b);
+            }
+            let item = ProductionItem::Unit(u);
+            if w.economy().can_build(city, item).is_err() {
+                continue;
+            }
+            w.apply(Command::SetBuildQueue {
+                city,
+                items: vec![item],
+            });
+            let before = w.units().units_at(at);
+            let cost = w.economy().item_cost(city, item);
+            if w.apply_production(city, HalfInt::from_int(cost as i32 + 5))
+                .is_none()
+            {
+                continue;
+            }
+            let Some(ship) = w
+                .units()
+                .units_at(at)
+                .into_iter()
+                .find(|e| !before.contains(e))
+            else {
+                continue;
+            };
+            if !w.units().unit_abilities(ship).contains(&engine) {
+                continue;
+            }
+            let rider = make_unit(&mut w, p, at, u);
+            w.scenario_board(rider, ship);
+            assert!(!w.units().unit_is_stealthy(rider), "{name}: not yet known");
+            w.scenario_learn(p, reform);
+            assert!(w.units().unit_is_stealthy(rider), "{name}: {}", def.id);
+            checked += 1;
+            break;
+        }
+    }
+    assert!(checked > 0);
+}

@@ -390,6 +390,11 @@ impl World {
         }
     }
 
+    pub fn scenario_board(&mut self, unit: hecs::Entity, ship: hecs::Entity) {
+        let serial = self.units().serial_of(ship);
+        self.put(unit, crate::unit::transport::Aboard(serial));
+    }
+
     pub fn scenario_set_terrain(
         &mut self,
         at: crate::map::Position,
