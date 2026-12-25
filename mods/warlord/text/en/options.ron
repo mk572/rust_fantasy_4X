@@ -1,5 +1,7 @@
 // The words of the options step (the seven difficulty levels, the land sizes and magic levels), as in Caster of Magic.
 {
+    // The name on the plate of the new game picture.
+    "options.game_name": "Warlord",
     "options.land_tiny": "Tiny",
     "options.land_fair": "Fair",
     "options.magic_min": "Min",

@@ -24,6 +24,19 @@ pub(crate) fn level_key(settings: &SettingsDef, level: u8) -> String {
     let id = settings.level(level).map_or("", |l| l.id.as_str());
     format!("options.level_{id}")
 }
+/// Where the buttons of the rows and their words are.
+const ROWS: &[(f32, f32)] = &[(39.0, 43.0), (66.0, 70.0), (93.0, 96.0), (120.0, 123.0)];
+const TERRAIN_ROWS: &[(f32, f32)] = &[(140.0, 144.0), (158.0, 162.0)];
+const MINERAL_NAMES: &[&str] = &[
+    "custom.mineral_poor",
+    "custom.mineral_fair",
+    "custom.mineral_rich",
+];
+const CLIMATE_NAMES: &[&str] = &[
+    "custom.climate_dry",
+    "custom.climate_normal",
+    "custom.climate_wet",
+];
 const OPPONENT_NAMES: &[&str] = &[
     "options.one",
     "options.two",
@@ -42,6 +55,8 @@ pub(crate) struct OptionsState {
     pub opponents: u8,
     pub land: u8,
     pub magic: u8,
+    pub minerals: u8,
+    pub climate: u8,
     pub map: u8,
     pub original_generator: bool,
     pub custom: Option<f4x_core::world::setting::GameSettings>,
@@ -54,7 +69,12 @@ impl OptionsState {
         let land = (0..settings.land_sizes.len())
             .min_by_key(|&i| settings.land_sizes[i].land_percent.abs_diff(b.land_percent))
             .unwrap_or(0);
+        let world = settings
+            .level(b.difficulty.min(settings.last_level()))
+            .map_or((1, 1), |l| (l.world.mineral_level, l.world.climate));
         Self {
+            minerals: world.0,
+            climate: world.1,
             difficulty: b.difficulty.min(settings.last_level()),
             opponents: b.opponents.clamp(1, settings.max_opponents),
             land: land as u8,
@@ -84,7 +104,31 @@ impl OptionsState {
         s.basic.towers = Some(towers);
         s.basic.neutral_cities = Some(cities);
         s.basic.original_map_generator = self.original_generator;
+        self.put_terrain(&mut s, settings);
         s
+    }
+
+    fn put_terrain(&self, s: &mut GameSettings, settings: &SettingsDef) {
+        if settings.options_minerals_climate {
+            s.world.mineral_level = self.minerals;
+            s.world.climate = self.climate;
+        }
+    }
+
+    pub fn click_terrain(
+        &mut self,
+        button: usize,
+        settings: &SettingsDef,
+        mineral_levels: usize,
+        climates: usize,
+    ) {
+        let next = |now: u8, count: usize| (now + 1) % count.max(1) as u8;
+        match button {
+            4 => self.minerals = next(self.minerals, mineral_levels),
+            5 => self.climate = next(self.climate, climates),
+            _ => return,
+        }
+        self.changed_here(false, settings);
     }
 
     pub fn keep_custom(&mut self, custom: GameSettings, set: SettingSet, settings: &SettingsDef) {
@@ -98,6 +142,8 @@ impl OptionsState {
         self.opponents = b.opponents.clamp(1, settings.max_opponents);
         self.magic = b.magic_strength;
         self.original_generator = b.original_map_generator;
+        self.minerals = custom.world.mineral_level;
+        self.climate = custom.world.climate;
         self.land = nearest.land;
         self.map = nearest.map;
         self.custom = Some(custom);
@@ -122,18 +168,22 @@ impl OptionsState {
         if difficulty_changed {
             let old = self.set.settings(settings, custom.basic.difficulty);
             let new = self.set.settings(settings, self.difficulty);
-            self.custom = Some(rebased(&custom, &old, new));
+            let mut next = rebased(&custom, &old, new);
+            self.put_terrain(&mut next, settings);
+            self.custom = Some(next);
         } else {
             let mut fresh = self.clone();
             fresh.custom = None;
             let base = fresh.settings(settings);
-            self.custom = Some(GameSettings {
+            let mut next = GameSettings {
                 basic: BasicSettings {
                     diagonal_extra_cost: custom.basic.diagonal_extra_cost,
                     ..base.basic
                 },
                 ..custom
-            });
+            };
+            self.put_terrain(&mut next, settings);
+            self.custom = Some(next);
         }
     }
 
@@ -178,7 +228,6 @@ const CUSTOM_AT: (f32, f32) = (50.0, 139.0);
 
 impl Page for OptionsPage {
     fn frame(&mut self, app: &mut App, input: &Input) {
-        const ROWS: &[(f32, f32)] = &[(39.0, 43.0), (66.0, 70.0), (93.0, 96.0), (120.0, 123.0)];
         clear_background(BLACK);
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
@@ -199,26 +248,46 @@ impl Page for OptionsPage {
             keys.get(level)
                 .map_or_else(String::new, |key| app.text(key).to_string())
         };
-        let labels = [
+        let terrain = settings.options_minerals_climate;
+        let mut labels = vec![
             app.text(&difficulty_key(settings, o.difficulty)),
             app.text(OPPONENT_NAMES[usize::from(o.opponents.clamp(1, most)) - 1]),
             land,
             magic,
         ];
-        let names = [
+        let mut names = vec![
             app.text("options.difficulty"),
             app.text("options.opponents"),
             app.text("options.land_size"),
             app.text("options.magic"),
         ];
+        if terrain {
+            let word =
+                |words: &[&str], at: u8| app.text(words[usize::from(at).min(words.len() - 1)]);
+            labels.push(word(MINERAL_NAMES, o.minerals));
+            labels.push(word(CLIMATE_NAMES, o.climate));
+            names.push(app.text("options.minerals"));
+            names.push(app.text("options.climate"));
+        }
+        let game = app.text("options.game_name");
+        app.draw_name_plaque(&lay, &game);
         let title = app.text("options.title");
-        app.draw_options_frame(&lay, names.each_ref().map(|n| &**n), &title);
+        let names: Vec<&str> = names.iter().map(|n| &**n).collect();
+        app.draw_options_frame(&lay, &names, &title);
         let clicked = input.mouse_pressed(MouseButton::Left);
         let mut changed = None;
-        for (i, ((y, text_y), label)) in ROWS.iter().copied().zip(labels).enumerate() {
+        let rows = ROWS.iter().chain(TERRAIN_ROWS).copied();
+        for (i, ((y, text_y), label)) in rows.zip(labels).enumerate() {
             let hover = ui::hit(lay.rect((250.0, y - 1.0, 66.0, 17.0)), true, input).hovered();
             let shift = if hover { 1.0 } else { 0.0 };
-            app.draw_pic(&lay, "newgame", 4 + i, 0, 251.0 + shift, y + shift);
+            app.draw_pic(
+                &lay,
+                "newgame",
+                4 + i % ROWS.len(),
+                0,
+                251.0 + shift,
+                y + shift,
+            );
             app.draw_styled(
                 view,
                 &ng_ink(3, 31).center(),
@@ -244,20 +313,24 @@ impl Page for OptionsPage {
         };
         if let Some(each) = crowded {
             let text = app.text_with("options.crowded", &Args::new().count("n", each));
-            for (i, line) in app.bm_wrap(1, &text, 150.0).iter().enumerate() {
-                app.draw_styled(view, &ng_ink(1, 201), line, 167.0, 170.0 + 8.0 * i as f32);
+            // The two rows below the four leave no room on the right.
+            let (x, top, width) = if terrain {
+                (22.0, 182.0, 140.0)
+            } else {
+                (167.0, 170.0, 150.0)
+            };
+            for (i, line) in app.bm_wrap(1, &text, width).iter().enumerate() {
+                app.draw_styled(view, &ng_ink(1, 201), line, x, top + 8.0 * i as f32);
             }
         }
         if let Some(button) = changed {
             let settings = app.game.content().as_loaded().settings.clone();
-            let levels = app
-                .game
-                .content()
-                .as_loaded()
-                .rules
-                .config
-                .magic_level_count();
+            let config = &app.game.content().as_loaded().rules.config;
+            let levels = config.magic_level_count();
+            let (minerals, climates) = (config.mineral_amount_percent.len(), config.climates.len());
             app.options.click(button, &settings, levels);
+            app.options
+                .click_terrain(button, &settings, minerals, climates);
         }
         if app.menu.sandbox {
             let note = app.text("options.sandbox");
@@ -346,6 +419,22 @@ mod tests {
     }
 
     #[test]
+    fn the_minerals_and_the_climate_are_asked_where_the_content_says_so() {
+        let mut settings = shipped_settings().clone();
+        let (minerals, climates) = (MINERAL_NAMES.len(), CLIMATE_NAMES.len());
+        for asked in [false, true] {
+            settings.options_minerals_climate = asked;
+            let mut o = OptionsState::from_settings(&settings);
+            let before = o.settings(&settings).world;
+            o.click_terrain(4, &settings, minerals, climates);
+            o.click_terrain(5, &settings, minerals, climates);
+            let after = o.settings(&settings).world;
+            assert_eq!(after.mineral_level != before.mineral_level, asked);
+            assert_eq!(after.climate != before.climate, asked);
+        }
+    }
+
+    #[test]
     fn every_version_has_words_for_its_land_sizes_magic_levels_and_difficulty_levels() {
         use crate::test_app::{CONTENT, LANG_CONTENT, MODS};
         let mut seen = 0;
@@ -373,6 +462,14 @@ mod tests {
                 keys.push(level_key(&loaded.settings, level));
             }
             keys.extend(loaded.settings.land_sizes.iter().map(|s| land_key(&s.id)));
+            if loaded.settings.options_minerals_climate {
+                let config = &loaded.rules.config;
+                assert_eq!(config.mineral_level_count(), MINERAL_NAMES.len());
+                assert_eq!(config.climate_level_count(), CLIMATE_NAMES.len());
+                let words = MINERAL_NAMES.iter().chain(CLIMATE_NAMES);
+                keys.extend(words.map(|w| w.to_string()));
+                keys.extend(["options.minerals".into(), "options.climate".into()]);
+            }
             for key in keys {
                 assert!(texts.has(&key), "{}: no text for {key}", dir.display());
             }

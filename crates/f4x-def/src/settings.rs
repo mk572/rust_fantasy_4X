@@ -816,6 +816,9 @@ pub struct SettingsDef {
     pub new_game: BasicSettings,
     pub max_opponents: u8,
     pub myrror_fortress_power: i32,
+    /// The options screen of a new game also asks for the minerals and the climate.
+    #[serde(default)]
+    pub options_minerals_climate: bool,
     pub land_sizes: Vec<LandSize>,
     pub map_sizes: Vec<MapSize>,
     #[serde(default)]

@@ -19,6 +19,8 @@ Patch(
     }),
     // The fortress adds no power for standing on Myrror.
     myrror_fortress_power: 0,
+    // The new game asks for the minerals and the climate too.
+    options_minerals_climate: true,
     // The five sizes of land (MAGIC.EXE: Tiny, Small, Fair, Large, Huge). Its landmass loop asks for 150, 250, 400,
     // 550 and 700 squares of the 2400 of a plane; the original's 360, 480 and 720 are 15, 20 and 30 percent, so these
     // are 6, 10, 17, 23 and 29 percent. A new game starts at Fair land and Fair magic power.

@@ -166,14 +166,70 @@ mod tests {
 
 thread_local! {
     static FRAME: RefCell<Option<Texture2D>> = const { RefCell::new(None) };
+    static PLAQUE: RefCell<Option<Texture2D>> = const { RefCell::new(None) };
 }
+
+/// Where the inside of the name plate of the new game picture is, and its lines of lettering.
+const PLAQUE_AT: (f32, f32) = (24.0, 10.0);
+const PLAQUE_MIDDLE: (f32, f32) = (79.0, 62.0);
+const PLAQUE_WRAP: f32 = 80.0;
+const PLAQUE_LINE: f32 = 28.0;
 
 const TITLE: (f32, f32) = (242.5, 1.0);
 const LABEL_X: f32 = 166.0;
-const LABEL_Y: &[f32] = &[39.0, 66.0, 93.0, 120.0];
+const LABEL_Y: &[f32] = &[39.0, 66.0, 93.0, 120.0, 141.0, 159.0];
+const PICTURE_ROWS: usize = 4;
+/// The first box of the options picture.
+const BOX: Rect = Rect {
+    x: 83.0,
+    y: 36.0,
+    w: 71.0,
+    h: 21.0,
+};
+const BOX_SQUEEZED: f32 = 18.0;
 
 impl App {
-    pub(crate) fn draw_options_frame(&mut self, lay: &Layout, labels: [&str; 4], title: &str) {
+    /// The name of the game on the plate of the new game picture: the painted name is covered with blank
+    /// leather and the name is written by the font engine, so that it can be translated.
+    pub(crate) fn draw_name_plaque(&mut self, lay: &Layout, name: &str) {
+        let tex = PLAQUE.with(|f| {
+            f.borrow_mut()
+                .get_or_insert_with(|| {
+                    let tex = Texture2D::from_file_with_format(
+                        include_bytes!("../assets/button/options_plaque.png"),
+                        Some(ImageFormat::Png),
+                    );
+                    tex.set_filter(FilterMode::Nearest);
+                    tex
+                })
+                .clone()
+        });
+        let s = lay.scale;
+        let at = lay.point(PLAQUE_AT.0, PLAQUE_AT.1);
+        draw_texture_ex(
+            &tex,
+            at.x,
+            at.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(tex.width() * s, tex.height() * s)),
+                ..Default::default()
+            },
+        );
+        let view = (lay.origin.x, lay.origin.y, s);
+        let style = Style::inked(5, crate::font::Ink::Set(crate::font_ramp::MENU_WORD))
+            .shadow()
+            .edge(Color::from_rgba(100, 62, 30, 128))
+            .center();
+        let lines = self.bm_wrap(5, name, PLAQUE_WRAP);
+        let top = PLAQUE_MIDDLE.1 - PLAQUE_LINE * lines.len() as f32 / 2.0;
+        for (i, line) in lines.iter().enumerate() {
+            let y = top + PLAQUE_LINE * i as f32;
+            self.draw_styled(view, &style, line, PLAQUE_MIDDLE.0, y);
+        }
+    }
+
+    pub(crate) fn draw_options_frame(&mut self, lay: &Layout, labels: &[&str], title: &str) {
         let tex = FRAME.with(|f| {
             f.borrow_mut()
                 .get_or_insert_with(|| {
@@ -198,12 +254,27 @@ impl App {
                 ..Default::default()
             },
         );
+        // The rows after the four of the picture get its first box, set closer together.
+        for &y in LABEL_Y.iter().take(labels.len()).skip(PICTURE_ROWS) {
+            let at = lay.point(165.0 + BOX.x, y - 2.0);
+            draw_texture_ex(
+                &tex,
+                at.x,
+                at.y,
+                WHITE,
+                DrawTextureParams {
+                    source: Some(BOX),
+                    dest_size: Some(vec2(BOX.w * s, BOX_SQUEEZED * s)),
+                    ..Default::default()
+                },
+            );
+        }
         let view = (lay.origin.x, lay.origin.y, s);
         let style = Style::inked(5, crate::font::Ink::Set(crate::font_ramp::MENU_WORD))
             .shadow()
             .edge(Color::from_rgba(100, 62, 30, 128));
         self.draw_styled(view, &style.center(), title, TITLE.0, TITLE.1);
-        for (label, y) in labels.into_iter().zip(LABEL_Y.iter().copied()) {
+        for (label, y) in labels.iter().zip(LABEL_Y.iter().copied()) {
             self.draw_styled(view, &style, label, LABEL_X, y);
         }
     }

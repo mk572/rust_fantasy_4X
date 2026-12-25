@@ -84,6 +84,9 @@ OKS = [
     ("magic_screen", "blue", "ok", [26]),
     ("magic_screen", "blue", "alchemy", [58]),
 ]
+# The inside of the name plate of the new game picture (`newgame` 0), and a blank piece of it as large.
+PLAQUE = (24, 10, 134, 115)
+BLANK_AT = (190, 30)
 SHEENS = [
     ("item_screen", "stone", "alchemy"),
     ("item_screen", "stone", "ok"),
@@ -280,6 +283,21 @@ def plank(blank: Image.Image, width: int) -> Image.Image:
     return out
 
 
+def plaque(background: Image.Image) -> Image.Image:
+    """The inside of the new game picture's name plate without its painted lettering: a piece of the blank
+    leather on the right of the same picture, shifted to the plate's own colour."""
+    picture = background.convert("RGB")
+    left, top, right, bottom = PLAQUE
+    blank = picture.crop((BLANK_AT[0], BLANK_AT[1], BLANK_AT[0] + right - left, BLANK_AT[1] + bottom - top))
+    # The plate's strips beside the lettering give its colour.
+    beside = [picture.crop((left, top, left + 9, bottom)), picture.crop((right - 6, top, right, bottom))]
+    pixels = [p for strip in beside for p in strip.getdata()]
+    own = list(blank.getdata())
+    shift = [sum(p[c] for p in pixels) / len(pixels) - sum(p[c] for p in own) / len(own) for c in range(3)]
+    blank.putdata([tuple(min(255, max(0, round(p[c] + shift[c]))) for c in range(3)) for p in own])
+    return blank
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", default="assets-local/screens/main_screen")
@@ -320,6 +338,8 @@ def main() -> None:
         frame.paste((0, 0, 0, 0), box)
     frame.save(out_dir / "options_frame.png")
     print("options_frame: title and labels cleared")
+    plaque(open_image(Path(args.src).parent / "new_game" / "background_00.png")).save(out_dir / "options_plaque.png")
+    print("options_plaque: the painted name replaced by the screen's blank leather")
     for screen, prefix, button in SHEENS:
         img = open_image(Path(args.src).parent / screen / f"button_{button}_00.png")
         sheen(img).save(out_dir / f"sheen_{prefix}_{button}.png")
