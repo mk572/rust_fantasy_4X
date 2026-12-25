@@ -1187,6 +1187,8 @@ impl World {
             _ => None,
         };
         self.cast_relations(player, spell, victim);
+        self.spend_free_cast(player, spell);
+        self.earn_follow_up(player, spell);
         if let Some(Target::Player(wizard)) = target {
             let def = self.content.rules.spells.get(spell);
             if crate::spell::wizard::WizardEffect::Subversion.is_in(def) {

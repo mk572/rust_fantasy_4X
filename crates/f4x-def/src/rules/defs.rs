@@ -1438,6 +1438,15 @@ pub struct Wild {
     pub node_raid_percent: u32,
 }
 
+/// While its wizard keeps the spell, casting a great spell earns them one casting of another for nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FollowUp {
+    /// A spell of at least this base cost earns it.
+    pub cost_at_least: u32,
+    pub spell: super::SpellId,
+}
+
 /// What falls on the other side in every battle of the wizard who keeps the spell: `count` strikes of `bolt`, on
 /// turns drawn between the two given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1584,6 +1593,8 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    #[serde(default)]
+    pub follow_up: Option<FollowUp>,
     /// A creature this spell turned, alive after a won battle, teaches its summoning spell to a wizard with this
     /// many books of its realm for each step of that spell's rarity.
     #[serde(default)]

@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 7d5bc95771fc2f7d
+// f4x save, version 7, game 0.2.0, checksum db0da431162b3654
 (
     version: 7,
     game_version: "0.2.0",
@@ -41,6 +41,7 @@
         struck_outposts: [],
         time_stop_upkeep: 0,
         bindings: {},
+        free_casts: {},
     ),
     override_log: [],
     prefab_taken: [],

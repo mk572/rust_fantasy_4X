@@ -74,7 +74,62 @@ impl World {
                 || crate::spell::wizard::CityStrike::Disillusion.is_in(def))
     }
 
+    /// How often the wizard may cast the spell for nothing.
+    pub fn free_casts(&self, player: PlayerId, spell: SpellId) -> u32 {
+        self.extras
+            .free_casts
+            .get(&player)
+            .and_then(|m| m.get(&spell))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub(crate) fn spend_free_cast(&mut self, player: PlayerId, spell: SpellId) {
+        let Some(owed) = self.extras.free_casts.get_mut(&player) else {
+            return;
+        };
+        if let Some(left) = owed.get_mut(&spell) {
+            *left -= 1;
+            if *left == 0 {
+                owed.remove(&spell);
+            }
+        }
+        if owed.is_empty() {
+            self.extras.free_casts.remove(&player);
+        }
+    }
+
+    /// A great spell of one who keeps a spell that follows such up earns its free casting.
+    pub fn earn_follow_up(&mut self, player: PlayerId, great: SpellId) {
+        let cost = self.content.rules.spells.get(great).cost;
+        let earned: Vec<SpellId> = self
+            .wizard(player)
+            .map(|w| w.global())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|s| self.content.rules.spells.get(s).follow_up)
+            .filter(|f| cost >= f.cost_at_least)
+            .map(|f| f.spell)
+            .collect();
+        for spell in earned {
+            let content = std::sync::Arc::clone(&self.content);
+            if let Some(mut w) = self.wizard_mut(player) {
+                w.learn(&content, spell);
+            }
+            *self
+                .extras
+                .free_casts
+                .entry(player)
+                .or_default()
+                .entry(spell)
+                .or_default() += 1;
+        }
+    }
+
     pub fn casting_cost_with_extra(&self, player: PlayerId, spell: SpellId, extra: i32) -> i32 {
+        if self.free_casts(player, spell) > 0 {
+            return 0;
+        }
         let mut def = self.content.rules.spells.get(spell).clone();
         def.cost += extra.max(0) as u32;
         let evil_omens = self.evil_omens_against(player);
@@ -110,6 +165,9 @@ impl World {
 
     pub fn casting_cost(&self, player: PlayerId, spell: SpellId, in_battle: bool) -> i32 {
         let def = self.content.rules.spells.get(spell);
+        if !in_battle && self.free_casts(player, spell) > 0 {
+            return 0;
+        }
         let evil_omens = self.evil_omens_against(player);
         let cost = crate::wizard::sheet::casting_cost(
             &self.content.rules,

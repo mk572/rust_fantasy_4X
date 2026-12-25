@@ -37,6 +37,8 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - Ice Age takes 2% of food for each tundra square, as `EcoFood.CAS` does; the mod's help text says 4%.
 - Nature Embrace: monsters do not march on the caster's cities; a unit standing in their way is still fought.
 - Denouncement takes 30 off the relations; the mod also takes 10 off a reputation, which this game does not have.
+- Planetary Mastery: the earthquake is a free casting of Earthquake that the wizard aims when they like, and
+  Earthquake is taught to a wizard who does not know it.
 - Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
   missionaries' power is not raised by what raises religious power.
 
@@ -44,7 +46,6 @@ in `Spells.pas`): Warlord still uses the base game's table.
 
 From their help texts ("Not in effect yet"):
 
-- 434 `planetary_mastery`: great spells raise no earthquake.
 - 626 `roots_of_genesis`: what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 

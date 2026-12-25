@@ -4425,3 +4425,19 @@ fn a_pact_teaches_the_summoning_of_a_creature_where_the_books_reach_far_enough()
     }
     assert!(taught > 0 && refused > 0, "{taught} {refused}");
 }
+
+#[test]
+fn a_great_spell_of_one_who_masters_the_planet_earns_a_free_earthquake() {
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        let mastery = the_spell(&rules, |d| d.follow_up.is_some());
+        let follow = rules.spells.get(mastery).follow_up.expect("a follow up");
+        let great = the_spell(&rules, |d| d.cost >= follow.cost_at_least);
+        w.earn_follow_up(p, great);
+        assert_eq!(w.free_casts(p, follow.spell), 0, "{name}: not kept yet");
+        w.scenario_add_global(p, mastery);
+        w.earn_follow_up(p, great);
+        assert_eq!(w.free_casts(p, follow.spell), 1, "{name}");
+        assert_eq!(w.casting_cost(p, follow.spell, false), 0, "{name}");
+    }
+}
