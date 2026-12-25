@@ -756,6 +756,7 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         worth: Vec::new(),
         sight_unmodified: false,
         reforms: Vec::new(),
+        unit_reforms: Vec::new(),
         degraded: Vec::new(),
         battle: p.battle.clone(),
         lairs: p.lairs.clone(),
@@ -766,6 +767,7 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
     rules.resolve_worth();
     rules.sight_unmodified = rules.scan_sight_unmodified();
     rules.reforms = rules.scan_reforms();
+    rules.unit_reforms = rules.scan_unit_reforms();
     Ok(rules)
 }
 

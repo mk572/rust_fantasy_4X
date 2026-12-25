@@ -242,7 +242,7 @@ impl<'a> UnitView<'a> {
             } else {
                 Whose::Enemy
             };
-            let reforms = magic.known_reforms(rules);
+            let reforms = magic.known_unit_reforms(rules);
             let aimed = aimed_at_units(rules, whose, &magic.global(), &reforms);
             if aimed.is_empty() {
                 continue;

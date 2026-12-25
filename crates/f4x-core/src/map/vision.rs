@@ -397,9 +397,6 @@ impl crate::world::World {
 
     pub(crate) fn vision_after(&mut self, effect: VisionEffect, events: &[crate::world::Event]) {
         let effect = effect.with_events(events);
-        if effect == VisionEffect::Recount {
-            crate::unit::kept::clear();
-        }
         let (Some(player), Some(mut grid)) = ({
             let mut cache = self.vision.borrow_mut();
             (cache.player, cache.grid.take())

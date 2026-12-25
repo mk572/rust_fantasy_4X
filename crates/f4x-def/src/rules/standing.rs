@@ -2,7 +2,7 @@
 
 use crate::rules::effects::{EffectRule, TargetSel, Trigger};
 use crate::rules::facts::{eval, Facts};
-use crate::rules::{Rules, SpellId, UnitKind};
+use crate::rules::{Rules, SpellDef, SpellId, UnitKind};
 
 /// Whose units they are, seen from the wizard of the spells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,8 +21,9 @@ pub fn aimed_at_units<'r>(
     globals: &[SpellId],
     known: &[SpellId],
 ) -> Vec<(SpellId, &'r EffectRule)> {
-    let known = if rules.reforms.is_empty() { &[] } else { known };
-    let reforms = known.iter().copied().filter(|s| rules.reforms.contains(s));
+    let listed = &rules.unit_reforms;
+    let known = if listed.is_empty() { &[] } else { known };
+    let reforms = known.iter().copied().filter(|s| listed.contains(s));
     let spells = globals.iter().map(|&s| (s, false));
     let mut aimed = Vec::new();
     for (spell, reform) in spells.chain(reforms.map(|s| (s, true))) {
@@ -39,6 +40,14 @@ pub fn aimed_at_units<'r>(
         }
     }
     aimed
+}
+
+/// Whether the spell has a standing rule for units, whoever's they are.
+pub fn is_aimed_at_units(spell: &SpellDef) -> bool {
+    spell.effects.iter().any(|rule| {
+        rule.when == Trigger::Passive
+            && (rule.target == TargetSel::AllOwnUnits || is_against_others(rule))
+    })
 }
 
 fn is_against_others(rule: &EffectRule) -> bool {

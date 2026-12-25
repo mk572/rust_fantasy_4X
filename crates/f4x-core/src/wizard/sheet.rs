@@ -166,12 +166,20 @@ impl<'a> Wizard<'a> {
 
     /// The reforms the wizard knows, in the order of their numbers.
     pub(crate) fn known_reforms(&self, rules: &crate::rules::Rules) -> Vec<SpellId> {
-        if rules.reforms.is_empty() {
+        self.known_of(&rules.reforms)
+    }
+
+    pub(crate) fn known_unit_reforms(&self, rules: &crate::rules::Rules) -> Vec<SpellId> {
+        self.known_of(&rules.unit_reforms)
+    }
+
+    fn known_of(&self, listed: &[SpellId]) -> Vec<SpellId> {
+        if listed.is_empty() {
             return Vec::new();
         }
         self.component::<KnownSpells>().map_or_else(Vec::new, |k| {
-            let reforms = rules.reforms.iter().copied();
-            reforms.filter(|s| k.known.contains(s)).collect()
+            let listed = listed.iter().copied();
+            listed.filter(|s| k.known.contains(s)).collect()
         })
     }
 

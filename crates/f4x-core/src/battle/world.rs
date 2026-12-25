@@ -547,7 +547,6 @@ impl World {
     }
 
     pub fn settle_battle(&mut self, events: &mut Vec<Event>) {
-        let _paused = crate::unit::kept::pause();
         self.settle_all(events);
     }
 

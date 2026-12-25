@@ -521,13 +521,13 @@ impl World {
             return self.execute_command(cmd, round, rng);
         }
         let vision = map::vision::VisionEffect::of(&cmd);
-        let _paused = unit::kept::pause();
+        let paused = unit::kept::pause();
         let mut events = if cmd.is_fight() {
             self.execute_fight(battle, cmd, rng)
         } else {
             self.execute_command(cmd, round, rng)
         };
-        self.settle(vision, &mut events);
+        self.settle(vision, &mut events, paused);
         events
     }
 
@@ -584,22 +584,35 @@ impl World {
     }
 
     pub fn advance(&mut self, steps: impl FnOnce(&mut Self) -> Vec<Event>) -> Vec<Event> {
-        let _paused = unit::kept::pause();
+        let paused = unit::kept::pause();
         let mut events = steps(self);
-        self.settle(map::vision::VisionEffect::Recount, &mut events);
+        self.settle(map::vision::VisionEffect::Recount, &mut events, paused);
         events
     }
 
     pub(crate) fn settle_all(&mut self, events: &mut Vec<Event>) {
-        self.settle(map::vision::VisionEffect::Recount, events);
+        let paused = unit::kept::pause();
+        self.settle(map::vision::VisionEffect::Recount, events, paused);
     }
 
-    fn settle(&mut self, vision: map::vision::VisionEffect, events: &mut Vec<Event>) {
+    /// What was kept of the units serves again once the changes are done: looking who is in sight asks for
+    /// the sight of every unit with an order, after each command.
+    fn settle(
+        &mut self,
+        vision: map::vision::VisionEffect,
+        events: &mut Vec<Event>,
+        paused: unit::kept::Paused,
+    ) {
         events.extend(self.remove_units_without_hit_points());
         events.extend(self.enforce_tile_sanity());
         self.end_dormant_relations();
         events.extend(self.drain_diplomacy_events());
         events.extend(self.drain_item_awards());
+        let vision = vision.with_events(events);
+        if vision == map::vision::VisionEffect::Recount {
+            unit::kept::clear();
+        }
+        drop(paused);
         self.end_patrols_on_sight();
         self.end_orders_on_sight(events);
         self.vision_after(vision, events);

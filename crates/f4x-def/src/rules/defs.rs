@@ -3331,6 +3331,11 @@ impl Rules {
         spells.filter(|(_, d)| d.reform).map(|(s, _)| s).collect()
     }
 
+    pub fn scan_unit_reforms(&self) -> Vec<super::SpellId> {
+        let aimed = |s: &super::SpellId| super::standing::is_aimed_at_units(self.spells.get(*s));
+        self.scan_reforms().into_iter().filter(aimed).collect()
+    }
+
     /// The path of the first of the unit's enchantments that makes it sentient.
     pub fn sentient_path(
         &self,
@@ -3595,6 +3600,8 @@ pub struct Rules {
     pub sight_unmodified: bool,
     /// The spells that are reforms, in the order of their numbers.
     pub reforms: Vec<super::SpellId>,
+    /// Those of the reforms that do something to units.
+    pub unit_reforms: Vec<super::SpellId>,
     pub degraded: Vec<crate::issue::ContentIssue>,
     pub battle: BattleRules,
     pub lairs: super::lair::LairRules,
@@ -3623,6 +3630,7 @@ impl Rules {
             worth,
             sight_unmodified,
             reforms,
+            unit_reforms,
             degraded,
             battle,
             lairs,
@@ -3647,6 +3655,7 @@ impl Rules {
             worth: worth.clone(),
             sight_unmodified: *sight_unmodified,
             reforms: reforms.clone(),
+            unit_reforms: unit_reforms.clone(),
             degraded: degraded.clone(),
             battle: battle.clone(),
             lairs: lairs.clone(),

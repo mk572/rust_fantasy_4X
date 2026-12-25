@@ -479,6 +479,7 @@ fn a_text_that_names_a_sight_changes_no_sight() {
 fn the_list_of_reforms_follows_the_rows_of_the_content() {
     let rules = &shipped().rules;
     assert_eq!(rules.reforms, rules.scan_reforms());
+    assert_eq!(rules.unit_reforms, rules.scan_unit_reforms());
 }
 
 /// `scripts/check_id_aliases.py`: every content number written in the code has its alias beside it.
