@@ -7,7 +7,7 @@ use f4x_def::rules::{ModOp, Stat};
 
 use crate::view::App;
 
-fn stat_key(stat: Stat) -> &'static str {
+pub(crate) fn stat_key(stat: Stat) -> &'static str {
     match stat {
         Stat::Melee => "temp.stat_melee",
         Stat::Ranged => "temp.stat_ranged",

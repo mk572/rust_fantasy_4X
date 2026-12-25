@@ -12,7 +12,7 @@ mod tests {
         use f4x_def::rules::effects::{Effect, Trigger};
         let help = shipped::help();
         let content = shipped::content();
-        for (_, def) in content.rules.buildings.iter() {
+        for (id, def) in content.rules.buildings.iter() {
             let topic = help
                 .topic_of(def.help)
                 .ok_or_else(|| format!("{} has no help topic", def.id))?;
@@ -24,19 +24,20 @@ mod tests {
                 "{}",
                 def.id
             );
+            let said = crate::building_help::effects(
+                &content.rules,
+                shipped::names(),
+                &crate::text::load_texts(
+                    &[std::path::Path::new(crate::test_app::LANG_CONTENT)],
+                    "en",
+                )?,
+                id,
+            );
             for rule in &def.effects {
                 if let (Trigger::Passive, Effect::Modify { value, .. }) = (&rule.when, &rule.effect)
                 {
-                    assert!(
-                        topic.text.contains(&value.abs().to_string()),
-                        "the help of {} leaves out {value}: {}",
-                        def.id,
-                        topic.text
-                    );
+                    assert!(said.contains(&value.to_string()), "{}: {said}", def.id);
                 }
-            }
-            if !def.requires.is_empty() {
-                assert!(topic.text.contains("Needs"), "{}: {}", def.id, topic.text);
             }
         }
         Ok(())
@@ -283,6 +284,144 @@ mod tests {
             }
         }
         assert!(added > 0);
+        Ok(())
+    }
+
+    /// Whether the text names the number, in digits or in a word for it.
+    fn says(text: &str, number: &str) -> bool {
+        let digits = text
+            .split(|c: char| !c.is_ascii_digit() && c != '.')
+            .any(|n| n.trim_end_matches('.') == number);
+        let words: &[&str] = match number {
+            "0" => &["cannot", "no "],
+            "1" => &["one ", "One "],
+            "2" => &["two "],
+            "3" => &["three "],
+            "4" => &["four "],
+            "25" => &["quarter"],
+            "33" => &["third"],
+            "50" => &["half", "Half"],
+            "100" => &["ouble", "wice", " no ", "nothing"],
+            _ => &[],
+        };
+        digits || words.iter().any(|w| text.contains(w))
+    }
+
+    #[test]
+    fn help_with_numbers_behind_it_names_them() -> TestResult {
+        use f4x_def::rules::stats::Stat;
+        // Switches, multipliers and formulas: their number means nothing to a player.
+        const SAID_IN_WORDS: &[Stat] = &[
+            Stat::NodeImmunity,
+            Stat::NodePowerDoublings,
+            Stat::DispelMultiplier,
+            Stat::DispelPower,
+            Stat::SealsEnchantments,
+            Stat::SharesMinerals,
+            Stat::NoRacialUnrest,
+            Stat::ReligiousPacifyPercent,
+            Stat::CastingDistance,
+            Stat::SaveRolls,
+            Stat::ResolveDivisor,
+            Stat::DrainByResistance,
+        ];
+        use f4x_def::rules::effects::{Effect, EffectRule};
+        let lang = std::path::Path::new(crate::test_app::LANG_CONTENT);
+        let game = std::path::Path::new(crate::test_app::CONTENT);
+        let mut vague = Vec::new();
+        let mut wrong = Vec::new();
+        let mut names = vec![String::new()];
+        for entry in std::fs::read_dir(crate::test_app::MODS)? {
+            let entry = entry?;
+            if entry.path().join("mod.ron").exists() {
+                names.push(entry.file_name().to_string_lossy().into_owned());
+            }
+        }
+        names.sort();
+        for name in &names {
+            let dir = std::path::Path::new(crate::test_app::MODS).join(name);
+            let dirs: Vec<_> = (!name.is_empty())
+                .then_some(dir.clone())
+                .into_iter()
+                .collect();
+            let mods = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)?;
+            let layers = mods.layers(f4x_def::modding::Part::Content);
+            let mut all: Vec<&std::path::Path> =
+                layers.iter().map(std::path::PathBuf::as_path).collect();
+            all.push(game);
+            let content = f4x_def::load::load_content_layers(&all)?;
+            let mut text: Vec<&std::path::Path> = dirs.iter().map(|d| d.as_path()).collect();
+            text.push(lang);
+            let help = f4x_def::load::load_help(&text, "en")?;
+            let mut judge = |kind: &str, id: &str, topic: Option<u16>, effects: &[EffectRule]| {
+                let Some(topic) = help.topic_of(topic) else {
+                    vague.push(format!("[{name}] {kind} {id} has NO TOPIC"));
+                    return;
+                };
+                let mut numbers: Vec<String> = effects
+                    .iter()
+                    .filter_map(|r| match &r.effect {
+                        Effect::Modify { stat, .. } if SAID_IN_WORDS.contains(stat) => None,
+                        // One point of these is a tenth.
+                        Effect::Modify {
+                            stat:
+                                Stat::ToHit | Stat::ToBlock | Stat::RangedToHit | Stat::ThrownToHit,
+                            value,
+                            ..
+                        } => Some((value.abs() * 10).to_string()),
+                        Effect::Modify { value, .. } => Some(value.abs().to_string()),
+                        _ => None,
+                    })
+                    .collect();
+                numbers.sort();
+                numbers.dedup();
+                let missing: Vec<_> = numbers
+                    .iter()
+                    .filter(|n| !says(&topic.text, n))
+                    .cloned()
+                    .collect();
+                if !missing.is_empty() {
+                    vague.push(format!(
+                        "[{name}] {kind} {id} ({}) misses {missing:?}: {}",
+                        topic.index, topic.text
+                    ));
+                }
+            };
+            let rules = &content.rules;
+            let texts = crate::text::load_texts(&text, "en")?;
+            let names_of = crate::names::Names::load(&text, "en")?;
+            for (b, d) in rules.buildings.iter() {
+                let Some(topic) = help.topic_of(d.help) else {
+                    wrong.push(format!("[{name}] {} has no topic", d.id));
+                    continue;
+                };
+                let flavor = topic.text.lines().next().unwrap_or_default();
+                let numbers = flavor.contains(|c: char| c.is_ascii_digit());
+                // The panel and the pop-up add what the rules in play require.
+                if numbers || topic.text.contains("Requires ") || topic.text.contains("Needs ") {
+                    wrong.push(format!("[{name}] {}: {}", d.id, topic.text));
+                }
+                let needs =
+                    crate::building_help::text(rules, &names_of, &texts, b, &topic.text, true);
+                for &need in &d.requires {
+                    let need = names_of.building(rules.buildings.get(need).num);
+                    if !needs.contains(need) {
+                        wrong.push(format!("[{name}] {} leaves out {need}: {needs}", d.id));
+                    }
+                }
+            }
+            for d in rules.spells.defs() {
+                judge("spell", &d.id, d.help, &d.effects);
+            }
+            for d in rules.abilities.defs() {
+                judge("ability", &d.id, d.help, &d.effects);
+            }
+            for d in rules.retorts.defs() {
+                judge("retort", &d.id, d.help, &d.effects);
+            }
+        }
+        vague.extend(wrong);
+        assert!(vague.is_empty(), "{}", vague.join("\n"));
         Ok(())
     }
 }

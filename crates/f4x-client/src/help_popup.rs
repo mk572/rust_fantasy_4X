@@ -272,8 +272,18 @@ impl App {
         let Some(topic) = self.help.topic(request.topic) else {
             return;
         };
-        parts.push(topic.clone());
-        if let Some(more) = topic.include.and_then(|i| self.help.topic(i)) {
+        let mut topic = topic.clone();
+        let rules = &self.game.content().rules;
+        let shown = |b: &f4x_def::rules::BuildingDef| b.help == Some(topic.index);
+        if let Some((b, _)) = rules.buildings.iter().find(|(_, b)| shown(b)) {
+            topic.text = self.building_text(b, &topic.text, true);
+            if let Screen::City(city) = self.screen {
+                topic.text += &self.units_line(self.game.city_race(city), b);
+            }
+        }
+        let include = topic.include;
+        parts.push(topic);
+        if let Some(more) = include.and_then(|i| self.help.topic(i)) {
             parts.push(more.clone());
         }
         if let Some(weapon) = request.extra.and_then(|i| self.help.topic(i)) {
@@ -481,13 +491,26 @@ impl App {
             }
         }
         let wheel = input.mouse_wheel().1;
-        let scrolled =
-            input.key_pressed(KeyCode::Down) || input.key_pressed(KeyCode::PageDown) || wheel < 0.0;
-        let back =
-            input.key_pressed(KeyCode::Up) || input.key_pressed(KeyCode::PageUp) || wheel > 0.0;
+        // The marks for more text are small, so a click near one counts.
+        let marks = left + width - 30.0;
+        let on_mark = |shown: bool, y: f32| {
+            let place = lay.rect((marks - 8.0, y - 6.0, 16.0, 16.0));
+            shown && input.mouse_pressed(MouseButton::Left) && place.contains(input.mouse.into())
+        };
+        let below = top_line + shown < popup.lines.len();
+        let down = on_mark(below, top + paper_height - 6.0);
+        let up = on_mark(top_line > 0, top + ROLL + 4.0);
+        let scrolled = down
+            || input.key_pressed(KeyCode::Down)
+            || input.key_pressed(KeyCode::PageDown)
+            || wheel < 0.0;
+        let back = up
+            || input.key_pressed(KeyCode::Up)
+            || input.key_pressed(KeyCode::PageUp)
+            || wheel > 0.0;
         let paged = input.key_pressed(KeyCode::PageDown) || input.key_pressed(KeyCode::PageUp);
         let leave = (input.any_key_pressed() && !(scrolled || back))
-            || input.mouse_pressed(MouseButton::Left)
+            || input.mouse_pressed(MouseButton::Left) && !(down || up)
             || input.mouse_pressed(MouseButton::Right);
         let step = if paged { room } else { 3 };
         if scrolled {

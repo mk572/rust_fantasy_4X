@@ -715,6 +715,42 @@ impl<'a> PlayerView<'a> {
         self.world.economy().can_build(city, item)
     }
 
+    /// The items the own city can build one after another, in this order; the others are left out.
+    pub fn valid_queue(&self, city: hecs::Entity, items: &[ProductionItem]) -> Vec<ProductionItem> {
+        if !self.is_my_city(city) {
+            return Vec::new();
+        }
+        self.world.economy().valid_queue(city, items)
+    }
+
+    pub fn city_queue(&self, city: hecs::Entity) -> Vec<ProductionItem> {
+        if !self.is_my_city(city) {
+            return Vec::new();
+        }
+        self.world.economy().city_queue(city)
+    }
+
+    pub fn item_cost(&self, city: hecs::Entity, item: ProductionItem) -> u32 {
+        self.world.economy().item_cost(city, item)
+    }
+
+    /// What the own city makes by itself, without Housing or Trade Goods.
+    pub fn city_economy_idle(&self, city: hecs::Entity) -> Option<CityEconomy> {
+        self.city_economy_supposing(city, crate::city::economy::Supposed::Producing(city, None))
+    }
+
+    /// What the own city would make with one more building, to compare with `city_economy_idle`.
+    pub fn city_economy_with_building(
+        &self,
+        city: hecs::Entity,
+        building: crate::rules::BuildingId,
+    ) -> Option<CityEconomy> {
+        self.city_economy_supposing(
+            city,
+            crate::city::economy::Supposed::Building(city, building),
+        )
+    }
+
     pub fn buy_cost(&self, city: hecs::Entity) -> Option<HalfInt> {
         if !self.is_my_city(city) {
             return None;

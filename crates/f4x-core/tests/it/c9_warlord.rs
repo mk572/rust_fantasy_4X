@@ -4921,3 +4921,30 @@ fn a_spell_on_everyone_elses_units_reaches_who_its_rules_say_in_whosever_battle(
     }
     assert!(tried > 0, "no spell of the mods reaches everyone else");
 }
+
+#[test]
+fn a_supposed_building_gives_what_it_gives_once_built() {
+    use f4x_core::city::economy::Supposed;
+    let mut told = 0;
+    for (name, mut w) in mod_worlds("warlord")
+        .into_iter()
+        .chain(mod_worlds("caster_of_magic"))
+    {
+        let p = w.wizards()[0];
+        let city = w.economy().cities_of(p)[0].0;
+        for b in buildings(&w, |_| true) {
+            let idle = Supposed::Producing(city, None);
+            let before = w.city_economy_supposing(city, idle);
+            let supposed = w.city_economy_supposing(city, Supposed::Building(city, b));
+            let alias = w.content().rules.buildings.get(b).id.clone();
+            w.cheat_add_building(city, b);
+            assert_eq!(
+                supposed,
+                w.city_economy_supposing(city, idle),
+                "{name}: with {alias}"
+            );
+            told += u32::from(before != supposed);
+        }
+    }
+    assert!(told > 0, "no building changes what a city makes");
+}

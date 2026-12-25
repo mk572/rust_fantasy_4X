@@ -51,3 +51,8 @@ output are not player-facing.
 
 `help/help.ron`, one topic per index. A screen area names its topic in `help_screens.ron`; a rules row names
 its own with `help: Some(index)`. A test keeps every link pointing at a topic with text. Units have none.
+
+**Buildings**: the topic holds the flavor (one short sentence, no numbers) and, after a `\n`, only what no number of
+the rules says. What the building gives (`effect.ron`) and requires (`production.ron`) is written from the rules in play
+by `f4x-client/src/building_help.rs`, so a mod that changes a building needs no new text. The other topics name their
+numbers in the text; `help_with_numbers_behind_it_names_them` compares them with the rules of the game and of every mod.

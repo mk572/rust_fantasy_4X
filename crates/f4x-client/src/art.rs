@@ -216,6 +216,32 @@ pub const BANNER_NAMES: &[&str] = &[
     "neutral",
 ];
 
+/// The part of a picture that is not clear, in the pixels of the original; all of an empty one.
+pub(crate) fn drawn_part(image: &Image) -> Rect {
+    let (w, h) = (usize::from(image.width), usize::from(image.height));
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+    for y in 0..h {
+        for x in 0..w {
+            if image.bytes[(y * w + x) * 4 + 3] > 0 {
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x + 1);
+                y1 = y1.max(y + 1);
+            }
+        }
+    }
+    if x1 <= x0 {
+        (x0, y0, x1, y1) = (0, 0, w, h);
+    }
+    let scale = f32::from(crate::resolution::art_scale());
+    Rect::new(
+        x0 as f32 / scale,
+        y0 as f32 / scale,
+        (x1 - x0) as f32 / scale,
+        (y1 - y0) as f32 / scale,
+    )
+}
+
 pub fn background_entry(banner: u8) -> usize {
     match banner {
         0..=4 => 14 + usize::from(banner),

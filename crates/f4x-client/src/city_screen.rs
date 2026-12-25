@@ -1710,11 +1710,7 @@ impl App {
                     self.draw_production_coins(lay, prod.progress, cost);
                 } else {
                     self.city_pic(lay, "backgrnd", 13, 0, 260.0, 149.0);
-                    let text = if item == ProductionItem::TradeGoods {
-                        self.text("city.converts_to_gold")
-                    } else {
-                        self.text("city.increases_growth")
-                    };
+                    let text = self.gains_text(city, item);
                     for (i, line) in self.bm_wrap(0, &text, 50.0).iter().enumerate() {
                         self.draw_styled(
                             view,

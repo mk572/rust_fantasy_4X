@@ -662,3 +662,12 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   Warlord wizard starved 137 units in 200 turns with workers to spare. `check::world_problems` now compares the two in
   every played test game; whatever changes a city's food goes into both.
 - What eats changes during a turn, so the AI balances the farmers again before it lets a unit go for lack of food.
+
+## Help and the rules (26 December 2026)
+
+- Caster of Magic showed the help of the original 1.3 for nearly every building ("+2 research" for a Library that gives
+  6), because no test read the help of a mod against its rules. The building help is now written from the rules, and the
+  numbers in the help of spells, retorts and abilities are checked for every folder in `mods/`.
+- `Supposed::Building` asks the economy what a city would make with one more building; the AI's build order and the
+  production screen ("Provides") use the same answer.
+- Warlord's buildings agree with its `buildings.ini` in requirements, land, cost and upkeep (62 compared).

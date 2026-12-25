@@ -282,9 +282,50 @@ pub enum Supposed {
         race: Option<crate::rules::RaceId>,
         plane: Plane,
     },
+    /// One more building, and nothing in production: Housing or Trade Goods would blur what it gives.
+    Building(hecs::Entity, crate::rules::BuildingId),
+    Producing(
+        hecs::Entity,
+        Option<crate::city::production::ProductionItem>,
+    ),
+}
+
+/// What stands in a city, with the building supposed to stand there.
+pub(crate) enum Built<'a> {
+    Held(hecs::Ref<'a, Buildings>),
+    Supposed(Vec<crate::rules::BuildingId>),
+}
+
+impl std::ops::Deref for Built<'_> {
+    type Target = [crate::rules::BuildingId];
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Built::Held(b) => &b.0,
+            Built::Supposed(b) => b,
+        }
+    }
 }
 
 impl<'a> Economy<'a> {
+    fn producing(&self, city: hecs::Entity) -> Option<crate::city::production::ProductionItem> {
+        match self.supposed {
+            Some(Supposed::Producing(c, item)) if c == city => item,
+            Some(Supposed::Building(c, _)) if c == city => None,
+            _ => self.city_production(city).item,
+        }
+    }
+
+    pub(crate) fn built(&self, city: hecs::Entity) -> Option<Built<'a>> {
+        let held = self.ecs.get::<&Buildings>(city).ok()?;
+        Some(match self.supposed {
+            Some(Supposed::Building(c, more)) if c == city && !held.0.contains(&more) => {
+                Built::Supposed(held.0.iter().copied().chain([more]).collect())
+            }
+            _ => Built::Held(held),
+        })
+    }
+
     pub fn max_battle_side(&self) -> usize {
         self.max_battle_side
     }
@@ -663,14 +704,14 @@ impl<'a> Economy<'a> {
         if let Ok(race) = self.ecs.get::<&CityRace>(city) {
             let def = rules.races.get(race.0);
             mods.extend(passive_modifiers(&def.effects, Source::Race(race.0)));
-            let built = self.ecs.get::<&Buildings>(city);
-            let built = built.as_ref().map_or(&[][..], |b| &b.0[..]);
+            let built = self.built(city);
+            let built = built.as_deref().unwrap_or_default();
             mods.extend(scale(&def.scaled, Source::Race(race.0), built, |per| {
                 self.held_count(city, built, (0, 0), per)
             }));
         }
         mods.extend(self.relation_modifiers(city));
-        if let Ok(buildings) = self.ecs.get::<&Buildings>(city) {
+        if let Some(buildings) = self.built(city) {
             let evil = self.evil_presence_active(city);
             let owner = self.city_owner(city);
             let devout = owner.and_then(|o| self.wizard(o)).map_or(100, |m| {
@@ -678,20 +719,20 @@ impl<'a> Economy<'a> {
             });
             let (mut power, mut pacify) = (0, 0);
             let (armageddon, wasting, doomsday) = self.others_keep_curses(owner);
-            for &b in &buildings.0 {
+            for &b in buildings.iter() {
                 let def = rules.buildings.get(b);
                 let mut found = passive_modifiers(&def.effects, Source::Building(b));
                 if let Some(m) = owner.and_then(|o| self.wizard(o)) {
                     for re in def.reformed.iter().filter(|re| m.knows(re.reform)) {
                         let from = Source::Spell(re.reform);
                         found.extend(passive_modifiers(&re.effects, from));
-                        found.extend(scale(&re.scaled, from, &buildings.0, |per| {
-                            self.held_count(city, &buildings.0, (0, 0), per)
+                        found.extend(scale(&re.scaled, from, &buildings, |per| {
+                            self.held_count(city, &buildings, (0, 0), per)
                         }));
                     }
                 }
-                found.extend(self.scaled_modifiers(&buildings.0, b, |per| {
-                    self.held_count(city, &buildings.0, (0, 0), per)
+                found.extend(self.scaled_modifiers(&buildings, b, |per| {
+                    self.held_count(city, &buildings, (0, 0), per)
                 }));
                 let calm_only = rules.config.spell_effects.changes.evil_presence_calm;
                 if evil && calm_only {
@@ -835,8 +876,8 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
-            let scaled = self.spell_scaled(city, &buildings.0, |per| {
-                self.held_count(city, &buildings.0, self.religion_of(&buildings.0), per)
+            let scaled = self.spell_scaled(city, &buildings, |per| {
+                self.held_count(city, &buildings, self.religion_of(&buildings), per)
             });
             mods.extend(scaled);
             let percent = devout * factor / 100;
@@ -1091,14 +1132,12 @@ impl<'a> Economy<'a> {
         city: hecs::Entity,
         building: crate::rules::BuildingId,
     ) -> bool {
-        self.ecs
-            .get::<&Buildings>(city)
-            .is_ok_and(|b| b.0.contains(&building))
+        self.built(city).is_some_and(|b| b.contains(&building))
     }
 
     pub fn city_has_tag(&self, city: hecs::Entity, tag: crate::rules::BuildingTag) -> bool {
-        self.ecs.get::<&Buildings>(city).is_ok_and(|b| {
-            b.0.iter()
+        self.built(city).is_some_and(|b| {
+            b.iter()
                 .any(|&b| self.content.rules.buildings.get(b).tags.contains(&tag))
         })
     }
@@ -2062,11 +2101,7 @@ impl<'a> Economy<'a> {
             ctx.blight_proof,
             &mods,
         );
-        let built = self
-            .ecs
-            .get::<&Buildings>(city)
-            .map(|b| b.0.clone())
-            .unwrap_or_default();
+        let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
         let terrain_food = land.terrain_food.floor_half();
         let (_, flat) = food_with(
             &mods,
@@ -2220,11 +2255,7 @@ impl<'a> Economy<'a> {
                 farmers,
             );
             let surplus = u32::try_from(food.floor() - figures as i32).unwrap_or(0);
-            let built = self
-                .ecs
-                .get::<&Buildings>(city)
-                .map(|b| b.0.clone())
-                .unwrap_or_default();
+            let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
             mods.extend(self.spell_scaled(city, &built, |per| {
                 (per == CityCount::SurplusFood).then_some(surplus)
             }));
@@ -2244,11 +2275,7 @@ impl<'a> Economy<'a> {
         let workers = figures - farmers - rebels;
         let mods = {
             let mut mods = mods;
-            let built = self
-                .ecs
-                .get::<&Buildings>(city)
-                .map(|b| b.0.clone())
-                .unwrap_or_default();
+            let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
             mods.extend(self.spell_scaled(city, &built, |per| {
                 (per == CityCount::Rebels).then_some(rebels)
             }));
@@ -2265,11 +2292,7 @@ impl<'a> Economy<'a> {
         let max_size = self.size_limit(city, race_id, terrain_food, wild_food, flat, &mods);
         let spells = &self.content.rules.config.spell_effects;
         let drought = self.city_has_effect(city, CityEffect::Drought);
-        let built = self
-            .ecs
-            .get::<&Buildings>(city)
-            .map(|b| b.0.clone())
-            .unwrap_or_default();
+        let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
         let trade_again = built.iter().any(|&b| rules.buildings.get(b).trade_again);
         let mods = self
             .staffed_modifiers(&mods, &built, figures, farmers, workers, max_size)
@@ -2364,10 +2387,9 @@ impl<'a> Economy<'a> {
             ));
         }
         let mut gold = compute_half(Stat::CityGold, gold, &gold_mods);
-        if let Ok(p) = self.ecs.get::<&crate::city::production::Production>(city) {
-            if p.item == Some(crate::city::production::ProductionItem::TradeGoods) {
-                gold += production;
-            }
+        let producing = self.producing(city);
+        if producing == Some(crate::city::production::ProductionItem::TradeGoods) {
+            gold += production;
         }
         let gold = gold - remote_loss(gold, remote);
         let gold = gold - siege_loss(gold, siege);
@@ -2404,10 +2426,7 @@ impl<'a> Economy<'a> {
             mana
         };
 
-        let building_housing = self
-            .ecs
-            .get::<&crate::city::production::Production>(city)
-            .is_ok_and(|p| p.item == Some(crate::city::production::ProductionItem::Housing));
+        let building_housing = producing == Some(crate::city::production::ProductionItem::Housing);
         let city_rules = &self.content.rules.config.city;
         let mut housing_percent = 0;
         let mut housing_tens = 0;
@@ -2579,16 +2598,14 @@ impl<'a> Economy<'a> {
 
     pub fn city_building_upkeep(&self, city: hecs::Entity) -> u32 {
         let rules = &self.content.rules;
-        let Ok(buildings) = self.ecs.get::<&Buildings>(city) else {
+        let Some(buildings) = self.built(city) else {
             return 0;
         };
         let replaced: HashSet<_> = buildings
-            .0
             .iter()
             .filter_map(|&b| rules.buildings.get(b).replaces)
             .collect();
         buildings
-            .0
             .iter()
             .filter(|b| !replaced.contains(b))
             .map(|&b| rules.buildings.get(b).upkeep_gold)

@@ -603,29 +603,8 @@ fn clip_to_screen(lay: &Layout, on: bool) {
 }
 
 fn picture_bounds(tex: &Texture2D) -> (f32, f32, f32, f32) {
-    let image = tex.get_texture_data();
-    let (w, h) = (usize::from(image.width), usize::from(image.height));
-    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
-    for y in 0..h {
-        for x in 0..w {
-            if image.bytes[(y * w + x) * 4 + 3] > 0 {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x + 1);
-                y1 = y1.max(y + 1);
-            }
-        }
-    }
-    if x1 <= x0 {
-        return (0.0, 0.0, w as f32, h as f32);
-    }
-    let scale = crate::resolution::logical_w(tex) / w as f32;
-    (
-        x0 as f32 * scale,
-        y0 as f32 * scale,
-        (x1 - x0) as f32 * scale,
-        (y1 - y0) as f32 * scale,
-    )
+    let r = crate::art::drawn_part(&tex.get_texture_data());
+    (r.x, r.y, r.w, r.h)
 }
 
 fn draw_sheared(

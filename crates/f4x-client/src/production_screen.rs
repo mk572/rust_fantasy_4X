@@ -13,8 +13,11 @@ use crate::scroll::Window;
 use crate::sell_prompt::{YES_NO, YES_OR_NO_ONLY};
 use crate::text::Args;
 use crate::ui;
+use f4x_core::city::economy::Supposed;
 use f4x_core::city::production::ProductionItem;
 use f4x_core::world::Command;
+use f4x_def::half_int::HalfInt;
+use f4x_def::rules::{BuildingId, RaceId, UnitDef, UnitId, UnitKind};
 use macroquad::prelude::*;
 
 use crate::city_screen::CityPage;
@@ -35,6 +38,8 @@ const LIST_ROWS: usize = 14;
 const LIST_ARROWS: (f32, f32) = (24.0, 187.0);
 const CURRENT_Y: f32 = 10.0;
 const QUEUE_Y: f32 = 32.0;
+/// The lines of 9 pixels between the last divider and the buttons.
+const DESCRIPTION_ROWS: usize = 7;
 const QUEUE_ROWS: usize = 11;
 const QUEUE_ARROWS: (f32, f32) = (264.0, 169.0);
 const BUTTON_Y: f32 = 181.0;
@@ -74,6 +79,11 @@ impl ProductionUi {
     }
 }
 
+/// The two arrows side by side under a list.
+fn below((x, y): (f32, f32)) -> [(f32, f32); 2] {
+    [(x, y), (x + 20.0, y)]
+}
+
 fn drop_place(at: Vec2, first: usize, length: usize) -> Option<usize> {
     let end = QUEUE_Y + PITCH * QUEUE_ROWS as f32;
     if at.x < QUEUE_X || at.y >= end || length == 0 {
@@ -93,7 +103,8 @@ fn design_mouse(lay: &Layout, input: &Input) -> Vec2 {
 }
 
 impl App {
-    pub(crate) fn open_test_production(&mut self, unit: bool) {
+    /// `named` is the building the panel shows, whether the city can build it or not.
+    pub(crate) fn open_test_production(&mut self, unit: bool, named: Option<&str>) {
         let Screen::City(city) = self.screen else {
             return;
         };
@@ -115,6 +126,16 @@ impl App {
                 .offered_items(city, &draft)
                 .into_iter()
                 .find(|i| matches!(i, ProductionItem::Unit(_)));
+        } else {
+            page.prod.shown = self
+                .offered_items(city, &draft)
+                .into_iter()
+                .filter(|i| matches!(i, ProductionItem::Building(_)))
+                .max_by_key(|&i| self.gains_text(city, i).len());
+        }
+        let buildings = &self.game.content().rules.buildings;
+        if let Some((b, _)) = buildings.iter().find(|(_, d)| Some(d.id.as_str()) == named) {
+            page.prod.shown = Some(ProductionItem::Building(b));
         }
         page.prod.draft = Some(draft);
         self.open_page(Screen::City(city), page);
@@ -249,7 +270,7 @@ impl App {
         let window = self.scroll_column(
             lay,
             Window::new(ui_state.scroll[0], LIST_ROWS, list.len()),
-            LIST_ARROWS,
+            below(LIST_ARROWS),
             mouse.x < TAB.0,
             input,
         );
@@ -302,7 +323,7 @@ impl App {
                 QUEUE_ROWS,
                 draft.len().saturating_sub(1),
             ),
-            QUEUE_ARROWS,
+            below(QUEUE_ARROWS),
             mouse.x >= QUEUE_X,
             input,
         );
@@ -369,7 +390,7 @@ impl App {
         &mut self,
         lay: &Layout,
         window: Window,
-        (x, y): (f32, f32),
+        arrows: [(f32, f32); 2],
         over: bool,
         input: &Input,
     ) -> Window {
@@ -379,12 +400,12 @@ impl App {
             0
         };
         if window.scrolls() {
-            for (entry, dx, enabled, step) in [
-                (3, 0.0, window.can_up(), -1),
-                (4, 20.0, window.can_down(), 1),
+            for (entry, at, enabled, step) in [
+                (3, arrows[0], window.can_up(), -1),
+                (4, arrows[1], window.can_down(), 1),
             ] {
                 let look = (enabled, Disabled::Fade(0.45));
-                if self.pic_button(lay, ("unitview", entry), (x + dx, y), look, input) {
+                if self.pic_button(lay, ("unitview", entry), at, look, input) {
                     rows += step;
                 }
             }
@@ -463,7 +484,7 @@ impl App {
                 self.draw_styled(view, &Style::unit_view(1), &word, px + 55.0, py + 34.0);
                 self.draw_styled(view, &Style::unit_view(1), &price, px + 77.0, py + 34.0);
             }
-            _ => self.draw_building_panel(city, item, cost, lay),
+            _ => self.draw_building_panel(city, item, cost, &mut sheet_panel.first, lay, input),
         }
     }
 
@@ -472,7 +493,9 @@ impl App {
         city: hecs::Entity,
         item: ProductionItem,
         cost: u32,
+        first: &mut usize,
         lay: &Layout,
+        input: &Input,
     ) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let (px, py) = (PANEL_X, 0.0);
@@ -491,13 +514,14 @@ impl App {
             ),
         };
         if let Some((source, entry)) = picture {
-            if let Some(size) = self
+            // Many pictures stand in a corner of their file: what is drawn goes to the middle.
+            if let Some(part) = self
                 .art
-                .picture(&source, entry, 0)
-                .map(crate::resolution::logical_size)
+                .pixels(&source, entry, 0)
+                .map(crate::art::drawn_part)
             {
-                let x = px + 6.0 + ((44.0 - size.x) / 2.0).floor();
-                let y = py + 4.0 + ((36.0 - size.y) / 2.0).floor();
+                let x = px + 5.0 + ((45.0 - part.w) / 2.0).ceil() - part.x;
+                let y = py + 4.0 + ((36.0 - part.h) / 2.0).floor() - part.y;
                 self.draw_pic(lay, &source, entry, 0, x, y);
             }
         }
@@ -554,9 +578,18 @@ impl App {
                 );
             }
         }
+        let pitch = self.art.text_height(2);
+        let word = self.text("production.provides");
+        self.draw_styled(view, &Style::unit_view(4), &word, px + 12.0, py + 58.0);
+        let gains = self.bm_wrap(2, &self.gains_text(city, item), 97.0);
+        for (i, line) in gains.iter().enumerate() {
+            let y = py + 59.0 + pitch * i as f32;
+            self.draw_styled(view, &Style::unit_view(2), line, px + 67.0, y);
+        }
+        let allows_y = py + 58.0 + (pitch * gains.len() as f32).max(11.0);
         let allows = self.production_allows(city, id);
         let word = self.text("production.allows");
-        self.draw_styled(view, &Style::unit_view(4), &word, px + 12.0, py + 58.0);
+        self.draw_styled(view, &Style::unit_view(4), &word, px + 12.0, allows_y);
         if !allows.is_empty() {
             let and = self.text("production.and");
             let mut text = allows[..allows.len() - 1].join(", ");
@@ -565,14 +598,13 @@ impl App {
             }
             text.push_str(&allows[allows.len() - 1]);
             text.push('.');
-            let pitch = self.art.text_height(2);
-            for (i, line) in self.bm_wrap(2, &text, 100.0).iter().enumerate() {
+            for (i, line) in self.bm_wrap(2, &text, 97.0).iter().enumerate() {
                 self.draw_styled(
                     view,
                     &Style::unit_view(2),
                     line,
-                    px + 64.0,
-                    py + 59.0 + pitch * i as f32,
+                    px + 67.0,
+                    allows_y + 1.0 + pitch * i as f32,
                 );
             }
         }
@@ -580,21 +612,132 @@ impl App {
             ProductionItem::Building(b) => self
                 .help
                 .topic_of(self.game.content().rules.buildings.get(b).help)
-                .map(|t| t.text.clone()),
+                .map(|t| {
+                    let units = self.units_line(self.game.city_race(city), b);
+                    self.building_text(b, &t.text, false) + &units
+                }),
             ProductionItem::TradeGoods => Some(self.text("city.converts_to_gold")),
             _ => Some(self.text("city.increases_growth")),
         };
         if let Some(text) = description {
-            for (i, line) in self.bm_wrap(4, &text, 147.0).iter().enumerate() {
-                self.draw_styled(
-                    view,
-                    &Style::unit_view(4),
-                    line,
-                    px + 13.0,
-                    py + 107.0 + 9.0 * i as f32,
-                );
-            }
+            self.draw_description(&text, first, lay, input);
         }
+    }
+
+    /// The help text under the last divider, with arrows at its right edge where it is longer than
+    /// its place.
+    fn draw_description(&mut self, text: &str, first: &mut usize, lay: &Layout, input: &Input) {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let (x, y) = (PANEL_X + 13.0, 107.0);
+        let wrapped = |width| -> Vec<String> {
+            text.lines()
+                .flat_map(|l| self.bm_wrap(4, l, width))
+                .collect()
+        };
+        let mut lines = wrapped(147.0);
+        if lines.len() > DESCRIPTION_ROWS {
+            lines = wrapped(141.0);
+        }
+        let mouse = design_mouse(lay, input);
+        let over = (PANEL_X..QUEUE_X).contains(&mouse.x);
+        let bottom = y + 9.0 * (DESCRIPTION_ROWS - 1) as f32;
+        let arrows = [(x + 145.0, y), (x + 145.0, bottom)];
+        let window = Window::new(*first, DESCRIPTION_ROWS, lines.len());
+        let window = self.scroll_column(lay, window, arrows, over, input);
+        *first = window.first;
+        for (row, line) in lines[window.rows()].iter().enumerate() {
+            self.draw_styled(view, &Style::unit_view(4), line, x, y + 9.0 * row as f32);
+        }
+    }
+
+    /// A line with the units the race can train once the building stands, empty if there are none.
+    pub(crate) fn units_line(&self, race: Option<RaceId>, building: BuildingId) -> String {
+        let units = self.units_opened(race, building);
+        if units.is_empty() {
+            return String::new();
+        }
+        let args = Args::new().text("units", units.join(&self.text("list.sep")));
+        format!("\n{}", self.text_with("production.units", &args))
+    }
+
+    pub(crate) fn building_text(&self, building: BuildingId, help: &str, for_all: bool) -> String {
+        let rules = &self.game.content().rules;
+        crate::building_help::text(rules, &self.names, &self.texts, building, help, for_all)
+    }
+
+    /// What the city would make more or less of each turn with the item.
+    pub(crate) fn gains_text(&self, city: hecs::Entity, item: ProductionItem) -> String {
+        let supposing = |s| {
+            self.game
+                .city_economy_supposing(city, s)
+                .unwrap_or_default()
+        };
+        let (now, then) = match item {
+            ProductionItem::Building(b) => (
+                supposing(Supposed::Producing(city, None)),
+                supposing(Supposed::Building(city, b)),
+            ),
+            _ => (
+                supposing(Supposed::Producing(city, None)),
+                supposing(Supposed::Producing(city, Some(item))),
+            ),
+        };
+        let whole = |a: i32, b: i32| HalfInt::from_int(b - a);
+        let gains = [
+            ("production.gain_food", then.food - now.food),
+            (
+                "production.gain_production",
+                then.production - now.production,
+            ),
+            ("production.gain_gold", then.gold - now.gold),
+            ("production.gain_mana", then.mana - now.mana),
+            (
+                "production.gain_research",
+                whole(now.research, then.research),
+            ),
+            (
+                "production.gain_growth",
+                whole(now.growth_tens, then.growth_tens) * 10,
+            ),
+            (
+                "production.gain_size",
+                whole(now.max_size as i32, then.max_size as i32),
+            ),
+            (
+                "production.gain_rebels",
+                whole(now.rebels as i32, then.rebels as i32),
+            ),
+        ];
+        let gains: Vec<String> = gains
+            .into_iter()
+            .filter(|(_, n)| *n != HalfInt::ZERO)
+            .map(|(key, n)| {
+                let sign = if n > HalfInt::ZERO { "+" } else { "" };
+                self.text_with(key, &Args::new().text("n", format!("{sign}{n}")))
+            })
+            .collect();
+        if gains.is_empty() {
+            return self.text("production.gain_nothing");
+        }
+        gains.join(", ")
+    }
+
+    /// The units of the race that need the building.
+    fn units_opened(&self, race: Option<RaceId>, building: BuildingId) -> Vec<String> {
+        let rules = &self.game.content().rules;
+        let of_race = |u: &UnitId, def: &UnitDef| match def.kind {
+            UnitKind::Normal => race.is_some_and(|r| rules.races.get(r).units.contains(u)),
+            UnitKind::Construct | UnitKind::Ship => {
+                def.race.is_none() || race.is_some_and(|r| rules.races.get(r).units.contains(u))
+            }
+            UnitKind::Hero | UnitKind::Summoned | UnitKind::Undead => false,
+        };
+        rules
+            .units
+            .iter()
+            .filter(|(u, def)| def.requires.contains(&building) && of_race(u, def))
+            .map(|(_, def)| self.names.unit_term(def.num).short().to_string())
+            .collect()
     }
 
     fn production_allows(
@@ -651,6 +794,50 @@ mod tests {
         assert!(!app
             .production_allows(city, Some(barracks))
             .contains(&armory_name));
+        Ok(())
+    }
+
+    #[test]
+    fn the_panel_says_what_the_city_would_make_more_of() -> TestResult {
+        let mut app = App::for_test();
+        let city = app.game.economy().cities().first().map(|c| c.0);
+        let city = city.ok_or("the new game has no city")?;
+        let ids: Vec<_> = app
+            .game
+            .content()
+            .rules
+            .buildings
+            .iter()
+            .map(|(b, _)| b)
+            .collect();
+        let mut told = 0;
+        for b in ids {
+            if app.game.city_buildings(city).contains(&b) {
+                continue;
+            }
+            let said = app.gains_text(city, ProductionItem::Building(b));
+            let idle = Supposed::Producing(city, None);
+            let before = app
+                .game
+                .city_economy_supposing(city, idle)
+                .ok_or("no economy")?;
+            app.game.scenario_set_building(city, b, true);
+            let after = app
+                .game
+                .city_economy_supposing(city, idle)
+                .ok_or("no economy")?;
+            app.game.scenario_set_building(city, b, false);
+            let gold = after.gold - before.gold;
+            if gold > HalfInt::ZERO {
+                let n = format!("+{gold}");
+                let part = app.text_with("production.gain_gold", &Args::new().text("n", n));
+                assert!(said.contains(&part), "{said}");
+                told += 1;
+            }
+        }
+        assert!(told > 0, "no building brings gold");
+        let housing = app.gains_text(city, ProductionItem::Housing);
+        assert_ne!(housing, app.text("production.gain_nothing"));
         Ok(())
     }
 

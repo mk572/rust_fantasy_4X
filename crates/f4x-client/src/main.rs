@@ -33,6 +33,7 @@ mod battle_info;
 mod battle_screen;
 mod battle_turn;
 mod bigbook;
+mod building_help;
 mod built_popup;
 mod cast_anyway;
 mod chancellor;
@@ -842,7 +843,7 @@ async fn main() {
             app.open_test_sale();
         }
         if options.choose {
-            app.open_test_production(options.choose_unit);
+            app.open_test_production(options.choose_unit, options.help_building.as_deref());
         }
         if let Some(list) = &options.city_fx {
             app.open_test_city_fx(list);
@@ -1082,7 +1083,7 @@ async fn main() {
         app.open_intro();
     }
     app.help_ui.probe = options.help_at;
-    app.help_ui.probe_building = options.help_building.clone();
+    app.help_ui.probe_building = options.help_building.clone().filter(|_| !options.choose);
     let mut frames = 0;
     if let Some(key) = options.hear.clone() {
         if app.audio.can_play(key.clone()) {
