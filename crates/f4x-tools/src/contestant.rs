@@ -43,7 +43,6 @@ pub trait Contestant {
         None
     }
     fn recall(&mut self, _plans: &[(PlayerId, String)]) {}
-    fn join(&mut self, _memories: &Memories) {}
     fn notice(&mut self, _game: &Game, _events: &[Event]) {}
     fn react(&mut self, _seat: &mut Seat) -> Vec<Event> {
         Vec::new()
@@ -63,66 +62,42 @@ trait Reads {
     ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)>;
 }
 
-impl Reads for f4x_ai::Ai {
-    fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
-        f4x_ai::Ai::play_turn(self, seat)
-    }
-    fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
-        f4x_ai::Ai::react(self, seat)
-    }
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        let view = PlayerView::new(game, self.player);
-        f4x_ai::Ai::notice(self, &view, game.round(), events);
-    }
-    fn diplomacy_note(&self, world: &World, round: u32) -> String {
-        f4x_ai::Ai::diplomacy_note(self, &PlayerView::new(world, self.player), round)
-    }
-    fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)> {
-        f4x_ai::Ai::scout_targets(self, &PlayerView::new(world, self.player))
-    }
-    fn landing(
-        &self,
-        world: &World,
-    ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)> {
-        f4x_ai::Ai::landing(self, &PlayerView::new(world, self.player))
-    }
+/// A fork of the live AI has its surface. When the live one changes, the reference gets an `impl` of its own.
+macro_rules! reads {
+    ($krate:ident) => {
+        impl Reads for $krate::Ai {
+            fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
+                $krate::Ai::play_turn(self, seat)
+            }
+            fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
+                $krate::Ai::react(self, seat)
+            }
+            fn notice(&mut self, game: &Game, events: &[Event]) {
+                let view = PlayerView::new(game, self.player);
+                $krate::Ai::notice(self, &view, game.round(), events);
+            }
+            fn diplomacy_note(&self, world: &World, round: u32) -> String {
+                $krate::Ai::diplomacy_note(self, &PlayerView::new(world, self.player), round)
+            }
+            fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)> {
+                $krate::Ai::scout_targets(self, &PlayerView::new(world, self.player))
+            }
+            fn landing(
+                &self,
+                world: &World,
+            ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)> {
+                $krate::Ai::landing(self, &PlayerView::new(world, self.player))
+            }
+        }
+    };
 }
 
+reads!(f4x_ai);
 #[cfg(feature = "reference")]
-impl Reads for f4x_ai_ref::Ai {
-    fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event> {
-        let player = seat.player();
-        f4x_ai_ref::Ai::play_turn(
-            self,
-            &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player),
-        )
-    }
-    fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
-        let player = seat.player();
-        f4x_ai_ref::Ai::react(
-            self,
-            &mut f4x_ai_ref::seat::Seat::new(seat.game_mut(), player),
-        )
-    }
-    fn notice(&mut self, game: &Game, events: &[Event]) {
-        f4x_ai_ref::Ai::notice(self, game, events);
-    }
-    fn diplomacy_note(&self, world: &World, round: u32) -> String {
-        f4x_ai_ref::Ai::diplomacy_note(self, world, round)
-    }
-    fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)> {
-        f4x_ai_ref::Ai::scout_targets(self, world)
-    }
-    fn landing(
-        &self,
-        world: &World,
-    ) -> Option<(f4x_core::map::Position, f4x_core::map::Position, bool)> {
-        f4x_ai_ref::Ai::landing(self, world)
-    }
-}
+reads!(f4x_ai_ref);
 
 macro_rules! contestant {
-    ($krate:ident $(, game $game:ident)? $(, memory $memory:ident $table:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
+    ($krate:ident $(, game $game:ident)? $(, plans $plans:ident)? $(, dropped $dropped:ident)? $(, settlers $settlers:ident)? $(, unmet $unmet:ident)?) => {
         impl Contestant for $krate::Ai {
             fn player(&self) -> PlayerId {
                 self.player
@@ -173,11 +148,6 @@ macro_rules! contestant {
                     self.$settlers()
                 }
             )?
-            $(
-                fn join(&mut self, memories: &Memories) {
-                    $krate::Ai::$memory(self, &memories.$table);
-                }
-            )?
             fn notice(&mut self, game: &Game, events: &[Event]) {
                 Reads::notice(self, game, events);
             }
@@ -201,27 +171,7 @@ macro_rules! contestant {
 
 contestant!(f4x_ai, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
 #[cfg(feature = "reference")]
-contestant!(f4x_ai_ref, memory join reference, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
-
-pub struct Memories {
-    #[cfg(feature = "reference")]
-    pub reference: f4x_ai_ref::Diplomats,
-}
-
-impl Memories {
-    pub fn new() -> Self {
-        Self {
-            #[cfg(feature = "reference")]
-            reference: f4x_ai_ref::Diplomats::new(),
-        }
-    }
-}
-
-impl Default for Memories {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+contestant!(f4x_ai_ref, plans to_text, dropped plans_dropped, settlers settler_failures, unmet unmet_spell_wants);
 
 #[cfg(not(feature = "reference"))]
 #[expect(
@@ -247,7 +197,6 @@ pub fn make(version: Version, player: PlayerId) -> Box<dyn Contestant> {
 
 pub struct Neutrals {
     ais: Vec<Box<dyn Contestant>>,
-    version: Version,
 }
 
 impl Neutrals {
@@ -255,13 +204,10 @@ impl Neutrals {
         let ais = game
             .player_ids()
             .into_iter()
-            .filter(|&p| {
-                game.race_of_player(p).is_some()
-                    || (p == f4x_core::player::MONSTERS && version == Version::New)
-            })
+            .filter(|&p| game.race_of_player(p).is_some() || p == f4x_core::player::MONSTERS)
             .map(|p| make(version, p))
             .collect();
-        Self { ais, version }
+        Self { ais }
     }
 
     pub fn record_refusals(&mut self, on: bool) {
@@ -284,12 +230,6 @@ impl Neutrals {
     pub fn recall(&mut self, plans: &[(PlayerId, String)]) {
         for ai in &mut self.ais {
             ai.recall(plans);
-        }
-    }
-
-    pub fn share(&mut self, memories: &Memories) {
-        for ai in &mut self.ais {
-            ai.join(memories);
         }
     }
 }
@@ -354,24 +294,6 @@ impl Controller for ContestantSeat<'_> {
     }
 }
 
-struct MonsterTurns<'a>(&'a RefCell<RoundTimes>, Version);
-
-impl Controller for MonsterTurns<'_> {
-    #[cfg_attr(not(feature = "reference"), allow(unused_variables))]
-    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let started = std::time::Instant::now();
-        let status = match self.1 {
-            Version::New => Status::Done,
-            #[cfg(feature = "reference")]
-            Version::Reference => f4x_ai_ref::MonsterController.play(seat, events),
-            #[cfg(not(feature = "reference"))]
-            Version::Reference => without_reference(),
-        };
-        self.0.borrow_mut().neutrals += started.elapsed();
-        status
-    }
-}
-
 pub type PlayerTurns = Vec<(PlayerId, Vec<Event>)>;
 
 #[derive(Debug, Default, Clone)]
@@ -422,13 +344,6 @@ pub fn play_round_timed(
                 turns: None,
                 times: &times,
             }),
-        ));
-    }
-    if neutrals.version != Version::New && game.turn_players().contains(&f4x_core::player::MONSTERS)
-    {
-        seats.push(PlayerSeat::new(
-            f4x_core::player::MONSTERS,
-            Box::new(MonsterTurns(&times, neutrals.version)),
         ));
     }
     let rest = Master::new(seats).run(game, Until::Rounds(1)).events;

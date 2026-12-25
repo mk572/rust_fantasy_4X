@@ -485,11 +485,6 @@ pub fn game(
         .map(|(k, &v)| contestant::make(v, PlayerId(k as u8)))
         .collect();
     let mut neutrals = contestant::Neutrals::new(roster.neutrals, &game);
-    let memories = contestant::Memories::new();
-    for ai in &mut ais {
-        ai.join(&memories);
-    }
-    neutrals.share(&memories);
     neutrals.recall(&saved_plans);
     neutrals.record_refusals(
         refused_out
