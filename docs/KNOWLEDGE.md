@@ -177,6 +177,9 @@ correctly on the replayed position and did nothing in the game).
   its plane seen and never found the cities on the other plane. A fact like this is recomputed each
   turn (`nothing_on_foot`), or the routine simply asks again (a unit becomes a scout only when it has
   a target).
+- **A unit marked for a ship must be one a ship can help**: a scout sent to unseen ground that turned out to be
+  sea was marked by the mission sweep, unmarked by the passenger check and marked again, each turn, for up to 120
+  turns. `scout.rs` (`a_ship_helps`) waits only where the way is cut off, not where the square itself is shut.
 - **A scout's target is an explored square when the new ground is across water**: the shore beside
   it. The mission sweep (`task_walk.rs`) therefore keeps a scout's target while unseen ground lies
   within the scout's sight of it, not only while the square itself is unexplored, or the target was

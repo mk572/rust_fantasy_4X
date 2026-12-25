@@ -4,6 +4,7 @@ use f4x_def::rules::ai_strategy::ScoutingLevers;
 
 use crate::lever::Levered;
 use f4x_core::fast::FastSet;
+use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::serial::Serial;
@@ -169,7 +170,6 @@ fn far_target(
     from: Position,
     claimed: &[Position],
 ) -> Option<Position> {
-    use f4x_core::map::terrain::TerrainClass;
     if is_ship(view, unit) {
         return None;
     }
@@ -250,6 +250,15 @@ fn far_target(
     best.map(|(_, p)| p)
 }
 
+/// Whether the unit cannot get to `to` for want of a ship, not because the square itself is held or shut.
+fn a_ship_helps(view: &PlayerView, unit: hecs::Entity, to: Position) -> bool {
+    use f4x_core::unit::pathing::failure::NoPath;
+    matches!(
+        view.why_no_path(&[unit], to),
+        NoPath::CutOff { .. } | NoPath::OtherPlane
+    )
+}
+
 fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Event>) -> bool {
     let (serial, pos, idle) = {
         let view = game.view();
@@ -292,7 +301,22 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
                 .is_some()
     };
     if waits {
-        return true;
+        let shut = {
+            let view = game.view();
+            let to = ai
+                .tasks(&view)
+                .roles
+                .target_of(serial, crate::roles::Role::Scout);
+            to.filter(|&t| !a_ship_helps(&view, unit, t))
+        };
+        let Some(to) = shut else {
+            return true;
+        };
+        let sea = game.view().terrain_class(to) == Some(TerrainClass::Ocean);
+        if !sea {
+            ai.bad_scout_targets.push(to);
+        }
+        ai.write(game).set_crossing(serial, None);
     }
     let is_sea_scout = is_ship(&game.view(), unit);
     if is_sea_scout && put_ashore(ai, game, pos, events) {
@@ -320,6 +344,11 @@ fn send_on(ai: &mut Ai, game: &mut Seat, unit: hecs::Entity, events: &mut Vec<Ev
                 }
             };
             if !on_foot {
+                if to.plane == pos.plane && !a_ship_helps(&game.view(), unit, to) {
+                    ai.bad_scout_targets.push(to);
+                    ai.write(game)
+                        .set_target(serial, crate::roles::Role::Scout, None);
+                }
                 return true;
             }
             let room = game.view().room_at(to, units.len());
@@ -476,7 +505,6 @@ fn board(ai: &mut Ai, game: &mut Seat, ship: hecs::Entity, at: Position) -> Vec<
 
 fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
     use f4x_core::fast::FastSet;
-    use f4x_core::map::terrain::TerrainClass;
     use std::collections::VecDeque;
     let mine: FastSet<Position> = view
         .my_cities()
@@ -513,7 +541,6 @@ fn land_unclaimed(view: &PlayerView, start: Position) -> bool {
 }
 
 fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<Event>) -> bool {
-    use f4x_core::map::terrain::TerrainClass;
     let (rider, shore) = {
         let view = game.view();
         let tasks = view.tasks();
@@ -1053,6 +1080,33 @@ mod tests {
         );
         let refused = ai.take_refusals();
         assert!(refused.is_empty(), "{refused:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_scout_whose_target_turns_out_to_be_sea_picks_another_and_waits_for_no_ship() -> TestResult
+    {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let unit = spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2)[0];
+        explore_columns(&mut w, Plane::Arcanus, 15..=39);
+        let (height, serial) = (w.map().ok_or("a map")?.height(), w.units().serial_of(unit));
+        let sea = (0..height)
+            .map(|y| at(27, y))
+            .find(|&p| PlayerView::new(&w, P0).terrain_class(p) == Some(TerrainClass::Ocean))
+            .ok_or("sea beside the island")?;
+        let mut ai = Ai::new(P0);
+        let mut seat = Seat::new(&mut w, P0);
+        let role = crate::roles::Role::Scout;
+        crate::go_on(ai.write(&mut seat).claim(serial, role, None));
+        ai.write(&mut seat).set_target(serial, role, Some(sea));
+        ai.write(&mut seat)
+            .set_crossing(serial, Some(crate::roles::Crossing::Sea));
+        scout(&mut ai, &mut seat, &mut Vec::new());
+        let tasks = ai.tasks(&w);
+        let to = tasks.roles.target_of(serial, role).ok_or("a new target")?;
+        assert_ne!(to, sea);
+        assert_eq!(tasks.roles.crossing_of(serial), None, "no ship would help");
+        assert!(PlayerView::new(&w, P0).unit_has_order(unit), "it walks on");
         Ok(())
     }
 
