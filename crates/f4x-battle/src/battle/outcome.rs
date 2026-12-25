@@ -110,7 +110,9 @@ impl Battle {
                         other => other,
                     },
                     fate: u.fate(),
-                    lost: if u.surged && u.status != Status::Dead {
+                    lost: if u.mends {
+                        0
+                    } else if u.surged && u.status != Status::Dead {
                         (u.max_hit_points() - 1).max(0)
                     } else {
                         u.lost()

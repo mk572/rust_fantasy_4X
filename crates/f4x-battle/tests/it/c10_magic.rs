@@ -336,6 +336,13 @@ fn effect_problems(
             }
         }
         SpellType::Stasis => {}
+        SpellType::TacticalRecall => {
+            if let Some(u) = target {
+                if after.units[u].is_active() || hp(after, u) != hp(before, u) {
+                    fail(format!("unit {u} was not taken out as it was"));
+                }
+            }
+        }
         SpellType::InstallTrap
         | SpellType::Bud(_)
         | SpellType::SappingWall

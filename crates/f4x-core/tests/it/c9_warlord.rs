@@ -4441,3 +4441,48 @@ fn a_great_spell_of_one_who_masters_the_planet_earns_a_free_earthquake() {
         assert_eq!(w.casting_cost(p, follow.spell, false), 0, "{name}");
     }
 }
+
+#[test]
+fn a_unit_the_tactician_recalls_leaves_the_battle_to_come_back_whole() {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    use f4x_battle::battlemagic::spell::Cast;
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| {
+            d.hook_args("battle_effect")
+                .and_then(|a| a.first())
+                .is_some_and(|a| a == "tactical_recall")
+        });
+        let def = rules.spells.get(spell);
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (first, second) = two_squares_beside(&mut w, city, kind, other);
+        let attacker = make_unit(&mut w, p, first, kind);
+        let defender = make_unit(&mut w, other, second, kind);
+        let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+        let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+        let battle = &mut built.battle;
+        let target = battle
+            .units
+            .iter()
+            .position(|u| u.side == f4x_battle::Side::Attacker)
+            .expect("an attacker");
+        battle.apply_spell(&Cast {
+            spell,
+            def,
+            kind: SpellType::of(spell, def).expect("a kind"),
+            side: f4x_battle::Side::Attacker,
+            player: p,
+            aim: SpellAim::Unit(target),
+            pool: def.cost as i32,
+        });
+        assert!(battle.units[target].mends, "{name}");
+        assert!(!battle.units[target].is_active(), "{name}");
+    }
+}

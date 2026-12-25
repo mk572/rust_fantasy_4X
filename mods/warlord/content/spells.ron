@@ -268,7 +268,7 @@
         (num: 317, id: "philosophers_stone", help: Some(3835), realm: Arcane, rarity: Rare, cost: 210, research_cost: 4900, retorts: [0 /* alchemy */], trained: [Weapons(1), WithBuilding(building: 16 /* alchemists_guild */, gift: BetterWeapons(1))], scaled: [(stat: CityGold, per: Building(16 /* alchemists_guild */), times: Some(12))], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 7, dispel_difficulty: 210, effects: []),
         (num: 319, id: "arcane_conference", help: Some(3853), realm: Arcane, rarity: VeryRare, retorts: [7 /* sage_master */], cost: 800, research_cost: 12000, contexts: [Overland], target: None, duration: Permanent, upkeep: 10, dispel_difficulty: 800, scaled: [(stat: CityResearch, per: Building(13 /* library */)), (stat: CityResearch, per: Building(17 /* university */), times: Some(2)), (stat: CityResearch, per: Building(14 /* sages_guild */), times: Some(3))], effects: []),
         (num: 326, id: "mark_of_conqueror", help: Some(3864), realm: Arcane, rarity: VeryRare, cost: 300, research_cost: 14000, retorts: [1 /* warlord */], builds: Some(47 /* warlords_hold */), contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 3, dispel_difficulty: 300, effects: [(effect: Modify(stat: CityGold, op: Add, value: 5))]),
-        (num: 328, id: "tactical_recall", realm: Arcane, rarity: Rare, cost: 30, research_cost: 5800, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 328, id: "tactical_recall", help: Some(3905), realm: Arcane, rarity: Rare, cost: 30, research_cost: 5800, retorts: [22 /* tactician */], contexts: [Battle], target: OwnUnit, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "battle_effect", args: ["tactical_recall"]))]),
         (num: 329, id: "marionette", help: Some(3867), realm: Arcane, rarity: Common, cost: 100, research_cost: 440, retorts: [8 /* channeler */], only_one: true, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1362 /* wanderer */, count: 1))]),
         (num: 330, id: "marionette_ascension", help: Some(3870), realm: Arcane, rarity: Rare, cost: 0, research_cost: 3000, retorts: [8 /* channeler */], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 333, id: "archmages_tutition", help: Some(3848), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 1600, retorts: [10 /* archmage */], reform: true, trained: [AtFortress(Modify(stat: CasterMana, op: Add, value: 15, needs: Some(CasterMana))), AtFortress(Modify(stat: Charges, op: Add, value: 1)), AtFortress(When(condition: Any([Has(13), Has(17), Has(21), Has(28), Has(29), Has(35), Has(46), Has(57), Has(59), Has(62)]), gift: Modify(stat: Ammo, op: Add, value: 2)))], contexts: [], target: None, duration: Permanent, effects: []),
@@ -439,10 +439,6 @@
         198 /* death_wish */, 204 /* recall_hero */, 208 /* awareness */,
     // The placeholders above: rows that only hold a number, and spells built for a unit that is not yet in (Sabotage).
         340 /* sabotage */,
-        
-        
-        328 /* tactical_recall */,
-        
         350 /* nature_book_found */, 351 /* sorcery_book_found */, 352 /* chaos_book_found */, 353 /* life_book_found */,
         354 /* death_book_found */, 355 /* specialist_retort_learned */, 
         

@@ -70,8 +70,8 @@ the computer player's own decisions here: there it pays half for a merchant's it
 
 ## Still switched off
 
-- **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat),
-  695 goblin_pox. 350 to 355 are
+- **Spells** (`disable` in `spells.ron`):
+  695 goblin_pox is the Poxbearers' ability (`pox_host`). 350 to 355 are
   messages. Off in the original too: 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).

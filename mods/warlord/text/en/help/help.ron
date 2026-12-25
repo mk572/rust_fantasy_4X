@@ -222,4 +222,5 @@
     (index: 3902, title: "Enchanter", text: "Enchantments and curses cost a quarter less and are much harder to dispel. Costs 2 picks."),
     (index: 3903, title: "Super Logistics", text: "In battle all friendly units move further, half as much again as with Logistics."),
     (index: 3904, title: "Hadriex", text: "A statesman with two books in each of the five realms. A Procurator and an Archmage: more casting skill, gained faster."),
+    (index: 3905, title: "Tactical Recall", text: "A spell of the Tactician: one of your units leaves the battle, and if you win it, returns to you at full health."),
 ]

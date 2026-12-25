@@ -88,6 +88,9 @@ pub struct BattleUnit {
     /// A pact turned it to the other side.
     #[serde(default)]
     pub pacted: bool,
+    /// Taken out of the battle, to come back whole.
+    #[serde(default)]
+    pub mends: bool,
     /// The spell that took the unit's fine weapons.
     pub rusted: Option<SpellId>,
     #[serde(default)]
@@ -400,6 +403,7 @@ impl BattleUnit {
             mutation: None,
             made_undead: false,
             pacted: false,
+            mends: false,
             rusted: None,
             dispelled: Vec::new(),
             unit_id: None,

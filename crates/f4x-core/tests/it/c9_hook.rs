@@ -91,6 +91,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("battle_effect", "sapping_wall"),
                 ("battle_effect", "big_red_button"),
                 ("battle_effect", "tactical_retreat"),
+                ("battle_effect", "tactical_recall"),
                 ("city_effect", "uranus_blessing"),
                 ("city_effect", "drought"),
                 ("city_effect", "dark_ritual"),

@@ -463,6 +463,11 @@ impl Battle {
                 }
                 None => Vec::new(),
             },
+            (SpellType::TacticalRecall, SpellAim::Unit(unit)) => {
+                self.units[unit].status = Status::Retreated;
+                self.units[unit].mends = true;
+                vec![BattleEvent::Retreated { unit }]
+            }
             (SpellType::BigRedButton, _) => match self.spell_caster {
                 Some(unit) => self.self_destruct(unit),
                 None => Vec::new(),
