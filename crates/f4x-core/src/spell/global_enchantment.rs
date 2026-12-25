@@ -230,7 +230,13 @@ impl<'a> UnitView<'a> {
     /// The standing rules of global enchantments and reforms that act on the unit: its wizard's own,
     /// and what the other wizards' aim at their enemies. A battle asks the same rules
     /// (`f4x_def::rules::standing`) for its units, so it takes only what the unit has without them.
-    fn global_unit_rules(&self, unit: hecs::Entity) -> Vec<(SpellId, &'a EffectRule)> {
+    ///
+    /// `own` is `own_abilities` of the unit, never the full list: these rules give some of that.
+    fn global_unit_rules(
+        &self,
+        unit: hecs::Entity,
+        own: &[Ability],
+    ) -> Vec<(SpellId, &'a EffectRule)> {
         let (Some(owner), Some(def)) = (self.unit_owner(unit), self.unit_def(unit)) else {
             return Vec::new();
         };
@@ -243,7 +249,11 @@ impl<'a> UnitView<'a> {
                 Whose::Enemy
             };
             let reforms = magic.known_unit_reforms(rules);
-            let aimed = aimed_at_units(rules, whose, &magic.global(), &reforms);
+            let globals = magic.global();
+            if reforms.is_empty() && globals.is_empty() {
+                continue;
+            }
+            let aimed = aimed_at_units(rules, whose, &globals, &reforms);
             if aimed.is_empty() {
                 continue;
             }
@@ -254,8 +264,7 @@ impl<'a> UnitView<'a> {
         if standing.is_empty() {
             return Vec::new();
         }
-        // Nothing here may read the unit's full abilities: these rules give some of them.
-        let abilities = self.own_abilities(unit);
+        let abilities = own.to_vec();
         let mutated = abilities.contains(&rules.config.abilities.mutation.mutated);
         let mut facts = Facts {
             realm: self.unit_realm_with(unit, mutated),
@@ -286,9 +295,13 @@ impl<'a> UnitView<'a> {
         standing.into_iter().map(|(s, r, _)| (s, r)).collect()
     }
 
-    /// Gives and takes the abilities the standing global rules say.
-    pub(crate) fn apply_global_abilities(&self, unit: hecs::Entity, list: &mut Vec<Ability>) {
-        let standing = self.global_unit_rules(unit);
+    /// Gives and takes the abilities the standing global rules say, and tells the modifiers they give.
+    pub(crate) fn apply_global_rules(
+        &self,
+        unit: hecs::Entity,
+        list: &mut Vec<Ability>,
+    ) -> Vec<Modifier> {
+        let standing = self.global_unit_rules(unit, list);
         for (_, rule) in &standing {
             if let Effect::GrantAbility(a) = rule.effect {
                 if !list.contains(&a) {
@@ -301,11 +314,8 @@ impl<'a> UnitView<'a> {
                 list.retain(|&x| x != a);
             }
         }
-    }
-
-    pub(crate) fn global_unit_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
         let mut mods = Vec::new();
-        for (spell, rule) in self.global_unit_rules(unit) {
+        for (spell, rule) in standing {
             if let Effect::Modify {
                 stat,
                 op,

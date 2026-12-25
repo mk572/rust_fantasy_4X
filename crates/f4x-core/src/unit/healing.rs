@@ -175,7 +175,8 @@ impl World {
 
 impl World {
     /// The original left such units alive at zero or less (1.50 note row 138).
-    pub(crate) fn remove_units_without_hit_points(&mut self) -> Vec<crate::world::Event> {
+    /// In the order of their serials.
+    pub(crate) fn units_without_hit_points(&self) -> Vec<hecs::Entity> {
         if self.battle_between.is_some() {
             return Vec::new();
         }
@@ -186,12 +187,14 @@ impl World {
             .filter(|(_, (_, h))| h.0 > 0)
             .map(|(e, _)| e)
             .collect();
+        hurt.retain(|&unit| self.units().unit_hits(unit).0 == 0);
         self.units().sort_by_serial(&mut hurt);
+        hurt
+    }
+
+    pub(crate) fn remove_the_dead(&mut self, dead: Vec<hecs::Entity>) -> Vec<crate::world::Event> {
         let mut events = Vec::new();
-        for unit in hurt {
-            if self.units().unit_hits(unit).0 > 0 {
-                continue;
-            }
+        for unit in dead {
             let (owner, kind) = (
                 self.units().unit_owner(unit),
                 self.units().unit_kind_id(unit),

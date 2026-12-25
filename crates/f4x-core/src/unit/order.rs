@@ -146,15 +146,15 @@ impl World {
             return;
         }
         self.units().sort_by_serial(&mut watchers);
-        let sighted = self.serials_seen_by(&watchers, |me, them| self.is_enemy(me, them));
-        for (watcher, enemies) in sighted {
+        let sighted = self.economy().company_of(
+            &watchers,
+            |me, them| self.is_enemy(me, them),
+            |watcher| ledger::seen_of(&self.ecs, watcher),
+        );
+        for (watcher, _) in sighted {
             let Some(order) = ledger::order_of(&self.ecs, watcher) else {
                 continue;
             };
-            let known = ledger::seen_of(&self.ecs, watcher);
-            if enemies.iter().all(|enemy| known.contains(enemy)) {
-                continue;
-            }
             let (Some(player), Some(at)) = (
                 self.units().unit_owner(watcher),
                 self.units().unit_position(watcher),
@@ -283,7 +283,11 @@ impl World {
                         to: next,
                     });
                     self.replan_walk(group);
-                    events.extend(self.collect_site(group, next, rng));
+                    let found = self.collect_site(group, next, rng);
+                    if !found.is_empty() {
+                        self.doubt_vision();
+                    }
+                    events.extend(found);
                     self.end_patrols_on_sight();
                     self.end_orders_on_sight(events);
                 }

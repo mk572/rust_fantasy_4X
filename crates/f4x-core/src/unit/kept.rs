@@ -11,12 +11,19 @@ use f4x_def::rules::stats::Modifier;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+/// What a unit can do, and what the global rules add to its stats.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Nature {
+    pub(crate) abilities: Rc<Vec<Ability>>,
+    pub(crate) global: Rc<Vec<Modifier>>,
+}
+
 #[derive(Default)]
 struct Kept {
     ecs: usize,
     paused: u32,
     modifiers: FastMap<hecs::Entity, Rc<Vec<Modifier>>>,
-    abilities: FastMap<hecs::Entity, Rc<Vec<Ability>>>,
+    natures: FastMap<hecs::Entity, Nature>,
     power: FastMap<hecs::Entity, f32>,
     player: Option<PlayerId>,
     hostile: Option<Rc<Register>>,
@@ -110,7 +117,7 @@ pub(crate) fn clear() {
     KEPT.with(|k| {
         if let Some(kept) = k.borrow_mut().as_mut() {
             kept.modifiers.clear();
-            kept.abilities.clear();
+            kept.natures.clear();
             kept.power.clear();
             kept.hostile = None;
             kept.grids.clear();
@@ -139,22 +146,22 @@ pub(crate) fn keep_modifiers(ecs: &hecs::World, unit: hecs::Entity, mods: &Rc<Ve
     });
 }
 
-pub(crate) fn abilities(ecs: &hecs::World, unit: hecs::Entity) -> Option<Rc<Vec<Ability>>> {
+pub(crate) fn nature(ecs: &hecs::World, unit: hecs::Entity) -> Option<Nature> {
     KEPT.with(|k| {
         let k = k.borrow();
         let kept = k.as_ref().filter(|kept| kept.serves_units(ecs))?;
-        kept.abilities.get(&unit).cloned()
+        kept.natures.get(&unit).cloned()
     })
 }
 
-pub(crate) fn keep_abilities(ecs: &hecs::World, unit: hecs::Entity, list: &Rc<Vec<Ability>>) {
+pub(crate) fn keep_nature(ecs: &hecs::World, unit: hecs::Entity, nature: &Nature) {
     KEPT.with(|k| {
         if let Some(kept) = k
             .borrow_mut()
             .as_mut()
             .filter(|kept| kept.serves_units(ecs))
         {
-            kept.abilities.insert(unit, list.clone());
+            kept.natures.insert(unit, nature.clone());
         }
     });
 }
@@ -177,6 +184,15 @@ pub(crate) fn keep_power(ecs: &hecs::World, unit: hecs::Entity, power: f32) {
             kept.power.insert(unit, power);
         }
     });
+}
+
+/// Whether what is kept of this world holds now: no command is halfway.
+pub(crate) fn serving(ecs: &hecs::World) -> bool {
+    KEPT.with(|k| {
+        k.borrow()
+            .as_ref()
+            .is_some_and(|kept| kept.serves_units(ecs))
+    })
 }
 
 pub(crate) fn keeping(ecs: &hecs::World, player: PlayerId) -> bool {

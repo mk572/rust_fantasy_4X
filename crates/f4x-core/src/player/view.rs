@@ -891,7 +891,11 @@ impl<'a> PlayerView<'a> {
         seen.at(at).copied().unwrap_or(false)
     }
 
+    /// As `sees`, also in the middle of a command.
     fn sees_now(&self, at: Position) -> bool {
+        if let Some(sees) = self.world.current_sees(self.me, at) {
+            return sees;
+        }
         let seen = self.seen[at.plane.index()]
             .get_or_init(|| self.world.economy().visibility(self.me, at.plane));
         seen.at(at).copied().unwrap_or(false)

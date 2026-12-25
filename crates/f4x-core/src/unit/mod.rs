@@ -469,7 +469,7 @@ impl<'a> UnitView<'a> {
         let mut mods = self.level_modifiers(unit, from + 1..to + 1);
         if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
             let magic = crate::battle::world::ranged_kind_of(
-                &self.unit_abilities(unit),
+                &self.abilities_shared(unit),
                 &self.content.rules,
             );
             let formulas = &self.content.rules;
@@ -514,7 +514,7 @@ impl<'a> UnitView<'a> {
         if self.unit_def(unit).is_none() {
             return Vec::new();
         }
-        let mut mods = self.ability_modifiers(unit);
+        let mut mods = self.ability_modifiers(&self.abilities_shared(unit));
         mods.extend(self.spell_modifiers(unit));
         mods.extend(self.items().modifiers(unit));
         mods.extend(self.temp_modifiers(unit));
@@ -574,7 +574,8 @@ impl<'a> UnitView<'a> {
                     .unit_def(unit)
                     .and_then(|d| d.stats.get(&Stat::Melee))
                     .is_some_and(|v| v.floor() > 0);
-                let shot = f4x_def::rules::weapon::drawn_shot_of(&self.unit_abilities(unit), rules);
+                let shot =
+                    f4x_def::rules::weapon::drawn_shot_of(&self.abilities_shared(unit), rules);
                 def.fit_to_arms(&mut found, melee, shot);
             }
             match f4x_def::rules::unit_effect::UnitEffect::of(def) {
@@ -620,7 +621,7 @@ impl<'a> UnitView<'a> {
         if !creature {
             return;
         }
-        let breath = f4x_def::rules::weapon::has_breath(&self.unit_abilities(unit), rules);
+        let breath = f4x_def::rules::weapon::has_breath(&self.abilities_shared(unit), rules);
         for r in &rules.spells.get(spell).effects {
             if let (
                 Condition::KindIs(_),
@@ -680,21 +681,19 @@ impl<'a> UnitView<'a> {
         if self.unit_def(unit).is_none() {
             return Vec::new();
         }
-        let mut mods = Vec::new();
-        mods.extend(self.ability_modifiers(unit));
+        let nature = self.nature(unit);
+        let mut mods = self.ability_modifiers(&nature.abilities);
         let level = self.unit_level(unit);
         if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
-            let magic = crate::battle::world::ranged_kind_of(
-                &self.unit_abilities(unit),
-                &self.content.rules,
-            );
+            let magic =
+                crate::battle::world::ranged_kind_of(&nature.abilities, &self.content.rules);
             mods.extend(hero.abilities.modifiers(&self.content.rules, level, magic));
         }
         mods.extend(self.level_modifiers(unit, 0..level + 1));
         mods.extend(self.spell_modifiers(unit));
         mods.extend(self.items().modifiers(unit));
         mods.extend(self.temp_modifiers(unit));
-        mods.extend(self.global_unit_modifiers(unit));
+        mods.extend(nature.global.iter().cloned());
         mods.extend(self.shape_modifiers(unit));
         mods
     }

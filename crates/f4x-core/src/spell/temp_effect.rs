@@ -199,25 +199,29 @@ impl<'a> UnitView<'a> {
     }
 
     pub(crate) fn abilities_shared(&self, unit: hecs::Entity) -> std::rc::Rc<Vec<Ability>> {
-        if let Some(kept) = crate::unit::kept::abilities(self.ecs, unit) {
+        self.nature(unit).abilities
+    }
+
+    /// The abilities of a unit and what the global rules add to its stats: the same rules give both.
+    pub(crate) fn nature(&self, unit: hecs::Entity) -> crate::unit::kept::Nature {
+        if let Some(kept) = crate::unit::kept::nature(self.ecs, unit) {
             if crate::unit::kept::checking() {
-                assert_eq!(
-                    *kept,
-                    self.compute_abilities(unit),
-                    "kept abilities of {unit:?}"
-                );
+                assert_eq!(kept, self.compute_nature(unit), "kept nature of {unit:?}");
             }
             return kept;
         }
-        let list = std::rc::Rc::new(self.compute_abilities(unit));
-        crate::unit::kept::keep_abilities(self.ecs, unit, &list);
-        list
+        let nature = self.compute_nature(unit);
+        crate::unit::kept::keep_nature(self.ecs, unit, &nature);
+        nature
     }
 
-    fn compute_abilities(&self, unit: hecs::Entity) -> Vec<Ability> {
-        let mut out = self.own_abilities(unit);
-        self.apply_global_abilities(unit, &mut out);
-        out
+    fn compute_nature(&self, unit: hecs::Entity) -> crate::unit::kept::Nature {
+        let mut abilities = self.own_abilities(unit);
+        let global = self.apply_global_rules(unit, &mut abilities);
+        crate::unit::kept::Nature {
+            abilities: std::rc::Rc::new(abilities),
+            global: std::rc::Rc::new(global),
+        }
     }
 
     /// What the unit has apart from global enchantments and reforms; a battle adds those itself.
@@ -303,7 +307,7 @@ impl<'a> UnitView<'a> {
             .is_some_and(|d| d.innate_magical_weapon())
             || self.unit_weapon_quality(unit) > 0
             || self
-                .flags_of(&self.unit_abilities(unit))
+                .flags_of(&self.abilities_shared(unit))
                 .contains(crate::rules::unit_flag::UnitFlag::MagicalWeapon)
     }
 
@@ -329,7 +333,7 @@ impl<'a> UnitView<'a> {
         effective_resistance(
             self.unit_stat(unit, Stat::Resistance),
             &Immunities::of(
-                &self.unit_abilities(unit),
+                &self.abilities_shared(unit),
                 &self.unit_enchantment_ids(unit),
                 &self.content.rules,
             ),
@@ -340,7 +344,7 @@ impl<'a> UnitView<'a> {
     pub fn unit_protected_from(&self, unit: hecs::Entity, realm: Option<Realm>) -> bool {
         realm.is_some_and(|realm| {
             Immunities::of(
-                &self.unit_abilities(unit),
+                &self.abilities_shared(unit),
                 &self.unit_enchantment_ids(unit),
                 &self.content.rules,
             )
@@ -360,15 +364,14 @@ impl<'a> UnitView<'a> {
         set
     }
 
-    pub(crate) fn ability_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
+    pub(crate) fn ability_modifiers(&self, abilities: &[Ability]) -> Vec<Modifier> {
         let rules = &self.content.rules;
         let mut mods = Vec::new();
-        let abilities = self.unit_abilities(unit);
-        for &id in &abilities {
+        for &id in abilities {
             let def = rules.abilities.get(id);
             mods.extend(passive_modifiers(&def.effects, Source::Ability(id)));
             if def.magic_ranged_bonus != 0
-                && crate::battle::world::ranged_kind_of(&abilities, rules)
+                && crate::battle::world::ranged_kind_of(abilities, rules)
                     == crate::battle::RangedKind::Magic
             {
                 mods.push(Modifier::new(

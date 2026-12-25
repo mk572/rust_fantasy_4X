@@ -170,7 +170,14 @@ impl<'a> Wizard<'a> {
     }
 
     pub(crate) fn known_unit_reforms(&self, rules: &crate::rules::Rules) -> Vec<SpellId> {
-        self.known_of(&rules.unit_reforms)
+        if rules.unit_reforms.is_empty() {
+            return Vec::new();
+        }
+        // A wizard knows far fewer spells than there are reforms.
+        self.component::<KnownSpells>().map_or_else(Vec::new, |k| {
+            let known = k.known.iter().copied();
+            known.filter(|&s| rules.is_unit_reform(s)).collect()
+        })
     }
 
     fn known_of(&self, listed: &[SpellId]) -> Vec<SpellId> {

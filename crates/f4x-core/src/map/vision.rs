@@ -53,11 +53,13 @@ impl Economy<'_> {
         })
     }
 
+    /// Whom each watcher sees of those that count and that it does not know yet.
     pub(crate) fn company_of(
         &self,
         watchers: &[hecs::Entity],
         counts: impl Fn(PlayerId, PlayerId) -> bool,
-    ) -> Vec<(hecs::Entity, Vec<hecs::Entity>)> {
+        known: impl Fn(hecs::Entity) -> Vec<Serial>,
+    ) -> Vec<(hecs::Entity, Vec<Serial>)> {
         let Some(map) = self.map else {
             return Vec::new();
         };
@@ -71,12 +73,12 @@ impl Economy<'_> {
         owners.sort_unstable_by_key(|p| p.0);
         owners.dedup();
         let mut met: Vec<(hecs::Entity, Option<(PlayerId, u64)>)> = Vec::new();
-        let standing: Vec<(hecs::Entity, u64, Position)> =
+        let standing: Vec<(hecs::Entity, Serial, u64, Position)> =
             self.ecs
-                .query::<(hecs::Entity, (&Owner, &Position))>()
+                .query::<(hecs::Entity, (&Owner, &Position, &Serial))>()
                 .with::<&Unit>()
                 .iter()
-                .filter_map(|(unit, (owner, &at))| {
+                .filter_map(|(unit, (owner, &at, &serial))| {
                     let known = match met.iter().find(|m| m.0 == owner.0) {
                         Some(m) => m.1,
                         None => {
@@ -95,7 +97,7 @@ impl Economy<'_> {
                         }
                     };
                     let (_, wanting) = known.filter(|k| k.1 != 0)?;
-                    Some((unit, wanting, at))
+                    Some((unit, serial, wanting, at))
                 })
                 .collect();
         if standing.is_empty() {
@@ -107,10 +109,11 @@ impl Economy<'_> {
                 let place = owners.iter().position(|&p| p == owner)?;
                 let bit = 1u64.checked_shl(u32::try_from(place).ok()?)?;
                 let mut sight = None;
-                let seen: Vec<hecs::Entity> = standing
+                let known = known(watcher);
+                let seen: Vec<Serial> = standing
                     .iter()
-                    .filter(|&&(other, wanting, p)| {
-                        if wanting & bit == 0 || p.plane != at.plane {
+                    .filter(|&&(other, serial, wanting, p)| {
+                        if wanting & bit == 0 || p.plane != at.plane || known.contains(&serial) {
                             return false;
                         }
                         let sight = *sight.get_or_insert_with(|| units.unit_sight(watcher));
@@ -122,7 +125,7 @@ impl Economy<'_> {
                             self.diagonal_extra,
                         ) && self.unit_visible_to(other, owner)
                     })
-                    .map(|&(other, ..)| other)
+                    .map(|&(_, serial, ..)| serial)
                     .collect();
                 (!seen.is_empty()).then_some((watcher, seen))
             })
@@ -288,13 +291,24 @@ impl VisionEffect {
         }
     }
 
+    /// Whether a unit may now see somebody it did not see before, or somebody it saw is now an enemy.
+    pub(crate) fn may_show_somebody(self, events: &[crate::world::Event]) -> bool {
+        let talks = |e: &crate::world::Event| matches!(e, crate::world::Event::Diplomacy(_));
+        self != Self::None || events.iter().any(talks)
+    }
+
     pub(crate) fn with_events(self, events: &[crate::world::Event]) -> Self {
         use crate::world::Event as E;
         let harmless = |e: &E| match self {
-            Self::None => matches!(e, E::Rejected(_) | E::Diplomacy(_) | E::OrderOver { .. }),
+            Self::None => matches!(
+                e,
+                E::Rejected(_) | E::Diplomacy(_) | E::OrderOver { .. } | E::ProductionBought { .. }
+            ),
             Self::Walk => matches!(
                 e,
                 E::Rejected(_)
+                    | E::Diplomacy(_)
+                    | E::OrderFailed { .. }
                     | E::UnitsMoved { .. }
                     | E::AttackRequested { .. }
                     | E::SiteEncounter { .. }
@@ -314,31 +328,23 @@ impl VisionEffect {
 pub(crate) struct VisionCache {
     player: Option<PlayerId>,
     grid: Option<VisionGrid>,
+    /// The version of the occupancy the grid was made or last followed for.
+    occupied: u64,
+    /// The command on its way only walks units, so the grid can follow them at any time.
+    walking: bool,
+    /// The walk brought something that may change what a unit sees.
+    doubtful: bool,
 }
 
 impl crate::world::World {
-    pub(crate) fn serials_seen_by(
-        &self,
-        watchers: &[hecs::Entity],
-        counts: impl Fn(PlayerId, PlayerId) -> bool,
-    ) -> Vec<(hecs::Entity, Vec<Serial>)> {
-        self.economy()
-            .company_of(watchers, counts)
-            .into_iter()
-            .map(|(watcher, others)| {
-                let others = others.into_iter().map(|o| self.units().serial_of(o));
-                (watcher, others.collect())
-            })
-            .collect()
-    }
-
     pub(crate) fn in_sight_of(
         &self,
         watchers: &[hecs::Entity],
         counts: impl Fn(PlayerId, PlayerId) -> bool,
     ) -> Vec<Serial> {
         let mut seen: Vec<Serial> = self
-            .serials_seen_by(watchers, counts)
+            .economy()
+            .company_of(watchers, counts, |_| Vec::new())
             .into_iter()
             .flat_map(|(_, others)| others)
             .collect();
@@ -359,15 +365,13 @@ impl crate::world::World {
             return;
         }
         self.units().sort_by_serial(&mut patrols);
-        for (unit, seen) in self.serials_seen_by(&patrols, |_, _| true) {
-            let new = {
-                let known = self.ecs.get::<&PatrolSeen>(unit).ok();
-                seen.iter()
-                    .any(|s| !known.as_ref().is_some_and(|k| k.0.contains(s)))
-            };
-            if new {
-                self.strip::<Standby>(unit);
-            }
+        let known = |unit| {
+            let seen = self.ecs.get::<&PatrolSeen>(unit);
+            seen.map_or_else(|_| Vec::new(), |k| k.0.clone())
+        };
+        let sighted = self.economy().company_of(&patrols, |_, _| true, known);
+        for (unit, _) in sighted {
+            self.strip::<Standby>(unit);
         }
     }
 
@@ -375,7 +379,7 @@ impl crate::world::World {
         crate::unit::kept::arm(&self.ecs, player);
         *self.vision.borrow_mut() = VisionCache {
             player: Some(player),
-            grid: None,
+            ..VisionCache::default()
         };
     }
 
@@ -395,10 +399,84 @@ impl crate::world::World {
         Some(grid.sees(at))
     }
 
+    pub(crate) fn vision_before(&self, effect: VisionEffect) {
+        let mut cache = self.vision.borrow_mut();
+        cache.walking = effect == VisionEffect::Walk;
+        cache.doubtful = false;
+    }
+
+    pub(crate) fn doubt_vision(&self) {
+        self.vision.borrow_mut().doubtful = true;
+    }
+
+    /// What the player sees at this moment, or `None` where the kept grid cannot tell: in the middle of a
+    /// command that does more than walk.
+    pub(crate) fn current_sees(&self, player: PlayerId, at: Position) -> Option<bool> {
+        let mut cache = self.vision.borrow_mut();
+        let halfway = !crate::unit::kept::serving(&self.ecs);
+        if cache.player != Some(player) || (halfway && (!cache.walking || cache.doubtful)) {
+            return None;
+        }
+        let version = self.occupancy.version;
+        let kept = cache.grid.take();
+        let is_new = kept.is_none();
+        let grid = match kept {
+            Some(mut grid) => {
+                (cache.occupied == version || self.follow_units(player, &mut grid)).then_some(grid)
+            }
+            None => None,
+        };
+        let grid = grid.unwrap_or_else(|| self.economy().vision_grid(player, None));
+        if check_vision() && (is_new || cache.occupied != version) {
+            self.assert_current(player, &grid);
+        }
+        cache.occupied = version;
+        let sees = grid.sees(at);
+        cache.grid = Some(grid);
+        Some(sees)
+    }
+
+    /// Takes the grid to where the player's units stand now; `false` if one of them is gone.
+    fn follow_units(&self, player: PlayerId, grid: &mut VisionGrid) -> bool {
+        let units = self.units();
+        let now: FastMap<hecs::Entity, Option<Position>> = units
+            .player_units(player)
+            .into_iter()
+            .map(|u| (u, units.unit_position(u)))
+            .collect();
+        if !grid.tracked().all(|(u, _)| now.contains_key(&u)) {
+            return false;
+        }
+        let moved: Vec<(hecs::Entity, Option<Position>)> = now
+            .iter()
+            .filter(|&(&u, &at)| at != grid.tracked_at(u))
+            .map(|(&u, &at)| (u, at))
+            .collect();
+        for (u, at) in moved {
+            grid.lift(u);
+            if let Some(at) = at {
+                grid.put(u, at, units.unit_sight(u));
+            }
+        }
+        true
+    }
+
+    fn assert_current(&self, player: PlayerId, grid: &VisionGrid) {
+        let fresh = self.economy().vision_grid(player, None);
+        for plane in Plane::all() {
+            assert_eq!(
+                grid.flags(plane),
+                fresh.flags(plane),
+                "kept vision is out of date"
+            );
+        }
+    }
+
     pub(crate) fn vision_after(&mut self, effect: VisionEffect, events: &[crate::world::Event]) {
         let effect = effect.with_events(events);
         let (Some(player), Some(mut grid)) = ({
             let mut cache = self.vision.borrow_mut();
+            cache.walking = false;
             (cache.player, cache.grid.take())
         }) else {
             return;
@@ -406,45 +484,17 @@ impl crate::world::World {
         let keep = match effect {
             VisionEffect::None => true,
             VisionEffect::Recount => false,
-            VisionEffect::Walk => {
-                let units = self.units();
-                let now: FastMap<hecs::Entity, Option<Position>> = units
-                    .player_units(player)
-                    .into_iter()
-                    .map(|u| (u, units.unit_position(u)))
-                    .collect();
-                let intact = grid.tracked().all(|(u, _)| now.contains_key(&u));
-                if intact {
-                    let moved: Vec<(hecs::Entity, Option<Position>)> = now
-                        .iter()
-                        .filter(|&(&u, &at)| at != grid.tracked_at(u))
-                        .map(|(&u, &at)| (u, at))
-                        .collect();
-                    let units = self.units();
-                    for (u, at) in moved {
-                        grid.lift(u);
-                        if let Some(at) = at {
-                            grid.put(u, at, units.unit_sight(u));
-                        }
-                    }
-                }
-                intact
-            }
+            VisionEffect::Walk => self.follow_units(player, &mut grid),
         };
         if !keep {
             return;
         }
         if check_vision() {
-            let fresh = self.economy().vision_grid(player, None);
-            for plane in Plane::all() {
-                assert_eq!(
-                    grid.flags(plane),
-                    fresh.flags(plane),
-                    "kept vision is out of date after {effect:?}: {events:?}"
-                );
-            }
+            self.assert_current(player, &grid);
         }
-        self.vision.borrow_mut().grid = Some(grid);
+        let mut cache = self.vision.borrow_mut();
+        cache.occupied = self.occupancy.version;
+        cache.grid = Some(grid);
     }
 }
 

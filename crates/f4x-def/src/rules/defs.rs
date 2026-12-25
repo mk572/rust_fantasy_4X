@@ -3336,6 +3336,11 @@ impl Rules {
         self.scan_reforms().into_iter().filter(aimed).collect()
     }
 
+    /// Whether the spell is one of `unit_reforms`, which are in the order of their numbers.
+    pub fn is_unit_reform(&self, spell: super::SpellId) -> bool {
+        self.unit_reforms.binary_search(&spell).is_ok()
+    }
+
     /// The path of the first of the unit's enchantments that makes it sentient.
     pub fn sentient_path(
         &self,

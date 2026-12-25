@@ -14,6 +14,8 @@ fn key(ecs: &hecs::World, e: hecs::Entity) -> Key {
 #[derive(Default, Debug)]
 pub struct Occupancy {
     squares: FastMap<Position, Vec<(Key, hecs::Entity)>>,
+    /// Another number whenever a unit came, went or moved.
+    pub(crate) version: u64,
 }
 
 impl Occupancy {
@@ -25,7 +27,10 @@ impl Occupancy {
         for bucket in squares.values_mut() {
             bucket.sort_by_key(|&(k, _)| k);
         }
-        Occupancy { squares }
+        Occupancy {
+            squares,
+            version: 0,
+        }
     }
 
     pub(crate) fn moved(
@@ -41,6 +46,7 @@ impl Occupancy {
         if !ecs.satisfies::<&Unit>(entity) {
             return;
         }
+        self.version += 1;
         let k = key(ecs, entity);
         let bucket = self.squares.entry(to).or_default();
         if let Err(place) = bucket.binary_search_by_key(&k, |&(k, _)| k) {
@@ -49,6 +55,7 @@ impl Occupancy {
     }
 
     pub(crate) fn removed(&mut self, entity: hecs::Entity, at: Position) {
+        self.version += 1;
         if let Some(bucket) = self.squares.get_mut(&at) {
             bucket.retain(|&(_, e)| e != entity);
             if bucket.is_empty() {

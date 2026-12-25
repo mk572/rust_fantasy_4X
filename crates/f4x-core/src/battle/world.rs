@@ -721,7 +721,8 @@ impl World {
                 self.put(entity, Hurt(u.lost.max(0) as u32));
             }
         }
-        events.extend(self.remove_units_without_hit_points());
+        let dead = self.units_without_hit_points();
+        events.extend(self.remove_the_dead(dead));
         events.extend(self.drown_stranded(None, rng));
         if let Some(side) = winner {
             events.push(Event::BattleEnded {

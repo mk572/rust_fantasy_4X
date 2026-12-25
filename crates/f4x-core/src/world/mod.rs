@@ -521,6 +521,7 @@ impl World {
             return self.execute_command(cmd, round, rng);
         }
         let vision = map::vision::VisionEffect::of(&cmd);
+        self.vision_before(vision);
         let paused = unit::kept::pause();
         let mut events = if cmd.is_fight() {
             self.execute_fight(battle, cmd, rng)
@@ -603,18 +604,29 @@ impl World {
         events: &mut Vec<Event>,
         paused: unit::kept::Paused,
     ) {
-        events.extend(self.remove_units_without_hit_points());
-        events.extend(self.enforce_tile_sanity());
-        self.end_dormant_relations();
-        events.extend(self.drain_diplomacy_events());
-        events.extend(self.drain_item_awards());
-        let vision = vision.with_events(events);
-        if vision == map::vision::VisionEffect::Recount {
+        let recount = map::vision::VisionEffect::Recount;
+        if vision.with_events(events) == recount {
             unit::kept::clear();
         }
         drop(paused);
-        self.end_patrols_on_sight();
-        self.end_orders_on_sight(events);
+        let dead = self.units_without_hit_points();
+        let paused = unit::kept::pause();
+        // Each of these tells by an event what it changed of a unit.
+        let mut settled = self.remove_the_dead(dead);
+        settled.extend(self.enforce_tile_sanity());
+        self.end_dormant_relations();
+        settled.extend(self.drain_diplomacy_events());
+        settled.extend(self.drain_item_awards());
+        if !settled.is_empty() && vision.with_events(&settled) == recount {
+            unit::kept::clear();
+        }
+        drop(paused);
+        events.append(&mut settled);
+        let vision = vision.with_events(events);
+        if vision.may_show_somebody(events) {
+            self.end_patrols_on_sight();
+            self.end_orders_on_sight(events);
+        }
         self.vision_after(vision, events);
         #[cfg(any(test, feature = "testutil"))]
         debug_assert_eq!(
