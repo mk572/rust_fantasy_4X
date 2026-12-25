@@ -3590,3 +3590,30 @@ fn death_reckoning_wears_down_the_other_side_each_turn() {
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn a_frozen_flier_comes_down_until_it_thaws() {
+    use f4x_def::rules::unit_flag::UnitFlag;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let flier = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.abilities.iter().any(|a| a.num() == 23 /* flying */))
+            .map(|(u, _)| u)
+            .expect("a flier");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let (first, second) = two_squares_beside(&mut w, city, flier, other);
+        let attacker = make_unit(&mut w, p, first, flier);
+        let defender = make_unit(&mut w, other, second, flier);
+        let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+        let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+        let unit = &mut built.battle.units[0];
+        assert!(unit.flag(UnitFlag::Flies), "{name}");
+        unit.freeze(1);
+        assert!(!unit.flag(UnitFlag::Flies), "{name}");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

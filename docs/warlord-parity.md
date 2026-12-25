@@ -47,7 +47,6 @@ From their help texts ("Not in effect yet"):
 - 397 `temporal_engineering`: the units they carry are not hidden.
 - 344 `spirit_link`: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones.
 - 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before.
-- 696 `ice_comet`: frozen fliers stay in the air.
 - 666 `aether_surge`: slow spells of casters are not recharged.
 - 633 `disillusionise`: the cost does not grow with what there is to end.
 - 619 `dance_of_death`: no meteors strike them.

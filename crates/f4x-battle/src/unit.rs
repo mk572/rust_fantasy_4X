@@ -739,7 +739,10 @@ impl BattleUnit {
     }
 
     pub fn flag(&self, flag: UnitFlag) -> bool {
-        self.flags.contains(flag) && !self.lost_to_fields.contains(flag)
+        // A frozen unit cannot fly.
+        self.flags.contains(flag)
+            && !self.lost_to_fields.contains(flag)
+            && !(flag == UnitFlag::Flies && self.frozen > 0)
     }
 
     pub fn has(&self, ability: Ability) -> bool {
