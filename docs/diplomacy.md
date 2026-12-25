@@ -73,6 +73,17 @@ average, fractions carried):
 Positive changes on a good relation and negative ones on a bad relation shrink; Lawful doubles negatives,
 Maniacal exaggerates them; a Charismatic actor doubles the good and halves the bad. It drifts back to the default.
 
+**Caster of Magic and Warlord** keep these rules and change numbers only (their `rules.ron` and `ai_strategy.ron`): a pact from 0 and an
+alliance from 40; a good deed counts the same whatever the feeling, and a bad one by a wizard liked no longer
+counts double; the first feeling is 2 for each shared book less 3 for each point the alignments (Nature + Life -
+Chaos - Death) are more than 4 apart; an agreed trade is worth 7; breaking a treaty costs nothing with the
+bystanders. Lawful, Maniacal and Charismatic stay (both programs keep them). In Warlord a bad deed by one disliked fades in
+steps of 20 points of feeling, not 25. Not taken, because they do not fit
+these rules: scaling what computer wizards feel for each other after turn 150 (treats the human differently), a
+rolled penalty for a human who breaks a treaty, the answer to an offer as one rolled score, patience, giving a
+spell the receiver knows, and a hostility state of its own for the Spell of Mastery. Tribute rising by the turn is
+not decoded; demands stay sized by fear.
+
 ## 6. War, peace, treaties
 
 - **Only players end or begin treaties and wars** (9.2). The only automatic ends are those of a player who is

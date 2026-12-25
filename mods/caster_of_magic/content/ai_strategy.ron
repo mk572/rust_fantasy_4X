@@ -4,8 +4,20 @@
 // Death Wish and Great Unsummoning are new, the Aura of Majesty follows the feeling (`max(0, (59 - feeling) / 30)`, the whole
 // of it each turn), and the spells the program no longer lists do nothing: Zombie Mastery, Wind Mastery, Doom Mastery, Life
 // Force, Tranquility, Crusade, Holy Arms and Nature's Wrath (its block was rewritten and jumped over: the program wins over the manual).
+//
+// From `Change_Relations` and `Init_Diplomatic_Relations` of the program: a good deed counts the same whatever the
+// feeling is, and a bad deed by a wizard liked no longer counts double (a bad one by a wizard disliked still counts
+// less); a first feeling is 2 for each shared book less 3 for each point the alignments are more than 4 apart; an
+// agreed trade is worth 7; breaking a treaty no longer costs the breaker the regard of the other wizards.
 Patch(
     opinion: (
+        contrast_factor: 1,
+        good_low_ceiling: 200,
+        good_diminish_step: 101,
+        start_alignment_weight: 3,
+        start_alignment_free: 4,
+        trade_agreed: 7,
+        broken_bystander: 0,
         enchantments: [
             (spell: 212 /* spell_of_mastery */, value: -50),
             (spell: 196 /* eternal_night */, value: -12),

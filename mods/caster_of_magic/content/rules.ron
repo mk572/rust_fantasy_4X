@@ -37,6 +37,9 @@ Patch(
     // Combat spells cost less by distance than in the original; a banished wizard can still cast
     // them at four times the cost, a Channeler at twice.
     casting_range: (beyond: [5, 8, 13, 17, 20], values: [12, 15, 20, 25, 30], banished: Some((40, 20))),
+    // A wizard pact is taken from a feeling of 0 and an alliance from 40 (`Diplomacy_Propose_Treaty` of the program
+    // refuses below these, where the original refused up to 10 and 50).
+    diplomacy: (pact_relation: -1, alliance_relation: 39),
     // Outposts grow steadily and start with a Smithy.
     outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
         spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],

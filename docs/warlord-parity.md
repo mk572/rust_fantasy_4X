@@ -19,6 +19,12 @@ never by the number in a script.
 | `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
 | `OverlandEndTurn.CAS`, `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
 
+## Diplomacy
+
+The numbers are in (`diplomacy.md` 5). Not taken over: the feelings an overland enchantment and a curse on a city
+stir (`Diplomacy.pas` `GlobalEnchantmentCastDiplomacy`, `GlobalEnchantmentPerTurnDiplomacy`; the curses' values are
+in `Spells.pas`): Warlord still uses the base game's table.
+
 ## Judgement calls
 
 - A script's movement of 2 is one square (its stats count halves), and `CDFOOD` below the citizens (in halves

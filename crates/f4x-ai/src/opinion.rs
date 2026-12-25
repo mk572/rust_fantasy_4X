@@ -101,6 +101,16 @@ pub(crate) fn start_feeling(view: &PlayerView, a: PlayerId, b: PlayerId) -> i32 
         return score.max(-k.start_floor);
     }
     let (death, life, chaos) = (Realm::Death, Realm::Life, Realm::Chaos);
+    if k.start_alignment_weight > 0 {
+        let shared: i32 = [chaos, Realm::Nature, life, Realm::Sorcery, death]
+            .iter()
+            .map(|&r| books(a, r).min(books(b, r)))
+            .sum();
+        let alignment =
+            |p| books(p, Realm::Nature) + books(p, life) - books(p, chaos) - books(p, death);
+        let apart = (alignment(a) - alignment(b)).abs() - k.start_alignment_free;
+        return (shared * k.shared_book - apart * k.start_alignment_weight).max(-k.start_floor);
+    }
     let max_death = books(a, death).max(books(b, death));
     let sum_life = books(a, life) + books(b, life);
     let max_chaos = books(a, chaos).max(books(b, chaos));
@@ -196,7 +206,7 @@ impl Memory {
                 v *= k.contrast_factor;
                 v = v.min((k.good_low_ceiling - rel) * point);
             } else {
-                v /= rel / k.diminish_step + 1;
+                v /= rel / k.good_diminish_step + 1;
             }
         } else if rel > 0 {
             v *= k.contrast_factor;

@@ -1111,6 +1111,10 @@
         chaos_book: 2,
         // Added for each book both have of Sorcery, Chaos, Nature or Life.
         shared_book: 2,
+        // Above 0, the first feeling is instead `shared_book` for each book both have of any realm, less
+        start_alignment_weight: 0,
+        // this for each point that their alignments (Nature and Life books less Chaos and Death) differ by more than
+        start_alignment_free: 0,
         // At war a feeling is at least this far below 0.
         war_hostility: 25,
         // Without an alliance a feeling is no higher than this.
@@ -1119,8 +1123,10 @@
         contrast_factor: 2,
         // A good deed to one disliked lifts the feeling to no more than this.
         good_low_ceiling: 10,
-        // A good deed to one liked, and a bad one by one disliked, is divided by one more for each this many points of the feeling (above 0).
+        // A bad deed by one disliked is divided by one more for each this many points of the feeling below 0 (above 0),
         diminish_step: 25,
+        // and a good deed to one liked by one more for each this many points above 0 (above 0).
+        good_diminish_step: 25,
         // Percent a lawful wizard counts a bad deed at,
         lawful_bad_pct: 200,
         // a maniacal one a bad deed,

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use f4x_ai::battle::order::retreat;
+use f4x_ai::Ai;
 use f4x_battle::battle::content_ref::ContentRef;
 use f4x_battle::battle::facts::{CityFacts, GroundFacts, Overland, OverlandSpell};
 use f4x_battle::battle::{BattleCommand, BattleEvent, Side};
@@ -15,10 +16,11 @@ use f4x_core::city::economy::{Item, Resource};
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::city::FoundCityError;
 use f4x_core::hero::{kind, Tier};
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
 use f4x_core::rules::{Ability, MovementType, SpellId, Stat, UnitId, UnitKind};
-use f4x_core::rules::{BuildingId, BuildingTag, RaceId};
+use f4x_core::rules::{BuildingId, BuildingTag, RaceId, Realm};
 use f4x_core::wizard::{BuildError, WizardBuild};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::testutil::Table;
@@ -1775,6 +1777,52 @@ fn a_building_adds_its_fame_and_casting_skill_to_its_wizard() -> TestResult {
             );
         }
         w.scenario_set_building(city, id, false);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_first_feeling_is_the_books_two_wizards_share_less_how_far_apart_their_alignments_are(
+) -> TestResult {
+    let content = with_mod()?;
+    let spec = NewGame {
+        seed: 7,
+        all_ai: true,
+        ..NewGame::with_wizards(5)
+    };
+    let (world, rng) = new_game(&content, &spec)?;
+    let w = Table::new(world, rng);
+    let players = w.wizards();
+    for &me in players.iter() {
+        let view = PlayerView::new(&w, me);
+        let k = &view.content().rules.ai_strategy.opinion;
+        assert!(k.start_alignment_weight > 0, "the mod weighs alignments");
+        let books = |p, r| view.mirror(p).map_or(0, |m| m.books_in(r));
+        let alignment = |p| {
+            books(p, Realm::Nature) + books(p, Realm::Life)
+                - books(p, Realm::Chaos)
+                - books(p, Realm::Death)
+        };
+        for &other in players.iter().filter(|&&o| o != me) {
+            let shared: i32 = [
+                Realm::Nature,
+                Realm::Sorcery,
+                Realm::Chaos,
+                Realm::Life,
+                Realm::Death,
+            ]
+            .iter()
+            .map(|&r| books(me, r).min(books(other, r)))
+            .sum();
+            let apart = (alignment(me) - alignment(other)).abs() - k.start_alignment_free;
+            let expected =
+                (shared * k.shared_book - apart * k.start_alignment_weight).max(-k.start_floor);
+            assert_eq!(
+                Ai::new(me).feeling(&view, other),
+                expected,
+                "{me:?} {other:?}"
+            );
+        }
     }
     Ok(())
 }
