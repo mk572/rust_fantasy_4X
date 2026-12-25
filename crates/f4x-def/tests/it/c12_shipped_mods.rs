@@ -6,7 +6,7 @@ use f4x_def::content::Content;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::rules::{AbilityDef, UnitDef, UnitKind};
-use f4x_def::testdir::{mods_dir, shipped, shipped_dir};
+use f4x_def::testdir::{mods_dir, shipped_dir};
 
 const HALF_UPKEEP: &str = "half_upkeep";
 const ABILITIES: &str = "cavalry_halberdier_abilities";
@@ -36,6 +36,12 @@ fn with(ids: &[&str]) -> Content {
     loaded
 }
 
+/// The game without any of these mods, whatever test mod the run has on.
+fn plain() -> &'static Content {
+    static PLAIN: std::sync::OnceLock<Content> = std::sync::OnceLock::new();
+    PLAIN.get_or_init(|| with(&[]))
+}
+
 fn ability(c: &Content, alias: &str) -> u16 {
     let a: &AbilityDef = c
         .rules
@@ -57,7 +63,7 @@ fn changed(after: &Content) -> Vec<(&UnitDef, &UnitDef)> {
         .units
         .defs()
         .iter()
-        .zip(shipped().rules.units.defs())
+        .zip(plain().rules.units.defs())
         .filter(|(a, b)| a != b)
         .collect()
 }
@@ -90,7 +96,7 @@ fn half_upkeep_halves_the_basic_troops_and_changes_nothing_else() {
         .units
         .defs()
         .iter()
-        .zip(shipped().rules.units.defs())
+        .zip(plain().rules.units.defs())
     {
         if basic_troop(before) {
             assert_eq!(now.upkeep.food, before.upkeep.food.half(), "{}", now.id);
@@ -104,8 +110,8 @@ fn half_upkeep_halves_the_basic_troops_and_changes_nothing_else() {
         }
     }
     assert!(halved >= 20, "{halved} basic troops halved");
-    assert_eq!(after.rules.buildings, shipped().rules.buildings);
-    assert_eq!(after.settings, shipped().settings);
+    assert_eq!(after.rules.buildings, plain().rules.buildings);
+    assert_eq!(after.settings, plain().settings);
 }
 
 #[test]
@@ -119,7 +125,7 @@ fn the_ability_mod_gives_every_cavalry_first_strike_and_every_halberdier_negate_
         .units
         .defs()
         .iter()
-        .zip(shipped().rules.units.defs())
+        .zip(plain().rules.units.defs())
     {
         let has = |u: &UnitDef, n: u16| u.abilities.iter().any(|a| a.num() == n);
         if now.kind == UnitKind::Normal && now.id.ends_with("_cavalry") {
@@ -171,7 +177,7 @@ fn the_mods_together_do_what_each_does_in_either_order() {
 #[test]
 fn the_large_walls_mod_moves_the_walls_out_and_keeps_the_gate_in_its_row() {
     let after = with(&["large_city_walls"]);
-    let (mod_wall, base) = (after.rules.battle.city_wall, &shipped().rules);
+    let (mod_wall, base) = (after.rules.battle.city_wall, &plain().rules);
     let base_wall = base.battle.city_wall;
     assert!(mod_wall.ring > base_wall.ring);
     let out = i32::from(mod_wall.ring - base_wall.ring);

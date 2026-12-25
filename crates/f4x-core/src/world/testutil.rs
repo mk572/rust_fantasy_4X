@@ -25,7 +25,11 @@ pub const MOD_FRESH_WORLDS: [(&str, u8, u64); 4] = [
 ];
 
 pub fn saves_dir() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/saves")
+    let krate = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    match f4x_def::testdir::test_mod() {
+        None => krate.join("tests/saves"),
+        Some((name, _)) => krate.join("../../target/test-mod-saves").join(name),
+    }
 }
 
 pub fn fresh_file(wizards: u8, seed: u64) -> std::path::PathBuf {

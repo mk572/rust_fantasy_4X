@@ -1216,6 +1216,7 @@ mod tests {
         };
         spawn(&mut w, P0, sea, 36 /* galley */, 1);
         w.move_stack(&soldiers, sea).map_err(|e| format!("{e:?}"))?;
+        crate::testworld::set_moves(&mut w, &soldiers, 0);
         w.balance_farmers(P0);
         let mut ai = Ai::new(P0);
         let group = voyage_with_all_aboard(&mut ai, &mut w, &soldiers, sea, land);

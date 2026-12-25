@@ -416,6 +416,7 @@ mod tests {
         let city = at(COAST_CITY.0, COAST_CITY.1);
         let home = spawn(&mut w, P0, city, 104, 1)[0];
         let walker = spawn(&mut w, P0, city, 104, 1)[0];
+        crate::testworld::set_moves(&mut w, &[walker], 1);
         let ship = spawn(&mut w, P0, city, 36 /* galley */, 1)[0];
         let idle = spawn(&mut w, P0, at(8, 6), 111 /* high_men_settlers */, 1)[0];
         let mut events = Vec::new();

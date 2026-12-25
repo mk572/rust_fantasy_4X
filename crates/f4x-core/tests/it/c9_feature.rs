@@ -777,6 +777,10 @@ fn holdings(w: &World, p: PlayerId) -> Holdings {
 
 fn rich_site(skip: usize, patch: bool) -> (Scene, LairInfo) {
     let mut s = scene_at(skip);
+    // No realm of the wizard's shuts out what a site pays, whichever wizard the content gives it.
+    for (realm, books) in [(Realm::Life, 0), (Realm::Death, 0), (Realm::Nature, 4)] {
+        s.w.cheat_set_books(s.p, realm, books);
+    }
     s.w.scenario_change_settings(|g| {
         g.rules.treasure_patch_150 = patch;
         g.world.lair_treasure_percent = 500;

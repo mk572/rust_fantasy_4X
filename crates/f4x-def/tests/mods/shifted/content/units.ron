@@ -1,0 +1,16 @@
+// The units the tests use most, each with other numbers than the shipped game has.
+(
+    change: [
+        (num: 35 /* trireme */, cost: 70, stats: {Melee: 7, Defense: 5, Resistance: 5, MaxHp: 12, Figures: 1, Moves: 3, Sight: 1.5, Transport: 3}),
+        (num: 36 /* galley */, cost: 110, stats: {Melee: 9, Ranged: 3, Defense: 5, Resistance: 7, MaxHp: 22, Figures: 1, Moves: 4, Sight: 1.5, Ammo: 6, Transport: 6}),
+        (num: 104 /* high_men_spearmen */, cost: 14, upkeep: (gold: 0.5, food: 1), stats: {Melee: 2, Defense: 3, Resistance: 5, MaxHp: 2, Figures: 7, Moves: 2, Sight: 1.5}),
+        (num: 105 /* high_men_swordsmen */, cost: 26, upkeep: (gold: 1.5, food: 1), stats: {Melee: 4, Defense: 3, Resistance: 5, MaxHp: 2, Figures: 5, Moves: 2, Sight: 1.5}),
+        (num: 106 /* high_men_bowmen */, cost: 36, stats: {Melee: 1, Ranged: 2, Defense: 2, Resistance: 5, MaxHp: 2, Figures: 5, Moves: 2, Sight: 1.5, Ammo: 6}),
+        (num: 107 /* high_men_cavalry */, cost: 54, stats: {Melee: 5, Defense: 3, Resistance: 5, MaxHp: 4, Figures: 3, Moves: 3, Sight: 1.5}),
+        (num: 110 /* high_men_engineers */, cost: 46, stats: {Melee: 1, Defense: 2, Resistance: 5, MaxHp: 2, Figures: 5, Moves: 2, Sight: 1.5, Construction: 2}),
+        (num: 111 /* high_men_settlers */, cost: 75, upkeep: (gold: 1.5, food: 1), stats: {Melee: 0, Defense: 2, Resistance: 5, MaxHp: 12, Figures: 1, Moves: 2, Sight: 1.5}),
+        (num: 113 /* high_men_paladins */, cost: 230, upkeep: (gold: 4, food: 1), stats: {Melee: 7, Defense: 6, Resistance: 9, MaxHp: 5, Figures: 3, Moves: 3, Sight: 1.5, SpecialLevel: 1}),
+        (num: 174 /* zombies */, cost: 45, stats: {Melee: 5, Defense: 4, Resistance: 4, MaxHp: 4, Figures: 5, Moves: 2, Sight: 1.5}),
+    ],
+    enable: [207 /* high_men_crusaders */, 221 /* high_men_squires */],
+)

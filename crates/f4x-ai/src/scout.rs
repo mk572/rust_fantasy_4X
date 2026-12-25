@@ -1283,7 +1283,7 @@ mod tests {
         let walker = spawn(&mut w, P0, at(28, 9), 104 /* high_men_spearmen */, 1)[0];
         w.explore(P0, sea, HalfInt::from_raw(3));
         w.move_stack(&[walker], sea).expect("aboard");
-        assert_eq!(w.units().unit_moves_left(walker), HalfInt::from_raw(0));
+        crate::testworld::set_moves(&mut w, &[walker], 0);
         let (ship, rider) = {
             let view = PlayerView::new(&w, P0);
             (view.serial_of(boat), view.serial_of(walker))
@@ -1361,7 +1361,8 @@ mod tests {
         let tower = at(8, 6);
         spawn_tower(&mut w, tower, false)?;
         w.explore(P0, tower, HalfInt::from_raw(3));
-        spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
+        let scouts = spawn(&mut w, P0, city(), 104 /* high_men_spearmen */, 2);
+        crate::testworld::set_moves(&mut w, &scouts, 1);
         let mut ai = Ai::new(P0);
         scout(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
         let serial = ai

@@ -612,3 +612,12 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
 - `spell_in` finds only what is switched on; `id_numbered` finds parked rows too.
 - The flags of a battle unit are derived again from the abilities it has left. Adding to the old set keeps the flag of
   an ability that was taken away.
+
+## Tests that hold in a changed game (25 December 2026)
+
+- `Registry::id_numbered` also answers for a row that is switched off, and `get` on it panics. A test that names a
+  number takes one the game holds.
+- Most tests that broke in the changed game leaned on speed (a unit crosses in one turn), on what the first wizard of a
+  seed happens to be, or on the first unit of a kind being a walker. Set the moves, forget the spells, ask the unit.
+- A Great Unbinding reaches only the units that fight its wizard, an Eternal Night those of everyone in any battle: the
+  target says which (`AllEnemyUnits`, `AllOtherUnits`). Two wizards who keep the same spell count once.

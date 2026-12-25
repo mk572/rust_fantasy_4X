@@ -1,10 +1,11 @@
 //! Class 9: instant unit spells.
 
 use crate::support::{around, content, text, worlds};
+use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
-use f4x_core::rules::{Ability, Realm, SpellId, Stat, UnitId, UnitKind};
+use f4x_core::rules::{Ability, MovementType, Realm, SpellId, Stat, UnitId, UnitKind};
 use f4x_core::spell::target_error::TargetError;
 use f4x_core::unit::mutation::Mutation;
 use f4x_core::wizard::magic::MagicError;
@@ -66,7 +67,11 @@ fn beside_home(w: &mut Table, p: PlayerId, unit: UnitId) -> Option<(Position, he
     let home = w.economy().cities_of(p)[0].1;
     let empty: Vec<Position> = around(w, home)
         .into_iter()
-        .filter(|&q| q != home && w.units().units_at(q).is_empty())
+        .filter(|&q| {
+            q != home
+                && w.economy().terrain_class_at(q) != Some(TerrainClass::Ocean)
+                && w.units().units_at(q).is_empty()
+        })
         .collect();
     empty
         .into_iter()
@@ -303,18 +308,18 @@ fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_re
     let (name, mut w, p) = casters().remove(0);
     let other = w.wizards()[1];
     let stasis = 67;
-    let mut best: Option<(f32, Position, hecs::Entity)> = None;
+    let mut best: Option<(f32, UnitId)> = None;
     let units: Vec<UnitId> = w
         .content()
         .rules
         .units
         .defs()
         .iter()
-        .filter(|d| d.kind != UnitKind::Hero)
+        .filter(|d| d.kind != UnitKind::Hero && d.movement != MovementType::Sailing)
         .map(|d| UnitId::new(d.num))
         .collect();
     for unit in units {
-        let Some((at, u)) = beside_home(&mut w, other, unit) else {
+        let Some((_, u)) = beside_home(&mut w, other, unit) else {
             continue;
         };
         let chance = freeing_chance(
@@ -323,12 +328,14 @@ fn stasis_holds_the_enemy_units_of_a_square_a_turn_and_then_frees_each_as_its_re
         );
         if chance > 0.0 && chance < 1.0 {
             let off = (chance - 0.5).abs();
-            if best.is_none_or(|(b, ..)| off < (b - 0.5).abs()) {
-                best = Some((chance, at, u));
+            if best.is_none_or(|(b, _)| off < (b - 0.5).abs()) {
+                best = Some((chance, unit));
             }
         }
+        w.scenario_remove_unit(u);
     }
-    let (chance, at, unit) = best.expect("a unit that can break free");
+    let (chance, kind) = best.expect("a unit that can break free");
+    let (at, unit) = beside_home(&mut w, other, kind).expect("a square for it");
     let rounds = 300;
     let (mut rolls, mut freed) = (0, 0);
     for _ in 0..rounds {

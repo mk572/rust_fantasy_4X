@@ -350,6 +350,7 @@ fn refreshing_does_not_pile_the_bonuses_up_and_they_come_off_again() {
         104, /* high_men_spearmen */
     );
     let before = b.units[0].clone();
+    let gives = shipped().rules.battle.fields.high_prayer;
     b.raise_field(
         Side::Attacker,
         Field::HighPrayer,
@@ -368,16 +369,23 @@ fn refreshing_does_not_pile_the_bonuses_up_and_they_come_off_again() {
             b.now_of(u).to_block()
         ),
         (
-            before.own_melee + 2,
-            before.own_defense + 2,
-            before.own_resistance + 3,
-            before.own_to_hit + 1,
-            before.own_to_block + 1
+            before.own_melee + gives.melee,
+            before.own_defense + gives.defense,
+            before.own_resistance + gives.resistance,
+            before.own_to_hit + gives.to_hit,
+            before.own_to_block + gives.to_block
         )
     );
-    assert_eq!(b.now(1).unwrap().melee(), 1, "the enemy gets nothing");
+    assert_eq!(
+        b.now(1).unwrap().melee(),
+        b.units[1].own_melee,
+        "the enemy gets nothing"
+    );
     b.raise_field(Side::Attacker, Field::Prayer, spell_for(Field::Prayer));
-    assert_eq!(b.now(0).unwrap().resistance(), before.own_resistance + 3);
+    assert_eq!(
+        b.now(0).unwrap().resistance(),
+        before.own_resistance + gives.resistance
+    );
     b.fields[Side::Attacker.index()].clear();
     b.note_invisibility();
     let u = &b.units[0];

@@ -896,6 +896,12 @@ fn enchant_road_enchants_every_road_within_its_reach_and_no_road_beyond() {
         for dx in 0..=(reach as u32 + 2) {
             w.scenario_set_road(at(home.plane, (home.x + dx) % width, home.y), true);
         }
+        let already: Vec<Position> = squares(&w, home.plane)
+            .filter(|q| {
+                let grid = w.map().expect("a map").plane(home.plane);
+                grid.has_enchanted_road(q.x as i32, q.y as i32)
+            })
+            .collect();
         let events = cast(&mut w, p, 54 /* enchant_road */, Target::Tile(home));
         assert_eq!(refusal(&events), None, "{name}: {events:?}");
         let map = w.map().expect("a map");
@@ -907,7 +913,7 @@ fn enchant_road_enchants_every_road_within_its_reach_and_no_road_beyond() {
             let dx = dx.min(width - dx);
             let near = dx <= reach && (q.y as i32 - home.y as i32).abs() <= reach;
             let (x, y) = (q.x as i32, q.y as i32);
-            let want = near && grid.has_road(x, y);
+            let want = (near && grid.has_road(x, y)) || already.contains(&q);
             assert_eq!(grid.has_enchanted_road(x, y), want, "{name}: {q:?}");
             enchanted += usize::from(want);
         }

@@ -295,9 +295,12 @@ mod tests {
         );
         assert!(!tables.icons.battle_info.is_empty());
         let units = rules.units.len() + rules.units.off_nums().count();
-        assert!(!tables.sounds.units.is_empty() && tables.sounds.units.len() <= rules.units.len());
+        assert!(!tables.sounds.units.is_empty() && tables.sounds.units.len() <= units);
         assert_eq!(tables.units.len(), units);
-        assert_eq!(tables.wizards.len(), rules.wizards.len());
+        assert_eq!(
+            tables.wizards.len(),
+            rules.wizards.len() + rules.wizards.off_nums().count()
+        );
         Ok(())
     }
 

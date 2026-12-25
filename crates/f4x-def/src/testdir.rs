@@ -24,13 +24,33 @@ pub fn shipped_version_dir() -> PathBuf {
     mods_dir().join("original_1_3").join("content")
 }
 
+/// The content of the test mod named in `F4X_TEST_MOD`, a folder of `tests/mods`: the whole suite then plays the
+/// shipped game with its numbers changed (`scripts/test_modded.py`).
+pub fn test_mod() -> Option<(String, PathBuf)> {
+    let name = std::env::var("F4X_TEST_MOD")
+        .ok()
+        .filter(|n| !n.is_empty())?;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/mods")
+        .join(&name)
+        .join("content");
+    assert!(dir.is_dir(), "no test mod at {}", dir.display());
+    Some((name, dir))
+}
+
+/// The game most tests play: the original's version mod on the base, under the test mod if one is on.
 pub fn shipped() -> &'static crate::content::Content {
     static SHIPPED: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
     SHIPPED.get_or_init(|| {
         let base = shipped_dir();
         let version = shipped_version_dir();
-        crate::load::load_content_layers(&[version.as_path(), base.as_path()])
-            .expect("the shipped content loads")
+        let test = test_mod().map(|(_, dir)| dir);
+        let layers: Vec<&Path> = test
+            .iter()
+            .chain([&version, &base])
+            .map(PathBuf::as_path)
+            .collect();
+        crate::load::load_content_layers(&layers).expect("the shipped content loads")
     })
 }
 

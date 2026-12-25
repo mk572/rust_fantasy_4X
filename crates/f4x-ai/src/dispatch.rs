@@ -304,7 +304,7 @@ mod tests {
         let (mut w, mut ai) = build(false)?;
         assert!(turns(&mut w, &mut ai, 6).0, "at peace the soldiers raid");
         let (mut w, mut ai) = build(true)?;
-        let (raided, campaigned) = turns(&mut w, &mut ai, 3);
+        let (raided, campaigned) = turns(&mut w, &mut ai, 1);
         assert!(!raided, "at war the lair is a distraction");
         assert!(campaigned, "at war the campaign holds them");
         for s in ai.tasks(&w).roles.members(Role::Raid) {

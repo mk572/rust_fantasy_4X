@@ -816,9 +816,9 @@ fn a_strong_disjunction_takes_a_rivals_global_spell_and_is_refused_on_the_caster
 fn spell_blast_ends_a_cast_at_the_price_of_what_its_wizard_had_spent() {
     for (name, mut w, p, other) in rivals() {
         let spell = SpellId::new(79 /* time_stop */);
-        let cost = i32::try_from(w.content().rules.spells.get(spell).cost).expect("a cost");
-        let owed = cost / 3;
         w.cheat_learn_spell(other, spell);
+        let cost = w.casting_cost(other, spell, false);
+        let owed = cost / 3;
         w.scenario_casting(other, spell, owed);
         let before = w.player(p).expect("a player").treasury().mana;
         let events = cast_at(

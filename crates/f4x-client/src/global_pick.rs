@@ -382,9 +382,14 @@ impl App {
         let Some(spell) = rules.spells.id_numbered(209 /* disjunction */) else {
             return;
         };
-        let globals: Vec<SpellId> = [59, 118, 119, 120, 121]
-            .into_iter()
-            .filter_map(|n| rules.spells.id_numbered(n))
+        let globals: Vec<SpellId> = rules
+            .spells
+            .iter()
+            .filter(|(_, d)| {
+                use f4x_def::rules::{effects::SpellTag, SpellTarget};
+                d.is(SpellTag::Enchantment) && d.target == SpellTarget::None
+            })
+            .map(|(id, _)| id)
             .collect();
         let rivals: Vec<PlayerId> = self
             .game

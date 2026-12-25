@@ -1,0 +1,4 @@
+// Fewer ready-made wizards.
+(
+    disable: [6 /* rjak */, 12 /* tlaloc */],
+)

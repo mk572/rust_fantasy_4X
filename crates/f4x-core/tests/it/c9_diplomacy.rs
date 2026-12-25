@@ -2219,6 +2219,11 @@ fn a_gift_unit_appears_in_the_receivers_nearest_city_on_the_plane_it_came_from_f
     for (name, mut w, ids) in met() {
         let (giver, receiver) = (ids[0], ids[1]);
         let _ = another_city(&mut w, receiver, 1);
+        // Both on one plane, wherever the content's wizards began.
+        let far = another_city(&mut w, giver, 1);
+        if let Some(city) = far {
+            w.capture_city(city, receiver);
+        }
         let theirs: Vec<Position> = w
             .economy()
             .cities_of(receiver)

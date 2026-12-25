@@ -159,8 +159,14 @@ mod tests {
         Ok(())
     }
 
+    /// A square whose change shows in the city's figures.
     fn worked_square(w: &World, num: u16, city: Position) -> Result<Position, String> {
         let id = spell(w, num)?;
+        let now = economies(w, None);
+        let shows = |sq| {
+            w.square_change(P0, id, sq)
+                .is_some_and(|c| economies(w, Some(Supposed::Square(c))) != now)
+        };
         w.economy()
             .city_area(city)
             .into_iter()
@@ -172,6 +178,7 @@ mod tests {
                         Some(TerrainClass::Grassland | TerrainClass::Forest)
                     )
                     && w.check_target(P0, id, Some(Target::Tile(sq))).is_ok()
+                    && shows(sq)
             })
             .ok_or(format!("a square for spell {num}"))
     }

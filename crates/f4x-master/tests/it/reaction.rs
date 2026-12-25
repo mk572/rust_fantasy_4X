@@ -443,12 +443,18 @@ fn whoever_is_offered_a_sold_item_may_answer() {
             from: Spot::Vault(slot),
         },
     );
-    let offers = PlayerView::new(&t.game, b).offers();
-    let index = offers
-        .iter()
-        .position(|o| matches!(o, Offer::Resale { .. }))
+    let offered = |p| {
+        let offers = PlayerView::new(&t.game, p).offers();
+        let index = offers
+            .iter()
+            .position(|o| matches!(o, Offer::Resale { .. }))?;
+        Some((p, index))
+    };
+    let others = t.game.player_ids().into_iter().filter(|&p| p != a);
+    let (player, index) = (others.into_iter())
+        .find_map(offered)
         .expect("the item is offered on");
-    t.takes(b, Command::RejectOffer { player: b, index });
+    t.takes(player, Command::RejectOffer { player, index });
 }
 
 #[test]

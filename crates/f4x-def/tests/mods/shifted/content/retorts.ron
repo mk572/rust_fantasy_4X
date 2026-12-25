@@ -1,0 +1,6 @@
+// Two retorts fewer, one more, and another price.
+(
+    change: [(num: 1 /* warlord */, cost: 1)],
+    disable: [6 /* divine_power */, 13 /* famous */],
+    enable: [20 /* astrologer */],
+)

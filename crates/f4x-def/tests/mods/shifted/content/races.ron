@@ -1,0 +1,7 @@
+// One race fewer; the high men train two units more and grow faster.
+(
+    change: [
+        (num: 8 /* high_men */, units: [104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 207 /* high_men_crusaders */, 221 /* high_men_squires */], outpost_growth: 14),
+    ],
+    disable: [9 /* klackon */],
+)

@@ -224,22 +224,25 @@ fn a_banished_wizard_whose_return_was_ended_begins_it_again_at_the_turns_end() {
     }
 }
 
+/// A retort any wizard may have and the fame it gives: one that gives some, if the content has such.
 fn famous(w: &World) -> (Retort, i32) {
-    w.content()
-        .rules
-        .retorts
-        .iter()
-        .find_map(|(r, def)| {
-            def.effects.iter().find_map(|e| match e.effect {
-                Effect::Modify {
-                    stat: Stat::StartingFame,
-                    value,
-                    ..
-                } if def.requires.is_empty() => Some((r, value.floor())),
-                _ => None,
-            })
+    let retorts = &w.content().rules.retorts;
+    let gives_fame = retorts.iter().find_map(|(r, def)| {
+        def.effects.iter().find_map(|e| match e.effect {
+            Effect::Modify {
+                stat: Stat::StartingFame,
+                value,
+                ..
+            } if def.requires.is_empty() => Some((r, value.floor())),
+            _ => None,
         })
-        .expect("a retort that gives fame")
+    });
+    gives_fame
+        .or_else(|| {
+            let plain = retorts.iter().find(|(_, d)| d.requires.is_empty())?;
+            Some((plain.0, 0))
+        })
+        .expect("a retort without conditions")
 }
 
 fn build(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {

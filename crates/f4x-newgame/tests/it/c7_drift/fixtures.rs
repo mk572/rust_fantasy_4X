@@ -1,14 +1,14 @@
 //! The saved fresh games `f4x-core`'s tests load are what `new_game` makes today. Refresh:
 //! `F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures`
 
+use f4x_core::world::testutil;
 use f4x_def::testdir::{shipped, TestResult};
 use f4x_newgame::setup::{new_game, NewGame};
 
 fn fresh_file(name: Option<&str>, wizards: u8, seed: u64) -> std::path::PathBuf {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-core/tests/saves");
     match name {
-        None => dir.join(format!("fresh_w{wizards}_s{seed}.save")),
-        Some(name) => dir.join(format!("fresh_{name}_w{wizards}_s{seed}.save")),
+        None => testutil::fresh_file(wizards, seed),
+        Some(name) => testutil::fresh_mod_file(name, wizards, seed),
     }
 }
 

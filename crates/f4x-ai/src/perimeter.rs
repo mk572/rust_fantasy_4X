@@ -219,6 +219,7 @@ mod tests {
         spawn(&mut w, P0, at(10, 6), 104 /* high_men_spearmen */, 1);
         spawn(&mut w, P1, at(8, 6), 105 /* high_men_swordsmen */, n);
         let spare = spawn(&mut w, P0, at(6, 3), 105 /* high_men_swordsmen */, 3);
+        crate::testworld::set_moves(&mut w, &spare, 1);
         w.make_contact(P0, P1);
         w.declare_war(P0, P1);
         (w, spare)

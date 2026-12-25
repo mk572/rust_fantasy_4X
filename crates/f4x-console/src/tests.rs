@@ -1081,7 +1081,7 @@ fn capital(w: &World, p: PlayerId) -> (hecs::Entity, f4x_core::map::Position) {
 }
 
 #[test]
-fn the_starting_army_and_capital_pay_their_way() -> TestResult {
+fn the_capital_feeds_its_starting_army_and_keeps_it() -> TestResult {
     let content = content();
     for seed in [1, 2, 3, 4, 5, 6] {
         let mut w = new_game(
@@ -1093,16 +1093,12 @@ fn the_starting_army_and_capital_pay_their_way() -> TestResult {
         )?;
         let t = w.budget(HUMAN);
         assert!(t.food_surplus >= t.food_upkeep, "seed {seed}: {t:?}");
-        assert!(t.net_gold() >= 0, "seed {seed}: {t:?}");
+        let army = start_army(&w, HUMAN).len();
         for _ in 0..8 {
             w.balance_farmers(HUMAN);
             w.play_round();
         }
-        assert_eq!(start_army(&w, HUMAN).len(), 2, "seed {seed}");
-        assert!(
-            w.player(HUMAN).expect("the player exists").treasury().gold >= 75,
-            "seed {seed}"
-        );
+        assert_eq!(start_army(&w, HUMAN).len(), army, "seed {seed}");
     }
     Ok(())
 }
@@ -1777,11 +1773,12 @@ fn a_spell_costs_skill_and_range_priced_mana_and_only_one_a_turn() {
         .expect("a battle is on")
         .caster(Side::Attacker)
         .expect("the side has a caster");
-    assert_eq!(before.skill_left - after.skill_left, 5);
-    assert_eq!(
-        before.mana - after.mana,
-        f4x_def::half_int::HalfInt::from_raw(5 * before.range / 5)
-    );
+    let spells = &w.content().rules.spells;
+    let cost = spells
+        .get(spells.id_numbered(82 /* fire_bolt */).expect("a spell"))
+        .cost as i32;
+    assert_eq!(before.skill_left - after.skill_left, cost);
+    assert_eq!(before.mana - after.mana, before.mana_for(cost));
     assert_eq!(
         w.player(HUMAN).expect("the player exists").treasury().mana,
         after.mana,

@@ -1416,25 +1416,12 @@ mod send_tests {
         let mut ai = Ai::new(P0);
         ai.record_refusals(true);
         let mut events = Vec::new();
-        let mut y = 8;
-        while w.units().unit_moves_left(units[0]) != 0 {
-            y += 1;
-            ai.order(
-                &mut Seat::new(&mut w, P0),
-                Command::MoveStack {
-                    units: units.clone(),
-                    to: at(5, y),
-                },
-                &mut events,
-            );
-            assert!(y < 20, "the moves never ran out");
-        }
-        ai.take_refusals();
+        crate::testworld::set_moves(&mut w, &units, 0);
         let sent = ai.send(
             &mut Seat::new(&mut w, P0),
             Command::MoveStack {
                 units,
-                to: at(5, y + 1),
+                to: at(5, 9),
             },
             &mut events,
         );

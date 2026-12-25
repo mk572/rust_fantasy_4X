@@ -577,7 +577,7 @@ mod tests {
             &[(113 /* high_men_paladins */, (3, 5))],
             &[
                 (104 /* high_men_spearmen */, (10, 5)),
-                (114 /* klackon_spearmen */, (10, 6)),
+                (113 /* high_men_paladins */, (10, 6)),
                 (168 /* werewolves */, (10, 7)),
             ],
             1,

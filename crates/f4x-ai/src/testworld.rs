@@ -201,6 +201,28 @@ pub fn spawn(
         .collect()
 }
 
+/// The number of the slowest unit a city trains that walks: for a way that must take several turns.
+pub fn slowest_soldier() -> u16 {
+    use f4x_def::rules::{MovementType, UnitKind};
+    let units = &shipped().rules.units;
+    units
+        .iter()
+        .map(|(_, d)| d)
+        .filter(|d| d.kind == UnitKind::Normal && d.movement == MovementType::Walking)
+        .filter(|d| d.hireable && !d.never_built)
+        .min_by_key(|d| (d.stats.get(&f4x_def::rules::Stat::Moves), d.num))
+        .expect("a unit that walks")
+        .num
+}
+
+/// Leaves each unit this many moves for the turn, so that a test does not depend on how fast the content
+/// makes it.
+pub fn set_moves(world: &mut World, units: &[hecs::Entity], moves: i32) {
+    for &u in units {
+        world.scenario_set_moves_left(u, f4x_def::half_int::HalfInt::from_int(moves));
+    }
+}
+
 pub fn spawn_site(
     world: &mut World,
     pos: Position,

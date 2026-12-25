@@ -1,0 +1,6 @@
+// The first year, what an upkeep weighs and the prizes of a battle, all other than in the shipped game.
+Patch(
+    first_year: 1200,
+    upkeep_turns: 40,
+    renown: (xp_per_kill: 3, fame_kills: 5, just_cause_fame: 8),
+)

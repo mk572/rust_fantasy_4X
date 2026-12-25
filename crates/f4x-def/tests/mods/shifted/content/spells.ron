@@ -1,0 +1,13 @@
+// Other prices.
+(
+    change: [
+        (num: 82 /* fire_bolt */, cost: 7, research_cost: 90),
+        (num: 14 /* change_terrain */, cost: 65, research_cost: 450),
+        (num: 97 /* raise_volcano */, cost: 170, research_cost: 720),
+        (num: 120 /* bless */, cost: 8, research_cost: 35, upkeep: 2),
+        (num: 124 /* healing */, cost: 12, research_cost: 120),
+        (num: 125 /* holy_armor */, cost: 21, research_cost: 150, upkeep: 1),
+    ],
+    disable: [15 /* path_finding */, 59 /* phantom_beast */, 91 /* fire_giant */, 21 /* petrify */],
+    enable: [225 /* reaper_slash */, 228 /* survival_instinct */, 232 /* massacre */],
+)

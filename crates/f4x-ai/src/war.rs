@@ -868,8 +868,12 @@ mod tests {
         assert_eq!(muster.objective, Some(target));
         assert_eq!(
             Some(muster.rally),
-            crate::assembly::rally_of(&ai.tasks(&w), target),
-            "the rally point"
+            ai.tasks(&w)
+                .assemblies
+                .iter()
+                .find(|a| a.target == target)
+                .and_then(|a| a.rally.or(a.beside)),
+            "the rally point, or the square beside the target when all arrive together"
         );
         assert_eq!(members.len(), min_march(), "{members:?}");
         let view = PlayerView::new(&w, P0);
@@ -1197,6 +1201,7 @@ mod tests {
             104, /* high_men_spearmen */
             6,
         );
+        crate::testworld::set_moves(&mut w, &troops, 1);
         let mut ai = Ai::new(P0);
         let mut events = Vec::new();
         run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);

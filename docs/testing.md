@@ -16,6 +16,21 @@ How `rust_coding_rules.md` applies here. Commands: `CLAUDE.md`. Test design per 
 - Whether the unit strength estimate matches the battles is checked by the duel harness (`combat.md` 11), not
   by tests.
 
+## The changed game
+
+`python3 scripts/test_modded.py` runs the suite with a test mod (`crates/f4x-def/tests/mods/shifted`) over the
+shipped content: other numbers for the units, buildings, spells and rules the tests use most, a race, retorts, spells
+and wizards fewer, parked rows switched on. A test that fails there and passes in the normal run assumes a setting.
+Run it after adding tests or changing content. How to write a test that holds in both:
+
+- Read the number from the content, or compare with what the same call gives without the change under test.
+- Say how many moves a unit has (`testworld::set_moves`, `scenario_set_moves_left`) when a way must take longer than a
+  turn; take the slowest unit (`testworld::slowest_soldier`) when it must take several.
+- Pick content by what it does (a global enchantment, a retort that gives fame), not from a list of numbers.
+- Do not lean on the wizard, city or square a seed happens to give: search for one that shows the effect, or set it up.
+
+The test mod is hand-written. Widen it when a kind of assumption gets past it, and update `content.sha256`.
+
 ## Content hashes
 
 Each crate with `.ron` files has `content.sha256`; after an intended change run

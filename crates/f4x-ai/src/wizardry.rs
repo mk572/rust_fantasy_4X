@@ -1973,7 +1973,11 @@ mod tests {
             .wizard()
             .and_then(|m| m.casting())
             .ok_or("a spell is being cast")?;
-        assert_eq!(casting.spell, spirit);
+        assert!(
+            summons_melder(&view, view.spell(casting.spell)),
+            "a spirit that can meld: {:?}",
+            casting.spell
+        );
         Ok(())
     }
 
@@ -2252,10 +2256,7 @@ mod tests {
                 .copied()
                 .collect();
             for spell in known {
-                let rules = &w.content().rules;
-                if kind(rules, rules.spells.get(spell)) == Kind::Summon {
-                    w.cheat_forget_spell(P1, spell);
-                }
+                w.cheat_forget_spell(P1, spell);
             }
             w.cheat_learn_spell(P1, summon_hero);
             for k in 0..hired {
@@ -3221,7 +3222,7 @@ mod tests {
         };
         drop(view);
         for u in PlayerView::new(&w, P1).my_units() {
-            w.scenario_set_hurt(u, 0);
+            w.scenario_remove_unit(u);
         }
         let paladins = spawn(&mut w, P1, circle, 113 /* high_men_paladins */, 1);
         let before = lycanthropy_target(&PlayerView::new(&w, P1), lycanthropy);

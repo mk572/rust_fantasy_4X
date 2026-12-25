@@ -897,8 +897,10 @@ fn spell(w: &World, number: u16) -> f4x_core::rules::SpellId {
         .expect("a spell")
 }
 
-fn cast(w: &mut Table, number: u16, aim: SpellAim, mana: u32) -> Vec<Event> {
+/// Casts the spell at its plain price.
+fn cast(w: &mut Table, number: u16, aim: SpellAim) -> Vec<Event> {
     let spell = spell(w, number);
+    let mana = w.content().rules.spells.get(spell).cost;
     w.apply(Command::Battle(BattleCommand::Cast { spell, aim, mana }))
 }
 
@@ -907,7 +909,7 @@ fn a_battle_spell_is_paid_from_the_reserve_and_once_a_turn() {
     for mut f in casters() {
         let foe = ids(&f.w, Side::Defender)[0];
         let before = mana(&f.w, f.a);
-        let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe), 5);
+        let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe));
         assert_eq!(battle_error(&events), None, "{}: {events:?}", f.name);
         let paid = events
             .iter()
@@ -919,7 +921,7 @@ fn a_battle_spell_is_paid_from_the_reserve_and_once_a_turn() {
         assert!(paid > HalfInt::ZERO, "{}: a cast was free", f.name);
         assert_eq!(mana(&f.w, f.a), before - paid, "{}: the reserve", f.name);
         let left = mana(&f.w, f.a);
-        let again = cast(&mut f.w, 83, SpellAim::Unit(foe), 5);
+        let again = cast(&mut f.w, 83, SpellAim::Unit(foe));
         assert_eq!(
             battle_error(&again),
             Some(BattleError::Spell(SpellError::AlreadyCast)),
@@ -943,7 +945,7 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
                 SpellAim::Tile(f.w.battle().expect("a battle").units[mine].cell),
             ),
         ] {
-            let events = cast(&mut f.w, number, aim, 5);
+            let events = cast(&mut f.w, number, aim);
             assert!(
                 matches!(battle_error(&events), Some(BattleError::Spell(_))),
                 "{}: spell {number}: {events:?}",
@@ -961,7 +963,7 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
                 })
                 .map(|(_, d)| d.num)
                 .expect("a battle spell the wizard does not know");
-        let events = cast(&mut f.w, unknown, SpellAim::Unit(foe), 5);
+        let events = cast(&mut f.w, unknown, SpellAim::Unit(foe));
         assert_eq!(
             battle_error(&events),
             Some(BattleError::Spell(SpellError::NotKnown)),
@@ -974,7 +976,7 @@ fn a_battle_spell_on_the_wrong_target_or_not_known_is_refused_and_costs_nothing(
             "{}: a refused cast changed the game",
             f.name
         );
-        let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe), 5);
+        let events = cast(&mut f.w, 82 /* fire_bolt */, SpellAim::Unit(foe));
         assert_eq!(battle_error(&events), None, "{}: {events:?}", f.name);
     }
 }
@@ -991,7 +993,7 @@ fn the_wizard_of_the_side_to_play_casts_and_the_other_waits() {
             f.name
         );
         let before = mana(&f.w, f.a);
-        let events = cast(&mut f.w, 130, SpellAim::Unit(mine), 0);
+        let events = cast(&mut f.w, 130, SpellAim::Unit(mine));
         assert!(
             matches!(battle_error(&events), Some(BattleError::Spell(_))),
             "{}: the wizard cast on the other side's turn: {events:?}",
@@ -1198,18 +1200,21 @@ fn defenders_that_flee_may_run_onto_a_full_square() {
         let attacked_from = f.w.units().unit_position(f.attacker).expect("a position");
         let owner = f.b;
         let kind = f.w.units().unit_kind_id(f.defender).expect("a kind");
+        let flies = f.w.units().unit_def(f.defender).map(|d| d.movement)
+            == Some(f4x_core::rules::MovementType::Flying);
         let near: Vec<_> = around(&f.w, site)
             .into_iter()
             .filter(|&p| {
                 p != attacked_from
                     && f.w.economy().city_at(p).is_none()
                     && f.w.economy().feature_entity_at(p).is_none()
-                    && f.w.economy().terrain_class_at(p) != Some(TerrainClass::Ocean)
-                    && f.w.units().units_at(p).is_empty()
+                    && (flies || f.w.economy().terrain_class_at(p) != Some(TerrainClass::Ocean))
+                    && (f.w.units().units_at(p).iter())
+                        .all(|&u| f.w.units().unit_owner(u) == Some(owner))
             })
             .collect();
         for &p in &near {
-            for _ in 0..f.w.tile_limit(p) {
+            for _ in f.w.units().units_at(p).len()..f.w.tile_limit(p) {
                 f.w.apply(Command::CreateUnit {
                     owner,
                     pos: p,

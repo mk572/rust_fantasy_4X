@@ -538,6 +538,9 @@ mod tests {
         )
         .map_err(|e| format!("{e:?}"))?;
         let first = chosen_for(&ai, &w).ok_or("a square")?;
+        for &u in &south {
+            w.cheat_move_unit(u, at(4, 9));
+        }
         let full = w.max_tile();
         spawn(&mut w, P1, first, 104 /* high_men_spearmen */, full);
         assert!(
@@ -623,20 +626,9 @@ mod tests {
             race: w.content().rules.races.id_numbered(8 /* high_men */),
             population: 6,
         });
-        let by_gate = spawn(
-            &mut w,
-            P0,
-            at(COAST_CITY.0, COAST_CITY.1),
-            104, /* high_men_spearmen */
-            1,
-        )[0];
-        let walker = spawn(
-            &mut w,
-            P0,
-            at(INLAND_CITY.0, 10),
-            104, /* high_men_spearmen */
-            1,
-        )[0];
+        let slow = crate::testworld::slowest_soldier();
+        let by_gate = spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), slow, 1)[0];
+        let walker = spawn(&mut w, P0, at(INLAND_CITY.0, 10), slow, 1)[0];
         let ai = Ai::new(P0);
         let square = at(4, 5);
         let walks = |w: &World, u| turns(&ai, w, u, square).ok_or("a way");

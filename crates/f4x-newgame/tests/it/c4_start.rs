@@ -298,11 +298,12 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
         }
     }
     let heroes = w.units().all_heroes().len();
-    if heroes != rules.hero_templates.len() {
-        say(
-            "heroes",
-            format!("{heroes} heroes for {} types", rules.hero_templates.len()),
-        );
+    // A hero of class `Each` comes when called, one for each wizard.
+    let named = (rules.hero_templates.iter())
+        .filter(|t| t.class != f4x_def::rules::HeroClass::Each)
+        .count();
+    if heroes != named {
+        say("heroes", format!("{heroes} heroes for {named} types"));
     }
     bad
 }

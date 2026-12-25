@@ -1,0 +1,12 @@
+// Other prices and upkeep.
+(
+    change: [
+        (num: 0 /* barracks */, cost: 42, upkeep_gold: 1),
+        (num: 5 /* smithy */, cost: 55, upkeep_gold: 2),
+        (num: 12 /* sawmill */, cost: 95, upkeep_gold: 1),
+        (num: 13 /* library */, cost: 75, upkeep_gold: 2),
+        (num: 19 /* shrine */, cost: 85, upkeep_gold: 2),
+        (num: 29 /* builders_hall */, cost: 70, upkeep_gold: 2),
+        (num: 32 /* city_walls */, cost: 130, upkeep_gold: 1),
+    ],
+)

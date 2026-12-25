@@ -1,0 +1,7 @@
+// A shorter battle, other mana for a shot and a tougher web.
+Patch(
+    turn_limit: 60,
+    shot_mana: 4,
+    web_hits: 15,
+    node_aura_bonus: 3,
+)
