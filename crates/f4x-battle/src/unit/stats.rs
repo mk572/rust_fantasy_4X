@@ -1,18 +1,19 @@
 //! A unit's numbers, derived from its sheet and never stored. Order: definition, level, hero and
 //! global modifiers in one sum, lasting spells, life steal hits, battlefield spells.
 
+use f4x_def::rules::standing::{aimed_at_units, holds};
 use std::sync::{Arc, OnceLock};
 
 use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::damage_type::{DamageTypes, RangedKind};
-use f4x_def::rules::effects::{CombatRole, Effect, Trigger};
-use f4x_def::rules::facts::{eval, Facts};
+use f4x_def::rules::effects::{CombatRole, Effect};
+use f4x_def::rules::facts::Facts;
 use f4x_def::rules::global_effect::{charm_of_life_hits, GlobalEffect};
 use f4x_def::rules::hook_name::HEROISM;
 use f4x_def::rules::retort_stat::stat_with;
 use f4x_def::rules::stats::{
-    compute, compute_half, passive_modifiers, thrown_modifiers, ModOp, Modifier, Source, Stat,
+    compute, compute_half, thrown_modifiers, ModOp, Modifier, Source, Stat,
 };
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use f4x_def::rules::{Ability, Id, LevelPathDef, MovementType, Rules, SpellId, UnitDef, UnitKind};
@@ -201,10 +202,7 @@ impl BattleUnit {
     /// The path an enchantment that makes it sentient gives.
     pub(crate) fn sentient_path(&self) -> Option<Id<LevelPathDef>> {
         let rules = self.rules()?;
-        self.sheet
-            .enchantments
-            .iter()
-            .find_map(|&s| rules.spells.try_get(s)?.sentient)
+        rules.sentient_path(self.sheet.enchantments.iter().copied())
     }
 
     pub fn level(&self) -> usize {
@@ -263,51 +261,12 @@ impl BattleUnit {
         &self.wizards[self.sheet.home.index()]
     }
 
-    fn level_modifiers(
-        sentient: Option<Id<LevelPathDef>>,
-        def: &UnitDef,
-        rules: &Rules,
-        levels: std::ops::Range<usize>,
-    ) -> Vec<Modifier> {
-        let Some(path) = def
-            .level_path
-            .or(sentient)
-            .map(|p| rules.level_paths.get(p))
-        else {
-            return Vec::new();
-        };
-        let mut mods = Vec::new();
-        for i in levels {
-            if let Some(effects) = path.level(i) {
-                mods.extend(
-                    passive_modifiers(effects, Source::Level(i as u8))
-                        .into_iter()
-                        .filter(|m| {
-                            !matches!(m.stat, Stat::Melee | Stat::Ranged) || def.has_attack(m.stat)
-                        }),
-                );
-            }
-        }
-        mods
-    }
-
     fn global_modifiers(&self, rules: &Rules, def: Option<&UnitDef>) -> OfGlobals {
         let owner = self.owner();
         let opponent = &self.wizards[self.sheet.home.other().index()];
-        let reforms_of = |w: &WizardSheet| -> Vec<SpellId> {
-            w.known
-                .iter()
-                .copied()
-                .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform))
-                .collect()
-        };
-        let reforms = reforms_of(owner);
-        let enemy_reforms = reforms_of(opponent);
-        if owner.globals.is_empty()
-            && opponent.globals.is_empty()
-            && reforms.is_empty()
-            && enemy_reforms.is_empty()
-        {
+        let own = aimed_at_units(rules, true, &owner.globals, &owner.known);
+        let others = aimed_at_units(rules, false, &opponent.globals, &opponent.known);
+        if own.is_empty() && others.is_empty() {
             return OfGlobals::default();
         }
         let facts_for = |w: &WizardSheet, side: Side| {
@@ -338,45 +297,25 @@ impl BattleUnit {
         let own_facts = facts_for(owner, self.sheet.home);
         let enemy_facts = facts_for(opponent, self.sheet.home.other());
         let mut out = OfGlobals::default();
-        let of_globals = owner.globals.iter().map(|&s| (s, false, false));
-        let of_reforms = reforms.iter().map(|&s| (s, true, false));
-        let of_enemy = enemy_reforms.iter().map(|&s| (s, true, true));
-        // The other side's global enchantments, like its reforms, give only what they aim at these units.
-        let of_enemy_globals = opponent.globals.iter().map(|&s| (s, true, true));
-        let all = of_globals
-            .chain(of_reforms)
-            .chain(of_enemy)
-            .chain(of_enemy_globals);
-        for (spell, reform, enemy) in all {
-            let spell_def = rules.spells.get(spell);
-            let facts = if enemy { &enemy_facts } else { &own_facts };
-            let aimed = if enemy {
-                f4x_def::rules::effects::TargetSel::AllEnemyUnits
-            } else {
-                f4x_def::rules::effects::TargetSel::AllOwnUnits
-            };
-            for rule in &spell_def.effects {
-                if rule.when != Trigger::Passive || !eval(&rule.condition, facts) {
-                    continue;
-                }
-                let at_the_others =
-                    !enemy && rule.target == f4x_def::rules::effects::TargetSel::AllEnemyUnits;
-                if (reform && rule.target != aimed) || at_the_others {
-                    continue;
-                }
-                match rule.effect {
-                    Effect::Modify {
-                        stat,
-                        op,
-                        value,
-                        types,
-                    } => out.mods.push(
-                        Modifier::amount(stat, op, value, Source::Spell(spell)).of_types(types),
-                    ),
-                    Effect::GrantAbility(a) => out.gained.push(a),
-                    Effect::RevokeAbility(a) => out.lost.push(a),
-                    _ => {}
-                }
+        let sentient = self.sentient_path().is_some();
+        let own = own.into_iter().map(|r| (r, &own_facts));
+        let others = others.into_iter().map(|r| (r, &enemy_facts));
+        for ((spell, rule), facts) in own.chain(others) {
+            if !holds(rule, facts, sentient) {
+                continue;
+            }
+            match rule.effect {
+                Effect::Modify {
+                    stat,
+                    op,
+                    value,
+                    types,
+                } => out
+                    .mods
+                    .push(Modifier::amount(stat, op, value, Source::Spell(spell)).of_types(types)),
+                Effect::GrantAbility(a) => out.gained.push(a),
+                Effect::RevokeAbility(a) => out.lost.push(a),
+                _ => {}
             }
         }
         out
@@ -418,12 +357,9 @@ impl BattleUnit {
                 let magic = ranged_kind_of(&sheet.abilities, rules);
                 mods.extend(hero.abilities.modifiers(rules, level, magic));
             }
-            mods.extend(Self::level_modifiers(
-                self.sentient_path(),
-                def,
-                rules,
-                0..level + 1,
-            ));
+            if let Some(path) = def.level_path.or_else(|| self.sentient_path()) {
+                mods.extend(rules.level_paths.get(path).modifiers(def, 0..level + 1));
+            }
         }
         let of_globals = rules.map_or_else(OfGlobals::default, |r| self.global_modifiers(r, def));
         mods.extend(of_globals.mods.iter().cloned());

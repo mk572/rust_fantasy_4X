@@ -1305,15 +1305,11 @@ impl PerBook {
 }
 
 pub fn primary_realm(books: impl Fn(Realm) -> u32) -> Option<Realm> {
-    let order = [
-        Realm::Nature,
-        Realm::Sorcery,
-        Realm::Chaos,
-        Realm::Life,
-        Realm::Death,
-    ];
-    let most = order.iter().map(|&r| books(r)).max()?;
-    order.into_iter().find(|&r| most > 0 && books(r) == most)
+    let most = BOOK_REALMS.iter().map(|&r| books(r)).max()?;
+    BOOK_REALMS
+        .iter()
+        .copied()
+        .find(|&r| most > 0 && books(r) == most)
 }
 
 impl RetortDef {
@@ -1898,6 +1894,19 @@ impl LevelPathDef {
                 .map(|b| &b.effects[..]),
         }
     }
+
+    /// What the levels change of a unit's values. Attack comes only on top of an attack it has.
+    pub fn modifiers(&self, def: &UnitDef, levels: std::ops::Range<usize>) -> Vec<super::Modifier> {
+        let mut mods = Vec::new();
+        for i in levels {
+            let given = self.level(i).unwrap_or_default();
+            let given = super::stats::passive_modifiers(given, super::Source::Level(i as u8));
+            mods.extend(given.into_iter().filter(|m| {
+                !matches!(m.stat, Stat::Melee | Stat::Ranged) || def.has_attack(m.stat)
+            }));
+        }
+        mods
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2399,7 +2408,8 @@ pub struct OverlandChanges {
     pub drain: Option<(i32, u32)>,
     pub warp_node_share: Option<i32>,
     pub disjunction_percent: Option<u32>,
-    pub eternal_night: Option<(u32, i32)>,
+    /// The percent of its religious power another's Eternal Night leaves a city.
+    pub eternal_night: Option<u32>,
     pub evil_presence_calm: bool,
     pub consecration_purifies: bool,
     pub heavenly_light_power: i32,
@@ -2530,9 +2540,27 @@ pub struct SpellEffectRules {
 pub struct SettingTargets {
     pub alchemy_retort: Id<RetortDef>,
     pub myrran_retort: Id<RetortDef>,
+    /// The price of Alchemy in picks with the setting `adamant_alchemy`.
+    pub adamant_alchemy_cost: u8,
+    /// The price of Myrran in picks with the setting `two_pick_myrran`.
+    pub cheap_myrran_cost: u8,
     pub trireme_unit: Id<UnitDef>,
     pub galley_unit: Id<UnitDef>,
     pub miners_guild: Id<BuildingDef>,
+}
+
+impl SettingTargets {
+    /// The price in picks a setting of the game gives the retort instead of its own.
+    pub fn set_price(
+        &self,
+        settings: &crate::settings::RuleSettings,
+        retort: Id<RetortDef>,
+    ) -> Option<u8> {
+        if settings.adamant_alchemy && retort == self.alchemy_retort {
+            return Some(self.adamant_alchemy_cost);
+        }
+        (settings.two_pick_myrran && retort == self.myrran_retort).then_some(self.cheap_myrran_cost)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -3292,6 +3320,15 @@ impl Rules {
                 .next_back()
                 .is_some_and(|c| c.is_ascii_alphanumeric())
         })
+    }
+
+    /// The path of the first of the unit's enchantments that makes it sentient.
+    pub fn sentient_path(
+        &self,
+        enchantments: impl IntoIterator<Item = super::SpellId>,
+    ) -> Option<Id<LevelPathDef>> {
+        let mut spells = enchantments.into_iter();
+        spells.find_map(|s| self.spells.try_get(s)?.sentient)
     }
 
     /// The flags of a unit are those of its abilities.

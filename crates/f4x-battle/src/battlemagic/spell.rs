@@ -1,5 +1,6 @@
 //! What a spell does to a battle: damage, resistance, and effects needing nothing outside it.
 
+use crate::attack::DefenderState;
 use f4x_def::id::PlayerId;
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::DamageType;
@@ -137,7 +138,7 @@ impl Battle {
         for &t in targets {
             let mut dmg = self.spell_damage(t, strength, traits, nature);
             if traits.destroys.is_some_and(|a| self.units[t].has(a)) {
-                dmg = Some(self.wreck(t));
+                dmg = Some(self.destroy_unit(t));
             }
             let dmg = dmg.map(|d| self.amplified_damage(side, t, d));
             events.extend(self.spell_events_for_damage(t, dmg, nature.types));
@@ -183,17 +184,6 @@ impl Battle {
         .fold(types, DamageTypes::without);
         let strength = strength * percent as i32 / 100;
         self.strike(side, &[primary], strength, mundane, traits)
-    }
-
-    /// Destroys a unit, leaving nothing to heal or raise.
-    fn wreck(&mut self, target: usize) -> crate::attack::Damage {
-        let u = &self.units[target];
-        let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
-        let all = state.hit_points();
-        let dealt = crate::attack::unblockable(&mut state, all).all_gone();
-        self.units[target].set_from(&state);
-        self.units[target].record(dealt);
-        dealt
     }
 
     /// The units a spell aimed at `target` strikes: it, and the `chain` nearest others of its side.
@@ -750,18 +740,9 @@ impl Battle {
         let level = content.rules.xp_level_on(Some(path), h.experience);
         let path = content.rules.level_paths.get(path);
         let u = &mut self.units[unit];
-        let attacks = u.unit_id.map(|id| content.rules.units.get(id));
-        for i in 0..=level {
-            let Some(effects) = path.level(i) else {
-                continue;
-            };
-            let gained = f4x_def::rules::stats::passive_modifiers(effects, Source::Level(i as u8));
-            u.sheet_mut()
-                .modifiers
-                .extend(gained.into_iter().filter(|m| {
-                    !matches!(m.stat, Stat::Melee | Stat::Ranged)
-                        || attacks.is_some_and(|d| d.has_attack(m.stat))
-                }));
+        if let Some(def) = u.unit_id.map(|id| content.rules.units.get(id)) {
+            let gained = path.modifiers(def, 0..level + 1);
+            u.sheet_mut().modifiers.extend(gained);
         }
     }
 
@@ -844,14 +825,10 @@ impl Battle {
         Vec::new()
     }
 
+    /// Damage that cannot be healed or raised from.
     fn damage_for_good(&mut self, id: usize, total: i32, a_figure: u32) -> crate::attack::Damage {
-        let u = &self.units[id];
-        let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
-        let amount = total.max((state.figures * a_figure) as i32);
-        let dmg = crate::attack::unblockable(&mut state, amount).all_gone();
-        self.units[id].set_from(&state);
-        self.units[id].record(dmg);
-        dmg
+        let dealt = |state: &DefenderState| total.max((state.figures * a_figure) as i32);
+        self.take_for_good(id, dealt)
     }
 
     fn curse_refusal(

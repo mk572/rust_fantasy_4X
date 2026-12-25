@@ -170,27 +170,21 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn foes_at_war(&self) -> Vec<PlayerId> {
-        self.world
-            .player_ids()
-            .into_iter()
-            .filter(|&p| {
-                self.is_diplomat(p)
-                    && self.world.player(p).is_some_and(|q| !q.is_defeated())
-                    && self.treaty_with(p) == crate::diplomacy::Treaty::War
-            })
-            .collect()
+        self.at_war_among(|p| self.is_diplomat(p))
     }
 
     pub fn rivals_at_war(&self) -> Vec<PlayerId> {
-        self.world
-            .player_ids()
-            .into_iter()
-            .filter(|&p| {
-                self.is_rival_wizard(p)
-                    && self.world.player(p).is_some_and(|q| !q.is_defeated())
-                    && self.treaty_with(p) == crate::diplomacy::Treaty::War
-            })
-            .collect()
+        self.at_war_among(|p| self.is_rival_wizard(p))
+    }
+
+    fn at_war_among(&self, among: impl Fn(PlayerId) -> bool) -> Vec<PlayerId> {
+        let mut players = self.world.player_ids();
+        players.retain(|&p| {
+            among(p)
+                && self.world.player(p).is_some_and(|q| !q.is_defeated())
+                && self.treaty_with(p) == crate::diplomacy::Treaty::War
+        });
+        players
     }
 
     pub fn met_by_both(&self, victim: PlayerId) -> u32 {

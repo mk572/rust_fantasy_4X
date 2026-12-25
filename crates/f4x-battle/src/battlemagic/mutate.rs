@@ -3,7 +3,7 @@
 use f4x_def::id::PlayerId;
 use f4x_def::rules::mutation::Mutation;
 use f4x_def::rules::realm::Realm;
-use f4x_def::rules::{Ability, ModOp, Modifier, MovementType, Source, SpellId, Stat};
+use f4x_def::rules::{Ability, ModOp, Modifier, Source, SpellId, Stat};
 
 use crate::battle::{Battle, BattleEvent};
 use crate::side::Side;
@@ -11,24 +11,14 @@ use crate::side::Side;
 impl Battle {
     fn mutations_for(&self, id: usize) -> Vec<Mutation> {
         let rules = &self.content.rules;
-        let m = &rules.config.abilities.mutation;
         let u = &self.units[id];
-        let mut options = vec![Mutation::Armor];
-        let flies = u.unit_id.is_some_and(|d| {
-            matches!(
-                rules.units.get(d).movement,
-                MovementType::Flying | MovementType::Sailing
-            )
-        }) || u.has(m.wings_ability);
-        if !flies {
-            options.push(Mutation::Wings);
-        }
-        if u.own_ranged <= 0
-            && (u.own_thrown <= 0 || (u.has(m.thrown_ability) && u.own_thrown <= m.thrown_most))
-        {
-            options.push(Mutation::Breath);
-        }
-        options
+        Mutation::open_to(
+            &rules.config.abilities.mutation,
+            u.unit_id.map(|d| rules.units.get(d).movement),
+            |a| u.has(a),
+            u.own_ranged,
+            u.own_thrown,
+        )
     }
 
     pub(crate) fn channel_unit(&mut self, id: usize) -> bool {

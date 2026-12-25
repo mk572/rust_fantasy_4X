@@ -26,6 +26,7 @@ pub mod resource;
 pub mod retort_stat;
 pub mod side_bonus;
 pub mod stacking;
+pub mod standing;
 pub mod stats;
 pub mod target_error;
 pub mod temperament;

@@ -13,14 +13,14 @@ use f4x_def::rules::NeutralGarrison;
 
 impl World {
     pub fn landmass_of(&self, at: Position) -> u32 {
-        let Some(map) = self.map.as_ref() else {
-            return 0;
-        };
-        let width = map.plane(at.plane).width();
-        self.landmasses(at.plane)
-            .get((at.y * width + at.x) as usize)
-            .copied()
-            .unwrap_or(0)
+        self.landmass_in(&self.landmasses(at.plane), at)
+    }
+
+    /// The landmass of a square in the list of its plane (`landmasses`); 0 for none.
+    pub(crate) fn landmass_in(&self, landmasses: &[u32], at: Position) -> u32 {
+        let square = |m: &crate::map::Map| (at.y * m.plane(at.plane).width() + at.x) as usize;
+        let place = self.map.as_ref().map(square);
+        place.and_then(|i| landmasses.get(i).copied()).unwrap_or(0)
     }
 
     pub fn landmasses(&self, plane: Plane) -> Vec<u32> {

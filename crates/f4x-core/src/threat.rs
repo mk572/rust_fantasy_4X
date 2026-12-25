@@ -34,20 +34,9 @@ impl World {
         self.threat
     }
 
-    fn landmass_at(&self, lands: &[Vec<u32>; 2], at: Position) -> u32 {
-        let Some(map) = self.map.as_ref() else {
-            return 0;
-        };
-        let width = map.plane(at.plane).width();
-        lands[at.plane.index()]
-            .get((at.y * width + at.x) as usize)
-            .copied()
-            .unwrap_or(0)
-    }
-
     fn same_land(&self, lands: &[Vec<u32>; 2], a: Position, b: Position) -> bool {
-        let land = self.landmass_at(lands, a);
-        a.plane == b.plane && land != 0 && self.landmass_at(lands, b) == land
+        let land = self.landmass_in(&lands[a.plane.index()], a);
+        a.plane == b.plane && land != 0 && self.landmass_in(&lands[b.plane.index()], b) == land
     }
 
     pub(crate) fn adjacent_free_square(&self, at: Position) -> Option<Position> {

@@ -164,7 +164,7 @@
         (num: 192 /* death_knights */, cost: 420, research_cost: 12000),
         (num: 194 /* animate_dead */, research_cost: 15000),
         (num: 195 /* pestilence */, cost: 250, research_cost: 9000),
-        (num: 196 /* eternal_night */, cost: 800, research_cost: 21000),
+        (num: 196 /* eternal_night */, cost: 800, research_cost: 21000, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["eternal_night"])), (target: AllEnemyUnits, condition: All([Not(RealmIs(Death)), Not(KindIs(Undead))]), effect: Modify(stat: Resistance, op: Add, value: -1))]),
         (num: 197 /* evil_omens */, upkeep: 25, cost: 1250, research_cost: 15000),
         (num: 199 /* demon_lord */, cost: 666, research_cost: 24000),
         (num: 201 /* dispel_magic */, research_cost: 640),

@@ -386,9 +386,9 @@ impl<'a> UnitView<'a> {
         &self,
         unit: hecs::Entity,
     ) -> Option<f4x_def::rules::Id<f4x_def::rules::LevelPathDef>> {
-        self.unit_enchantments(unit)
-            .iter()
-            .find_map(|&(s, _)| self.content.rules.spells.get(s).sentient)
+        let enchantments = self.unit_enchantments(unit);
+        let spells = enchantments.iter().map(|&(s, _)| s);
+        self.content.rules.sentient_path(spells)
     }
 
     /// The kind spells that aim at one kind of unit take it for.
@@ -488,28 +488,10 @@ impl<'a> UnitView<'a> {
     }
 
     fn level_modifiers(&self, unit: hecs::Entity, levels: std::ops::Range<usize>) -> Vec<Modifier> {
-        let Some(def) = self.unit_def(unit) else {
-            return Vec::new();
-        };
-        let Some(path) = def
-            .level_path
-            .map(|p| self.content.rules.level_paths.get(p))
-        else {
-            return Vec::new();
-        };
-        let mut mods = Vec::new();
-        for i in levels {
-            if let Some(effects) = path.level(i) {
-                mods.extend(
-                    passive_modifiers(effects, Source::Level(i as u8))
-                        .into_iter()
-                        .filter(|m| {
-                            !matches!(m.stat, Stat::Melee | Stat::Ranged) || def.has_attack(m.stat)
-                        }),
-                );
-            }
-        }
-        mods
+        self.unit_def(unit)
+            .zip(self.unit_level_path(unit))
+            .map(|(def, path)| path.modifiers(def, levels))
+            .unwrap_or_default()
     }
 
     pub(crate) fn modifiers_shared(&self, unit: hecs::Entity) -> std::rc::Rc<Vec<Modifier>> {

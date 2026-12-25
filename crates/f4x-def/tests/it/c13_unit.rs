@@ -571,3 +571,33 @@ mod immunity {
         }
     }
 }
+
+#[test]
+fn the_primary_realm_has_the_most_books_and_is_the_first_on_a_tie() {
+    use f4x_def::rules::{primary_realm, BOOK_REALMS};
+    let of = |books: &[u32]| {
+        primary_realm(|r| {
+            let place = BOOK_REALMS.iter().position(|&b| b == r);
+            place.and_then(|i| books.get(i).copied()).unwrap_or(0)
+        })
+    };
+    assert_eq!(of(&[]), None);
+    assert_eq!(of(&[1, 3, 3]), Some(BOOK_REALMS[1]));
+    assert_eq!(of(&[2, 1, 2]), Some(BOOK_REALMS[0]));
+}
+
+#[test]
+fn a_setting_gives_its_retort_its_price_and_no_other() {
+    let rules = &f4x_def::testdir::shipped().rules;
+    let targets = &rules.config.targets;
+    let mut settings = f4x_def::settings::GameSettings::default().rules;
+    for (alchemy, myrran) in [(false, false), (true, false), (false, true)] {
+        settings.adamant_alchemy = alchemy;
+        settings.two_pick_myrran = myrran;
+        for (retort, _) in rules.retorts.iter() {
+            let set = (alchemy && retort == targets.alchemy_retort)
+                || (myrran && retort == targets.myrran_retort);
+            assert_eq!(targets.set_price(&settings, retort).is_some(), set);
+        }
+    }
+}

@@ -19,23 +19,13 @@ impl crate::world::World {
         let targets = content.rules.config.targets.clone();
         content.settings.spell_library.arcane_candidate_cap = rules.arcane_candidate_cap;
         content.settings.spell_library.heroes_off = !self.settings.world.heroes_enabled;
-        if rules.adamant_alchemy {
-            if let Some(alchemy) = content
-                .rules
-                .retorts
-                .by_num_mut(targets.alchemy_retort.num())
-            {
-                alchemy.cost = 2;
+        for retort in [targets.alchemy_retort, targets.myrran_retort] {
+            let def = content.rules.retorts.by_num_mut(retort.num());
+            if let Some((def, price)) = def.zip(targets.set_price(&rules, retort)) {
+                def.cost = price;
             }
         }
         if rules.two_pick_myrran {
-            if let Some(myrran) = content
-                .rules
-                .retorts
-                .by_num_mut(targets.myrran_retort.num())
-            {
-                myrran.cost = 2;
-            }
             content.settings.myrror_fortress_power = 0;
         }
         for (num, capacity) in [

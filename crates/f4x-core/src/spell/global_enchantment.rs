@@ -1,13 +1,14 @@
 //! What global enchantments do to the rest of the game.
 
 use crate::player::PlayerId;
-use crate::rules::effects::{Effect, EffectRule, TargetSel, Trigger};
-use crate::rules::exec::{eval, Facts};
+use crate::rules::effects::{Effect, EffectRule};
+use crate::rules::exec::Facts;
 use crate::rules::{Ability, Modifier, Source, SpellId};
 use crate::spell::instance::SpellTarget;
 use crate::unit::{Hurt, UnitView};
 use crate::wizard::magic::MagicError;
 use crate::world::World;
+use f4x_def::rules::standing::{aimed_at_units, holds};
 
 pub(crate) fn magic_has_global(wizard: &crate::wizard::entity::Wizard<'_>, id: SpellId) -> bool {
     wizard.any_global(|s| s == id)
@@ -227,8 +228,8 @@ impl World {
 
 impl<'a> UnitView<'a> {
     /// The standing rules of global enchantments and reforms that act on the unit: its wizard's own,
-    /// and what the other wizards' aim at their enemies. A battle does the same for its units
-    /// (`f4x-battle`, `global_modifiers`), so it takes only what the unit has without them.
+    /// and what the other wizards' aim at their enemies. A battle asks the same rules
+    /// (`f4x_def::rules::standing`) for its units, so it takes only what the unit has without them.
     fn global_unit_rules(&self, unit: hecs::Entity) -> Vec<(SpellId, &'a EffectRule)> {
         let (Some(owner), Some(def)) = (self.unit_owner(unit), self.unit_def(unit)) else {
             return Vec::new();
@@ -239,38 +240,19 @@ impl<'a> UnitView<'a> {
             let Some(magic) = self.wizard(player) else {
                 continue;
             };
-            let reforms = magic
-                .known()
-                .into_iter()
-                .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform));
-            let own = player == owner;
-            for (spell, reform) in magic
-                .global()
-                .into_iter()
-                .map(|s| (s, false))
-                .chain(reforms.map(|s| (s, true)))
-            {
-                for rule in &rules.spells.get(spell).effects {
-                    let aimed = if !own {
-                        rule.target == TargetSel::AllEnemyUnits
-                    } else if reform {
-                        rule.target == TargetSel::AllOwnUnits
-                    } else {
-                        rule.target != TargetSel::AllEnemyUnits
-                    };
-                    if aimed && rule.when == Trigger::Passive {
-                        standing.push((spell, rule));
-                    }
-                }
-            }
+            let known: Vec<SpellId> = magic.known().into_iter().collect();
+            let aimed = aimed_at_units(rules, player == owner, &magic.global(), &known);
+            let home = magic.capital_race();
+            let of_home_race = home.is_some() && def.race == home;
+            standing.extend(aimed.into_iter().map(|(s, r)| (s, r, of_home_race)));
         }
         if standing.is_empty() {
-            return standing;
+            return Vec::new();
         }
         // Nothing here may read the unit's full abilities: these rules give some of them.
         let abilities = self.own_abilities(unit);
         let mutated = abilities.contains(&rules.config.abilities.mutation.mutated);
-        let facts = Facts {
+        let mut facts = Facts {
             realm: self.unit_realm_with(unit, mutated),
             kind: Some(if self.unit_is_undead(unit) {
                 crate::rules::UnitKind::Undead
@@ -282,25 +264,12 @@ impl<'a> UnitView<'a> {
             swims: def.movement == crate::rules::MovementType::Swimming,
             ..Facts::default()
         };
-        // A sentient unit is a creature for what its wizard gives, and none for what others send against it.
-        if self.sentient_path(unit).is_some() {
-            let as_kind = |kind| Facts {
-                kind: Some(kind),
-                ..facts.clone()
-            };
-            let creature = as_kind(crate::rules::UnitKind::Summoned);
-            let person = as_kind(crate::rules::UnitKind::Normal);
-            standing.retain(|(_, rule)| {
-                if rule.target == TargetSel::AllEnemyUnits {
-                    eval(&rule.condition, &person)
-                } else {
-                    eval(&rule.condition, &creature) || eval(&rule.condition, &facts)
-                }
-            });
-        } else {
-            standing.retain(|(_, rule)| eval(&rule.condition, &facts));
-        }
-        standing
+        let sentient = self.sentient_path(unit).is_some();
+        standing.retain(|&(_, rule, of_home_race)| {
+            facts.of_home_race = of_home_race;
+            holds(rule, &facts, sentient)
+        });
+        standing.into_iter().map(|(s, r, _)| (s, r)).collect()
     }
 
     /// Gives and takes the abilities the standing global rules say.
@@ -321,29 +290,7 @@ impl<'a> UnitView<'a> {
     }
 
     pub(crate) fn global_unit_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
-        let Some(owner) = self.unit_owner(unit) else {
-            return Vec::new();
-        };
         let mut mods = Vec::new();
-        let night = self
-            .content
-            .rules
-            .config
-            .spell_effects
-            .changes
-            .eternal_night;
-        if let Some((_, less)) = night.filter(|_| self.wizard(owner).is_some()) {
-            if !self.unit_is_death(unit)
-                && self.another_keeps_global(owner, GlobalEffect::EternalNight)
-            {
-                mods.push(Modifier::new(
-                    crate::rules::Stat::Resistance,
-                    crate::rules::ModOp::Add,
-                    -less,
-                    Source::Other,
-                ));
-            }
-        }
         for (spell, rule) in self.global_unit_rules(unit) {
             if let Effect::Modify {
                 stat,

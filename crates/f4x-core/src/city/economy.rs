@@ -799,9 +799,7 @@ impl<'a> Economy<'a> {
                 100
             };
             let dimmed = match rules.config.spell_effects.changes.eternal_night {
-                Some((kept, _)) if self.another_keeps(owner, GlobalEffect::EternalNight) => {
-                    kept as i32
-                }
+                Some(kept) if self.another_keeps(owner, GlobalEffect::EternalNight) => kept as i32,
                 _ => 100,
             };
             if dimmed < 100 {

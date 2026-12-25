@@ -169,33 +169,7 @@ impl World {
         to: Position,
         known: &Known,
     ) -> NoPath {
-        let Some(start) = units.first().and_then(|&u| self.units().unit_position(u)) else {
-            return NoPath::NoUnits;
-        };
-        if start == to {
-            return NoPath::AlreadyThere;
-        }
-        if start.plane != to.plane {
-            return NoPath::OtherPlane;
-        }
-        if let Some(blocker) = self.blocker_at_known(units, to, known) {
-            if !matches!(blocker, Blocker::Hostile | Blocker::Lair) {
-                return NoPath::Target(blocker);
-            }
-        }
-        if self
-            .grid_path(units, start, to, false, Some(known))
-            .is_some()
-        {
-            return NoPath::OnlyThroughFullSquares;
-        }
-        let Some(map) = self.map.as_ref() else {
-            return NoPath::NoUnits;
-        };
-        let region = self.reachable_squares_known(units, known);
-        self.cut_off(map, start, to, region, |p| {
-            self.blocker_at_known(units, p, known)
-        })
+        self.why_no_path_with(units, to, Some(known))
     }
 
     fn cut_off(
@@ -225,6 +199,19 @@ impl World {
     }
 
     pub fn why_no_path(&self, units: &[hecs::Entity], to: Position) -> NoPath {
+        self.why_no_path_with(units, to, None)
+    }
+
+    fn why_no_path_with(
+        &self,
+        units: &[hecs::Entity],
+        to: Position,
+        known: Option<&Known>,
+    ) -> NoPath {
+        let blocker = |at| match known {
+            Some(known) => self.blocker_at_known(units, at, known),
+            None => self.blocker_at(units, at),
+        };
         let Some(start) = units.first().and_then(|&u| self.units().unit_position(u)) else {
             return NoPath::NoUnits;
         };
@@ -234,18 +221,21 @@ impl World {
         if start.plane != to.plane {
             return NoPath::OtherPlane;
         }
-        if let Some(blocker) = self.blocker_at(units, to) {
+        if let Some(blocker) = blocker(to) {
             if !matches!(blocker, Blocker::Hostile | Blocker::Lair) {
                 return NoPath::Target(blocker);
             }
         }
-        if self.grid_path(units, start, to, false, None).is_some() {
+        if self.grid_path(units, start, to, false, known).is_some() {
             return NoPath::OnlyThroughFullSquares;
         }
         let Some(map) = self.map.as_ref() else {
             return NoPath::NoUnits;
         };
-        let region = self.reachable_squares(units);
-        self.cut_off(map, start, to, region, |p| self.blocker_at(units, p))
+        let region = match known {
+            Some(known) => self.reachable_squares_known(units, known),
+            None => self.reachable_squares(units),
+        };
+        self.cut_off(map, start, to, region, blocker)
     }
 }

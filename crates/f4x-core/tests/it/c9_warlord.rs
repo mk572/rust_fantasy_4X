@@ -4694,3 +4694,101 @@ fn a_champion_summoned_without_the_maker_retort_may_be_a_strayed_hero() {
         }
     }
 }
+
+/// Defense, resistance and hit points of the first attacker, on the map and in a battle.
+fn on_map_and_in_battle(w: &World, unit: hecs::Entity, foe: hecs::Entity) -> ([i32; 3], [i32; 3]) {
+    use f4x_core::rules::Stat;
+    let map = [Stat::Defense, Stat::Resistance, Stat::MaxHp].map(|s| w.units().unit_stat(unit, s));
+    let facts = w.battle_facts(&[unit], &[foe]).expect("facts");
+    let built = f4x_battle::battle::Battle::from_facts(&facts);
+    let u = &built.battle.units[0];
+    (map, [u.own_defense, u.own_resistance, u.hits])
+}
+
+#[test]
+fn a_sentient_creature_has_its_levels_on_the_map_as_in_a_battle() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| d.sentient.is_some());
+        let creature = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.kind == f4x_core::rules::UnitKind::Summoned && d.level_path.is_none())
+            .map(|(u, _)| u)
+            .expect("a creature");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let (first, second) = two_squares_beside(&mut w, city, creature, other);
+        let unit = make_unit(&mut w, p, first, creature);
+        let foe = make_unit(&mut w, other, second, creature);
+        w.scenario_enchant_unit(unit, spell, p);
+        let green = on_map_and_in_battle(&w, unit, foe);
+        w.scenario_set_experience(unit, u32::MAX);
+        let trained = on_map_and_in_battle(&w, unit, foe);
+        assert_eq!(green.0, green.1, "{name}: without experience");
+        assert_eq!(trained.0, trained.1, "{name}: with experience");
+        assert_ne!(green.0, trained.0, "{name}: the levels count");
+    }
+}
+
+#[test]
+fn a_standing_spell_does_the_same_to_a_unit_on_the_map_and_in_a_battle() {
+    use f4x_core::rules::UnitKind;
+    use f4x_def::rules::effects::{Condition, Effect, EffectRule, Trigger};
+    use f4x_def::rules::{Duration, RaceId, SpellTarget};
+    fn of_battles(c: &Condition) -> bool {
+        match c {
+            Condition::Fights(_)
+            | Condition::InBattle
+            | Condition::AtCityOfHomeRace
+            | Condition::AtCityOfHeldRace => true,
+            Condition::Not(c) => of_battles(c),
+            Condition::All(all) | Condition::Any(all) => all.iter().any(of_battles),
+            _ => false,
+        }
+    }
+    let of_kinds: [fn(&f4x_core::rules::UnitDef, Option<RaceId>) -> bool; 3] = [
+        |d, home| d.is_fighter() && d.kind == UnitKind::Normal && d.race == home,
+        |d, home| d.is_fighter() && d.kind == UnitKind::Normal && d.race != home,
+        |d, _| d.kind == UnitKind::Summoned,
+    ];
+    let mut moved = 0;
+    for of_kind in of_kinds {
+        let worlds = ["warlord", "caster_of_magic"].map(mod_worlds);
+        for (name, mut w) in worlds.into_iter().flatten() {
+            let rules = w.content().rules.clone();
+            let (p, other) = (w.wizards()[0], w.wizards()[1]);
+            let city = w.economy().cities_of(p)[0].0;
+            let home = w.wizard(p).expect("a wizard").capital_race();
+            let mut kinds = rules.units.iter().filter(|(_, d)| of_kind(d, home));
+            let kind = kinds.next().expect("a unit of the kind").0;
+            let (first, second) = two_squares_beside(&mut w, city, kind, other);
+            let unit = make_unit(&mut w, p, first, kind);
+            let foe = make_unit(&mut w, other, second, kind);
+            // One upon the other: the order they come in must not matter either.
+            for (spell, def) in rules.spells.iter() {
+                let global = def.target == SpellTarget::None && def.duration == Duration::Permanent;
+                let mut passive = def.effects.iter().filter(|r| r.when == Trigger::Passive);
+                let changes = |r: &EffectRule| matches!(r.effect, Effect::Modify { .. });
+                if !(def.reform || global)
+                    || !passive.clone().any(changes)
+                    || passive.any(|r| of_battles(&r.condition))
+                {
+                    continue;
+                }
+                let before =
+                    [(unit, foe), (foe, unit)].map(|(u, f)| on_map_and_in_battle(&w, u, f));
+                if def.reform {
+                    w.cheat_learn_spell(p, spell);
+                } else {
+                    w.scenario_add_global(p, spell);
+                }
+                let after = [(unit, foe), (foe, unit)].map(|(u, f)| on_map_and_in_battle(&w, u, f));
+                for (map, battle) in after {
+                    assert_eq!(map, battle, "{name}: {} on {kind:?}", def.id);
+                }
+                moved += u32::from(before != after);
+            }
+        }
+    }
+    assert!(moved > 0, "some spell changes a unit");
+}

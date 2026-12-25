@@ -316,6 +316,6 @@
     // The retorts that cost two picks under the Adamant Alchemy and 2-Pick Myrran settings, and the
     // ships whose capacity the player sets.
     targets: (
-        alchemy_retort: 0, myrran_retort: 9, trireme_unit: 35, galley_unit: 36, miners_guild: 31 /* miners_guild */,
+        alchemy_retort: 0 /* alchemy */, adamant_alchemy_cost: 2, myrran_retort: 9 /* myrran */, cheap_myrran_cost: 2, trireme_unit: 35, galley_unit: 36, miners_guild: 31 /* miners_guild */,
     ),
 )

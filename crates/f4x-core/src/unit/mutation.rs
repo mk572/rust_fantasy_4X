@@ -1,6 +1,6 @@
 //! Chaos mutations.
 
-use crate::rules::{ModOp, Modifier, MovementType, Source, Stat, UnitKind};
+use crate::rules::{ModOp, Modifier, Source, Stat, UnitKind};
 use crate::spell::target_error::TargetError;
 use crate::unit::UnitView;
 use crate::world::rng::GameRng;
@@ -32,24 +32,13 @@ impl World {
 
     fn mutations_for(&self, unit: hecs::Entity) -> Vec<Mutation> {
         let units = self.units();
-        let mut options = vec![Mutation::Armor];
-        let rules = &self.content.rules.config.abilities.mutation;
-        let flies = units
-            .unit_def(unit)
-            .is_some_and(|d| matches!(d.movement, MovementType::Flying | MovementType::Sailing))
-            || units.unit_has_ability(unit, rules.wings_ability);
-        if !flies {
-            options.push(Mutation::Wings);
-        }
-        let thrown = units.unit_stat(unit, Stat::Thrown);
-        if units.unit_stat(unit, Stat::Ranged) <= 0
-            && (thrown <= 0
-                || (units.unit_has_ability(unit, rules.thrown_ability)
-                    && thrown <= rules.thrown_most))
-        {
-            options.push(Mutation::Breath);
-        }
-        options
+        Mutation::open_to(
+            &self.content.rules.config.abilities.mutation,
+            units.unit_def(unit).map(|d| d.movement),
+            |a| units.unit_has_ability(unit, a),
+            units.unit_stat(unit, Stat::Ranged),
+            units.unit_stat(unit, Stat::Thrown),
+        )
     }
 
     pub(crate) fn mutate(&mut self, unit: hecs::Entity, rng: &mut GameRng) -> Option<Mutation> {

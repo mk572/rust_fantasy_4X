@@ -591,8 +591,10 @@ Market and Amplifying Tower; translate its tables by name. The mod appends those
 ## A global enchantment reaches units by two routes
 
 The map (`f4x-core`, `global_unit_rules`) and a battle (`f4x-battle`, `global_modifiers`) each apply a global's
-standing rules. The battle sheet therefore takes only the unit's own abilities and modifiers; a rule added to one
-route and not the other works on the map or in battle alone.
+standing rules, both through `f4x_def::rules::standing`. The battle sheet therefore takes only the unit's own abilities
+and modifiers. Write what a global does as an effect of the spell, never as code beside one of the routes: Eternal
+Night's resistance loss was a number in `rules.ron` for the map and an effect as well, so it counted twice on the map
+and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_map_and_in_a_battle` compares the two.
 
 - **A row a mod switches off is still found by `try_get`** (`Registry` parks it; `iter` skips it). What hands things out by
   number (a lottery, a list in content) must ask `is_off`; for retorts `retort_in_game` does. A mod that replaces a row

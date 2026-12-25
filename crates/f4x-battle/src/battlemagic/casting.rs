@@ -348,13 +348,20 @@ impl Battle {
         Some(dmg)
     }
 
+    /// Destroys a unit, leaving nothing to heal or raise.
     pub fn destroy_unit(&mut self, target: usize) -> Damage {
-        let mut state = self.units[target].defender_state(
-            &self.content.rules,
-            self.field_bonus_for(&self.units[target]),
-        );
-        let all = state.hit_points();
-        let dmg = unblockable(&mut state, all).all_gone();
+        self.take_for_good(target, DefenderState::hit_points)
+    }
+
+    pub(super) fn take_for_good(
+        &mut self,
+        target: usize,
+        amount: impl Fn(&DefenderState) -> i32,
+    ) -> Damage {
+        let u = &self.units[target];
+        let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
+        let amount = amount(&state);
+        let dmg = unblockable(&mut state, amount).all_gone();
         self.units[target].set_from(&state);
         self.units[target].record(dmg);
         dmg

@@ -69,12 +69,7 @@ impl World {
 
     fn order_path(&mut self, units: &[hecs::Entity], to: Position) -> Option<Vec<Position>> {
         self.start_from_tower_on(units, to);
-        match units.first().and_then(|&u| self.units().unit_owner(u)) {
-            Some(owner) if owner != MONSTERS => {
-                crate::player::view::PlayerView::new(self, owner).plan_path(units, to)
-            }
-            _ => self.find_path(units, to),
-        }
+        self.find_path_for(units, to)
     }
 
     fn walk_holds(&self, group: &[hecs::Entity], owner: PlayerId, path: &[Position]) -> bool {
