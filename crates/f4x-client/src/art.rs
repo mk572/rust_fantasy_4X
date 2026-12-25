@@ -551,6 +551,11 @@ impl Art {
         )))
     }
 
+    /// The tower drawn over a wizard's fortress city, for a version that has the picture.
+    pub fn fortress_tower(&mut self) -> Option<&Texture2D> {
+        self.texture(PathBuf::from("map/locations/fortress_tower_00.png"))
+    }
+
     pub fn terrain_frame(&mut self, terrain_type: usize, frame: usize) -> Option<&Texture2D> {
         let tile = *self.type_tiles.get(terrain_type)?;
         let animated = self.type_anim.get(terrain_type).copied().unwrap_or(false);

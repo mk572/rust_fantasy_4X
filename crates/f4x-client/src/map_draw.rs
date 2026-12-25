@@ -281,6 +281,12 @@ pub fn draw_city(world: &World, art: &mut Art, city: hecs::Entity, sx: f32, sy: 
     if let Some(tex) = art.banner_picture(name, banner, city_frame(figures)) {
         draw_pic(tex, sx - 6.0 * k, sy - 6.0 * k, k);
     }
+    // A version that has the picture (Caster of Magic for Windows' tower) marks a fortress city.
+    if world.economy().is_fortress_city(city) {
+        if let Some(tex) = art.fortress_tower() {
+            draw_pic(tex, sx - 6.0 * k, sy - 6.0 * k, k);
+        }
+    }
 }
 
 #[cfg(test)]

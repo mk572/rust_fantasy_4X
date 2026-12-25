@@ -77,8 +77,8 @@ def copy_art(game_dir):
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
                         str(game_dir / "Master of Magic Caster of Magic DLC"), str(root / "art"), "--loose"],
                        cwd=REPO, check=True)
-        # Only what this script writes: the mod's menu picture (`mod_menu_art.py`) stays.
-        for own in ("art", "buildings"):
+        # Only what this script writes: the pictures of the mod's other scripts stay.
+        for own in ("art/units", "buildings"):
             shutil.rmtree(MOD / "assets-local" / own, ignore_errors=True)
         assets = BASE / "art"
         count = 0
