@@ -28,6 +28,7 @@ pub struct Stats {
     pub own_ranged: i32,
     pub own_thrown: i32,
     pub own_thrown_second: i32,
+    pub own_gaze: i32,
     pub own_defense: i32,
     pub own_resistance: i32,
     pub own_to_hit: i32,
@@ -123,6 +124,11 @@ impl Stats {
             Stat::ThrownSecond,
             self.own_thrown_second,
             &thrown_modifiers(Stat::ThrownSecond, self.own_thrown_second, mods),
+        );
+        self.own_gaze = compute(
+            Stat::Gaze,
+            self.own_gaze,
+            &thrown_modifiers(Stat::Gaze, self.own_gaze, mods),
         );
         self.own_defense = comp(Stat::Defense, self.own_defense);
         self.own_resistance = comp(Stat::Resistance, self.own_resistance);
@@ -425,6 +431,11 @@ impl BattleUnit {
             Stat::ThrownSecond,
             sheet.number(Stat::ThrownSecond),
             &thrown_modifiers(Stat::ThrownSecond, sheet.number(Stat::ThrownSecond), &mods),
+        );
+        s.own_gaze = compute(
+            Stat::Gaze,
+            sheet.number(Stat::Gaze),
+            &thrown_modifiers(Stat::Gaze, sheet.number(Stat::Gaze), &mods),
         );
         s.own_thrown = if thrown > 0 && thrown_weapon {
             thrown + extra

@@ -1545,7 +1545,7 @@ fn check_units(r: &Rules, p: &mut Issues) {
             && !u.abilities.iter().any(|&a| {
                 r.abilities
                     .try_get(a)
-                    .is_some_and(|d| d.thrown_attack.is_some())
+                    .is_some_and(|d| d.thrown_attack.as_ref().is_some_and(|a| !a.gaze))
             })
         {
             p.conflict(
@@ -1553,6 +1553,12 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 &who,
                 "it has a thrown or breath strength but no ability that gives it that attack",
             );
+        }
+        if stat(Stat::Gaze) > 0
+            && crate::rules::weapon::thrown_slot(&u.abilities, r, crate::rules::weapon::GAZE_SLOT)
+                .is_empty()
+        {
+            p.conflict(F, &who, "it has a gaze strength but no gaze ability");
         }
         if (stat(Stat::Poison) > 0)
             != u.abilities

@@ -394,7 +394,9 @@ impl UnitDef {
 
     pub fn has_attack(&self, stat: Stat) -> bool {
         match stat {
-            Stat::Ranged => self.stat(Stat::Ranged) > 0.0 || self.stat(Stat::Thrown) > 0.0,
+            Stat::Ranged => [Stat::Ranged, Stat::Thrown, Stat::Gaze]
+                .into_iter()
+                .any(|s| self.stat(s) > 0.0),
             _ => self.stat(stat) > 0.0,
         }
     }

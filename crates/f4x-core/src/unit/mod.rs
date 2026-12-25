@@ -713,7 +713,7 @@ impl<'a> UnitView<'a> {
             .and_then(|d| d.stats.get(&stat).map(|v| v.floor()))
             .unwrap_or(0);
         let mods = self.modifiers_shared(unit);
-        let value = if matches!(stat, Stat::Thrown | Stat::ThrownSecond) {
+        let value = if matches!(stat, Stat::Thrown | Stat::ThrownSecond | Stat::Gaze) {
             compute(stat, base, &thrown_modifiers(stat, base, &mods))
         } else {
             compute(stat, base, &mods)

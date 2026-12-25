@@ -24,7 +24,7 @@ fn what_a_unit_brings_to_the_web_follows_its_attacks() {
             u.web_strength(&shipped().rules, FieldBonus::default()),
             u.own_melee,
             u.own_ranged,
-            u.own_thrown,
+            u.own_thrown + u.own_gaze,
         )
     };
     let (w, melee, _, _) = web(105 /* high_men_swordsmen */, None);

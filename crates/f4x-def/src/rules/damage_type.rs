@@ -203,4 +203,6 @@ pub struct AbilityAttack {
     pub types: Vec<DamageType>,
     pub armor_piercing: bool,
     pub magic_immunity_exception: bool,
+    /// A gaze: an attack of its own strength (`Stat::Gaze`), beside any thrown or breath attack.
+    pub gaze: bool,
 }

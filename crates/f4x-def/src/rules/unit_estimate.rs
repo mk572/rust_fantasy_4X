@@ -153,7 +153,10 @@ impl Rules {
         } else {
             0.0
         };
-        let thrown = (s(Stat::Thrown).max(0.0) + s(Stat::ThrownSecond).max(0.0))
+        let thrown = [Stat::Thrown, Stat::ThrownSecond, Stat::Gaze]
+            .into_iter()
+            .map(|k| s(k).max(0.0))
+            .sum::<f32>()
             * die.odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32)
             * life;
         let ranged = shot + thrown;
@@ -320,11 +323,12 @@ impl Rules {
                 .unwrap_or(RangedKind::None);
             mods.extend(h.modifiers(self, level, kind));
         }
-        const STATS: [Stat; 13] = [
+        const STATS: [Stat; 14] = [
             Stat::Melee,
             Stat::Ranged,
             Stat::Thrown,
             Stat::ThrownSecond,
+            Stat::Gaze,
             Stat::Defense,
             Stat::Resistance,
             Stat::MaxHp,
@@ -372,7 +376,8 @@ impl Rules {
                 melee: get(&stats, Stat::Melee) > 0.0,
                 ranged: get(&stats, Stat::Ranged) > 0.0
                     || get(&stats, Stat::Thrown) > 0.0
-                    || get(&stats, Stat::ThrownSecond) > 0.0,
+                    || get(&stats, Stat::ThrownSecond) > 0.0
+                    || get(&stats, Stat::Gaze) > 0.0,
                 magic_ranged,
                 led: unit.realm.is_none(),
             },
@@ -385,7 +390,7 @@ impl Rules {
             *v += match k {
                 Stat::Melee => gain.melee,
                 Stat::Ranged => gain.ranged,
-                Stat::Thrown | Stat::ThrownSecond => gain.ranged,
+                Stat::Thrown | Stat::ThrownSecond | Stat::Gaze => gain.ranged,
                 Stat::Defense => gain.defense,
                 Stat::Resistance => gain.resistance,
                 _ => 0,

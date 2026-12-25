@@ -15,6 +15,16 @@ use crate::special::SpecialAttacks;
 use f4x_def::rules::resistance::resistance_failure;
 
 impl Combatant {
+    /// The strikes of its gaze's strength: a doom gaze has one for the whole unit, any other one
+    /// for each figure.
+    pub fn gaze_figures(&self, figures: u32) -> u32 {
+        if self.nature.types.contains(DamageType::Doom) {
+            figures.min(1)
+        } else {
+            figures
+        }
+    }
+
     pub fn hit_sides_total(&self, more: i32, rules: &BattleRules) -> i32 {
         (self.to_hit + more)
             .saturating_mul(rules.combat_die.plus_sides)
@@ -808,6 +818,7 @@ pub struct Fighter {
     pub melee: Combatant,
     pub thrown: Option<Combatant>,
     pub thrown_second: Option<Combatant>,
+    pub gaze: Option<Combatant>,
     pub first_strike: bool,
     pub negate_first_strike: bool,
     pub first_strike_most: i32,
@@ -829,12 +840,17 @@ pub fn melee_exchange(
     rng: &mut dyn Rng,
 ) -> Exchange {
     let mut out = Exchange::default();
+    // A gaze looks once, however hasted its figures are.
+    if let Some(gaze) = att.gaze.as_ref() {
+        if def.state.figures > 0 && att.state.figures > 0 {
+            let figures = gaze.gaze_figures(att.state.figures);
+            let d = process_attack(rules, gaze, figures, &mut def.state, rng);
+            att.state.heal_overflow(d.healed);
+            out.dealt += d;
+        }
+    }
     for thrown in [&att.thrown, &att.thrown_second].into_iter().flatten() {
-        let times = if att.hasted && !thrown.special.has_gaze() {
-            2
-        } else {
-            1
-        };
+        let times = if att.hasted { 2 } else { 1 };
         for _ in 0..times {
             if def.state.figures == 0 {
                 break;
@@ -844,9 +860,10 @@ pub fn melee_exchange(
             out.dealt += d;
         }
     }
-    if let Some(gaze) = def.thrown.as_ref().filter(|t| t.special.has_gaze()) {
+    if let Some(gaze) = def.gaze.as_ref() {
         if def.state.figures > 0 && att.state.figures > 0 {
-            let d = process_attack(rules, gaze, def.state.figures, &mut att.state, rng);
+            let figures = gaze.gaze_figures(def.state.figures);
+            let d = process_attack(rules, gaze, figures, &mut att.state, rng);
             def.state.heal_overflow(d.healed);
             out.taken += d;
         }
@@ -991,6 +1008,7 @@ mod tests {
                 melee: combatant(strength, 7),
                 thrown: None,
                 thrown_second: None,
+                gaze: None,
                 first_strike,
                 negate_first_strike: false,
                 first_strike_most,

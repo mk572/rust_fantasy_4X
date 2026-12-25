@@ -71,6 +71,9 @@ fn has_strength(attack: &AbilityAttack) -> bool {
     attack.types.contains(&DamageType::Breath) || attack.types.contains(&DamageType::MundaneWeapon)
 }
 
+/// The attack slots beside melee and the shot: two thrown or breath attacks, and the gaze.
+pub const GAZE_SLOT: usize = 2;
+
 pub fn thrown_slot<'a>(
     abilities: &[Ability],
     rules: &'a Rules,
@@ -82,6 +85,12 @@ pub fn thrown_slot<'a>(
         let Some(attack) = rules.abilities.get(a).thrown_attack.as_ref() else {
             continue;
         };
+        if attack.gaze {
+            if slot == GAZE_SLOT {
+                out.push((a, attack));
+            }
+            continue;
+        }
         let nth = if has_strength(attack) {
             strong += 1;
             strong - 1

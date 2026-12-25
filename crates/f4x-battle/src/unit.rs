@@ -9,7 +9,7 @@ use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stats::Stat;
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
 use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::weapon::thrown_slot;
+use f4x_def::rules::weapon::{thrown_slot, GAZE_SLOT};
 use f4x_def::rules::{Ability, Rules, SpellId, UnitId};
 
 use crate::attack::{self, Combatant, DefenderState, Mode};
@@ -789,7 +789,7 @@ impl BattleUnit {
         if shoots {
             strength = strength.max(ranged);
         }
-        for own in [self.own_thrown, self.own_thrown_second] {
+        for own in [self.own_thrown, self.own_thrown_second, self.own_gaze] {
             if own > 0 {
                 strength += (own + bonus.ranged).max(0);
             }
@@ -913,7 +913,14 @@ impl BattleUnit {
     }
 
     pub fn has_ranged_attack(&self) -> bool {
-        self.own_ranged > 0 || self.own_thrown > 0 || self.own_thrown_second > 0
+        [
+            self.own_ranged,
+            self.own_thrown,
+            self.own_thrown_second,
+            self.own_gaze,
+        ]
+        .iter()
+        .any(|&n| n > 0)
     }
 
     pub fn special_attacks(&self) -> SpecialAttacks {
@@ -1082,6 +1089,17 @@ impl BattleUnit {
         self.thrown_combatant_slot(1, rules, magic_exceptions, bonus)
     }
 
+    /// Its gaze, apart from its thrown or breath attacks. A gaze that makes its foes resist needs no
+    /// strength (1.50 note 153).
+    pub fn gaze_combatant(
+        &self,
+        rules: &Rules,
+        magic_exceptions: bool,
+        bonus: FieldBonus,
+    ) -> Option<Combatant> {
+        self.thrown_combatant_slot(GAZE_SLOT, rules, magic_exceptions, bonus)
+    }
+
     fn thrown_combatant_slot(
         &self,
         slot: usize,
@@ -1089,12 +1107,11 @@ impl BattleUnit {
         magic_exceptions: bool,
         bonus: FieldBonus,
     ) -> Option<Combatant> {
-        // A gaze needs no attack strength (1.50 note 153).
-        let gazes = slot == 0 && self.special_attacks().has_gaze();
-        let own = if slot == 0 {
-            self.own_thrown
-        } else {
-            self.own_thrown_second
+        let gazes = slot == GAZE_SLOT && self.special_attacks().has_gaze();
+        let own = match slot {
+            0 => self.own_thrown,
+            GAZE_SLOT => self.own_gaze,
+            _ => self.own_thrown_second,
         };
         let thrown = if own > 0 {
             (own + bonus.ranged).max(0)

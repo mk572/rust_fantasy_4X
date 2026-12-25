@@ -28,6 +28,7 @@ fn stat_key(stat: Stat) -> &'static str {
         Stat::Charges => "temp.stat_charges",
         Stat::Thrown => "temp.stat_thrown",
         Stat::ThrownSecond => "temp.stat_thrown_second",
+        Stat::Gaze => "temp.stat_gaze",
         Stat::BlockPercent => "temp.stat_block_percent",
         Stat::Construction => "temp.stat_construction",
         Stat::Transport => "temp.stat_transport",

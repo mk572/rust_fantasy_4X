@@ -30,6 +30,7 @@ pub enum Stat {
     BlockPercent,
     Thrown,
     ThrownSecond,
+    Gaze,
     Charges,
     CasterMana,
     Construction,

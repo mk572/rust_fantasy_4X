@@ -36,11 +36,14 @@ player counts as the average fame of the living wizards. The loser's hero items 
   damage.
 - **Damage** fills the front figure first; overflow passes to the next, which rolls defence afresh. The front
   figure's damage is carried.
-- **Melee order:** the attacker's thrown or breath attack; its blows if it has first strike (and the defender
+- **Melee order:** the attacker's gaze; its thrown or breath attack; the defender's gaze; the attacker's blows if it has first strike (and the defender
   does not negate it); the defender's reply; else the attacker's blows with the figures it has left.
-- **Two ranged attacks:** `Stat::Ranged` is a shot (`Missile` or `Magic`, uses ammunition); `Stat::Thrown`
-  (and `ThrownSecond`) is a thrown weapon, breath or gaze made first in melee without ammunition. A unit may
-  have both. Modifiers to ranged apply to thrown too.
+- **Ranged attacks:** `Stat::Ranged` is a shot (`Missile` or `Magic`, uses ammunition); `Stat::Thrown`
+  (and `ThrownSecond`) is a thrown weapon or breath made first in melee without ammunition; `Stat::Gaze` is
+  the strength of a gaze (an ability whose `thrown_attack` says `gaze: true`), apart from the others. A unit
+  may have all of them. Modifiers to ranged apply to thrown and gaze too.
+- **Gaze:** looks once, hasted or not. Its stoning and death parts make each enemy figure resist and need no
+  strength. A doom gaze's strength strikes once for the whole unit; other gaze strength once per figure.
 - **Shots** draw no reply. Arrows, slings and boulders lose 1 to hit per three squares (at most 1 with long
   range); spell shots do not.
 - **Ammunition** refills each battle. A spell caster with a magical ranged attack shoots from mana

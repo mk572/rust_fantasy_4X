@@ -280,7 +280,7 @@ fn a_nodes_aura_helps_its_realms_creatures_on_both_sides() {
         let u = b.now(i).unwrap();
         (
             u.melee(),
-            u.ranged() + u.thrown(),
+            u.ranged() + u.thrown() + u.gaze(),
             u.defense(),
             u.resistance(),
         )
@@ -1209,6 +1209,15 @@ fn the_preview_counts_the_special_attacks_and_the_figures_they_kill() -> TestRes
             let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(seed);
             let mut state = d.state.clone();
             let mut total = f4x_battle::attack::Damage::default();
+            if let Some(gaze) = &a.gaze {
+                total += f4x_battle::attack::process_attack(
+                    rules,
+                    gaze,
+                    gaze.gaze_figures(a.state.figures),
+                    &mut state,
+                    &mut rng,
+                );
+            }
             if let Some(thrown) = &a.thrown {
                 total += f4x_battle::attack::process_attack(
                     rules,
@@ -1274,5 +1283,30 @@ fn the_preview_of_a_shot_is_what_the_shot_does_on_average_and_falls_with_distanc
         previews.push(want.damage);
     }
     assert!(previews[1] < previews[0], "{previews:?}");
+    Ok(())
+}
+
+#[test]
+fn a_gaze_is_an_attack_of_its_own_beside_a_breath() -> TestResult {
+    let mut b = battle_of(
+        &[(196 /* sky_drake */, (3, 10))],
+        &[(104 /* high_men_spearmen */, (4, 10))],
+        1,
+    );
+    let alone = b.melee_fighters(0, 1).0;
+    let breath = alone.thrown.ok_or("no breath")?;
+    assert!(alone.gaze.is_none());
+    b.units[0].grant(Ability::new(45 /* doom_gaze */));
+    b.units[0].force(f4x_def::rules::stats::Stat::Gaze, breath.strength + 1);
+    let both = b.melee_fighters(0, 1).0;
+    let kept = both.thrown.ok_or("the breath is gone")?;
+    let gaze = both.gaze.ok_or("no gaze")?;
+    assert_eq!(
+        (kept.strength, kept.types()),
+        (breath.strength, breath.types())
+    );
+    assert_eq!(gaze.strength, breath.strength + 1);
+    assert!(gaze.types().contains(DamageType::Doom));
+    assert_eq!(gaze.gaze_figures(4), 1);
     Ok(())
 }

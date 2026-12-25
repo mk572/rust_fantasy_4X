@@ -126,10 +126,11 @@ fn ranged_row(
     abilities: &[Ability],
     ranged: i32,
     thrown: i32,
+    gaze: i32,
     base: impl Fn(Stat) -> i32,
 ) -> Option<Row> {
     if ranged > 0 {
-        let shot: Vec<Ability> = if thrown > 0 {
+        let shot: Vec<Ability> = if thrown > 0 || gaze > 0 {
             abilities
                 .iter()
                 .copied()
@@ -145,6 +146,8 @@ fn ranged_row(
             thrown,
             base(Stat::Thrown),
         ))
+    } else if gaze > 0 {
+        Some(Row::stat(ranged_icon(abilities), gaze, base(Stat::Gaze)))
     } else {
         None
     }
@@ -231,6 +234,7 @@ pub(crate) struct SpecialsInput<'a> {
     pub poison: i32,
     pub thrown: i32,
     pub thrown_second: i32,
+    pub gaze: i32,
     pub granted: &'a [Ability],
     pub hero_level: Option<usize>,
     pub enchantments: Vec<(f4x_def::rules::SpellId, String, bool, Option<u16>)>,
@@ -396,7 +400,8 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
                     input.thrown
                 })
             }
-            34 | 63 | 14 | 45 => Some(-special.penalty),
+            34 | 63 | 14 => Some(-special.penalty),
+            45 => Some(input.gaze),
             98 => Some(-(special.penalty + special.death_extra(&input.rules.battle))),
             65 => Some(-(special.penalty + special.stoning_extra(&input.rules.battle))),
             _ => None,
@@ -658,6 +663,7 @@ impl App {
             poison: stat(Stat::Poison),
             thrown: stat(Stat::Thrown),
             thrown_second: stat(Stat::ThrownSecond),
+            gaze: stat(Stat::Gaze),
             granted: &granted,
             hero_level: def.hero.is_some().then(|| units.unit_level(unit)),
         });
@@ -720,7 +726,13 @@ impl App {
                 stat(Stat::Melee),
                 base(Stat::Melee),
             ),
-            ranged: ranged_row(&abilities, ranged, stat(Stat::Thrown), base),
+            ranged: ranged_row(
+                &abilities,
+                ranged,
+                stat(Stat::Thrown),
+                stat(Stat::Gaze),
+                base,
+            ),
             defense: Row::stat(stat::ARMOR, stat(Stat::Defense), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, stat(Stat::Resistance), base(Stat::Resistance)),
             hits: Row {
@@ -829,6 +841,7 @@ impl App {
             poison: stat(Stat::Poison),
             thrown: stat(Stat::Thrown),
             thrown_second: stat(Stat::ThrownSecond),
+            gaze: stat(Stat::Gaze),
             granted: &[],
             hero_level: None,
         });
@@ -851,7 +864,13 @@ impl App {
             }),
             damage: None,
             melee: Row::stat(melee_icon(0), stat(Stat::Melee), base(Stat::Melee)),
-            ranged: ranged_row(abilities, ranged, stat(Stat::Thrown), base),
+            ranged: ranged_row(
+                abilities,
+                ranged,
+                stat(Stat::Thrown),
+                stat(Stat::Gaze),
+                base,
+            ),
             defense: Row::stat(stat::ARMOR, stat(Stat::Defense), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, stat(Stat::Resistance), base(Stat::Resistance)),
             hits: Row {
@@ -923,6 +942,7 @@ impl App {
             poison: u.poison,
             thrown: now.thrown(),
             thrown_second: now.thrown_second(),
+            gaze: now.gaze(),
             granted: &u.granted,
             hero_level: def.hero.is_some().then(|| {
                 self.game
@@ -973,7 +993,7 @@ impl App {
             upkeep: None,
             damage: Some(u.front_damage),
             melee: Row::stat(melee_icon(u.weapon_quality), now.melee(), base(Stat::Melee)),
-            ranged: ranged_row(&u.abilities, now.ranged(), now.thrown(), base),
+            ranged: ranged_row(&u.abilities, now.ranged(), now.thrown(), now.gaze(), base),
             defense: Row::stat(stat::ARMOR, now.defense(), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, now.resistance(), base(Stat::Resistance)),
             hits: Row {
@@ -1077,6 +1097,7 @@ mod tests {
             poison: 0,
             thrown: 0,
             thrown_second: 0,
+            gaze: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1118,6 +1139,7 @@ mod tests {
             poison: 0,
             thrown: 0,
             thrown_second: 0,
+            gaze: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1151,6 +1173,7 @@ mod tests {
             poison: 0,
             thrown: 0,
             thrown_second: 0,
+            gaze: 0,
             granted: &[],
             hero_level: None,
         });
@@ -1196,6 +1219,7 @@ mod tests {
             poison: 0,
             thrown: 0,
             thrown_second: 0,
+            gaze: 0,
             granted: &granted,
             hero_level: None,
             enchantments: Vec::new(),
@@ -1238,6 +1262,7 @@ mod tests {
             poison: special_level,
             thrown,
             thrown_second: 0,
+            gaze: 0,
             granted: &[],
             hero_level: hero,
             enchantments: Vec::new(),
@@ -1338,6 +1363,7 @@ mod tests {
             poison: 0,
             thrown: 0,
             thrown_second: 0,
+            gaze: 0,
             granted: &[],
             hero_level: None,
             enchantments: Vec::new(),

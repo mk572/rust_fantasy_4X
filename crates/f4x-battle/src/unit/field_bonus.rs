@@ -91,6 +91,13 @@ impl<'a> UnitNow<'a> {
         (self.unit.own_thrown_second + self.bonus.ranged).max(0)
     }
 
+    pub fn gaze(&self) -> i32 {
+        if self.unit.own_gaze <= 0 {
+            return 0;
+        }
+        (self.unit.own_gaze + self.bonus.ranged).max(0)
+    }
+
     pub fn defense(&self) -> i32 {
         (self.unit.own_defense + self.bonus.defense).max(0)
     }
@@ -151,6 +158,11 @@ impl<'a> UnitNow<'a> {
     ) -> Option<Combatant> {
         self.unit
             .thrown_second_combatant(rules, magic_exceptions, self.bonus)
+    }
+
+    pub fn gaze_combatant(&self, rules: &Rules, magic_exceptions: bool) -> Option<Combatant> {
+        self.unit
+            .gaze_combatant(rules, magic_exceptions, self.bonus)
     }
 
     pub fn thrown_combatant(&self, rules: &Rules, magic_exceptions: bool) -> Option<Combatant> {
