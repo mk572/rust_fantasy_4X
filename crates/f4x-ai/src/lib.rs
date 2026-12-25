@@ -21,6 +21,7 @@ mod bargain;
 pub mod battle;
 mod bridge;
 mod budget;
+mod build_order;
 mod builder;
 mod change_terrain;
 mod city_site;

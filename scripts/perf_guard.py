@@ -44,7 +44,10 @@ EVERY = 20
 # 173 ms a turn; limits about 1.13 times that.
 # 25 December 2026: new snapshots (the old ones no longer loaded), after the speedup of that day:
 # 146 and 150 ms a turn; limits about 1.15 times that.
-LIMITS_MS = {2: 170, 5: 175}
+# 26 December 2026: new snapshots after the AI's build order and a content change. The game of 5 wizards
+# has 1488 units instead of 766 and takes 195 ms a turn instead of 121 to 150; the build order itself is
+# 0.4% of the time. Its limit is about 1.15 times that.
+LIMITS_MS = {2: 170, 5: 225}
 
 LINE = re.compile(r"turn (\d+): (.*?) \(\d+ entities\) \[[0-9.]+s, (\d+) ms a turn\]")
 PHASES = re.compile(r"ms a turn by phase: (.*)")

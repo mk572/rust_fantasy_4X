@@ -144,17 +144,13 @@ levers!(EconomyLevers {
 
 levers!(BuildingLevers {
     gold_floor: i32,
-    rich_enough: i32,
-    land_production_min: f32,
-    rivers_min: u32,
     large_city: u32,
-    percent_per_point: f32,
-    land_production_per_point: f32,
-    unit_cost_per_point: f32,
-    nightshade_worth: f32,
     rival_guards: u32,
     defense_guards: u32,
     defense_second_guards: u32,
+    horizon: f32,
+    spare_production: f32,
+    first_gain: f32,
 });
 
 levers!(ForgeLevers {
@@ -749,9 +745,7 @@ pub const ABOVE_ZERO: &[&str] = &[
     "fighters_per_ship",
     "gold_spread_turns",
     "cities_per_strike_fighter",
-    "percent_per_point",
-    "land_production_per_point",
-    "unit_cost_per_point",
+    "horizon",
     "rich_cities_per_forge",
     "reserve_turns",
     "strong_fear_divisor",

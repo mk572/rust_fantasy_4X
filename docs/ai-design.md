@@ -88,9 +88,15 @@ there; `attack.rs` **when**.
 
 ## 5. Economy and growth
 
-- **Production** (`builder.rs`): for a city with nothing, Housing or Trade Goods: garrison first, then basics
-  (gold, production, food), settlers, the way to the race's strongest unit in a military city, then the city's
-  specialty. **Forge cities** (`forge.rs`) build a few strong units late in the game. The AI does not use the
+- **Production** (`builder.rs`): for a city with nothing, Housing or Trade Goods: garrison first, then settlers,
+  the first building of the build order if it brings `first_gain`, the way to the race's strongest unit in a
+  military city, the rest of the build order.
+- **Build order** (`build_order.rs`): the economy itself says what the city would make with each building
+  (`PlayerView::city_economy_with_building`), so a mod's building counts for all it does. A plan is worth what its
+  buildings bring for the turns left of `horizon`; more production brings the rest sooner. The plan grows by the
+  building (with what it needs first) that adds most for its cost, then neighbours swap while that helps. It is
+  worked out again whenever a city is open, so no queue has to be kept up to date.
+- **Forge cities** (`forge.rs`) build a few strong units late in the game. The AI does not use the
   player's auto-builder; its plan per city is its own (`economy::plan_for`).
 - **Settlers** (`city_site.rs`, `expand.rs`, `escort.rs`): one ranked list of sites on the explored map (land,
   growth, closeness, danger, crossing cost), rebuilt when cities change and every few turns.

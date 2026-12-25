@@ -252,28 +252,20 @@
     building: (
         // Net gold a turn below which a city builds toward gold first.
         gold_floor: 3,
-        // Below this net gold the gold buildings are the first of the basics.
-        rich_enough: 8,
-        // Land that gives production is a specialty only from this many percent.
-        land_production_min: 12.0,
-        // River squares are a specialty in food from this many.
-        rivers_min: 4,
         // Citizens from which a city is large, for a road enchantment.
         large_city: 8,
-        // Percent a building adds to a stat that count as one point of it (above 0).
-        percent_per_point: 10.0,
-        // Percent of production from the land that count as one point of a city specialty (above 0).
-        land_production_per_point: 3.0,
-        // Percent off the cost of soldiers that count as one point of a city specialty (above 0).
-        unit_cost_per_point: 5.0,
-        // Points of a city specialty each nightshade square is worth.
-        nightshade_worth: 2.0,
         // Soldiers a rival nearby adds to the least garrison a city builds,
         rival_guards: 1,
         // a first focus on defence,
         defense_guards: 2,
         // and a second focus on defence.
         defense_second_guards: 1,
+        // The turns a city looks ahead when it orders its buildings by what they bring (above 0).
+        horizon: 80.0,
+        // What a production is worth once nothing is left to build.
+        spare_production: 0.5,
+        // A building goes before soldiers when it brings this much for each production within the horizon.
+        first_gain: 1.0,
     ),
     // The forge cities and the dismissal of cheap units late in the game.
     forge: (

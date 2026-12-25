@@ -6,8 +6,7 @@ use f4x_core::city::autobuild::{garrison_minimum, BuildPlan, Focus, Mix};
 use f4x_core::city::production::ProductionItem;
 use f4x_core::player::view::PlayerView;
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::effects::Effect;
-use f4x_def::rules::{BuildingId, ModOp, Stat, UnitDef, UnitId};
+use f4x_def::rules::{BuildingId, UnitDef, UnitId};
 
 #[derive(Clone, Copy)]
 pub struct Need {
@@ -27,80 +26,6 @@ pub fn is_open(item: Option<ProductionItem>) -> bool {
         item,
         None | Some(ProductionItem::Housing | ProductionItem::TradeGoods)
     )
-}
-
-fn effect_total(view: &PlayerView, b: BuildingId, wanted: &[Stat]) -> f32 {
-    view.content()
-        .rules
-        .buildings
-        .get(b)
-        .effects
-        .iter()
-        .filter_map(|r| match r.effect {
-            Effect::Modify {
-                stat,
-                op: ModOp::Add,
-                value,
-                ..
-            } if wanted.contains(&stat) => Some(value.as_f32()),
-            Effect::Modify {
-                stat,
-                op: ModOp::Percent,
-                value,
-                ..
-            } if wanted.contains(&stat) => {
-                Some(value.as_f32() / view.levers().building.percent_per_point)
-            }
-            _ => None,
-        })
-        .sum()
-}
-
-fn best_adding(
-    view: &PlayerView,
-    city: hecs::Entity,
-    need: Need,
-    stats: &[Stat],
-) -> Option<BuildingId> {
-    let rules = &view.content().rules;
-    let affordable =
-        |d: &f4x_def::rules::BuildingDef| need.net_gold >= HalfInt::from_int(d.upkeep_gold as i32);
-    let startable = |b: BuildingId| view.can_build(city, ProductionItem::Building(b)).is_ok();
-    let gain_per_cost = |b: BuildingId, cost: u32| {
-        let gain = effect_total(view, b, stats);
-        (gain > 0.0).then(|| gain / (cost.max(1) as f32).sqrt())
-    };
-    let best = |v: Vec<(BuildingId, f32)>| {
-        v.into_iter()
-            .max_by(|a, b| a.1.rank_cmp(&b.1).then(b.0.cmp(&a.0)))
-            .map(|(b, _)| b)
-    };
-    let direct: Vec<(BuildingId, f32)> = rules
-        .buildings
-        .iter()
-        .filter(|&(b, d)| affordable(d) && startable(b))
-        .filter_map(|(b, d)| gain_per_cost(b, d.cost).map(|g| (b, g)))
-        .collect();
-    if let Some(b) = best(direct) {
-        return Some(b);
-    }
-    let opening: Vec<(BuildingId, f32)> = rules
-        .buildings
-        .iter()
-        .filter(|&(b, d)| affordable(d) && !startable(b))
-        .filter_map(|(b, d)| {
-            let own = gain_per_cost(b, d.cost)?;
-            Some(
-                d.requires
-                    .iter()
-                    .copied()
-                    .filter(|&r| startable(r) && affordable(rules.buildings.get(r)))
-                    .map(move |r| (r, own)),
-            )
-        })
-        .flatten()
-        .collect();
-    best(opening)
 }
 
 fn fed(d: &UnitDef, need: Need) -> bool {
@@ -179,72 +104,6 @@ fn listed_buildings(view: &PlayerView, city: hecs::Entity, need: Need) -> Vec<Bu
     v
 }
 
-fn river_worth(view: &PlayerView, rivers: u32) -> f32 {
-    if rivers >= view.levers().building.rivers_min {
-        rivers as f32 * view.levers().shared.river_worth
-    } else {
-        0.0
-    }
-}
-
-fn terrain_production_worth(view: &PlayerView, percent: f32) -> f32 {
-    if percent >= view.levers().building.land_production_min {
-        percent / view.levers().building.land_production_per_point
-    } else {
-        0.0
-    }
-}
-
-fn specialty(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<BuildingId> {
-    let sp = view.city_specials(city)?;
-    let startable = |b: BuildingId| {
-        view.can_build(city, ProductionItem::Building(b)).is_ok()
-            && need.net_gold
-                >= HalfInt::from_int(view.content().rules.buildings.get(b).upkeep_gold as i32)
-    };
-    let guild = view.content().rules.config.targets.miners_guild;
-    let miners = startable(guild).then_some(guild);
-    let nightshade = || {
-        view.content()
-            .rules
-            .buildings
-            .iter()
-            .filter(|(_, d)| d.tags.contains(&f4x_def::rules::BuildingTag::Nightshade))
-            .map(|(b, _)| b)
-            .filter(|&b| startable(b))
-            .min_by_key(|&b| (view.content().rules.buildings.get(b).cost, b))
-    };
-    let levers = view.levers().building;
-    let mut wants: Vec<(f32, Option<BuildingId>)> = vec![
-        (
-            sp.gold,
-            best_adding(view, city, need, &[Stat::CityGold]).or(miners),
-        ),
-        (
-            sp.mana,
-            best_adding(view, city, need, &[Stat::CityMana]).or(miners),
-        ),
-        (
-            sp.food + river_worth(view, sp.rivers),
-            best_adding(
-                view,
-                city,
-                need,
-                &[Stat::CityFood, Stat::CityFoodFlat, Stat::FarmerFood],
-            ),
-        ),
-        (
-            sp.unit_cost_percent / levers.unit_cost_per_point
-                + terrain_production_worth(view, sp.terrain_production),
-            best_adding(view, city, need, &[Stat::CityProduction]).or(miners),
-        ),
-        (sp.nightshade as f32 * levers.nightshade_worth, nightshade()),
-    ];
-    wants.retain(|&(worth, b)| worth > 0.0 && b.is_some());
-    wants.sort_by(|a, b| b.0.rank_cmp(&a.0));
-    wants.first().and_then(|&(_, b)| b)
-}
-
 pub fn next_item(
     view: &PlayerView,
     city: hecs::Entity,
@@ -279,38 +138,13 @@ pub fn next_item(
         }
     }
 
-    if eco.rebels > 0 {
-        if let Some(b) = best_adding_unrest(view, city, need) {
-            return ProductionItem::Building(b);
-        }
-    }
-
-    if buildings_ok {
-        if need.net_gold < HalfInt::from_int(view.levers().building.gold_floor) {
-            if let Some(b) = best_adding(view, city, need, &[Stat::CityGold]) {
-                return ProductionItem::Building(b);
-            }
-        }
-        let stuck = eco.food <= HalfInt::ZERO || eco.figures + 1 >= eco.max_size;
-        let basics: [(&[Stat], bool); 3] = [
-            (
-                &[Stat::CityFood, Stat::CityFoodFlat, Stat::FarmerFood],
-                stuck,
-            ),
-            (&[Stat::CityProduction], true),
-            (
-                &[Stat::CityGold],
-                need.net_gold < HalfInt::from_int(view.levers().building.rich_enough),
-            ),
-        ];
-        for (stats, wanted) in basics {
-            if wanted {
-                if let Some(b) = best_adding(view, city, need, stats) {
-                    return ProductionItem::Building(b);
-                }
-            }
-        }
-    }
+    let plan_of_buildings = if buildings_ok {
+        crate::build_order::plan(view, city, need.net_gold)
+    } else {
+        Vec::new()
+    };
+    let first = plan_of_buildings.first().copied();
+    let build = |p: crate::build_order::Planned| ProductionItem::Building(p.building);
 
     if units_ok && plan.settlers && eco.figures >= plan.min_settler_pop {
         if let Some(u) = cheapest_settler(view, city) {
@@ -318,14 +152,16 @@ pub fn next_item(
         }
     }
 
+    if let Some(p) = first.filter(|p| p.gain >= view.levers().building.first_gain) {
+        return build(p);
+    }
+
     if let Some(item) = military(view, city, plan, need) {
         return item;
     }
 
-    if buildings_ok {
-        if let Some(b) = specialty(view, city, need) {
-            return ProductionItem::Building(b);
-        }
+    if let Some(p) = first {
+        return build(p);
     }
 
     let building = buildings_ok
@@ -376,22 +212,6 @@ fn military(
     }
 }
 
-fn best_adding_unrest(view: &PlayerView, city: hecs::Entity, need: Need) -> Option<BuildingId> {
-    let rules = &view.content().rules;
-    rules
-        .buildings
-        .iter()
-        .filter(|&(_, d)| need.net_gold >= HalfInt::from_int(d.upkeep_gold as i32))
-        .filter(|&(b, _)| view.can_build(city, ProductionItem::Building(b)).is_ok())
-        .filter(|&(b, _)| {
-            rules.buildings.get(b).effects.iter().any(|r| {
-                matches!(r.effect, Effect::Modify { stat: Stat::CityUnrest, value, .. } if value < HalfInt::ZERO)
-            })
-        })
-        .min_by_key(|&(b, d)| (d.cost, b))
-        .map(|(b, _)| b)
-}
-
 #[cfg(test)]
 #[allow(clippy::disallowed_types)]
 mod tests {
@@ -399,42 +219,6 @@ mod tests {
     use crate::testworld::{at, game, plant_forest, spawn, COAST_CITY, P0};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-    const BY_THE_LIST_ONLY: &[(u16, &str)] = &[(
-        4, /* war_college */
-        "no stat the builder asks for, no unit needs it, not in the autobuild order",
-    )];
-
-    #[test]
-    fn every_building_has_a_place_in_the_builder_or_is_named() {
-        let rules = &f4x_def::testdir::shipped().rules;
-        let asked = [
-            Stat::CityGold,
-            Stat::CityMana,
-            Stat::CityFood,
-            Stat::CityFoodFlat,
-            Stat::FarmerFood,
-            Stat::CityProduction,
-        ];
-        let mut unplaced: Vec<u16> = Vec::new();
-        for (b, d) in rules.buildings.iter() {
-            let adds = d.effects.iter().any(|r| {
-                matches!(r.effect, Effect::Modify { stat, value, .. }
-                    if asked.contains(&stat) && value > HalfInt::ZERO)
-            });
-            let unrest = d.effects.iter().any(|r| {
-                matches!(r.effect, Effect::Modify { stat: Stat::CityUnrest, value, .. }
-                    if value < HalfInt::ZERO)
-            });
-            let a_step = rules.units.iter().any(|(_, u)| u.requires.contains(&b));
-            if d.autobuild_rank.is_none() && !adds && !unrest && !a_step {
-                unplaced.push(d.num);
-            }
-        }
-        unplaced.sort_unstable();
-        let named: Vec<u16> = BY_THE_LIST_ONLY.iter().map(|&(n, _)| n).collect();
-        assert_eq!(unplaced, named, "a building gained or lost its place");
-    }
 
     #[test]
     fn every_unit_has_a_use_the_ai_knows() {
@@ -556,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn a_garrisoned_city_builds_a_basic_building_before_the_rest_of_the_list() -> TestResult {
+    fn a_garrisoned_city_builds_the_first_building_of_its_plan() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         plant_forest(&mut w, at(COAST_CITY.0 - 1, COAST_CITY.1 - 1));
         let city = w
@@ -582,59 +366,8 @@ mod tests {
         let ProductionItem::Building(b) = item else {
             return Err(format!("a building was expected: {item:?}").into());
         };
-        let basics = [
-            Stat::CityGold,
-            Stat::CityProduction,
-            Stat::CityFood,
-            Stat::CityFoodFlat,
-            Stat::FarmerFood,
-        ];
-        let rules = &view.content().rules;
-        assert!(
-            effect_total(&view, b, &basics) > 0.0,
-            "{}",
-            rules.buildings.get(b).id
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn a_city_with_a_gold_tile_specializes_in_what_adds_gold_and_one_without_does_not() -> TestResult
-    {
-        let mut w = game(COAST_CITY, 8 /* high_men */);
-        let city = w
-            .economy()
-            .city_at(at(COAST_CITY.0, COAST_CITY.1))
-            .ok_or("a city on the coast")?;
-        let need = Need {
-            net_gold: HalfInt::from_int(10),
-            rival_near: false,
-            garrison_cap: u32::MAX,
-            settler_first: false,
-            spare_food: HalfInt::from_int(10),
-        };
-        assert_eq!(specialty(&PlayerView::new(&w, P0), city, need), None);
-        let gold_ore = w.content().features.id_numbered(10 /* gold_ore */);
-        let mut map = w.map().ok_or("the game has a map")?.clone();
-        map.plane_mut(f4x_core::map::Plane::Arcanus).set_mineral(
-            COAST_CITY.0,
-            COAST_CITY.1 + 2,
-            gold_ore,
-        );
-        w.set_map(map);
-        let view = PlayerView::new(&w, P0);
-        let b = specialty(&view, city, need).ok_or("a gold tile makes a specialty")?;
-        let rules = &view.content().rules;
-        let adds_gold = |x: BuildingId| effect_total(&view, x, &[Stat::CityGold]) > 0.0;
-        let opens_gold = rules
-            .buildings
-            .iter()
-            .any(|(o, d)| d.requires.contains(&b) && adds_gold(o));
-        assert!(
-            adds_gold(b) || opens_gold || b.num() == rules.config.targets.miners_guild.num(),
-            "{}",
-            rules.buildings.get(b).id
-        );
+        let first = crate::build_order::plan(&view, city, HalfInt::from_int(5));
+        assert_eq!(Some(b), first.first().map(|p| p.building));
         Ok(())
     }
 
@@ -672,85 +405,6 @@ mod tests {
             ..BuildPlan::default()
         };
         assert_eq!(military(&view, city, &other, need), None);
-        Ok(())
-    }
-
-    fn specialty_after(
-        change: impl Fn(&mut f4x_core::map::Grid, u32, u32),
-    ) -> Result<(Option<BuildingId>, f4x_master::Game), Box<dyn std::error::Error>> {
-        let mut w = game(COAST_CITY, 8 /* high_men */);
-        let city = w
-            .economy()
-            .city_at(at(COAST_CITY.0, COAST_CITY.1))
-            .ok_or("a city on the coast")?;
-        let mut map = w.map().ok_or("the game has a map")?.clone();
-        change(
-            map.plane_mut(f4x_core::map::Plane::Arcanus),
-            COAST_CITY.0,
-            COAST_CITY.1,
-        );
-        w.set_map(map);
-        let need = Need {
-            net_gold: HalfInt::from_int(10),
-            rival_near: false,
-            garrison_cap: u32::MAX,
-            settler_first: false,
-            spare_food: HalfInt::from_int(10),
-        };
-        let b = specialty(&PlayerView::new(&w, P0), city, need);
-        Ok((b, w))
-    }
-
-    #[test]
-    fn mana_crystals_make_a_city_build_what_adds_mana() -> TestResult {
-        let crystal = game(COAST_CITY, 8)
-            .content()
-            .features
-            .id_numbered(17 /* quork_crystal */);
-        let (b, w) = specialty_after(|grid, x, y| grid.set_mineral(x, y + 2, crystal))?;
-        let b = b.ok_or("a mana tile makes a specialty")?;
-        let view = PlayerView::new(&w, P0);
-        let rules = &view.content().rules;
-        let adds = |x: BuildingId| effect_total(&view, x, &[Stat::CityMana]) > 0.0;
-        assert!(
-            adds(b)
-                || b.num() == rules.config.targets.miners_guild.num()
-                || rules
-                    .buildings
-                    .iter()
-                    .any(|(o, d)| d.requires.contains(&b) && adds(o)),
-            "{}",
-            rules.buildings.get(b).id
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn rivers_make_a_city_build_what_adds_food() -> TestResult {
-        let (b, w) = specialty_after(|grid, x, y| {
-            for dx in 0..crate::testworld::shipped()
-                .rules
-                .ai_strategy
-                .building
-                .rivers_min
-            {
-                grid.set_river(x + dx - 1, y + 1, true);
-            }
-        })?;
-        let b = b.ok_or("rivers make a specialty")?;
-        let view = PlayerView::new(&w, P0);
-        let rules = &view.content().rules;
-        let food = [Stat::CityFood, Stat::CityFoodFlat, Stat::FarmerFood];
-        let adds = |x: BuildingId| effect_total(&view, x, &food) > 0.0;
-        assert!(
-            adds(b)
-                || rules
-                    .buildings
-                    .iter()
-                    .any(|(o, d)| d.requires.contains(&b) && adds(o)),
-            "{}",
-            rules.buildings.get(b).id
-        );
         Ok(())
     }
 }
