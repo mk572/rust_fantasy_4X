@@ -360,6 +360,12 @@ impl<'a> UnitView<'a> {
             .map(|p| self.content.rules.level_paths.get(p))
     }
 
+    pub fn unit_experience_ended(&self, unit: hecs::Entity) -> bool {
+        self.unit_enchantments(unit)
+            .iter()
+            .any(|&(s, _)| self.content.rules.spells.get(s).ends_experience)
+    }
+
     pub fn unit_xp_level(&self, unit: hecs::Entity) -> usize {
         let Some(def) = self.unit_def(unit) else {
             return 0;
@@ -380,7 +386,7 @@ impl<'a> UnitView<'a> {
 
     /// The original's battle ignores Warlord, Crusade and xp under Heroism (B9); we use one level.
     pub fn unit_level(&self, unit: hecs::Entity) -> usize {
-        if self.unit_level_path(unit).is_none() {
+        if self.unit_level_path(unit).is_none() || self.unit_experience_ended(unit) {
             return 0;
         }
         self.level_with(unit, self.unit_has_heroism(unit))

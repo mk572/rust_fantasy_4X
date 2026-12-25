@@ -40,9 +40,7 @@ From their help texts ("Not in effect yet"):
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
 - 397 `temporal_engineering`: the units they carry are not hidden.
-- 486 `fiery_fury`: the change of a living unit into a Chaos creature.
 - 344 `spirit_link`: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones.
-- 629 `apotheosis`: it keeps its realm and experience.
 - 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before.
 - 696 `ice_comet`: frozen fliers stay in the air.
 - 666 `aether_surge`: slow spells of casters are not recharged.

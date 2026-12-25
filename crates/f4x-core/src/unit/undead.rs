@@ -29,7 +29,23 @@ impl UnitView<'_> {
         if self.unit_is_mutated(unit) {
             return Some(crate::rules::Realm::Chaos);
         }
-        self.unit_def(unit).and_then(|d| d.realm)
+        self.enchanted_realm(unit)
+            .or_else(|| self.unit_def(unit).and_then(|d| d.realm))
+    }
+
+    /// The realm an enchantment makes the unit a creature of.
+    fn enchanted_realm(&self, unit: hecs::Entity) -> Option<crate::rules::Realm> {
+        let def = self.unit_def(unit)?;
+        let spells = &self.content.rules.spells;
+        let on: Vec<_> = self.unit_enchantments(unit);
+        let summoned = def.kind == crate::rules::UnitKind::Summoned;
+        on.iter()
+            .find_map(|&(s, _)| spells.get(s).turns_into)
+            .or_else(|| {
+                on.iter()
+                    .filter(|_| summoned)
+                    .find_map(|&(s, _)| spells.get(s).turns_summoned_into)
+            })
     }
 
     pub fn unit_is_death(&self, unit: hecs::Entity) -> bool {

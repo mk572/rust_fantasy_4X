@@ -1394,6 +1394,15 @@ pub struct SpellDef {
     /// A unit it is cast on is Undead for good.
     #[serde(default)]
     pub makes_undead: bool,
+    /// A unit with the enchantment is a creature of the realm.
+    #[serde(default)]
+    pub turns_into: Option<Realm>,
+    /// The same for a summoned creature only, unless another enchantment turns it.
+    #[serde(default)]
+    pub turns_summoned_into: Option<Realm>,
+    /// The enchanted unit has no level and gains none.
+    #[serde(default)]
+    pub ends_experience: bool,
     /// The save against it is one harder for each so many fantastic creatures of the caster's side.
     #[serde(default)]
     pub save_per_fantastic: u32,
