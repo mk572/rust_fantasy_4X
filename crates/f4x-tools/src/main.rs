@@ -1,5 +1,6 @@
 //! Developer tooling: content validation, map preview and the other `f4x-tools` commands.
 
+mod ability_duel;
 mod cache;
 mod console_cmd;
 mod contestant;

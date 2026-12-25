@@ -49,6 +49,20 @@
         75, // super_leadership
         90, // prayermaster
         91, // super_prayermaster
+        // Hero abilities for the army, and what acts on the map or after a battle.
+        108, // divine_barrier
+        109, // super_divine_barrier
+        110, // soul_linker
+        111, // super_soul_linker
+        112, // guiding_beacon
+        113, // logistics
+        114, // supply_commander
+        122, // necromancy
+        124, // ritual_master
+        125, // super_ritual_master
+        126, // aether_master
+        127, // super_aether_master
+        128, // primal_force
     ],
     // Kill whole figures on a failed resistance roll: one input, the kill chance.
     figure_killers: [
@@ -62,6 +76,11 @@
     fixed: [
         (ability: 45, factor: 4), // doom_gaze
         (ability: 32, factor: 2.5), // invisibility
+        // Measured by `f4x-tools duel abilities --mod mods/caster_of_magic`, which the ladder's fit never saw.
+        (ability: 105, factor: 1), // supernatural
+        (ability: 120, factor: 1.18), // exorcise
+        (ability: 121, factor: 1.09), // shadow_strike
+        (ability: 123, factor: 2.7), // pandoras_box
     ],
     weights: [
         (term: Bias, weight: -2.8913481),

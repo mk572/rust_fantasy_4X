@@ -247,6 +247,7 @@ battle AI on open ground, checking the battle invariants after every command.
 | `teams` | random groups; reports how often the larger rating sum wins |
 | `ladder` | exchange rates: 4 vs 4, then the loser gains and the winner loses units until it flips (1:9+ = wipeout); `--levels`, `--cross`, `--combine`, `--prior`, `--report` |
 | `heroes` | hero against hero, rolled per seed, best of three |
+| `abilities` | what an ability the ladder never saw multiplies a unit's exchange rate by: its carriers against units of like worth, with and without it (`--ability`, `--mod`); the factors go into `fixed` of `unit_estimate.ron` |
 | `spells` | a reference unit against every other with and without a spell (`--level`, `--balance`, `--hurt`, `--count`, `--trace`) |
 
 Fights without winner after 100 turns are stalemates. It exits 1 on a fight that never ends, a refused AI
