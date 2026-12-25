@@ -1,5 +1,6 @@
 //! The overworld: map, units, fog, selection and orders.
 
+use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::Realm;
 use std::collections::HashMap;
 use std::path::Path;
@@ -973,12 +974,7 @@ impl App {
                     Some(self.text_with("log.mastery_started", &args))
                 }
                 Event::StasisEnded { unit } => {
-                    let stasis = self
-                        .game
-                        .content()
-                        .rules
-                        .spells
-                        .id_numbered(67 /* stasis */);
+                    let stasis = UnitEffect::Stasis.spell_in(&self.game.content().rules);
                     if let Some(spell) = stasis {
                         if self.game.units().unit_owner(unit) == Some(HUMAN) {
                             self.announce_dispelled(

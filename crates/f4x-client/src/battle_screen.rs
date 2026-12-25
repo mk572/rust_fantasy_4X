@@ -1,6 +1,7 @@
 //! The battle screen: the combat grid in the original's isometric projection, the units on it, and
 //! the orders a player can give.
 use f4x_core::spell::unit_effect::UnitEffect;
+use f4x_def::rules::hook_name::WALL;
 use f4x_def::rules::Ability;
 use std::collections::{HashMap, VecDeque};
 
@@ -775,9 +776,12 @@ impl App {
     }
 
     fn test_spell_fx(&mut self, ui: &mut BattleUi, id: u16) {
-        let unwalled = if id == 2
-        /* wall_of_stone */
-        {
+        let raises = |wall: &str| {
+            let def = self.game.content().rules.spells.by_num(id);
+            def.is_some_and(|d| d.has_hook_arg(WALL, wall))
+        };
+        let (stone, fire, darkness) = (raises("stone"), raises("fire"), raises("darkness"));
+        let unwalled = if stone {
             let Some(battle) = self.game.battle_mut() else {
                 return;
             };
@@ -791,10 +795,7 @@ impl App {
             None
         };
         let unwalled = unwalled.or_else(|| {
-            let fire = id == 86 /* wall_of_fire */;
-            if !fire && id != 177
-            /* wall_of_darkness */
-            {
+            if !fire && !darkness {
                 return None;
             }
             let battle = self.game.battle_mut()?;
@@ -1532,7 +1533,7 @@ impl App {
             }
             (None, Some(u))
                 if battle.map.has_wall(cell)
-                    && u.has(Ability::new(69 /* wall_crusher */))
+                    && u.crushes_walls()
                     && u.side == Side::Attacker
                     && u.can_attack() =>
             {
@@ -2271,10 +2272,7 @@ impl App {
             let blink = (get_time() * 3.0) as i64 % 2 == 0;
             diamond(sx, sy, scale, if blink { GOLD } else { WHITE }, false);
             if my_turn {
-                if u.has(Ability::new(69 /* wall_crusher */))
-                    && u.side == Side::Attacker
-                    && u.can_attack()
-                {
+                if u.crushes_walls() && u.side == Side::Attacker && u.can_attack() {
                     for wall in battle.map.standing_walls() {
                         if distance(u.cell, wall) == 1 || can_shoot(battle, u) {
                             let (wx, wy) = at(wall);

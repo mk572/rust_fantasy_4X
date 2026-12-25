@@ -273,10 +273,8 @@ pub fn draw_city(world: &World, art: &mut Art, city: hecs::Entity, sx: f32, sy: 
         .unwrap_or(f4x_core::player::MONSTERS);
     let banner = banner_of(world, owner);
     let figures = world.city_population(city).figures;
-    let walled = world
-        .city_buildings(city)
-        .iter()
-        .any(|&id| id.num() == 32 /* city_walls */);
+    let walls = world.content().rules.config.spell_effects.city_walls;
+    let walled = world.city_buildings(city).contains(&walls);
     let name = if walled { "city_walled" } else { "city_open" };
     if let Some(tex) = art.banner_picture(name, banner, city_frame(figures)) {
         draw_pic(tex, sx - 6.0 * k, sy - 6.0 * k, k);

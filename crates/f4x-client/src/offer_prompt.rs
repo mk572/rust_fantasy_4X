@@ -8,6 +8,7 @@ use crate::input::Input;
 use crate::text::Args;
 use f4x_core::player::offer::Offer;
 use f4x_core::world::Command;
+use f4x_def::rules::unit_flag::UnitFlag;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -290,11 +291,7 @@ impl App {
             let mut sheet = self.offer_sheet(def, level, HUMAN.0);
             let noble = hero_kind
                 .and_then(|k| rules.hero_templates.get(k))
-                .is_some_and(|t| {
-                    t.abilities.contains(
-                        &f4x_def::rules::Ability::new(95 /* noble */), /* noble */
-                    )
-                });
+                .is_some_and(|t| rules.flags_of(&t.abilities).contains(UnitFlag::Noble));
             if let (true, Some(upkeep)) = (noble, sheet.upkeep.as_mut()) {
                 upkeep.gold = f4x_def::half_int::HalfInt::ZERO;
             }

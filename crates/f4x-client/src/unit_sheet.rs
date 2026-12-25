@@ -466,19 +466,11 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
             None,
         ));
     }
+    let mutation = &input.rules.config.abilities.mutation;
     for (marker, key) in [
-        (
-            Ability::new(102 /* mutation_armor */),
-            "unit.mutation_armor",
-        ),
-        (
-            Ability::new(103 /* mutation_wings */),
-            "unit.mutation_wings",
-        ),
-        (
-            Ability::new(104 /* mutation_breath */),
-            "unit.mutation_breath",
-        ),
+        (mutation.armor_marker, "unit.mutation_armor"),
+        (mutation.wings_marker, "unit.mutation_wings"),
+        (mutation.breath_marker, "unit.mutation_breath"),
     ] {
         if has(marker) {
             out.push(plain(input.texts.get(key, &Args::new()), None));

@@ -5,7 +5,6 @@
 
 use super::*;
 use crate::input::Input;
-use f4x_def::rules::Ability;
 
 use crate::pointer::{BOOT, BOW, FINGER, RED_CROSS, SWORDS, WAND};
 
@@ -66,9 +65,7 @@ impl App {
             (Some(_), Some(u)) => strike(u),
             (Some(_), None) => RED_CROSS,
             (None, Some(u))
-                if battle.map.has_wall(cell)
-                    && u.has(Ability::new(69 /* wall_crusher */))
-                    && u.side == Side::Attacker =>
+                if battle.map.has_wall(cell) && u.crushes_walls() && u.side == Side::Attacker =>
             {
                 strike(u)
             }

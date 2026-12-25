@@ -14,7 +14,7 @@ use f4x_core::map::Position;
 use f4x_core::unit::task::Role;
 use f4x_core::unit::Standby;
 use f4x_def::half_int::HalfInt;
-use f4x_def::rules::Ability;
+use f4x_def::rules::unit_flag::UnitFlag;
 use macroquad::prelude::*;
 
 use crate::frame::{FrameClick, Layout};
@@ -46,19 +46,15 @@ pub(crate) enum Special {
 impl App {
     pub(crate) fn special_action(&self) -> Special {
         let units = self.game.units();
-        let any = |ability: Ability| {
-            self.selection
-                .iter()
-                .any(|&u| units.unit_has_ability(u, ability))
-        };
+        let any = |flag: UnitFlag| self.selection.iter().any(|&u| units.unit_has_flag(u, flag));
         let builds = self.selection.iter().any(|&u| {
             units.unit_is_settler(u) || units.unit_stat(u, f4x_def::rules::Stat::Construction) > 0
         });
         if builds {
             Special::Build
-        } else if any(Ability::new(41 /* meld */)) {
+        } else if any(UnitFlag::Melds) {
             Special::Meld
-        } else if any(Ability::new(53 /* purify */)) {
+        } else if any(UnitFlag::Purifies) {
             Special::Purify
         } else {
             Special::None

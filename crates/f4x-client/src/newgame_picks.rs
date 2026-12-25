@@ -208,8 +208,8 @@ impl CreateState {
             .options
             .settings(&app.game.content().as_loaded().settings)
             .rules;
-        if (chosen.adamant_alchemy && retort == Retort::new(0 /* alchemy */))
-            || (chosen.two_pick_myrran && retort == Retort::new(9 /* myrran */))
+        if (chosen.adamant_alchemy && retort == rules.config.targets.alchemy_retort)
+            || (chosen.two_pick_myrran && retort == rules.config.targets.myrran_retort)
         {
             return 2;
         }

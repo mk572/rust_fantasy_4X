@@ -11,6 +11,7 @@ use crate::modal::{keep, Modal};
 use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
+use f4x_core::spell::city::CityEffect;
 use f4x_core::world::Command;
 use macroquad::prelude::*;
 
@@ -121,7 +122,9 @@ impl App {
             .spells()
             .city_enchantments(city)
             .iter()
-            .any(|&(s, _)| s == f4x_def::rules::SpellId::new(76 /* flying_fortress */));
+            .any(|&(s, _)| {
+                CityEffect::FlyingFortress.is_in(self.game.content().rules.spells.get(s))
+            });
         let house_type = self.game.city_race(city).map_or(0, |r| {
             self.game.content().rules.races.get(r).house_type as usize
         });

@@ -10,7 +10,6 @@ use f4x_core::map::Position;
 use f4x_core::rules::Stat;
 use f4x_core::unit::task::Role;
 use f4x_core::unit::Standby;
-use f4x_def::rules::Ability;
 use macroquad::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,7 +108,7 @@ impl App {
         let units = self.game.units();
         let any = |test: &dyn Fn(hecs::Entity) -> bool| self.selection.iter().any(|&u| test(u));
         let mut choices = vec![Choice::GoTo, Choice::Scout];
-        if any(&|u| units.unit_has_ability(u, Ability::new(41 /* meld */))) {
+        if any(&|u| units.unit_can_meld(u)) {
             choices.push(Choice::Meld);
         }
         if any(&|u| units.unit_is_settler(u)) {

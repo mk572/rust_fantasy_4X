@@ -550,10 +550,8 @@ impl CreateState {
         let name = self.build.name.clone();
         app.ng_name(lay, &name);
         self.ng_build_shelf(app, lay);
-        let myrran = self
-            .build
-            .retorts
-            .contains(&f4x_core::wizard::magic::Retort::new(9 /* myrran */));
+        let retort = app.game.content().rules.config.targets.myrran_retort;
+        let myrran = self.build.retorts.contains(&retort);
         let (arcanian, myrran_list) = app.race_lists();
         let (step, myrran_heading, myrran_top) = race_places(arcanian.len(), myrran_list.len());
         let myrror: std::collections::BTreeSet<u16> =
