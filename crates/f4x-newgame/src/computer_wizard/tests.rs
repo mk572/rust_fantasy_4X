@@ -249,6 +249,12 @@ fn books_stop_at_the_limit_and_at_an_opposed_realm() {
     assert_eq!(b.books_in(Realm::Nature), 3);
 }
 
+fn masteries(w: &Table, b: &WizardBuild) -> Vec<Realm> {
+    let retorts = &w.world.content().rules.retorts;
+    let held = b.retorts.iter();
+    held.filter_map(|&r| retorts.get(r).mastery).collect()
+}
+
 #[test]
 fn a_retort_needs_its_books_and_its_picks() {
     for seed in SEEDS {
@@ -259,18 +265,13 @@ fn a_retort_needs_its_books_and_its_picks() {
         }
         assert_sound(&b, 3);
         assert!(!myrran(&b), "seed {seed}");
-        assert!(
-            b.retorts
-                .iter()
-                .all(|&r| r != Retort::new(6) /* divine_power */ && r != Retort::new(3) /* nature_mastery */),
-            "seed {seed}: {b:?}"
-        );
+        assert!(masteries(&w, &b).is_empty(), "seed {seed}: {b:?}");
     }
 }
 
 #[test]
 fn a_mastery_comes_from_a_realm_of_four_books() {
-    let mut got: BTreeSet<Retort> = BTreeSet::new();
+    let mut got: BTreeSet<Realm> = BTreeSet::new();
     for seed in SEEDS {
         let mut w = new_game(seed);
         let mut b = build(&[(Realm::Nature, 4), (Realm::Chaos, 1)], &[]);
@@ -278,18 +279,9 @@ fn a_mastery_comes_from_a_realm_of_four_books() {
             add_retort(&mut w.world, &mut b, PICKS, &mut w.rng);
         }
         assert_sound(&b, PICKS);
-        got.extend(
-            b.retorts
-                .iter()
-                .copied()
-                .filter(|&r| r == Retort::new(3) /* nature_mastery */ || r == Retort::new(2) /* chaos_mastery */),
-        );
+        got.extend(masteries(&w, &b));
     }
-    assert!(got.contains(&Retort::new(3) /* nature_mastery */));
-    assert!(
-        !got.contains(&Retort::new(2) /* chaos_mastery */),
-        "chaos has one book"
-    );
+    assert_eq!(got, BTreeSet::from([Realm::Nature]));
 }
 
 #[test]

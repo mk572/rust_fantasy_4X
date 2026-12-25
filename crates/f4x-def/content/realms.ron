@@ -1,9 +1,21 @@
 // One row for each realm, in the original's order (sbr_Nature 0 ... sbr_Arcane 5).
+// `temperament`: how likely each personality and objective is for a computer wizard whose most books are of the realm;
+// what its retorts draw it to (`retorts.ron`) is added.
 [
-    (realm: Nature, help: Some(780), color: (60, 160, 60), default_spells: [5, 6, 8, 7, 3, 4, 0, 2, 1, 9, 16, 14, 26]),
-    (realm: Sorcery, help: Some(781), color: (60, 110, 220), default_spells: [48, 49, 44, 42, 45, 47, 46, 41, 40, 43, 55, 59, 64]),
-    (realm: Chaos, help: Some(778), color: (210, 70, 50), default_spells: [82, 89, 85, 83, 84, 88, 87, 86, 81, 80, 90, 96, 105]),
-    (realm: Life, help: Some(779), color: (235, 235, 225), default_spells: [129, 128, 125, 126, 124, 123, 121, 122, 127, 120, 132, 135, 146]),
-    (realm: Death, help: Some(777), color: (130, 60, 170), default_spells: [166, 165, 161, 162, 164, 168, 167, 160, 169, 163, 173, 174, 183]),
+    (realm: Nature, help: Some(780), color: (60, 160, 60), default_spells: [5, 6, 8, 7, 3, 4, 0, 2, 1, 9, 16, 14, 26],
+        temperament: (personality: [(Ruthless, 1), (Aggressive, 1), (Chaotic, 1), (Lawful, 5), (Peaceful, 2)],
+            objective: [(Militarist, 2), (Theurgist, 2), (Perfectionist, 4), (Expansionist, 2)])),
+    (realm: Sorcery, help: Some(781), color: (60, 110, 220), default_spells: [48, 49, 44, 42, 45, 47, 46, 41, 40, 43, 55, 59, 64],
+        temperament: (personality: [(Maniacal, 1), (Ruthless, 2), (Aggressive, 3), (Chaotic, 1), (Lawful, 2), (Peaceful, 1)],
+            objective: [(Militarist, 1), (Theurgist, 4), (Perfectionist, 2), (Expansionist, 3)])),
+    (realm: Chaos, help: Some(778), color: (210, 70, 50), default_spells: [82, 89, 85, 83, 84, 88, 87, 86, 81, 80, 90, 96, 105],
+        temperament: (personality: [(Maniacal, 1), (Ruthless, 2), (Aggressive, 2), (Chaotic, 5)],
+            objective: [(Militarist, 3), (Theurgist, 2), (Perfectionist, 2), (Expansionist, 3)])),
+    (realm: Life, help: Some(779), color: (235, 235, 225), default_spells: [129, 128, 125, 126, 124, 123, 121, 122, 127, 120, 132, 135, 146],
+        temperament: (personality: [(Ruthless, 1), (Aggressive, 2), (Lawful, 2), (Peaceful, 5)],
+            objective: [(Militarist, 2), (Theurgist, 3), (Perfectionist, 4), (Expansionist, 1)], never: [Maniacal])),
+    (realm: Death, help: Some(777), color: (130, 60, 170), default_spells: [166, 165, 161, 162, 164, 168, 167, 160, 169, 163, 173, 174, 183],
+        temperament: (personality: [(Maniacal, 3), (Ruthless, 3), (Aggressive, 2), (Chaotic, 1), (Lawful, 1)],
+            objective: [(Militarist, 4), (Theurgist, 1), (Perfectionist, 1), (Expansionist, 4)], never: [Peaceful])),
     (realm: Arcane, color: (190, 190, 190), default_spells: []),
 ]

@@ -15,6 +15,7 @@ use super::effects::{Condition, Effect, EffectRule, Trigger};
 use super::ids::Id;
 use super::registry::{Def, Registry};
 use super::stats::{ModOp, Modifier, Source, Stat};
+use super::temperament::Temperament;
 use super::{Ability, BuildingId, Realm, SpellId};
 use crate::half_int::HalfInt;
 use crate::map::TerrainClass;
@@ -1071,6 +1072,9 @@ pub struct RealmDef {
     pub color: (u8, u8, u8),
     #[serde(default)]
     pub default_spells: Vec<Id<SpellDef>>,
+    /// Of a computer wizard with the most books in the realm.
+    #[serde(default)]
+    pub temperament: Temperament,
 }
 
 pub const BOOK_REALMS: &[Realm] = &Realm::BOOKS;
@@ -1091,6 +1095,12 @@ pub struct RetortDef {
     #[serde(default)]
     pub help: Option<u16>,
     pub cost: u8,
+    /// The realm it makes its wizard a master of. A computer wizard picks among those by its books.
+    #[serde(default)]
+    pub mastery: Option<Realm>,
+    /// Added to that of the realm.
+    #[serde(default)]
+    pub temperament: Temperament,
     #[serde(default)]
     pub requires: Vec<RetortNeed>,
     #[serde(default)]

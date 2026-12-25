@@ -292,49 +292,21 @@ fn add_retort(world: &mut World, b: &mut WizardBuild, picks: u8, rng: &mut GameR
     {
         return;
     }
-    let realm_retorts = [
-        Retort::new(2), /* chaos_mastery */
-        Retort::new(3), /* nature_mastery */
-        Retort::new(4), /* sorcery_mastery */
-        Retort::new(6), /* divine_power */
-        Retort::new(5), /* infernal_power */
-    ];
-    let two_pick = retort_cost(&world.content().rules, r) == 2;
+    let rules = &world.content().rules;
+    let two_pick = retort_cost(rules, r) == 2;
     let retort = match r {
-        _ if realm_retorts.contains(&r) => {
-            let has = |x| b.retorts.contains(&x);
-            let tight = u16::from(picks) < u16::from(used) + 2;
-            let shelf = [
-                (
-                    NATURE,
-                    Retort::new(3), /* nature_mastery */
-                    has(Retort::new(3) /* nature_mastery */),
-                ),
-                (
-                    SORCERY,
-                    Retort::new(4), /* sorcery_mastery */
-                    has(Retort::new(4) /* sorcery_mastery */),
-                ),
-                (
-                    CHAOS,
-                    Retort::new(2), /* chaos_mastery */
-                    has(Retort::new(2) /* chaos_mastery */),
-                ),
-                (
-                    LIFE,
-                    Retort::new(6), /* divine_power */
-                    has(Retort::new(6) /* divine_power */) || tight,
-                ),
-                (
-                    DEATH,
-                    Retort::new(5), /* infernal_power */
-                    has(Retort::new(5) /* infernal_power */) || tight,
-                ),
-            ];
+        _ if rules.retorts.get(r).mastery.is_some() => {
+            let mut shelf: Vec<(Realm, Retort)> = rules
+                .retorts
+                .iter()
+                .filter_map(|(id, d)| Some((d.mastery?, id)))
+                .collect();
+            shelf.sort();
             let weights: Vec<u32> = shelf
                 .iter()
-                .map(|&(realm, _, held)| {
-                    if held {
+                .map(|&(realm, retort)| {
+                    let cost = u16::from(used) + u16::from(retort_cost(rules, retort));
+                    if b.retorts.contains(&retort) || u16::from(picks) < cost {
                         0
                     } else {
                         u32::from(b.books_in(realm))

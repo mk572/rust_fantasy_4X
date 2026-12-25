@@ -6,15 +6,7 @@ use f4x_core::rules::Rules;
 pub const RETORTS: &[(u16, &str)] = &[
     (0, "alchemy"),
     (1, "warlord"),
-    (2, "chaos_mastery"),
-    (3, "nature_mastery"),
-    (4, "sorcery_mastery"),
-    (5, "infernal_power"),
-    (6, "divine_power"),
-    (8, "channeler"),
     (9, "myrran"),
-    (10, "archmage"),
-    (15, "conjurer"),
     (16, "charismatic"),
 ];
 

@@ -1,132 +1,92 @@
 //! A wizard's personality and objective, after the original's
-//! `Init_Magic_Personalities_Objectives` (`INITGAME.c`).
+//! `Init_Magic_Personalities_Objectives` (`INITGAME.c`). The weights are in `realms.ron` and `retorts.ron`.
 
-use f4x_core::rules::Realm;
+use f4x_core::rules::{Id, Realm, Rules};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::objective::{Objective, Personality};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
+use f4x_def::rules::temperament::Temperament;
 
-const REALMS: &[Realm] = f4x_core::rules::BOOK_REALMS;
-
-/// `TBL_AI_Realm_OBJ`: rows by primary realm in the original's realm order.
-const REALM_WEIGHTS: &[[i32; 5]] = &[
-    [0, 2, 2, 4, 2],
-    [0, 1, 4, 2, 3],
-    [0, 3, 2, 2, 3],
-    [0, 2, 3, 4, 1],
-    [0, 4, 1, 1, 4],
-];
-
-fn primary_realm(books: &impl Fn(Realm) -> i32) -> usize {
-    let mut primary = 0;
-    for (i, realm) in REALMS.iter().enumerate().skip(1) {
-        if books(*realm) > books(REALMS[primary]) {
-            primary = i;
+/// The first of the realms with the most books.
+fn primary_realm(books: impl Fn(Realm) -> i32) -> Realm {
+    let mut primary = Realm::Nature;
+    for &realm in f4x_core::rules::BOOK_REALMS {
+        if books(realm) > books(primary) {
+            primary = realm;
         }
     }
     primary
 }
 
-/// `TBL_AI_Realm_PRS`.
-const PERSONALITY_WEIGHTS: &[[i32; 6]] = &[
-    [0, 1, 1, 1, 5, 2],
-    [1, 2, 3, 1, 2, 1],
-    [1, 2, 2, 5, 0, 0],
-    [0, 1, 2, 0, 2, 5],
-    [3, 3, 2, 1, 1, 0],
-];
-
-const PERSONALITIES: &[Personality] = &[
-    Personality::Maniacal,
-    Personality::Ruthless,
-    Personality::Aggressive,
-    Personality::Chaotic,
-    Personality::Lawful,
-    Personality::Peaceful,
-];
-
-pub fn personality_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 6] {
-    let primary = primary_realm(&books);
-    let mut w = PERSONALITY_WEIGHTS[primary];
-    let [maniacal, ruthless, aggressive, chaotic, lawful, peaceful] = &mut w;
-    if has(Retort::new(1) /* warlord */) {
-        *ruthless += 2;
-        *aggressive += 3;
-    }
-    if has(Retort::new(2) /* chaos_mastery */) {
-        *chaotic += 3;
-    }
-    if has(Retort::new(3) /* nature_mastery */) {
-        *lawful += 3;
-    }
-    if has(Retort::new(5) /* infernal_power */) {
-        *maniacal += 4;
-    }
-    if has(Retort::new(6) /* divine_power */) {
-        *peaceful += 4;
-    }
-    if has(Retort::new(8) /* channeler */) {
-        *aggressive += 2;
-    }
-    match REALMS[primary] {
-        Realm::Life => *maniacal = 0,
-        Realm::Death => *peaceful = 0,
-        _ => {}
-    }
-    w
+fn influences(
+    rules: &Rules,
+    books: impl Fn(Realm) -> i32,
+    retorts: impl IntoIterator<Item = Retort>,
+) -> Vec<&Temperament> {
+    let primary = primary_realm(books);
+    let realm = rules.realms.try_get(Id::from(primary));
+    let retorts = retorts.into_iter().filter_map(|r| rules.retorts.try_get(r));
+    realm
+        .map(|r| &r.temperament)
+        .into_iter()
+        .chain(retorts.map(|r| &r.temperament))
+        .collect()
 }
 
-pub fn pick_personality(weights: &[i32; 6], roll: i32) -> Personality {
-    let mut left = roll - weights[0];
-    let mut picked = 0;
-    while left > 0 && picked < 5 {
-        picked += 1;
-        left -= weights[picked];
-    }
-    PERSONALITIES[picked]
+pub fn personality_weights(
+    rules: &Rules,
+    books: impl Fn(Realm) -> i32,
+    retorts: impl IntoIterator<Item = Retort>,
+) -> Vec<(Personality, i32)> {
+    let from = influences(rules, books, retorts);
+    Personality::all()
+        .map(|kind| {
+            let drawn = from.iter().flat_map(|t| &t.personality);
+            let weight = drawn.filter(|(k, _)| *k == kind).map(|(_, w)| w).sum();
+            let never = from.iter().any(|t| t.never.contains(&kind));
+            (kind, if never { 0 } else { weight })
+        })
+        .collect()
 }
 
-pub fn objective_weights(books: impl Fn(Realm) -> i32, has: impl Fn(Retort) -> bool) -> [i32; 5] {
-    let primary = primary_realm(&books);
-    let mut w = REALM_WEIGHTS[primary];
-    let [_, militarist, theurgist, perfectionist, expansionist] = &mut w;
-    if has(Retort::new(1) /* warlord */) {
-        *militarist += 2;
-        *expansionist += 3;
-    }
-    if has(Retort::new(2) /* chaos_mastery */) {
-        *theurgist += 1;
-    }
-    if has(Retort::new(3) /* nature_mastery */) {
-        *theurgist += 1;
-    }
-    if has(Retort::new(0) /* alchemy */) {
-        *perfectionist += 2;
-    }
-    if has(Retort::new(10) /* archmage */) {
-        *theurgist += 4;
-    }
-    if has(Retort::new(9) /* myrran */) {
-        *expansionist += 4;
-    }
-    if has(Retort::new(15) /* conjurer */) {
-        *militarist += 3;
-    }
-    w
-}
-
-/// A roll of 0 (weights summing to nothing) must not panic.
-pub fn pick_objective(weights: &[i32; 5], roll: i32) -> Objective {
-    let mut left = roll - weights[0];
-    let mut picked = 0;
-    while left > 0 && picked < 4 {
-        picked += 1;
-        left -= weights[picked];
-    }
+pub fn objective_weights(
+    rules: &Rules,
+    books: impl Fn(Realm) -> i32,
+    retorts: impl IntoIterator<Item = Retort>,
+) -> Vec<(Objective, i32)> {
+    let from = influences(rules, books, retorts);
     Objective::all()
-        .nth(picked)
-        .unwrap_or(Objective::Pragmatist)
+        .map(|kind| {
+            let drawn = from.iter().flat_map(|t| &t.objective);
+            (
+                kind,
+                drawn.filter(|(k, _)| *k == kind).map(|(_, w)| w).sum(),
+            )
+        })
+        .collect()
+}
+
+/// The kind a roll of 1 to the sum of the weights lands on; the first for less, the last for more.
+pub fn pick<T: Copy>(weights: &[(T, i32)], roll: i32) -> Option<T> {
+    let mut left = roll;
+    for &(kind, weight) in weights {
+        left -= weight;
+        if left <= 0 {
+            return Some(kind);
+        }
+    }
+    weights.last().map(|&(kind, _)| kind)
+}
+
+fn roll<T: Copy>(weights: &[(T, i32)], rng: &mut GameRng) -> Option<T> {
+    let total: i32 = weights.iter().map(|(_, w)| w).sum();
+    let roll = if total > 0 {
+        rng.roll(total as u32) as i32
+    } else {
+        0
+    };
+    pick(weights, roll)
 }
 
 pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
@@ -137,128 +97,22 @@ pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
         let Some(sheet) = world.wizard(id) else {
             continue;
         };
-        let personality = personality_weights(|r| sheet.books_in(r), |r| sheet.has(r));
-        let objective = objective_weights(|r| sheet.books_in(r), |r| sheet.has(r));
-        let mut draw = |weights: &[i32]| match weights.iter().sum::<i32>() {
-            total if total > 0 => rng.roll(total as u32) as i32,
-            _ => 0,
-        };
-        let personality = pick_personality(&personality, draw(&personality));
-        let objective = pick_objective(&objective, draw(&objective));
+        let rules = &world.content().rules;
+        let personality = personality_weights(
+            rules,
+            |r| sheet.books_in(r),
+            sheet.retorts().iter().copied(),
+        );
+        let objective = objective_weights(
+            rules,
+            |r| sheet.books_in(r),
+            sheet.retorts().iter().copied(),
+        );
+        let personality = roll(&personality, rng);
+        let objective = roll(&objective, rng);
         if let Some(mut w) = world.wizard_mut(id) {
-            w.put(Some(personality));
-            w.put(Some(objective));
+            w.put(personality);
+            w.put(objective);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn weights(books: &[(Realm, i32)], retorts: &[Retort]) -> [i32; 5] {
-        objective_weights(
-            |r| books.iter().find(|b| b.0 == r).map_or(0, |b| b.1),
-            |r| retorts.contains(&r),
-        )
-    }
-
-    #[test]
-    fn the_primary_realm_picks_the_table_row() {
-        assert_eq!(weights(&[(Realm::Life, 4)], &[]), [0, 2, 3, 4, 1]);
-        assert_eq!(
-            weights(&[(Realm::Death, 3), (Realm::Chaos, 2)], &[]),
-            [0, 4, 1, 1, 4]
-        );
-    }
-
-    #[test]
-    fn a_tie_goes_to_the_earlier_realm() {
-        assert_eq!(
-            weights(&[(Realm::Sorcery, 2), (Realm::Chaos, 2)], &[]),
-            [0, 1, 4, 2, 3]
-        );
-    }
-
-    #[test]
-    fn retorts_add_their_bonuses() {
-        let w = weights(
-            &[(Realm::Nature, 3)],
-            &[
-                Retort::new(1),  /* warlord */
-                Retort::new(10), /* archmage */
-            ],
-        );
-        assert_eq!(w, [0, 2 + 2, 2 + 4, 4, 2 + 3]);
-        let w = weights(
-            &[(Realm::Nature, 3)],
-            &[
-                Retort::new(0),  /* alchemy */
-                Retort::new(9),  /* myrran */
-                Retort::new(15), /* conjurer */
-            ],
-        );
-        assert_eq!(w, [0, 2 + 3, 2, 4 + 2, 2 + 4]);
-    }
-
-    #[test]
-    fn the_roll_walks_down_the_weights() {
-        let w = [0, 2, 3, 4, 1];
-        let picks: Vec<_> = (1..=10).map(|r| pick_objective(&w, r)).collect();
-        use Objective::*;
-        assert_eq!(
-            picks,
-            [
-                Militarist,
-                Militarist,
-                Theurgist,
-                Theurgist,
-                Theurgist,
-                Perfectionist,
-                Perfectionist,
-                Perfectionist,
-                Perfectionist,
-                Expansionist
-            ]
-        );
-    }
-
-    #[test]
-    fn personalities_follow_the_realm_and_retorts() {
-        let w = |b: &[(Realm, i32)], r: &[Retort]| {
-            personality_weights(
-                |x| b.iter().find(|p| p.0 == x).map_or(0, |p| p.1),
-                |x| r.contains(&x),
-            )
-        };
-        assert_eq!(
-            w(&[(Realm::Life, 3)], &[Retort::new(5) /* infernal_power */]),
-            [0, 1, 2, 0, 2, 5]
-        );
-        assert_eq!(
-            w(&[(Realm::Death, 3)], &[Retort::new(6) /* divine_power */]),
-            [3, 3, 2, 1, 1, 0]
-        );
-        assert_eq!(
-            w(
-                &[(Realm::Chaos, 3)],
-                &[
-                    Retort::new(1), /* warlord */
-                    Retort::new(8)  /* channeler */
-                ]
-            ),
-            [1, 4, 7, 5, 0, 0]
-        );
-    }
-
-    #[test]
-    fn the_personality_roll_walks_down_the_weights() {
-        let w = [0, 1, 2, 0, 2, 5];
-        let p = |r| pick_personality(&w, r);
-        assert_eq!(p(1), Personality::Ruthless);
-        assert_eq!(p(3), Personality::Aggressive);
-        assert_eq!(p(4), Personality::Lawful);
-        assert_eq!(p(6), Personality::Peaceful);
-        assert_eq!(p(10), Personality::Peaceful);
     }
 }

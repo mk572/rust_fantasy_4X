@@ -28,6 +28,7 @@ pub mod side_bonus;
 pub mod stacking;
 pub mod stats;
 pub mod target_error;
+pub mod temperament;
 pub mod unit_effect;
 pub mod unit_estimate;
 pub mod unit_flag;

@@ -9,12 +9,11 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
+use f4x_core::wizard::objective::{Objective, Personality};
 use f4x_newgame::island::{growth, land_mass, land_near, MIN_LAND, MIN_NEAR};
 use f4x_newgame::neutral::{neutral_city_count, range};
 use f4x_newgame::setup::parse_retort;
-use f4x_newgame::temperament::{
-    objective_weights, personality_weights, pick_objective, pick_personality,
-};
+use f4x_newgame::temperament::{objective_weights, personality_weights, pick};
 
 #[test]
 fn the_range_between_squares_is_a_distance_on_a_map_that_wraps() {
@@ -83,10 +82,12 @@ fn realms() -> Vec<Realm> {
     f4x_def::rules::BOOK_REALMS.to_vec()
 }
 
-fn retorts() -> Vec<Retort> {
-    f4x_newgame::coupling::RETORTS
-        .iter()
-        .map(|&(n, _)| Retort::new(n))
+fn influential_retorts() -> Vec<Retort> {
+    let rules = &content().rules;
+    let known = rules.retorts.iter();
+    known
+        .filter(|(_, d)| d.temperament != Default::default())
+        .map(|(id, _)| id)
         .collect()
 }
 
@@ -94,121 +95,115 @@ type Shape = (Vec<(Realm, i32)>, Vec<Retort>);
 
 fn shapes() -> Vec<Shape> {
     let mut out = Vec::new();
-    let all = retorts();
-    for (i, _) in realms().iter().enumerate() {
-        for second in [None, Some((i + 1) % 5)] {
-            let mut books: Vec<(Realm, i32)> = realms().into_iter().map(|r| (r, 0)).collect();
+    let all = influential_retorts();
+    let realms = realms();
+    for i in 0..realms.len() {
+        for second in [None, Some((i + 1) % realms.len())] {
+            let mut books: Vec<(Realm, i32)> = realms.iter().map(|&r| (r, 0)).collect();
             books[i].1 = 5;
             if let Some(j) = second {
                 books[j].1 = 5;
             }
-            for mask in 0u32..(1 << all.len()).min(1 << 11) {
-                let held: Vec<Retort> = all
-                    .iter()
-                    .enumerate()
-                    .filter(|(b, _)| mask >> b & 1 == 1)
-                    .map(|(_, r)| *r)
-                    .collect();
-                out.push((books.clone(), held));
+            for mask in 0u32..(1 << all.len().min(10)) {
+                let held = all.iter().enumerate();
+                let held = held.filter(|(b, _)| mask >> b & 1 == 1).map(|(_, r)| *r);
+                out.push((books.clone(), held.collect()));
             }
         }
     }
     out
 }
 
+type Weights<T> = Vec<(T, i32)>;
+
+fn weights(shape: &Shape) -> (Weights<Personality>, Weights<Objective>) {
+    let (books, held) = shape;
+    let books = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
+    let (rules, held) = (&content().rules, held.iter().copied());
+    (
+        personality_weights(rules, books, held.clone()),
+        objective_weights(rules, books, held),
+    )
+}
+
+fn total<T>(weights: &[(T, i32)]) -> i32 {
+    weights.iter().map(|(_, w)| w).sum()
+}
+
 #[test]
 fn the_weights_are_never_negative_and_always_leave_somewhere_for_a_roll_to_land() {
-    for (books, held) in shapes() {
-        let b = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
-        let h = |r: Retort| held.contains(&r);
-        let (p, o) = (personality_weights(b, h), objective_weights(b, h));
-        assert!(
-            p.iter().all(|&w| w >= 0) && p.iter().sum::<i32>() > 0,
-            "{p:?}"
-        );
-        assert!(
-            o.iter().all(|&w| w >= 0) && o.iter().sum::<i32>() > 0,
-            "{o:?}"
-        );
+    for shape in shapes() {
+        let (p, o) = weights(&shape);
+        assert!(p.iter().all(|w| w.1 >= 0) && total(&p) > 0, "{p:?}");
+        assert!(o.iter().all(|w| w.1 >= 0) && total(&o) > 0, "{o:?}");
     }
 }
 
 #[test]
 fn a_roll_lands_on_each_kind_as_often_as_its_weight_and_never_on_a_weight_of_nothing() {
-    for (books, held) in shapes().into_iter().step_by(37) {
-        let b = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
-        let h = |r: Retort| held.contains(&r);
-        let p = personality_weights(b, h);
-        let mut hits = vec![0; p.len()];
-        for roll in 1..=p.iter().sum::<i32>() {
-            let kind = pick_personality(&p, roll);
-            let at = kind as usize;
-            hits[at] += 1;
+    fn check<T: Copy + PartialEq + std::fmt::Debug>(weights: &[(T, i32)]) {
+        for &(kind, weight) in weights {
+            let hits = (1..=total(weights)).filter(|&r| pick(weights, r) == Some(kind));
+            assert_eq!(hits.count() as i32, weight, "{kind:?} of {weights:?}");
         }
-        assert_eq!(hits, p.to_vec(), "{p:?}");
-        let o = objective_weights(b, h);
-        let mut hits = vec![0; o.len()];
-        for roll in 1..=o.iter().sum::<i32>() {
-            let kind = pick_objective(&o, roll);
-            let at = f4x_core::wizard::objective::Objective::all()
-                .position(|k| k == kind)
-                .expect("an objective");
-            hits[at] += 1;
-        }
-        assert_eq!(hits, o.to_vec(), "{o:?}");
+    }
+    for shape in shapes().into_iter().step_by(37) {
+        let (p, o) = weights(&shape);
+        check(&p);
+        check(&o);
     }
 }
 
 #[test]
 fn a_roll_outside_the_weights_still_gives_a_kind() {
-    let p = [0, 1, 1, 1, 5, 2];
-    for roll in [-100, -1, 0, 1, 10, 11, 12, 1000, i32::MAX] {
-        let _ = pick_personality(&p, roll);
-        let _ = pick_objective(&[1, 1, 1, 1, 1], roll);
+    let weights = [('a', 0), ('b', 1), ('c', 5)];
+    for roll in [-100, -1, 0, 1, 6, 7, 1000, i32::MAX] {
+        assert!(pick(&weights, roll).is_some(), "{roll}");
     }
+    assert_eq!(pick::<char>(&[], 1), None);
 }
 
 #[test]
-fn a_life_wizard_is_never_maniacal_and_a_death_wizard_never_peaceful() {
-    use f4x_core::wizard::objective::Personality;
-    let (life, death) = (Realm::Life, Realm::Death);
-    for (primary, never) in [
-        (life, Personality::Maniacal),
-        (death, Personality::Peaceful),
-    ] {
-        for (_, held) in shapes().into_iter().step_by(13) {
-            let b = |r: Realm| if r == primary { 9 } else { 0 };
-            let h = |r: Retort| held.contains(&r);
-            let w = personality_weights(b, h);
-            for roll in 1..=w.iter().sum::<i32>() {
-                assert_ne!(pick_personality(&w, roll), never);
-            }
+fn a_personality_a_realm_never_has_is_never_rolled_whatever_the_retorts() {
+    let mut barred = 0;
+    for shape in shapes().into_iter().step_by(13) {
+        let most = shape.0.iter().map(|b| b.1).max();
+        let first = shape.0.iter().find(|b| Some(b.1) == most).expect("a realm");
+        let realm = content()
+            .rules
+            .realms
+            .get(f4x_core::rules::Id::from(first.0));
+        let (p, _) = weights(&shape);
+        for kind in &realm.temperament.never {
+            barred += 1;
+            assert!(p.contains(&(*kind, 0)), "{:?}: {p:?}", first.0);
         }
     }
+    assert!(barred > 0, "no realm bars a personality");
 }
 
 #[test]
-fn a_retort_never_lowers_a_weight_it_does_not_zero() {
+fn a_retort_adds_its_weights_to_those_of_the_realm() {
     for (books, held) in shapes().into_iter().step_by(11) {
-        let b = |r: Realm| books.iter().find(|x| x.0 == r).map_or(0, |x| x.1);
-        let without = |r: Retort| held.contains(&r);
-        let base = (
-            personality_weights(b, without),
-            objective_weights(b, without),
-        );
-        for extra in retorts() {
-            let with = |r: Retort| r == extra || held.contains(&r);
-            let (p, o) = (personality_weights(b, with), objective_weights(b, with));
-            assert!(
-                p.iter().zip(base.0).all(|(n, old)| *n >= old),
-                "{extra:?} {p:?} {:?}",
-                base.0
-            );
-            assert!(
-                o.iter().zip(base.1).all(|(n, old)| *n >= old),
-                "{extra:?} {o:?} {:?}",
-                base.1
-            );
+        let (p, o) = weights(&(books.clone(), held.clone()));
+        for extra in influential_retorts() {
+            if held.contains(&extra) {
+                continue;
+            }
+            let more = [held.clone(), vec![extra]].concat();
+            let (p2, o2) = weights(&(books.clone(), more));
+            let adds = &content().rules.retorts.get(extra).temperament;
+            for ((kind, before), (_, after)) in o.iter().zip(&o2) {
+                let added = adds.objective.iter().filter(|(k, _)| k == kind);
+                let added: i32 = added.map(|(_, w)| w).sum();
+                assert_eq!(after - before, added, "{extra:?} {kind:?}");
+            }
+            for ((kind, before), (_, after)) in p.iter().zip(&p2) {
+                let added = adds.personality.iter().filter(|(k, _)| k == kind);
+                let added: i32 = added.map(|(_, w)| w).sum();
+                let gain = after - before;
+                assert!(gain == added || *after == 0, "{extra:?} {kind:?}: {gain}");
+            }
         }
     }
 }
