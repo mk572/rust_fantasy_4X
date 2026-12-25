@@ -19,7 +19,9 @@ Patch(
         // Death Reckoning (`CombatEndTurn.CAS`): 1 to 4 damage a turn, and 13 percent for Soul Flay, or for
         // Weakness on a creature.
         death_reckoning: Some((least_damage: 1, most_damage: 4, curse_percent: 13, unit_curse: 668 /* soul_flay */,
-            creature_curse: 161 /* weakness */))),
+            creature_curse: 161 /* weakness */)),
+        // Aether Surge (`CombatEndTurn.CAS`): a spell slow to come back is recharged every four turns.
+        surge_recharge: Some((slower_than: 4, every: 4))),
     fear_modifier: -3,
     // What Caster of Magic changed in the way spells act in a battle.
     changes: (web_melee_only: true, fissure_damage: Some((21, 5)), herb_mastery_heals: 2, confused_desert: true,

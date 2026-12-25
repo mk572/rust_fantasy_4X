@@ -647,12 +647,19 @@ impl Battle {
         events.extend(self.side_turn_effects(side));
         events.extend(self.healing_auras(side));
         events.extend(self.junk_repairs(side));
+        let surge = self.rules().fields.surge_recharge;
+        let turn = self.turn;
         for u in self
             .units
             .iter_mut()
             .filter(|u| u.side == side && u.is_active())
         {
             u.casting.recharge();
+            if let Some(s) = surge {
+                if u.surge_regain > 0 && s.every > 0 && turn.is_multiple_of(s.every) {
+                    u.casting.refill_slower_than(s.slower_than);
+                }
+            }
         }
         if side == Side::Attacker && self.map.is_city() {
             let inside = self

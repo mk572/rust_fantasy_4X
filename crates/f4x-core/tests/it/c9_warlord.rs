@@ -4172,3 +4172,21 @@ fn the_meteors_of_a_kept_spell_all_fall_in_the_turns_it_names() {
         assert_eq!(fallen, meteors.count, "{name}");
     }
 }
+
+#[test]
+fn a_surge_gives_a_slow_spell_back_before_it_recharges_by_itself() {
+    for (name, w, _, _) in games() {
+        let rules = w.content().rules.clone();
+        let surge = rules.battle.fields.surge_recharge.expect("surge recharge");
+        let spell = the_spell(&rules, |d| d.meteors.is_some());
+        let mut casting =
+            f4x_battle::unit::UnitCasting::default().with_cast(Some(f4x_def::rules::UnitCast {
+                spell,
+                charges: 1,
+                recharge: surge.slower_than + 1,
+            }));
+        casting.abilities[0].left = 0;
+        casting.refill_slower_than(surge.slower_than);
+        assert_eq!(casting.abilities[0].left, 1, "{name}");
+    }
+}

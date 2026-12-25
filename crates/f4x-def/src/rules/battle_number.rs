@@ -165,6 +165,17 @@ pub struct FieldRules {
     pub surge_mana: i32,
     #[serde(default)]
     pub surge_regain: i32,
+    #[serde(default)]
+    pub surge_recharge: Option<SurgeRecharge>,
+}
+
+/// An aether surge also gives a surged caster back a charge of one spell that takes long to come back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SurgeRecharge {
+    /// Only a spell that recharges in more turns than this.
+    pub slower_than: u32,
+    pub every: u32,
 }
 
 /// Beat of Swiftness: the moves its side gains (more for a unit with no ranged attack) and the defense

@@ -199,6 +199,18 @@ impl UnitCasting {
         self
     }
 
+    /// Gives back a charge of the first spent spell that recharges in more than `turns`.
+    pub fn refill_slower_than(&mut self, turns: u32) {
+        if let Some(a) = self
+            .abilities
+            .iter_mut()
+            .find(|a| a.recharge > turns && a.left < a.max)
+        {
+            a.counter = a.recharge;
+            a.left += 1;
+        }
+    }
+
     pub fn recharge(&mut self) -> bool {
         let mut back = false;
         for a in &mut self.abilities {
