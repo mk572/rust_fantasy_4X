@@ -6,24 +6,15 @@ use crate::rules::effects::SpellTag;
 use crate::rules::exec::Facts;
 use crate::rules::stats::compute;
 use crate::rules::{ModOp, Modifier, Rules, SpellDef, SpellId, Stat};
-use crate::wizard::magic::{is_crafting, is_summoning, Retort};
+use crate::wizard::magic::Retort;
 use f4x_def::half_int::HalfInt;
+use strum::IntoEnumIterator;
 
 fn facts(def: &SpellDef, in_battle: bool) -> Facts {
-    let mut spell_tags = Vec::new();
-    if is_summoning(def) {
-        spell_tags.push(SpellTag::Summoning);
-    }
-    if is_crafting(def) {
-        spell_tags.push(SpellTag::Crafting);
-    }
-    if def.duration == f4x_def::rules::Duration::Permanent {
-        spell_tags.push(SpellTag::Enchantment);
-    }
     Facts {
         realm: Some(def.realm),
         spell: Some(SpellId::new(def.num)),
-        spell_tags,
+        spell_tags: SpellTag::iter().filter(|&tag| def.is(tag)).collect(),
         in_battle,
         ..Facts::default()
     }

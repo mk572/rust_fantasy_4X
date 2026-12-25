@@ -134,7 +134,7 @@
         (num: 151 /* inspirations */, upkeep: 4, cost: 200, research_cost: 5000, rarity: Rare),
         (num: 153 /* holy_arms */, cost: 600, research_cost: 12000),
         (num: 154 /* consecration */, upkeep: 2, cost: 200, research_cost: 9000),
-        (num: 155 /* life_force */, upkeep: 40, cost: 900, research_cost: 15000),
+        (num: 155 /* life_force */, suppresses: [], upkeep: 40, cost: 900, research_cost: 15000),
         (num: 157 /* crusade */, upkeep: 20, cost: 1200, research_cost: 18000),
         (num: 158 /* arch_angel */, cost: 600, research_cost: 21000),
         (num: 159 /* charm_of_life */, upkeep: 30, cost: 1500, research_cost: 24000),

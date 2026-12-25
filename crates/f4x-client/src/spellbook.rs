@@ -12,7 +12,9 @@ use crate::page_turn::{Book, BookTurn};
 use crate::spell_help::SpellHit;
 use crate::text::Args;
 use crate::ui;
+use f4x_core::rules::effects::SpellTag;
 use f4x_core::rules::exec::Target;
+use f4x_core::spell::hero::HeroSummon;
 use f4x_core::world::Command;
 use f4x_def::rules::{CastContext, Realm, SpellId, SpellTarget};
 use macroquad::prelude::*;
@@ -827,11 +829,9 @@ impl BookUi {
                 .map_or(0, |m| m.skill_left())
                 .min(mana)
                 >= cost;
-            let crafting = matches!(
-                def.id.as_str(),
-                "enchant_item" | "create_artifact" | "resurrection"
-            );
-            if instant && !crafting {
+            let asks_first = def.is(SpellTag::Crafting)
+                || HeroSummon::of(&def) == Some(HeroSummon::Resurrection);
+            if instant && !asks_first {
                 let word = app.text("spell.instant");
                 app.draw_styled(view, &Style::nearest(1, ink), &word, x + 9.0, y + 7.0);
             } else if instant {

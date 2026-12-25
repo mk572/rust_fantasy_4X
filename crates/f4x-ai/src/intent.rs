@@ -35,7 +35,11 @@ pub(crate) fn global_effect(def: &SpellDef) -> Option<GlobalEffect> {
         .find(|e| e.is_in(def))
 }
 
-pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
+pub(crate) fn global_use<'r>(
+    rules: &'r Rules,
+    def: &'r SpellDef,
+    effect: GlobalEffect,
+) -> GlobalUse<'r> {
     use GlobalEffect as E;
     let realms = &rules.config.spell_effects;
     match effect {
@@ -67,16 +71,15 @@ pub(crate) fn global_use(rules: &Rules, effect: GlobalEffect) -> GlobalUse<'_> {
         | E::RootsOfGenesis
         | E::SuppressMagic => GlobalUse::War,
         E::NaturesWrath => GlobalUse::Against(&realms.natures_wrath_realms, &[]),
-        E::LifeForce => GlobalUse::Against(&realms.life_force_realms, &[]),
-        E::Tranquility => GlobalUse::Against(&realms.tranquility_realms, &[]),
+        E::LifeForce | E::Tranquility => GlobalUse::Against(&def.suppresses, &[]),
         E::EvilOmens => GlobalUse::Against(&realms.evil_omens_realms, &realms.evil_omens_realms),
         E::PlanarSeal => GlobalUse::Never,
     }
 }
 
-pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &SpellDef) -> Option<GlobalUse<'r>> {
+pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &'r SpellDef) -> Option<GlobalUse<'r>> {
     if let Some(effect) = global_effect(def) {
-        return Some(global_use(rules, effect));
+        return Some(global_use(rules, def, effect));
     }
     let kill = WorldKill::NAMES
         .iter()

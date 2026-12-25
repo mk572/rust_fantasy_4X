@@ -116,7 +116,7 @@ Patch(
         // (land size + 1) times 4 and times 8 squares a turn.
         scatter_tries: 120, doomsday_per_land_size: 4, armageddon_per_land_size: 8,
         unsummoning_modifier: -3, unsummoning_strikes_own: false,
-        evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane], life_force_realms: [],
+        evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane],
         // What Caster of Magic changed in the way spells act on the map.
         changes: (gaia_size_percent: Some(50), gaia_forest_factor: 3, stream_calms: Some(3), life_force_power_a_citizen: 1,
             volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,

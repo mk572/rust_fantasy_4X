@@ -63,8 +63,11 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 
 | Part | Choices |
 |---|---|
-| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting)`, `Has(ability)`, `LevelAtLeast(n)`, `All(list)`, `Any(list)`, `Not(condition)` |
+| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting \| Enchantment)`, `Has(ability)`, `LevelAtLeast(n)`, `All(list)`, `Any(list)`, `Not(condition)` |
 | `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOwnCities`, `AllEnemyCities` |
+
+A spell says what group it is in with `tags: [Summoning]` or `[Crafting]`; every spell of `duration: Permanent` is an
+Enchantment without saying so. `suppresses: [realms]` makes an enchantment of its wizard stop others' overland spells of those realms.
 
 A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, `BetterWeapons(steps)`, `Undead`, `Channel`, `PerStat(stat, from)`, `Rearm`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`, `Ashore(gift)`, `Only(units, gift)`, `Except(units, gift)`, `WithBuilding(building, gift)`, `WithOres(ores, gift)`, `IfUndead(gift)`, `Chance(percent, gift)`. A spell may also name `garrison` rules (what its city enchantment does to the defenders in battle), `war_spells` (battlefield spells in each of its wizard's battles) and `siege_spells`, and count what a city has with `scaled`.
 

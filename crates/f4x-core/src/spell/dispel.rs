@@ -552,25 +552,20 @@ impl World {
         cost: Option<u32>,
         rng: &mut GameRng,
     ) -> Option<(PlayerId, SpellId)> {
-        if self.settings.rules.suppress_spares_return && spell == SpellId::new(213) {
-            return None; // spell_of_return (patch IW114)
+        let rules = &self.content.rules;
+        let def = rules.spells.get(spell);
+        // Patch IW114.
+        if self.settings.rules.suppress_spares_return
+            && def.has_hook(crate::spell::special::SPELL_OF_RETURN)
+        {
+            return None;
         }
-        let realm = self.content.rules.spells.get(spell).realm;
-        let guards: Vec<SpellId> = [
-            SpellId::new(78),  /* suppress_magic */
-            SpellId::new(155), /* life_force */
-            SpellId::new(156), /* tranquility */
-        ]
-        .into_iter()
-        .filter(|&g| {
-            let effects = &self.content.rules.config.spell_effects;
-            match g.num() {
-                155 /* life_force */ => effects.life_force_realms.contains(&realm),
-                156 /* tranquility */ => effects.tranquility_realms.contains(&realm),
-                _ => true,
-            }
-        })
-        .collect();
+        let guards: Vec<SpellId> = rules
+            .spells
+            .iter()
+            .filter(|(_, guard)| guard.suppresses.contains(&def.realm))
+            .map(|(id, _)| id)
+            .collect();
         let holders: Vec<(PlayerId, SpellId)> = self
             .player_ids()
             .into_iter()

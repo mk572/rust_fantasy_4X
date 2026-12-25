@@ -291,12 +291,8 @@ fn counter_realms(view: &PlayerView, spell: SpellId) -> Option<(Vec<f4x_def::rul
     use f4x_core::spell::global_enchantment::GlobalEffect;
     let def = view.spell(spell);
     let effects = &view.content().rules.config.spell_effects;
-    if GlobalEffect::SuppressMagic.is_in(def) {
-        Some((f4x_def::rules::Realm::ALL.to_vec(), false))
-    } else if GlobalEffect::LifeForce.is_in(def) {
-        Some((effects.life_force_realms.clone(), false))
-    } else if GlobalEffect::Tranquility.is_in(def) {
-        Some((effects.tranquility_realms.clone(), false))
+    if !def.suppresses.is_empty() {
+        Some((def.suppresses.clone(), false))
     } else if GlobalEffect::NaturesWrath.is_in(def) {
         Some((effects.natures_wrath_realms.clone(), false))
     } else if GlobalEffect::EvilOmens.is_in(def) {

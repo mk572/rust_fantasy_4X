@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::damage_type::DamageType;
+use super::effects::SpellTag;
 use super::effects::{Condition, Effect, EffectRule, Trigger};
 use super::ids::Id;
 use super::registry::{Def, Registry};
@@ -1555,6 +1556,11 @@ pub struct SpellDef {
     pub trained: Vec<UnitGift>,
     pub id: String,
     #[serde(default)]
+    pub tags: Vec<SpellTag>,
+    /// While a wizard keeps it, the overland spells of these realms that the others cast may fail.
+    #[serde(default)]
+    pub suppresses: Vec<Realm>,
+    #[serde(default)]
     pub help: Option<u16>,
     pub realm: Realm,
     pub rarity: Rarity,
@@ -2500,8 +2506,6 @@ pub struct SpellEffectRules {
     pub floating_island: Id<UnitDef>,
     pub evil_omens_realms: Vec<Realm>,
     pub natures_wrath_realms: Vec<Realm>,
-    pub life_force_realms: Vec<Realm>,
-    pub tranquility_realms: Vec<Realm>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -3264,6 +3268,13 @@ impl Def for BuildingDef {
 }
 
 impl SpellDef {
+    pub fn is(&self, tag: SpellTag) -> bool {
+        match tag {
+            SpellTag::Enchantment => self.duration == Duration::Permanent,
+            tag => self.tags.contains(&tag),
+        }
+    }
+
     /// What the passive effects with a condition on the unit itself give one of this level and kind.
     pub fn unit_modifiers(
         &self,

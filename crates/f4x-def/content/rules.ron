@@ -296,8 +296,6 @@
         earth_lore_width: 12, earth_lore_height: 10, enchant_road_radius: 2, floating_island: 190 /* floating_island */,
         evil_omens_realms: [Life, Nature],
         natures_wrath_realms: [Death, Chaos],
-        life_force_realms: [Death],
-        tranquility_realms: [Chaos],
     ),
     // The retorts that cost two picks under the Adamant Alchemy and 2-Pick Myrran settings, and the
     // ships whose capacity the player sets.

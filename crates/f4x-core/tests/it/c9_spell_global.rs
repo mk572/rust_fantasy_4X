@@ -304,7 +304,7 @@ fn detect_magic_shows_its_keeper_what_the_others_cast_and_nobody_else() {
 }
 
 #[test]
-fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realms_they_guard() {
+fn a_suppressing_spell_stops_the_others_spells_of_the_realms_it_guards() {
     use f4x_def::rules::{CastContext, Duration, SpellTarget};
     let (name, base, p, other) = rivals().remove(0);
     let (city, _) = base.economy().cities_of(p)[0];
@@ -320,17 +320,20 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
         }
     }
     assert!(by_realm.len() >= 3, "{name}: city spells of {by_realm:?}");
-    let e = base.content().rules.config.spell_effects.clone();
-    let guards: Vec<(u16, Option<Vec<Realm>>)> = vec![
-        (78, None),
-        (155, Some(e.life_force_realms.clone())),
-        (156, Some(e.tranquility_realms.clone())),
-    ];
+    let guards: Vec<(SpellId, Vec<Realm>)> = base
+        .content()
+        .rules
+        .spells
+        .iter()
+        .filter(|(_, d)| !d.suppresses.is_empty())
+        .map(|(id, d)| (id, d.suppresses.clone()))
+        .collect();
+    assert!(!guards.is_empty(), "{name}: no spell suppresses others");
     let tries = 60;
     for (guard, covers) in guards {
         let mut w = rivals().remove(0).1;
-        w.scenario_add_global(other, SpellId::new(guard));
-        w.scenario_add_global(p, SpellId::new(guard));
+        w.scenario_add_global(other, guard);
+        w.scenario_add_global(p, guard);
         let mut covered = 0;
         for &(realm, spell) in &by_realm {
             let mut stopped = 0;
@@ -352,7 +355,7 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
                 });
                 match suppressed {
                     Some(who) => {
-                        assert_eq!(who, (other, SpellId::new(guard)), "{name}: stopped by");
+                        assert_eq!(who, (other, guard), "{name}: stopped by");
                         stopped += 1;
                     }
                     None => {
@@ -364,14 +367,14 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
                     }
                 }
             }
-            if covers.as_ref().is_none_or(|r| r.contains(&realm)) {
+            if covers.contains(&realm) {
                 assert!(
                     stopped > 0,
-                    "{name}: {guard} let {tries} casts of {realm:?} through"
+                    "{name}: {guard:?} let {tries} casts of {realm:?} through"
                 );
                 covered += 1;
             } else {
-                assert_eq!(stopped, 0, "{name}: {guard} stopped a spell of {realm:?}");
+                assert_eq!(stopped, 0, "{name}: {guard:?} stopped a spell of {realm:?}");
             }
         }
         assert!(
@@ -382,7 +385,7 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
         w.treasury_mut(other).expect("a treasury").mana = HalfInt::from_int(100_000);
         w.apply(Command::TurnOffSpell {
             player: p,
-            spell: SpellId::new(guard),
+            spell: guard,
         });
         for &(_, spell) in &by_realm {
             for _ in 0..tries / 4 {
@@ -396,7 +399,7 @@ fn suppress_magic_life_force_and_tranquility_stop_the_others_spells_of_the_realm
                     !events
                         .iter()
                         .any(|e| matches!(e, Event::SpellSuppressed { .. })),
-                    "{name}: {guard} stopped its own keeper's spell"
+                    "{name}: {guard:?} stopped its own keeper's spell"
                 );
                 w.apply(Command::TurnOffCitySpell {
                     player: other,

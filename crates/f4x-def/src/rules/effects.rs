@@ -37,10 +37,11 @@ pub enum CombatRole {
     Defender,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, strum::EnumIter)]
 pub enum SpellTag {
     Summoning,
     Crafting,
+    /// Never written in `tags`: every spell of `duration: Permanent` is one.
     Enchantment,
 }
 

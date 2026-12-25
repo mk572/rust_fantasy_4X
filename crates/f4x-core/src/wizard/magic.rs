@@ -5,8 +5,7 @@ use std::collections::BTreeSet;
 
 use crate::spell::cast::UpkeepItem;
 
-use crate::rules::effects::Effect;
-use crate::rules::{Id, Rarity, Realm, RetortDef, SpellDef, SpellId};
+use crate::rules::{Id, Rarity, Realm, RetortDef, SpellId};
 use crate::world::rng::GameRng;
 use f4x_def::content::Content;
 
@@ -88,16 +87,6 @@ impl MagicError {
             Self::Banished => "refuse_wizard.magic_error_banished",
         }
     }
-}
-
-pub(crate) fn is_summoning(def: &SpellDef) -> bool {
-    def.effects
-        .iter()
-        .any(|r| matches!(r.effect, Effect::Summon { .. }))
-}
-
-pub(crate) fn is_crafting(def: &SpellDef) -> bool {
-    matches!(def.id.as_str(), "enchant_item" | "create_artifact")
 }
 
 pub fn spells_of(content: &Content, realm: Realm, rarity: Rarity) -> Vec<SpellId> {

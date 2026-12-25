@@ -3,6 +3,7 @@
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::rules::effects::SpellTag;
 use crate::rules::{Rarity, Realm, Rules, SpellDef, SpellId, Stat};
 use crate::spell::instance::{Owed, Spells};
 use crate::wizard::entity::Wizard;
@@ -10,7 +11,6 @@ use crate::wizard::magic::{
     base_casting_skill, default_spells, open_spells_of, pick_spells, skill_points_for, CastStart,
     Casting, MagicError, PowerShares, Retort,
 };
-use crate::wizard::magic::{is_crafting, is_summoning};
 use crate::wizard::retort;
 use crate::world::rng::GameRng;
 use crate::world::setting::SpellLibraryDef;
@@ -500,7 +500,7 @@ pub fn casting_cost(
     }
     if let Some(w) = wizard {
         let mut cuts = w.cost_cuts(rules, def, in_battle);
-        if !in_battle && !is_summoning(def) && !is_crafting(def) {
+        if !in_battle && !def.is(SpellTag::Summoning) && !def.is(SpellTag::Crafting) {
             cuts.extend(
                 w.retorts()
                     .iter()
