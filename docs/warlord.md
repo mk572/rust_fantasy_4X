@@ -102,7 +102,7 @@ built afterwards, or by a building's `reformed` effects.
 
 ## Spells and placeholders
 
-Spells, units, buildings, item powers and premade items that are not built yet are placeholder rows,
+Spells, units and buildings that are not built yet are placeholder rows,
 switched off. Own spells are numbered from 300.
 
 A spell that is built only in part says so in its help text ("Not in effect yet: ..."); those sentences and the

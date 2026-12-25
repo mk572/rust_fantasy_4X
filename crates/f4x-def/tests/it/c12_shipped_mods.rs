@@ -712,7 +712,8 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
             .collect()
     };
     assert_eq!(portraits(c.wizards.defs()), portraits(w.wizards.defs()));
-    same("item", c.items.defs(), w.items.defs(), |d| d.num, &[]);
+    // Premade items are a table of its own (`ITEMS.INI`): it has each of the base mod's.
+    assert!(c.items.iter().all(|(id, _)| w.items.try_get(id).is_some()));
     let ignore: Vec<f4x_def::rules::Ability> = w
         .abilities
         .iter()
