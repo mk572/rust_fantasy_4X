@@ -54,6 +54,12 @@ impl World {
             MakerNeed::Retort(r) => wizard.retorts().contains(&r),
             MakerNeed::Knows(s) => wizard.knows(s),
             MakerNeed::Lacks(s) => !wizard.knows(s),
+            // What only the gifts of a summoned unit ask.
+            MakerNeed::Global(_)
+            | MakerNeed::FortressBuilding(_)
+            | MakerNeed::WorksBuilding(_)
+            | MakerNeed::FortressSpell(_)
+            | MakerNeed::FortressOre(_) => false,
         };
         let skill = crate::wizard::magic::base_casting_skill(wizard.skill_points(), 0);
         let mut shape = Shape {
@@ -78,6 +84,9 @@ impl World {
                 MakerGive::Stat(stat, n) => shape.stats.push((stat, n)),
                 MakerGive::Cast(s) => spell = Some(s),
                 MakerGive::Enchant(s) => enchantments.push(s),
+                MakerGive::Percent(..)
+                | MakerGive::FortressArms
+                | MakerGive::FortressTraining(_) => {}
             }
         }
         let base = match maker.ascension {

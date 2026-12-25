@@ -301,6 +301,16 @@ pub enum MakerNeed {
     Retort(Id<super::RetortDef>),
     Knows(Id<SpellDef>),
     Lacks(Id<SpellDef>),
+    /// The wizard has this global enchantment in play.
+    Global(Id<SpellDef>),
+    /// The building stands in the fortress city.
+    FortressBuilding(super::BuildingId),
+    /// It stands in the fortress city, or in any city of a wizard whose cities share their works.
+    WorksBuilding(super::BuildingId),
+    /// The city enchantment is on the fortress city.
+    FortressSpell(Id<SpellDef>),
+    /// The ore lies within reach of the fortress city, or of a city sharing with it.
+    FortressOre(crate::map::FeatureId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,6 +322,12 @@ pub enum MakerGive {
     Cast(Id<SpellDef>),
     /// A lasting unit enchantment.
     Enchant(Id<SpellDef>),
+    /// A change of a value by percent.
+    Percent(Stat, i32),
+    /// The weapons a unit trained in the fortress city would carry, with what its ores give.
+    FortressArms,
+    /// The level on this path of a unit trained in the fortress city.
+    FortressTraining(Id<super::LevelPathDef>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

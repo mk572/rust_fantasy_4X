@@ -51,8 +51,9 @@ From their help texts ("Not in effect yet"):
 - 329 `marionette`: each wizard has its own Wanderer (hero class `Each`, `heroes.ron` `maker`). Not built:
   Archmage gives her no mana (she casts by charges and knows no spell to spend mana on); a wizard without
   Channeler cannot get a strayed one; Resurrection does not offer her (Marionette brings her again).
-- 380 `air_support_doctrine`: the drones gain from retorts and reforms, not from what the fortress city's
-  buildings and ores give (magic weapons, mithril, adamantium, orihalcon, lava smelter, baray, faith).
+- 380 `air_support_doctrine`: from the fortress city the drones do not get the Oracle's faith (King of the
+  Underworld), Pillar of Faith's chance of luck, the Chaos Channel of Chaos Blessing or Doom Mastery, or
+  Necropolis's undeath.
 
 ## Retorts
 

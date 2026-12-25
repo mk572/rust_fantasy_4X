@@ -4544,3 +4544,74 @@ fn drones_called_to_a_battle_gain_from_what_their_wizard_knows() {
         assert!(called(true), "{name}");
     }
 }
+
+#[test]
+fn drones_are_fitted_out_from_the_fortress_city() {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    use f4x_battle::battlemagic::spell::Cast;
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    use f4x_def::rules::MakerNeed;
+    for (name, mut w, p, fortress_city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| !d.summon_gifts.is_empty());
+        let def = rules.spells.get(spell);
+        // Every building the gifts ask for, raised in the fortress city.
+        let buildings: Vec<_> = def
+            .summon_gifts
+            .iter()
+            .flat_map(|g| g.needs.iter())
+            .filter_map(|n| match *n {
+                MakerNeed::FortressBuilding(b) => Some(b),
+                _ => None,
+            })
+            .collect();
+        w.scenario_learn(p, spell);
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (first, second) = two_squares_beside(&mut w, fortress_city, kind, other);
+        let attacker = make_unit(&mut w, p, first, kind);
+        let defender = make_unit(&mut w, other, second, kind);
+        let called = |w: &f4x_core::world::World| {
+            let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+            let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+            let battle = &mut built.battle;
+            let cell = (0..)
+                .map(|x| (x, 0))
+                .find(|&c| battle.unit_at(c).is_none())
+                .expect("a free cell");
+            let before = battle.units.len();
+            battle.apply_spell(&Cast {
+                spell,
+                def,
+                kind: SpellType::of(spell, def).expect("a kind"),
+                side: f4x_battle::Side::Attacker,
+                player: p,
+                aim: SpellAim::Tile(cell),
+                pool: def.cost as i32,
+            });
+            battle.now(before).expect("the drone").resistance()
+        };
+        let pillar = def
+            .summon_gifts
+            .iter()
+            .flat_map(|g| g.needs.iter())
+            .find_map(|n| match *n {
+                MakerNeed::FortressSpell(s) if rules.spells.get(s).id == "pillar_of_faith" => {
+                    Some(s)
+                }
+                _ => None,
+            })
+            .expect("a holy enchantment");
+        for &b in &buildings {
+            w.scenario_set_building(fortress_city, b, true);
+        }
+        let without = called(&w);
+        w.scenario_enchant_city(fortress_city, pillar, p);
+        assert!(called(&w) > without, "{name}");
+    }
+}

@@ -655,6 +655,23 @@ impl Battle {
                 MakerNeed::Lacks(s) => !has(s),
                 // What only a hero's maker asks.
                 MakerNeed::Primary(_) | MakerNeed::Books(..) => false,
+                MakerNeed::Global(s) => wizard.globals.contains(&s),
+                MakerNeed::FortressBuilding(b) => wizard
+                    .headquarters
+                    .as_ref()
+                    .is_some_and(|h| h.buildings.contains(&b)),
+                MakerNeed::WorksBuilding(b) => wizard
+                    .headquarters
+                    .as_ref()
+                    .is_some_and(|h| h.works.contains(&b)),
+                MakerNeed::FortressSpell(s) => wizard
+                    .headquarters
+                    .as_ref()
+                    .is_some_and(|h| h.spells.contains(&s)),
+                MakerNeed::FortressOre(o) => wizard
+                    .headquarters
+                    .as_ref()
+                    .is_some_and(|h| h.ores.contains(&o)),
             });
             if !met {
                 continue;
@@ -672,10 +689,59 @@ impl Battle {
                 }
                 MakerGive::Enchant(s) => self.lay_enchantment(unit, s, player),
                 MakerGive::Cast(_) => {}
+                MakerGive::Percent(stat, n) => {
+                    let u = &mut self.units[unit];
+                    u.sheet_mut().modifiers.push(Modifier::new(
+                        stat,
+                        ModOp::Percent,
+                        n,
+                        Source::Spell(spell),
+                    ));
+                }
+                MakerGive::FortressArms => {
+                    let Some(h) = &self.wizards[side.index()].headquarters else {
+                        continue;
+                    };
+                    let (weapons, abilities) = (h.weapons, h.abilities.clone());
+                    let u = &mut self.units[unit];
+                    u.weapon_quality = u.weapon_quality.max(weapons);
+                    for a in abilities {
+                        u.confer(&content.rules, a);
+                    }
+                }
+                MakerGive::FortressTraining(path) => self.train(unit, side, path),
             }
         }
         self.units[unit].refill_moves();
         self.note_invisibility();
+    }
+
+    fn train(
+        &mut self,
+        unit: usize,
+        side: Side,
+        path: f4x_def::rules::Id<f4x_def::rules::LevelPathDef>,
+    ) {
+        let content = self.content.arc();
+        let Some(h) = &self.wizards[side.index()].headquarters else {
+            return;
+        };
+        let level = content.rules.xp_level_on(Some(path), h.experience);
+        let path = content.rules.level_paths.get(path);
+        let u = &mut self.units[unit];
+        let attacks = u.unit_id.map(|id| content.rules.units.get(id));
+        for i in 0..=level {
+            let Some(effects) = path.level(i) else {
+                continue;
+            };
+            let gained = f4x_def::rules::stats::passive_modifiers(effects, Source::Level(i as u8));
+            u.sheet_mut()
+                .modifiers
+                .extend(gained.into_iter().filter(|m| {
+                    !matches!(m.stat, Stat::Melee | Stat::Ranged)
+                        || attacks.is_some_and(|d| d.has_attack(m.stat))
+                }));
+        }
     }
 
     fn open_fissure(&mut self, spell: SpellId, cell: crate::map::Pos) -> Vec<BattleEvent> {

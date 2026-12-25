@@ -5,7 +5,7 @@ pub(crate) use f4x_battle::battle::*;
 pub(crate) use f4x_battle::battle::{content_ref, load};
 pub(crate) use f4x_battle::battlemagic::field;
 pub(crate) use f4x_battle::{
-    Fate, HeroSheet, ItemCharge, Sheet, Side, Status, UnitCasting, WizardSheet,
+    Fate, Headquarters, HeroSheet, ItemCharge, Sheet, Side, Status, UnitCasting, WizardSheet,
 };
 
 mod facts;

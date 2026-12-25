@@ -1157,7 +1157,10 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
             for gift in &maker.gifts {
                 for need in &gift.needs {
                     match *need {
-                        MakerNeed::Knows(s) | MakerNeed::Lacks(s) => spells.push(s),
+                        MakerNeed::Knows(s)
+                        | MakerNeed::Lacks(s)
+                        | MakerNeed::Global(s)
+                        | MakerNeed::FortressSpell(s) => spells.push(s),
                         MakerNeed::Retort(x) if r.retorts.try_get(x).is_none() => {
                             p.dangling(F, &who, "maker", "retort", x.num());
                         }

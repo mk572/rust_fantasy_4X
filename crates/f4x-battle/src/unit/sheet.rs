@@ -96,4 +96,20 @@ pub struct WizardSheet {
     pub races: Vec<f4x_def::rules::RaceId>,
     #[serde(default)]
     pub site_race: Option<f4x_def::rules::RaceId>,
+    /// The wizard's fortress city, where a called unit is fitted out from there.
+    #[serde(default)]
+    pub headquarters: Option<Headquarters>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Headquarters {
+    /// What stands in the fortress city.
+    pub buildings: Vec<f4x_def::rules::BuildingId>,
+    /// That, and what stands in any city sharing its works with it.
+    pub works: Vec<f4x_def::rules::BuildingId>,
+    pub spells: Vec<SpellId>,
+    pub ores: Vec<f4x_def::map::FeatureId>,
+    pub weapons: u8,
+    pub abilities: Vec<Ability>,
+    pub experience: u32,
 }

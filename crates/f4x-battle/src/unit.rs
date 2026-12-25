@@ -25,7 +25,7 @@ pub mod stats;
 
 pub use field_bonus::{FieldBonus, UnitNow};
 pub use lasting::Lasting;
-pub use sheet::{HeroSheet, Sheet, WizardSheet};
+pub use sheet::{Headquarters, HeroSheet, Sheet, WizardSheet};
 use stats::Memo;
 pub use stats::Stats;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

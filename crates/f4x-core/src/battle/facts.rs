@@ -19,7 +19,7 @@ use f4x_def::rules::RetortUnits;
 use f4x_def::rules::SpellId;
 
 use super::world::BattleStartError;
-use super::{HeroSheet, Sheet, Side, WizardSheet};
+use super::{Headquarters, HeroSheet, Sheet, Side, WizardSheet};
 
 pub(super) struct Gathered {
     pub facts: BattleFacts,
@@ -543,8 +543,58 @@ impl World {
                     races
                 },
                 site_race: None,
+                headquarters: self.headquarters(player),
             })
             .unwrap_or_default()
+    }
+
+    /// Read only for a wizard who has a spell whose units are fitted out from there. A wizard
+    /// who is banished, or whose fortress city lies under an evil presence, has none.
+    fn headquarters(&self, player: PlayerId) -> Option<Headquarters> {
+        let wizard = self.wizard(player)?;
+        let rules = &self.content.rules;
+        let fitted = wizard
+            .known()
+            .into_iter()
+            .any(|s| !rules.spells.get(s).summon_gifts.is_empty());
+        if !fitted || wizard.is_banished() {
+            return None;
+        }
+        let economy = self.economy();
+        let city = economy.fortress_city(player)?;
+        if economy.evil_presence_active(city) {
+            return None;
+        }
+        let shares = wizard.stat(rules, Stat::SharesMinerals, 0) > 0;
+        let sharing = if shares {
+            economy.cities_of(player).into_iter().map(|c| c.0).collect()
+        } else {
+            vec![city]
+        };
+        let buildings = self.city_buildings(city);
+        let mut works = Vec::new();
+        for &c in &sharing {
+            works.extend(self.city_buildings(c));
+        }
+        works.sort();
+        works.dedup();
+        let ores = self
+            .content
+            .features
+            .iter()
+            .map(|(id, _)| id)
+            .filter(|&o| sharing.iter().any(|&c| economy.city_ore_veins(c, o) > 0))
+            .collect();
+        let adamant = self.settings.rules.adamant_alchemy;
+        Some(Headquarters {
+            buildings,
+            works,
+            spells: economy.city_spells(city).into_iter().map(|s| s.0).collect(),
+            ores,
+            weapons: economy.city_ore_weapons(city, player, adamant),
+            abilities: economy.city_ore_abilities(city, player, adamant),
+            experience: economy.city_starting_xp(city),
+        })
     }
 
     fn retort_battle_modifiers(

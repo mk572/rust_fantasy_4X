@@ -13,6 +13,6 @@ pub mod unit;
 
 pub use side::Side;
 pub use unit::{
-    BattleUnit, Confusion, Fate, FieldBonus, HeroSheet, ItemCharge, Lasting, Resurrection, Sheet,
-    Stats, Status, UnitCasting, UnitNow, WarpKind, WizardSheet,
+    BattleUnit, Confusion, Fate, FieldBonus, Headquarters, HeroSheet, ItemCharge, Lasting,
+    Resurrection, Sheet, Stats, Status, UnitCasting, UnitNow, WarpKind, WizardSheet,
 };
