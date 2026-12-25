@@ -133,6 +133,13 @@ fn the_ability_mod_gives_every_cavalry_first_strike_and_every_halberdier_negate_
         assert!(now.abilities.starts_with(&before.abilities), "{}", now.id);
         let mut same = now.clone();
         same.abilities = before.abilities.clone();
+        assert_eq!(
+            now.flags,
+            after.rules.flags_of(&now.abilities),
+            "{}",
+            now.id
+        );
+        same.flags = before.flags;
         assert_eq!(&same, before, "{}: only the abilities change", now.id);
     }
     assert!(

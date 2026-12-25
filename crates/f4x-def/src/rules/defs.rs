@@ -16,6 +16,7 @@ use super::ids::Id;
 use super::registry::{Def, Registry};
 use super::stats::{ModOp, Modifier, Source, Stat};
 use super::temperament::Temperament;
+use super::unit_flag::{UnitFlag, UnitFlags};
 use super::{Ability, BuildingId, Realm, SpellId};
 use crate::half_int::HalfInt;
 use crate::map::TerrainClass;
@@ -419,6 +420,9 @@ pub struct UnitDef {
     pub deck: Option<(u8, u8)>,
     #[serde(default)]
     pub cast: Option<UnitCast>,
+    /// Those of its abilities, filled in by the loader.
+    #[serde(skip)]
+    pub flags: UnitFlags,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -431,14 +435,11 @@ pub struct UnitCast {
 
 impl UnitDef {
     pub fn can_meld(&self) -> bool {
-        self.abilities.contains(&Ability::new(41 /* meld */))
+        self.flags.contains(UnitFlag::Melds)
     }
 
     pub fn innate_magical_weapon(&self) -> bool {
-        !self.kind.is_normal()
-            || self
-                .abilities
-                .contains(&Ability::new(40 /* magical_weapon */))
+        !self.kind.is_normal() || self.flags.contains(UnitFlag::MagicalWeapon)
     }
 
     pub fn stat(&self, stat: Stat) -> f32 {
@@ -455,13 +456,11 @@ impl UnitDef {
     }
 
     pub fn is_settler(&self) -> bool {
-        self.abilities.contains(&Id::new(11 /* create_outpost */))
+        self.flags.contains(UnitFlag::Settles)
     }
 
     pub fn is_worker(&self) -> bool {
-        self.is_settler()
-            || self.stat(Stat::Construction) > 0.0
-            || self.abilities.contains(&Id::new(41 /* meld */))
+        self.is_settler() || self.stat(Stat::Construction) > 0.0 || self.can_meld()
     }
 
     pub fn is_fighter(&self) -> bool {
@@ -1972,6 +1971,8 @@ pub struct RulesConfig {
     pub autobuild: AutoBuildRules,
     pub map: MapRules,
     pub city_size_from: Vec<u32>,
+    /// What a computer wizard is by turns when no ready-made one is left for it.
+    pub fallback_wizards: Vec<PlainWizard>,
     pub limited_ai_races: Vec<Id<RaceDef>>,
     pub limited_ai_races_from: u8,
     /// ReMoM `Consolidate_Spell_Book_Realms`, `INITGAME.c`.
@@ -2941,6 +2942,13 @@ pub enum NeutralGarrison {
     },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct PlainWizard {
+    pub books: Vec<(Realm, u8)>,
+    pub retorts: Vec<Id<RetortDef>>,
+}
+
 /// The numbers of the map generator and of where a new game puts things.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -3284,6 +3292,34 @@ impl Rules {
                 .next_back()
                 .is_some_and(|c| c.is_ascii_alphanumeric())
         })
+    }
+
+    /// The flags of a unit are those of its abilities.
+    pub fn resolve_flags(&mut self) {
+        let nums = self.units.iter().map(|(id, _)| id.num());
+        let nums: Vec<u16> = nums.chain(self.units.off_nums()).collect();
+        for num in nums {
+            let abilities = self.units.by_num(num).map(|u| u.abilities.clone());
+            let flags = self.flags_of(&abilities.unwrap_or_default());
+            if let Some(unit) = self.units.by_num_mut(num) {
+                unit.flags = flags;
+            }
+        }
+    }
+
+    pub fn flags_of(&self, abilities: &[Ability]) -> UnitFlags {
+        let mut flags = UnitFlags::NONE;
+        for def in abilities.iter().filter_map(|&a| self.abilities.try_get(a)) {
+            for &flag in &def.flags {
+                flags.insert(flag);
+            }
+        }
+        flags
+    }
+
+    pub fn regenerates(&self, abilities: &[Ability], undead: bool) -> bool {
+        let mut defs = abilities.iter().filter_map(|&a| self.abilities.try_get(a));
+        defs.any(|d| d.flags.contains(&UnitFlag::Regenerates) && !(undead && d.lost_by_raised))
     }
 
     pub fn resolve_worth(&mut self) {

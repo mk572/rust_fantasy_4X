@@ -21,16 +21,42 @@ pub enum UnitFlag {
     Mountaineer,
     WindWalking,
     PlanarTravel,
+    /// Sees the invisible, and through blur and darkness.
+    IllusionImmune,
+    Invisible,
+    /// Moves under the ground in a battle.
+    Merges,
+    CrushesWalls,
+    /// Acts twice.
+    Hasted,
+    /// Better dice for itself, worse for who attacks it.
+    Lucky,
+    /// Founds cities.
+    Settles,
+    /// Takes over nodes.
+    Melds,
+    /// Cleans corrupted land.
+    Purifies,
+    /// Heals the units stacked with it.
+    Heals,
+    /// A hero that brings gold instead of costing it.
+    Noble,
+    /// Burns who touches it.
+    Immolates,
+    /// Heals itself in a battle, and fully after it.
+    Regenerates,
+    /// Strikes as with a magic weapon.
+    EldritchWeapon,
 }
 
 impl UnitFlag {
-    fn bit(self) -> u16 {
-        1 << self as u16
+    fn bit(self) -> u32 {
+        1 << self as u32
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub struct UnitFlags(u16);
+pub struct UnitFlags(u32);
 
 impl UnitFlags {
     pub const NONE: UnitFlags = UnitFlags(0);

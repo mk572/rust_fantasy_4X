@@ -1043,7 +1043,7 @@ fn the_facts_of_a_spell_agree_with_what_casting_it_asks() {
             let in_battle = def.contexts.contains(&CastContext::Battle);
             assert_eq!(
                 facts.priced_by_item,
-                Craft::from_spell(id).is_some(),
+                Craft::from_spell(def).is_some(),
                 "{at}"
             );
             assert_eq!(

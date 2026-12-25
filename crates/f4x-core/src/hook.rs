@@ -34,7 +34,12 @@ pub fn spell_with_hook(rules: &Rules, hook: &str) -> Option<crate::rules::SpellI
 
 pub const CUSTOM_HOOKS: &[Hook] = &[
     plain("unimplemented"),
-    plain(crate::item::crafting::CRAFT_ITEM),
+    Hook {
+        name: crate::item::crafting::CRAFT_ITEM,
+        args: crate::item::crafting::Craft::NAMES,
+        several: false,
+        number: false,
+    },
     Hook {
         name: crate::city::gate::GATE,
         args: &[

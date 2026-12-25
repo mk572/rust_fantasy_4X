@@ -31,6 +31,7 @@ crate::effect_enum! {
     BlazeOfGlory = "blaze_of_glory",
     LuckyStar = "lucky_star",
     Jinx = "jinx",
+    Confusion = "confusion",
 }
 
 impl UnitEffect {

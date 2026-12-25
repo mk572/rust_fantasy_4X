@@ -217,7 +217,8 @@ impl App {
         let reduction = self
             .game
             .wizard(HUMAN)
-            .map(|m| m.cost_reduction(rules, rules.spells.get(ui.craft.spell()), false))
+            .zip(ui.craft.spell_in(rules))
+            .map(|(m, s)| m.cost_reduction(rules, rules.spells.get(s), false))
             .unwrap_or(0);
         value - value * reduction / 100
     }

@@ -711,7 +711,7 @@ fn a_bit_set_holds_what_was_put_in_and_nothing_else() {
 #[test]
 fn every_variant_of_a_bit_set_has_a_bit_of_its_own_that_fits() {
     assert!(DamageType::iter().count() <= 32);
-    assert!(UnitFlag::iter().count() <= 16);
+    assert!(UnitFlag::iter().count() <= 32);
     assert!(UnitEffect::NAMES.len() <= 32);
     let all = DamageType::iter().fold(DamageTypes::NONE, DamageTypes::with);
     assert_eq!(all.iter().count(), DamageType::iter().count());

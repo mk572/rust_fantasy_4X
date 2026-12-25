@@ -255,7 +255,8 @@ impl App {
     }
 
     pub(crate) fn begin_cast(&mut self, spell: SpellId) {
-        if let Some(craft) = f4x_core::item::crafting::Craft::from_spell(spell) {
+        let def = self.game.content().rules.spells.get(spell);
+        if let Some(craft) = f4x_core::item::crafting::Craft::from_spell(def) {
             self.open_craft(craft);
             return;
         }

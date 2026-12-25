@@ -111,7 +111,9 @@ A `SaveFile` (`f4x-master`) holds the versions, the game's state (round, phase),
 
 - Entities are listed by kind in `Serial` order; links are creation numbers. Content is written by its
   number. An entry's `id` is only an alias; code naming one definition writes the number with the alias beside
-  it (`scripts/check_id_aliases.py`), and a rule for many definitions is a tag in the data.
+  it (`scripts/check_id_aliases.py`), and a rule for many definitions is a tag in the data:
+  `tags` of a spell, `flags` of an ability (`UnitFlag`; a unit has those of its abilities), the argument of a hook
+  for the one spell that does a thing (`UnitEffect::SpellLock.spell_in(rules)`).
 - Map layers and fog are grids; the battle in progress is saved too.
 - On load: settings in range, content fingerprint equal (else refused), version in the compatible range, and
   all problems reported together. A checksum mismatch loads with a warning.

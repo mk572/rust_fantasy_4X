@@ -385,7 +385,8 @@ fn open_powers<'a>(
 fn maker(w: &mut Table) -> PlayerId {
     let p = w.wizards()[0];
     for c in [Craft::EnchantItem, Craft::CreateArtifact] {
-        w.cheat_learn_spell(p, c.spell());
+        let spell = c.spell_in(&w.content().rules).expect("a craft spell");
+        w.cheat_learn_spell(p, spell);
     }
     p
 }
@@ -636,10 +637,11 @@ fn crafting_without_the_spell_is_refused_and_changes_nothing() {
             craft: Craft::EnchantItem,
             design: d,
         });
-        let known = w
-            .wizard(p)
-            .expect("a wizard")
-            .knows(Craft::EnchantItem.spell());
+        let known = w.wizard(p).expect("a wizard").knows(
+            Craft::EnchantItem
+                .spell_in(&w.content().rules)
+                .expect("a craft spell"),
+        );
         if known {
             continue;
         }

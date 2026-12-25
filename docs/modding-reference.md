@@ -87,7 +87,7 @@ same list, and cannot add a hook. The list as `f4x-tools mod hooks` prints it:
 
 ```
 unimplemented: no arguments
-craft_item: no arguments
+craft_item: one of: enchant_item, create_artifact
 gate: one of: earth, astral
 heroism: no arguments
 city_effect: one or more of: gaias_blessing, stream_of_life, pestilence, famine, chaos_rift, evil_presence, consecration, natures_eye, dark_rituals, heavenly_light, cloud_of_shadow, flying_fortress, spell_ward, drought, dark_ritual, altar_of_peace, uranus_blessing
@@ -99,7 +99,7 @@ recall: one or more of: anyone, hero, refreshed
 plane_shift: no arguments
 move_building: one of: fortress, summoning_circle
 wizard_effect: one of: drain_power, cruel_unminding, spell_blast, subversion
-unit_effect: one or more of: spell_lock, black_channels, berserk, invulnerability, black_sleep, holds, web, natures_cures, lycanthropy, chaos_channels, black_wind, stasis, warp_creature, possession, creature_binding, sanctify, land_linking, focus_magic, blood_lust, mystic_surge, holy_armor, shadow_strike, blaze_of_glory, lucky_star, jinx
+unit_effect: one or more of: spell_lock, black_channels, berserk, invulnerability, black_sleep, holds, web, natures_cures, lycanthropy, chaos_channels, black_wind, stasis, warp_creature, possession, creature_binding, sanctify, land_linking, focus_magic, blood_lust, mystic_surge, holy_armor, shadow_strike, blaze_of_glory, lucky_star, jinx, confusion
 counter_effect: one of: dispel, disjunction, spell_binding, counter_magic, then a number
 summon_hero: one of: hero, champion, torin, resurrection
 city_strike: one of: earthquake, call_the_void, divine_judgement, disillusion

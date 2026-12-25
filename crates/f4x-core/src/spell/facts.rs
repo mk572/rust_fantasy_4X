@@ -73,7 +73,7 @@ impl World {
         let content = self.content();
         let def = content.rules.spells.get(spell);
         let summons = self.spell_summons(spell);
-        let priced_by_item = Craft::from_spell(spell).is_some();
+        let priced_by_item = Craft::from_spell(def).is_some();
         let cost = |context, in_battle| {
             def.contexts
                 .contains(&context)

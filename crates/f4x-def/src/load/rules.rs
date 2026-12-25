@@ -487,6 +487,9 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         .ships
         .retain(|(_, u)| !units.contains(&u.num()));
     c.limited_ai_races.retain(|r| !races.contains(&r.num()));
+    for w in &mut c.fallback_wizards {
+        w.retorts.retain(|r| !retorts.contains(&r.num()));
+    }
     let sw = &mut c.scratch_wizards;
     let on = |r: &crate::rules::Id<RetortDef>| !retorts.contains(&r.num());
     for shape in [&mut sw.focused, &mut sw.paired] {
@@ -758,6 +761,7 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         ai_strategy: p.ai_strategy.clone(),
         ai_battle: p.ai_battle,
     };
+    rules.resolve_flags();
     rules.resolve_worth();
     rules.sight_unmodified = rules.scan_sight_unmodified();
     Ok(rules)
@@ -990,6 +994,14 @@ fn check_config(r: &Rules, p: &mut Issues) {
     let guild = c.targets.miners_guild;
     if r.buildings.try_get(guild).is_none() {
         p.dangling(F, "", "miners_guild", "building", guild.num());
+    }
+    if c.fallback_wizards.is_empty() {
+        p.out_of_range(F, "", "fallback_wizards", 0, "at least 1");
+    }
+    for &n in c.fallback_wizards.iter().flat_map(|w| &w.retorts) {
+        if r.retorts.by_num(n.num()).is_none() {
+            p.dangling(F, "", "fallback_wizards", "retort", n);
+        }
     }
     for &n in &c.limited_ai_races {
         if r.races.try_get(n).is_none() {

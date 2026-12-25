@@ -145,6 +145,11 @@
         start_land: 12, start_land_near: 4),
     // The citizens from which a city is a hamlet, village, town, city and (the fifth) capital-sized; below the first it is an outpost.
     city_size_from: [1, 5, 9, 13, 17],
+    // What a computer wizard is by turns when no ready-made one is left for it.
+    fallback_wizards: [
+        (books: [(Life, 3), (Nature, 2)], retorts: [16 /* charismatic */]),
+        (books: [(Chaos, 3), (Death, 2)], retorts: [1 /* warlord */]),
+    ],
     // Halfling, High Elf, High Men, Klackon, Nomad
     limited_ai_races: [6, 7, 8, 9, 11],
     // The rank from which a computer wizard's race is limited to those (above Average).

@@ -7,7 +7,7 @@ use f4x_def::half_int::HalfInt;
 use serde::{Deserialize, Serialize};
 
 use crate::item::{Item, ItemBonus};
-use crate::rules::{ItemKind, ItemPowerDef, PowerBonus, Rules};
+use crate::rules::{ItemKind, ItemPowerDef, PowerBonus, Rules, SpellDef};
 
 pub fn spell_charges(rules: &Rules) -> Option<ItemPowerId> {
     rules
@@ -19,24 +19,19 @@ pub fn spell_charges(rules: &Rules) -> Option<ItemPowerId> {
 }
 pub const CRAFT_ITEM: &str = "craft_item";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Craft {
-    EnchantItem,
-    CreateArtifact,
+f4x_def::effect_enum! {
+    /// What a craft spell makes; the spell names it as the argument of its hook.
+    #[derive(Serialize, Deserialize)]
+    pub enum Craft in CRAFT_ITEM;
+    EnchantItem = "enchant_item",
+    CreateArtifact = "create_artifact",
 }
 
 impl Craft {
-    pub fn spell(self) -> SpellId {
-        match self {
-            Craft::EnchantItem => SpellId::new(206 /* enchant_item */),
-            Craft::CreateArtifact => SpellId::new(210 /* create_artifact */),
-        }
-    }
-
-    pub fn from_spell(id: SpellId) -> Option<Craft> {
+    pub fn from_spell(spell: &SpellDef) -> Option<Craft> {
         [Craft::EnchantItem, Craft::CreateArtifact]
             .into_iter()
-            .find(|c| c.spell() == id)
+            .find(|c| c.is_in(spell))
     }
 
     pub fn max_power_cost(self, rules: &Rules) -> u32 {
@@ -434,12 +429,11 @@ impl crate::world::World {
         design: &ItemDesign,
         rng: &mut GameRng,
     ) -> Result<Vec<crate::world::Event>, CraftingError> {
-        let spell = craft.spell();
-        if self.content.rules.spells.try_get(spell).is_none() {
+        let Some(spell) = craft.spell_in(&self.content.rules) else {
             return Err(CraftingError::Magic(
                 crate::wizard::magic::MagicError::NotAvailable,
             ));
-        }
+        };
         let reserve = self
             .player(player)
             .ok_or(CraftingError::UnknownPlayer)?

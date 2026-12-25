@@ -71,7 +71,7 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let rules = &game.content().rules;
         let Some(craft) = [Craft::CreateArtifact, Craft::EnchantItem]
             .into_iter()
-            .find(|c| magic.knows(c.spell()))
+            .find(|c| c.spell_in(rules).is_some_and(|s| magic.knows(s)))
         else {
             return;
         };
@@ -142,13 +142,16 @@ mod tests {
         let mut events = Vec::new();
         run(&ai, &mut Seat::new(&mut w, P1), &mut events);
         assert_eq!(items(&w), 0, "{events:?}");
-        w.cheat_learn_spell(P1, Craft::CreateArtifact.spell());
+        let artifact = Craft::CreateArtifact
+            .spell_in(&w.content().rules)
+            .ok_or("no spell")?;
+        w.cheat_learn_spell(P1, artifact);
         run(&ai, &mut Seat::new(&mut w, P1), &mut events);
         let begun = w
             .wizard(P1)
             .ok_or("a wizard")?
             .casting()
-            .is_some_and(|c| c.spell == Craft::CreateArtifact.spell());
+            .is_some_and(|c| c.spell == artifact);
         assert!(
             begun || items(&w) > 0,
             "an item is made or begun: {events:?}"
