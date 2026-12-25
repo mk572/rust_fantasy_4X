@@ -37,7 +37,6 @@ in `Spells.pas`): Warlord still uses the base game's table.
 
 From their help texts ("Not in effect yet"):
 
-- 301 `death_reckoning`: Wrack stands in for its own damage; no Soul Flay or Weakness.
 - 303 `ice_age`: no tundra conversion, no tundra effects, ships not slowed.
 - 434 `planetary_mastery`: great spells raise no earthquake.
 - 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.

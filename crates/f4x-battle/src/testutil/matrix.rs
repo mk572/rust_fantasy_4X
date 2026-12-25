@@ -72,6 +72,7 @@ pub fn matrix() -> Vec<Case> {
                     | Field::Hurricane
                     | Field::FreezingRain
                     | Field::TabulaRasa
+                    | Field::DeathReckoning
             )
         })
         .enumerate()

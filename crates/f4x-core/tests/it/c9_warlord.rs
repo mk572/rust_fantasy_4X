@@ -3539,3 +3539,54 @@ fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
         );
     }
 }
+
+#[test]
+fn death_reckoning_wears_down_the_other_side_each_turn() {
+    use f4x_battle::battlemagic::field::Field;
+    use f4x_def::rules::damage_type::DamageType;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let reckoning = rules.battle.fields.death_reckoning.expect("its numbers");
+        let spell = rules
+            .spells
+            .iter()
+            .find(|(_, d)| Field::of(d) == Some(Field::DeathReckoning))
+            .map(|(s, _)| s)
+            .expect("the enchantment");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (first, second) = two_squares_beside(&mut w, city, kind, other);
+        let attacker = make_unit(&mut w, p, first, kind);
+        let defender = make_unit(&mut w, other, second, kind);
+        w.scenario_add_global(p, spell);
+        let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+        let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+        let battle = &mut built.battle;
+        assert!(
+            battle.has_field(f4x_battle::Side::Attacker, Field::DeathReckoning),
+            "{name}"
+        );
+        let target = battle
+            .units
+            .iter()
+            .position(|u| u.side == f4x_battle::Side::Defender)
+            .expect("a defender");
+        assert!(!battle.units[target].is_immune_to(&[DamageType::Death], &rules));
+        let before = battle.units[target].damage_kinds;
+        battle.turn_effects();
+        let after = battle.units[target].damage_kinds;
+        let taken = after[1] - before[1];
+        assert!(
+            (reckoning.least_damage..=reckoning.most_damage).contains(&taken),
+            "{name}: {taken}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

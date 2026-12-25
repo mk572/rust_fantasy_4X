@@ -15,7 +15,11 @@ Patch(
     // The fortress throws a bolt each turn at first: (18 + skill / 8) / 2 strong, 60 at most, for 3 + skill / 20 turns; a computer wizard's is also times difficulty / 2.
     // Call Lightning picks any unit that is not Magic Immune, up to 100 times for each bolt.
     fields: (call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 1, tries: 100), fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20, computer_divide: 2)),
-        terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true),
+        terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true,
+        // Death Reckoning (`CombatEndTurn.CAS`): 1 to 4 damage a turn, and 13 percent for Soul Flay, or for
+        // Weakness on a creature.
+        death_reckoning: Some((least_damage: 1, most_damage: 4, curse_percent: 13, unit_curse: 668 /* soul_flay */,
+            creature_curse: 161 /* weakness */))),
     fear_modifier: -3,
     // What Caster of Magic changed in the way spells act in a battle.
     changes: (web_melee_only: true, fissure_damage: Some((21, 5)), herb_mastery_heals: 2, confused_desert: true,

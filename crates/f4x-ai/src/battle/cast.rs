@@ -252,7 +252,7 @@ impl Scene<'_> {
             }
             Field::Terror => (0.0, f.terror_share * self.sum(foe, |u| !spared(u))),
             Field::Entangle => (0.0, f.entangle_share * self.sum(foe, all)),
-            Field::Wrack | Field::GateOfHades => {
+            Field::Wrack | Field::GateOfHades | Field::DeathReckoning => {
                 (0.0, f.wrack_share * self.sum(foe, |u| !spared(u)))
             }
             Field::CallLightning => (0.0, f.lightning_share * self.sum(foe, all)),

@@ -8,7 +8,7 @@ use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
-use f4x_def::rules::{Ability, MovementType, SpellDef, SpellId};
+use f4x_def::rules::{Ability, MovementType, SpellDef, SpellId, UnitKind};
 use rand::{Rng, RngExt};
 
 use crate::attack::{unblockable, Damage};
@@ -49,6 +49,7 @@ pub enum Field {
     Hurricane,
     FreezingRain,
     TabulaRasa,
+    DeathReckoning,
 }
 
 impl Field {
@@ -78,6 +79,7 @@ impl Field {
         "hurricane",
         "freezing_rain",
         "tabula_rasa",
+        "death_reckoning",
     ];
 
     pub fn name(self) -> &'static str {
@@ -107,6 +109,7 @@ impl Field {
             Field::Hurricane => "hurricane",
             Field::FreezingRain => "freezing_rain",
             Field::TabulaRasa => "tabula_rasa",
+            Field::DeathReckoning => "death_reckoning",
         }
     }
 
@@ -137,6 +140,7 @@ impl Field {
             "hurricane" => Some(Field::Hurricane),
             "freezing_rain" => Some(Field::FreezingRain),
             "tabula_rasa" => Some(Field::TabulaRasa),
+            "death_reckoning" => Some(Field::DeathReckoning),
             _ => None,
         }
     }
@@ -695,6 +699,9 @@ impl Battle {
             if self.has_field(caster, Field::GateOfHades) {
                 events.extend(self.gate_of_hades(caster));
             }
+            if self.has_field(caster, Field::DeathReckoning) {
+                events.extend(self.death_reckoning(caster));
+            }
         }
         events.extend(self.vortex_round());
         events
@@ -891,6 +898,54 @@ impl Battle {
         let fields = &self.content.rules.battle.fields;
         let (modifier, damage) = (fields.gate_of_hades_modifier, fields.gate_of_hades_damage);
         self.wither(caster, Field::GateOfHades, modifier, damage, true)
+    }
+
+    pub fn death_reckoning(&mut self, caster: Side) -> Vec<BattleEvent> {
+        let Some(rules) = self.rules().fields.death_reckoning else {
+            return Vec::new();
+        };
+        let player = self.player_of(caster);
+        let mut events = Vec::new();
+        for id in 0..self.units.len() {
+            let u = &self.units[id];
+            if u.side == caster || !u.is_active() {
+                continue;
+            }
+            if !u.is_immune_to(&[DamageType::Death], &self.content.rules) {
+                let spread = (rules.most_damage - rules.least_damage + 1).max(1);
+                let amount = self.roll(spread as u32) as i32;
+                let u = &self.units[id];
+                let mut state = u.defender_state(&self.content.rules, self.field_bonus_for(u));
+                let amount = rules.least_damage + amount - 1;
+                let lost = unblockable(&mut state, amount).all_drained();
+                self.units[id].set_from(&state);
+                self.units[id].record(lost);
+                events.push(BattleEvent::FieldStruck {
+                    unit: id,
+                    dealt: lost.points,
+                    kills: lost.kills,
+                });
+                if !self.units[id].is_active() {
+                    events.push(BattleEvent::UnitDied { unit: id });
+                    continue;
+                }
+            }
+            if self.roll(100) <= rules.curse_percent.max(0) as u32
+                && !self.units[id].is_immune_to(&[DamageType::Magic], &self.content.rules)
+            {
+                let creature = self.units[id].is_fantastic()
+                    && self.units[id]
+                        .unit_id
+                        .is_none_or(|k| self.content.rules.units.get(k).kind != UnitKind::Hero);
+                let curse = if creature {
+                    rules.creature_curse
+                } else {
+                    rules.unit_curse
+                };
+                self.lay_enchantment(id, curse, player);
+            }
+        }
+        events
     }
 
     fn wither(

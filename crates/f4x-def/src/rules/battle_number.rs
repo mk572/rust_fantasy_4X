@@ -97,6 +97,20 @@ impl FortressLightningRules {
     }
 }
 
+/// What Death Reckoning does to the other side each turn: damage to the units that are not proof
+/// against death, from which they rise as the dead, and a chance of a curse for those not proof
+/// against magic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReckoningRules {
+    pub least_damage: i32,
+    pub most_damage: i32,
+    pub curse_percent: i32,
+    /// The curse of a hero or a regular unit, and that of a fantastic creature.
+    pub unit_curse: crate::rules::SpellId,
+    pub creature_curse: crate::rules::SpellId,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct FieldRules {
@@ -119,6 +133,8 @@ pub struct FieldRules {
     pub freezing_rain: RainRules,
     #[serde(default)]
     pub fortress_lightning: Option<FortressLightningRules>,
+    #[serde(default)]
+    pub death_reckoning: Option<ReckoningRules>,
     pub wrack_modifier: i32,
     pub gate_of_hades_modifier: i32,
     pub gate_of_hades_damage: i32,
