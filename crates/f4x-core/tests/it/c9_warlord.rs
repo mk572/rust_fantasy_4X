@@ -4283,3 +4283,18 @@ fn an_age_of_ice_turns_the_land_of_others_cities_and_not_of_its_wizards() {
         assert!(ice(&w) > 0, "{name}");
     }
 }
+
+#[test]
+fn the_nodes_others_hold_stir_against_a_friend_of_the_wild() {
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| d.wild.is_some());
+        w.scenario_add_global(p, spell);
+        assert!(w.wild_of(p).is_some(), "{name}");
+
+        let raided = (100..130)
+            .flat_map(|round| w.start_round(round))
+            .any(|e| matches!(e, f4x_core::world::Event::MonstersRaided { .. }));
+        assert!(raided, "{name}");
+    }
+}

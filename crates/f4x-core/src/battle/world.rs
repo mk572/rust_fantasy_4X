@@ -338,6 +338,33 @@ impl World {
             .collect()
     }
 
+    /// The guards of a site that fight, where the attacker is a friend of the wild; none where all of them do.
+    fn joining_guards(
+        &self,
+        attackers: &[hecs::Entity],
+        defenders: &[hecs::Entity],
+        rng: &mut GameRng,
+    ) -> Option<Vec<hecs::Entity>> {
+        let owner = self.units().unit_owner(*attackers.first()?)?;
+        let percent = self.wild_of(owner)?.abstain_percent;
+        let first = *defenders.first()?;
+        let at = self.units().unit_position(first)?;
+        if self.units().unit_owner(first) != Some(crate::player::MONSTERS)
+            || self.economy().lair_at(at).is_none()
+        {
+            return None;
+        }
+        let mut joining: Vec<_> = defenders
+            .iter()
+            .copied()
+            .filter(|_| rng.roll(100) > percent)
+            .collect();
+        if joining.is_empty() {
+            joining.push(first);
+        }
+        Some(joining)
+    }
+
     pub(super) fn battle_sides(
         &self,
         attackers: &[hecs::Entity],
@@ -420,6 +447,8 @@ impl World {
         if slot.is_some() {
             return Err(BattleStartError::InProgress);
         }
+        let joining = self.joining_guards(attackers, defenders, rng);
+        let defenders = joining.as_deref().unwrap_or(defenders);
         let mut gathered = self.gather_battle(attackers, defenders)?;
         gathered.facts.seed = rng.next_u64();
         let (a_owner, d_owner) = (

@@ -1428,6 +1428,16 @@ pub struct LandWork {
     pub deposit: Option<crate::map::FeatureId>,
 }
 
+/// The wild and a wizard: no monster goes after their cities or units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wild {
+    /// The chance for each monster to stay out when the wizard attacks its site.
+    pub abstain_percent: u32,
+    /// The chance each turn that a node the wizard does not hold sends monsters out.
+    pub node_raid_percent: u32,
+}
+
 /// What falls on the other side in every battle of the wizard who keeps the spell: `count` strikes of `bolt`, on
 /// turns drawn between the two given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1574,6 +1584,9 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// Makes the roaming monsters leave its wizard alone.
+    #[serde(default)]
+    pub wild: Option<Wild>,
     /// What the cities of the wizards who do not keep the spell get for each of something they have.
     #[serde(default)]
     pub enemy_scaled: Vec<Scaled>,

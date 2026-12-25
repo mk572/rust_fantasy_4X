@@ -600,7 +600,14 @@ impl World {
             return Vec::new();
         };
         let pos = lair.pos;
-        let _ = guards;
+        // Those who stayed out of a fight they lost their site in leave.
+        if winner.is_some_and(|w| w != MONSTERS && self.wild_of(w).is_some()) {
+            for u in self.units().units_at(pos) {
+                if self.units().unit_owner(u) == Some(MONSTERS) && !guards.contains(&u) {
+                    self.remove_unit_to(u, crate::hero::Fate::Gone, None);
+                }
+            }
+        }
         let mut left = false;
         for u in self.units().units_at(pos) {
             if self.units().unit_owner(u) != Some(MONSTERS) {

@@ -102,7 +102,10 @@ fn act(
                 best = Some(key);
             }
         }
-        for (_, _, city) in view.known_cities() {
+        for (entity, _, city) in view.known_cities() {
+            if view.city_owner(entity).is_some_and(|o| view.wild_spares(o)) {
+                continue;
+            }
             if mine
                 < expected_defence(&view, &HashMap::new(), turn, city)
                     * view.levers().attack.monster_edge

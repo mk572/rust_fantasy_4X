@@ -1007,6 +1007,11 @@ impl<'a> PlayerView<'a> {
             .flatten()
     }
 
+    /// Whether the wild leaves that player alone.
+    pub fn wild_spares(&self, player: PlayerId) -> bool {
+        self.world.wild_of(player).is_some()
+    }
+
     pub fn city_owner(&self, city: hecs::Entity) -> Option<PlayerId> {
         self.world.economy().city_owner(city)
     }

@@ -25,6 +25,7 @@ impl World {
         }
         if self.settings.monsters_roam() {
             events.extend(self.make_monsters(round, rng));
+            events.extend(self.node_raids(round, rng));
         }
         events
     }

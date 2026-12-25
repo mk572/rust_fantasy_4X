@@ -20,6 +20,13 @@ impl World {
         rules.units.try_get(guards.first()?.0)?.realm
     }
 
+    pub fn wild_of(&self, player: crate::player::PlayerId) -> Option<f4x_def::rules::Wild> {
+        self.wizard(player)?
+            .global()
+            .into_iter()
+            .find_map(|s| self.content.rules.spells.get(s).wild)
+    }
+
     pub(crate) fn monster_first_turn(&self) -> u32 {
         if let Some(turn) = self.content.rules.config.threat.clocks.monster_first_turn {
             return turn;
@@ -85,6 +92,7 @@ impl World {
             .cities()
             .into_iter()
             .filter(|(_, c, _)| !self.is_neutral_player(c.owner))
+            .filter(|(_, c, _)| self.wild_of(c.owner).is_none())
             .map(|(_, c, p)| (c.owner, p))
             .collect();
         let near_players: Vec<_> = zones
@@ -102,9 +110,35 @@ impl World {
         let Some(realm) = self.guard_realm_of(&zone.guards) else {
             return Vec::new();
         };
-        let Some(exile_square) = self.adjacent_free_square(zone.pos) else {
+        let human = self.human();
+        let on_land = |p: Position| self.same_land(&lands, zone.pos, p);
+        let human_here = cities.iter().any(|&(o, p)| Some(o) == human && on_land(p));
+        let ai_here = cities.iter().any(|&(o, p)| Some(o) != human && on_land(p));
+        self.send_monsters(
+            zone.pos,
+            zone.site,
+            realm,
+            round,
+            ai_here && !human_here,
+            rng,
+        )
+    }
+
+    /// Monsters of the realm come out beside a site.
+    fn send_monsters(
+        &mut self,
+        pos: Position,
+        site: f4x_def::map::FeatureId,
+        realm: Realm,
+        round: u32,
+        ai_land: bool,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        let Some(exile_square) = self.adjacent_free_square(pos) else {
             return Vec::new();
         };
+        let d = u32::from(self.difficulty());
+        let clocks = self.content.rules.config.threat.clocks.clone();
         let threat = &self.content.rules.config.threat;
         let mut budget = match clocks.monster_budget {
             Some((level_plus, turn_plus, flat)) => {
@@ -115,11 +149,7 @@ impl World {
                     as i32
             }
         };
-        let human = self.human();
-        let on_land = |p: Position| self.same_land(&lands, zone.pos, p);
-        let human_here = cities.iter().any(|&(o, p)| Some(o) == human && on_land(p));
-        let ai_here = cities.iter().any(|&(o, p)| Some(o) != human && on_land(p));
-        if ai_here && !human_here {
+        if ai_land {
             budget = budget * threat.ai_land_budget_percent / 100;
         }
         let list = self.monster_list(budget, realm, rng);
@@ -135,10 +165,39 @@ impl World {
             }
         }
         vec![Event::MonstersRaided {
-            pos: zone.pos,
-            site: zone.site,
+            pos,
+            site,
             count: list.len() as u32,
         }]
+    }
+
+    /// The nodes a wizard friend of the wild does not hold stir.
+    pub(super) fn node_raids(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+        let friends: Vec<_> = self
+            .wizards()
+            .into_iter()
+            .filter_map(|p| Some((p, self.wild_of(p)?.node_raid_percent)))
+            .collect();
+        let Some(percent) = friends.iter().map(|f| f.1).max() else {
+            return Vec::new();
+        };
+        let nodes: Vec<_> = self
+            .economy()
+            .nodes()
+            .into_iter()
+            .filter(|n| n.owner.is_none_or(|o| friends.iter().all(|&(p, _)| p != o)))
+            .collect();
+        let mut events = Vec::new();
+        for node in nodes {
+            if rng.roll(100) > percent {
+                continue;
+            }
+            let Some(site) = self.economy().lair_at(node.pos).map(|l| l.site) else {
+                continue;
+            };
+            events.extend(self.send_monsters(node.pos, site, node.realm, round, false, rng));
+        }
+        events
     }
 
     fn monster_list(&mut self, budget: i32, realm: Realm, rng: &mut GameRng) -> Vec<UnitId> {
