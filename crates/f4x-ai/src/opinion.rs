@@ -429,11 +429,12 @@ impl Memory {
                     self.change(view, me, caster, value, Action::BadCitySpell, round);
                 }
             }
-            Event::Diplomacy(DiplomacyEvent::Subverted { target, .. })
-                if me != target && known::met(view, me, target) =>
-            {
+            Event::Diplomacy(DiplomacyEvent::Subverted {
+                target, penalty, ..
+            }) if me != target && known::met(view, me, target) => {
                 // The original takes this off the relation outright.
-                let penalty = view.content().rules.config.diplomacy.subversion_penalty;
+                let penalty =
+                    penalty.unwrap_or(view.content().rules.config.diplomacy.subversion_penalty);
                 let o = self.slot(view, me, target);
                 o.friendship = (o.friendship - penalty).max(-100);
             }
@@ -1150,13 +1151,23 @@ mod tests {
     fn subversion_costs_the_target_the_set_penalty_with_everyone_who_met_it() {
         let w = pair(8, 8, 100);
         let penalty = w.content().rules.config.diplomacy.subversion_penalty;
-        let by = |target| DiplomacyEvent::Subverted { caster: P1, target };
+        let by = |target| DiplomacyEvent::Subverted {
+            caster: P1,
+            target,
+            penalty: None,
+        };
         assert_eq!(felt(&w, by(P1)), -penalty);
         assert_eq!(
             felt(&w, by(P0)),
             0,
             "its own target does not change its feeling"
         );
+        let harsher = DiplomacyEvent::Subverted {
+            caster: P1,
+            target: P1,
+            penalty: Some(penalty + 1),
+        };
+        assert_eq!(felt(&w, harsher), -(penalty + 1));
     }
 
     fn looks(w: &mut Game, m: &mut Memory, turns: u32) {

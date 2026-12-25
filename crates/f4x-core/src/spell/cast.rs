@@ -1188,10 +1188,10 @@ impl World {
         };
         self.cast_relations(player, spell, victim);
         if let Some(Target::Player(wizard)) = target {
-            if crate::spell::wizard::WizardEffect::Subversion
-                .is_in(self.content.rules.spells.get(spell))
-            {
-                self.subvert(player, wizard);
+            let def = self.content.rules.spells.get(spell);
+            if crate::spell::wizard::WizardEffect::Subversion.is_in(def) {
+                let penalty = def.relation_penalty;
+                self.subvert(player, wizard, penalty);
             }
         }
         events.extend(hook_events);

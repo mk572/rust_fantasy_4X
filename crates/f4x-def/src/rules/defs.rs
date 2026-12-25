@@ -1584,6 +1584,9 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// What a Subversion by this spell takes off the target's relations, where it is not the usual.
+    #[serde(default)]
+    pub relation_penalty: Option<i32>,
     /// Makes the roaming monsters leave its wizard alone.
     #[serde(default)]
     pub wild: Option<Wild>,
