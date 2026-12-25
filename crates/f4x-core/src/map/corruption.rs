@@ -3,7 +3,7 @@
 use crate::map::terrain::TerrainClass;
 use crate::map::Position;
 use crate::player::PlayerId;
-use crate::rules::Ability;
+use crate::rules::unit_flag::UnitFlag;
 use crate::spell::target_error::TargetError;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
@@ -74,10 +74,7 @@ impl World {
         let workers: Vec<hecs::Entity> = units
             .iter()
             .copied()
-            .filter(|&u| {
-                self.units()
-                    .unit_has_ability(u, Ability::new(53 /* purify */))
-            })
+            .filter(|&u| self.units().unit_has_flag(u, UnitFlag::Purifies))
             .collect();
         if workers.is_empty() {
             return Err(PurifyError::CannotPurify);

@@ -1,6 +1,8 @@
 //! Dispelling: chance `s / (s + d)`.
 
+use crate::spell::terraform::TerrainEffect;
 use crate::world::rng::GameRng;
+use f4x_def::rules::unit_effect::UnitEffect;
 use rand::Rng;
 
 use crate::map::Position;
@@ -201,7 +203,7 @@ impl World {
         guarded_by_lock: bool,
         rng: &mut dyn Rng,
     ) -> (Spells, Spells) {
-        let lock = self.content.rules.spells.id_numbered(53 /* spell_lock */);
+        let lock = UnitEffect::SpellLock.spell_in(&self.content.rules);
         if guarded_by_lock {
             if let Some(&(_, caster)) = list.iter().find(|&&(s, c)| Some(s) == lock && c != by) {
                 let difficulty = self
@@ -322,11 +324,8 @@ impl World {
         if !enchanted {
             return 0;
         }
-        let difficulty = self
-            .content
-            .rules
-            .spells
-            .id_numbered(54 /* enchant_road */)
+        let difficulty = TerrainEffect::EnchantRoad
+            .spell_in(&self.content.rules)
             .map_or(100, |s| self.dispel_difficulty(s, None));
         if !dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
             return 0;

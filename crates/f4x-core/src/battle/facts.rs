@@ -15,6 +15,7 @@ use f4x_battle::battlemagic::spell_type::SpellType;
 use f4x_battle::battlemagic::wizard_cast::{KnownSpell, WizardMagic};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::RetortUnits;
 use f4x_def::rules::SpellId;
 
@@ -249,8 +250,7 @@ impl World {
             let has_wall = |kind: &str| economy.city_has_wall(c, kind) || builds_wall(kind);
             CityFacts {
                 population: self.city_population(c).figures,
-                walled: economy
-                    .city_has_building(c, crate::rules::BuildingId::new(32 /* city_walls */)),
+                walled: economy.city_has_building(c, rules.config.spell_effects.city_walls),
                 fortress: economy.is_fortress_city(c),
                 flying_fortress: economy.city_has_effect(c, CityEffect::FlyingFortress),
                 house_type: self
@@ -414,7 +414,7 @@ impl World {
         if !revive && !dispel {
             return;
         }
-        let lock = rules.spells.id_numbered(53 /* spell_lock */);
+        let lock = UnitEffect::SpellLock.spell_in(rules);
         for (side, group, units) in [
             (Side::Attacker, attackers, &mut facts.attackers.units),
             (Side::Defender, defenders, &mut facts.defenders.units),

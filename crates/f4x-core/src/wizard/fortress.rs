@@ -4,6 +4,7 @@ use crate::city::economy::{CityRace, Economy};
 use crate::city::FoundCityError;
 use crate::map::Position;
 use crate::player::PlayerId;
+use crate::spell::special::SPELL_OF_RETURN;
 use crate::wizard::entity::{CapitalRace, Wizard};
 use crate::wizard::sheet::WizardMut;
 use crate::world::rng::GameRng;
@@ -435,11 +436,7 @@ impl World {
             return self.defeat(loser, winner, Fall::Defeated, rng);
         }
         self.conquest_relations(winner, loser, false);
-        let spell = self
-            .content
-            .rules
-            .spells
-            .id_numbered(213 /* spell_of_return */);
+        let spell = crate::hook::spell_with_hook(&self.content.rules, SPELL_OF_RETURN);
         let cost = spell.map(|s| self.casting_cost(loser, s, false));
         if let Some(mut w) = self.wizard_mut(loser) {
             w.clear_casting();
@@ -464,12 +461,7 @@ impl World {
         if !idle || !self.return_open_to(player) {
             return;
         }
-        let Some(spell) = self
-            .content
-            .rules
-            .spells
-            .id_numbered(213 /* spell_of_return */)
-        else {
+        let Some(spell) = crate::hook::spell_with_hook(&self.content.rules, SPELL_OF_RETURN) else {
             return;
         };
         let cost = self.casting_cost(player, spell, false);

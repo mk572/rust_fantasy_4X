@@ -157,7 +157,7 @@ impl Item {
     pub fn granted_abilities(&self, rules: &Rules) -> Vec<Ability> {
         let mut out: Vec<Ability> = Vec::new();
         if self.kind == ItemKind::Shield {
-            out.push(Ability::new(33 /* large_shield */) /* large_shield */);
+            out.push(Ability::new(33 /* large_shield */));
         }
         for &p in &self.powers {
             let power = rules.item_powers.get(p);

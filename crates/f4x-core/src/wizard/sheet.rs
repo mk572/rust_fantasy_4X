@@ -1,5 +1,6 @@
 //! The wizard's components and the [`Wizard`] reads.
 
+use crate::spell::special::SPELL_OF_MASTERY;
 use f4x_def::half_int::HalfInt;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -861,7 +862,7 @@ impl<'a> WizardMut<'a> {
             *self.get_mut::<Candidates>() = Candidates(candidates.clone());
         }
         if mastery_open && candidates.len() < slots {
-            if let Some(som) = content.rules.spells.id_numbered(212 /* spell_of_mastery */) {
+            if let Some(som) = crate::hook::spell_with_hook(&content.rules, SPELL_OF_MASTERY) {
                 if !self.view().knows(som)
                     && !candidates.contains(&som)
                     && self.view().research_pool(content).is_empty()

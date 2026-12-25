@@ -1,6 +1,7 @@
 //! Magic nodes: generation, melding and power.
 
-use crate::rules::{Ability, Realm};
+use crate::rules::unit_flag::UnitFlag;
+use crate::rules::Realm;
 use crate::world::rng::GameRng;
 use serde::{Deserialize, Serialize};
 
@@ -169,10 +170,7 @@ impl World {
         let melders: Vec<hecs::Entity> = units
             .iter()
             .copied()
-            .filter(|&u| {
-                self.units()
-                    .unit_has_ability(u, Ability::new(41 /* meld */))
-            })
+            .filter(|&u| self.units().unit_has_flag(u, UnitFlag::Melds))
             .collect();
         let guardian = melders.iter().copied().find(|&u| {
             self.units()

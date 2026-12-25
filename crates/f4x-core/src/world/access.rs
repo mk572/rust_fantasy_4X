@@ -3,6 +3,7 @@
 use crate::city::economy::{Buildings, CityRace, Farmers, Population};
 use crate::map::{Map, Position};
 use crate::player::PlayerId;
+use crate::spell::global_enchantment::GlobalEffect;
 use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 
@@ -228,7 +229,7 @@ impl World {
             }
         }
         if bonus >= 2 {
-            if let Some(crusade) = self.content.rules.spells.id_numbered(157 /* crusade */) {
+            if let Some(crusade) = GlobalEffect::Crusade.spell_in(&self.content.rules) {
                 self.add_global(player, crusade);
             }
         }

@@ -1,5 +1,6 @@
 //! What a player may know; the AI reads the game through this, like a human.
 
+use crate::rules::unit_flag::UnitFlag;
 use crate::rules::Ability;
 
 mod knowledge;
@@ -1033,7 +1034,7 @@ impl<'a> PlayerView<'a> {
                 units.has_global_effect(
                     self.me,
                     crate::spell::global_enchantment::GlobalEffect::Clairvoyance,
-                ) || !units.unit_has_ability(u, Ability::new(32 /* invisibility */))
+                ) || !units.unit_has_flag(u, UnitFlag::Invisible)
             })
             .filter(|&u| !units.unit_is_stealthy(u))
             .collect();

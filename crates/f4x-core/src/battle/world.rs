@@ -2,7 +2,7 @@
 
 use crate::map::Position;
 use crate::player::PlayerId;
-use crate::rules::Ability;
+use crate::rules::unit_flag::UnitFlag;
 use crate::rules::{Stat, UnitId};
 use crate::unit::Hurt;
 use crate::world::rng::GameRng;
@@ -207,7 +207,11 @@ impl World {
             .get::<&Hurt>(unit)
             .map_or(0, |h| h.0 as i32)
             .min(hits * figures as i32 - 1);
-        let lucky = abilities.contains(&Ability::new(38 /* lucky */));
+        let lucky = self
+            .content
+            .rules
+            .flags_of(&abilities)
+            .contains(UnitFlag::Lucky);
         let figures_left = ((hits * figures as i32 - hurt + hits - 1) / hits) as u32;
         Some(super::attack::DefenderState {
             hits,

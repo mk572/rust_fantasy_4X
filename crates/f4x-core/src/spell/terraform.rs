@@ -1,5 +1,6 @@
 //! Raise Volcano and Change Terrain.
 
+use crate::spell::global_enchantment::GlobalEffect;
 use rand::Rng;
 
 use crate::city::economy::Buildings;
@@ -237,7 +238,7 @@ impl World {
         caster: PlayerId,
         rng: &mut dyn Rng,
     ) -> Vec<Event> {
-        let Some(spell) = self.content.rules.spells.id_numbered(119 /* armageddon */) else {
+        let Some(spell) = GlobalEffect::Armageddon.spell_in(&self.content.rules) else {
             return Vec::new();
         };
         let Ok(at) = self.ecs.get::<&Position>(city).map(|p| *p) else {

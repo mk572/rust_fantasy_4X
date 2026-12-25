@@ -355,21 +355,15 @@ impl<'a> UnitView<'a> {
     }
 
     pub fn unit_can_meld(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(unit, Ability::new(41 /* meld */))
+        self.unit_has_flag(unit, UnitFlag::Melds)
     }
 
     pub fn unit_is_healer(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(unit, Ability::new(26 /* healer */))
+        self.unit_has_flag(unit, UnitFlag::Heals)
     }
 
     pub fn flags_of(&self, abilities: &[Ability]) -> UnitFlags {
-        let mut flags = UnitFlags::NONE;
-        for &a in abilities {
-            for &f in &self.content.rules.abilities.get(a).flags {
-                flags.insert(f);
-            }
-        }
-        flags
+        self.content.rules.flags_of(abilities)
     }
 
     pub fn unit_has_flag(&self, unit: hecs::Entity, flag: UnitFlag) -> bool {
@@ -377,7 +371,7 @@ impl<'a> UnitView<'a> {
     }
 
     pub fn unit_is_settler(&self, unit: hecs::Entity) -> bool {
-        self.unit_has_ability(unit, Ability::new(11 /* create_outpost */))
+        self.unit_has_flag(unit, UnitFlag::Settles)
     }
 
     pub(crate) fn unit_level_path(&self, unit: hecs::Entity) -> Option<&'a LevelPathDef> {
@@ -1079,9 +1073,7 @@ impl<'a> UnitView<'a> {
         }
         let gold = match def.kind {
             UnitKind::Normal | UnitKind::Construct | UnitKind::Ship => def.upkeep.gold,
-            UnitKind::Hero if !self.unit_has_ability(unit, Ability::new(95 /* noble */)) => {
-                def.upkeep.gold
-            }
+            UnitKind::Hero if !self.unit_has_flag(unit, UnitFlag::Noble) => def.upkeep.gold,
             _ => HalfInt::ZERO,
         };
         let cut = self

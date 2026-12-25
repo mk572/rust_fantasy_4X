@@ -1,6 +1,7 @@
 //! World-wide spells and strikes on cities from afar.
 
 use crate::rules::damage_type::DamageType;
+use crate::spell::global_enchantment::GlobalEffect;
 use rand::Rng as _;
 use rand::SeedableRng;
 
@@ -365,12 +366,7 @@ impl World {
     }
 
     fn meteor_storm(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
-        let Some(spell) = self
-            .content
-            .rules
-            .spells
-            .id_numbered(112 /* meteor_storm */)
-        else {
+        let Some(spell) = GlobalEffect::MeteorStorm.spell_in(&self.content.rules) else {
             return Vec::new();
         };
         let mut local = rand_pcg::Pcg64Mcg::seed_from_u64(rng.next_u64() ^ 0x3E7E);
@@ -536,12 +532,7 @@ impl World {
         }) {
             return Vec::new();
         }
-        let Some(wrath) = self
-            .content
-            .rules
-            .spells
-            .id_numbered(39 /* natures_wrath */)
-        else {
+        let Some(wrath) = GlobalEffect::NaturesWrath.spell_in(&self.content.rules) else {
             return Vec::new();
         };
         let cities: Vec<_> = self

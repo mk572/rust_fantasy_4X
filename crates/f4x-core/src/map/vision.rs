@@ -4,7 +4,7 @@ use crate::city::economy::Economy;
 use crate::fast::FastMap;
 use crate::map::{Plane, Position};
 use crate::player::{Owner, PlayerId};
-use crate::rules::Ability;
+use crate::rules::unit_flag::UnitFlag;
 use crate::unit::{PatrolSeen, Standby, Unit};
 use crate::world::serial::Serial;
 use f4x_def::half_int::HalfInt;
@@ -31,7 +31,7 @@ impl Economy<'_> {
                 viewer,
                 crate::spell::global_enchantment::GlobalEffect::Clairvoyance,
             )
-            || !units.unit_has_ability(unit, Ability::new(32 /* invisibility */))
+            || !units.unit_has_flag(unit, UnitFlag::Invisible)
         {
             return true;
         }
@@ -43,7 +43,7 @@ impl Economy<'_> {
         };
         let grid = map.plane(at.plane);
         units.player_units(viewer).into_iter().any(|u| {
-            units.unit_has_ability(u, Ability::new(30 /* illusion_immunity */))
+            units.unit_has_flag(u, UnitFlag::IllusionImmune)
                 && units.unit_position(u).is_some_and(|p| {
                     p.plane == at.plane
                         && HalfInt::from_int(grid.chebyshev((p.x, p.y), (at.x, at.y)) as i32)

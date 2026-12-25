@@ -2,7 +2,7 @@
 
 use crate::city::economy::{Farmers, Population};
 use crate::player::PlayerId;
-use crate::rules::Ability;
+use crate::rules::unit_flag::UnitFlag;
 use crate::rules::UnitKind;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
@@ -263,7 +263,7 @@ impl World {
             id,
             food: units.unit_food(id),
             gold: units.unit_gold_upkeep(id),
-            noble_hero: units.unit_has_ability(id, Ability::new(95 /* noble */))
+            noble_hero: units.unit_has_flag(id, UnitFlag::Noble)
                 && units.unit_def(id).is_some_and(|d| d.kind == UnitKind::Hero),
             cost: units.unit_def(id).map_or(0, |d| d.cost),
             last: units.hero_kind(id).is_some()
