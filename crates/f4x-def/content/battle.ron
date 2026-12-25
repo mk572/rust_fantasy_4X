@@ -164,7 +164,8 @@
     city_wall: (
         // Squares between the four by four of the houses and the walls: 0 is the original's.
         ring: 0,
-        tower_enterable: false, section_enterable: false, passers_cross: true, gate_enterable: true,
+        // Who may enter the squares of the walls. Flyers pass over the towers, which are shut to everyone else.
+        tower_enterable: false, flyers_over_towers: true, section_enterable: false, passers_cross: true, gate_enterable: true,
         // The gate, counted from the corner of the city area: on the wall's side that faces the attackers.
         gate: (0, 2),
         // The chance in a hundred that a wall crusher brings a wall section down: in melee, and with a shot.

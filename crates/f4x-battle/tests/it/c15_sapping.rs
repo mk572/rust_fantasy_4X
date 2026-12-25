@@ -97,7 +97,9 @@ fn a_defender_with_charges_of_its_own_gets_none() {
 #[test]
 fn sapping_wall_breaks_a_section_and_strikes_the_enemy_on_it() {
     let mut b = battle(walled());
-    let section = b.map.standing_walls()[0];
+    let section = (b.map.standing_walls().into_iter())
+        .find(|&p| !b.map.is_shut_tower(p))
+        .expect("a section one can stand on");
     b.units[0].cell = section;
     b.units[0].force(Stat::Defense, 0);
     b.units[0].force(Stat::MaxHp, 10_000);

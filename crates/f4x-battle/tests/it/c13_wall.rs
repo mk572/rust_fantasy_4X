@@ -706,3 +706,137 @@ fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
         "shipped: {shipped_city} vs {shipped_battle}"
     );
 }
+
+/// Whether the walls let the unit stand where it is: a defender from inside, an attacker from outside.
+fn stands_well(b: &Battle, id: usize) -> bool {
+    let u = &b.units[id];
+    b.map.may_stand(u.cell, u.mover(), u.side == Side::Defender)
+}
+
+fn raise(b: &mut Battle) -> Vec<BattleEvent> {
+    let raised = b.map.raise_walls();
+    b.clear_squares(&raised)
+}
+
+#[test]
+fn a_wall_raised_under_a_unit_moves_it_to_a_square_beside_it() {
+    let sites: Vec<Pos> = {
+        let m = city_map();
+        m.city_squares().filter(|&p| m.is_wall_site(p)).collect()
+    };
+    let elsewhere = wall_spot().distant;
+    let (mut moved, mut stayed) = (0, 0);
+    for &site in &sites {
+        for number in every_unit() {
+            for side in [Side::Attacker, Side::Defender] {
+                let (ours, theirs) = match side {
+                    Side::Attacker => (site, elsewhere),
+                    Side::Defender => (elsewhere, site),
+                };
+                let mut b = city_battle(&[(number, ours)], &[(number, theirs)]);
+                let id = usize::from(side == Side::Defender);
+                if !stands_well(&b, id) {
+                    continue; // a ship on land
+                }
+                let (before, label) = (
+                    b.units[id].moves_left,
+                    format!("{side:?} {number} {site:?}"),
+                );
+                let events = raise(&mut b);
+                let to = b.units[id].cell;
+                assert!(stands_well(&b, id), "{label} is left at {to:?}");
+                assert_eq!(b.units[id].moves_left, before, "{label}: it is free");
+                if to == site {
+                    assert!(events.is_empty(), "{label}: {events:?}");
+                    stayed += 1;
+                } else {
+                    assert_eq!(map::distance(site, to), 1, "{label} went to {to:?}");
+                    let inside = b.map.in_city_area(to);
+                    assert_eq!(inside, side == Side::Defender, "{label}: its own side");
+                    assert_eq!(
+                        events,
+                        vec![BattleEvent::Moved {
+                            unit: id,
+                            path: vec![to]
+                        }],
+                        "{label}"
+                    );
+                    moved += 1;
+                }
+            }
+        }
+    }
+    assert!(moved > 0 && stayed > 0, "{moved} moved, {stayed} stayed");
+}
+
+#[test]
+fn a_wall_raised_under_a_whole_army_puts_no_two_units_on_a_square() {
+    let m = city_map();
+    let walker = 104 /* high_men_spearmen */;
+    let army: Vec<(u16, Pos)> = m
+        .city_squares()
+        .filter(|&p| m.is_wall_site(p))
+        .map(|p| (walker, p))
+        .collect();
+    let mut b = city_battle(&army, &[(walker, wall_spot().distant)]);
+    let events = raise(&mut b);
+    assert!(!events.is_empty());
+    let mut cells: Vec<Pos> = b.units.iter().map(|u| u.cell).collect();
+    assert!((0..army.len()).all(|id| stands_well(&b, id)), "{cells:?}");
+    cells.sort_unstable();
+    cells.dedup();
+    assert_eq!(cells.len(), b.units.len(), "two units share a square");
+}
+
+#[test]
+fn a_wall_put_up_again_leaves_who_stands_on_the_sections_that_never_fell() {
+    let spot = wall_spot();
+    let walker = 104 /* high_men_spearmen */;
+    let mut b = siege(&[(walker, spot.wall)], &[(walker, spot.deeper)], true, 5);
+    assert!(raise(&mut b).is_empty(), "nothing was raised");
+    assert_eq!(b.units[0].cell, spot.wall);
+    b.map.break_wall(spot.wall);
+    assert_eq!(raise(&mut b).len(), 1, "the breach is closed under it");
+    assert_ne!(b.units[0].cell, spot.wall);
+}
+
+#[test]
+fn a_flier_that_loses_its_flight_where_it_cannot_stand_lands_beside_it() {
+    use f4x_def::rules::unit_flag::UnitFlag;
+    let (walker, spot) = (104 /* high_men_spearmen */, wall_spot());
+    let tower = siege(&[], &[], true, 5).map.towers()[0];
+    for (cell, water) in [(tower, false), (spot.distant, true)] {
+        let mut b = siege(&[(walker, cell)], &[(walker, spot.deeper)], true, 5);
+        if water {
+            b.map.flood(cell);
+        }
+        b.units[0].put_flag(UnitFlag::Flies);
+        let ground = if water { "water" } else { "tower" };
+        assert!(b.settle().is_empty(), "it may fly over the {ground}");
+        assert_eq!(b.units[0].cell, cell);
+        b.units[0].put_flag(UnitFlag::Grounds);
+        let events = b.settle();
+        let to = b.units[0].cell;
+        assert_eq!(map::distance(cell, to), 1, "{ground}: {to:?}");
+        assert!(stands_well(&b, 0), "{ground}: {to:?}");
+        assert!(matches!(events[..], [BattleEvent::Moved { unit: 0, .. }]));
+    }
+}
+
+#[test]
+fn casting_the_wall_spell_moves_the_enemy_off_the_wall() {
+    let (walker, spot) = (104 /* high_men_spearmen */, wall_spot());
+    let mut b = city_battle(&[(walker, spot.wall)], &[(walker, spot.deeper)]);
+    b.active = Side::Defender;
+    b.set_caster(Side::Defender, rich_caster());
+    let world = StubWorld::sourced(&b);
+    let cast = BattleCommand::Cast {
+        spell: spell_id(2 /* wall_of_stone */),
+        aim: f4x_battle::battlemagic::caster::SpellAim::None,
+        mana: 0,
+    };
+    let events = act(&mut b, &world, cast).expect("the spell is cast");
+    assert!(b.map.is_fully_walled());
+    assert_eq!(b.units[0].cell, spot.outside, "{events:?}");
+    assert_eq!(b.units[1].cell, spot.deeper);
+}

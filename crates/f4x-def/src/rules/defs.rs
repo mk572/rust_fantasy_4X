@@ -2310,6 +2310,8 @@ pub struct DeploymentRules {
 pub struct CityWallRules {
     pub ring: u8,
     pub tower_enterable: bool,
+    /// Who flies may be over a tower, though nobody else may enter it.
+    pub flyers_over_towers: bool,
     pub section_enterable: bool,
     pub passers_cross: bool,
     pub gate_enterable: bool,

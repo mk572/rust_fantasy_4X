@@ -25,6 +25,8 @@ cited by code: keep them.
 - Loot of an independent city is a share of its treasury, not dice per citizen.
 - Buildings fall with the documented chance (city damage plus 10 percent).
 - Razing is always a second step after taking a city; outposts are destroyed.
+- Flyers may be over the corner towers of a walled city (`city_wall.flyers_over_towers`); the original shuts those
+  squares to everyone (ReMoM `Update_Move_Map_City_Area_Restrictions`).
 
 ## 4. The starting setup
 - Fortress sites are the nearest fit to a spread-out anchor, using one distance measure.

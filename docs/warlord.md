@@ -110,7 +110,7 @@ A spell that is built only in part says so in its help text ("Not in effect yet:
 retort learned) and the events 682 and 695 are messages and world events rather than spells.
 
 The vocabulary the mod's spells use beyond the base game's: global enchantments and reforms aimed at cities
-(`AllOwnCities`, `AllEnemyCities`) or at the other wizards' units in combat (`AllEnemyUnits`); trained gifts
+(`AllOwnCities`, `AllEnemyCities`) or at the other wizards' units in combat (`AllEnemyUnits`) or everywhere (`AllOtherUnits`); trained gifts
 (`Enchant`, `When`, `AtFortress`, `Afloat`, `Weapons`, `PerReligiousBuilding`), also from a city enchantment; a row that
 casts other battle spells together (`casts`); enchantments that take abilities away (`RevokeAbility`); battlefield
 enchantments no base spell raises; damage traits (to hit, chains, bursts, a kind

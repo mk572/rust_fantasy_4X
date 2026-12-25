@@ -94,6 +94,15 @@ impl World {
             .and_then(|c| self.economy().city_race(c));
         facts.attackers.wizard.site_race = site_race;
         facts.defenders.wizard.site_race = site_race;
+        let mut abroad: Vec<_> = (self.wizards().into_iter())
+            .filter(|&p| p != a_owner && p != d_owner)
+            .filter_map(|p| self.wizard(p))
+            .flat_map(|w| w.global())
+            .collect();
+        abroad.sort();
+        abroad.dedup();
+        facts.attackers.wizard.globals_of_bystanders = abroad.clone();
+        facts.defenders.wizard.globals_of_bystanders = abroad;
         let human = self.human() == Some(a_owner);
         facts.attackers_flee_safely = self.settings.rules.safe_flee.of(human);
         self.gather_missions(&mut facts, a_owner, site);
@@ -526,6 +535,7 @@ impl World {
     pub(super) fn wizard_sheet(&self, player: PlayerId) -> WizardSheet {
         self.wizard(player)
             .map(|m| WizardSheet {
+                is_wizard: true,
                 globals: m.global(),
                 retorts: m.retorts().into_iter().collect(),
                 known: m.known().into_iter().collect(),
@@ -543,6 +553,7 @@ impl World {
                     races
                 },
                 site_race: None,
+                globals_of_bystanders: Vec::new(),
                 headquarters: self.headquarters(player),
             })
             .unwrap_or_default()

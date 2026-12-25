@@ -1,7 +1,7 @@
 //! A unit's numbers, derived from its sheet and never stored. Order: definition, level, hero and
 //! global modifiers in one sum, lasting spells, life steal hits, battlefield spells.
 
-use f4x_def::rules::standing::{aimed_at_units, holds};
+use f4x_def::rules::standing::{aimed_at_units, holds, Whose};
 use std::sync::{Arc, OnceLock};
 
 use f4x_def::content::Content;
@@ -264,9 +264,14 @@ impl BattleUnit {
     fn global_modifiers(&self, rules: &Rules, def: Option<&UnitDef>) -> OfGlobals {
         let owner = self.owner();
         let opponent = &self.wizards[self.sheet.home.other().index()];
-        let own = aimed_at_units(rules, true, &owner.globals, &owner.known);
-        let others = aimed_at_units(rules, false, &opponent.globals, &opponent.known);
-        if own.is_empty() && others.is_empty() {
+        let own = aimed_at_units(rules, Whose::Own, &owner.globals, &owner.known);
+        let others = aimed_at_units(rules, Whose::Enemy, &opponent.globals, &opponent.known);
+        // What the opponent keeps too counts once.
+        let abroad: Vec<_> = (owner.globals_of_bystanders.iter().copied())
+            .filter(|s| !opponent.globals.contains(s))
+            .collect();
+        let abroad = aimed_at_units(rules, Whose::Bystander, &abroad, &[]);
+        if own.is_empty() && others.is_empty() && abroad.is_empty() {
             return OfGlobals::default();
         }
         let facts_for = |w: &WizardSheet, side: Side| {
@@ -291,6 +296,8 @@ impl BattleUnit {
                     && (city == w.home_race || city.is_some_and(|c| w.races.contains(&c))),
                 sails: def.is_some_and(|d| d.movement == MovementType::Sailing),
                 swims: def.is_some_and(|d| d.movement == MovementType::Swimming),
+                of_wizard: owner.is_wizard,
+                owner_keeps: owner.globals.clone(),
                 ..Facts::default()
             }
         };
@@ -299,8 +306,16 @@ impl BattleUnit {
         let mut out = OfGlobals::default();
         let sentient = self.sentient_path().is_some();
         let own = own.into_iter().map(|r| (r, &own_facts));
+        let bystander_facts = Facts {
+            role: None,
+            of_home_race: false,
+            at_city_of_home_race: false,
+            at_city_of_held_race: false,
+            ..enemy_facts.clone()
+        };
         let others = others.into_iter().map(|r| (r, &enemy_facts));
-        for ((spell, rule), facts) in own.chain(others) {
+        let abroad = abroad.into_iter().map(|r| (r, &bystander_facts));
+        for ((spell, rule), facts) in own.chain(others).chain(abroad) {
             if !holds(rule, facts, sentient) {
                 continue;
             }

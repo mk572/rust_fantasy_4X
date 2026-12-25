@@ -26,6 +26,10 @@ pub enum Condition {
     Sails,
     /// The unit swims.
     Swims,
+    /// The unit is a wizard's, not a raider's or a race player's.
+    OfWizard,
+    /// The unit's wizard keeps this global enchantment.
+    OwnerKeeps(crate::rules::SpellId),
     Any(Vec<Condition>),
     Not(Box<Condition>),
     All(Vec<Condition>),
@@ -50,7 +54,10 @@ pub enum TargetSel {
     This,
     Owner,
     AllOwnUnits,
+    /// The units of the others; in a battle, those that fight the wizard.
     AllEnemyUnits,
+    /// The units of everyone else, also in a battle the wizard has no part in.
+    AllOtherUnits,
     Tile,
     Chosen,
     UnitsOnChosenSquare,

@@ -4792,3 +4792,77 @@ fn a_standing_spell_does_the_same_to_a_unit_on_the_map_and_in_a_battle() {
     }
     assert!(moved > 0, "some spell changes a unit");
 }
+
+#[test]
+fn a_spell_on_everyone_elses_units_reaches_who_its_rules_say_in_whosever_battle() {
+    use f4x_core::rules::{Stat, UnitKind};
+    use f4x_def::rules::effects::{Condition, Effect, TargetSel};
+    fn asks_for_a_wizard(c: &Condition) -> bool {
+        match c {
+            Condition::OfWizard => true,
+            Condition::All(all) => all.iter().any(asks_for_a_wizard),
+            _ => false,
+        }
+    }
+    let mut tried = 0;
+    for (name, mut w) in ["warlord", "caster_of_magic"]
+        .map(mod_worlds)
+        .into_iter()
+        .flatten()
+    {
+        let rules = w.content().rules.clone();
+        let wizards = w.wizards();
+        let &[caster, victim, ..] = wizards.as_slice() else {
+            continue;
+        };
+        let neutral = w.player_ids().into_iter().find(|&p| w.is_neutral_player(p));
+        let neutral = neutral.expect("a neutral player");
+        let city = w.economy().cities_of(victim)[0].0;
+        let mut kinds = rules
+            .units
+            .iter()
+            .filter(|(_, d)| d.is_fighter() && d.kind == UnitKind::Normal && d.race.is_some());
+        let kind = kinds.next().expect("a soldier").0;
+        let (first, second) = two_squares_beside(&mut w, city, kind, neutral);
+        let of_wizard = make_unit(&mut w, victim, first, kind);
+        let of_none = make_unit(&mut w, neutral, second, kind);
+        for (spell, def) in rules.spells.iter() {
+            let Some((lost, only_wizards)) = def.effects.iter().find_map(|r| match r.effect {
+                Effect::Modify {
+                    stat: Stat::Resistance,
+                    value,
+                    ..
+                } if r.target == TargetSel::AllOtherUnits => {
+                    Some((value.floor(), asks_for_a_wizard(&r.condition)))
+                }
+                _ => None,
+            }) else {
+                continue;
+            };
+            let resistances = |w: &World| {
+                [(of_wizard, of_none), (of_none, of_wizard)].map(|(u, foe)| {
+                    let (map, battle) = on_map_and_in_battle(w, u, foe);
+                    (map[1], battle[1])
+                })
+            };
+            let before = resistances(&w);
+            // The caster has no part in the battle, and a second one who keeps it changes nothing more.
+            for keeper in wizards.iter().copied().filter(|&p| p != victim) {
+                w.scenario_add_global(keeper, spell);
+                let after = resistances(&w);
+                let less = [true, !only_wizards].map(|hit| if hit { lost } else { 0 });
+                for i in 0..2 {
+                    let due = (before[i].0 + less[i], before[i].1 + less[i]);
+                    assert_eq!(
+                        after[i],
+                        (due.0.max(0), due.1.max(0)),
+                        "{name}: {} of {caster:?}, unit {i}",
+                        def.id
+                    );
+                }
+                tried += 1;
+            }
+        }
+    }
+    assert!(tried > 0, "no spell of the mods reaches everyone else");
+}

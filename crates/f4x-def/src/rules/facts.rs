@@ -18,6 +18,8 @@ pub struct Facts {
     pub level: Option<usize>,
     pub sails: bool,
     pub swims: bool,
+    pub of_wizard: bool,
+    pub owner_keeps: Vec<crate::rules::SpellId>,
 }
 
 pub fn eval(cond: &Condition, facts: &Facts) -> bool {
@@ -36,6 +38,8 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
         Condition::Has(a) => facts.abilities.contains(a),
         Condition::Sails => facts.sails,
         Condition::Swims => facts.swims,
+        Condition::OfWizard => facts.of_wizard,
+        Condition::OwnerKeeps(spell) => facts.owner_keeps.contains(spell),
         Condition::Any(any) => any.iter().any(|c| eval(c, facts)),
         Condition::Not(c) => !eval(c, facts),
         Condition::All(all) => all.iter().all(|c| eval(c, facts)),

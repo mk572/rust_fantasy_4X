@@ -120,6 +120,8 @@ fn a_node_realm_has_its_own_node_terrain_and_no_other_realm_has_one() {
 fn a_condition_is_true_of_the_facts_it_names() {
     let realm = shipped().rules.realms.defs()[0].realm;
     let other = shipped().rules.realms.defs()[1].realm;
+    let mut spells = shipped().rules.spells.iter().map(|(s, _)| s);
+    let (kept, not_kept) = (spells.next().unwrap(), spells.next().unwrap());
     let facts = Facts {
         realm: Some(realm),
         kind: Some(UnitKind::Hero),
@@ -134,6 +136,8 @@ fn a_condition_is_true_of_the_facts_it_names() {
         level: Some(2),
         sails: false,
         swims: false,
+        of_wizard: true,
+        owner_keeps: vec![kept],
     };
     let none = Facts::default();
     assert!(
@@ -146,6 +150,12 @@ fn a_condition_is_true_of_the_facts_it_names() {
         !eval(&Condition::AtCityOfHomeRace, &facts)
             && eval(&Condition::AtCityOfHeldRace, &facts)
             && !eval(&Condition::AtCityOfHeldRace, &none)
+    );
+    assert!(eval(&Condition::OfWizard, &facts) && !eval(&Condition::OfWizard, &none));
+    assert!(
+        eval(&Condition::OwnerKeeps(kept), &facts)
+            && !eval(&Condition::OwnerKeeps(not_kept), &facts)
+            && !eval(&Condition::OwnerKeeps(kept), &none)
     );
     assert!(eval(&Condition::InBattle, &facts) && !eval(&Condition::InBattle, &none));
     assert!(

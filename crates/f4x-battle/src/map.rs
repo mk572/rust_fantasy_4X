@@ -166,6 +166,16 @@ impl BattleMap {
             .collect()
     }
 
+    /// Whether this square is a tower the unit may not be on.
+    pub fn is_tower_shut_to(&self, pos: Pos, mover: Mover) -> bool {
+        let over = mover.flying
+            && self
+                .wall_rules
+                .as_ref()
+                .is_some_and(|r| r.flyers_over_towers);
+        !over && self.is_shut_tower(pos)
+    }
+
     pub fn is_shut_tower(&self, pos: Pos) -> bool {
         !self.wall_rules.as_ref().is_some_and(|r| r.tower_enterable)
             && self.is_wall_corner(pos)
@@ -384,18 +394,25 @@ impl BattleMap {
         })
     }
 
-    pub fn raise_walls(&mut self) {
-        let sites: Vec<usize> = self
+    /// Puts up every section that does not stand, and gives their squares.
+    pub fn raise_walls(&mut self) -> Vec<Pos> {
+        let raised: Vec<Pos> = self
             .city_squares()
-            .filter(|&p| self.is_wall_site(p))
-            .map(|p| self.city_index(p))
+            .filter(|&p| self.is_wall_site(p) && !self.has_wall(p))
             .collect();
+        let sites: Vec<usize> = raised.iter().map(|&p| self.city_index(p)).collect();
         let Some(walls) = self.walls.as_mut() else {
-            return;
+            return Vec::new();
         };
         for i in sites {
             walls[i] = Wall::Standing;
         }
+        raised
+    }
+
+    /// Whether the unit may stand here, by the rules that let it walk here: from inside the city or from outside.
+    pub fn may_stand(&self, pos: Pos, mover: Mover, inside: bool) -> bool {
+        self.enter_cost_as(pos, mover).is_some() && !self.shut_by_walls(pos, mover, inside)
     }
 
     pub fn break_wall(&mut self, pos: Pos) {
@@ -526,7 +543,7 @@ impl BattleMap {
 
     /// `Update_Move_Map_City_Area_Restrictions`.
     fn shut_by_walls(&self, pos: Pos, mover: Mover, inside: bool) -> bool {
-        if self.is_shut_tower(pos) {
+        if self.is_tower_shut_to(pos, mover) {
             return true;
         }
         if self.fortress {

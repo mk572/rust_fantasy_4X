@@ -152,8 +152,11 @@ Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N`, `--shot-aft
 
 - A fight at a city or outpost has the 4 by 4 city area; City Walls put a wall around it (`city_wall.ring`
   moves it out). Outposts have no walls. Defenders start inside or on the walls, never on a tower.
-- **Walls:** walkers enter only by the gate, may leave the area only by the gate, never enter a tower;
-  flyers, teleporters and non-corporeal units cross sections. A broken section is open ground.
+- **Walls:** walkers enter only by the gate, may leave the area only by the gate, never enter a tower
+  (flyers pass over it, `flyers_over_towers`); flyers, teleporters and non-corporeal units cross sections. A broken section is open ground.
+- **A wall raised in battle** (Wall of Stone) moves whoever may not stand where it rises to the nearest free
+  square, its own side of the wall first, at no cost in moves (`Battle::clear_squares`). The same happens to a
+  flyer that loses its flight over a tower, water or rock (`Battle::settle`).
 - **Wall crushers** strike or shoot a section (chance `crush_melee_percent` / `crush_ranged_percent`), and may
   break one by hitting a unit on it.
 - **Defence:** a unit in a walled city hit from outside gets `wall_defence` on a wall, `city_defence` inside.

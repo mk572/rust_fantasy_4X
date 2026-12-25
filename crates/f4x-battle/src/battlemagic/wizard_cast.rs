@@ -306,7 +306,7 @@ impl Battle {
         self.save_penalty = 0;
         self.spell_caster = None;
         self.note_invisibility();
-        self.check_winner()
+        self.settle()
     }
 
     pub fn mana_of(&self, side: Side) -> Option<HalfInt> {

@@ -433,14 +433,16 @@ impl Battle {
                 vec![BattleEvent::MudMade { cell }]
             }
             (SpellType::CityWall(wall), _) => {
+                let mut events = vec![BattleEvent::WallRaised { side, spell }];
                 match wall {
                     CityWall::Stone => {
-                        self.map.raise_walls();
+                        let raised = self.map.raise_walls();
+                        events.extend(self.clear_squares(&raised));
                     }
                     CityWall::Fire => self.wall_of_fire = true,
                     CityWall::Darkness => self.wall_of_darkness = true,
                 }
-                vec![BattleEvent::WallRaised { side, spell }]
+                events
             }
             (SpellType::Disrupt, SpellAim::Tile(cell)) => {
                 self.map.break_wall(cell);

@@ -8,6 +8,7 @@ use f4x_battle::map::{
 };
 use f4x_battle::testutil::{random_play, Case, Ground, StubWorld};
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::unit_flag::UnitFlag;
 
 use crate::support::{cut, matrix, play_limit, seeds};
 
@@ -225,7 +226,7 @@ fn every_unit_reaches_the_squares_its_moves_pay_for_on_the_fields_of_the_matrix(
 }
 
 #[test]
-fn the_towers_of_a_wall_are_shut_to_every_unit_at_a_flying_fortress_too() {
+fn the_towers_of_a_wall_are_open_to_who_the_rules_say_at_a_flying_fortress_too() {
     for (fortress, flying) in [(false, false), (true, false), (false, true)] {
         let ground = Ground::City {
             walled: true,
@@ -250,10 +251,12 @@ fn the_towers_of_a_wall_are_shut_to_every_unit_at_a_flying_fortress_too() {
                 let reach = b
                     .map
                     .reachable_as(u.cell, HalfInt::from_int(100), u.mover(), &|_| false);
+                let over = u.flag(UnitFlag::Flies) && b.rules().city_wall.flyers_over_towers;
                 for t in &towers {
-                    assert!(
-                        !reach.contains_key(t),
-                        "{ground:?}: unit {} reaches the tower {t:?}",
+                    assert_eq!(
+                        reach.contains_key(t),
+                        over,
+                        "{ground:?}: unit {} and the tower {t:?}",
                         u.id
                     );
                 }

@@ -4,11 +4,20 @@ use crate::rules::effects::{EffectRule, TargetSel, Trigger};
 use crate::rules::facts::{eval, Facts};
 use crate::rules::{Rules, SpellId, UnitKind};
 
-/// The standing rules of one wizard's global enchantments and known reforms that aim at the units of
-/// the wizard (`own`) or at those of the others.
+/// Whose units they are, seen from the wizard of the spells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Whose {
+    Own,
+    /// Anyone else's; in a battle, those that fight the wizard.
+    Enemy,
+    /// Those in a battle the wizard has no part in.
+    Bystander,
+}
+
+/// The standing rules of one wizard's global enchantments and known reforms that aim at such units.
 pub fn aimed_at_units<'r>(
     rules: &'r Rules,
-    own: bool,
+    whose: Whose,
     globals: &[SpellId],
     known: &[SpellId],
 ) -> Vec<(SpellId, &'r EffectRule)> {
@@ -18,10 +27,11 @@ pub fn aimed_at_units<'r>(
     let mut aimed = Vec::new();
     for (spell, reform) in spells.chain(reforms.map(|s| (s, true))) {
         for rule in &rules.spells.get(spell).effects {
-            let hits = match (own, reform) {
-                (false, _) => rule.target == TargetSel::AllEnemyUnits,
-                (true, true) => rule.target == TargetSel::AllOwnUnits,
-                (true, false) => rule.target != TargetSel::AllEnemyUnits,
+            let hits = match (whose, reform) {
+                (Whose::Enemy, _) => is_against_others(rule),
+                (Whose::Bystander, _) => rule.target == TargetSel::AllOtherUnits,
+                (Whose::Own, true) => rule.target == TargetSel::AllOwnUnits,
+                (Whose::Own, false) => !is_against_others(rule),
             };
             if hits && rule.when == Trigger::Passive {
                 aimed.push((spell, rule));
@@ -29,6 +39,13 @@ pub fn aimed_at_units<'r>(
         }
     }
     aimed
+}
+
+fn is_against_others(rule: &EffectRule) -> bool {
+    matches!(
+        rule.target,
+        TargetSel::AllEnemyUnits | TargetSel::AllOtherUnits
+    )
 }
 
 /// Whether such a rule holds for the unit of the facts. A sentient unit is a creature for what its
@@ -44,7 +61,7 @@ pub fn holds(rule: &EffectRule, facts: &Facts, sentient: bool) -> bool {
         };
         eval(&rule.condition, &facts)
     };
-    if rule.target == TargetSel::AllEnemyUnits {
+    if is_against_others(rule) {
         holds_as(UnitKind::Normal)
     } else {
         holds_as(UnitKind::Summoned) || eval(&rule.condition, facts)

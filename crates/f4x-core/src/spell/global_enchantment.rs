@@ -8,7 +8,7 @@ use crate::spell::instance::SpellTarget;
 use crate::unit::{Hurt, UnitView};
 use crate::wizard::magic::MagicError;
 use crate::world::World;
-use f4x_def::rules::standing::{aimed_at_units, holds};
+use f4x_def::rules::standing::{aimed_at_units, holds, Whose};
 
 pub(crate) fn magic_has_global(wizard: &crate::wizard::entity::Wizard<'_>, id: SpellId) -> bool {
     wizard.any_global(|s| s == id)
@@ -241,7 +241,12 @@ impl<'a> UnitView<'a> {
                 continue;
             };
             let known: Vec<SpellId> = magic.known().into_iter().collect();
-            let aimed = aimed_at_units(rules, player == owner, &magic.global(), &known);
+            let whose = if player == owner {
+                Whose::Own
+            } else {
+                Whose::Enemy
+            };
+            let aimed = aimed_at_units(rules, whose, &magic.global(), &known);
             let home = magic.capital_race();
             let of_home_race = home.is_some() && def.race == home;
             standing.extend(aimed.into_iter().map(|(s, r)| (s, r, of_home_race)));
@@ -262,12 +267,21 @@ impl<'a> UnitView<'a> {
             abilities,
             sails: def.movement == crate::rules::MovementType::Sailing,
             swims: def.movement == crate::rules::MovementType::Swimming,
+            of_wizard: self.wizard(owner).is_some(),
+            owner_keeps: self.wizard(owner).map(|w| w.global()).unwrap_or_default(),
             ..Facts::default()
         };
         let sentient = self.sentient_path(unit).is_some();
         standing.retain(|&(_, rule, of_home_race)| {
             facts.of_home_race = of_home_race;
             holds(rule, &facts, sentient)
+        });
+        // A rule that two of the others keep counts once.
+        let mut counted: Vec<&EffectRule> = Vec::new();
+        standing.retain(|&(_, rule, _)| {
+            let is_new = !counted.iter().any(|&c| std::ptr::eq(c, rule));
+            counted.push(rule);
+            is_new
         });
         standing.into_iter().map(|(s, r, _)| (s, r)).collect()
     }

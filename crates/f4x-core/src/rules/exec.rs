@@ -125,7 +125,7 @@ pub fn resolve_targets(sel: TargetSel, ctx: &Context, host: &dyn EffectHost) -> 
             .map(Target::Unit)
             .filter(|t| host.owner_of(*t) == Some(ctx.owner))
             .collect(),
-        TargetSel::AllEnemyUnits => units()
+        TargetSel::AllEnemyUnits | TargetSel::AllOtherUnits => units()
             .map(Target::Unit)
             .filter(|t| host.owner_of(*t).is_some_and(|o| o != ctx.owner))
             .collect(),

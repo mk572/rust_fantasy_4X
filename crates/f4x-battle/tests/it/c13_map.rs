@@ -251,7 +251,7 @@ fn a_standing_tower_is_entered_as_the_battle_rules_say() {
         for mover in [walker(), flier(), teleporter] {
             assert_eq!(
                 enters(&m, tower, mover),
-                rule.tower_enterable,
+                rule.tower_enterable || (mover.flying && rule.flyers_over_towers),
                 "{tower:?} {mover:?}"
             );
         }

@@ -63,8 +63,9 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 
 | Part | Choices |
 |---|---|
-| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting \| Enchantment)`, `Has(ability)`, `LevelAtLeast(n)`, `All(list)`, `Any(list)`, `Not(condition)` |
-| `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOwnCities`, `AllEnemyCities` |
+| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting \| Enchantment)`, `Has(ability)`, `LevelAtLeast(n)`, `OfWizard` (the unit is a wizard's), `OwnerKeeps(spell)` (its wizard keeps this global enchantment), `All(list)`, `Any(list)`, `Not(condition)` |
+| `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOtherUnits` (everyone else's, also in a battle the wizard has no part in; `AllEnemyUnits` reaches only those that fight the wizard), `AllOwnCities`, `AllEnemyCities` |
+| `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
 A spell says what group it is in with `tags: [Summoning]` or `[Crafting]`; every spell of `duration: Permanent` is an
 Enchantment without saying so. `suppresses: [realms]` makes an enchantment of its wizard stop others' overland spells of those realms.
@@ -77,7 +78,6 @@ each row whose needs are all met gives the called unit something for that battle
 city or lies within its reach, a chance; abilities, values, enchantments, the fortress city's arms and training, undeath
 and chaos channels. A hero of class `Each` has a `maker` of the same rows, and may have a `strayed` part for a wizard
 who lacks the maker's retort: its own gifts, and the summonings that may bring it (`summoned_as`).
-| `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
 ### The hooks
 

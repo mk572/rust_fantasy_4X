@@ -27,11 +27,10 @@ fn problem(out: &mut Vec<Problem>, rule: &'static str, detail: String) {
     out.push(Problem { rule, detail });
 }
 
-pub fn may_stand(map: &BattleMap, u: &BattleUnit) -> bool {
-    let grounded = u.flag(UnitFlag::Grounds) && map.enter_cost(u.cell, true).is_some();
-    BattleMap::in_bounds(u.cell)
-        && (map.enter_cost_as(u.cell, u.mover()).is_some() || map.is_ship_deck(u.cell) || grounded)
-        && !map.is_shut_tower(u.cell)
+/// Where the unit can be, or where it hangs without its flight.
+fn may_be_at(b: &Battle, u: &BattleUnit) -> bool {
+    let hangs = u.flag(UnitFlag::Grounds) && b.map.enter_cost(u.cell, true).is_some();
+    BattleMap::in_bounds(u.cell) && (b.is_well_placed(u) || hangs)
 }
 
 fn owner(u: &BattleUnit) -> Side {
@@ -65,7 +64,7 @@ pub fn battle_problems(b: &Battle) -> Vec<Problem> {
         }
         let active = u.status == Status::Active;
         if active {
-            if !may_stand(&b.map, u) {
+            if !may_be_at(b, u) {
                 problem(
                     &mut out,
                     "square",

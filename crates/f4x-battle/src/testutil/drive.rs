@@ -41,7 +41,7 @@ pub fn act(
         } => unit_cast(b, unit, spell, aim, mana),
         BattleCommand::SummonDemon { unit } => {
             let mut events = vec![b.summon_demon(unit)?];
-            events.extend(b.check_winner());
+            events.extend(b.settle());
             Ok(events)
         }
         other => b.apply(other),
@@ -118,7 +118,7 @@ fn wizard_cast(
         events.extend(b.apply_spell(&cast));
     }
     b.note_invisibility();
-    events.extend(b.check_winner());
+    events.extend(b.settle());
     Ok(events)
 }
 
@@ -159,7 +159,7 @@ fn unit_cast(
         b.spell_caster = None;
     }
     b.note_invisibility();
-    events.extend(b.check_winner());
+    events.extend(b.settle());
     Ok(events)
 }
 

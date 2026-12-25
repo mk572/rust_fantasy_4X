@@ -84,6 +84,9 @@ impl Sheet {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WizardSheet {
+    /// The side is a wizard's.
+    #[serde(default)]
+    pub is_wizard: bool,
     pub globals: Vec<SpellId>,
     pub retorts: Vec<Id<RetortDef>>,
     #[serde(default)]
@@ -96,6 +99,9 @@ pub struct WizardSheet {
     pub races: Vec<f4x_def::rules::RaceId>,
     #[serde(default)]
     pub site_race: Option<f4x_def::rules::RaceId>,
+    /// The global enchantments of the wizards who have no part in the battle, each once.
+    #[serde(default)]
+    pub globals_of_bystanders: Vec<SpellId>,
     /// The wizard's fortress city, where a called unit is fitted out from there.
     #[serde(default)]
     pub headquarters: Option<Headquarters>,

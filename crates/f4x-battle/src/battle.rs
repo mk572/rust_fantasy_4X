@@ -602,6 +602,67 @@ impl Battle {
         squares
     }
 
+    /// Moves whoever may no longer stand on one of these squares, where a wall has just risen: a wall keeps a
+    /// defender in and an attacker out, as it does one that walks.
+    pub fn clear_squares(&mut self, changed: &[Pos]) -> Vec<BattleEvent> {
+        let mut events = Vec::new();
+        for &cell in changed {
+            let Some(unit) = self.unit_at(cell) else {
+                continue;
+            };
+            let (id, inside) = (unit.id, unit.side == Side::Defender);
+            if !self.map.may_stand(cell, unit.mover(), inside) {
+                events.extend(self.move_aside(id, u32::MAX));
+            }
+        }
+        events
+    }
+
+    /// Whether the unit can be on its square at all: not a flyer that lost its flight over water, rock or a tower.
+    pub fn is_well_placed(&self, u: &BattleUnit) -> bool {
+        let ground =
+            self.map.enter_cost_as(u.cell, u.mover()).is_some() || self.map.is_ship_deck(u.cell);
+        ground && !self.map.is_tower_shut_to(u.cell, u.mover())
+    }
+
+    /// Puts the unit on the nearest free square where it may stand, on its own side of the city's edge if two are
+    /// as near. It costs no moves. A unit with nowhere to go within `most` squares stays.
+    fn move_aside(&mut self, id: usize, most: u32) -> Option<BattleEvent> {
+        let u = &self.units[id];
+        let (cell, mover, inside) = (u.cell, u.mover(), u.side == Side::Defender);
+        let to = (0..crate::map::GRID_H)
+            .flat_map(|y| (0..crate::map::GRID_W).map(move |x| (x, y)))
+            .filter(|&p| distance(cell, p) <= most)
+            .filter(|&p| self.map.may_stand(p, mover, inside) && !self.is_occupied(p))
+            .min_by_key(|&p| {
+                let straight = (p.0 - cell.0).abs() + (p.1 - cell.1).abs();
+                let across = self.map.in_city_area(p) != inside;
+                (distance(cell, p), across, straight, p.1, p.0)
+            })?;
+        self.units[id].cell = to;
+        Some(BattleEvent::Moved {
+            unit: id,
+            path: vec![to],
+        })
+    }
+
+    /// What every command ends with: units that cannot be where they are move to a square beside it, if there is
+    /// one (a flyer webbed far out over water hangs there), and a side may have won.
+    pub fn settle(&mut self) -> Vec<BattleEvent> {
+        let astray: Vec<usize> = self
+            .units
+            .iter()
+            .filter(|u| u.is_active() && !self.is_well_placed(u))
+            .map(|u| u.id)
+            .collect();
+        let mut events: Vec<BattleEvent> = astray
+            .into_iter()
+            .filter_map(|id| self.move_aside(id, 1))
+            .collect();
+        events.extend(self.check_winner());
+        events
+    }
+
     pub fn begin_side_turn(&mut self) -> Vec<BattleEvent> {
         let side = self.active;
         let mut events = Vec::new();
@@ -1251,7 +1312,7 @@ impl Battle {
                 events.push(BattleEvent::Fled { side });
             }
         }
-        events.extend(self.check_winner());
+        events.extend(self.settle());
         Ok(events)
     }
 
