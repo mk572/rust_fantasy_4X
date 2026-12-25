@@ -2,7 +2,6 @@
 
 use crate::lever::Levered;
 use crate::rank::Rank;
-use f4x_core::city::economy::area_offsets;
 use f4x_core::city::gate::{ASTRAL_GATE, EARTH_GATE, GATE};
 use f4x_core::diplomacy::Treaty;
 use f4x_core::map::Position;
@@ -190,12 +189,9 @@ pub(crate) fn strike_square(view: &PlayerView, spell: SpellId) -> Option<Target>
 }
 
 fn worked_land(view: &PlayerView, city: Position) -> Vec<Position> {
-    let mut offsets: Vec<(i32, i32)> = area_offsets().filter(|&o| o != (0, 0)).collect();
-    offsets.sort_by_key(|&(dx, dy)| dx.abs().max(dy.abs()));
-    offsets
-        .into_iter()
-        .filter_map(|(dx, dy)| view.shift(city, dx, dy))
-        .collect()
+    let mut land = crate::change_terrain::worked(view, city);
+    land.retain(|&at| at != city);
+    land
 }
 
 pub(crate) fn land_curse_target(view: &PlayerView, spell: SpellId) -> Option<Target> {

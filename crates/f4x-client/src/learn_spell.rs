@@ -105,26 +105,13 @@ fn phase(t: f64, lab_end: f64, place: Option<(usize, usize)>, pressed: bool) -> 
     }
 }
 
-fn strongest(books: &[i32]) -> usize {
-    let mut best = 0;
-    for (i, &n) in books.iter().enumerate() {
-        if n > books[best] {
-            best = i;
-        }
-    }
-    best
-}
-
 impl App {
+    /// The place of the human's strongest realm among the realms with books.
     pub(crate) fn primary_realm(&self) -> usize {
         let books = |r: Realm| self.game.wizard(HUMAN).map_or(0, |m| m.books_in(r));
-        strongest(
-            &f4x_def::rules::BOOK_REALMS
-                .iter()
-                .copied()
-                .map(books)
-                .collect::<Vec<_>>(),
-        )
+        let realm = f4x_def::rules::primary_realm(|r| u32::try_from(books(r)).unwrap_or(0));
+        let place = |realm| f4x_def::rules::BOOK_REALMS.iter().position(|&r| r == realm);
+        realm.and_then(place).unwrap_or(0)
     }
 
     fn draw_lab(&mut self, lay: &Layout, t: f64) {
@@ -305,13 +292,5 @@ mod tests {
     fn a_key_ends_the_decoding_and_a_spell_with_no_page_has_none() {
         assert_eq!(phase(6.0, 5.0, Some((0, 0)), true), Phase::Over);
         assert_eq!(phase(6.0, 5.0, None, false), Phase::Over);
-    }
-
-    #[test]
-    fn the_familiar_takes_the_realm_of_the_most_books_and_the_first_on_a_tie() {
-        assert_eq!(strongest(&[0, 0, 0, 0, 0]), 0);
-        assert_eq!(strongest(&[1, 3, 3, 0, 0]), 1);
-        assert_eq!(strongest(&[1, 1, 1, 1, 4]), 4);
-        assert_eq!(strongest(&[2, 1, 0, 2, 2]), 0);
     }
 }

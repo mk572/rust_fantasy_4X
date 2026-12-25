@@ -8,23 +8,13 @@ use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 use f4x_def::rules::temperament::Temperament;
 
-/// The first of the realms with the most books.
-fn primary_realm(books: impl Fn(Realm) -> i32) -> Realm {
-    let mut primary = Realm::Nature;
-    for &realm in f4x_core::rules::BOOK_REALMS {
-        if books(realm) > books(primary) {
-            primary = realm;
-        }
-    }
-    primary
-}
-
 fn influences(
     rules: &Rules,
     books: impl Fn(Realm) -> i32,
     retorts: impl IntoIterator<Item = Retort>,
 ) -> Vec<&Temperament> {
-    let primary = primary_realm(books);
+    let books = |r| u32::try_from(books(r)).unwrap_or(0);
+    let primary = f4x_def::rules::primary_realm(books).unwrap_or(Realm::Nature);
     let realm = rules.realms.try_get(Id::from(primary));
     let retorts = retorts.into_iter().filter_map(|r| rules.retorts.try_get(r));
     realm

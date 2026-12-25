@@ -203,17 +203,10 @@ impl CreateState {
     }
 
     fn retort_cost(&self, app: &App, retort: Retort) -> u8 {
-        let rules = &app.game.content().as_loaded().rules;
-        let chosen = app
-            .options
-            .settings(&app.game.content().as_loaded().settings)
-            .rules;
-        if (chosen.adamant_alchemy && retort == rules.config.targets.alchemy_retort)
-            || (chosen.two_pick_myrran && retort == rules.config.targets.myrran_retort)
-        {
-            return 2;
-        }
-        retort_cost(rules, retort)
+        let loaded = app.game.content().as_loaded();
+        let chosen = app.options.settings(&loaded.settings).rules;
+        let set = loaded.rules.config.targets.set_price(&chosen, retort);
+        set.unwrap_or_else(|| retort_cost(&loaded.rules, retort))
     }
 
     fn retort_in_game(&self, app: &App, retort: Retort) -> bool {
