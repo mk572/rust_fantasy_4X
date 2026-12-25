@@ -334,6 +334,8 @@ impl Names {
                 "features.ron" => content.features.off_nums().collect(),
                 "items.ron" => rules.items.off_nums().collect(),
                 "item_powers.ron" => rules.item_powers.off_nums().collect(),
+                "wizards.ron" => rules.wizards.off_nums().collect(),
+                "level_paths.ron" => rules.level_paths.off_nums().collect(),
                 _ => Vec::new(),
             };
             let taken_out =
