@@ -3442,3 +3442,60 @@ fn enemies_next_to_a_city_cut_what_it_makes() {
         assert!(held.gold < free.gold, "{name}: gold");
     }
 }
+
+#[test]
+fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
+    for (name, mut w, p, _) in games() {
+        let rules = &w.content().rules;
+        let (spell, unit) = rules
+            .spells
+            .iter()
+            .filter(|(_, d)| d.only_one)
+            .find_map(|(s, d)| {
+                d.effects.iter().find_map(|r| match r.effect {
+                    Effect::Summon { unit, .. } if rules.units.get(unit).hero.is_some() => {
+                        Some((s, unit))
+                    }
+                    _ => None,
+                })
+            })
+            .expect("a spell with a hero of its own");
+        let num = unit.num();
+        let serving = |w: &Table| {
+            let units = w.units();
+            units
+                .hero_units(p)
+                .into_iter()
+                .find(|&u| units.unit_def(u).is_some_and(|d| d.num == num))
+        };
+        w.cheat_learn_spell(p, spell);
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
+        w.scenario_set_casting_skill(p, 500);
+        let cast = |w: &mut Table| {
+            let events = w.apply(Command::CastSpell {
+                player: p,
+                spell,
+                target: None,
+                extra: 0,
+            });
+            // Overland casting is paid for as the turns end.
+            for _ in 0..50 {
+                if serving(w).is_some() {
+                    return;
+                }
+                w.end_player_turn(p);
+            }
+            panic!("{name}: the hero did not come: {events:?}");
+        };
+        assert_eq!(serving(&w), None, "{name}");
+        cast(&mut w);
+        assert!(
+            w.check_target(p, spell, None).is_err(),
+            "{name}: a second one can be called"
+        );
+        let hero = serving(&w).expect("the hero");
+        assert!(w.cheat_slay_unit(hero), "{name}");
+        assert_eq!(serving(&w), None, "{name}");
+        cast(&mut w);
+    }
+}

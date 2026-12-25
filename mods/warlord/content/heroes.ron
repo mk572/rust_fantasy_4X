@@ -44,4 +44,8 @@
         (unit: 357 /* swarm_queen */, spells: [671 /* discipline */, 129 /* heroism */, 486 /* fiery_fury */, 644 /* venom */]),
         (unit: 355 /* crone */, spells: [166 /* life_drain */, 239 /* syphon_life */, 225 /* reaper_slash */, 644 /* venom */]),
     ],
+    add: [
+        // The Wanderer: only the Marionette spell (329) brings her (`HeroType` 48 in `UNITS.INI`).
+        (unit: 1362 /* wanderer */, picks: 0, paths: [Warrior, Mage, Leader], abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Unique),
+    ],
 )

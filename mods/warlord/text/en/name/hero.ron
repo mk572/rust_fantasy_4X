@@ -1,0 +1,4 @@
+// The names of Warlord's own heroes, by the hero unit's number (`Heronames.INI`): five for each, one per wizard number.
+{
+    1362: ["Rikka", "Tukkata", "Antonette", "Mary Ann", "Bella"],  // wanderer
+}

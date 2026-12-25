@@ -170,11 +170,12 @@ UNITS |= PLACEHOLDER_UNITS
 # Units whose pictures are Caster of Magic for Windows' own (`Data/Units/u<N>x<facing>_<frame>.png`, `Data/ui<N>.png`, its unit number):
 # Warlord does not redraw them, but the Windows game does not use the DOS pictures either.
 WINDOWS_UNITS = {"lizardman_carrack": 39}
-# Warlord's twelve new heroes: its unit number (`UNITS.INI`) and the number of its portrait (`Hero<N>.png`, the hero's index in `herodata.ini` minus one).
+# Warlord's twelve new heroes and the Marionette spell's: its unit number (`UNITS.INI`) and the number of its portrait (`Hero<N>.png`, the hero's index in `herodata.ini` minus one).
 NEW_HEROES = {
     "warmaster": (272, 35), "gambler": (273, 36), "dreamwalker": (274, 37), "steelbreaker": (275, 38),
     "grand_inquisitor": (276, 39), "crone": (277, 40), "sagittarius": (278, 41), "swarm_queen": (280, 42),
     "sea_lord": (281, 43), "war_chief": (283, 44), "planewalker": (284, 45), "elementalist": (285, 46),
+    "wanderer": (362, 47),
 }
 # Warlord's seven renamed heroes keep the original's pictures: Caster of Magic for Windows' own, by its unit number (the same as its portrait's).
 RENAMED_HEROES = {

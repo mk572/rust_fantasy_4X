@@ -68,7 +68,8 @@ From their help texts ("Not in effect yet"):
 - 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 
-- 329 `marionette`: the Wanderer is a summoned creature, not a hero, and does not grow with time or take after her maker.
+- 329 `marionette`: the Wanderer takes no ranged attack, spell or abilities from her maker (`UnitCalcPre.CAS`, the
+  Marionette blocks), and there is one in the world where the original has one for each wizard (a hero is one of a kind).
 - 380 `air_support_doctrine`: the drones do not improve with technology; they can be called from anywhere.
 
 - 479 `rune_formation_array`: Spell Blast is not countered.

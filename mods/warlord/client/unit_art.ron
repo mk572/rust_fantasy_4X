@@ -41,7 +41,7 @@
     (num: 1343 /* rakhshasa_refugees */, picture: Some("art/units/rakhshasa_refugees/picture"), figure: Some("art/units/rakhshasa_refugees/figure"), portrait: None),
     (num: 1344 /* hawkmen_refugees */, picture: Some("art/units/hawkmen_refugees/picture"), figure: Some("art/units/hawkmen_refugees/figure"), portrait: None),
     (num: 1345 /* goblin_refugees */, picture: Some("art/units/goblin_refugees/picture"), figure: Some("art/units/goblin_refugees/figure"), portrait: None),
-    (num: 1362 /* wanderer */, picture: Some("art/units/wanderer/picture"), figure: Some("art/units/wanderer/figure"), portrait: None),
+    (num: 1362 /* wanderer */, picture: Some("art/units/wanderer/picture"), figure: Some("art/units/wanderer/figure"), portrait: Some("art/units/wanderer/portrait")),
     (num: 1363 /* clockwork_tinmen */, picture: Some("art/units/clockwork_tinmen/picture"), figure: Some("art/units/clockwork_tinmen/figure"), portrait: None),
     (num: 1364 /* aerial_support_drones */, picture: Some("art/units/aerial_support_drones/picture"), figure: Some("art/units/aerial_support_drones/figure"), portrait: None),
     (num: 1233 /* nomad_monks */, picture: Some("art/units/nomad_monks/picture"), figure: Some("art/units/nomad_monks/figure"), portrait: None),
