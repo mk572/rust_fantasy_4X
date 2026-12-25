@@ -152,8 +152,8 @@ the world, as the arguments to repeat it.
 ## What a test here may not do
 
 - Carry a game rule (a limit, a count, a price, a distance of the original): it reads it from the settings, the
-  content, or the code's own public constant (`island::MIN_LAND`, the spacings if they are made public), and the
-  checker for placement rules takes the spacings from one place (a `pub const` of `place`) so that the test and the
+  content, such as the numbers of the map generator (`map` in `rules.ron`), and the
+  checker for placement rules takes the spacings from there too, so that the test and the
   code are held to the same rule *and* a test shows each rule fires (see the negative tests below).
 - Hand-build a rule set (memory note "tests use shipped rules"). A negative test copies the shipped content into a
   test folder, changes one file through its type, loads it, and gives it to `new_game`. A test of a private helper
@@ -215,7 +215,7 @@ Every `mod tests` that only made a game and looked at it is dropped: `c3` and `c
 
 The ends of the settings are found by asking `GameSettings::validate` (`support::knobs`, `limits`): the lowest and
 highest value it takes, and the value just outside. The generator's own limits are constants of `mapgen`
-(`SIDE_RANGE`, `LAND_RANGE`, `MINERAL_MOST`) and of `node` (`AURA_REACH`) that the tests read. The pick tests read
+(`SIDE_RANGE`, `LAND_RANGE`, `MINERAL_MOST`) that the tests read. The pick tests read
 the picks, the books and the cost of Myrran from the settings and the content. What stays written in a test: the
 numbers of the retorts and realms the code names (`c6_coupling` checks them against the content), and seeds and
 sizes that are samples, not rules.

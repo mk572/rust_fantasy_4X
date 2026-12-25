@@ -72,16 +72,6 @@ impl Default for GenParams {
     }
 }
 
-const MOUNTAIN_SHARE: u32 = 165;
-const HILL_SHARE: u32 = 165;
-const DESERT_SHARE: u32 = 110;
-const SWAMP_SHARE: u32 = 57;
-const FOREST_SHARE: u32 = 320;
-const DESERT_BELT: i32 = 40;
-const DESERT_PULL: i32 = 30;
-const LAND_LATTICE: u32 = 6;
-const TUNDRA_REACH: u32 = 3;
-
 pub use f4x_def::settings::{scaled_count, REFERENCE_AREA};
 
 impl GenParams {
@@ -135,7 +125,6 @@ pub const LAND_RANGE: std::ops::RangeInclusive<u8> = 1..=99;
 pub const MINERAL_MOST: u8 = 100;
 
 pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Generated, GenError> {
-    let terrains = &content.terrains;
     if !SIDE_RANGE.contains(&params.width) || !SIDE_RANGE.contains(&params.height) {
         return Err(GenError::BadParams(format!(
             "width and height must be {} to {}",
@@ -163,8 +152,8 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
     let mut rng = Pcg64Mcg::seed_from_u64(seed);
     let rng = &mut rng;
     let climate = content.rules.config.climate(params.climate);
-    let arcanus = generate_plane(rng, Plane::Arcanus, params, terrains, climate)?;
-    let myrror = generate_plane(rng, Plane::Myrror, params, terrains, climate)?;
+    let arcanus = generate_plane(rng, Plane::Arcanus, params, content, climate)?;
+    let myrror = generate_plane(rng, Plane::Myrror, params, content, climate)?;
     let mut map = Map::new(arcanus, myrror);
     let placed = place::place_features(rng, params, content, &mut map)?;
     let nodes = crate::node::generate_nodes(rng, &map, &placed, content);
@@ -230,11 +219,12 @@ fn generate_plane(
     rng: &mut Pcg64Mcg,
     plane: Plane,
     params: &GenParams,
-    terrains: &Terrains,
+    content: &Content,
     climate: Climate,
 ) -> Result<Grid, GenError> {
     let pick = |class| {
-        terrains
+        content
+            .terrains
             .first_of_class(class, plane)
             .ok_or(GenError::MissingTerrain { class, plane })
     };
@@ -270,8 +260,10 @@ fn generate_plane(
             },
         ));
     }
+    let numbers = &content.rules.config.map;
+    let shares = numbers.shares;
     let across = |freq: u32| ((freq * w + 30) / 60).max(2);
-    let elevation = noise_field(rng, w, h, across(LAND_LATTICE), 4);
+    let elevation = noise_field(rng, w, h, across(numbers.land_lattice), 4);
     let moisture = noise_field(rng, w, h, across(5), 3);
 
     // The polar caps come on top of `land_percent`, as in the original.
@@ -310,23 +302,23 @@ fn generate_plane(
         core.drain(..n).collect()
     };
     core.sort_by_key(|&i| std::cmp::Reverse((elevation[i], i)));
-    let mount = take(&mut core, MOUNTAIN_SHARE);
-    let hilly = take(&mut core, HILL_SHARE * 1000 / (1000 - MOUNTAIN_SHARE));
+    let mount = take(&mut core, shares.mountain);
+    let hilly = take(&mut core, shares.hill * 1000 / (1000 - shares.mountain));
     let belt = |i: usize| {
         let half = (h - 1) as i32;
         let from_equator = ((i as i32 / w as i32) * 2 - half).abs() * 100 / half;
-        moisture[i] + (from_equator - DESERT_BELT).abs() * DESERT_PULL / 10
+        moisture[i] + (from_equator - numbers.desert_belt).abs() * numbers.desert_pull / 10
     };
     core.sort_by_key(|&i| (belt(i), i));
-    let rest = 1000 - MOUNTAIN_SHARE - HILL_SHARE;
-    let desert_share = (DESERT_SHARE * climate.desert_percent / 100).min(rest - FOREST_SHARE);
+    let rest = 1000 - shares.mountain - shares.hill;
+    let desert_share = (shares.desert * climate.desert_percent / 100).min(rest - shares.forest);
     let swamp_share =
-        (SWAMP_SHARE * climate.swamp_percent / 100).min(rest - desert_share - FOREST_SHARE);
+        (shares.swamp * climate.swamp_percent / 100).min(rest - desert_share - shares.forest);
     let dry = take(&mut core, desert_share * 1000 / rest);
     core.sort_by_key(|&i| std::cmp::Reverse((moisture[i], i)));
     let rest = rest - desert_share;
     let wet = take(&mut core, swamp_share * 1000 / rest);
-    let green = take(&mut core, FOREST_SHARE * 1000 / (rest - swamp_share));
+    let green = take(&mut core, shares.forest * 1000 / (rest - swamp_share));
 
     let mut grid = Grid::new(w, h, ocean);
     let mut paint = |tiles: &[usize], t: TerrainId| {
@@ -349,7 +341,9 @@ fn generate_plane(
                 .get(x as i32, y as i32)
                 .is_some_and(|t| t == grass || t == forest);
             if cap[i]
-                || (from_pole < pole_band && open && rng.random_range(1..=TUNDRA_REACH) > from_pole)
+                || (from_pole < pole_band
+                    && open
+                    && rng.random_range(1..=numbers.tundra_reach) > from_pole)
             {
                 grid.set(x, y, tundra);
             }

@@ -1321,6 +1321,20 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     if r.config.offer.item_price_markup == 0 {
         p.out_of_range("rules.ron", "offer", "item_price_markup", 0, "at least 1");
     }
+    let map = &r.config.map;
+    if map.shares.total() >= 1000 {
+        let total = map.shares.total();
+        p.out_of_range("rules.ron", "map", "shares", total, "less than 1000");
+    }
+    for (field, n) in [
+        ("land_lattice", map.land_lattice),
+        ("tundra_reach", map.tundra_reach),
+        ("site_spacing", map.site_spacing),
+    ] {
+        if n == 0 {
+            p.out_of_range("rules.ron", "map", field, n, "at least 1");
+        }
+    }
     let (chaos, apocalypse) = (&r.battle.spells.call_chaos, &r.battle.spells.apocalypse);
     let drawn = [
         ("call_chaos", vec![chaos.warp, chaos.fire_bolt]),

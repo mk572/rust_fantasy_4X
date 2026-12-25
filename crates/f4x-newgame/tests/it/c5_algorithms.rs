@@ -10,7 +10,7 @@ use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::objective::{Objective, Personality};
-use f4x_newgame::island::{growth, land_mass, land_near, MIN_LAND, MIN_NEAR};
+use f4x_newgame::island::{growth, land_mass, land_near};
 use f4x_newgame::neutral::{neutral_city_count, range};
 use f4x_newgame::setup::parse_retort;
 use f4x_newgame::temperament::{objective_weights, personality_weights, pick};
@@ -269,7 +269,7 @@ fn growth_gives_an_island_its_ground_and_touches_nothing_it_may_not() {
         let cells = blob(seed, w, h, (at.x, at.y), steps);
         let mut s = sea(w, h, &cells);
         let taken = |x: i32, y: i32| (x, y) == (at.x as i32 + 2, at.y as i32);
-        let before = land_mass(&s.map, c, at, MIN_LAND);
+        let before = land_mass(&s.map, c, at, map_rules().start_land as usize);
         let added = growth(&s.map, c, &mut stream(seed), at, &taken);
         assert_eq!(
             added,
@@ -290,20 +290,20 @@ fn growth_gives_an_island_its_ground_and_touches_nothing_it_may_not() {
             assert!(!cells.contains(&(x, y)), "land that was land");
             s.map.plane_mut(Plane::Arcanus).set(x, y, s.land);
         }
-        let after = land_mass(&s.map, c, at, MIN_LAND);
+        let after = land_mass(&s.map, c, at, map_rules().start_land as usize);
         assert!(after.len() >= before.len());
         assert!(
-            after.len() >= MIN_LAND.min(w as usize * h as usize / 4),
+            after.len() >= (map_rules().start_land as usize).min(w as usize * h as usize / 4),
             "{seed}: {}",
             after.len()
         );
         assert!(
-            land_near(&s.map, c, at) >= MIN_NEAR,
+            land_near(&s.map, c, at) >= map_rules().start_land_near as usize,
             "seed {seed}: the town has no ground to work"
         );
         for &(x, y) in &added {
             assert!(
-                after.contains(&(x, y)) || after.len() >= MIN_LAND,
+                after.contains(&(x, y)) || after.len() >= map_rules().start_land as usize,
                 "{seed}: ({x},{y}) is cut off"
             );
         }
@@ -323,7 +323,7 @@ fn an_island_that_is_big_enough_is_left_alone_and_the_sea_has_nothing_to_grow() 
         .flat_map(|y| (0..side).map(move |x| (8 + x, 8 + y)))
         .collect();
     let s = sea(24, 20, &block);
-    assert!(block.len() >= MIN_LAND);
+    assert!(block.len() >= map_rules().start_land as usize);
     assert!(growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
     let s = sea(24, 20, &[]);
     assert!(growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
@@ -384,10 +384,13 @@ fn a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it() {
     }
     let s = sea(24, 20, &land);
     assert!(
-        land_near(&s.map, c, at) >= MIN_NEAR,
+        land_near(&s.map, c, at) >= map_rules().start_land_near as usize,
         "the test's islets are too few"
     );
-    assert!(land_mass(&s.map, c, at, MIN_LAND).len() < MIN_LAND);
+    assert!(
+        land_mass(&s.map, c, at, map_rules().start_land as usize).len()
+            < map_rules().start_land as usize
+    );
     assert!(!growth(&s.map, c, &mut stream(1), at, &|_, _| false).is_empty());
 }
 
@@ -399,18 +402,27 @@ fn ground_to_work_comes_first_and_nothing_more_than_needed_is_added() {
         x: 4,
         y: 10,
     };
-    let strip: Vec<(u32, u32)> = (4..4 + MIN_LAND as u32 + 2).map(|x| (x, 10)).collect();
+    let strip: Vec<(u32, u32)> = (4..4 + map_rules().start_land + 2)
+        .map(|x| (x, 10))
+        .collect();
     let s = sea(30, 20, &strip);
     let near = land_near(&s.map, c, at);
     assert!(
-        near < MIN_NEAR,
+        near < map_rules().start_land_near as usize,
         "the strip gives {near} squares of ground to work"
     );
-    assert!(land_mass(&s.map, c, at, MIN_LAND).len() >= MIN_LAND);
+    assert!(
+        land_mass(&s.map, c, at, map_rules().start_land as usize).len()
+            >= map_rules().start_land as usize
+    );
     let radius = f4x_newgame::island::WORK_RADIUS;
     for seed in 0..100 {
         let added = growth(&s.map, c, &mut stream(seed), at, &|_, _| false);
-        assert_eq!(added.len(), MIN_NEAR - near, "seed {seed}: {added:?}");
+        assert_eq!(
+            added.len(),
+            map_rules().start_land_near as usize - near,
+            "seed {seed}: {added:?}"
+        );
         for &(x, y) in &added {
             let reach = (x as i32 - at.x as i32)
                 .unsigned_abs()

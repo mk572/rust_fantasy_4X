@@ -9,19 +9,17 @@ use f4x_core::feature::node::Node;
 use f4x_core::map::{Map, Plane, Position};
 use f4x_def::content::Content;
 
-pub const AURA_REACH: i32 = 2;
-
 fn make_aura(
     rng: &mut Pcg64Mcg,
     map: &Map,
-    plane: Plane,
     x: u32,
     y: u32,
     power: u8,
+    reach: i32,
 ) -> Vec<(u32, u32)> {
     let (w, h) = (map.width() as i32, map.height() as i32);
     let mut aura = vec![(x, y)];
-    for radius in 1..=AURA_REACH {
+    for radius in 1..=reach {
         let mut ring: Vec<(u32, u32)> = Vec::new();
         for dy in -radius..=radius {
             for dx in -radius..=radius {
@@ -40,7 +38,6 @@ fn make_aura(
             aura.push(ring.swap_remove(i));
         }
     }
-    let _ = plane;
     aura
 }
 
@@ -71,7 +68,14 @@ pub fn generate_nodes(
         for (x, y, realm) in found {
             let (base, spread) = content.rules.config.node.start_power[plane.index()];
             let power: u8 = base + rng.random_range(0..spread);
-            let aura = make_aura(rng, map, plane, x, y, power);
+            let aura = make_aura(
+                rng,
+                map,
+                x,
+                y,
+                power,
+                content.rules.config.map.node_aura_reach,
+            );
             nodes.push((
                 Position { plane, x, y },
                 Node {

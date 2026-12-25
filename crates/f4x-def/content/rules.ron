@@ -132,6 +132,17 @@
         near_limit: 2, settle_radius: 9, max_sites: 5, max_settlers_wanted: 2, cheap_unit_percent: 35,
         engineer_percent: 50, cities_per_engineer: 4, cities_per_engineer_exploring: 3, cities_per_transport: 4,
         roll_cutoff: (1, 3), roll_sharpness: 4),
+    // The map generator: land shares in thousandths (the rest is grassland); where deserts gather, in percent of the way
+    // to a pole, and how strongly; how fine the land is broken up, and how many rows tundra reaches from the caps; the
+    // spacing of towers, nodes and sites, and the rows at the poles without them and without neutral cities; the aura
+    // of a node; a neutral city's least size and its least range from fortresses, sites and other cities (and with the
+    // original's own generator); the least land of a wizard's island, and around its city.
+    map: (shares: (mountain: 165, hill: 165, desert: 110, swamp: 57, forest: 320),
+        desert_belt: 40, desert_pull: 30, land_lattice: 6, tundra_reach: 3,
+        tower_spacing: 10, node_spacing: 4, site_spacing: 2, pole_margin: 3, site_margin: 2, city_margin: 4,
+        node_aura_reach: 2, neutral_city_least_size: 5,
+        neutral_city_clearance: (fortress: 6, site: 5, city: 6), original_city_clearance: (fortress: 5, site: 4),
+        start_land: 12, start_land_near: 4),
     // The citizens from which a city is a hamlet, village, town, city and (the fifth) capital-sized; below the first it is an outpost.
     city_size_from: [1, 5, 9, 13, 17],
     // Halfling, High Elf, High Men, Klackon, Nomad

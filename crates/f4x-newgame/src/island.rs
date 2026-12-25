@@ -10,9 +10,6 @@ use f4x_def::content::Content;
 use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
-pub const MIN_LAND: usize = 12;
-
-pub const MIN_NEAR: usize = 4;
 pub const WORK_RADIUS: u32 = 2;
 
 const SIDES: [(i32, i32); 4] = [(0, 1), (-1, 0), (0, -1), (1, 0)];
@@ -95,15 +92,20 @@ pub fn growth(
     at: Position,
     taken: &dyn Fn(i32, i32) -> bool,
 ) -> Vec<(u32, u32)> {
-    let mut land = land_mass(map, content, at, MIN_LAND);
+    let numbers = &content.rules.config.map;
+    let (least, least_near) = (
+        numbers.start_land as usize,
+        numbers.start_land_near as usize,
+    );
+    let mut land = land_mass(map, content, at, least);
     let mut near = land_near(map, content, at);
-    if land.is_empty() || (land.len() >= MIN_LAND && near >= MIN_NEAR) {
+    if land.is_empty() || (land.len() >= least && near >= least_near) {
         return Vec::new();
     }
     let grid = map.plane(at.plane);
     let mut added = Vec::new();
     let within = |key: &(u32, u32)| grid.chebyshev((key.0, key.1), (at.x, at.y)) <= WORK_RADIUS;
-    while land.len() < MIN_LAND || near < MIN_NEAR {
+    while land.len() < least || near < least_near {
         let mut frontier: Vec<(u32, u32)> = Vec::new();
         for &(x, y) in &land {
             for (dx, dy) in SIDES {
@@ -123,7 +125,7 @@ pub fn growth(
         frontier.sort_unstable();
         frontier.dedup();
         // Ground to work comes first.
-        if near < MIN_NEAR && frontier.iter().any(within) {
+        if near < least_near && frontier.iter().any(within) {
             frontier.retain(within);
         }
         if frontier.is_empty() {
@@ -183,6 +185,10 @@ pub fn build_out(world: &mut f4x_core::world::World, at: Position, rng: &mut Gam
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn numbers() -> f4x_core::rules::MapRules {
+        f4x_def::testdir::shipped().rules.config.map
+    }
     fn stream(seed: u64) -> rand_pcg::Pcg64Mcg {
         <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed)
     }
@@ -218,7 +224,7 @@ mod tests {
             map.plane_mut(Plane::Arcanus).set(10, 10, grass);
             grow_site_islands(&mut stream(seed), &mut map, c, &[site], &|_, _, _| false);
             let mass = land_mass(&map, c, site, usize::MAX);
-            assert_eq!(mass.len(), MIN_LAND, "seed {seed}");
+            assert_eq!(mass.len(), numbers().start_land as usize, "seed {seed}");
         }
         Ok(())
     }
@@ -236,7 +242,6 @@ mod tests {
                 map.plane_mut(Plane::Arcanus).set(x, y, grass);
             }
         }
-        assert_eq!(MIN_LAND, 12);
         let site = Position {
             plane: Plane::Arcanus,
             x: 6,
@@ -254,7 +259,7 @@ mod tests {
             .terrains
             .first_of_class(TerrainClass::Grassland, Plane::Arcanus)
             .ok_or("no grassland in the content")?;
-        for x in 5..5 + MIN_LAND as u32 {
+        for x in 5..5 + numbers().start_land {
             map.plane_mut(Plane::Arcanus).set(x, 5, grass);
         }
         let site = Position {
@@ -268,7 +273,10 @@ mod tests {
             for (x, y) in growth(&grown, c, &mut stream(seed), site, &|_, _| false) {
                 grown.plane_mut(Plane::Arcanus).set(x, y, grass);
             }
-            assert!(land_near(&grown, c, site) >= MIN_NEAR, "seed {seed}");
+            assert!(
+                land_near(&grown, c, site) >= numbers().start_land_near as usize,
+                "seed {seed}"
+            );
         }
         Ok(())
     }
@@ -290,7 +298,7 @@ mod tests {
         let squares = growth(&map, c, &mut stream(7), site, &|x, y| (x, y) == (4, 0));
         assert!(!squares.contains(&(4, 0)));
         assert!(squares.iter().all(|&(_, y)| y < 20));
-        assert_eq!(squares.len(), MIN_LAND - 1);
+        assert_eq!(squares.len(), numbers().start_land as usize - 1);
         Ok(())
     }
 }

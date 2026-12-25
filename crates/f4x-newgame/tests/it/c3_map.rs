@@ -7,7 +7,6 @@ use f4x_core::map::{Plane, Position};
 use f4x_def::content::Content;
 use f4x_def::feature::FeatureKind;
 use f4x_newgame::mapgen::{GenParams, Generated};
-use f4x_newgame::place::{NODE_SPACING, POLE_MARGIN, SITE_MARGIN, SITE_SPACING, TOWER_SPACING};
 
 struct Site<'a> {
     at: Position,
@@ -97,11 +96,11 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         .map(|s| (s.at.x, s.at.y))
         .collect();
     for (i, &a) in towers.iter().enumerate() {
-        if a.1 < POLE_MARGIN || a.1 >= h.saturating_sub(POLE_MARGIN) {
+        if a.1 < map_rules().pole_margin || a.1 >= h.saturating_sub(map_rules().pole_margin) {
             say("tower-pole", format!("tower at {a:?} is in the polar rows"));
         }
         for &b in &towers[i + 1..] {
-            if dist_sq(width, a, b) < TOWER_SPACING * TOWER_SPACING {
+            if dist_sq(width, a, b) < map_rules().tower_spacing * map_rules().tower_spacing {
                 say("tower-spacing", format!("towers at {a:?} and {b:?}"));
             }
         }
@@ -112,12 +111,13 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
             say("tower-count", format!("{} towers for {want}", towers.len()));
         }
         if towers.len() < want {
-            let free = (POLE_MARGIN..h.saturating_sub(POLE_MARGIN))
+            let free = (map_rules().pole_margin..h.saturating_sub(map_rules().pole_margin))
                 .flat_map(|y| (0..width).map(move |x| (x, y)))
                 .find(|&sq| {
-                    towers
-                        .iter()
-                        .all(|&t| dist_sq(width, t, sq) >= TOWER_SPACING * TOWER_SPACING)
+                    towers.iter().all(|&t| {
+                        dist_sq(width, t, sq)
+                            >= map_rules().tower_spacing * map_rules().tower_spacing
+                    })
                 });
             if let Some(sq) = free {
                 say(
@@ -144,18 +144,19 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         if g.map.plane(plane).has_river(x as i32, y as i32) {
             say("node-river", format!("a river under the node at {x},{y}"));
         }
-        if y < POLE_MARGIN || y >= h.saturating_sub(POLE_MARGIN) {
+        if y < map_rules().pole_margin || y >= h.saturating_sub(map_rules().pole_margin) {
             say("node-pole", format!("node at {x},{y}"));
         }
         for &t in &towers {
-            if dist_sq(width, t, (x, y)) < NODE_SPACING * NODE_SPACING {
+            if dist_sq(width, t, (x, y)) < map_rules().node_spacing * map_rules().node_spacing {
                 say("node-spacing", format!("node {x},{y} near the tower {t:?}"));
             }
         }
         for o in of_kind(FeatureKind::Node) {
             if o.at != s.at
                 && o.at.plane == plane
-                && dist_sq(width, (o.at.x, o.at.y), (x, y)) < NODE_SPACING * NODE_SPACING
+                && dist_sq(width, (o.at.x, o.at.y), (x, y))
+                    < map_rules().node_spacing * map_rules().node_spacing
             {
                 say(
                     "node-spacing",
@@ -195,7 +196,7 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         for &(ax, ay) in &aura {
             if ax >= width
                 || ay >= h
-                || chebyshev(width, (ax, ay), (x, y)) > f4x_newgame::node::AURA_REACH as u32
+                || chebyshev(width, (ax, ay), (x, y)) > map_rules().node_aura_reach as u32
             {
                 say("aura", format!("the aura of {x},{y} reaches {ax},{ay}"));
             }
@@ -233,11 +234,11 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
         .collect();
     for s in of_kind(FeatureKind::Encounter) {
         let at = (s.at.x, s.at.y);
-        if at.1 < SITE_MARGIN || at.1 >= h.saturating_sub(SITE_MARGIN) {
+        if at.1 < map_rules().site_margin || at.1 >= h.saturating_sub(map_rules().site_margin) {
             say("site-margin", format!("site at {at:?}"));
         }
         for o in &every {
-            if o.at != s.at && chebyshev(width, (o.at.x, o.at.y), at) < SITE_SPACING {
+            if o.at != s.at && chebyshev(width, (o.at.x, o.at.y), at) < map_rules().site_spacing {
                 say("site-spacing", format!("site {at:?} near {:?}", o.kind));
             }
         }
@@ -374,7 +375,7 @@ fn free_node_square(
     sites: &[Site],
 ) -> Option<(u32, u32)> {
     let (width, h) = (g.map.width(), g.map.height());
-    for y in POLE_MARGIN..h.saturating_sub(POLE_MARGIN) {
+    for y in map_rules().pole_margin..h.saturating_sub(map_rules().pole_margin) {
         for x in 0..width {
             if matches!(
                 class_at(g, c, plane, x, y),
@@ -387,7 +388,8 @@ fn free_node_square(
                     && (s.at.plane == plane || s.kind == FeatureKind::Tower);
                 let too_near = (s.kind == FeatureKind::Tower
                     || (s.kind == FeatureKind::Node && s.at.plane == plane))
-                    && dist_sq(width, (s.at.x, s.at.y), (x, y)) < NODE_SPACING * NODE_SPACING;
+                    && dist_sq(width, (s.at.x, s.at.y), (x, y))
+                        < map_rules().node_spacing * map_rules().node_spacing;
                 (on_it && s.kind != FeatureKind::Encounter) || too_near
             });
             if !blocked {
@@ -401,7 +403,7 @@ fn free_node_square(
 fn free_site_square(g: &Generated, c: &Content, sites: &[Site]) -> Option<(Plane, u32, u32)> {
     let (width, h) = (g.map.width(), g.map.height());
     for plane in Plane::all() {
-        for y in SITE_MARGIN..h.saturating_sub(SITE_MARGIN) {
+        for y in map_rules().site_margin..h.saturating_sub(map_rules().site_margin) {
             for x in 0..width {
                 let Some(class) = class_at(g, c, plane, x, y).filter(|&k| k != TerrainClass::Ocean)
                 else {
@@ -417,7 +419,7 @@ fn free_site_square(g: &Generated, c: &Content, sites: &[Site]) -> Option<(Plane
                     matches!(
                         s.kind,
                         FeatureKind::Tower | FeatureKind::Node | FeatureKind::Encounter
-                    ) && chebyshev(width, (s.at.x, s.at.y), (x, y)) < SITE_SPACING
+                    ) && chebyshev(width, (s.at.x, s.at.y), (x, y)) < map_rules().site_spacing
                 });
                 let taken = sites.iter().any(|s| {
                     (s.at.x, s.at.y) == (x, y)

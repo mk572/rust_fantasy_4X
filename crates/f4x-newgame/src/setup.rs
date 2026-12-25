@@ -992,7 +992,7 @@ mod tests {
                     .ok_or("no fortress")?;
                 let mass = crate::island::land_mass(map, w.content(), at, usize::MAX);
                 assert!(
-                    mass.len() >= crate::island::MIN_LAND,
+                    mass.len() >= w.content().rules.config.map.start_land as usize,
                     "seed {seed}, wizard {k}: {} squares",
                     mass.len()
                 );
@@ -1022,13 +1022,13 @@ mod tests {
             for at in cities {
                 let mass = crate::island::land_mass(map, w.content(), at, usize::MAX);
                 assert!(
-                    mass.len() >= crate::island::MIN_LAND,
+                    mass.len() >= w.content().rules.config.map.start_land as usize,
                     "seed {seed}, {at:?}: {} squares",
                     mass.len()
                 );
                 let near = crate::island::land_near(map, w.content(), at);
                 assert!(
-                    near >= crate::island::MIN_NEAR,
+                    near >= w.content().rules.config.map.start_land_near as usize,
                     "seed {seed}, {at:?}: {near} squares to work"
                 );
             }

@@ -343,3 +343,7 @@ pub fn with_mod(name: &str) -> Content {
     all.push(&shipped);
     f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
 }
+
+pub fn map_rules() -> f4x_core::rules::MapRules {
+    content().rules.config.map
+}

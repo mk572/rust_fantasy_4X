@@ -9,12 +9,6 @@ use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{FeatureId, Grid, Map, Plane};
 use f4x_def::content::Content;
 
-pub const TOWER_SPACING: u32 = 10;
-pub const NODE_SPACING: u32 = 4;
-pub const SITE_MARGIN: u32 = 2;
-pub const SITE_SPACING: u32 = 2;
-pub const POLE_MARGIN: u32 = 3;
-
 #[derive(Debug, Clone)]
 pub struct Placed {
     width: u32,
@@ -114,14 +108,16 @@ pub fn place_features(
 struct Taken {
     width: u32,
     height: u32,
+    spacing: u32,
     held: Vec<bool>,
 }
 
 impl Taken {
-    fn new(width: u32, height: u32) -> Self {
+    fn new(width: u32, height: u32, spacing: u32) -> Self {
         Taken {
             width,
             height,
+            spacing,
             held: vec![false; (width * height) as usize],
         }
     }
@@ -131,7 +127,7 @@ impl Taken {
     }
 
     fn near(&self, x: u32, y: u32) -> bool {
-        let reach = SITE_SPACING as i32 - 1;
+        let reach = self.spacing as i32 - 1;
         (-reach..=reach).any(|dy| {
             let ny = y as i32 + dy;
             (0..self.height as i32).contains(&ny)
@@ -151,12 +147,14 @@ fn place_random_sites(
     placed_features: &mut Placed,
     towers: &[(u32, u32)],
 ) {
+    let numbers = &content.rules.config.map;
+    let margin = numbers.site_margin.min((map.height() - 1) / 2);
     let want = (params.strong_sites + params.weak_sites) as usize;
     let (w, h) = (map.width(), map.height());
-    if want == 0 || h <= 2 * SITE_MARGIN {
+    if want == 0 || h <= 2 * margin {
         return;
     }
-    let mut taken = Taken::new(w, h);
+    let mut taken = Taken::new(w, h, numbers.site_spacing);
     for &(x, y) in towers {
         taken.add(x, y);
     }
@@ -204,8 +202,8 @@ fn place_random_sites(
             .nth(rng.random_range(0..2))
             .unwrap_or(Plane::Arcanus);
         let (x, y) = (
-            rng.random_range(SITE_MARGIN..w - SITE_MARGIN),
-            rng.random_range(SITE_MARGIN..h - SITE_MARGIN),
+            rng.random_range(margin..w - margin),
+            rng.random_range(margin..h - margin),
         );
         let Some(id) = site_here(rng, map, placed_features, &taken, plane, x, y) else {
             continue;
@@ -218,7 +216,7 @@ fn place_random_sites(
     if placed < want {
         let mut squares: Vec<(Plane, u32, u32)> = Plane::all()
             .flat_map(|plane| {
-                (SITE_MARGIN..h - SITE_MARGIN).flat_map(move |y| (0..w).map(move |x| (plane, x, y)))
+                (margin..h - margin).flat_map(move |y| (0..w).map(move |x| (plane, x, y)))
             })
             .collect();
         shuffle(rng, &mut squares);
@@ -255,20 +253,19 @@ fn place_towers(
     let (w, h) = (map.width(), map.height());
     let mut spots: Vec<(u32, u32)> = Vec::new();
     let reference = map.plane(Plane::Arcanus);
+    let numbers = &content.rules.config.map;
+    let margin = numbers.pole_margin.min((map.height() - 1) / 2);
     let apart = |spots: &[(u32, u32)], pos: (u32, u32)| {
         spots
             .iter()
-            .all(|&o| reference.distance_sq(o, pos) >= TOWER_SPACING.pow(2))
+            .all(|&o| reference.distance_sq(o, pos) >= numbers.tower_spacing.pow(2))
     };
     // Made only when random tries fail, so maps that found all towers by chance do not change.
     let mut scan: Option<Vec<(u32, u32)>> = None;
     for _ in 0..params.tower_count {
         let mut found = false;
         for _ in 0..200 {
-            let pos = (
-                rng.random_range(0..w),
-                rng.random_range(POLE_MARGIN..h - POLE_MARGIN),
-            );
+            let pos = (rng.random_range(0..w), rng.random_range(margin..h - margin));
             if apart(&spots, pos) {
                 spots.push(pos);
                 found = true;
@@ -277,7 +274,7 @@ fn place_towers(
         }
         if !found {
             let squares = scan.get_or_insert_with(|| {
-                let mut all: Vec<(u32, u32)> = (POLE_MARGIN..h - POLE_MARGIN)
+                let mut all: Vec<(u32, u32)> = (margin..h - margin)
                     .flat_map(|y| (0..w).map(move |x| (x, y)))
                     .collect();
                 shuffle(rng, &mut all);
@@ -336,6 +333,8 @@ fn place_nodes(
     } else {
         usize::MAX
     };
+    let numbers = &content.rules.config.map;
+    let margin = numbers.pole_margin.min((grid.height() - 1) / 2);
     let mut room: Vec<usize> = vec![share; kinds.len()];
     let mut spots = candidates(grid, layer, plane, content, |_| true);
     shuffle(rng, &mut spots);
@@ -351,9 +350,10 @@ fn place_nodes(
         if round == 1 && layer.get(plane, x as i32, y as i32).is_some() {
             continue;
         }
-        let far_enough = |o: &(u32, u32)| grid.distance_sq(*o, (x, y)) >= NODE_SPACING.pow(2);
-        if y < POLE_MARGIN
-            || y >= grid.height() - POLE_MARGIN
+        let far_enough =
+            |o: &(u32, u32)| grid.distance_sq(*o, (x, y)) >= numbers.node_spacing.pow(2);
+        if y < margin
+            || y >= grid.height() - margin
             || !towers.iter().all(far_enough)
             || !placed.iter().all(far_enough)
         {
@@ -597,6 +597,10 @@ fn pick(rng: &mut Pcg64Mcg, weights: &[(FeatureId, u32)]) -> Option<FeatureId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn numbers() -> f4x_core::rules::MapRules {
+        f4x_def::testdir::shipped().rules.config.map
+    }
     use crate::mapgen::{generate, Generated};
     use f4x_def::testdir::shipped;
     use f4x_def::testdir::TestResult;
@@ -626,7 +630,7 @@ mod tests {
         let arcanus = g.map.plane(Plane::Arcanus);
         for (i, a) in towers.iter().enumerate() {
             let at = (a.at.x, a.at.y);
-            assert!((POLE_MARGIN..p.height - POLE_MARGIN).contains(&a.at.y));
+            assert!((numbers().pole_margin..p.height - numbers().pole_margin).contains(&a.at.y));
             for plane in Plane::all() {
                 let class = g
                     .map
@@ -637,7 +641,9 @@ mod tests {
                 assert_ne!(class, Some(TerrainClass::Ocean), "a tower stands on land");
             }
             for b in &towers[i + 1..] {
-                assert!(arcanus.distance_sq(at, (b.at.x, b.at.y)) >= TOWER_SPACING.pow(2));
+                assert!(
+                    arcanus.distance_sq(at, (b.at.x, b.at.y)) >= numbers().tower_spacing.pow(2)
+                );
             }
         }
         Ok(())
@@ -656,9 +662,9 @@ mod tests {
         let towers: Vec<_> = of_kind(&g, &c, FeatureKind::Tower).collect();
         let grid = g.map.plane(Plane::Arcanus);
         for (i, a) in nodes.iter().enumerate() {
-            assert!((POLE_MARGIN..p.height - POLE_MARGIN).contains(&a.at.y));
+            assert!((numbers().pole_margin..p.height - numbers().pole_margin).contains(&a.at.y));
             let near = |b: &&f4x_core::feature::entity::Placement| {
-                grid.distance_sq((a.at.x, a.at.y), (b.at.x, b.at.y)) < NODE_SPACING.pow(2)
+                grid.distance_sq((a.at.x, a.at.y), (b.at.x, b.at.y)) < numbers().node_spacing.pow(2)
             };
             assert!(!towers.iter().any(near), "a node is clear of the towers");
             assert!(
@@ -696,11 +702,12 @@ mod tests {
         );
         let grid = g.map.plane(Plane::Arcanus);
         for (i, a) in sites.iter().enumerate() {
-            assert!((SITE_MARGIN..p.height - SITE_MARGIN).contains(&a.at.y));
+            assert!((numbers().site_margin..p.height - numbers().site_margin).contains(&a.at.y));
             assert!(
                 !sites[i + 1..].iter().any(|b| {
                     a.at.plane == b.at.plane
-                        && grid.chebyshev((a.at.x, a.at.y), (b.at.x, b.at.y)) < SITE_SPACING
+                        && grid.chebyshev((a.at.x, a.at.y), (b.at.x, b.at.y))
+                            < numbers().site_spacing
                 }),
                 "{:?} is crowded",
                 a.at

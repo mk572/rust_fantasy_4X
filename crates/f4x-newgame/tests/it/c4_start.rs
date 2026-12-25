@@ -7,7 +7,6 @@ use f4x_core::player::PlayerId;
 use f4x_core::wizard::retort_available;
 use f4x_core::world::World;
 use f4x_def::half_int::HalfInt;
-use f4x_newgame::neutral::{FORTRESS_CLEARANCE, SITE_CLEARANCE};
 use f4x_newgame::setup::parse_retort;
 
 fn class_at(w: &World, c: &f4x_def::content::Content, p: Position) -> Option<TerrainClass> {
@@ -242,7 +241,10 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             say("neutral-land", format!("the city at {at:?} is in the sea"));
         }
         for &(id, f) in &fortresses {
-            if f.plane == at.plane && range(width, (f.x, f.y), (at.x, at.y)) < FORTRESS_CLEARANCE {
+            if f.plane == at.plane
+                && range(width, (f.x, f.y), (at.x, at.y))
+                    < map_rules().original_city_clearance.fortress
+            {
                 say(
                     "neutral-fortress",
                     format!("{at:?} is near the fortress of {id:?}"),
@@ -250,7 +252,10 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
             }
         }
         for sq in &sites {
-            if sq.plane == at.plane && range(width, (sq.x, sq.y), (at.x, at.y)) < SITE_CLEARANCE {
+            if sq.plane == at.plane
+                && range(width, (sq.x, sq.y), (at.x, at.y))
+                    < map_rules().original_city_clearance.site
+            {
                 say("neutral-site", format!("{at:?} is near the site {sq:?}"));
             }
         }
@@ -386,7 +391,7 @@ fn a_neutral_city_beside_a_fortress_is_found() {
                     w.map().expect("a map").width(),
                     (at.x, at.y),
                     (pos.x, pos.y),
-                ) < FORTRESS_CLEARANCE;
+                ) < map_rules().original_city_clearance.fortress;
                 if near && w.can_found_city(pos).is_ok() {
                     w.found_neutral_city(pos, race);
                     founded = true;

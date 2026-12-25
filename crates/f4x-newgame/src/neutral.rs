@@ -31,18 +31,12 @@ pub fn clear_of_sites(world: &World, pos: Position, distance: u32) -> bool {
         .any(|s| s.plane == pos.plane && range(width, s.x, s.y, pos.x, pos.y) < distance)
 }
 
-/// A city that starves loses its garrison.
-const MIN_SITE_SIZE: u32 = 5;
-
-pub const POLAR_ROWS: u8 = 4;
-
-fn scan_rows(height: u32) -> Vec<u32> {
-    let polar = u32::from(POLAR_ROWS);
+fn scan_rows(height: u32, polar: u32) -> Vec<u32> {
     let equator = height / 2;
     let mut rows = vec![equator];
     for d in 1..height {
         for y in [equator + d, equator.saturating_sub(d)] {
-            if (polar..height - polar).contains(&y) && !rows.contains(&y) {
+            if (polar..height.saturating_sub(polar)).contains(&y) && !rows.contains(&y) {
                 rows.push(y);
             }
         }
@@ -50,15 +44,7 @@ fn scan_rows(height: u32) -> Vec<u32> {
     rows
 }
 
-pub const SITE_CLEARANCE: u32 = 4;
-
-const STRICT_CITY_CLEARANCE: u32 = 6;
-const STRICT_FORTRESS_CLEARANCE: u32 = 6;
-const STRICT_SITE_CLEARANCE: u32 = 5;
-
 const MAX_TRIES: u32 = 1000;
-
-pub const FORTRESS_CLEARANCE: u32 = 5;
 
 fn neutral_site_ok(world: &World, pos: Position, strict: bool, chosen: &[Position]) -> bool {
     if world.can_found_city(pos).is_err() {
@@ -75,16 +61,17 @@ fn neutral_site_ok(world: &World, pos: Position, strict: bool, chosen: &[Positio
         return false;
     }
     let near = |x: u32, y: u32, d: u32| range(width, x, y, pos.x, pos.y) < d;
-    let (fortress, site) = if strict {
-        (STRICT_FORTRESS_CLEARANCE, STRICT_SITE_CLEARANCE)
+    let numbers = &world.content().rules.config.map;
+    let clearance = if strict {
+        numbers.neutral_city_clearance
     } else {
-        (FORTRESS_CLEARANCE, SITE_CLEARANCE)
+        numbers.original_city_clearance
     };
     if world
         .player_ids()
         .into_iter()
         .filter_map(|p| world.wizard(p)?.fortress())
-        .any(|f| near(f.x, f.y, fortress))
+        .any(|f| near(f.x, f.y, clearance.fortress))
     {
         return false;
     }
@@ -93,14 +80,14 @@ fn neutral_site_ok(world: &World, pos: Position, strict: bool, chosen: &[Positio
             .economy()
             .cities()
             .iter()
-            .any(|(_, _, c)| c.plane == pos.plane && near(c.x, c.y, STRICT_CITY_CLEARANCE))
+            .any(|(_, _, c)| c.plane == pos.plane && near(c.x, c.y, clearance.city))
             || chosen
                 .iter()
-                .any(|c| c.plane == pos.plane && near(c.x, c.y, STRICT_CITY_CLEARANCE)))
+                .any(|c| c.plane == pos.plane && near(c.x, c.y, clearance.city)))
     {
         return false;
     }
-    clear_of_sites(world, pos, site)
+    clear_of_sites(world, pos, clearance.site)
 }
 
 /// One slot per race (the original gave High Men two and made the second High Elves in forest).
@@ -211,7 +198,8 @@ fn choose_sites(world: &mut World, plane: Plane, target: u32, rng: &mut GameRng)
     let mut chosen: Vec<Position> = Vec::new();
     let original = world.settings().basic.original_map_generator;
     let max_tries = crate::mapgen::scaled_count(MAX_TRIES, w, h).max(MAX_TRIES);
-    let rows = scan_rows(h);
+    let numbers = world.content().rules.config.map;
+    let rows = scan_rows(h, numbers.city_margin);
     let (mut row, mut x, mut tries) = (0, 2, 0);
     while (chosen.len() as u32) < target {
         let pos = loop {
@@ -240,7 +228,7 @@ fn choose_sites(world: &mut World, plane: Plane, target: u32, rng: &mut GameRng)
             let here = Position { plane, x, y };
             x += 1;
             if neutral_site_ok(world, here, true, &chosen)
-                && world.economy().site_max_size(here) >= MIN_SITE_SIZE
+                && world.economy().site_max_size(here) >= numbers.neutral_city_least_size
             {
                 let best = best_site_near(world, here, h, &chosen);
                 x = x.max(best.x + 1);
@@ -298,11 +286,12 @@ pub fn generate_neutral_cities(world: &mut World, plane: Plane, rng: &mut GameRn
 }
 
 fn best_site_near(world: &World, at: Position, height: u32, chosen: &[Position]) -> Position {
+    let polar = world.content().rules.config.map.city_margin as i32;
     let mut best = (world.economy().site_max_size(at), at);
     for dy in -2i32..=2 {
         for dx in -2i32..=2 {
             let (x, y) = (at.x as i32 + dx, at.y as i32 + dy);
-            if x < 2 || y < i32::from(POLAR_ROWS) || y >= height as i32 - i32::from(POLAR_ROWS) {
+            if x < 2 || y < polar || y >= height as i32 - polar {
                 continue;
             }
             let pos = Position {
@@ -350,9 +339,9 @@ mod tests {
 
     #[test]
     fn the_scan_starts_at_the_equator_and_leaves_out_the_poles() {
-        let rows = scan_rows(40);
+        let polar = f4x_def::testdir::shipped().rules.config.map.city_margin;
+        let rows = scan_rows(40, polar);
         assert_eq!(rows[..3], [20, 21, 19], "the equator, one below, one above");
-        let polar = u32::from(POLAR_ROWS);
         assert!(rows.iter().all(|y| (polar..40 - polar).contains(y)));
         let mut sorted = rows.clone();
         sorted.sort_unstable();

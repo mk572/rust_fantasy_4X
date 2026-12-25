@@ -1970,6 +1970,7 @@ pub struct RulesConfig {
     pub threat: ThreatRules,
     pub garrison_minimum: Vec<(u32, u32)>,
     pub autobuild: AutoBuildRules,
+    pub map: MapRules,
     pub city_size_from: Vec<u32>,
     pub limited_ai_races: Vec<Id<RaceDef>>,
     pub limited_ai_races_from: u8,
@@ -2938,6 +2939,60 @@ pub enum NeutralGarrison {
     Halves {
         max: u32,
     },
+}
+
+/// The numbers of the map generator and of where a new game puts things.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct MapRules {
+    pub shares: LandShares,
+    /// Percent of the way from the equator to a pole where deserts gather, and how strongly (in tenths).
+    pub desert_belt: i32,
+    pub desert_pull: i32,
+    pub land_lattice: u32,
+    pub tundra_reach: u32,
+    pub tower_spacing: u32,
+    pub node_spacing: u32,
+    pub site_spacing: u32,
+    /// Rows at the poles without towers and nodes, sites, and neutral cities.
+    pub pole_margin: u32,
+    pub site_margin: u32,
+    pub city_margin: u32,
+    pub node_aura_reach: i32,
+    pub neutral_city_least_size: u32,
+    pub neutral_city_clearance: Clearance,
+    /// Of the original's own generator, which knows no clearance between cities.
+    pub original_city_clearance: Clearance,
+    /// A wizard's island has at least this much land, and this much of it around the city.
+    pub start_land: u32,
+    pub start_land_near: u32,
+}
+
+/// Of a thousand squares of land; the rest is grassland.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct LandShares {
+    pub mountain: u32,
+    pub hill: u32,
+    pub desert: u32,
+    pub swamp: u32,
+    pub forest: u32,
+}
+
+impl LandShares {
+    pub fn total(&self) -> u32 {
+        self.mountain + self.hill + self.desert + self.swamp + self.forest
+    }
+}
+
+/// The least range of a neutral city from what is there before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Clearance {
+    pub fortress: u32,
+    pub site: u32,
+    #[serde(default)]
+    pub city: u32,
 }
 
 /// The numbers of the city auto-builder (`docs/game-flow.md` 6.1).
