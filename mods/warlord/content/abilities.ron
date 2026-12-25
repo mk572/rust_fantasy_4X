@@ -12,6 +12,7 @@
         (num: 202, id: "egoism", description: "Doubles the experience it gains.", xp_percent: 100, effects: []),
         (num: 203, id: "dark_force", description: "Darkness strengthens its blows and its guard.", effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: ToBlock, op: Add, value: 1))]),
         (num: 204, id: "regeneration_4", help: Some(3871), description: "Regeneration heals 4 hit points a turn.", regeneration_heals: Some(4), effects: []),
+        (num: 206, id: "rot_bound", description: "Cannot be healed in a battle.", no_healing: true, effects: []),
         (num: 205, id: "regeneration_6", help: Some(3872), description: "Regeneration heals 6 hit points a turn.", regeneration_heals: Some(6), effects: []),
         (num: 201, id: "mariner_mastery", description: "In a battle on the sea it moves 1 faster.", on_ground: Some((sea: true, effects: [(effect: Modify(stat: Moves, op: Add, value: 1))])), effects: []),
         // The abilities of Warlord's item powers (`itempow.ini`).

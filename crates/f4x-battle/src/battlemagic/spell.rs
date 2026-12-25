@@ -265,7 +265,7 @@ impl Battle {
         strength + strength * self.sky.damage_percent / 100
     }
 
-    pub(super) fn enemies_of(&self, side: Side) -> Vec<usize> {
+    pub(crate) fn enemies_of(&self, side: Side) -> Vec<usize> {
         self.active_units(side.other()).map(|u| u.id).collect()
     }
 
@@ -376,7 +376,7 @@ impl Battle {
             (SpellType::Rust, SpellAim::Unit(t)) => self.rust(spell, def, t, player),
             (SpellType::IceComet, SpellAim::Unit(t)) => self.ice_comet(side, t),
             (SpellType::AetherSurge, _) => self.aether_surge(side),
-            (SpellType::WhisperingEcho, _) => self.whispering_echo(spell, def, side),
+            (SpellType::WhisperingEcho, _) => self.whispering_echo(spell, def, side, cast.player),
             (SpellType::ConjuringPact, SpellAim::Unit(t)) => {
                 self.conjuring_pact(spell, def, t, side, player)
             }
@@ -505,6 +505,12 @@ impl Battle {
                     return refused;
                 }
                 self.enchant_unit(target, spell, player, &mods, grants);
+                if def.caster_skill != 0 {
+                    if let Some(c) = self.casters[cast.side.index()].as_mut() {
+                        c.skill += def.caster_skill;
+                        c.skill_left += def.caster_skill;
+                    }
+                }
                 vec![BattleEvent::SpellEnchanted {
                     unit: target,
                     spell,
@@ -655,11 +661,25 @@ impl Battle {
                 by: unit.immune_type(&immune_types, &self.content.rules),
             }]);
         }
-        let spared = save.resist_percent.map_or(0, |percent| {
+        let resist_percent = save
+            .undead_resist_percent
+            .filter(|_| unit.undead)
+            .or(save.resist_percent);
+        let harder = match def.save_per_fantastic {
+            0 => 0,
+            per => {
+                let creatures = self
+                    .active_units(unit.side.other())
+                    .filter(|u| u.is_fantastic())
+                    .count() as u32;
+                (creatures / per) as i32
+            }
+        };
+        let spared = resist_percent.map_or(0, |percent| {
             let resistance = self.now(target).map_or(0, |u| u.resistance());
             resistance - resistance * percent / 100
         });
-        if !self.resist_fails(target, Some(def.realm), save.modifier - spared) {
+        if !self.resist_fails(target, Some(def.realm), save.modifier - spared - harder) {
             return Some(vec![BattleEvent::SpellResisted { unit: target }]);
         }
         None
@@ -683,6 +703,7 @@ impl Battle {
         }
         if self.resist_fails(target, Some(def.realm), rust.first_modifier) {
             self.units[target].lose_fine_weapons();
+            self.units[target].rusted = Some(spell);
         }
         for lost in [
             Ability::new(68 /* thrown */),
@@ -719,6 +740,7 @@ impl Battle {
             .filter(|u| {
                 !u.is_immune_to(&[DamageType::Cold], &self.content.rules)
                     && !u.flag(UnitFlag::NonCorporeal)
+                    && !u.has(Ability::new(31 /* immolation */))
             })
             .map(|u| u.id)
             .collect();
@@ -733,6 +755,19 @@ impl Battle {
             self.units[id].freeze(turns);
         }
         events
+    }
+
+    /// Great Unbinding: the other side's creatures are confused from the start unless they resist.
+    pub(crate) fn unsettle(&mut self, side: Side, player: PlayerId, realm: Realm, modifier: i32) {
+        for target in self.enemies_of(side) {
+            let u = &self.units[target];
+            if u.is_fantastic()
+                && !u.is_immune_to(&[DamageType::Magic], &self.content.rules)
+                && self.resist_fails(target, Some(realm), modifier)
+            {
+                self.lay_enchantment(target, SpellId::new(45 /* confusion */), player);
+            }
+        }
     }
 
     fn composite(&mut self, cast: &Cast) -> Vec<BattleEvent> {
@@ -773,10 +808,23 @@ impl Battle {
     }
 
     /// Every unit of the other side that fails its save changes sides.
-    fn whispering_echo(&mut self, spell: SpellId, def: &SpellDef, side: Side) -> Vec<BattleEvent> {
+    fn whispering_echo(
+        &mut self,
+        spell: SpellId,
+        def: &SpellDef,
+        side: Side,
+        player: PlayerId,
+    ) -> Vec<BattleEvent> {
         let mut events = Vec::new();
+        let (turn, confuse) = {
+            let fields = &self.rules().fields;
+            (fields.echo_modifier, fields.echo_confusion_modifier)
+        };
         for target in self.enemies_of(side) {
-            if self.resist_fails(target, Some(def.realm), 0) {
+            if self.resist_fails(target, Some(def.realm), confuse) {
+                self.lay_enchantment(target, SpellId::new(45 /* confusion */), player);
+            }
+            if self.resist_fails(target, Some(def.realm), turn) {
                 self.change_sides(target, side);
                 events.push(BattleEvent::SpellEnchanted {
                     unit: target,

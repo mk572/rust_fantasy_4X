@@ -69,6 +69,8 @@
         lucky_star: (melee: 1, ranged: 1, defense: 1, resistance: 1),
         jinx: (melee: -1, ranged: -1, defense: -1, resistance: -1),
         rust: (first_modifier: -3, second_modifier: -5, attack: 3),
+        echo_modifier: -2,
+        echo_confusion_modifier: -3,
         comet_strength: 21,
         comet_freeze_turns: 1,
         tabula_rasa_percent: 33,

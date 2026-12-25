@@ -616,6 +616,15 @@ impl World {
             for &(spell, victim) in &u.dispelled {
                 self.remove_unit_enchantment(entity, spell, victim);
             }
+            if let Some(rust) = u.rusted {
+                self.scenario_set_weapon_quality(entity, 0);
+                let lost = self.content.rules.spells.get(rust).strips_for_good.clone();
+                for (spell, caster) in self.units().unit_enchantments(entity) {
+                    if lost.iter().any(|l| l.num() == spell.num()) {
+                        self.remove_unit_enchantment(entity, spell, caster);
+                    }
+                }
+            }
             if u.made_undead {
                 self.put(entity, crate::unit::undead::Undead);
             }

@@ -40,6 +40,7 @@ pub struct UnitOutcome {
     pub creates_undead: bool,
     /// A spell of the battle made it Undead.
     pub made_undead: bool,
+    pub rusted: Option<f4x_def::rules::SpellId>,
 }
 
 #[derive(Debug, Clone)]
@@ -121,6 +122,7 @@ impl Battle {
                     resurrected: u.resurrected,
                     mutation: u.mutation,
                     made_undead: u.made_undead,
+                    rusted: u.rusted,
                     dispelled: u.dispelled.clone(),
                     recalled_to: u.recalled_to,
                     fled: u.status == Status::Fled && !u.slipped,

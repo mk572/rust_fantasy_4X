@@ -140,6 +140,8 @@ pub struct FieldRules {
     #[serde(default)]
     pub comet_freeze_turns: u32,
     #[serde(default)]
+    pub echo_modifier: i32,
+    pub echo_confusion_modifier: i32,
     pub comet_strength: i32,
     #[serde(default)]
     pub tabula_rasa_percent: u32,

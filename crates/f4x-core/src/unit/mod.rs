@@ -524,6 +524,23 @@ impl<'a> UnitView<'a> {
             let mut found = passive_modifiers(&def.effects, Source::Spell(spell));
             let kind = self.unit_def(unit).map(|d| d.kind);
             found.extend(def.unit_modifiers(spell, self.unit_level(unit), kind));
+            if def.thrown_to_melee_percent != 0 {
+                for stat in [Stat::Thrown, Stat::ThrownSecond] {
+                    let had = self
+                        .unit_def(unit)
+                        .and_then(|d| d.stats.get(&stat))
+                        .map_or(0, |v| v.floor());
+                    if had > 0 {
+                        let moved = had * def.thrown_to_melee_percent / 100;
+                        for (to, op, n) in
+                            [(Stat::Melee, ModOp::Add, moved), (stat, ModOp::Set, 1)]
+                        {
+                            let n = HalfInt::from_int(n);
+                            found.push(Modifier::amount(to, op, n, Source::Spell(spell)));
+                        }
+                    }
+                }
+            }
             if def.arms_only {
                 let melee = self
                     .unit_def(unit)

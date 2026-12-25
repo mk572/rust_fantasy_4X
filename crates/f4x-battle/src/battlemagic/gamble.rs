@@ -155,6 +155,7 @@ impl Battle {
                     {
                         let def = self.content.rules.spells.get(spell).clone();
                         let save = SpellSave {
+                            undead_resist_percent: None,
                             resist_percent: None,
                             modifier: numbers.warp_modifier,
                             types: Vec::new(),

@@ -421,6 +421,9 @@ impl UnitDef {
 pub struct AbilityDef {
     #[serde(default)]
     pub regeneration_heals: Option<i32>,
+    /// Its bearer cannot be healed in a battle.
+    #[serde(default)]
+    pub no_healing: bool,
     /// Battlefield spells that stand in every battle of a unit with the ability.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,
@@ -1391,6 +1394,21 @@ pub struct SpellDef {
     /// A unit it is cast on is Undead for good.
     #[serde(default)]
     pub makes_undead: bool,
+    /// The save against it is one harder for each so many fantastic creatures of the caster's side.
+    #[serde(default)]
+    pub save_per_fantastic: u32,
+    /// As a battle begins, each fantastic creature of the other side saves at this modifier or is confused.
+    #[serde(default)]
+    pub confuses_fantastic: Option<i32>,
+    /// The caster's skill in this battle grows by this much for each unit it takes hold of.
+    #[serde(default)]
+    pub caster_skill: i32,
+    /// What a unit that fails against it (Rust) loses for good.
+    #[serde(default)]
+    pub strips_for_good: Vec<Id<SpellDef>>,
+    /// That percent of the unit's thrown or breath attack is added to its melee, and the attack left is at most one.
+    #[serde(default)]
+    pub thrown_to_melee_percent: i32,
     /// The least weapon quality of a unit it is cast on, for good.
     #[serde(default)]
     pub weapons: u8,
@@ -1451,6 +1469,9 @@ pub struct SpellSave {
     /// The part of its resistance the unit saves with, in percent; all of it when not said.
     #[serde(default)]
     pub resist_percent: Option<i32>,
+    /// The part an undead unit saves with, where it differs.
+    #[serde(default)]
+    pub undead_resist_percent: Option<i32>,
     #[serde(default)]
     pub types: Vec<DamageType>,
 }
