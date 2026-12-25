@@ -93,7 +93,7 @@ the owner sees it.
 
 18 retorts with Warlord's pick costs and effects (seven of the base are off). Each grants its starting spells
 and some have signature spells. Reforms are researched spells with passive effects. Casting cost cuts depend
-on overland or battle. The fourteen ready-made wizards are Warlord's.
+on overland or battle. The ready-made wizards are Warlord's; Hadriex, whom it has in Horus's place, is a wizard of their own here (pictures: `scripts/warlord_mod_art.py --wizards`), and Horus stays as in Caster of Magic.
 
 **The Outlander:** a wizard with no books or spells but its retorts (`wizards.outlanders`); it researches
 technologies instead, some without effect yet, and the AI does not play it yet (task 1234). A technology acts

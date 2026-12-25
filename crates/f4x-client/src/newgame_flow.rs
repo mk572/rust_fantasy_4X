@@ -20,6 +20,8 @@ use crate::view::{App, Screen};
 const LEFT: (f32, f32) = (168.0, 26.0);
 const RIGHT: (f32, f32) = (244.0, 26.0);
 const ROW_STEP: f32 = 22.0;
+// The button pictures of the list: `newgame` 9 on, this many for the left column and one more for the right.
+const PLATES: usize = 7;
 pub(crate) fn ng_ink(font: usize, colour: u8) -> Style {
     Style::inked(font, Ink::Set(crate::font_ramp::flat(colour)))
 }
@@ -361,7 +363,12 @@ impl CreateState {
             .map(|w| (w.num, app.names.wizard(w.num).to_string()))
             .collect();
         let intro = app.options.difficulty == 0;
-        let right_count = if picture || intro { 7 } else { 8 };
+        // The wizards and, after them, the custom button, in two columns; the right one takes the odd one.
+        let total = defs.len() + usize::from(!(picture || intro));
+        let right_count = total.div_ceil(2);
+        let left_count = total - right_count;
+        // Under the left column is Back: a longer list than the plates were drawn for moves closer together.
+        let step = ROW_STEP * (PLATES - 1) as f32 / (left_count.max(PLATES) - 1) as f32;
         app.draw_pic(lay, "newgame", 39, 0, 165.0, 17.0);
         let title = app.text(if picture {
             "create.select_picture"
@@ -372,9 +379,13 @@ impl CreateState {
         let clicked = input.mouse_pressed(MouseButton::Left) && self.ng_input();
         let mut chosen = None;
         let mut over = None;
-        for i in 0..7 + right_count {
-            let (col, row) = if i < 7 { (LEFT, i) } else { (RIGHT, i - 7) };
-            let y = col.1 + ROW_STEP * row as f32;
+        for i in 0..total {
+            let (col, row) = if i < left_count {
+                (LEFT, i)
+            } else {
+                (RIGHT, i - left_count)
+            };
+            let y = col.1 + step * row as f32;
             let hot = ui::hit(lay.rect((col.0, y, 70.0, 17.0)), self.ng_input(), input).hovered();
             if hot {
                 over = Some(i);
@@ -386,12 +397,16 @@ impl CreateState {
         if let Some(i) = over {
             self.hover = i;
         }
-        for i in 0..7 + right_count {
-            let (x0, row) = if i < 7 { (169.0, i) } else { (245.0, i - 7) };
+        for i in 0..total {
+            let (x0, row, plate) = if i < left_count {
+                (169.0, i, i.min(PLATES - 1))
+            } else {
+                (245.0, i - left_count, PLATES + (i - left_count).min(PLATES))
+            };
             let hot = over == Some(i);
             let shift = if hot { 1.0 } else { 0.0 };
-            let y = 27.0 + ROW_STEP * row as f32;
-            app.draw_pic(lay, "newgame", 9 + i, 0, x0 + shift, y + shift);
+            let y = 27.0 + step * row as f32;
+            app.draw_pic(lay, "newgame", 9 + plate, 0, x0 + shift, y + shift);
             let name = defs
                 .get(i)
                 .map_or_else(|| app.text("create.custom"), |d| d.1.clone());

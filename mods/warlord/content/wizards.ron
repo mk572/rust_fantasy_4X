@@ -1,7 +1,8 @@
 // Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
 // Warlord's own ready-made wizards (`wizards.ini`): 12 picks each with Warlord's pick costs. Where the mod renamed one, the
 // number is the portrait's place in Caster of Magic's list (Raven is Tadodaho, Sharee Iansa, Lo Pan Kongming, Rjak Resheph,
-// Sss'ra Druk'gyalpo, Tauron Idris, Horus Hadriex, Kali Grimhildr; `text/en/name/wizard.ron`).
+// Sss'ra Druk'gyalpo, Tauron Idris, Kali Grimhildr; `text/en/name/wizard.ron`). Hadriex, who has Horus's
+// number there, is a wizard of their own here.
 (
     change: [
         (num: 0 /* merlin */, books: [(Nature, 5), (Life, 5)], retorts: [20 /* astrologer */]),
@@ -14,9 +15,13 @@
         (num: 7 /* sssra, Druk'gyalpo */, books: [(Chaos, 5), (Life, 5)], retorts: [9 /* myrran */, 7 /* sage_master */]),
         (num: 8 /* tauron, Idris */, books: [(Chaos, 10)], retorts: [8 /* channeler */]),
         (num: 9 /* freya */, books: [(Nature, 10)], retorts: [21 /* guardian */]),
-        (num: 10 /* horus, Hadriex */, books: [(Nature, 2), (Sorcery, 2), (Chaos, 2), (Life, 2), (Death, 2)], retorts: [301 /* procurator */, 10 /* archmage */]),
+        (num: 10 /* horus */, books: [(Life, 6), (Sorcery, 5)], retorts: [10 /* archmage */]),
         (num: 11 /* ariel */, books: [(Life, 10)], retorts: [16 /* charismatic */, 302 /* benefactor */]),
         (num: 12 /* tlaloc */, books: [(Nature, 5), (Death, 6)], retorts: [18 /* cult_leader */]),
         (num: 13 /* kali, Grimhildr */, books: [(Sorcery, 6), (Death, 5)], retorts: [17 /* artificer */], without_heroes: Some((books: [(Sorcery, 6), (Death, 6)], retorts: []))),
+    ],
+    // Warlord has Hadriex in Horus's place (`wizards.ini`); here both are to be had.
+    add: [
+        (num: 14, id: "hadriex", help: 3904, gender: Masculine, books: [(Nature, 2), (Sorcery, 2), (Chaos, 2), (Life, 2), (Death, 2)], retorts: [301 /* procurator */, 10 /* archmage */]),
     ],
 )

@@ -3,15 +3,16 @@
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
-(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; `--units` the placeholder units' alone; `--music` makes the ogg files of the mod's `Music` folder alone (needs `oggenc`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
+(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; `--wizards` makes the new wizard Hadriex's alone; `--units` the placeholder units' alone; `--music` makes the ogg files of the mod's `Music` folder alone (needs `oggenc`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
-    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes] [--units] [--redrawn] [--townsfolk]
+    .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes] [--units] [--redrawn] [--townsfolk] [--wizards]
 """
 import argparse
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -284,6 +285,115 @@ def copy_townsfolk(source, assets):
     return count
 
 
+# Warlord's one wizard the base game does not have, drawn by the mod: its portrait number (`wizards.ini`) and the folder
+# of its pictures. Our name of each picture of the wizard, and Warlord's (`Wizard/`, `{}` the number, `_N` the frame).
+NEW_WIZARDS = {"hadriex": 8}
+# The base wizard whose pictures give the shape of the scenes Warlord has no picture for: it had the slot before.
+SHAPE_OF = "horus"
+WIZARD_PICTURES = {
+    "portrait": ["Wizard{}"], "face": ["wizsp{}"], "lab": ["wizlabwiz{}"], "summon": ["SummonWizard{}"],
+    "stand": ["bawi{}"], "mirror": [f"Moodwiz{{}}_{n}" for n in range(3)],
+    "talk": [f"Diptalk{{}}x_{n}" for n in range(25)], "win": [f"WinWiz{{}}x_{n}" for n in range(25)],
+    "appear": [f"Dipfade{{}}_{n}" for n in range(5)],
+    # Warlord turns the one picture as the wizard falls; our scenes have five frames of it.
+    "lose": ["wizlose{}"] * 5, "sphere_figure": ["wizlose{}"] * 5,
+}
+# How dark the wizard is in the Spell of Mastery parade, of the lit figure.
+PARADE_SHADE = 0.6
+
+
+def wizard_frames(folder, kind):
+    """The frames `kind_NN.png` of a wizard's folder, in order."""
+    frames = [Image.open(p).convert("RGBA") for p in sorted(folder.glob(f"{kind}_[0-9][0-9].png"))]
+    if not frames:
+        raise SystemExit(f"no {kind} pictures in {folder}")
+    return frames
+
+
+def common(pictures):
+    """For each pixel, what most of `pictures` (one size) have there: the backdrop the wizards stand in front of."""
+    data = [list(p.get_flattened_data()) for p in pictures]
+    return [Counter(pixel).most_common(1)[0] for pixel in zip(*data)]
+
+
+def with_face(frames, shape, face):
+    """`shape` (a frame of the base wizard) with `face` in place of what differs from wizard to wizard."""
+    usual = common(frames)
+    half = len(frames) / 2
+    own = [n for n, (p, (value, count)) in enumerate(zip(shape.get_flattened_data(), usual)) if p[3] and (p != value or count <= half)]
+    if not own:
+        return shape
+    xs, ys = [n % shape.width for n in own], [n // shape.width for n in own]
+    box = (min(xs), min(ys), max(xs) + 1, max(ys) + 1)
+    scaled = face.resize((box[2] - box[0], box[3] - box[1]), Image.NEAREST)
+    out = shape.copy()
+    for n in own:
+        x, y = n % shape.width, n // shape.width
+        out.putpixel((x, y), scaled.getpixel((x - box[0], y - box[1]))[:3] + (255,))
+    return out
+
+
+def find_in(part, whole):
+    """Where `part` was cut from `whole`."""
+    pixels = [(x, y, part.getpixel((x, y))) for y in range(part.height) for x in range(part.width)
+              if part.getpixel((x, y))[3]]
+    best = max(((x, y) for y in range(whole.height - part.height + 1) for x in range(whole.width - part.width + 1)),
+               key=lambda at: sum(whole.getpixel((at[0] + x, at[1] + y)) == p for x, y, p in pixels))
+    return best + (best[0] + part.width, best[1] + part.height)
+
+
+def copy_wizard(source, originals, name, number):
+    """The pictures of the new wizard `name` into the mod's own `assets-local`. `originals` is the extracted
+    `art/wizards` of the original game, which shapes the scenes Warlord has no picture for."""
+    source = source / "Wizard"
+    target = MOD / "assets-local/art/wizards" / name
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    made = {kind: [Image.open(source / f"{stem.format(number)}.png").convert("RGBA") for stem in stems]
+            for kind, stems in WIZARD_PICTURES.items()}
+    portrait, figure = made["portrait"][0], made["lose"][0]
+    shape = originals / SHAPE_OF
+    others = sorted(p for p in originals.iterdir() if p.is_dir())
+
+    made["hall"] = [portrait.resize(wizard_frames(shape, "hall")[0].size, Image.LANCZOS)]
+    dark = [c.point(lambda v: int(v * PARADE_SHADE)) for c in figure.split()[:3]]
+    made["parade"] = [Image.merge("RGBA", (*dark, figure.getchannel("A")))] * 5
+    # The hand that reaches out of the picture of the wizard's back.
+    made["seize"] = [made["stand"][0].crop(find_in(wizard_frames(shape, "seize")[0], wizard_frames(shape, "stand")[0]))]
+    for kind in ("sphere", "parade_rival"):
+        columns = [wizard_frames(other, kind) for other in others]
+        made[kind] = [with_face([column[n] for column in columns], frame, portrait)
+                      for n, frame in enumerate(wizard_frames(shape, kind))]
+    # The wizard pulled apart in the lab: the figure, ever taller, before the wall every wizard stands before.
+    columns = [wizard_frames(other, "pieces") for other in others]
+    made["pieces"] = []
+    body = figure.crop(figure.getbbox())
+    for n, frame in enumerate(wizard_frames(shape, "pieces")):
+        wall = Image.new("RGBA", frame.size)
+        wall.putdata([value for value, _ in common([column[n] for column in columns])])
+        moved = [i for i, (a, b) in enumerate(zip(frame.get_flattened_data(), wall.get_flattened_data())) if a != b]
+        ys = [i // frame.width for i in moved]
+        xs = [i % frame.width for i in moved]
+        height = max(ys) + 1 - min(ys)
+        stretched = body.resize((min(body.width, max(xs) + 1 - min(xs)), height), Image.NEAREST)
+        wall.alpha_composite(stretched, ((min(xs) + max(xs) + 1 - stretched.width) // 2, min(ys)))
+        made["pieces"].append(wall)
+
+    for kind, frames in made.items():
+        for n, picture in enumerate(frames):
+            picture.save(target / f"{kind}_{n:02}.png")
+    return sum(len(frames) for frames in made.values())
+
+
+def copy_wizards(source, game_dir):
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
+                        str(game_dir / "Master of Magic Caster of Magic DLC"), str(Path(tmp) / "art"), "--loose"],
+                       cwd=REPO, check=True)
+        return sum(copy_wizard(source, Path(tmp) / "art/wizards", name, number) for name, number in NEW_WIZARDS.items())
+
+
 def copy_art(source, game_dir, windows):
     assets = BASE
     # Only what this script writes is replaced: the tree also holds the original's art and Caster of Magic's.
@@ -363,6 +473,8 @@ def main():
                     help="the Data folder of Caster of Magic for Windows")
     ap.add_argument("--townsfolk", action="store_true",
                     help="copy only the townsfolk of the four new races")
+    ap.add_argument("--wizards", action="store_true",
+                    help="make only the pictures of the new wizard, into the mod's own folder")
     ap.add_argument("--heroes", action="store_true",
                     help="copy only the heroes' pictures (the twelve new and the seven renamed), not the rest")
     ap.add_argument("--redrawn", action="store_true",
@@ -374,6 +486,9 @@ def main():
     args = ap.parse_args()
     if args.music:
         print(f"made {copy_music(args.mod_source)} music files in {MOD / 'assets-local/audio'}")
+        return
+    if args.wizards:
+        print(f"made {copy_wizards(args.mod_source, args.game)} wizard pictures in {MOD / 'assets-local'}")
         return
     if args.redrawn:
         print(f"copied {copy_redrawn(args.mod_source)} unit pictures to {MOD / 'assets-local'}")
@@ -388,6 +503,7 @@ def main():
         print(f"copied {copy_heroes(args.mod_source, args.windows)} hero pictures to {BASE}")
         return
     print(f"copied {copy_art(args.mod_source, args.game, args.windows)} pictures to {BASE}")
+    print(f"made {copy_wizards(args.mod_source, args.game)} wizard pictures in {MOD / 'assets-local'}")
 
 
 if __name__ == "__main__":

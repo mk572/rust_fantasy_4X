@@ -1,0 +1,4 @@
+// Warlord's own wizard's pictures (`scripts/warlord_mod_art.py --wizards`); they sing with Horus's pieces.
+[
+    (num: 14 /* hadriex */, pictures: (portrait: "art/wizards/hadriex/portrait", mirror: "art/wizards/hadriex/mirror", talk: "art/wizards/hadriex/talk", lab: "art/wizards/hadriex/lab", face: "art/wizards/hadriex/face", face_at: (5, 4), appear: "art/wizards/hadriex/appear", hall: "art/wizards/hadriex/hall", summon: "art/wizards/hadriex/summon", music: (friendly: 61, angry: 62, battle: (91, 92)), win: "art/wizards/hadriex/win", hands: "screens/win/win_017", lose: "art/wizards/hadriex/lose", sphere: "art/wizards/hadriex/sphere", sphere_figure: "art/wizards/hadriex/sphere_figure", stand: "art/wizards/hadriex/stand", pieces: "art/wizards/hadriex/pieces", seize: "art/wizards/hadriex/seize", parade: "art/wizards/hadriex/parade", parade_rival: "art/wizards/hadriex/parade_rival")),
+]

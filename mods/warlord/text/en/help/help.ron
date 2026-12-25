@@ -10,7 +10,7 @@
     (index: 666, title: "Druk'gyalpo", text: "The thunder dragon king: five books each of chaos and life. A Myrran, who starts on Myrror with a Myrror race, and a Sage Master: research is faster."),
     (index: 667, title: "Resheph", text: "The sun of the underworld, god of war and plague: ten books of death. An Enchanter: enchantments cost a quarter less and are harder to dispel."),
     (index: 668, title: "Freya", text: "An elvish sylph with ten books of nature. A Guardian: troops defending her cities fight better, and cities of her home race grow larger."),
-    (index: 669, title: "Hadriex", text: "A statesman with two books in each of the five realms. A Procurator and an Archmage: more casting skill, gained faster."),
+    (index: 669, title: "Horus", text: "A sorcerer: six books of life and five of sorcery. An Archmage: more casting skill, gained faster."),
     (index: 670, title: "Ariel", text: "A high priestess with ten books of life. A Charismatic and a Benefactor: heroes and mercenaries cost less and come at a higher level, and her cities are calmer."),
     (index: 671, title: "Tlaloc", text: "An Aztec priest: five books of nature and six of death. A Cult Leader: religious buildings make more power and calm more unrest."),
     (index: 672, title: "Grimhildr", text: "The sorceress queen of the Norse sagas: six books of sorcery and five of death. An Artificer: magic items cost her half, her machines are stronger, and she begins knowing how to make items."),
@@ -221,4 +221,5 @@
     (index: 3901, title: "Benefactor", text: "You start with 30 fame and Heroic Heart, and your heroes gain +2 attack, +1 defense and +1 resistance. Merchants call twice and mercenaries four times as often. From 1502, if you have the gold, a hero offers service in January and a merchant calls in July; mercenaries come in April and October. Heroes and companies join at a higher level and no level adds to their price."),
     (index: 3902, title: "Enchanter", text: "Enchantments and curses cost a quarter less and are much harder to dispel. Costs 2 picks."),
     (index: 3903, title: "Super Logistics", text: "In battle all friendly units move further, half as much again as with Logistics."),
+    (index: 3904, title: "Hadriex", text: "A statesman with two books in each of the five realms. A Procurator and an Archmage: more casting skill, gained faster."),
 ]
