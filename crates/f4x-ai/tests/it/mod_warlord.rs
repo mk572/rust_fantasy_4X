@@ -1049,3 +1049,20 @@ fn dark_force_wounds_its_bearer_and_no_one_heals_the_rot_bound() -> TestResult {
     assert_eq!(battle.units[0].heal_points(1, false), 0);
     Ok(())
 }
+
+#[test]
+fn a_warded_sides_enemies_fight_with_plain_weapons() -> TestResult {
+    use f4x_def::rules::unit_flag::UnitFlag;
+    let content = Arc::new(warlord()?);
+    let ward = ability(&content, "underworld_ward")?;
+    let mut battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    battle.units[1].grant(ability(&content, "magical_weapon")?);
+    let armed = |b: &Battle| b.now(1).map(|u| u.flag(UnitFlag::MagicalWeapon));
+    assert!(armed(&battle).unwrap_or_default());
+    battle.units[0].grant(ward);
+    for side in [Side::Attacker, Side::Defender] {
+        battle.ready_side(side);
+    }
+    assert!(!armed(&battle).unwrap_or(true));
+    Ok(())
+}

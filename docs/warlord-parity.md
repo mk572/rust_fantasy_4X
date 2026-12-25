@@ -44,9 +44,7 @@ From their help texts ("Not in effect yet"):
 - 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before.
 - 696 `ice_comet`: frozen fliers stay in the air.
 - 666 `aether_surge`: slow spells of casters are not recharged.
-- 356 `divine_judgement`: units that would survive a blow of their own size die too.
 - 633 `disillusionise`: the cost does not grow with what there is to end.
-- 625 `ruler_of_underworld`: finer weapons still go through.
 - 619 `dance_of_death`: no meteors strike them.
 - 343 `conjuring_pact`: the creature is not learned for summoning.
 - 337 `clockwork_tinmen`: they help no construction.

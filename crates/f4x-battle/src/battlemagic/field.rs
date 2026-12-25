@@ -622,6 +622,13 @@ impl Battle {
             b.shot_to_hit += fields.hurricane.shot_to_hit;
             b.breath_to_hit += fields.hurricane.breath_to_hit;
         }
+        let abilities = &self.content.rules.abilities;
+        if u.abilities
+            .iter()
+            .any(|&a| abilities.try_get(a).is_some_and(|d| d.blunts_weapons))
+        {
+            b.magical = false;
+        }
         b.invisible = own(Field::MassInvisibility);
         b.blur = own(Field::Blur);
         b

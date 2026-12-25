@@ -442,6 +442,9 @@ pub struct AbilityDef {
     /// The enchantments on the bearer's side cannot be dispelled.
     #[serde(default)]
     pub binds_enchantments: bool,
+    /// The bearer's weapons count as plain ones, whatever they are made of.
+    #[serde(default)]
+    pub blunts_weapons: bool,
     /// Battlefield spells that stand in every battle of a unit with the ability.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,

@@ -401,7 +401,7 @@ impl World {
             .unwrap_or_default()
     }
 
-    fn hurt_directly(&mut self, unit: hecs::Entity, amount: u32) -> bool {
+    pub(crate) fn hurt_directly(&mut self, unit: hecs::Entity, amount: u32) -> bool {
         let (left, _) = self.units().unit_hits(unit);
         let hurt = self.ecs.get::<&Hurt>(unit).map_or(0, |h| h.0);
         let dealt = amount.min(left);

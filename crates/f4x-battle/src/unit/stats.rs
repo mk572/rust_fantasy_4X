@@ -481,6 +481,12 @@ impl BattleUnit {
             if !self.undead && self.owner_has(rules, GlobalEffect::HolyArms) {
                 s.flags.insert(UnitFlag::MagicalWeapon);
             }
+            if s.abilities
+                .iter()
+                .any(|&a| rules.abilities.get(a).blunts_weapons)
+            {
+                s.flags = s.flags.without(UnitFlag::MagicalWeapon);
+            }
         }
         let mut moves = compute_half(
             Stat::Moves,
@@ -651,6 +657,12 @@ fn sync_flags(mut flags: UnitFlags, abilities: &[Ability], rules: &Rules) -> Uni
     }
     if flags.contains(UnitFlag::Grounds) {
         flags = flags.without(UnitFlag::Flies);
+    }
+    if abilities
+        .iter()
+        .any(|&a| rules.abilities.get(a).blunts_weapons)
+    {
+        flags = flags.without(UnitFlag::MagicalWeapon);
     }
     flags
 }

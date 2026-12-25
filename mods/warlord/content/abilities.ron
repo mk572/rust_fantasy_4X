@@ -14,6 +14,8 @@
         (num: 204, id: "regeneration_4", help: Some(3871), description: "Regeneration heals 4 hit points a turn.", regeneration_heals: Some(4), effects: []),
         (num: 207, id: "binding", help: Some(3873), description: "Friendly enchantments cannot be dispelled.", binds_enchantments: true, effects: []),
         (num: 208, id: "plague_lord", help: Some(3874), description: "Its enemies suffer from plague.", enemy_grants: [209 /* plagued */], effects: []),
+        (num: 210, id: "underworld_ward", help: Some(3839), description: "No enemy weapon is fine enough to pass its ward.", enemy_grants: [211 /* dulled_weapons */], effects: []),
+        (num: 211, id: "dulled_weapons", help: Some(3839), description: "Its weapons are as plain ones.", blunts_weapons: true, effects: []),
         (num: 209, id: "plagued", help: Some(3874), description: "It suffers from plague.", effects: [(effect: Modify(stat: Melee, op: Add, value: -3)), (effect: Modify(stat: Ranged, op: Add, value: -3)), (effect: Modify(stat: Thrown, op: Add, value: -3)), (effect: Modify(stat: Defense, op: Add, value: -3)), (effect: Modify(stat: Resistance, op: Add, value: -6)), (effect: Modify(stat: ToHit, op: Add, value: -1))]),
         (num: 206, id: "rot_bound", description: "Cannot be healed in a battle.", no_healing: true, effects: []),
         (num: 205, id: "regeneration_6", help: Some(3872), description: "Regeneration heals 6 hit points a turn.", regeneration_heals: Some(6), effects: []),

@@ -305,7 +305,8 @@ impl World {
         )
     }
 
-    /// Every unit of the player that fails its save dies: the blow is as large as the unit.
+    /// Every unit of the player that fails its save takes a blow as large as itself; only what
+    /// blunts damage keeps it alive.
     pub(crate) fn divine_judgement(
         &mut self,
         victim: PlayerId,
@@ -313,9 +314,34 @@ impl World {
         rng: &mut GameRng,
     ) -> u32 {
         let modifier = self.content.rules.config.spell_effects.judgement_modifier;
-        self.slay_units(Realm::Life, modifier, rng, Some(spell), |_, _, owner| {
-            owner == victim
-        })
+        let blocked = self.content.rules.battle.invulnerability_block.max(0) as u32;
+        let mut slain = 0;
+        for (unit, owner) in self.all_units_with_owner() {
+            if owner != victim
+                || self.units().unit_protected_from(unit, Some(Realm::Life))
+                || self.spell_spares_unit(unit, spell)
+            {
+                continue;
+            }
+            let units = self.units();
+            let resistance = units.unit_resistance_against(unit, Some(Realm::Life));
+            let invulnerable = units.unit_enchantment_ids(unit).into_iter().any(|s| {
+                f4x_def::rules::unit_effect::UnitEffects::of(self.content.rules.spells.get(s))
+                    .contains(f4x_def::rules::unit_effect::UnitEffect::Invulnerability)
+            });
+            let (left, whole) = units.unit_hits(unit);
+            if resistance_failure(&self.content.rules.battle, resistance, modifier, rng) == 0 {
+                continue;
+            }
+            let blow = whole.saturating_sub(if invulnerable { blocked } else { 0 });
+            if blow >= left {
+                self.remove_unit(unit, crate::hero::Fate::Slain);
+                slain += 1;
+            } else {
+                self.hurt_directly(unit, blow);
+            }
+        }
+        slain
     }
 
     /// Ends the enchantments the owner of the city keeps on it; how many there were.
