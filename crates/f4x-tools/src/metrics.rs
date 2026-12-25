@@ -100,6 +100,12 @@ pub struct Metrics {
     pub research_stalled: u32,
     pub production_rushed: u32,
     pub gold_rushed: u32,
+    pub turns_alive: u32,
+    pub production_made: u32,
+    pub gold_made: u32,
+    pub power_made: u32,
+    pub research_made: u32,
+    pub units_disbanded: u32,
     pub wizards_eliminated: u32,
     pub cities_captured_far_plane: u32,
     pub marches_launched: u32,
@@ -148,7 +154,7 @@ impl Metrics {
             .collect()
     }
 
-    pub fn rows(&self) -> [(&'static str, u32); 93] {
+    pub fn rows(&self) -> [(&'static str, u32); 99] {
         [
             ("cities founded", self.cities_founded),
             ("cities captured", self.cities_captured),
@@ -207,6 +213,12 @@ impl Metrics {
             ("research stalled turns", self.research_stalled),
             ("production rushed", self.production_rushed),
             ("gold paid for rushing", self.gold_rushed),
+            ("turns alive", self.turns_alive),
+            ("production made", self.production_made),
+            ("gold made", self.gold_made),
+            ("power made", self.power_made),
+            ("research made", self.research_made),
+            ("units disbanded", self.units_disbanded),
             ("wizards eliminated", self.wizards_eliminated),
             ("marches launched", self.marches_launched),
             ("soldiers sent on marches", self.march_units),
@@ -525,6 +537,12 @@ impl AddAssign for Metrics {
             research_stalled,
             production_rushed,
             gold_rushed,
+            turns_alive,
+            production_made,
+            gold_made,
+            power_made,
+            research_made,
+            units_disbanded,
             wizards_eliminated,
             cities_captured_far_plane,
             marches_launched,
@@ -619,6 +637,12 @@ impl AddAssign for Metrics {
         self.research_stalled += research_stalled;
         self.production_rushed += production_rushed;
         self.gold_rushed += gold_rushed;
+        self.turns_alive += turns_alive;
+        self.production_made += production_made;
+        self.gold_made += gold_made;
+        self.power_made += power_made;
+        self.research_made += research_made;
+        self.units_disbanded += units_disbanded;
         self.wizards_eliminated += wizards_eliminated;
         self.cities_captured_far_plane += cities_captured_far_plane;
         self.marches_launched += marches_launched;
@@ -808,6 +832,7 @@ impl Tally {
         self.sample_wars(world, round);
         self.sample_settlers(world);
         self.sample_cities(world, round);
+        self.sample_output(world);
         let now = self.mana_now(world);
         for p in world.player_ids() {
             if world.wizard(p).is_none() {
@@ -843,6 +868,35 @@ impl Tally {
             }
         }
         self.mana_left = now;
+    }
+
+    /// What the player's cities and wizard bring in this turn.
+    fn sample_output(&mut self, world: &World) {
+        let whole = |n: f4x_def::half_int::HalfInt| n.floor().max(0) as u32;
+        for p in world.player_ids() {
+            if world.player(p).is_none_or(|q| q.is_defeated()) {
+                continue;
+            }
+            let economy = world.economy();
+            let cities: Vec<_> = economy
+                .cities()
+                .iter()
+                .filter(|(_, city, _)| city.owner == p)
+                .map(|&(e, ..)| economy.city_economy(e))
+                .collect();
+            let income = world.wizard(p).map(|_| world.income(p));
+            self.bump(p, |m| {
+                m.turns_alive += 1;
+                for city in cities.into_iter().flatten() {
+                    m.production_made += whole(city.production);
+                    m.gold_made += whole(city.gold);
+                }
+                if let Some(income) = income {
+                    m.power_made += whole(income.power_base);
+                    m.research_made += income.research.max(0) as u32;
+                }
+            });
+        }
     }
 
     fn sample_settlers(&mut self, world: &World) {
@@ -1494,6 +1548,9 @@ impl Tally {
                         m.diplomacy_started += 1;
                         m.treaties_broken += 1;
                     })
+                }
+                Event::UnitsDisbanded { player, units } => {
+                    self.bump(*player, |m| m.units_disbanded += *units)
                 }
                 Event::ProductionBought { player, cost, .. } => self.bump(*player, |m| {
                     m.production_rushed += 1;

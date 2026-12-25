@@ -139,6 +139,7 @@ pub fn print(opts: &Options, content: &Content, title: &str, played: &[Played]) 
     let ended = played.iter().filter(|g| g.result.over.is_some()).count();
     println!("{ended} of {} games ended with a winner", played.len());
     print_wins(played);
+    print_paired(&seeds, played);
     print_tables(&seeds, played);
     print_casts(content, played);
     print_divergence(opts, &seeds, played);
@@ -185,6 +186,89 @@ fn print_wins(played: &[Played]) {
         won_by(Version::New),
         won_by(Version::Reference),
     );
+}
+
+/// What the live AI made of a seat less what the reference made of the same seat of the same seed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Paired {
+    reference: f64,
+    new: f64,
+    /// The standard error of the difference. Seats of one seed share a world, so the seeds are the sample.
+    error: f64,
+}
+
+fn paired(
+    seeds: &[u64],
+    played: &[Played],
+    value: impl Fn(&GameResult, PlayerId) -> f64,
+) -> Paired {
+    let mut each: Vec<(f64, f64)> = Vec::new();
+    for &seed in seeds {
+        let (mut new, mut reference, mut seats) = (0.0, 0.0, 0.0);
+        for game in played
+            .iter()
+            .filter(|g| g.seed == seed && g.pure().is_none())
+        {
+            for (player, _) in &game.result.standing {
+                let made = value(game.result, *player);
+                match game.version_of(*player) {
+                    Version::New => new += made,
+                    Version::Reference => reference += made,
+                }
+                seats += 0.5;
+            }
+        }
+        if seats > 0.0 {
+            each.push((new / seats, reference / seats));
+        }
+    }
+    let n = each.len().max(1) as f64;
+    let mean = |of: &dyn Fn(&(f64, f64)) -> f64| each.iter().map(of).sum::<f64>() / n;
+    let gain = mean(&|e| e.0 - e.1);
+    let spread = mean(&|e| (e.0 - e.1 - gain).powi(2));
+    Paired {
+        reference: mean(&|e| e.1),
+        new: mean(&|e| e.0),
+        error: (spread / (n - 1.0).max(1.0)).sqrt(),
+    }
+}
+
+fn print_paired(seeds: &[u64], played: &[Played]) {
+    if played.iter().all(|g| g.pure().is_some()) {
+        return;
+    }
+    println!();
+    println!("Paired: the same seat played by both, a wizard (mean, difference, standard error):");
+    let row = |label: &str, p: Paired| {
+        println!(
+            "{label:<28}{:>10.1}{:>10.1}{:>+10.1} +-{:<8.1}",
+            p.reference,
+            p.new,
+            p.new - p.reference,
+            p.error
+        );
+    };
+    println!("{:<28}{:>10}{:>10}{:>10}", "", "ref", "new", "gain");
+    let won = |g: &GameResult, p| f64::from(u8::from(g.over.is_some_and(|o| o.winner == p)));
+    row(
+        "won, percent",
+        paired(seeds, played, |g, p| 100.0 * won(g, p)),
+    );
+    let labels = Standing::default().rows();
+    for (i, (label, _)) in labels.iter().enumerate() {
+        let value = |g: &GameResult, p| {
+            let of = g.standing.iter().find(|(q, _)| *q == p);
+            of.map_or(0.0, |(_, s)| s.rows()[i].1 as f64)
+        };
+        row(label, paired(seeds, played, value));
+    }
+    for (i, (label, _)) in Metrics::default().rows().iter().enumerate() {
+        let value = |g: &GameResult, p| f64::from(g.tally.of(p).rows()[i].1);
+        let p = paired(seeds, played, value);
+        if (p.new - p.reference).abs() > p.error || label.ends_with(" made") {
+            row(label, p);
+        }
+    }
 }
 
 fn print_tables(seeds: &[u64], played: &[Played]) {
@@ -380,6 +464,33 @@ mod tests {
         ];
         let names: Vec<String> = columns(&versus).into_iter().map(|(n, _)| n).collect();
         assert_eq!(names, ["ref-all", "mixed: ref", "mixed: new", "new-all"]);
+    }
+
+    #[test]
+    fn a_seat_is_compared_with_the_same_seat_played_by_the_other() {
+        use Version::{New as N, Reference as R};
+        let seats = |a, b| {
+            let mut r = result(Vec::new());
+            let with = |score| Standing {
+                score,
+                ..Standing::default()
+            };
+            r.standing = vec![(PlayerId(0), with(a)), (PlayerId(1), with(b))];
+            r
+        };
+        // The first seat is worth 100 more; the live AI makes 10 more of any.
+        let (first, last) = (seats(210, 100), seats(200, 110));
+        let games = [
+            played(1, "new-first", &[N, R], &first),
+            played(1, "new-last", &[R, N], &last),
+            played(1, "new-all", &[N, N], &first),
+        ];
+        let score = |g: &GameResult, p| {
+            let of = g.standing.iter().find(|(q, _)| *q == p);
+            of.map_or(0.0, |(_, s)| f64::from(s.score))
+        };
+        let p = paired(&[1], &games, score);
+        assert_eq!((p.new, p.reference), (160.0, 150.0));
     }
 
     #[test]
