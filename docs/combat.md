@@ -255,6 +255,7 @@ battle AI on open ground, checking the battle invariants after every command.
 | `heroes` | hero against hero, rolled per seed, best of three |
 | `abilities` | what an ability the ladder never saw multiplies a unit's exchange rate by: its carriers against units of like worth, with and without it (`--ability`, `--mod`); the factors go into `fixed` of `unit_estimate.ron` |
 | `spells` | a reference unit against every other with and without a spell (`--level`, `--balance`, `--hurt`, `--count`, `--trace`) |
+| `speed` | how long an order takes as the sides grow (9 to 60 units a side; open, walls, wizards with every battle spell); its result number changes when a battle goes another way |
 
 Fights without winner after 100 turns are stalemates. It exits 1 on a fight that never ends, a refused AI
 order or a broken invariant. Long runs go through `scripts/cool_run.sh`; archives are kept locally in

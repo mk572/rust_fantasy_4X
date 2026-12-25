@@ -279,7 +279,6 @@ mod tests {
         let reach = f.battle.reachable(f.ours);
         let free = reach
             .keys()
-            .copied()
             .find(|&c| f.battle.unit_at(c).is_none())
             .ok_or("the unit can reach no free square")?;
         assert_eq!(image(&f, &mut ui, true, Some(free)), BOOT);

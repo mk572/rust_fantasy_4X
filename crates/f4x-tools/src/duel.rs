@@ -70,6 +70,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if mode == "spells" {
         return crate::spell_duel::run(&args[1..]);
     }
+    if mode == "speed" {
+        return crate::battle_speed::run(&args[1..]);
+    }
     if mode == "heroes" {
         return crate::hero_duel::run(&args[1..]);
     }

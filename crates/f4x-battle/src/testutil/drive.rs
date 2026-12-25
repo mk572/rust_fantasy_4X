@@ -368,7 +368,7 @@ pub fn battle_policy(battle: &Battle) -> Option<BattleCommand> {
             let here = distance(unit.cell, enemy.cell);
             let best = battle
                 .reachable(unit.id)
-                .into_iter()
+                .entries()
                 .min_by_key(|&(p, cost)| (distance(p, enemy.cell), cost, p));
             if let Some((to, _)) = best {
                 if distance(to, enemy.cell) < here {

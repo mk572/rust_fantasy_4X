@@ -16,7 +16,7 @@ impl Battle {
         let mut out = Vec::new();
         for u in self.active_units(side) {
             let unit = u.id;
-            let mut moves: Vec<_> = self.reachable(unit).into_keys().collect();
+            let mut moves: Vec<_> = self.reachable(unit).keys().collect();
             moves.sort_unstable();
             if u.moves_left > 0 {
                 out.extend(moves.into_iter().map(|to| BattleCommand::Move { unit, to }));

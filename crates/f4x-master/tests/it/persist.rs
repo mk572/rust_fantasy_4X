@@ -148,7 +148,7 @@ fn next_order(game: &Game, a: PlayerId) -> (PlayerId, BattleCommand) {
                 return (player, order);
             }
         }
-        let mut steps: Vec<Pos> = battle.reachable(u.id).into_keys().collect();
+        let mut steps: Vec<Pos> = battle.reachable(u.id).keys().collect();
         steps.sort();
         let best = steps.into_iter().min_by_key(|&at| nearest(at));
         if let Some(to) = best.filter(|&to| nearest(to) < nearest(u.cell)) {

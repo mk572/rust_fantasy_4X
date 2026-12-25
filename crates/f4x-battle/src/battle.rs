@@ -29,6 +29,7 @@ use rand::RngExt;
 use crate::attack::{self, Damage, Fighter};
 use crate::battlemagic::field::Field;
 use crate::battlemagic::{trap, vortex};
+use crate::map::squares::Squares;
 use crate::map::{distance, BattleMap, Pos};
 use f4x_def::rng::GameRng;
 
@@ -562,24 +563,25 @@ impl Battle {
         self.units.iter().find(|u| u.is_active() && u.cell == cell)
     }
 
-    pub fn reachable(&self, unit: usize) -> std::collections::HashMap<Pos, HalfInt> {
+    pub fn reachable(&self, unit: usize) -> Squares<HalfInt> {
         let Some(u) = self.units.get(unit).filter(|u| u.is_active()) else {
             return Default::default();
         };
         if u.moves_left > 0 && u.moves_instantly() {
             return self.instant_squares(unit);
         }
-        let occupied = |p: Pos| self.is_occupied(p);
+        let taken = self.taken_squares();
+        let occupied = |p: Pos| taken.contains_key(&p);
         self.map
             .reachable_as(u.cell, u.moves_left, u.mover(), &occupied)
-            .into_iter()
+            .entries()
             .filter(|&(p, _)| p != u.cell)
             .map(|(p, (c, _))| (p, c))
             .collect()
     }
 
     /// `Move_Battle_Unit`: no path is walked, and a unit with less left spends that.
-    pub fn instant_squares(&self, unit: usize) -> std::collections::HashMap<Pos, HalfInt> {
+    pub fn instant_squares(&self, unit: usize) -> Squares<HalfInt> {
         let cell = self.units[unit].cell;
         self.free_squares()
             .into_iter()
@@ -588,13 +590,24 @@ impl Battle {
             .collect()
     }
 
+    /// Every square `is_occupied` holds for.
+    pub fn taken_squares(&self) -> Squares<()> {
+        let units = self.units.iter().filter(|u| u.is_active());
+        let cells = units
+            .map(|u| u.cell)
+            .chain(self.vortices.iter().map(|v| v.cell));
+        cells.map(|cell| (cell, ())).collect()
+    }
+
     pub fn free_squares(&self) -> Vec<Pos> {
+        let standing = self.units.iter().filter(|u| u.is_active());
+        let standing: Squares<()> = standing.map(|u| (u.cell, ())).collect();
         let mut squares = Vec::new();
         for y in 0..crate::map::GRID_H {
             for x in 0..crate::map::GRID_W {
                 let p = (x, y);
                 let open = self.map.enter_cost(p, false).is_some() && !self.map.is_shut_tower(p);
-                if open && self.unit_at(p).is_none() {
+                if open && !standing.contains_key(&p) {
                     squares.push(p);
                 }
             }
@@ -1152,7 +1165,8 @@ impl Battle {
                         path: vec![to],
                     });
                 } else {
-                    let occupied = |p: Pos| self.is_occupied(p);
+                    let taken = self.taken_squares();
+                    let occupied = |p: Pos| taken.contains_key(&p);
                     let reach = self
                         .map
                         .reachable_as(u.cell, u.moves_left, u.mover(), &occupied);
@@ -1343,7 +1357,7 @@ impl Battle {
             .loss(hero, u.sheet().overland_moves, fastest)
     }
 
-    pub fn unit_worth(&self, u: &BattleUnit) -> f32 {
+    pub(crate) fn work_out_worth(&self, u: &BattleUnit) -> f32 {
         let rules = &self.content.rules;
         let Some(def) = u.unit_id.map(|d| rules.units.get(d)) else {
             return 0.0;
@@ -1421,6 +1435,7 @@ impl Battle {
     }
 
     pub fn melee_fighters(&self, att: usize, def: usize) -> (Fighter, Fighter) {
+        let _held = self.hold();
         let reach_blocked =
             self.units[def].flag(UnitFlag::Flies) && !self.units[att].flag(UnitFlag::Flies);
         let mut a = self.fighter(att, reach_blocked);
@@ -1506,6 +1521,7 @@ impl Battle {
     }
 
     pub fn shot_of(&self, att: usize, def: usize) -> (attack::Combatant, attack::DefenderState) {
+        let _held = self.hold();
         let penalty = {
             let a = &self.units[att];
             if a.ranged_kind == RangedKind::Missile

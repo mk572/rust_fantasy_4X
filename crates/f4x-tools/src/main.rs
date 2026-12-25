@@ -14,6 +14,7 @@
 )]
 
 mod ability_duel;
+mod battle_speed;
 mod cache;
 mod console_cmd;
 mod contestant;
@@ -84,6 +85,8 @@ const USAGE: &str = "usage:
   f4x-tools duel pairs|teams|ladder [--units N,..] [--seeds N] [--battles N] [--csv FILE]
                                               real battles between shipped units, played by the battle AI, with the
                                               rules' invariants checked and the win rate of each unit (task 655)
+  f4x-tools duel speed [--sizes N,..] [--battles N] [--turns N]
+                                              the time of a battle order as the sides grow
   f4x-tools soak-diff SNAPSHOT_A SNAPSHOT_B   show how two saved games differ
   f4x-tools world-methods                      methods on World per file of f4x-core, and the files over the guideline
                                               (a report, not a test)";

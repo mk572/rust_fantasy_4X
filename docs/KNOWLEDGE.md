@@ -232,6 +232,10 @@ correctly on the replayed position and did nothing in the game).
   second worktree (`git worktree add DIR HEAD`, `CARGO_TARGET_DIR=OTHER cargo build --release -p
   f4x-tools`), play the bench snapshots with both binaries (`soak --from soak-out/bench/p5/seed25/t0400.f4x
   --players 5 --turns 460 --snapshots-every 20 --out DIR`) and `diff -r` the saves.
+- **Battle code is judged by how an order's time grows with the units** (`f4x-tools duel speed`), not by its share of
+  a soak: battles of nine are 2% of a game, yet one order of 60 a side took 3 ms, 50 times one of nine. While an
+  order is chosen, `Battle::hold` keeps what each unit gets from the others; the borrow makes a stale value impossible.
+  What a spell may be aimed at and is worth does not hang on which unit casts it, so it is asked once for the side.
 - **A `PlayerView` works out what the player sees on first use, so one view serves a whole read-only pass.** The
   passenger check made two for each marked unit; that and saying where each way is cut off, which nobody read,
   took a fifth of a late turn. Ask `is_cut_off`, not `why_no_path`, when only yes or no is wanted.

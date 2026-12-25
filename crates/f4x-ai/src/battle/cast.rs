@@ -17,6 +17,7 @@ use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 
 pub fn next_command(battle: &Battle) -> Option<BattleCommand> {
+    let _held = battle.hold();
     Some(
         ai::surface_order(battle)
             .or_else(|| cast_choice(battle))
@@ -52,6 +53,8 @@ pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
     };
     let dearest = enemies.iter().map(|e| worth(battle, e)).fold(0.0, f32::max);
     let mut best: Option<(Tier, f32, BattleCommand)> = None;
+    // Units of a side often know the same spells, and what a cast is worth does not hang on who casts it.
+    let mut known: Vec<((SpellId, u32), Vec<Judged>)> = Vec::new();
     for (unit, cast) in battle.legal_unit_casts() {
         let free = battle
             .unit_spells(unit)
@@ -59,12 +62,23 @@ pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
             .any(|s| s.spell == cast.spell && s.cost == 0);
         let mana = if free { 0 } else { cast.least_mana };
         let def = battle.content.rules.spells.get(cast.spell);
-        for &aim in &cast.aims {
-            let judged = if BattleEffect::of(def) == Some(BattleEffect::InstallTrap) {
-                scene.trap_judged(unit, cast.least_mana)
-            } else {
-                scene.judge(cast.spell, def, aim, cast.least_mana, cast.least_mana)
-            };
+        let judge_all = || -> Vec<Judged> {
+            let aims = cast.aims.iter();
+            aims.map(|&aim| scene.judge(cast.spell, def, aim, cast.least_mana, cast.least_mana))
+                .collect()
+        };
+        let key = (cast.spell, cast.least_mana);
+        let place = if BattleEffect::of(def) == Some(BattleEffect::InstallTrap) {
+            let trap = scene.trap_judged(unit, cast.least_mana);
+            known.push((key, vec![trap; cast.aims.len()]));
+            known.len() - 1
+        } else if let Some(at) = known.iter().position(|(k, _)| *k == key) {
+            at
+        } else {
+            known.push((key, judge_all()));
+            known.len() - 1
+        };
+        for (&aim, &judged) in cast.aims.iter().zip(&known[place].1) {
             if judged.value < scene.floor_for(&judged, floor) {
                 continue;
             }
@@ -410,14 +424,22 @@ impl Scene<'_> {
         if odds.kill_chance >= choice.kill_odds {
             return Some((killed(), true, least));
         }
-        let mut extra = 1;
-        while least + extra <= most {
-            if let Some(more) = self.battle.preview_spell_damage(spell, target.id, extra) {
-                if more.kill_chance >= choice.kill_odds {
-                    return Some((killed(), true, least + extra));
+        // More mana never makes a kill less likely, so the least that is enough is found by halving.
+        let kills = |extra: u32| {
+            let odds = self.battle.preview_spell_damage(spell, target.id, extra);
+            odds.is_some_and(|odds| odds.kill_chance >= choice.kill_odds)
+        };
+        let (mut short, mut enough) = (0, most.saturating_sub(least));
+        if enough > 0 && kills(enough) {
+            while enough - short > 1 {
+                let between = short + (enough - short) / 2;
+                if kills(between) {
+                    enough = between;
+                } else {
+                    short = between;
                 }
             }
-            extra += 1;
+            return Some((killed(), true, least + enough));
         }
         Some((hurt(odds.mean), false, least))
     }

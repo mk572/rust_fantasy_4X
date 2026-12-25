@@ -1,6 +1,6 @@
 //! Class 9: the field (`docs/combat.md` sections 3 and 7).
 
-use std::collections::HashMap;
+use f4x_battle::map::squares::Squares;
 
 use f4x_battle::battle::Battle;
 use f4x_battle::map::{
@@ -60,7 +60,7 @@ fn every_field_gives_each_side_its_full_count_of_open_squares_and_the_sides_can_
                     b.map
                         .reachable_as(from, HalfInt::from_int(1000), Mover::walker(), &|_| false);
                 for &to in &sides[1] {
-                    let beside = b.map.has_wall(to) && reach.keys().any(|&p| distance(p, to) == 1);
+                    let beside = b.map.has_wall(to) && reach.keys().any(|p| distance(p, to) == 1);
                     if !reach.contains_key(&to) && !beside {
                         wrong.push(format!(
                             "{ground:?} seed {seed}: a walker on {from:?} cannot reach {to:?}"
@@ -91,7 +91,7 @@ fn reach_problems(b: &Battle, id: usize) -> Vec<String> {
         let mut free = b.free_squares();
         free.retain(|&p| p != u.cell);
         let cost = b.map.movement().teleport;
-        let want: HashMap<Pos, HalfInt> = free.into_iter().map(|p| (p, cost)).collect();
+        let want: Squares<HalfInt> = free.into_iter().map(|p| (p, cost)).collect();
         if listed != want {
             out.push(format!(
                 "teleporter {id}: {} squares listed, {} free",
@@ -131,7 +131,7 @@ fn reach_problems(b: &Battle, id: usize) -> Vec<String> {
                 },
         )
     };
-    for (&p, &(cost, from)) in &search {
+    for (p, (cost, from)) in search.entries() {
         if p == u.cell {
             continue;
         }
@@ -173,7 +173,7 @@ fn reach_problems(b: &Battle, id: usize) -> Vec<String> {
         ));
     }
     if !b.map.is_city() {
-        let mut from: Vec<(Pos, HalfInt)> = search.iter().map(|(&p, &(c, _))| (p, c)).collect();
+        let mut from: Vec<(Pos, HalfInt)> = search.entries().map(|(p, (c, _))| (p, c)).collect();
         from.push((u.cell, HalfInt::ZERO));
         for (q, c) in from {
             if c >= points {

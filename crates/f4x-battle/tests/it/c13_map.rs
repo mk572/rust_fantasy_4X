@@ -1,6 +1,7 @@
 //! Class 13: the field.
 
 use f4x_battle::map::layout::{Set, Spec};
+use f4x_battle::map::squares::Squares;
 use f4x_battle::map::*;
 use f4x_battle::testutil::{movement, open_map};
 use f4x_def::half_int::HalfInt;
@@ -8,7 +9,6 @@ use f4x_def::map::TerrainClass;
 use f4x_def::testdir::TestResult;
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
-use std::collections::HashMap;
 
 fn none(_: Pos) -> bool {
     false
@@ -262,10 +262,15 @@ fn a_standing_tower_is_entered_as_the_battle_rules_say() {
     }
 }
 
-fn path_to(reach: &HashMap<Pos, (HalfInt, Pos)>, from: Pos, to: Pos) -> Vec<Pos> {
+fn path_to(reach: &Squares<(HalfInt, Pos)>, from: Pos, to: Pos) -> Vec<Pos> {
     let mut path = vec![to];
     while *path.last().expect("not empty") != from {
-        path.push(reach[path.last().expect("not empty")].1);
+        path.push(
+            reach
+                .get(path.last().expect("not empty"))
+                .expect("reached")
+                .1,
+        );
     }
     path
 }
@@ -283,11 +288,7 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
     let far = HalfInt::from_int(40);
     for from in [inside, on_wall] {
         let reach = m.reachable_as(from, far, walker(), &none);
-        let outside: Vec<Pos> = reach
-            .keys()
-            .copied()
-            .filter(|&p| !m.in_city_area(p))
-            .collect();
+        let outside: Vec<Pos> = reach.keys().filter(|&p| !m.in_city_area(p)).collect();
         assert!(!outside.is_empty(), "from {from:?} the way out is found");
         for out in outside {
             assert!(
@@ -321,12 +322,12 @@ fn a_unit_inside_the_unbroken_walls_leaves_only_through_a_gate() {
     }
     let gates_blocked = |p: Pos| m.is_gate(p);
     let reach = m.reachable_as(inside, far, walker(), &gates_blocked);
-    assert!(reach.keys().all(|&p| m.in_city_area(p)), "walled in");
+    assert!(reach.keys().all(|p| m.in_city_area(p)), "walled in");
     m.break_wall(on_wall);
     let gates_blocked = |p: Pos| m.is_gate(p);
     let reach = m.reachable_as(inside, far, walker(), &gates_blocked);
     assert!(
-        reach.keys().any(|&p| !m.in_city_area(p)),
+        reach.keys().any(|p| !m.in_city_area(p)),
         "out through the breach"
     );
 }

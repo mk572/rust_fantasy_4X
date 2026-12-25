@@ -130,6 +130,21 @@ impl Battle {
         aim: SpellAim,
         mana: u32,
     ) -> Result<(SpellDef, SpellType, SpellSource, i32, i32), BattleError> {
+        let (def, kind, source, paid, pool) = self.check_unit_spell(unit, spell, mana)?;
+        let u = self.check_unit(unit)?;
+        self.check_aim(u.side, spell, def, &kind, aim)
+            .and_then(|()| self.check_caster_state(u, &kind))
+            .map_err(BattleError::Spell)?;
+        Ok((def.clone(), kind, source, paid, pool))
+    }
+
+    /// Whether the unit may cast the spell at all, whatever it aims at.
+    fn check_unit_spell(
+        &self,
+        unit: usize,
+        spell: SpellId,
+        mana: u32,
+    ) -> Result<(&SpellDef, SpellType, SpellSource, i32, i32), BattleError> {
         let err = BattleError::Spell;
         if self.winner.is_some() {
             return Err(BattleError::Over);
@@ -146,9 +161,9 @@ impl Battle {
             .into_iter()
             .find(|(s, _)| *s == spell)
             .ok_or(err(SpellError::NotKnown))?;
-        let def = self.content.rules.spells.get(spell).clone();
-        let kind = SpellType::of(spell, &def).ok_or(err(SpellError::Unsupported))?;
-        let least = self.unit_spell_cost(&def, u.side);
+        let def = self.content.rules.spells.get(spell);
+        let kind = SpellType::of(spell, def).ok_or(err(SpellError::Unsupported))?;
+        let least = self.unit_spell_cost(def, u.side);
         let (paid, pool) = match source {
             SpellSource::Mana if kind.takes_extra_mana(&self.content.rules.battle) => {
                 let pool = if mana == 0 { least } else { mana as i32 };
@@ -166,30 +181,34 @@ impl Battle {
         if self.ward_stops(u.side, Some(def.realm)) {
             return Err(err(SpellError::Warded));
         }
-        self.check_aim(u.side, spell, &def, &kind, aim)
-            .map_err(err)?;
-        if kind == SpellType::InstallTrap && self.has_trap(u.side, u.cell) {
-            return Err(err(SpellError::Target(TargetError::TrapThere)));
-        }
-        if kind == SpellType::TacticalRetreat {
-            if self.active_units(u.side).count() <= 1 {
-                return Err(err(SpellError::Target(TargetError::LastStanding)));
-            }
-            let least = self.content.rules.battle.retreat.at_least_lost_percent;
-            if u.lost() * 100 < least * u.max_hit_points() {
-                return Err(err(SpellError::Target(TargetError::TooHealthy)));
-            }
-        }
-        if kind == SpellType::BigRedButton {
-            let most = self.content.rules.battle.self_destruct.at_most_percent;
-            if u.health() * 100.0 > most as f32 {
-                return Err(err(SpellError::Target(TargetError::TooHealthy)));
-            }
-        }
         Ok((def, kind, source, paid, pool))
     }
 
+    /// What some spells ask of the unit that casts them.
+    fn check_caster_state(&self, u: &BattleUnit, kind: &SpellType) -> Result<(), SpellError> {
+        if *kind == SpellType::InstallTrap && self.has_trap(u.side, u.cell) {
+            return Err(SpellError::Target(TargetError::TrapThere));
+        }
+        if *kind == SpellType::TacticalRetreat {
+            if self.active_units(u.side).count() <= 1 {
+                return Err(SpellError::Target(TargetError::LastStanding));
+            }
+            let least = self.content.rules.battle.retreat.at_least_lost_percent;
+            if u.lost() * 100 < least * u.max_hit_points() {
+                return Err(SpellError::Target(TargetError::TooHealthy));
+            }
+        }
+        if *kind == SpellType::BigRedButton {
+            let most = self.content.rules.battle.self_destruct.at_most_percent;
+            if u.health() * 100.0 > most as f32 {
+                return Err(SpellError::Target(TargetError::TooHealthy));
+            }
+        }
+        Ok(())
+    }
+
     pub fn legal_unit_casts(&self) -> Vec<(usize, LegalCast)> {
+        let _held = self.hold();
         let mut candidates = vec![SpellAim::None];
         candidates.extend(self.units.iter().map(|u| SpellAim::Unit(u.id)));
         let circles = self.summon_circles_of(self.player_of(self.active));
@@ -206,9 +225,10 @@ impl Battle {
             }
         }
         let mut out = Vec::new();
-        let ids: Vec<usize> = self.active_units(self.active).map(|u| u.id).collect();
-        for id in ids {
-            let mana = self.unit(id).map_or(0, |u| u.mana);
+        // What a spell may be aimed at is the same for every unit of the side.
+        let mut aims_of: Vec<(SpellId, Vec<SpellAim>)> = Vec::new();
+        for u in self.active_units(self.active) {
+            let (id, mana) = (u.id, u.mana);
             for s in self.unit_spells(id) {
                 if !s.castable {
                     continue;
@@ -220,11 +240,24 @@ impl Battle {
                 } else {
                     cost
                 };
-                let aims: Vec<SpellAim> = candidates
-                    .iter()
-                    .copied()
-                    .filter(|&aim| self.check_unit_cast(id, s.spell, aim, cost).is_ok())
-                    .collect();
+                let Ok((def, kind, ..)) = self.check_unit_spell(id, s.spell, cost) else {
+                    continue;
+                };
+                if self.check_caster_state(u, &kind).is_err() {
+                    continue;
+                }
+                let aims = match aims_of.iter().find(|(spell, _)| *spell == s.spell) {
+                    Some((_, known)) => known.clone(),
+                    None => {
+                        let fits = |&aim: &SpellAim| {
+                            let checked = self.check_aim(u.side, s.spell, def, &kind, aim);
+                            checked.is_ok()
+                        };
+                        let aims: Vec<SpellAim> = candidates.iter().copied().filter(fits).collect();
+                        aims_of.push((s.spell, aims.clone()));
+                        aims
+                    }
+                };
                 if !aims.is_empty() {
                     out.push((
                         id,

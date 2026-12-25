@@ -64,7 +64,7 @@ fn wall_order(battle: &Battle, unit: &BattleUnit, enemy: &BattleUnit) -> Option<
         .min_by_key(|&&w| (distance(w, enemy.cell), w))?;
     let to = battle
         .reachable(unit.id)
-        .into_iter()
+        .entries()
         .filter(|&(p, _)| distance(p, target) == 1)
         .min_by_key(|&(p, cost)| (distance(p, enemy.cell), cost, p))
         .map(|(p, _)| p)?;
@@ -111,7 +111,7 @@ pub fn baseline_command(battle: &Battle) -> BattleCommand {
                 let here = distance(unit.cell, enemy.cell);
                 let best: Option<(Pos, HalfInt)> = battle
                     .reachable(unit.id)
-                    .into_iter()
+                    .entries()
                     .min_by_key(|&(p, cost)| (distance(p, enemy.cell), cost, p));
                 if let Some((to, _)) = best {
                     if distance(to, enemy.cell) < here {
@@ -266,6 +266,7 @@ pub fn retreat(battle: &Battle) -> Option<BattleCommand> {
 }
 
 pub fn next_command(battle: &Battle) -> BattleCommand {
+    let _held = battle.hold();
     let side = battle.active;
     for unit in battle.active_units(side) {
         if unit.moves_left == 0 {
@@ -345,23 +346,18 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         if unit.moves_left == 0 || (has_shot && !adjacent) || behind_walls {
             return BattleCommand::Done { unit: unit.id };
         }
-        let hurts =
-            |e: &&BattleUnit| attack_value(battle, &battle.content.rules, unit, e, false) > 0.0;
-        if !enemies.iter().any(hurts)
+        let harm = |e: &BattleUnit| attack_value(battle, &battle.content.rules, unit, e, false);
+        let blows: Vec<(f32, &BattleUnit)> = enemies.iter().map(|&e| (harm(e), e)).collect();
+        if !blows.iter().any(|&(harm, _)| harm > 0.0)
             && field_worth(battle, side.other()) > field_worth(battle, side)
         {
             return BattleCommand::Done { unit: unit.id };
         }
-        let goal = *enemies
+        let goal = blows
             .iter()
-            .max_by(|a, b| {
-                let value = |e: &&BattleUnit| {
-                    attack_value(battle, &battle.content.rules, unit, e, false)
-                        / (1.0 + distance(unit.cell, e.cell) as f32)
-                };
-                value(a).rank_cmp(&value(b)).then(b.id.cmp(&a.id))
-            })
-            .unwrap_or(&nearest);
+            .map(|&(harm, e)| (harm / (1.0 + distance(unit.cell, e.cell) as f32), e))
+            .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.id.cmp(&a.1.id)))
+            .map_or(nearest, |(_, e)| e);
         if let Some(to) = approach(battle, unit, goal) {
             return BattleCommand::Move { unit: unit.id, to };
         }
@@ -380,7 +376,7 @@ fn approach(battle: &Battle, unit: &BattleUnit, goal: &BattleUnit) -> Option<Pos
     let here = distance(unit.cell, goal.cell);
     battle
         .reachable(unit.id)
-        .into_iter()
+        .entries()
         .min_by_key(|&(p, cost)| (distance(p, goal.cell), cost, p))
         .filter(|&(p, _)| distance(p, goal.cell) < here)
         .map(|(p, _)| p)

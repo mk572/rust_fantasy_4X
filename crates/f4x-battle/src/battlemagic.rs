@@ -1,6 +1,7 @@
 //! Battle spellcasting; what it does to the world is in `f4x-core`'s `battle/`.
 
 pub mod aim;
+pub mod aura;
 pub mod bud;
 pub mod caster;
 pub mod casting;

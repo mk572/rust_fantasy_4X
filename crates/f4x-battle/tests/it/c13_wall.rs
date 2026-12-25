@@ -497,11 +497,11 @@ fn a_flying_fortress_shuts_the_city_to_walkers_and_its_walkers_in() {
         u.force_moves(HalfInt::from_int(10));
         u.refill_moves();
     }
-    let area = |reach: &std::collections::HashMap<Pos, HalfInt>| {
-        reach.keys().any(|&p| b.map.in_city_area(p))
+    let area = |reach: &f4x_battle::map::squares::Squares<HalfInt>| {
+        reach.keys().any(|p| b.map.in_city_area(p))
     };
-    let ring = |reach: &std::collections::HashMap<Pos, HalfInt>| {
-        reach.keys().any(|&p| b.map.in_city_surround(p))
+    let ring = |reach: &f4x_battle::map::squares::Squares<HalfInt>| {
+        reach.keys().any(|p| b.map.in_city_surround(p))
     };
     let (out, fly) = (b.reachable(0), b.reachable(1));
     assert!(ring(&out) && !area(&out));

@@ -8,7 +8,7 @@ use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
-use f4x_def::rules::{Ability, MovementType, SpellDef, SpellId, UnitKind};
+use f4x_def::rules::{MovementType, SpellDef, SpellId, UnitKind};
 use rand::{Rng, RngExt};
 
 use crate::attack::{unblockable, Damage};
@@ -298,21 +298,17 @@ impl Battle {
         Some(spell)
     }
 
-    pub fn field_bonus_for(&self, u: &BattleUnit) -> FieldBonus {
+    pub(crate) fn work_out_field_bonus(&self, u: &BattleUnit) -> FieldBonus {
         let mine = u.side;
+        let auras = self.auras(mine);
         let fields = &self.rules().fields;
         let own = |f| self.has_field(mine, f);
         let theirs = |f| self.has_field(mine.other(), f);
         let mut b = FieldBonus::default();
-        let side_has = |effect| {
-            self.units.iter().any(|o| {
-                o.side == mine && o.is_active() && o.effects(&self.content.rules).contains(effect)
-            })
-        };
-        if side_has(UnitEffect::LuckyStar) {
+        if auras.lucky_star {
             b.add(fields.lucky_star, u.own_melee > 0, u.has_ranged_attack());
         }
-        if !u.is_fantastic() && side_has(UnitEffect::Jinx) {
+        if !u.is_fantastic() && auras.jinx {
             b.add(fields.jinx, u.own_melee > 0, u.has_ranged_attack());
         }
         if theirs(Field::Terror) && !self.field_spares(u, Field::Terror) {
@@ -372,28 +368,10 @@ impl Battle {
             b.magical = true;
         }
         // Highest level among standing units, never added up (`Update_Battlefield_Bonuses`, `COMBINIT.c`).
-        let level = |ability: Ability| {
-            self.units
-                .iter()
-                .filter(|x| x.side == mine && x.is_active() && x.has(ability))
-                .map(|x| x.special_level)
-                .max()
-                .unwrap_or(0)
-        };
-        let holy = level(Ability::new(27 /* holy_bonus */));
-        let best = |f: fn(&BattleUnit) -> i32| {
-            self.units
-                .iter()
-                .filter(|x| x.side == mine && x.is_active())
-                .map(f)
-                .max()
-                .unwrap_or(0)
-        };
-        let resist_all = level(Ability::new(55 /* resist_all */)).max(best(|x| x.prayermaster));
         let side = f4x_def::rules::side_bonus::SideBonus {
-            holy,
-            resist_all,
-            leadership: best(|x| x.leadership),
+            holy: auras.holy,
+            resist_all: auras.resist_all,
+            leadership: auras.leadership,
         };
         let gain = side.gain(
             f4x_def::rules::side_bonus::Receiver {
@@ -425,11 +403,11 @@ impl Battle {
                 (u.own_resistance + b.resistance).max(0) / light.resistance_per_defense.max(1);
         }
         if u.has_ranged_attack() {
-            b.ranged += best(|x| x.beacon);
+            b.ranged += auras.beacon;
         }
-        b.defense += best(|x| x.barrier);
+        b.defense += auras.barrier;
         if u.is_fantastic() {
-            let steps = best(|x| x.linker);
+            let steps = auras.linker;
             b.to_hit += (steps + 1) / 2;
             b.to_block += steps / 2;
         }
@@ -438,12 +416,9 @@ impl Battle {
             b.defense += self.sky.creature_bonus;
             b.resistance += self.sky.creature_bonus;
         }
-        let (to_hit, to_block) = self
-            .units
+        let (to_hit, to_block) = auras
+            .side_skills
             .iter()
-            .filter(|x| x.side == mine && x.is_active())
-            .flat_map(|x| x.abilities.iter())
-            .filter_map(|&a| self.content.rules.abilities.try_get(a)?.side_skill)
             .filter(|skill| u.has(skill.mark))
             .fold((0, 0), |(hit, block), s| {
                 (hit.max(s.to_hit), block.max(s.to_block))
@@ -456,51 +431,22 @@ impl Battle {
         {
             let rules = &self.content.rules;
             let race = u.race();
-            let standing = |x: &&BattleUnit| x.is_active();
-            let horde = self
-                .units
-                .iter()
-                .filter(|x| x.side == mine)
-                .filter(standing)
-                .flat_map(|x| x.abilities.iter().map(move |&a| (x, a)))
-                .filter_map(|(x, a)| Some((x.race()?, rules.abilities.try_get(a)?.horde?)))
-                .filter(|(r, _)| Some(*r) == race)
-                .map(|(r, h)| {
-                    let units = self
-                        .units
-                        .iter()
-                        // Budded units are not counted (their help text).
-                        .filter(|y| {
-                            y.side == mine
-                                && y.is_active()
-                                && y.race() == Some(r)
-                                && !y.is_reinforcement()
-                        })
-                        .count() as i32;
-                    (units * h.percent_per_unit).min(h.most_percent)
-                })
-                .max()
-                .unwrap_or(0);
+            let horde = auras.hordes.iter().find(|h| Some(h.0) == race);
+            let horde = horde.map_or(0, |h| h.1);
             b.hit_sides += sides_of(horde);
             b.block_sides += sides_of(horde);
-            for bearer in self.units.iter().filter(standing) {
-                for pox in bearer
-                    .abilities
-                    .iter()
-                    .filter_map(|&a| rules.abilities.try_get(a)?.pox)
-                {
-                    let loss = if bearer.race().is_some() && bearer.race() == race {
-                        pox.own
-                    } else {
-                        pox.others
-                    };
-                    b.melee -= loss.attack;
-                    if u.has_ranged_attack() {
-                        b.ranged -= loss.attack;
-                    }
-                    b.defense -= loss.defense;
-                    b.resistance -= loss.resistance;
+            for (bearer, pox) in auras.poxes.iter().chain(&self.auras(mine.other()).poxes) {
+                let loss = if bearer.is_some() && *bearer == race {
+                    pox.own
+                } else {
+                    pox.others
+                };
+                b.melee -= loss.attack;
+                if u.has_ranged_attack() {
+                    b.ranged -= loss.attack;
                 }
+                b.defense -= loss.defense;
+                b.resistance -= loss.resistance;
             }
             let night = self.has_field_either(Field::Darkness)
                 || self.wizards.iter().any(|w| {
@@ -533,19 +479,7 @@ impl Battle {
                 }
             }
         }
-        let mut best_of: Vec<(Ability, i32)> = Vec::new();
-        for (a, v) in self
-            .units
-            .iter()
-            .filter(|x| x.side == mine && x.is_active())
-            .flat_map(|x| x.hero_values.iter().copied())
-        {
-            match best_of.iter_mut().find(|(b, _)| *b == a) {
-                Some(slot) => slot.1 = slot.1.max(v),
-                None => best_of.push((a, v)),
-            }
-        }
-        for (a, v) in best_of {
+        for &(a, v) in &auras.hero_values {
             let Some(def) = self.content.rules.abilities.try_get(a) else {
                 continue;
             };
@@ -614,9 +548,7 @@ impl Battle {
         if self.has_field_either(Field::BeatOfSwiftness) {
             b.defense -= u.own_defense * fields.swiftness.defense_percent / 100;
         }
-        if self.has_field_either(Field::Hurricane)
-            && !self.side_has(u.side, |a| a.weathers_hurricane)
-        {
+        if self.has_field_either(Field::Hurricane) && !auras.weathers_hurricane {
             b.shot_to_hit += fields.hurricane.shot_to_hit;
             b.breath_to_hit += fields.hurricane.breath_to_hit;
         }
@@ -661,8 +593,13 @@ impl Battle {
         for i in 0..self.units.len() {
             let lost = self.lost_to_fields(self.units[i].side);
             self.units[i].lost_to_fields = lost;
-            let invisible = self.now_of(&self.units[i]).is_invisible();
-            let u = &mut self.units[i];
+        }
+        let unseen: Vec<bool> = {
+            let _held = self.hold();
+            let units = self.units.iter();
+            units.map(|u| self.now_of(u).is_invisible()).collect()
+        };
+        for (u, invisible) in self.units.iter_mut().zip(unseen) {
             if invisible && !u.was_invisible {
                 u.revealed = false;
             }

@@ -1,17 +1,19 @@
 //! The tactical map of a battle: squares, movement costs, city walls.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 
 use f4x_def::map::TerrainClass;
 
 pub mod layout;
+pub mod squares;
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::DeploymentRules;
 use layout::{Layout, Look, Set, Spec};
 use rand::RngExt;
+use squares::Squares;
 
 use crate::unit::BattleUnit;
 
@@ -576,40 +578,16 @@ impl BattleMap {
         if self.in_city_area(pos) {
             return false;
         }
-        let (x0, y0, size) = self.city_bounds();
-        let (x1, x2) = (x0, x0 + size - 1);
-        let (y1, y2) = (y0, y0 + size - 1);
-        for y in y1..=y2 {
-            for x in x1..=x2 {
-                let site = (x, y);
-                if !self.is_wall_site(site) || self.is_gate(site) || !self.has_wall(site) {
-                    continue;
-                }
-                let mut outside = Vec::new();
-                if x == x1 {
-                    outside.push((x1 - 1, y));
-                }
-                if x == x2 {
-                    outside.push((x2 + 1, y));
-                }
-                if y == y1 {
-                    outside.push((x, y1 - 1));
-                }
-                if y == y2 {
-                    outside.push((x, y2 + 1));
-                }
-                if self.is_wall_corner(site) {
-                    outside.push((
-                        if x == x1 { x1 - 1 } else { x2 + 1 },
-                        if y == y1 { y1 - 1 } else { y2 + 1 },
-                    ));
-                }
-                if outside.contains(&pos) {
-                    return true;
-                }
-            }
+        if !self.in_city_surround(pos) {
+            return false;
         }
-        false
+        // The section right before the square: the nearest of the city, a corner for one that lies diagonally.
+        let (x0, y0, size) = self.city_bounds();
+        let site = (
+            pos.0.clamp(x0, x0 + size - 1),
+            pos.1.clamp(y0, y0 + size - 1),
+        );
+        !self.is_gate(site) && self.has_wall(site)
     }
 
     fn steps_off_a_wall(&self, at: Pos, next: Pos, mover: Mover) -> bool {
@@ -629,9 +607,9 @@ impl BattleMap {
         points: HalfInt,
         mover: Mover,
         occupied: &dyn Fn(Pos) -> bool,
-    ) -> HashMap<Pos, (HalfInt, Pos)> {
+    ) -> Squares<(HalfInt, Pos)> {
         let inside = self.in_city_area(from);
-        let mut best: HashMap<Pos, (HalfInt, Pos)> = HashMap::new();
+        let mut best: Squares<(HalfInt, Pos)> = Squares::new();
         let mut queue = BinaryHeap::new();
         best.insert(from, (HalfInt::ZERO, from));
         queue.push(Reverse((HalfInt::ZERO, from)));
