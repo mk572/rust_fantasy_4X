@@ -37,7 +37,7 @@ in `Spells.pas`): Warlord still uses the base game's table.
 
 From their help texts ("Not in effect yet"):
 
-- 303 `ice_age`: no tundra conversion, no tundra effects, ships not slowed.
+- 303 `ice_age`: no tundra conversion, no tundra effects.
 - 434 `planetary_mastery`: great spells raise no earthquake.
 - 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.

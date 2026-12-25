@@ -309,6 +309,7 @@ impl BattleUnit {
                 at_city_of_home_race: city.is_some() && city == w.home_race,
                 at_city_of_held_race: city.is_some()
                     && (city == w.home_race || city.is_some_and(|c| w.races.contains(&c))),
+                sails: def.is_some_and(|d| d.movement == MovementType::Sailing),
                 ..Facts::default()
             }
         };

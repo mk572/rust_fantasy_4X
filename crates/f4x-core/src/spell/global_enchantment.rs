@@ -278,6 +278,7 @@ impl<'a> UnitView<'a> {
                 def.kind
             }),
             abilities,
+            sails: def.movement == crate::rules::MovementType::Sailing,
             ..Facts::default()
         };
         standing.retain(|(_, rule)| eval(&rule.condition, &facts));

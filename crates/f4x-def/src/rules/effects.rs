@@ -22,6 +22,8 @@ pub enum Condition {
     AtCityOfHeldRace,
     LevelAtLeast(usize),
     Has(super::Ability),
+    /// The unit is a ship.
+    Sails,
     Any(Vec<Condition>),
     Not(Box<Condition>),
     All(Vec<Condition>),

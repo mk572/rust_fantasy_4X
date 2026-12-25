@@ -3688,3 +3688,31 @@ fn what_a_global_enchantment_gives_reaches_its_wizards_units_on_the_map_and_no_o
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn ice_age_slows_the_other_wizards_ships_and_nothing_of_its_own() {
+    use f4x_def::rules::MovementType;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let Some(spell) = rules.spells.id_numbered(303 /* ice_age */) else {
+            continue;
+        };
+        let (ship, _) = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.movement == MovementType::Sailing)
+            .expect("a ship");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let (first, second) = two_squares_beside(&mut w, city, ship, other);
+        let mine = make_unit(&mut w, p, first, ship);
+        let theirs = make_unit(&mut w, other, second, ship);
+        let moves = |w: &World, unit| w.units().unit_max_moves(unit).floor();
+        let (own, rival) = (moves(&w, mine), moves(&w, theirs));
+        w.scenario_add_global(p, spell);
+        assert_eq!(moves(&w, mine), own, "{name}");
+        assert!(moves(&w, theirs) < rival, "{name}");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
