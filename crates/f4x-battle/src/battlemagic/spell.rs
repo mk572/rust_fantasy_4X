@@ -635,10 +635,47 @@ impl Battle {
                     self.map.flood(cell);
                 }
                 let id = self.add_summoned(side, unit, cell);
+                self.summon_gifts(spell, id, side, cast.player);
                 vec![BattleEvent::Summoned { unit: id }]
             }
             _ => Vec::new(),
         }
+    }
+
+    fn summon_gifts(&mut self, spell: SpellId, unit: usize, side: Side, player: PlayerId) {
+        use f4x_def::rules::{MakerGive, MakerNeed};
+        let content = self.content.arc();
+        let gifts = &content.rules.spells.get(spell).summon_gifts;
+        for gift in gifts {
+            let wizard = &self.wizards[side.index()];
+            let has = |s| wizard.known.contains(&s) || wizard.globals.contains(&s);
+            let met = gift.needs.iter().all(|need| match *need {
+                MakerNeed::Retort(r) => wizard.retorts.contains(&r),
+                MakerNeed::Knows(s) => has(s),
+                MakerNeed::Lacks(s) => !has(s),
+                // What only a hero's maker asks.
+                MakerNeed::Primary(_) | MakerNeed::Books(..) => false,
+            });
+            if !met {
+                continue;
+            }
+            match gift.give {
+                MakerGive::Ability(a) => self.units[unit].confer(&content.rules, a),
+                MakerGive::Stat(stat, n) => {
+                    let u = &mut self.units[unit];
+                    u.sheet_mut().modifiers.push(Modifier::new(
+                        stat,
+                        ModOp::Add,
+                        n,
+                        Source::Spell(spell),
+                    ));
+                }
+                MakerGive::Enchant(s) => self.lay_enchantment(unit, s, player),
+                MakerGive::Cast(_) => {}
+            }
+        }
+        self.units[unit].refill_moves();
+        self.note_invisibility();
     }
 
     fn open_fissure(&mut self, spell: SpellId, cell: crate::map::Pos) -> Vec<BattleEvent> {

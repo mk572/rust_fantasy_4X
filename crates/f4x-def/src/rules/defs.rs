@@ -1593,6 +1593,9 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// What a unit this spell calls into a battle gets for what its wizard knows and is.
+    #[serde(default)]
+    pub summon_gifts: Vec<MakerGift>,
     #[serde(default)]
     pub follow_up: Option<FollowUp>,
     /// A creature this spell turned, alive after a won battle, teaches its summoning spell to a wizard with this
