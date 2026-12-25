@@ -8,6 +8,27 @@ own AI plays the mod (`design.md` section 8).
 The original numbers its units in its own `UNITS.INI`; map them to the game's numbers **by name and race**,
 never by the number in a script.
 
+## Outstanding tasks
+
+Open as of 2026-12-25. Parity is with the mod, so an effect that is rare or random is still to be built.
+
+1. Audit the scripts the table below marks as not checked or partly checked: unit statistics (`DisAbil.CAS`,
+   `UnitCalc.CAS`, the hero abilities and score options of `UnitCalcPre.CAS`), combat (`EnterCombat.CAS`,
+   `CombatEndTurn.CAS`, `EndofCombat.CAS`), economy and costs, and the overland and casting scripts.
+2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
+   - 539 `altar_of_duality`: read the AI's feelings, not the treaties. Needs a change of design: the core holds no
+     relation table (`diplomacy.md`).
+   - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
+   - Planetary Mastery: the mod's earthquake strikes at once; ours is a free casting the wizard aims.
+   - Nature Embrace: a unit standing in a monster's way is still fought.
+3. Go through the judgement calls below and close those that differ from the mod.
+4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
+5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are
+   the base.
+6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
+7. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
+   Wanderer.
+
 ## Scripts, checked one by one
 
 | Script | State |
