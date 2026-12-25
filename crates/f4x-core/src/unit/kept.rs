@@ -54,9 +54,8 @@ impl Register {
         }
     }
 
-    pub fn plane(&self, plane: crate::map::Plane) -> &[u8] {
-        let from = plane.index() * self.squares;
-        &self.flags[from..from + self.squares]
+    pub fn flags_at(&self, p: Position) -> u8 {
+        self.at(p).map_or(0, |i| self.flags[i])
     }
 
     pub fn contains(&self, p: &Position) -> bool {

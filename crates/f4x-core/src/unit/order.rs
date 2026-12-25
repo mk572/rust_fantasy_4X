@@ -79,11 +79,8 @@ impl World {
         let Some(mut before) = group.first().and_then(|&u| self.units().unit_position(u)) else {
             return true;
         };
-        let width = grid.width();
-        let square = |p: Position| p.y * width + p.x;
         for &next in path {
-            if self.is_explored(owner, next)
-                && grid.step_cost(square(before), square(next)).is_none()
+            if self.is_explored(owner, next) && grid.step_cost(before.into(), next.into()).is_none()
             {
                 return false;
             }

@@ -13,6 +13,22 @@ use crate::player::PlayerId;
 use crate::unit::movement::{MoveError, StackTraits, StepEntry, StepProfile, ROAD_MOVE};
 use crate::world::World;
 
+impl From<Position> for Square {
+    fn from(p: Position) -> Self {
+        Self { x: p.x, y: p.y }
+    }
+}
+
+impl Square {
+    pub(crate) fn on(self, plane: Plane) -> Position {
+        Position {
+            plane,
+            x: self.x,
+            y: self.y,
+        }
+    }
+}
+
 impl Economy<'_> {
     pub(crate) fn unit_grid(
         &self,
@@ -180,22 +196,15 @@ impl World {
         Stoppers { hostile, ships }: Stoppers<'a>,
         owner: PlayerId,
         plane: Plane,
-        width: u32,
         known: Option<&'a Known<'a>>,
     ) -> impl Fn(Square) -> bool + 'a {
         use crate::unit::kept::Register;
-        let flags = hostile.plane(plane);
-        let position = move |s: Square| Position {
-            plane,
-            x: s % width,
-            y: s / width,
-        };
         move |s: Square| {
-            let flag = flags.get(s as usize).copied().unwrap_or(0);
+            let p = s.on(plane);
+            let flag = hostile.flags_at(p);
             if flag == 0 {
-                return !ships.is_empty() && ships.contains(&position(s));
+                return !ships.is_empty() && ships.contains(&p);
             }
-            let p = position(s);
             let blocks = flag & Register::HOSTILE != 0
                 && match known {
                     None => true,
@@ -222,7 +231,6 @@ impl World {
             return None;
         }
         let grid = self.stack_grid_on(units, start.plane)?;
-        let width = grid.width();
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let full = if avoid_full {
@@ -230,12 +238,7 @@ impl World {
         } else {
             Default::default()
         };
-        let at = |p: Position| p.y * width + p.x;
-        let square = |s: Square| Position {
-            plane: start.plane,
-            x: s % width,
-            y: s / width,
-        };
+        let square = |s: Square| s.on(start.plane);
         let ships = self.ship_stops(owner, units);
         let stops = Self::stops_at(
             &economy,
@@ -245,20 +248,24 @@ impl World {
             },
             owner,
             start.plane,
-            width,
             known,
         );
         let full_closed =
             |s: Square| full.contains(&square(s)) && known.is_none_or(|k| (k.sees)(square(s)));
         let unexplored = |s: Square| known.is_some_and(|k| !(k.explored)(square(s)));
         let path = with_searcher(|searcher| match known.map(|k| k.unexplored) {
-            None => searcher.path(&grid, at(start), at(to), stops, full_closed),
-            Some(Unexplored::Closed) => searcher.path(&grid, at(start), at(to), stops, |s| {
+            None => searcher.path(&grid, start.into(), to.into(), stops, full_closed),
+            Some(Unexplored::Closed) => searcher.path(&grid, start.into(), to.into(), stops, |s| {
                 full_closed(s) || unexplored(s)
             }),
-            Some(Unexplored::Flat) => {
-                searcher.path_flat(&grid, at(start), at(to), stops, full_closed, unexplored)
-            }
+            Some(Unexplored::Flat) => searcher.path_flat(
+                &grid,
+                start.into(),
+                to.into(),
+                stops,
+                full_closed,
+                unexplored,
+            ),
         })?;
         Some(path.into_iter().map(square).collect())
     }
@@ -293,7 +300,6 @@ impl World {
         ) else {
             return (seen, false);
         };
-        let width = grid.width();
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
@@ -305,36 +311,17 @@ impl World {
             },
             owner,
             start.plane,
-            width,
             known,
         );
         let targets: Vec<Square> = targets
             .iter()
             .filter(|t| t.plane == start.plane)
-            .map(|t| t.y * width + t.x)
+            .map(|&t| t.into())
             .collect();
-        let unexplored = |s: Square| {
-            known.is_some_and(|k| {
-                !(k.explored)(Position {
-                    plane: start.plane,
-                    x: s % width,
-                    y: s / width,
-                })
-            })
-        };
+        let unexplored = |s: Square| known.is_some_and(|k| !(k.explored)(s.on(start.plane)));
         let found = with_searcher(|searcher| {
-            let found = searcher.walk_closed(
-                &grid,
-                start.y * width + start.x,
-                &targets,
-                stops,
-                unexplored,
-            );
-            seen.extend(searcher.settled().iter().map(|&s| Position {
-                plane: start.plane,
-                x: s % width,
-                y: s / width,
-            }));
+            let found = searcher.walk_closed(&grid, start.into(), &targets, stops, unexplored);
+            seen.extend(searcher.settled().iter().map(|s| s.on(start.plane)));
             found
         });
         (seen, found)
@@ -356,7 +343,6 @@ impl World {
         ) else {
             return false;
         };
-        let width = grid.width();
         let economy = self.economy();
         let hostile = economy.hostile_squares(owner);
         let ships = self.ship_stops(owner, units);
@@ -368,31 +354,16 @@ impl World {
             },
             owner,
             start.plane,
-            width,
             known,
         );
         let targets: Vec<Square> = targets
             .iter()
             .filter(|t| t.plane == start.plane)
-            .map(|t| t.y * width + t.x)
+            .map(|&t| t.into())
             .collect();
-        let unexplored = |s: Square| {
-            known.is_some_and(|k| {
-                !(k.explored)(Position {
-                    plane: start.plane,
-                    x: s % width,
-                    y: s / width,
-                })
-            })
-        };
+        let unexplored = |s: Square| known.is_some_and(|k| !(k.explored)(s.on(start.plane)));
         with_searcher(|searcher| {
-            searcher.reaches_any_closed(
-                &grid,
-                start.y * width + start.x,
-                &targets,
-                stops,
-                unexplored,
-            )
+            searcher.reaches_any_closed(&grid, start.into(), &targets, stops, unexplored)
         })
     }
 }

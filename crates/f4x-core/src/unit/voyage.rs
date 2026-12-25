@@ -171,6 +171,7 @@ pub fn plan_group(
     settings: &TransportLevers,
 ) -> Option<Plan> {
     let mut best: Option<(PlanCost, Plan)> = None;
+    let mut drops: Vec<Option<Option<Position>>> = vec![None; ships.len()];
     for tile in candidates(view, units, settings) {
         let Some(sea) = sea_beside(view, tile) else {
             continue;
@@ -183,15 +184,17 @@ pub fn plan_group(
         let Some(fastest) = walks.iter().map(|&(t, _)| t).min() else {
             continue;
         };
-        for &(ship, room) in ships {
+        for (&(ship, room), drop) in ships.iter().zip(&mut drops) {
             if view
                 .own_position(ship)
                 .is_none_or(|p| p.plane != tile.plane)
             {
                 continue;
             }
-            let (Some(arrive), Some(drop)) = (turns(view, ship, sea), drop_for(view, ship, dest))
-            else {
+            let Some(drop) = *drop.get_or_insert_with(|| drop_for(view, ship, dest)) else {
+                continue;
+            };
+            let Some(arrive) = turns(view, ship, sea) else {
                 continue;
             };
             let chosen: Vec<(u32, hecs::Entity)> = walks

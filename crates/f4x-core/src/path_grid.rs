@@ -2,7 +2,12 @@
 
 use f4x_def::half_int::HalfInt;
 
-pub type Square = u32;
+/// A square of one plane, by its column and row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Square {
+    pub x: u32,
+    pub y: u32,
+}
 
 pub type Cost = HalfInt;
 
@@ -133,7 +138,7 @@ impl PathGrid {
     }
 
     fn river(&self, square: Square) -> bool {
-        self.rivers.get(square as usize).copied().unwrap_or(false)
+        self.rivers.get(self.slot(square)).copied().unwrap_or(false)
     }
 
     pub fn width(&self) -> u32 {
@@ -148,27 +153,29 @@ impl PathGrid {
         self.costs.enter.len()
     }
 
-    pub fn square(&self, x: u32, y: u32) -> Square {
-        y * self.width + x
+    /// Every square, row by row: the order of the lists of costs, roads and rivers.
+    pub fn all(&self) -> impl Iterator<Item = Square> {
+        let (width, height) = (self.width, self.height);
+        (0..height).flat_map(move |y| (0..width).map(move |x| Square { x, y }))
     }
 
-    pub fn xy(&self, square: Square) -> (u32, u32) {
-        (square % self.width, square / self.width)
+    /// Where the lists hold a square.
+    fn slot(&self, square: Square) -> usize {
+        square.y as usize * self.width as usize + square.x as usize
     }
 
     pub fn is_blocked(&self, square: Square) -> bool {
-        self.costs.enter[square as usize].is_none()
+        self.costs.enter[self.slot(square)].is_none()
     }
 
     pub fn step_cost(&self, from: Square, to: Square) -> Option<Cost> {
-        let ((fx, fy), (tx, ty)) = (self.xy(from), self.xy(to));
-        self.step(from, to, fx != tx && fy != ty)
+        self.step(from, to, from.x != to.x && from.y != to.y)
     }
 
     fn step(&self, from: Square, to: Square, diagonal: bool) -> Option<Cost> {
-        let i = to as usize;
+        let i = self.slot(to);
         self.costs.enter[i]?;
-        let cost = match (self.roads[from as usize], self.roads[i]) {
+        let cost = match (self.roads[self.slot(from)], self.roads[i]) {
             (Road::None, _) | (_, Road::None) if self.river(from) && self.river(to) => {
                 self.costs.enter[i]
                     .zip(self.costs.by_road[i])
@@ -195,7 +202,7 @@ impl PathGrid {
     }
 
     pub fn entry_step(&self, to: Square, diagonal: bool) -> Option<Cost> {
-        let cost = self.costs.enter[to as usize]?;
+        let cost = self.costs.enter[self.slot(to)]?;
         Some(if diagonal && self.diagonal_extra {
             cost + cost.half()
         } else {
@@ -204,7 +211,7 @@ impl PathGrid {
     }
 
     pub fn region(&self, square: Square) -> Option<u32> {
-        let r = self.regions()[square as usize];
+        let r = self.regions()[self.slot(square)];
         (r != NONE).then_some(r)
     }
 
@@ -226,12 +233,13 @@ impl PathGrid {
                 max = max.max(cost);
             }
         };
-        for (i, &enter) in self.costs.enter.iter().enumerate() {
+        for (square, &enter) in self.all().zip(&self.costs.enter) {
+            let i = self.slot(square);
             if enter.is_none() {
                 continue;
             }
             note(enter);
-            if self.river(i as Square) {
+            if self.river(square) {
                 note(self.costs.by_road[i]);
             }
             match self.roads[i] {
@@ -301,16 +309,16 @@ impl PathGrid {
         let mut region = vec![NONE; self.squares()];
         let mut next = 0;
         let mut stack = Vec::new();
-        for first in 0..self.squares() as Square {
-            if self.is_blocked(first) || region[first as usize] != NONE {
+        for first in self.all() {
+            if self.is_blocked(first) || region[self.slot(first)] != NONE {
                 continue;
             }
-            region[first as usize] = next;
+            region[self.slot(first)] = next;
             stack.push(first);
             while let Some(here) = stack.pop() {
                 for (there, _) in self.around(here) {
-                    if !self.is_blocked(there) && region[there as usize] == NONE {
-                        region[there as usize] = next;
+                    if !self.is_blocked(there) && region[self.slot(there)] == NONE {
+                        region[self.slot(there)] = next;
                         stack.push(there);
                     }
                 }
@@ -321,19 +329,24 @@ impl PathGrid {
     }
 
     fn around(&self, square: Square) -> impl Iterator<Item = (Square, bool)> + '_ {
-        let (x, y) = self.xy(square);
         AROUND.iter().filter_map(move |&(dx, dy)| {
-            let ny = y.checked_add_signed(dy).filter(|&ny| ny < self.height)?;
-            let nx = (x + self.width).wrapping_add_signed(dx) % self.width;
-            let next = self.square(nx, ny);
+            let y = square
+                .y
+                .checked_add_signed(dy)
+                .filter(|&y| y < self.height)?;
+            let x = match square.x.checked_add_signed(dx) {
+                None => self.width - 1,
+                Some(x) if x == self.width => 0,
+                Some(x) => x,
+            };
+            let next = Square { x, y };
             (next != square).then_some((next, dx != 0 && dy != 0))
         })
     }
 
-    fn estimate(&self, from: Square, to: (u32, u32)) -> Cost {
-        let (x, y) = self.xy(from);
-        let dx = x.abs_diff(to.0);
-        self.min_step * dx.min(self.width - dx).max(y.abs_diff(to.1)) as i32
+    fn estimate(&self, from: Square, to: Square) -> Cost {
+        let dx = from.x.abs_diff(to.x);
+        self.min_step * dx.min(self.width - dx).max(from.y.abs_diff(to.y)) as i32
     }
 }
 
@@ -382,6 +395,12 @@ impl Buckets {
     }
 }
 
+enum Back {
+    Open,
+    Met,
+    ShutIn,
+}
+
 enum Goal<'a> {
     Square(Square),
     Any(&'a [Square]),
@@ -390,6 +409,7 @@ enum Goal<'a> {
 
 #[derive(Default)]
 pub struct Searcher {
+    width: u32,
     stamp: u32,
     mark: Vec<u32>,
     cost: Vec<Cost>,
@@ -398,6 +418,8 @@ pub struct Searcher {
     stop: Vec<bool>,
     settled: Vec<Square>,
     queue: Buckets,
+    back_mark: Vec<u32>,
+    back: std::collections::VecDeque<Square>,
 }
 
 impl Searcher {
@@ -410,7 +432,8 @@ impl Searcher {
         if self.mark.len() != squares {
             self.mark = vec![0; squares];
             self.cost = vec![Cost::ZERO; squares];
-            self.came = vec![NONE; squares];
+            self.came = vec![Square::default(); squares];
+            self.back_mark = vec![0; squares];
             self.stop_mark = vec![0; squares];
             self.stop = vec![false; squares];
             self.stamp = 0;
@@ -419,29 +442,77 @@ impl Searcher {
         if self.stamp == 0 {
             self.mark.fill(0);
             self.stop_mark.fill(0);
+            self.back_mark.fill(0);
             self.stamp = 1;
         }
+        self.width = grid.width;
         self.settled.clear();
+        self.back.clear();
         self.queue.reset(grid.max_step + grid.min_step);
     }
 
-    fn known(&self, square: Square) -> Option<Cost> {
-        (self.mark[square as usize] == self.stamp).then(|| self.cost[square as usize])
+    fn slot(&self, square: Square) -> usize {
+        square.y as usize * self.width as usize + square.x as usize
     }
 
+    fn known(&self, square: Square) -> Option<Cost> {
+        let i = self.slot(square);
+        (self.mark[i] == self.stamp).then(|| self.cost[i])
+    }
+
+    /// A square the search starts from came from itself.
     fn set(&mut self, square: Square, cost: Cost, came: Square) {
-        self.mark[square as usize] = self.stamp;
-        self.cost[square as usize] = cost;
-        self.came[square as usize] = came;
+        let i = self.slot(square);
+        self.mark[i] = self.stamp;
+        self.cost[i] = cost;
+        self.came[i] = came;
+    }
+
+    fn came(&self, square: Square) -> Square {
+        self.came[self.slot(square)]
     }
 
     fn stopped(&mut self, square: Square, stops: &impl Fn(Square) -> bool) -> bool {
-        let i = square as usize;
+        let i = self.slot(square);
         if self.stop_mark[i] != self.stamp {
             self.stop[i] = stops(square);
             self.stop_mark[i] = self.stamp;
         }
         self.stop[i]
+    }
+
+    fn look_back_from(&mut self, square: Square) {
+        let i = self.slot(square);
+        if self.back_mark[i] != self.stamp {
+            self.back_mark[i] = self.stamp;
+            self.back.push_back(square);
+        }
+    }
+
+    /// Goes one square on from the target towards the start, so that a target that is shut in ends the search
+    /// before all the land around the start is searched.
+    fn look_back(
+        &mut self,
+        grid: &PathGrid,
+        stops: &impl Fn(Square) -> bool,
+        closed: &impl Fn(Square) -> bool,
+        flat: &impl Fn(Square) -> bool,
+    ) -> Back {
+        let Some(here) = self.back.pop_front() else {
+            return Back::ShutIn;
+        };
+        for (before, _) in grid.around(here) {
+            if self.known(before).is_some() {
+                return Back::Met;
+            }
+            if closed(before) || self.stopped(before, stops) {
+                continue;
+            }
+            if !grid.is_blocked(before) || flat(before) {
+                self.look_back_from(before);
+            }
+        }
+        Back::Open
     }
 
     pub fn path(
@@ -485,8 +556,8 @@ impl Searcher {
         let end = self.run(grid, from, &Goal::Square(to), stops, closed, flat)?;
         let mut path = vec![end];
         let mut at = end;
-        while self.came[at as usize] != from {
-            at = self.came[at as usize];
+        while self.came(at) != from {
+            at = self.came(at);
             path.push(at);
         }
         path.reverse();
@@ -572,12 +643,20 @@ impl Searcher {
     ) -> Option<Square> {
         self.begin(grid);
         let aim = match goal {
-            Goal::Square(to) => Some(grid.xy(*to)),
+            Goal::Square(to) => Some(*to),
             _ => None,
         };
         let guess = |square: Square| aim.map_or(Cost::ZERO, |to| grid.estimate(square, to));
-        self.set(from, Cost::ZERO, NONE);
+        self.set(from, Cost::ZERO, from);
         self.queue.push(guess(from), (from, Cost::ZERO));
+        let mut looks_back = false;
+        if let Some(to) = aim {
+            if closed(to) || (grid.is_blocked(to) && !flat(to)) {
+                return None;
+            }
+            self.look_back_from(to);
+            looks_back = true;
+        }
         while let Some((here, spent)) = self.queue.pop() {
             if self.known(here).is_some_and(|best| spent > best) {
                 continue;
@@ -592,6 +671,13 @@ impl Searcher {
                     }
                 }
                 Goal::Everything => self.settled.push(here),
+            }
+            if looks_back {
+                match self.look_back(grid, stops, closed, flat) {
+                    Back::Open => {}
+                    Back::Met => looks_back = false,
+                    Back::ShutIn => return None,
+                }
             }
             for (next, diagonal) in grid.around(here) {
                 if closed(next) {
@@ -629,14 +715,14 @@ impl Searcher {
     ) {
         self.begin(grid);
         for &t in targets {
-            self.set(t, Cost::ZERO, NONE);
+            self.set(t, Cost::ZERO, t);
             self.queue.push(Cost::ZERO, (t, Cost::ZERO));
         }
         while let Some((here, spent)) = self.queue.pop() {
             if self.known(here).is_some_and(|best| spent > best) {
                 continue;
             }
-            if self.came[here as usize] != NONE && self.stopped(here, &stops) {
+            if self.came(here) != here && self.stopped(here, &stops) {
                 continue;
             }
             for (before, diagonal) in grid.around(here) {
