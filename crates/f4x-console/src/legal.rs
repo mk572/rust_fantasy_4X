@@ -328,8 +328,8 @@ fn autobuild(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         primary,
         ..BuildPlan::default()
     };
-    for i in 3..a.words.len() {
-        let w = a.words[i].to_lowercase();
+    for word in a.words.iter().skip(3) {
+        let w = word.to_lowercase();
         if let Some(rest) = w.strip_prefix("settlers") {
             plan.settlers = true;
             if let Some(n) = rest.strip_prefix('=') {

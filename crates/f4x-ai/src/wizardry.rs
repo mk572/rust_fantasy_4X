@@ -104,7 +104,7 @@ pub(crate) fn lycanthropy_worth(
     let extra = view.unit_def(u)?.cost as i32;
     (wolf_power >= power * view.levers().magic.lycanthropy_edge
         && view.can_aim(spell, Some(Target::Unit(u))))
-    .then(|| ((wolf_power - power) / (cast + extra as f32), extra))
+    .then_some(((wolf_power - power) / (cast + extra as f32), extra))
 }
 
 const SEA_WALKS: [UnitFlag; 2] = [UnitFlag::WaterWalking, UnitFlag::WindWalking];

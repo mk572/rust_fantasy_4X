@@ -73,33 +73,6 @@ fn record(draw: Draw) {
 #[cfg(test)]
 const TEST_WINDOW: (f32, f32) = (1280.0, 720.0);
 
-#[cfg(test)]
-pub(crate) mod headless {
-    use super::*;
-
-    pub(crate) fn on() {
-        HEADLESS.with(|h| {
-            *h.borrow_mut() = Some(State {
-                draws: Vec::new(),
-                time: 0.0,
-                screen: TEST_WINDOW,
-            });
-        });
-    }
-
-    pub(crate) fn take_draws() -> Vec<Draw> {
-        with(Vec::new, |s| std::mem::take(&mut s.draws))
-    }
-
-    pub(crate) fn set_time(seconds: f64) {
-        with(|| (), |s| s.time = seconds);
-    }
-
-    pub(crate) fn set_screen(width: f32, height: f32) {
-        with(|| (), |s| s.screen = (width, height));
-    }
-}
-
 pub(crate) fn get_time() -> f64 {
     with(mq::get_time, |s| s.time)
 }
@@ -469,5 +442,32 @@ impl BmFont {
                 });
             }
         }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod headless {
+    use super::*;
+
+    pub(crate) fn on() {
+        HEADLESS.with(|h| {
+            *h.borrow_mut() = Some(State {
+                draws: Vec::new(),
+                time: 0.0,
+                screen: TEST_WINDOW,
+            });
+        });
+    }
+
+    pub(crate) fn take_draws() -> Vec<Draw> {
+        with(Vec::new, |s| std::mem::take(&mut s.draws))
+    }
+
+    pub(crate) fn set_time(seconds: f64) {
+        with(|| (), |s| s.time = seconds);
+    }
+
+    pub(crate) fn set_screen(width: f32, height: f32) {
+        with(|| (), |s| s.screen = (width, height));
     }
 }

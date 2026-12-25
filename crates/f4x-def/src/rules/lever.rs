@@ -92,7 +92,7 @@ pub(super) fn wanted(name: &str, at_most_one: &[&str], above_zero: &[&str]) -> &
 }
 
 macro_rules! levers {
-    ($(#[$meta:meta])* $group:ident { $($name:ident: $kind:ty,)* }) => {
+    ($(#[$meta:meta])* $group:ident { $($name:ident: $kind:ty),* $(,)? }) => {
         $crate::rules::lever::levers!(
             @group [derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize,
                 Default)]
@@ -100,7 +100,7 @@ macro_rules! levers {
         );
     };
     ($(#[$meta:meta])* $group:ident {
-        $($name:ident: $kind:ty,)*
+        $($name:ident: $kind:ty),* $(,)?
     }
     lists { $($(#[$list_meta:meta])* $list:ident: $list_kind:ty,)* }) => {
         $crate::rules::lever::levers!(
