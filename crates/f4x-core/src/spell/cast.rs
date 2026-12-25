@@ -1192,8 +1192,8 @@ impl World {
         if let Some(Target::Player(wizard)) = target {
             let def = self.content.rules.spells.get(spell);
             if crate::spell::wizard::WizardEffect::Subversion.is_in(def) {
-                let penalty = def.relation_penalty;
-                self.subvert(player, wizard, penalty);
+                let (penalty, reputation) = (def.relation_penalty, def.reputation_penalty);
+                self.subvert(player, wizard, penalty, reputation);
             }
         }
         events.extend(hook_events);

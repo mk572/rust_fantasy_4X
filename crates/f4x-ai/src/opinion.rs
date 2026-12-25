@@ -430,13 +430,17 @@ impl Memory {
                 }
             }
             Event::Diplomacy(DiplomacyEvent::Subverted {
-                target, penalty, ..
+                target,
+                penalty,
+                reputation,
+                ..
             }) if me != target && known::met(view, me, target) => {
                 // The original takes this off the relation outright.
                 let penalty =
                     penalty.unwrap_or(view.content().rules.config.diplomacy.subversion_penalty);
                 let o = self.slot(view, me, target);
                 o.friendship = (o.friendship - penalty).max(-100);
+                o.hidden = (o.hidden - reputation.unwrap_or(0)).max(-100);
             }
             _ => {}
         }
@@ -1155,6 +1159,7 @@ mod tests {
             caster: P1,
             target,
             penalty: None,
+            reputation: None,
         };
         assert_eq!(felt(&w, by(P1)), -penalty);
         assert_eq!(
@@ -1166,8 +1171,20 @@ mod tests {
             caster: P1,
             target: P1,
             penalty: Some(penalty + 1),
+            reputation: None,
         };
         assert_eq!(felt(&w, harsher), -(penalty + 1));
+        let mut m = mind(&w, 0);
+        let lasting = DiplomacyEvent::Subverted {
+            caster: P1,
+            target: P1,
+            penalty: None,
+            reputation: Some(7),
+        };
+        let view = PlayerView::new(&w, P0);
+        let before = m.slot(&view, P0, P1).hidden;
+        m.feel(&view, P0, &Event::Diplomacy(lasting), w.round());
+        assert_eq!(m.slot(&view, P0, P1).hidden, before - 7);
     }
 
     fn looks(w: &mut Game, m: &mut Memory, turns: u32) {

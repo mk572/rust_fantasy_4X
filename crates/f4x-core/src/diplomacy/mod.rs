@@ -268,6 +268,8 @@ pub enum DiplomacyEvent {
         target: PlayerId,
         /// What it takes off the target's relations, where it is not the usual.
         penalty: Option<i32>,
+        /// What it takes off the lasting regard for the target.
+        reputation: Option<i32>,
     },
 }
 
@@ -1206,11 +1208,13 @@ impl Diplomacy {
         caster: PlayerId,
         target: PlayerId,
         penalty: Option<i32>,
+        reputation: Option<i32>,
     ) {
         self.queue.push(DiplomacyEvent::Subverted {
             caster,
             target,
             penalty,
+            reputation,
         });
         let others: Vec<PlayerId> = ctx
             .view
@@ -1563,8 +1567,14 @@ impl World {
         self.with_diplomacy(|d, ctx| d.contact_near(ctx, player, at, radius));
     }
 
-    pub(crate) fn subvert(&mut self, caster: PlayerId, target: PlayerId, penalty: Option<i32>) {
-        self.with_diplomacy(|d, ctx| d.subvert(ctx, caster, target, penalty));
+    pub(crate) fn subvert(
+        &mut self,
+        caster: PlayerId,
+        target: PlayerId,
+        penalty: Option<i32>,
+        reputation: Option<i32>,
+    ) {
+        self.with_diplomacy(|d, ctx| d.subvert(ctx, caster, target, penalty, reputation));
     }
 
     pub(crate) fn report_diplomacy(&mut self, event: DiplomacyEvent) {
@@ -1935,11 +1945,12 @@ mod fact_tests {
             owner: b,
             spell
         }));
-        let events = raised(&mut w, |w| w.subvert(a, b, None));
+        let events = raised(&mut w, |w| w.subvert(a, b, None, None));
         assert!(events.contains(&DiplomacyEvent::Subverted {
             caster: a,
             target: b,
-            penalty: None
+            penalty: None,
+            reputation: None
         }));
         let events = raised(&mut w, |w| w.cast_relations(a, spell, None));
         assert!(!events
