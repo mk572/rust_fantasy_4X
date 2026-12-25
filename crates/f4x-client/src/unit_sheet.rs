@@ -4,8 +4,10 @@ use crate::text::{Args, Term, Texts};
 use f4x_battle::battle::{Battle, RangedKind};
 use f4x_battle::BattleUnit;
 use f4x_core::rules::unit_flag::UnitFlag;
-use f4x_def::rules::Ability;
+use f4x_def::rules::damage_type::{AbilityAttack, Ammo, DamageType};
+use f4x_def::rules::weapon::ranged_kind_of;
 use f4x_def::rules::SpellId;
+use f4x_def::rules::{Ability, Rules};
 use f4x_def::rules::{MovementType, Stat, UnitKind};
 use f4x_lang::symbol::stat;
 
@@ -123,6 +125,7 @@ pub(crate) fn melee_icon(quality: u8) -> char {
 }
 
 fn ranged_row(
+    rules: &Rules,
     abilities: &[Ability],
     ranged: i32,
     thrown: i32,
@@ -134,79 +137,83 @@ fn ranged_row(
             abilities
                 .iter()
                 .copied()
-                .filter(|a| !THROWN_ABILITIES.contains(&a.num()))
+                .filter(|&a| rules.abilities.get(a).thrown_attack.is_none())
                 .collect()
         } else {
             abilities.to_vec()
         };
-        Some(Row::stat(ranged_icon(&shot), ranged, base(Stat::Ranged)))
+        Some(Row::stat(
+            ranged_icon(rules, &shot),
+            ranged,
+            base(Stat::Ranged),
+        ))
     } else if thrown > 0 {
         Some(Row::stat(
-            ranged_icon(abilities),
+            ranged_icon(rules, abilities),
             thrown,
             base(Stat::Thrown),
         ))
     } else if gaze > 0 {
-        Some(Row::stat(ranged_icon(abilities), gaze, base(Stat::Gaze)))
+        Some(Row::stat(
+            ranged_icon(rules, abilities),
+            gaze,
+            base(Stat::Gaze),
+        ))
     } else {
         None
     }
 }
 
-const THROWN_ABILITIES: [u16; 6] = [14, 19, 36, 45, 63, 68];
-
-pub(crate) fn ranged_icon(abilities: &[Ability]) -> char {
-    let has = |a: Ability| abilities.contains(&a);
-    if has(Ability::new(19 /* fire_breath */))
-        || has(Ability::new(36 /* lightning_breath */))
-        || has(Ability::new(63 /* stoning_gaze */))
-        || has(Ability::new(14 /* death_gaze */))
-        || has(Ability::new(45 /* doom_gaze */))
+pub(crate) fn ranged_icon(rules: &Rules, abilities: &[Ability]) -> char {
+    let defs = || abilities.iter().map(|&a| rules.abilities.get(a));
+    let breathes = |t: &AbilityAttack| t.gaze || t.types.contains(&DamageType::Breath);
+    if defs()
+        .filter_map(|d| d.thrown_attack.as_ref())
+        .any(breathes)
     {
         stat::BREATH
-    } else if has(Ability::new(68 /* thrown */)) {
+    } else if defs().any(|d| d.thrown_attack.is_some()) {
         stat::THROWN
-    } else if has(Ability::new(56 /* rock_throwing */)) || has(Ability::new(58 /* sling */)) {
+    } else if shoots(rules, abilities, Ammo::Rock) || shoots(rules, abilities, Ammo::Bullet) {
         stat::ROCK
-    } else if has(Ability::new(2 /* bow */)) {
+    } else if shoots(rules, abilities, Ammo::Arrow) {
         stat::BOW
-    } else if [
-        Ability::new(21 /* fireball_attack */), // fireball attack
-        Ability::new(35 /* lightning_bolt */),  // lightning bolt
-        Ability::new(28 /* ice_bolt */),        // ice bolt
-        Ability::new(57 /* shaman_bolt */),     // shaman bolt
-        Ability::new(59 /* sorcery_bolt */),    // sorcery bolt
-        Ability::new(13 /* death_bolt */),      // death bolt
-        Ability::new(17 /* drow_bolt */),       // drow bolt
-        Ability::new(62 /* sprite_bolt */),     // sprite bolt
-        Ability::new(46 /* nature_bolt */),     // nature bolt
-        Ability::new(29 /* illusion_attack */), // illusion attack
-    ]
-    .iter()
-    .any(|&a| has(a))
-    {
+    } else if ranged_kind_of(abilities, rules) == RangedKind::Magic {
         stat::BOLT
     } else {
         stat::BOW
     }
 }
 
-pub(crate) fn quiver_name(texts: &Texts, abilities: &[Ability], ammo: i32) -> Option<String> {
-    let has = |a: Ability| abilities.contains(&a);
-    let caster = has(Ability::new(60 /* spellcaster */))
-        || has(Ability::new(61 /* spellcaster_major */));
-    let key = if has(Ability::new(56 /* rock_throwing */)) {
+fn shoots(rules: &Rules, abilities: &[Ability], ammo: Ammo) -> bool {
+    let mut attacks = abilities
+        .iter()
+        .filter_map(|&a| rules.abilities.get(a).attack.as_ref());
+    attacks.any(|a| a.ammo == Some(ammo))
+}
+
+pub(crate) fn quiver_name(
+    texts: &Texts,
+    rules: &Rules,
+    abilities: &[Ability],
+    count: i32,
+) -> Option<String> {
+    let caster = || {
+        let mut defs = abilities.iter().map(|&a| rules.abilities.get(a));
+        defs.any(|d| d.caster_mana > 0)
+    };
+    let key = if shoots(rules, abilities, Ammo::Rock) {
         "unit.quiver_rock"
-    } else if has(Ability::new(2 /* bow */)) {
+    } else if shoots(rules, abilities, Ammo::Arrow) {
         "unit.quiver_arrow"
-    } else if has(Ability::new(58 /* sling */)) {
+    } else if shoots(rules, abilities, Ammo::Bullet) {
         "unit.quiver_bullet"
-    } else if !caster && ranged_icon(abilities) == stat::BOLT {
+    } else if !caster() && ranged_icon(rules, abilities) == stat::BOLT {
         "unit.quiver_spell"
     } else {
         return None;
     };
-    Some(texts.get(key, &Args::new().count("n", ammo)))
+    Some(texts.get(key, &Args::new().count("n", count)))
 }
 
 pub(crate) fn curse_spell(curses: &[u16], spells: &[SpellId]) -> Option<SpellId> {
@@ -344,7 +351,7 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
     if let Some(level) = input.hero_level {
         hero_abilities(input, level, &mut out);
     }
-    if let Some(name) = quiver_name(input.texts, input.abilities, input.ammo) {
+    if let Some(name) = quiver_name(input.texts, input.rules, input.abilities, input.ammo) {
         out.push(plain(name, Some("quiver")));
     }
     if input.to_hit != 0 {
@@ -727,6 +734,7 @@ impl App {
                 base(Stat::Melee),
             ),
             ranged: ranged_row(
+                &content.rules,
                 &abilities,
                 ranged,
                 stat(Stat::Thrown),
@@ -865,6 +873,7 @@ impl App {
             damage: None,
             melee: Row::stat(melee_icon(0), stat(Stat::Melee), base(Stat::Melee)),
             ranged: ranged_row(
+                &content.rules,
                 abilities,
                 ranged,
                 stat(Stat::Thrown),
@@ -993,7 +1002,14 @@ impl App {
             upkeep: None,
             damage: Some(u.front_damage),
             melee: Row::stat(melee_icon(u.weapon_quality), now.melee(), base(Stat::Melee)),
-            ranged: ranged_row(&u.abilities, now.ranged(), now.thrown(), now.gaze(), base),
+            ranged: ranged_row(
+                &content.rules,
+                &u.abilities,
+                now.ranged(),
+                now.thrown(),
+                now.gaze(),
+                base,
+            ),
             defense: Row::stat(stat::ARMOR, now.defense(), base(Stat::Defense)),
             resist: Row::stat(stat::RESIST, now.resistance(), base(Stat::Resistance)),
             hits: Row {
@@ -1384,18 +1400,22 @@ mod tests {
 
     #[test]
     fn the_weapon_and_ranged_icons_follow_the_unit() {
+        let rules = f4x_def::testdir::shipped().rules.clone();
         assert_eq!(melee_icon(0), stat::MELEE);
         assert_eq!(melee_icon(2), stat::MELEE_MITHRIL);
-        assert_eq!(ranged_icon(&[Ability::new(2 /* bow */)]), stat::BOW);
+        assert_eq!(ranged_icon(&rules, &[Ability::new(2 /* bow */)]), stat::BOW);
         assert_eq!(
-            ranged_icon(&[Ability::new(19 /* fire_breath */)]),
+            ranged_icon(&rules, &[Ability::new(19 /* fire_breath */)]),
             stat::BREATH
         );
         assert_eq!(
-            ranged_icon(&[Ability::new(56 /* rock_throwing */)]),
+            ranged_icon(&rules, &[Ability::new(56 /* rock_throwing */)]),
             stat::ROCK
         );
-        assert_eq!(ranged_icon(&[Ability::new(28 /* ice_bolt */)]), stat::BOLT);
+        assert_eq!(
+            ranged_icon(&rules, &[Ability::new(28 /* ice_bolt */)]),
+            stat::BOLT
+        );
     }
 
     #[test]

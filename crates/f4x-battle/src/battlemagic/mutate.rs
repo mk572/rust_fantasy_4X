@@ -127,9 +127,7 @@ impl Battle {
                 }
                 4 => {
                     let warped = self.units[t].warp.is_some();
-                    if let Some(spell) = self.content.rules.spells.id_numbered(88)
-                    /* warp_creature */
-                    {
+                    if let Some(spell) = self.content.rules.spells.id_numbered(numbers.warp.num()) {
                         if !self.units[t].is_fantastic() && !warped {
                             let def = self.content.rules.spells.get(spell).clone();
                             events.extend(self.warp_creature(
@@ -152,12 +150,9 @@ impl Battle {
                 }
                 5..=7 => {
                     let (id, strength) = match roll {
-                        5 => (
-                            SpellId::new(82), /* fire_bolt */
-                            Some(numbers.fire_bolt_strength),
-                        ),
-                        6 => (SpellId::new(100) /* warp_lightning */, None),
-                        _ => (SpellId::new(103) /* doom_bolt */, None),
+                        5 => (numbers.fire_bolt, Some(numbers.fire_bolt_strength)),
+                        6 => (numbers.strikes[0], None),
+                        _ => (numbers.strikes[1], None),
                     };
                     if let Some((base, types, traits)) = self.damage_of(id) {
                         events.extend(self.strike(

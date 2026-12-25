@@ -102,10 +102,11 @@
         // Life Drain: this much extra mana makes it a point harder to resist; a wizard gets this much
         // mana for each hit point drained.
         wave_of_despair: (pool: 255, crowd: 2, less: 10),
-        apocalypse: (exaltation: 8, warp_modifier: -15, disintegrate_modifier: -3),
-        // The enchantments Mystic Surge can draw (Caster of Magic's program; a spell the content
-        // does not have draws nothing). Invisibility and Righteousness are not among them.
-        mystic_surge: (to_block: 1, again_percent: 70, outcomes: 31, pool: ["immolation", "guardian_wind", "blood_lust", "cloak_of_fear", "wraith_form", "regeneration", "land_linking", "water_walking", "resist_elements", "elemental_armor", "focus_magic", "iron_skin", "endurance", "spell_lock", "haste", "wind_walking", "flight", "resist_magic", "magic_immunity", "flame_blade", "true_sight", "holy_weapon", "heroism", "bless", "lionheart", "holy_armor", "invulnerability"]),
+        apocalypse: (exaltation: 8, warp_modifier: -15, disintegrate_modifier: -3,
+            warp: 88 /* warp_creature */, strikes: (103 /* doom_bolt */, 100 /* warp_lightning */, 108 /* flame_strike */), confusion: 45 /* confusion */),
+        // The enchantments Mystic Surge can draw (Caster of Magic's program; a spell that is
+        // switched off draws nothing). Invisibility and Righteousness are not among them.
+        mystic_surge: (to_block: 1, again_percent: 70, outcomes: 31, pool: [98 /* immolation */, 43 /* guardian_wind */, 251 /* blood_lust */, 163 /* cloak_of_fear */, 180 /* wraith_form */, 30 /* regeneration */, 249 /* land_linking */, 7 /* water_walking */, 1 /* resist_elements */, 20 /* elemental_armor */, 250 /* focus_magic */, 23 /* iron_skin */, 122 /* endurance */, 53 /* spell_lock */, 69 /* haste */, 62 /* wind_walking */, 55 /* flight */, 40 /* resist_magic */, 68 /* magic_immunity */, 93 /* flame_blade */, 130 /* true_sight */, 123 /* holy_weapon */, 129 /* heroism */, 120 /* bless */, 140 /* lionheart */, 125 /* holy_armor */, 142 /* invulnerability */]),
         life_drain_mana_per_penalty: 5,
         life_drain_mana_per_point: 3,
         // Earth to Mud reaches this many squares from its centre.
@@ -115,7 +116,8 @@
         // Warp Creature: the change of the attacks or the defence in percent, or the resistance set.
         warp_creature: (attack_percent: -50, defense_percent: -50, resistance: 0),
         // Call Chaos: the healing, the Fire Bolt, and the resistance below which Disintegrate kills.
-        call_chaos: (healing: 5, fire_bolt_strength: 15, disintegrate_below: 10),
+        call_chaos: (healing: 5, fire_bolt_strength: 15, disintegrate_below: 10,
+            warp: 88 /* warp_creature */, fire_bolt: 82 /* fire_bolt */, strikes: (100 /* warp_lightning */, 103 /* doom_bolt */)),
     ),
     // The most Magic Vortices on a field, and the one in how many chance each unit next to one has of
     // being struck by its bolt.

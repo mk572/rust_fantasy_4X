@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::half_int::HalfInt;
 use crate::issue::Issues;
+use crate::rules::SpellId;
 
 const FILE: &str = "battle.ron";
 
@@ -243,6 +244,10 @@ pub struct CallChaosRules {
     pub healing: i32,
     pub fire_bolt_strength: i32,
     pub disintegrate_below: i32,
+    pub warp: SpellId,
+    /// Cast at `fire_bolt_strength`.
+    pub fire_bolt: SpellId,
+    pub strikes: [SpellId; 2],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -259,6 +264,9 @@ pub struct Apocalypse {
     pub exaltation: i32,
     pub warp_modifier: i32,
     pub disintegrate_modifier: i32,
+    pub warp: SpellId,
+    pub strikes: [SpellId; 3],
+    pub confusion: SpellId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -267,7 +275,7 @@ pub struct MysticSurge {
     pub to_block: i32,
     pub again_percent: u32,
     pub outcomes: u32,
-    pub pool: Vec<String>,
+    pub pool: Vec<SpellId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]

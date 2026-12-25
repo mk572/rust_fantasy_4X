@@ -100,16 +100,12 @@ impl Battle {
     pub(crate) fn surge(&mut self, target: usize, caster: PlayerId) {
         self.units[target].surged = true;
         let numbers = self.content.rules.battle.spells.mystic_surge.clone();
-        let spells = &self.content.rules.spells;
-        let pool: Vec<Option<SpellId>> = numbers
-            .pool
-            .iter()
-            .map(|id| spells.iter().find(|(_, d)| d.id == *id).map(|(s, _)| s))
-            .collect();
         for _ in 0..numbers.outcomes {
             let drawn = self.roll(numbers.outcomes) as usize - 1;
-            if let Some(Some(spell)) = pool.get(drawn) {
-                self.lay_enchantment(target, *spell, caster);
+            let spells = &self.content.rules.spells;
+            let spell = numbers.pool.get(drawn).copied();
+            if let Some(spell) = spell.filter(|s| !spells.is_off(s.num())) {
+                self.lay_enchantment(target, spell, caster);
             }
             if self.roll(100) > numbers.again_percent {
                 break;
@@ -150,7 +146,7 @@ impl Battle {
                 }
                 3 => {
                     let warped = self.units[t].warp.is_some();
-                    let spell = self.content.rules.spells.id_numbered(88) /* warp_creature */;
+                    let spell = self.content.rules.spells.id_numbered(numbers.warp.num());
                     if let Some(spell) = spell.filter(|_| !self.units[t].is_fantastic() && !warped)
                     {
                         let def = self.content.rules.spells.get(spell).clone();
@@ -164,18 +160,17 @@ impl Battle {
                     }
                 }
                 4..=6 => {
-                    let id = match roll {
-                        4 => SpellId::new(103), /* doom_bolt */
-                        5 => SpellId::new(100), /* warp_lightning */
-                        _ => SpellId::new(108), /* flame_strike */
-                    };
+                    let id = numbers.strikes[roll as usize - 4];
                     if let Some((strength, types, traits)) = self.damage_of(id) {
                         events.extend(self.strike(side, &[t], strength, types, &traits));
                     }
                 }
                 7 => {
-                    if let Some(spell) = self.content.rules.spells.id_numbered(45)
-                    /* confusion */
+                    if let Some(spell) = self
+                        .content
+                        .rules
+                        .spells
+                        .id_numbered(numbers.confusion.num())
                     {
                         self.lay_enchantment(t, spell, player);
                         events.push(BattleEvent::SpellEnchanted { unit: t, spell });

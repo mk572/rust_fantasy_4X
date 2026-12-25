@@ -1321,6 +1321,22 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     if r.config.offer.item_price_markup == 0 {
         p.out_of_range("rules.ron", "offer", "item_price_markup", 0, "at least 1");
     }
+    let (chaos, apocalypse) = (&r.battle.spells.call_chaos, &r.battle.spells.apocalypse);
+    let drawn = [
+        ("call_chaos", vec![chaos.warp, chaos.fire_bolt]),
+        ("call_chaos", chaos.strikes.to_vec()),
+        ("apocalypse", vec![apocalypse.warp, apocalypse.confusion]),
+        ("apocalypse", apocalypse.strikes.to_vec()),
+        ("mystic_surge", r.battle.spells.mystic_surge.pool.clone()),
+    ];
+    for (field, spells) in drawn {
+        // `by_num` knows one a mod switched off.
+        for spell in spells {
+            if r.spells.by_num(spell.num()).is_none() {
+                p.dangling("battle.ron", "spells", field, "spell", spell.num());
+            }
+        }
+    }
     for i in r.battle.problems() {
         p.push(i);
     }

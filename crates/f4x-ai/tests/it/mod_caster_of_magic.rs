@@ -857,6 +857,28 @@ fn mystic_surge_makes_its_unit_a_creature_that_nothing_heals() -> TestResult {
 }
 
 #[test]
+fn mystic_surge_draws_no_spell_that_is_switched_off() -> TestResult {
+    let shipped = with_mod()?;
+    let spells = &shipped.rules.spells;
+    let off = spells.off_nums().next().ok_or("no spell is off")?;
+    let pool = &shipped.rules.battle.spells.mystic_surge.pool;
+    let on = pool.iter().find(|s| !spells.is_off(s.num()));
+    let on = *on.ok_or("nothing to draw")?;
+    for (spell, laid) in [(on, true), (SpellId::new(off), false)] {
+        let mut content = shipped.clone();
+        let numbers = &mut content.rules.battle.spells.mystic_surge;
+        numbers.pool = vec![spell; numbers.outcomes as usize];
+        let (mut battle, surge) = battle_with(content, "mystic_surge", 104)?;
+        battle
+            .cast(surge, SpellAim::Unit(0), 0)
+            .map_err(|e| format!("{e:?}"))?;
+        let has = battle.units[0].enchantments.contains(&spell);
+        assert_eq!(has, laid, "{spell:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn apocalypse_strikes_every_enemy() -> TestResult {
     let (mut battle, apocalypse) = battle_with(with_mod()?, "apocalypse", 104)?;
     let events = battle

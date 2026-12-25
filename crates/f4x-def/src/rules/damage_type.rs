@@ -193,12 +193,21 @@ pub enum RangedKind {
     Magic,
 }
 
+/// What a unit shoots, as its sheet names and draws it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Ammo {
+    Arrow,
+    Bullet,
+    Rock,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityAttack {
     pub delivery: Delivery,
     pub kind: RangedKind,
+    pub ammo: Option<Ammo>,
     pub bodily: bool,
     pub types: Vec<DamageType>,
     pub armor_piercing: bool,
