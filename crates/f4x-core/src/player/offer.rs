@@ -263,6 +263,7 @@ impl World {
     fn offers_for(&mut self, player: PlayerId, round: u32, rng: &mut GameRng) -> Vec<Offer> {
         let mut offers = Vec::new();
         self.grow_waiting_heroes(player, round, rng);
+        self.shape_own_heroes(player);
         if !self.can_be_offered(player) {
             return offers;
         }

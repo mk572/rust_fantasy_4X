@@ -102,6 +102,8 @@ pub fn roll_one(
     Hero {
         kind,
         name,
+        of: None,
+        shape: Default::default(),
         abilities,
         casting_skill: skill.clamp(0, i32::from(u8::MAX)) as u8,
         spells: t.spells.clone(),

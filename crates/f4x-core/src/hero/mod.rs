@@ -1,8 +1,10 @@
 //! Heroes: entities that outlive their bodies, one per type and wizard.
 
 pub mod kind;
+mod shape;
 pub(crate) mod world;
 
+use crate::player::PlayerId;
 use crate::rules::SpellId;
 use serde::{Deserialize, Serialize};
 
@@ -59,4 +61,23 @@ pub struct Hero {
     pub abilities: HeroAbilities,
     pub casting_skill: u8,
     pub spells: Vec<SpellId>,
+    /// The wizard whose own this hero is, for a hero of class `Each`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<PlayerId>,
+    #[serde(default, skip_serializing_if = "Shape::is_empty")]
+    pub shape: Shape,
+}
+
+/// What a hero takes from its wizard, beyond its hero abilities.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shape {
+    pub abilities: Vec<crate::rules::Ability>,
+    pub stats: Vec<(crate::rules::Stat, i32)>,
+    pub cast: Option<(SpellId, u32)>,
+}
+
+impl Shape {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }

@@ -1,8 +1,8 @@
-// f4x save, version 7, game 0.2.0, checksum e7596c2917b9c847
+// f4x save, version 7, game 0.2.0, checksum a7ff0571c738b0b3
 (
     version: 7,
     game_version: "0.2.0",
-    next_serial: 800,
+    next_serial: 799,
     settings: (
         basic: (difficulty: 1, opponents: 2, land_percent: 17, magic_strength: 2, map_width: 60, map_height: 40, towers: None, neutral_cities: None, diagonal_extra_cost: false, original_map_generator: true),
         wizards: (starting_gold: (human: 140, ai: 120), starting_mana: (human: 0, ai: 30), picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0)),
@@ -14,7 +14,7 @@
         starting_units: (settler: false, magic_spirit: false, trireme: false),
         console_cheats: true,
     ),
-    content: "d564fa8571631b5ebc27dfb0c86dffdcd026dcdec1b6e82025632979ee334114",
+    content: "cde9a17aa94801444a9ad459e87c0dff504ca5c50a9be5f4eac326c597174971",
     human: None,
     diplomacy: (
         pairs: [],
@@ -330,7 +330,7 @@
         research_pct: 34,
         skill_pct: 33,
         known: [80, 81, 82, 83, 84, 86, 87, 88, 89, 200, 213],
-        researchable: [90, 91, 92, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 119, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 229, 230, 238, 252, 253, 329, 627, 628, 635, 638, 652, 653, 654, 658, 667, 685, 697],
+        researchable: [90, 91, 92, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 115, 116, 117, 118, 119, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 229, 230, 238, 252, 253, 329, 330, 627, 628, 635, 638, 652, 653, 654, 658, 667, 685, 697],
         starting_spells: [80, 81, 82, 83, 84, 86, 87, 88, 89, 200, 213],
         starting_primary: Some(Chaos),
         candidates: [202, 653, 329, 229, 201, 98, 652, 214],
@@ -636,11 +636,6 @@
         serial: 798,
         state: Free,
         hero: (kind: 53, name: "elementalist", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: Normal, prayermaster: r#None, agility: r#None, sage: r#None, divine_barrier: r#None, soul_linker: r#None, guiding_beacon: r#None, logistics: r#None, supply_commander: r#None, capacity: Super, battlemage: r#None, ritual_master: Normal, aether_master: r#None, powershot: r#None, rampage: r#None, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: r#None, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: Super, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: r#None, death_ascension: r#None, lucky: true, charmed: true, noble: false, female: false), casting_skill: 11, spells: [220, 29, 65, 89]),
-        xp: 0,
-    ), (
-        serial: 799,
-        state: Free,
-        hero: (kind: 54, name: "wanderer", abilities: (leadership: r#None, legendary: r#None, blademaster: r#None, armsmaster: r#None, constitution: r#None, might: r#None, arcane_power: r#None, prayermaster: r#None, agility: r#None, sage: r#None, divine_barrier: r#None, soul_linker: r#None, guiding_beacon: r#None, logistics: r#None, supply_commander: r#None, capacity: r#None, battlemage: r#None, ritual_master: r#None, aether_master: r#None, powershot: r#None, rampage: r#None, chosen_of_gaia: r#None, chosen_of_aether: r#None, chosen_of_chaos: r#None, chosen_of_life: r#None, chosen_of_death: r#None, mechanical_master: r#None, elemental_master: r#None, irresistible_charge: r#None, righteous_ward: r#None, arcane_ward: r#None, chaos_boon: r#None, death_ascension: r#None, lucky: false, charmed: false, noble: false, female: false), casting_skill: 0, spells: []),
         xp: 0,
     )],
     units: [(

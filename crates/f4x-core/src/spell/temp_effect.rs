@@ -220,7 +220,12 @@ impl<'a> UnitView<'a> {
             .map(|d| d.abilities.clone())
             .unwrap_or_default();
         if let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) {
-            for a in hero.abilities.ids() {
+            for a in hero
+                .abilities
+                .ids()
+                .into_iter()
+                .chain(hero.shape.abilities.clone())
+            {
                 if !out.contains(&a) {
                     out.push(a);
                 }

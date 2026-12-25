@@ -270,7 +270,7 @@
         (num: 326, id: "mark_of_conqueror", help: Some(3864), realm: Arcane, rarity: VeryRare, cost: 300, research_cost: 14000, retorts: [1 /* warlord */], builds: Some(47 /* warlords_hold */), contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 3, dispel_difficulty: 300, effects: [(effect: Modify(stat: CityGold, op: Add, value: 5))]),
         (num: 328, id: "tactical_recall", realm: Arcane, rarity: Rare, cost: 30, research_cost: 5800, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 329, id: "marionette", help: Some(3867), realm: Arcane, rarity: Common, cost: 100, research_cost: 440, retorts: [8 /* channeler */], only_one: true, contexts: [Overland], target: Tile, duration: Instant, effects: [(when: OnCast, target: Chosen, effect: Summon(unit: 1362 /* wanderer */, count: 1))]),
-        (num: 330, id: "marionette_ascension", realm: Arcane, rarity: Rare, cost: 0, research_cost: 3000, contexts: [], target: None, duration: Permanent, effects: []),
+        (num: 330, id: "marionette_ascension", help: Some(3870), realm: Arcane, rarity: Rare, cost: 0, research_cost: 3000, retorts: [8 /* channeler */], reform: true, contexts: [], target: None, duration: Permanent, effects: []),
         (num: 333, id: "archmages_tutition", help: Some(3848), realm: Arcane, rarity: Uncommon, cost: 0, research_cost: 1600, retorts: [10 /* archmage */], reform: true, trained: [AtFortress(Modify(stat: CasterMana, op: Add, value: 15, needs: Some(CasterMana))), AtFortress(Modify(stat: Charges, op: Add, value: 1)), AtFortress(When(condition: Any([Has(13), Has(17), Has(21), Has(28), Has(29), Has(35), Has(46), Has(57), Has(59), Has(62)]), gift: Modify(stat: Ammo, op: Add, value: 2)))], contexts: [], target: None, duration: Permanent, effects: []),
         (num: 335, id: "bountiful_festivity", help: Some(3850), realm: Arcane, rarity: Rare, cost: 100, research_cost: 4000, retorts: [13 /* famous, the Benefactor */], scaled: [(stat: CityUnrest, per: SurplusFood, times: Some(-1), ratio: Some((1, 10)))], contexts: [Overland], target: OwnCity, duration: Permanent, upkeep: 2, dispel_difficulty: 75, effects: [(effect: Modify(stat: GrowthPerSurplusFood, op: Add, value: 10))]),
         (num: 336, id: "gospel_of_evangelism", help: Some(3857), realm: Arcane, rarity: Uncommon, cost: 100, research_cost: 1100, retorts: [18 /* cult_leader */], contexts: [Overland], target: EnemyCity, duration: Permanent, dispel_difficulty: 300, scaled: [(stat: CityMana, per: Rebels, times: Some(-1))], effects: []),
@@ -441,7 +441,7 @@
         340 /* sabotage */,
         
         
-        328 /* tactical_recall */, 330 /* marionette_ascension */,
+        328 /* tactical_recall */,
         
         350 /* nature_book_found */, 351 /* sorcery_book_found */, 352 /* chaos_book_found */, 353 /* life_book_found */,
         354 /* death_book_found */, 355 /* specialist_retort_learned */, 

@@ -1,0 +1,110 @@
+//! A hero shaped by the wizard it serves (`f4x_def::rules::Maker`).
+
+use crate::hero::{Hero, HeroAbilities, Shape};
+use crate::player::PlayerId;
+use crate::rules::{MakerGive, MakerNeed, Realm};
+use crate::world::World;
+
+/// The realms in the order that breaks a tie for the primary one.
+fn primary(books: impl Fn(Realm) -> i32) -> Option<Realm> {
+    let mut best: Option<(Realm, i32)> = None;
+    for realm in Realm::ALL {
+        let n = books(realm);
+        if n > 0 && best.is_none_or(|(_, b)| n > b) {
+            best = Some((realm, n));
+        }
+    }
+    best.map(|(r, _)| r)
+}
+
+impl World {
+    /// Gives each hero of the player's own what its wizard is now.
+    pub(crate) fn shape_own_heroes(&mut self, player: PlayerId) {
+        for hero in self.units().all_heroes() {
+            if self
+                .ecs
+                .get::<&Hero>(hero)
+                .is_ok_and(|h| h.of == Some(player))
+            {
+                self.shape_hero(hero);
+            }
+        }
+    }
+
+    pub(crate) fn shape_hero(&mut self, entity: hecs::Entity) {
+        let Ok((kind, of)) = self.ecs.get::<&Hero>(entity).map(|h| (h.kind, h.of)) else {
+            return;
+        };
+        let rules = &self.content.rules;
+        let Some((template, maker)) = rules
+            .hero_templates
+            .get(kind)
+            .and_then(|t| t.maker.as_ref().map(|m| (t, m)))
+        else {
+            return;
+        };
+        let Some(wizard) = of.and_then(|p| self.wizard(p)) else {
+            return;
+        };
+        let books = |r: Realm| wizard.books_in(r);
+        let first = primary(books);
+        let met = |need: &MakerNeed| match *need {
+            MakerNeed::Primary(r) => first == Some(r),
+            MakerNeed::Books(r, n) => books(r) >= i32::from(n),
+            MakerNeed::Retort(r) => wizard.retorts().contains(&r),
+            MakerNeed::Knows(s) => wizard.knows(s),
+            MakerNeed::Lacks(s) => !wizard.knows(s),
+        };
+        let skill = crate::wizard::magic::base_casting_skill(wizard.skill_points(), 0);
+        let mut shape = Shape {
+            stats: maker
+                .per_skill
+                .iter()
+                .map(|&(stat, per)| (stat, skill / per.max(1)))
+                .filter(|&(_, n)| n != 0)
+                .collect(),
+            ..Shape::default()
+        };
+        let mut hero_abilities = template.abilities.clone();
+        let mut spell = None;
+        let mut enchantments = Vec::new();
+        for gift in maker.gifts.iter().filter(|g| g.needs.iter().all(met)) {
+            match gift.give {
+                MakerGive::Ability(a) if HeroAbilities::is_hero_ability(a) => {
+                    hero_abilities.push(a)
+                }
+                MakerGive::Ability(a) if !shape.abilities.contains(&a) => shape.abilities.push(a),
+                MakerGive::Ability(_) => {}
+                MakerGive::Stat(stat, n) => shape.stats.push((stat, n)),
+                MakerGive::Cast(s) => spell = Some(s),
+                MakerGive::Enchant(s) => enchantments.push(s),
+            }
+        }
+        let base = match maker.ascension {
+            Some((s, base)) if wizard.knows(s) => base,
+            _ => maker.charge_base,
+        };
+        let more = first.map_or(0, |r| {
+            books(r).max(0) as u32 / maker.books_per_charge.max(1)
+        });
+        shape.cast = spell.map(|s| (s, (base + more).max(1)));
+        if let Ok(mut h) = self.ecs.get::<&mut Hero>(entity) {
+            h.abilities = HeroAbilities::from_ids(&hero_abilities);
+            h.shape = shape;
+        }
+        if let Some(player) = of {
+            let has: Vec<_> = self
+                .units()
+                .unit_enchantments(entity)
+                .iter()
+                .map(|&(s, _)| s)
+                .collect();
+            if self.units().unit_position(entity).is_some() {
+                for s in enchantments.into_iter().filter(|s| !has.contains(s)) {
+                    self.attach_enchantment(crate::rules::exec::Target::Unit(entity), s, player);
+                }
+            }
+        }
+        crate::unit::kept::clear();
+    }
+}

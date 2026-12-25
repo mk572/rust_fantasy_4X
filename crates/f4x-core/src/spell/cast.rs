@@ -235,8 +235,13 @@ impl EffectHost for WorldHost<'_> {
             self.world.summon_point(owner).unwrap_or(at)
         };
         if let Some(kind) = crate::hero::kind::kind_of(&self.world.content.rules, id) {
-            // `has_the_only_one` refused the cast unless the hero was free or dead.
-            let _ = self.world.spawn_hero(owner, at, kind);
+            // `has_the_only_one` refused the cast unless the hero could come.
+            if self.world.content.rules.hero_templates[kind].class == crate::rules::HeroClass::Each
+            {
+                let _ = self.world.spawn_own_hero(owner, at, kind, self.rng);
+            } else {
+                let _ = self.world.spawn_hero(owner, at, kind);
+            }
             return;
         }
         for _ in 0..count {
@@ -641,6 +646,13 @@ impl World {
                 let units = self.units();
                 // A hero is one of a kind in the whole game, and can be called again once dead.
                 if let Some(kind) = crate::hero::kind::kind_of(&self.content.rules, unit) {
+                    if self.content.rules.hero_templates[kind].class
+                        == crate::rules::HeroClass::Each
+                    {
+                        return units
+                            .own_hero(player, kind)
+                            .is_some_and(|h| units.unit_position(h).is_some());
+                    }
                     return !matches!(
                         units.hero_states().get(kind),
                         Some(crate::hero::HeroState::Free | crate::hero::HeroState::Dead)

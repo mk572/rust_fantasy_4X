@@ -489,7 +489,24 @@ impl<'a> UnitView<'a> {
         mods.extend(self.spell_modifiers(unit));
         mods.extend(self.items().modifiers(unit));
         mods.extend(self.temp_modifiers(unit));
+        mods.extend(self.shape_modifiers(unit));
         mods
+    }
+
+    /// What a hero has from its wizard's skill and powers.
+    fn shape_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
+        self.ecs.get::<&crate::hero::Hero>(unit).map_or_else(
+            |_| Vec::new(),
+            |h| {
+                h.shape
+                    .stats
+                    .iter()
+                    .map(|&(stat, n)| {
+                        Modifier::amount(stat, ModOp::Add, HalfInt::from_int(n), Source::Hero)
+                    })
+                    .collect()
+            },
+        )
     }
 
     fn spell_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
@@ -633,11 +650,22 @@ impl<'a> UnitView<'a> {
         mods.extend(self.items().modifiers(unit));
         mods.extend(self.temp_modifiers(unit));
         mods.extend(self.global_unit_modifiers(unit));
+        mods.extend(self.shape_modifiers(unit));
         mods
     }
 
     pub fn unit_cast(&self, unit: hecs::Entity) -> Option<f4x_def::rules::UnitCast> {
-        let mut cast = match self.unit_def(unit)?.cast {
+        let shaped = self
+            .ecs
+            .get::<&crate::hero::Hero>(unit)
+            .ok()
+            .and_then(|h| h.shape.cast)
+            .map(|(spell, charges)| f4x_def::rules::UnitCast {
+                spell,
+                charges,
+                recharge: 0,
+            });
+        let mut cast = match self.unit_def(unit)?.cast.or(shaped) {
             Some(own) => own,
             None => f4x_def::rules::UnitCast {
                 spell: self.temp_cast(unit)?,

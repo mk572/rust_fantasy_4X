@@ -1771,6 +1771,8 @@ mod tests {
             .ok_or("no hero")? as usize;
         let mut w = game(COAST_CITY, 7);
         w.scenario_make_hero(Hero {
+            of: None,
+            shape: Default::default(),
             kind,
             name: "Ann".into(),
             abilities: HeroAbilities::default(),

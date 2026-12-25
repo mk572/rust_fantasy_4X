@@ -21,7 +21,11 @@ impl UnitView<'_> {
             .iter()
             .map(|(e, _)| e)
             .collect();
-        out.sort_by_key(|&e| self.ecs.get::<&Hero>(e).map_or(usize::MAX, |h| h.kind));
+        out.sort_by_key(|&e| {
+            self.ecs
+                .get::<&Hero>(e)
+                .map_or((usize::MAX, None), |h| (h.kind, h.of.map(|p| p.0)))
+        });
         out
     }
 
@@ -35,10 +39,22 @@ impl UnitView<'_> {
             .collect()
     }
 
+    /// The hero of the type in the game's one pool: not a wizard's own.
     pub fn hero_entity(&self, kind: usize) -> Option<hecs::Entity> {
-        self.all_heroes()
-            .into_iter()
-            .find(|&e| self.ecs.get::<&Hero>(e).is_ok_and(|h| h.kind == kind))
+        self.all_heroes().into_iter().find(|&e| {
+            self.ecs
+                .get::<&Hero>(e)
+                .is_ok_and(|h| h.kind == kind && h.of.is_none())
+        })
+    }
+
+    /// The player's own hero of the type, if it has ever come.
+    pub fn own_hero(&self, player: PlayerId, kind: usize) -> Option<hecs::Entity> {
+        self.all_heroes().into_iter().find(|&e| {
+            self.ecs
+                .get::<&Hero>(e)
+                .is_ok_and(|h| h.kind == kind && h.of == Some(player))
+        })
     }
 
     pub fn hero_state(&self, hero: hecs::Entity) -> Option<HeroState> {
@@ -49,7 +65,7 @@ impl UnitView<'_> {
         let mut states = vec![HeroState::Gone; self.content.rules.hero_templates.len()];
         for e in self.all_heroes() {
             if let (Ok(h), Some(state)) = (self.ecs.get::<&Hero>(e), self.hero_state(e)) {
-                if let Some(slot) = states.get_mut(h.kind) {
+                if let Some(slot) = states.get_mut(h.kind).filter(|_| h.of.is_none()) {
                     *slot = state;
                 }
             }
@@ -220,6 +236,9 @@ impl World {
 
     pub fn add_hero(&mut self, kind: usize, rng: &mut GameRng) -> Option<hecs::Entity> {
         let template = self.content.rules.hero_templates.get(kind)?;
+        if template.class == crate::rules::HeroClass::Each {
+            return None;
+        }
         let hero = kind::roll_one(rng, &self.content.rules, &self.names, kind, template);
         Some(self.make_hero(hero, HeroState::Free, 0))
     }
@@ -265,6 +284,44 @@ impl World {
         kind: usize,
     ) -> Result<hecs::Entity, HeroError> {
         let entity = self.units().hero_entity(kind).ok_or(HeroError::Unknown)?;
+        self.spawn_hero_entity(player, pos, kind, entity)
+    }
+
+    /// Brings the player's own hero of the type, new or again.
+    pub(crate) fn spawn_own_hero(
+        &mut self,
+        player: PlayerId,
+        pos: Position,
+        kind: usize,
+        rng: &mut GameRng,
+    ) -> Result<hecs::Entity, HeroError> {
+        let entity = match self.units().own_hero(player, kind) {
+            Some(e) => e,
+            None => {
+                let template = self
+                    .content
+                    .rules
+                    .hero_templates
+                    .get(kind)
+                    .ok_or(HeroError::Unknown)?;
+                let mut hero =
+                    kind::roll_one(rng, &self.content.rules, &self.names, kind, template);
+                hero.of = Some(player);
+                self.make_hero(hero, HeroState::Free, 0)
+            }
+        };
+        self.spawn_hero_entity(player, pos, kind, entity)?;
+        self.shape_hero(entity);
+        Ok(entity)
+    }
+
+    fn spawn_hero_entity(
+        &mut self,
+        player: PlayerId,
+        pos: Position,
+        kind: usize,
+        entity: hecs::Entity,
+    ) -> Result<hecs::Entity, HeroError> {
         if !matches!(
             self.units().hero_state(entity),
             Some(HeroState::Free | HeroState::Dead)

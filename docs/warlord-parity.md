@@ -68,8 +68,10 @@ From their help texts ("Not in effect yet"):
 - 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 
-- 329 `marionette`: the Wanderer takes no ranged attack, spell or abilities from her maker (`UnitCalcPre.CAS`, the
-  Marionette blocks), and there is one in the world where the original has one for each wizard (a hero is one of a kind).
+- 329 `marionette`: each wizard has its own Wanderer (hero class `Each`, `heroes.ron` `maker`). Not built: she does
+  not count as fantastic; the retorts Procurator and Benefactor give nothing (the game has neither); Archmage gives
+  no mana (she casts by charges); a wizard without Channeler cannot get a strayed one; Resurrection does not offer
+  her (Marionette brings her again).
 - 380 `air_support_doctrine`: the drones do not improve with technology; they can be called from anywhere.
 
 - 479 `rune_formation_array`: Spell Blast is not countered.
@@ -78,7 +80,7 @@ From their help texts ("Not in effect yet"):
 
 - **Spells** (`disable` in `spells.ron`): 328 tactical_recall (a unit ability the game has as Tactical Retreat),
   695 goblin_pox. 350 to 355 are
-  messages. Off in the original too: 330, 340, 675, 682.
+  messages. Off in the original too: 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
 - **Item powers:** 1081 binder, 1085 plague_lord. Eye of Storm gives Cold Immunity to its bearer only;

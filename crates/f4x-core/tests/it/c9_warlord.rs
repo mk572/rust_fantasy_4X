@@ -7,6 +7,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::rules::effects::Effect;
 use f4x_core::rules::{BuildingId, SpellId, Stat};
 use f4x_core::wizard::magic::base_casting_skill;
+use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, World};
 use f4x_def::half_int::HalfInt;
@@ -3494,8 +3495,47 @@ fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
             "{name}: a second one can be called"
         );
         let hero = serving(&w).expect("the hero");
+        assert!(
+            w.units().unit_cast(hero).is_some(),
+            "{name}: no spell of its wizard's realm"
+        );
         assert!(w.cheat_slay_unit(hero), "{name}");
         assert_eq!(serving(&w), None, "{name}");
         cast(&mut w);
+
+        // Each wizard has its own, and both are kept in a save.
+        let q = w.wizards()[1];
+        w.cheat_learn_spell(q, spell);
+        w.treasury_mut(q).expect("a treasury").mana = HalfInt::from_int(100_000);
+        w.scenario_set_casting_skill(q, 500);
+        let theirs = |w: &Table| {
+            let units = w.units();
+            units
+                .hero_units(q)
+                .into_iter()
+                .any(|u| units.unit_def(u).is_some_and(|d| d.num == num))
+        };
+        w.apply(Command::CastSpell {
+            player: q,
+            spell,
+            target: None,
+            extra: 0,
+        });
+        for _ in 0..50 {
+            if theirs(&w) {
+                break;
+            }
+            w.end_player_turn(q);
+        }
+        assert!(theirs(&w), "{name}: the second wizard's did not come");
+        let saved = w.snapshot().to_text().expect("a save");
+        let loaded = Snapshot::from_text(&saved)
+            .and_then(|s| s.restore(w.content().clone()))
+            .expect("the save loads");
+        assert_eq!(
+            loaded.snapshot().to_text().expect("a save"),
+            saved,
+            "{name}"
+        );
     }
 }

@@ -260,6 +260,58 @@ pub struct HeroTemplate {
     pub class: HeroClass,
     #[serde(default)]
     pub books: Vec<Realm>,
+    /// What the hero takes from the wizard it serves (only a hero of class `Each`).
+    #[serde(default)]
+    pub maker: Option<Maker>,
+}
+
+/// A hero shaped by its wizard (Warlord's Wanderer, `UnitCalcPre.CAS`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Maker {
+    /// One of the stat for each so many of the wizard's casting skill.
+    #[serde(default)]
+    pub per_skill: Vec<(Stat, i32)>,
+    /// The hero casts its spell `charge_base` times a battle, and once more for each `books_per_charge` books of
+    /// the primary realm; once at least.
+    #[serde(default)]
+    pub charge_base: u32,
+    pub books_per_charge: u32,
+    /// The base once the wizard knows the technology.
+    #[serde(default)]
+    pub ascension: Option<(Id<SpellDef>, u32)>,
+    /// Each row whose needs are all met gives; a later spell replaces an earlier one.
+    #[serde(default)]
+    pub gifts: Vec<MakerGift>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MakerGift {
+    #[serde(default)]
+    pub needs: Vec<MakerNeed>,
+    pub give: MakerGive,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MakerNeed {
+    /// The realm the wizard has most books of.
+    Primary(Realm),
+    Books(Realm, u8),
+    Retort(Id<super::RetortDef>),
+    Knows(Id<SpellDef>),
+    Lacks(Id<SpellDef>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MakerGive {
+    /// An ability, or a hero's ability.
+    Ability(Id<AbilityDef>),
+    Stat(Stat, i32),
+    /// The spell the hero casts in battle.
+    Cast(Id<SpellDef>),
+    /// A lasting unit enchantment.
+    Enchant(Id<SpellDef>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -267,6 +319,8 @@ pub enum HeroClass {
     Hero,
     Champion,
     Unique,
+    /// Every wizard has its own, brought only by its spell.
+    Each,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

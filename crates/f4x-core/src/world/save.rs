@@ -1709,7 +1709,10 @@ impl Snapshot {
         for h in self.heroes {
             let serial = take(h.serial, "a hero")?;
             if h.hero.kind >= world.content.rules.hero_templates.len()
-                || world.units().hero_entity(h.hero.kind).is_some()
+                || match h.hero.of {
+                    Some(p) => world.units().own_hero(p, h.hero.kind).is_some(),
+                    None => world.units().hero_entity(h.hero.kind).is_some(),
+                }
             {
                 return Err(LoadError::Inconsistent(format!(
                     "a hero of type {} is missing or twice",

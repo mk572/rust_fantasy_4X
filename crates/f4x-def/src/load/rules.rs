@@ -1,6 +1,7 @@
 //! Loading and cross-reference validation of the rules.
 
 use crate::half_int::HalfInt;
+use crate::rules::{MakerGive, MakerNeed};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
@@ -1146,6 +1147,35 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
         for &s in &t.spells {
             if r.spells.try_get(s).is_none() {
                 p.dangling(F, &who, "spells", "spell", s.num());
+            }
+        }
+        if t.maker.is_some() != (t.class == crate::rules::HeroClass::Each) {
+            p.conflict(F, &who, "a hero of class Each, and no other, has a maker");
+        }
+        if let Some(maker) = &t.maker {
+            let mut spells: Vec<_> = maker.ascension.iter().map(|&(s, _)| s).collect();
+            for gift in &maker.gifts {
+                for need in &gift.needs {
+                    match *need {
+                        MakerNeed::Knows(s) | MakerNeed::Lacks(s) => spells.push(s),
+                        MakerNeed::Retort(x) if r.retorts.try_get(x).is_none() => {
+                            p.dangling(F, &who, "maker", "retort", x.num());
+                        }
+                        _ => {}
+                    }
+                }
+                match gift.give {
+                    MakerGive::Cast(s) | MakerGive::Enchant(s) => spells.push(s),
+                    MakerGive::Ability(a) if r.abilities.try_get(a).is_none() => {
+                        p.dangling(F, &who, "maker", "ability", a.num());
+                    }
+                    _ => {}
+                }
+            }
+            for s in spells {
+                if r.spells.try_get(s).is_none() {
+                    p.dangling(F, &who, "maker", "spell", s.num());
+                }
             }
         }
         let open: u32 = r
