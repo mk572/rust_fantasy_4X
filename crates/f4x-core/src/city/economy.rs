@@ -1785,8 +1785,9 @@ impl<'a> Economy<'a> {
         if let Some(wizard) = self.city_owner(city).and_then(|o| self.wizard(o)) {
             kept.extend(wizard.global());
         }
-        kept.into_iter()
-            .flat_map(|s| {
+        let mut found: Vec<Modifier> = kept
+            .iter()
+            .flat_map(|&s| {
                 scale(
                     &rules.spells.get(s).scaled,
                     Source::Spell(s),
@@ -1794,7 +1795,27 @@ impl<'a> Economy<'a> {
                     &count_of,
                 )
             })
-            .collect()
+            .collect();
+        if let Some(owner) = self.city_owner(city) {
+            let mut against: Vec<_> = crate::player::ids(self.ecs)
+                .into_iter()
+                .filter(|&p| p != owner)
+                .filter_map(|p| self.wizard(p))
+                .flat_map(|w| w.global())
+                .filter(|&s| !rules.spells.get(s).enemy_scaled.is_empty() && !kept.contains(&s))
+                .collect();
+            against.sort_unstable();
+            against.dedup();
+            for s in against {
+                found.extend(scale(
+                    &rules.spells.get(s).enemy_scaled,
+                    Source::Spell(s),
+                    built,
+                    &count_of,
+                ));
+            }
+        }
+        found
     }
 
     fn staffed_modifiers<'m>(

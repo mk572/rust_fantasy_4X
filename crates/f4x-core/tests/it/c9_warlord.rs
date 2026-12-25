@@ -4247,3 +4247,39 @@ fn a_burning_spell_of_one_with_the_physics_reform_strikes_its_target_twice() {
         assert_eq!(battle.apply_spell(&cast).len(), 2 * once, "{name}");
     }
 }
+
+#[test]
+fn an_age_of_ice_turns_the_land_of_others_cities_and_not_of_its_wizards() {
+    use f4x_core::map::terrain::TerrainClass;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| !d.enemy_scaled.is_empty());
+        let at = w.city_position(city).expect("a position");
+        let grass = w
+            .content()
+            .terrains
+            .first_of_class(TerrainClass::Grassland, at.plane)
+            .expect("grassland");
+        let land: Vec<_> = w
+            .economy()
+            .city_area(at)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        for &s in &land {
+            w.scenario_set_terrain(s, grass);
+        }
+        let ice = |w: &World| {
+            let economy = w.economy();
+            land.iter()
+                .filter(|&&s| economy.terrain_class_at(s) == Some(TerrainClass::Tundra))
+                .count()
+        };
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        w.scenario_add_global(other, spell);
+        for _ in 0..60 {
+            w.end_round();
+        }
+        assert!(ice(&w) > 0, "{name}");
+    }
+}

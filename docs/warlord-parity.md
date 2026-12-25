@@ -34,6 +34,7 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.
 - Spirit Link: a regular unit has its wizard's global enchantment bonuses for creatures; node auras and the like
   go by realm here, so it gains none of them.
+- Ice Age takes 2% of food for each tundra square, as `EcoFood.CAS` does; the mod's help text says 4%.
 - Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
   missionaries' power is not raised by what raises religious power.
 
@@ -41,13 +42,12 @@ in `Spells.pas`): Warlord still uses the base game's table.
 
 From their help texts ("Not in effect yet"):
 
-- 303 `ice_age`: no tundra conversion, no tundra effects.
 - 434 `planetary_mastery`: great spells raise no earthquake.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 397 `temporal_engineering`: the units they carry are not hidden.
 - 343 `conjuring_pact`: the creature is not learned for summoning.
-- 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
+- 626 `roots_of_genesis`: what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 
 - 329 `marionette`: each wizard has its own Wanderer (hero class `Each`, `heroes.ron` `maker`). Not built: she does

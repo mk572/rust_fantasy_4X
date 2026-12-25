@@ -51,6 +51,85 @@ impl World {
                 events.extend(self.meteor_storm(player, rng));
             }
         }
+        events.extend(self.work_land(rng));
+        events
+    }
+
+    fn work_land(&mut self, rng: &mut GameRng) -> Vec<Event> {
+        use rand::RngExt as _;
+        let rules = &self.content.rules;
+        let players: Vec<PlayerId> = crate::player::ids(&self.ecs);
+        let mut spells: Vec<(crate::rules::SpellId, Vec<PlayerId>)> = Vec::new();
+        for &player in &players {
+            for spell in self.wizard(player).map(|w| w.global()).unwrap_or_default() {
+                if rules.spells.get(spell).land_work.is_empty() {
+                    continue;
+                }
+                match spells.iter_mut().find(|(s, _)| *s == spell) {
+                    Some((_, keepers)) => keepers.push(player),
+                    None => spells.push((spell, vec![player])),
+                }
+            }
+        }
+        let mut events = Vec::new();
+        for (spell, keepers) in spells {
+            let content = self.content.clone();
+            for work in &content.rules.spells.get(spell).land_work {
+                let chance = work.per_mille
+                    * if work.per_copy {
+                        keepers.len() as u32
+                    } else {
+                        1
+                    };
+                let squares: Vec<Position> = {
+                    let economy = self.economy();
+                    economy
+                        .cities()
+                        .into_iter()
+                        .filter(|(_, c, _)| keepers.contains(&c.owner) == work.own)
+                        .filter(|(_, c, _)| players.contains(&c.owner))
+                        .flat_map(|(_, _, at)| economy.city_area(at))
+                        .map(|(at, _)| at)
+                        .collect()
+                };
+                for at in squares {
+                    let (x, y) = (at.x as i32, at.y as i32);
+                    let Some(grid) = self.map.as_ref().map(|m| m.plane(at.plane)) else {
+                        return events;
+                    };
+                    let river = grid.has_river(x, y);
+                    let free = grid.mineral(x, y).is_none();
+                    let fits = if work.river {
+                        river
+                    } else {
+                        !river
+                            && self
+                                .economy()
+                                .terrain_class_at(at)
+                                .is_some_and(|c| work.on.contains(&c))
+                    };
+                    if !fits || (work.deposit.is_some() && !free) {
+                        continue;
+                    }
+                    if rng.random_range(1..=1000) > chance {
+                        continue;
+                    }
+                    let terrain = work
+                        .becomes
+                        .and_then(|c| content.terrains.first_of_class(c, at.plane));
+                    if let Some(map) = self.map.as_mut() {
+                        let grid = map.plane_mut(at.plane);
+                        if let Some(id) = terrain {
+                            grid.set(at.x, at.y, id);
+                        }
+                        if let Some(deposit) = work.deposit {
+                            grid.set_mineral(at.x, at.y, Some(deposit));
+                        }
+                        events.push(Event::TerrainChanged { pos: at });
+                    }
+                }
+            }
+        }
         events
     }
 

@@ -1405,6 +1405,29 @@ pub enum Duration {
     Permanent,
 }
 
+/// A chance each turn for a square of a city's land to change, or to get a deposit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandWork {
+    /// The cities of the wizard who keeps the spell, and otherwise those of every wizard who does not.
+    pub own: bool,
+    /// The kinds of land it works on.
+    #[serde(default)]
+    pub on: Vec<crate::map::TerrainClass>,
+    /// Works on squares with a river, and on no kind of land.
+    #[serde(default)]
+    pub river: bool,
+    pub per_mille: u32,
+    /// The chance is as many times as high as there are wizards who keep the spell.
+    #[serde(default)]
+    pub per_copy: bool,
+    #[serde(default)]
+    pub becomes: Option<crate::map::TerrainClass>,
+    /// Only where nothing lies yet.
+    #[serde(default)]
+    pub deposit: Option<crate::map::FeatureId>,
+}
+
 /// What falls on the other side in every battle of the wizard who keeps the spell: `count` strikes of `bolt`, on
 /// turns drawn between the two given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1551,6 +1574,12 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// What the cities of the wizards who do not keep the spell get for each of something they have.
+    #[serde(default)]
+    pub enemy_scaled: Vec<Scaled>,
+    /// What the spell does to the land around cities as the turns pass.
+    #[serde(default)]
+    pub land_work: Vec<LandWork>,
     /// A direct damage spell of its wizard that burns, shocks, freezes or poisons, or is no magic, also strikes its
     /// primary target without magic, at this percent of its strength.
     #[serde(default)]
