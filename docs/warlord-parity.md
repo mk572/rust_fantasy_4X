@@ -41,7 +41,6 @@ From their help texts ("Not in effect yet"):
 - 434 `planetary_mastery`: great spells raise no earthquake.
 - 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
-- 627 `chaos_embrace`: no Doom Gaze.
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
 - 397 `temporal_engineering`: the units they carry are not hidden.

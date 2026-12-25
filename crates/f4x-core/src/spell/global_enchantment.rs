@@ -285,7 +285,11 @@ impl UnitView<'_> {
                 if rule.when != Trigger::Passive || !eval(&rule.condition, &facts) {
                     continue;
                 }
-                if reform && rule.target != crate::rules::effects::TargetSel::AllOwnUnits {
+                use crate::rules::effects::TargetSel;
+                // What is aimed at the other side acts on it in battle, never on the wizard's own units.
+                if rule.target == TargetSel::AllEnemyUnits
+                    || (reform && rule.target != TargetSel::AllOwnUnits)
+                {
                     continue;
                 }
                 if let Effect::Modify {

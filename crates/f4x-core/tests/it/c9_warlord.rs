@@ -3617,3 +3617,39 @@ fn a_frozen_flier_comes_down_until_it_thaws() {
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn chaos_embrace_gives_every_chaos_creature_a_doom_gaze() {
+    use f4x_def::rules::realm::Realm;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let Some(embrace) = rules.spells.id_numbered(627 /* chaos_embrace */) else {
+            continue;
+        };
+        let (creature, _) = rules
+            .units
+            .iter()
+            .find(|(_, d)| {
+                d.realm == Some(Realm::Chaos)
+                    && !d.abilities.iter().any(|a| a.num() == 45 /* doom_gaze */)
+            })
+            .expect("a chaos creature");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let (first, second) = two_squares_beside(&mut w, city, creature, other);
+        let attacker = make_unit(&mut w, p, first, creature);
+        let defender = make_unit(&mut w, other, second, creature);
+        let before = w.units().unit_stat(attacker, Stat::Gaze);
+        w.scenario_add_global(p, embrace);
+        let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+        let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+        let battle = &mut built.battle;
+        let (a, d) = battle.melee_fighters(0, 1);
+        let mine = a.gaze.expect("the caster's creature gazes");
+        let theirs = d.gaze.expect("and so does the rival's");
+        assert_eq!(mine.strength, theirs.strength, "{name}");
+        assert!(mine.strength > before, "{name}");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
