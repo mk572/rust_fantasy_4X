@@ -164,7 +164,7 @@
     (index: 3838, title: "Necropolis", text: "The city has no rebels and loses no people, and units trained there are wraiths: bodiless and proof against plain weapons."),
     (index: 3839, title: "Ruler of Underworld", text: "In combat every unit of the wizard is a ghost: bodiless and proof against plain weapons. The enemy's finer weapons count as plain ones."),
     (index: 3840, title: "Heart of Solidarity", text: "No city of the wizard is restless because of its race."),
-    (index: 3841, title: "Dance of Death", text: "In combat the units of the other wizards must save twice to resist a spell. Not in effect yet: no meteors strike them."),
+    (index: 3841, title: "Dance of Death", text: "In combat the units of the other wizards must save twice to resist a spell. Three meteors strike them in each battle, in its first seven turns."),
     (index: 3842, title: "State of Rot", text: "In combat the living units of the other wizards lose regeneration. Your units that cannot heal mend 2 each turn. None of them can be healed in battle."),
     (index: 3843, title: "Whispering Echo", text: "Every unit of the other side saves or comes over to the caster. Each also saves at -3 or is confused; the save to stay loyal is at -2."),
     (index: 3844, title: "Conjuring Pact", text: "An enemy unit saves or falls to the caster: a creature changes sides, any other unit has -10% to hit and to defend. Not in effect yet: the creature is not learned for summoning."),

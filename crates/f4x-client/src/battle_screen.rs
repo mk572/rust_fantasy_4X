@@ -221,7 +221,8 @@ pub(crate) fn describe(
     match event {
         BattleEvent::Moved { .. }
         | BattleEvent::ChaosCalled { .. }
-        | BattleEvent::LightningStruck { .. } => None,
+        | BattleEvent::LightningStruck { .. }
+        | BattleEvent::MeteorStruck { .. } => None,
         BattleEvent::Attacked {
             attacker,
             defender,
@@ -1072,6 +1073,11 @@ impl App {
             BattleEvent::LightningStruck { unit } => {
                 if let Some(cell) = cell_of(*unit) {
                     out.extend(self.lightning_bolt(cell));
+                }
+            }
+            BattleEvent::MeteorStruck { unit, spell } => {
+                if let Some(cell) = cell_of(*unit) {
+                    out.extend(self.strike_of(*spell, cell));
                 }
             }
             BattleEvent::SpellCountered { .. } => out.push(Anim::Warning),

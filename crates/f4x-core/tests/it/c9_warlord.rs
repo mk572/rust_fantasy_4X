@@ -4136,3 +4136,39 @@ fn whoever_keeps_clairvoyance_sees_all() {
         assert!(w.sees_all(p), "{name}");
     }
 }
+
+#[test]
+fn the_meteors_of_a_kept_spell_all_fall_in_the_turns_it_names() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| d.meteors.is_some());
+        let meteors = rules.spells.get(spell).meteors.expect("meteors");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (first, second) = two_squares_beside(&mut w, city, kind, other);
+        let attacker = make_unit(&mut w, p, first, kind);
+        let defender = make_unit(&mut w, other, second, kind);
+        w.scenario_add_global(p, spell);
+        let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+        let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+        let battle = &mut built.battle;
+        for unit in &mut battle.units {
+            unit.force(Stat::MaxHp, 1000);
+        }
+        let mut fallen = 0;
+        for turn in 1..=meteors.last_turn + 1 {
+            battle.turn = turn;
+            fallen += battle
+                .turn_effects()
+                .iter()
+                .filter(|e| matches!(e, f4x_battle::battle::BattleEvent::MeteorStruck { .. }))
+                .count() as u32;
+        }
+        assert_eq!(fallen, meteors.count, "{name}");
+    }
+}

@@ -134,6 +134,27 @@ impl App {
         )
     }
 
+    /// A spell striking a cell that no one cast it at.
+    pub(super) fn strike_of(&self, spell: SpellId, cell: Pos) -> Vec<Anim> {
+        let def = self.game.content().rules.spells.get(spell);
+        let fx = spell_fx::fx_for(self.art.spells(), def.num, def.realm.alias(), false, false);
+        let cast = self.audio.table.spells.get(&def.num).cloned();
+        let mut out: Vec<Anim> = cast
+            .clone()
+            .map(|cast| Anim::Sound { cast })
+            .into_iter()
+            .collect();
+        out.push(Anim::Spell {
+            fx,
+            frames: 1,
+            cells: vec![(cell, 0)],
+            outcomes: Vec::new(),
+            line: String::new(),
+            sound: cast,
+        });
+        out
+    }
+
     pub(super) fn lightning_bolt(&self, cell: Pos) -> Vec<Anim> {
         let cast = self
             .call_lightning()

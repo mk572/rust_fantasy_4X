@@ -704,6 +704,65 @@ impl Battle {
             }
         }
         events.extend(self.vortex_round());
+        for caster in [Side::Attacker, Side::Defender] {
+            events.extend(self.meteor_fall(caster));
+        }
+        events
+    }
+
+    /// Every turn of the range is as likely as any other to be one of the strikes' turns.
+    fn meteor_fall(&mut self, caster: Side) -> Vec<BattleEvent> {
+        let rules = &self.content.rules;
+        let Some(meteors) = self.wizards[caster.index()]
+            .globals
+            .iter()
+            .find_map(|&s| rules.spells.get(s).meteors)
+        else {
+            return Vec::new();
+        };
+        let left = meteors
+            .count
+            .saturating_sub(self.meteors_fallen[caster.index()]);
+        if left == 0 || self.turn < meteors.first_turn || self.turn > meteors.last_turn {
+            return Vec::new();
+        }
+        if self.roll(meteors.last_turn - self.turn + 1) > left {
+            return Vec::new();
+        }
+        self.meteors_fallen[caster.index()] += 1;
+        let rules = &self.content.rules;
+        let bolt = rules.spells.get(meteors.bolt);
+        let Some((strength, kinds, traits)) = bolt.effects.iter().find_map(|e| match &e.effect {
+            f4x_def::rules::effects::Effect::Damage {
+                amount,
+                types,
+                traits,
+                ..
+            } => Some((*amount, types.to_vec(), *traits)),
+            _ => None,
+        }) else {
+            return Vec::new();
+        };
+        let nature = AttackNature::magical(bolt.realm, &kinds);
+        let targets: Vec<usize> = (0..self.units.len())
+            .filter(|&id| {
+                let u = &self.units[id];
+                u.side != caster
+                    && u.is_active()
+                    && !u.is_immune_to(&[DamageType::Fire], &self.content.rules)
+                    && !u.is_immune_to(&[DamageType::Magic], &self.content.rules)
+            })
+            .collect();
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let id = targets[self.roll(targets.len() as u32) as usize - 1];
+        let dmg = self.spell_damage(id, strength, &traits, nature);
+        let mut events = vec![BattleEvent::MeteorStruck {
+            unit: id,
+            spell: meteors.bolt,
+        }];
+        events.extend(self.spell_events_for_damage(id, dmg, nature.types));
         events
     }
 

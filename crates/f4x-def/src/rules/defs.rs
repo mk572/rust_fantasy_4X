@@ -1405,6 +1405,17 @@ pub enum Duration {
     Permanent,
 }
 
+/// What falls on the other side in every battle of the wizard who keeps the spell: `count` strikes of `bolt`, on
+/// turns drawn between the two given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Meteors {
+    pub count: u32,
+    pub first_turn: u32,
+    pub last_turn: u32,
+    pub bolt: super::SpellId,
+}
+
 /// A mission in another wizard's city: power for its caster, and the city's defenders fight the caster worse for
 /// each unhappy citizen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1538,6 +1549,8 @@ pub struct SpellDef {
     /// The most extra mana it takes, in times of its cost, if not once. Only a spell that takes extra mana reads it.
     #[serde(default)]
     pub extra_times: Option<u32>,
+    #[serde(default)]
+    pub meteors: Option<Meteors>,
     /// The unit it is on is no fantastic creature to what aims at one, and a creature learns on this path; a unit
     /// that is none still has what its wizard gives creatures.
     #[serde(default)]

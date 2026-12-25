@@ -255,6 +255,10 @@ pub enum BattleEvent {
     LightningStruck {
         unit: usize,
     },
+    MeteorStruck {
+        unit: usize,
+        spell: SpellId,
+    },
     ManaLeaked {
         side: Side,
     },
@@ -341,6 +345,9 @@ pub struct Battle {
     pub active: Side,
     pub winner: Option<Side>,
     pub counter_magic: [u32; 2],
+    /// The meteors each side's wizard has seen fall.
+    #[serde(default)]
+    pub meteors_fallen: [u32; 2],
     pub casters: [Option<BattleCaster>; 2],
     pub fields: [Vec<(Field, SpellId)>; 2],
     /// `Add_City_Damage_From_Battle_Units_Within`.
@@ -466,6 +473,7 @@ impl Battle {
             active: Side::Attacker,
             winner: None,
             counter_magic: [0, 0],
+            meteors_fallen: [0, 0],
             casters: [None, None],
             fields: [Vec::new(), Vec::new()],
             city_damage: 0,
