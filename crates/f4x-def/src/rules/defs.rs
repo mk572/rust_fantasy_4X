@@ -2525,6 +2525,21 @@ pub struct OfferRules {
     pub item_first_turn: u32,
     #[serde(default)]
     pub unknown_hero_reject_percent: u32,
+    /// What the merchant's chance is out of; 0 means a hundred.
+    #[serde(default)]
+    pub item_out_of: u32,
+    /// The computer's bonus to the chance of mercenaries counts under their cap, not over it.
+    #[serde(default)]
+    pub bonus_before_cap: bool,
+    /// No hero calls on a wizard with this many; 0 means no limit.
+    #[serde(default)]
+    pub hero_most: u32,
+    /// A hero who asks more than the purse holds does not call, and waits a level higher, up to this level.
+    #[serde(default)]
+    pub unpaid_hero_waits_to_level: Option<u32>,
+    /// A company too dear for the purse comes with as many as it pays for.
+    #[serde(default)]
+    pub mercenaries_to_purse: bool,
     pub ai_first_turn: u32,
     pub max_chance: i32,
     pub ai_bonus: i32,
@@ -2548,6 +2563,9 @@ pub struct OfferRules {
 #[serde(deny_unknown_fields)]
 pub struct OfferChance {
     pub base: i32,
+    /// What fame counts for before it is divided; 0 means once.
+    #[serde(default)]
+    pub fame_times: i32,
     pub fame_per: i32,
     #[serde(default)]
     pub max: Option<i32>,

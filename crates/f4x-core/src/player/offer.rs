@@ -89,8 +89,12 @@ impl OfferError {
 
 pub fn offer_chance(rules: &OfferRules, chance: OfferChance, fame: i32, percent: i32) -> i32 {
     let max = chance.max.unwrap_or(rules.max_chance);
-    let chance = (chance.base + fame / chance.fame_per.max(1)) * percent / 100;
-    chance.min(max)
+    raw_chance(chance, fame, percent).min(max)
+}
+
+fn raw_chance(chance: OfferChance, fame: i32, percent: i32) -> i32 {
+    let fame = fame * chance.fame_times.max(1);
+    (chance.base + fame / chance.fame_per.max(1)) * percent / 100
 }
 
 pub fn item_chance(rules: &OfferRules, fame: i32, percent: i32) -> i32 {
@@ -98,8 +102,14 @@ pub fn item_chance(rules: &OfferRules, fame: i32, percent: i32) -> i32 {
 }
 
 pub fn mercenary_chance(rules: &OfferRules, fame: i32, percent: i32, computer: bool) -> i32 {
-    offer_chance(rules, rules.mercenary_chance, fame, percent)
-        + if computer { rules.ai_bonus } else { 0 }
+    let bonus = if computer { rules.ai_bonus } else { 0 };
+    let chance = rules.mercenary_chance;
+    if rules.bonus_before_cap {
+        let max = chance.max.unwrap_or(rules.max_chance);
+        (raw_chance(chance, fame, percent) + bonus).min(max)
+    } else {
+        offer_chance(rules, chance, fame, percent) + bonus
+    }
 }
 
 pub fn hero_chance(
@@ -285,9 +295,13 @@ impl World {
         let sure = self.sure_offers(player, round);
         // Each roll is made first, so a sure offer changes no dice.
         let items_come = round >= self.content.rules.config.offer.item_first_turn;
+        let out_of = match self.content.rules.config.offer.item_out_of {
+            0 => 100,
+            n => n,
+        };
         if heroes_on
             && items_come
-            && (rng.roll(100) as i32
+            && (rng.roll(out_of) as i32
                 <= item_chance(&self.content.rules.config.offer, fame, percent)
                 || sure.item)
         {
@@ -306,8 +320,10 @@ impl World {
         }
         let heroes = self.units().hero_units(player).len();
         let heroes_come = round >= self.content.rules.config.offer.hero_first_turn;
+        let most = self.content.rules.config.offer.hero_most;
         if heroes_on
             && heroes_come
+            && (most == 0 || heroes < most as usize)
             && (self.hero_calls(fame, percent, computer, heroes, rng) || sure.hero)
         {
             offers.extend(self.hero_offer(player, rng));
@@ -410,6 +426,14 @@ impl World {
     fn hero_offer(&mut self, player: PlayerId, rng: &mut GameRng) -> Option<Offer> {
         let kind = self.pick_hero(player, false, Class::Any, rng)?;
         let price = self.units().hero_hire_price(player, kind)?;
+        let waits = self.content.rules.config.offer.unpaid_hero_waits_to_level;
+        let gold = self
+            .player(player)
+            .map_or(HalfInt::ZERO, |p| p.treasury().gold);
+        if let Some(top) = waits.filter(|_| HalfInt::from_int(price) > gold) {
+            self.grow_unpaid_hero(player, kind, top);
+            return None;
+        }
         Some(Offer::Hero { kind, price })
     }
 
@@ -443,7 +467,16 @@ impl World {
         } else {
             level
         };
-        let price = mercenary_price(offer, cost, priced, count, percent);
+        let mut count = count;
+        let mut price = mercenary_price(offer, cost, priced, count, percent);
+        if offer.mercenaries_to_purse && HalfInt::from_int(price) > gold {
+            let each = mercenary_price(offer, cost, priced, 1, percent).max(1);
+            count = count.min(u32::try_from(gold.floor() / each).unwrap_or(0));
+            if count == 0 {
+                return None;
+            }
+            price = mercenary_price(offer, cost, priced, count, percent);
+        }
         let more = self
             .wizard(player)
             .map_or(0, |m| m.stat(&self.content.rules, Stat::OfferLevels, 0));

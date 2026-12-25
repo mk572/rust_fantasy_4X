@@ -59,8 +59,12 @@ Patch(
     // Heroes and merchants come from January 1502 and mercenaries from turn 19, and fame counts a quarter more for merchants
     // (`MODDING.INI` `First*Turn`, `ItemOfferFame`). The rest as Caster of Magic: 200 tries for a hero who will serve, half
     // the heroes of no renown turning a wizard down, a third more for each level.
-    offer: (mercenary_chance: (base: 1, fame_per: 12, max: Some(20)), hero_one_in: [6, 12, 36, 48, 48, 48, 144], hero_fame_weight: 33,
-        first_turn: 19, hero_first_turn: 25, item_first_turn: 25, item_chance: (base: 2, fame_per: 20), hero_tries: 200,
+    // The chances, sizes and limits of the three offers as `HeroOffer`, `MerchantOffer` and `MercenaryOffer` of `Game.pas`
+    // with `MODDING.INI`.
+    offer: (mercenary_chance: (base: 1, fame_per: 5, max: Some(33)), bonus_before_cap: true, mercenaries_to_purse: true,
+        mercenary_count_from: [61, 101, 151, 201], item_out_of: 1000, hero_one_in: [6, 12, 24, 36, 48, 48], hero_most: 6,
+        unpaid_hero_waits_to_level: Some(6), hero_fame_weight: 33,
+        first_turn: 19, hero_first_turn: 25, item_first_turn: 25, item_chance: (base: 20, fame_times: 10, fame_per: 20, max: Some(100)), hero_tries: 200,
         unknown_hero_reject_percent: 50, hero_level_percent: 33, mercenary_price_percent: 100, mercenary_level_percent: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
     hero_picks: [

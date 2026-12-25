@@ -74,9 +74,8 @@ Offers, from `Game.pas` and `MODDING.INI` of the Windows game (both mods): heroe
 1502), mercenaries from 25 (Caster of Magic) or 19 (Warlord); the guaranteed months of Famous and Benefactor wait for
 the same turns.
 
-Seen in the same code and not taken over: the chances of an offer. There a mercenary comes on `1 + fame / 5` percent
-(cap 33, computer wizards 10 more) and a hero on one in 6, 12, 24, 36, 48, 48 (computer wizards one in 6); both mods
-still use `1 + fame / 12` (cap 20) and 6, 12, 36, 48, 48, 48, 144.
+Chances, company sizes and the limit of six heroes are those of that code in both mods. Not taken over, because they are
+the computer player's own decisions here: there it pays half for a merchant's item.
 
 ## Still switched off
 

@@ -3,7 +3,7 @@
 use f4x_core::city::economy::{CityEconomy, Item};
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
-use f4x_core::player::offer::Offer;
+use f4x_core::player::offer::{mercenary_chance, Offer};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::effects::Effect;
 use f4x_core::rules::{BuildingId, SpellId, Stat};
@@ -3971,6 +3971,74 @@ fn a_spell_that_comes_with_what_it_needs_is_known_without_research() {
             w.refill_research(p);
             let wizard = w.wizard(p).expect("a wizard");
             assert!(wizard.knows(spell), "{name}: {spell:?}");
+        }
+    }
+}
+
+/// The offers of a turn for a wizard with this much gold.
+fn offers_with(w: &mut Table, p: PlayerId, round: u32, gold: i32) -> Vec<Offer> {
+    w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(gold);
+    w.start_player_turn(p, round)
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::OfferMade { offer, .. } => Some(offer),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn nobody_is_offered_what_is_dearer_than_the_purse() {
+    let mut companies = 0;
+    for (name, mut w, p, _) in games() {
+        let patron = retort_where(&w, |d| d.sure_offers.is_some());
+        w.cheat_set_retort(p, patron, true);
+        w.set_fame(p, 200);
+        for round in 25..145 {
+            let gold = 40 + (round as i32 % 7) * 60;
+            for offer in offers_with(&mut w, p, round, gold) {
+                assert!(offer.price() <= gold, "{name}: {gold} {offer:?}");
+                if let Offer::Mercenaries { count, .. } = offer {
+                    assert!(count > 0, "{name}");
+                    companies += 1;
+                }
+            }
+        }
+    }
+    assert!(companies > 0);
+}
+
+#[test]
+fn a_hero_who_cannot_be_paid_waits_a_level_higher() {
+    for (name, mut w, p, _) in games() {
+        let patron = retort_where(&w, |d| d.sure_offers.is_some());
+        w.cheat_set_retort(p, patron, true);
+        w.set_fame(p, 200);
+        let january = 25;
+        let month = w.content().rules.config.date(january).0;
+        assert_eq!(month, 0, "{name}");
+        let before = w.wizard(p).expect("a wizard").hero_gains();
+        let offers = offers_with(&mut w, p, january, 0);
+        assert!(offers.is_empty(), "{name}: {offers:?}");
+        assert_ne!(
+            w.wizard(p).expect("a wizard").hero_gains(),
+            before,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_computers_bonus_never_takes_mercenaries_over_their_cap() {
+    for (name, w, ..) in games() {
+        let rules = &w.content().rules.config.offer;
+        let cap = rules.mercenary_chance.max.expect("a cap");
+        for fame in 0..300 {
+            for percent in [100, 200, 400] {
+                let chance = mercenary_chance(rules, fame, percent, true);
+                assert!(chance <= cap, "{name}: {fame} {percent}");
+                assert!(chance >= mercenary_chance(rules, fame, percent, false));
+            }
         }
     }
 }

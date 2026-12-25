@@ -284,6 +284,26 @@ impl World {
         self.ecs.spawn((serial, hero, state, Experience(xp)))
     }
 
+    /// The level a waiting hero stands at goes up by one, no higher than `top` (1 is the first).
+    pub(crate) fn grow_unpaid_hero(&mut self, player: PlayerId, kind: usize, top: u32) {
+        let base = self.wizard(player).map_or(0, |w| {
+            w.retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .map(|d| d.hero_base_levels)
+                .max()
+                .unwrap_or(0)
+        });
+        let cap = top.saturating_sub(1 + base);
+        if let Some(entity) = self
+            .player_index
+            .get(&player)
+            .and_then(|&e| crate::wizard::entity::of_player(&self.ecs, e))
+        {
+            crate::wizard::sheet::WizardMut::new(&mut self.ecs, entity).grow_hero(kind, cap);
+        }
+    }
+
     pub fn pick_hero(
         &mut self,
         player: PlayerId,
