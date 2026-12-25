@@ -1,5 +1,5 @@
 # Allocations for each unit and round of the AI games of tests/it/c11_work.rs.
 # Lower them after a speedup; raise them only for a reason that is worth the time. Regenerate:
 # F4X_REFRESH_WORK=1 cargo test -p f4x-ai --test it c11_
-2wizards: 277
-4wizards: 291
+2wizards: 282
+4wizards: 305

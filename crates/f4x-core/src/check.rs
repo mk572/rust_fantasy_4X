@@ -74,6 +74,25 @@ pub fn world_problems(w: &World) -> Vec<String> {
         }
     }
 
+    // Two ways to a city's food: the farmers are set by the short one, the people eat by the long one.
+    let economy = w.economy();
+    for (city, _, at) in economy.cities().iter() {
+        let (Some(full), Some(basis)) = (economy.city_economy(*city), economy.food_basis(*city))
+        else {
+            continue;
+        };
+        let short = economy.food_at(&basis, full.farmers);
+        if short != full.food {
+            say(
+                "city-food",
+                format!(
+                    "the city at {at:?} makes {}, its farmers are set for {short}",
+                    full.food
+                ),
+            );
+        }
+    }
+
     {
         use crate::item::entity::{slots_of, HeldBy, ItemSlots, PlayerItems};
         let items = w.items();

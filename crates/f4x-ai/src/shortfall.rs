@@ -18,6 +18,10 @@ pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         ai.order(game, Command::ReleaseUpkeep { player: me, items }, events);
     }
     sell_for_gold(ai, game, events);
+    // The turn brought eaters and moved garrisons since its start: workers farm before anybody starves.
+    if game.view().treasury_shortfall().is_some() {
+        ai.order(game, Command::BalanceFarmers { player: me }, events);
+    }
     let Some(short) = game.view().treasury_shortfall() else {
         return;
     };
@@ -157,15 +161,30 @@ mod tests {
     #[test]
     fn the_ai_lets_go_of_the_units_it_cannot_feed_or_pay_for() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let army = spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 8);
-        w.treasury_mut(P0).ok_or("player 0 has a treasury")?.gold =
-            f4x_def::half_int::HalfInt::from_int(3);
         w.command(Command::SetTaxRate {
             player: P0,
             rate: 0,
         });
+        // More than the town feeds with every citizen on the fields.
+        let mut army = Vec::new();
+        for x in [8, 9, 10] {
+            army.extend(spawn(
+                &mut w,
+                P0,
+                at(x, 6),
+                104, /* high_men_spearmen */
+                8,
+            ));
+            w.command(Command::BalanceFarmers { player: P0 });
+            let t = w.budget(P0);
+            if t.food_upkeep > t.food_surplus {
+                break;
+            }
+        }
+        w.treasury_mut(P0).ok_or("player 0 has a treasury")?.gold =
+            f4x_def::half_int::HalfInt::from_int(3);
         let t = w.budget(P0);
-        assert!(t.food_upkeep > t.food_surplus, "the town cannot feed eight");
+        assert!(t.food_upkeep > t.food_surplus, "the town cannot feed them");
         assert!(w.treasury_shortfall(P0).is_some());
         let mut events = Vec::new();
         run(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut events);
@@ -174,7 +193,7 @@ mod tests {
             .iter()
             .filter(|&&u| w.units().unit_owner(u).is_some())
             .count();
-        assert!(left < 8, "some went");
+        assert!(left < army.len(), "some went");
         assert!(events.iter().any(|e| matches!(
             e,
             Event::Shortage {
@@ -187,6 +206,21 @@ mod tests {
             .map(|&u| w.units().unit_owner(u).is_some())
             .collect();
         assert!(kept.windows(2).all(|pair| pair[0] || !pair[1]), "{kept:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn workers_go_to_the_fields_before_a_unit_is_let_go() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.command(Command::BalanceFarmers { player: P0 });
+        let mut army = 0;
+        while w.treasury_shortfall(P0).is_none() {
+            spawn(&mut w, P0, at(9, 6), 104 /* high_men_spearmen */, 1);
+            army += 1;
+        }
+        run(&Ai::new(P0), &mut Seat::new(&mut w, P0), &mut Vec::new());
+        assert!(w.treasury_shortfall(P0).is_none());
+        assert_eq!(w.units().units_at(at(9, 6)).len(), army, "nobody went");
         Ok(())
     }
 

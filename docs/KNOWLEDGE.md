@@ -654,3 +654,11 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   nobody. A hero is one of a kind whatever the spell says (`has_the_only_one`).
 - A thread-local that stands in for an argument (`unit/bare.rs`, `settings::with_fallback`) puts back what was there
   when it ends, in a `Drop`, so it holds when nested and after a panic.
+
+## Food (26 December 2026)
+
+- A city's food is worked out twice: `city_economy_with` in full, and `food_basis`/`food_at` in short for the farmer
+  balance. The short one left out what a siege takes (Warlord), so every balance ended a few units short of food and a
+  Warlord wizard starved 137 units in 200 turns with workers to spare. `check::world_problems` now compares the two in
+  every played test game; whatever changes a city's food goes into both.
+- What eats changes during a turn, so the AI balances the farmers again before it lets a unit go for lack of food.

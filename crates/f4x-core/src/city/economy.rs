@@ -130,6 +130,7 @@ pub struct FoodBasis {
     built: Vec<crate::rules::BuildingId>,
     food_bonus: i32,
     remote: i32,
+    siege: (u32, u32),
 }
 
 impl Population {
@@ -2088,20 +2089,21 @@ impl<'a> Economy<'a> {
                 .map_or_else(crate::player::Bonus::default, |b| *b)
                 .food,
             remote: self.remote_penalty(city),
+            siege: self.siege(at, owner),
         })
     }
 
+    /// The food `city_economy_with` gives for so many farmers, without working out the rest.
     pub fn food_at(&self, basis: &FoodBasis, farmers: u32) -> HalfInt {
-        let farmers = farmers
-            .min(basis.figures)
-            .min(basis.figures - basis.rebels.min(basis.figures));
+        let loyal = basis.figures - basis.rebels.min(basis.figures);
+        let farmers = farmers.min(loyal);
         let race = basis.race_id.map(|r| self.content.rules.races.get(r));
         let mods = self.staffed_modifiers(
             &basis.mods,
             &basis.built,
             basis.figures,
             farmers,
-            0,
+            loyal - farmers,
             basis.max_size,
         );
         let (food, _) = food_with(
@@ -2112,6 +2114,7 @@ impl<'a> Economy<'a> {
             farmers,
         );
         let food = food_after_remote(food, basis.figures, basis.remote);
+        let food = food - siege_loss(food, basis.siege);
         crate::player::Bonus::of_half(basis.food_bonus, food)
     }
 
