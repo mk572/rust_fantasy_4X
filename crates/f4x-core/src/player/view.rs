@@ -1243,9 +1243,9 @@ impl<'a> PlayerView<'a> {
     pub fn lair_sites(&self) -> Vec<Position> {
         self.world
             .economy()
-            .lairs()
+            .lair_squares()
             .into_iter()
-            .map(|l| l.pos)
+            .map(|(at, _)| at)
             .filter(|&p| self.explored(p))
             .collect()
     }
@@ -1260,14 +1260,14 @@ impl<'a> PlayerView<'a> {
     pub fn towers(&self) -> Vec<(Position, bool)> {
         let economy = self.world.economy();
         let mut found = Vec::new();
-        for lair in economy.lairs() {
-            if !economy.is_tower(lair.pos) {
+        for (lair, intact) in economy.lair_squares() {
+            if !economy.is_tower(lair) {
                 continue;
             }
             for plane in crate::map::Plane::all() {
-                let at = Position { plane, ..lair.pos };
+                let at = Position { plane, ..lair };
                 if self.explored(at) {
-                    found.push((at, lair.intact));
+                    found.push((at, intact));
                 }
             }
         }
@@ -1292,9 +1292,9 @@ impl<'a> PlayerView<'a> {
     pub fn vacant_zones(&self) -> Vec<Position> {
         self.world
             .economy()
-            .lairs()
+            .lair_squares()
             .into_iter()
-            .map(|l| l.pos)
+            .map(|(at, _)| at)
             .filter(|&p| self.explored(p) && self.world.vacant_zone(p).is_some())
             .collect()
     }

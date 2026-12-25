@@ -227,7 +227,16 @@ rounds 10, 40 and 80. A line is the world's save cut at its fields and hashed, p
 A failure names the games and the fields that moved. Refresh: `F4X_REFRESH_PINS=1 cargo test -p f4x-ai --test it
 c10_` (`scripts/refresh_records.sh` does all pins). The pins say what the AI does today; they are no rule.
 
-### 11. Decisions
+### 11. A turn takes more work than it did
+
+Slower code plays the same game, so no other test sees it. **Guard:** `c11_work.rs` plays two AI games of 60 rounds
+and counts memory allocations for each unit on the map and round, against the record in `tests/pins/ai_work.txt`;
+it fails at more than 15% above. The count is the same on every machine, unlike a time. It does not see slow work
+that allocates nothing: `scripts/perf_guard.py` times a late game. After a speedup, or for a cost that is worth it:
+`F4X_REFRESH_WORK=1 cargo test -p f4x-ai --test it c11_`. `scripts/refresh_records.sh` leaves this record alone, so
+that nobody raises it without meaning to.
+
+### 12. Decisions
 
 One module, one situation, one choice: a city with an enemy stack near calls in its troops; a curse is not cast on a
 neighbour at peace; a ship parks in the strait as a bridge. These are the bulk of the crate's tests, mostly inline on

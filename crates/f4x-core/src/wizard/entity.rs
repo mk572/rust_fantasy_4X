@@ -175,6 +175,18 @@ pub fn player_name(ecs: &hecs::World, id: PlayerId) -> String {
     .unwrap_or_default()
 }
 
+/// Every wizard with its player, in the order of the players.
+pub(crate) fn by_player(ecs: &hecs::World) -> Vec<(PlayerId, Wizard<'_>)> {
+    let mut found: Vec<(PlayerId, Wizard<'_>)> = ecs
+        .query::<(&PlayerId, &crate::player::WizardLink)>()
+        .iter()
+        .filter(|(&id, _)| id != crate::player::MONSTERS)
+        .map(|(&id, link)| (id, Wizard::new(ecs, link.0)))
+        .collect();
+    found.sort_by_key(|&(id, _)| id);
+    found
+}
+
 pub fn all(ecs: &hecs::World) -> Vec<Wizard<'_>> {
     crate::player::ids(ecs)
         .into_iter()

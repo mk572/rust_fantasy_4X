@@ -236,17 +236,17 @@ impl<'a> UnitView<'a> {
         };
         let rules = &self.content.rules;
         let mut standing = Vec::new();
-        for player in crate::player::ids(self.ecs) {
-            let Some(magic) = self.wizard(player) else {
-                continue;
-            };
-            let known: Vec<SpellId> = magic.known().into_iter().collect();
+        for (player, magic) in crate::wizard::entity::by_player(self.ecs) {
             let whose = if player == owner {
                 Whose::Own
             } else {
                 Whose::Enemy
             };
-            let aimed = aimed_at_units(rules, whose, &magic.global(), &known);
+            let reforms = magic.known_reforms(rules);
+            let aimed = aimed_at_units(rules, whose, &magic.global(), &reforms);
+            if aimed.is_empty() {
+                continue;
+            }
             let home = magic.capital_race();
             let of_home_race = home.is_some() && def.race == home;
             standing.extend(aimed.into_iter().map(|(s, r)| (s, r, of_home_race)));

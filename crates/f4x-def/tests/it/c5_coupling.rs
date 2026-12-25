@@ -461,6 +461,26 @@ fn the_sight_flag_follows_the_rows_of_the_content() {
     assert!(!changed.rules.sight_unmodified);
 }
 
+/// A description that told of "True Sight" once switched the short way off for the whole game.
+#[test]
+fn a_text_that_names_a_sight_changes_no_sight() {
+    let mut rules = shipped().rules.clone();
+    let before = rules.scan_sight_unmodified();
+    let nums: Vec<u16> = rules.abilities.iter().map(|(id, _)| id.num()).collect();
+    for num in nums {
+        if let Some(ability) = rules.abilities.by_num_mut(num) {
+            ability.description = "A \"True\" Sight".to_string();
+        }
+    }
+    assert_eq!(rules.scan_sight_unmodified(), before);
+}
+
+#[test]
+fn the_list_of_reforms_follows_the_rows_of_the_content() {
+    let rules = &shipped().rules;
+    assert_eq!(rules.reforms, rules.scan_reforms());
+}
+
 /// `scripts/check_id_aliases.py`: every content number written in the code has its alias beside it.
 #[test]
 fn every_content_number_in_the_code_has_the_right_alias_beside_it() {

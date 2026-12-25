@@ -164,6 +164,17 @@ impl<'a> Wizard<'a> {
             .unwrap_or_default()
     }
 
+    /// The reforms the wizard knows, in the order of their numbers.
+    pub(crate) fn known_reforms(&self, rules: &crate::rules::Rules) -> Vec<SpellId> {
+        if rules.reforms.is_empty() {
+            return Vec::new();
+        }
+        self.component::<KnownSpells>().map_or_else(Vec::new, |k| {
+            let reforms = rules.reforms.iter().copied();
+            reforms.filter(|s| k.known.contains(s)).collect()
+        })
+    }
+
     pub fn researchable(&self) -> BTreeSet<SpellId> {
         self.component::<KnownSpells>()
             .map(|k| k.researchable.clone())

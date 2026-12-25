@@ -935,7 +935,7 @@ impl World {
         rng: &mut GameRng,
     ) {
         use f4x_def::rules::{Source, UnitGift};
-        let content = self.content().clone();
+        let content = self.shared_content();
         let own = self.units().unit_def(unit).map(|d| d.stats.clone());
         let mut givers: Vec<(Source, Vec<UnitGift>)> = Vec::new();
         for b in self.city_buildings(city) {
@@ -945,9 +945,12 @@ impl World {
             ));
         }
         for (s, def) in content.rules.spells.iter() {
+            if def.trained.is_empty() {
+                continue;
+            }
             let kept = self.has_global(owner, s)
                 || (def.reform && self.wizard(owner).is_some_and(|w| w.knows(s)));
-            if !def.trained.is_empty() && kept {
+            if kept {
                 givers.push((Source::Spell(s), def.trained.clone()));
             }
         }
@@ -1022,7 +1025,7 @@ impl World {
     /// What the wizard's reforms give each unit as a turn passes.
     pub(crate) fn rearm_units(&mut self, player: PlayerId, rng: &mut GameRng) {
         use f4x_def::rules::{Source, UnitGift};
-        let content = self.content().clone();
+        let content = self.shared_content();
         let known: Vec<_> = content
             .rules
             .spells
@@ -1104,7 +1107,7 @@ impl World {
         if !sails {
             return;
         }
-        let content = self.content().clone();
+        let content = self.shared_content();
         for (s, def) in content.rules.spells.iter() {
             if !self.has_global(owner, s) {
                 continue;
@@ -1149,7 +1152,7 @@ impl World {
     ) {
         use crate::rules::exec::Target;
         use f4x_def::rules::{ModOp, Modifier, Stat, UnitGift};
-        let content = self.content().clone();
+        let content = self.shared_content();
         let num = self.units().unit_def(unit).map(|d| d.num);
         let sails = self
             .units()

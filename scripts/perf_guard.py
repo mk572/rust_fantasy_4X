@@ -6,8 +6,7 @@ cost per turn goes over its limit (task 512).
     scripts/perf_guard.py --make-bench   (re)build the snapshots first (once, or after a rules change)
     scripts/perf_guard.py -h | --help
 
-The benchmarks are snapshots of seed 25 at turn 400 (2 and 5 wizards, about 700 and 1,700
-entities), kept in soak-out/bench/ (local, gitignored). The game is deterministic, so the same
+The benchmarks are snapshots at turn 400 of a game of 2 wizards (seed 27) and one of 5 (seed 25), kept in soak-out/bench/ (local, gitignored). The game is deterministic, so the same
 code on the same snapshot always plays the same turns; only the clock varies. The window is turns
 401 to 440. It runs through `cool_run.sh --timing`: it waits for a cool Mac, runs at normal priority (the plain
 mode would put the process on the efficiency cores, about six times slower, which the limits do not
@@ -25,7 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "target" / "release" / "f4x-tools"
 COOL_RUN = [str(ROOT / "scripts" / "cool_run.sh"), "--timing"]
 BENCH_DIR = ROOT / "soak-out" / "bench"
-SEED = 25
+# The seed of each number of wizards: a game that still goes on at LAST_TURN.
+SEEDS = {2: 27, 5: 25}
 SNAPSHOT_TURN = 400
 LAST_TURN = 440
 EVERY = 20
@@ -42,7 +42,9 @@ EVERY = 20
 # game with 5 wizards (166 ms before the first step of 903, 154 after); limit about 1.15 times that.
 # 7 December 2026 (tasks 953 and 955, paths over what a player knows): the same snapshots take 128 and
 # 173 ms a turn; limits about 1.13 times that.
-LIMITS_MS = {2: 145, 5: 195}
+# 25 December 2026: new snapshots (the old ones no longer loaded), after the speedup of that day:
+# 146 and 150 ms a turn; limits about 1.15 times that.
+LIMITS_MS = {2: 170, 5: 175}
 
 LINE = re.compile(r"turn (\d+): (.*?) \(\d+ entities\) \[[0-9.]+s, (\d+) ms a turn\]")
 PHASES = re.compile(r"ms a turn by phase: (.*)")
@@ -50,13 +52,13 @@ UNITS = re.compile(r"/(\d+)u")
 
 
 def snapshot_path(players: int) -> Path:
-    return BENCH_DIR / f"p{players}" / f"seed{SEED}" / f"t{SNAPSHOT_TURN:04d}.f4x"
+    return BENCH_DIR / f"p{players}" / f"seed{SEEDS[players]}" / f"t{SNAPSHOT_TURN:04d}.f4x"
 
 
 def make_bench() -> None:
     for players in LIMITS_MS:
         out = BENCH_DIR / f"p{players}"
-        cmd = [str(TOOL), "soak", "--seeds", f"{SEED}..{SEED}", "--players", str(players),
+        cmd = [str(TOOL), "soak", "--seeds", f"{SEEDS[players]}..{SEEDS[players]}", "--players", str(players),
                "--turns", str(SNAPSHOT_TURN), "--snapshots-every", "200", "--out", str(out)]
         print("making", out, flush=True)
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
@@ -66,7 +68,11 @@ def run_bench(players: int) -> dict:
     """Play turns 401 to LAST_TURN from the snapshot; return the mean ms a turn, the phases and units."""
     cmd = [*COOL_RUN, str(TOOL), "soak", "--from", str(snapshot_path(players)), "--players", str(players),
            "--turns", str(LAST_TURN), "--every", str(EVERY)]
-    done = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode:
+        print(f"the soak failed (a snapshot of an older save version? run --make-bench):\n{done.stderr.strip()}",
+              file=sys.stderr)
+        raise SystemExit(2)
     if "WARNING" in done.stderr:
         print(done.stderr.strip(), file=sys.stderr)
     text = done.stdout

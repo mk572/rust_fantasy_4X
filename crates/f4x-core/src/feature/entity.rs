@@ -233,6 +233,18 @@ impl<'a> Economy<'a> {
             .collect()
     }
 
+    /// Where every lair is, and whether it is intact: what `lairs` says, without its guards and hoard.
+    pub(crate) fn lair_squares(&self) -> Vec<(Position, bool)> {
+        self.entities_with::<Lair>()
+            .into_iter()
+            .filter_map(|e| {
+                self.ecs.get::<&TerrainFeature>(e).ok()?;
+                let at = *self.ecs.get::<&Position>(e).ok()?;
+                Some((at, self.ecs.get::<&Lair>(e).ok()?.intact))
+            })
+            .collect()
+    }
+
     pub fn lair_at(&self, at: Position) -> Option<LairInfo> {
         let e = self.feature_entity_at(at)?;
         self.lair_of(e).filter(|l| l.intact)

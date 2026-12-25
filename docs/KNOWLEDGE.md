@@ -184,6 +184,16 @@ correctly on the replayed position and did nothing in the game).
 
 ## Speed and caches (tasks 428, 512, 514)
 
+- **Mod features made the base game two to four times slower, and no test saw it (25 December 2026).** The games were
+  the same, only slower, and `perf_guard.py` could not even load its old snapshots. The causes, all outside the path
+  search: `global_unit_rules` copied every wizard's known spells for every unit to look for reforms, which the base
+  game has none of (32 to 39% of a turn; now `Rules.reforms`, a list made at load); `hero_grants` worked out the
+  level of every unit before it asked whether the unit is a hero; `Rules.sight_unmodified` searched the debug text of
+  the content for "Sight" and a description with "True Sight" switched the short way off; `self.content().clone()`
+  copied the whole rule set for each trained unit (take `shared_content()`); `towers()` built the guards and hoard of
+  every lair. Ask the cheap question first (is it a hero, does the spell do anything here), and the wizard after.
+  Now `c11_work.rs` of `f4x-ai` counts the work of a turn.
+
 - **A write that cost nothing on a copy costs a command in the world.** When the computer player's
   task records moved from its own memory into the army ledger, one command a change, the 5-wizard
   speed benchmark doubled: 2,800 commands a turn, 2,400 of them base roles of which under 100 changed

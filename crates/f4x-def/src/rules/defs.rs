@@ -3316,12 +3316,19 @@ impl Rules {
         for (_, unit) in self.units.iter() {
             text.push_str(&format!("{:?}{:?}", unit.abilities, unit.hero));
         }
+        // Names and descriptions are no rows: an ability that tells of "True Sight" changes no sight.
+        let text = without_quoted(&text);
         !text.match_indices("Sight").any(|(at, _)| {
             !text[..at]
                 .chars()
                 .next_back()
                 .is_some_and(|c| c.is_ascii_alphanumeric())
         })
+    }
+
+    pub fn scan_reforms(&self) -> Vec<super::SpellId> {
+        let spells = self.spells.iter();
+        spells.filter(|(_, d)| d.reform).map(|(s, _)| s).collect()
     }
 
     /// The path of the first of the unit's enchantments that makes it sentient.
@@ -3546,6 +3553,27 @@ impl Def for SpellDef {
     }
 }
 
+/// Debug output without its quoted strings.
+fn without_quoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    let mut quoted = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if quoted => {
+                chars.next();
+            }
+            '"' => {
+                quoted = !quoted;
+                out.push(c);
+            }
+            _ if !quoted => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Rules {
     pub config: RulesConfig,
@@ -3564,6 +3592,8 @@ pub struct Rules {
     pub estimate: super::unit_estimate::UnitEstimate,
     pub worth: Vec<Vec<f32>>,
     pub sight_unmodified: bool,
+    /// The spells that are reforms, in the order of their numbers.
+    pub reforms: Vec<super::SpellId>,
     pub degraded: Vec<crate::issue::ContentIssue>,
     pub battle: BattleRules,
     pub lairs: super::lair::LairRules,

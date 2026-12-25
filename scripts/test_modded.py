@@ -22,7 +22,7 @@ RECORDS = " | ".join(
     [
         "(package(f4x-battle) & test(/^c12_drift::/))",
         "(package(f4x-core) & test(/^c8_drift::/))",
-        "(package(f4x-ai) & test(/^c10_drift::/))",
+        "(package(f4x-ai) & test(/^(c10_drift|c11_work)::/))",
         "(package(f4x-master) & test(/^(drift|regression)::/))",
     ]
 )

@@ -172,10 +172,11 @@ pub fn test_bundle(id: PlayerId) -> (PlayerId, Treasury, Tax, Bonus, History, Of
 
 pub fn find_entity(ecs: &hecs::World, id: PlayerId) -> Option<hecs::Entity> {
     thread_local! {
-        static SEEN: std::cell::RefCell<std::collections::HashMap<PlayerId, hecs::Entity>> =
-            std::cell::RefCell::new(std::collections::HashMap::new());
+        static SEEN: [std::cell::Cell<Option<hecs::Entity>>; 256] =
+            const { [const { std::cell::Cell::new(None) }; 256] };
     }
-    let seen = SEEN.with(|s| s.borrow().get(&id).copied());
+    let slot = usize::from(id.0);
+    let seen = SEEN.with(|s| s.get(slot).and_then(std::cell::Cell::get));
     if let Some(e) = seen.filter(|&e| ecs.get::<&PlayerId>(e).is_ok_and(|p| *p == id)) {
         return Some(e);
     }
@@ -184,9 +185,11 @@ pub fn find_entity(ecs: &hecs::World, id: PlayerId) -> Option<hecs::Entity> {
         .iter()
         .find(|(_, &p)| p == id)
         .map(|(e, _)| e);
-    if let Some(e) = found {
-        SEEN.with(|s| s.borrow_mut().insert(id, e));
-    }
+    SEEN.with(|s| {
+        if let Some(cell) = s.get(slot) {
+            cell.set(found);
+        }
+    });
     found
 }
 

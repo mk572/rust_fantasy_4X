@@ -336,13 +336,13 @@ impl<'a> ItemView<'a> {
     }
 
     fn hero_grants(&self, unit: hecs::Entity) -> Vec<(Ability, f4x_def::rules::LevelGrant)> {
-        let units = self.units();
-        let level = units.unit_level(unit);
         let rules = &self.content.rules;
         let mut out = Vec::new();
+        // Asked for every unit, and few are heroes: the level is worked out only for those.
         let Ok(hero) = self.ecs.get::<&crate::hero::Hero>(unit) else {
             return Vec::new();
         };
+        let level = self.units().unit_level(unit);
         for a in hero.abilities.ids() {
             let Some(def) = rules.abilities.try_get(a) else {
                 continue;

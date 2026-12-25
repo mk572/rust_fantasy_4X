@@ -21,8 +21,8 @@ pub fn aimed_at_units<'r>(
     globals: &[SpellId],
     known: &[SpellId],
 ) -> Vec<(SpellId, &'r EffectRule)> {
-    let is_reform = |s: &SpellId| rules.spells.try_get(*s).is_some_and(|d| d.reform);
-    let reforms = known.iter().copied().filter(is_reform);
+    let known = if rules.reforms.is_empty() { &[] } else { known };
+    let reforms = known.iter().copied().filter(|s| rules.reforms.contains(s));
     let spells = globals.iter().map(|&s| (s, false));
     let mut aimed = Vec::new();
     for (spell, reform) in spells.chain(reforms.map(|s| (s, true))) {

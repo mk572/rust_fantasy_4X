@@ -929,10 +929,7 @@ impl<'a> Economy<'a> {
             } else {
                 TargetSel::AllEnemyCities
             };
-            let reforms = wizard
-                .known()
-                .into_iter()
-                .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform));
+            let reforms = wizard.known_reforms(rules);
             for spell in wizard.global().into_iter().chain(reforms) {
                 let def = rules.spells.get(spell);
                 let first: &[_] = if once.insert((spell, player == owner)) {
@@ -1802,11 +1799,10 @@ impl<'a> Economy<'a> {
             })
             .collect();
         if let Some(owner) = self.city_owner(city) {
-            let mut against: Vec<_> = crate::player::ids(self.ecs)
+            let mut against: Vec<_> = crate::wizard::entity::by_player(self.ecs)
                 .into_iter()
-                .filter(|&p| p != owner)
-                .filter_map(|p| self.wizard(p))
-                .flat_map(|w| w.global())
+                .filter(|&(p, _)| p != owner)
+                .flat_map(|(_, w)| w.global())
                 .filter(|&s| !rules.spells.get(s).enemy_scaled.is_empty() && !kept.contains(&s))
                 .collect();
             against.sort_unstable();
