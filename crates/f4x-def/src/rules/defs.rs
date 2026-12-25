@@ -805,6 +805,9 @@ pub struct BuildingDef {
     pub neutral_from: Option<u32>,
     #[serde(default)]
     pub autobuild_rank: Option<u32>,
+    /// The AI short of gold sells the building of the lowest rank first, and never one without a rank.
+    #[serde(default)]
+    pub ai_sale_rank: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

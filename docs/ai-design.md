@@ -97,7 +97,8 @@ there; `attack.rs` **when**.
 - **Taxes and split** (`economy.rs`, `phase.rs`): the lowest tax with a small surplus; the smallest mana share
   covering upkeep, the rest research, a fifth skill (half and half while casting the Spell of Mastery).
 - **Shortfall**: chooses what to give up (what costs most of the missing resource, then cheapest to replace);
-  for gold, first sells useless buildings.
+  for gold, first sells buildings with an upkeep, in the order of `ai_sale_rank` in `buildings.ron`; one without a
+  rank is kept.
 - **Heroes, items, mercenaries** (`offer.rs`, `craft.rs`): offers by the original's rules; an item is bought
   when worth its price; a hero takes the most useful item; Enchant Item and Create Artifact fill empty slots.
 - **Neutral players** (`alchemy.rs`) turn all mana into gold.

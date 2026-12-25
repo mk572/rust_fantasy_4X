@@ -11,18 +11,6 @@ use std::cmp::Reverse;
 use crate::Ai;
 use f4x_master::Seat;
 
-const SELL_ORDER: &[&str] = &[
-    "university",
-    "sages_guild",
-    "library",
-    "armory",
-    "smithy",
-    "sawmill",
-    "foresters_guild",
-    "miners_guild",
-    "bank",
-];
-
 pub fn run(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
     if let Some(short) = game.view().upkeep_shortfall() {
@@ -72,23 +60,23 @@ fn sell_for_gold(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 fn next_sale(view: &PlayerView) -> Option<(hecs::Entity, f4x_def::rules::BuildingId)> {
-    let cities = view.my_cities();
     let rules = &view.content().rules;
-    for name in SELL_ORDER {
-        for &(city, _) in &cities {
-            if view.sold_this_turn(city) {
-                continue;
-            }
-            if let Some(b) = view.city_buildings(city).into_iter().find(|&b| {
-                rules.buildings.get(b).id == *name
-                    && rules.buildings.get(b).upkeep_gold > 0
-                    && view.sale_price(city, b).is_ok()
-            }) {
-                return Some((city, b));
-            }
-        }
-    }
-    None
+    view.my_cities()
+        .into_iter()
+        .filter(|&(city, _)| !view.sold_this_turn(city))
+        .flat_map(|(city, _)| {
+            view.city_buildings(city)
+                .into_iter()
+                .map(move |building| (city, building))
+        })
+        .filter_map(|(city, building)| {
+            let def = rules.buildings.get(building);
+            let rank = def.ai_sale_rank.filter(|_| def.upkeep_gold > 0)?;
+            view.sale_price(city, building).ok()?;
+            Some((rank, (city, building)))
+        })
+        .min_by_key(|&(rank, _)| rank)
+        .map(|(_, sale)| sale)
 }
 
 fn choose_upkeep(short: &Shortfall) -> Vec<UpkeepKind> {
