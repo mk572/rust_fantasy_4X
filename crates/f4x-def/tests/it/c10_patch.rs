@@ -27,6 +27,17 @@ pub(crate) fn issues(result: Result<Content, ContentError>) -> Vec<ContentIssue>
     result.expect_err("refused").issues
 }
 
+#[test]
+fn the_fingerprint_sees_a_change_under_a_file_of_the_same_name_in_a_mod() {
+    let root = TestDir::new("c10-fingerprint");
+    let below = layer(&root, "below", &[("spells.ron", "(change: [])")]);
+    let above = layer(&root, "above", &[("spells.ron", "(change: [])")]);
+    let first = load(&[&below, &above]).expect("loads").fingerprint;
+    let text = "// changed\n(change: [])";
+    std::fs::write(below.join("spells.ron"), text).expect("file");
+    assert_ne!(load(&[&below, &above]).expect("loads").fingerprint, first);
+}
+
 fn units_of(c: &Content) -> Vec<&UnitDef> {
     c.rules.units.defs().iter().collect()
 }

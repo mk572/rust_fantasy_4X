@@ -93,26 +93,25 @@ pub fn assert_unchanged(crate_dir: &Path) {
     );
 }
 
+/// Every file of every folder counts: a file of a mod adds to the one of the same name below it.
 pub fn fingerprint_of(dirs: &[&Path]) -> String {
-    let mut files: BTreeMap<String, String> = BTreeMap::new();
+    let mut lines = String::new();
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
         };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if !path.is_file() || path.extension().is_none_or(|e| e != "ron") {
-                continue;
-            }
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if files.contains_key(&name) {
-                continue;
-            }
-            if let Ok(bytes) = std::fs::read(&path) {
-                files.insert(name, hex(&bytes));
-            }
+        let files: BTreeMap<String, String> = entries
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file() && path.extension().is_some_and(|e| e == "ron"))
+            .filter_map(|path| {
+                let name = path.file_name()?.to_string_lossy().into_owned();
+                Some((name, hex(&std::fs::read(&path).ok()?)))
+            })
+            .collect();
+        for (name, hash) in files {
+            lines.push_str(&format!("{name} {hash}\n"));
         }
     }
-    let lines: String = files.iter().map(|(n, h)| format!("{n} {h}\n")).collect();
     hex(lines.as_bytes())
 }
