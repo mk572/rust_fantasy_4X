@@ -145,6 +145,46 @@ impl Battle {
         events
     }
 
+    fn physical_echo(
+        &mut self,
+        side: Side,
+        primary: usize,
+        strength: i32,
+        types: DamageTypes,
+        traits: &DamageTraits,
+    ) -> Vec<BattleEvent> {
+        let rules = &self.content.rules;
+        let Some(percent) = self.wizards[side.index()]
+            .known
+            .iter()
+            .find_map(|&s| rules.spells.get(s).physical_echo)
+        else {
+            return Vec::new();
+        };
+        let elemental = [
+            DamageType::Fire,
+            DamageType::Lightning,
+            DamageType::Cold,
+            DamageType::Poison,
+        ];
+        if !(elemental.iter().any(|&t| types.contains(t)) || !types.contains(DamageType::Magic)) {
+            return Vec::new();
+        }
+        let mundane = [
+            DamageType::Magic,
+            DamageType::NatureRealm,
+            DamageType::SorceryRealm,
+            DamageType::ChaosRealm,
+            DamageType::LifeRealm,
+            DamageType::DeathRealm,
+            DamageType::ArcaneRealm,
+        ]
+        .into_iter()
+        .fold(types, DamageTypes::without);
+        let strength = strength * percent as i32 / 100;
+        self.strike(side, &[primary], strength, mundane, traits)
+    }
+
     /// Destroys a unit, leaving nothing to heal or raise.
     fn wreck(&mut self, target: usize) -> crate::attack::Damage {
         let u = &self.units[target];
@@ -303,6 +343,9 @@ impl Battle {
                 let strength = self.boosted(strength + extra);
                 let cell = targets.first().map(|&t| self.units[t].cell);
                 let mut events = self.strike(side, &targets, strength, *types, traits);
+                if let (false, Some(&primary)) = (*all, targets.first()) {
+                    events.extend(self.physical_echo(side, primary, strength, *types, traits));
+                }
                 if let Some(cell) = cell.filter(|_| traits.burst) {
                     events.extend(self.burst(side, cell, strength, *types, traits));
                 }

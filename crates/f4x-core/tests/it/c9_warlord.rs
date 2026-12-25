@@ -4190,3 +4190,60 @@ fn a_surge_gives_a_slow_spell_back_before_it_recharges_by_itself() {
         assert_eq!(casting.abilities[0].left, 1, "{name}");
     }
 }
+
+#[test]
+fn a_burning_spell_of_one_with_the_physics_reform_strikes_its_target_twice() {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    use f4x_battle::battlemagic::spell::Cast;
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    use f4x_def::rules::damage_type::DamageType;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let reform = the_spell(&rules, |d| d.physical_echo.is_some());
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (first, second) = two_squares_beside(&mut w, city, kind, other);
+        let attacker = make_unit(&mut w, p, first, kind);
+        let defender = make_unit(&mut w, other, second, kind);
+        let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+        let mut built = f4x_battle::battle::Battle::from_facts(&facts);
+        let battle = &mut built.battle;
+        for unit in &mut battle.units {
+            unit.force(Stat::MaxHp, 1000);
+            unit.force(Stat::Defense, 0);
+        }
+        let target = battle
+            .units
+            .iter()
+            .position(|u| u.side == f4x_battle::Side::Defender)
+            .expect("a defender");
+        let (spell, def) = rules
+            .spells
+            .iter()
+            .find(|(s, d)| {
+                matches!(SpellType::of(*s, d), Some(SpellType::Damage { all: false, types, traits, .. })
+                    if types.contains(DamageType::Fire) && !traits.burst && traits.chain == 0)
+            })
+            .expect("a burning spell");
+        let cast = Cast {
+            spell,
+            def,
+            kind: SpellType::of(spell, def).expect("a kind"),
+            side: f4x_battle::Side::Attacker,
+            player: p,
+            aim: SpellAim::Unit(target),
+            pool: def.cost as i32,
+        };
+        let mut plain = battle.clone();
+        let once = plain.apply_spell(&cast).len();
+        battle.wizards[f4x_battle::Side::Attacker.index()]
+            .known
+            .push(reform);
+        assert_eq!(battle.apply_spell(&cast).len(), 2 * once, "{name}");
+    }
+}

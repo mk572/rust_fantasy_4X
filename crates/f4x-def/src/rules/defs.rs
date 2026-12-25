@@ -1551,6 +1551,10 @@ pub struct SpellDef {
     pub extra_times: Option<u32>,
     #[serde(default)]
     pub meteors: Option<Meteors>,
+    /// A direct damage spell of its wizard that burns, shocks, freezes or poisons, or is no magic, also strikes its
+    /// primary target without magic, at this percent of its strength.
+    #[serde(default)]
+    pub physical_echo: Option<u32>,
     /// The unit it is on is no fantastic creature to what aims at one, and a creature learns on this path; a unit
     /// that is none still has what its wizard gives creatures.
     #[serde(default)]
