@@ -11,18 +11,7 @@ use crate::rules::effects::Effect;
 use crate::rules::{BuildingId, ModOp, MovementType, Stat, UnitId, UnitKind};
 use crate::world::World;
 use f4x_def::content::Content;
-
-pub const GOLD_FLOOR: i32 = 3;
-pub const PRIMARY_WEIGHT: f32 = 0.65;
-pub const SECONDARY_WEIGHT: f32 = 0.35;
-pub const NEAR_LIMIT: u32 = 2;
-pub const SETTLE_RADIUS: i32 = 9;
-const MAX_SITES: u32 = 5;
-const MAX_SETTLERS_WANTED: u32 = 2;
-const RIVAL_RANGE: u32 = 10;
-const CHEAP_UNIT_PCT: u32 = 35;
-const SHARPNESS: i32 = 4;
-const ROLL_CUTOFF: f32 = 1.0 / 3.0;
+use f4x_def::rules::AutoBuildRules;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mix {
@@ -152,12 +141,13 @@ impl BuildPlan {
         }
     }
 
-    pub fn weights(&self) -> [f32; 7] {
+    pub fn weights(&self, rules: &AutoBuildRules) -> [f32; 7] {
         let mut w = [0.0; 7];
         let (primary, secondary) = match self.secondary {
-            Some(s) if s != self.primary && s != Focus::Balanced => {
-                (PRIMARY_WEIGHT, Some((s, SECONDARY_WEIGHT)))
-            }
+            Some(s) if s != self.primary && s != Focus::Balanced => (
+                share(rules.primary_percent),
+                Some((s, share(rules.secondary_percent))),
+            ),
             _ => (1.0, None),
         };
         match self.primary.index() {
@@ -171,6 +161,10 @@ impl BuildPlan {
         }
         w
     }
+}
+
+fn share(percent: u8) -> f32 {
+    f32::from(percent) / 100.0
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,49 +182,6 @@ impl AutoBuild {
             spent_buildings: 0,
         }
     }
-}
-
-pub const AFFINITY: &[(&str, [u8; 7])] = &[
-    ("builders_hall", [0, 1, 1, 0, 0, 0, 0]),
-    ("granary", [0, 2, 0, 0, 0, 0, 0]),
-    ("farmers_market", [0, 3, 0, 0, 0, 0, 0]),
-    ("foresters_guild", [0, 1, 2, 0, 0, 0, 0]),
-    ("shrine", [1, 1, 0, 0, 0, 0, 0]),
-    ("temple", [2, 2, 0, 0, 0, 0, 0]),
-    ("parthenon", [2, 2, 0, 0, 0, 0, 0]),
-    ("cathedral", [3, 2, 0, 0, 0, 0, 0]),
-    ("oracle", [1, 2, 0, 1, 0, 1, 0]),
-    ("library", [2, 0, 0, 0, 0, 0, 0]),
-    ("sages_guild", [2, 0, 0, 0, 0, 0, 0]),
-    ("university", [3, 0, 0, 0, 0, 0, 0]),
-    ("wizards_guild", [3, 0, 0, 0, 0, 0, 0]),
-    ("alchemists_guild", [1, 0, 0, 0, 1, 0, 2]),
-    ("animists_guild", [2, 2, 0, 0, 1, 0, 0]),
-    ("sawmill", [0, 0, 2, 0, 0, 0, 0]),
-    ("miners_guild", [0, 0, 3, 0, 0, 0, 0]),
-    ("mechanicians_guild", [0, 0, 3, 0, 0, 0, 0]),
-    ("marketplace", [0, 0, 0, 0, 0, 0, 2]),
-    ("bank", [0, 0, 0, 0, 0, 0, 3]),
-    ("merchants_guild", [0, 0, 0, 0, 0, 0, 3]),
-    ("barracks", [0, 0, 0, 1, 1, 0, 0]),
-    ("smithy", [0, 0, 0, 0, 1, 0, 0]),
-    ("armory", [0, 0, 0, 1, 2, 0, 0]),
-    ("fighters_guild", [0, 0, 0, 1, 3, 0, 0]),
-    ("armorers_guild", [0, 0, 0, 2, 2, 0, 0]),
-    ("war_college", [0, 0, 0, 2, 3, 0, 0]),
-    ("stables", [0, 0, 0, 0, 2, 1, 0]),
-    ("fantastic_stable", [0, 0, 0, 0, 3, 0, 0]),
-    ("city_walls", [0, 0, 0, 3, 0, 0, 0]),
-    ("ship_wrights_guild", [0, 0, 0, 0, 0, 2, 0]),
-    ("ship_yard", [0, 0, 0, 0, 0, 2, 0]),
-    ("maritime_guild", [0, 0, 0, 0, 0, 3, 1]),
-];
-
-fn affinity(id: &str) -> [u8; 7] {
-    AFFINITY
-        .iter()
-        .find(|(name, _)| *name == id)
-        .map_or([0; 7], |&(_, a)| a)
 }
 
 pub fn garrison_minimum(rules: &crate::rules::Rules, figures: u32) -> u32 {
@@ -314,11 +265,9 @@ fn adds_gold(content: &Content, b: BuildingId) -> bool {
 }
 
 fn value(content: &Content, plan: &BuildPlan, b: BuildingId) -> f32 {
-    let def = content.rules.buildings.get(b);
-    let a = def.focus.unwrap_or_else(|| affinity(&def.id));
-    plan.weights()
+    plan.weights(&content.rules.config.autobuild)
         .iter()
-        .zip(a)
+        .zip(content.rules.buildings.get(b).focus)
         .map(|(w, a)| w * f32::from(a))
         .sum()
 }
@@ -444,16 +393,14 @@ fn best_defender(content: &Content, f: &CityFacts) -> Option<UnitId> {
         .map(|(u, _)| u)
 }
 
-const ENGINEER_WEIGHT: f32 = 0.5;
-const ENGINEER_SHARE: u32 = 4;
-
 fn ranked_units(
     content: &Content,
     plan: &BuildPlan,
     f: &CityFacts,
     settlers_ok: bool,
 ) -> Vec<(UnitId, f32)> {
-    let w = plan.weights();
+    let rules = &content.rules.config.autobuild;
+    let w = plan.weights(rules);
     let [magic, pop, prod, def, off, exp, gold] = w;
     let off_weight = off + 0.5 * (magic + pop + prod + gold);
     let exploring = exp > 0.0;
@@ -466,10 +413,15 @@ fn ranked_units(
             if d.is_settler() {
                 exploring && settlers_ok
             } else if is_engineer(d) {
-                let share = if exploring { 3 } else { ENGINEER_SHARE };
-                f.engineers < f.cities.div_ceil(share).max(1)
+                let cities = if exploring {
+                    rules.cities_per_engineer_exploring
+                } else {
+                    rules.cities_per_engineer
+                };
+                f.engineers < f.cities.div_ceil(cities.max(1)).max(1)
             } else if is_transport(d) {
-                exploring && f.transports < f.cities.div_ceil(4).max(1)
+                exploring
+                    && f.transports < f.cities.div_ceil(rules.cities_per_transport.max(1)).max(1)
             } else {
                 true
             }
@@ -486,7 +438,7 @@ fn ranked_units(
         pool.into_iter()
             .filter(|&u| {
                 let d = content.rules.units.get(u);
-                !(d.is_fighter() && d.cost * 100 <= CHEAP_UNIT_PCT * dearest)
+                !(d.is_fighter() && d.cost * 100 <= rules.cheap_unit_percent * dearest)
             })
             .collect()
     } else {
@@ -499,7 +451,7 @@ fn ranked_units(
             let d = content.rules.units.get(u);
             let p = raw_profiles(d, &content.rules);
             let exp = if is_engineer(d) {
-                exp.max(ENGINEER_WEIGHT)
+                exp.max(share(rules.engineer_percent))
             } else {
                 exp
             };
@@ -520,15 +472,23 @@ fn ranked_units(
     v
 }
 
-fn roll_unit(ranked: &[(UnitId, f32)], roll: &mut dyn FnMut(u32) -> u32) -> Option<UnitId> {
+fn roll_unit(
+    rules: &AutoBuildRules,
+    ranked: &[(UnitId, f32)],
+    roll: &mut dyn FnMut(u32) -> u32,
+) -> Option<UnitId> {
     let best = ranked.first()?.1;
+    let (part, whole) = rules.roll_cutoff;
+    let cutoff = f32::from(part) / f32::from(whole.max(1));
     let weighted: Vec<(UnitId, u32)> = ranked
         .iter()
-        .filter(|&&(_, s)| s >= best * ROLL_CUTOFF)
+        .filter(|&&(_, s)| s >= best * cutoff)
         .map(|&(u, s)| {
             (
                 u,
-                ((s / best).powi(SHARPNESS) * 1000.0).round().max(1.0) as u32,
+                ((s / best).powi(rules.roll_sharpness) * 1000.0)
+                    .round()
+                    .max(1.0) as u32,
             )
         })
         .collect();
@@ -543,11 +503,11 @@ fn roll_unit(ranked: &[(UnitId, f32)], roll: &mut dyn FnMut(u32) -> u32) -> Opti
     weighted.last().map(|&(u, _)| u)
 }
 
-pub fn wants_settlers(plan: &BuildPlan, f: &CityFacts) -> bool {
+pub fn wants_settlers(rules: &AutoBuildRules, plan: &BuildPlan, f: &CityFacts) -> bool {
     plan.settlers
         && f.figures >= plan.min_settler_pop
-        && (plan.eager_settlers || f.figures + NEAR_LIMIT >= f.max_size)
-        && f.settlers_near < f.open_sites.min(MAX_SETTLERS_WANTED)
+        && (plan.eager_settlers || f.figures + rules.near_limit >= f.max_size)
+        && f.settlers_near < f.open_sites.min(rules.max_settlers_wanted)
 }
 
 fn cheapest_settler(content: &Content, f: &CityFacts) -> Option<UnitId> {
@@ -577,6 +537,7 @@ pub fn choose(
     roll: &mut dyn FnMut(u32) -> u32,
 ) -> ProductionItem {
     let plan = &auto.plan;
+    let rules = &content.rules.config.autobuild;
     let units_ok = plan.mix != Mix::Buildings;
     let buildings_ok = plan.mix != Mix::Units;
 
@@ -607,14 +568,14 @@ pub fn choose(
         }
     }
 
-    if buildings_ok && f.net_gold < HalfInt::from_int(GOLD_FLOOR) {
+    if buildings_ok && f.net_gold < HalfInt::from_int(rules.gold_floor) {
         return match gold_building(content, f) {
             Some(b) => ProductionItem::Building(b),
             None => ProductionItem::TradeGoods,
         };
     }
 
-    let settlers_ok = wants_settlers(plan, f);
+    let settlers_ok = wants_settlers(rules, plan, f);
     if units_ok && settlers_ok {
         if let Some(u) = cheapest_settler(content, f) {
             return ProductionItem::Unit(u);
@@ -627,7 +588,7 @@ pub fn choose(
         .map(|&(b, _)| ProductionItem::Building(b));
     let unit = if units_ok {
         let units = ranked_units(content, plan, f, settlers_ok);
-        roll_unit(&units, roll).map(ProductionItem::Unit)
+        roll_unit(rules, &units, roll).map(ProductionItem::Unit)
     } else {
         None
     };
@@ -647,7 +608,7 @@ pub fn choose(
             return ProductionItem::Building(b);
         }
     }
-    if plan.weights()[1] > 0.0 && f.figures < f.max_size {
+    if plan.weights(rules)[1] > 0.0 && f.figures < f.max_size {
         return ProductionItem::Housing;
     }
     ProductionItem::TradeGoods
@@ -690,6 +651,7 @@ impl World {
         let eco = self.economy();
         let e = eco.city_economy(city).filter(|e| e.figures > 0)?;
         let content = &self.content;
+        let rules = &content.rules.config.autobuild;
         let at = *self.ecs.get::<&Position>(city).ok()?;
         let view = crate::player::view::PlayerView::new(self, owner);
         let race = self
@@ -744,7 +706,7 @@ impl World {
             })
             .count() as u32;
         let rival_near = view.known_cities().into_iter().any(|(_, o, p)| {
-            view.is_rival_wizard(o) && view.distance(at, p).is_some_and(|d| d <= RIVAL_RANGE)
+            view.is_rival_wizard(o) && view.distance(at, p).is_some_and(|d| d <= rules.rival_range)
         });
         let my_units = view.my_units();
         let count = |pred: &dyn Fn(&crate::rules::UnitDef) -> bool| {
@@ -774,14 +736,14 @@ impl World {
         };
         let plan_wants = self.autobuild_of(city).is_some_and(|a| {
             a.plan.settlers
-                && (a.plan.eager_settlers || facts.figures + NEAR_LIMIT >= facts.max_size)
+                && (a.plan.eager_settlers || facts.figures + rules.near_limit >= facts.max_size)
         });
         if plan_wants {
             facts.open_sites = open_sites(&view, at);
             let near = |p: Option<Position>| {
                 p.is_some_and(|p| {
                     view.distance(at, p)
-                        .is_some_and(|d| d <= SETTLE_RADIUS as u32)
+                        .is_some_and(|d| d <= rules.settle_radius)
                 })
             };
             let alive = my_units
@@ -876,9 +838,11 @@ impl World {
 
 pub fn open_sites(view: &crate::player::view::PlayerView, at: Position) -> u32 {
     let spacing = view.min_city_distance();
+    let rules = &view.content().rules.config.autobuild;
+    let radius = rules.settle_radius.cast_signed();
     let mut picked: Vec<Position> = Vec::new();
-    'search: for dy in -SETTLE_RADIUS..=SETTLE_RADIUS {
-        for dx in -SETTLE_RADIUS..=SETTLE_RADIUS {
+    'search: for dy in -radius..=radius {
+        for dx in -radius..=radius {
             let Some(p) = view.shift(at, dx, dy) else {
                 continue;
             };
@@ -892,7 +856,7 @@ pub fn open_sites(view: &crate::player::view::PlayerView, at: Position) -> u32 {
                 continue;
             }
             picked.push(p);
-            if picked.len() as u32 >= MAX_SITES {
+            if picked.len() as u32 >= rules.max_sites {
                 break 'search;
             }
         }

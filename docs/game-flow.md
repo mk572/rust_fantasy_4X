@@ -117,11 +117,11 @@ points in the field, 1/10 in own city, 1/6 with an animist's guild; +1/5 with a 
 
 A per-city `BuildPlan` for the human (the AI does not use it; `city/autobuild.rs`): mix (buildings, units, both
 with equal production), primary and secondary focus (Magic, Population, Production, Defense, Offense,
-Exploration, Gold, or Balanced; weights 0.65/0.35), settlers from a population, event prompt (stored, not
+Exploration, Gold, or Balanced; numbers in `rules.ron` `autobuild`), settlers from a population, event prompt (stored, not
 acting yet). The Grand Vizier is the default plan (buildings, balanced) for cities without one. It chooses when
 the queue is empty, in this order: minimum garrison (by size, more near rivals or with Defense), an unrest
-building, a gold building when net gold is under 3, settlers (near the land limit with open sites nearby), the
-mix side that is behind. Buildings score focus affinity (a table in the code) plus half of what they open,
+building, a gold building when net gold is low, settlers (near the land limit with open sites nearby), the
+mix side that is behind. Buildings score focus affinity (`focus` in `buildings.ron`) plus half of what they open,
 divided by the root of cost; units by offense, defence and exploration profile over the root of cost, picked by
 weighted roll. When nothing is left: gold building, Housing, Trade Goods. Housing and Trade Goods are
 reconsidered every turn.

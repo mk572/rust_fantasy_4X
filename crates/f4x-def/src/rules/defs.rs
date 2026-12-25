@@ -792,8 +792,9 @@ pub struct BuildingDef {
     pub cover: Vec<SiegeCover>,
     #[serde(default)]
     pub ground: Vec<CityGround>,
+    /// What the building does for each focus of the auto-builder (`autobuild::Focus`, in its order).
     #[serde(default)]
-    pub focus: Option<[u8; 7]>,
+    pub focus: [u8; 7],
     #[serde(default)]
     pub tags: Vec<BuildingTag>,
     #[serde(default)]
@@ -1944,6 +1945,7 @@ pub struct RulesConfig {
     pub score: ScoreRules,
     pub threat: ThreatRules,
     pub garrison_minimum: Vec<(u32, u32)>,
+    pub autobuild: AutoBuildRules,
     pub city_size_from: Vec<u32>,
     pub limited_ai_races: Vec<Id<RaceDef>>,
     pub limited_ai_races_from: u8,
@@ -2914,6 +2916,28 @@ pub enum NeutralGarrison {
     Halves {
         max: u32,
     },
+}
+
+/// The numbers of the city auto-builder (`docs/game-flow.md` 6.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct AutoBuildRules {
+    pub primary_percent: u8,
+    pub secondary_percent: u8,
+    pub gold_floor: i32,
+    pub rival_range: u32,
+    pub near_limit: u32,
+    pub settle_radius: u32,
+    pub max_sites: u32,
+    pub max_settlers_wanted: u32,
+    pub cheap_unit_percent: u32,
+    pub engineer_percent: u8,
+    pub cities_per_engineer: u32,
+    pub cities_per_engineer_exploring: u32,
+    pub cities_per_transport: u32,
+    /// As a ratio, `(1, 3)` for a third.
+    pub roll_cutoff: (u8, u8),
+    pub roll_sharpness: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

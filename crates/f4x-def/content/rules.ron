@@ -122,6 +122,16 @@
         sea_raid: (chance_percent: 25, ships: [(0, 35 /* trireme */), (120, 36 /* galley */)], parties: [(0, 0, 2, 2), (121, 1, 2, 4), (251, 2, 3, 0)] /* (from turn, base, dice sides, pool of cheapest units; 0 = all): 1d2 of the 2 cheapest, 1d2+1 of the 4 cheapest, 1d3+2 of all */, coast_rolls: 4)),
     // (from this many figures, at least this many defenders)
     garrison_minimum: [(1, 1), (3, 2), (6, 3), (9, 4)],
+    // The city auto-builder: the shares of the two focuses; the net gold below which a gold building comes first; the
+    // squares within which a rival's city asks for one more defender; settlers from this many citizens below the
+    // limit, for at most so many open sites within the radius and so many settlers; with elite units, fighters of up to this percent of the
+    // dearest one's cost are left out; the least weight of an engineer, and the cities for each engineer (also when
+    // exploring) and each transport; a unit scoring under the cutoff of the best is not rolled for, and the sharpness
+    // is the power of the score in the roll.
+    autobuild: (primary_percent: 65, secondary_percent: 35, gold_floor: 3, rival_range: 10,
+        near_limit: 2, settle_radius: 9, max_sites: 5, max_settlers_wanted: 2, cheap_unit_percent: 35,
+        engineer_percent: 50, cities_per_engineer: 4, cities_per_engineer_exploring: 3, cities_per_transport: 4,
+        roll_cutoff: (1, 3), roll_sharpness: 4),
     // The citizens from which a city is a hamlet, village, town, city and (the fifth) capital-sized; below the first it is an outpost.
     city_size_from: [1, 5, 9, 13, 17],
     // Halfling, High Elf, High Men, Klackon, Nomad

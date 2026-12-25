@@ -122,7 +122,7 @@
     ],
     // Placeholders: rows of Warlord's `buildings.ini` that the game has no row for, so that their numbers are set: the script's number + 1000; the stats from the file; all of them in `disable`, so nothing offers them. A task that builds one changes its row and takes it out of `disable`.
     add: [
-        (num: 1038, id: "mercenary_camp", help: Some(3591), cost: 75, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
+        (num: 1038, id: "mercenary_camp", help: Some(3591), cost: 75, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: [], focus: (0, 0, 0, 0, 1, 0, 0)),
         (num: 1066, id: "trickster_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
         (num: 1067, id: "rabblerouser_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
         (num: 1068, id: "hexer_mycelium", cost: 0, upkeep_gold: 0, requires: [], races: [], effects: [], shape: 0, coastal: false, terrain: []),
