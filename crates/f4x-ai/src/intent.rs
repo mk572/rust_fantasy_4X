@@ -71,6 +71,8 @@ pub(crate) fn global_use<'r>(
         | E::RootsOfGenesis
         | E::SuppressMagic => GlobalUse::War,
         E::NaturesWrath => GlobalUse::Against(&realms.natures_wrath_realms, &[]),
+        // In some versions it feeds its caster's cities instead of holding down a realm.
+        E::LifeForce if realms.changes.life_force_power_a_citizen > 0 => GlobalUse::Boon,
         E::LifeForce | E::Tranquility => GlobalUse::Against(&def.suppresses, &[]),
         E::EvilOmens => GlobalUse::Against(&realms.evil_omens_realms, &realms.evil_omens_realms),
         E::PlanarSeal => GlobalUse::Never,
@@ -378,6 +380,43 @@ mod tests {
             wanted(&w, 155 /* life_force */)?,
             "death books on the other side"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn life_force_is_wanted_at_peace_where_it_feeds_the_casters_cities() -> TestResult {
+        let id = spell(155 /* life_force */)?;
+        let base = f4x_def::testdir::shipped_dir();
+        let mut feeding = 0;
+        for version in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
+            let dir = version?.path().join("content");
+            let content = f4x_def::load::load_content_layers(&[&dir, &base])?;
+            let rules = &content.rules;
+            if rules
+                .config
+                .spell_effects
+                .changes
+                .life_force_power_a_citizen
+                <= 0
+                || rules.spells.is_off(id.num())
+            {
+                continue;
+            }
+            feeding += 1;
+            let mut w = game(COAST_CITY, 8 /* high_men */);
+            w.set_content(content);
+            let view = PlayerView::new(&w, P0);
+            assert!(global_wanted(&view, view.spell(id)), "{dir:?}: at peace");
+            let worth = crate::spellhelper::worth_at(
+                &view,
+                id,
+                crate::wizardry::Kind::GlobalBuff,
+                None,
+                &[],
+            );
+            assert!(worth > 0.0, "{dir:?}: worth {worth}");
+        }
+        assert!(feeding > 0, "no version has it feed the cities");
         Ok(())
     }
 
