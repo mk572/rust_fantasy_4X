@@ -23,10 +23,18 @@ impl UnitView<'_> {
     }
 
     pub fn unit_realm(&self, unit: hecs::Entity) -> Option<crate::rules::Realm> {
+        self.unit_realm_with(unit, self.unit_is_mutated(unit))
+    }
+
+    pub(crate) fn unit_realm_with(
+        &self,
+        unit: hecs::Entity,
+        mutated: bool,
+    ) -> Option<crate::rules::Realm> {
         if self.unit_counts_as_undead(unit) {
             return Some(DEATH);
         }
-        if self.unit_is_mutated(unit) {
+        if mutated {
             return Some(crate::rules::Realm::Chaos);
         }
         self.enchanted_realm(unit)

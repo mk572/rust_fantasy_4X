@@ -1,9 +1,9 @@
 //! What global enchantments do to the rest of the game.
 
 use crate::player::PlayerId;
-use crate::rules::effects::{Effect, Trigger};
+use crate::rules::effects::{Effect, EffectRule, TargetSel, Trigger};
 use crate::rules::exec::{eval, Facts};
-use crate::rules::{Modifier, Source, SpellId};
+use crate::rules::{Ability, Modifier, Source, SpellId};
 use crate::spell::instance::SpellTarget;
 use crate::unit::{Hurt, UnitView};
 use crate::wizard::magic::MagicError;
@@ -225,23 +225,95 @@ impl World {
     }
 }
 
-impl UnitView<'_> {
-    pub(crate) fn global_unit_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
+impl<'a> UnitView<'a> {
+    /// The standing rules of global enchantments and reforms that act on the unit: its wizard's own,
+    /// and what the other wizards' aim at their enemies. A battle does the same for its units
+    /// (`f4x-battle`, `global_modifiers`), so it takes only what the unit has without them.
+    fn global_unit_rules(&self, unit: hecs::Entity) -> Vec<(SpellId, &'a EffectRule)> {
         let (Some(owner), Some(def)) = (self.unit_owner(unit), self.unit_def(unit)) else {
             return Vec::new();
         };
-        let Some(magic) = self.wizard(owner) else {
+        let rules = &self.content.rules;
+        let mut standing = Vec::new();
+        for player in crate::player::ids(self.ecs) {
+            let Some(magic) = self.wizard(player) else {
+                continue;
+            };
+            let reforms = magic
+                .known()
+                .into_iter()
+                .filter(|&s| rules.spells.try_get(s).is_some_and(|d| d.reform));
+            let own = player == owner;
+            for (spell, reform) in magic
+                .global()
+                .into_iter()
+                .map(|s| (s, false))
+                .chain(reforms.map(|s| (s, true)))
+            {
+                for rule in &rules.spells.get(spell).effects {
+                    let aimed = if !own {
+                        rule.target == TargetSel::AllEnemyUnits
+                    } else if reform {
+                        rule.target == TargetSel::AllOwnUnits
+                    } else {
+                        rule.target != TargetSel::AllEnemyUnits
+                    };
+                    if aimed && rule.when == Trigger::Passive {
+                        standing.push((spell, rule));
+                    }
+                }
+            }
+        }
+        if standing.is_empty() {
+            return standing;
+        }
+        // Nothing here may read the unit's full abilities: these rules give some of them.
+        let abilities = self.own_abilities(unit);
+        let mutated = abilities.contains(&rules.config.abilities.mutation.mutated);
+        let facts = Facts {
+            realm: self.unit_realm_with(unit, mutated),
+            kind: Some(if self.unit_is_undead(unit) {
+                crate::rules::UnitKind::Undead
+            } else {
+                def.kind
+            }),
+            abilities,
+            ..Facts::default()
+        };
+        standing.retain(|(_, rule)| eval(&rule.condition, &facts));
+        standing
+    }
+
+    /// Gives and takes the abilities the standing global rules say.
+    pub(crate) fn apply_global_abilities(&self, unit: hecs::Entity, list: &mut Vec<Ability>) {
+        let standing = self.global_unit_rules(unit);
+        for (_, rule) in &standing {
+            if let Effect::GrantAbility(a) = rule.effect {
+                if !list.contains(&a) {
+                    list.push(a);
+                }
+            }
+        }
+        for (_, rule) in &standing {
+            if let Effect::RevokeAbility(a) = rule.effect {
+                list.retain(|&x| x != a);
+            }
+        }
+    }
+
+    pub(crate) fn global_unit_modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {
+        let Some(owner) = self.unit_owner(unit) else {
             return Vec::new();
         };
         let mut mods = Vec::new();
-        if let Some((_, less)) = self
+        let night = self
             .content
             .rules
             .config
             .spell_effects
             .changes
-            .eternal_night
-        {
+            .eternal_night;
+        if let Some((_, less)) = night.filter(|_| self.wizard(owner).is_some()) {
             if !self.unit_is_death(unit)
                 && self.another_keeps_global(owner, GlobalEffect::EternalNight)
             {
@@ -253,56 +325,15 @@ impl UnitView<'_> {
                 ));
             }
         }
-        let globals = magic.global();
-        let reforms: Vec<_> = magic
-            .known()
-            .into_iter()
-            .filter(|&s| {
-                self.content
-                    .rules
-                    .spells
-                    .try_get(s)
-                    .is_some_and(|d| d.reform)
-            })
-            .collect();
-        if globals.is_empty() && reforms.is_empty() {
-            return mods;
-        }
-        let facts = Facts {
-            abilities: self.unit_abilities(unit),
-            realm: self.unit_realm(unit),
-            kind: Some(if self.unit_is_undead(unit) {
-                crate::rules::UnitKind::Undead
-            } else {
-                def.kind
-            }),
-            ..Facts::default()
-        };
-        let of_globals = globals.iter().map(|&s| (s, false));
-        for (spell, reform) in of_globals.chain(reforms.iter().map(|&s| (s, true))) {
-            let sdef = self.content.rules.spells.get(spell);
-            for rule in &sdef.effects {
-                if rule.when != Trigger::Passive || !eval(&rule.condition, &facts) {
-                    continue;
-                }
-                use crate::rules::effects::TargetSel;
-                // What is aimed at the other side acts on it in battle, never on the wizard's own units.
-                if rule.target == TargetSel::AllEnemyUnits
-                    || (reform && rule.target != TargetSel::AllOwnUnits)
-                {
-                    continue;
-                }
-                if let Effect::Modify {
-                    stat,
-                    op,
-                    value,
-                    types,
-                } = rule.effect
-                {
-                    mods.push(
-                        Modifier::amount(stat, op, value, Source::Spell(spell)).of_types(types),
-                    );
-                }
+        for (spell, rule) in self.global_unit_rules(unit) {
+            if let Effect::Modify {
+                stat,
+                op,
+                value,
+                types,
+            } = rule.effect
+            {
+                mods.push(Modifier::amount(stat, op, value, Source::Spell(spell)).of_types(types));
             }
         }
         mods

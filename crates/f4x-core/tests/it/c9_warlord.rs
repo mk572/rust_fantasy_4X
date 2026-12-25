@@ -3653,3 +3653,38 @@ fn chaos_embrace_gives_every_chaos_creature_a_doom_gaze() {
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn what_a_global_enchantment_gives_reaches_its_wizards_units_on_the_map_and_no_others() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let Some(spell) = rules.spells.id_numbered(620 /* clairvoyance */) else {
+            continue;
+        };
+        let (kind, _) = rules
+            .units
+            .iter()
+            .find(|(_, d)| {
+                d.is_fighter()
+                    && d.race.is_some()
+                    && !d.abilities.iter().any(|a| a.num() == 24 /* forester */)
+            })
+            .expect("a unit without it");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let (first, second) = two_squares_beside(&mut w, city, kind, other);
+        let mine = make_unit(&mut w, p, first, kind);
+        let theirs = make_unit(&mut w, other, second, kind);
+        w.scenario_add_global(p, spell);
+        let forester = |w: &World, unit| {
+            w.units()
+                .unit_abilities(unit)
+                .iter()
+                .any(|a| a.num() == 24 /* forester */)
+        };
+        assert!(forester(&w, mine), "{name}");
+        assert!(!forester(&w, theirs), "{name}");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

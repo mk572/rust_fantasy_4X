@@ -215,6 +215,13 @@ impl<'a> UnitView<'a> {
     }
 
     fn compute_abilities(&self, unit: hecs::Entity) -> Vec<Ability> {
+        let mut out = self.own_abilities(unit);
+        self.apply_global_abilities(unit, &mut out);
+        out
+    }
+
+    /// What the unit has apart from global enchantments and reforms; a battle adds those itself.
+    pub(crate) fn own_abilities(&self, unit: hecs::Entity) -> Vec<Ability> {
         let mut out = self
             .unit_def(unit)
             .map(|d| d.abilities.clone())

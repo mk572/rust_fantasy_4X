@@ -562,7 +562,7 @@ impl World {
         let view = self.units();
         let def = view.unit_def(unit)?;
         let rules = &self.content().rules;
-        let abilities = view.unit_abilities(unit);
+        let abilities = view.own_abilities(unit);
         let mut flags = UnitFlags::NONE;
         if def.movement == MovementType::Flying {
             flags.insert(UnitFlag::Flies);
