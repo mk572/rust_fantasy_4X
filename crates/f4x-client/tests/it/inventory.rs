@@ -114,9 +114,8 @@ fn the_pin_can_fail() -> TestResult {
     let line = other.get_mut("screens").ok_or("no screens line")?;
     *line = line.replace("count=", "count=1");
     let moved = std::panic::catch_unwind(|| {
-        pin::check(
+        pin::compare(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pins/inventory.txt"),
-            "",
             REFRESH,
             &other,
         )

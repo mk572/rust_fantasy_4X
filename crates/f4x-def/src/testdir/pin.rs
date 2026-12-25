@@ -16,6 +16,7 @@ fn fields(line: &str) -> BTreeMap<&str, &str> {
     line.split(' ').filter_map(|f| f.split_once('=')).collect()
 }
 
+/// Compares with the pins, or writes them when asked to refresh.
 #[track_caller]
 pub fn check(file: &Path, header: &str, refresh: &str, now: &BTreeMap<String, String>) {
     if std::env::var_os("F4X_REFRESH_PINS").is_some() {
@@ -26,6 +27,12 @@ pub fn check(file: &Path, header: &str, refresh: &str, now: &BTreeMap<String, St
         std::fs::write(file, out).expect("the pins are written");
         return;
     }
+    compare(file, refresh, now);
+}
+
+/// Compares with the pins and never writes them: for a test that plants a change.
+#[track_caller]
+pub fn compare(file: &Path, refresh: &str, now: &BTreeMap<String, String>) {
     let pinned = read(file);
     let name = file.display();
     assert!(!pinned.is_empty(), "{name} is missing or empty: {refresh}");
