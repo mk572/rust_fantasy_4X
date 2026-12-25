@@ -28,7 +28,7 @@ impl World {
             return Err(MoveError::BadSelection);
         }
         if !on {
-            let _ = self.ecs.remove_one::<Bridge>(ship);
+            self.strip::<Bridge>(ship);
             return Ok(());
         }
         let at = self

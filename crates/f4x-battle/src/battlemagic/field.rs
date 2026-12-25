@@ -156,16 +156,10 @@ impl Battle {
     }
 
     pub fn spares(&self, u: &BattleUnit, spell: SpellId) -> bool {
-        let types = self
-            .content
-            .rules
-            .spells
-            .try_get(spell)
-            .expect("a spell")
-            .harmful_types(
-                self.death_immunity_exceptions,
-                self.magic_immunity_exceptions,
-            );
+        let types = self.content.rules.spells.get_even_off(spell).harmful_types(
+            self.death_immunity_exceptions,
+            self.magic_immunity_exceptions,
+        );
         u.is_immune_to_set(types, &self.content.rules)
     }
 

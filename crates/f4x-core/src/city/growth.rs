@@ -193,6 +193,10 @@ impl World {
         true
     }
 
+    /// # Panics
+    ///
+    /// For a founder that is not in the game.
+    #[expect(clippy::expect_used, reason = "whoever founds a city is a player")]
     pub(crate) fn found_city(&mut self, founding: Founding) -> hecs::Entity {
         let Founding {
             owner,
@@ -212,10 +216,11 @@ impl World {
             }
         }
         let serial = self.take_serial();
+        let owner_entity = self.player_entity(owner).expect("a city has an owner");
         let city = self.ecs.spawn((
             serial,
             City { name },
-            crate::player::Owner(self.player_entity(owner).expect("a city has an owner")),
+            crate::player::Owner(owner_entity),
             pos,
             Population {
                 figures,
@@ -232,7 +237,6 @@ impl World {
                 progress: HalfInt::ZERO,
             },
         ));
-        let owner_entity = self.player_entity(owner).expect("a city has an owner");
         self.city_index.founded(&self.ecs, city, pos, owner_entity);
         if let Some(r) = race {
             self.put(city, CityRace(r));

@@ -14,6 +14,7 @@ pub mod setting;
 pub mod stable_ref;
 pub mod tally;
 #[cfg(any(test, feature = "testutil"))]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod testutil;
 pub mod view;
 
@@ -99,6 +100,13 @@ pub(crate) fn strip_in<C: hecs::Component>(ecs: &mut hecs::World, entity: hecs::
         !matches!(taken, Err(hecs::ComponentError::NoSuchEntity)),
         "no such entity to take a component off"
     );
+}
+
+/// Takes the entity out of the world. One that is gone already is what was asked for, and no failure.
+pub(crate) fn despawn_in(ecs: &mut hecs::World, entity: hecs::Entity) {
+    match ecs.despawn(entity) {
+        Ok(()) | Err(hecs::NoSuchEntity) => {}
+    }
 }
 
 #[track_caller]
@@ -272,16 +280,18 @@ impl World {
         let e = self
             .ecs
             .spawn(player::bundle(id, wizard.start_tax_rate, wizard.start_gold));
-        let _ = self
-            .ecs
-            .insert_one(e, player::PlayerKind::Wizard { human: false });
+        put_in(
+            &mut self.ecs,
+            e,
+            player::PlayerKind::Wizard { human: false },
+        );
         let w = self.ecs.spawn(wizard::entity::bundle(
             id,
             name.into(),
             e,
             self.content.rules.wizards.defs(),
         ));
-        let _ = self.ecs.insert_one(e, player::WizardLink(w));
+        put_in(&mut self.ecs, e, player::WizardLink(w));
         self.player_index.insert(id, e);
         e
     }
@@ -296,7 +306,7 @@ impl World {
         let e = self
             .ecs
             .spawn(player::bundle(id, wizard.start_tax_rate, wizard.start_gold));
-        let _ = self.ecs.insert_one(e, player::PlayerKind::Race(race));
+        put_in(&mut self.ecs, e, player::PlayerKind::Race(race));
         self.player_index.insert(id, e);
         e
     }
@@ -348,7 +358,7 @@ impl World {
             .player_entity(id)
             .and_then(|p| wizard::entity::of_player(&self.ecs, p))
         {
-            let _ = self.ecs.insert_one(w, value);
+            put_in(&mut self.ecs, w, value);
         }
     }
 
@@ -360,8 +370,7 @@ impl World {
             if before != Some(owner) {
                 self.strip::<city::production::BuildQueue>(thing);
             }
-            let _ = self.ecs.insert_one(thing, player::Owner(owner));
-            self.city_index.owned_by(thing, owner);
+            self.put(thing, player::Owner(owner));
         }
     }
 
@@ -441,9 +450,9 @@ impl World {
             return;
         };
         if on {
-            let _ = self.ecs.insert_one(e, player::GrandVizier);
+            self.put(e, player::GrandVizier);
         } else {
-            let _ = self.ecs.remove_one::<player::GrandVizier>(e);
+            self.strip::<player::GrandVizier>(e);
         }
     }
 
@@ -626,14 +635,16 @@ impl World {
                     })
                     .collect();
                 for &u in &units {
-                    let _ = self.ecs.remove_one::<unit::Standby>(u);
+                    if self.ecs.contains(u) {
+                        self.strip::<unit::Standby>(u);
+                    }
                 }
                 self.end_orders_of_moved(&units);
                 self.start_from_tower_on(&units, to);
                 let events = self.do_move(&units, to, rng);
                 if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
                     for (u, standby) in standing {
-                        let _ = self.ecs.insert_one(u, standby);
+                        self.put(u, standby);
                     }
                     for (u, order, seen) in ordered {
                         unit::ledger::give_order(&self.ecs, u, order, &seen);
@@ -648,6 +659,9 @@ impl World {
                     Vec::new()
                 };
                 for u in units {
+                    if !self.ecs.contains(u) {
+                        continue;
+                    }
                     match standby {
                         Some(s) => {
                             // ReMoM `MainScr.c`, `Stack_Action`.
@@ -658,12 +672,12 @@ impl World {
                             }
                             if s == unit::Standby::Patrol {
                                 unit::ledger::end_order(&self.ecs, u);
-                                let _ = self.ecs.insert_one(u, unit::PatrolSeen(seen.clone()));
+                                self.put(u, unit::PatrolSeen(seen.clone()));
                             }
-                            let _ = self.ecs.insert_one(u, s);
+                            self.put(u, s);
                         }
                         None => {
-                            let _ = self.ecs.remove_one::<unit::Standby>(u);
+                            self.strip::<unit::Standby>(u);
                         }
                     }
                 }
@@ -836,9 +850,9 @@ impl World {
                     .get::<&city::economy::Population>(city)
                     .map_or(0, |p| p.figures);
                 let min = self.economy().city_min_farmers(city);
-                let _ = self
-                    .ecs
-                    .insert_one(city, city::economy::Farmers(farmers.clamp(min, figures)));
+                if self.ecs.contains(city) {
+                    self.put(city, city::economy::Farmers(farmers.clamp(min, figures)));
+                }
                 Vec::new()
             }
             Command::Task { player, change } => match self.player_entity(player) {
@@ -1033,14 +1047,14 @@ impl World {
         if owner == player::MONSTERS {
             if let Some(city) = self.economy().city_at(to) {
                 for &u in units {
-                    let _ = self.ecs.insert_one(u, unit::MovesLeft(HalfInt::ZERO));
+                    self.put(u, unit::MovesLeft(HalfInt::ZERO));
                 }
                 return self.rampage_city(city, 0, units, rng);
             }
         }
         for &u in units {
             self.put(u, to);
-            let _ = self.ecs.insert_one(u, unit::MovesLeft(HalfInt::ZERO));
+            self.put(u, unit::MovesLeft(HalfInt::ZERO));
         }
         self.explore(owner, to, map::fog::sight_for(2));
         let mut events = vec![Event::UnitsMoved {

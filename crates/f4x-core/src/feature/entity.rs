@@ -435,7 +435,7 @@ impl World {
         if let Some(map) = self.map.as_mut() {
             map.unindex_feature(at, both);
         }
-        let _ = self.ecs.despawn(entity);
+        crate::world::despawn_in(&mut self.ecs, entity);
     }
 
     fn index_feature(&mut self, entity: Entity, at: Position, both_planes: bool) {
@@ -462,7 +462,7 @@ impl World {
             })
             .collect();
         for e in found {
-            let _ = self.ecs.despawn(e);
+            crate::world::despawn_in(&mut self.ecs, e);
         }
     }
 }

@@ -365,12 +365,6 @@ impl BattleEffect {
                 let num = def.hook_args(BATTLE_EFFECT)?.get(1)?.parse().ok()?;
                 SpellType::Bud(UnitId::new(num))
             }
-            other => other.plain_kind(),
-        })
-    }
-
-    fn plain_kind(self) -> SpellType {
-        match self {
             BattleEffect::CallChaos => SpellType::CallChaos,
             BattleEffect::Animate => SpellType::Animate,
             BattleEffect::Raise => SpellType::Raise,
@@ -392,8 +386,7 @@ impl BattleEffect {
             BattleEffect::AetherSurge => SpellType::AetherSurge,
             BattleEffect::WhisperingEcho => SpellType::WhisperingEcho,
             BattleEffect::ConjuringPact => SpellType::ConjuringPact,
-            BattleEffect::Bud => unreachable!("a bud names its unit"),
-        }
+        })
     }
 }
 

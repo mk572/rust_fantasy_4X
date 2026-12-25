@@ -30,6 +30,7 @@ impl AttackNature {
         )
     }
 
+    #[expect(clippy::panic, reason = "a helper for tests")]
     pub fn ranged_of(t: DamageType) -> AttackNature {
         let rules = &crate::testdir::shipped().rules;
         rules

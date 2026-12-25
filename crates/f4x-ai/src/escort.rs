@@ -183,7 +183,7 @@ pub fn guard(ai: &mut Ai, game: &mut Seat, charge: hecs::Entity, events: &mut Ve
         (Some(_), Some(p)) if p == at => true,
         (Some(u), _) => {
             if !game.view().unit_has_order(u) && game.view().room_at(at, 1) {
-                let _ = ai.walk(game, vec![u], events);
+                crate::go_on(ai.walk(game, vec![u], events));
             }
             false
         }

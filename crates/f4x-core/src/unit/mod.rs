@@ -1142,6 +1142,10 @@ impl World {
         UnitView::new(&self.ecs, &self.content).with_occupancy(&self.occupancy)
     }
 
+    /// # Panics
+    ///
+    /// For a player that is not in the game.
+    #[expect(clippy::expect_used, reason = "whoever makes a unit has its player")]
     pub fn spawn_unit(&mut self, owner: PlayerId, pos: Position, unit: UnitId) -> hecs::Entity {
         let serial = self.take_serial();
         let player = self

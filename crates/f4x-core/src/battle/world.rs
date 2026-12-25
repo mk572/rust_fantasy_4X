@@ -670,7 +670,7 @@ impl World {
                 }
             }
             if let Some(how) = u.resurrected {
-                self.ecs.remove_one::<Hurt>(entity).ok();
+                self.strip::<Hurt>(entity);
                 crate::spell::instance::remove_on(
                     &mut self.ecs,
                     crate::spell::instance::SpellTarget::Unit(entity),

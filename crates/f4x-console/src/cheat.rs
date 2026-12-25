@@ -185,7 +185,11 @@ fn give(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     }
     let amount = a.int(1, "amount")? as i32;
     let id = player_arg(ctx, a, 2)?;
-    let t = ctx.game.world_mut().treasury_mut(id).expect("checked");
+    let t = ctx
+        .game
+        .world_mut()
+        .treasury_mut(id)
+        .ok_or_else(|| ConsoleError::NoSuch(format!("player {} has no treasury", id.0)))?;
     let now = match what {
         "gold" => {
             t.gold += amount;

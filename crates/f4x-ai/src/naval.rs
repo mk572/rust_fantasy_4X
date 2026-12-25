@@ -332,9 +332,10 @@ fn sea_scout(ai: &mut Ai, game: &mut Seat) {
     }
     if let Some(ship) = my_ships(&view).into_iter().next() {
         let serial = view.serial_of(ship);
-        let _ = ai
-            .write(game)
-            .claim(serial, crate::roles::Role::Scout, None);
+        crate::go_on(
+            ai.write(game)
+                .claim(serial, crate::roles::Role::Scout, None),
+        );
         ai.sea_scouting = true;
     }
 }

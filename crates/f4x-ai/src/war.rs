@@ -305,7 +305,14 @@ fn gather(
             .collect()
     };
     if !stragglers.is_empty() {
-        let _ = assembly::march(ai, game, Role::March, &stragglers, target, events);
+        crate::go_on(assembly::march(
+            ai,
+            game,
+            Role::March,
+            &stragglers,
+            target,
+            events,
+        ));
     }
     let mut candidates: Vec<hecs::Entity> = {
         let view = game.view();
@@ -365,7 +372,7 @@ fn gather(
             (view.own_position(u), view.unit_has_order(u))
         };
         if at != Some(beside) && !ordered {
-            let _ = assembly::send(ai, game, &[u], beside, events);
+            crate::go_on(assembly::send(ai, game, &[u], beside, events));
         }
     }
     for &u in &away {
@@ -608,7 +615,7 @@ fn land_on(
         } else if !ordered {
             // A square that is full for now: the next turn tries again.
             if ai.tasks(game).roles.is(serial, Role::Muster) {
-                let _ = assembly::send(ai, game, &[u], land, events);
+                crate::go_on(assembly::send(ai, game, &[u], land, events));
             }
         }
     }

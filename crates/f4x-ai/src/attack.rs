@@ -415,7 +415,7 @@ fn after_fight(
                         .collect()
                 };
                 ai.write(game).set_bases(posts);
-                let _ = ai.walk(game, out, events);
+                crate::go_on(ai.walk(game, out, events));
             }
         }
     }

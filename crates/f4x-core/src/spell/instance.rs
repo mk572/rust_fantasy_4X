@@ -89,7 +89,7 @@ pub(crate) fn spawn_instance(
 fn despawn_instance(ecs: &mut hecs::World, instance: hecs::Entity) {
     let target = ecs.get::<&SpellTarget>(instance).ok().map(|t| *t);
     let caster = ecs.get::<&Caster>(instance).ok().map(|c| c.0);
-    let _ = ecs.despawn(instance);
+    crate::world::despawn_in(ecs, instance);
     if let (Some(SpellTarget::Global), Some(c)) = (target, caster) {
         let emptied = ecs.get::<&mut KeepsGlobal>(c).is_ok_and(|mut list| {
             list.0.retain(|&i| i != instance);
@@ -471,7 +471,7 @@ impl World {
             self.occupancy.removed(entity, at);
             self.city_index.razed(entity, at);
         }
-        let _ = self.ecs.despawn(entity);
+        crate::world::despawn_in(&mut self.ecs, entity);
     }
 
     pub(crate) fn despawn_spells_on(&mut self, entity: hecs::Entity) {

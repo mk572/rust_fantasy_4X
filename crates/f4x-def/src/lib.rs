@@ -1,5 +1,18 @@
 //! The static definitions of the game, read from `content/*.ron`.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 pub const SHIPPED_CONTENT: &str = "crates/f4x-def/content";
 
 pub const SHIPPED_MODS: &str = "mods";
@@ -23,5 +36,11 @@ pub mod rules;
 pub mod settings;
 pub mod table;
 #[cfg(any(test, feature = "testutil"))]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::let_underscore_must_use
+)]
 pub mod testdir;
 pub mod text;

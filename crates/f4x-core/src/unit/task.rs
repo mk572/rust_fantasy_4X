@@ -132,7 +132,10 @@ impl Tasks {
         match change {
             Change::Claim { serial, role, to } => {
                 if lives(serial) {
-                    let _ = roles.claim(serial, role, round, to);
+                    match roles.claim(serial, role, round, to) {
+                        // Who asked sees in the roles that more pressing work was kept.
+                        Ok(()) | Err(_) => {}
+                    }
                 }
             }
             Change::ClaimAll { serials, role } => {

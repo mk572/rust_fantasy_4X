@@ -165,7 +165,7 @@ fn keep_home(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)]) {
             .collect()
     };
     for (serial, at) in staying {
-        let _ = ai.write(game).claim(serial, Role::Reinforce, Some(at));
+        crate::go_on(ai.write(game).claim(serial, Role::Reinforce, Some(at)));
     }
 }
 

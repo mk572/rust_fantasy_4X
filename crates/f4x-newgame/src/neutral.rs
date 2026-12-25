@@ -144,6 +144,13 @@ fn weighted_races(world: &World, plane: Plane) -> Option<Vec<(RaceId, u32)>> {
     (!list.is_empty()).then_some(list)
 }
 
+/// # Panics
+///
+/// For an empty list: a caller has something to choose from.
+#[expect(
+    clippy::expect_used,
+    reason = "every caller passes a list it has checked"
+)]
 fn pick_weighted<T: Copy>(weights: &[(T, u32)], roll: u32) -> T {
     let mut left = roll;
     for &(item, weight) in weights {
@@ -158,6 +165,10 @@ fn pick_weighted<T: Copy>(weights: &[(T, u32)], roll: u32) -> T {
         .expect("a weight to roll on")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "as many races are rolled as there are sites"
+)]
 fn assign_races<T: Copy>(
     rolled: &[(T, Vec<TerrainClass>)],
     sites: usize,

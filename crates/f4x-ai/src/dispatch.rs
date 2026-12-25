@@ -86,7 +86,7 @@ fn check(ai: &Ai, game: &mut Seat, check: Check, events: &mut Vec<Event>) {
         check,
         door: ai.crossing,
     };
-    let _ = ai.probe(game, command, events);
+    crate::go_on(ai.probe(game, command, events));
 }
 
 pub fn revalidate(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> u32 {

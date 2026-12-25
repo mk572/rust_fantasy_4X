@@ -194,7 +194,14 @@ fn gather(
             .collect();
         crate::assembly::take(ai, game, Role::Perimeter, &ready, square, threat.square);
     }
-    let _ = crate::assembly::march(ai, game, Role::Perimeter, &walkers, threat.square, events);
+    crate::go_on(crate::assembly::march(
+        ai,
+        game,
+        Role::Perimeter,
+        &walkers,
+        threat.square,
+        events,
+    ));
 }
 
 #[cfg(test)]

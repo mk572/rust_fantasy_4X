@@ -119,13 +119,13 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             continue;
         }
         if nodes.contains(&here) {
-            let _ = ai.send(
+            crate::go_on(ai.send(
                 game,
                 Command::Meld {
                     units: vec![spirit],
                 },
                 events,
-            );
+            ));
             ai.write(game).release(serial, Role::Meld);
             continue;
         }

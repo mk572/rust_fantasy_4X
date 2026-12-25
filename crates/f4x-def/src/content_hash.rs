@@ -81,6 +81,8 @@ pub fn differences(crate_dir: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// For the tests: fails when a file differs from the record.
+#[expect(clippy::panic, reason = "a check for tests")]
 pub fn assert_unchanged(crate_dir: &Path) {
     let differ = differences(crate_dir).unwrap_or_else(|e| panic!("{e}"));
     assert!(

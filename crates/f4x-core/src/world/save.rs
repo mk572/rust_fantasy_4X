@@ -1536,8 +1536,7 @@ impl Snapshot {
             {
                 return Err(LoadError::Inconsistent("a feature is off the map".into()));
             }
-            if let Some(n) = &f.node {
-                let m = world.map.as_ref().expect("checked above");
+            if let (Some(n), Some(m)) = (&f.node, &world.map) {
                 if n.aura
                     .iter()
                     .any(|&(x, y)| x >= m.width() || y >= m.height())
@@ -2121,8 +2120,9 @@ fn restore_map(m: MapSave, content: &Content) -> Result<Map, LoadError> {
                 .with_corruption(corrupted),
         );
     }
-    let myrror = grids.pop().expect("two planes");
-    let arcanus = grids.pop().expect("two planes");
+    let (Some(myrror), Some(arcanus)) = (grids.pop(), grids.pop()) else {
+        return Err(LoadError::Inconsistent("a map has two planes".into()));
+    };
     Ok(Map::new(arcanus, myrror))
 }
 

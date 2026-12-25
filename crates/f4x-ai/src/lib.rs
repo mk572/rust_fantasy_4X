@@ -1,5 +1,18 @@
 //! AI players: they see what a player sees and answer with [`f4x_core`] commands.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 mod alchemy;
 mod assault;
 mod assembly;
@@ -106,6 +119,15 @@ fn with_detail(reason: String, detail: Option<String>) -> String {
     match detail {
         Some(d) => format!("{reason}{DETAIL_SEPARATOR}{d}"),
         None => reason,
+    }
+}
+
+/// For an order or a claim that may fail without changing the plan: the unit stays where it is, or on the
+/// more pressing work it has, and is planned for again next turn. What the game refuses is on record
+/// (`record_refusals`); a failure the plan must answer is matched on instead.
+pub(crate) fn go_on<E>(done: Result<(), E>) {
+    match done {
+        Ok(()) | Err(_) => {}
     }
 }
 
@@ -735,7 +757,7 @@ impl Ai {
         }
         let command = self.check_command(Check::Passengers);
         let mut events = Vec::new();
-        let _ = self.submit(game, command, &mut events, Keep::All);
+        go_on(self.submit(game, command, &mut events, Keep::All));
         for e in events {
             if let Event::PassengerLeft { unit, faults, .. } = &e {
                 let why: Vec<String> = faults.iter().map(passenger_fault).collect();
@@ -751,19 +773,19 @@ impl Ai {
     #[track_caller]
     pub(crate) fn walk_to_boarding(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let command = self.check_command(Check::Boarding);
-        let _ = self.submit(game, command, events, Keep::All);
+        go_on(self.submit(game, command, events, Keep::All));
     }
 
     #[track_caller]
     pub(crate) fn sail_voyages(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let command = self.check_command(Check::Voyages);
-        let _ = self.submit(game, command, events, Keep::All);
+        go_on(self.submit(game, command, events, Keep::All));
     }
 
     #[track_caller]
     pub(crate) fn keep_bridges(&self, game: &mut Seat, events: &mut Vec<Event>) {
         let command = self.check_command(Check::Bridges);
-        let _ = self.submit(game, command, events, Keep::All);
+        go_on(self.submit(game, command, events, Keep::All));
     }
 
     fn check_command(&self, check: Check) -> Command {
@@ -801,7 +823,7 @@ impl Ai {
 
     #[track_caller]
     fn order(&self, game: &mut Seat, command: Command, events: &mut Vec<Event>) {
-        let _ = self.submit(game, command, events, Keep::All);
+        go_on(self.submit(game, command, events, Keep::All));
     }
 
     #[track_caller]
@@ -899,10 +921,8 @@ impl Ai {
         );
         let retry = !answered && self.retrying.borrow().is_none();
         if let (Some(why), Some(Aim::Walk(..)), true) = (refused, &target, retry) {
-            if why.is_no_room() {
-                self.blocked
-                    .borrow_mut()
-                    .push((at, walk_command.expect("a walking order")));
+            if let Some(walk) = walk_command.filter(|_| why.is_no_room()) {
+                self.blocked.borrow_mut().push((at, walk));
             }
         }
         refused.map_or(Ok(()), Err)

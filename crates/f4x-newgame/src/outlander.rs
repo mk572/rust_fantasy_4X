@@ -2,19 +2,22 @@
 //! spell and the retort the content names.
 
 use f4x_core::player::PlayerId;
-use f4x_core::wizard::magic::Retort;
+use f4x_core::wizard::magic::{MagicError, Retort};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 
-pub fn make_outlanders(world: &mut World, human: Option<PlayerId>, rng: &mut GameRng) {
+pub fn make_outlanders(
+    world: &mut World,
+    human: Option<PlayerId>,
+    rng: &mut GameRng,
+) -> Result<(), MagicError> {
     let Some(retort) = world.content().rules.config.wizard.outlander else {
-        return;
+        return Ok(());
     };
     let ask = world.settings().wizards.outlanders;
     if ask.human > 0 {
         if let Some(h) = human {
-            // Cannot fail: the wizard exists and the content named a retort.
-            let _ = world.make_outlander(h, &[], rng);
+            world.make_outlander(h, &[], rng)?;
         }
     }
     let excluded: Vec<Retort> = world
@@ -46,13 +49,14 @@ pub fn make_outlanders(world: &mut World, human: Option<PlayerId>, rng: &mut Gam
             let Some(&last) = computers.iter().rev().find(|p| !made.contains(*p)) else {
                 break;
             };
-            let _ = world.make_outlander(last, &excluded, rng);
+            world.make_outlander(last, &excluded, rng)?;
             made.push(last);
         } else {
             let i = rng.roll(eligible.len() as u32) as usize - 1;
             let chosen = eligible.remove(i);
-            let _ = world.make_outlander(chosen, &[], rng);
+            world.make_outlander(chosen, &[], rng)?;
             made.push(chosen);
         }
     }
+    Ok(())
 }

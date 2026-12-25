@@ -660,13 +660,18 @@ impl World {
         if matches!(entry, Entry::Hostile(_) | Entry::Site(_)) {
             return Ok(entry);
         }
-        let owner = self.units().unit_owner(units[0]).expect("checked");
-        let from = self.units().unit_position(units[0]).expect("checked");
+        let leader = *units.first().ok_or(MoveError::BadSelection)?;
+        let (Some(owner), Some(from)) = (
+            self.units().unit_owner(leader),
+            self.units().unit_position(leader),
+        ) else {
+            return Err(MoveError::BadSelection);
+        };
         for (&u, cost) in units.iter().zip(costs) {
             let left = self.units().unit_moves_left(u).saturating_sub(cost);
             self.put(u, MovesLeft(left));
             self.put(u, to);
-            let _ = self.ecs.remove_one::<crate::unit::transport::Bridge>(u);
+            self.strip::<crate::unit::transport::Bridge>(u);
             let sight = self.units().unit_sight(u);
             self.explore(owner, to, sight);
         }

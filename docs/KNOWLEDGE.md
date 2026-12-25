@@ -621,3 +621,14 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   seed happens to be, or on the first unit of a kind being a walker. Set the moves, forget the spells, ask the unit.
 - A Great Unbinding reaches only the units that fight its wizard, an Eternal Night those of everyone in any battle: the
   target says which (`AllEnemyUnits`, `AllOtherUnits`). Two wizards who keep the same spell count once.
+
+## Results that are dropped, and state in the thread (25 December 2026)
+
+- The game crates (`def`, `core`, `battle`, `ai`, `master`, `newgame`, `lang`, `console`) warn of `unwrap`, `expect`,
+  `panic!` and dropped results outside tests. What cannot fail says why with `#[expect(..., reason = "...")]`; what may
+  fail goes through a helper that says which failure: `put` and `strip` (a component), `despawn_in` (gone already), the
+  AI's `go_on` (the unit stays and is planned for again).
+- A summoned hero came through a dropped `Result`: a spell without `only_one` would have taken the mana and brought
+  nobody. A hero is one of a kind whatever the spell says (`has_the_only_one`).
+- A thread-local that stands in for an argument (`unit/bare.rs`, `settings::with_fallback`) puts back what was there
+  when it ends, in a `Drop`, so it holds when nested and after a panic.

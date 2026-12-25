@@ -299,7 +299,7 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             continue;
         }
         for u in idle {
-            let _ = assembly::send(ai, game, &[u], muster.rally, events);
+            crate::go_on(assembly::send(ai, game, &[u], muster.rally, events));
         }
     }
 }

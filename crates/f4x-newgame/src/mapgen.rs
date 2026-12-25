@@ -534,9 +534,9 @@ pub fn land_percent(grid: &Grid, terrains: &Terrains) -> u32 {
     let mut land = 0;
     for y in 0..grid.height() {
         for x in 0..grid.width() {
-            let id: TerrainId = grid.get(x as i32, y as i32).expect("in bounds");
-            if terrains
-                .get(id)
+            if grid
+                .get(x as i32, y as i32)
+                .and_then(|id| terrains.get(id))
                 .is_some_and(|d| d.class != TerrainClass::Ocean)
             {
                 land += 1;

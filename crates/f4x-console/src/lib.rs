@@ -1,6 +1,19 @@
 //! The text console (`docs/console.md`): every action of the game as a line of text, as query,
 //! legal or override (cheat) commands.
 
+// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::let_underscore_must_use,
+        clippy::unused_result_ok
+    )
+)]
+
 pub mod args;
 mod cheat;
 pub mod describe;

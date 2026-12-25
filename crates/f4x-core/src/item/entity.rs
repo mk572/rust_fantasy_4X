@@ -248,7 +248,7 @@ impl World {
 
     pub(crate) fn despawn_item(&mut self, item: Entity) {
         forget(&mut self.ecs, item);
-        let _ = self.ecs.despawn(item);
+        crate::world::despawn_in(&mut self.ecs, item);
     }
 
     pub(crate) fn despawn_items_of(&mut self, unit: Entity) {

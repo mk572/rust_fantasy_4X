@@ -56,8 +56,8 @@ impl World {
 
     pub fn cheat_restore_unit(&mut self, unit: hecs::Entity) {
         let moves = self.units().unit_max_moves(unit);
-        let _ = self.ecs.insert_one(unit, crate::unit::Hurt(0));
-        let _ = self.ecs.insert_one(unit, crate::unit::MovesLeft(moves));
+        self.put(unit, crate::unit::Hurt(0));
+        self.put(unit, crate::unit::MovesLeft(moves));
     }
 
     pub fn cheat_move_unit(&mut self, unit: hecs::Entity, to: Position) {

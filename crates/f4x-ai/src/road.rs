@@ -48,7 +48,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             )
         };
         if busy {
-            let _ = ai.write(game).claim(serial, Role::Road, None);
+            crate::go_on(ai.write(game).claim(serial, Role::Road, None));
             continue;
         }
         let afloat = {
@@ -61,7 +61,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         match work(ai, game, engineer, events) {
             Some(to) => {
-                let _ = ai.write(game).claim(serial, Role::Road, Some(to));
+                crate::go_on(ai.write(game).claim(serial, Role::Road, Some(to)));
             }
             None => {
                 ai.write(game).release(serial, Role::Road);

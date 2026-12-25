@@ -28,7 +28,10 @@ impl<T> Default for Registry<T> {
 }
 
 impl<T: Def> Registry<T> {
-    /// Panics unless the definitions are in ascending number order; use [`Registry::try_new`] for file rows.
+    /// # Panics
+    ///
+    /// Unless the definitions are in ascending number order; use [`Registry::try_new`] for file rows.
+    #[expect(clippy::panic, reason = "rows written in code, not read from a file")]
     pub fn new(defs: Vec<T>) -> Self {
         Self::try_new(defs).unwrap_or_else(|problem| panic!("{problem}"))
     }
@@ -87,10 +90,29 @@ impl<T: Def> Registry<T> {
         self.defs.is_empty()
     }
 
-    /// Panics for a number the table does not hold.
+    /// # Panics
+    ///
+    /// For a number the table does not hold, or one a mod switched off.
+    #[expect(
+        clippy::expect_used,
+        reason = "the loader has checked every number the content names"
+    )]
     pub fn get(&self, id: impl Into<Id<T>>) -> &T {
         let id = id.into();
         &self.defs[self.row(id).expect("a number this table holds")]
+    }
+
+    /// Also a row a mod switched off, for what is in play all the same.
+    ///
+    /// # Panics
+    ///
+    /// For a number no row has.
+    #[expect(
+        clippy::expect_used,
+        reason = "the loader has checked every number the content names"
+    )]
+    pub fn get_even_off(&self, id: impl Into<Id<T>>) -> &T {
+        self.try_get(id).expect("a number of this table")
     }
 
     pub fn try_get(&self, id: impl Into<Id<T>>) -> Option<&T> {

@@ -529,6 +529,9 @@ impl<'a> WizardMut<'a> {
     }
 
     /// # Panics
+    ///
+    /// For a component that is not part of the sheet every wizard is made with.
+    #[expect(clippy::expect_used, reason = "a wizard is made with its whole sheet")]
     pub fn get_mut<T: hecs::Component>(&mut self) -> hecs::RefMut<'_, T> {
         self.ecs
             .get::<&mut T>(self.entity)
@@ -1007,12 +1010,12 @@ impl<'a> WizardMut<'a> {
 
     pub fn clear_casting(&mut self) {
         if let Some(cast) = self.cast() {
-            let _ = self.ecs.despawn(cast);
+            crate::world::despawn_in(self.ecs, cast);
         }
         if let Some(player) = crate::wizard::entity::player_id_of(self.ecs, self.entity) {
             if let Some((item, _)) = crate::item::entity::crafting_of(self.ecs, player) {
                 crate::item::entity::forget(self.ecs, item);
-                let _ = self.ecs.despawn(item);
+                crate::world::despawn_in(self.ecs, item);
             }
         }
     }

@@ -337,20 +337,20 @@ impl World {
 
     pub(crate) fn kept_budget(&self, player: PlayerId, city: hecs::Entity) -> Budget {
         let mut kept = self.budget_parts.borrow_mut();
-        if kept.as_ref().is_none_or(|p| p.owner != player) {
-            *kept = Some(BudgetParts {
-                owner: player,
-                cities: self
-                    .economy()
-                    .cities_of(player)
-                    .into_iter()
-                    .filter_map(|(city, _)| Some((city, self.city_yield_of(city)?)))
-                    .collect(),
-                troops: self.troops(player),
-                dirty: Vec::new(),
-            });
+        if kept.as_ref().is_some_and(|p| p.owner != player) {
+            *kept = None;
         }
-        let parts = kept.as_mut().expect("the parts were just made");
+        let parts = kept.get_or_insert_with(|| BudgetParts {
+            owner: player,
+            cities: self
+                .economy()
+                .cities_of(player)
+                .into_iter()
+                .filter_map(|(city, _)| Some((city, self.city_yield_of(city)?)))
+                .collect(),
+            troops: self.troops(player),
+            dirty: Vec::new(),
+        });
         let mut stale = std::mem::take(&mut parts.dirty);
         stale.push(city);
         for c in stale {

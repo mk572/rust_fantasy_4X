@@ -52,7 +52,7 @@ impl World {
             let mut here = self.units().units_at(at);
             self.units().sort_by_serial(&mut here);
             while here.len() > TILE_SANITY_LIMIT {
-                let cheapest = here
+                let Some(cheapest) = here
                     .iter()
                     .enumerate()
                     .min_by_key(|&(i, &u)| {
@@ -60,7 +60,9 @@ impl World {
                         (cost, std::cmp::Reverse(i))
                     })
                     .map(|(i, _)| i)
-                    .expect("a square that is over the limit holds units");
+                else {
+                    break;
+                };
                 let unit = here.remove(cheapest);
                 let (owner, kind) = (
                     self.units().unit_owner(unit),

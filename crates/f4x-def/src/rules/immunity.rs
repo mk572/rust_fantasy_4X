@@ -160,6 +160,7 @@ impl Immunities {
         )
     }
 
+    #[expect(clippy::panic, reason = "a helper for tests")]
     fn shipped_ability_where(wanted: impl Fn(&Immunities) -> bool, what: &str) -> Immunities {
         let rules = &crate::testdir::shipped().rules;
         rules

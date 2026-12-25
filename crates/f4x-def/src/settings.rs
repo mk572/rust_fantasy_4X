@@ -71,17 +71,28 @@ thread_local! {
     static GAPS: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Puts back what was there, also when the reading in between panics.
+struct Restore<F: FnMut()>(F);
+
+impl<F: FnMut()> Drop for Restore<F> {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
+/// Serde gives a default function no argument, so the settings to fall back on wait in the thread.
 pub fn with_fallback<R>(defaults: GameSettings, read: impl FnOnce() -> R) -> R {
     let before = FALLBACK.with(|f| f.replace(Some(defaults)));
-    let out = read();
-    FALLBACK.with(|f| f.set(before));
-    out
+    let _restore = Restore(|| FALLBACK.with(|f| f.set(before)));
+    read()
 }
 
 pub fn collecting_gaps<R>(read: impl FnOnce() -> R) -> (R, Vec<&'static str>) {
-    let before = GAPS.with(|g| g.take());
+    let mut before = GAPS.with(|g| g.take());
+    let restore = Restore(|| GAPS.with(|g| *g.borrow_mut() = std::mem::take(&mut before)));
     let out = read();
-    let gaps = GAPS.with(|g| g.replace(before));
+    let gaps = GAPS.with(|g| g.take());
+    drop(restore);
     (out, gaps)
 }
 
@@ -1581,11 +1592,12 @@ impl GameSettings {
 impl Default for GameSettings {
     fn default() -> Self {
         static AVERAGE: std::sync::OnceLock<GameSettings> = std::sync::OnceLock::new();
+        #[expect(clippy::expect_used, reason = "the file is built into the program")]
         *AVERAGE.get_or_init(|| {
             BUILDING.with(|b| b.set(true));
+            let _restore = Restore(|| BUILDING.with(|b| b.set(false)));
             let def: SettingsDef = ron::from_str(include_str!("../content/rules_settings.ron"))
                 .expect("crates/f4x-def/content/rules_settings.ron parses");
-            BUILDING.with(|b| b.set(false));
             GameSettings::for_difficulty(&def, 2)
         })
     }

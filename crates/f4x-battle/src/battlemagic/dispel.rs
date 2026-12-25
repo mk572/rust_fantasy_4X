@@ -25,7 +25,7 @@ struct Met {
 impl Battle {
     pub fn dispel_difficulty_of(&self, spell: SpellId, caster: PlayerId) -> u32 {
         // A building may raise a spell the version switched off (True Light under Warlord).
-        let def = self.content.rules.spells.try_get(spell).expect("a spell");
+        let def = self.content.rules.spells.get_even_off(spell);
         let base = if def.dispel_difficulty > 0 {
             def.dispel_difficulty
         } else {

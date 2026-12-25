@@ -75,9 +75,10 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         });
         if let Some(unit) = recruit {
             let serial = game.view().serial_of(unit);
-            let _ = ai
-                .write(game)
-                .claim(serial, crate::roles::Role::Scout, None);
+            crate::go_on(
+                ai.write(game)
+                    .claim(serial, crate::roles::Role::Scout, None),
+            );
         }
     }
     let scouts = search_scouts(ai, &game.view());
@@ -560,9 +561,10 @@ fn put_ashore(ai: &mut Ai, game: &mut Seat, ship_at: Position, events: &mut Vec<
         return true;
     }
     ai.write(game).release(serial, crate::roles::Role::SeaParty);
-    let _ = ai
-        .write(game)
-        .claim(serial, crate::roles::Role::Scout, None);
+    crate::go_on(
+        ai.write(game)
+            .claim(serial, crate::roles::Role::Scout, None),
+    );
     true
 }
 
@@ -605,9 +607,11 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 return;
             };
             let serial = game.view().serial_of(u);
-            let _ = ai
-                .write(game)
-                .claim(serial, crate::roles::Role::PlanarScout, Some(tower));
+            crate::go_on(ai.write(game).claim(
+                serial,
+                crate::roles::Role::PlanarScout,
+                Some(tower),
+            ));
             ai.planar_tower = Some(tower);
             u
         }
@@ -629,9 +633,10 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let serial = game.view().serial_of(unit);
             ai.write(game)
                 .release(serial, crate::roles::Role::PlanarScout);
-            let _ = ai
-                .write(game)
-                .claim(serial, crate::roles::Role::Scout, None);
+            crate::go_on(
+                ai.write(game)
+                    .claim(serial, crate::roles::Role::Scout, None),
+            );
             ai.bad_scout_targets.clear();
         }
     } else if idle {
@@ -644,7 +649,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let serial = game.view().serial_of(unit);
         ai.write(game)
             .set_target(serial, crate::roles::Role::PlanarScout, Some(tower));
-        let _ = ai.walk(game, vec![unit], events);
+        crate::go_on(ai.walk(game, vec![unit], events));
     }
 }
 
