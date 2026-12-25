@@ -24,9 +24,16 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         .map(|(_, p)| p)
         .collect();
 
-    let pool = crate::dispatch::soldiers(&game.view(), |roles, s| {
-        roles.is_free(s) || roles.in_muster(s, MusterKind::Campaign)
-    });
+    let pool = {
+        let others: Vec<Position> = ai.fronts.iter().filter_map(|f| f.target).collect();
+        crate::dispatch::soldiers(&game.view(), |roles, s| {
+            roles.is_free(s)
+                || roles.muster_of(s).is_some_and(|(_, m)| {
+                    m.kind == MusterKind::Campaign
+                        && m.objective.is_none_or(|o| !others.contains(&o))
+                })
+        })
+    };
 
     let (free, capital) = {
         let view = game.view();
@@ -43,14 +50,13 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
     choose_target(ai, game, events, capital, &free);
     let Some(target) = ai.campaign else {
-        ai.write(game)
-            .end_musters(crate::roles::MusterKind::Campaign);
-        ai.write(game).release_role(crate::roles::Role::March);
         ai.march_target = None;
+        crate::front::run(ai, game, events, capital);
         return;
     };
 
     march_on(ai, game, events, &free, capital, target);
+    crate::front::run(ai, game, events, capital);
 }
 
 fn choose_target(
@@ -174,7 +180,7 @@ fn choose_target(
     }
 }
 
-fn march_on(
+pub(crate) fn march_on(
     ai: &mut Ai,
     game: &mut Seat,
     events: &mut Vec<Event>,
@@ -191,7 +197,13 @@ fn march_on(
         let from = assembly::rally_of(&view.tasks(), target).unwrap_or(capital);
         distance(&view, from, target).unwrap_or(0)
     };
-    let too_long = ai.tasks(game).roles.any(Role::March)
+    let marching_on = |ai: &Ai, game: &Seat, to: Position| -> Vec<Serial> {
+        let tasks = ai.tasks(game);
+        let mut on = tasks.roles.members(Role::March);
+        on.retain(|&s| tasks.roles.objective_of(s, Role::March) == Some(to));
+        on
+    };
+    let too_long = !marching_on(ai, game, target).is_empty()
         && march_called_off(
             game.round(),
             ai.march_started,
@@ -199,18 +211,19 @@ fn march_on(
             game.levers().attack.march_turns,
         );
     if too_long || ai.march_target != Some(target) {
-        let marching = ai.tasks(game).roles.count(Role::March);
-        if marching > 0 {
+        let old = ai.march_target.unwrap_or(target);
+        let marching = marching_on(ai, game, old);
+        if !marching.is_empty() {
             events.push(Event::MarchCalledOff {
                 player: me,
-                target: ai.march_target.unwrap_or(target),
-                units: marching as u32,
+                target: old,
+                units: marching.len() as u32,
                 turns: game.round().saturating_sub(ai.march_started),
                 target_changed: !too_long,
             });
         }
-        ai.write(game).release_role(Role::March);
-        ai.write(game).end_musters(MusterKind::Campaign);
+        ai.write(game).release_many(&marching, Role::March);
+        crate::assembly::end_campaign_musters(ai, game, old);
         ai.march_target = Some(target);
     }
     match ai.naval.filter(|p| p.target == target) {
@@ -362,7 +375,7 @@ fn gather(
     };
     let point = assembly::rally(ai, game, &mut travel, target, beside, &away).unwrap_or(beside);
     let crossing_and_point: Vec<Position> = [Some(point), crossing].into_iter().flatten().collect();
-    if !near.is_empty() && !ai.tasks(game).roles.any(Role::March) {
+    if !near.is_empty() && need.units == 0 {
         ai.march_started = game.round();
     }
     let (_, staged) = assembly::take(ai, game, Role::March, &near, beside, target);
@@ -417,7 +430,7 @@ fn set_out(
         target,
         units: units.len() as u32,
     });
-    ai.write(game).end_musters(MusterKind::Campaign);
+    crate::assembly::end_campaign_musters(ai, game, target);
     ai.march_started = game.round();
 }
 

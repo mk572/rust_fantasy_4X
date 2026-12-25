@@ -684,3 +684,14 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   +5,936 before, +9,296 with the longest item first, +8,308 with the cheapest first (+-777 to 1,195); Warlord +20,614,
   +17,502, +13,572 (+-4,006 to 5,264); Caster of Magic, where the price never falls, +13,790, +10,079, +12,950
   (+-5,484 to 7,763), no difference that can be told from chance.
+- Not training the cheap soldiers that `garrison.rs::thin_out` would dismiss brought nothing (16 maps of 200 turns:
+  production +179 +-147 in the base game, -726 +-508 in Caster of Magic, -664 +-774 in Warlord). Not kept.
+- `f4x-tools` reads the content from the working folder while it runs: a content edit during a soak breaks or changes the
+  games of an older binary. Play a measurement from a copy (`crates/f4x-def/content` and `mods`) as the working folder.
+- Several operations at once (`front.rs`), 16 maps of 300 turns against the reference: Caster of Magic cities +5.5 +-1.4,
+  production +39,739 +-10,821, score +272 +-83, 2 wins against 0; Warlord cities +2.8 +-0.9, production +26,149 +-8,503,
+  score +21 +-71. Before it a wizard with 1,430 units ran one landing at a time.
+- Summoning creatures stronger than the average fighter also with a full army: +3,530 +-2,585 production on maps 1-16 and
+  -5,198 +-2,368 on maps 17-32 of Caster of Magic, nothing in Warlord. Not kept.
+- A mistyped `AIS_NAME` only prints a warning and the run plays with the content's value: look for "names no strategic
+  lever" in the log before believing that a lever makes no difference.

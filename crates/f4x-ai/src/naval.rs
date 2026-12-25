@@ -166,22 +166,19 @@ fn choose_tower_plan(ai: &Ai, view: &PlayerView, coastal: &[Position]) -> Option
     None
 }
 
-fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
-    let coastal: Vec<Position> = view
-        .my_cities()
-        .into_iter()
-        .filter(|&(c, p)| {
-            is_coastal(view, p)
-                && !ai.naval_bad.contains(&p)
-                && view.city_economy(c).is_some_and(|e| e.figures > 0)
-        })
-        .map(|(_, p)| p)
-        .collect();
+fn landing_plan(
+    ai: &Ai,
+    view: &PlayerView,
+    round: u32,
+    coastal: &[Position],
+    wanted: impl Fn(f4x_core::player::PlayerId) -> bool,
+) -> Option<Plan> {
+    let taken = ai.operations();
     let mut targets: Vec<Position> = ai
         .unreachable
         .iter()
         .copied()
-        .filter(|t| !ai.naval_bad.contains(t))
+        .filter(|t| !ai.naval_bad.contains(t) && !taken.contains(t))
         .collect();
     targets.sort_by(|a, b| {
         let held =
@@ -194,7 +191,7 @@ fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
         let owner = view
             .city_at(target)
             .and_then(|c| view.city_owner(c))
-            .filter(|&o| o != view.me() && crate::attack::may_target(view, o));
+            .filter(|&o| o != view.me() && wanted(o) && crate::attack::may_target(view, o));
         if owner.is_none() {
             continue;
         }
@@ -215,7 +212,33 @@ fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
             });
         }
     }
-    choose_tower_plan(ai, view, &coastal)
+    None
+}
+
+fn coastal_cities(ai: &Ai, view: &PlayerView) -> Vec<Position> {
+    view.my_cities()
+        .into_iter()
+        .filter(|&(c, p)| {
+            is_coastal(view, p)
+                && !ai.naval_bad.contains(&p)
+                && view.city_economy(c).is_some_and(|e| e.figures > 0)
+        })
+        .map(|(_, p)| p)
+        .collect()
+}
+
+fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
+    let coastal = coastal_cities(ai, view);
+    landing_plan(ai, view, round, &coastal, |_| true)
+        .or_else(|| choose_tower_plan(ai, view, &coastal))
+}
+
+/// One more landing, only on a player at war.
+pub(crate) fn next_landing(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
+    let at_war = view.foes_at_war();
+    landing_plan(ai, view, round, &coastal_cities(ai, view), |o| {
+        at_war.contains(&o)
+    })
 }
 
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {

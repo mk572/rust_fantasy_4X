@@ -42,6 +42,7 @@ mod escort;
 mod expand;
 mod forge;
 mod fortress;
+mod front;
 mod garrison;
 mod gateway;
 mod intent;
@@ -272,6 +273,8 @@ pub struct Ai {
     bad_scout_targets: Vec<Position>,
     march_started: u32,
     march_target: Option<Position>,
+    #[serde(default)]
+    fronts: Vec<front::Front>,
     naval: Option<naval::Plan>,
     naval_bad: Vec<Position>,
     naval_wait: u32,
@@ -460,6 +463,7 @@ impl Ai {
             spells_cast: Vec::new(),
             march_started: 0,
             march_target: None,
+            fronts: Vec::new(),
             naval: None,
             naval_bad: Vec::new(),
             naval_wait: 0,

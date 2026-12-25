@@ -27,6 +27,8 @@ levers!(AttackLevers {
     monster_edge: f32,
     strike_share: f32,
     min_march: usize,
+    most_fronts: usize,
+    front_soldiers: usize,
     min_crossing: usize,
     perimeter_site_range: i32,
     perimeter_reach: u32,

@@ -77,6 +77,9 @@ there; `attack.rs` **when**.
   cleared tower, the campaign's crossing). All units of a target go to one square beside it, gathering first
   at a **rally point** on the way of the last unit to arrive, never in a city. Enough force marches; a march
   too long or with a changed target is called off.
+- **Fronts** (`front.rs`): with `front_soldiers` idle soldiers a wizard opens another operation beside the campaign, a march
+  or a landing with a target, port and time limit of its own, up to `most_fronts` in all and only on players it is at war
+  with. Musters and marches belong to the operation of their target; one that ends frees only its own soldiers.
 - **Special routes**: by sea (gather at the landing site; ships fetch walkers); raids (closest site first,
   wizard's spells counted); towers and Astral Gate in parties of at least `min_crossing`; Plane Shift when
   `min_shift` fighters stand together; gates cast near the rally point.
@@ -269,8 +272,8 @@ with new ground in reach scouts (`scout::spare_ships`) and is recalled when a un
 
 One record per muster (kind, rally square, objective, start turn); members hold `Muster` with its id.
 **Raid** muster: enough soldiers are in range but no party together; ends at the rally or after `muster_turns`;
-none starts while another gathers or the empire is being built. **Campaign** muster: ends when the march
-leaves, the target changes or the campaign ends; a landing muster waits for its ships.
+none starts while another gathers or the empire is being built. **Campaign** muster (one per
+operation): ends when the march leaves, the target changes or the operation ends; a landing muster waits for its ships.
 
 ### 13.6 Production reads the registry
 

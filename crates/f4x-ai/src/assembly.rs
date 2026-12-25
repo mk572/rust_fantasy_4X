@@ -129,7 +129,7 @@ pub(crate) fn set_beside(ai: &Ai, game: &mut Seat, target: Position, square: Pos
 pub(crate) fn tidy(ai: &Ai, game: &mut Seat) {
     let gone: Vec<Position> = {
         let tasks = ai.tasks(game);
-        let mut live: Vec<Position> = ai.campaign.into_iter().collect();
+        let mut live: Vec<Position> = ai.operations();
         for role in [Role::March, Role::Raid, Role::Perimeter] {
             live.extend(tasks.roles.objectives(role));
         }
@@ -366,6 +366,15 @@ pub(crate) fn march_detail(view: &PlayerView, units: &[hecs::Entity], target: Po
     )
 }
 
+pub(crate) fn end_campaign_musters(ai: &Ai, game: &mut Seat, target: Position) {
+    let musters = ai.tasks(game).roles.musters();
+    for (id, muster, _) in musters {
+        if muster.kind == MusterKind::Campaign && muster.objective == Some(target) {
+            ai.write(game).end_muster(id);
+        }
+    }
+}
+
 pub(crate) fn campaign_muster(
     ai: &Ai,
     game: &mut Seat,
@@ -380,7 +389,15 @@ pub(crate) fn campaign_muster(
         if muster.kind != MusterKind::Campaign {
             continue;
         }
-        if muster.objective != Some(target) || !rallies.contains(&muster.rally) {
+        let other = muster.objective != Some(target);
+        if other
+            && muster
+                .objective
+                .is_some_and(|o| ai.operations().contains(&o))
+        {
+            continue;
+        }
+        if other || !rallies.contains(&muster.rally) {
             ai.write(game).end_muster(id);
         } else if muster.rally == rally {
             standing = Some(id);

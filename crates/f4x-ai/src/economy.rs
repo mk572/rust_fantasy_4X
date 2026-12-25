@@ -39,7 +39,8 @@ pub fn taxes(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 fn ships_wanted(ai: &Ai, view: &PlayerView) -> usize {
     let levers = view.levers().economy;
     let base = levers.ships;
-    if ai.naval.is_none() {
+    let landings = ai.landings().len();
+    if landings == 0 {
         return base;
     }
     let fighters = view
@@ -47,7 +48,7 @@ fn ships_wanted(ai: &Ai, view: &PlayerView) -> usize {
         .into_iter()
         .filter(|&u| is_fighter(view, u))
         .count();
-    (base + fighters / levers.fighters_per_ship).min(levers.max_ships)
+    (base + fighters / levers.fighters_per_ship).min(levers.max_ships * landings)
 }
 
 #[derive(Clone, Copy)]
@@ -244,7 +245,14 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     && roster.short_of_ships(false, view.levers().transport.min_load))
                 .then(|| rescue_port(&view))
                 .flatten();
-                let port = ai.naval.map(|p| p.port).or(ai.sea_port).or(rescue_port);
+                let landings = ai.landings();
+                let port = landings
+                    .iter()
+                    .map(|p| p.port)
+                    .find(|&p| p == pos)
+                    .or(landings.first().map(|p| p.port))
+                    .or(ai.sea_port)
+                    .or(rescue_port);
                 let broke = empire.broke();
                 let port_item = (port == Some(pos)
                     && !broke

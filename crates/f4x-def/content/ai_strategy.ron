@@ -40,6 +40,10 @@
         strike_share: 0.5,
         // The fewest units a march starts with.
         min_march: 3,
+        // The most operations at once, the campaign among them,
+        most_fronts: 5,
+        // and the idle soldiers it takes to open one more.
+        front_soldiers: 18,
         // The fewest troops that cross a plane together.
         min_crossing: 3,
         // Squares beyond a city's own where a tower or a node still counts as in the city's zone.
