@@ -358,7 +358,7 @@ fn with_several_circles_resurrection_asks_for_the_circle_the_hero_comes_back_to(
         .spell_in(&w.content().rules)
         .expect("a Resurrection spell");
     assert!(
-        w.units().raisable_heroes().contains(&kind),
+        w.units().raisable_heroes(p).contains(&kind),
         "the hero is not dead"
     );
     assert_eq!(w.check_target(p, spell, Some(Target::Hero(kind))), Ok(()));

@@ -36,7 +36,11 @@ pub fn torin(rules: &crate::rules::Rules) -> Option<usize> {
 
 impl UnitView<'_> {
     pub fn hero_summonable(&self, player: PlayerId, class: Class) -> bool {
-        let states = self.hero_states();
+        let states = if class == Class::Champion {
+            self.summon_states(player)
+        } else {
+            self.hero_states()
+        };
         let standing = Standing {
             fame: i32::MAX,
             ..self.hero_standing(player)
@@ -52,18 +56,26 @@ impl UnitView<'_> {
             .any(|k| kind::can_offer(rules, &states, k, &standing))
     }
 
-    pub fn raisable_heroes(&self) -> Vec<usize> {
+    /// The fallen heroes a player can raise: their own hero of a type each player has one of
+    /// (`OLSpell.CAS` counts a resurrected Wanderer as the wizard's Marionette), then those
+    /// that are one in the whole game.
+    pub fn raisable_heroes(&self, player: PlayerId) -> Vec<usize> {
         let unique = torin(&self.content.rules);
-        self.hero_states()
+        let own = (0..self.content.rules.hero_templates.len()).filter(|&k| {
+            self.own_hero(player, k)
+                .is_some_and(|h| self.hero_state(h) == Some(HeroState::Dead))
+        });
+        let shared = self
+            .hero_states()
             .into_iter()
             .enumerate()
             .filter(|&(k, state)| state == HeroState::Dead && Some(k) != unique)
-            .map(|(k, _)| k)
-            .collect()
+            .map(|(k, _)| k);
+        own.chain(shared).collect()
     }
 
-    pub fn ai_resurrection_pick(&self) -> Option<usize> {
-        self.raisable_heroes().last().copied()
+    pub fn ai_resurrection_pick(&self, player: PlayerId) -> Option<usize> {
+        self.raisable_heroes(player).last().copied()
     }
 
     pub fn hero_spell_blocked(&self, player: PlayerId, spell: SpellId) -> Option<HeroError> {
@@ -100,7 +112,10 @@ impl World {
         kind: usize,
         at: Option<Position>,
     ) -> Result<hecs::Entity, HeroError> {
-        let hero = self.units().hero_entity(kind).ok_or(HeroError::Unknown)?;
+        let hero = self
+            .units()
+            .hero_for(player, kind)
+            .ok_or(HeroError::Unknown)?;
         if self.units().hero_state(hero) != Some(HeroState::Free) {
             return Err(HeroError::NotAvailable);
         }
@@ -148,8 +163,12 @@ impl World {
             _ => None,
         };
         let standing = self.units().hero_standing(player);
-        let states = self.units().hero_states();
         let summon = HeroSummon::of(self.content.rules.spells.get(spell));
+        let states = if summon == Some(HeroSummon::Champion) {
+            self.units().summon_states(player)
+        } else {
+            self.units().hero_states()
+        };
         let mut pick =
             |class| kind::pick(rng, &self.content.rules, &states, &standing, true, class);
         let kind = match summon {
@@ -157,7 +176,7 @@ impl World {
             Some(HeroSummon::Champion) => pick(Class::Champion),
             Some(HeroSummon::Torin) => torin(&self.content.rules),
             Some(HeroSummon::Resurrection) => {
-                let dead = self.units().raisable_heroes();
+                let dead = self.units().raisable_heroes(player);
                 match who {
                     crate::rules::exec::Target::Hero(k)
                     | crate::rules::exec::Target::HeroAt(k, _)
@@ -170,6 +189,18 @@ impl World {
             }
             None => return None,
         };
+        // A hero that strays is the player's own from the moment the summoning finds it.
+        if let Some(k) = kind {
+            let strays = self
+                .content
+                .rules
+                .hero_templates
+                .get(k)
+                .is_some_and(|t| t.maker.as_ref().is_some_and(|m| m.strayed.is_some()));
+            if strays && self.meet_own_hero(player, k, rng).is_err() {
+                return None;
+            }
+        }
         if matches!(summon, Some(HeroSummon::Hero | HeroSummon::Champion))
             && self.human() == Some(player)
         {

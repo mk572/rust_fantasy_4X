@@ -59,12 +59,20 @@ impl World {
             | MakerNeed::FortressBuilding(_)
             | MakerNeed::WorksBuilding(_)
             | MakerNeed::FortressSpell(_)
-            | MakerNeed::FortressOre(_) => false,
+            | MakerNeed::FortressOre(_)
+            | MakerNeed::Chance(_) => false,
         };
         let skill = crate::wizard::magic::base_casting_skill(wizard.skill_points(), 0);
+        let strayed = maker
+            .strayed
+            .as_ref()
+            .filter(|s| !wizard.retorts().contains(&s.without));
+        let (gifts, per_skill) = match strayed {
+            Some(s) => (&s.gifts, &[][..]),
+            None => (&maker.gifts, &maker.per_skill[..]),
+        };
         let mut shape = Shape {
-            stats: maker
-                .per_skill
+            stats: per_skill
                 .iter()
                 .map(|&(stat, per)| (stat, skill / per.max(1)))
                 .filter(|&(_, n)| n != 0)
@@ -74,7 +82,7 @@ impl World {
         let mut hero_abilities = template.abilities.clone();
         let mut spell = None;
         let mut enchantments = Vec::new();
-        for gift in maker.gifts.iter().filter(|g| g.needs.iter().all(met)) {
+        for gift in gifts.iter().filter(|g| g.needs.iter().all(met)) {
             match gift.give {
                 MakerGive::Ability(a) if HeroAbilities::is_hero_ability(a) => {
                     hero_abilities.push(a)
@@ -86,7 +94,11 @@ impl World {
                 MakerGive::Enchant(s) => enchantments.push(s),
                 MakerGive::Percent(..)
                 | MakerGive::FortressArms
-                | MakerGive::FortressTraining(_) => {}
+                | MakerGive::FortressTraining(_)
+                | MakerGive::Undead
+                | MakerGive::Channel
+                | MakerGive::ChannelAll => {}
+                MakerGive::SkillMana(per) => shape.mana += skill / per.max(1),
             }
         }
         let base = match maker.ascension {

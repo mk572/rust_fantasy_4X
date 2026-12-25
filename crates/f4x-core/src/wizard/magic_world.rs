@@ -378,7 +378,7 @@ impl World {
         }
         if crate::spell::hero::HeroSummon::Resurrection.is_in(self.content.rules.spells.get(spell))
         {
-            return !self.units().raisable_heroes().is_empty();
+            return !self.units().raisable_heroes(player).is_empty();
         }
         let ok = |t: Target| self.check_target(player, spell, Some(t)).is_ok();
         if self

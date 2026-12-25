@@ -47,9 +47,23 @@
     add: [
         // The Wanderer: only the Marionette spell (329) brings her (`HeroType` 48 in `UNITS.INI`).
         (unit: 1362 /* wanderer */, picks: 0, paths: [Warrior, Mage, Leader], abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Each, maker: Some((
+            // A wizard without Channeler gets a strayed one, by a champion's summoning only
+            // (`UnitCalcPre.CAS`; `AIProduction` 999 is its fame in `UNITS.INI`).
+            strayed: Some((without: 8 /* channeler */, summoned_as: Champion, gifts: [
+                (give: Enchant(664 /* transmute_equipment */)),
+                (give: Enchant(338 /* rebuild */)),
+                (give: Enchant(53 /* spell_lock */)),
+                (give: Ability(89 /* super_sage */)),
+                (give: Ability(164 /* super_mechanical_master */)),
+                (give: Ability(125 /* super_ritual_master */)),
+                (give: Ability(94 /* charmed */)),
+                (give: Ability(172 /* super_arcane_ward */)),
+            ])),
             per_skill: [(Melee, 30), (Ranged, 30), (Defense, 50)],
             charge_base: 1, books_per_charge: 2, ascension: Some((330 /* marionette_ascension */, 0)),
             gifts: [
+                // Archmage: casting mana, a fifth of the casting skill.
+                (needs: [Retort(10 /* archmage */)], give: SkillMana(5)),
                 // The ranged attack and the spell of the primary realm.
                 (needs: [Primary(Nature)], give: Ability(46 /* nature_bolt */)),
                 (needs: [Primary(Nature), Lacks(330 /* marionette_ascension */)], give: Cast(4 /* web */)),

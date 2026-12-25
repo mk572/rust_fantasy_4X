@@ -3449,6 +3449,16 @@ fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
                 .into_iter()
                 .find(|&u| units.unit_def(u).is_some_and(|d| d.num == num))
         };
+        // Its maker: without the retort the hero comes strayed.
+        let without = w
+            .content()
+            .rules
+            .hero_templates
+            .iter()
+            .find_map(|t| Some(t.maker.as_ref()?.strayed.as_ref()?.without))
+            .expect("a maker retort");
+        let maker = f4x_core::wizard::magic::Retort::new(without.num());
+        w.cheat_set_retort(p, maker, true);
         w.cheat_learn_spell(p, spell);
         w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
         w.scenario_set_casting_skill(p, 500);
@@ -3479,12 +3489,44 @@ fn a_spell_that_brings_its_own_hero_brings_it_again_only_once_it_has_fallen() {
             w.units().unit_cast(hero).is_some(),
             "{name}: no spell of its wizard's realm"
         );
+        w.scenario_set_experience(hero, 40);
         assert!(w.cheat_slay_unit(hero), "{name}");
         assert_eq!(serving(&w), None, "{name}");
+
+        // Resurrection raises it too, and it then counts as called.
+        let raising = f4x_core::spell::hero::HeroSummon::Resurrection
+            .spell_in(&w.content().rules)
+            .expect("a Resurrection spell");
+        let kind = w.units().hero_kind(hero).expect("its type");
+        assert!(w.units().raisable_heroes(p).contains(&kind), "{name}");
+        w.cheat_learn_spell(p, raising);
+        let events = w.apply(Command::CastSpell {
+            player: p,
+            spell: raising,
+            target: Some(f4x_core::rules::exec::Target::Hero(kind)),
+            extra: 0,
+        });
+        for _ in 0..50 {
+            if serving(&w).is_some() {
+                break;
+            }
+            w.end_player_turn(p);
+            if w.wizard(p).and_then(|m| m.casting_paid()).is_some() {
+                w.apply(Command::ResolveCast {
+                    player: p,
+                    target: f4x_core::rules::exec::Target::Hero(kind),
+                });
+            }
+        }
+        let back = serving(&w).unwrap_or_else(|| panic!("{name}: not raised: {events:?}"));
+        assert_eq!(w.units().hero_xp(back), 40, "{name}");
+        assert!(w.check_target(p, spell, None).is_err(), "{name}");
+        assert!(w.cheat_slay_unit(back), "{name}");
         cast(&mut w);
 
         // Each wizard has its own, and both are kept in a save.
         let q = w.wizards()[1];
+        w.cheat_set_retort(q, maker, true);
         w.cheat_learn_spell(q, spell);
         w.treasury_mut(q).expect("a treasury").mana = HalfInt::from_int(100_000);
         w.scenario_set_casting_skill(q, 500);
@@ -4613,5 +4655,42 @@ fn drones_are_fitted_out_from_the_fortress_city() {
         let without = called(&w);
         w.scenario_enchant_city(fortress_city, pillar, p);
         assert!(called(&w) > without, "{name}");
+    }
+}
+
+#[test]
+fn a_champion_summoned_without_the_maker_retort_may_be_a_strayed_hero() {
+    use f4x_core::hero::kind::Class;
+    for (name, mut w, p, _) in games() {
+        let rules = w.content().rules.clone();
+        let (kind, strayed) = rules
+            .hero_templates
+            .iter()
+            .enumerate()
+            .find_map(|(k, t)| Some((k, t.maker.as_ref()?.strayed.clone()?)))
+            .expect("a hero that may stray");
+        let maker = f4x_core::wizard::magic::Retort::new(strayed.without.num());
+        w.cheat_set_retort(p, maker, false);
+        assert_eq!(
+            strayed.summoned_as,
+            rules.hero_templates[kind].listed_class()
+        );
+        assert!(w.units().hero_summonable(p, Class::Champion), "{name}");
+        let at = w.summon_circles(p)[0];
+        let unit = w
+            .scenario_spawn_own_hero(p, at, kind)
+            .expect("the strayed hero");
+        assert!(w.units().unit_cast(unit).is_none(), "{name}");
+        for gift in &strayed.gifts {
+            if let f4x_def::rules::MakerGive::Enchant(s) = gift.give {
+                assert!(
+                    w.units()
+                        .unit_enchantments(unit)
+                        .iter()
+                        .any(|&(e, _)| e == s),
+                    "{name}"
+                );
+            }
+        }
     }
 }

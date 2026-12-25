@@ -588,7 +588,7 @@ fn a_hero_that_leaves_keeps_its_experience_and_is_dead_or_free_by_the_way_it_lef
         assert_eq!(state_of(&w, 1), HeroState::Free, "{name}");
         assert_eq!(w.units().hero_xp(slain), 40, "{name}");
         assert_eq!(w.units().hero_xp(let_go), 70, "{name}");
-        assert_eq!(w.units().raisable_heroes(), vec![0], "{name}");
+        assert_eq!(w.units().raisable_heroes(p), vec![0], "{name}");
         for h in [slain, let_go] {
             assert_eq!(w.units().unit_owner(h), None, "{name}");
             assert_eq!(w.units().unit_position(h), None, "{name}");
@@ -603,7 +603,7 @@ fn a_hero_that_leaves_keeps_its_experience_and_is_dead_or_free_by_the_way_it_lef
             assert_eq!(w.units().hero_xp(again), xp, "{name}");
         }
         assert_eq!(w.units().heroes(q).len(), 2, "{name}");
-        assert!(w.units().raisable_heroes().is_empty(), "{name}");
+        assert!(w.units().raisable_heroes(q).is_empty(), "{name}");
     }
 }
 
@@ -842,7 +842,7 @@ fn the_heroes_survive_a_save_in_every_state() -> Result<(), Box<dyn std::error::
             assert_eq!(back.units().hero_xp(hero), w.units().hero_xp(was), "{name}");
         }
         assert_eq!(back.units().heroes(p).len(), 1, "{name}");
-        assert_eq!(back.units().raisable_heroes(), vec![1], "{name}");
+        assert_eq!(back.units().raisable_heroes(p), vec![1], "{name}");
     }
     Ok(())
 }
@@ -962,7 +962,7 @@ fn resurrection_raises_the_dead_hero_chosen_and_never_torin_or_a_living_one() {
         let dead_torin = join(&mut w, p, at, torin);
         w.cheat_slay_unit(dead_torin);
         assert_eq!(
-            w.units().raisable_heroes(),
+            w.units().raisable_heroes(p),
             vec![0],
             "{name}: Torin is not raisable"
         );

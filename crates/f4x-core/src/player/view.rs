@@ -305,7 +305,7 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn resurrection_pick(&self) -> Option<usize> {
-        self.world.units().ai_resurrection_pick()
+        self.world.units().ai_resurrection_pick(self.me)
     }
 
     pub fn expected_unminding(&self) -> f32 {

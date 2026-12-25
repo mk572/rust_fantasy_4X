@@ -28,7 +28,7 @@ pub fn kinds_of(rules: &Rules, class: Class) -> Vec<usize> {
         .hero_templates
         .iter()
         .enumerate()
-        .filter(|(_, t)| class.takes(t.class))
+        .filter(|(_, t)| class.takes(t.listed_class()))
         .map(|(k, _)| k)
         .collect()
 }

@@ -558,7 +558,7 @@ impl World {
                 };
                 let hero = self
                     .units()
-                    .hero_entity(kind)
+                    .hero_for(player, kind)
                     .filter(|&h| self.units().hero_state(h) == Some(crate::hero::HeroState::Free))
                     .ok_or(OfferError::Hero(crate::hero::HeroError::NotAvailable))?;
                 if let Some(name) = name.filter(|n| !n.trim().is_empty()) {

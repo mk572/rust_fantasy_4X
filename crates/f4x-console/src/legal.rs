@@ -707,7 +707,7 @@ fn resurrect(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let circle = circle_option(&options)?;
     let kind = {
         let units = ctx.game.units();
-        let raisable = units.raisable_heroes();
+        let raisable = units.raisable_heroes(ctx.session.player);
         match which.parse::<usize>() {
             Ok(kind) => kind,
             Err(_) => *raisable

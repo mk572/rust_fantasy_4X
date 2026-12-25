@@ -265,6 +265,16 @@ pub struct HeroTemplate {
     pub maker: Option<Maker>,
 }
 
+impl HeroTemplate {
+    /// The class summonings and offers list the hero under.
+    pub fn listed_class(&self) -> HeroClass {
+        self.maker
+            .as_ref()
+            .and_then(|m| m.strayed.as_ref())
+            .map_or(self.class, |s| s.summoned_as)
+    }
+}
+
 /// A hero shaped by its wizard (Warlord's Wanderer, `UnitCalcPre.CAS`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -281,6 +291,21 @@ pub struct Maker {
     #[serde(default)]
     pub ascension: Option<(Id<SpellDef>, u32)>,
     /// Each row whose needs are all met gives; a later spell replaces an earlier one.
+    #[serde(default)]
+    pub gifts: Vec<MakerGift>,
+    /// What the hero is for a wizard who did not make it.
+    #[serde(default)]
+    pub strayed: Option<Strayed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Strayed {
+    /// A wizard without this retort gets the hero as a strayed one.
+    pub without: Id<super::RetortDef>,
+    /// The summonings that may bring the hero to a wizard, as if it were of this class.
+    pub summoned_as: HeroClass,
+    /// What a strayed one gets, in place of the maker's gifts.
     #[serde(default)]
     pub gifts: Vec<MakerGift>,
 }
@@ -311,6 +336,8 @@ pub enum MakerNeed {
     FortressSpell(Id<SpellDef>),
     /// The ore lies within reach of the fortress city, or of a city sharing with it.
     FortressOre(crate::map::FeatureId),
+    /// So many times in a hundred.
+    Chance(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -328,6 +355,14 @@ pub enum MakerGive {
     FortressArms,
     /// The level on this path of a unit trained in the fortress city.
     FortressTraining(Id<super::LevelPathDef>),
+    /// Casting mana: one for each so many of the wizard's casting skill.
+    SkillMana(i32),
+    /// Makes the unit undead.
+    Undead,
+    /// One of the three chaos channels, at random.
+    Channel,
+    /// All three of them.
+    ChannelAll,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

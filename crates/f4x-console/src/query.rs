@@ -1145,7 +1145,7 @@ fn dead(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
     let mut lines: Vec<String> = ctx
         .game
         .units()
-        .raisable_heroes()
+        .raisable_heroes(ctx.session.player)
         .into_iter()
         .map(|kind| {
             let name = ctx.game.units().hero_type_name(kind).unwrap_or_default();

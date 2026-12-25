@@ -679,7 +679,7 @@ impl World {
     ) -> Result<(), MagicError> {
         if crate::spell::hero::HeroSummon::Resurrection.is_in(self.content.rules.spells.get(spell))
         {
-            let raisable = self.units().raisable_heroes();
+            let raisable = self.units().raisable_heroes(player);
             let circles = self.summon_circles(player);
             return match target {
                 Some(Target::Hero(kind)) if raisable.contains(&kind) && circles.len() < 2 => Ok(()),

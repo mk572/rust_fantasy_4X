@@ -67,6 +67,13 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 | `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOwnCities`, `AllEnemyCities` |
 
 A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, `BetterWeapons(steps)`, `Undead`, `Channel`, `PerStat(stat, from)`, `Rearm`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`, `Ashore(gift)`, `Only(units, gift)`, `Except(units, gift)`, `WithBuilding(building, gift)`, `WithOres(ores, gift)`, `IfUndead(gift)`, `Chance(percent, gift)`. A spell may also name `garrison` rules (what its city enchantment does to the defenders in battle), `war_spells` (battlefield spells in each of its wizard's battles) and `siege_spells`, and count what a city has with `scaled`.
+
+A spell that calls a unit into a battle may list `summon_gifts`, rows of `(needs: [...], give: ...)` (`MakerGift`):
+each row whose needs are all met gives the called unit something for that battle. The needs and gives are those of
+`MakerNeed` and `MakerGive` in `defs.rs`: what the wizard knows, holds or has in play, what stands in the fortress
+city or lies within its reach, a chance; abilities, values, enchantments, the fortress city's arms and training, undeath
+and chaos channels. A hero of class `Each` has a `maker` of the same rows, and may have a `strayed` part for a wizard
+who lacks the maker's retort: its own gifts, and the summonings that may bring it (`summoned_as`).
 | `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
 ### The hooks

@@ -74,6 +74,8 @@ pub struct Shape {
     pub abilities: Vec<crate::rules::Ability>,
     pub stats: Vec<(crate::rules::Stat, i32)>,
     pub cast: Option<(SpellId, u32)>,
+    #[serde(default)]
+    pub mana: i32,
 }
 
 impl Shape {

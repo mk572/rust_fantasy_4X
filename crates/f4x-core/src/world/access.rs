@@ -9,6 +9,7 @@ use f4x_def::half_int::HalfInt;
 use crate::rules::{BuildingId, RaceId, SpellId};
 use crate::unit::task::Role;
 use crate::unit::{Experience, Hurt, Order};
+use crate::world::rng::GameRng;
 use crate::world::World;
 
 impl World {
@@ -205,6 +206,17 @@ impl World {
 
     pub fn scenario_make_hero(&mut self, hero: crate::hero::Hero) -> hecs::Entity {
         self.make_hero(hero, crate::hero::HeroState::Free, 0)
+    }
+
+    /// The player's own hero of the type arrives, as a summoning of one brings it.
+    pub fn scenario_spawn_own_hero(
+        &mut self,
+        player: PlayerId,
+        at: Position,
+        kind: usize,
+    ) -> Option<hecs::Entity> {
+        let mut rng = GameRng::new(u64::from(player.0));
+        self.spawn_own_hero(player, at, kind, &mut rng).ok()
     }
 
     pub fn scenario_level_bonus(&mut self, player: PlayerId, bonus: usize) {

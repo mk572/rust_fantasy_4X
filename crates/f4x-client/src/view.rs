@@ -1056,7 +1056,7 @@ impl App {
                 }
                 Event::HeroJoined { player, kind, .. } => {
                     self.announce_hero_summon(player, kind);
-                    let hero = self.game.units().hero_entity(kind);
+                    let hero = self.game.units().hero_for(player, kind);
                     let args = match hero.and_then(|h| self.game.units().hero_name(h)) {
                         Some(name) => Args::new().named(
                             "hero",

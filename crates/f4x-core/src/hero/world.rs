@@ -57,6 +57,34 @@ impl UnitView<'_> {
         })
     }
 
+    /// The hero of the type a player deals with: their own, or the one there is in the game.
+    pub fn hero_for(&self, player: PlayerId, kind: usize) -> Option<hecs::Entity> {
+        self.own_hero(player, kind)
+            .or_else(|| self.hero_entity(kind))
+    }
+
+    /// The records as a summoning finds them for a player: a hero that may stray is free to
+    /// come until the player has it.
+    pub(crate) fn summon_states(&self, player: PlayerId) -> Vec<HeroState> {
+        let mut states = self.hero_states();
+        for (kind, state) in states.iter_mut().enumerate() {
+            let strays = self
+                .content
+                .rules
+                .hero_templates
+                .get(kind)
+                .and_then(|t| t.maker.as_ref())
+                .is_some_and(|m| m.strayed.is_some());
+            if strays {
+                *state = self
+                    .own_hero(player, kind)
+                    .and_then(|h| self.hero_state(h))
+                    .unwrap_or(HeroState::Free);
+            }
+        }
+        states
+    }
+
     pub fn hero_state(&self, hero: hecs::Entity) -> Option<HeroState> {
         self.ecs.get::<&HeroState>(hero).ok().map(|s| *s)
     }
@@ -93,7 +121,7 @@ impl UnitView<'_> {
             return 0;
         };
         if hero.casting_skill == 0 {
-            return 0;
+            return hero.shape.mana;
         }
         let mana_base = self
             .content
@@ -112,7 +140,7 @@ impl UnitView<'_> {
             .iter()
             .map(|(_, i)| i.bonus.spell_skill)
             .sum();
-        base + items
+        base + items + hero.shape.mana
     }
 
     pub fn hero_name(&self, unit: hecs::Entity) -> Option<String> {
@@ -149,7 +177,7 @@ impl UnitView<'_> {
 
     pub fn hero_hire_price(&self, player: PlayerId, kind: usize) -> Option<i32> {
         let rules = &self.content.rules;
-        let hero = self.hero_entity(kind)?;
+        let hero = self.hero_for(player, kind)?;
         let unit = kind::unit_of(rules, kind)?;
         let cost = rules.units.get(unit).hero.as_ref()?.hire_cost as i32;
         let level = kind::level_of(rules, unit, self.hire_xp(player, kind, hero));
@@ -329,6 +357,11 @@ impl World {
         pos: Position,
         kind: usize,
     ) -> Result<hecs::Entity, HeroError> {
+        if let Some(own) = self.units().own_hero(player, kind) {
+            self.spawn_hero_entity(player, pos, kind, own)?;
+            self.shape_hero(own);
+            return Ok(own);
+        }
         let entity = self.units().hero_entity(kind).ok_or(HeroError::Unknown)?;
         self.spawn_hero_entity(player, pos, kind, entity)
     }
@@ -341,7 +374,20 @@ impl World {
         kind: usize,
         rng: &mut GameRng,
     ) -> Result<hecs::Entity, HeroError> {
-        let entity = match self.units().own_hero(player, kind) {
+        let entity = self.meet_own_hero(player, kind, rng)?;
+        self.spawn_hero_entity(player, pos, kind, entity)?;
+        self.shape_hero(entity);
+        Ok(entity)
+    }
+
+    /// The player's own hero of the type, rolled now if they have none yet.
+    pub(crate) fn meet_own_hero(
+        &mut self,
+        player: PlayerId,
+        kind: usize,
+        rng: &mut GameRng,
+    ) -> Result<hecs::Entity, HeroError> {
+        Ok(match self.units().own_hero(player, kind) {
             Some(e) => e,
             None => {
                 let template = self
@@ -355,10 +401,7 @@ impl World {
                 hero.of = Some(player);
                 self.make_hero(hero, HeroState::Free, 0)
             }
-        };
-        self.spawn_hero_entity(player, pos, kind, entity)?;
-        self.shape_hero(entity);
-        Ok(entity)
+        })
     }
 
     fn spawn_hero_entity(

@@ -647,6 +647,10 @@ impl Battle {
         let content = self.content.arc();
         let gifts = &content.rules.spells.get(spell).summon_gifts;
         for gift in gifts {
+            let lucky = gift.needs.iter().all(|need| match *need {
+                MakerNeed::Chance(percent) => self.rng.roll(100) <= percent,
+                _ => true,
+            });
             let wizard = &self.wizards[side.index()];
             let has = |s| wizard.known.contains(&s) || wizard.globals.contains(&s);
             let met = gift.needs.iter().all(|need| match *need {
@@ -668,12 +672,13 @@ impl Battle {
                     .headquarters
                     .as_ref()
                     .is_some_and(|h| h.spells.contains(&s)),
+                MakerNeed::Chance(_) => true,
                 MakerNeed::FortressOre(o) => wizard
                     .headquarters
                     .as_ref()
                     .is_some_and(|h| h.ores.contains(&o)),
             });
-            if !met {
+            if !met || !lucky {
                 continue;
             }
             match gift.give {
@@ -688,7 +693,7 @@ impl Battle {
                     ));
                 }
                 MakerGive::Enchant(s) => self.lay_enchantment(unit, s, player),
-                MakerGive::Cast(_) => {}
+                MakerGive::Cast(_) | MakerGive::SkillMana(_) => {}
                 MakerGive::Percent(stat, n) => {
                     let u = &mut self.units[unit];
                     u.sheet_mut().modifiers.push(Modifier::new(
@@ -710,6 +715,22 @@ impl Battle {
                     }
                 }
                 MakerGive::FortressTraining(path) => self.train(unit, side, path),
+                MakerGive::Undead => {
+                    let u = &mut self.units[unit];
+                    u.undead = true;
+                    for &a in &content.rules.config.abilities.undead_immunities {
+                        u.confer(&content.rules, a);
+                    }
+                }
+                MakerGive::Channel => {
+                    let one = self.rng.roll(3) - 1;
+                    self.channel(unit, spell, one);
+                }
+                MakerGive::ChannelAll => {
+                    for one in 0..3 {
+                        self.channel(unit, spell, one);
+                    }
+                }
             }
         }
         self.units[unit].refill_moves();
@@ -742,6 +763,42 @@ impl Battle {
                         || attacks.is_some_and(|d| d.has_attack(m.stat))
                 }));
         }
+    }
+
+    /// Chaos Channels' armor (0), wings (1) or breath (2), for the battle; once each.
+    fn channel(&mut self, unit: usize, spell: SpellId, which: u32) {
+        let content = self.content.arc();
+        let m = &content.rules.config.abilities.mutation;
+        let (marker, ability, change) = match which {
+            0 => (
+                m.armor_marker,
+                None,
+                (Stat::Defense, ModOp::Add, m.armor_defense),
+            ),
+            1 => (
+                m.wings_marker,
+                Some(m.wings_ability),
+                (Stat::Moves, ModOp::Min, m.wings_moves),
+            ),
+            _ => (
+                m.breath_marker,
+                Some(m.breath_ability),
+                (Stat::Thrown, ModOp::Set, m.breath_strength),
+            ),
+        };
+        let u = &mut self.units[unit];
+        let marker = f4x_def::rules::Ability::new(marker.num());
+        if u.has(marker) {
+            return;
+        }
+        for a in [Some(m.mutated), ability].into_iter().flatten() {
+            u.confer(&content.rules, f4x_def::rules::Ability::new(a.num()));
+        }
+        u.confer(&content.rules, marker);
+        let (stat, op, value) = change;
+        u.sheet_mut()
+            .modifiers
+            .push(Modifier::new(stat, op, value, Source::Spell(spell)));
     }
 
     fn open_fissure(&mut self, spell: SpellId, cell: crate::map::Pos) -> Vec<BattleEvent> {

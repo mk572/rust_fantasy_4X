@@ -1154,7 +1154,8 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
         }
         if let Some(maker) = &t.maker {
             let mut spells: Vec<_> = maker.ascension.iter().map(|&(s, _)| s).collect();
-            for gift in &maker.gifts {
+            let strayed = maker.strayed.iter().flat_map(|s| &s.gifts);
+            for gift in maker.gifts.iter().chain(strayed) {
                 for need in &gift.needs {
                     match *need {
                         MakerNeed::Knows(s)

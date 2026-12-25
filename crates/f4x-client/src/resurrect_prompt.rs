@@ -82,7 +82,7 @@ impl Modal for Resurrect {
 impl App {
     pub(crate) fn open_resurrect(&mut self, spell: SpellId, resolve: bool) {
         self.screen = Screen::Map;
-        if self.game.units().raisable_heroes().is_empty() {
+        if self.game.units().raisable_heroes(HUMAN).is_empty() {
             self.log.push(self.text("spell.no_dead"));
         } else {
             self.modals.open(Resurrect {
@@ -103,7 +103,7 @@ impl App {
             resolve,
             row,
         } = resurrect;
-        let dead = self.game.units().raisable_heroes();
+        let dead = self.game.units().raisable_heroes(HUMAN);
         let lines: Vec<String> = dead
             .iter()
             .map(|&kind| self.game.units().hero_type_name(kind).unwrap_or_default())
