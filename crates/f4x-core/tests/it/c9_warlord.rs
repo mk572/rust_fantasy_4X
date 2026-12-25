@@ -3298,7 +3298,13 @@ fn a_city_emptied_of_illusions_keeps_what_others_laid_on_it() {
             .expect("another wizard");
         w.scenario_enchant_city(city, mine, p);
         w.scenario_enchant_city(city, theirs, foe);
-        assert_eq!(w.scenario_disillusion(city), 1, "{name}");
+        // A dispel far stronger than the enchantment, so that only whose it is decides.
+        let mut rng = f4x_core::world::rng::GameRng::new(1);
+        assert_eq!(
+            w.scenario_disillusion(city, foe, u32::MAX / 2, &mut rng),
+            1,
+            "{name}"
+        );
         let left: Vec<_> = w.spells().city_enchantments(city);
         assert!(left.iter().all(|&(s, _)| s != mine), "{name}");
         assert!(left.iter().any(|&(s, _)| s == theirs), "{name}");
@@ -4040,5 +4046,61 @@ fn the_computers_bonus_never_takes_mercenaries_over_their_cap() {
                 assert!(chance >= mercenary_chance(rules, fame, percent, false));
             }
         }
+    }
+}
+
+/// The spell of the Warlord table that `has` picks out, of each game.
+fn the_spell(
+    rules: &f4x_core::rules::Rules,
+    has: impl Fn(&f4x_def::rules::SpellDef) -> bool,
+) -> f4x_core::rules::SpellId {
+    rules
+        .spells
+        .iter()
+        .find(|(_, d)| has(d))
+        .map(|(s, _)| s)
+        .expect("such a spell")
+}
+
+#[test]
+fn a_mission_gives_its_caster_power_and_weakens_the_citys_defenders_against_them() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| d.mission.is_some());
+        let mission = rules.spells.get(spell).mission.expect("a mission");
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let before = w.economy().mission_power(other);
+        w.scenario_enchant_city(city, spell, other);
+        assert_eq!(
+            w.economy().mission_power(other),
+            before + mission.power,
+            "{name}"
+        );
+        assert_eq!(w.economy().mission_power(p), 0, "{name}");
+    }
+}
+
+#[test]
+fn a_raised_building_stands_again_until_its_owner_sells_it() {
+    for (name, mut w, p, city) in games() {
+        let rules = w.content().rules.clone();
+        let spell = the_spell(&rules, |d| d.builds.is_some());
+        let building = f4x_core::rules::BuildingId::new(
+            rules.spells.get(spell).builds.expect("a building").num(),
+        );
+        w.scenario_enchant_city(city, spell, p);
+        w.scenario_set_building(city, building, false);
+        w.end_round();
+        assert!(w.city_buildings(city).contains(&building), "{name}: raised");
+        w.apply(Command::SellBuilding { city, building });
+        w.end_round();
+        assert!(!w.city_buildings(city).contains(&building), "{name}: sold");
+        assert!(
+            w.spells()
+                .city_enchantments(city)
+                .iter()
+                .all(|&(s, _)| s != spell),
+            "{name}: the enchantment ends"
+        );
     }
 }

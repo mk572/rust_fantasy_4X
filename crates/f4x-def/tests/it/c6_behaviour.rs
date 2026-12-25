@@ -133,6 +133,7 @@ fn a_condition_is_true_of_the_facts_it_names() {
         at_city_of_held_race: true,
         level: Some(2),
         sails: false,
+        swims: false,
     };
     let none = Facts::default();
     assert!(

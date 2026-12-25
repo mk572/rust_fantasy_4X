@@ -345,24 +345,29 @@ impl World {
     }
 
     /// Ends the enchantments the owner of the city keeps on it; how many there were.
-    pub(crate) fn disillusion(&mut self, city: hecs::Entity) -> u32 {
+    /// Each enchantment the city's owner keeps on it is put to a dispel of `strength`.
+    pub(crate) fn disillusion(
+        &mut self,
+        city: hecs::Entity,
+        by: PlayerId,
+        strength: u32,
+        rng: &mut GameRng,
+    ) -> u32 {
         let Some(owner) = self.economy().city_owner(city) else {
             return 0;
         };
-        let spells = self.spells();
-        let own: Vec<hecs::Entity> = spells
-            .all()
+        let own: Vec<_> = self
+            .economy()
+            .city_spells(city)
             .into_iter()
-            .filter(|&i| {
-                spells.target(i) == Some(crate::spell::instance::SpellTarget::City(city))
-                    && spells.caster_player(i) == Some(owner)
-            })
+            .filter(|&(_, caster)| caster == owner)
             .collect();
-        for &instance in &own {
-            self.despawn_spell(instance);
+        let (_, gone) = self.dispel_list(own, strength, by, false, rng);
+        for &(spell, caster) in &gone {
+            self.remove_city_enchantment(city, spell, caster);
         }
         self.note_production_change(city);
-        own.len() as u32
+        gone.len() as u32
     }
 
     pub(crate) fn death_wish(&mut self, caster: PlayerId, rng: &mut GameRng) -> u32 {

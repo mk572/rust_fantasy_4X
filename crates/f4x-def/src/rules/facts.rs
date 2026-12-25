@@ -17,6 +17,7 @@ pub struct Facts {
     pub at_city_of_held_race: bool,
     pub level: Option<usize>,
     pub sails: bool,
+    pub swims: bool,
 }
 
 pub fn eval(cond: &Condition, facts: &Facts) -> bool {
@@ -34,6 +35,7 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
         Condition::LevelAtLeast(n) => facts.level.is_some_and(|l| l >= *n),
         Condition::Has(a) => facts.abilities.contains(a),
         Condition::Sails => facts.sails,
+        Condition::Swims => facts.swims,
         Condition::Any(any) => any.iter().any(|c| eval(c, facts)),
         Condition::Not(c) => !eval(c, facts),
         Condition::All(all) => all.iter().all(|c| eval(c, facts)),

@@ -1405,6 +1405,18 @@ pub enum Duration {
     Permanent,
 }
 
+/// A mission in another wizard's city: power for its caster, and the city's defenders fight the caster worse for
+/// each unhappy citizen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mission {
+    pub power: i32,
+    /// To-hit the defenders lose for each unhappy citizen, in percent.
+    pub hit_percent: i32,
+    /// Resistance they lose for each unhappy citizen, in tenths.
+    pub resist_tenths: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellDef {
@@ -1520,6 +1532,12 @@ pub struct SpellDef {
     /// What a city under it gets by how its wizard stands with the others.
     #[serde(default)]
     pub by_relations: Option<ByRelations>,
+    /// What a city enchantment on another wizard's city does for its caster.
+    #[serde(default)]
+    pub mission: Option<Mission>,
+    /// The most extra mana it takes, in times of its cost, if not once. Only a spell that takes extra mana reads it.
+    #[serde(default)]
+    pub extra_times: Option<u32>,
     /// No dispel takes it off a unit.
     #[serde(default)]
     pub undispellable: bool,

@@ -32,6 +32,8 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - Idol of Divine Bull: a quarter more hit points, without the original's least of one.
 - Altar of the Moon: a Witchdoctor's poison value 100 is read as "no poison"; it steals life at -1.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.
+- Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
+  missionaries' power is not raised by what raises religious power.
 
 ## Spells built in part
 
@@ -39,7 +41,6 @@ From their help texts ("Not in effect yet"):
 
 - 303 `ice_age`: no tundra conversion, no tundra effects.
 - 434 `planetary_mastery`: great spells raise no earthquake.
-- 336 `gospel_of_evangelism`: no religious power for the caster, no combat penalty for the defenders.
 - 357 `denouncement`: uses Subversion's relation penalty; no reputation loss.
 - 623 `nature_embrace`: rampaging monsters, lairs and nodes are not changed.
 - 392 `magical_physics`: it is researched, and does nothing.
@@ -47,13 +48,9 @@ From their help texts ("Not in effect yet"):
 - 344 `spirit_link`: a fantastic creature does not earn experience, and a regular unit gets no bonus meant for fantastic ones.
 - 620 `clairvoyance`: invisible units and guardians stay hidden, nodes counter as before.
 - 666 `aether_surge`: slow spells of casters are not recharged.
-- 633 `disillusionise`: the cost does not grow with what there is to end.
 - 619 `dance_of_death`: no meteors strike them.
 - 343 `conjuring_pact`: the creature is not learned for summoning.
-- 337 `clockwork_tinmen`: they help no construction.
 - 645 `sacred_ancient`: nothing holds it to its place, and it gives its side no resistance beyond its own gifts.
-- 648 `mariner_mastery`: swimmers that do not walk on water gain nothing in battles at sea, and summoned ships gain nothing.
-- 326 `mark_of_conqueror`: a destroyed hold is not raised again.
 - 626 `roots_of_genesis`: no wild game or nightshade; what the AI thinks of it is what it thinks of any enchantment.
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 

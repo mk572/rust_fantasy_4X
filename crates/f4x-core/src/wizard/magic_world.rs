@@ -69,8 +69,9 @@ impl World {
     pub fn spell_takes_extra_mana(&self, spell: SpellId) -> bool {
         let def = self.content.rules.spells.get(spell);
         def.contexts.contains(&CastContext::Overland)
-            && crate::spell::dispel::CounterEffect::of(def)
+            && (crate::spell::dispel::CounterEffect::of(def)
                 .is_some_and(|(e, _)| e.takes_extra_mana())
+                || crate::spell::wizard::CityStrike::Disillusion.is_in(def))
     }
 
     pub fn casting_cost_with_extra(&self, player: PlayerId, spell: SpellId, extra: i32) -> i32 {
@@ -371,7 +372,8 @@ impl World {
         if extra < 0 || (extra > 0 && !self.spell_takes_extra_mana(spell)) {
             return Err(MagicError::NotAvailable);
         }
-        let extra = extra.min(self.content.rules.spells.get(spell).cost as i32);
+        let def = self.content.rules.spells.get(spell);
+        let extra = extra.min((def.cost * def.extra_times.unwrap_or(1)) as i32);
         let cost = self.casting_cost_with_extra(player, spell, extra);
         let reserve = self
             .player(player)

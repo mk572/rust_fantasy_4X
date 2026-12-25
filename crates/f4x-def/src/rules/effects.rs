@@ -24,6 +24,8 @@ pub enum Condition {
     Has(super::Ability),
     /// The unit is a ship.
     Sails,
+    /// The unit swims.
+    Swims,
     Any(Vec<Condition>),
     Not(Box<Condition>),
     All(Vec<Condition>),

@@ -245,7 +245,8 @@ impl EffectHost for WorldHost<'_> {
             return;
         }
         for _ in 0..count {
-            self.world.spawn_unit(owner, at, id);
+            let unit = self.world.spawn_unit(owner, at, id);
+            self.world.give_summoned_gifts(unit, owner);
         }
     }
 
@@ -433,7 +434,10 @@ impl WorldHost<'_> {
                     }]
                 }
                 Some(CityStrike::Disillusion) => {
-                    self.world.disillusion(city);
+                    let def = self.world.content.rules.spells.get(spell);
+                    let strength = (def.cost + self.extra) * self.world.dispel_power(player);
+                    self.world
+                        .disillusion(city, player, strength, &mut *self.rng);
                     Vec::new()
                 }
                 None => Vec::new(),

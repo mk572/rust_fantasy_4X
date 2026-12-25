@@ -29,8 +29,8 @@ impl ExtraMana {
     }
 }
 
-pub(crate) fn most_extra(cost: i32) -> i32 {
-    cost.max(0)
+pub(crate) fn most_extra(cost: i32, times: u32) -> i32 {
+    cost.max(0) * times as i32
 }
 
 pub(crate) fn extra_at(along: f32, most: i32) -> i32 {
@@ -53,7 +53,8 @@ impl App {
         else {
             return;
         };
-        let most = most_extra(self.game.content().rules.spells.get(spell).cost as i32);
+        let def = self.game.content().rules.spells.get(spell);
+        let most = most_extra(def.cost as i32, def.extra_times.unwrap_or(1));
         self.modals.open(ExtraMana {
             spell,
             extra: most / 3,
@@ -69,7 +70,7 @@ impl Modal for ExtraMana {
         let Self { spell, mut extra } = *self;
         let def = app.game.content().rules.spells.get(spell);
         let base = def.cost as i32;
-        let most = most_extra(base);
+        let most = most_extra(base, def.extra_times.unwrap_or(1));
         let lay = Layout::new();
         let view = (lay.origin.x, lay.origin.y, lay.scale);
 
@@ -195,8 +196,8 @@ mod tests {
 
     #[test]
     fn a_spell_takes_as_much_again_as_it_costs() {
-        assert_eq!(most_extra(50), 50);
-        assert_eq!(most_extra(-3), 0);
+        assert_eq!(most_extra(50, 1), 50);
+        assert_eq!(most_extra(-3, 2), 0);
     }
 
     #[test]

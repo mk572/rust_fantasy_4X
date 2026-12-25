@@ -1427,6 +1427,17 @@ impl<'a> Economy<'a> {
         self.city_economy_with(city, farmers)
     }
 
+    /// Power from the missions `owner` keeps in other wizards' cities.
+    pub fn mission_power(&self, owner: PlayerId) -> i32 {
+        self.cities()
+            .into_iter()
+            .flat_map(|(c, _, _)| self.city_spells(c))
+            .filter(|&(_, by)| by == owner)
+            .filter_map(|(s, _)| self.content.rules.spells.get(s).mission)
+            .map(|m| m.power)
+            .sum()
+    }
+
     /// Power from each forest square of the world, for a wizard with Roots of Genesis.
     pub fn forest_power(&self, owner: PlayerId) -> i32 {
         let each = self.content.rules.config.spell_effects.roots_forest_power;

@@ -245,6 +245,7 @@ impl IncomeView for WorldIncome<'_> {
     fn blight_power(&self, player: PlayerId) -> i32 {
         self.0.economy().blight_power(player)
             + self.0.economy().forest_power(player)
+            + self.0.economy().mission_power(player)
             + self.0.rune_power(player)
     }
 

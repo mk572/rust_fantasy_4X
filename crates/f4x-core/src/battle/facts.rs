@@ -95,6 +95,7 @@ impl World {
         facts.defenders.wizard.site_race = site_race;
         let human = self.human() == Some(a_owner);
         facts.attackers_flee_safely = self.settings.rules.safe_flee.of(human);
+        self.gather_missions(&mut facts, a_owner, site);
         self.gather_revivals(&mut facts, &attackers, &defenders);
         Ok(Gathered {
             facts,
@@ -102,6 +103,47 @@ impl World {
             defenders,
             benched,
         })
+    }
+
+    /// The defenders of a city with a mission of the attacker's in it fight worse for each unhappy citizen.
+    fn gather_missions(&self, facts: &mut BattleFacts, attacker: PlayerId, site: Position) {
+        use f4x_def::rules::stats::Modifier;
+        let economy = self.economy();
+        let Some(city) = economy.city_at(site) else {
+            return;
+        };
+        let missions: Vec<_> = economy
+            .city_spells(city)
+            .into_iter()
+            .filter(|&(_, by)| by == attacker)
+            .filter_map(|(s, _)| Some((s, self.content.rules.spells.get(s).mission?)))
+            .collect();
+        if missions.is_empty() {
+            return;
+        }
+        let rebels = economy
+            .city_economy(city)
+            .map_or(0, |e| i32::try_from(e.rebels).unwrap_or(i32::MAX));
+        for (spell, mission) in missions {
+            // To-hit is counted in halves of a tenth: one half for each whole 5 percent.
+            let hit = HalfInt::from_raw(rebels * mission.hit_percent / 5);
+            let resist = HalfInt::from_int(rebels * mission.resist_tenths / 10);
+            for unit in &mut facts.defenders.units {
+                for (stat, value) in [
+                    (Stat::ToHit, HalfInt::from_raw(-hit.raw())),
+                    (Stat::Resistance, HalfInt::from_raw(-resist.raw())),
+                ] {
+                    if value != HalfInt::from_raw(0) {
+                        unit.sheet.modifiers.push(Modifier::amount(
+                            stat,
+                            ModOp::Add,
+                            value,
+                            f4x_def::rules::Source::Spell(spell),
+                        ));
+                    }
+                }
+            }
+        }
     }
 
     /// What the enchantments of the city the unit stands in do to it as its defender.

@@ -859,6 +859,12 @@ impl World {
         let ends_production = self.economy().production_needs(city, building);
         remove_building(&self.ecs, city, building)?;
         self.put(city, SoldBuilding(building));
+        // What a wizard takes down of their own, the enchantment that raised it does not raise again.
+        for (spell, by) in self.economy().city_spells(city) {
+            if by == owner && self.raises(spell) == Some(building) {
+                self.remove_city_enchantment(city, spell, by);
+            }
+        }
         let mut dropped = Vec::new();
         if ends_production {
             let (next, lost) = self.next_queued(city);
@@ -1094,6 +1100,49 @@ impl World {
                 _ => false,
             }
         })
+    }
+
+    /// What the global enchantments give a ship trained while they last, a summoned ship gets too.
+    pub(crate) fn give_summoned_gifts(&mut self, unit: hecs::Entity, owner: PlayerId) {
+        use crate::rules::exec::Target;
+        use f4x_def::rules::{Source, UnitGift};
+        let sails = self
+            .units()
+            .unit_def(unit)
+            .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
+        if !sails {
+            return;
+        }
+        let content = self.content().clone();
+        for (s, def) in content.rules.spells.iter() {
+            if !self.has_global(owner, s) {
+                continue;
+            }
+            for gift in &def.trained {
+                let UnitGift::Afloat(inner) = gift else {
+                    continue;
+                };
+                if let UnitGift::Modify {
+                    stat,
+                    op,
+                    value,
+                    needs: None,
+                } = **inner
+                {
+                    crate::spell::temp_effect::add_modifier(
+                        &mut self.ecs,
+                        Target::Unit(unit),
+                        f4x_def::rules::Modifier {
+                            stat,
+                            op,
+                            value,
+                            source: Source::Spell(s),
+                            types: Default::default(),
+                        },
+                    );
+                }
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)]

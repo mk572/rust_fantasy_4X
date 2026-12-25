@@ -16,6 +16,7 @@ use crate::world::{Event, World};
 
 impl World {
     pub(crate) fn process_world_enchantments(&mut self, rng: &mut GameRng) -> Vec<Event> {
+        self.raise_again();
         let mut events = Vec::new();
         let players: Vec<PlayerId> = crate::player::ids(&self.ecs);
         for player in players {
@@ -51,6 +52,26 @@ impl World {
             }
         }
         events
+    }
+
+    /// The building `spell` raises in the city it is cast on.
+    pub(crate) fn raises(&self, spell: crate::rules::SpellId) -> Option<crate::rules::BuildingId> {
+        let built = self.content.rules.spells.get(spell).builds?;
+        Some(crate::rules::BuildingId::new(built.num()))
+    }
+
+    /// A building an enchantment raised stands again after others destroyed it.
+    fn raise_again(&mut self) {
+        let cities: Vec<hecs::Entity> = self.economy().cities().into_iter().map(|c| c.0).collect();
+        for city in cities {
+            for (spell, _) in self.economy().city_spells(city) {
+                if let Some(building) = self.raises(spell) {
+                    if !self.city_buildings(city).contains(&building) {
+                        self.add_building(city, building);
+                    }
+                }
+            }
+        }
     }
 
     /// Every rune array but the caster's takes its part of an overland spell.

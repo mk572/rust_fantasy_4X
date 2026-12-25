@@ -279,6 +279,7 @@ impl<'a> UnitView<'a> {
             }),
             abilities,
             sails: def.movement == crate::rules::MovementType::Sailing,
+            swims: def.movement == crate::rules::MovementType::Swimming,
             ..Facts::default()
         };
         standing.retain(|(_, rule)| eval(&rule.condition, &facts));
