@@ -485,7 +485,7 @@ pub fn preview_attack(
             } else {
                 rules.touches.dispel_evil_modifier
             };
-            t.kill(n, fails(Some(Realm::Life), modifier));
+            t.kill(n, fails(Some(Realm::Life), modifier - sp.dispel_more));
         }
         if sp.exorcise && (def.realm.is_some() || def.undead) {
             let mut modifier = if rules.touches.exorcise_by_level && sp.penalty > 0 {

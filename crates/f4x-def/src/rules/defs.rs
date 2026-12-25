@@ -445,6 +445,9 @@ pub struct AbilityDef {
     /// The bearer's weapons count as plain ones, whatever they are made of.
     #[serde(default)]
     pub blunts_weapons: bool,
+    /// Added to the save against the bearer's Dispel Evil, as a penalty.
+    #[serde(default)]
+    pub dispel_penalty: i32,
     /// Battlefield spells that stand in every battle of a unit with the ability.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,

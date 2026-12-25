@@ -974,6 +974,11 @@ impl BattleUnit {
         let has = |n: u16| abilities.contains(&Ability::new(n));
         let mut special =
             SpecialAttacks::of_unit(&abilities, &self.granted, self.special_level, self.poison);
+        special.dispel_more = abilities
+            .iter()
+            .filter_map(|&a| rules.abilities.try_get(a))
+            .map(|d| d.dispel_penalty)
+            .sum();
         special.wound = abilities
             .iter()
             .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.wound));

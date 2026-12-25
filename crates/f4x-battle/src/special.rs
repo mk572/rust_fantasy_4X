@@ -15,6 +15,8 @@ pub struct SpecialAttacks {
     pub create_undead: bool,
     pub power_drain: bool,
     pub penalty: i32,
+    /// The further penalty of its Dispel Evil.
+    pub dispel_more: i32,
     pub stoning_given: bool,
     pub death_given: bool,
     pub stoning_gaze: bool,
@@ -46,6 +48,7 @@ impl SpecialAttacks {
             create_undead: has(Ability::new(12 /* create_undead */)),
             power_drain: has(Ability::new(101 /* power_drain */)),
             penalty: level,
+            dispel_more: 0,
             stoning_given: granted.contains(&Ability::new(65 /* stoning_touch */)),
             death_given: granted.contains(&Ability::new(98 /* death_touch */)),
             stoning_gaze: has(Ability::new(63 /* stoning_gaze */)),
