@@ -14,6 +14,8 @@ Patch(
         unit_cost_floor_percent: 40, unit_cost_floor_ai_percent: 20, unit_cost_least_percent: 5, settler_cut_per_city_percent: 5,
         // A city loses a percent of its gold, surplus food, production, power and research for each square from the fortress, at most 30 (also the other plane); a banished wizard's cities lose 50 (`EcoGold.CAS` and its sisters).
         distance_penalty: Some((cap: 30, banished: 50)),
+        // Administrative Skill (`Eco*.CAS`): in each realm of books, those and three more, in percent.
+        admin_skill: Some((extra_books: 3, gives: [(Life, CityProduction), (Death, CityGold), (Sorcery, CityResearch), (Chaos, CityMana)], growth: Nature, room: Nature)),
         // Neutral cities are Warlord's own (`docs/modding.md`, "Neutral cities of Caster of Magic and Warlord"): the base's,
         // but "above Normal" is rank 2 of the seven levels (Normal is rank 1), not the original's 3.
         neutral: (base: 0, die: 5, big_from_difficulty: 2, big_chance_die: 5, big_die: 5, citizens_per_defender: 4,
@@ -146,15 +148,25 @@ Patch(
     // How a computer wizard of the levels that make one from nothing picks its retorts (`airetort.ini`: for each mix of books a
     // primary and a secondary retort, the primary with a chance of `AIPrimaryRetortChance` 50 percent). The numbers are
     // Warlord's retort numbers turned into ours: 22 tactician, 15 conjurer, 10 archmage, 14 runemaster, 8 channeler, 20 astrologer,
-    // 19 enchanter, 13 benefactor, 18 cult leader, 21 guardian, 1 warlord, 7 sage master, 0 alchemist.
+    // 303 enchanter, 302 benefactor, 18 cult leader, 21 guardian, 1 warlord, 7 sage master, 0 alchemist.
     scratch_wizards: (
+        // The base lists with 302, 303 and 301 for the retorts 13, 19 and 24 they replace.
+        lottery: [0, 1, 23, 22, 301, 18, 21, 7, 8, 9, 10, 20, 303, 302, 14, 15, 16, 17],
+        two_pick_only: [1, 21, 8, 9, 303, 14],
+        vetoes: [
+            (retort: 8, holding: [303]),
+            (retort: 8, books: [(Sorcery, 4), (Life, 4)]),
+            (retort: 8, books: [(Sorcery, 7)]),
+            (retort: 303, holding: [8]),
+            (retort: 301, fewer_realms_than: 3),
+        ],
         focused: (
             first_percent: 50,
             options: [
                 (realms: [Nature], first: Some(22), second: Some(15)),
                 (realms: [Sorcery], first: Some(10), second: Some(14)),
                 (realms: [Chaos], first: Some(8), second: Some(20)),
-                (realms: [Life], first: Some(19), second: Some(13)),
+                (realms: [Life], first: Some(303), second: Some(302)),
                 (realms: [Death], first: Some(18), second: Some(21)),
             ],
         ),
@@ -163,12 +175,12 @@ Patch(
             options: [
                 (realms: [Nature, Sorcery], first: Some(15), second: Some(10)),
                 (realms: [Nature, Chaos], first: Some(1), second: Some(7)),
-                (realms: [Nature, Life], first: Some(22), second: Some(19)),
+                (realms: [Nature, Life], first: Some(22), second: Some(303)),
                 (realms: [Nature, Death], first: Some(15), second: Some(20)),
                 (realms: [Sorcery, Chaos], first: Some(15), second: Some(8)),
-                (realms: [Sorcery, Life], first: Some(0), second: Some(19)),
+                (realms: [Sorcery, Life], first: Some(0), second: Some(303)),
                 (realms: [Sorcery, Death], first: Some(8), second: Some(14)),
-                (realms: [Chaos, Life], first: Some(1), second: Some(19)),
+                (realms: [Chaos, Life], first: Some(1), second: Some(303)),
                 (realms: [Chaos, Death], first: Some(10), second: Some(15)),
                 (realms: [Life, Death], first: Some(18), second: Some(21)),
             ],

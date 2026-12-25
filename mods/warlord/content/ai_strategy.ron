@@ -3,6 +3,7 @@
 // counts less, in steps of 20 points); a first feeling is 2 for each shared book less 3 for each point the alignments
 // are more than 4 apart; an agreed trade is worth 7; breaking a treaty does not cost the regard of the other wizards.
 Patch(
+    width: (wide_retorts: [1 /* warlord */, 302 /* benefactor */, 16 /* charismatic */, 15 /* conjurer */]),
     opinion: (
         contrast_factor: 1,
         good_low_ceiling: 200,

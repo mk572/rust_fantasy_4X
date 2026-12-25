@@ -20,6 +20,6 @@ Patch(
     life_death_books_mix: true,
     // `EZ_SpecialTreasure` never picks Myrran or Omniscient (the program's slot 4), and checks only Archmage against
     // Spellweaver (slots 10 and 12), not Warlord against Tactician.
-    retort_never: [9 /* myrran */, 24 /* omniscient */],
-    retort_clashes: Some([(10 /* archmage */, 19 /* spellweaver */)]),
+    retort_never: [9 /* myrran */, 301 /* procurator */],
+    retort_clashes: Some([(10 /* archmage */, 303 /* enchanter */)]),
 )

@@ -572,6 +572,11 @@ fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
     config.city.unit_cost_least_percent = war.rules.config.city.unit_cost_least_percent;
     config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
     config.city.distance_penalty = war.rules.config.city.distance_penalty;
+    config.city.admin_skill = war.rules.config.city.admin_skill.clone();
+    // The retorts Warlord replaces take their places in the computer wizards' lists.
+    config.scratch_wizards.lottery = war.rules.config.scratch_wizards.lottery.clone();
+    config.scratch_wizards.two_pick_only = war.rules.config.scratch_wizards.two_pick_only.clone();
+    config.scratch_wizards.vetoes = war.rules.config.scratch_wizards.vetoes.clone();
     config.spell_effects.mineral_percent = war.rules.config.spell_effects.mineral_percent;
     config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
     config.events.flux_cost_cut = war.rules.config.events.flux_cost_cut;

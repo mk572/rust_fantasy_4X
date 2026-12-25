@@ -1072,6 +1072,49 @@ pub struct RetortDef {
     pub mastery_books: u8,
     #[serde(default)]
     pub skill_books: u8,
+    /// Heroes and mercenaries ask no more for their level.
+    #[serde(default)]
+    pub hire_level_free: bool,
+    #[serde(default)]
+    pub sure_offers: Option<SureOffers>,
+    #[serde(default)]
+    pub admin_skill: Option<AdminRetort>,
+}
+
+/// Offers that come without a roll in the named months (1 to 12), from a turn on. Gold and room still decide.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SureOffers {
+    pub from_turn: u32,
+    #[serde(default)]
+    pub hero: Vec<u8>,
+    #[serde(default)]
+    pub item: Vec<u8>,
+    #[serde(default)]
+    pub mercenaries: Vec<u8>,
+}
+
+/// What a retort makes of the administrative skill (`CityRules::admin_skill`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminRetort {
+    pub times: i32,
+    /// Realms whose bonus counts once more.
+    #[serde(default)]
+    pub again: Vec<Realm>,
+}
+
+/// Every wizard's bonus to its cities by its books: in each realm it has books of, those and
+/// `extra_books` more, in percent of the named stat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminSkill {
+    pub extra_books: i32,
+    pub gives: Vec<(Realm, Stat)>,
+    /// The realm whose percent raises growth, by at least that number.
+    pub growth: Realm,
+    /// The realm whose half books give room, in quarters of a citizen.
+    pub room: Realm,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -2609,6 +2652,8 @@ pub struct CityRules {
     pub settler_cut_per_city_percent: i32,
     #[serde(default)]
     pub distance_penalty: Option<DistancePenalty>,
+    #[serde(default)]
+    pub admin_skill: Option<AdminSkill>,
     #[serde(default)]
     pub volcano_production: Option<VolcanoProduction>,
     pub housing_one_citizen: i32,

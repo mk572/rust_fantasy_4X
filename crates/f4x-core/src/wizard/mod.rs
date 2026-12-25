@@ -61,7 +61,7 @@ pub fn all_retorts(rules: &Rules) -> impl Iterator<Item = Retort> + '_ {
 }
 
 pub fn retort_in_game(rules: &Rules, retort: Retort, heroes: bool) -> bool {
-    heroes || !rules.retorts.get(retort).needs_heroes
+    !rules.retorts.is_off(retort.num()) && (heroes || !rules.retorts.get(retort).needs_heroes)
 }
 
 /// `wsa_picklist_start` and the pick screen's unlocks.

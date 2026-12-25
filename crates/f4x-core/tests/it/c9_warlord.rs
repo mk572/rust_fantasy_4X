@@ -3,15 +3,17 @@
 use f4x_core::city::economy::{CityEconomy, Item};
 use f4x_core::city::production::{ProductionError, ProductionItem};
 use f4x_core::map::{Plane, Position};
+use f4x_core::player::offer::Offer;
 use f4x_core::player::PlayerId;
 use f4x_core::rules::effects::Effect;
 use f4x_core::rules::{BuildingId, SpellId, Stat};
-use f4x_core::wizard::magic::base_casting_skill;
+use f4x_core::wizard::magic::{base_casting_skill, Retort};
 use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::Table;
-use f4x_core::world::{Command, World};
+use f4x_core::world::{Command, Event, World};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{Ability, BuildingDef, Discount, ModOp, Resource, RoomBonus, UnitGift};
+use f4x_def::rules::{Realm, RetortDef};
 
 use crate::support::mod_worlds;
 
@@ -3715,4 +3717,184 @@ fn ice_age_slows_the_other_wizards_ships_and_nothing_of_its_own() {
         checked += 1;
     }
     assert!(checked > 0);
+}
+
+fn retort_where(w: &World, keep: impl Fn(&RetortDef) -> bool) -> Retort {
+    let mut all = w.content().rules.retorts.iter();
+    let found = all.find(|(_, d)| keep(d)).expect("such a retort").1;
+    Retort::new(found.num)
+}
+
+/// The wizard with no retorts and no books.
+fn bare(w: &mut World, p: PlayerId) {
+    for r in w.wizard(p).expect("a wizard").retorts().clone() {
+        w.cheat_set_retort(p, r, false);
+    }
+    for realm in Realm::ALL {
+        w.cheat_set_books(p, realm, 0);
+    }
+}
+
+#[test]
+fn books_make_the_cities_give_more_and_an_administrator_more_still() {
+    for (name, mut w, p, city) in games() {
+        let rule = w.content().rules.config.city.admin_skill.clone();
+        let rule = rule.expect("an administrative skill");
+        let admin = retort_where(&w, |d| d.admin_skill.is_some());
+        bare(&mut w, p);
+        for b in buildings(&w, |_| true) {
+            w.scenario_set_building(city, b, true);
+        }
+        w.scenario_set_citizens(city, 8);
+        let books = w.settings().wizards.max_books_per_realm;
+        for &(realm, stat) in &rule.gives {
+            let made = |w: &World| {
+                let e = w.economy().city_economy(city).expect("an economy");
+                match stat {
+                    Stat::CityGold => e.gold,
+                    Stat::CityResearch => HalfInt::from_int(e.research),
+                    Stat::CityMana => e.mana,
+                    _ => e.production,
+                }
+            };
+            let without = made(&w);
+            w.cheat_set_books(p, realm, books);
+            let with = made(&w);
+            w.cheat_set_retort(p, admin, true);
+            let skilled = made(&w);
+            assert!(without < with, "{name}: {realm:?} {without:?} {with:?}");
+            assert!(with < skilled, "{name}: {realm:?} {with:?} {skilled:?}");
+            w.cheat_set_retort(p, admin, false);
+            w.cheat_set_books(p, realm, 0);
+        }
+        let room = |w: &World| w.economy().city_economy(city).expect("an economy").max_size;
+        w.cheat_set_books(p, rule.room, books);
+        let plain = room(&w);
+        w.cheat_set_retort(p, admin, true);
+        assert!(room(&w) > plain, "{name}: {plain} citizens");
+    }
+}
+
+#[test]
+fn a_retort_eases_the_penalty_of_distance() {
+    for (name, mut w, p, fortress_city) in games() {
+        let eases = retort_where(&w, |d| d.admin_skill.is_some());
+        bare(&mut w, p);
+        let fortress = w.city_position(fortress_city).expect("a place");
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let cap = w
+            .content()
+            .rules
+            .config
+            .city
+            .distance_penalty
+            .expect("a penalty");
+        let at = (cap.cap as u32..width)
+            .flat_map(|dx| (0..height).map(move |dy| (dx, dy)))
+            .find_map(|(dx, dy)| site_apart(&w, fortress, dx, dy))
+            .expect("a far site");
+        let far = w.scenario_found_city(p, at, "Far", None, 8);
+        let before = w.economy().remote_penalty(far);
+        w.cheat_set_retort(p, eases, true);
+        let after = w.economy().remote_penalty(far);
+        assert!(after < before && after > 0, "{name}: {before} {after}");
+    }
+}
+
+#[test]
+fn a_patron_is_sure_of_offers_in_their_months() {
+    let mut seen = 0;
+    for (name, mut w, p, _) in games() {
+        let patron = retort_where(&w, |d| d.sure_offers.is_some());
+        let sure = w.content().rules.retorts.get(patron).sure_offers.clone();
+        let sure = sure.expect("sure offers");
+        w.cheat_set_retort(p, patron, true);
+        w.set_fame(p, 200);
+        for round in sure.from_turn..sure.from_turn + 24 {
+            w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(100_000);
+            let month = (round % 12) as u8 + 1;
+            let offers: Vec<Offer> = w
+                .start_player_turn(p, round)
+                .into_iter()
+                .filter_map(|e| match e {
+                    Event::OfferMade { offer, .. } => Some(offer),
+                    _ => None,
+                })
+                .collect();
+            let has = |want: fn(&Offer) -> bool| offers.iter().any(want);
+            if sure.hero.contains(&month) {
+                assert!(has(|o| matches!(o, Offer::Hero { .. })), "{name}: {round}");
+                seen += 1;
+            }
+            if sure.item.contains(&month) {
+                assert!(has(|o| matches!(o, Offer::Item { .. })), "{name}: {round}");
+            }
+            if sure.mercenaries.contains(&month) {
+                let came = has(|o| matches!(o, Offer::Mercenaries { .. }));
+                assert!(came, "{name}: {round}");
+            }
+        }
+    }
+    assert!(seen > 0);
+}
+
+#[test]
+fn a_patron_pays_no_more_for_a_heros_level() {
+    for (name, mut w, p, _) in games() {
+        let patron = retort_where(&w, |d| d.hire_level_free);
+        bare(&mut w, p);
+        let kinds = 0..w.content().rules.hero_templates.len();
+        let prices = |w: &World| -> Vec<Option<i32>> {
+            let units = w.units();
+            let kinds = kinds.clone();
+            kinds.map(|k| units.hero_hire_price(p, k)).collect()
+        };
+        let low = prices(&w);
+        let veteran = |w: &mut World, xp: u32| {
+            for k in 0..w.content().rules.hero_templates.len() {
+                if let Some(hero) = w.units().hero_entity(k) {
+                    w.scenario_set_experience(hero, xp);
+                }
+            }
+        };
+        veteran(&mut w, 100_000);
+        assert_ne!(prices(&w), low, "{name}: a level costs");
+        w.cheat_set_retort(p, patron, true);
+        let free = prices(&w);
+        veteran(&mut w, 0);
+        assert_eq!(prices(&w), free, "{name}");
+    }
+}
+
+#[test]
+fn nothing_hands_out_a_retort_that_is_switched_off() {
+    for (name, w, ..) in games() {
+        let rules = &w.content().rules;
+        let off = |r: &Retort| rules.retorts.is_off(r.num());
+        assert!(rules.retorts.off_nums().count() > 0, "{name}");
+        for (_, def) in rules.wizards.iter() {
+            for heroes in [true, false] {
+                let given = def.loadout(heroes).1;
+                assert!(!given.iter().any(off), "{name}: {}", def.id);
+            }
+        }
+        for (_, def) in rules.spells.iter() {
+            assert!(!def.retorts.iter().any(off), "{name}: {}", def.id);
+        }
+        let scratch = &rules.config.scratch_wizards;
+        let options = [&scratch.focused, &scratch.paired]
+            .into_iter()
+            .flat_map(|s| s.options.iter())
+            .flat_map(|o| o.first.into_iter().chain(o.second));
+        let listed = scratch.lottery.iter().copied().chain(options);
+        for r in listed {
+            assert!(!off(&r), "{name}: {r:?} is drawn");
+        }
+        for &n in &rules.lairs.retort_never {
+            assert!(!rules.retorts.is_off(n), "{name}: lair {n}");
+        }
+        for &(a, b) in rules.lairs.retort_clashes.iter().flatten() {
+            assert!(![a, b].iter().any(|&n| rules.retorts.is_off(n)), "{name}");
+        }
+    }
 }

@@ -153,7 +153,21 @@ impl UnitView<'_> {
         let percent = self.wizard(player).map_or(100, |m| {
             m.stat(rules, crate::rules::Stat::HireCostPercent, 100)
         });
+        let level = if self.hires_level_free(player) {
+            0
+        } else {
+            level
+        };
         Some(kind::hire_cost(rules, cost, level, percent))
+    }
+
+    pub(crate) fn hires_level_free(&self, player: PlayerId) -> bool {
+        self.wizard(player).is_some_and(|w| {
+            w.retorts()
+                .iter()
+                .filter_map(|&r| self.content.rules.retorts.try_get(r))
+                .any(|d| d.hire_level_free)
+        })
     }
 
     fn hire_xp(&self, player: PlayerId, kind: usize, hero: hecs::Entity) -> u32 {
@@ -256,6 +270,12 @@ impl World {
         xp: u32,
     ) -> hecs::Entity {
         self.ecs.spawn((serial, hero, state, Experience(xp)))
+    }
+
+    pub(crate) fn any_hero_for(&self, player: PlayerId, rng: &mut GameRng) -> Option<usize> {
+        let standing = self.units().hero_standing(player);
+        let states = self.units().hero_states();
+        kind::any_of(rng, &self.content.rules, &states, &standing)
     }
 
     pub fn pick_hero(

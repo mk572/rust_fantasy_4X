@@ -58,7 +58,7 @@ From their help texts ("Not in effect yet"):
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not from the AI's feelings.
 
 - 329 `marionette`: each wizard has its own Wanderer (hero class `Each`, `heroes.ron` `maker`). Not built: she does
-  not count as fantastic; the retorts Procurator (`omniscient`, 24) and Benefactor (`famous`, 13) give her nothing; Archmage gives
+  not count as fantastic; the Logistics a Procurator gives her is the plain one, not the doubled; Archmage gives
   no mana (she casts by charges); a wizard without Channeler cannot get a strayed one; Resurrection does not offer
   her (Marionette brings her again).
 - 380 `air_support_doctrine`: the drones do not improve with technology; they can be called from anywhere.
@@ -67,9 +67,9 @@ From their help texts ("Not in effect yet"):
 
 ## Retorts
 
-All 18 are there, under the base game's numbers. Not done: Procurator (24) still has Omniscient's effect, not the mod's
-(a quarter off the Indirect Control and Banished city penalties, triple Administrative Skill); Warlord's own
-retort names (Procurator, Benefactor, Enchanter) are not shown.
+The three Warlord renames and makes over have numbers of their own (301 Procurator, 302 Benefactor, 303 Enchanter); the
+other fifteen keep the base game's. Not done: a Procurator's extra combat casting skill from city buildings (Chaos books);
+the administrative skill's gold does not raise the cap on trade gold.
 
 ## Still switched off
 

@@ -595,3 +595,7 @@ Market and Amplifying Tower; translate its tables by name. The mod appends those
 The map (`f4x-core`, `global_unit_rules`) and a battle (`f4x-battle`, `global_modifiers`) each apply a global's
 standing rules. The battle sheet therefore takes only the unit's own abilities and modifiers; a rule added to one
 route and not the other works on the map or in battle alone.
+
+- **A row a mod switches off is still found by `try_get`** (`Registry` parks it; `iter` skips it). What hands things out by
+  number (a lottery, a list in content) must ask `is_off`; for retorts `retort_in_game` does. A mod that replaces a row
+  also has to repoint the lists that name the old number.

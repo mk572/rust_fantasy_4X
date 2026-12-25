@@ -1,4 +1,7 @@
 // The names of Warlord's own retorts, by the retort's number.
 {
     300: (text: "Outlander", an: true),  // outlander
+    301: "Procurator",  // procurator
+    302: "Benefactor",  // benefactor
+    303: (text: "Enchanter", an: true),  // enchanter
 }

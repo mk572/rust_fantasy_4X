@@ -112,6 +112,11 @@ impl<T: Def> Registry<T> {
         self.row(Id::new(num)).is_some()
     }
 
+    /// A row a mod switched off: kept for what still names it, never given out.
+    pub fn is_off(&self, num: u16) -> bool {
+        self.parked(num).is_some()
+    }
+
     pub fn off_nums(&self) -> impl Iterator<Item = u16> + '_ {
         self.off.iter().map(|d| d.num())
     }

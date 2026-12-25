@@ -10,7 +10,7 @@ Patch(
     // Dispel Magic for the Runemaster, Summoning Circle for the Conjurer and Enchant Item for the Artificer, whose
     // Create Artifact is researched like any other spell.
     spell_library: (retort_known: {
-        13: [229 /* heroic_heart */],
+        302: [229 /* heroic_heart */],
         14: [201 /* dispel_magic */],
         15: [202 /* summoning_circle */],
         17: [206 /* enchant_item */],

@@ -715,6 +715,7 @@ impl<'a> Economy<'a> {
                 mods.extend(found);
             }
             mods.extend(owner.map_or_else(Vec::new, |o| self.book_modifiers(o)));
+            mods.extend(owner.map_or_else(Vec::new, |o| self.admin_modifiers(o)));
             mods.extend(owner.map_or_else(Vec::new, |o| self.realm_wide_modifiers(city, o)));
             let changes = &rules.config.spell_effects.changes;
             if changes.life_force_power_a_citizen != 0
@@ -997,6 +998,62 @@ impl<'a> Economy<'a> {
         mods
     }
 
+    /// The wizard's percent of administrative skill in a realm, and whose it is.
+    fn admin_percent(&self, owner: PlayerId, realm: Realm) -> Option<(i32, Source)> {
+        let rule = self.content.rules.config.city.admin_skill.as_ref()?;
+        let m = self.wizard(owner)?;
+        let books = m.books_in(realm);
+        if books <= 0 {
+            return None;
+        }
+        let best = m
+            .retorts()
+            .iter()
+            .filter_map(|&r| {
+                let def = self.content.rules.retorts.try_get(r)?;
+                Some((r, def.admin_skill.as_ref()?))
+            })
+            .max_by_key(|(_, a)| a.times);
+        let (times, again, source) = best.map_or((1, false, Source::Other), |(r, a)| {
+            (a.times, a.again.contains(&realm), Source::Retort(r))
+        });
+        let once = (books + rule.extra_books) * times;
+        Some((if again { once * 2 } else { once }, source))
+    }
+
+    fn admin_modifiers(&self, owner: PlayerId) -> Vec<Modifier> {
+        let Some(rule) = self.content.rules.config.city.admin_skill.as_ref() else {
+            return Vec::new();
+        };
+        rule.gives
+            .iter()
+            .filter_map(|&(realm, stat)| {
+                let (percent, source) = self.admin_percent(owner, realm)?;
+                let op = crate::rules::ModOp::Percent;
+                Some(Modifier::new(stat, op, percent, source))
+            })
+            .collect()
+    }
+
+    /// Citizens the administrative skill makes room for.
+    fn admin_room(&self, owner: PlayerId) -> u32 {
+        let Some(rule) = self.content.rules.config.city.admin_skill.as_ref() else {
+            return 0;
+        };
+        let Some(m) = self.wizard(owner) else {
+            return 0;
+        };
+        let times = m
+            .retorts()
+            .iter()
+            .filter_map(|&r| self.content.rules.retorts.try_get(r))
+            .filter_map(|d| d.admin_skill.as_ref())
+            .map(|a| a.times)
+            .max()
+            .unwrap_or(1);
+        u32::try_from(m.books_in(rule.room) / 2 * times / 4).unwrap_or(0)
+    }
+
     fn retort_room(&self, city: hecs::Entity, race: Option<crate::rules::RaceId>) -> u32 {
         let Some(owner) = self.city_owner(city) else {
             return 0;
@@ -1005,7 +1062,8 @@ impl<'a> Economy<'a> {
             return 0;
         };
         let home = race.is_some() && self.capital_race(owner) == race;
-        m.retorts()
+        let of_retorts: u32 = m
+            .retorts()
             .iter()
             .filter_map(|&r| self.content.rules.retorts.try_get(r))
             .map(|d| {
@@ -1014,7 +1072,8 @@ impl<'a> Economy<'a> {
                     .map_or(0, |p| p.people(m.books_in(Realm::Nature)));
                 books + if home { d.home_race_size } else { 0 }
             })
-            .sum()
+            .sum();
+        of_retorts + self.admin_room(owner)
     }
 
     pub fn city_has_building(
@@ -2189,6 +2248,26 @@ impl<'a> Economy<'a> {
         }
 
         let per_worker = self.worker_production(race);
+        let growth = self
+            .content
+            .rules
+            .config
+            .city
+            .admin_skill
+            .as_ref()
+            .zip(self.city_owner(city))
+            .and_then(|(rule, o)| self.admin_percent(o, rule.growth));
+        if let Some((percent, source)) = growth {
+            // `growth_rate`'s own rate, in people.
+            let natural = ((max_size as i32 - figures as i32 + 1) / 2).max(0) * 10;
+            mods.push(Modifier::new(
+                Stat::CityGrowth,
+                crate::rules::ModOp::Add,
+                percent.max(natural * percent / 100),
+                source,
+            ));
+        }
+
         let base_production = per_worker * workers as i32 + HalfInt::HALF * farmers as i32;
         let mut production_mods = mods.clone();
         production_mods.push(Modifier::new(

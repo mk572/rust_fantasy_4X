@@ -8,7 +8,6 @@
         (num: 8 /* channeler */, cost: 2, requires: [], effects: [(effect: Modify(stat: SpellUpkeepPercent, op: Percent, value: -50)), (effect: Modify(stat: CastingDistance, op: Set, value: 2)), (condition: InBattle, effect: Modify(stat: SpellCostPercent, op: Add, value: -12))], library_favors: Some((spells: CombatOnly, weight: 4))),
         (num: 9 /* myrran */, cost: 1, requires: []),
         (num: 10 /* archmage */, cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50)), (effect: Modify(stat: StartingSkill, op: Percent, value: 50))]),
-        (num: 13 /* famous */, cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100)), (effect: Modify(stat: OfferLevels, op: Add, value: 1))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), unknown_hero_reject_percent: 50, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75))),
         (num: 14 /* runemaster */, cost: 1, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1)),
             // The manual's cuts by where the spell is cast and what it is.
             (condition: All([Not(InBattle), Not(RealmIs(Arcane)), Not(SpellIs(Summoning)), Not(SpellIs(Enchantment))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)),
@@ -28,18 +27,27 @@
             ]),
         // The seven retorts the DLC added (Warlord's manual and `retorts.ini`).
         (num: 18 /* cult_leader */, effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 100)), (effect: Modify(stat: ReligiousPacifyPercent, op: Add, value: -50))]),
-        (num: 19 /* spellweaver, Warlord's Enchanter */, cost: 2, excludes: [], overland_cost_cut: 0, effects: [(condition: SpellIs(Enchantment), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150),
         (num: 20 /* astrologer */, cost: 2, node_power_per_step: 2),
         (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)]),
     ],
     add: [
+        // The three retorts Warlord renames and makes over: numbers of their own, the old ones switched off.
+        // Procurator, for Omniscient (`Eco*.CAS`, the manual): the penalties of distance and banishment a quarter less, and three
+        // times the administrative skill (`rules.ron`), Sorcery's counted once more.
+        (num: 301, id: "procurator", help: Some(3900), cost: 1, requires: [], effects: [(effect: Modify(stat: RemotePenaltyPercent, op: Add, value: -25))], admin_skill: Some((times: 3, again: [Sorcery]))),
+        // Benefactor, for Famous (`UnitCalcPre.CAS`, the manual).
+        (num: 302, id: "benefactor", help: Some(3901), cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100)), (effect: Modify(stat: OfferLevels, op: Add, value: 1))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), unknown_hero_reject_percent: 50, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hire_level_free: true,
+            // A hero in January, a merchant in July, mercenaries in April and October, from the third year.
+            sure_offers: Some((from_turn: 24, hero: [1], item: [7], mercenaries: [4, 10]))),
+        // Enchanter, for Spellweaver (`CCost.CAS`, `DResist.CAS`): every lasting spell a quarter cheaper and harder to dispel.
+        (num: 303, id: "enchanter", help: Some(3902), cost: 2, requires: [], effects: [(condition: SpellIs(Enchantment), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150),
         // The Outlander (`EnterGame.CAS`, `OverlandEndTurn.CAS`, the manual's Wizard of Oz and Among Us): a wizard with no
         // book and no spell, who keeps its retorts. Not a pick: `wizards.outlanders` in the settings gives it. Its casting skill grows at
         // half the rate and only once it has a book, the Tree of Knowledge costs it nothing, a book opens the arcane spells that every
         // other wizard has from the start (Magic Spirit, Dispel Magic, Summoning Circle, Heroic Heart, Enchant Item), and the Spell of
         // Mastery needs four books. The six retorts that are a wizard's magic are the ones the computer's Outlander cannot have.
         (num: 300, id: "outlander", help: Some(3712), cost: 0, requires: [], granted: true, closed_library: true,
-            excludes: [0 /* alchemy */, 10 /* archmage */, 14 /* runemaster */, 19 /* spellweaver, Warlord's Enchanter */, 20 /* astrologer */, 23 /* specialist */],
+            excludes: [0 /* alchemy */, 10 /* archmage */, 14 /* runemaster */, 303 /* enchanter */, 20 /* astrologer */, 23 /* specialist */],
             effects: [
                 (effect: Modify(stat: SkillGainPercent, op: Percent, value: -50)),
                 (condition: Spell(214 /* tree_of_knowledge */), effect: Modify(stat: SpellCostPercent, op: Add, value: -100)),
@@ -52,5 +60,6 @@
     disable: [
         2 /* chaos_mastery */, 3 /* nature_mastery */, 4 /* sorcery_mastery */, 5 /* infernal_power */,
         6 /* divine_power */, 11 /* mana_focusing */, 12 /* node_mastery */,
+        13 /* famous */, 19 /* spellweaver */, 24 /* omniscient */,
     ],
 )

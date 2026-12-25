@@ -126,6 +126,13 @@ pub fn mercenary_count(rules: &OfferRules, roll: i32, fame: i32) -> u32 {
     1 + steps_reached(&rules.mercenary_count_from, roll + fame)
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct Sure {
+    hero: bool,
+    item: bool,
+    mercenaries: bool,
+}
+
 pub fn mercenary_price(rules: &OfferRules, cost: u32, level: u8, count: u32, percent: i32) -> i32 {
     let share = rules.mercenary_price_percent + rules.mercenary_level_percent * i32::from(level);
     let price = (cost as i32 * share / 100) * count as i32;
@@ -275,8 +282,12 @@ impl World {
         let mercenary_percent = self.mercenary_percent(player, percent);
 
         let heroes_on = self.settings.world.heroes_enabled;
+        let sure = self.sure_offers(player, round);
+        // Each roll is made first, so a sure offer changes no dice.
         if heroes_on
-            && rng.roll(100) as i32 <= item_chance(&self.content.rules.config.offer, fame, percent)
+            && (rng.roll(100) as i32
+                <= item_chance(&self.content.rules.config.offer, fame, percent)
+                || sure.item)
         {
             offers.extend(self.item_offer(player, rng));
         }
@@ -287,12 +298,24 @@ impl World {
                 mercenary_percent,
                 computer,
             )
+            || sure.mercenaries
         {
-            offers.extend(self.mercenary_offer(player, round, rng));
+            // A promised company does not wait for the turn mercenaries first come.
+            let since = if sure.mercenaries {
+                round.max(self.content.rules.config.offer.first_turn)
+            } else {
+                round
+            };
+            offers.extend(self.mercenary_offer(player, since, rng));
         }
         let heroes = self.units().hero_units(player).len();
-        if heroes_on && self.hero_calls(fame, percent, computer, heroes, rng) {
-            offers.extend(self.hero_offer(player, rng));
+        if heroes_on && (self.hero_calls(fame, percent, computer, heroes, rng) || sure.hero) {
+            let mut hero = self.hero_offer(player, rng);
+            // The random pick may give up; a promised hero is then one of those who would serve.
+            if hero.is_none() && sure.hero {
+                hero = self.sure_hero_offer(player, rng);
+            }
+            offers.extend(hero);
         }
         offers
     }
@@ -305,6 +328,27 @@ impl World {
             Some(w) => !w.is_banished() && w.summon_point().is_some(),
             None => self.race_of_player(player).is_some() && self.seat_of(player).is_some(),
         }
+    }
+
+    /// Which offers the wizard's retorts bring this turn whatever the dice say.
+    fn sure_offers(&self, player: PlayerId, round: u32) -> Sure {
+        let month = (round % 12) as u8 + 1;
+        let mut sure = Sure::default();
+        let Some(wizard) = self.wizard(player) else {
+            return sure;
+        };
+        for offers in wizard
+            .retorts()
+            .iter()
+            .filter_map(|&r| self.content.rules.retorts.try_get(r))
+            .filter_map(|d| d.sure_offers.as_ref())
+            .filter(|o| round >= o.from_turn)
+        {
+            sure.hero |= offers.hero.contains(&month);
+            sure.item |= offers.item.contains(&month);
+            sure.mercenaries |= offers.mercenaries.contains(&month);
+        }
+        sure
     }
 
     fn mercenary_percent(&self, player: PlayerId, percent: i32) -> i32 {
@@ -375,6 +419,12 @@ impl World {
         Some(Offer::Hero { kind, price })
     }
 
+    fn sure_hero_offer(&mut self, player: PlayerId, rng: &mut GameRng) -> Option<Offer> {
+        let kind = self.any_hero_for(player, rng)?;
+        let price = self.units().hero_hire_price(player, kind)?;
+        Some(Offer::Hero { kind, price })
+    }
+
     fn mercenary_offer(
         &mut self,
         player: PlayerId,
@@ -399,7 +449,13 @@ impl World {
         let offer = &self.content.rules.config.offer;
         let level = mercenary_level(offer, rng.roll(100) as i32, fame);
         let count = mercenary_count(offer, rng.roll(100) as i32, fame);
-        let price = mercenary_price(offer, cost, level, count, percent);
+        // A level costs nothing more for some: they pay as for the lowest.
+        let priced = if self.units().hires_level_free(player) {
+            1
+        } else {
+            level
+        };
+        let price = mercenary_price(offer, cost, priced, count, percent);
         let more = self
             .wizard(player)
             .map_or(0, |m| m.stat(&self.content.rules, Stat::OfferLevels, 0));
