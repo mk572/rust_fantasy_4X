@@ -1,8 +1,10 @@
 //! A Dispel inside the battle.
 
 use f4x_def::id::PlayerId;
+use f4x_def::rules::hook_name::WALL;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::UnitEffect;
+use f4x_def::rules::SpellDef;
 use f4x_def::rules::SpellId;
 
 use super::field::Field;
@@ -36,7 +38,7 @@ impl Battle {
     }
 
     fn met(&self, spell: SpellId, caster: PlayerId) -> Met {
-        let lock = self.content.rules.spells.id_numbered(53 /* spell_lock */);
+        let lock = UnitEffect::SpellLock.spell_in(&self.content.rules);
         let lock_difficulty = if Some(spell) == lock {
             self.content
                 .rules
@@ -59,7 +61,7 @@ impl Battle {
     }
 
     fn dispel_list(&mut self, list: Vec<Met>, strength: u32, by: PlayerId) -> (Vec<Met>, Vec<Met>) {
-        let lock = self.content.rules.spells.id_numbered(53 /* spell_lock */);
+        let lock = UnitEffect::SpellLock.spell_in(&self.content.rules);
         if let Some(l) = list
             .iter()
             .find(|m| Some(m.spell) == lock && m.caster != by)
@@ -247,16 +249,15 @@ impl Battle {
         }
         // City walls of fire and darkness are dispelled like battlefield spells (1.50 note 742).
         if theirs == Side::Defender {
-            for (number, wall) in [
-                (86 /* wall_of_fire */, true),
-                (177 /* wall_of_darkness */, false),
-            ] {
+            for (raises, wall) in [("fire", true), ("darkness", false)] {
                 let up = if wall {
                     self.wall_of_fire
                 } else {
                     self.wall_of_darkness
                 };
-                let Some(spell) = self.content.rules.spells.id_numbered(number) else {
+                let raised = |d: &SpellDef| d.has_hook_arg(WALL, raises);
+                let spells = &self.content.rules.spells;
+                let Some((spell, _)) = spells.iter().find(|(_, d)| raised(d)) else {
                     continue;
                 };
                 if !up {

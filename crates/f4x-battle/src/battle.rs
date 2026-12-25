@@ -19,8 +19,9 @@ use f4x_def::map::Position;
 use f4x_def::rules::attack_nature::{AttackNature, Mode};
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::realm::Realm;
+use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::{Ability, BattleRules, SpellId};
+use f4x_def::rules::{BattleRules, SpellId};
 use f4x_def::settings::MeleeVsFliers;
 use rand::Rng;
 use rand::RngExt;
@@ -804,10 +805,10 @@ impl Battle {
         }
         if winner.is_some() {
             let changes = self.content.rules.battle.changes.clone();
-            let confusion = self.content.rules.spells.id_numbered(45 /* confusion */);
+            let content = self.content.clone();
             for u in &mut self.units {
                 let deserts = changes.confused_desert
-                    && confusion.is_some_and(|c| u.enchantments.contains(&c));
+                    && u.effects(&content.rules).contains(UnitEffect::Confusion);
                 let returns_to_death = changes.animate_bonus.is_some() && u.animated_enemy;
                 if u.is_active() && (deserts || returns_to_death) {
                     u.kill();
@@ -960,7 +961,7 @@ impl Battle {
 
     pub fn blur_penalty(&self, attacker: usize, hit: usize) -> i32 {
         let blurred = self.now(hit).is_some_and(|u| u.blur())
-            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
+            && !self.units[attacker].flag(UnitFlag::IllusionImmune)
             && !self.field_spares(&self.units[attacker], Field::Blur);
         if blurred {
             self.rules().to_hit.blur_penalty
@@ -971,7 +972,7 @@ impl Battle {
 
     pub fn invisibility_penalty(&self, attacker: usize, hit: usize) -> i32 {
         if self.now(hit).is_some_and(|u| u.is_invisible())
-            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
+            && !self.units[attacker].flag(UnitFlag::IllusionImmune)
         {
             distance(self.units[attacker].cell, self.units[hit].cell) as i32
                 * self.rules().to_hit.invisibility_penalty_per_square
@@ -984,7 +985,7 @@ impl Battle {
         let rules = &self.rules().to_hit;
         let invisible = self.invisibility_miss(attacker, hit);
         let blurred = self.now(hit).is_some_and(|u| u.blur())
-            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
+            && !self.units[attacker].flag(UnitFlag::IllusionImmune)
             && !self.field_spares(&self.units[attacker], Field::Blur);
         match (invisible > 0, blurred) {
             (true, true) if rules.blur_invisible_miss_percent > 0 => {
@@ -997,7 +998,7 @@ impl Battle {
 
     pub fn invisibility_miss(&self, attacker: usize, hit: usize) -> i32 {
         if self.now(hit).is_some_and(|u| u.is_invisible())
-            && !self.units[attacker].has(Ability::new(30 /* illusion_immunity */))
+            && !self.units[attacker].flag(UnitFlag::IllusionImmune)
         {
             self.content
                 .rules
@@ -1016,9 +1017,8 @@ impl Battle {
         if u.side == viewer || !self.now_of(u).is_invisible() || u.revealed {
             return true;
         }
-        self.active_units(viewer).any(|e| {
-            e.has(Ability::new(30 /* illusion_immunity */)) || distance(e.cell, u.cell) == 1
-        })
+        self.active_units(viewer)
+            .any(|e| e.flag(UnitFlag::IllusionImmune) || distance(e.cell, u.cell) == 1)
     }
 
     pub fn ward_stops(&self, side: Side, realm: Option<f4x_def::rules::Realm>) -> bool {
@@ -1049,9 +1049,7 @@ impl Battle {
         } else {
             shot && !shooter
         };
-        self.wall_of_darkness
-            && across
-            && !self.units[unit].has(Ability::new(30 /* illusion_immunity */))
+        self.wall_of_darkness && across && !self.units[unit].flag(UnitFlag::IllusionImmune)
     }
 
     pub fn check_target(&self, unit: usize, target: usize) -> Result<&BattleUnit, BattleError> {

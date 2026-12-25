@@ -438,7 +438,7 @@ impl BattleUnit {
         let extra = rules.map_or(0, |r| r.battle.weapon_bonus(self.weapon_quality));
         let physical_shot = rules.is_some_and(|r| weapon_shot_of(&sheet.abilities, r).is_some());
         let lucky = rules
-            .filter(|_| sheet.abilities.contains(&Ability::new(38 /* lucky */)))
+            .filter(|r| r.flags_of(&sheet.abilities).contains(UnitFlag::Lucky))
             .map(|r| r.battle.lucky)
             .unwrap_or_default();
         let (melee, ranged) = (stat(Stat::Melee), stat(Stat::Ranged));
@@ -514,19 +514,11 @@ impl BattleUnit {
             }
         }
         s.enchantments = sheet.enchantments.clone();
-        s.flags = sheet.flags;
-        if let Some(rules) = rules {
-            s.flags = sync_flags(s.flags, &s.abilities, rules);
-            if !self.undead && self.owner_has(rules, GlobalEffect::HolyArms) {
-                s.flags.insert(UnitFlag::MagicalWeapon);
-            }
-            if s.abilities
-                .iter()
-                .any(|&a| rules.abilities.get(a).blunts_weapons)
-            {
-                s.flags = s.flags.without(UnitFlag::MagicalWeapon);
-            }
+        let mut own_flags = sheet.flags;
+        if rules.is_some_and(|r| !self.undead && self.owner_has(r, GlobalEffect::HolyArms)) {
+            own_flags.insert(UnitFlag::MagicalWeapon);
         }
+        s.flags = rules.map_or(own_flags, |r| sync_flags(own_flags, &s.abilities, r));
         let mut moves = compute_half(
             Stat::Moves,
             sheet
@@ -661,7 +653,7 @@ impl BattleUnit {
             }
         }
         if let Some(rules) = rules {
-            s.flags = sync_flags(s.flags, &s.abilities, rules);
+            s.flags = sync_flags(own_flags, &s.abilities, rules);
         }
         let per_figure = s.hits + self.extra_hits;
         let hit_points = (self.figures_start as i32 * per_figure - self.lost).max(0);

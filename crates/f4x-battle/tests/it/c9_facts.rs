@@ -661,3 +661,38 @@ fn the_ground_of_a_city_battle_is_what_its_buildings_make_of_it() {
     }
     assert!(turned > 0, "the content turns some ground");
 }
+
+#[test]
+fn a_unit_whose_ability_is_taken_away_loses_its_flags_too() {
+    use f4x_def::rules::MovementType;
+    use f4x_def::rules::effects::Effect;
+    let content = warlord();
+    let rules = &content.rules;
+    let (bare, _) = (rules.units.iter())
+        .find(|(_, u)| u.abilities.is_empty() && u.movement == MovementType::Walking)
+        .expect("a unit without abilities");
+    let mut taken = 0;
+    for (spell, def) in rules.spells.iter() {
+        for rule in &def.effects {
+            let Effect::RevokeAbility(ability) = rule.effect else {
+                continue;
+            };
+            for &flag in &rules.abilities.get(ability).flags {
+                let mut f = facts(&[bare.num()], &[bare.num()]);
+                f.content = content.clone();
+                let mut b = Battle::from_facts(&f).battle;
+                b.units[0].grant(ability);
+                assert!(b.units[0].flag(flag), "{flag:?} is given");
+                b.units[0].lasting_mut().push(f4x_battle::unit::Lasting {
+                    spell,
+                    caster: D,
+                    mods: Vec::new(),
+                    grants: Vec::new(),
+                });
+                assert!(!b.units[0].flag(flag), "{} takes {flag:?} away", def.id);
+                taken += 1;
+            }
+        }
+    }
+    assert!(taken > 0);
+}

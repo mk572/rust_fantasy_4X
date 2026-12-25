@@ -2,7 +2,7 @@
 
 use f4x_def::rules::battle_number::StatBonus;
 use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::{Ability, Rules};
+use f4x_def::rules::Rules;
 
 use crate::attack::{Combatant, DefenderState};
 
@@ -127,7 +127,7 @@ impl<'a> UnitNow<'a> {
     }
 
     pub fn is_invisible(&self) -> bool {
-        self.unit.has(Ability::new(32 /* invisibility */)) || self.bonus.invisible
+        self.unit.flag(UnitFlag::Invisible) || self.bonus.invisible
     }
 
     pub fn blur(&self) -> bool {

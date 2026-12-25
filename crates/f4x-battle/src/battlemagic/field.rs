@@ -1157,8 +1157,8 @@ impl Battle {
 
     pub fn confusion(&mut self, id: usize) -> Option<BattleEvent> {
         if !self.units[id]
-            .enchantments
-            .contains(&SpellId::new(45 /* confusion */))
+            .effects(&self.content.rules)
+            .contains(UnitEffect::Confusion)
         {
             return None;
         }

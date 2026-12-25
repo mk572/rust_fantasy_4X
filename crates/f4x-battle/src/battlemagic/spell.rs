@@ -948,7 +948,7 @@ impl Battle {
             .filter(|u| {
                 !u.is_immune_to(&[DamageType::Cold], &self.content.rules)
                     && !u.flag(UnitFlag::NonCorporeal)
-                    && !u.has(Ability::new(31 /* immolation */))
+                    && !u.flag(UnitFlag::Immolates)
             })
             .map(|u| u.id)
             .collect();
@@ -965,6 +965,12 @@ impl Battle {
         events
     }
 
+    fn confuse(&mut self, target: usize, player: PlayerId) {
+        if let Some(confusion) = UnitEffect::Confusion.spell_in(&self.content.rules) {
+            self.lay_enchantment(target, confusion, player);
+        }
+    }
+
     /// Great Unbinding: the other side's creatures are confused from the start unless they resist.
     pub(crate) fn unsettle(&mut self, side: Side, player: PlayerId, realm: Realm, modifier: i32) {
         for target in self.enemies_of(side) {
@@ -973,7 +979,7 @@ impl Battle {
                 && !u.is_immune_to(&[DamageType::Magic], &self.content.rules)
                 && self.resist_fails(target, Some(realm), modifier)
             {
-                self.lay_enchantment(target, SpellId::new(45 /* confusion */), player);
+                self.confuse(target, player);
             }
         }
     }
@@ -1030,7 +1036,7 @@ impl Battle {
         };
         for target in self.enemies_of(side) {
             if self.resist_fails(target, Some(def.realm), confuse) {
-                self.lay_enchantment(target, SpellId::new(45 /* confusion */), player);
+                self.confuse(target, player);
             }
             if self.resist_fails(target, Some(def.realm), turn) {
                 self.change_sides(target, side);

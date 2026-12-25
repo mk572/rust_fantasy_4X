@@ -645,16 +645,16 @@ impl BattleUnit {
     }
 
     pub fn can_fall_in_fissure(&self) -> bool {
-        self.on_the_ground() && !self.has(Ability::new(42 /* merging */))
+        self.on_the_ground() && !self.flag(UnitFlag::Merges)
     }
 
     pub fn crushes_walls(&self) -> bool {
-        self.has(Ability::new(69 /* wall_crusher */))
+        self.flag(UnitFlag::CrushesWalls)
     }
 
     pub fn can_merge(&self) -> bool {
         self.is_active()
-            && self.has(Ability::new(42 /* merging */))
+            && self.flag(UnitFlag::Merges)
             && self.moves_left > HalfInt::ZERO
             && !self.surfaced
     }
@@ -674,7 +674,7 @@ impl BattleUnit {
     }
 
     pub fn is_hasted(&self) -> bool {
-        self.has(Ability::new(25 /* hasted */))
+        self.flag(UnitFlag::Hasted)
     }
 
     pub fn is_active(&self) -> bool {
@@ -735,7 +735,7 @@ impl BattleUnit {
             block_sides: bonus.block_sides,
             figures,
             front_damage,
-            lucky: self.has(Ability::new(38 /* lucky */)),
+            lucky: self.flag(UnitFlag::Lucky),
         }
     }
 
@@ -760,7 +760,7 @@ impl BattleUnit {
     }
 
     pub fn is_settler(&self) -> bool {
-        self.has(Ability::new(11 /* create_outpost */))
+        self.flag(UnitFlag::Settles)
     }
 
     pub fn effects(&self, rules: &Rules) -> f4x_def::rules::unit_effect::UnitEffects {
@@ -804,7 +804,7 @@ impl BattleUnit {
                 strength += (own + bonus.ranged).max(0);
             }
         }
-        if self.has(Ability::new(31 /* immolation */)) {
+        if self.flag(UnitFlag::Immolates) {
             strength += rules.battle.immolation_strength;
         }
         strength
@@ -827,13 +827,7 @@ impl BattleUnit {
     }
 
     pub fn regenerates(&self, rules: &Rules) -> bool {
-        let ability = Ability::new(54 /* regeneration */);
-        self.has(ability)
-            && !(self.undead
-                && rules
-                    .abilities
-                    .by_num(54 /* regeneration */)
-                    .is_some_and(|a| a.lost_by_raised))
+        rules.regenerates(&self.abilities, self.undead)
     }
 
     pub fn quick_cast_moves(&self, rules: &Rules) -> Option<i32> {
@@ -1033,14 +1027,14 @@ impl BattleUnit {
                 rules,
             ),
             special,
-            eldritch: has(18 /* eldritch_weapon */)
+            eldritch: self.flag(UnitFlag::EldritchWeapon)
                 && (mode == Mode::Melee || self.weapon_shot(rules).is_some()),
             block_penalty: if self.surged {
                 rules.battle.spells.mystic_surge.to_block
             } else {
                 0
             },
-            immolation: has(31 /* immolation */),
+            immolation: self.flag(UnitFlag::Immolates),
             fear: has(7 /* cause_fear */),
         }
     }
@@ -1074,7 +1068,7 @@ impl BattleUnit {
     }
 
     pub fn weapon_plus(&self, rules: &Rules) -> i32 {
-        if self.weapon_quality > 0 || self.has(Ability::new(18 /* eldritch_weapon */)) {
+        if self.weapon_quality > 0 || self.flag(UnitFlag::EldritchWeapon) {
             rules.battle.to_hit.magic_weapon_bonus
         } else {
             0
