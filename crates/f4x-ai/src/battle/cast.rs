@@ -525,7 +525,7 @@ impl Scene<'_> {
                 }
                 Effect::Custom { .. } if own == Some(BattleEffect::WaveOfDespair) => {
                     let die = self.battle.content.rules.battle.combat_die;
-                    let chance = die.odds(0);
+                    let chance = die.hit_odds(0);
                     let v = self
                         .enemies
                         .iter()

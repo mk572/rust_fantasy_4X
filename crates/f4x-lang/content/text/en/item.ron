@@ -4,6 +4,7 @@
     // The title of the plaque under the heroes (it was baked into the background picture).
     "item.vault": "Fortress Vault",
     "item.bonus": "+{n} {stat}",
+    "item.chance": "{n} {stat}",
     "item.spell_save": "-{n} Spell Save",
     // A spell charged into an item: "Fire Bolt x 3".
     "item.charges": "{spell} x {n}",

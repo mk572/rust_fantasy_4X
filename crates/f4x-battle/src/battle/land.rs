@@ -363,7 +363,7 @@ impl Battle {
         let rules = &self.content.rules;
         let mut attacker = Combatant {
             strength,
-            hit_sides: rules.battle.combat_die.sides_of_percent(hit_percent_more),
+            to_hit: hit_percent_more,
             ..Combatant::default()
         };
         attacker.nature.types = f4x_def::rules::damage_type::DamageTypes::of(&hazard.types);

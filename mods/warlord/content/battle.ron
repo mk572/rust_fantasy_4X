@@ -18,7 +18,7 @@ Patch(
     // Call Lightning picks any unit that is not Magic Immune, up to 100 times for each bolt.
     fields: (call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 1, tries: 100), fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20, computer_percent: [50, 100, 100, 150, 150, 300] /* `FortLig.CAS`, from Easy on */)),
         // `UnitCalc.CAS`: the second hurricane counts half of the first.
-        hurricane: (shot_to_hit: -2, breath_to_hit: -3, sailing_moves_percent: 50,
+        hurricane: (shot_to_hit: -20, breath_to_hit: -30, sailing_moves_percent: 50,
             both: Some((shot_percent: -10, breath_percent: -15, sailing_moves_percent: 25))),
         gloom_block_percent: -10,
         // `UnitCalcPre.CAS`: a Prayer counts on top of a High Prayer; Just Cause helps the regular units while a hero stands;
@@ -29,8 +29,8 @@ Patch(
         // Under Eternal Night Darkness counts twice for attack and armor.
         eternal_darkness: (melee: 1, ranged: 1, defense: 1, resistance: 0),
         // A sick city, by plague or Pestilence (`UnitCalcPre.CAS`).
-        plague: (melee: -3, ranged: -3, defense: -3, resistance: -6, to_hit: -1, to_block: 0),
-        terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true,
+        plague: (melee: -3, ranged: -3, defense: -3, resistance: -6, to_hit: -10, to_block: 0),
+        terror_modifier: -3, terror_to_hit: -10, entangle_moves: 2, entangle_fliers: true,
         // Death Reckoning (`CombatEndTurn.CAS`): 1 to 4 damage a turn, and 13 percent for Soul Flay, or for
         // Weakness on a creature.
         death_reckoning: Some((least_damage: 1, most_damage: 4, curse_percent: 13, unit_curse: 668 /* soul_flay */,
@@ -110,7 +110,7 @@ Patch(
         haste_counters_once: true, stasis_in_battle: Some(-5), taken_undispellable: true,
         holy_armor: Some((5, 2)), raise_dead_health_percent: Some(50), animate_bonus: Some(1), animate_foes: true, animate_death_creatures: true, garrison_defense: 2, block_bonus_dice: Some(15), city_walls_resist_as_overland: true,
         wall_of_darkness_both_ways: true,
-        blessed_defenders: 1, ward_weakens: Some((2, 3, 3)), fortress_lifts_defenders: true,
+        blessed_defenders: 1, ward_weakens: Some((20, 3, 3)), fortress_lifts_defenders: true,
             cloud_of_shadow_fields: ["terror", "black_prayer", "mana_leak", "gloom"], mastery_is_uncounterable: true,
         warp_never_repeats: true),
     // Life Drain takes no extra mana, and a wizard gets none back from it.

@@ -352,7 +352,7 @@ fn damage_is_sorted_by_what_dealt_it_so_the_dead_know_how_they_fell() {
     assert!(d.points > 0 && d.drained > 0 && d.drained <= d.points);
     let ghoul = Combatant {
         strength: 4,
-        to_hit: 3,
+        to_hit: 30,
         ..special(
             SpecialAttacks {
                 create_undead: true,
@@ -555,8 +555,8 @@ fn eldritch_weapon_takes_a_plus_off_the_defenders_blocks() {
     for _ in 0..3_000 {
         let mut a = def(100, 100, 6);
         let mut b = def(100, 100, 6);
-        a.to_block = 1;
-        b.to_block = 1;
+        a.to_block = 10;
+        b.to_block = 10;
         let weapon = Combatant {
             eldritch: true,
             ..combatant(5, 0)
@@ -907,13 +907,13 @@ fn a_supernatural_blow_of_many_hits_hurts_through_any_defence() {
         105, /* supernatural */
     );
     let least = unit
-        .combatant(Mode::Melee, 30, 7, rules, false, FieldBonus::default())
+        .combatant(Mode::Melee, 30, 70, rules, false, FieldBonus::default())
         .least_damage
         .expect("supernatural");
     let dealt = |least_damage, strength, seed| {
         let attacker = Combatant {
             strength,
-            to_hit: 7,
+            to_hit: 70,
             least_damage,
             ..Combatant::default()
         };
@@ -1445,7 +1445,7 @@ fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
         (0..2_000)
             .map(|_| {
                 let mut d = def(100, 100, defense);
-                d.to_block = 2;
+                d.to_block = 20;
                 process_attack(rules, &combatant(60, 0), 4, &mut d, &mut r).points
             })
             .sum::<i32>()

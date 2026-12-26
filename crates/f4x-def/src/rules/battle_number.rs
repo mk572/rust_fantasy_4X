@@ -9,6 +9,8 @@ use crate::rules::SpellId;
 #[serde(deny_unknown_fields)]
 pub struct ToHitRules {
     pub range_penalty_squares: u32,
+    /// What each such stretch of the distance takes.
+    pub range_penalty: i32,
     pub long_range_most_penalty: i32,
     pub invisibility_penalty_per_square: i32,
     pub blur_penalty: i32,
@@ -22,7 +24,8 @@ impl ToHitRules {
     pub fn range_penalty(&self, distance: u32, long_range: bool) -> i32 {
         let p = distance
             .checked_div(self.range_penalty_squares)
-            .unwrap_or(0) as i32;
+            .unwrap_or(0) as i32
+            * self.range_penalty;
         if long_range {
             p.min(self.long_range_most_penalty)
         } else {
@@ -215,7 +218,7 @@ pub struct TwistRules {
     pub least_moves: HalfInt,
 }
 
-/// Hurricane: the to-hit steps of shots and breath, and the part of their moves ships keep.
+/// Hurricane: the to-hit of shots and breath, and the part of their moves ships keep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct HurricaneRules {

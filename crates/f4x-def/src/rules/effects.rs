@@ -128,7 +128,7 @@ pub struct DamageTraits {
     pub area: bool,
     pub decaying: bool,
     pub mana_per_point: u32,
-    /// Added to the to-hit of the blows, in the steps of the combat die.
+    /// Added to the to-hit of the blows, in percent points.
     pub to_hit: i32,
     /// The damage is never healed and the figures it kills stay dead.
     pub for_good: bool,

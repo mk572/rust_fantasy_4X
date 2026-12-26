@@ -50,15 +50,14 @@ fn a_second_hurricane_adds_what_the_setting_says_and_an_eye_of_the_storm_knows_n
     let two = rules.both.expect("the second one counts");
     let storm = field_spell(Field::Hurricane);
     let mut b = plain_battle(plain(), plain());
-    let die = b.rules().combat_die;
     b.raise_field(Side::Attacker, Field::Hurricane, storm);
     let one = b.field_bonus_for(&b.units[0]);
     assert_eq!(one.shot_to_hit, rules.shot_to_hit);
-    assert_eq!((one.shot_sides, one.breath_sides), (0, 0));
+    assert_eq!(one.breath_to_hit, rules.breath_to_hit);
     b.raise_field(Side::Defender, Field::Hurricane, storm);
     let both = b.field_bonus_for(&b.units[0]);
-    assert_eq!(both.shot_sides, die.sides_of_percent(two.shot_percent));
-    assert_eq!(both.breath_sides, die.sides_of_percent(two.breath_percent));
+    assert_eq!(both.shot_to_hit, rules.shot_to_hit + two.shot_percent);
+    assert_eq!(both.breath_to_hit, rules.breath_to_hit + two.breath_percent);
 
     let flier = units(|u| u.flag(UnitFlag::Flies))[0];
     let mut b = plain_battle(flier, flier);
@@ -85,12 +84,11 @@ fn a_cloud_of_shadow_makes_the_attackers_defend_worse_and_not_the_defenders() {
     let mut f = plain_facts(plain(), plain());
     f.ground.city = Some(city());
     let mut b = Battle::from_facts(&f).battle;
-    let before = [0, 1].map(|i| b.field_bonus_for(&b.units[i]).block_sides);
+    let before = [0, 1].map(|i| b.field_bonus_for(&b.units[i]).to_block);
     let cloud = content.rules.battle.ground.storms[0].spells[0].0;
     b.raise_field(Side::Defender, Field::Gloom, cloud);
-    let after = [0, 1].map(|i| b.field_bonus_for(&b.units[i]).block_sides);
-    let less = b.rules().combat_die.sides_of_percent(percent);
-    assert_eq!(after, [before[0] + less, before[1]]);
+    let after = [0, 1].map(|i| b.field_bonus_for(&b.units[i]).to_block);
+    assert_eq!(after, [before[0] + percent, before[1]]);
 }
 
 #[test]
@@ -143,13 +141,19 @@ fn an_enchantment_cast_in_the_battle_adds_what_only_battle_gives() {
     assert!(checked > 0);
 }
 
+fn blow_to_hit(b: &Battle) -> i32 {
+    let u = &b.units[0];
+    u.melee_combatant(&b.content.rules, false, b.field_bonus_for(u))
+        .to_hit
+}
+
 #[test]
 fn a_better_aim_for_shots_helps_shots_alone() {
     let content = content();
     let aims = |d: &f4x_def::rules::SpellDef| {
         d.effects.iter().find_map(|r| match r.effect {
             Effect::Modify {
-                stat: Stat::RangedHitPercent,
+                stat: Stat::ShotToHit,
                 value,
                 ..
             } => Some(value.floor()),
@@ -164,23 +168,17 @@ fn a_better_aim_for_shots_helps_shots_alone() {
         .expect("a spell for shots");
     let archer = units(|u| u.own_ranged > 0 && u.own_melee > 0)[0];
     let mut b = plain_battle(archer, plain());
-    let sides = |b: &Battle, mode| {
-        let u = &b.units[0];
-        let bonus = b.field_bonus_for(u);
-        u.combatant(mode, 5, 0, &b.content.rules, false, bonus)
-            .hit_sides
-    };
-    let before = [Mode::Melee, Mode::Ranged].map(|m| sides(&b, m));
+    let hits = |b: &Battle| [blow_to_hit(b), b.shot_of(0, 1).0.to_hit];
+    let before = hits(&b);
     let def = content.rules.spells.get(spell);
     let mods = f4x_def::rules::stats::passive_modifiers(
         &def.effects,
         f4x_def::rules::Source::Spell(spell),
     );
     b.enchant_unit(0, spell, b.attacker, &mods, &[]);
-    let after = [Mode::Melee, Mode::Ranged].map(|m| sides(&b, m));
-    let more = b.rules().combat_die.sides_of_percent(percent);
-    assert!(more > 0);
-    assert_eq!(after, [before[0], before[1] + more]);
+    let after = hits(&b);
+    assert!(percent > 0);
+    assert_eq!(after, [before[0], before[1] + percent]);
 }
 
 #[test]
@@ -306,7 +304,7 @@ fn the_shots_of_an_energy_cannon_destroy_the_better_they_hit() {
     let b = Battle::from_facts(&f).battle;
     let u = &b.units[0];
     let die = content.rules.battle.combat_die;
-    for to_hit in [0, 2, 4] {
+    for to_hit in [0, 20, 45] {
         let c = u.combatant(
             Mode::Ranged,
             5,
@@ -315,7 +313,7 @@ fn the_shots_of_an_energy_cannon_destroy_the_better_they_hit() {
             false,
             b.field_bonus_for(u),
         );
-        let percent = (die.odds_by(c.hit_sides_total(0, &content.rules.battle)) * 100.0).round();
+        let percent = (die.hit_odds(c.hit_percent(0)) * 100.0).round();
         assert!(c.special.destruction);
         assert_eq!(c.special.destroy_penalty, percent as i32 / per);
     }
@@ -450,20 +448,13 @@ fn hit_points_given_to_a_unit_are_shared_out_among_its_figures() {
 fn a_better_aim_for_every_attack_helps_every_attack_alike() {
     let content = content();
     let (spell, percent) = (content.rules.spells.iter())
-        .find_map(|(s, d)| Some((s, given(d, Stat::HitPercent)?)))
+        .find_map(|(s, d)| Some((s, given(d, Stat::ToHit).filter(|&n| n > 0)?)))
         .expect("a spell for every attack");
-    let mut b = plain_battle(plain(), plain());
-    let sides = |b: &Battle| {
-        [Mode::Melee, Mode::Ranged, Mode::ThrownOrBreath].map(|mode| {
-            let u = &b.units[0];
-            let bonus = b.field_bonus_for(u);
-            u.combatant(mode, 5, 0, &b.content.rules, false, bonus)
-                .hit_sides
-        })
-    };
-    let before = sides(&b);
+    let archer = units(|u| u.own_ranged > 0 && u.own_melee > 0)[0];
+    let mut b = plain_battle(archer, plain());
+    let hits = |b: &Battle| [blow_to_hit(b), b.shot_of(0, 1).0.to_hit];
+    let before = hits(&b);
     laid_on(&mut b, spell);
-    let more = b.rules().combat_die.sides_of_percent(percent);
-    assert!(more > 0);
-    assert_eq!(sides(&b), before.map(|n| n + more));
+    assert!(percent > 0);
+    assert_eq!(hits(&b), before.map(|n| n + percent));
 }

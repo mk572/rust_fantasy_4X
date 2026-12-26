@@ -162,6 +162,9 @@ impl Say<'_> {
             return None;
         };
         let amount = match op {
+            ModOp::Add if crate::temp_effect_view::is_chance(*stat) => {
+                crate::temp_effect_view::chance(self.rules.battle.combat_die, value.floor())
+            }
             ModOp::Add => signed(*value),
             ModOp::Percent => format!("{}%", signed(*value)),
             _ => value.to_string(),

@@ -362,13 +362,14 @@ mod tests {
                     .iter()
                     .filter_map(|r| match &r.effect {
                         Effect::Modify { stat, .. } if SAID_IN_WORDS.contains(stat) => None,
-                        // One point of these is a tenth.
-                        Effect::Modify {
-                            stat:
-                                Stat::ToHit | Stat::ToBlock | Stat::RangedToHit | Stat::ThrownToHit,
-                            value,
-                            ..
-                        } => Some((value.abs() * 10).to_string()),
+                        // A whole plus is said as such.
+                        Effect::Modify { stat, value, .. }
+                            if crate::temp_effect_view::is_chance(*stat) =>
+                        {
+                            let percent = value.abs().floor();
+                            let die = content.rules.battle.combat_die;
+                            Some(die.whole_pluses(percent).unwrap_or(percent).to_string())
+                        }
                         Effect::Modify { value, .. } => Some(value.abs().to_string()),
                         _ => None,
                     })

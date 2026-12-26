@@ -25,10 +25,8 @@ impl Combatant {
         }
     }
 
-    pub fn hit_sides_total(&self, more: i32, rules: &BattleRules) -> i32 {
-        (self.to_hit + more)
-            .saturating_mul(rules.combat_die.plus_sides)
-            .saturating_add(self.hit_sides)
+    pub fn hit_percent(&self, more: i32) -> i32 {
+        self.to_hit.saturating_add(more)
     }
 }
 
@@ -36,7 +34,6 @@ impl Combatant {
 pub struct Combatant {
     pub strength: i32,
     pub to_hit: i32,
-    pub hit_sides: i32,
     pub miss_percent: i32,
     pub least_damage: Option<f4x_def::rules::LeastDamage>,
     pub mode: Mode,
@@ -62,7 +59,6 @@ pub struct DefenderState {
     pub undead: bool,
     pub figures_max: u32,
     pub to_block: i32,
-    pub block_sides: i32,
     pub figures: u32,
     pub front_damage: i32,
     pub lucky: bool,
@@ -110,28 +106,32 @@ impl DefenderState {
     ) -> i32 {
         let invulnerable = self.effects.contains(UnitEffect::Invulnerability);
         let (bonus_dice, base_dice) = self.block_dice(defense, rules);
-        roll_successes_by(
+        roll_successes(
             rules.combat_die,
             bonus_dice,
-            self.block_sides_against(attacker, rules),
+            rules
+                .combat_die
+                .lowest_block(self.block_percent_against(attacker, rules)),
             rng,
-        ) + roll_successes_by(rules.combat_die, base_dice, 0, rng)
-            + if invulnerable {
-                rules.invulnerability_block
-            } else {
-                0
-            }
+        ) + roll_successes(
+            rules.combat_die,
+            base_dice,
+            rules.combat_die.lowest_block(0),
+            rng,
+        ) + if invulnerable {
+            rules.invulnerability_block
+        } else {
+            0
+        }
     }
 
-    fn block_sides_against(&self, attacker: &Combatant, rules: &BattleRules) -> i32 {
+    fn block_percent_against(&self, attacker: &Combatant, rules: &BattleRules) -> i32 {
         let eldritch = if attacker.eldritch {
             rules.to_hit.eldritch_block_penalty
         } else {
             0
         };
-        (self.to_block - eldritch - attacker.block_penalty)
-            .saturating_mul(rules.combat_die.plus_sides)
-            + self.block_sides
+        self.to_block - eldritch - attacker.block_penalty
     }
 
     fn block_dice(&self, defense: i32, rules: &BattleRules) -> (i32, i32) {
@@ -240,12 +240,8 @@ pub fn kill_figure(def: &mut DefenderState) -> Damage {
     unblockable(def, def.hits)
 }
 
-pub fn roll_successes(die: CombatDie, dice: i32, pluses: i32, rng: &mut dyn Rng) -> i32 {
-    roll_successes_by(die, dice, pluses.saturating_mul(die.plus_sides), rng)
-}
-
-pub fn roll_successes_by(die: CombatDie, dice: i32, sides: i32, rng: &mut dyn Rng) -> i32 {
-    let lowest = die.lowest_success_by(sides);
+/// How many of the dice show `lowest` or more.
+pub fn roll_successes(die: CombatDie, dice: i32, lowest: i32, rng: &mut dyn Rng) -> i32 {
     (0..dice.max(0))
         .filter(|_| rng.random_range(1..=die.sides.max(1)) >= lowest)
         .count() as i32
@@ -388,12 +384,12 @@ fn swing(
         };
     }
     let die = rules.combat_die;
-    let p_hit = die.odds_by(attacker.hit_sides_total(def.luck_against(rules), rules))
+    let p_hit = die.hit_odds(attacker.hit_percent(def.luck_against(rules)))
         * (1.0 - attacker.miss_percent.clamp(0, 100) as f32 / 100.0);
     let (bonus_dice, base_dice) = def.block_dice(defense, rules);
     let (p_bonus, p_base) = (
-        die.odds_by(def.block_sides_against(attacker, rules)),
-        die.odds_by(0),
+        die.block_odds(def.block_percent_against(attacker, rules)),
+        die.block_odds(0),
     );
     let free = if def.effects.contains(UnitEffect::Invulnerability) {
         rules.invulnerability_block
@@ -683,10 +679,12 @@ pub fn process_attack(
             if def.takes_doom(attacker) {
                 strength
             } else {
-                let hits = roll_successes_by(
+                let hits = roll_successes(
                     rules.combat_die,
                     strength,
-                    attacker.hit_sides_total(def.luck_against(rules), rules),
+                    rules
+                        .combat_die
+                        .lowest_hit(attacker.hit_percent(def.luck_against(rules))),
                     rng,
                 );
                 let hits = landed(hits, attacker.miss_percent, rng);
@@ -778,10 +776,12 @@ pub fn spell_attack(
         if def.takes_doom(attacker) {
             strength
         } else {
-            let hits = roll_successes_by(
+            let hits = roll_successes(
                 rules.combat_die,
                 strength,
-                attacker.hit_sides_total(def.luck_against(rules), rules),
+                rules
+                    .combat_die
+                    .lowest_hit(attacker.hit_percent(def.luck_against(rules))),
                 rng,
             );
             let hits = landed(hits, attacker.miss_percent, rng);
@@ -1004,7 +1004,6 @@ mod tests {
             hits,
             defense,
             to_block: 0,
-            block_sides: 0,
             figures,
             front_damage: 0,
             ..DefenderState::default()

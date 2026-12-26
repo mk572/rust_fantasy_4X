@@ -139,19 +139,31 @@ fn the_poison_of_a_unit_is_its_poison_stat_and_the_penalty_of_its_other_special_
     );
 }
 
+fn luck_of(
+    content: &f4x_def::content::Content,
+    unit: &BattleUnit,
+) -> f4x_def::rules::battle_number::LuckyRules {
+    if unit.flag(f4x_def::rules::unit_flag::UnitFlag::Lucky) {
+        content.rules.battle.lucky
+    } else {
+        Default::default()
+    }
+}
+
 #[test]
 fn a_units_to_defend_percent_is_its_block_percent_stat_in_every_version() {
     let mut seen = 0;
     for content in contents() {
         for (_, def) in content.rules.units.iter() {
             let u = unit(&content, def);
+            let luck = luck_of(&content, &u).to_block;
             assert_eq!(
-                u.own_block_percent,
-                def.stat(Stat::BlockPercent) as i32,
+                u.own_to_block - luck,
+                def.stat(Stat::ToBlock) as i32,
                 "{}",
                 def.id
             );
-            seen += usize::from(u.own_block_percent > 0);
+            seen += usize::from(u.own_to_block > 0);
         }
     }
     assert!(seen > 0, "no unit has a block percent");
@@ -202,4 +214,22 @@ fn a_unit_with_two_thrown_attacks_makes_both_each_with_its_own_strength_and_type
         }
     }
     assert!(seen > 0, "no unit has two thrown attacks");
+}
+
+#[test]
+fn every_percent_of_a_units_to_hit_reaches_its_dice() {
+    let mut odd = 0;
+    for content in contents() {
+        let die = content.rules.battle.combat_die;
+        for (_, def) in content.rules.units.iter() {
+            let u = unit(&content, def);
+            let percent = def.stat(Stat::ToHit) as i32 + luck_of(&content, &u).to_hit;
+            assert_eq!(u.own_to_hit, percent, "{}", def.id);
+            let blow = u.melee_combatant(&content.rules, false, Default::default());
+            let more = blow.to_hit - u.weapon_plus(&content.rules);
+            assert_eq!(die.hit_odds(more), die.hit_odds(percent), "{}", def.id);
+            odd += usize::from(die.whole_pluses(percent).is_none());
+        }
+    }
+    assert!(odd > 0, "every unit has whole pluses");
 }

@@ -200,7 +200,7 @@ fn a_warboss_does_not_count_the_buds_of_its_side() {
         .find(|(_, a)| a.horde.is_some())
         .expect("an ability with a horde");
     b.units[0].grant(boss);
-    let hit = |b: &Battle| b.field_bonus_for(&b.units[0]).hit_sides;
+    let hit = |b: &Battle| b.field_bonus_for(&b.units[0]).to_hit;
     let alone = hit(&b);
     assert!(alone > 0, "the boss's own race gets the horde");
     budded(&bud(&mut b, FREE).expect("it casts"));

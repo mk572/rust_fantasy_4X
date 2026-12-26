@@ -384,7 +384,6 @@ impl App {
         let mut lines: Vec<String> = Vec::new();
         for (v, what) in [
             (b.attack, "stat.attack"),
-            (b.to_hit, "stat.to_hit"),
             (b.defense, "stat.defense"),
             (b.moves.floor(), "stat.movement"),
             (b.resistance, "stat.resistance"),
@@ -395,6 +394,16 @@ impl App {
                 let args = Args::new().count("n", v).text("stat", self.text(what));
                 lines.push(self.text_with("item.bonus", &args));
             }
+        }
+        if b.to_hit > 0 {
+            let plus = crate::temp_effect_view::chance(rules.battle.combat_die, b.to_hit);
+            let args = Args::new()
+                .text("n", plus)
+                .text("stat", self.text("stat.to_hit"));
+            lines.insert(
+                usize::from(b.attack > 0),
+                self.text_with("item.chance", &args),
+            );
         }
         if b.spell_save > 0 {
             let args = Args::new().count("n", b.spell_save);

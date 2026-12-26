@@ -27,9 +27,8 @@ pub enum Stat {
     Ammo,
     SpecialLevel,
     Poison,
-    BlockPercent,
-    /// Percent points of to-hit for shots alone.
-    RangedHitPercent,
+    /// To-hit of shots alone, not of thrown weapons and breath.
+    ShotToHit,
     Thrown,
     ThrownSecond,
     Gaze,
@@ -125,8 +124,6 @@ pub enum Stat {
     ProductionPerPower,
     /// Hit points of the whole unit, shared evenly among its figures: each figure gets at least one.
     UnitHits,
-    /// Percent points of to-hit for every attack of the unit.
-    HitPercent,
 }
 
 impl Stat {
@@ -136,6 +133,8 @@ impl Stat {
             | Stat::ToBlock
             | Stat::MeleeToHit
             | Stat::RangedToHit
+            | Stat::ShotToHit
+            | Stat::ThrownToHit
             | Stat::CityUnrest
             | Stat::CityGrowth
             | Stat::CityMaxSize

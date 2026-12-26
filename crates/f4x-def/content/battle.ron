@@ -18,10 +18,10 @@
     self_destruct: (damage_per_figure: 4, at_most_percent: 50),
     // Tactical Retreat: a unit that is not the last of its side can leave the field after losing 3/4 of its hit points.
     retreat: (at_least_lost_percent: 75),
-    // The die a blow and a block roll: it succeeds on success_from or better, one lower for each plus
-    // to hit or to block (a plus is ten percentage points: plus_sides), and its highest side always
-    // succeeds. A hundred sides count Warlord's finer percents.
-    combat_die: (sides: 100, success_from: 71, plus_sides: 10),
+    // The die a blow and a block roll: it succeeds on success_from or better, one lower for each percent
+    // to hit or to block. A blow hits at least least_hit_percent of the time; a block may fail always. Whatever adds to hit or to block says how many
+    // percent. The player reads plus_percent of them as "+1 To Hit", and what is no whole plus as a percentage.
+    combat_die: (sides: 100, success_from: 71, plus_percent: 10, least_hit_percent: 10),
     // The percent of its defence a unit rolls against an armour piercing attack (rounded down).
     armor_piercing_defense_percent: 50,
     // Cracks Call: a unit over the fissure falls in one time in this many.
@@ -30,25 +30,25 @@
     // resistance. A dispel rolls 1 to dispel_die against dispel_die * strength / (strength + difficulty).
     resistance_die: 10,
     dispel_die: 250,
-    // To hit and to block. Arrows and boulders lose a point for each range_penalty_squares of
+    // To hit and to block, in percent. Arrows and boulders lose range_penalty for each range_penalty_squares of
     // distance, at most long_range_most_penalty for a long range shooter; an invisible target costs
     // invisibility_penalty_per_square for each square, Blur blur_penalty. Magic weapons (and Eldritch
     // Weapon) add magic_weapon_bonus; Eldritch Weapon takes eldritch_block_penalty off the blocks.
-    to_hit: (range_penalty_squares: 3, long_range_most_penalty: 1, invisibility_penalty_per_square: 1,
-        blur_penalty: 1, blur_miss_percent: 0, blur_invisible_miss_percent: 0, magic_weapon_bonus: 1, eldritch_block_penalty: 1),
+    to_hit: (range_penalty_squares: 3, range_penalty: 10, long_range_most_penalty: 10, invisibility_penalty_per_square: 10,
+        blur_penalty: 10, blur_miss_percent: 0, blur_invisible_miss_percent: 0, magic_weapon_bonus: 10, eldritch_block_penalty: 10),
     // What weapons of each quality add to the attacks and the defence: magic, mithril, adamantium.
     weapon_material_bonus: [0, 1, 2],
     // The Lucky ability: what the unit gains, and what whoever attacks it loses to hit.
-    lucky: (to_hit: 1, to_block: 1, resistance: 1, attacker_to_hit: -1),
+    lucky: (to_hit: 10, to_block: 10, resistance: 1, attacker_to_hit: -10),
     // The spells on the whole field: what they add to the numbers of the units they fall on.
     fields: (
         // True Light and Darkness: every number of a life or death creature, up or down.
         light_and_darkness: 1,
-        warp_reality: (to_hit: -2),
+        warp_reality: (to_hit: -20),
         black_prayer: (melee: -1, ranged: -1, defense: -1, resistance: -2),
-        prayer: (to_hit: 1, to_block: 1, resistance: 1),
+        prayer: (to_hit: 10, to_block: 10, resistance: 1),
         // High Prayer takes the place of Prayer.
-        high_prayer: (melee: 2, defense: 2, resistance: 3, to_hit: 1, to_block: 1),
+        high_prayer: (melee: 2, defense: 2, resistance: 3, to_hit: 10, to_block: 10),
         metal_fires: (melee: 1, ranged: 1),
         blazing_march: (melee: 3, ranged: 3),
         // The part of a hero's Leadership that the ranged attacks get.
@@ -63,9 +63,8 @@
         breakthrough_melee: 1,
         swiftness: (moves: 2, melee_moves: 3, defense_percent: 10),
         temporal_twist: (moves: 1, creature_moves: 2, least_moves: 0.5),
-        // To-hit in steps of 10 percent.
-        hurricane: (shot_to_hit: -2, breath_to_hit: -3, sailing_moves_percent: 50),
-        freezing_rain: (strength: 4, to_hit: 3, freeze_percent: 50),
+        hurricane: (shot_to_hit: -20, breath_to_hit: -30, sailing_moves_percent: 50),
+        freezing_rain: (strength: 4, to_hit: 30, freeze_percent: 50),
         lucky_star: (melee: 1, ranged: 1, defense: 1, resistance: 1),
         jinx: (melee: -1, ranged: -1, defense: -1, resistance: -1),
         rust: (first_modifier: -3, second_modifier: -5, attack: 3),
@@ -106,7 +105,7 @@
             warp: 88 /* warp_creature */, strikes: (103 /* doom_bolt */, 100 /* warp_lightning */, 108 /* flame_strike */), confusion: 45 /* confusion */),
         // The enchantments Mystic Surge can draw (Caster of Magic's program; a spell that is
         // switched off draws nothing). Invisibility and Righteousness are not among them.
-        mystic_surge: (to_block: 1, again_percent: 70, outcomes: 31, pool: [98 /* immolation */, 43 /* guardian_wind */, 251 /* blood_lust */, 163 /* cloak_of_fear */, 180 /* wraith_form */, 30 /* regeneration */, 249 /* land_linking */, 7 /* water_walking */, 1 /* resist_elements */, 20 /* elemental_armor */, 250 /* focus_magic */, 23 /* iron_skin */, 122 /* endurance */, 53 /* spell_lock */, 69 /* haste */, 62 /* wind_walking */, 55 /* flight */, 40 /* resist_magic */, 68 /* magic_immunity */, 93 /* flame_blade */, 130 /* true_sight */, 123 /* holy_weapon */, 129 /* heroism */, 120 /* bless */, 140 /* lionheart */, 125 /* holy_armor */, 142 /* invulnerability */]),
+        mystic_surge: (to_block: 10, again_percent: 70, outcomes: 31, pool: [98 /* immolation */, 43 /* guardian_wind */, 251 /* blood_lust */, 163 /* cloak_of_fear */, 180 /* wraith_form */, 30 /* regeneration */, 249 /* land_linking */, 7 /* water_walking */, 1 /* resist_elements */, 20 /* elemental_armor */, 250 /* focus_magic */, 23 /* iron_skin */, 122 /* endurance */, 53 /* spell_lock */, 69 /* haste */, 62 /* wind_walking */, 55 /* flight */, 40 /* resist_magic */, 68 /* magic_immunity */, 93 /* flame_blade */, 130 /* true_sight */, 123 /* holy_weapon */, 129 /* heroism */, 120 /* bless */, 140 /* lionheart */, 125 /* holy_armor */, 142 /* invulnerability */]),
         life_drain_mana_per_penalty: 5,
         life_drain_mana_per_point: 3,
         // Earth to Mud reaches this many squares from its centre.

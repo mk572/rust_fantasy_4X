@@ -764,7 +764,6 @@ impl BattleUnit {
             undead: self.undead,
             figures_max: self.figures_start,
             to_block: self.own_to_block + bonus.to_block,
-            block_sides: bonus.block_sides,
             figures,
             front_damage,
             lucky: self.flag(UnitFlag::Lucky),
@@ -851,9 +850,11 @@ impl BattleUnit {
         let Some((low, _)) = rules.battle.changes.holy_armor else {
             return 0;
         };
-        i32::from(
-            self.effects(rules).contains(UnitEffect::HolyArmor) && self.own_base_defense() > low,
-        )
+        if self.effects(rules).contains(UnitEffect::HolyArmor) && self.own_base_defense() > low {
+            rules.battle.combat_die.plus_percent
+        } else {
+            0
+        }
     }
 
     pub fn own_base_defense(&self) -> i32 {
@@ -973,25 +974,6 @@ impl BattleUnit {
         )
     }
 
-    /// What the unit itself adds to the to-hit of its shots, in sides of the combat die.
-    fn shot_sides(&self, rules: &Rules) -> i32 {
-        rules.battle.combat_die.sides_of_percent(self.shot_percent)
-    }
-
-    /// The same for every attack.
-    fn own_sides(&self, rules: &Rules) -> i32 {
-        rules.battle.combat_die.sides_of_percent(self.hit_percent)
-    }
-
-    fn throws_breath(&self, abilities: &[Ability], rules: &Rules) -> bool {
-        abilities.iter().any(|&a| {
-            let attack = &rules.abilities.get(a).thrown_attack;
-            attack
-                .as_ref()
-                .is_some_and(|t| !t.types.contains(&DamageType::MundaneWeapon))
-        })
-    }
-
     pub fn rampage_breath(&self, rules: &Rules) -> Option<(Ability, Ability)> {
         self.hero_values.iter().find_map(|&(a, _)| {
             let breath = rules.abilities.try_get(a)?.rampage?.breath?;
@@ -1063,14 +1045,7 @@ impl BattleUnit {
                 .iter()
                 .find_map(|&a| rules.abilities.try_get(a)?.shots_destroy_per);
             if let Some(per) = per {
-                let die = rules.battle.combat_die;
-                let odds = die.odds_by(
-                    to_hit * die.plus_sides
-                        + bonus.hit_sides
-                        + self.own_sides(rules)
-                        + bonus.shot_sides
-                        + self.shot_sides(rules),
-                );
+                let odds = rules.battle.combat_die.hit_odds(to_hit);
                 special.destruction = true;
                 special.destroy_penalty = (odds * 100.0).round() as i32 / per.max(1);
             }
@@ -1088,16 +1063,6 @@ impl BattleUnit {
         Combatant {
             strength,
             to_hit,
-            hit_sides: bonus.hit_sides
-                + self.own_sides(rules)
-                + match mode {
-                    Mode::Melee => 0,
-                    Mode::Ranged => bonus.shot_sides + self.shot_sides(rules),
-                    Mode::ThrownOrBreath if self.throws_breath(&abilities, rules) => {
-                        bonus.breath_sides
-                    }
-                    Mode::ThrownOrBreath => bonus.shot_sides,
-                },
             mode,
             miss_percent: 0,
             least_damage: abilities

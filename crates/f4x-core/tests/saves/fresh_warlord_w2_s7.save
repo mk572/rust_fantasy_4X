@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 8bb14a73896479b6
+// f4x save, version 7, game 0.2.0, checksum 065b3390e013f0c9
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "e39bec1aa45ded3d4a18c72d52d5ffaebd0bb79dc5d5350d846103db4d45c95f",
+    content: "36b26f93beed2b21269caa6679a5ccf322f647f62cb837206f1ed2e8e42f9b8a",
     human: None,
     diplomacy: (
         pairs: [],
@@ -5260,7 +5260,7 @@
         feature: Some(1),
         at: (plane: Arcanus, x: 48, y: 10),
         node: None,
-        lair: Some((intact: true, gold: 923, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: true, fought_by: [], apparent: Some(390))),
+        lair: Some((intact: true, gold: 923, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: true, fought_by: [], apparent: Some(427))),
         owner: None,
     ), (
         serial: 29,
@@ -5379,14 +5379,14 @@
         feature: Some(21),
         at: (plane: Arcanus, x: 28, y: 21),
         node: None,
-        lair: Some((intact: true, gold: 1413, mana: 407, items: [], prisoner: false, special: 1, spell: 0, vial: false, fought_by: [], apparent: Some(16))),
+        lair: Some((intact: true, gold: 1413, mana: 407, items: [], prisoner: false, special: 1, spell: 0, vial: false, fought_by: [], apparent: Some(22))),
         owner: None,
     ), (
         serial: 153,
         feature: Some(1),
         at: (plane: Arcanus, x: 35, y: 21),
         node: None,
-        lair: Some((intact: true, gold: 711, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: true, fought_by: [], apparent: Some(217))),
+        lair: Some((intact: true, gold: 711, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: true, fought_by: [], apparent: Some(250))),
         owner: None,
     ), (
         serial: 163,
@@ -5498,7 +5498,7 @@
         feature: Some(8),
         at: (plane: Arcanus, x: 31, y: 27),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 0, items: [1482], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(405))),
+        lair: Some((intact: true, gold: 0, mana: 0, items: [1482], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(460))),
         owner: None,
     ), (
         serial: 280,
@@ -5533,7 +5533,7 @@
         feature: Some(8),
         at: (plane: Arcanus, x: 44, y: 30),
         node: None,
-        lair: Some((intact: true, gold: 30, mana: 137, items: [], prisoner: false, special: 5, spell: 0, vial: false, fought_by: [], apparent: Some(1387))),
+        lair: Some((intact: true, gold: 30, mana: 137, items: [], prisoner: false, special: 5, spell: 0, vial: false, fought_by: [], apparent: Some(1402))),
         owner: None,
     ), (
         serial: 323,
@@ -5575,14 +5575,14 @@
         feature: Some(3),
         at: (plane: Myrror, x: 6, y: 7),
         node: None,
-        lair: Some((intact: true, gold: 194, mana: 106, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(167))),
+        lair: Some((intact: true, gold: 194, mana: 106, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(199))),
         owner: None,
     ), (
         serial: 363,
         feature: Some(1),
         at: (plane: Myrror, x: 20, y: 7),
         node: None,
-        lair: Some((intact: true, gold: 554, mana: 321, items: [], prisoner: false, special: 3, spell: 0, vial: false, fought_by: [], apparent: Some(1196))),
+        lair: Some((intact: true, gold: 554, mana: 321, items: [], prisoner: false, special: 3, spell: 0, vial: false, fought_by: [], apparent: Some(1282))),
         owner: None,
     ), (
         serial: 369,
@@ -5659,7 +5659,7 @@
         feature: Some(7),
         at: (plane: Myrror, x: 32, y: 15),
         node: None,
-        lair: Some((intact: true, gold: 442, mana: 418, items: [], prisoner: false, special: 3, spell: 0, vial: false, fought_by: [], apparent: Some(364))),
+        lair: Some((intact: true, gold: 442, mana: 418, items: [], prisoner: false, special: 3, spell: 0, vial: false, fought_by: [], apparent: Some(423))),
         owner: None,
     ), (
         serial: 441,
@@ -5673,7 +5673,7 @@
         feature: Some(7),
         at: (plane: Myrror, x: 49, y: 16),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 592, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(420))),
+        lair: Some((intact: true, gold: 0, mana: 592, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(428))),
         owner: None,
     ), (
         serial: 461,
@@ -5799,7 +5799,7 @@
         feature: Some(1),
         at: (plane: Arcanus, x: 42, y: 15),
         node: None,
-        lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(21))),
+        lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(28))),
         owner: None,
     ), (
         serial: 590,
@@ -5813,14 +5813,14 @@
         feature: Some(3),
         at: (plane: Arcanus, x: 16, y: 17),
         node: None,
-        lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(18))),
+        lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(24))),
         owner: None,
     ), (
         serial: 596,
         feature: Some(1),
         at: (plane: Arcanus, x: 22, y: 21),
         node: None,
-        lair: Some((intact: true, gold: 160, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(24))),
+        lair: Some((intact: true, gold: 160, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(30))),
         owner: None,
     ), (
         serial: 599,

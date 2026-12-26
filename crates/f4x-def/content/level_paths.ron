@@ -8,21 +8,21 @@
     (num: 0, id: "hero_xp", levels: [
         (xp: 0, effects: []),
         (xp: 20, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
-        (xp: 60, effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (xp: 60, effects: [(effect: Modify(stat: ToHit, op: Add, value: 10)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
         (xp: 120, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
         (xp: 200, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
-        (xp: 300, effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (xp: 300, effects: [(effect: Modify(stat: ToHit, op: Add, value: 10)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
         (xp: 450, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
         (xp: 600, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
-        (xp: 1000, effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (xp: 1000, effects: [(effect: Modify(stat: ToHit, op: Add, value: 10)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
     ]),
     (num: 1, id: "standard_xp", levels: [
         (xp: 0, effects: []),
         (xp: 20, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1))]),
         (xp: 60, effects: [(effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1))]),
-        (xp: 120, effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (xp: 120, effects: [(effect: Modify(stat: ToHit, op: Add, value: 10)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
     ], bonus: [
-        (effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1))]),
-        (effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
+        (effects: [(effect: Modify(stat: ToHit, op: Add, value: 10)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1))]),
+        (effects: [(effect: Modify(stat: ToHit, op: Add, value: 10)), (effect: Modify(stat: Resistance, op: Add, value: 1)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Ranged, op: Add, value: 1)), (effect: Modify(stat: MaxHp, op: Add, value: 1))]),
     ]),
 ]

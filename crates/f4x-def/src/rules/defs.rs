@@ -822,6 +822,9 @@ pub struct PerLevel {
     pub numerator: i32,
     pub denominator: i32,
     pub level_offset: i32,
+    /// What each whole step counts for, if not one.
+    #[serde(default)]
+    pub step: Option<i32>,
 }
 
 impl PerLevel {
@@ -829,7 +832,9 @@ impl PerLevel {
         (level as i32)
             .saturating_add(self.level_offset)
             .saturating_mul(self.numerator)
-            / self.denominator.max(1)
+            .checked_div(self.denominator.max(1))
+            .unwrap_or(0)
+            .saturating_mul(self.step.unwrap_or(1))
     }
 }
 
@@ -1679,7 +1684,7 @@ pub struct SecondStrike {
 #[serde(deny_unknown_fields)]
 pub struct Mission {
     pub power: i32,
-    /// To-hit the defenders lose for each unhappy citizen, in percent.
+    /// To-hit the defenders lose for each unhappy citizen.
     pub hit_percent: i32,
     /// Resistance they lose for each unhappy citizen, in tenths.
     pub resist_tenths: i32,

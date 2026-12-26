@@ -67,7 +67,7 @@ impl Battle {
         let moves = self.units[id].moves.floor();
         let attacker = Combatant {
             strength: (moves * trap.strength_per_move).max(trap.least_strength),
-            hit_sides: rules.combat_die.sides_of_percent(trap.hit_percent_more),
+            to_hit: trap.hit_percent_more,
             ..Combatant::default()
         };
         let bonus = self.field_bonus_for(&self.units[id]);

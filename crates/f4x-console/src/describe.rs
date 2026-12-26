@@ -840,7 +840,7 @@ pub fn magic_item(world: &World, item: &f4x_core::item::Item) -> String {
     let b = item.bonus;
     let mut parts: Vec<String> = [
         ("attack", b.attack),
-        ("to hit", b.to_hit),
+        ("% to hit", b.to_hit),
         ("defense", b.defense),
         ("moves", b.moves.floor()),
         ("resistance", b.resistance),
@@ -850,7 +850,10 @@ pub fn magic_item(world: &World, item: &f4x_core::item::Item) -> String {
     ]
     .into_iter()
     .filter(|(_, v)| *v != 0)
-    .map(|(n, v)| format!("{v:+} {n}"))
+    .map(|(n, v)| match n.strip_prefix('%') {
+        Some(n) => format!("{v:+}%{n}"),
+        None => format!("{v:+} {n}"),
+    })
     .collect();
     parts.extend(item.powers.iter().map(|&p| {
         rules

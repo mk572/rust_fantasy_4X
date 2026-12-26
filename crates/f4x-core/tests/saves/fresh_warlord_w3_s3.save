@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 8dbadd2027251003
+// f4x save, version 7, game 0.2.0, checksum d6a865507a420bf5
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "e39bec1aa45ded3d4a18c72d52d5ffaebd0bb79dc5d5350d846103db4d45c95f",
+    content: "36b26f93beed2b21269caa6679a5ccf322f647f62cb837206f1ed2e8e42f9b8a",
     human: None,
     diplomacy: (
         pairs: [],
@@ -5408,7 +5408,7 @@
         feature: Some(14),
         at: (plane: Arcanus, x: 41, y: 9),
         node: None,
-        lair: Some((intact: true, gold: 375, mana: 185, items: [], prisoner: false, special: 1, spell: 0, vial: false, fought_by: [], apparent: Some(216))),
+        lair: Some((intact: true, gold: 375, mana: 185, items: [], prisoner: false, special: 1, spell: 0, vial: false, fought_by: [], apparent: Some(258))),
         owner: None,
     ), (
         serial: 48,
@@ -5429,7 +5429,7 @@
         feature: Some(13),
         at: (plane: Arcanus, x: 33, y: 11),
         node: None,
-        lair: Some((intact: true, gold: 300, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(92))),
+        lair: Some((intact: true, gold: 300, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(104))),
         owner: None,
     ), (
         serial: 72,
@@ -5457,7 +5457,7 @@
         feature: Some(14),
         at: (plane: Arcanus, x: 12, y: 16),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 148, items: [843], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(462))),
+        lair: Some((intact: true, gold: 0, mana: 148, items: [843], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(495))),
         owner: None,
     ), (
         serial: 108,
@@ -5632,7 +5632,7 @@
         feature: Some(8),
         at: (plane: Arcanus, x: 12, y: 31),
         node: None,
-        lair: Some((intact: true, gold: 500, mana: 0, items: [], prisoner: false, special: 4, spell: 0, vial: false, fought_by: [], apparent: Some(1194))),
+        lair: Some((intact: true, gold: 500, mana: 0, items: [], prisoner: false, special: 4, spell: 0, vial: false, fought_by: [], apparent: Some(1294))),
         owner: None,
     ), (
         serial: 278,
@@ -5660,7 +5660,7 @@
         feature: Some(1),
         at: (plane: Arcanus, x: 38, y: 33),
         node: None,
-        lair: Some((intact: true, gold: 289, mana: 0, items: [456], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(453))),
+        lair: Some((intact: true, gold: 289, mana: 0, items: [456], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(470))),
         owner: None,
     ), (
         serial: 310,
@@ -5709,7 +5709,7 @@
         feature: Some(18),
         at: (plane: Myrror, x: 38, y: 7),
         node: None,
-        lair: Some((intact: true, gold: 802, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(577))),
+        lair: Some((intact: true, gold: 802, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(608))),
         owner: None,
     ), (
         serial: 365,
@@ -5786,7 +5786,7 @@
         feature: Some(1),
         at: (plane: Myrror, x: 43, y: 16),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 260, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(96))),
+        lair: Some((intact: true, gold: 0, mana: 260, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(110))),
         owner: None,
     ), (
         serial: 452,
@@ -5898,7 +5898,7 @@
         feature: Some(7),
         at: (plane: Myrror, x: 25, y: 32),
         node: None,
-        lair: Some((intact: true, gold: 130, mana: 356, items: [1637], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(361))),
+        lair: Some((intact: true, gold: 130, mana: 356, items: [1637], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(409))),
         owner: None,
     ), (
         serial: 572,
@@ -5968,7 +5968,7 @@
         feature: Some(3),
         at: (plane: Arcanus, x: 20, y: 8),
         node: None,
-        lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(23))),
+        lair: Some((intact: true, gold: 120, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(31))),
         owner: None,
     ), (
         serial: 626,
@@ -5982,7 +5982,7 @@
         feature: Some(8),
         at: (plane: Arcanus, x: 13, y: 9),
         node: None,
-        lair: Some((intact: true, gold: 160, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(24))),
+        lair: Some((intact: true, gold: 160, mana: 0, items: [], prisoner: false, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(30))),
         owner: None,
     )],
     items: [],

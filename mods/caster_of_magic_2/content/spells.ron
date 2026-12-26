@@ -93,7 +93,7 @@
         (num: 48 /* nagas */, cost: 73, research_cost: 320),
         (num: 49 /* psionic_blast */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 18, types: [Illusion, Magic, SorceryRealm], resistible: true))], cost: 20, research_cost: 380),
         (num: 50 /* blur */, research_cost: 480, rarity: Common),
-        (num: 52 /* vertigo */, save: Some((modifier: -4, types: [Illusion])), effects: [(effect: Modify(stat: ToHit, op: Add, value: -3)), (effect: Modify(stat: ToBlock, op: Add, value: -1))], cost: 10, research_cost: 640),
+        (num: 52 /* vertigo */, save: Some((modifier: -4, types: [Illusion])), effects: [(effect: Modify(stat: ToHit, op: Add, value: -30)), (effect: Modify(stat: ToBlock, op: Add, value: -10))], cost: 10, research_cost: 640),
         (num: 53 /* spell_lock */, cost: 100, research_cost: 1280),
         (num: 55 /* flight */, upkeep: 2, cost: 22, research_cost: 1280, effects: [(effect: GrantAbility(23)), (effect: Modify(stat: Moves, op: Min, value: 3)), (effect: Modify(stat: Sight, op: Min, value: 2))]),
         (num: 57 /* spell_blast */, rarity: Rare, research_cost: 5600),

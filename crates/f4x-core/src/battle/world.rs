@@ -228,7 +228,6 @@ impl World {
             } else {
                 0
             },
-            block_sides: 0,
             figures: figures_left,
             front_damage: figures_left as i32 * hits - (figures as i32 * hits - hurt),
             lucky,

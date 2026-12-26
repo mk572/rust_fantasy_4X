@@ -2,6 +2,7 @@
 {
     "item.vault": "Tresor der Festung",
     "item.bonus": "+{n} {stat}",
+    "item.chance": "{n} {stat}",
     "item.spell_save": "-{n} Zauberrettung",
     "item.charges": "{spell} x {n}",
     // A vial teaches a hero an ability.

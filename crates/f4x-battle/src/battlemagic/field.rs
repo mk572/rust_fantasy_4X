@@ -452,8 +452,9 @@ impl Battle {
         b.defense += auras.barrier;
         if u.is_fantastic() {
             let steps = auras.linker;
-            b.to_hit += (steps + 1) / 2;
-            b.to_block += steps / 2;
+            let plus = self.rules().combat_die.plus_percent;
+            b.to_hit += (steps + 1) / 2 * plus;
+            b.to_block += steps / 2 * plus;
         }
         b.resistance -= self.sky.resistance_loss;
         if u.is_fantastic() && u.realm != Some(Realm::Death) {
@@ -469,16 +470,13 @@ impl Battle {
             });
         b.to_hit += to_hit;
         b.to_block += to_block;
-        let die = self.rules().combat_die;
-        let sides_of = |percent: i32| die.sides_of_percent(percent);
-        b.block_sides += sides_of(u.own_block_percent);
         {
             let rules = &self.content.rules;
             let race = u.race();
             let horde = auras.hordes.iter().find(|h| Some(h.0) == race);
             let horde = horde.map_or(0, |h| h.1);
-            b.hit_sides += sides_of(horde);
-            b.block_sides += sides_of(horde);
+            b.to_hit += horde;
+            b.to_block += horde;
             for (bearer, pox) in auras.poxes.iter().chain(&self.auras(mine.other()).poxes) {
                 let loss = if bearer.is_some() && *bearer == race {
                     pox.own
@@ -501,8 +499,8 @@ impl Battle {
                 .max()
                 .unwrap_or(0);
             if night && vision > 0 {
-                b.hit_sides += sides_of(vision);
-                b.block_sides += sides_of(vision);
+                b.to_hit += vision;
+                b.to_block += vision;
             }
             if u.abilities
                 .iter()
@@ -525,8 +523,8 @@ impl Battle {
                 let helped = aura.mark.is_some_and(|m| u.has(m))
                     || aura.realm.is_some_and(|r| u.realm == Some(r));
                 if helped {
-                    b.hit_sides += sides_of(v * aura.to_hit);
-                    b.block_sides += sides_of(v * aura.to_block);
+                    b.to_hit += v * aura.to_hit;
+                    b.to_block += v * aura.to_block;
                     if aura.resistance_div > 0 {
                         b.resistance += v / aura.resistance_div;
                     }
@@ -573,7 +571,7 @@ impl Battle {
             b.resistance += self.rules().node_aura_bonus;
         }
         if let Some(home) = self.home_bonus(u) {
-            b.hit_sides += sides_of(home.hit_percent);
+            b.to_hit += home.hit_percent;
             b.defense += home.defense;
         }
         if own(Field::Plague) {
@@ -597,15 +595,15 @@ impl Battle {
             b.shot_to_hit += fields.hurricane.shot_to_hit;
             b.breath_to_hit += fields.hurricane.breath_to_hit;
             if let Some(two) = self.two_hurricanes() {
-                b.shot_sides += sides_of(two.shot_percent);
-                b.breath_sides += sides_of(two.breath_percent);
+                b.shot_to_hit += two.shot_percent;
+                b.breath_to_hit += two.breath_percent;
             }
         }
         if self.has_field(u.side.other(), Field::Gloom) {
-            b.block_sides += sides_of(fields.gloom_block_percent);
+            b.to_block += fields.gloom_block_percent;
         }
         if let Some(burial) = self.rules().changes.burial.filter(|_| u.buried) {
-            b.block_sides += sides_of(burial.block_percent);
+            b.to_block += burial.block_percent;
         }
         let abilities = &self.content.rules.abilities;
         if u.abilities

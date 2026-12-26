@@ -298,7 +298,13 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
             _ => input.rules.hero_value(name, tier, level),
         };
         out.push(Special {
-            name: if n > 0 {
+            name: if n > 0 && name == "blademaster" {
+                let plus = crate::temp_effect_view::chance(input.rules.battle.combat_die, n);
+                input.texts.get(
+                    "unit.ability_chance",
+                    &Args::new().text("name", shown).text("n", plus),
+                )
+            } else if n > 0 {
                 input.texts.get(
                     "unit.ability_plus",
                     &Args::new().text("name", shown).count("n", n),
@@ -361,7 +367,8 @@ pub(crate) fn specials(input: &SpecialsInput) -> Vec<Special> {
         } else {
             ("to_hit_minus", "unit.to_hit_minus")
         };
-        let args = Args::new().count("n", input.to_hit);
+        let shown = crate::temp_effect_view::chance(input.rules.battle.combat_die, input.to_hit);
+        let args = Args::new().text("n", shown);
         out.push(plain(input.texts.get(key, &args), Some(icon)));
     }
     if input.construction {
@@ -1091,7 +1098,7 @@ mod tests {
         let list = specials(&SpecialsInput {
             abilities: &abilities,
             ammo: 8,
-            to_hit: 1,
+            to_hit: 10,
             construction: false,
             scouting: 0,
             mana: 0,

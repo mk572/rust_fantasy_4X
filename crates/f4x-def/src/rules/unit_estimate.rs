@@ -143,11 +143,11 @@ impl Rules {
         let figures = s(Stat::Figures).max(0.0);
         let life = (figures + 1.0) / 2.0;
         let melee = s(Stat::Melee).max(0.0)
-            * die.odds((s(Stat::ToHit) + s(Stat::MeleeToHit)) as i32)
+            * die.hit_odds((s(Stat::ToHit) + s(Stat::MeleeToHit)) as i32)
             * life;
         let shot = if s(Stat::Ranged) > 0.0 {
             s(Stat::Ranged)
-                * die.odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32)
+                * die.hit_odds((s(Stat::ToHit) + s(Stat::RangedToHit) + s(Stat::ShotToHit)) as i32)
                 * s(Stat::Ammo).clamp(0.0, e.shot_cap as f32)
                 * life
         } else {
@@ -157,7 +157,7 @@ impl Rules {
             .into_iter()
             .map(|k| s(k).max(0.0))
             .sum::<f32>()
-            * die.odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32)
+            * die.hit_odds((s(Stat::ToHit) + s(Stat::RangedToHit)) as i32)
             * life;
         let ranged = shot + thrown;
         let base = |b: Base| match b {
@@ -323,7 +323,7 @@ impl Rules {
                 .unwrap_or(RangedKind::None);
             mods.extend(h.modifiers(self, level, kind));
         }
-        const STATS: [Stat; 14] = [
+        const STATS: [Stat; 15] = [
             Stat::Melee,
             Stat::Ranged,
             Stat::Thrown,
@@ -336,6 +336,7 @@ impl Rules {
             Stat::ToHit,
             Stat::MeleeToHit,
             Stat::RangedToHit,
+            Stat::ShotToHit,
             Stat::Ammo,
             Stat::SpecialLevel,
         ];

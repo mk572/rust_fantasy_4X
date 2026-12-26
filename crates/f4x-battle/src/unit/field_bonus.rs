@@ -16,17 +16,12 @@ pub struct FieldBonus {
     pub hits: i32,
     pub to_hit: i32,
     pub to_block: i32,
-    pub hit_sides: i32,
-    pub block_sides: i32,
     pub magical: bool,
     pub invisible: bool,
     pub blur: bool,
     /// Added to the to-hit of shots and thrown weapons, and of breath, alone.
     pub shot_to_hit: i32,
     pub breath_to_hit: i32,
-    /// The same in sides of the combat die.
-    pub shot_sides: i32,
-    pub breath_sides: i32,
 }
 
 impl FieldBonus {
@@ -118,11 +113,11 @@ impl<'a> UnitNow<'a> {
     }
 
     pub fn hit_chance(&self, die: f4x_def::rules::CombatDie) -> f32 {
-        die.odds_by(self.to_hit() * die.plus_sides + self.bonus.hit_sides)
+        die.hit_odds(self.to_hit())
     }
 
     pub fn block_chance(&self, die: f4x_def::rules::CombatDie) -> f32 {
-        die.odds_by(self.to_block() * die.plus_sides + self.bonus.block_sides)
+        die.block_odds(self.to_block())
     }
 
     pub fn flag(&self, flag: UnitFlag) -> bool {

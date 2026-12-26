@@ -445,7 +445,10 @@ fn black_prayer_curses_the_enemy_and_warp_reality_every_unit_but_chaos() {
         Field::WarpReality,
         spell_for(Field::WarpReality),
     );
-    assert_eq!(b.now(0).unwrap().to_hit(), ours.own_to_hit - 2);
+    assert_eq!(
+        b.now(0).unwrap().to_hit(),
+        ours.own_to_hit + b.rules().fields.warp_reality.to_hit
+    );
     assert_eq!(
         b.now(1).unwrap().to_hit(),
         enemy.own_to_hit,
@@ -717,7 +720,8 @@ fn blur_takes_one_off_the_chance_to_hit_unless_the_attacker_sees_through_illusio
     );
     assert_eq!(b.blur_penalty(0, 1), 0);
     b.raise_field(Side::Defender, Field::Blur, spell_for(Field::Blur));
-    assert_eq!(b.blur_penalty(0, 1), 1, "whatever the distance");
+    let penalty = b.rules().to_hit.blur_penalty;
+    assert_eq!(b.blur_penalty(0, 1), penalty, "whatever the distance");
     assert_eq!(
         b.blur_penalty(1, 0),
         0,
@@ -739,10 +743,15 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
         &[(167 /* night_stalker */, (6, 5))],
         3,
     );
-    assert_eq!(b.invisibility_penalty(0, 1), 1, "adjacent");
+    let each = b.rules().to_hit.invisibility_penalty_per_square;
+    assert_eq!(b.invisibility_penalty(0, 1), each, "adjacent");
     assert_eq!(b.invisibility_penalty(1, 0), 0);
     b.units[0].cell = (1, 5);
-    assert_eq!(b.invisibility_penalty(0, 1), 5, "one for each square");
+    assert_eq!(
+        b.invisibility_penalty(0, 1),
+        5 * each,
+        "so much for each square"
+    );
     let b = battle_of(
         &[(165 /* skeletons */, (5, 5))],
         &[(167 /* night_stalker */, (6, 5))],
@@ -759,7 +768,7 @@ fn an_invisible_creature_is_harder_to_hit_unless_the_attacker_sees_through_illus
         Field::MassInvisibility,
         spell_for(Field::MassInvisibility),
     );
-    assert_eq!(b.invisibility_penalty(0, 1), 1);
+    assert_eq!(b.invisibility_penalty(0, 1), each);
 }
 
 fn pair(ours: u16, theirs: u16) -> Battle {

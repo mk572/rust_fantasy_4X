@@ -723,3 +723,12 @@ Berserk and Righteousness, yet its hero abilities still give them (`grants_by_le
 such a row, and 4 of 16 Warlord games of 800 turns died of it, between turns 319 and 622, when a hero reached the
 level. So `get` finds switched-off rows too; whoever offers things goes through `iter` or `is_on`. No soak of 300
 turns had shown it: a new mod needs a few games played to the end.
+
+## A number of a mod's table may be a whole, not a bonus
+
+`ToDefend=20` in Warlord's `UNITS.INI` is the chance itself (the program reads it with a default of 30), but was
+imported as a bonus, and 31 units blocked 30 points too well. Before importing a column, read the default with which the
+program loads it. And a unit too coarse for the data hides mistakes: to hit was kept in tenths, so every 5% was
+rounded away without a word; and a stat whose `floor` is 0 swallows every penalty (the old `BlockPercent`: Goblins never
+lost their 10% to block). `exe_routines.py dis` shows jump targets relative to the routine, but the targets of
+`call` as offsets in the overlay.

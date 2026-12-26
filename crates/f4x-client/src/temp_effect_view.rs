@@ -29,8 +29,7 @@ pub(crate) fn stat_key(stat: Stat) -> &'static str {
         Stat::Thrown => "temp.stat_thrown",
         Stat::ThrownSecond => "temp.stat_thrown_second",
         Stat::Gaze => "temp.stat_gaze",
-        Stat::BlockPercent => "temp.stat_block_percent",
-        Stat::RangedHitPercent => "temp.stat_ranged_hit_percent",
+        Stat::ShotToHit => "temp.stat_shot_to_hit",
         Stat::Construction => "temp.stat_construction",
         Stat::Transport => "temp.stat_transport",
         Stat::ManaIncome => "temp.stat_mana_income",
@@ -111,7 +110,27 @@ pub(crate) fn stat_key(stat: Stat) -> &'static str {
         Stat::ProductionToPowerPercent => "temp.stat_production_to_power_percent",
         Stat::ProductionPerPower => "temp.stat_production_per_power",
         Stat::UnitHits => "temp.stat_unit_hits",
-        Stat::HitPercent => "temp.stat_hit_percent",
+    }
+}
+
+/// Whether the stat is a chance to hit or to block, counted in percent points.
+pub(crate) fn is_chance(stat: Stat) -> bool {
+    matches!(
+        stat,
+        Stat::ToHit
+            | Stat::ToBlock
+            | Stat::MeleeToHit
+            | Stat::RangedToHit
+            | Stat::ShotToHit
+            | Stat::ThrownToHit
+    )
+}
+
+/// How the player reads what is added to such a chance: "+1" for a whole plus, else "+15%".
+pub(crate) fn chance(die: f4x_def::rules::CombatDie, percent: i32) -> String {
+    match die.whole_pluses(percent) {
+        Some(pluses) => format!("{pluses:+}"),
+        None => format!("{percent:+}%"),
     }
 }
 
@@ -140,7 +159,9 @@ impl App {
                     ModOp::Max => "temp.modifier_max",
                     ModOp::Set => "temp.modifier_set",
                 };
+                let die = self.game.content().rules.battle.combat_die;
                 let shown = match op {
+                    ModOp::Add if is_chance(*stat) => chance(die, value.floor()),
                     ModOp::Add | ModOp::Percent => format!("{value:+}"),
                     _ => value.to_string(),
                 };
@@ -169,6 +190,18 @@ mod tests {
     use super::*;
     use crate::view::HUMAN;
     use f4x_core::rules::exec::Target;
+
+    #[test]
+    fn a_whole_plus_is_shown_as_one_and_anything_else_in_percent() {
+        let app = App::for_test();
+        let die = app.game.content().rules.battle.combat_die;
+        let plus = die.plus_percent;
+        assert_eq!(chance(die, plus), "+1");
+        assert_eq!(chance(die, -2 * plus), "-2");
+        let odd = plus + 1;
+        assert_eq!(chance(die, odd), format!("+{odd}%"));
+        assert_eq!(chance(die, -odd), format!("-{odd}%"));
+    }
 
     #[test]
     fn a_mutated_unit_lists_the_effects_the_mutation_gave_it() {

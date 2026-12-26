@@ -94,7 +94,7 @@ dice, which our wizards decide from their feelings; and a curse on land beside a
 - The parties a wizard friend of the wild calls out of nodes cost what those of lairs do; the mod has a formula of its own.
 - From Advanced the mod makes a computer wizard anew until it can get a strong late spell (`AIRerollDifficulty`,
   `aireroll.ini`). Decided: not taken over; only the number of its spells has to be right.
-- Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
+- Gospel of Evangelism: the 2% per rebel counts exactly; the
   missionaries' power is not raised by what raises religious power.
 
 ## Spells built in part

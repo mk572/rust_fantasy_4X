@@ -1,4 +1,4 @@
-//! Class 15: `Stat::BlockPercent` (`docs/warlord.md`).
+//! Class 15: `Stat::ToBlock` (`docs/warlord.md`).
 
 use f4x_battle::battle::Battle;
 use f4x_battle::testutil::{open_map, A, D};
@@ -15,7 +15,7 @@ fn block_chance(percent: i32) -> f32 {
     let mut unit = BattleUnit::from_def(&content.rules, id, Side::Attacker);
     if percent != 0 {
         unit.sheet_mut().modifiers.push(Modifier::amount(
-            Stat::BlockPercent,
+            Stat::ToBlock,
             ModOp::Add,
             HalfInt::from_int(percent),
             Source::Other,

@@ -1054,7 +1054,7 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                     Stat::MaxHp,
                     Stat::Figures,
                     Stat::ToHit,
-                    Stat::BlockPercent,
+                    Stat::ToBlock,
                 ] {
                     let own = def.stats.get(&stat).map_or(0, |v| v.floor());
                     let changes: Vec<(ModOp, i32)> = meant
@@ -1076,7 +1076,8 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                         assert_eq!(now, set, "{at}");
                     } else if changes.iter().all(|&(op, _)| op == ModOp::Add) {
                         let sum: i32 = changes.iter().map(|&(_, v)| v).sum();
-                        assert_eq!(now, (own + sum).max(0), "{at}");
+                        let least = stat.floor().unwrap_or(i32::MIN);
+                        assert_eq!(now, (own + sum).max(least), "{at}");
                     } else if own > 0 {
                         let net: i32 = changes.iter().map(|&(_, v)| v.signum()).sum();
                         assert_eq!(now.cmp(&own), net.cmp(&0), "{at}");
@@ -2102,7 +2103,7 @@ fn a_global_enchantment_that_multiplies_the_dispel_resistance_does_it_for_its_ca
 fn battle_stat(unit: &f4x_battle::unit::BattleUnit, stat: Stat) -> i32 {
     match stat {
         Stat::ToHit => unit.own_to_hit,
-        Stat::BlockPercent => unit.own_block_percent,
+        Stat::ToBlock => unit.own_to_block,
         Stat::Resistance => unit.own_resistance,
         Stat::Melee => unit.own_melee,
         Stat::Ranged => unit.own_ranged,

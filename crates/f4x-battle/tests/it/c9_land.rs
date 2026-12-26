@@ -232,16 +232,12 @@ fn a_unit_on_ground_it_knows_fights_better_and_one_of_a_tactician_better_still()
             let Some(kind) = laid_as(on_it) else { continue };
             let number = units(|u| u.flag(home.flag) && !u.flag(UnitFlag::Flies))[0];
             let mut b = standing_on(number, desert(), Some(kind), 1);
-            let die = b.rules().combat_die;
             let here = b.field_bonus_for(&b.units[0]);
             let mut away = b.clone();
             away.map.lay(HERE, None);
             let there = away.field_bonus_for(&away.units[0]);
             assert_eq!(here.defense - there.defense, rules.home_bonus.defense);
-            assert_eq!(
-                here.hit_sides - there.hit_sides,
-                die.sides_of_percent(rules.home_bonus.hit_percent)
-            );
+            assert_eq!(here.to_hit - there.to_hit, rules.home_bonus.hit_percent);
             b.wizards[Side::Attacker.index()].retorts.push(tactician.0);
             b.note_invisibility();
             let better = b.field_bonus_for(&b.units[0]);

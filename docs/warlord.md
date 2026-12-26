@@ -175,7 +175,8 @@ What a city gives its units (`CreateUnit.CAS`, `OverlandEndTurn.CAS`; tests in `
 - A volcano raised near a city of its caster draws a second time for a mineral (`volcano_near_city`). The script's own test for the city is turned round and can never hold; the game does what the help text says.
 - The Midget Submarine is submerged at sea, without a body, or under Ruler of Underworld (ability 224). A Tree of Life halves what unrest is left for a wizard whose home race is the city's (`home_unrest_percent`).
 
-A unit may have two ranged attacks (`combat.md`); Poison is its own stat; `ToDefend` is `BlockPercent`.
+A unit may have two ranged attacks (`combat.md`); Poison is its own stat; `ToDefend` of its `UNITS.INI` is the whole
+chance, 30 being the normal one, so `ToBlock` is what it is above or below 30 (`ToDefend=20` is `ToBlock: -10`), as with `Hit`.
 
 ## Item powers
 
@@ -191,7 +192,7 @@ custom attributes). The combat die is a d100.
 ### Small rules of units
 From `UnitCalc.CAS`, `SpellCracksCall.CAS` and `EnterCombat.CAS`, each a setting:
 - a second Hurricane adds half of the first (`hurricane.both`); Eye of the Storm also keeps its side flying and sailing;
-- Cloud of Shadow gives the attackers -10% to defend (`gloom`); True Sight gives shots +5% to hit (`RangedHitPercent`);
+- Cloud of Shadow gives the attackers -10% to defend (`gloom`); True Sight gives shots +5% to hit (`ShotToHit`);
 - Cracks Call buries (`changes.burial`) and wounds for good, instead of killing outright;
 - what an enchantment gives only when it is cast in the battle has the condition `CastInBattle` (Flame Blade's breath);
 - Focus Magic: Stoning and Death Touch go with blows alone (`touches_in_melee_only`);

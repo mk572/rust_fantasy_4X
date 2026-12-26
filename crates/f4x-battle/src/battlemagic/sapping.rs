@@ -24,9 +24,7 @@ impl Battle {
             let rules = &self.content.rules.battle;
             let attacker = Combatant {
                 strength: rules.sapping.strength,
-                hit_sides: rules
-                    .combat_die
-                    .sides_of_percent(rules.sapping.hit_percent_more),
+                to_hit: rules.sapping.hit_percent_more,
                 ..Combatant::default()
             };
             let bonus = self.field_bonus_for(&self.units[id]);

@@ -41,9 +41,7 @@ pub struct Stats {
     pub ranged_parts: Vec<(i32, DamageTypes)>,
     pub thrown_parts: Vec<(i32, DamageTypes)>,
     pub own_to_block: i32,
-    pub own_block_percent: i32,
-    pub shot_percent: i32,
-    pub hit_percent: i32,
+    pub shot_plus: i32,
     pub hits: i32,
     pub moves: HalfInt,
     pub special_level: i32,
@@ -139,9 +137,7 @@ impl Stats {
         self.own_resistance = comp(Stat::Resistance, self.own_resistance);
         self.own_to_hit = comp(Stat::ToHit, self.own_to_hit);
         self.own_to_block = comp(Stat::ToBlock, self.own_to_block);
-        self.own_block_percent = comp(Stat::BlockPercent, self.own_block_percent);
-        self.shot_percent = comp(Stat::RangedHitPercent, self.shot_percent);
-        self.hit_percent = comp(Stat::HitPercent, self.hit_percent);
+        self.shot_plus = comp(Stat::ShotToHit, self.shot_plus);
         self.hits = comp(Stat::MaxHp, self.hits).max(1) + shared_hits(mods, figures);
         self.moves = compute_half(Stat::Moves, self.moves, mods).max(HalfInt::ZERO);
         for g in grants {
@@ -465,9 +461,7 @@ impl BattleUnit {
         s.own_resistance = stat(Stat::Resistance) + lucky.resistance;
         s.own_to_hit = stat(Stat::ToHit) + lucky.to_hit;
         s.own_to_block = stat(Stat::ToBlock) + lucky.to_block;
-        s.own_block_percent = stat(Stat::BlockPercent);
-        s.shot_percent = stat(Stat::RangedHitPercent);
-        s.hit_percent = stat(Stat::HitPercent);
+        s.shot_plus = stat(Stat::ShotToHit);
         s.melee_plus = stat(Stat::MeleeToHit);
         s.ranged_plus = stat(Stat::RangedToHit);
         s.melee_parts = typed(Stat::Melee);
@@ -633,8 +627,8 @@ impl BattleUnit {
         let divisor = compute(Stat::ResolveDivisor, 0, &mods);
         if divisor > 0 {
             let percent = s.own_resistance.max(0) * level as i32 / divisor;
-            s.own_to_hit += percent / 10;
-            s.own_block_percent += percent;
+            s.own_to_hit += percent;
+            s.own_to_block += percent;
         }
         let drain = compute(Stat::DrainByResistance, 0, &mods);
         if drain > 0 {

@@ -188,7 +188,12 @@ impl Battle {
             let spell =
                 crate::battlemagic::spell_type::BattleEffect::Animate.spell_in(&self.content.rules);
             if let Some(spell) = spell {
-                for stat in [Stat::Melee, Stat::Defense, Stat::ToHit] {
+                let plus = self.content.rules.battle.combat_die.plus_percent;
+                for (stat, bonus) in [
+                    (Stat::Melee, bonus),
+                    (Stat::Defense, bonus),
+                    (Stat::ToHit, bonus * plus),
+                ] {
                     sheet.modifiers.push(Modifier::new(
                         stat,
                         ModOp::Add,
@@ -408,7 +413,7 @@ impl Battle {
         for (target, dice) in dice {
             let unit = &self.units[target];
             let mut state = unit.defender_state(&self.content.rules, self.field_bonus_for(unit));
-            let hits = roll_successes(die, dice, 0, &mut self.rng);
+            let hits = roll_successes(die, dice, die.lowest_hit(0), &mut self.rng);
             let dmg = unblockable(&mut state, hits).all_gone();
             if dmg.points > 0 {
                 self.units[target].set_from(&state);

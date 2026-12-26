@@ -30,8 +30,11 @@ player counts as the average fame of the living wizards. The loser's hero items 
 
 ## 2. Attack resolution
 
-- **A die** has 100 sides and hits on 71 to 100; each plus to hit lowers the number by 10. 100 always hits.
-  Finer percentage bonuses count in single sides.
+- **A die** has 100 sides and hits on 71 to 100. Everything that adds to hit or to block is stored in percent points
+  and lowers that number by as much. A blow never hits less than 10% of the time (`least_hit_percent`); a block has
+  no least chance (ReMoM `Combat_Roll_Damage_Dealt`, `Combat_Roll_Damage_Blocked`; the Windows program's rolls agree).
+- **Shown** as in the originals: ten percent are "+1 To Hit" (`plus_percent`); what is no whole plus is shown in
+  percent ("+15% To Hit"), and so are totals. The numbers in this document that have no % sign are such pluses.
 - A figure rolls its strength in dice; the defender rolls defence dice on the same terms; hits left over are
   damage.
 - **Damage** fills the front figure first; overflow passes to the next, which rolls defence afresh. The front

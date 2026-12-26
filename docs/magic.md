@@ -181,7 +181,7 @@ With `x` = level + 1; factors are content (`per_level` in `abilities.ron`). Norm
 |---|---|
 | Leadership | friendly normal units melee `x/3` / `x/2` (ranged half); best hero only |
 | Legendary | fame `3x` / `4.5x` |
-| Blademaster | to hit `x/2` / `3x/4` |
+| Blademaster | to hit `x/2` / `3x/4` pluses; in the Windows games 3.33% / 5% for each `x` |
 | Armsmaster | xp to other non-hero units on the square `2x` / `3x` a turn |
 | Constitution / Might / Agility | hit points / melee / defence `x` / `3x/2` |
 | Arcane Power | magic ranged attack `x` / `3x/2` |

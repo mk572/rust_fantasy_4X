@@ -85,7 +85,7 @@
 
     // --- units.ron: hit points and casting pools run higher than the other numbers of a unit ---
     (files: ["units.ron"], fields: ["stats.*"], min: 0, max: 99),
-    (files: ["units.ron"], fields: ["stats.ToHit", "stats.ToBlock"], min: -99, max: 99),
+    (files: ["units.ron"], fields: ["stats.ToHit", "stats.ToBlock"], min: -100, max: 100),
     (files: ["units.ron"], fields: ["stats.CasterMana"], min: 0, max: 999),
     (files: ["units.ron"], fields: ["stats.MaxHp"], min: 1, max: 999),
     (files: ["units.ron"], fields: ["stats.Figures"], min: 1, max: 99),
@@ -126,8 +126,9 @@
     (files: ["battle.ron"], fields: ["changes.burial.rolls", "changes.burial.buried_rolls"], min: 0, max: 100),
     (files: ["battle.ron"], fields: ["changes.burial.block_percent", "fields.hurricane.both.shot_percent",
         "fields.hurricane.both.breath_percent", "fields.gloom_block_percent"], min: -100, max: 100),
-    (files: ["battle.ron"], fields: ["demon_squares", "combat_die.success_from", "combat_die.plus_sides"],
+    (files: ["battle.ron"], fields: ["demon_squares", "combat_die.success_from", "combat_die.plus_percent"],
      min: 1, max: 1000),
+    (files: ["battle.ron"], fields: ["combat_die.least_hit_percent"], min: 0, max: 100),
     // Counted from the middle of the city, which is five squares wide.
     (files: ["battle.ron"], fields: ["city_wall.ring"], min: 0, max: 2),
     // A battle has to end.

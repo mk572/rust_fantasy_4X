@@ -41,8 +41,8 @@ fn blow(strength: i32, to_hit: i32) -> Combatant {
     }
 }
 
-fn needed(rules: &BattleRules, pluses: i32) -> i32 {
-    rules.combat_die.lowest_success(pluses)
+fn needed(rules: &BattleRules, percent: i32) -> i32 {
+    rules.combat_die.lowest_hit(percent)
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn a_shield_blocks_from_the_face_the_rule_names_for_every_plus() {
             let mut rng = ScriptedRng::faces(sides, &[sides, sides, face]);
             let mut def = target(1, 100, 1, to_block);
             let d = process_attack(&r, &blow(2, 0), 1, &mut def, &mut rng);
-            let blocks = face >= needed(&r, to_block);
+            let blocks = face >= r.combat_die.lowest_block(to_block);
             assert_eq!(
                 d.points,
                 2 - i32::from(blocks),
@@ -134,7 +134,7 @@ fn over_many_rolls_the_battle_dice_hit_at_the_rate_of_the_rule() {
     let r = rules();
     let sides = r.combat_die.sides;
     let n = 20_000;
-    for to_hit in [-3, 0, 2] {
+    for to_hit in [-30, 0, 5, 20] {
         let mut rng = GameRng::new((to_hit + 77) as u64);
         let mut hits = 0;
         for _ in 0..n {
@@ -638,10 +638,10 @@ fn a_lucky_defender_makes_a_spell_need_the_face_its_rule_names() {
             def.lucky = lucky;
             let mut rng = ScriptedRng::faces(sides, &[face]);
             let d = spell_attack(&r, &spell, Volley::Area, &mut def, &mut rng);
-            let pluses = if lucky { shift } else { 0 };
+            let percent = if lucky { shift } else { 0 };
             assert_eq!(
                 d.points > 0,
-                face >= needed(&r, pluses),
+                face >= needed(&r, percent),
                 "face {face}, lucky {lucky}"
             );
         }

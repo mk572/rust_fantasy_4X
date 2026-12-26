@@ -135,8 +135,7 @@ impl World {
             .city_economy(city)
             .map_or(0, |e| i32::try_from(e.rebels).unwrap_or(i32::MAX));
         for (spell, mission) in missions {
-            // To-hit is counted in halves of a tenth: one half for each whole 5 percent.
-            let hit = HalfInt::from_raw(rebels * mission.hit_percent / 5);
+            let hit = HalfInt::from_int(rebels * mission.hit_percent);
             let resist = HalfInt::from_int(rebels * mission.resist_tenths / 10);
             for unit in &mut facts.defenders.units {
                 for (stat, value) in [

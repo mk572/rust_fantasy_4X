@@ -952,6 +952,7 @@ fn a_per_level_fraction_of_a_hero_ability_must_have_a_positive_denominator_a_non
     edit::<Vec<AbilityDef>>(&dir, "abilities.ron", |rows| {
         let a = rows.iter_mut().find(|a| a.id == "might").expect("might");
         a.per_level = Some(PerLevel {
+            step: None,
             numerator: 0,
             denominator: 1,
             level_offset: 1,
@@ -961,6 +962,7 @@ fn a_per_level_fraction_of_a_hero_ability_must_have_a_positive_denominator_a_non
     edit::<Vec<AbilityDef>>(&dir, "abilities.ron", |rows| {
         let a = rows.iter_mut().find(|a| a.id == "might").expect("might");
         a.per_level = Some(PerLevel {
+            step: None,
             numerator: 1,
             denominator: 1,
             level_offset: 0,

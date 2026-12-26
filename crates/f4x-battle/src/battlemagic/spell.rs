@@ -1097,7 +1097,8 @@ impl Battle {
             self.units[target].pacted = true;
         } else {
             let less = |stat, by| Modifier::new(stat, ModOp::Add, by, Source::Spell(spell));
-            let mods = [less(Stat::ToHit, -1), less(Stat::BlockPercent, -10)];
+            let plus = self.rules().combat_die.plus_percent;
+            let mods = [less(Stat::ToHit, -plus), less(Stat::ToBlock, -plus)];
             self.enchant_unit(target, spell, player, &mods, &[]);
         }
         vec![BattleEvent::SpellEnchanted {

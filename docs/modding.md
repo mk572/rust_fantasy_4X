@@ -100,7 +100,7 @@ adds rows with numbers no row has had (Warlord uses 300 and 1000 up).
   as the difficulty number, the figures). A version replaces the list whole.
 - `threat.clocks` of `rules.ron` changes how raiders and monsters are timed.
 - `spell_prices` of `rules.ron`: what makes spells cheaper or dearer (`cause`: an enchantment kept by `Anyone`, the `Payer` or `Others`, an event, casts since time stopped, much land and many wizards), for which `spells` (one spell, a realm, a kind) but `except`, and by which `share` (parts of so many) for each step.
-- `second_strike` of a spell of the map: while its caster keeps this enchantment, the named `spells` strike again with `percent` of their strength. `UnitHits` gives hit points to a whole unit, shared among its figures; `HitPercent` helps every attack.
+- `second_strike` of a spell of the map: while its caster keeps this enchantment, the named `spells` strike again with `percent` of their strength. `UnitHits` gives hit points to a whole unit, shared among its figures; `ToHit` and `ToBlock` are in percent points (10 is the "+1" the player reads), as are `MeleeToHit`, `RangedToHit` (thrown too), `ShotToHit` (shots alone) and `ThrownToHit`.
 
 ## Shipped mods
 

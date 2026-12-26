@@ -25,10 +25,11 @@ mod battle_number {
         assert_eq!(to_hit.range_penalty(0, false), 0);
         assert_eq!(to_hit.range_penalty(step - 1, false), 0);
         assert_eq!(to_hit.range_penalty(step - 1, true), 0);
-        for steps in 1..=to_hit.long_range_most_penalty + 2 {
-            let distance = steps as u32 * step;
-            assert_eq!(to_hit.range_penalty(distance, false), steps);
-            let capped = steps.min(to_hit.long_range_most_penalty);
+        for steps in 1..=10 {
+            let distance = steps * step;
+            let lost = steps as i32 * to_hit.range_penalty;
+            assert_eq!(to_hit.range_penalty(distance, false), lost);
+            let capped = lost.min(to_hit.long_range_most_penalty);
             assert_eq!(to_hit.range_penalty(distance, true), capped);
         }
     }
@@ -300,20 +301,27 @@ mod combat_die {
     }
 
     #[test]
-    fn each_plus_makes_one_more_side_succeed_until_all_do_or_only_the_highest_does() {
+    fn each_percent_makes_its_share_of_the_sides_succeed_and_a_blow_has_a_least_chance() {
         let die = shipped().combat_die;
-        let one_side = 1.0 / die.sides as f32;
-        assert_eq!(die.odds(i32::MIN), one_side);
-        assert_eq!(die.odds(i32::MAX), 1.0);
-        for pluses in -die.sides..die.sides {
-            let lowest = die.lowest_success(pluses);
+        let least = die.least_hit_percent as f32 / 100.0;
+        assert_eq!(die.hit_odds(i32::MIN), least);
+        assert_eq!(die.block_odds(i32::MIN), 0.0);
+        assert_eq!(
+            (die.hit_odds(i32::MAX), die.block_odds(i32::MAX)),
+            (1.0, 1.0)
+        );
+        for percent in -200..200 {
+            let lowest = die.lowest_block(percent);
             let good = (1..=die.sides).filter(|&side| side >= lowest).count();
             let share = good as f32 / die.sides as f32;
-            assert_eq!(die.odds(pluses), share, "{pluses} pluses");
-            let expected = (die.success_from - pluses * die.plus_sides).clamp(1, die.sides);
-            assert_eq!(lowest, expected, "{pluses} pluses");
+            assert_eq!(die.block_odds(percent), share, "{percent} percent");
+            let expected = f64::from(die.success_from)
+                - (f64::from(percent * die.sides) / 100.0 + 0.5).floor();
+            let expected = (expected as i32).clamp(1, die.sides + 1);
+            assert_eq!(lowest, expected, "{percent} percent");
+            assert_eq!(die.hit_odds(percent), share.max(least), "{percent} percent");
         }
-        assert_eq!(die.lowest_success(0), die.success_from);
+        assert_eq!(die.lowest_hit(0), die.success_from);
     }
 
     #[test]
