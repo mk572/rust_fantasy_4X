@@ -281,3 +281,26 @@ fn a_percent_that_is_lowered_may_go_below_nothing() {
     }
     assert!(lowered > 0, "no version lowers a percent");
 }
+
+#[test]
+fn a_row_of_the_original_mod_is_the_source_of_one_unit() {
+    let mut named = 0;
+    for id in version_mods() {
+        let rules = with(&[&id]).rules;
+        let mut seen = std::collections::BTreeMap::new();
+        for (_, unit) in rules.units.iter() {
+            let Some(source) = unit.source else { continue };
+            named += 1;
+            if let Some(other) = seen.insert(source, unit.num) {
+                panic!(
+                    "{id}: units {other} and {} both have the source {source}",
+                    unit.num
+                );
+            }
+        }
+    }
+    assert!(
+        named > 0,
+        "no version mod says which rows its units come from"
+    );
+}

@@ -5,8 +5,9 @@ win over its manual). What is built is described in `warlord.md`; this file list
 judgement calls made while closing gaps. The original's computer player (`AI*.CAS`) is not ported: the game's
 own AI plays the mod (`design.md` section 8).
 
-The original numbers its units in its own `UNITS.INI`; map them to the game's numbers **by name and race**,
-never by the number in a script.
+The original numbers its units in its own `UNITS.INI`. A unit's number there is its `source` in
+`mods/warlord/content/units.ron`: find the unit of a number in a script by it, never by name or by the game's own
+number. `scripts/mod_sources.py warlord` lists the stats that differ.
 
 ## Outstanding tasks
 

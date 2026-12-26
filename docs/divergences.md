@@ -269,6 +269,10 @@ Fairy Ring rolls, a shared hero pool, one Runemaster draw, Phantom Beast at sea.
 The mod's six levels carry the patch program's AI table and a `rank` for the original's formulas. Not copied:
 the raiders' turn ramp, lair rewrite, extra land sizes and magic strengths.
 
+## 60. Settlers of each race
+- Both Casters of Magic and Warlord have one Settlers unit for every race, which frees unit numbers the original
+  program is short of. The game has no such limit: every race keeps settlers of its own, with their own stats.
+
 ## Features the original does not have
 Undo within a turn; a city auto-builder; replays; cheat commands (logged in the save); ship decks in battle;
 rivers on the battlefield; saving during a battle; a list of legal battle commands; our noise map generator;

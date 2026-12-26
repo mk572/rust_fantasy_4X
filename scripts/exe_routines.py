@@ -210,7 +210,10 @@ def label(routine: Routine, names: dict[tuple[int, int], str]) -> str:
 
 @dataclass
 class UnitRecord:
-    """One record of the unit table: what tells a unit apart and what it costs."""
+    """One record of the unit table: what tells a unit apart, what it costs and its stats.
+
+    `ranged_type` is 100 and up for a thrown weapon (100), a breath (101, 102) or a gaze (103 to 105), whose
+    strength is then `ranged`; `moves` counts halves of a square."""
 
     index: int
     name: str
@@ -220,6 +223,16 @@ class UnitRecord:
     cost: int
     melee: int
     figures: int
+    ranged: int
+    ranged_type: int
+    ammo: int
+    to_hit: int
+    defense: int
+    resistance: int
+    moves: int
+    hit_points: int
+    sight: int
+    special: int
 
 
 def load_units(path: Path) -> list[UnitRecord]:
@@ -241,6 +254,10 @@ def load_units(path: Path) -> list[UnitRecord]:
                 struct.unpack_from("<h", record, 0x0A)[0],
                 record[2],
                 record[0x15],
+                *struct.unpack_from("<7b", record, 0x03),
+                record[0x12],
+                record[0x13],
+                struct.unpack_from("<b", record, 0x17)[0],
             )
         )
     return units

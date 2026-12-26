@@ -440,6 +440,9 @@ pub enum HeroClass {
 #[serde(deny_unknown_fields)]
 pub struct UnitDef {
     pub num: u16,
+    /// Its number in the unit table of the original mod, for comparing (`scripts/mod_sources.py`); no rule reads it.
+    #[serde(default)]
+    pub source: Option<u16>,
     #[serde(default)]
     pub founding_leaves: Option<u16>,
     pub id: String,

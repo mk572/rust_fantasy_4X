@@ -82,6 +82,13 @@ and `num` cannot change. Unknown fields, ids or duplicate rows are issues naming
 Everything refers to a row by its **number**, with the name as a comment. Shipped rows keep their numbers; a mod
 adds rows with numbers no row has had (Warlord uses 300 and 1000 up).
 
+Up to 197 a unit's number is the one of the original game's unit table (1.31 and the community patch). The tables
+of the mods number some units otherwise, so a unit of Caster of Magic II or Warlord says its row there in
+`source`, with the original's name as a comment: `(num: 158 /* fire_elemental */, source: Some(153 /* Fire Elemental */), ...)`.
+No rule reads it. A unit without a row of its own has no `source`; no two units share
+one. The settlers of a race have none where the mod has one Settlers unit for all races (`divergences.md` section
+60). `scripts/mod_sources.py` compares by it; never pair units by name or by likeness.
+
 ## Assets, text and client data
 
 - Art and sound are looked up in the active mods (last first, `assets/` then `assets-local/`), then the player's
