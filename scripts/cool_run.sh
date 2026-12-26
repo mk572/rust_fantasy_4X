@@ -17,11 +17,12 @@
 #   * every COOL_POLL seconds the thermal state is read (ProcessInfo.thermalState, no privileges;
 #     the same signal the imagegen project uses);
 #   * when the state is COOL_PAUSE_AT or worse, the whole command is stopped (SIGSTOP) and only
-#     continued (SIGCONT) once the state is back to nominal, then it rests COOL_REST more seconds;
+#     continued (SIGCONT) once the state is better than that, then it rests COOL_REST more seconds;
 #   * a state that cannot be read counts as hot.
 # --all-cores is the mode for soaks: `nice -n 19` without the background QoS, so the command runs on
-# the performance cores too (background QoS keeps it on the efficiency cores), with the same pause
-# while the Mac is hot.
+# the performance cores too (background QoS keeps it on the efficiency cores). It is paused only when the
+# state is serious or worse (COOL_PAUSE_AT=serious unless set) and rests shorter (COOL_REST=15 unless
+# set): pausing at fair cost up to 44% of the time of a soak that never got hotter than fair.
 # --timing is the relaxed mode for a short run whose wall time is the result (scripts/perf_guard.py):
 # it waits for a cool Mac before it starts, then runs at normal priority (background QoS is about six
 # times slower, docs/KNOWLEDGE.md) and is never paused (a pause would count in the time). When the
@@ -31,9 +32,9 @@
 # and no check afterwards. The command limits its own threads.
 # --short is for a single run of ten to twenty minutes (a deep test, one slow test): normal priority on
 # every core, paused only when the state is serious or worse (COOL_PAUSE_AT=serious unless set), and a
-# shorter rest before it goes on (COOL_REST=15 unless set). The plain and --all-cores modes are for
-# runs of hours (soaks, training, overnight).
-# Environment (defaults): COOL_PAUSE_AT=fair  COOL_POLL=15  COOL_REST=60
+# shorter rest before it goes on (COOL_REST=15 unless set). The plain mode is for training and other
+# runs of hours beside other work, --all-cores for soaks, overnight too.
+# Environment (defaults of the plain mode): COOL_PAUSE_AT=fair  COOL_POLL=15  COOL_REST=60
 # The command should also limit its own threads (the training tasks use at most 4 of the 10 cores).
 set -u
 usage() {
@@ -50,7 +51,8 @@ makes everything crawl.
 
 Options:
   --all-cores   the mode for soaks: low priority on every core, performance cores included,
-                paused while the Mac is hot like the plain mode
+                paused only when the state is serious or worse, a rest of 15 seconds
+                (COOL_PAUSE_AT and COOL_REST still override)
   --short       for a single run of minutes (a deep test, one slow test): normal priority on
                 every core, paused only when the state is serious or worse, a rest of 15
                 seconds (COOL_PAUSE_AT and COOL_REST still override)
@@ -65,7 +67,7 @@ Options:
 COMMAND [ARGS...] is run under `taskpolicy -b` and `nice -n 19` (--all-cores: `nice` alone;
 --short: neither);
 its exit status is the script's. The command is stopped (SIGSTOP) when the thermal state is COOL_PAUSE_AT or worse and
-continued once the state is nominal again, after COOL_REST more seconds. A state that cannot be
+continued once the state is better than that, after COOL_REST more seconds. A state that cannot be
 read counts as hot. The first word must be a command, not an option.
 
 Environment (defaults): COOL_PAUSE_AT=fair  COOL_POLL=15 (seconds between readings)
@@ -92,7 +94,11 @@ timing=0
 boost=0
 # What puts the command at low priority: by default also on the efficiency cores only.
 polite=(taskpolicy -b nice -n 19)
-if [ "${1:-}" = "--all-cores" ]; then polite=(nice -n 19); shift; fi
+# A soak: low priority, any core; only a serious state pauses it, and the rest is short.
+if [ "${1:-}" = "--all-cores" ]; then
+    polite=(nice -n 19); shift
+    : "${COOL_PAUSE_AT:=serious}" "${COOL_REST:=15}"
+fi
 # A run of minutes: normal priority, any core; only a serious state pauses it, and the rest is short.
 if [ "${1:-}" = "--short" ]; then
     polite=(); shift
@@ -140,9 +146,9 @@ while kill -0 "$pid" 2>/dev/null; do
     st="$(state)"; r="$(rank "$st")"
     if [ "$paused" = 0 ] && [ "$r" -ge "$pause_at" ]; then
         kill -STOP -- -$pid 2>/dev/null; paused=1; log "paused: thermal state $st"
-    elif [ "$paused" = 1 ] && [ "$r" -eq 0 ]; then
-        log "nominal again, resting ${rest}s"; sleep "$rest"
-        if [ "$(rank "$(state)")" -eq 0 ]; then kill -CONT -- -$pid 2>/dev/null; paused=0; log "resumed"; fi
+    elif [ "$paused" = 1 ] && [ "$r" -lt "$pause_at" ]; then
+        log "$st again, resting ${rest}s"; sleep "$rest"
+        if [ "$(rank "$(state)")" -lt "$pause_at" ]; then kill -CONT -- -$pid 2>/dev/null; paused=0; log "resumed"; fi
     fi
     sleep "$poll"
 done

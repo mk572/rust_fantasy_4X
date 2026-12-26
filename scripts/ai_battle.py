@@ -14,7 +14,7 @@ builds `f4x-tools` with the
 `reference` feature (adding the reference to the `f4x-tools` manifest for the build, then
 restoring the manifest and `Cargo.lock`) and runs it through `scripts/cool_run.sh --all-cores` (low
 priority on every core, paused while the Mac is under thermal pressure; `AI_BATTLE_NO_COOL=1` runs it
-plainly) with eight games at once unless `--jobs` says otherwise. A fork from the working tree makes the reference equal to the live AI,
+plainly) with ten games at once unless `--jobs` says otherwise. A fork from the working tree makes the reference equal to the live AI,
 so a battle right after one compares the AI with itself: freeze the AI before editing it (task 478).
 """
 import argparse
@@ -25,8 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 COOL_RUN = ROOT / "scripts" / "cool_run.sh"
-# Games played at once unless --jobs is given: two of the machine's ten cores stay free.
-DEFAULT_JOBS = "8"
+# Games played at once unless --jobs is given: one for each of the machine's ten cores.
+DEFAULT_JOBS = "10"
 REFERENCE = ROOT / "crates" / "f4x-ai-ref"
 FORK = ROOT / "scripts" / "fork_ai.py"
 MANIFEST = ROOT / "crates" / "f4x-tools" / "Cargo.toml"
@@ -58,7 +58,7 @@ def build() -> subprocess.CompletedProcess:
 
 
 HELP = """\
-Arguments after the script name go to `f4x-tools` unchanged (it validates them); `--jobs 8` is added
+Arguments after the script name go to `f4x-tools` unchanged (it validates them); `--jobs 10` is added
 unless given. `AI_BATTLE_NO_COOL=1` runs without `cool_run.sh`. The reference is the one frozen by hand from the live
 AI. It is never forked here: when it is missing, marked stale or no longer builds the script stops and says
 so (fork it by hand: `scripts/fork_ai.py --from REF`, `--replace` over an existing one).

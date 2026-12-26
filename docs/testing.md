@@ -75,7 +75,7 @@ About 45 minutes (`scripts/test_deep.sh`). Keep it short: independent sweep case
 
 ## Soaks and AI comparisons
 
-`f4x-tools soak` via `scripts/cool_run.sh --all-cores`, at most 8 jobs. An AI change is measured by the same
+`f4x-tools soak` via `scripts/cool_run.sh --all-cores`, at most 10 jobs. An AI change is measured by the same
 seeds with the old AI and then the new AI in some seats (`scripts/ai_battle.py`, `ai-design.md` 11): games won,
 cities, land explored, sites held, spells.
 

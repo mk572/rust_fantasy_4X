@@ -19,7 +19,7 @@ the deadline.
 Options:
   --until HH:MM   the local time to stop (the next time the clock shows it)
   --out DIR       folder for everything (default soak-out/overnight-YYYYmmdd-HHMM, git-ignored)
-  --jobs N        games played at once in a run (default 8, at most 8 by the project rule)
+  --jobs N        games played at once in a run (default 10, at most 10 by the project rule)
   --extra ARGS    more arguments for every `f4x-tools soak` (default '--events')
   --only LIST     only these runs of the matrix (comma-separated, see soak_variety.sh --help)
   --boost         run the soaks through `cool_run.sh --boost` (full power, never paused; the thermal
@@ -38,7 +38,7 @@ Exit status: 0 when no run failed or panicked, 1 otherwise, 2 for a usage error.
 USAGE
 }
 
-until_at=""; out=""; jobs=8; extra="--events"; only=""; first_round=0; boost=""
+until_at=""; out=""; jobs=10; extra="--events"; only=""; first_round=0; boost=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
