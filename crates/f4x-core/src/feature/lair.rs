@@ -554,34 +554,31 @@ impl World {
             .and_then(|&e| crate::wizard::entity::of_player(&self.ecs, e))
             .map(|e| crate::wizard::sheet::WizardMut::new(&mut self.ecs, e))
         {
-            match lair.special {
-                5.. => {
-                    let picks = lair.special - 4;
-                    wasted = award_special(
-                        &self.content.rules,
-                        &mut w,
-                        rng,
-                        &lair,
-                        picks,
-                        lair_rules
-                            .found_book_limit
-                            .unwrap_or_else(|| i32::from(self.settings.wizards.max_books_total)),
-                        self.settings.world.heroes_enabled,
-                        &mut loot,
-                    );
-                    for &realm in &loot.books {
-                        w.open_book_spells(&self.content, rng, realm);
-                    }
-                    let fame = crate::wizard::retort::stat(
-                        &self.content.rules,
-                        &loot.retorts.iter().copied().collect(),
-                        &std::collections::BTreeSet::new(),
-                        crate::rules::Stat::StartingFame,
-                        0,
-                    );
-                    w.get_mut::<crate::wizard::sheet::Fame>().0 += fame;
+            if lair.special >= 5 {
+                let picks = lair.special - 4;
+                wasted = award_special(
+                    &self.content.rules,
+                    &mut w,
+                    rng,
+                    &lair,
+                    picks,
+                    lair_rules
+                        .found_book_limit
+                        .unwrap_or_else(|| i32::from(self.settings.wizards.max_books_total)),
+                    self.settings.world.heroes_enabled,
+                    &mut loot,
+                );
+                for &realm in &loot.books {
+                    w.open_book_spells(&self.content, rng, realm);
                 }
-                _ => {}
+                let fame = crate::wizard::retort::stat(
+                    &self.content.rules,
+                    &loot.retorts.iter().copied().collect(),
+                    &std::collections::BTreeSet::new(),
+                    crate::rules::Stat::StartingFame,
+                    0,
+                );
+                w.get_mut::<crate::wizard::sheet::Fame>().0 += fame;
             }
         }
         let found: Vec<_> = loot.retorts.clone();

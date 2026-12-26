@@ -107,7 +107,7 @@ impl World {
             } else {
                 0
             },
-            percent: i32::from(self.settings.scoring.score_percent),
+            percent: self.content.settings.score_percent(&self.settings),
         }
     }
 

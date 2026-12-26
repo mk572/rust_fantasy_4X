@@ -123,6 +123,7 @@ mod resurrect_prompt;
 mod revised;
 mod river_art;
 mod road_plan;
+mod score_option_screen;
 mod scroll;
 mod sell_prompt;
 mod setting_set_box;

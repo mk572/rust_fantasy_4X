@@ -198,6 +198,8 @@ const EXEMPT_LINES: &[&str] = &[
     "options.difficulty_{id}",
     "options.level_{id}",
     "create.race.{num}",
+    "options.score.{num}",
+    "options.score_help.{num}",
 ];
 
 const EXEMPT_FRAGMENTS: &[&str] = &[

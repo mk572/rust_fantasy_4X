@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::rules::{Id, Rarity, Realm, RetortDef, SpellId};
 
 pub mod row;
+pub mod score_option;
 pub mod set;
+use score_option::{ChosenOptions, ScoreOption};
 use set::SettingSet;
 
 pub type Retort = Id<RetortDef>;
@@ -735,6 +737,8 @@ pub struct GameSettings {
     pub starting_units: StartingUnits,
     #[serde(default = "fb_console_cheats")]
     pub console_cheats: bool,
+    #[serde(default)]
+    pub score_options: ChosenOptions,
 }
 
 fn fb_console_cheats() -> bool {
@@ -836,6 +840,11 @@ pub struct SettingsDef {
     pub event_start_turn: Option<u8>,
     pub levels: Vec<LevelDef>,
     pub setting_sets: Vec<SettingSet>,
+    /// The options a new game offers in place of the custom settings, in the order they are shown.
+    #[serde(default)]
+    pub score_options: Vec<ScoreOption>,
+    #[serde(default)]
+    pub score_options_on_page: u8,
     pub spell_library: SpellLibraryDef,
 }
 
@@ -1015,6 +1024,7 @@ impl SettingsDef {
                 problems.push(p);
             }
         }
+        self.validate_score_options(F, &mut problems);
         if self.new_game.opponents > self.max_opponents {
             problems.out_of_range(
                 F,
@@ -1130,6 +1140,7 @@ impl GameSettings {
             scoring: level.scoring,
             starting_units: StartingUnits::default(),
             console_cheats: true,
+            score_options: ChosenOptions::default(),
         }
     }
 

@@ -88,6 +88,9 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
 
 ### A new game
 
+The score options (`game-settings.md` section 5.4) stand in the place of the custom settings; which are built is in
+`warlord-parity.md`.
+
 - **Starting spells** (`spell_library` in `rules_settings.ron`, from `spells.ini` `[SpellsInBooks]`): the numbers of spells
   known, researchable and chosen for 0 to 12 books are the mod's, with at most 10 books of a realm at creation. The uncommon (5
   books and more) and rare (10) spells a wizard chooses are sure to be researchable, not known; the uncommon ones are on offer

@@ -42,4 +42,15 @@
     "options.land_huge": "Huge",
     "options.custom": " (custom)",
     "options.line_seed": "Map seed: {seed}",
+    // The score options, where a mod has them (`options.score.NUM` and `options.score_help.NUM` are the mod's).
+    "options.score_button": "Options",
+    "options.score_active": "Score options",
+    "options.score_title": "Score Options",
+    "options.score_page": "Page {n} of {all}",
+    "options.score_times": "{n}x",
+    "options.score_total": "Score: {times}",
+    "options.score_excludes": "Not together with: {others}.",
+    "options.score_unbuilt": "Not in the game yet.",
+    "options.score_before": "Previous",
+    "options.score_next": "Next",
 }

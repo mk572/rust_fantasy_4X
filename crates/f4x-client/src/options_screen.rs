@@ -6,6 +6,7 @@ use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
 use f4x_core::world::setting::row::rebased;
+use f4x_core::world::setting::score_option::ChosenOptions;
 use f4x_core::world::setting::set::SettingSet;
 use f4x_core::world::setting::{BasicSettings, GameSettings, SettingsDef};
 use macroquad::prelude::*;
@@ -56,6 +57,7 @@ pub(crate) struct OptionsState {
     pub original_generator: bool,
     pub custom: Option<f4x_core::world::setting::GameSettings>,
     pub set: SettingSet,
+    pub score: ChosenOptions,
 }
 
 impl OptionsState {
@@ -83,6 +85,7 @@ impl OptionsState {
             original_generator: b.original_map_generator,
             custom: None,
             set: settings.base_set().clone(),
+            score: ChosenOptions::default(),
         }
     }
 
@@ -100,7 +103,7 @@ impl OptionsState {
         s.basic.neutral_cities = Some(cities);
         s.basic.original_map_generator = self.original_generator;
         self.put_terrain(&mut s, settings);
-        s
+        settings.with_score_options(s, self.score)
     }
 
     fn put_terrain(&self, s: &mut GameSettings, settings: &SettingsDef) {
@@ -204,7 +207,9 @@ impl App {
     pub(crate) fn apply_default_game(&mut self, rec: f4x_def::settings::DefaultGame) {
         let def = self.game.content().as_loaded().settings.clone();
         let mut o = OptionsState::from_settings(&def);
-        if rec != f4x_def::settings::DefaultGame::factory(&def) {
+        if def.offers_score_options() {
+            o.score = rec.settings.score_options;
+        } else if rec != f4x_def::settings::DefaultGame::factory(&def) {
             o.keep_custom(rec.settings, rec.current_set(&def), &def);
         }
         self.default_game = rec;
@@ -244,6 +249,7 @@ impl Page for OptionsPage {
                 .map_or_else(String::new, |key| app.text(key).to_string())
         };
         let terrain = settings.options_minerals_climate;
+        let scored = settings.offers_score_options();
         let mut labels = vec![
             app.text(&difficulty_key(settings, o.difficulty)),
             app.text(OPPONENT_NAMES[usize::from(o.opponents.clamp(1, most)) - 1]),
@@ -334,11 +340,22 @@ impl Page for OptionsPage {
                 app.draw_styled(view, &ng_ink(1, 201), line, 82.0, 166.0 + 8.0 * i as f32);
             }
         }
-        if app.options.custom.is_some() {
-            let text = app.text("custom.active");
+        if app.options.custom.is_some() || !app.options.score.is_empty() {
+            let text = app.text(if scored {
+                "options.score_active"
+            } else {
+                "custom.active"
+            });
             app.draw_styled(view, &ng_ink(3, 201).center(), &text, 82.0, 156.0);
         }
-        let custom = app.board_button_gold(&lay, "custom.button", CUSTOM_AT, input);
+        let custom = {
+            let key = if scored {
+                "options.score_button"
+            } else {
+                "custom.button"
+            };
+            app.board_button_gold(&lay, key, CUSTOM_AT, input)
+        };
         let ok = app.board_button(&lay, "ui.ok", (252.0, 179.0), input);
         let cancel = app.board_button(&lay, "ui.cancel", (171.0, 179.0), input);
         if custom {

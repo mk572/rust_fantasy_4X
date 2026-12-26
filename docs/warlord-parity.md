@@ -128,6 +128,18 @@ the computer player's own decisions here: there it pays half for a merchant's it
 - **Item powers** are all built. Binding does not keep a Fantastic bearer from being banished and does not draw the
   computer's dispels.
 
+## Score options
+
+The mod's "Score Modifiers" screen is in, with all 87 lines on its six pages (`score_options` of
+`rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` there is greyed out and
+still to build. First the ones Caster of Magic for Windows has too (numbers 1 to 29), then Warlord's own (30 to 87).
+
+- Built: 9 Plane of Earth, 13 Smart Familiar, 15 No Overlap, 19 Disconnected, 23 Plane of Water, 81 No Secret in
+  Mastery, 82 Wizard of Oz, 83 Among Us.
+- Differences: the original keeps the land and changes the size of the plane for 9 and 23, ours keeps the size and
+  changes the land; 13 foretells every attack, not only those on lairs; 83 makes exactly one Outlander, the
+  original at least one and more by the dice.
+
 ## Other areas (the old "Deferred" list)
 
 Book picks and starting power, retort extras, the realms' spell lists,

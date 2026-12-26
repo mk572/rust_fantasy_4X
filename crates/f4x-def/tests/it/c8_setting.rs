@@ -75,7 +75,13 @@ fn the_rows_reach_every_field_of_the_record() {
         .map(|(x, _)| x.trim().to_string())
         .collect();
     let difficulty = format!("difficulty: {},", before.basic.difficulty);
-    assert_eq!(same, [difficulty], "fields no row changes: {same:?}");
+    // The options of a mod are chosen on a screen of their own.
+    let options = "score_options: [],".to_string();
+    assert_eq!(
+        same,
+        [difficulty, options],
+        "fields no row changes: {same:?}"
+    );
 }
 
 #[test]

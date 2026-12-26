@@ -49,7 +49,7 @@ A **record** file (one struct) is patched with `Patch(field: value, ...)`.
 | `features.ron` | table | `FeatureDef` | `f4x-def/src/feature.rs` |
 | `heroes.ron` | table keyed by `unit` (a number or a unit's id), no `num`; `add` puts the row last | `HeroTemplate` | `defs.rs` |
 | `realms.ron` | table keyed by `realm`, no `num`; change only | `RealmDef` | `defs.rs` |
-| `rules.ron`, `battle.ron`, `lairs.ron`, `rules_settings.ron`, `unit_estimate.ron` | record | | `RulesConfig` and the structs next to it in `defs.rs`, `rules/lair.rs`, `settings.rs`, `rules/unit_estimate.rs` |
+| `rules.ron`, `battle.ron`, `lairs.ron`, `rules_settings.ron` (score options: `game-settings.md` 5.4), `unit_estimate.ron` | record | | `RulesConfig` and the structs next to it in `defs.rs`, `rules/lair.rs`, `settings.rs`, `rules/unit_estimate.rs` |
 
 Every struct says in its doc comments what each field means; a field that does not exist, or has the wrong type, is an issue that
 names the file and the field. Rows refer to other rows by number, with the name as a comment (`abilities: [9 /* flying */]`), and a list

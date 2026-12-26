@@ -38,7 +38,7 @@ impl SetValue {
         }
     }
 
-    fn number(&self, row: &Row) -> Result<i32, String> {
+    pub(super) fn number(&self, row: &Row) -> Result<i32, String> {
         let within =
             |n: i64, min: i32, max: i32| i32::try_from(n).ok().filter(|n| (min..=max).contains(n));
         match (row.kind, self) {

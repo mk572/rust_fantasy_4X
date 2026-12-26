@@ -139,6 +139,21 @@ red; what Apply or a level change altered in green).
 - **Load** lists a file; **Save** writes the differences from v1.3 at the chosen level; **Apply** keeps the
   changes by hand, **Apply with Override** drops them.
 
+### 5.4 Score options
+A mod may offer a list of its own in place of the custom settings: `score_options` of its `rules_settings.ron`
+(`f4x_def::settings::score_option`). Where the list is not empty, the Custom button, the default game settings and
+the settings of a running game open `score_option_screen.rs` instead of the Custom screen, so the rows of section
+5.2 are not offered there.
+
+- An option has a number (`num`, 1 to 127), the factor of the score (`score_percent`), the numbers it cannot be
+  chosen with (`excludes`; one side is enough) and what it changes (`changes`, by row id: `Set(5)`, `Percent(167)`
+  of what the level and the map give, `PercentAtLeast(40, 2)`). A `heading` is a line without a choice.
+- An option without `changes` is not built yet: it is shown greyed out and cannot be chosen.
+- The list is in the order of the screen, `score_options_on_page` to a page.
+- The texts are `options.score.NUM` and `options.score_help.NUM` in the mod's `text`.
+- The chosen numbers are in `GameSettings::score_options`; `SettingsDef::score_percent` multiplies their factors
+  into the score of the level.
+
 ### Default game settings
 The Settings screen's "Default Game Settings" is the Custom screen for what every new game starts from,
 stored in `settings/default_game.ron`. A save that does not name a setting takes it from these.

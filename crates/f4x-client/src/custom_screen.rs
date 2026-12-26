@@ -311,6 +311,15 @@ impl CustomPage {
 
 impl App {
     pub fn open_custom(&mut self) {
+        if self
+            .game
+            .content()
+            .as_loaded()
+            .settings
+            .offers_score_options()
+        {
+            return self.open_score_options(Mode::NewGame, 0);
+        }
         let def = &self.game.content().as_loaded().settings;
         let work = self
             .options
@@ -322,6 +331,15 @@ impl App {
     }
 
     pub fn open_default_game(&mut self) {
+        if self
+            .game
+            .content()
+            .as_loaded()
+            .settings
+            .offers_score_options()
+        {
+            return self.open_score_options(Mode::Defaults, 0);
+        }
         let def = &self.game.content().as_loaded().settings;
         let set = self.default_game.current_set(def);
         let page = CustomPage::new(Mode::Defaults, self.default_game.settings, set, def);
@@ -329,6 +347,15 @@ impl App {
     }
 
     pub(crate) fn open_running_settings(&mut self) {
+        if self
+            .game
+            .content()
+            .as_loaded()
+            .settings
+            .offers_score_options()
+        {
+            return self.open_score_options(Mode::Running, 0);
+        }
         let def = &self.game.content().as_loaded().settings;
         let work = *self.game.settings();
         let page = CustomPage::new(Mode::Running, work, def.base_set().clone(), def);
@@ -337,6 +364,14 @@ impl App {
 
     pub(crate) fn open_test_custom(&mut self, running: bool, what: &str) {
         let def = self.game.content().as_loaded().settings.clone();
+        if def.offers_score_options() {
+            let mode = if running {
+                Mode::Running
+            } else {
+                Mode::NewGame
+            };
+            return self.open_score_options(mode, what.parse().unwrap_or(1).max(1) - 1);
+        }
         let mut page = if running {
             CustomPage::new(
                 Mode::Running,
