@@ -14,13 +14,15 @@ use f4x_newgame::setup::{new_game, NewGame};
 fn with_small_mod() -> Result<std::sync::Arc<Content>, Box<dyn std::error::Error>> {
     let list = ModList::load(&[small_mod_dir()], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
+    let ai = list.layers(Part::Ai);
+    let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
     let shipped = shipped_dir();
     let dirs: Vec<&std::path::Path> = layers
         .iter()
         .map(|p| p.as_path())
         .chain([shipped.as_path()])
         .collect();
-    let mut content = load_content_layers(&dirs)?;
+    let mut content = f4x_ai::setting::load_game(&dirs, &ai)?;
     content.mods = list.records();
     Ok(std::sync::Arc::new(content))
 }

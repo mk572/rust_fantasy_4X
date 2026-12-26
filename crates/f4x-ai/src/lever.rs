@@ -2,9 +2,9 @@
 
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use crate::setting::strategy::StrategyAiRules;
 use f4x_core::player::view::PlayerView;
-use f4x_core::rules::Rules;
-use f4x_def::rules::ai_strategy::StrategyAiRules;
+use f4x_def::content::Content;
 
 use crate::overrides::{self, Override, STRATEGIC};
 
@@ -12,16 +12,16 @@ pub(crate) trait Levered {
     fn levers(&self) -> &StrategyAiRules;
 }
 
-impl Levered for Rules {
+impl Levered for Content {
     fn levers(&self) -> &StrategyAiRules {
         static FROM_ENVIRONMENT: OnceLock<Vec<Override>> = OnceLock::new();
-        let found = FROM_ENVIRONMENT.get_or_init(|| {
-            overrides::from_environment(&STRATEGIC, &self.ai_strategy, StrategyAiRules::set)
-        });
+        let own = &crate::setting::of(self).strategy;
+        let found = FROM_ENVIRONMENT
+            .get_or_init(|| overrides::from_environment(&STRATEGIC, own, StrategyAiRules::set));
         if found.is_empty() {
-            &self.ai_strategy
+            own
         } else {
-            overridden(&self.ai_strategy, found)
+            overridden(own, found)
         }
     }
 }
@@ -30,19 +30,19 @@ impl Levered for Rules {
 #[allow(clippy::disallowed_types)]
 impl Levered for f4x_core::world::World {
     fn levers(&self) -> &StrategyAiRules {
-        self.content().rules.levers()
+        self.content().levers()
     }
 }
 
 impl Levered for f4x_master::Seat<'_> {
     fn levers(&self) -> &StrategyAiRules {
-        self.content().rules.levers()
+        self.content().levers()
     }
 }
 
 impl Levered for PlayerView<'_> {
     fn levers(&self) -> &StrategyAiRules {
-        self.content().rules.levers()
+        self.content().levers()
     }
 }
 
@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn a_variable_overrides_the_strategic_lever_it_names() {
-        let content = shipped().rules.ai_strategy.clone();
+        let content = f4x_ai::setting::of(shipped()).strategy.clone();
         let more = content.attack.attack_force + 1.0;
         let sorted = overrides::sort_out(
             &STRATEGIC,
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn a_bad_value_and_an_unknown_name_are_each_reported_and_the_battle_ones_passed_over() {
-        let content = shipped().rules.ai_strategy.clone();
+        let content = f4x_ai::setting::of(shipped()).strategy.clone();
         let sorted = overrides::sort_out(
             &STRATEGIC,
             &content,

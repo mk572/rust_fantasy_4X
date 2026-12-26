@@ -9,7 +9,7 @@
   of the side to move, and `battle::brain()` is the scripted player a host names for battles no seat plays;
 - **the controllers** (`AiController`, `play_round`), which `f4x-master` calls in each seat's turn;
 - **the plans in a save**: `to_text` and `from_text`, `Ai::recall`;
-- **the levers**: `ai_strategy.ron` and `ai_battle.ron` in `f4x-def`, which the environment can override
+- **the levers**: `ai_strategy.ron` and `ai_battle.ron` in `crates/f4x-ai/content` (tests in `tests/it/setting.rs`), which the environment can override
   (`AIS_<NAME>`, `AIK_<NAME>`).
 
 It reads `f4x-core`, `f4x-battle`, `f4x-def` and `f4x-master`. The frozen reference AI (`crates/f4x-ai-ref`) is

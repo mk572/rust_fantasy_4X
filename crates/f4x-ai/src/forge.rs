@@ -1,6 +1,6 @@
 //! Forge cities: a few cities build toward the race's top unit.
 
-use f4x_def::rules::ai_strategy::ForgeLevers;
+use crate::setting::strategy::ForgeLevers;
 
 use crate::lever::Levered;
 use f4x_core::city::production::{ProductionError, ProductionItem};
@@ -126,7 +126,9 @@ mod tests {
     use super::*;
 
     fn levers() -> ForgeLevers {
-        crate::testworld::shipped().rules.ai_strategy.forge
+        f4x_ai::setting::of(crate::testworld::shipped())
+            .strategy
+            .forge
     }
     use crate::testworld::{game, COAST_CITY, P0};
 

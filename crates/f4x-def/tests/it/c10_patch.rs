@@ -1205,19 +1205,6 @@ fn named(c: &Content) -> Vec<(&'static str, u16, String)> {
     for (u, _) in &r.lairs.patch_150.costs {
         add("units", u.num(), "lair costs".into());
     }
-    let (v, o) = (&r.ai_strategy.spell_value, &r.ai_strategy.opinion);
-    for s in &v.army_spells {
-        add("spells", s.spell.num(), "ai army spells".into());
-    }
-    for s in &v.defence_spells {
-        add("spells", s.spell.num(), "ai defence spells".into());
-    }
-    for s in &o.enchantments {
-        add("spells", s.spell.num(), "ai enchantment feelings".into());
-    }
-    for (s, _) in &o.city_spells {
-        add("spells", s.num(), "ai city spells".into());
-    }
     let c = &r.config;
     for x in &c.limited_ai_races {
         add("races", x.num(), "limited ai races".into());

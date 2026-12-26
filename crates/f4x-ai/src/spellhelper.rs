@@ -165,7 +165,7 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     };
     let army = economy.production.as_f32()
         * view.levers().spell_value.military_share
-        * per_output(&view.content().rules);
+        * per_output(view.content());
     let gifts = army * gifts_share(view, city, spell);
     if then <= now {
         return gifts;
@@ -304,9 +304,9 @@ fn loss_per_citizen(view: &PlayerView, spell: SpellId, enemy: PlayerId) -> f32 {
 fn group_power(
     view: &PlayerView,
     units: &[hecs::Entity],
-    scope: f4x_def::rules::ai_strategy::ArmyScope,
+    scope: crate::setting::strategy::ArmyScope,
 ) -> f32 {
-    use f4x_def::rules::ai_strategy::ArmyScope;
+    use crate::setting::strategy::ArmyScope;
     units
         .iter()
         .filter(|&&u| is_fighter(view, u))
@@ -576,7 +576,7 @@ fn wizard_curse_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let taken = if WizardEffect::DrainPower.is_in(def) {
         view.expected_drain() / levers.resources_per_rating.max(f32::MIN_POSITIVE)
     } else if WizardEffect::CruelUnminding.is_in(def) {
-        view.expected_unminding() * per_output(&view.content().rules)
+        view.expected_unminding() * per_output(view.content())
     } else {
         0.0
     };
@@ -716,7 +716,7 @@ fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
         .my_cities()
         .into_iter()
         .filter_map(|(c, _)| view.city_economy(c))
-        .map(|e| e.production.as_f32() * levers.military_share * per_output(rules))
+        .map(|e| e.production.as_f32() * levers.military_share * per_output(view.content()))
         .sum();
     army * (gained / power).max(0.0)
 }
@@ -727,9 +727,8 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
         .into_iter()
         .map(|(c, _)| {
             let output = view.city_economy(c).map_or(0.0, |e| e.production.as_f32());
-            let army = output
-                * view.levers().spell_value.military_share
-                * per_output(&view.content().rules);
+            let army =
+                output * view.levers().spell_value.military_share * per_output(view.content());
             city_change(view, c, spell, view.me()) + army * gifts_share(view, c, spell)
         })
         .sum();
@@ -844,7 +843,7 @@ fn priced_strike(
                 |e| made(&e),
             );
             let lost = l.citizens * per_citizen + l.squares * output / squares;
-            side(l.owner) * lost * per_output(rules)
+            side(l.owner) * lost * per_output(view.content())
         })
         .sum();
     let turn = units + buildings + cities;
@@ -888,7 +887,7 @@ pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f
         return 0.0;
     };
     let width = view.map_size().map_or(0, |(w, _)| w);
-    let per = per_output(&view.content().rules);
+    let per = per_output(view.content());
     let own: f32 = view
         .my_cities()
         .into_iter()
@@ -924,7 +923,7 @@ pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f
 fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange) -> f32 {
     let sq = change.at;
     let foes = view.foes_at_war();
-    let per = per_output(&view.content().rules);
+    let per = per_output(view.content());
     let nodes: f32 = view
         .nodes()
         .into_iter()
@@ -1475,7 +1474,7 @@ mod tests {
     #[test]
     fn every_spell_that_defends_a_city_has_a_share() {
         let rules = &f4x_def::testdir::shipped().rules;
-        let levers = &rules.ai_strategy.spell_value;
+        let levers = &crate::setting::shipped().strategy.spell_value;
         let missing: Vec<&str> = rules
             .spells
             .iter()
@@ -1959,8 +1958,10 @@ mod tests {
             .ok_or("economy")?
             .production
             .as_f32();
-        let bound =
-            production * view.levers().spell_value.military_share * per_output(rules) * most_gain;
+        let bound = production
+            * view.levers().spell_value.military_share
+            * per_output(view.content())
+            * most_gain;
         let worth = trained_worth(&view, city, altar);
         assert!(worth > 0.0 && worth <= bound, "{worth} {bound}");
         Ok(())

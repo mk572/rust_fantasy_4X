@@ -168,7 +168,7 @@ fn the_boarding_tile_lies_on_the_coast_and_the_ship_offered_takes_what_it_has_ro
         let Some(case) = coast(&mut w) else {
             continue;
         };
-        let settings = &w.content().rules.ai_strategy.transport;
+        let settings = &w.content().rules.config.voyage;
         let view = PlayerView::new(&w, case.player);
         for room in [1, case.units.len()] {
             let plan = plan_group(

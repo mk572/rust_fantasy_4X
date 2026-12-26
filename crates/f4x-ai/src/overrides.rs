@@ -1,6 +1,6 @@
 //! Environment overrides of the AI levers.
 
-use f4x_def::rules::lever::OverrideError;
+use crate::setting::lever::OverrideError;
 
 pub(crate) type Override = (String, String);
 

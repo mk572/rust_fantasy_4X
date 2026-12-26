@@ -27,7 +27,7 @@ use f4x_core::world::testutil::Table;
 use f4x_core::world::{Command, Event};
 use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
-use f4x_def::load::{load_content_layers, load_help};
+use f4x_def::load::load_help;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::rules::damage_type::RangedKind;
 use f4x_def::rules::effects::Effect;
@@ -42,13 +42,15 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 pub(crate) fn with_mod() -> Result<Arc<Content>, Box<dyn std::error::Error>> {
     let list = ModList::load(&[mods_dir().join("caster_of_magic")], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
+    let ai = list.layers(Part::Ai);
+    let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
     let shipped = shipped_dir();
     let dirs: Vec<&std::path::Path> = layers
         .iter()
         .map(|p| p.as_path())
         .chain([shipped.as_path()])
         .collect();
-    let mut content = load_content_layers(&dirs)?;
+    let mut content = f4x_ai::setting::load_game(&dirs, &ai)?;
     content.mods = list.records();
     Ok(Arc::new(content))
 }
@@ -1797,7 +1799,7 @@ fn a_first_feeling_is_the_books_two_wizards_share_less_how_far_apart_their_align
     let players = w.wizards();
     for &me in players.iter() {
         let view = PlayerView::new(&w, me);
-        let k = &view.content().rules.ai_strategy.opinion;
+        let k = &f4x_ai::setting::of(view.content()).strategy.opinion;
         assert!(k.start_alignment_weight > 0, "the mod weighs alignments");
         let books = |p, r| view.mirror(p).map_or(0, |m| m.books_in(r));
         let alignment = |p| {

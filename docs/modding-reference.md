@@ -49,7 +49,7 @@ A **record** file (one struct) is patched with `Patch(field: value, ...)`.
 | `features.ron` | table | `FeatureDef` | `f4x-def/src/feature.rs` |
 | `heroes.ron` | table keyed by `unit` (a number or a unit's id), no `num`; `add` puts the row last | `HeroTemplate` | `defs.rs` |
 | `realms.ron` | table keyed by `realm`, no `num`; change only | `RealmDef` | `defs.rs` |
-| `rules.ron`, `battle.ron`, `lairs.ron`, `ai_strategy.ron`, `ai_battle.ron`, `rules_settings.ron`, `unit_estimate.ron` | record | | `RulesConfig` and the structs next to it in `defs.rs`, `rules/lair.rs`, `rules/ai_strategy.rs`, `rules/ai_battle.rs`, `settings.rs`, `rules/unit_estimate.rs` |
+| `rules.ron`, `battle.ron`, `lairs.ron`, `rules_settings.ron`, `unit_estimate.ron` | record | | `RulesConfig` and the structs next to it in `defs.rs`, `rules/lair.rs`, `settings.rs`, `rules/unit_estimate.rs` |
 
 Every struct says in its doc comments what each field means; a field that does not exist, or has the wrong type, is an issue that
 names the file and the field. Rows refer to other rows by number, with the name as a comment (`abilities: [9 /* flying */]`), and a list
@@ -114,6 +114,17 @@ spell_of_mastery: no arguments
 spell_of_return: no arguments
 wall: one of: stone, fire, darkness
 ```
+
+## The AI's files (`ai/`)
+
+The AI's settings are its own, not rules of the game: `crates/f4x-ai/content/`. A mod changes them in its folder `ai/`, with
+`Patch(...)` as for the records of the content; one of these files in `content/` is refused. They are no part of what a save compares, so a
+save loads after they change.
+
+| File | Holds | Struct |
+|---|---|---|
+| `ai_strategy.ron` | the levers of the computer players on the map | `f4x-ai/src/setting/strategy.rs` |
+| `ai_battle.ron` | the levers of the computer in a battle | `f4x-ai/src/setting/battle.rs` |
 
 ## Client files (`client/`)
 

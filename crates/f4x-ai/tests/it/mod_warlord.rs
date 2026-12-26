@@ -7,7 +7,6 @@ use f4x_battle::battle::{Battle, BattleCommand, Side};
 use f4x_battle::testutil::{battle_of, face_to_face, reseeded};
 use f4x_core::rules::Ability;
 use f4x_def::content::Content;
-use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::rules::{Id, UnitId};
 use f4x_def::testdir::{mods_dir, shipped_dir};
@@ -17,13 +16,15 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn warlord() -> Result<Content, Box<dyn std::error::Error>> {
     let list = ModList::load(&[mods_dir().join("warlord")], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
+    let ai = list.layers(Part::Ai);
+    let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
     let shipped = shipped_dir();
     let dirs: Vec<&std::path::Path> = layers
         .iter()
         .map(|p| p.as_path())
         .chain([shipped.as_path()])
         .collect();
-    Ok(load_content_layers(&dirs)?)
+    Ok(f4x_ai::setting::load_game(&dirs, &ai)?)
 }
 
 fn playing(mut battle: Battle, content: &Arc<Content>) -> Battle {

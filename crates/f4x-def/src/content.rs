@@ -16,6 +16,30 @@ pub struct Content {
     pub notes: Vec<crate::load::ContentNote>,
     pub removed: Vec<(String, u16)>,
     pub loaded: Option<std::sync::Arc<Content>>,
+    /// The settings of crates above this one, which they read themselves.
+    pub attached: Vec<std::sync::Arc<dyn Attachment>>,
+}
+
+/// Settings of a crate above this one that travel with the content (the AI's). This crate knows nothing of them.
+pub trait Attachment: std::any::Any + std::fmt::Debug + Send + Sync {
+    fn as_any(&self) -> &dyn std::any::Any;
+    fn same(&self, other: &dyn Attachment) -> bool;
+}
+
+impl<T: std::any::Any + std::fmt::Debug + PartialEq + Send + Sync> Attachment for T {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn same(&self, other: &dyn Attachment) -> bool {
+        other.as_any().downcast_ref::<T>() == Some(self)
+    }
+}
+
+impl PartialEq for dyn Attachment {
+    fn eq(&self, other: &dyn Attachment) -> bool {
+        self.same(other)
+    }
 }
 
 impl Content {
@@ -31,6 +55,7 @@ impl Content {
             notes,
             removed,
             loaded,
+            attached,
         } = self;
         Content {
             terrains: terrains.clone(),
@@ -42,7 +67,21 @@ impl Content {
             notes: notes.clone(),
             removed: removed.clone(),
             loaded: loaded.clone(),
+            attached: attached.clone(),
         }
+    }
+
+    /// Puts settings of a crate above this one on the content, in place of those of the same type.
+    pub fn attach<T: Attachment>(&mut self, settings: T) {
+        self.attached.retain(|a| !(**a).as_any().is::<T>());
+        self.attached.push(std::sync::Arc::new(settings));
+    }
+
+    /// The settings of this type that were put on the content.
+    pub fn attached<T: Attachment>(&self) -> Option<&T> {
+        self.attached
+            .iter()
+            .find_map(|a| (**a).as_any().downcast_ref())
     }
 
     pub fn as_loaded(&self) -> &Content {

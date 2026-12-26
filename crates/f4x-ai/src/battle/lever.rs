@@ -2,16 +2,17 @@
 
 use std::sync::OnceLock;
 
-use f4x_core::rules::Rules;
-use f4x_def::rules::ai_battle::BattleAiRules;
+use crate::setting::battle::BattleAiRules;
+use f4x_def::content::Content;
 
 use crate::overrides::{self, Override, BATTLE};
 
-pub(super) fn levers(rules: &Rules) -> BattleAiRules {
+pub(super) fn levers(content: &Content) -> BattleAiRules {
+    let own = crate::setting::of(content).battle;
     static FROM_ENVIRONMENT: OnceLock<Vec<Override>> = OnceLock::new();
     let found = FROM_ENVIRONMENT
-        .get_or_init(|| overrides::from_environment(&BATTLE, &rules.ai_battle, BattleAiRules::set));
-    overrides::overridden(rules.ai_battle, BattleAiRules::set, found)
+        .get_or_init(|| overrides::from_environment(&BATTLE, &own, BattleAiRules::set));
+    overrides::overridden(own, BattleAiRules::set, found)
 }
 
 #[cfg(test)]
@@ -38,7 +39,7 @@ mod tests {
 
     #[test]
     fn a_variable_overrides_the_lever_it_names() {
-        let content = shipped().rules.ai_battle;
+        let content = f4x_ai::setting::of(shipped()).battle;
         let more = content.orders.flee_strength_ratio + 1.0;
         let sorted = sorted_out(content, &[("AIK_FLEE_STRENGTH_RATIO", &more.to_string())]);
         assert!(sorted.warnings(&BATTLE).is_empty(), "{sorted:?}");
@@ -51,7 +52,7 @@ mod tests {
 
     #[test]
     fn a_bad_value_and_an_unknown_name_are_each_reported() {
-        let content = shipped().rules.ai_battle;
+        let content = f4x_ai::setting::of(shipped()).battle;
         let sorted = sorted_out(
             content,
             &[
@@ -74,7 +75,7 @@ mod tests {
 
     #[test]
     fn the_variables_of_others_are_passed_over_without_a_word() {
-        let content = shipped().rules.ai_battle;
+        let content = f4x_ai::setting::of(shipped()).battle;
         let sorted = sorted_out(
             content,
             &[

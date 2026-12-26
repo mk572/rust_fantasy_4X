@@ -122,7 +122,9 @@ pub(crate) fn report(
         .map(PathBuf::as_path)
         .chain([content_dir])
         .collect();
-    match f4x_def::load::load_content_layers(&content_dirs) {
+    let ai = mods.layers(Part::Ai);
+    let ai_dirs: Vec<&Path> = ai.iter().map(PathBuf::as_path).collect();
+    match f4x_ai::setting::load_game(&content_dirs, &ai_dirs) {
         Err(e) => crate::issue_screen::rows(&e.issues, texts, |f| {
             crate::issue_screen::layer_name(f, &mods, texts)
         })

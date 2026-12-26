@@ -1,24 +1,26 @@
-//! The one test of the values of the AI's levers: they are inside `crates/f4x-def/content/limits_ai.ron`. What the AI
+//! The one test of the values of the AI's levers: they are inside `content/limits.ron`. What the AI
 //! does with a lever is tested where it does it.
 
-use f4x_def::load::limit::{each_number, Limits};
-use f4x_def::load::load_content_layers;
-use f4x_def::testdir::{mods_dir, shipped, shipped_base, shipped_dir, TestResult};
+use f4x_ai::setting;
+use f4x_def::load::limit::each_number;
+use f4x_def::testdir::{mods_dir, shipped_dir, TestResult};
 use std::collections::HashSet;
 
 #[test]
 fn every_lever_is_inside_its_limits_and_every_limit_is_about_a_lever() -> TestResult {
-    let limits = Limits::of_ai();
-    let mut contents = vec![(*shipped()).clone(), (*shipped_base()).clone()];
+    let limits = setting::limits();
+    let mut all = vec![setting::shipped().clone()];
     for m in std::fs::read_dir(mods_dir())? {
-        let own = m?.path().join("content");
-        if own.is_dir() {
-            contents.push(load_content_layers(&[&own, &shipped_dir()])?.into());
+        let dir = m?.path();
+        if dir.join("ai").is_dir() {
+            let layers = [dir.join("content"), shipped_dir()];
+            let layers: Vec<_> = layers.iter().map(|d| d.as_path()).collect();
+            let content = setting::load_game(&layers, &[&dir.join("ai")])?;
+            all.push(setting::of(&content).clone());
         }
     }
     let mut levers = HashSet::new();
-    for c in &contents {
-        let (strategy, battle) = (&c.rules.ai_strategy, &c.rules.ai_battle);
+    for setting::AiSettings { strategy, battle } in &all {
         assert_eq!(limits.problems_of("ai_strategy.ron", strategy), []);
         assert_eq!(limits.problems_of("ai_battle.ron", battle), []);
         each_number(strategy, &mut |way, _| {

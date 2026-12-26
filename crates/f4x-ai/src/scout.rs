@@ -1,6 +1,6 @@
 //! Scouting (`docs/ai-design.md` 3).
 
-use f4x_def::rules::ai_strategy::ScoutingLevers;
+use crate::setting::strategy::ScoutingLevers;
 
 use crate::lever::Levered;
 use f4x_core::fast::FastSet;

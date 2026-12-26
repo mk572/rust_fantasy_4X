@@ -1,12 +1,12 @@
 //! What objective and personality change: emphasis, not capability (`docs/archive/ai-objectives.md`).
 
-use f4x_def::rules::ai_strategy::StrategyAiRules;
+use crate::setting::strategy::StrategyAiRules;
 
 use crate::lever::Levered;
 use f4x_core::player::view::PlayerView;
 use f4x_core::wizard::objective::{Objective, Personality};
 
-pub use f4x_def::rules::ai_strategy::{Focuses, Like};
+pub use crate::setting::strategy::{Focuses, Like};
 
 #[derive(Debug, Clone)]
 pub struct Traits {

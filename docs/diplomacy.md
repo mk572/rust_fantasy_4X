@@ -73,7 +73,7 @@ average, fractions carried):
 Positive changes on a good relation and negative ones on a bad relation shrink; Lawful doubles negatives,
 Maniacal exaggerates them; a Charismatic actor doubles the good and halves the bad. It drifts back to the default.
 
-**Caster of Magic and Warlord** keep these rules and change numbers only (their `rules.ron` and `ai_strategy.ron`): a pact from 0 and an
+**Caster of Magic and Warlord** keep these rules and change numbers only (their `content/rules.ron` and `ai/ai_strategy.ron`): a pact from 0 and an
 alliance from 40; a good deed counts the same whatever the feeling, and a bad one by a wizard liked no longer
 counts double; the first feeling is 2 for each shared book less 3 for each point the alignments (Nature + Life -
 Chaos - Death) are more than 4 apart; an agreed trade is worth 7; breaking a treaty costs nothing with the

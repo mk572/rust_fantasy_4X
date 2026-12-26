@@ -201,7 +201,16 @@ impl Options {
         let mut dirs: Vec<&Path> = layers.iter().map(PathBuf::as_path).collect();
         dirs.push(&self.dir);
         dirs.push(Path::new(f4x_def::SHIPPED_CONTENT));
-        let mut content = f4x_def::load::load_content_layers(&dirs).map_err(|e| e.to_string())?;
+        let own = crate::modcmd::ai_layer(&self.dir);
+        let ai = list.layers(Part::Ai);
+        let ai: Vec<&Path> = ai
+            .iter()
+            .map(PathBuf::as_path)
+            .chain([own.as_path()])
+            .collect();
+        let mut content = f4x_ai::setting::load_game(&dirs, &ai).map_err(|e| e.to_string())?;
+        #[cfg(feature = "reference")]
+        f4x_ai_ref::setting::attach(&mut content, &ai).map_err(|e| e.to_string())?;
         content.mods = list.records();
         Ok(std::sync::Arc::new(content))
     }

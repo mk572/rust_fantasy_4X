@@ -661,7 +661,7 @@ pub(super) fn read_record(
             &std::io::Error::from(std::io::ErrorKind::NotFound),
         ));
     };
-    let mut text = read(first)?;
+    let text = read(first)?;
     if is_record_patch(&text) {
         let mut issues = Issues::new();
         issues.missing(
@@ -671,11 +671,23 @@ pub(super) fn read_record(
         );
         return Err(ContentError::new(issues.into_vec()));
     }
+    lay_over(text, &layers[1..], name, check, parse_error)
+}
+
+/// The text of a record with layers over it, the lowest first: each a patch of some fields or a whole new record.
+pub(super) fn lay_over(
+    mut text: String,
+    layers: &[PathBuf],
+    name: &str,
+    check: impl Fn(&str) -> Result<(), ron::error::SpannedError>,
+    parse_error: impl Fn(&str, &str, &ron::error::SpannedError) -> ContentError,
+) -> Result<String, ContentError> {
     let mut issues = Issues::new();
     let mut last: HashMap<(String, String), String> = HashMap::new();
-    for path in &layers[1..] {
+    for path in layers {
         let file = path.display().to_string();
-        let layer = match read(path) {
+        let read = std::fs::read_to_string(path).map_err(|e| ContentError::io(path, &e));
+        let layer = match read {
             Ok(l) => l,
             Err(e) => {
                 issues.extend_error(e);

@@ -2,8 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use f4x_def::testdir::shipped;
-
 fn sources(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut folders = vec![dir.to_path_buf()];
@@ -57,13 +55,13 @@ fn reads(code: &str, name: &str) -> bool {
 
 #[test]
 fn every_lever_is_read() {
-    let mut rules = shipped().rules.copy_to_change();
+    let mut settings = f4x_ai::setting::shipped().clone();
     let mut names: Vec<(String, String)> = Vec::new();
-    rules
-        .ai_strategy
+    settings
+        .strategy
         .each(&mut |group, _, name, _| names.push((group.to_string(), name.to_string())));
-    rules
-        .ai_battle
+    settings
+        .battle
         .each(&mut |group, name, _| names.push((group.to_string(), name.to_string())));
     assert!(names.len() > 100, "the levers are listed ({})", names.len());
     let code = code();

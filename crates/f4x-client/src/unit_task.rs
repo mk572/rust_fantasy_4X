@@ -273,7 +273,7 @@ impl App {
                 })
                 .map(|u| (u, self.game.economy().ship_room(u) as usize))
                 .collect();
-            let settings = &self.game.content().rules.ai_strategy.transport;
+            let settings = &self.game.content().rules.config.voyage;
             plan_group(&view, &units, &units, to, &ships, settings)
         }?;
         Some(ShipAsk {

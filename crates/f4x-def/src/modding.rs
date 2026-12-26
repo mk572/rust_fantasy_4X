@@ -98,6 +98,7 @@ pub struct ModManifest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
     Content,
+    Ai,
     Client,
     Text,
     Assets,
@@ -107,6 +108,7 @@ impl Part {
     pub fn folders(self) -> &'static [&'static str] {
         match self {
             Part::Content => &["content"],
+            Part::Ai => &["ai"],
             Part::Client => &["client"],
             Part::Text => &["text"],
             Part::Assets => &["assets", "assets-local"],
@@ -226,7 +228,10 @@ impl ModList {
         self.0.iter().rev().find(|m| {
             path.starts_with(&m.dir)
                 || (path.is_relative()
-                    && m.part_dirs(Part::Content).any(|d| d.join(file).is_file()))
+                    && [Part::Content, Part::Ai]
+                        .into_iter()
+                        .flat_map(|p| m.part_dirs(p))
+                        .any(|d| d.join(file).is_file()))
         })
     }
 }

@@ -1,7 +1,7 @@
 //! `f4x-tools duel heroes`: every hero against every other (`docs/combat.md` 11).
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -223,10 +223,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if seeds == 0 || seeds % 2 != 0 || !(1..=9).contains(&level) {
         return Err("--seeds must be even and --level 1 to 9".into());
     }
-    let content = Arc::new(
-        f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
-            .map_err(|e| e.to_string())?,
-    );
+    let content = Arc::new(crate::modcmd::content_with(&dir).map_err(|e| e.to_string())?);
     let kinds = content.rules.hero_templates.len();
     let todo: Vec<(usize, usize)> = (0..kinds)
         .flat_map(|a| (a + 1..kinds).map(move |b| (a, b)))

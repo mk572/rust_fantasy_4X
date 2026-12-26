@@ -163,13 +163,6 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
     );
     let battle = parse_into::<crate::rules::BattleRules>(dir, "battle.ron", &mut issues);
     let lairs = parse_into::<crate::rules::lair::LairRules>(dir, "lairs.ron", &mut issues);
-    let ai_strategy = parse_into::<crate::rules::ai_strategy::StrategyAiRules>(
-        dir,
-        "ai_strategy.ron",
-        &mut issues,
-    );
-    let ai_battle =
-        parse_into::<crate::rules::ai_battle::BattleAiRules>(dir, "ai_battle.ron", &mut issues);
     if let Some(range) = config.as_ref().map(|c| &c.casting_range) {
         if range.beyond.windows(2).any(|w| w[0] >= w[1])
             || range.beyond.last().is_some_and(|&l| l >= range.far)
@@ -195,8 +188,6 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         Some(retorts),
         Some(battle),
         Some(lairs),
-        Some(ai_strategy),
-        Some(ai_battle),
         Some(estimate),
     ) = (
         config,
@@ -212,8 +203,6 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         retorts,
         battle,
         lairs,
-        ai_strategy,
-        ai_battle,
         estimate,
     )
     else {
@@ -245,8 +234,6 @@ pub fn load_rules(dirs: &[&Path]) -> Result<Rules, ContentError> {
         estimate,
         battle,
         lairs,
-        ai_strategy,
-        ai_battle,
     };
     assemble(parts)
 }
@@ -269,8 +256,6 @@ struct Parts {
     estimate: crate::rules::unit_estimate::UnitEstimate,
     battle: crate::rules::BattleRules,
     lairs: crate::rules::lair::LairRules,
-    ai_strategy: crate::rules::ai_strategy::StrategyAiRules,
-    ai_battle: crate::rules::ai_battle::BattleAiRules,
 }
 
 fn element_of(file: &str) -> Option<Element> {
@@ -448,23 +433,6 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         .patch_150
         .costs
         .retain(|(u, _)| !units.contains(&u.num()));
-    let strategy = &mut p.ai_strategy;
-    strategy
-        .spell_value
-        .army_spells
-        .retain(|s| !spells.contains(&s.spell.num()));
-    strategy
-        .spell_value
-        .defence_spells
-        .retain(|s| !spells.contains(&s.spell.num()));
-    strategy
-        .opinion
-        .enchantments
-        .retain(|s| !spells.contains(&s.spell.num()));
-    strategy
-        .opinion
-        .city_spells
-        .retain(|(s, _)| !spells.contains(&s.num()));
     let c = &mut p.config;
     let ab = &mut c.abilities;
     ab.mobility.retain(|(a, _)| !abilities.contains(&a.num()));
@@ -759,8 +727,6 @@ fn build(p: &Parts, dropped: &BTreeSet<(Element, u16)>) -> Result<Rules, Content
         degraded: Vec::new(),
         battle: p.battle.clone(),
         lairs: p.lairs.clone(),
-        ai_strategy: p.ai_strategy.clone(),
-        ai_battle: p.ai_battle,
     };
     rules.resolve_flags();
     rules.resolve_worth();
@@ -802,46 +768,6 @@ fn file_of(kind: &str) -> &'static str {
         "wizard" => "wizards.ron",
         "retort" => "retorts.ron",
         _ => "",
-    }
-}
-
-fn check_ai_strategy(r: &Rules, p: &mut Issues) {
-    const F: &str = "ai_strategy.ron";
-    let w = &r.ai_strategy.width;
-    for (what, list) in [("wide_races", &w.wide_races), ("tall_races", &w.tall_races)] {
-        for &n in list.iter().filter(|&&n| r.races.try_get(n).is_none()) {
-            p.dangling(F, "width", what, "race", n);
-        }
-    }
-    for (what, list) in [
-        ("wide_retorts", &w.wide_retorts),
-        ("tall_retorts", &w.tall_retorts),
-    ] {
-        for &n in list.iter().filter(|&&n| r.retorts.try_get(n).is_none()) {
-            p.dangling(F, "width", what, "retort", n);
-        }
-    }
-    let o = &r.ai_strategy.opinion;
-    let spells = o
-        .enchantments
-        .iter()
-        .map(|e| ("enchantments", e.spell))
-        .chain(o.city_spells.iter().map(|&(n, _)| ("city_spells", n)));
-    for (what, n) in spells {
-        if r.spells.try_get(n).is_none() {
-            p.dangling(F, "opinion", what, "spell", n);
-        }
-    }
-    let v = &r.ai_strategy.spell_value;
-    let spells = v
-        .army_spells
-        .iter()
-        .map(|a| ("army_spells", a.spell))
-        .chain(v.defence_spells.iter().map(|d| ("defence_spells", d.spell)));
-    for (what, n) in spells {
-        if r.spells.try_get(n).is_none() {
-            p.dangling(F, "spell_value", what, "spell", n);
-        }
     }
 }
 
@@ -1264,7 +1190,6 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     let mut p = Issues::new();
     check_lairs(r, &mut p);
     check_realms(r, &mut p);
-    check_ai_strategy(r, &mut p);
     let map = &r.config.map;
     if map.shares.total() >= 1000 {
         let total = map.shares.total();

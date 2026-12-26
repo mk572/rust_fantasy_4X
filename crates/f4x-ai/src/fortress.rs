@@ -191,12 +191,16 @@ mod tests {
     }
 
     fn guard(w: &mut Game, square: (u32, u32)) {
-        let n = shipped()
-            .rules
-            .ai_strategy
+        let n = f4x_ai::setting::of(shipped())
+            .strategy
             .garrison
             .garrison_fortress
-            .max(shipped().rules.ai_strategy.garrison.garrison_city);
+            .max(
+                f4x_ai::setting::of(shipped())
+                    .strategy
+                    .garrison
+                    .garrison_city,
+            );
         spawn(
             w,
             P0,

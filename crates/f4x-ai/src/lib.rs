@@ -74,6 +74,7 @@ mod reinforce;
 mod road;
 pub mod roles;
 mod scout;
+pub mod setting;
 mod settler_fate;
 mod shortfall;
 mod siege;

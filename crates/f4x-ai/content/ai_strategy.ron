@@ -585,14 +585,8 @@
     transport: (
         // Fighters that must stand in the port before a ship sails.
         min_load: 3,
-        // Boarding squares that get a path search, per group.
-        candidates: 12,
-        // How many turns longer than the best a unit may walk and still be taken aboard.
-        straggler_turns: 5,
         // Two destinations on one landmass this near may share a ship.
         merge_range: 10,
-        // How far from a unit a boarding square is looked for.
-        shore_range: 12,
     ),
     // Wounded units, escorts and spirits.
     care: (

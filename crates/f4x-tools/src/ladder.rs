@@ -1404,10 +1404,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if levels.iter().any(|l| !(1..=9).contains(l)) {
         return Err("--levels are 1 to 9".into());
     }
-    let content = Arc::new(
-        f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
-            .map_err(|e| e.to_string())?,
-    );
+    let content = Arc::new(crate::modcmd::content_with(&dir).map_err(|e| e.to_string())?);
     let (set, left_out) = if report {
         (Vec::new(), Vec::new())
     } else {

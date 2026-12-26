@@ -1,6 +1,6 @@
 //! A wizard's own memory of dealings, saved with its plans; no other AI reads it.
 
-use f4x_def::rules::ai_strategy::DiplomacyBLevers;
+use crate::setting::strategy::DiplomacyBLevers;
 
 use crate::lever::Levered;
 use std::cell::RefCell;

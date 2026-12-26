@@ -47,11 +47,14 @@ fn the_games_are_their_commands() {
     });
 }
 
-const KEPT: [&str; 4] = [
+// What is read once and never changes, and the note of the last order.
+const KEPT: [&str; 6] = [
     "src/lever.rs:FROM_ENVIRONMENT",
     "src/lever.rs:MADE",
     "src/battle/lever.rs:FROM_ENVIRONMENT",
     "src/lib.rs:LAST_ORDER",
+    "src/setting/mod.rs:SHIPPED",
+    "src/setting/mod.rs:LIMITS",
 ];
 
 const MARKS: [&str; 7] = [

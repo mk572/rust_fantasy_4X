@@ -1,7 +1,7 @@
 //! Power split, research and casting (`docs/ai-design.md` 6 and 7); deterministic.
 
 use crate::rank::Rank;
-use f4x_def::rules::ai_strategy::{SplitLevers, StrategyAiRules};
+use crate::setting::strategy::{SplitLevers, StrategyAiRules};
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::Rules;
 

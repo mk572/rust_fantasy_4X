@@ -10,6 +10,7 @@ primitive for. Files and hooks: [`modding-reference.md`](modding-reference.md). 
 mods/<mod id>/
     mod.ron            manifest
     content/           patches of the content
+    ai/                patches of the AI's settings
     client/            client data (hotkeys, art tables, sound, colours)
     text/<lang>/       text and names; a new folder is a new language
     assets/            own art and audio, committed
@@ -72,8 +73,8 @@ and `num` cannot change. Unknown fields, ids or duplicate rows are issues naming
 - Patchable tables: `races`, `units`, `abilities`, `buildings`, `spells`, `items`, `item_powers`,
   `level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` is keyed by `unit` and `realms.ron`
   by `realm` (rows can be changed, not added or removed). A new hero needs a unit row and a template row.
-- **Record files** (`rules`, `battle`, `lairs`, `ai_strategy`, `ai_battle`, `rules_settings`, `unit_estimate`)
-  take `Patch(field: value, ...)`: values replaced whole, structs merged field by field. A file without
+- **Record files** (`rules`, `battle`, `lairs`, `rules_settings`, `unit_estimate`, and `ai_strategy` and `ai_battle` in
+  `ai/`) take `Patch(field: value, ...)`: values replaced whole, structs merged field by field. A file without
   `Patch` replaces the record.
 
 ## Numbers

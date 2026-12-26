@@ -1,6 +1,6 @@
 //! Research, spells and what cities build.
 
-use f4x_def::rules::ai_strategy::EconomyLevers;
+use crate::setting::strategy::EconomyLevers;
 
 use crate::lever::Levered;
 use f4x_core::city::autobuild::{BuildPlan, Focus, Mix};

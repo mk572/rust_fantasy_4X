@@ -1,4 +1,4 @@
-//! The least and the greatest value each number of the setting files may have (`limits.ron`, `limits_ai.ron`), and the walk over
+//! The least and the greatest value each number of the setting files may have (`limits.ron`), and the walk over
 //! a loaded record that holds its numbers against them (`docs/testing.md`, "The limits of the settings").
 
 use crate::content::Content;
@@ -74,24 +74,14 @@ impl Limits {
             .map_err(|e| ContentError::parse(FILE, src, &e))
     }
 
-    /// The limits of every setting file, built into the program so that no mod changes them.
+    /// The limits of the game's setting files, built into the program so that no mod changes them.
     pub fn shipped() -> &'static Limits {
         static SHIPPED: std::sync::OnceLock<Limits> = std::sync::OnceLock::new();
-        SHIPPED.get_or_init(|| Limits([Limits::of_game().0, Limits::of_ai().0].concat()))
-    }
-
-    /// `limits.ron`: the rules and the choices of a new game.
-    #[expect(clippy::expect_used, reason = "the file is built into the program")]
-    pub fn of_game() -> Limits {
-        Limits::parse(include_str!("../../content/limits.ron"))
-            .expect("crates/f4x-def/content/limits.ron parses")
-    }
-
-    /// `limits_ai.ron`: the levers of the AI.
-    #[expect(clippy::expect_used, reason = "the file is built into the program")]
-    pub fn of_ai() -> Limits {
-        Limits::parse(include_str!("../../content/limits_ai.ron"))
-            .expect("crates/f4x-def/content/limits_ai.ron parses")
+        #[expect(clippy::expect_used, reason = "the file is built into the program")]
+        SHIPPED.get_or_init(|| {
+            Limits::parse(include_str!("../../content/limits.ron"))
+                .expect("crates/f4x-def/content/limits.ron parses")
+        })
     }
 
     /// The rows that make no sense: about none of these numbers (a file and the way in it), or with no value between
@@ -123,7 +113,7 @@ impl Limits {
         self.0.iter().rfind(|r| r.is_about(file, field))
     }
 
-    /// What of a table that is no part of the content (one of the client's) is outside its limits, and what has none.
+    /// What of a table that is no part of the content (the client's, the AI's) is outside its limits, and what has none.
     pub fn problems_of(&self, file: &str, table: &impl Serialize) -> Vec<ContentIssue> {
         let mut p = Issues::new();
         let walked = each_number(table, &mut |field, v| {
@@ -507,8 +497,6 @@ pub fn each_setting(
         "rules.ron" r.config;
         "battle.ron" r.battle;
         "lairs.ron" r.lairs;
-        "ai_strategy.ron" r.ai_strategy;
-        "ai_battle.ron" r.ai_battle;
         "unit_estimate.ron" r.estimate;
     }
     Ok(())

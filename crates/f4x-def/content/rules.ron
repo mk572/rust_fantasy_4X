@@ -5,6 +5,10 @@
     // What a step costs: over open ground (also flying, sailing, and in woods or hills for one at home there), and
     // along a road.
     step: (open: 1, road: 0.5),
+    // How units are taken over the sea, by the AI and by the ship a player is offered: boarding squares that get a path
+    // search per group; how far from a unit one is looked for; how many turns longer than the best a unit may walk and
+    // still be taken aboard.
+    voyage: (candidates: 12, shore_range: 12, straggler_turns: 5),
     tax_unrest_percent: [0, 10, 20, 30, 45, 60, 75],
     tax_gold_quarters: [0, 2, 4, 6, 8, 10, 12],
     racial_unrest: {

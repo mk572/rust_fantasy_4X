@@ -5,7 +5,6 @@ use crate::rank::Rank;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
 use f4x_battle::map::{distance, Pos};
 use f4x_battle::{BattleUnit, Side};
-use f4x_core::rules::Rules;
 use f4x_def::half_int::HalfInt;
 
 fn closest_enemy<'a>(battle: &'a Battle, unit: &BattleUnit) -> Option<&'a BattleUnit> {
@@ -131,7 +130,6 @@ pub fn worth(battle: &Battle, u: &BattleUnit) -> f32 {
 
 pub fn expected_damage(
     battle: &Battle,
-    rules: &Rules,
     attacker: &BattleUnit,
     target: &BattleUnit,
     ranged: bool,
@@ -142,20 +140,14 @@ pub fn expected_damage(
     }
     preview
         .damage
-        .max(preview.hits * levers(rules).orders.least_hit_share)
+        .max(preview.hits * levers(&battle.content).orders.least_hit_share)
 }
 
-fn attack_value(
-    battle: &Battle,
-    rules: &Rules,
-    attacker: &BattleUnit,
-    target: &BattleUnit,
-    ranged: bool,
-) -> f32 {
+fn attack_value(battle: &Battle, attacker: &BattleUnit, target: &BattleUnit, ranged: bool) -> f32 {
     let left = target.hit_points().max(1) as f32;
-    let taken = (expected_damage(battle, rules, attacker, target, ranged) / left).min(1.0);
+    let taken = (expected_damage(battle, attacker, target, ranged) / left).min(1.0);
     let threat = if can_shoot(battle, target) {
-        levers(rules).orders.shooter_threat
+        levers(&battle.content).orders.shooter_threat
     } else {
         1.0
     };
@@ -168,14 +160,14 @@ fn field_worth(battle: &Battle, side: Side) -> f32 {
 
 fn hopeless(battle: &Battle, side: Side) -> bool {
     let (mine, theirs) = (field_worth(battle, side), field_worth(battle, side.other()));
-    let ratio = levers(&battle.content.rules).orders.flee_strength_ratio;
+    let ratio = levers(&battle.content).orders.flee_strength_ratio;
     battle.active_units(side).count() > 1 && theirs > mine * ratio
 }
 
 pub fn merge_order(battle: &Battle) -> Option<BattleCommand> {
     let side = battle.active;
     let on_field = battle.active_units(side).count();
-    let orders = levers(&battle.content.rules).orders;
+    let orders = levers(&battle.content).orders;
     battle
         .active_units(side)
         .filter(|u| u.can_merge())
@@ -183,8 +175,7 @@ pub fn merge_order(battle: &Battle) -> Option<BattleCommand> {
             let left = u.health();
             let threatened = battle.active_units(side.other()).any(|e| {
                 distance(u.cell, e.cell) <= orders.merge_reach
-                    && expected_damage(battle, &battle.content.rules, e, u, can_shoot(battle, e))
-                        > 0.0
+                    && expected_damage(battle, e, u, can_shoot(battle, e)) > 0.0
             });
             let alone = on_field <= 1;
             threatened
@@ -200,7 +191,7 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
     })?;
     let enemies: Vec<&BattleUnit> = battle.active_units(side.other()).collect();
     let free = battle.free_squares();
-    let hurt = unit.health() < levers(&battle.content.rules).orders.surface_far_health;
+    let hurt = unit.health() < levers(&battle.content).orders.surface_far_health;
     let to = if hurt || enemies.is_empty() {
         free.iter().copied().max_by_key(|&p| {
             (
@@ -223,7 +214,7 @@ pub fn surface_order(battle: &Battle) -> Option<BattleCommand> {
                 .collect();
             let blow = near
                 .iter()
-                .map(|e| attack_value(battle, &battle.content.rules, &at, e, false))
+                .map(|e| attack_value(battle, &at, e, false))
                 .fold(0.0, f32::max);
             let key = (blow, std::cmp::Reverse(near.len()), p);
             if blow > 0.0 && best.as_ref().is_none_or(|b| (key.0, key.1) > (b.0, b.1)) {
@@ -251,12 +242,12 @@ fn worth_running(battle: &Battle, side: Side) -> bool {
             worth(battle, u) * (100 - loss) as f32 / 100.0
         })
         .sum();
-    let least = levers(&battle.content.rules).orders.flee_least_saved;
+    let least = levers(&battle.content).orders.flee_least_saved;
     saved > 0.0 && saved >= field_worth(battle, side) * least
 }
 
 fn sallies(battle: &Battle) -> bool {
-    let ratio = levers(&battle.content.rules).orders.sally_strength_ratio;
+    let ratio = levers(&battle.content).orders.sally_strength_ratio;
     field_worth(battle, Side::Defender) >= field_worth(battle, Side::Attacker) * ratio
 }
 
@@ -291,23 +282,13 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
             let melee = enemies
                 .iter()
                 .filter(|e| distance(unit.cell, e.cell) == 1)
-                .map(|e| {
-                    (
-                        attack_value(battle, &battle.content.rules, unit, e, false),
-                        e.id,
-                    )
-                })
+                .map(|e| (attack_value(battle, unit, e, false), e.id))
                 .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.cmp(&a.1)));
             let shot = if shooter {
                 enemies
                     .iter()
                     .filter(|e| !battle.blocked_by_darkness(unit.id, e.id))
-                    .map(|e| {
-                        (
-                            attack_value(battle, &battle.content.rules, unit, e, true),
-                            e.id,
-                        )
-                    })
+                    .map(|e| (attack_value(battle, unit, e, true), e.id))
                     .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.cmp(&a.1)))
             } else {
                 None
@@ -346,7 +327,7 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         if unit.moves_left == 0 || (has_shot && !adjacent) || behind_walls {
             return BattleCommand::Done { unit: unit.id };
         }
-        let harm = |e: &BattleUnit| attack_value(battle, &battle.content.rules, unit, e, false);
+        let harm = |e: &BattleUnit| attack_value(battle, unit, e, false);
         let blows: Vec<(f32, &BattleUnit)> = enemies.iter().map(|&e| (harm(e), e)).collect();
         if !blows.iter().any(|&(harm, _)| harm > 0.0)
             && field_worth(battle, side.other()) > field_worth(battle, side)
@@ -409,7 +390,10 @@ mod tests {
             &[(strong, (10, 5)), (strong, (10, 6))],
             1,
         );
-        let ratio = lopsided.content.rules.ai_battle.orders.flee_strength_ratio;
+        let ratio = f4x_ai::setting::of(&lopsided.content)
+            .battle
+            .orders
+            .flee_strength_ratio;
         assert!(
             field_worth(&lopsided, Side::Defender) > field_worth(&lopsided, Side::Attacker) * ratio
         );
@@ -436,11 +420,10 @@ mod tests {
         b.units[2].set_figures(1);
         let damage = b.units[2].per_figure() - 1;
         b.units[2].set_front_damage(damage);
-        let rules = &b.content.rules;
         let (healthy, wounded) = (&b.units[1], &b.units[2]);
         assert!(
-            expected_damage(&b, rules, &b.units[0], healthy, false)
-                > expected_damage(&b, rules, &b.units[0], wounded, false)
+            expected_damage(&b, &b.units[0], healthy, false)
+                > expected_damage(&b, &b.units[0], wounded, false)
         );
         assert_eq!(
             next_command(&b),
@@ -560,7 +543,7 @@ mod tests {
         let expect = |rule| {
             let mut b = b.clone();
             b.melee_vs_fliers = rule;
-            expected_damage(&b, &b.content.rules, walker, bat, false)
+            expected_damage(&b, walker, bat, false)
         };
         assert_eq!(expect(MeleeVsFliers::Zero), 0.0);
         assert!(expect(MeleeVsFliers::Half) > 0.0);
@@ -580,15 +563,12 @@ mod tests {
         );
         let (a, soft, hard, stone) = (&b.units[0], &b.units[1], &b.units[2], &b.units[3]);
         assert!(soft.own_defense < hard.own_defense);
-        assert!(
-            expected_damage(&b, &b.content.rules, a, soft, false)
-                > expected_damage(&b, &b.content.rules, a, hard, false)
-        );
-        assert_eq!(expected_damage(&b, &b.content.rules, a, stone, false), 0.0);
+        assert!(expected_damage(&b, a, soft, false) > expected_damage(&b, a, hard, false));
+        assert_eq!(expected_damage(&b, a, stone, false), 0.0);
         let mut armed = b.clone();
         armed.units[0].put_flag(UnitFlag::MagicalWeapon);
         let (magic, stone) = (&armed.units[0], &armed.units[3]);
-        assert!(expected_damage(&armed, &armed.content.rules, magic, stone, false) > 0.0);
+        assert!(expected_damage(&armed, magic, stone, false) > 0.0);
     }
 
     #[test]
@@ -641,7 +621,7 @@ mod tests {
         b.units[0].set_figures(1);
         let damage = b.units[0].per_figure() - 1;
         b.units[0].set_front_damage(damage);
-        let orders = b.content.rules.ai_battle.orders;
+        let orders = f4x_ai::setting::of(&b.content).battle.orders;
         assert!(b.units[0].health() < orders.merge_hurt_health);
         assert!(b.units[0].health() < orders.surface_far_health);
         assert_eq!(merge_order(&b), Some(BattleCommand::Merge { unit: 0 }));

@@ -29,9 +29,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     let path = from.ok_or(USAGE)?;
-    let content =
-        f4x_def::load::load_content_layers(&[&dir, std::path::Path::new(f4x_def::SHIPPED_CONTENT)])
-            .map_err(|e| e.to_string())?;
+    let content = crate::modcmd::content_with(&dir).map_err(|e| e.to_string())?;
     let check = f4x_core::world::save::ContentCheck::Strict;
     let world = f4x_master::load_game(&path, content, check)
         .map_err(|e| format!("{}: {e}", path.display()))?

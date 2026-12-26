@@ -754,8 +754,8 @@ mod tests {
         assert!(list.is_empty(), "{list:?}");
     }
 
-    fn weights(w: &f4x_core::world::World) -> f4x_def::rules::ai_strategy::CitySiteLevers {
-        w.content().rules.ai_strategy.city_site.clone()
+    fn weights(w: &f4x_core::world::World) -> crate::setting::strategy::CitySiteLevers {
+        f4x_ai::setting::of(w.content()).strategy.city_site.clone()
     }
 
     const SITE: (u32, u32) = (6, 6);
@@ -770,7 +770,13 @@ mod tests {
         let gain = score(&b, here, Reach::Land, &[], &[], &[])
             - score(&a, here, Reach::Land, &[], &[], &[]);
         assert!(
-            (gain - plain.content().rules.ai_strategy.shared.river_worth).abs() < 1e-4,
+            (gain
+                - f4x_ai::setting::of(plain.content())
+                    .strategy
+                    .shared
+                    .river_worth)
+                .abs()
+                < 1e-4,
             "{gain}"
         );
     }

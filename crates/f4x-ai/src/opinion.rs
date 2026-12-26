@@ -1,5 +1,6 @@
 //! What a wizard feels about the others (`Change_Relations`; `docs/diplomacy.md` 5).
 
+use crate::setting::strategy::OpinionLevers;
 use f4x_core::diplomacy::Treaty;
 use f4x_core::diplomacy::{DiplomacyEvent, ProposalKind};
 use f4x_core::player::view::PlayerView;
@@ -9,7 +10,6 @@ use f4x_core::spell::global_enchantment::GlobalEffect;
 use f4x_core::spell::special::SPELL_OF_MASTERY;
 use f4x_core::wizard::objective::Personality;
 use f4x_core::world::Event;
-use f4x_def::rules::ai_strategy::OpinionLevers;
 use serde::{Deserialize, Serialize};
 
 use crate::known;
@@ -635,7 +635,7 @@ fn enchantment_reaction(
     Some((feeling_value(found, feeling), action, found.ongoing_divisor))
 }
 
-fn feeling_value(entry: &f4x_def::rules::ai_strategy::EnchantmentFeeling, feeling: i32) -> i32 {
+fn feeling_value(entry: &crate::setting::strategy::EnchantmentFeeling, feeling: i32) -> i32 {
     match entry.by_feeling {
         Some(scale) => ((scale.from - feeling) / scale.step.max(1)).max(0),
         None => entry.value,
@@ -678,7 +678,7 @@ mod tests {
 
     #[test]
     fn a_value_by_feeling_falls_with_the_feeling_and_stops_at_nothing() {
-        use f4x_def::rules::ai_strategy::{EnchantmentFeeling, FeelingScale};
+        use crate::setting::strategy::{EnchantmentFeeling, FeelingScale};
         let (from, step) = (60, 20);
         let entry = |by_feeling| EnchantmentFeeling {
             spell: f4x_def::rules::SpellId::new(1 /* resist_elements */),

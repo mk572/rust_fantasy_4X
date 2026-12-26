@@ -1,7 +1,5 @@
 //! Definitions, registries, stats and effects (`docs/ecs-structure.md` 4).
 
-pub mod ai_battle;
-pub mod ai_strategy;
 pub mod attack_nature;
 pub mod battle_number;
 pub mod combat_die;
@@ -18,7 +16,6 @@ pub mod hook_name;
 pub mod ids;
 pub mod immunity;
 pub mod lair;
-pub mod lever;
 pub mod mutation;
 pub mod realm;
 pub mod registry;

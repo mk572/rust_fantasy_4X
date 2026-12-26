@@ -2,11 +2,11 @@
 
 use crate::known;
 use crate::lever::Levered;
+use crate::setting::strategy::DiplomacyBLevers;
 use f4x_core::diplomacy::{Deal, DiplomacyCommand, Proposal, ProposalKind, Remark, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event};
-use f4x_def::rules::ai_strategy::DiplomacyBLevers;
 
 use crate::diplo_b::{regard, Regard};
 use crate::diplo_b_stance::{court, declare_on, values};

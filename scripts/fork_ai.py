@@ -33,6 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE = ROOT / "crates" / "f4x-ai"
 REFERENCE = ROOT / "crates" / "f4x-ai-ref"
 MARKER = REFERENCE / "STALE"
+# The sources and the settings: the reference keeps the levers it was frozen with.
+PARTS = ("src", "content")
 
 BUILD_SCRIPT = """\
 // Written by scripts/fork_ai.py. A stale reference is not built: fork it again.
@@ -55,10 +57,11 @@ def copy_tree(ref: str | None) -> None:
     REFERENCE.mkdir(parents=True)
     if ref is None:
         shutil.copy(LIVE / "Cargo.toml", REFERENCE / "Cargo.toml")
-        shutil.copytree(LIVE / "src", REFERENCE / "src", copy_function=shutil.copy)  # new mtimes, or cargo keeps a stale build
+        for part in PARTS:
+            shutil.copytree(LIVE / part, REFERENCE / part, copy_function=shutil.copy)  # new mtimes, or cargo keeps a stale build
         return
     archive = subprocess.run(
-        ["git", "archive", ref, "crates/f4x-ai/Cargo.toml", "crates/f4x-ai/src"],
+        ["git", "archive", ref, "crates/f4x-ai/Cargo.toml", *(f"crates/f4x-ai/{part}" for part in PARTS)],
         cwd=ROOT,
         check=True,
         capture_output=True,

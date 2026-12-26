@@ -1995,6 +1995,18 @@ pub struct StepCosts {
     pub road: HalfInt,
 }
 
+/// How units are taken over the sea.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct VoyageRules {
+    /// Boarding squares that get a path search, per group.
+    pub candidates: usize,
+    /// How far from a unit a boarding square is looked for.
+    pub shore_range: i32,
+    /// How many turns longer than the best a unit may walk and still be taken aboard.
+    pub straggler_turns: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct RulesConfig {
@@ -2002,6 +2014,7 @@ pub struct RulesConfig {
     pub first_year: u32,
     pub months_per_year: u32,
     pub step: StepCosts,
+    pub voyage: VoyageRules,
     pub tax_unrest_percent: Vec<u8>,
     pub tax_gold_quarters: Vec<u32>,
     pub racial_unrest: BTreeMap<u16, BTreeMap<u16, i8>>,
@@ -3622,8 +3635,6 @@ pub struct Rules {
     pub degraded: Vec<crate::issue::ContentIssue>,
     pub battle: BattleRules,
     pub lairs: super::lair::LairRules,
-    pub ai_strategy: super::ai_strategy::StrategyAiRules,
-    pub ai_battle: super::ai_battle::BattleAiRules,
 }
 
 impl Rules {
@@ -3651,8 +3662,6 @@ impl Rules {
             degraded,
             battle,
             lairs,
-            ai_strategy,
-            ai_battle,
         } = self;
         Rules {
             config: config.clone(),
@@ -3676,8 +3685,6 @@ impl Rules {
             degraded: degraded.clone(),
             battle: battle.clone(),
             lairs: lairs.clone(),
-            ai_strategy: ai_strategy.clone(),
-            ai_battle: *ai_battle,
         }
     }
 }

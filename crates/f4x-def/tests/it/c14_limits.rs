@@ -1,5 +1,5 @@
 //! The one test of the values of the settings: they are inside `limits.ron`. What the game does with a value is
-//! tested where it does it. The rows of the AI (`limits_ai.ron`) have theirs in `f4x-ai`.
+//! tested where it does it. The AI and the client have limits and a test of their own.
 
 use std::collections::HashSet;
 
@@ -47,7 +47,7 @@ fn every_setting_is_inside_its_limits_and_every_limit_is_about_a_setting() {
     })
     .expect("the settings can be walked");
 
-    assert_eq!(Limits::of_game().idle(&ways), [] as [String; 0]);
+    assert_eq!(limits.idle(&ways), [] as [String; 0]);
     let most_on_a_tile = *GameSettings::range_of::<usize>("rules.max_tile").end();
     assert!(
         2 * most_on_a_tile <= TILE_SANITY_LIMIT,

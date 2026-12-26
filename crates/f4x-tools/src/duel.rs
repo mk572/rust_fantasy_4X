@@ -107,10 +107,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             other => return Err(format!("unknown option {other:?}\n{USAGE}")),
         }
     }
-    let content = Arc::new(
-        f4x_def::load::load_content_layers(&[&dir, std::path::Path::new(f4x_def::SHIPPED_CONTENT)])
-            .map_err(|e| e.to_string())?,
-    );
+    let content = Arc::new(crate::modcmd::content_with(&dir).map_err(|e| e.to_string())?);
     let set = if !units.is_empty() {
         units
     } else {

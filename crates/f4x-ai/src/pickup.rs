@@ -227,9 +227,14 @@ fn assign_ships(ai: &mut Ai, game: &mut Seat) {
                 }
             }
             groups = rest;
-            let Some(plan) =
-                plan_group(&view, &region, &lead, dest, &free, &view.levers().transport)
-            else {
+            let Some(plan) = plan_group(
+                &view,
+                &region,
+                &lead,
+                dest,
+                &free,
+                &view.content().rules.config.voyage,
+            ) else {
                 continue;
             };
             free.retain(|&(s, _)| s != plan.ship);
@@ -463,7 +468,11 @@ mod tests {
             Some(last.max(turns(&view, ship, sea_beside(&view, t)?)?))
         };
         let chosen = cost(tile).ok_or("the chosen tile is reachable")?;
-        for p in candidates(&view, &boarded, &levers().transport) {
+        for p in candidates(
+            &view,
+            &boarded,
+            &crate::testworld::shipped().rules.config.voyage,
+        ) {
             if let Some(other) = cost(p) {
                 assert!(chosen <= other, "{tile:?} {chosen} vs {p:?} {other}");
             }
@@ -600,7 +609,12 @@ mod tests {
             let aboard = ai.tasks(&w).roles.boarding_of(view.serial_of(u)).is_some();
             assert_eq!(
                 aboard,
-                t <= fastest + levers().transport.straggler_turns,
+                t <= fastest
+                    + crate::testworld::shipped()
+                        .rules
+                        .config
+                        .voyage
+                        .straggler_turns,
                 "{t} turns vs {fastest}"
             );
         }

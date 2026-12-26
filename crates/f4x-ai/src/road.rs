@@ -1,6 +1,6 @@
 //! Engineers building roads.
 
-use f4x_def::rules::ai_strategy::EngineerLevers;
+use crate::setting::strategy::EngineerLevers;
 
 use crate::lever::Levered;
 use crate::roles::Role;

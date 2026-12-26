@@ -1,6 +1,6 @@
 //! What AI diplomacy stands on.
 
-use f4x_def::rules::ai_strategy::DiplomacyLevers;
+use crate::setting::strategy::DiplomacyLevers;
 
 use crate::known;
 use crate::lever::Levered;

@@ -1,11 +1,9 @@
-//! The levers of the battle AI (`ai_battle.ron`): tuning, not rules.
+//! The levers of the battle AI (`content/ai_battle.ron`): tuning, not rules.
 
 use serde::{Deserialize, Serialize};
 
 use super::lever::{allows, levers};
 pub use super::lever::{Lever, OverrideError};
-
-const FILE: &str = "ai_battle.ron";
 
 levers!(OrderLevers {
     flee_strength_ratio: f32,
@@ -107,7 +105,7 @@ impl BattleAiRules {
             if !lever_name.eq_ignore_ascii_case(name) {
                 return;
             }
-            result = lever.take(text, |v| allows(FILE, group, lever_name, v));
+            result = lever.take(text, |v| allows(super::BATTLE, group, lever_name, v));
         });
         result?;
         *self = next;

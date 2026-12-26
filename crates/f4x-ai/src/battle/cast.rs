@@ -2,6 +2,7 @@
 
 use super::lever::levers;
 use super::order::{self as ai, worth};
+use crate::setting::battle::BattleAiRules;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
 use f4x_battle::battlemagic::caster::SpellAim;
 use f4x_battle::battlemagic::field::Field;
@@ -12,7 +13,6 @@ use f4x_core::rules::effects::{Effect, EffectRule, TargetSel};
 use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_core::rules::{ModOp, SpellDef, SpellId};
 use f4x_core::spell::unit_effect::UnitEffect;
-use f4x_def::rules::ai_battle::BattleAiRules;
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 
@@ -36,7 +36,7 @@ pub fn unit_cast_choice(battle: &Battle) -> Option<BattleCommand> {
         .filter(|e| battle.seen_by(side, e.id))
         .collect();
     let friends: Vec<&BattleUnit> = battle.active_units(side).collect();
-    let choice = levers(&battle.content.rules).choice;
+    let choice = levers(&battle.content).choice;
     let floor = enemies.iter().map(|e| worth(battle, e)).fold(0.0, f32::max) * choice.worth_floor;
     if let Some(unit) = friends
         .iter()
@@ -120,7 +120,7 @@ pub fn cast_choice(battle: &Battle) -> Option<BattleCommand> {
         enemies: &enemies,
     };
     let dearest = enemies.iter().map(|e| worth(battle, e)).fold(0.0, f32::max);
-    let choice = levers(&battle.content.rules).choice;
+    let choice = levers(&battle.content).choice;
     let mut best: Option<(Tier, f32, BattleCommand)> = None;
     for cast in battle.legal_casts() {
         let def = battle.content.rules.spells.get(cast.spell);
@@ -196,7 +196,7 @@ impl Judged {
 
 impl Scene<'_> {
     fn levers(&self) -> BattleAiRules {
-        levers(&self.battle.content.rules)
+        levers(&self.battle.content)
     }
 
     fn floor_for(&self, judged: &Judged, blow_floor: f32) -> f32 {
@@ -719,7 +719,7 @@ fn vortex_reach_value(
     friends: &[&BattleUnit],
     enemies: &[&BattleUnit],
 ) -> f32 {
-    let ground = levers(&battle.content.rules).ground_spells;
+    let ground = levers(&battle.content).ground_spells;
     let sum = |units: &[&BattleUnit]| -> f32 {
         units
             .iter()
@@ -737,9 +737,7 @@ pub fn steer_choice(battle: &Battle) -> Option<BattleCommand> {
         .filter(|e| battle.seen_by(side, e.id))
         .collect();
     let friends: Vec<&BattleUnit> = battle.active_units(side).collect();
-    let landing_share = levers(&battle.content.rules)
-        .ground_spells
-        .vortex_landing_share;
+    let landing_share = levers(&battle.content).ground_spells.vortex_landing_share;
     let mut best: Option<(f32, BattleCommand)> = None;
     for (index, v) in battle.vortices.iter().enumerate() {
         if v.owner != side || v.steered {
@@ -793,7 +791,7 @@ fn rule_value(
 ) -> f32 {
     let on = victims(rule, aimed, friends, enemies);
     let ours = |u: &BattleUnit| u.side == side;
-    let spells = levers(&battle.content.rules).unit_spells;
+    let spells = levers(&battle.content).unit_spells;
     match &rule.effect {
         Effect::Slay {
             types,
@@ -976,7 +974,10 @@ mod tests {
                 assert!(
                     battle.units.iter().any(|u| u.side == Side::Defender
                         && map::distance(u.cell, cell)
-                            <= shipped().rules.ai_battle.ground_spells.vortex_reach),
+                            <= f4x_ai::setting::of(shipped())
+                                .battle
+                                .ground_spells
+                                .vortex_reach),
                     "the vortex is raised among the enemy, not at {cell:?}"
                 );
             }
@@ -1225,7 +1226,10 @@ mod tests {
             .spells
             .id_numbered(256 /* install_trap */)
             .ok_or("no install_trap")?;
-        let reach = content.rules.ai_battle.ground_spells.trap_reach;
+        let reach = f4x_ai::setting::of(&content)
+            .battle
+            .ground_spells
+            .trap_reach;
         let walker = content
             .rules
             .units

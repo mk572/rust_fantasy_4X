@@ -2,7 +2,6 @@
 
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::check::world_problems;
-use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::testdir::{mods_dir, sample, shipped_dir, TestResult};
 use f4x_master::Game;
@@ -42,10 +41,12 @@ fn the_ais_play_on_with_every_mod_of_the_game_on() -> TestResult {
     for dirs in sets {
         let list = ModList::load(&dirs, GAME_VERSION)?;
         let layers = list.layers(Part::Content);
+        let ai = list.layers(Part::Ai);
+        let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
         let shipped = shipped_dir();
         let mut all: Vec<&std::path::Path> = layers.iter().map(|p| p.as_path()).collect();
         all.push(&shipped);
-        let content = std::sync::Arc::new(load_content_layers(&all)?);
+        let content = std::sync::Arc::new(f4x_ai::setting::load_game(&all, &ai)?);
         let spec = NewGame {
             seed: 3,
             all_ai: true,

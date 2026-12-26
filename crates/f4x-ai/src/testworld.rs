@@ -21,8 +21,8 @@ const ROWS: std::ops::RangeInclusive<u32> = 3..=10;
 
 pub use f4x_def::testdir::shipped;
 
-pub fn levers() -> &'static f4x_def::rules::ai_strategy::StrategyAiRules {
-    &shipped().rules.ai_strategy
+pub fn levers() -> &'static f4x_ai::setting::strategy::StrategyAiRules {
+    &f4x_ai::setting::of(shipped()).strategy
 }
 
 pub fn content() -> std::sync::Arc<Content> {

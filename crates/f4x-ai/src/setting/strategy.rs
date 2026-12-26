@@ -1,13 +1,12 @@
-//! The levers of the strategic AI (`ai_strategy.ron`): tuning, not rules.
+//! The levers of the strategic AI (`content/ai_strategy.ron`): tuning, not rules.
 
-use super::{Id, RaceDef, Realm, RetortDef, SpellDef};
+use f4x_def::issue::Issues;
+use f4x_def::map::TerrainClass;
+use f4x_def::rules::focus::Focus;
+use f4x_def::rules::{Id, RaceDef, Realm, RetortDef, Rules, SpellDef};
 use serde::{Deserialize, Serialize};
 
-use super::focus::Focus;
 use super::lever::{allows, levers, Lever, OverrideError};
-use crate::map::TerrainClass;
-
-const FILE: &str = "ai_strategy.ron";
 
 levers!(SharedLevers {
     near_city_radius: i32,
@@ -269,10 +268,7 @@ levers!(EngineerLevers {
 
 levers!(TransportLevers {
     min_load: usize,
-    candidates: usize,
-    straggler_turns: u32,
     merge_range: u32,
-    shore_range: i32,
 });
 
 levers!(CareLevers {
@@ -575,7 +571,7 @@ pub struct ArmySpell {
 pub enum ArmyScope {
     All,
     Normal,
-    Realm(super::Realm),
+    Realm(Realm),
     ShipsAndFliers,
 }
 
@@ -596,9 +592,9 @@ pub struct EnchantmentFeeling {
     #[serde(default)]
     pub ongoing_divisor: Option<i32>,
     #[serde(default)]
-    pub with_books: Vec<super::Realm>,
+    pub with_books: Vec<Realm>,
     #[serde(default)]
-    pub without_books: Vec<super::Realm>,
+    pub without_books: Vec<Realm>,
 }
 
 levers!(
@@ -625,8 +621,8 @@ levers!(
         tall_races: Vec<Id<RaceDef>>,
         wide_retorts: Vec<Id<RetortDef>>,
         tall_retorts: Vec<Id<RetortDef>>,
-        wide_realms: Vec<super::Realm>,
-        tall_realms: Vec<super::Realm>,
+        wide_realms: Vec<Realm>,
+        tall_realms: Vec<Realm>,
     }
 );
 
@@ -794,6 +790,57 @@ impl StrategyAiRules {
             .each(&mut |n, l| f("expansionist", "EXPANSIONIST_", n, l));
     }
 
+    /// Leaves out what is said of a spell that is switched off.
+    pub(super) fn forget_spells(&mut self, off: impl Fn(u16) -> bool) {
+        let v = &mut self.spell_value;
+        v.army_spells.retain(|s| !off(s.spell.num()));
+        v.defence_spells.retain(|s| !off(s.spell.num()));
+        let o = &mut self.opinion;
+        o.enchantments.retain(|s| !off(s.spell.num()));
+        o.city_spells.retain(|(s, _)| !off(s.num()));
+    }
+
+    /// Tells of each race, retort and spell it names that the content does not have.
+    pub(super) fn check_names(&self, r: &Rules, p: &mut Issues) {
+        const F: &str = super::STRATEGY;
+        let w = &self.width;
+        for (what, list) in [("wide_races", &w.wide_races), ("tall_races", &w.tall_races)] {
+            for &n in list.iter().filter(|&&n| r.races.try_get(n).is_none()) {
+                p.dangling(F, "width", what, "race", n);
+            }
+        }
+        for (what, list) in [
+            ("wide_retorts", &w.wide_retorts),
+            ("tall_retorts", &w.tall_retorts),
+        ] {
+            for &n in list.iter().filter(|&&n| r.retorts.try_get(n).is_none()) {
+                p.dangling(F, "width", what, "retort", n);
+            }
+        }
+        let o = &self.opinion;
+        let spells = o
+            .enchantments
+            .iter()
+            .map(|e| ("enchantments", e.spell))
+            .chain(o.city_spells.iter().map(|&(n, _)| ("city_spells", n)));
+        for (what, n) in spells {
+            if r.spells.try_get(n).is_none() {
+                p.dangling(F, "opinion", what, "spell", n);
+            }
+        }
+        let v = &self.spell_value;
+        let spells = v
+            .army_spells
+            .iter()
+            .map(|a| ("army_spells", a.spell))
+            .chain(v.defence_spells.iter().map(|d| ("defence_spells", d.spell)));
+        for (what, n) in spells {
+            if r.spells.try_get(n).is_none() {
+                p.dangling(F, "spell_value", what, "spell", n);
+            }
+        }
+    }
+
     pub fn set(&mut self, name: &str, text: &str) -> Result<(), OverrideError> {
         let every_objective = [("CITIES", "cities_wanted"), ("STRIKE", "strike_base")]
             .into_iter()
@@ -813,7 +860,7 @@ impl StrategyAiRules {
             if !named || result == Err(OverrideError::BadValue) {
                 return;
             }
-            result = lever.take(text, |v| allows(FILE, group, lever_name, v));
+            result = lever.take(text, |v| allows(super::STRATEGY, group, lever_name, v));
         });
         result?;
         *self = next;

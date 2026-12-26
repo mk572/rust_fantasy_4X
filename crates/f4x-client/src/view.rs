@@ -3106,7 +3106,7 @@ mod tests {
             .map(std::path::PathBuf::as_path)
             .chain([shipped.as_path()])
             .collect();
-        let mut content = f4x_def::load::load_content_layers(&dirs).expect("loads with the mod");
+        let mut content = f4x_ai::setting::load_game(&dirs, &[]).expect("loads with the mod");
         content.mods = mods.records();
         let path = std::env::temp_dir().join(format!("f4x-mods-{}.save", std::process::id()));
         App::for_test_with(content).save_to(&path);

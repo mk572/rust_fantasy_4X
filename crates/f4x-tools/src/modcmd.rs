@@ -24,6 +24,24 @@ pub fn parse_validate(args: &[String]) -> Result<(Option<String>, Vec<PathBuf>, 
     Ok((content, mods, anyway))
 }
 
+/// The game's content with a folder over it: a mod's `content/` (its `ai/` beside it counts too), or a folder of changed
+/// files, the AI's among them.
+pub fn content_with(dir: &Path) -> Result<f4x_def::content::Content, f4x_def::issue::ContentError> {
+    let ai = ai_layer(dir);
+    f4x_ai::setting::load_game(&[dir, Path::new(f4x_def::SHIPPED_CONTENT)], &[&ai])
+}
+
+/// Where the AI's files of a content folder are.
+pub fn ai_layer(content: &Path) -> PathBuf {
+    let beside = content.with_file_name("ai");
+    let is_mod = content.file_name().is_some_and(|n| n == "content") && beside.is_dir();
+    if is_mod {
+        beside
+    } else {
+        content.to_path_buf()
+    }
+}
+
 pub fn validate_mods(
     content: Option<&str>,
     mods: &[PathBuf],
@@ -38,7 +56,9 @@ pub fn validate_mods(
         .map(PathBuf::as_path)
         .chain([base.as_path()])
         .collect();
-    let c = f4x_def::load::load_content_layers(&dirs).map_err(|e| e.to_string())?;
+    let ai = list.layers(Part::Ai);
+    let ai: Vec<&Path> = ai.iter().map(PathBuf::as_path).collect();
+    let c = f4x_ai::setting::load_game(&dirs, &ai).map_err(|e| e.to_string())?;
     let mut out = String::new();
     for m in list.mods() {
         out.push_str(&format!("mod {} {}: ok\n", m.id(), m.version));

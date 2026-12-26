@@ -227,7 +227,7 @@ pub fn plan_problems(ai: &Ai, game: &Game) -> Vec<String> {
 pub(crate) fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let (plans, tasks) = read(text, game);
     let view = PlayerView::new(game, plans.player);
-    let planning = &game.content().rules.ai_strategy.planning;
+    let planning = &f4x_ai::setting::of(game.content()).strategy.planning;
     let explored = |at| view.explored(at);
     let tasks_now = view.tasks();
     let facts = Facts {

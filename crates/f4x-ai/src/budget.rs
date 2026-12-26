@@ -1,6 +1,6 @@
 //! The mana a battle may take from the reserve.
 
-use f4x_def::rules::ai_strategy::BattleSpendLevers;
+use crate::setting::strategy::BattleSpendLevers;
 
 use crate::lever::Levered;
 use crate::view::fighting_strength;

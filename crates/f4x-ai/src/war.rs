@@ -757,17 +757,15 @@ mod tests {
     use super::*;
 
     fn min_march() -> usize {
-        crate::testworld::shipped()
-            .rules
-            .ai_strategy
+        f4x_ai::setting::of(crate::testworld::shipped())
+            .strategy
             .attack
             .min_march
     }
 
     fn march_turns() -> u32 {
-        crate::testworld::shipped()
-            .rules
-            .ai_strategy
+        f4x_ai::setting::of(crate::testworld::shipped())
+            .strategy
             .attack
             .march_turns
     }
@@ -1135,9 +1133,8 @@ mod tests {
         );
         assert!(
             wanted(&strong)
-                <= crate::testworld::shipped()
-                    .rules
-                    .ai_strategy
+                <= f4x_ai::setting::of(crate::testworld::shipped())
+                    .strategy
                     .target
                     .max_force
         );

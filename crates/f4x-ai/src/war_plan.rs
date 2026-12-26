@@ -1,6 +1,6 @@
 //! The war plan (`docs/ai-design.md` 4).
 
-use f4x_def::rules::ai_strategy::TargetLevers;
+use crate::setting::strategy::TargetLevers;
 
 use crate::lever::Levered;
 use std::collections::HashMap;
@@ -249,7 +249,9 @@ mod tests {
     use super::*;
 
     fn levers() -> TargetLevers {
-        crate::testworld::shipped().rules.ai_strategy.target
+        f4x_ai::setting::of(crate::testworld::shipped())
+            .strategy
+            .target
     }
     use crate::testworld::{at, game, spawn, COAST_CITY, ENEMY_CITY, P0, P1};
 
@@ -417,9 +419,8 @@ mod tests {
         assert!(b > a);
         assert_eq!(
             units_for(&view, a),
-            crate::testworld::shipped()
-                .rules
-                .ai_strategy
+            f4x_ai::setting::of(crate::testworld::shipped())
+                .strategy
                 .attack
                 .min_march
         );

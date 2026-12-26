@@ -305,7 +305,7 @@ mod tests {
             ..at(ENEMY_CITY.0, ENEMY_CITY.1)
         };
         let early = 1;
-        let late = shipped().rules.ai_strategy.planning.late_turn;
+        let late = f4x_ai::setting::of(shipped()).strategy.planning.late_turn;
         let view = PlayerView::new(&w, P0);
         assert!(!seal_wanted(&view, None, early), "a neighbour at peace");
         war(&mut w);

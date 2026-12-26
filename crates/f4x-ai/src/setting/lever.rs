@@ -74,16 +74,16 @@ pub enum OverrideError {
     BadValue,
 }
 
-/// Whether a lever of an AI file may have a value (`limits_ai.ron`).
+/// Whether a lever of an AI file may have a value (`content/limits.ron`).
 pub(super) fn allows(file: &str, group: &str, name: &str, v: f64) -> bool {
-    crate::load::limit::Limits::shipped()
+    super::limits()
         .of(file, &format!("{group}.{name}"))
         .is_some_and(|limit| limit.holds(v))
 }
 
 macro_rules! levers {
     ($(#[$meta:meta])* $group:ident { $($name:ident: $kind:ty),* $(,)? }) => {
-        $crate::rules::lever::levers!(
+        $crate::setting::lever::levers!(
             @group [derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize,
                 Default)]
             $(#[$meta])* $group { $($name: $kind,)* } {}
@@ -93,7 +93,7 @@ macro_rules! levers {
         $($name:ident: $kind:ty),* $(,)?
     }
     lists { $($(#[$list_meta:meta])* $list:ident: $list_kind:ty,)* }) => {
-        $crate::rules::lever::levers!(
+        $crate::setting::lever::levers!(
             @group [derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize,
                 Default)]
             $(#[$meta])* $group { $($name: $kind,)* }
@@ -113,7 +113,7 @@ macro_rules! levers {
         impl $group {
             fn each(
                 &mut self,
-                f: &mut dyn FnMut(&'static str, $crate::rules::lever::Lever<'_>),
+                f: &mut dyn FnMut(&'static str, $crate::setting::lever::Lever<'_>),
             ) {
                 $(f(stringify!($name), (&mut self.$name).into());)*
             }

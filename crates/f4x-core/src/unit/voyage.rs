@@ -6,8 +6,8 @@ use crate::player::view::PlayerView;
 use crate::unit::task::{Registry, Role};
 use crate::world::serial::Serial;
 use crate::world::World;
-use f4x_def::rules::ai_strategy::TransportLevers;
 use f4x_def::rules::Stat;
+use f4x_def::rules::VoyageRules;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pickup {
@@ -130,7 +130,7 @@ pub struct Plan {
 pub fn candidates(
     view: &PlayerView,
     units: &[hecs::Entity],
-    settings: &TransportLevers,
+    settings: &VoyageRules,
 ) -> Vec<Position> {
     let mut found: Vec<Position> = Vec::new();
     for &u in units {
@@ -168,7 +168,7 @@ pub fn plan_group(
     lead: &[hecs::Entity],
     dest: Position,
     ships: &[(hecs::Entity, usize)],
-    settings: &TransportLevers,
+    settings: &VoyageRules,
 ) -> Option<Plan> {
     let mut best: Option<(PlanCost, Plan)> = None;
     let mut drops: Vec<Option<Option<Position>>> = vec![None; ships.len()];

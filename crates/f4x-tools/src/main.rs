@@ -36,7 +36,7 @@ mod versus;
 mod world_methods;
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use f4x_core::map::layer::Layer;
@@ -125,7 +125,7 @@ fn main() -> ExitCode {
 
 fn content(dir: Option<&String>) -> Result<std::sync::Arc<Content>, String> {
     let dir = dir.map_or_else(|| PathBuf::from(f4x_def::SHIPPED_CONTENT), PathBuf::from);
-    f4x_def::load::load_content_layers(&[&dir, Path::new(f4x_def::SHIPPED_CONTENT)])
+    crate::modcmd::content_with(&dir)
         .map(std::sync::Arc::new)
         .map_err(|e| e.to_string())
 }

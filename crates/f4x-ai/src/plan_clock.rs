@@ -1,7 +1,7 @@
 //! Every plan has a time limit; an unresolved plan is a bug.
 
+use crate::setting::strategy::PlanningLevers;
 use f4x_core::map::Position;
-use f4x_def::rules::ai_strategy::PlanningLevers;
 
 use crate::Ai;
 use f4x_master::Seat;

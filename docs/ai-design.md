@@ -12,7 +12,7 @@ section 8; diplomacy is `diplomacy.md`; tests are in `f4x-ai-test-design.md`; th
    players (they play to win; only their magic differs) and the monsters (`monster.rs`, simple jobs).
 3. **Deterministic.** No random numbers: every choice is a function of what the AI sees. Ties are broken by
    `rank.rs` (`total_cmp`).
-4. **No tuning numbers in code.** Levers are in `f4x-def` content: `ai_strategy.ron` (override `AIS_<NAME>`)
+4. **No tuning numbers in code.** Levers are in `crates/f4x-ai/content/`: `ai_strategy.ron` (override `AIS_<NAME>`)
    and `ai_battle.ron` (`AIK_<NAME>`). A rule of the game is not a lever; the AI reads it from the rules.
 5. **Smarter means winning faster against other AIs.** Keep a change if the tests pass and the soak is no worse.
 6. **One measure of strength**, the measured rating (`f4x_core::battle::power`, `combat.md`), used everywhere.
@@ -174,7 +174,10 @@ turn it casts if the wizard may, then orders units (`battle/order.rs`).
 ## 10. Levers
 
 Both lever files are complete; a missing value is an error. `AIS_<NAME>`/`AIK_<NAME>` override for one run
-(`overrides.rs`, `lever.rs`). The learned battle AI uses the scripted one as baseline and expert.
+(`overrides.rs`, `lever.rs`). Their types and loading are in `src/setting/`; their limits in `content/limits.ron`; a mod
+changes them in its folder `ai/`. They are the AI's own: `f4x-def` and `f4x-core` know nothing of them. A loaded
+`Content` carries them (`Content::attach`), put there by `f4x_ai::setting::load_game`, which every host that plays with
+mods uses. The learned battle AI uses the scripted one as baseline and expert.
 
 ## 11. Measuring
 

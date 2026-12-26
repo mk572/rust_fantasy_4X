@@ -1,6 +1,6 @@
 //! Whether to keep or raze a taken city (`docs/ai-design.md` 4).
 
-use f4x_def::rules::ai_strategy::RazeLevers;
+use crate::setting::strategy::RazeLevers;
 
 use crate::lever::Levered;
 use f4x_core::diplomacy::Treaty;

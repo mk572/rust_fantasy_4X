@@ -7,7 +7,8 @@
 // `*` stands for any letters; `**` stands for any number of names. OF THE ROWS THAT FIT A NUMBER THE LAST ONE
 // COUNTS, so the general rows come first and the exceptions after them.
 //
-// The levers of the AI have their limits in `limits_ai.ron`, beside this file.
+// The AI's levers and the client's tables have limits of their own (`crates/f4x-ai/content/limits.ron`,
+// `crates/f4x-client/content/limits.ron`).
 //
 // Read by `f4x_def::load::limit`, which the loading of the content and of mods, the options of a new game and the
 // one test of the settings' values use (`docs/testing.md`, "The limits of the settings"). It is built into the

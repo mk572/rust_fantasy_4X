@@ -213,6 +213,27 @@ fn read_list<T: serde::de::DeserializeOwned>(path: Option<&Path>) -> Result<Vec<
     ron::from_str(&text).map_err(|e| ContentError::parse(&path.display().to_string(), &text, &e))
 }
 
+/// Reads a record file of a crate above this one: `base` is the game's own text, and the folders (the first on top)
+/// may each patch it or replace it. Adds a note for each field two of them set.
+pub fn read_over<T: serde::de::DeserializeOwned>(
+    base: &str,
+    dirs: &[&Path],
+    name: &str,
+    notes: &mut Vec<ContentNote>,
+) -> Result<T, ContentError> {
+    let layers: Vec<std::path::PathBuf> = dirs
+        .iter()
+        .rev()
+        .map(|d| d.join(name))
+        .filter(|p| rules::is_there(p))
+        .collect();
+    patch::clear_notes();
+    let check = |t: &str| ron::from_str::<T>(t).map(|_| ());
+    let text = patch::lay_over(base.to_string(), &layers, name, check, ContentError::parse)?;
+    notes.extend(patch::take_notes());
+    ron::from_str(&text).map_err(|e| ContentError::parse(name, &text, &e))
+}
+
 fn step_of<T>(r: Result<T, ContentError>, issues: &mut crate::issue::Issues) -> Option<T> {
     match r {
         Ok(v) => Some(v),
@@ -261,6 +282,7 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
         mods: Vec::new(),
         notes: patch::take_notes(),
         removed: patch::take_removed(),
+        attached: Vec::new(),
         loaded: None,
     };
     let outside = limit::Limits::shipped().problems(&content);

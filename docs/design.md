@@ -28,7 +28,7 @@ crates/f4x-battle/   the tactical battle
 crates/f4x-core/     the world: what is in it and what can be done; no I/O but saves, no rendering
 crates/f4x-newgame/  once per game: map, sites, neutral cities, wizards
 crates/f4x-lang/     the game's words
-crates/f4x-ai/       AI players: see a player's view, answer with Commands
+crates/f4x-ai/       AI players: see a player's view, answer with Commands; content/ is their own settings
 crates/f4x-master/   the game: owns the world, advances time, saves, undo, replays
 crates/f4x-console/  every action as a line of text
 crates/f4x-client/   rendering, input, UI (macroquad)

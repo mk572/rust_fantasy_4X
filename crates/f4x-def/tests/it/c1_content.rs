@@ -711,28 +711,6 @@ fn the_spreads_of_the_guards_may_differ_by_one() {
 }
 
 #[test]
-fn the_numbers_the_strategic_ai_keeps_for_rows_of_other_files_must_name_rows() {
-    use f4x_def::rules::ai_strategy::StrategyAiRules;
-    let refuse = |target: &str, change: fn(&mut StrategyAiRules)| {
-        refused_as::<StrategyAiRules>("ai_strategy.ron", IssueKind::Dangling, Some(target), change)
-    };
-    refuse("race", |s| s.width.wide_races.push(Id::new(NOWHERE)));
-    refuse("race", |s| s.width.tall_races.push(Id::new(NOWHERE)));
-    refuse("retort", |s| s.width.wide_retorts.push(Id::new(NOWHERE)));
-    refuse("retort", |s| s.width.tall_retorts.push(Id::new(NOWHERE)));
-    refuse("spell", |s| {
-        s.opinion.enchantments[0].spell = Id::new(NOWHERE)
-    });
-    refuse("spell", |s| s.opinion.city_spells[0].0 = Id::new(NOWHERE));
-    refuse("spell", |s| {
-        s.spell_value.army_spells[0].spell = Id::new(NOWHERE)
-    });
-    refuse("spell", |s| {
-        s.spell_value.defence_spells[0].spell = Id::new(NOWHERE)
-    });
-}
-
-#[test]
 fn battle_rules_that_do_not_go_together_are_refused() {
     let refuse = |what: &str, change: fn(&mut BattleRules)| {
         refused::<BattleRules>("battle.ron", what, change)
@@ -743,21 +721,6 @@ fn battle_rules_that_do_not_go_together_are_refused() {
     refuse("least_bolts", |r| {
         r.fields.call_lightning.least_bolts = r.fields.call_lightning.most_bolts + 1
     });
-}
-
-#[test]
-fn a_battle_ai_lever_left_out_of_the_file_is_refused() {
-    let dir = copy_of_shipped("c1-lever");
-    let text = read(&dir, "ai_battle.ron");
-    let less: String = text
-        .lines()
-        .filter(|l| !l.trim_start().starts_with("flee_strength_ratio:"))
-        .map(|l| format!("{l}\n"))
-        .collect();
-    assert_ne!(text, less, "the file names the lever");
-    write(&dir, "ai_battle.ron", &less);
-    let e = load(&dir).expect_err("a file without a lever should be refused");
-    assert!(e.mentions("ai_battle.ron"), "{e}");
 }
 
 #[test]
