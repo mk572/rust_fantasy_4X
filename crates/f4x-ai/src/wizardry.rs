@@ -510,17 +510,29 @@ fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32
 
 fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    let (casting_mastery, racing) = {
+    let (under_way, casting_mastery, racing) = {
         let view = game.view();
         let Some(m) = view.wizard() else {
             return;
         };
-        let is_mastery = |s| kind(&view.content().rules, view.spell(s)) == Kind::Mastery;
+        let is_mastery = |s: &SpellId| kind(&view.content().rules, view.spell(*s)) == Kind::Mastery;
+        let casting = m.casting().map(|c| c.spell).filter(is_mastery);
+        let researching = m.researching().filter(is_mastery);
+        let known = m
+            .known()
+            .into_iter()
+            .find(is_mastery)
+            .filter(|_| view.mastery_open());
         (
-            m.casting().is_some_and(|c| is_mastery(c.spell)),
-            m.researching().is_some_and(is_mastery),
+            casting.or(researching).or(known),
+            casting.is_some(),
+            researching.is_some(),
         )
     };
+    if let Some(shares) = under_way.and_then(|s| crate::mastery::split(&game.view(), s)) {
+        ai.order(game, set_split(me, as_split(shares)), events);
+        return;
+    }
     let levers = game.levers().split;
     if casting_mastery {
         let shares = (

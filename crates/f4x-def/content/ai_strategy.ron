@@ -493,7 +493,7 @@
         mana_horizon: 40,
         // A reserve this big is more than the wizard can spend soon.
         rich_reserve: 1500,
-        // While the Spell of Mastery is cast: mana,
+        // While the Spell of Mastery is cast and no split is found that ends it (mastery.rs): mana,
         mastery_mana: 50,
         // research,
         mastery_research: 0,
@@ -505,7 +505,7 @@
         done_research: 0,
         // and skill.
         done_skill: 40,
-        // In a race to research the Spell of Mastery: mana,
+        // While the Spell of Mastery is researched and no split is found that wins by it (mastery.rs): mana,
         racing_mana: 15,
         // research,
         racing_research: 65,

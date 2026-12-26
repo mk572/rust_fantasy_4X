@@ -108,7 +108,7 @@ there; `attack.rs` **when**.
 - **Settlers** (`city_site.rs`, `expand.rs`, `escort.rs`): one ranked list of sites on the explored map (land,
   growth, closeness, danger, crossing cost), rebuilt when cities change and every few turns.
 - **Taxes and split** (`economy.rs`, `phase.rs`): the lowest tax with a small surplus; the smallest mana share
-  covering upkeep, the rest research, a fifth skill (half and half while casting the Spell of Mastery).
+  covering upkeep, the rest research, a fifth skill; on the way to the Spell of Mastery see section 7.
 - **Shortfall**: chooses what to give up (what costs most of the missing resource, then cheapest to replace);
   for gold, first sells buildings with an upkeep, in the order of `ai_sale_rank` in `buildings.ron`; one without a
   rank is kept.
@@ -137,6 +137,11 @@ there; `attack.rs` **when**.
 ## 7. The Spell of Mastery
 
 The AI takes it when offered, raises skill and mana while casting, sheds upkeep first and never abandons it.
+From the day it is researched, `mastery.rs` works out the power split every turn: of all splits in steps of `split_step`
+the one that ends the casting soonest, counting the research left, then a casting that pays each turn the lesser of the
+casting skill (which grows with the points put into it) and the mana. Gold above `gold_kept` counts as the mana it
+would buy. So a rich wizard puts everything into skill, a skilled one into mana.
+
 When a rival starts it (`Event::MasteryStarted`), `race.rs` compares turns needed: at least a quarter faster,
 it races; else it declares war on the caster whatever the treaty and attacks that wizard's cities first.
 `f4x-tools soak --grant-mastery TURN` tests the path. Not built: sabotage by spells, asking allies to join.

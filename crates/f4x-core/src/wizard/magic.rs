@@ -18,13 +18,9 @@ pub struct Casting {
 }
 
 pub fn base_casting_skill(points: i32, bonus: i32) -> i32 {
-    let (mut skill, mut step, mut threshold) = (0, 0, 0);
-    while points > threshold {
-        skill += 1;
-        step += 2;
-        threshold += step;
-    }
-    skill + bonus
+    let root = points.max(0).isqrt();
+    // Skill n costs n * (n + 1) points at most, so the skill is the root or one more.
+    root + i32::from(points > root * (root + 1)) + bonus
 }
 
 pub fn skill_points_for(target: i32, bonus: i32) -> i32 {

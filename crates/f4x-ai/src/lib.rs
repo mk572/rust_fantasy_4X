@@ -49,6 +49,7 @@ mod intent;
 mod known;
 mod lever;
 mod map_swap;
+mod mastery;
 mod meld;
 mod memory;
 mod military;
