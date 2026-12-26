@@ -710,8 +710,22 @@ impl Economy<'_> {
     }
 
     pub fn city_ore_veins(&self, city: hecs::Entity, feature: f4x_def::map::FeatureId) -> i32 {
+        self.ore_squares(city, feature).len() as i32
+    }
+
+    /// Two for each square with the ore, one for a square that another city works too.
+    pub fn city_ore_halves(&self, city: hecs::Entity, feature: f4x_def::map::FeatureId) -> i32 {
+        let halves = |shared: bool| if shared { 1 } else { 2 };
+        self.ore_squares(city, feature)
+            .into_iter()
+            .map(halves)
+            .sum()
+    }
+
+    /// The clean squares of the city's land with the ore, and whether each is shared.
+    fn ore_squares(&self, city: hecs::Entity, feature: f4x_def::map::FeatureId) -> Vec<bool> {
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
-            return 0;
+            return Vec::new();
         };
         self.city_area(at)
             .into_iter()
@@ -720,7 +734,8 @@ impl Economy<'_> {
                 !grid.is_corrupted(p.x as i32, p.y as i32)
                     && grid.mineral(p.x as i32, p.y as i32) == Some(feature)
             })
-            .count() as i32
+            .map(|(_, shared)| shared)
+            .collect()
     }
 
     pub(crate) fn new_unit_start(
@@ -1326,7 +1341,9 @@ impl World {
                 } => {
                     let amount: i32 = per
                         .iter()
-                        .map(|&(feature, each)| each * self.economy().city_ore_veins(city, feature))
+                        .map(|&(feature, each)| {
+                            each * self.economy().city_ore_halves(city, feature)
+                        })
                         .sum::<i32>()
                         / (*divide).max(1);
                     (amount != 0).then_some((*stat, *op, amount))

@@ -165,7 +165,8 @@ fn a_computer_wizards_city_has_the_food_and_its_wizard_the_skill_of_the_level() 
         let own = w
             .wizard(p)
             .expect("a wizard")
-            .casting_skill(&w.content().rules);
+            .casting_skill(&w.content().rules)
+            - w.overland_skill_lost(p);
         let more = own * i32::from(ai.skill_more_percent) / 100;
         assert_eq!(w.difficulty_skill(p), more, "{name}");
         let human = w.human().expect("a human");
@@ -214,8 +215,12 @@ fn a_rival_of_the_other_plane_grows_faster_in_the_cities_of_its_own_races() {
                 if plain.growth_tens > 0 {
                     compared.set(compared.get() + 1);
                     let grown = is.growth_tens - plain.growth_tens;
-                    // The rate is in tens of people.
-                    assert!((grown * 10 - want).abs() < 10, "{name}: {grown} for {want}");
+                    // The rate is in tens of people, and administrative skill adds a percent to it.
+                    let most = want * 3 / 2 + 10;
+                    assert!(
+                        (want - 9..=most).contains(&(grown * 10)),
+                        "{name}: {grown} for {want}"
+                    );
                 }
             }
         }

@@ -183,6 +183,8 @@ impl Say<'_> {
             CityCount::NonFarmers => ("effect.per_non_farmer", args),
             CityCount::MaxSize => ("effect.per_max_size", args),
             CityCount::WaterSquares => ("effect.per_water", args),
+            CityCount::ShoreSquares => ("effect.per_shore", args),
+            CityCount::City => ("effect.per_city", args),
             CityCount::Volcanoes => ("effect.per_volcano", args),
             CityCount::Rebels => ("effect.per_rebel", args),
             CityCount::ReligiousBuildings => ("effect.per_religious_building", args),
@@ -216,7 +218,12 @@ impl Say<'_> {
         };
         let gain = |(num, den): (u32, u32)| {
             let gains = group.iter().map(|s| {
-                let amount = signed(HalfInt::from_int(s.times.unwrap_or(1) * num as i32));
+                let amount = s.times.unwrap_or(1) * num as i32;
+                let amount = signed(if s.halves {
+                    HalfInt::from_raw(amount)
+                } else {
+                    HalfInt::from_int(amount)
+                });
                 self.stat(s.stat, amount)
             });
             let both = |a: String, b: String| {

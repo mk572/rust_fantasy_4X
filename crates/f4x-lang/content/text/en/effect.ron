@@ -40,6 +40,8 @@
     "effect.per_non_farmer": (count: "n", one: "each citizen who does not farm", other: "every {n} citizens who do not farm"),
     "effect.per_max_size": (count: "n", one: "each citizen of the maximum size", other: "every {n} citizens of the maximum size"),
     "effect.per_water": (count: "n", one: "each square of water in the city's land", other: "every {n} squares of water in the city's land"),
+    "effect.per_shore": (count: "n", one: "each square of shore in the city's land", other: "every {n} squares of shore in the city's land"),
+    "effect.per_city": (count: "n", one: "the city", other: "every {n} cities"),
     "effect.per_volcano": (count: "n", one: "each volcano in the city's land", other: "every {n} volcanoes in the city's land"),
     "effect.per_rebel": (count: "n", one: "each rebel", other: "every {n} rebels"),
     "effect.per_religious_building": (count: "n", one: "each religious building", other: "every {n} religious buildings"),

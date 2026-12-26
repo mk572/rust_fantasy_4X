@@ -139,6 +139,11 @@ fn a_fortress_gives_power_by_the_books_as_the_content_says_in_every_version() {
             } else {
                 w.fortress_half_per_extra_book
             };
+            let square = |n: i32| {
+                w.fortress_square
+                    .map_or(0, |(from, per)| (n - from).max(0).pow(2) / per)
+            };
+            let rate = rate + 2 * (square(books) - square(books - 1));
             assert_eq!(now.raw() - before.raw(), rate, "{name}: the {books}th book");
             before = now;
             let on_myrror = fortress_power(content, books, true);

@@ -589,16 +589,11 @@ impl<'a> WizardMut<'a> {
                 sheet.0.insert(realm, n);
             }
         }
-        let total: i32 = sheet.0.values().map(|&n| i32::from(n)).sum();
         let retorts = Retorts(retorts.iter().copied().collect());
         let stat =
             |s, base| crate::wizard::retort::stat(rules, &retorts.0, &BTreeSet::new(), s, base);
         let bonus = stat(crate::rules::Stat::CastingSkill, 0);
-        let target = stat(
-            crate::rules::Stat::StartingSkill,
-            rules.config.wizard.skill_per_book * total,
-        );
-        let points = skill_points_for(target, bonus);
+        let points = starting_points(rules, &sheet, bonus, stat);
         let fame = stat(crate::rules::Stat::StartingFame, 0);
         *self.get_mut::<Books>() = sheet;
         *self.get_mut::<Retorts>() = retorts;
@@ -617,16 +612,11 @@ impl<'a> WizardMut<'a> {
         retorts: BTreeSet<Retort>,
     ) {
         let books = Books(books.into_iter().filter(|&(_, n)| n > 0).collect());
-        let total: i32 = books.0.values().map(|&n| i32::from(n)).sum();
         let retorts = Retorts(retorts);
         let stat =
             |s, base| crate::wizard::retort::stat(rules, &retorts.0, &BTreeSet::new(), s, base);
         let bonus = stat(crate::rules::Stat::CastingSkill, 0);
-        let target = stat(
-            crate::rules::Stat::StartingSkill,
-            rules.config.wizard.skill_per_book * total,
-        );
-        let points = skill_points_for(target, bonus);
+        let points = starting_points(rules, &books, bonus, stat);
         *self.get_mut::<Books>() = books;
         *self.get_mut::<Retorts>() = retorts;
         *self.get_mut::<Skill>() = Skill {
@@ -1055,6 +1045,29 @@ impl<'a> WizardMut<'a> {
     pub fn add_skill_left(&mut self, skill: i32) {
         self.get_mut::<Skill>().left += skill;
     }
+}
+
+/// The skill points a wizard starts with.
+fn starting_points(
+    rules: &Rules,
+    books: &Books,
+    bonus: i32,
+    stat: impl Fn(Stat, i32) -> i32,
+) -> i32 {
+    let w = &rules.config.wizard;
+    let counts = || books.0.values().map(|&n| i32::from(n));
+    let total: i32 = counts().sum();
+    let Some(start) = w.skill_start else {
+        let target = stat(Stat::StartingSkill, w.skill_per_book * total);
+        return skill_points_for(target, bonus);
+    };
+    if total == 0 {
+        return 0;
+    }
+    let deep: i32 = counts().filter(|&n| n >= start.realm_books).sum();
+    let root = start.base + deep;
+    stat(Stat::StartingSkill, root * root)
+        + stat(Stat::StartingSkill, total - deep) * start.points_per_other_book
 }
 
 fn combined_cut(rules: &Rules, cuts: &[i32]) -> i32 {

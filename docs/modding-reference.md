@@ -70,6 +70,11 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 A spell says what group it is in with `tags: [Summoning]` or `[Crafting]`; every spell of `duration: Permanent` is an
 Enchantment without saying so. `suppresses: [realms]` makes an enchantment of its wizard stop others' overland spells of those realms.
 
+`scaled` (buildings, races, spells; `enemy_scaled` for the cities of others) gives a stat by what the city has: `per` is what
+is counted, `ratio` so many for so many, `times` how often, `cap` the most that counts, `halves: true` when the gain is in
+halves. Land (`Mineral`, `Terrain`, `Volcanoes`, `WaterSquares`, `ShoreSquares`) counts half where two cities share a square;
+`City` counts one. A spell's `builds` is a building its city gets at once, and `keeps_up` one that costs no upkeep under it.
+
 A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, `BetterWeapons(steps)`, `Undead`, `Channel`, `PerStat(stat, from)`, `Rearm`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`, `Ashore(gift)`, `Only(units, gift)`, `Except(units, gift)`, `WithBuilding(building, gift)`, `WithOres(ores, gift)`, `IfUndead(gift)`, `Chance(percent, gift)`. A spell may also name `garrison` rules (what its city enchantment does to the defenders in battle), `war_spells` (battlefield spells in each of its wizard's battles) and `siege_spells`, and count what a city has with `scaled`.
 
 A spell that calls a unit into a battle may list `summon_gifts`, rows of `(needs: [...], give: ...)` (`MakerGift`):

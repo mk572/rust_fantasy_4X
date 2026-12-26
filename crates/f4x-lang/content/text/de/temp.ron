@@ -107,6 +107,9 @@
     "temp.stat_unit_hits": "Trefferpunkte der ganzen Einheit",
     "temp.stat_hit_percent": "Treffer (%)",
     "temp.stat_no_racial_unrest": "Keine Unruhe zwischen Völkern",
+    "temp.stat_city_food_land_percent": "Nahrung des Landes (%)",
+    "temp.stat_city_food_total_percent": "Nahrung der Stadt (%)",
+    "temp.stat_outpost_growth": "Wachstum der Außenposten",
     "temp.stat_city_food_after_percent": "Nahrungszuschlag",
     "temp.stat_building_discount_percent": "Gebäudekosten-Nachlass",
 }

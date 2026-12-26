@@ -394,6 +394,7 @@ impl<'a> PlayerView<'a> {
             + self.world.hero_casting_skill(self.me)
             + self.world.overland_building_skill(self.me)
             + self.world.difficulty_skill(self.me)
+            - self.world.overland_skill_lost(self.me)
             - self.world.time_stop_skill_lost(self.me)
     }
 
@@ -577,6 +578,13 @@ impl<'a> PlayerView<'a> {
             return 0;
         }
         self.world.economy().city_ore_veins(city, ore)
+    }
+
+    pub fn city_ore_halves(&self, city: hecs::Entity, ore: f4x_def::map::FeatureId) -> i32 {
+        if !self.is_my_city(city) {
+            return 0;
+        }
+        self.world.economy().city_ore_halves(city, ore)
     }
 
     pub fn unit_has_order(&self, unit: hecs::Entity) -> bool {

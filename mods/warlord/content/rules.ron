@@ -9,9 +9,12 @@ Patch(
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
         food_buildings_raise_size: false,
+        // `EcoFood.CAS`, `EcoGold.CAS`, `EcoGrowth.CAS`: overfarming begins at the city's greatest size, the Nomads' trade comes on
+        // top of what the citizens allow, and each percent of growth works on what the others left.
+        by_full_size: true, race_trade_over_cap: true, growth_percents_multiply: true,
         // The guild adds half to what iron and coal save, not double.
         miners_guild_half_ore: true,
-        // Units cost at least 40% (a computer wizard above Expert: 20%), and never less than 5%; settlers cost 5% less for each city.
+        // Units cost at least 40% (a computer wizard above Expert: 20%), and never less than 5%; settlers cost 5% more for each city.
         unit_cost_floor_percent: 40, unit_cost_floor_ai_percent: 20, unit_cost_least_percent: 5, settler_cut_per_city_percent: 5,
         // A city loses a percent of its gold, surplus food, production, power and research for each square from the fortress, at most 30 (also the other plane); a banished wizard's cities lose 50 (`EcoGold.CAS` and its sisters).
         distance_penalty: Some((cap: 30, banished: 50)),
@@ -33,9 +36,10 @@ Patch(
     // `HumanRequestAlliance` of the Windows game).
     diplomacy: (pact_relation: -1, alliance_relation: 39),
     // Outposts grow steadily and start with a Smithy.
-    outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
-        spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],
-        curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (188 /* famine */, 15), (109 /* chaos_rift */, 12)]),
+    // The outposts of `EcoGrowth.CAS`: Stream of Life doubles their growth; Gaia's Blessing and Abundance give people.
+    outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 12, shrink_by_roll: true, least_people: 30)), buildings: [5 /* smithy */],
+        spell_growth: [(147 /* stream_of_life */, 100)], spell_people: [(28 /* gaias_blessing */, 40), (616 /* abundance */, 40)],
+        curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 100), (235 /* drought */, 15), (109 /* chaos_rift */, 12)]),
     // The DLC's clocks and budgets, read from `WIZARDS.EXE` overlay 164 (`docs/archive/caster_of_magic_gaps.md`): the
     // monsters leave from turn 32 and the raiders from 26, a clock keeps its count until then, a lair of Life
     // guards sends monsters too, more than three lairs must be intact, the raiders' clock goes off at 20, a
@@ -52,8 +56,11 @@ Patch(
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on Lunatic and Phantasm.
         cost_cuts_multiply: true,
         evil_omens_percent: 0,
-        // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
-        fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
+        // The fortress gives 9 power, 1 a book, and a quarter of the square of the books beyond six (`EcoPower.CAS`).
+        fortress_flat: 9, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, fortress_square: Some((6, 4)),
+        // `EcoSkill.CAS`: the start is the square of 10 and the books of realms with four or more, and 32 points for each
+        // other book; on the map a third of all books is taken from the skill.
+        skill_start: Some((base: 10, realm_books: 4, points_per_other_book: 32)), books_per_overland_skill_lost: Some(3), hero_fortress_share: 6,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
         hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2,
         // What `wizards.outlanders` of the settings makes.

@@ -102,8 +102,20 @@ impl Economy<'_> {
         let race_id = self.ecs.get::<&CityRace>(city).ok().map(|r| r.0);
         let rules = &self.content.rules;
         let race: Option<&RaceDef> = race_id.map(|r| rules.races.get(r));
-        let mods = self.city_modifiers(city);
         let figures = eco.figures;
+        let mods = {
+            let mods = self.city_modifiers(city);
+            let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
+            self.staffed_modifiers(
+                &mods,
+                &built,
+                figures,
+                eco.farmers,
+                eco.workers,
+                eco.max_size,
+            )
+            .into_owned()
+        };
         let ctx = self.square_ctx(city)?;
         let land = self.land_of(city, at, ctx)?;
         let terrain_food = land.terrain_food.floor_half();
@@ -128,14 +140,35 @@ impl Economy<'_> {
                 let food = stepped(&mut lines, &tagged(Stat::CityFood, &mods), &|m| {
                     compute_half(Stat::CityFood, base, m)
                 });
-                if food > terrain_food {
-                    let kept = terrain_food + (food - terrain_food) / 2;
-                    put(&mut lines, Item::BeyondLand, kept - food);
+                let limit = self.farm_limit(terrain_food, eco.max_size);
+                let mut made = food;
+                if food > limit {
+                    let lost = food - (limit + (food - limit) / 2);
+                    put(&mut lines, Item::BeyondLand, HalfInt::ZERO - lost);
+                    made = stepped(
+                        &mut lines,
+                        &tagged(Stat::OverfarmingReturnPercent, &mods),
+                        &|m| {
+                            let back = compute(Stat::OverfarmingReturnPercent, 0, m).max(0);
+                            food - lost + lost.percent(back)
+                        },
+                    );
                 }
-                stepped(&mut lines, &tagged(Stat::CityFoodFlat, &mods), &|m| {
+                let after = |lines: &mut Vec<Line>, made: HalfInt, stat| {
+                    stepped(lines, &tagged(stat, &mods), &|m| {
+                        made + made.percent(compute(stat, 0, m).max(-100))
+                    })
+                };
+                made = after(&mut lines, made, Stat::CityFoodAfterPercent);
+                put(&mut lines, Item::WildGame, land.wild_food);
+                made = after(&mut lines, made + land.wild_food, Stat::CityFoodLandPercent);
+                made += stepped(&mut lines, &tagged(Stat::CityFoodFlat, &mods), &|m| {
                     compute_half(Stat::CityFoodFlat, HalfInt::ZERO, m)
                 });
-                put(&mut lines, Item::WildGame, land.wild_food);
+                after(&mut lines, made, Stat::CityFoodTotalPercent);
+                stepped(&mut lines, &tagged(Stat::CityFoodEaten, &mods), &|m| {
+                    HalfInt::ZERO - compute_half(Stat::CityFoodEaten, HalfInt::ZERO, m)
+                });
                 upkeep = HalfInt::from_int(figures as i32);
             }
             Resource::Production => {

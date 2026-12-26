@@ -316,6 +316,7 @@ impl World {
                 let added = self.hero_casting_skill(player)
                     + self.overland_building_skill(player)
                     + self.difficulty_skill(player)
+                    - self.overland_skill_lost(player)
                     - self.time_stop_skill_lost(player);
                 self.pay_for_casting(player, added);
                 events.extend(self.finish_casting(player, rng));
@@ -329,7 +330,19 @@ impl World {
         let more = crate::player::component::<crate::player::Bonus>(&self.ecs, player)
             .map_or(0, |b| b.skill_more);
         let own = |w: crate::wizard::entity::Wizard<'_>| w.casting_skill(&self.content.rules);
-        self.wizard(player).map_or(0, own) * more / 100
+        (self.wizard(player).map_or(0, own) - self.overland_skill_lost(player)) * more / 100
+    }
+
+    /// Casting skill on the map that a wizard's many books take.
+    pub fn overland_skill_lost(&self, player: PlayerId) -> i32 {
+        let per = self
+            .content
+            .rules
+            .config
+            .wizard
+            .books_per_overland_skill_lost;
+        per.zip(self.wizard(player))
+            .map_or(0, |(per, w)| w.total_books() / per.max(1))
     }
 
     /// Casting skill on the map the keeper of Time Stop has lost since it stopped the time.
@@ -345,7 +358,8 @@ impl World {
         let own = |w: crate::wizard::entity::Wizard<'_>| w.casting_skill(&self.content.rules);
         let skill = self.wizard(player).map_or(0, own)
             + self.overland_building_skill(player)
-            + self.difficulty_skill(player);
+            + self.difficulty_skill(player)
+            - self.overland_skill_lost(player);
         skill * percent / 100
     }
 

@@ -90,6 +90,12 @@ pub enum Stat {
     OverfarmingReturnPercent,
     /// Percent added to a city's food after the overfarming penalty.
     CityFoodAfterPercent,
+    /// Percent of what the land gives, wild game and all, before the buildings add to it.
+    CityFoodLandPercent,
+    /// Percent of all the food of a city.
+    CityFoodTotalPercent,
+    /// People a turn, for outposts only.
+    OutpostGrowth,
     /// Saving rolls against spells beyond the first; every one must succeed.
     SaveRolls,
     /// Above 0, the city's race bears no grudge against the capital's.
@@ -139,6 +145,13 @@ impl Stat {
             | Stat::UnitManaUpkeepPercent
             | Stat::UnitCostPercent
             | Stat::CityShrinkPercent
+            | Stat::CityGrowthPercent
+            | Stat::CityFoodAfterPercent
+            | Stat::CityFoodLandPercent
+            | Stat::CityFoodTotalPercent
+            | Stat::ReligiousPowerPercent
+            | Stat::ReligiousPacifyPercent
+            | Stat::BuildingResearchPercent
             | Stat::RemotePenaltyPercent
             | Stat::DispelResistPercent
             | Stat::SealsEnchantments => None,

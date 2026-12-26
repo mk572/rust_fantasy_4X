@@ -17,7 +17,7 @@ use crate::player::{Owner, PlayerId};
 use f4x_def::content::Content;
 
 use crate::rules::stats::{compute, compute_half, passive_modifiers, Modifier, Source};
-use crate::rules::{RaceDef, Realm, Stat};
+use crate::rules::{CityRules, RaceDef, Realm, Stat};
 use crate::unit::UnitView;
 
 use crate::world::World;
@@ -57,16 +57,23 @@ fn scale(
         let Some(count) = count_of(s.per) else {
             continue;
         };
-        let count = s.cap.map_or(count, |c| count.min(c));
+        // Land comes in halves of a square.
+        let parts = if s.per.in_half_squares() { 2 } else { 1 };
+        let count = s.cap.map_or(count, |c| count.min(c * parts));
         let (num, den) = match s.better_with {
             Some((with, num, den)) if built.contains(&with) => (num, den),
             _ => s.ratio.unwrap_or((1, 1)),
         };
-        let den = den.max(1);
+        let den = den.max(1) * parts;
         let round = if s.up { den - 1 } else { 0 };
         let value = s.times.unwrap_or(1) * ((count * num + round) / den) as i32;
         if value != 0 {
-            mods.push(Modifier::new(
+            let value = if s.halves {
+                HalfInt::from_raw(value)
+            } else {
+                HalfInt::from_int(value)
+            };
+            mods.push(Modifier::amount(
                 s.stat,
                 crate::rules::ModOp::Add,
                 value,
@@ -77,25 +84,30 @@ fn scale(
     mods
 }
 
+/// Farmers bring half of what goes beyond `limit`.
 fn food_with(
     mods: &[Modifier],
     farmer_rate: HalfInt,
-    terrain_food: HalfInt,
+    limit: HalfInt,
     wild_food: HalfInt,
     farmers: u32,
-) -> (HalfInt, HalfInt) {
+) -> HalfInt {
     let farmer_rate = compute_half(Stat::FarmerFood, farmer_rate, mods);
     let mut food = compute_half(Stat::CityFood, farmer_rate * farmers as i32, mods);
-    if food > terrain_food {
-        let over = food - terrain_food;
+    if food > limit {
+        let over = food - limit;
         let kept = over / 2;
         let back = compute(Stat::OverfarmingReturnPercent, 0, mods).max(0);
-        food = terrain_food + kept + (over - kept).percent(back);
+        food = limit + kept + (over - kept).percent(back);
     }
-    food = food + food.percent(compute(Stat::CityFoodAfterPercent, 0, mods).max(-100));
+    let more = |food: HalfInt, stat| food + food.percent(compute(stat, 0, mods).max(-100));
+    let land = more(
+        more(food, Stat::CityFoodAfterPercent) + wild_food,
+        Stat::CityFoodLandPercent,
+    );
     let flat = compute_half(Stat::CityFoodFlat, HalfInt::ZERO, mods);
     let eaten = compute_half(Stat::CityFoodEaten, HalfInt::ZERO, mods);
-    ((food + flat + wild_food - eaten).max(HalfInt::ZERO), flat)
+    (more(land + flat, Stat::CityFoodTotalPercent) - eaten).max(HalfInt::ZERO)
 }
 
 /// The share of an output a siege takes: `squares` out of `of`.
@@ -119,17 +131,19 @@ pub(crate) fn food_after_remote(food: HalfInt, figures: u32, percent: i32) -> Ha
     food - remote_loss(food - HalfInt::from_int(figures as i32), percent)
 }
 
-/// A city's food after what the difficulty adds, the distance and what the difficulty takes.
+/// A city's food after what the difficulty adds, a siege, the distance and what the difficulty takes.
 fn food_of_level(
     food: HalfInt,
     figures: u32,
+    siege: (u32, u32),
     remote: i32,
     bonus: &crate::player::Bonus,
 ) -> HalfInt {
     let gross = food + HalfInt::from_int(bonus.city_food);
+    let gross = gross - siege_loss(gross, siege);
+    let left = food_after_remote(gross, figures, remote);
     // Food is counted in halves by the scripts.
-    let cut = gross.percent(bonus.cuts.food);
-    food_after_remote(gross, figures, remote) - cut
+    left - left.percent(bonus.cuts.food)
 }
 
 pub struct FoodBasis {
@@ -137,7 +151,7 @@ pub struct FoodBasis {
     rebels: u32,
     mods: Vec<Modifier>,
     race_id: Option<crate::rules::RaceId>,
-    terrain_food: HalfInt,
+    farm_limit: HalfInt,
     wild_food: HalfInt,
     max_size: u32,
     built: Vec<crate::rules::BuildingId>,
@@ -192,6 +206,15 @@ pub struct SquareYield {
     pub cost_reduction: i32,
     pub corrupted: bool,
     pub spoiled: bool,
+}
+
+/// A square of the ocean's terrain; a lake that no river runs into counts as shore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Water {
+    RiverLake,
+    Mouth,
+    Shore,
+    Open,
 }
 
 impl SquareCtx {
@@ -331,8 +354,15 @@ impl<'a> Economy<'a> {
 
     pub(crate) fn built(&self, city: hecs::Entity) -> Option<Built<'a>> {
         let held = self.ecs.get::<&Buildings>(city).ok()?;
-        Some(match self.supposed {
-            Some(Supposed::Building(c, more)) if c == city && !held.0.contains(&more) => {
+        let more = match self.supposed {
+            Some(Supposed::Building(c, more)) if c == city => Some(more),
+            Some(Supposed::City(c, spell, _)) if c == city => {
+                self.content.rules.spells.get(spell).builds
+            }
+            _ => None,
+        };
+        Some(match more {
+            Some(more) if !held.0.contains(&more) => {
                 Built::Supposed(held.0.iter().copied().chain([more]).collect())
             }
             _ => Built::Held(held),
@@ -1054,7 +1084,7 @@ impl<'a> Economy<'a> {
     }
 
     /// The wizard's percent of administrative skill in a realm, and whose it is.
-    fn admin_percent(&self, owner: PlayerId, realm: Realm) -> Option<(i32, Source)> {
+    pub(crate) fn admin_percent(&self, owner: PlayerId, realm: Realm) -> Option<(i32, Source)> {
         let rule = self.content.rules.config.city.admin_skill.as_ref()?;
         let m = self.wizard(owner)?;
         let books = m.books_in(realm);
@@ -1090,6 +1120,15 @@ impl<'a> Economy<'a> {
             .collect()
     }
 
+    /// The percent of administrative skill that power gets.
+    pub(crate) fn admin_power_percent(&self, owner: PlayerId) -> i32 {
+        let rule = self.content.rules.config.city.admin_skill.as_ref();
+        let realm = rule.and_then(|r| r.gives.iter().find(|(_, stat)| *stat == Stat::CityMana));
+        realm
+            .and_then(|&(realm, _)| self.admin_percent(owner, realm))
+            .map_or(0, |(percent, _)| percent)
+    }
+
     /// How much more the cities' combat casting skill is worth to this wizard.
     pub(crate) fn admin_casting_percent(&self, owner: PlayerId) -> i32 {
         let Some(wizard) = self.wizard(owner) else {
@@ -1104,8 +1143,8 @@ impl<'a> Economy<'a> {
             .sum()
     }
 
-    /// Citizens the administrative skill makes room for.
-    fn admin_room(&self, owner: PlayerId) -> u32 {
+    /// Citizens the administrative skill makes room for, in parts of so many to one.
+    fn admin_room(&self, owner: PlayerId, whole: u32) -> u32 {
         let Some(rule) = self.content.rules.config.city.admin_skill.as_ref() else {
             return 0;
         };
@@ -1120,10 +1159,17 @@ impl<'a> Economy<'a> {
             .map(|a| a.times)
             .max()
             .unwrap_or(1);
-        u32::try_from(m.books_in(rule.room) / 2 * times / 4).unwrap_or(0)
+        // A quarter of a citizen for every two books.
+        u32::try_from(m.books_in(rule.room) * times).unwrap_or(0) * whole / 8
     }
 
-    fn retort_room(&self, city: hecs::Entity, race: Option<crate::rules::RaceId>) -> u32 {
+    /// Room for citizens from what the wizard is, in parts of so many to one.
+    fn retort_room(
+        &self,
+        city: hecs::Entity,
+        race: Option<crate::rules::RaceId>,
+        whole: u32,
+    ) -> u32 {
         let Some(owner) = self.city_owner(city) else {
             return 0;
         };
@@ -1142,7 +1188,7 @@ impl<'a> Economy<'a> {
                 books + if home { d.home_race_size } else { 0 }
             })
             .sum();
-        of_retorts + self.admin_room(owner)
+        of_retorts * whole + self.admin_room(owner, whole)
     }
 
     pub fn city_has_building(
@@ -1210,48 +1256,56 @@ impl<'a> Economy<'a> {
         };
         let food = def.food;
         if def.class == TerrainClass::Ocean {
-            let land = |dx: i32, dy: i32| {
-                grid.get(x + dx, y + dy)
-                    .and_then(|t| self.content.terrains.get(t))
-                    .is_some_and(|d| d.class != TerrainClass::Ocean)
-            };
-            let mut shore = 0;
-            let mut river_in = false;
-            for (dx, dy) in [
-                (-1, -1),
-                (0, -1),
-                (1, -1),
-                (-1, 0),
-                (1, 0),
-                (-1, 1),
-                (0, 1),
-                (1, 1),
-            ] {
-                if !land(dx, dy) {
-                    continue;
-                }
-                if (dx == 0 || dy == 0) && grid.has_river(x + dx, y + dy) {
-                    river_in = true;
-                } else {
-                    shore += 1;
-                }
-            }
-            if river_in && grid.is_lake(x, y) {
-                return food.max(HalfInt::from_int(2));
-            }
-            if river_in && shore <= 3 {
-                return food.max(self.content.rules.config.city.river_mouth_food);
-            }
-            return food.max(if shore > 0 || river_in {
-                HalfInt::HALF
-            } else {
-                HalfInt::ZERO
+            return food.max(match self.water_at(grid, x, y) {
+                Water::RiverLake => HalfInt::from_int(2),
+                Water::Mouth => self.content.rules.config.city.river_mouth_food,
+                Water::Shore => HalfInt::HALF,
+                Water::Open => HalfInt::ZERO,
             });
         }
         if grid.has_river(x, y) {
             return food.max(HalfInt::from_int(2));
         }
         food
+    }
+
+    /// What kind of water a square of the ocean's terrain is.
+    fn water_at(&self, grid: &impl Ground, x: i32, y: i32) -> Water {
+        let land = |dx: i32, dy: i32| {
+            grid.get(x + dx, y + dy)
+                .and_then(|t| self.content.terrains.get(t))
+                .is_some_and(|d| d.class != TerrainClass::Ocean)
+        };
+        let mut shore = 0;
+        let mut river_in = false;
+        for (dx, dy) in [
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+            (-1, 0),
+            (1, 0),
+            (-1, 1),
+            (0, 1),
+            (1, 1),
+        ] {
+            if !land(dx, dy) {
+                continue;
+            }
+            if (dx == 0 || dy == 0) && grid.has_river(x + dx, y + dy) {
+                river_in = true;
+            } else {
+                shore += 1;
+            }
+        }
+        if river_in && grid.is_lake(x, y) {
+            Water::RiverLake
+        } else if river_in && shore <= 3 {
+            Water::Mouth
+        } else if shore > 0 || river_in {
+            Water::Shore
+        } else {
+            Water::Open
+        }
     }
 
     pub fn square_ctx(&self, city: hecs::Entity) -> Option<SquareCtx> {
@@ -1750,7 +1804,9 @@ impl<'a> Economy<'a> {
         match per {
             CityCount::Citizens => Some(self.ecs.get::<&Population>(city).map_or(0, |p| p.figures)),
             CityCount::Mineral(n) => Some(self.mineral_squares(city, n)),
-            CityCount::WaterSquares => Some(self.water_squares(city)),
+            CityCount::WaterSquares => Some(self.water_squares(city, false)),
+            CityCount::ShoreSquares => Some(self.water_squares(city, true)),
+            CityCount::City => Some(1),
             CityCount::Terrain(class) => Some(self.terrain_squares(city, class)),
             CityCount::Volcanoes => Some(self.volcano_squares(city)),
             CityCount::RetortCitizens(retort) => Some(
@@ -1906,6 +1962,7 @@ impl<'a> Economy<'a> {
         out
     }
 
+    /// Halves of a square: two for a square of the city's land, one for a square it shares with another city.
     fn squares_of(&self, city: hecs::Entity, keep: impl Fn(&Changed<'_>, i32, i32) -> bool) -> u32 {
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
             return 0;
@@ -1917,7 +1974,8 @@ impl<'a> Economy<'a> {
                 let (x, y) = (p.x as i32, p.y as i32);
                 !grid.is_corrupted(x, y) && keep(&grid, x, y)
             })
-            .count() as u32
+            .map(|(_, shared)| if shared { 1 } else { 2 })
+            .sum()
     }
 
     fn mineral_squares(&self, city: hecs::Entity, num: u16) -> u32 {
@@ -1955,17 +2013,26 @@ impl<'a> Economy<'a> {
         })
     }
 
-    fn water_squares(&self, city: hecs::Entity) -> u32 {
-        let ocean = |grid: &Changed<'_>, x: i32, y: i32| {
+    fn water_squares(&self, city: hecs::Entity, shore_only: bool) -> u32 {
+        self.squares_of(city, |grid, x, y| {
             grid.get(x, y)
                 .and_then(|t| self.content.terrains.get(t))
                 .is_some_and(|d| d.class == TerrainClass::Ocean)
-        };
-        self.squares_of(city, |grid, x, y| {
-            ocean(grid, x, y)
-                || (grid.has_river(x, y)
-                    && (-1..=1).any(|dy| (-1..=1).any(|dx| ocean(grid, x + dx, y + dy))))
+                && match self.water_at(grid, x, y) {
+                    Water::RiverLake => false,
+                    Water::Mouth | Water::Open => !shore_only,
+                    Water::Shore => !grid.is_lake(x, y),
+                }
         })
+    }
+
+    /// What farmers can bring before the rest counts half.
+    fn farm_limit(&self, terrain_food: HalfInt, max_size: u32) -> HalfInt {
+        if self.content.rules.config.city.by_full_size {
+            HalfInt::from_int(max_size as i32)
+        } else {
+            terrain_food
+        }
     }
 
     fn size_limit(
@@ -1974,9 +2041,9 @@ impl<'a> Economy<'a> {
         race_id: Option<crate::rules::RaceId>,
         terrain_food: HalfInt,
         wild_food: HalfInt,
-        flat: HalfInt,
         mods: &[Modifier],
     ) -> u32 {
+        let flat = compute_half(Stat::CityFoodFlat, HalfInt::ZERO, mods);
         let pre_cap_adds = compute_half(Stat::CityFood, HalfInt::ZERO, mods);
         let mut max_size = terrain_food;
         if self.city_has_effect(city, CityEffect::Famine) {
@@ -1988,10 +2055,12 @@ impl<'a> Economy<'a> {
         } else {
             HalfInt::ZERO
         };
-        let max_size = (max_size + built + wild_food).floor().max(0) as u32;
+        // In sixteenths of a citizen, so that what each source gives is not cut off by itself.
+        let whole = 16;
+        let max_size = (max_size + built + wild_food).raw().max(0) as u32 * (whole / 2);
         let percent = compute(Stat::CityLandSizePercent, 0, mods).max(0) as u32;
         let max_size = max_size * (100 + percent) / 100;
-        let eighths: u32 = race_id
+        let of_race: u32 = race_id
             .map(|r| self.content.rules.races.get(r))
             .map_or(0, |race| {
                 race.room_per_terrain
@@ -2005,29 +2074,40 @@ impl<'a> Economy<'a> {
                     })
                     .sum()
             });
-        let max_size = max_size + eighths / 8;
+        let max_size = max_size + of_race;
         let max_size = match race_id
             .map(|r| self.content.rules.races.get(r))
             .and_then(|race| race.room_bonus)
         {
-            Some(more) => max_size + (max_size * more.percent / 100).max(more.least),
+            Some(more) => max_size + (max_size * more.percent / 100).max(more.least * whole),
             None => max_size,
         };
         let spells = &self.content.rules.config.spell_effects;
-        let max_size = if self.city_has_effect(city, CityEffect::Drought) {
-            max_size.saturating_sub(spells.drought_size_penalty)
+        let dry = if self.city_has_effect(city, CityEffect::Drought) {
+            spells.drought_size_penalty
         } else {
-            max_size
+            0
         };
-        let max_size = match spells.changes.gaia_size_percent {
-            Some(more) if self.city_has_effect(city, CityEffect::GaiasBlessing) => {
-                max_size * (100 + more) / 100
+        let (max_size, dry) = match spells.changes.gaia_size_percent {
+            Some(more) if more > 0 && self.city_has_effect(city, CityEffect::GaiasBlessing) => {
+                let land = (max_size / whole).saturating_sub(dry);
+                (land * (100 + more) / 100 * whole, 0)
             }
-            _ => max_size,
+            _ => (max_size, dry),
         };
-        let added = compute(Stat::CityMaxSize, 0, mods);
-        let max_size = max_size.saturating_add_signed(added);
-        (max_size + self.retort_room(city, race_id)).min(self.max_city_size)
+        // Buildings and curses come last, on whole citizens.
+        let (built, magic): (Vec<_>, Vec<_>) = mods
+            .iter()
+            .copied()
+            .filter(|m| m.stat == Stat::CityMaxSize)
+            .partition(|m| matches!(m.source, Source::Building(_)));
+        let half = whole / 2;
+        let halves = HalfInt::from_raw((max_size / half) as i32);
+        let halves = compute_half(Stat::CityMaxSize, halves, &magic).raw();
+        let max_size = halves.max(0) as u32 * half + max_size % half;
+        let max_size = (max_size + self.retort_room(city, race_id, whole)) / whole;
+        let max_size = compute(Stat::CityMaxSize, max_size as i32, &built).max(0) as u32;
+        max_size.saturating_sub(dry).min(self.max_city_size)
     }
 
     fn police_order(&self, city: hecs::Entity, owner: PlayerId, police: i32) -> i32 {
@@ -2158,14 +2238,7 @@ impl<'a> Economy<'a> {
         );
         let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
         let terrain_food = land.terrain_food.floor_half();
-        let (_, flat) = food_with(
-            &mods,
-            self.farmer_food(race_id.map(|r| self.content.rules.races.get(r))),
-            terrain_food,
-            land.wild_food,
-            0,
-        );
-        let max_size = self.size_limit(city, race_id, terrain_food, land.wild_food, flat, &mods);
+        let max_size = self.size_limit(city, race_id, terrain_food, land.wild_food, &mods);
         Some(FoodBasis {
             figures,
             rebels,
@@ -2173,7 +2246,7 @@ impl<'a> Economy<'a> {
             built,
             mods,
             race_id,
-            terrain_food: land.terrain_food.floor_half(),
+            farm_limit: self.farm_limit(terrain_food, max_size),
             wild_food: land.wild_food,
             bonus: self.bonus_of(owner),
             remote: self.remote_penalty(city),
@@ -2194,15 +2267,14 @@ impl<'a> Economy<'a> {
             loyal - farmers,
             basis.max_size,
         );
-        let (food, _) = food_with(
+        let food = food_with(
             &mods,
             self.farmer_food(race),
-            basis.terrain_food,
+            basis.farm_limit,
             basis.wild_food,
             farmers,
         );
-        let food = food_of_level(food, basis.figures, basis.remote, &basis.bonus);
-        let food = food - siege_loss(food, basis.siege);
+        let food = food_of_level(food, basis.figures, basis.siege, basis.remote, &basis.bonus);
         crate::player::Bonus::of_half(basis.bonus.food, food)
     }
 
@@ -2297,13 +2369,15 @@ impl<'a> Economy<'a> {
         } = self.land_of(city, at, ctx)?;
         let terrain_food = terrain_food.floor_half();
 
+        let max_size = self.size_limit(city, race_id, terrain_food, wild_food, &mods);
+        let farm_limit = self.farm_limit(terrain_food, max_size);
         let tax_rate = self.tax_rate(owner);
         let mods = {
             let mut mods = mods;
-            let (food, _) = food_with(
+            let food = food_with(
                 &mods,
                 self.farmer_food(race),
-                terrain_food,
+                farm_limit,
                 wild_food,
                 farmers,
             );
@@ -2335,14 +2409,6 @@ impl<'a> Economy<'a> {
             mods
         };
 
-        let (_, flat) = food_with(
-            &mods,
-            self.farmer_food(race),
-            terrain_food,
-            wild_food,
-            farmers,
-        );
-        let max_size = self.size_limit(city, race_id, terrain_food, wild_food, flat, &mods);
         let spells = &self.content.rules.config.spell_effects;
         let drought = self.city_has_effect(city, CityEffect::Drought);
         let built = self.built(city).map(|b| b.to_vec()).unwrap_or_default();
@@ -2350,29 +2416,25 @@ impl<'a> Economy<'a> {
         let mods = self
             .staffed_modifiers(&mods, &built, figures, farmers, workers, max_size)
             .into_owned();
-        let (food, _) = food_with(
+        let food = food_with(
             &mods,
             self.farmer_food(race),
-            terrain_food,
+            farm_limit,
             wild_food,
             farmers,
         );
         let remote = self.remote_penalty(city);
         let bonus = self.bonus_of(owner);
-        let food = food_of_level(food, figures, remote, &bonus);
         let siege = self.siege(at, owner);
-        let food = food - siege_loss(food, siege);
-        let surplus = (food.floor() - figures as i32).max(0);
+        let food = food_of_level(food, figures, siege, remote, &bonus);
         let mut mods = mods;
-        let per_surplus = compute(Stat::GrowthPerSurplusFood, 0, &mods);
-        if per_surplus != 0 && surplus > 0 {
-            mods.push(Modifier::new(
-                Stat::CityGrowth,
-                crate::rules::ModOp::Add,
-                per_surplus * surplus,
-                Source::Other,
-            ));
-        }
+        // Said in people; growth is in tens of them. No percent of growth counts it.
+        let surplus_tens = {
+            let surplus = (food - HalfInt::from_int(figures as i32)).max(HalfInt::ZERO);
+            surplus
+                .scaled(i64::from(compute(Stat::GrowthPerSurplusFood, 0, &mods)), 10)
+                .floor()
+        };
 
         let per_worker = self.worker_production(race);
         let growth = self
@@ -2383,17 +2445,8 @@ impl<'a> Economy<'a> {
             .admin_skill
             .as_ref()
             .zip(self.city_owner(city))
-            .and_then(|(rule, o)| self.admin_percent(o, rule.growth));
-        if let Some((percent, source)) = growth {
-            // `growth_rate`'s own rate, in people.
-            let natural = ((max_size as i32 - figures as i32 + 1) / 2).max(0) * 10;
-            mods.push(Modifier::new(
-                Stat::CityGrowth,
-                crate::rules::ModOp::Add,
-                percent.max(natural * percent / 100),
-                source,
-            ));
-        }
+            .and_then(|(rule, o)| self.admin_percent(o, rule.growth))
+            .map(|(percent, _)| percent);
 
         let rival = self.rival_growth(city);
         if rival != 0 {
@@ -2418,10 +2471,10 @@ impl<'a> Economy<'a> {
                 .retain(|m| m.stat != Stat::CityProduction || m.op != crate::rules::ModOp::Percent);
         }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
+        let production = production - siege_loss(production, siege);
         let production =
             production - remote_loss(production, remote) + HalfInt::from_int(bonus.city_production);
         let production = crate::player::Cuts::left(bonus.cuts.production, production);
-        let production = production - siege_loss(production, siege);
         // Part of the work may go to making power instead.
         let taxed = compute(Stat::ProductionToPowerPercent, 0, &mods).clamp(0, 100);
         let spent = production.percent(taxed);
@@ -2457,11 +2510,6 @@ impl<'a> Economy<'a> {
         if producing == Some(crate::city::production::ProductionItem::TradeGoods) {
             gold += production;
         }
-        let gold = gold - remote_loss(gold, remote);
-        let gold = gold - siege_loss(gold, siege);
-        let gold = crate::player::Cuts::left(bonus.cuts.gold, gold);
-
-        let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let research = compute(
             Stat::CityResearch,
             Self::citizen_research(race, figures),
@@ -2470,15 +2518,18 @@ impl<'a> Economy<'a> {
         let research = research - remote_loss(HalfInt::from_int(research), remote).floor();
         let research = research - research.max(0) * bonus.cuts.research / 100;
         let idle = self.content.rules.config.city.idle_research_gold_percent;
-        let gold = if idle > 0
+        if idle > 0
             && self
                 .wizard(owner)
                 .is_some_and(|w| w.researching().is_none())
         {
-            gold + HalfInt::from_int(research.max(0) * idle / 100)
-        } else {
-            gold
-        };
+            gold += HalfInt::from_int(research.max(0) * idle / 100);
+        }
+        let gold = gold - siege_loss(gold, siege);
+        let gold = gold - remote_loss(gold, remote);
+        let gold = crate::player::Cuts::left(bonus.cuts.gold, gold);
+
+        let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
         let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
         let mana = mana - remote_loss(mana, self.remote_penalty_on(city, Resource::Power));
@@ -2515,15 +2566,20 @@ impl<'a> Economy<'a> {
                 }
             }
             Some(formula) => {
-                let mut land = terrain_food.floor().max(0) as u32;
-                if let Some(more) = spells.changes.gaia_size_percent {
-                    if self.city_has_effect(city, CityEffect::GaiasBlessing) {
-                        land = land * (100 + more) / 100;
+                let land = if city_rules.by_full_size {
+                    max_size
+                } else {
+                    let mut land = terrain_food.floor().max(0) as u32;
+                    if let Some(more) = spells.changes.gaia_size_percent {
+                        if self.city_has_effect(city, CityEffect::GaiasBlessing) {
+                            land = land * (100 + more) / 100;
+                        }
                     }
-                }
-                if drought {
-                    land = land.saturating_sub(spells.drought_size_penalty);
-                }
+                    if drought {
+                        land = land.saturating_sub(spells.drought_size_penalty);
+                    }
+                    land
+                };
                 let race_tens = mods
                     .iter()
                     .filter(|m| m.stat == Stat::CityGrowth && matches!(m.source, Source::Race(_)))
@@ -2537,13 +2593,13 @@ impl<'a> Economy<'a> {
             }
         }
         let growth_tens = growth_rate(
-            city_rules.starve_tens,
+            city_rules,
             self.max_city_size,
             figures,
             food,
             max_size,
             &mods,
-            (housing_percent, housing_tens),
+            (housing_percent, housing_tens + surplus_tens),
         );
         let mut excess_shrink = 0;
         if figures > max_size {
@@ -2563,10 +2619,18 @@ impl<'a> Economy<'a> {
             _ => 0,
         };
         let growth_tens = if growth_tens < 0 {
-            let percent = compute(Stat::CityShrinkPercent, 0, &mods).max(-100);
-            growth_tens * (100 + percent) / 100
+            apply_percents(city_rules, growth_tens, Stat::CityShrinkPercent, &mods)
         } else {
             growth_tens
+        };
+        let fixed = compute(Stat::FixedGrowth, 0, &mods) != 0;
+        let growth_tens = match growth {
+            // On what is left of growth or shrinking, housing apart, and never less than so many people.
+            Some(percent) if !fixed && (growth_tens < 0 || figures < max_size) => {
+                let own = (growth_tens - housing_tens).abs();
+                growth_tens + (own * percent + 50).max(percent * 10 + 50) / 100
+            }
+            _ => growth_tens,
         };
 
         // Difficulty bonuses come last, as in `Do_City_Calculations`.
@@ -2646,11 +2710,18 @@ impl<'a> Economy<'a> {
                 Some(self.content.terrains.get(t)?.trade_percent)
             })
             .sum();
+        let of_race = race.map_or(0, |r| r.trade_percent);
+        let (within, beyond) = if self.content.rules.config.city.race_trade_over_cap {
+            (0, of_race)
+        } else {
+            (of_race, 0)
+        };
         (site_trade(&self.content.rules.config.city, river, coast)
             + land_trade
             + self.road_trade(city, at, race_id)
-            + race.map_or(0, |r| r.trade_percent))
-        .min(figures as i32 * self.trade_cap_per_citizen(city))
+            + within)
+            .min(figures as i32 * self.trade_cap_per_citizen(city))
+            + beyond
     }
 
     fn trade_cap_per_citizen(&self, city: hecs::Entity) -> i32 {
@@ -2667,13 +2738,18 @@ impl<'a> Economy<'a> {
         let Some(buildings) = self.built(city) else {
             return 0;
         };
-        let replaced: HashSet<_> = buildings
+        let mut free: HashSet<_> = buildings
             .iter()
             .filter_map(|&b| rules.buildings.get(b).replaces)
             .collect();
+        free.extend(
+            self.city_spells(city)
+                .into_iter()
+                .filter_map(|(s, _)| rules.spells.get(s).keeps_up),
+        );
         buildings
             .iter()
-            .filter(|b| !replaced.contains(b))
+            .filter(|b| !free.contains(b))
             .map(|&b| rules.buildings.get(b).upkeep_gold)
             .sum()
     }
@@ -2796,8 +2872,20 @@ pub(crate) fn site_trade(rules: &f4x_def::rules::CityRules, river: bool, coast: 
     }
 }
 
+/// The amount with each percent of the stat on it: one after the other, or their sum at once.
+fn apply_percents(rules: &CityRules, amount: i32, stat: Stat, mods: &[Modifier]) -> i32 {
+    if !rules.growth_percents_multiply {
+        return amount * (100 + compute(stat, 0, mods)).max(0) / 100;
+    }
+    mods.iter()
+        .filter(|m| m.stat == stat && m.op == crate::rules::ModOp::Add)
+        .fold(amount, |left, m| {
+            left * (100 + m.value.floor()).max(0) / 100
+        })
+}
+
 fn growth_rate(
-    starve_tens: i64,
+    rules: &CityRules,
     max_city_size: u32,
     figures: u32,
     food: HalfInt,
@@ -2813,15 +2901,19 @@ fn growth_rate(
     }
     let eaten = HalfInt::from_int(figures as i32);
     if food < eaten {
-        return (food - eaten).scaled(starve_tens, 1).ceil();
+        return (food - eaten).scaled(rules.starve_tens, 1).ceil();
     }
     if figures == max_size {
         return 0;
     }
     let rate = (max_size as i32 - figures as i32 + 1) / 2;
     let rate = compute(Stat::CityGrowth, rate * 10, mods) / 10;
-    let percent = compute(Stat::CityGrowthPercent, 0, mods) + housing_percent;
-    let mut rate = rate * (100 + percent) / 100;
+    let mut rate = if rules.growth_percents_multiply {
+        apply_percents(rules, rate, Stat::CityGrowthPercent, mods) * (100 + housing_percent) / 100
+    } else {
+        let percent = compute(Stat::CityGrowthPercent, 0, mods) + housing_percent;
+        rate * (100 + percent) / 100
+    };
     if rate > 0 {
         rate += housing_tens;
     }

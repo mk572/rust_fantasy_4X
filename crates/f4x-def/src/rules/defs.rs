@@ -84,6 +84,7 @@ pub struct RaceDef {
     pub research_per_citizen: i32,
     #[serde(default)]
     pub trade_percent: i32,
+    /// Eighths of a citizen a square.
     #[serde(default)]
     pub room_per_terrain: Vec<(crate::map::TerrainClass, u32)>,
     #[serde(default)]
@@ -886,7 +887,12 @@ pub enum CityCount {
     NonFarmers,
     MaxSize,
     Mineral(u16),
+    /// Squares of the sea, river mouths among them, but no lakes.
     WaterSquares,
+    /// Those of them that touch land and are no river mouth.
+    ShoreSquares,
+    /// One for the city itself.
+    City,
     /// 1 if the city has the building.
     Building(BuildingId),
     /// The squares of the city's land of that kind.
@@ -904,6 +910,20 @@ pub enum CityCount {
     ReligiousCalm,
     /// Food the city makes beyond what its people eat.
     SurplusFood,
+}
+
+impl CityCount {
+    /// Land is counted in halves of a square: one that two cities work counts half for each.
+    pub fn in_half_squares(self) -> bool {
+        matches!(
+            self,
+            Self::Mineral(_)
+                | Self::WaterSquares
+                | Self::ShoreSquares
+                | Self::Terrain(_)
+                | Self::Volcanoes
+        )
+    }
 }
 
 /// The standing of a wizard is the average over those met: these numbers by treaty, from -100 to 100.
@@ -938,6 +958,9 @@ pub struct Scaled {
     /// The most that is counted.
     #[serde(default)]
     pub cap: Option<u32>,
+    /// The gain is so many halves, not wholes.
+    #[serde(default)]
+    pub halves: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1708,6 +1731,9 @@ pub struct SpellDef {
     /// A building the city it is cast on gets at once.
     #[serde(default)]
     pub builds: Option<Id<BuildingDef>>,
+    /// A building of the city it is on that costs no upkeep.
+    #[serde(default)]
+    pub keeps_up: Option<Id<BuildingDef>>,
     /// Cannot be cast while the caster has a unit it summons.
     #[serde(default)]
     pub only_one: bool,
@@ -2941,6 +2967,12 @@ pub struct WizardRules {
     pub start_clear: (u32, u32),
     pub mastery_gained_percent: i32,
     pub skill_per_book: i32,
+    /// The skill a wizard starts with, where it is not so much for each book.
+    #[serde(default)]
+    pub skill_start: Option<SkillStart>,
+    /// So many books take a point off the casting skill on the map.
+    #[serde(default)]
+    pub books_per_overland_skill_lost: Option<i32>,
     pub undead_upkeep_percent: i32,
     pub noble_hero_gold: i32,
     pub food_per_gold: i32,
@@ -2967,9 +2999,25 @@ pub struct WizardRules {
     pub fortress_half_per_book: i32,
     pub fortress_books_full: i32,
     pub fortress_half_per_extra_book: i32,
+    /// Power of a fortress without books.
+    #[serde(default)]
+    pub fortress_flat: i32,
+    /// Books beyond the first number, squared, give power, the second number of them one point.
+    #[serde(default)]
+    pub fortress_square: Option<(i32, i32)>,
     pub hero_fortress_share: i32,
     #[serde(default)]
     pub outlander: Option<Id<RetortDef>>,
+}
+
+/// The skill points a wizard starts with: the square of a base and the books of the realms with enough of them, and
+/// a number for each other book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillStart {
+    pub base: i32,
+    pub realm_books: i32,
+    pub points_per_other_book: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -3087,6 +3135,9 @@ pub struct OutpostRules {
     pub city_tens: u32,
     pub raceless_growth: i32,
     pub spell_growth: Vec<(Id<SpellDef>, i32)>,
+    /// People a turn, for outposts that grow steadily.
+    #[serde(default)]
+    pub spell_people: Vec<(Id<SpellDef>, i32)>,
     pub shrink_percent: i32,
     pub curse_shrink: Vec<(Id<SpellDef>, i32)>,
     pub gain_die: u32,
@@ -3104,6 +3155,12 @@ pub struct SteadyOutpost {
     pub factor: i32,
     pub shrink_from: i32,
     pub shrink_tens: u32,
+    /// The lower the roll that made it shrink, the more it loses: the chance over the roll, times the growth rate.
+    #[serde(default)]
+    pub shrink_by_roll: bool,
+    /// The least people a turn for an outpost that is not a human's, before minerals and curses.
+    #[serde(default)]
+    pub least_people: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -3204,6 +3261,15 @@ pub struct CityRules {
     pub housing_one_citizen: i32,
     pub housing_formula: Option<HousingFormula>,
     pub food_buildings_raise_size: bool,
+    /// Overfarming and housing go by the greatest size of the city, not by the food of its land alone.
+    #[serde(default)]
+    pub by_full_size: bool,
+    /// What a race adds to trade comes on top of what the citizens allow.
+    #[serde(default)]
+    pub race_trade_over_cap: bool,
+    /// Each thing that adds a percent to growth works on what the others left, instead of on the same number.
+    #[serde(default)]
+    pub growth_percents_multiply: bool,
     pub shore_trade: i32,
     pub river_trade: i32,
     pub river_mouth_trade: i32,

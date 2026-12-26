@@ -40,6 +40,8 @@
     "effect.per_non_farmer": (count: "n", one: "je Bürger, der kein Bauer ist", other: "je {n} Bürger, die keine Bauern sind"),
     "effect.per_max_size": (count: "n", one: "je Bürger der Höchstgröße", other: "je {n} Bürger der Höchstgröße"),
     "effect.per_water": (count: "n", one: "je Wasserfeld im Umland", other: "je {n} Wasserfelder im Umland"),
+    "effect.per_shore": (count: "n", one: "je Küstenfeld im Umland", other: "je {n} Küstenfelder im Umland"),
+    "effect.per_city": (count: "n", one: "die Stadt", other: "je {n} Städte"),
     "effect.per_volcano": (count: "n", one: "je Vulkan im Umland", other: "je {n} Vulkane im Umland"),
     "effect.per_rebel": (count: "n", one: "je Rebell", other: "je {n} Rebellen"),
     "effect.per_religious_building": (count: "n", one: "je religiöses Gebäude", other: "je {n} religiöse Gebäude"),

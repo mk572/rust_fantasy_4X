@@ -226,3 +226,46 @@ fn what_the_caster_of_magic_mod_switches_off_nothing_that_stays_asks_for() {
         assert!(r.retorts.try_get(f4x_def::rules::Id::new(retort)).is_some());
     }
 }
+
+/// A stat that stops at 0 loses what a spell, a building or a retort takes from it, unless something of its own is there
+/// to be lowered: the percents of cities and wizards start from nothing.
+#[test]
+fn a_percent_that_is_lowered_may_go_below_nothing() {
+    use f4x_def::half_int::HalfInt;
+    use f4x_def::rules::effects::Effect;
+    use f4x_def::rules::{ModOp, Stat};
+    let mut lowered = 0;
+    for id in version_mods() {
+        let content = with(&[&id]);
+        let rules = &content.rules;
+        let own = |stat: Stat| rules.units.iter().any(|(_, u)| u.stats.contains_key(&stat));
+        let scaled = |s: &f4x_def::rules::Scaled| (s.stat, HalfInt::from_int(s.times.unwrap_or(1)));
+        let effect = |r: &f4x_def::rules::effects::EffectRule| match r.effect {
+            Effect::Modify {
+                stat,
+                op: ModOp::Add,
+                value,
+                ..
+            } => Some((stat, value)),
+            _ => None,
+        };
+        let spells = rules.spells.iter().flat_map(|(_, d)| {
+            let effects = d.effects.iter().filter_map(effect);
+            effects.chain(d.scaled.iter().chain(&d.enemy_scaled).map(scaled))
+        });
+        let buildings = rules.buildings.iter().flat_map(|(_, d)| {
+            let effects = d.effects.iter().filter_map(effect);
+            effects.chain(d.scaled.iter().map(scaled))
+        });
+        let retorts = rules.retorts.iter();
+        let retorts = retorts.flat_map(|(_, d)| d.effects.iter().filter_map(effect));
+        for (stat, value) in spells.chain(buildings).chain(retorts) {
+            let percent = format!("{stat:?}").ends_with("Percent");
+            if percent && value < HalfInt::ZERO && !own(stat) {
+                assert_eq!(stat.floor(), None, "{id}: {stat:?} {value:?} is lost");
+                lowered += 1;
+            }
+        }
+    }
+    assert!(lowered > 0, "no version lowers a percent");
+}

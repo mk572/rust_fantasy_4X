@@ -702,6 +702,18 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   because one stack of nine is weaker than a tower's guards (853 against 5,806 on one map, with 1,143 soldiers idle).
   A 200-turn soak does not show it: the wizard there still has land of its own to fill.
 
+## A stat that stops at 0 swallows what is taken from it
+
+`compute` ends at 0 unless `Stat::floor` lists the stat. A percent that starts from nothing and is only ever lowered
+(Ice Age's food, Darkest Hour's temples, Dark Rituals' growth) was therefore no change at all, and no test noticed,
+because the tests asked whether the row was there. Test what the city makes with and without the spell.
+
+## Warlord's scripts count in halves
+
+`Eco*.CAS` counts food in halves (a citizen eats 2) and the greatest size in quarters, and `OREINRANGE` and
+`TERRAININRANGE` count a square twice, or once if another city shares it. Taking a script's number as it stands
+doubled the food of Warlord's buildings and halved what its ores give.
+
 ## A switched-off row is still in play
 
 A mod's `disable` list stops a spell from being offered; it does not remove it from the game. Warlord switches off

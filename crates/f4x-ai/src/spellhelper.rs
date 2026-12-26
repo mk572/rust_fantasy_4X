@@ -238,7 +238,7 @@ fn gift_chance(view: &PlayerView, city: hecs::Entity, gift: &f4x_def::rules::Uni
         G::ByOre { per, divide, .. } => {
             let amount: i32 = per
                 .iter()
-                .map(|&(ore, each)| each * view.city_ore_veins(city, ore))
+                .map(|&(ore, each)| each * view.city_ore_halves(city, ore))
                 .sum();
             if amount >= (*divide).max(1) {
                 1.0

@@ -138,6 +138,7 @@ pub(crate) fn acts_otherwise(def: &SpellDef) -> bool {
         || !def.trained.is_empty()
         || !def.once.is_empty()
         || def.by_relations.is_some()
+        || def.builds.is_some()
 }
 
 fn leans_to(view: &PlayerView, realm: Realm) -> bool {

@@ -234,7 +234,7 @@ fn a_building_gives_by_what_its_city_has() {
         let (before, after) = gain(&mut w, city, tree);
         assert_eq!(after.max_size, before.max_size, "{name}: food is not room");
         assert!(
-            after.food - before.food >= HalfInt::from_int(before.max_size as i32),
+            after.food - before.food >= HalfInt::from_raw(before.max_size as i32),
             "{name}: {before:?} {after:?}"
         );
         w.cheat_add_building(city, tree);
@@ -586,11 +586,14 @@ fn a_spell_that_gives_by_the_ores_gives_the_units_trained_under_it_what_the_vein
                     w.economy()
                         .city_area(at)
                         .iter()
-                        .filter_map(|(p, _)| map.plane(p.plane).mineral(p.x as i32, p.y as i32))
-                        .map(|m| {
+                        .filter_map(|(p, shared)| {
+                            let m = map.plane(p.plane).mineral(p.x as i32, p.y as i32)?;
+                            Some((m, if *shared { 1 } else { 2 }))
+                        })
+                        .map(|(m, halves)| {
                             per.iter()
                                 .filter(|(f, _)| *f == m)
-                                .map(|(_, n)| n)
+                                .map(|(_, n)| n * halves)
                                 .sum::<i32>()
                         })
                         .sum::<i32>()
@@ -5796,6 +5799,7 @@ fn the_keeper_of_time_stop_loses_skill_each_turn_up_to_the_most() {
             wizard.casting_skill(&w.content().rules)
                 + w.overland_building_skill(p)
                 + w.difficulty_skill(p)
+                - w.overland_skill_lost(p)
         };
         for turn in 1..=most / each + 2 {
             w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(9000);

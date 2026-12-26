@@ -95,6 +95,23 @@ player). Each neighbouring square held by an enemy at war (or by monsters) takes
 production and gold (`siege_squares`). Nomad cities get food from their grassland, desert and tundra (their
 herds), and a wizard who researches nothing gets half of the research as gold.
 
+Read line by line against `Eco*.CAS` and `ProdCost.CAS`. The scripts count food in halves (a citizen eats 2, a soldier
+1), so 2 of theirs are 1 of ours: Warlord's soldiers eat half a food each. What is particular to Warlord:
+
+- **Food** (`food_with`): farmers bring half beyond the city's greatest size (`by_full_size`), not beyond its land's
+  food; then the percents of the fields (Fertilizer), wild game, the percents of the land (Drought -25), the
+  buildings, the percents of everything (Ice Age: 10, and 4 for each tundra square, once however many keep it).
+  A siege takes its part first, then the distance, then the difficulty.
+- **Squares** that two cities share count half (`CityCount::in_half_squares`, `UnitGift::ByOre`).
+- **Size**: all of the land and the race is added up before it is rounded; Abundance's least size is that of the city.
+- **Growth**: each percent works on what the others left (`growth_percents_multiply`); housing and festivities come
+  after them. **Outposts** (`outpost.steady`) lose more the lower the roll, and a rival's gain at least 30 people.
+- **Trade**: the Nomads' share comes on top of what the citizens allow (`race_trade_over_cap`).
+- **Fortress**: 9 power, 1 a book and a quarter of the square of the books beyond six (`fortress_flat`,
+  `fortress_square`). **Skill** starts at (10 + books of realms with four or more) squared, and 32 for each other book
+  (`skill_start`); on the map a third of all books is taken off (`books_per_overland_skill_lost`).
+- **Wall of Stone** (325) and **Mark of the Conqueror** raise a building and pay its upkeep (`keeps_up`).
+
 **Unit costs** (`World::unit_cost_percent`): the ore cut, the unit's own `cuts`, a settler cut per city and a
 computer difficulty cut, held to a floor (40%, or 20% for a wizard with a cut of its own), never below 5%.
 

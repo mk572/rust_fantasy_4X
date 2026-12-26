@@ -1847,6 +1847,9 @@ fn wizard_stat(stat: Stat) -> bool {
             | Stat::FixedGrowth
             | Stat::OverfarmingReturnPercent
             | Stat::CityFoodAfterPercent
+            | Stat::CityFoodLandPercent
+            | Stat::CityFoodTotalPercent
+            | Stat::OutpostGrowth
     )
 }
 

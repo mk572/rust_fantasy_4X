@@ -127,41 +127,56 @@ impl World {
             .city_economy_with(city, 0)
             .map_or(0, |e| e.max_size as i32);
         let economy = self.economy();
-        let percent = economy.outpost_growth_raw(city) + economy.outpost_bonus(city) - 100;
+        let rules = &self.content.rules.config.outpost;
+        let rate = economy.outpost_race_growth(city) + economy.outpost_bonus(city);
         // Only what spells and reforms give: race and buildings count for an outpost their own way.
         let mut mods = economy.city_modifiers(city);
         mods.retain(|m| matches!(m.source, f4x_def::rules::stats::Source::Spell(_)));
         let of = |stat| f4x_def::rules::stats::compute(stat, 0, &mods);
-        let more = 100 + of(crate::rules::Stat::OutpostGrowthPercent);
-        let people = (size + steady.extra_size) * steady.factor * (100 + percent).max(0) / 100
-            * more.max(0)
-            / 100
-            + of(crate::rules::Stat::CityGrowth)
-            + economy.rival_growth(city);
         let spells = self.spells().city_enchantments(city);
-        let curses: i32 = self
-            .content
-            .rules
-            .config
-            .outpost
-            .curse_shrink
-            .iter()
-            .filter(|(n, _)| spells.iter().any(|&(s, _)| s == *n))
-            .map(|&(_, more)| more)
-            .sum();
-        let shrink = (steady.shrink_from - size).max(0) + curses;
-        let city_tens = self.content.rules.config.outpost.city_tens;
+        let from_spells = |list: &[(crate::rules::SpellId, i32)]| -> i32 {
+            list.iter()
+                .filter(|(n, _)| spells.iter().any(|&(s, _)| s == *n))
+                .map(|&(_, more)| more)
+                .sum()
+        };
+        let owner = economy.city_owner(city);
+        let people = (size + steady.extra_size) * steady.factor * rate.max(0) / 100
+            + of(crate::rules::Stat::CityGrowth)
+            + of(crate::rules::Stat::OutpostGrowth);
+        let people = people * (100 + from_spells(&rules.spell_growth)).max(0) / 100
+            + from_spells(&rules.spell_people);
+        let people = if owner.is_some() && owner == self.human() {
+            people
+        } else {
+            people.max(steady.least_people)
+        } + economy.outpost_mineral_growth(city);
+        let shrink = (steady.shrink_from - size).max(0) + from_spells(&rules.curse_shrink);
+        let roll = rng.roll(100) as i32;
+        let lost = match steady.shrink_tens as i32 * 10 {
+            _ if roll > shrink => 0,
+            lost if steady.shrink_by_roll => lost + rate.max(0) * shrink / roll.max(1),
+            lost => lost,
+        };
+        let change = match people - lost {
+            up if up > 0 => up * (100 + of(crate::rules::Stat::OutpostGrowthPercent)).max(0) / 100,
+            down => down * (100 + of(crate::rules::Stat::CityShrinkPercent)).max(0) / 100,
+        };
+        let growth = self.content.rules.config.city.admin_skill.as_ref();
+        let skilled = growth
+            .zip(owner)
+            .and_then(|(rule, o)| economy.admin_percent(o, rule.growth))
+            .map_or(0, |(percent, _)| {
+                (change.abs() * percent / 100).max(percent)
+            });
+        let change = change + skilled + economy.rival_growth(city);
+        let city_tens = rules.city_tens;
         let mut pop = self
             .ecs
             .get::<&Population>(city)
             .map(|p| *p)
             .unwrap_or_default();
-        pop.tens += u32::try_from((people + 5) / 10).unwrap_or(0);
-        let less = of(crate::rules::Stat::CityShrinkPercent).max(-100);
-        if rng.roll(100) as i32 <= shrink {
-            let lost = steady.shrink_tens as i32 * (100 + less) / 100;
-            pop.tens = pop.tens.saturating_sub(lost.max(0) as u32);
-        }
+        pop.tens = pop.tens.saturating_add_signed((change + 5).div_euclid(10));
         if pop.tens >= city_tens {
             pop.figures = 1;
         }
@@ -307,29 +322,36 @@ impl Economy<'_> {
             .map_or(100, |b| b.outpost_growth)
     }
 
-    fn outpost_growth_raw(&self, city: hecs::Entity) -> i32 {
-        let Some(at) = self.ecs.get::<&Position>(city).ok().map(|p| *p) else {
+    fn outpost_race_growth(&self, city: hecs::Entity) -> i32 {
+        let race = self.ecs.get::<&CityRace>(city).ok().map(|r| r.0);
+        race.map_or(self.content.rules.config.outpost.raceless_growth, |r| {
+            self.content.rules.races.get(r).outpost_growth
+        })
+    }
+
+    fn outpost_mineral_growth(&self, city: hecs::Entity) -> i32 {
+        let (Ok(at), Some(map)) = (self.ecs.get::<&Position>(city).map(|p| *p), self.map) else {
             return 0;
         };
-        let race = self.ecs.get::<&CityRace>(city).ok().map(|r| r.0);
+        let grid = map.plane(at.plane);
+        self.city_area(at)
+            .into_iter()
+            .filter_map(|(p, _)| grid.mineral(p.x as i32, p.y as i32))
+            .filter_map(|f| self.content.features.try_get(f))
+            .map(|f| f.city.outpost_growth)
+            .sum()
+    }
+
+    fn outpost_growth_raw(&self, city: hecs::Entity) -> i32 {
+        if self.ecs.get::<&Position>(city).is_err() {
+            return 0;
+        }
         let outpost = &self.content.rules.config.outpost;
-        let mut grow = race.map_or(outpost.raceless_growth, |r| {
-            self.content.rules.races.get(r).outpost_growth
-        });
-        if let Some(grid) = self.map.map(|m| m.plane(at.plane)) {
-            if outpost.steady.is_none() {
-                grow += self
-                    .city_economy_with(city, 0)
-                    .map_or(0, |e| e.max_size as i32);
-            }
-            for (p, _) in self.city_area(at) {
-                if let Some(f) = grid
-                    .mineral(p.x as i32, p.y as i32)
-                    .and_then(|f| self.content.features.try_get(f))
-                {
-                    grow += f.city.outpost_growth;
-                }
-            }
+        let mut grow = self.outpost_race_growth(city) + self.outpost_mineral_growth(city);
+        if self.map.is_some() && outpost.steady.is_none() {
+            grow += self
+                .city_economy_with(city, 0)
+                .map_or(0, |e| e.max_size as i32);
         }
         let spells = self.city_spells(city);
         for &(spell, extra) in &outpost.spell_growth {

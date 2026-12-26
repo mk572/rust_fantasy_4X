@@ -42,6 +42,10 @@ pub(crate) trait IncomeView {
     fn node_percent(&self, _player: PlayerId) -> i32 {
         100
     }
+    /// What administrative skill adds to the power of the fortress.
+    fn admin_power_percent(&self, _player: PlayerId) -> i32 {
+        0
+    }
     /// Power the difficulty gives to a fortress.
     fn fortress_gift(&self, _player: PlayerId) -> i32 {
         0
@@ -66,15 +70,19 @@ pub fn fortress_power(content: &f4x_def::content::Content, books: i32, on_myrror
     } else {
         0
     };
+    let many = w
+        .fortress_square
+        .map_or(0, |(from, per)| (books - from).max(0).pow(2) / per.max(1));
     HalfInt::from_raw(full * w.fortress_half_per_book + extra * w.fortress_half_per_extra_book)
-        + HalfInt::from_int(myrror)
+        + HalfInt::from_int(w.fortress_flat + many + myrror)
 }
 
 fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> HalfInt {
     let fortress = match view.fortress_plane(player) {
         Some(plane) => {
             let books = view.wizard(player).map_or(0, |m| m.total_books());
-            fortress_power(view.content(), books, plane == Plane::Myrror)
+            let own = fortress_power(view.content(), books, plane == Plane::Myrror);
+            own + HalfInt::from_int(own.percent(view.admin_power_percent(player)).floor())
                 + HalfInt::from_int(view.fortress_gift(player))
         }
         None => HalfInt::ZERO,
@@ -191,6 +199,10 @@ impl IncomeView for WorldIncome<'_> {
     fn node_percent(&self, player: PlayerId) -> i32 {
         crate::player::component::<crate::player::Bonus>(&self.0.ecs, player)
             .map_or(100, |b| b.mana)
+    }
+
+    fn admin_power_percent(&self, player: PlayerId) -> i32 {
+        self.0.economy().admin_power_percent(player)
     }
 
     fn fortress_gift(&self, player: PlayerId) -> i32 {

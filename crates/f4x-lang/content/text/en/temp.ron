@@ -107,6 +107,9 @@
     "temp.stat_unit_hits": "Hit points of the whole unit",
     "temp.stat_hit_percent": "To-hit (%)",
     "temp.stat_no_racial_unrest": "No racial unrest",
+    "temp.stat_city_food_land_percent": "Food of the land (%)",
+    "temp.stat_city_food_total_percent": "Food of the city (%)",
+    "temp.stat_outpost_growth": "Growth of outposts",
     "temp.stat_city_food_after_percent": "Food from surplus",
     "temp.stat_building_discount_percent": "Building cost cut",
 }

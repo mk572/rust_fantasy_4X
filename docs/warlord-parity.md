@@ -40,7 +40,7 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
 | `EndofCombat.CAS` | checked: but for Book Collectors (a score option) and a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
-| `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
+| `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line; the score options in them are open |
 | `OverlandEndTurn.CAS` | the land of the world is in; open: the feelings of its "Threat Perception" (see Diplomacy) and the score options |
 | `OLSpell.CAS`, `COSpell.CAS` | read; open: the ore a raised volcano may bring, Floating Island with Mariner Mastery, and the resistance rolls of Hierophany and Rust under Fate Mastery |
 | `EnterGame.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
@@ -75,7 +75,9 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.
 - Spirit Link: a regular unit has its wizard's global enchantment bonuses for creatures; node auras and the like
   go by realm here, so it gains none of them.
-- Ice Age takes 2% of food for each tundra square, as `EcoFood.CAS` does; the mod's help text says 4%.
+- A Necropolis under siege loses food by a formula with the wrong sign in `EcoFood.CAS`, and `EcoProd.CAS` takes a siege's
+  part of the land's production alone; here a siege takes its part of all food and production.
+- `EcoGrowth.CAS` halves the growth of neutral cities and ends it by level; not taken over (see the race players below).
 - Nature Embrace: monsters do not march on the caster's cities; a unit standing in their way is still fought.
 - Planetary Mastery: the earthquake is a free casting of Earthquake that the wizard aims when they like, and
   Earthquake is taught to a wizard who does not know it.
