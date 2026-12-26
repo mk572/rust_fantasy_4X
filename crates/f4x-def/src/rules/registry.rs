@@ -92,27 +92,14 @@ impl<T: Def> Registry<T> {
 
     /// # Panics
     ///
-    /// For a number the table does not hold, or one a mod switched off.
+    /// For a number no row has. A row a mod switched off is found: it is never offered (`iter`, `is_on`), but
+    /// a hero's ability, a unit or a save can still name it.
     #[expect(
         clippy::expect_used,
         reason = "the loader has checked every number the content names"
     )]
     pub fn get(&self, id: impl Into<Id<T>>) -> &T {
-        let id = id.into();
-        &self.defs[self.row(id).expect("a number this table holds")]
-    }
-
-    /// Also a row a mod switched off, for what is in play all the same.
-    ///
-    /// # Panics
-    ///
-    /// For a number no row has.
-    #[expect(
-        clippy::expect_used,
-        reason = "the loader has checked every number the content names"
-    )]
-    pub fn get_even_off(&self, id: impl Into<Id<T>>) -> &T {
-        self.try_get(id).expect("a number of this table")
+        self.try_get(id).expect("a number this table holds")
     }
 
     pub fn try_get(&self, id: impl Into<Id<T>>) -> Option<&T> {

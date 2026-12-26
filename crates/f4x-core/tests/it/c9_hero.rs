@@ -1030,3 +1030,40 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
         assert_eq!(with_base > 0, any, "{name}");
     }
 }
+
+#[test]
+fn every_hero_of_a_mod_reaches_the_top_level_also_by_spells_the_mod_switched_off() {
+    let mut switched_off = 0;
+    let all = ["caster_of_magic", "warlord"].map(crate::support::mod_worlds);
+    for (name, mut w) in all.into_iter().flatten() {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let p = w.wizards()[0];
+        let fortress = w
+            .wizard(p)
+            .expect("a wizard")
+            .fortress()
+            .expect("a fortress");
+        for kind in 0..rules.hero_templates.len() {
+            let Ok(hero) = w.spawn_hero(p, fortress, kind) else {
+                continue;
+            };
+            w.scenario_set_experience(hero, u32::MAX / 2);
+            let _ = (
+                w.units().unit_power(hero),
+                w.units().unit_abilities(hero),
+                w.units().unit_effects(hero),
+                w.units().unit_resistance_against(hero, None),
+            );
+            switched_off += w
+                .items()
+                .spells(hero)
+                .into_iter()
+                .filter(|s| !rules.spells.is_on(s.num()))
+                .count();
+            let events = w.apply(Command::DismissUnit { unit: hero });
+            assert!(w.units().unit_def(hero).is_none(), "{name}: {events:?}");
+        }
+    }
+    assert!(switched_off > 0, "no hero has a switched-off spell");
+}

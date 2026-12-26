@@ -302,7 +302,7 @@ pub(crate) fn effects(rules: &Rules, names: &Names, texts: &Texts, building: Bui
         parts.push(texts.get("effect.healing", &args));
     }
     for &spell in &def.siege_spells {
-        let spell = names.spell_term(rules.spells.get_even_off(spell).num);
+        let spell = names.spell_term(rules.spells.get(spell).num);
         parts.push(texts.get("effect.siege_spell", &Args::new().term("spell", spell)));
     }
     if parts.is_empty() {

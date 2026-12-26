@@ -695,3 +695,11 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   -5,198 +-2,368 on maps 17-32 of Caster of Magic, nothing in Warlord. Not kept.
 - A mistyped `AIS_NAME` only prints a warning and the run plays with the content's value: look for "names no strategic
   lever" in the log before believing that a lever makes no difference.
+
+## A switched-off row is still in play
+
+A mod's `disable` list stops a spell from being offered; it does not remove it from the game. Warlord switches off
+Berserk and Righteousness, yet its hero abilities still give them (`grants_by_level`). `Registry::get` panicked on
+such a row, and 4 of 16 Warlord games of 800 turns died of it, between turns 319 and 622, when a hero reached the
+level. So `get` finds switched-off rows too; whoever offers things goes through `iter` or `is_on`. No soak of 300
+turns had shown it: a new mod needs a few games played to the end.
