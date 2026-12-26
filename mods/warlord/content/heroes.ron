@@ -3,6 +3,9 @@
 // out. Warlord's hero abilities are numbered in `abilities.ron` 149 to 174.
 (
     change: [
+        (unit: 360, spells: [180 /* wraith_form */, 665 /* planewalking */, 673 /* temporal_twist */, 69 /* haste */], abilities: [226 /* super_guiding_beacon */, 215 /* super_logistics */, 114 /* supply_commander */, 92 /* agility */, 155 /* chosen_of_aether */]),
+        (unit: 358, spells: [220 /* water_elemental */, 45 /* confusion */, 630 /* liability */, 647 /* hurricane */]),
+        (unit: 354, spells: [130 /* true_sight */, 149 /* holy_word */, 254 /* supreme_light */, 639 /* hierophany */]),
         // The Gambler draws two abilities from the Leader rows of Warlord's `hero_picks` (the base has none).
         (unit: 351, picks: 2),
         (unit: 2, picks: 0, paths: [Mage], spells: [227 /* dispelling_wave */, 49 /* psionic_blast */, 44 /* phantom_warriors */], abilities: [89 /* super_sage */], casting_skill: 7, mana_base: 5),
@@ -29,8 +32,8 @@
         (unit: 25, picks: 2, paths: [Mage], spells: [44 /* phantom_warriors */, 45 /* confusion */, 66 /* mind_storm */], abilities: [96 /* female */], casting_skill: 14),
         (unit: 26, picks: 2, paths: [Warrior], spells: [124 /* healing */, 136 /* raise_dead */], abilities: [78 /* blademaster */, 82 /* constitution */, 92 /* agility */, 80 /* armsmaster */], casting_skill: 5, mana_base: 5),
         (unit: 27, picks: 0, paths: [Mage, Leader], spells: [221 /* exorcise */, 124 /* healing */, 139 /* prayer */, 149 /* holy_word */], abilities: [108 /* divine_barrier */, 94 /* charmed */, 95 /* noble */, 91 /* super_prayermaster */, 159 /* chosen_of_life */, 96 /* female */], casting_skill: 8, mana_base: 16, books: [Life]),
-        (unit: 28, picks: 0, paths: [Warrior, Leader], spells: [], abilities: [76 /* legendary */, 84 /* might */, 90 /* prayermaster */, 167 /* irresistible_charge */, 169 /* righteous_ward */], casting_skill: 0),
-        (unit: 29, picks: 0, paths: [Warrior], spells: [], abilities: [76 /* legendary */, 84 /* might */, 78 /* blademaster */, 82 /* constitution */, 151 /* rampage */, 174 /* death_ascension */], casting_skill: 0),
+        (unit: 28, picks: 0, paths: [Warrior, Leader], spells: [], abilities: [76 /* legendary */, 84 /* might */, 90 /* prayermaster */, 167 /* irresistible_charge */, 169 /* righteous_ward */], casting_skill: 0, books: []),
+        (unit: 29, picks: 0, paths: [Warrior], spells: [], abilities: [76 /* legendary */, 84 /* might */, 78 /* blademaster */, 82 /* constitution */, 151 /* rampage */, 174 /* death_ascension */], casting_skill: 0, books: []),
         (unit: 31, picks: 0, paths: [Warrior, Leader], spells: [], abilities: [75 /* super_leadership */, 83 /* super_constitution */, 95 /* noble */, 81 /* super_armsmaster */, 113 /* logistics */, 168 /* super_irresistible_charge */], casting_skill: 0),
         (unit: 32, picks: 1, paths: [Mage, Leader], spells: [224 /* zombies */, 164 /* black_sleep */, 194 /* animate_dead */, 240 /* gate_of_hades */], abilities: [87 /* super_arcane_power */, 89 /* super_sage */, 161 /* chosen_of_death */, 124 /* ritual_master */], casting_skill: 10, mana_base: 10, books: [Death]),
         (unit: 337 /* beast_hunter */, casting_skill: 4, mana_base: 6),

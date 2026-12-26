@@ -82,6 +82,7 @@ pub fn roll_one(
         if !row.needs.iter().all(|p| t.paths.contains(p))
             || (row.magic_ranged_only && !magic_ranged)
             || (row.missile_ranged_only && !missile_ranged)
+            || (row.casters_only && t.casting_skill == 0)
             || row.not_with.is_some_and(has)
         {
             continue;

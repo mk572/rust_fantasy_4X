@@ -26,14 +26,14 @@ impl Battle {
     pub fn dispel_difficulty_of(&self, spell: SpellId, caster: PlayerId) -> u32 {
         // A building may raise a spell the version switched off (True Light under Warlord).
         let def = self.content.rules.spells.get(spell);
-        let base = if def.dispel_difficulty > 0 {
-            def.dispel_difficulty
-        } else {
-            def.cost
-        };
-        base * self
-            .side_of(caster)
-            .map_or(100, |s| self.dispel_percent_of(s, def.realm))
+        self.resisting(def, def.cost, caster)
+    }
+
+    fn resisting(&self, def: &SpellDef, price: u32, caster: PlayerId) -> u32 {
+        price
+            * self
+                .side_of(caster)
+                .map_or(100, |s| self.dispel_percent_of(s, def.realm))
             / 100
     }
 
@@ -294,12 +294,8 @@ impl Battle {
                         .city_walls_resist_as_overland
                 {
                     let def = self.content.rules.spells.get(spell);
-                    if def.overland_x5 {
-                        difficulty *= def
-                            .overland_factor
-                            .unwrap_or(self.content.rules.config.wizard.overland_cost_factor)
-                            as u32;
-                    }
+                    let price = def.overland_price(&self.content.rules.config);
+                    difficulty = self.resisting(def, price, victim);
                 }
                 if !dispel_roll(
                     &self.content.rules.battle,

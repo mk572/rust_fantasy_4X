@@ -188,10 +188,13 @@ impl World {
         ) && self.settings.rules.spell_binding_always_succeeds
     }
 
+    /// An enchantment cast on the map resists with its price there: one on a unit in every version (`ReMoM`,
+    /// `Spells131.c`), the city's walls where the version says so.
     pub fn dispel_difficulty(&self, spell: SpellId, caster: Option<PlayerId>) -> u32 {
-        let def = self.content.rules.spells.get(spell);
-        let base = if def.dispel_difficulty > 0 {
-            def.dispel_difficulty
+        let rules = &self.content.rules;
+        let def = rules.spells.get(spell);
+        let base = if def.is_on_unit() || rules.battle.changes.city_walls_resist_as_overland {
+            def.overland_price(&rules.config)
         } else {
             def.cost
         };

@@ -61,19 +61,26 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
   is lost with the link.
 - **Land**: Gaia's Blessing makes forest of volcanoes and swamps, corruption never fades by itself, and there are a volcanic and
   a frozen climate as in Warlord.
+- **Heroes** are those of `herodata.ini`. The six that Caster of Magic remakes are heroes of their own, and the originals are
+  off, as in I: Beast Hunter (Beastmaster), Orc Archer (Orc Warrior), Spellsword (Warrior Mage), Templar (Swordsman), Arcane
+  Archer (Elven Archer), Death Lord (Necromancer). The Huntress shoots (Powershot), and no hero but the Chosen needs a book
+  of its realm. Drawn abilities: Capacity goes to who shoots magic, skill to who casts.
+- **Library**: what the books open and how many spells are sure (`spell_library`), from `spells.ini`; I has the table of its
+  manual, which gives fewer sure ones. An Artificer knows Enchant Item only.
+- **Upkeep** of enchantments is that of `upkeep.ini`.
 - **Tree of Knowledge** opens the Armorer's Guild, the Fantastic Stable and the Linking Towers, as in Warlord.
 
 ## Still to do
 
 II started as a copy of I. What is not named above has not been compared with the Windows game and is still the DOS value.
 
-- **Tables not compared**: heroes and their abilities, `TERRAIN.INI`, the libraries of the realms (`SpellsInBooks`), the
-  upkeep and the effects of the spells.
+- **Spell effects** that are in the program (`Combat.pas`, `Overland.pas`) have been compared only where this page names them; II's
+  scripts of spells and units (`OLSpell.CAS`, `COSpell.CAS`, `UnitCalc*.CAS`) are empty.
 - **Not built**, in Warlord neither: the events Monster Invasion (from turn 50) and Raising Island (from turn 160), and the
   retiring of weak wizards. Stroke of Genius finishes a spell here; the program adds the average cost of the spells on
   offer, up to 9999, to the research.
 - **Otherwise by design**: the program halves the growth of neutral cities and ends it by level; ours grow like a wizard's,
-  because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, minerals and the other numbers of `MODDING.INI`.
+  because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, terrain, minerals, heroes, libraries, upkeep and the other numbers of `MODDING.INI`.
 - **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.
 
 ## Found on the way
@@ -85,5 +92,6 @@ II started as a copy of I. What is not named above has not been compared with th
 - An item's life steal is a save at -2 in all three mods (`given_life_steal_penalty`).
 
 - In I: three easy lairs near the human's start (its manual) are missing; only Warlord has them (`start_lairs`).
-- In I, II and Warlord a spell whose casting cost the mod changes keeps the `dispel_difficulty` of the base row: Gaia's
-  Blessing costs 100 in II and is dispelled as a spell of 300. To be checked against each program.
+- An enchantment on a unit that was cast on the map resists a dispel with its price there, in every version and in the original
+  (`Spells131.c` of ReMoM); before December 2026 ours used the price in battle, and a mod that changed a price kept the old
+  resistance.

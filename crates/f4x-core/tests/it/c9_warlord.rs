@@ -5788,19 +5788,22 @@ fn a_storm_on_the_map_strikes_again_for_what_its_wizard_keeps_and_knows() {
         .map(|(s, _)| s)
         .collect();
     assert!(storms.iter().any(|s| again.spells.contains(s)));
-    let kind = rules
+    let mut kinds: Vec<(i32, f4x_def::rules::UnitId)> = rules
         .units
         .iter()
         .filter(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
-        .min_by_key(|(_, d)| d.stats.get(&Stat::Defense).copied())
-        .map(|(u, _)| u)
-        .expect("a unit");
+        .map(|(u, d)| {
+            let of = |stat| d.stats.get(&stat).copied().unwrap_or_default().floor();
+            (of(Stat::MaxHp) * of(Stat::Figures), u)
+        })
+        .collect();
+    kinds.sort_by_key(|&(hits, u)| (std::cmp::Reverse(hits), u));
     for storm in storms {
         for (name, mut w, p, city) in games() {
             let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
-            let (at, _) = two_squares_beside(&mut w, city, kind, other);
+            let (at, _) = two_squares_beside(&mut w, city, kinds[0].1, other);
             // The hits that a number of casts take, each on a fresh unit.
-            let hits = |w: &mut Table| {
+            let hits = |w: &mut Table, kind| {
                 let mut hits = 0;
                 for _ in 0..CASTS {
                     let unit = make_unit(w, other, at, kind);
@@ -5820,13 +5823,19 @@ fn a_storm_on_the_map_strikes_again_for_what_its_wizard_keeps_and_knows() {
                 hits
             };
             w.cheat_learn_spell(p, storm);
-            let once = hits(&mut w);
+            // A unit the storm hurts and seldom kills, or a second strike would not show.
+            let (kind, once) = kinds
+                .iter()
+                .map(|&(whole, kind)| (whole, kind, hits(&mut w, kind)))
+                .find(|&(whole, _, once)| once > 0 && once * 2 < CASTS * whole.max(0) as u32)
+                .map(|(_, kind, once)| (kind, once))
+                .unwrap_or_else(|| panic!("{name}: {storm:?} hurts no unit"));
             w.scenario_add_global(p, keeps);
             if again.spells.contains(&storm) {
-                assert!(hits(&mut w) > once, "{name}: {storm:?} kept");
+                assert!(hits(&mut w, kind) > once, "{name}: {storm:?} kept");
             }
             w.scenario_learn(p, knows);
-            assert!(hits(&mut w) > once, "{name}: {storm:?} known");
+            assert!(hits(&mut w, kind) > once, "{name}: {storm:?} known");
         }
     }
 }

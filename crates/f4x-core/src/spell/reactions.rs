@@ -17,7 +17,7 @@ impl World {
     fn listed_overland_price(&self, spell: SpellId) -> u32 {
         let rules = &self.content.rules;
         let def = rules.spells.get(spell);
-        crate::wizard::sheet::casting_cost(rules, None, def, false, false).max(0) as u32
+        def.overland_price(&rules.config)
     }
 
     pub(crate) fn cast_reactions(

@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum e0c2b3bf8654c84c
+// f4x save, version 7, game 0.2.0, checksum 18dfa413de563c09
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "c36af801957d36a7ebb1037d7a5bc8a59f3fdfdbaeeef30118e3c9f2fc00102d",
+    content: "45fc4b1e0b1ed496c62b5ef78b05459479319e4ac299bc6467936579afd7064e",
     human: None,
     diplomacy: (
         pairs: [],

@@ -61,7 +61,7 @@ Patch(
             monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
     // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
-    wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
+    wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
         cost_cuts_multiply: true,
         // `CCost.CAS` and `BookResearchMultiplier`: each book beyond eight takes 5% off the price in its realm and makes its
@@ -96,10 +96,11 @@ Patch(
         (gain: Ability(84 /* might */), needs: [Warrior]),
         (gain: Ability(124 /* ritual_master */), needs: [Mage]),
         (gain: Ability(126 /* aether_master */), needs: [Mage]),
-        (gain: Ability(115 /* capacity */), needs: [Mage]),
+        // `Newgame.pas`: capacity goes to who shoots magic and skill to who casts, whatever their class.
+        (gain: Ability(115 /* capacity */), magic_ranged_only: true),
         (gain: Ability(86 /* arcane_power */), needs: [Mage], magic_ranged_only: true),
         (gain: Ability(88 /* sage */), needs: [Mage]),
-        (gain: Skill, needs: [Mage]),
+        (gain: Skill, casters_only: true),
         (gain: Ability(108 /* divine_barrier */), needs: [Mage, Leader]),
         (gain: Ability(112 /* guiding_beacon */), needs: [Mage, Leader]),
         (gain: Ability(110 /* soul_linker */), needs: [Mage, Leader]),
@@ -109,8 +110,9 @@ Patch(
         (gain: Ability(113 /* logistics */), needs: [Warrior, Leader]),
         (gain: Ability(74 /* leadership */), needs: [Warrior, Leader]),
         (gain: Ability(117 /* battlemage */), needs: [Warrior, Mage]),
-        (gain: Ability(94 /* charmed */), not_with: Some(39 /* magic_immunity */)),
+        (gain: Ability(94 /* charmed */)),
         (gain: Ability(76 /* legendary */)),
+        (gain: Ability(149 /* powershot */), missile_ranged_only: true),
         (gain: Ability(38 /* lucky */)),
         (gain: Ability(95 /* noble */)),
     ],

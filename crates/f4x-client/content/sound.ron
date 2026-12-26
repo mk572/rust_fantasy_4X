@@ -460,6 +460,12 @@
         195 /* djinn */: (move: "soundfx/011", melee: "cmbtsnd/006"),
         196 /* sky_drake */: (move: "soundfx/007", melee: "cmbtsnd/000"),
         197 /* nagas */: (move: "soundfx/009", melee: "cmbtsnd/002"),
+        337 /* beast_hunter */: (move: "soundfx/006", melee: "cmbtsnd/006"),
+        338 /* orc_archer */: (move: "soundfx/006", melee: "cmbtsnd/006"),
+        339 /* spellsword */: (move: "soundfx/006", melee: "cmbtsnd/006"),
+        340 /* templar */: (move: "soundfx/006", melee: "cmbtsnd/006"),
+        341 /* arcane_archer */: (move: "soundfx/006", melee: "cmbtsnd/006"),
+        342 /* death_lord */: (move: "soundfx/006", melee: "cmbtsnd/007"),
     },
     global_music: {
         33 /* nature_awareness */: "music/026",

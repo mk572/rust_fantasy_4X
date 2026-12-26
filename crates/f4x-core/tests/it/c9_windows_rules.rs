@@ -122,3 +122,19 @@ fn a_power_link_fills_its_pool_and_gives_a_part_of_it_each_turn() {
         assert_eq!((w.income(keeper).power_base - before).floor(), given, "{m}");
     }
 }
+
+#[test]
+fn an_enchantment_on_a_unit_resists_a_dispel_with_its_price_on_the_map() {
+    for m in MODS {
+        let content = with_mod(m);
+        let rules = &content.rules;
+        let w = world(m);
+        let mut dearer = 0;
+        for (id, def) in rules.spells.iter().filter(|(_, d)| d.is_on_unit()) {
+            let price = def.overland_price(&rules.config);
+            assert_eq!(w.dispel_difficulty(id, None), price, "{m}: {}", def.id);
+            dearer += u32::from(price > def.cost);
+        }
+        assert!(dearer > 0, "{m}: no spell costs more on the map");
+    }
+}

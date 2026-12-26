@@ -47,6 +47,15 @@ GLOBAL_SPELLS = [
     "just_cause",
     "holy_arms",
 ]
+# The heroes a later version remakes sound like the hero they are made from, whose pictures they have too.
+REMADE_HEROES = {
+    "beast_hunter": "beastmaster",
+    "orc_archer": "orc_warrior",
+    "spellsword": "warrior_mage",
+    "templar": "swordsman",
+    "arcane_archer": "elven_archer",
+    "death_lord": "necromancer",
+}
 # The original's unit table has this many rows; the rows after them are the later versions, and have no sound byte here.
 ORIGINAL_UNITS = 198
 # Spells the original gives another spell's piece (id: MUSIC entry).
@@ -165,6 +174,9 @@ def main(argv):
         units[unit_nums[index]] = (int(value) >> 4, int(value) & 15)
     if len(units) != ORIGINAL_UNITS:
         sys.exit(f"{len(units)} unit sounds for the original's {ORIGINAL_UNITS} units")
+    by_id = {name: num for num, name in unit_names.items()}
+    for hero, original in REMADE_HEROES.items():
+        units[by_id[hero]] = units[by_id[original]]
 
     out = [HEADER, "(\n    spells: {\n"]
     out += [f"        {k} /* {spell_names[k]} */: \"{sound_path(v)}\",\n" for k, v in spells.items()]

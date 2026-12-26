@@ -2,24 +2,24 @@
 (
     change: [
         // The spells the Windows game added (`spells.ini`, `HELP.TXT`, `Units.pas`), where they differ from the base's (Warlord's).
-        (num: 56 /* wind_mastery */, hovers_after: Some(70 /* water_walking */), cost: 900, research_cost: 15000, rarity: VeryRare, upkeep: 30, dispel_difficulty: 0, effects: [(target: AllOwnUnits, effect: GrantAbility(23 /* flying */)), (target: AllOwnUnits, effect: Modify(stat: Moves, op: Add, value: 1))]),
+        (num: 56 /* wind_mastery */, hovers_after: Some(70 /* water_walking */), cost: 900, research_cost: 15000, rarity: VeryRare, upkeep: 30, effects: [(target: AllOwnUnits, effect: GrantAbility(23 /* flying */)), (target: AllOwnUnits, effect: Modify(stat: Moves, op: Add, value: 1))]),
         (num: 214 /* tree_of_knowledge */, cost: 108, research_cost: 180),
         (num: 434 /* planetary_mastery */, research_cost: 8000, upkeep: 20, effects: []),
         (num: 481 /* animate_ammo */, research_cost: 320),
         (num: 616 /* abundance */, research_cost: 3600),
         // Philosopher's Stone: half as much again from the Monument and the Linking Towers.
-        (num: 617 /* magic_perimeter */, cost: 100, research_cost: 1280, upkeep: 2, dispel_difficulty: 0, scaled: [(stat: CombatSkillPool, per: Building(36 /* monument */), times: Some(90)), (stat: CombatSkillPool, per: Building(37 /* linking_towers */), times: Some(600))], effects: [(effect: Modify(stat: CityCounterMagic, op: Add, value: 70))]),
+        (num: 617 /* magic_perimeter */, cost: 100, research_cost: 1280, upkeep: 2, scaled: [(stat: CombatSkillPool, per: Building(36 /* monument */), times: Some(90)), (stat: CombatSkillPool, per: Building(37 /* linking_towers */), times: Some(600))], effects: [(effect: Modify(stat: CityCounterMagic, op: Add, value: 70))]),
         (num: 618 /* darkest_hour */, research_cost: 15000, once: [], effects: [(target: AllEnemyCities, effect: Modify(stat: ReligiousPowerPercent, op: Add, value: -50)), (target: AllEnemyCities, effect: Modify(stat: BuildingResearchPercent, op: Add, value: -50)), (effect: Modify(stat: DispelMultiplier, op: Add, value: 1))]),
         // Fate Mastery.
-        (num: 619 /* dance_of_death */, realm: Chaos, rarity: Uncommon, cost: 250, research_cost: 1920, upkeep: 12, dispel_difficulty: 0),
-        (num: 620 /* clairvoyance */, cost: 600, research_cost: 6000, upkeep: 15, dispel_difficulty: 0, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["clairvoyance"])), (target: AllOwnUnits, effect: GrantAbility(24 /* forester */))]),
+        (num: 619 /* dance_of_death */, realm: Chaos, rarity: Uncommon, cost: 250, research_cost: 1920, upkeep: 12),
+        (num: 620 /* clairvoyance */, cost: 600, research_cost: 6000, upkeep: 15, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["clairvoyance"])), (target: AllOwnUnits, effect: GrantAbility(24 /* forester */))]),
         // Call the Wild.
         (num: 623 /* nature_embrace */, research_cost: 4000, trained: []),
         (num: 625 /* ruler_of_underworld */, research_cost: 10000, scaled: []),
         (num: 626 /* roots_of_genesis */, research_cost: 24000, land_work: []),
         // Blazing Eyes.
-        (num: 627 /* chaos_embrace */, cost: 900, research_cost: 8000, upkeep: 20, dispel_difficulty: 0, rebel_toll: false, scaled: []),
-        (num: 628 /* inner_power */, cost: 390, research_cost: 3600, upkeep: 12, dispel_difficulty: 0, effects: [(condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Melee, op: Add, value: 3)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Ranged, op: Add, value: 3)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Defense, op: Add, value: 2)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
+        (num: 627 /* chaos_embrace */, cost: 900, research_cost: 8000, upkeep: 20, rebel_toll: false, scaled: []),
+        (num: 628 /* inner_power */, cost: 390, research_cost: 3600, upkeep: 12, effects: [(condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Melee, op: Add, value: 3)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Ranged, op: Add, value: 3)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Defense, op: Add, value: 2)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
         // Destiny, Mislead, Vampire.
         (num: 629 /* apotheosis */, research_cost: 15000),
         (num: 630 /* liability */, research_cost: 480),
@@ -28,7 +28,7 @@
         (num: 633 /* disillusionise */, research_cost: 4000),
         (num: 634 /* ruler_of_heaven */, research_cost: 12000, scaled: [(stat: CityMana, per: ReligiousBuildings, times: Some(2))]),
         (num: 635 /* chain_lightning */, research_cost: 20000, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 40, types: [Lightning, Magic, ChaosRealm], resistible: false, traits: (chain: 2)))]),
-        (num: 671 /* discipline */, realm: Life, cost: 8, overland_x5: true, upkeep: 1, dispel_difficulty: 0, of_units: false, unit_only: [Normal], contexts: [Battle, Overland], effects: [
+        (num: 671 /* discipline */, realm: Life, cost: 8, overland_x5: true, upkeep: 1, of_units: false, unit_only: [Normal], contexts: [Battle, Overland], effects: [
             (effect: Modify(stat: Defense, op: Add, value: 1)),
             (condition: LevelAtLeast(1), effect: Modify(stat: Defense, op: Add, value: 1)),
             (condition: LevelAtLeast(2), effect: Modify(stat: Melee, op: Add, value: 1)),
@@ -46,7 +46,7 @@
         (num: 234 /* sanctify */, cost: 50),
         (num: 246 /* divine_order */, research_cost: 3600, rarity: Rare),
         (num: 245 /* power_link */, research_cost: 18000),
-        (num: 248 /* uranus_blessing */, cost: 180, research_cost: 3200),
+        (num: 248 /* uranus_blessing */, upkeep: 5, cost: 180, research_cost: 3200),
         (num: 244 /* fairy_ring */, research_cost: 18000),
         (num: 228 /* survival_instinct */, research_cost: 5200),
         (num: 0 /* earth_to_mud */, cost: 20, research_cost: 380),
@@ -155,7 +155,7 @@
         (num: 119 /* armageddon */, upkeep: 40, research_cost: 24000),
         (num: 120 /* bless */, upkeep: 0, defence: [(against: [ChaosRealm, DeathRealm], effect: DefenceBonus(5)), (against: [ChaosRealm, DeathRealm], effect: ResistanceBonus(5))], cost: 7, research_cost: 320),
         (num: 121 /* star_fires */, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 23, types: [Magic, LifeRealm], resistible: false))], cost: 12, research_cost: 160, only_against: [Nature, Sorcery, Chaos, Life, Death, Arcane]),
-        (num: 122 /* endurance */, rarity: Uncommon, effects: [(effect: Modify(stat: Moves, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 2))], cost: 60, research_cost: 1280),
+        (num: 122 /* endurance */, upkeep: 2, rarity: Uncommon, effects: [(effect: Modify(stat: Moves, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 2))], cost: 60, research_cost: 1280),
         (num: 123 /* holy_weapon */, upkeep: 0, cost: 8, research_cost: 260),
         (num: 124 /* healing */, research_cost: 320),
         (num: 125 /* holy_armor */, upkeep: 0, cost: 50, research_cost: 320, effects: [(effect: Custom(name: "unit_effect", args: ["holy_armor"]))]),

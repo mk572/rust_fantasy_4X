@@ -1133,7 +1133,11 @@ fn a_party_of_monsters_costs_what_the_level_and_the_turn_allow_and_no_monster_mo
             let rank = f64::from(w.difficulty());
             for round in 150..150 + sample(300, 120) as u32 {
                 let before = w.units().all_units();
-                if start_round(&mut w, round).is_empty() {
+                let raised = start_round(&mut w, round)
+                    .iter()
+                    .filter(|e| matches!(e, Event::MonstersRaided { .. }))
+                    .count();
+                if raised == 0 {
                     continue;
                 }
                 let costs: Vec<i32> = (w.units().all_units().into_iter())
@@ -1153,8 +1157,8 @@ fn a_party_of_monsters_costs_what_the_level_and_the_turn_allow_and_no_monster_mo
                 let most = cap.at(round, w.difficulty().into(), of.monster_cap_more_percent);
                 let sum: i32 = costs.iter().sum();
                 assert!(
-                    f64::from(sum) <= budget,
-                    "{name}, level {level}: {sum} of {budget}"
+                    f64::from(sum) <= budget * raised as f64,
+                    "{name}, level {level}: {sum} of {raised} times {budget}"
                 );
                 assert!(
                     costs.iter().all(|&c| c <= most),

@@ -268,6 +268,9 @@ pub struct PickRow {
     pub magic_ranged_only: bool,
     #[serde(default)]
     pub missile_ranged_only: bool,
+    /// Only for a hero who casts spells.
+    #[serde(default)]
+    pub casters_only: bool,
     #[serde(default)]
     pub not_with: Option<Id<AbilityDef>>,
 }
@@ -1734,8 +1737,6 @@ pub struct SpellDef {
     pub duration: Duration,
     #[serde(default)]
     pub upkeep: u32,
-    #[serde(default)]
-    pub dispel_difficulty: u32,
     #[serde(default)]
     pub save: Option<SpellSave>,
     #[serde(default)]
@@ -4140,6 +4141,22 @@ impl SpellDef {
             SpellTag::Enchantment => self.duration == Duration::Permanent,
             tag => self.tags.contains(&tag),
         }
+    }
+
+    /// The price of the spell on the map, before anything cuts it.
+    pub fn overland_price(&self, config: &RulesConfig) -> u32 {
+        if !self.overland_x5 {
+            return self.cost;
+        }
+        let factor = self.overland_factor;
+        self.cost * factor.unwrap_or(config.wizard.overland_cost_factor).max(0) as u32
+    }
+
+    pub fn is_on_unit(&self) -> bool {
+        matches!(
+            self.target,
+            SpellTarget::OwnUnit | SpellTarget::EnemyUnit | SpellTarget::AnyUnit
+        )
     }
 
     /// What the passive effects with a condition on the unit itself give one of this level and kind.

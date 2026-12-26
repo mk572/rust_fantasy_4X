@@ -4,6 +4,6 @@
     change: [
         (num: 6 /* mountains */, production_percent: 5),
         (num: 1 /* chaos_node */, production_percent: 10),
-        (num: 9 /* sorcery_node */, food: 1, trade_percent: 4),
+        (num: 9 /* sorcery_node */, move_cost: 3, food: 1, trade_percent: 4),
     ],
 )

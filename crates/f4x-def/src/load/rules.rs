@@ -1074,6 +1074,7 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
             .iter()
             .filter(|row| row.needs.iter().all(|path| t.paths.contains(path)))
             .filter(|row| row.not_with.is_none() && !row.magic_ranged_only)
+            .filter(|row| !row.missile_ranged_only && (!row.casters_only || t.casting_skill > 0))
             .map(|row| match row.gain {
                 PickGain::Skill => t.picks,
                 PickGain::Ability(a) => {
