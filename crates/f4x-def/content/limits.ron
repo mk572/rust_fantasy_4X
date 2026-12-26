@@ -89,6 +89,8 @@
     // --- spells.ron ---
     (files: ["spells.ron"], fields: ["by_relations.*"], min: -1000, max: 1000),
     (files: ["spells.ron"], fields: ["**.Summon.count"], min: 1, max: 9),
+    (files: ["spells.ron"], fields: ["summon_gifts.give.Stat.1"], min: -100, max: 100),
+    (files: ["spells.ron"], fields: ["turns_land.deposit.1"], min: 0, max: 100),
     (files: ["spells.ron"], fields: ["**.Damage.amount", "**.Heal", "**.Exalt"], min: 1, max: 1000),
     (files: ["spells.ron"], fields: ["save.modifier"], min: -1000, max: 1000),
 

@@ -1857,6 +1857,35 @@ fn reform_excluded(stat: Stat) -> bool {
     )
 }
 
+fn check_summon_gifts(r: &Rules, s: &SpellDef, who: &str, p: &mut Issues) {
+    use crate::rules::{MakerGive, MakerNeed};
+    const F: &str = "spells.ron";
+    let mut spells = Vec::new();
+    for gift in &s.summon_gifts {
+        for need in &gift.needs {
+            if let MakerNeed::Knows(s)
+            | MakerNeed::Lacks(s)
+            | MakerNeed::Global(s)
+            | MakerNeed::FortressSpell(s) = *need
+            {
+                spells.push(s);
+            }
+        }
+        match gift.give {
+            MakerGive::Enchant(s) => spells.push(s),
+            MakerGive::Ability(a) if r.abilities.try_get(a).is_none() => {
+                p.dangling(F, who, "summon_gifts", "ability", a.num());
+            }
+            _ => {}
+        }
+    }
+    for s in spells {
+        if r.spells.try_get(s).is_none() {
+            p.dangling(F, who, "summon_gifts", "spell", s.num());
+        }
+    }
+}
+
 fn check_spells(r: &Rules, p: &mut Issues) {
     const F: &str = "spells.ron";
     for s in r.spells.defs() {
@@ -1875,6 +1904,12 @@ fn check_spells(r: &Rules, p: &mut Issues) {
         }
         if s.effects.is_empty() && s.casts.is_empty() && s.duration == Duration::Instant {
             p.missing(F, &who, "effects (it does nothing)");
+        }
+        check_summon_gifts(r, s, &who, p);
+        if let Some(keeper) = s.lasting_under {
+            if r.spells.try_get(keeper).is_none() {
+                p.dangling(F, &who, "lasting_under", "spell", keeper.num());
+            }
         }
         for gift in &s.trained {
             let mut gift = gift;

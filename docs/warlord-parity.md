@@ -21,11 +21,8 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
    - Planetary Mastery: the mod's earthquake strikes at once; ours is a free casting the wizard aims.
    - Nature Embrace: a unit standing in a monster's way is still fought.
-   - Blizzard and Fire Storm change the land: to tundra, or to desert with a chance of a gem vein (`World::work_land`).
-   - An Earth Elemental summoned in battle takes gifts from the ores and the ground of the square.
-   - Stasis cast by a wizard with Domain of the Enchanter is permanent.
-   - 338 `rebuild`: a hero gets none of its bonuses.
-   - Meteor Storm: check whether the keeper's strike hits once more.
+   - Fire Storm of a wizard who keeps Meteor Storm strikes a second time: three quarters of its strength for each figure,
+     by to-hit 30, not against Fire or Magic Immunity (`OLSpell.CAS`, "NOMETEORFIRESTORM").
    - The spell tables were compared number by number; still unclear are Blood Lust, Marionette, Archmage's Guidance, some
      rarities, and the second rows of Flame Blade, Berserk and Construct Catapult.
 3. Go through the judgement calls below and close those that differ from the mod.
@@ -66,6 +63,10 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - Nature Embrace: monsters do not march on the caster's cities; a unit standing in their way is still fought.
 - Planetary Mastery: the earthquake is a free casting of Earthquake that the wizard aims when they like, and
   Earthquake is taught to a wizard who does not know it.
+- Earth Elemental: a square of our battlefield counts as grass, water, ice, woods, rocks, sand or swamp by what stands on
+  it and by the land the battle is on (`BattleMap::ground`); the area of a flying fortress is the original's clouds.
+- Tangling Roots: who is held cannot leave the square, teleporting included; the script only makes it a ship on land, and
+  the help says it cannot move.
 - Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
   missionaries' power is not raised by what raises religious power.
 

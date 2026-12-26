@@ -47,6 +47,8 @@ pub enum UnitFlag {
     Regenerates,
     /// Strikes as with a magic weapon.
     EldritchWeapon,
+    /// Enemies beside it that walk or sail cannot leave their square.
+    TanglesFeet,
 }
 
 impl UnitFlag {

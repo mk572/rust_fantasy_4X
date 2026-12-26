@@ -4571,6 +4571,319 @@ fn a_unit_the_tactician_recalls_leaves_the_battle_to_come_back_whole() {
     }
 }
 
+/// The spell calling a unit into a battle that asks this of its wizard or of the place.
+fn summons_with(
+    rules: &f4x_core::rules::Rules,
+    asks: impl Fn(&f4x_def::rules::MakerNeed) -> bool,
+) -> SpellId {
+    the_spell(rules, |d| {
+        d.summon_gifts.iter().flat_map(|g| &g.needs).any(&asks)
+    })
+}
+
+/// A battle of two wizards beside the city, on land of this class with this ore on it.
+fn battle_on(
+    w: &mut Table,
+    p: PlayerId,
+    city: hecs::Entity,
+    class: f4x_core::map::terrain::TerrainClass,
+    ore: Option<f4x_def::map::FeatureId>,
+) -> f4x_battle::battle::Battle {
+    let content = w.content().clone();
+    let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+    let kind = content
+        .rules
+        .units
+        .iter()
+        .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+        .map(|(u, _)| u)
+        .expect("a unit");
+    let (first, second) = two_squares_beside(w, city, kind, other);
+    let attacker = make_unit(w, p, first, kind);
+    let defender = make_unit(w, other, second, kind);
+    let land = content.terrains.first_of_class(class, second.plane);
+    w.scenario_set_terrain(second, land.expect("land"));
+    let _ = w.cheat_set_feature(second, ore);
+    let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
+    for unit in [attacker, defender] {
+        w.scenario_remove_unit(unit);
+    }
+    f4x_battle::battle::Battle::from_facts(&facts).battle
+}
+
+/// The unit the spell calls to the square.
+fn call_to(
+    battle: &mut f4x_battle::battle::Battle,
+    p: PlayerId,
+    spell: SpellId,
+    cell: (i32, i32),
+) -> usize {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    let content = battle.content.arc();
+    let def = content.rules.spells.get(spell);
+    let id = battle.units.len();
+    battle.apply_spell(&f4x_battle::battlemagic::spell::Cast {
+        spell,
+        def,
+        kind: SpellType::of(spell, def).expect("a kind"),
+        side: f4x_battle::Side::Attacker,
+        player: p,
+        aim: f4x_battle::battlemagic::caster::SpellAim::Tile(cell),
+        pool: def.cost as i32,
+    });
+    id
+}
+
+#[test]
+fn an_elemental_takes_what_the_ground_and_the_ore_under_it_give() {
+    use f4x_core::map::terrain::TerrainClass;
+    use f4x_def::rules::{BattleGround, MakerGive, MakerNeed};
+    let mut grounds = Vec::new();
+    let mut ores = 0;
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = summons_with(rules, |n| matches!(n, MakerNeed::Ground(_)));
+        let gifts = &rules.spells.get(spell).summon_gifts;
+        let all_ores = gifts
+            .iter()
+            .flat_map(|g| &g.needs)
+            .filter_map(|n| match *n {
+                MakerNeed::SiteOre(o) => Some(Some(o)),
+                _ => None,
+            })
+            .chain([None]);
+        let lands = [
+            TerrainClass::Grassland,
+            TerrainClass::Forest,
+            TerrainClass::Hills,
+            TerrainClass::Mountains,
+            TerrainClass::Swamp,
+            TerrainClass::Desert,
+            TerrainClass::Tundra,
+        ];
+        let sites: Vec<_> = lands
+            .iter()
+            .map(|&l| (l, None))
+            .chain(all_ores.map(|o| (TerrainClass::Hills, o)))
+            .collect();
+        for (land, ore) in sites {
+            let battle = battle_on(&mut w, p, city, land, ore);
+            assert_eq!(battle.site_ore, ore, "{name}");
+            for cell in battle.free_squares() {
+                let ground = battle.map.ground(cell, Some(land));
+                if grounds.contains(&(land, ground)) && ore.is_none() {
+                    continue;
+                }
+                let mut battle = battle.clone();
+                let id = call_to(&mut battle, p, spell, cell);
+                let unit = &battle.units[id];
+                let base = rules.units.get(unit.unit_id.expect("a kind"));
+                let mut stats = 0;
+                for gift in gifts {
+                    let met = gift.needs.iter().all(|n| match *n {
+                        MakerNeed::Ground(g) => g == ground,
+                        MakerNeed::SiteOre(o) => ore == Some(o),
+                        _ => false,
+                    });
+                    match gift.give {
+                        MakerGive::Ability(a) if !base.abilities.contains(&a) => {
+                            assert_eq!(unit.has(a), met, "{name}: {gift:?} on {ground:?}");
+                        }
+                        MakerGive::Enchant(s) => assert_eq!(
+                            unit.enchantments.contains(&s),
+                            met,
+                            "{name}: {gift:?} on {ground:?}"
+                        ),
+                        MakerGive::Weapons(q) if met => assert!(unit.weapon_quality >= q),
+                        MakerGive::Stat(..) => stats += usize::from(met),
+                        _ => {}
+                    }
+                }
+                let given = unit
+                    .sheet()
+                    .modifiers
+                    .iter()
+                    .filter(|m| m.source == f4x_def::rules::stats::Source::Spell(spell))
+                    .count();
+                assert_eq!(given, stats, "{name}: {ground:?}, {ore:?}");
+                grounds.push((land, ground));
+                ores += usize::from(ore.is_some());
+                if ore.is_some() {
+                    break;
+                }
+            }
+        }
+    }
+    let seen = |g: BattleGround| grounds.iter().any(|&(_, x)| x == g);
+    for g in [
+        BattleGround::Grass,
+        BattleGround::Woods,
+        BattleGround::Rocks,
+        BattleGround::Swamp,
+        BattleGround::Sand,
+        BattleGround::Ice,
+    ] {
+        assert!(seen(g), "no battle has {g:?}: {grounds:?}");
+    }
+    assert!(ores > 0);
+}
+
+#[test]
+fn roots_hold_the_enemies_beside_them_that_go_on_the_ground() {
+    use f4x_battle::battle::BattleCommand;
+    use f4x_def::rules::unit_flag::UnitFlag;
+    for (name, mut w, p, city) in games() {
+        let class = f4x_core::map::terrain::TerrainClass::Grassland;
+        let content = w.content().clone();
+        let roots = content
+            .rules
+            .abilities
+            .iter()
+            .find(|(_, d)| d.flags.contains(&UnitFlag::TanglesFeet))
+            .map(|(a, _)| a)
+            .expect("an ability that roots");
+        let mut battle = battle_on(&mut w, p, city, class, None);
+        let active = battle.active;
+        let mover = battle.units.iter().position(|u| u.side == active);
+        let holder = battle.units.iter().position(|u| u.side != active);
+        let (mover, holder) = (mover.expect("a mover"), holder.expect("a holder"));
+        let beside = battle
+            .reachable(mover)
+            .keys()
+            .find(|&c| f4x_battle::map::distance(c, battle.units[mover].cell) == 1)
+            .expect("a square beside it");
+        battle.units[holder].cell = beside;
+        let to = battle.reachable(mover).keys().next().expect("a way");
+        battle.units[holder].confer(&content.rules, roots);
+        assert!(battle.reachable(mover).is_empty(), "{name}: held");
+        assert!(
+            battle
+                .clone()
+                .apply(BattleCommand::Move { unit: mover, to })
+                .is_err(),
+            "{name}: a held unit moved"
+        );
+        let mut flying = battle.clone();
+        flying.units[mover]
+            .sheet_mut()
+            .flags
+            .insert(UnitFlag::Flies);
+        assert!(!flying.reachable(mover).is_empty(), "{name}: a flyer");
+        battle.units[holder].side = active;
+        assert!(!battle.reachable(mover).is_empty(), "{name}: a friend");
+    }
+}
+
+#[test]
+fn a_storm_turns_the_land_it_names_and_leaves_the_rest_and_the_rivers() {
+    use f4x_core::map::terrain::TerrainClass;
+    use f4x_core::rules::exec::Target;
+    let mut turned = 0;
+    for (name, mut w, p, city) in games() {
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let kind = rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (at, _) = two_squares_beside(&mut w, city, kind, other);
+        let storms: Vec<_> = rules
+            .spells
+            .iter()
+            .filter_map(|(s, d)| Some((s, d.turns_land.clone()?)))
+            .collect();
+        for (spell, turn) in storms {
+            w.cheat_learn_spell(p, spell);
+            for (land, river) in [
+                (TerrainClass::Grassland, false),
+                (TerrainClass::Forest, false),
+                (TerrainClass::Swamp, false),
+                (TerrainClass::Desert, false),
+                (TerrainClass::Hills, false),
+                (TerrainClass::Mountains, false),
+                (TerrainClass::Grassland, true),
+            ] {
+                let id = content.terrains.first_of_class(land, at.plane);
+                w.scenario_set_terrain(at, id.expect("land"));
+                w.cheat_set_river(at, river);
+                if w.units().units_at(at).is_empty() {
+                    make_unit(&mut w, other, at, kind);
+                }
+                w.scenario_casting_with(p, spell, 0, 0);
+                let events = w.apply(Command::ResolveCast {
+                    player: p,
+                    target: Target::Tile(at),
+                });
+                let changes = !river && turn.on.contains(&land);
+                let want = if changes { turn.becomes } else { land };
+                assert_eq!(
+                    w.economy().terrain_class_at(at),
+                    Some(want),
+                    "{name}: {spell:?} on {land:?}, river {river}: {events:?}"
+                );
+                turned += usize::from(changes);
+            }
+            w.cheat_set_river(at, false);
+        }
+    }
+    assert!(turned > 0, "no land was turned");
+}
+
+#[test]
+fn stasis_never_ends_when_its_caster_keeps_the_enchantment_that_makes_it_last() {
+    use f4x_core::rules::exec::Target;
+    for (name, mut w, p, city) in games() {
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(100_000);
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        // The unit that breaks free soonest.
+        let battle = &rules.battle;
+        let kind = rules
+            .units
+            .iter()
+            .filter(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .filter(|(_, d)| d.kind == f4x_core::rules::UnitKind::Normal)
+            .max_by_key(|(_, d)| d.stats.get(&Stat::Resistance).copied())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (at, _) = two_squares_beside(&mut w, city, kind, other);
+        let spell = the_spell(rules, |d| d.lasting_under.is_some());
+        let keeper = rules.spells.get(spell).lasting_under.expect("a keeper");
+        w.cheat_learn_spell(p, spell);
+        let ever_freed = |w: &mut Table| {
+            let unit = make_unit(w, other, at, kind);
+            w.scenario_casting_with(p, spell, 0, 0);
+            w.apply(Command::ResolveCast {
+                player: p,
+                target: Target::Tile(at),
+            });
+            assert!(w.unit_in_stasis(unit), "{name}: not held");
+            let resistance = w
+                .units()
+                .unit_resistance_against(unit, Some(Realm::Sorcery));
+            assert!(
+                battle.resistance_failure_chance(resistance, battle.freeing_modifier) < 1.0,
+                "{name}: no unit breaks free"
+            );
+            let freed = (0..200).any(|_| {
+                w.start_player_turn(other, 1);
+                !w.unit_in_stasis(unit)
+            });
+            w.scenario_remove_unit(unit);
+            freed
+        };
+        assert!(ever_freed(&mut w), "{name}: without it a unit breaks free");
+        w.scenario_add_global(p, keeper);
+        assert!(!ever_freed(&mut w), "{name}: with it none does");
+    }
+}
+
 #[test]
 fn drones_called_to_a_battle_gain_from_what_their_wizard_knows() {
     use f4x_battle::battlemagic::caster::SpellAim;
@@ -4580,7 +4893,7 @@ fn drones_called_to_a_battle_gain_from_what_their_wizard_knows() {
     for (name, mut w, p, city) in games() {
         let content = w.content().clone();
         let rules = &content.rules;
-        let spell = the_spell(rules, |d| !d.summon_gifts.is_empty());
+        let spell = summons_with(rules, |n| matches!(n, MakerNeed::Knows(_)));
         let def = rules.spells.get(spell);
         let (reform, ability) = def
             .summon_gifts
@@ -4639,7 +4952,7 @@ fn drones_are_fitted_out_from_the_fortress_city() {
     for (name, mut w, p, fortress_city) in games() {
         let content = w.content().clone();
         let rules = &content.rules;
-        let spell = the_spell(rules, |d| !d.summon_gifts.is_empty());
+        let spell = summons_with(rules, |n| matches!(n, MakerNeed::FortressSpell(_)));
         let def = rules.spells.get(spell);
         // Every building the gifts ask for, raised in the fortress city.
         let buildings: Vec<_> = def

@@ -1171,6 +1171,10 @@ impl World {
             ..
         } = host;
 
+        let turned = match (&def.turns_land, target) {
+            (Some(turn), Some(Target::Tile(at))) => self.turn_land(turn, at, rng),
+            _ => None,
+        };
         self.store_runes(player, spell);
         let mut events = vec![Event::SpellCast { player, spell }];
         if let Some(at) = aimed_at {
@@ -1200,6 +1204,7 @@ impl World {
             }
         }
         events.extend(hook_events);
+        events.extend(turned);
         if slain > 0 {
             events.push(Event::UnitsSlain {
                 player,

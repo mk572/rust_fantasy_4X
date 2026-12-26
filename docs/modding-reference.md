@@ -76,8 +76,14 @@ A spell that calls a unit into a battle may list `summon_gifts`, rows of `(needs
 each row whose needs are all met gives the called unit something for that battle. The needs and gives are those of
 `MakerNeed` and `MakerGive` in `defs.rs`: what the wizard knows, holds or has in play, what stands in the fortress
 city or lies within its reach, a chance; abilities, values, enchantments, the fortress city's arms and training, undeath
-and chaos channels. A hero of class `Each` has a `maker` of the same rows, and may have a `strayed` part for a wizard
+and chaos channels; `Weapons(quality)`. `Ground(kind)` asks for the battle square it is called to (`BattleGround`), `SiteOre(ore)` for
+an ore on the map square of the battle. A hero of class `Each` has a `maker` of the same rows, and may have a `strayed` part for a wizard
 who lacks the maker's retort: its own gifts, and the summonings that may bring it (`summoned_as`).
+
+`turns_land: Some((on: [classes], becomes: class, deposit: Some((ore, percent))))` changes the land of the square an
+overland spell is cast on; a river stays. `lasting_under: Some(spell)` makes a Stasis endless if its caster keeps that
+global enchantment at the time of the cast. The ability flag `TanglesFeet` holds the enemies beside its bearer that go on
+the ground.
 
 ### The hooks
 

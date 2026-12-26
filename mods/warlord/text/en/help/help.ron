@@ -258,4 +258,9 @@
     (index: 3919, title: "Egoism", text: "The unit gains twice the experience."),
     (index: 3920, title: "Dark Force", text: "+10% to hit and +10% to defend. The unit begins each battle with all its hit points, and loses 1 at the start of each of its turns."),
     (index: 3921, title: "Rot-Bound", text: "The unit cannot be healed in a battle."),
+    (index: 3922, title: "Tangling Roots", text: "Enemies beside the unit cannot leave their square until it falls or moves away. Flying and non-corporeal units are free."),
+    (index: 2029, title: "Earth Elemental", text: "Summons an Earth Elemental to fight for you in the battle. The ground it rises from shapes it: grass gives +4 resistance, rocks +3 armor, sand makes it non-corporeal, trees give Tangling Roots, swamp Merging but -2 armor, ice Cold Immunity, water Fire Immunity, and a flying fortress Lightning Resistance. An ore on the map square helps too: Mithril, Adamantium and Orihalcon arm it, Iron gives Iron Skin, Coal Immolation, Nightshade +3 resistance, Crysx +2 and Quork +1."),
+    (index: 2067, title: "Stasis", text: "Freezes every enemy unit on the chosen square. A frozen unit has a chance to break free each turn, resisting at -5 against sorcery. Cast by the keeper of the Domain of Enchanter, it never ends."),
+    (index: 2106, title: "Fire Storm", text: "A storm of fire strikes every unit on the chosen square. Fire Immunity and Magic Immunity protect against it. Grassland, swamp and forest burn to desert, one time in a hundred with a vein of gems."),
+    (index: 3004, title: "Blizzard", text: "A cold attack of strength 12 on every figure of every unit on one map square. It pierces armor and cannot be resisted. Grassland, desert, swamp and forest freeze to tundra."),
 ]

@@ -338,6 +338,35 @@ pub enum MakerNeed {
     FortressOre(crate::map::FeatureId),
     /// So many times in a hundred.
     Chance(u32),
+    /// The unit is called to a battle square of this kind.
+    Ground(BattleGround),
+    /// The ore lies on the square of the map the battle is fought on.
+    SiteOre(crate::map::FeatureId),
+}
+
+/// What a square of the battlefield is made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BattleGround {
+    Grass,
+    Water,
+    Ice,
+    Woods,
+    Rocks,
+    Sand,
+    Swamp,
+    /// The clouds under a flying fortress.
+    Air,
+}
+
+/// What a spell cast on a square of the map makes of its land. A river stays as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandTurn {
+    pub on: Vec<crate::map::TerrainClass>,
+    pub becomes: crate::map::TerrainClass,
+    /// What the changed land may bring to light, where nothing lies yet, and how many times in a hundred.
+    #[serde(default)]
+    pub deposit: Option<(crate::map::FeatureId, u32)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -363,6 +392,8 @@ pub enum MakerGive {
     Channel,
     /// All three of them.
     ChannelAll,
+    /// Weapons and armor at least this fine (1 magic, 2 mithril, ...).
+    Weapons(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1691,6 +1722,11 @@ pub struct SpellDef {
     /// What the spell does to the land around cities as the turns pass.
     #[serde(default)]
     pub land_work: Vec<LandWork>,
+    #[serde(default)]
+    pub turns_land: Option<LandTurn>,
+    /// A Stasis by a wizard who keeps this global enchantment never ends.
+    #[serde(default)]
+    pub lasting_under: Option<Id<SpellDef>>,
     /// A direct damage spell of its wizard that burns, shocks, freezes or poisons, or is no magic, also strikes its
     /// primary target without magic, at this percent of its strength.
     #[serde(default)]

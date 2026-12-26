@@ -57,6 +57,7 @@ fn side(player: f4x_def::id::PlayerId, which: Side, numbers: &[u16]) -> SideFact
 
 fn open_ground() -> GroundFacts {
     GroundFacts {
+        ore: None,
         guarded_node: false,
         terrain: Some(TerrainClass::Grassland),
         feature: None,

@@ -60,6 +60,8 @@ impl World {
             | MakerNeed::WorksBuilding(_)
             | MakerNeed::FortressSpell(_)
             | MakerNeed::FortressOre(_)
+            | MakerNeed::Ground(_)
+            | MakerNeed::SiteOre(_)
             | MakerNeed::Chance(_) => false,
         };
         let skill = crate::wizard::magic::base_casting_skill(wizard.skill_points(), 0);
@@ -97,7 +99,8 @@ impl World {
                 | MakerGive::FortressTraining(_)
                 | MakerGive::Undead
                 | MakerGive::Channel
-                | MakerGive::ChannelAll => {}
+                | MakerGive::ChannelAll
+                | MakerGive::Weapons(_) => {}
                 MakerGive::SkillMana(per) => shape.mana += skill / per.max(1),
             }
         }

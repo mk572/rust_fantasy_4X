@@ -309,6 +309,10 @@ impl World {
             city,
             node_aura: None,
             node_site: None,
+            ore: self
+                .map
+                .as_ref()
+                .and_then(|m| m.plane(site.plane).mineral(site.x as i32, site.y as i32)),
             guarded_node: city_entity.is_none()
                 && economy.node_at(site).is_some_and(|n| n.guardian),
         };

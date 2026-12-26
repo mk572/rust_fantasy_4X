@@ -31,6 +31,7 @@
         (num: 198, id: "chaos_conduit", help: Some(3915), description: "Its battles start with Blazing March and Beat of Swiftness.", war_spells: [230 /* blazing_march */, 654 /* beat_of_swiftness */], effects: []),
         (num: 199, id: "eye_of_storm", help: Some(3916), description: "Its battles start with Hurricane, Freezing Rain and Lightning Storm.", war_spells: [647 /* hurricane */, 684 /* freezing_rain */, 435 /* lightning_storm */], side_grants: [9 /* cold_immunity */], weathers_hurricane: true, effects: [(effect: GrantAbility(9 /* cold_immunity */))]),
         (num: 200, id: "sacred", help: Some(3917), description: "Chosen by destiny: doubled strength and health, more armor and resistance.", effects: [(effect: Modify(stat: Melee, op: Percent, value: 100)), (effect: Modify(stat: Ranged, op: Percent, value: 100)), (effect: Modify(stat: MaxHp, op: Percent, value: 100)), (effect: Modify(stat: Defense, op: Add, value: 4)), (effect: Modify(stat: Resistance, op: Add, value: 4))]),
+        (num: 216, id: "tangling_roots", help: Some(3922), description: "Enemies beside it that walk or sail cannot leave their square.", flags: [TanglesFeet], effects: []),
     ],
     change: [
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),

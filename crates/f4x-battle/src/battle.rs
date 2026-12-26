@@ -389,6 +389,11 @@ pub struct Battle {
     pub node_aura: Option<Realm>,
     /// `Combat_Cast_Spell`.
     pub node_site: Option<Realm>,
+    /// The land of the square of the map, and the ore on it.
+    #[serde(default)]
+    pub site_terrain: Option<f4x_def::map::TerrainClass>,
+    #[serde(default)]
+    pub site_ore: Option<f4x_def::map::FeatureId>,
     pub vortices: Vec<vortex::Vortex>,
     #[serde(default)]
     pub traps: Vec<trap::Trap>,
@@ -498,6 +503,8 @@ impl Battle {
             confirmed: false,
             node_aura: None,
             node_site: None,
+            site_terrain: None,
+            site_ore: None,
             vortices: Vec::new(),
             traps: Vec::new(),
             save_penalty: 0,
@@ -567,6 +574,9 @@ impl Battle {
         let Some(u) = self.units.get(unit).filter(|u| u.is_active()) else {
             return Default::default();
         };
+        if self.is_tangled(u) {
+            return Default::default();
+        }
         if u.moves_left > 0 && u.moves_instantly() {
             return self.instant_squares(unit);
         }
@@ -578,6 +588,17 @@ impl Battle {
             .filter(|&(p, _)| p != u.cell)
             .map(|(p, (c, _))| (p, c))
             .collect()
+    }
+
+    /// Whether an enemy beside the unit holds it by the feet.
+    pub fn is_tangled(&self, u: &BattleUnit) -> bool {
+        u.on_the_ground()
+            && self.units.iter().any(|e| {
+                e.is_active()
+                    && e.side != u.side
+                    && distance(e.cell, u.cell) == 1
+                    && e.flag(UnitFlag::TanglesFeet)
+            })
     }
 
     /// `Move_Battle_Unit`: no path is walked, and a unit with less left spends that.
@@ -1147,6 +1168,9 @@ impl Battle {
                 let u = self.check_unit(unit)?;
                 if u.moves_left == 0 {
                     return Err(BattleError::NoMovesLeft);
+                }
+                if self.is_tangled(u) {
+                    return Err(BattleError::Unreachable);
                 }
                 if to == u.cell {
                     return Err(BattleError::Unreachable);

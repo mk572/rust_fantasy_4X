@@ -315,6 +315,32 @@ impl World {
         }
     }
 
+    pub(crate) fn turn_land(
+        &mut self,
+        turn: &crate::rules::LandTurn,
+        at: Position,
+        rng: &mut crate::world::rng::GameRng,
+    ) -> Option<Event> {
+        use rand::RngExt as _;
+        let class = self.economy().terrain_class_at(at)?;
+        let id = self
+            .content
+            .terrains
+            .first_of_class(turn.becomes, at.plane)?;
+        let grid = self.map.as_mut()?.plane_mut(at.plane);
+        let (x, y) = (at.x as i32, at.y as i32);
+        if !turn.on.contains(&class) || grid.has_river(x, y) {
+            return None;
+        }
+        grid.set(at.x, at.y, id);
+        if let Some((deposit, percent)) = turn.deposit {
+            if grid.mineral(x, y).is_none() && rng.random_range(1..=100) <= percent {
+                grid.set_mineral(at.x, at.y, Some(deposit));
+            }
+        }
+        Some(Event::TerrainChanged { pos: at })
+    }
+
     pub(crate) fn change_terrain_spell(&mut self, at: Position) -> Vec<Event> {
         let Ok(new) = self.change_terrain_result(at) else {
             return Vec::new();

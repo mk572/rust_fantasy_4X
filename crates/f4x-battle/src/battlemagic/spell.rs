@@ -638,6 +638,7 @@ impl Battle {
         use f4x_def::rules::{MakerGive, MakerNeed};
         let content = self.content.arc();
         let gifts = &content.rules.spells.get(spell).summon_gifts;
+        let ground = self.map.ground(self.units[unit].cell, self.site_terrain);
         for gift in gifts {
             let lucky = gift.needs.iter().all(|need| match *need {
                 MakerNeed::Chance(percent) => self.rng.roll(100) <= percent,
@@ -665,6 +666,8 @@ impl Battle {
                     .as_ref()
                     .is_some_and(|h| h.spells.contains(&s)),
                 MakerNeed::Chance(_) => true,
+                MakerNeed::Ground(g) => g == ground,
+                MakerNeed::SiteOre(o) => self.site_ore == Some(o),
                 MakerNeed::FortressOre(o) => wizard
                     .headquarters
                     .as_ref()
@@ -705,6 +708,10 @@ impl Battle {
                     for a in abilities {
                         u.confer(&content.rules, a);
                     }
+                }
+                MakerGive::Weapons(quality) => {
+                    let u = &mut self.units[unit];
+                    u.weapon_quality = u.weapon_quality.max(quality);
                 }
                 MakerGive::FortressTraining(path) => self.train(unit, side, path),
                 MakerGive::Undead => {

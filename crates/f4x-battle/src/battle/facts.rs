@@ -113,6 +113,7 @@ pub struct GroundFacts {
     pub node_aura: Option<Realm>,
     pub node_site: Option<Realm>,
     pub guarded_node: bool,
+    pub ore: Option<f4x_def::map::FeatureId>,
 }
 
 #[derive(Debug, Clone)]
@@ -452,6 +453,8 @@ impl Battle {
         ];
         battle.node_aura = facts.ground.node_aura;
         battle.node_site = facts.ground.node_site;
+        battle.site_terrain = facts.ground.terrain;
+        battle.site_ore = facts.ground.ore;
         battle.bless_the_ground(&facts.ground);
         for side in [Side::Attacker, Side::Defender] {
             battle.set_wizard(side, facts.side(side).wizard.clone());

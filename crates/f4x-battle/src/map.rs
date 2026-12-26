@@ -310,6 +310,36 @@ impl BattleMap {
         }
     }
 
+    /// What the square is made of, on land of this kind.
+    pub fn ground(&self, pos: Pos, terrain: Option<TerrainClass>) -> f4x_def::rules::BattleGround {
+        use f4x_def::rules::BattleGround as G;
+        if self.is_flying_fortress() && self.in_city_area(pos) {
+            return G::Air;
+        }
+        if self.is_flooded(pos) || self.is_ship_deck(pos) {
+            return G::Water;
+        }
+        if self.is_mud(pos) {
+            return G::Swamp;
+        }
+        let on_it = |props: &[layout::Prop]| props.iter().any(|p| p.cell == cg_of(pos));
+        if let Some(look) = self.look() {
+            if on_it(&look.trees) {
+                return G::Woods;
+            }
+            if on_it(&look.rocks) {
+                return G::Rocks;
+            }
+        }
+        match self.look().map_or_else(|| set_of(terrain), |l| l.set) {
+            Set::Water => G::Water,
+            Set::Tundra => G::Ice,
+            Set::Desert => G::Sand,
+            _ if terrain == Some(TerrainClass::Swamp) => G::Swamp,
+            _ => G::Grass,
+        }
+    }
+
     pub fn is_mud(&self, pos: Pos) -> bool {
         Self::in_bounds(pos) && self.mud[Self::index(pos)]
     }

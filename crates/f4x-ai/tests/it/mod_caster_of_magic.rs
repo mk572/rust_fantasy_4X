@@ -1202,6 +1202,7 @@ fn blessed_and_lifted_defenders() -> TestResult {
         .map(|u| (u.own_melee, u.own_defense))
         .collect();
     let ground = GroundFacts {
+        ore: None,
         terrain: None,
         feature: None,
         roads: [false; 9],

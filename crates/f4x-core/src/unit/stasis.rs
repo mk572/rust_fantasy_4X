@@ -9,6 +9,8 @@ use f4x_def::rules::resistance::resistance_failure;
 pub enum Stasis {
     Fresh,
     Lingering,
+    /// It never ends.
+    Lasting,
 }
 
 impl World {
@@ -28,7 +30,15 @@ impl World {
         {
             return false;
         }
-        self.put(unit, Stasis::Fresh);
+        let keeps = self.content.rules.spells.get(spell).lasting_under;
+        let lasts =
+            keeps.is_some_and(|k| self.wizard(caster).is_some_and(|w| w.global().contains(&k)));
+        let stasis = if lasts {
+            Stasis::Lasting
+        } else {
+            Stasis::Fresh
+        };
+        self.put(unit, stasis);
         true
     }
 
@@ -51,6 +61,7 @@ impl World {
                 Stasis::Fresh => {
                     self.put(unit, Stasis::Lingering);
                 }
+                Stasis::Lasting => {}
                 Stasis::Lingering => {
                     let resistance = self
                         .units()
