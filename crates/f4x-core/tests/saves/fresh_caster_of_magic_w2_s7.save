@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum b3451a11d0f1088a
+// f4x save, version 7, game 0.2.0, checksum 9454648ecf83298f
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "069a3ee9915a8258b8ee6a794c7e5480d67ce561fed64293db940fbc534635be",
+    content: "4c1c59e9d03a38d8e3a8d1b031856e9494c25822c3f89f2c3221e100fb96d2ea",
     human: None,
     diplomacy: (
         pairs: [],
@@ -5443,7 +5443,7 @@
         feature: Some(13),
         at: (plane: Arcanus, x: 28, y: 11),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: true, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(116))),
+        lair: Some((intact: true, gold: 0, mana: 0, items: [], prisoner: true, special: 0, spell: 0, vial: false, fought_by: [], apparent: Some(128))),
         owner: None,
     ), (
         serial: 34,
@@ -5492,7 +5492,7 @@
         feature: Some(21),
         at: (plane: Arcanus, x: 51, y: 15),
         node: None,
-        lair: Some((intact: true, gold: 0, mana: 0, items: [460], prisoner: false, special: 4, spell: 0, vial: false, fought_by: [], apparent: Some(2074))),
+        lair: Some((intact: true, gold: 0, mana: 0, items: [460], prisoner: false, special: 4, spell: 0, vial: false, fought_by: [], apparent: Some(2339))),
         owner: None,
     ), (
         serial: 88,

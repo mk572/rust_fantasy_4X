@@ -16,8 +16,14 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 - **Eternal Night** weakens every other wizard's units; in I only enemy units.
 - The calendar begins in 1500.
 - **Spells**: casting cost, research cost and rarity are those of `spells.ini`, of the spells both games have.
-- **Units and buildings**: attack, shot, ammunition, defense, resistance, hit points, figures, movement and cost are those of
-  `UNITS.INI` (heroes, Engineers, Apprentices, Magicians, Ghouls, War Bears, Nagas); the Amplifying Tower is cheaper.
+- **Units**: numbers, upkeep, sight, abilities, requirements and the price for a lair's budget (`lair_cost`) are those of
+  `UNITS.INI`; the settlers are those of `settler.CAS` (1 gold, no food, and what their race adds). Halfling Bowmen can be
+  built, the Thief and the Assassin have Stealth, and many heroes and creatures negate first strike.
+- **Buildings**: the Amplifying Tower is cheaper and adds to the casting skill on the map only; the Linking Towers need a
+  Library and a Monument and stand beside it. "Replaces" in the Windows table only hides the older building: it still
+  works and still costs its upkeep, so no row of II replaces another.
+- **Races**: outposts of Dark Elves grow faster, those of Draconians slower; neutral Klackon cities have no Library and
+  neutral Troll cities a Smithy.
 - **What Windows added**: 22 spells (Planetary Mastery to Discipline), the Vampire, the Phoenix, the Monument and the Linking
   Towers. Their rows, names, help and pictures are in the base, with Warlord's values, and I, the original and the community
   patch switch them off. II changes them to its own values and names: Philosopher's Stone (617, Warlord's Magic Perimeter),
@@ -32,10 +38,8 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 
 II started as a copy of I. What is not named above has not been compared with the Windows game and is still the DOS value.
 
-- **Units**: upkeep, abilities and breath attacks of all; the settlers (`settler.CAS`).
-- **Buildings**: requirements and effects of all.
-- **Tables not compared**: races, retorts, item powers, ready-made wizards, terrain, taxes, difficulty levels, lairs, the
-  effects of the spells.
+- **Tables not compared**: retorts, item powers, terrain and minerals, difficulty levels, `MODDING.INI`, the upkeep and the
+  effects of the spells. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races.
 - **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.
 
 ## Found on the way

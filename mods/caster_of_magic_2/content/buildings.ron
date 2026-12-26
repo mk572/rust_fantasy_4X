@@ -2,7 +2,7 @@
 (
     change: [
         (num: 36 /* monument */, cost: 72, upkeep_gold: 1),
-        (num: 37 /* linking_towers */, cost: 400, upkeep_gold: 5, races: [1, 2, 3, 5, 7, 8, 9, 10, 11, 12]),
+        (num: 37 /* linking_towers */, cost: 400, upkeep_gold: 5, requires: [36 /* monument */, 13 /* library */], replaces: None, races: [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 13]),
         (num: 0 /* barracks */, cost: 125, upkeep_gold: 0, requires: [], races: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13], effects: [(effect: Modify(stat: StartingXp, op: Min, value: 30))], discounts: [Race(8 /* high_men */, 15)], shape: 2, tags: []),
         (num: 2 /* fighters_guild */, cost: 330, upkeep_gold: 4, requires: [5], races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], effects: [], discounts: [Race(8 /* high_men */, 15)], replaces: None, shape: 1),
         (num: 3 /* armorers_guild */, cost: 400, upkeep_gold: 6, requires: [2], replaces: None, races: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13], effects: [], discounts: [Race(8 /* high_men */, 15)], shape: 1, needs_building_tree: true),
@@ -38,7 +38,7 @@
         (num: 20 /* temple */, discounts: [Race(8 /* high_men */, 15)], tags: [Religious], cost: 200, upkeep_gold: 2, requires: [19], races: [0,1,2,3,4,5,6,7,8,10,11,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityMana,op:Add,value:2,types:[])),(when:Passive,condition:Always,target:This,effect:Modify(stat:CityUnrest,op:Add,value:-1,types:[]))], scaled: []),
         (num: 33 /* colosseum */, help: Some(3500), requires: [5,0], races: [0,1,2,3,5,8,9,10,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityUnrest,op:Add,value:-1,types:[])),(when:Passive,condition:Always,target:This,effect:Modify(stat:Fame,op:Add,value:5,types:[]))], shape: 0, autobuild_rank: Some(280)),
         (num: 34 /* magic_market */, help: Some(3501), cost: 72, upkeep_gold: 2, requires: [], races: [0,1,2,3,6,7,8,9,10,11,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CityMana,op:Add,value:6,types:[]))], shape: 2, tags: [UranusPower], autobuild_rank: Some(290)),
-        (num: 35 /* amplifying_tower */, cost: 600, help: Some(3502), upkeep_gold: 12, requires: [16], replaces: None, races: [1,2,3,5,6,7,8,9,10,11,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:CastingSkill,op:Add,value:7,types:[]))], shape: 3, needs_building_tree: false, tags: [UranusSkill], autobuild_rank: Some(300)),
+        (num: 35 /* amplifying_tower */, cost: 600, help: Some(3502), upkeep_gold: 12, requires: [16], replaces: None, races: [1,2,3,5,6,7,8,9,10,11,12,13], effects: [(when:Passive,condition:Always,target:This,effect:Modify(stat:OverlandSkill,op:Add,value:7,types:[]))], shape: 3, needs_building_tree: false, tags: [UranusSkill], autobuild_rank: Some(300)),
     ],
     // The buildings the program's table (`BUILDDAT.LBX`) no longer holds: its slots 4, 13 and 23 went to the DLC's
     // Colosseum, Magic Market and Amplifying Tower (rows 33 to 35 here); then Warlord's.
