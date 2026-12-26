@@ -393,6 +393,7 @@ impl<'a> PlayerView<'a> {
             .map_or(0, |w| w.casting_skill(&self.world.content().rules))
             + self.world.hero_casting_skill(self.me)
             + self.world.overland_building_skill(self.me)
+            + self.world.difficulty_skill(self.me)
     }
 
     pub fn proposals_to_me(&self) -> Vec<Proposal> {

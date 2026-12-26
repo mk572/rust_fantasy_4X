@@ -2968,6 +2968,9 @@ pub struct NeutralCityRules {
     pub big_base: u32,
     #[serde(default)]
     pub big_level_bonus: u32,
+    /// The rank from which `big_level_bonus` is not given; 0: always given.
+    #[serde(default)]
+    pub big_level_bonus_below: u32,
     #[serde(default)]
     pub big_bonus: u32,
     #[serde(default)]
@@ -3192,6 +3195,27 @@ pub struct ThreatRules {
     pub clocks: ClockRules,
 }
 
+/// `flat + (turn * turn_percent / 100 - turn_less) * rank * rank_percent / 100`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MonsterCap {
+    pub flat: i32,
+    pub turn_percent: i32,
+    pub turn_less: i32,
+    pub rank_percent: i32,
+}
+
+impl MonsterCap {
+    pub fn at(&self, turn: u32, rank: u32, more_percent: i16) -> i32 {
+        let grown =
+            i64::from(self.turn_percent) * i64::from(turn) - i64::from(self.turn_less) * 100;
+        let cap =
+            i64::from(self.flat) * 10_000 + grown * i64::from(rank) * i64::from(self.rank_percent);
+        let cap = cap * (100 + i64::from(more_percent)) / 1_000_000;
+        i32::try_from(cap.max(0)).unwrap_or(i32::MAX)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ClockRules {
@@ -3209,6 +3233,15 @@ pub struct ClockRules {
     pub monster_lairs_over: u32,
     #[serde(default)]
     pub monster_budget: Option<(i32, i32, i32)>,
+    /// How much of the turn counts in `monster_budget`, in percent; none: all of it.
+    #[serde(default)]
+    pub monster_budget_turn_percent: Option<i32>,
+    /// The least a party of `monster_budget` may cost.
+    #[serde(default)]
+    pub monster_budget_least: i32,
+    /// The most a single monster may cost.
+    #[serde(default)]
+    pub monster_cap: Option<MonsterCap>,
     #[serde(default)]
     pub raider_ramp_turns: u32,
 }

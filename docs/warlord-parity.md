@@ -30,7 +30,11 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are
    the base.
 6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
-7. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
+7. Difficulty, what is left: from Advanced the mod makes a computer wizard anew until it can get a strong late spell
+   (`AIRerollDifficulty`, `aireroll.ini`); the strength of the fortress bolt by level (its script `FortLig.CAS` is not among
+   the mod's files; ours is that of the older Caster of Magic). Also seen: the mod's monsters start on turn 28 and raiders on 25,
+   and each wizard has a clock of monsters of its own (ours: 32, 26 and one clock).
+8. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
    Wanderer.
 
 ## Scripts, checked one by one
@@ -67,6 +71,12 @@ in `Spells.pas`): Warlord still uses the base game's table.
   it and by the land the battle is on (`BattleMap::ground`); the area of a flying fortress is the original's clouds.
 - Tangling Roots: who is held cannot leave the square, teleporting included; the script only makes it a ship on land, and
   the help says it cannot move.
+- Difficulty (`warlord.md`): the manual's table and the mod's files differ (upkeep, casting cost, the top levels' bonuses); the
+  files are taken. `EcoUnrest.CAS` makes 15% more unhappy on Master and 10% on Lunatic, while the help says 10 and 15: the
+  script is taken, though it looks like a slip.
+- Difficulty: the bonuses the scripts give every player but the human go to the computer wizards only, not to the
+  neutral race players, who play like wizards here; so their cities have no limit of growth by level either.
+- The parties a wizard friend of the wild calls out of nodes cost what those of lairs do; the mod has a formula of its own.
 - Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
   missionaries' power is not raised by what raises religious power.
 
@@ -103,5 +113,5 @@ the computer player's own decisions here: there it pays half for a merchant's it
 
 ## Other areas (the old "Deferred" list)
 
-Book picks and starting power, retort extras, the realms' spell lists, difficulty levels,
+Book picks and starting power, retort extras, the realms' spell lists,
 rampaging lords, new summons, score; world events; the computer wizards playing the Outlander (task 1234).

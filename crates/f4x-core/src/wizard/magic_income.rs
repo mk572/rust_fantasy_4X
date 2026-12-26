@@ -42,6 +42,10 @@ pub(crate) trait IncomeView {
     fn node_percent(&self, _player: PlayerId) -> i32 {
         100
     }
+    /// Power the difficulty gives to a fortress.
+    fn fortress_gift(&self, _player: PlayerId) -> i32 {
+        0
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -71,6 +75,7 @@ fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> Ha
         Some(plane) => {
             let books = view.wizard(player).map_or(0, |m| m.total_books());
             fortress_power(view.content(), books, plane == Plane::Myrror)
+                + HalfInt::from_int(view.fortress_gift(player))
         }
         None => HalfInt::ZERO,
     };
@@ -186,6 +191,11 @@ impl IncomeView for WorldIncome<'_> {
     fn node_percent(&self, player: PlayerId) -> i32 {
         crate::player::component::<crate::player::Bonus>(&self.0.ecs, player)
             .map_or(100, |b| b.mana)
+    }
+
+    fn fortress_gift(&self, player: PlayerId) -> i32 {
+        crate::player::component::<crate::player::Bonus>(&self.0.ecs, player)
+            .map_or(0, |b| b.fortress_power)
     }
 
     fn research_partners(&self, player: PlayerId) -> Vec<PlayerId> {

@@ -260,7 +260,35 @@ pub struct AiSettings {
     pub lightning_turns_percent: u16,
     #[serde(default)]
     pub extra_defenders: u8,
+    /// Food every city of a computer wizard has on top.
+    #[serde(default)]
+    pub city_food: u8,
+    /// Casting skill on the map, in percent of the wizard's own.
+    #[serde(default)]
+    pub skill_more_percent: u16,
+    /// People a turn more in a city of a Myrran race whose wizard is Myrran, while the human's is not.
+    #[serde(default)]
+    pub myrran_growth: u16,
+    /// The same in a city of a race of Arcanus whose wizard is not Myrran, while the human's is.
+    #[serde(default)]
+    pub arcanian_growth: u16,
     pub wizards: AiWizardSettings,
+}
+
+/// What a level gives to the human's cities, or takes from them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct HumanSettings {
+    pub production_cut_percent: u16,
+    pub gold_cut_percent: u16,
+    pub food_cut_percent: u16,
+    pub research_cut_percent: u16,
+    /// Added to the percent of unhappy citizens.
+    pub unrest_percent: u16,
+    /// Production of every city on top.
+    pub city_production: u16,
+    /// Power of the fortress on top.
+    pub fortress_power: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,6 +324,12 @@ pub struct WorldSettings {
     pub lairs_enabled: bool,
     #[serde(default = "default_monster_start")]
     pub monster_start_turn: u8,
+    /// How much more a party of monsters may cost, in percent (less than 0: less).
+    #[serde(default)]
+    pub monster_strength_more_percent: i16,
+    /// The same for the dearest monster in it, where the rules have such a cap.
+    #[serde(default)]
+    pub monster_cap_more_percent: i16,
     pub start_reveal_radius: HalfInt,
 }
 
@@ -690,6 +724,8 @@ pub struct StartingUnits {
 pub struct GameSettings {
     pub basic: BasicSettings,
     pub wizards: WizardSettings,
+    #[serde(default)]
+    pub human: HumanSettings,
     pub ai: AiSettings,
     pub world: WorldSettings,
     pub rules: RuleSettings,
@@ -757,6 +793,8 @@ pub struct LevelDef {
     pub rank: u8,
     pub stronger_guard_percent: i32,
     pub wizards: WizardSettings,
+    #[serde(default)]
+    pub human: HumanSettings,
     pub ai: AiSettings,
     pub world: WorldSettings,
     pub rules: RuleSettings,
@@ -938,13 +976,13 @@ impl SettingsDef {
                 );
             }
         }
-        if self.levels.windows(2).any(|w| w[0].rank >= w[1].rank) {
+        if self.levels.windows(2).any(|w| w[0].rank > w[1].rank) {
             problems.out_of_range(
                 F,
                 "",
                 "levels",
                 "ranks",
-                "rising from the easiest level to the hardest",
+                "never falling from the easiest level to the hardest",
             );
         }
         for d in 0..self.levels.len() as u8 {
@@ -1069,6 +1107,7 @@ impl GameSettings {
                 ..def.new_game
             },
             wizards: level.wizards,
+            human: level.human,
             ai: level.ai,
             world: level.world,
             rules: RuleSettings {
@@ -1091,6 +1130,7 @@ impl GameSettings {
     pub fn is_level(&self, def: &SettingsDef) -> bool {
         let level = Self::for_difficulty(def, self.basic.difficulty);
         self.wizards == level.wizards
+            && self.human == level.human
             && self.ai == level.ai
             && self.world == level.world
             && self.rules == level.rules
@@ -1159,6 +1199,10 @@ impl GameSettings {
             ai.mana_percent, ai.food_percent, ai.research_percent, ai.maintenance_percent,
             ai.unit_upkeep_percent, ai.spell_cost_percent, ai.hero_xp_percent,
             ai.unit_cost_cut_percent, ai.lightning_turns_percent, ai.extra_defenders,
+            ai.city_food, ai.skill_more_percent, ai.myrran_growth, ai.arcanian_growth,
+            human.production_cut_percent, human.gold_cut_percent, human.food_cut_percent,
+            human.research_cut_percent, human.unrest_percent, human.city_production,
+            human.fortress_power, world.monster_strength_more_percent, world.monster_cap_more_percent,
             ai.wizards.consolidate_percent, ai.wizards.erasure_dice[0], ai.wizards.erasure_dice[1],
             world.lair_guard_percent, world.lair_treasure_percent, world.neutral_city_size_bonus,
             world.conquest_toll_percent, world.raider_percent, world.start_reveal_radius,
@@ -1215,7 +1259,7 @@ macro_rules! limited {
     };
 }
 
-limited!(u8 u16 u32 usize i32);
+limited!(u8 u16 u32 usize i16 i32);
 
 impl Limited for HalfInt {
     fn from_limit(v: f64) -> Self {

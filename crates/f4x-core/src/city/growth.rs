@@ -136,7 +136,8 @@ impl World {
         let people = (size + steady.extra_size) * steady.factor * (100 + percent).max(0) / 100
             * more.max(0)
             / 100
-            + of(crate::rules::Stat::CityGrowth);
+            + of(crate::rules::Stat::CityGrowth)
+            + economy.rival_growth(city);
         let spells = self.spells().city_enchantments(city);
         let curses: i32 = self
             .content

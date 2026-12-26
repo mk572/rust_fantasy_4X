@@ -28,8 +28,9 @@ with is split; rules of the world are one value. The AI group applies to compute
 |---|---|
 | `basic` | difficulty, opponents, land percent, magic power, map size, towers, neutral cities, diagonal step cost, original map generator |
 | `wizards` | starting gold and mana, picks (split), book caps per realm and in all, Outlanders |
-| `ai` | percents for growth, outpost growth, production, gold, mana, food, research, maintenance, unit upkeep and cost cut, spell cost, hero experience, fortress lightning; extra defenders; how computer wizards are made (4.8) |
-| `world` | lair guards and treasure, neutral city size, conquest toll, raiders, sea raids, monsters and their start turn, raider size, heroes, lairs, nodes, minerals, climate, site counts, starting view radius |
+| `human` | what a level takes from the human's cities (production, gold, food, research), adds to their unrest, or gives (production of each city, power of the fortress) |
+| `ai` | food of each city, casting skill, growth of rivals of the other plane; percents for growth, outpost growth, production, gold, mana, food, research, maintenance, unit upkeep and cost cut, spell cost, hero experience, fortress lightning; extra defenders; how computer wizards are made (4.8) |
+| `world` | lair guards and treasure, neutral city size, conquest toll, raiders, sea raids, monsters, their start turn and strength, raider size, heroes, lairs, nodes, minerals, climate, site counts, starting view radius |
 | `rules` | rule switches and limits (4.3 to 4.7 and `divergences.md`) |
 | `events` | random events, pressure, frequency, start turn |
 | `scoring` | final score percent |
@@ -38,7 +39,7 @@ with is split; rules of the world are one value. The AI group applies to compute
 
 ### 3.2 Levels and "Custom"
 `rules_settings.ron` holds the levels, land and map sizes, setting sets and the spell library;
-`GameSettings::for_difficulty` returns a level's record. A game is **Custom** when its wizard, AI, world,
+`GameSettings::for_difficulty` returns a level's record. A game is **Custom** when its wizard, human, AI, world,
 rule, random-event or score values differ from its level. Map choices, starting units, console cheats and
 the other event figures never make it Custom. `basic.difficulty` keeps the level it was based on.
 

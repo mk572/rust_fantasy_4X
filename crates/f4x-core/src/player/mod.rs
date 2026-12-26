@@ -102,6 +102,32 @@ pub struct Bonus {
     pub spell_cost: i32,
     pub hero_xp: i32,
     pub unit_cost_cut: i32,
+    /// Food and production of every city on top, and power of the fortress.
+    pub city_food: i32,
+    pub city_production: i32,
+    pub fortress_power: i32,
+    pub skill_more: i32,
+    pub unrest: i32,
+    /// People a turn in a city of a rival of the other plane (`AiSettings`).
+    pub myrran_growth: i32,
+    pub arcanian_growth: i32,
+    pub cuts: Cuts,
+}
+
+/// What a level of difficulty takes from the cities of a player, in percent of what they give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Cuts {
+    pub production: i32,
+    pub gold: i32,
+    pub food: i32,
+    pub research: i32,
+}
+
+impl Cuts {
+    /// What is left of an amount; whole points are taken, and nothing of a loss.
+    pub fn left(percent: i32, amount: HalfInt) -> HalfInt {
+        amount - HalfInt::from_int(amount.floor().max(0) * percent / 100)
+    }
 }
 
 impl Default for Bonus {
@@ -119,6 +145,14 @@ impl Default for Bonus {
             spell_cost: 100,
             hero_xp: 100,
             unit_cost_cut: 0,
+            city_food: 0,
+            city_production: 0,
+            fortress_power: 0,
+            skill_more: 0,
+            unrest: 0,
+            myrran_growth: 0,
+            arcanian_growth: 0,
+            cuts: Cuts::default(),
         }
     }
 }

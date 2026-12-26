@@ -258,12 +258,22 @@ impl World {
                     events.push(Event::NoTargetForCast { player, spell });
                 }
             } else {
-                let added = self.hero_casting_skill(player) + self.overland_building_skill(player);
+                let added = self.hero_casting_skill(player)
+                    + self.overland_building_skill(player)
+                    + self.difficulty_skill(player);
                 self.pay_for_casting(player, added);
                 events.extend(self.finish_casting(player, rng));
             }
         }
         events
+    }
+
+    /// Casting skill on the map a computer wizard has from the difficulty.
+    pub fn difficulty_skill(&self, player: PlayerId) -> i32 {
+        let more = crate::player::component::<crate::player::Bonus>(&self.ecs, player)
+            .map_or(0, |b| b.skill_more);
+        let own = |w: crate::wizard::entity::Wizard<'_>| w.casting_skill(&self.content.rules);
+        self.wizard(player).map_or(0, own) * more / 100
     }
 
     pub fn overland_building_skill(&self, player: PlayerId) -> i32 {

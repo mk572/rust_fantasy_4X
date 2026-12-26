@@ -105,13 +105,19 @@ fn heading_before(id: &str) -> Option<&'static str> {
     match id {
         "gold_you" => Some("custom.h_wizards"),
         "ai_way" => Some("custom.h_ai_wizards"),
-        "ai_growth" => Some("custom.h_ai_cities"),
+        "human_production_cut" => Some("custom.h_your_cities"),
+        "ai_growth" | "ai_city_food" => Some("custom.h_ai_cities"),
         "city_bonus" => Some("custom.h_world"),
         _ => None,
     }
 }
 
-const SECOND_COLUMN: &[&str] = &["ai_growth", "nodes_arcanus", "ai_way"];
+const SECOND_COLUMN: &[&str] = &[
+    "ai_growth",
+    "nodes_arcanus",
+    "ai_way",
+    "human_production_cut",
+];
 
 pub(crate) fn columns(tab: Tab) -> Vec<Vec<Line>> {
     let mut out = vec![Vec::new()];

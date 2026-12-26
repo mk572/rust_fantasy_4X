@@ -745,7 +745,7 @@ fn settings_that_do_not_go_together_are_refused() {
     };
     assert!(!s(&|d| d.levels.clear()).is_empty());
     assert!(!s(&|d| d.levels[1].id = d.levels[0].id.clone()).is_empty());
-    assert!(!s(&|d| d.levels[1].rank = d.levels[0].rank).is_empty());
+    assert!(!s(&|d| d.levels[0].rank = d.levels[1].rank + 1).is_empty());
     assert!(!s(&|d| d.new_game.difficulty = d.last_level() + 1).is_empty());
     assert!(!s(&|d| d.new_game.opponents = d.max_opponents.saturating_add(1)).is_empty());
     assert!(!s(&|d| d.land_sizes.clear()).is_empty());

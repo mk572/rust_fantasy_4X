@@ -141,7 +141,11 @@ impl World {
         let threat = &self.content.rules.config.threat;
         let mut budget = match clocks.monster_budget {
             Some((level_plus, turn_plus, flat)) => {
-                ((d as i32 + level_plus) * (round as i32 + d as i32 + turn_plus) + flat).max(0)
+                let turns = round as i32 * clocks.monster_budget_turn_percent.unwrap_or(100);
+                let grown = (d as i32 + level_plus) * (turns + (d as i32 + turn_plus) * 100);
+                let more = 100 + i32::from(self.settings.world.monster_strength_more_percent);
+                let budget = i64::from(grown + flat * 100) * i64::from(more) / 10_000;
+                (budget as i32).max(clocks.monster_budget_least)
             }
             None => {
                 ((rng.roll(d + 1) + rng.roll(d + 1)) * round / threat.monster_budget_turns.max(1))
@@ -151,7 +155,9 @@ impl World {
         if ai_land {
             budget = budget * threat.ai_land_budget_percent / 100;
         }
-        let list = self.monster_list(budget, realm, rng);
+        let more = self.settings.world.monster_cap_more_percent;
+        let cap = clocks.monster_cap.map(|c| c.at(round, d, more));
+        let list = self.monster_list(budget, cap, realm, rng);
         if list.is_empty() {
             return Vec::new();
         }
@@ -199,8 +205,15 @@ impl World {
         events
     }
 
-    fn monster_list(&mut self, budget: i32, realm: Realm, rng: &mut GameRng) -> Vec<UnitId> {
-        let pool = candidates(&self.content, realm);
+    fn monster_list(
+        &mut self,
+        budget: i32,
+        cap: Option<i32>,
+        realm: Realm,
+        rng: &mut GameRng,
+    ) -> Vec<UnitId> {
+        let mut pool = candidates(&self.content, realm);
+        pool.retain(|(_, cost)| cap.is_none_or(|most| *cost <= most));
         let mut left = budget.max(0);
         let mut list = Vec::new();
         if pool.is_empty() {

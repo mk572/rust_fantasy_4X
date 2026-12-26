@@ -90,7 +90,8 @@ impl World {
                 population += size.big_bonus;
             }
         }
-        if d >= size.big_from_difficulty {
+        let below = size.big_level_bonus_below;
+        if d >= size.big_from_difficulty && (below == 0 || d < below) {
             population += size.big_level_bonus;
         }
         population = population.min(self.economy().site_max_size(pos).max(1));

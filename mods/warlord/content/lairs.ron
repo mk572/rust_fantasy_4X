@@ -13,7 +13,8 @@ Patch(
     // spell is a book or retort pick, and a rare one an uncommon one with an item of 1600; a reward that finds
     // nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to
     // 18 books in all.
-    young_game: Some((limit_months: 12, limit_steps: 16, level_from: 3, rare_earlier: 72, rare_item: 1600)),
+    // Rare spells come later (`TreaSpell.CAS`); a month sooner for each level above Expert, the sixth.
+    young_game: Some((limit_months: 12, limit_steps: 9, level_from: 5, rare_earlier: 60, rare_item: 1600)),
     failed_reward: Some((spell_per_tier: 300, special_item: (1800, 3600))),
     found_book_limit: Some(18),
     // `EZ_SpecialTreasure` has no check of Life against Death books any more (its retort checks are the retorts' `excludes`).

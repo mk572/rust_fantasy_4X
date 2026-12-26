@@ -18,9 +18,9 @@ Patch(
         // Administrative Skill (`Eco*.CAS`): in each realm of books, those and three more, in percent.
         admin_skill: Some((extra_books: 3, gives: [(Life, CityProduction), (Death, CityGold), (Sorcery, CityResearch), (Chaos, CityMana)], growth: Nature, room: Nature)),
         // Neutral cities are Warlord's own (`docs/modding.md`, "Neutral cities of Caster of Magic and Warlord"): the base's,
-        // but "above Normal" is rank 2 of the seven levels (Normal is rank 1), not the original's 3.
-        neutral: (base: 0, die: 5, big_from_difficulty: 2, big_chance_die: 5, big_die: 5, citizens_per_defender: 4,
-            big_base: 4, big_level_bonus: 1, garrison: OneKind(min: 4, max: 9))),
+        // but from Normal (rank 1) one in five is bigger, and below Expert (rank 4) each has a citizen more (`Newgame.pas`).
+        neutral: (base: 0, die: 5, big_from_difficulty: 1, big_chance_die: 5, big_die: 5, citizens_per_defender: 4,
+            big_base: 4, big_level_bonus: 1, big_level_bonus_below: 4, garrison: OneKind(min: 4, max: 9))),
     // Taxes from 1 gold and 1% unrest to 2.5 gold and 55%: a gold each citizen pays, and half
     // the original's rate on top.
     tax_unrest_percent: [1, 9, 18, 27, 36, 45, 55],
@@ -43,11 +43,13 @@ Patch(
     threat: (raider_limit: 20, spared_realms: [], ai_land_budget_percent: 100, fortress_raiders: (1, 1), myrror_raider_until: 0,
         clocks: (monster_roll: Some((3, -1)), monster_limit_over_players: Some(75), monster_first_turn: Some(32),
             raider_first_turn: 26, clocks_keep_count: true, monster_lairs_over: 3,
-            monster_budget: Some((2, -24, 16)), raider_ramp_turns: 65)),
+            // `Neutrals.pas` and `MODDING.INI`: what a party of monsters may cost, and the dearest monster in it.
+            monster_budget: Some((1, -24, 20)), monster_budget_turn_percent: Some(90), monster_budget_least: 65,
+            monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
     // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
     wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
-        // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
+        // Cost cuts multiply; the computer wizards get 13 and 14 picks on Lunatic and Phantasm.
         cost_cuts_multiply: true,
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
         fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,

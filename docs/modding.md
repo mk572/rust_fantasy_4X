@@ -96,7 +96,7 @@ adds rows with numbers no row has had (Warlord uses 300 and 1000 up).
 
 - `rules.ron`: `magic_levels` and, with three entries, `mineral_amount_percent` and `climates` (the settings
   are grey with one level). Level words are text keys `options.magic_<id>`.
-- `rules_settings.ron`: `land_sizes`, and difficulty `levels` (easiest first; `id`, `rank` that the rules read
+- `rules_settings.ron`: `land_sizes`, and difficulty `levels` (easiest first; `id`, `rank`, never falling, that the rules read
   as the difficulty number, the figures). A version replaces the list whole.
 - `threat.clocks` of `rules.ron` changes how raiders and monsters are timed.
 

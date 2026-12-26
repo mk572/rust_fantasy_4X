@@ -211,7 +211,11 @@ fn gain(w: &mut World, city: hecs::Entity, b: BuildingId) -> (CityEconomy, CityE
 #[test]
 fn a_building_gives_by_what_its_city_has() {
     let (mut checked, mut fed) = (0, 0);
-    for (name, mut w, _, city) in games() {
+    for (name, mut w, p, city) in games() {
+        // The human's city, with nothing given or taken by the level of difficulty.
+        w.set_human(Some(p));
+        w.scenario_change_settings(|g| g.human = Default::default());
+        w.apply_wizard_settings();
         let most = w.economy().max_city_size();
         w.cheat_set_citizens(city, most);
         let hall = building(&w, "builders_hall");
@@ -953,6 +957,10 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
             let (world, rng) = w.world_and_rng();
             let city = world.found_neutral_city(at, race, rng);
             w.cheat_set_citizens(city, 3);
+            // Only what the race gives: a neutral city has buildings by its size, and some train units.
+            for b in buildings(&w, |_| true) {
+                w.scenario_set_building(city, b, false);
+            }
             for (u, def) in rules.units.iter().filter(|(_, d)| d.race.is_none()) {
                 let item = ProductionItem::Unit(u);
                 if !def.is_fighter() || def.is_settler() {

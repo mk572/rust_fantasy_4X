@@ -1029,3 +1029,68 @@ fn the_dlcs_raiders_come_from_their_first_turn_and_the_clock_keeps_its_count_unt
     }
     assert!(raided > 0);
 }
+
+#[test]
+fn a_party_of_monsters_costs_what_the_level_and_the_turn_allow_and_no_monster_more_than_the_cap() {
+    let (mut parties, mut asked) = (0, 0);
+    let last = crate::support::with_mod("warlord").settings.last_level();
+    let games = (0..=last).flat_map(|level| {
+        let worlds = quiet_in(crate::support::mod_worlds("warlord"), false, true);
+        worlds.into_iter().map(move |(name, w)| (level, name, w))
+    });
+    for (level, name, mut w) in games {
+        let clocks = w.content().rules.config.threat.clocks.clone();
+        let (Some((more, less, flat)), Some(cap)) = (clocks.monster_budget, clocks.monster_cap)
+        else {
+            continue;
+        };
+        {
+            asked += 1;
+            let of = f4x_core::world::setting::GameSettings::for_difficulty(
+                &w.content().settings,
+                level,
+            )
+            .world;
+            w.scenario_change_settings(|g| {
+                g.basic.difficulty = level;
+                g.world.monster_strength_more_percent = of.monster_strength_more_percent;
+                g.world.monster_cap_more_percent = of.monster_cap_more_percent;
+            });
+            let rank = f64::from(w.difficulty());
+            for round in 150..190 {
+                let before = w.units().all_units();
+                if start_round(&mut w, round).is_empty() {
+                    continue;
+                }
+                let costs: Vec<i32> = (w.units().all_units().into_iter())
+                    .filter(|u| !before.contains(u))
+                    .filter(|&u| w.units().unit_owner(u) == Some(MONSTERS))
+                    .filter_map(|u| w.units().unit_def(u).map(|d| d.cost as i32))
+                    .collect();
+                if costs.is_empty() {
+                    continue;
+                }
+                parties += 1;
+                let part = f64::from(clocks.monster_budget_turn_percent.unwrap_or(100)) / 100.0;
+                let turns = f64::from(round) * part + rank + f64::from(less);
+                let strength = 1.0 + f64::from(of.monster_strength_more_percent) / 100.0;
+                let budget = ((rank + f64::from(more)) * turns + f64::from(flat)) * strength;
+                let budget = budget.max(f64::from(clocks.monster_budget_least));
+                let most = cap.at(round, w.difficulty().into(), of.monster_cap_more_percent);
+                let sum: i32 = costs.iter().sum();
+                assert!(
+                    f64::from(sum) <= budget,
+                    "{name}, level {level}: {sum} of {budget}"
+                );
+                assert!(
+                    costs.iter().all(|&c| c <= most),
+                    "{name}, level {level}: {costs:?} over {most}"
+                );
+            }
+        }
+    }
+    assert!(
+        parties > 0 || asked == 0,
+        "no monsters came in {asked} games"
+    );
+}

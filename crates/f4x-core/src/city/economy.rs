@@ -119,6 +119,19 @@ pub(crate) fn food_after_remote(food: HalfInt, figures: u32, percent: i32) -> Ha
     food - remote_loss(food - HalfInt::from_int(figures as i32), percent)
 }
 
+/// A city's food after what the difficulty adds, the distance and what the difficulty takes.
+fn food_of_level(
+    food: HalfInt,
+    figures: u32,
+    remote: i32,
+    bonus: &crate::player::Bonus,
+) -> HalfInt {
+    let gross = food + HalfInt::from_int(bonus.city_food);
+    // Food is counted in halves by the scripts.
+    let cut = gross.percent(bonus.cuts.food);
+    food_after_remote(gross, figures, remote) - cut
+}
+
 pub struct FoodBasis {
     figures: u32,
     rebels: u32,
@@ -128,7 +141,7 @@ pub struct FoodBasis {
     wild_food: HalfInt,
     max_size: u32,
     built: Vec<crate::rules::BuildingId>,
-    food_bonus: i32,
+    bonus: crate::player::Bonus,
     remote: i32,
     siege: (u32, u32),
 }
@@ -1638,7 +1651,11 @@ impl<'a> Economy<'a> {
             .get(tax_rate)
             .copied()
             .unwrap_or(0) as i32;
-        let unrest_percent = compute(Stat::CityUnrestPercent, racial + tax_unrest, mods);
+        let unrest_percent = compute(
+            Stat::CityUnrestPercent,
+            racial + tax_unrest + self.bonus_of(owner).unrest,
+            mods,
+        );
         let blight_unrest = if blight_proof { 0 } else { blighted };
         let raw_rebels = (figures as i32 * unrest_percent / 100 + blight_unrest).max(0);
         let mut pacify = -compute(Stat::CityUnrest, 0, mods);
@@ -2083,6 +2100,39 @@ impl<'a> Economy<'a> {
         total
     }
 
+    fn bonus_of(&self, player: PlayerId) -> crate::player::Bonus {
+        crate::player::component::<crate::player::Bonus>(self.ecs, player)
+            .map_or_else(crate::player::Bonus::default, |b| *b)
+    }
+
+    /// People a turn a city of a computer wizard gains for being of the other plane than the human's wizard.
+    pub(crate) fn rival_growth(&self, city: hecs::Entity) -> i32 {
+        let Some(owner) = self.city_owner(city) else {
+            return 0;
+        };
+        let bonus = self.bonus_of(owner);
+        if bonus.myrran_growth == 0 && bonus.arcanian_growth == 0 {
+            return 0;
+        }
+        let rules = &self.content.rules;
+        let myrran = rules.config.targets.myrran_retort;
+        let human = (self.ecs)
+            .query::<(&PlayerId, &crate::player::PlayerKind)>()
+            .iter()
+            .find(|(_, kind)| **kind == crate::player::PlayerKind::Wizard { human: true })
+            .and_then(|(&id, _)| self.wizard(id))
+            .map(|w| w.has(myrran));
+        let (Some(human), Some(race)) = (human, self.city_race(city)) else {
+            return 0;
+        };
+        let rival = self.wizard(owner).is_some_and(|w| w.has(myrran));
+        match (rival, human, rules.races.get(race).myrror) {
+            (true, false, true) => bonus.myrran_growth,
+            (false, true, false) => bonus.arcanian_growth,
+            _ => 0,
+        }
+    }
+
     pub fn food_basis(&self, city: hecs::Entity) -> Option<FoodBasis> {
         let at = *self.ecs.get::<&Position>(city).ok()?;
         let owner = self.city_owner(city)?;
@@ -2125,9 +2175,7 @@ impl<'a> Economy<'a> {
             race_id,
             terrain_food: land.terrain_food.floor_half(),
             wild_food: land.wild_food,
-            food_bonus: crate::player::component::<crate::player::Bonus>(self.ecs, owner)
-                .map_or_else(crate::player::Bonus::default, |b| *b)
-                .food,
+            bonus: self.bonus_of(owner),
             remote: self.remote_penalty(city),
             siege: self.siege(at, owner),
         })
@@ -2153,9 +2201,9 @@ impl<'a> Economy<'a> {
             basis.wild_food,
             farmers,
         );
-        let food = food_after_remote(food, basis.figures, basis.remote);
+        let food = food_of_level(food, basis.figures, basis.remote, &basis.bonus);
         let food = food - siege_loss(food, basis.siege);
-        crate::player::Bonus::of_half(basis.food_bonus, food)
+        crate::player::Bonus::of_half(basis.bonus.food, food)
     }
 
     pub fn remote_penalty(&self, city: hecs::Entity) -> i32 {
@@ -2310,7 +2358,8 @@ impl<'a> Economy<'a> {
             farmers,
         );
         let remote = self.remote_penalty(city);
-        let food = food_after_remote(food, figures, remote);
+        let bonus = self.bonus_of(owner);
+        let food = food_of_level(food, figures, remote, &bonus);
         let siege = self.siege(at, owner);
         let food = food - siege_loss(food, siege);
         let surplus = (food.floor() - figures as i32).max(0);
@@ -2346,6 +2395,16 @@ impl<'a> Economy<'a> {
             ));
         }
 
+        let rival = self.rival_growth(city);
+        if rival != 0 {
+            mods.push(Modifier::new(
+                Stat::CityGrowth,
+                crate::rules::ModOp::Add,
+                rival,
+                Source::Other,
+            ));
+        }
+
         let base_production = per_worker * workers as i32 + HalfInt::HALF * farmers as i32;
         let mut production_mods = mods.clone();
         production_mods.push(Modifier::new(
@@ -2359,7 +2418,9 @@ impl<'a> Economy<'a> {
                 .retain(|m| m.stat != Stat::CityProduction || m.op != crate::rules::ModOp::Percent);
         }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
-        let production = production - remote_loss(production, remote);
+        let production =
+            production - remote_loss(production, remote) + HalfInt::from_int(bonus.city_production);
+        let production = crate::player::Cuts::left(bonus.cuts.production, production);
         let production = production - siege_loss(production, siege);
         // Part of the work may go to making power instead.
         let taxed = compute(Stat::ProductionToPowerPercent, 0, &mods).clamp(0, 100);
@@ -2398,6 +2459,7 @@ impl<'a> Economy<'a> {
         }
         let gold = gold - remote_loss(gold, remote);
         let gold = gold - siege_loss(gold, siege);
+        let gold = crate::player::Cuts::left(bonus.cuts.gold, gold);
 
         let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let research = compute(
@@ -2406,6 +2468,7 @@ impl<'a> Economy<'a> {
             &mods,
         );
         let research = research - remote_loss(HalfInt::from_int(research), remote).floor();
+        let research = research - research.max(0) * bonus.cuts.research / 100;
         let idle = self.content.rules.config.city.idle_research_gold_percent;
         let gold = if idle > 0
             && self
@@ -2507,8 +2570,6 @@ impl<'a> Economy<'a> {
         };
 
         // Difficulty bonuses come last, as in `Do_City_Calculations`.
-        let bonus = crate::player::component::<crate::player::Bonus>(self.ecs, owner)
-            .map_or_else(crate::player::Bonus::default, |b| *b);
         let of = crate::player::Bonus::of;
         let growth_tens = if growth_tens > 0 {
             of(bonus.growth, growth_tens)

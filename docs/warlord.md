@@ -11,7 +11,7 @@ importer is gone: edit the files by hand.
 
 ## On top of Caster of Magic
 
-The mod holds what `mods/caster_of_magic` holds (rules, seven difficulty levels, lairs, battle numbers,
+The mod holds what `mods/caster_of_magic` holds (rules, lairs, battle numbers,
 spells, retorts, ready-made wizards, heroes, items, minerals, terrain, experience, ability levers). A rule
 added to Caster of Magic goes into Warlord too, unless Warlord's own tables say otherwise.
 
@@ -21,6 +21,21 @@ to hit counts double, as ours hit at 30%), the Enchant Item limit, Invisibility 
 Knowledge. Units not in its `UNITS.INI` are off. Seven of the original heroes are added as separate heroes
 with their own pictures, plus twelve new ones (the other versions disable them). Heroes have equipment slots
 from `herodata.ini` and no race.
+
+## Difficulty
+
+Nine levels, Beginner to Phantasm (`mods/warlord/content/rules_settings.ron`), where Caster of Magic has seven of its own.
+
+| From | What |
+|---|---|
+| `difficulty.ini` | the computer wizards' growth, casting cost, production, gold, power, research, upkeep, hero experience, fortress bolt turns, starting gold and mana; the human's gold; the ruin of a conquest; the score |
+| `Eco*.CAS` | from Master the human's cities lose 10, 20 and 25% of gold, food, production and research; from Expert their citizens are unhappier; on Beginner and Easy each has 10 or 5 production more and the fortress 50 or 25 power. From Fair a computer wizard's city has 2 food more a level, its wizard 10% more casting skill on the map a level |
+| `EcoGrowth.CAS` | outposts of computer wizards by level; from Fair the cities of a rival of the other plane grow faster (`myrran_growth`, `arcanian_growth`) |
+| `ProdCost.CAS` | units 10, 20 and 30% cheaper for the computer from Master |
+| `MODDING.INI`, `Neutrals.pas`, `Newgame.pas` | strength and dearest monster of a party of monsters, raiders, lairs (half more guards with a third less treasure for each on Beginner and Easy), extra defenders of computer capitals, picks, neutral city sizes |
+| `TreaSpell.CAS` | how long lairs give no rare spells (`lairs.ron`, `young_game`) |
+
+The settings of each are on the custom screen (`game-settings.md`). The mod's number of a level less 2 is its `rank`.
 
 ## Buildings
 

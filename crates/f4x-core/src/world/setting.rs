@@ -42,7 +42,7 @@ impl crate::world::World {
     }
 
     pub fn apply_wizard_settings(&mut self) {
-        let ai = self.settings.ai;
+        let (ai, human) = (self.settings.ai, self.settings.human);
         for (_, bonus, kind) in self.ecs.query_mut::<(
             &PlayerId,
             &mut crate::player::Bonus,
@@ -63,6 +63,24 @@ impl crate::world::World {
                     spell_cost: i32::from(ai.spell_cost_percent),
                     hero_xp: i32::from(ai.hero_xp_percent),
                     unit_cost_cut: i32::from(ai.unit_cost_cut_percent),
+                    city_food: i32::from(ai.city_food),
+                    skill_more: i32::from(ai.skill_more_percent),
+                    myrran_growth: i32::from(ai.myrran_growth),
+                    arcanian_growth: i32::from(ai.arcanian_growth),
+                    ..crate::player::Bonus::default()
+                }
+            } else if kind == Some(&crate::player::PlayerKind::Wizard { human: true }) {
+                crate::player::Bonus {
+                    city_production: i32::from(human.city_production),
+                    fortress_power: i32::from(human.fortress_power),
+                    unrest: i32::from(human.unrest_percent),
+                    cuts: crate::player::Cuts {
+                        production: i32::from(human.production_cut_percent),
+                        gold: i32::from(human.gold_cut_percent),
+                        food: i32::from(human.food_cut_percent),
+                        research: i32::from(human.research_cut_percent),
+                    },
+                    ..crate::player::Bonus::default()
                 }
             } else {
                 crate::player::Bonus::default()
