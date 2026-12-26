@@ -140,7 +140,12 @@ impl UnitView<'_> {
             .iter()
             .map(|(_, i)| i.bonus.spell_skill)
             .sum();
-        base + items + hero.shape.mana
+        let given = f4x_def::rules::stats::compute(
+            f4x_def::rules::Stat::CasterMana,
+            0,
+            &self.modifiers_shared(unit),
+        );
+        base + items + hero.shape.mana + given
     }
 
     pub fn hero_name(&self, unit: hecs::Entity) -> Option<String> {

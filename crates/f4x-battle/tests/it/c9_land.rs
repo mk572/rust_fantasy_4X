@@ -18,7 +18,7 @@ use crate::c9_facts::{city, facts, warlord};
 
 const HERE: Pos = (9, 6);
 
-fn content() -> Arc<Content> {
+pub(crate) fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     CONTENT.get_or_init(warlord).clone()
 }
@@ -28,7 +28,7 @@ fn ground() -> GroundRules {
 }
 
 /// The numbers of units of the content for which this holds.
-fn units(wanted: impl Fn(&BattleUnit) -> bool) -> Vec<u16> {
+pub(crate) fn units(wanted: impl Fn(&BattleUnit) -> bool) -> Vec<u16> {
     let content = content();
     let all = content.rules.units.iter();
     all.filter(|(_, d)| d.kind != UnitKind::Hero && d.kind != UnitKind::Ship)
@@ -41,13 +41,13 @@ fn units(wanted: impl Fn(&BattleUnit) -> bool) -> Vec<u16> {
         .collect()
 }
 
-fn plain() -> u16 {
+pub(crate) fn plain() -> u16 {
     let flags: Vec<UnitFlag> = UnitFlag::iter().collect();
     units(|u| u.own_melee > 0 && !flags.iter().any(|&f| u.flag(f)) && u.abilities.is_empty())[0]
 }
 
 /// The facts with the units of Warlord's own content.
-fn warlord_facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
+pub(crate) fn warlord_facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     let content = content();
     let base = crate::c9_facts::numbers();
     let stand_ins = |n: &[u16]| vec![base[0]; n.len()];
@@ -66,7 +66,7 @@ fn warlord_facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     f
 }
 
-fn on(land: SiteLand, seed: u64) -> BattleFacts {
+pub(crate) fn on(land: SiteLand, seed: u64) -> BattleFacts {
     let mut f = warlord_facts(&[plain()], &[plain()]);
     f.seed = seed;
     f.ground.terrain = land.class;
@@ -205,11 +205,11 @@ fn laid_as(ground: BattleGround) -> Option<Laid> {
     }
 }
 
-fn end_turn(b: &mut Battle) {
+pub(crate) fn end_turn(b: &mut Battle) {
     b.apply(BattleCommand::EndTurn).expect("a turn ends");
 }
 
-fn desert() -> SiteLand {
+pub(crate) fn desert() -> SiteLand {
     SiteLand {
         class: Some(TerrainClass::Grassland),
         ..SiteLand::default()

@@ -24,6 +24,9 @@ pub struct FieldBonus {
     /// Added to the to-hit of shots and thrown weapons, and of breath, alone.
     pub shot_to_hit: i32,
     pub breath_to_hit: i32,
+    /// The same in sides of the combat die.
+    pub shot_sides: i32,
+    pub breath_sides: i32,
 }
 
 impl FieldBonus {

@@ -40,6 +40,7 @@ pub struct Stats {
     pub thrown_parts: Vec<(i32, DamageTypes)>,
     pub own_to_block: i32,
     pub own_block_percent: i32,
+    pub shot_percent: i32,
     pub hits: i32,
     pub moves: HalfInt,
     pub special_level: i32,
@@ -136,6 +137,7 @@ impl Stats {
         self.own_to_hit = comp(Stat::ToHit, self.own_to_hit);
         self.own_to_block = comp(Stat::ToBlock, self.own_to_block);
         self.own_block_percent = comp(Stat::BlockPercent, self.own_block_percent);
+        self.shot_percent = comp(Stat::RangedHitPercent, self.shot_percent);
         self.hits = comp(Stat::MaxHp, self.hits).max(1);
         self.moves = compute_half(Stat::Moves, self.moves, mods).max(HalfInt::ZERO);
         for g in grants {
@@ -143,6 +145,39 @@ impl Stats {
             if !self.abilities.contains(g) {
                 self.abilities.push(*g);
             }
+        }
+    }
+
+    /// What an enchantment gives only when it is cast in the battle. A thrown attack or breath is not turned into
+    /// another by it.
+    fn apply_of_battle(
+        &mut self,
+        spell: f4x_def::rules::SpellId,
+        def: &f4x_def::rules::SpellDef,
+        rules: &Rules,
+    ) {
+        let mut grants = def.battle_grants();
+        let throws = |a: &Ability| rules.abilities.get(*a).thrown_attack.is_some();
+        if self.abilities.iter().any(throws) {
+            grants.retain(|a| !throws(a));
+        }
+        let mods = def.battle_modifiers(spell);
+        if !mods.is_empty() || !grants.is_empty() {
+            self.apply(&mods, &grants);
+        }
+    }
+
+    /// Who is too heavy to fly throws instead when something would lift it.
+    fn throw_if_lifted(&mut self, rules: &Rules) {
+        let defs = || self.abilities.iter().map(|&a| rules.abilities.get(a));
+        let more = defs().map(|d| d.lifted_throw).max().unwrap_or(0);
+        if more <= 0 || !defs().any(|d| d.flags.contains(&UnitFlag::Flies)) {
+            return;
+        }
+        let thrown = Ability::new(68 /* thrown */);
+        self.own_thrown = self.own_thrown.max(0) + more;
+        if !self.abilities.contains(&thrown) {
+            self.abilities.push(thrown);
         }
     }
 }
@@ -426,6 +461,7 @@ impl BattleUnit {
         s.own_to_hit = stat(Stat::ToHit) + lucky.to_hit;
         s.own_to_block = stat(Stat::ToBlock) + lucky.to_block;
         s.own_block_percent = stat(Stat::BlockPercent);
+        s.shot_percent = stat(Stat::RangedHitPercent);
         s.melee_plus = stat(Stat::MeleeToHit);
         s.ranged_plus = stat(Stat::RangedToHit);
         s.melee_parts = typed(Stat::Melee);
@@ -524,8 +560,13 @@ impl BattleUnit {
                     level as i32,
                     hero.mana_base,
                 ) + hero.item_spell_skill
+                    + compute(Stat::CasterMana, 0, &mods)
             }
-            (Some(rules), _) => caster_mana_with(&sheet.abilities, stat(Stat::CasterMana), rules),
+            (Some(rules), hero) => {
+                let own = caster_mana_with(&sheet.abilities, stat(Stat::CasterMana), rules);
+                let items = hero.as_ref().map_or(0, |h| h.item_spell_skill);
+                own + if own > 0 { items } else { 0 }
+            }
             _ => 0,
         } + self.surge_mana;
         let shot_mana = rules.map_or(1, |r| r.battle.shot_mana).max(1);
@@ -550,12 +591,14 @@ impl BattleUnit {
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
                     s.apply(&mods, &l.grants);
+                    s.apply_of_battle(l.spell, def, rules);
                     s.revoke(def);
                 }
-                Some((_, def)) => {
+                Some((rules, def)) => {
                     let mut mods = l.mods.clone();
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
                     s.apply(&mods, &l.grants);
+                    s.apply_of_battle(l.spell, def, rules);
                     s.revoke(def);
                 }
                 _ => s.apply(&l.mods, &l.grants),
@@ -605,6 +648,7 @@ impl BattleUnit {
         }
         if let Some(rules) = rules {
             s.flags = sync_flags(own_flags, &s.abilities, rules);
+            s.throw_if_lifted(rules);
         }
         let per_figure = s.hits + self.extra_hits;
         let hit_points = (self.figures_start as i32 * per_figure - self.lost).max(0);

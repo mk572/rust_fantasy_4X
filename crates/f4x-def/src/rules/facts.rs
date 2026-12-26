@@ -30,6 +30,7 @@ pub fn eval(cond: &Condition, facts: &Facts) -> bool {
         Condition::SpellIs(t) => facts.spell_tags.contains(t),
         Condition::Spell(id) => facts.spell == Some(*id),
         Condition::InBattle => facts.in_battle,
+        Condition::CastInBattle => false,
         Condition::Fights(role) => facts.role == Some(*role),
         Condition::OfHomeRace => facts.of_home_race,
         Condition::AtCityOfHomeRace => facts.at_city_of_home_race,

@@ -2,7 +2,7 @@
 
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::attack_nature::AttackNature;
-use f4x_def::rules::battle_number::LightningRules;
+use f4x_def::rules::battle_number::{LightningRules, TwoHurricanes};
 use f4x_def::rules::damage_type::{DamageType, DamageTypes, RangedKind};
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::realm::Realm;
@@ -52,6 +52,8 @@ pub enum Field {
     DeathReckoning,
     /// Sickness among the side that has it.
     Plague,
+    /// Shadow in the eyes of the other side.
+    Gloom,
 }
 
 impl Field {
@@ -83,6 +85,7 @@ impl Field {
         "tabula_rasa",
         "death_reckoning",
         "plague",
+        "gloom",
     ];
 
     pub fn name(self) -> &'static str {
@@ -114,6 +117,7 @@ impl Field {
             Field::TabulaRasa => "tabula_rasa",
             Field::DeathReckoning => "death_reckoning",
             Field::Plague => "plague",
+            Field::Gloom => "gloom",
         }
     }
 
@@ -146,6 +150,7 @@ impl Field {
             "tabula_rasa" => Some(Field::TabulaRasa),
             "death_reckoning" => Some(Field::DeathReckoning),
             "plague" => Some(Field::Plague),
+            "gloom" => Some(Field::Gloom),
             _ => None,
         }
     }
@@ -563,6 +568,16 @@ impl Battle {
         if self.has_field_either(Field::Hurricane) && !auras.weathers_hurricane {
             b.shot_to_hit += fields.hurricane.shot_to_hit;
             b.breath_to_hit += fields.hurricane.breath_to_hit;
+            if let Some(two) = self.two_hurricanes() {
+                b.shot_sides += sides_of(two.shot_percent);
+                b.breath_sides += sides_of(two.breath_percent);
+            }
+        }
+        if self.has_field(u.side.other(), Field::Gloom) {
+            b.block_sides += sides_of(fields.gloom_block_percent);
+        }
+        if let Some(burial) = self.rules().changes.burial.filter(|_| u.buried) {
+            b.block_sides += sides_of(burial.block_percent);
         }
         let abilities = &self.content.rules.abilities;
         if u.abilities
@@ -584,10 +599,25 @@ impl Battle {
         UnitNow::new(unit, self.field_bonus_for(unit))
     }
 
+    fn side_weathers_hurricane(&self, side: Side) -> bool {
+        let abilities = &self.content.rules.abilities;
+        self.active_units(side).any(|u| {
+            let mut own = u.abilities.iter().filter_map(|&a| abilities.try_get(a));
+            own.any(|d| d.weathers_hurricane)
+        })
+    }
+
+    fn two_hurricanes(&self) -> Option<TwoHurricanes> {
+        let both = [Side::Attacker, Side::Defender]
+            .iter()
+            .all(|&s| self.has_field(s, Field::Hurricane));
+        self.rules().fields.hurricane.both.filter(|_| both)
+    }
+
     /// The abilities the enchantments take from a unit while they are up.
     fn lost_to_fields(&self, side: Side) -> UnitFlags {
         let mut lost = UnitFlags::NONE;
-        if self.has_field_either(Field::Hurricane) {
+        if self.has_field_either(Field::Hurricane) && !self.side_weathers_hurricane(side) {
             lost.insert(UnitFlag::Flies);
         }
         if self.has_field(side.other(), Field::TemporalTwist) {
@@ -737,10 +767,16 @@ impl Battle {
         let sails = self.units[id]
             .unit_id
             .is_some_and(|k| self.content.rules.units.get(k).movement == MovementType::Sailing);
-        if sails && self.has_field_either(Field::Hurricane) {
-            let left = self.units[id]
-                .moves_left
-                .percent(fields.hurricane.sailing_moves_percent);
+        if sails
+            && self.has_field_either(Field::Hurricane)
+            && !self.side_weathers_hurricane(self.units[id].side)
+        {
+            let kept = self
+                .two_hurricanes()
+                .map_or(fields.hurricane.sailing_moves_percent, |two| {
+                    two.sailing_moves_percent
+                });
+            let left = self.units[id].moves_left.percent(kept);
             self.units[id].set_moves_left(left);
         }
     }
@@ -1079,6 +1115,7 @@ impl Battle {
             if self.units[id].in_stasis
                 || self.units[id].trapped > 0
                 || self.units[id].lost_in_woods
+                || self.units[id].buried
             {
                 let u = &mut self.units[id];
                 u.end_moves();

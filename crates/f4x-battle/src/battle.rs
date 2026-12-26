@@ -311,6 +311,10 @@ pub enum BattleEvent {
         dealt: i32,
         kills: u32,
     },
+    /// It is under the earth for the rest of the battle.
+    Buried {
+        unit: usize,
+    },
     LostInWoods {
         unit: usize,
     },

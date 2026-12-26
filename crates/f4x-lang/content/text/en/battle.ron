@@ -28,6 +28,7 @@
     "battle.trap_sprung": "{unit} steps on a trap: {dealt} damage{kills}{held}",
     "battle.trap_holds": ", and is held fast",
     "battle.ground_hurts": "The ground harms {unit}: {dealt} damage{kills}",
+    "battle.buried": "{unit} is buried and out of the battle",
     "battle.lost_in_woods": "{unit} is lost in the woods",
     "battle.found_the_way": "{unit} finds a way out of the woods",
     "battle.surprised": "The defenders are taken by surprise and lose their first turn",

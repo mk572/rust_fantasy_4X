@@ -109,6 +109,19 @@ Abilities the game lacked are implemented (Lightning Resistance, Stealth, Bloods
 Mechanical Expert, Goblin Horde, Pox Host, Night Vision, Rage, Junk Repair, hero abilities 149 to 175, Ignorepact,
 custom attributes). The combat die is a d100.
 
+### Small rules of units
+From `UnitCalc.CAS`, `SpellCracksCall.CAS` and `EnterCombat.CAS`, each a setting:
+- a second Hurricane adds half of the first (`hurricane.both`); Eye of the Storm also keeps its side flying and sailing;
+- Cloud of Shadow gives the attackers -10% to defend (`gloom`); True Sight gives shots +5% to hit (`RangedHitPercent`);
+- Cracks Call buries (`changes.burial`) and wounds for good, instead of killing outright;
+- what an enchantment gives only when it is cast in the battle has the condition `CastInBattle` (Flame Blade's breath);
+- Focus Magic: Stoning and Death Touch go with blows alone (`touches_in_melee_only`);
+- sanctified clergy cast life spells, with 2 mana for each point of resistance (`sanctified_clergy`);
+- an undead unit with the spell Healing casts Revenant (`undead_cast`);
+- energy cannons destroy, the save lowered by 1 for each 15% to hit (`shots_destroy_per`);
+- the Sacred Ancient is `rooted` in a battle unless it flies; great beasts are `ponderous` and never fly;
+- a defender of a walled city without a spell of its own can cast Disrupt once (`defenders_cast`).
+
 ### Spell charges
 `UnitDef::cast` (spell, charges, recharge) gives units casts for no mana; a spent charge returns after
 `recharge` turns. The battle client and unit sheet show charges and turns until one is back; the AI casts

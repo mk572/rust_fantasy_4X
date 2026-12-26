@@ -8,7 +8,7 @@
         (num: 190, id: "armorclad", help: Some(3907), description: "Clad in armour plates.", effects: []),
         (num: 191, id: "blackpowder", help: Some(3908), description: "Armed with black powder.", effects: []),
         (num: 192, id: "energy_blade", help: Some(3909), description: "Blows of pure energy ignore defence.", attack: Some((delivery: Melee, magic_immunity_exception: true, types: [Magic, Doom])), effects: []),
-        (num: 193, id: "energy_cannon", help: Some(3910), description: "Beams of pure energy ignore defence.", attack: Some((delivery: Ranged, magic_immunity_exception: true, types: [Magic, Doom])), effects: []),
+        (num: 193, id: "energy_cannon", help: Some(3910), description: "Beams of pure energy ignore defence.", attack: Some((delivery: Ranged, magic_immunity_exception: true, types: [Magic, Doom])), shots_destroy_per: Some(15), effects: []),
         (num: 194, id: "battle_armor", help: Some(3911), description: "Wears armour made with engines.", effects: []),
         (num: 195, id: "self_repair", help: Some(3912), description: "Mends itself when badly damaged.", repair: Some((mark: 141 /* mechanical */, below_percent: 50, heals: 3, own: true)), effects: []),
         (num: 202, id: "egoism", help: Some(3919), description: "Doubles the experience it gains.", xp_percent: 100, effects: []),
@@ -32,6 +32,8 @@
         (num: 199, id: "eye_of_storm", help: Some(3916), description: "Its battles start with Hurricane, Freezing Rain and Lightning Storm.", war_spells: [647 /* hurricane */, 684 /* freezing_rain */, 435 /* lightning_storm */], side_grants: [9 /* cold_immunity */], weathers_hurricane: true, effects: [(effect: GrantAbility(9 /* cold_immunity */))]),
         (num: 200, id: "sacred", help: Some(3917), description: "Chosen by destiny: doubled strength and health, more armor and resistance.", effects: [(effect: Modify(stat: Melee, op: Percent, value: 100)), (effect: Modify(stat: Ranged, op: Percent, value: 100)), (effect: Modify(stat: MaxHp, op: Percent, value: 100)), (effect: Modify(stat: Defense, op: Add, value: 4)), (effect: Modify(stat: Resistance, op: Add, value: 4))]),
         (num: 216, id: "tangling_roots", help: Some(3922), description: "Enemies beside it that walk or sail cannot leave their square.", flags: [TanglesFeet], effects: []),
+        (num: 217, id: "rooted", help: Some(3923), description: "Cannot leave its square in a battle unless it flies.", rooted: true, effects: []),
+        (num: 218, id: "ponderous", help: Some(3924), description: "Too heavy to fly: what would lift it lets it throw instead.", flags: [Grounds], lifted_throw: 1, effects: []),
     ],
     change: [
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),

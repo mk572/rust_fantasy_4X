@@ -101,6 +101,7 @@ fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static
             Field::MassInvisibility => (11, BATTLEFIELD, field.name()),
             Field::Entangle => (12, BATTLEFIELD, field.name()),
             // These have no picture of their own: Wrack's is shown.
+            Field::Gloom => (4, BATTLEFIELD, Field::Darkness.name()),
             Field::Plague => (4, BATTLEFIELD, Field::Wrack.name()),
             Field::DeathReckoning => (4, BATTLEFIELD, Field::Wrack.name()),
             Field::ManaLeak => (13, BATTLEFIELD, field.name()),

@@ -42,6 +42,8 @@
             Only(units: [306 /* hawkmen_holy_mother */], gift: Modify(stat: Melee, op: Add, value: 1)),
             Except(units: [306 /* hawkmen_holy_mother */], gift: Modify(stat: Figures, op: Add, value: 1)),
         ]),
+        // `EnterCombat.CAS`: defenders without a spell can tear down their own wall to get away.
+        (num: 32 /* city_walls */, defenders_cast: Some((spell: 81 /* disrupt */, charges: 1))),
         // The curses on who attacks its city (`EnterCombat.CAS`): four in a hundred for each.
         (num: 48 /* witches_convent */, siege_curses: Some((magic_immune_spared: true, curses: [
             (percent: 4, kind: WarpAttack),

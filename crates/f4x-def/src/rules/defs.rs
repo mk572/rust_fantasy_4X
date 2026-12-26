@@ -515,6 +515,15 @@ pub struct AbilityDef {
     /// A hurricane does not trouble the bearer's side.
     #[serde(default)]
     pub weathers_hurricane: bool,
+    /// Its bearer cannot leave its square in a battle unless it flies.
+    #[serde(default)]
+    pub rooted: bool,
+    /// Its bearer throws this much more if something would let it fly.
+    #[serde(default)]
+    pub lifted_throw: i32,
+    /// Its bearer's shots destroy, the save lowered by one for each of so many percent to hit.
+    #[serde(default)]
+    pub shots_destroy_per: Option<i32>,
     /// The bearer begins each battle whole.
     #[serde(default)]
     pub starts_whole: bool,
@@ -820,6 +829,9 @@ pub struct BuildingDef {
     pub reformed: Vec<ReformEffects>,
     #[serde(default)]
     pub siege_spells: Vec<Id<SpellDef>>,
+    /// A spell for each defender of its city that has no charge of a spell.
+    #[serde(default)]
+    pub defenders_cast: Option<UnitCast>,
     /// The curses the attackers of its city may come under as a battle begins.
     #[serde(default)]
     pub siege_curses: Option<super::battle_ground::SiegeCurses>,
@@ -1664,6 +1676,9 @@ pub struct SpellDef {
     /// While any wizard holds it, battles are fought on frozen land.
     #[serde(default)]
     pub freezes_land: bool,
+    /// The undead who would cast this spell on their own cast that one.
+    #[serde(default)]
+    pub undead_cast: Option<Id<SpellDef>>,
     /// As a battle its wizard attacks begins, each defender saves at this modifier or is in stasis.
     #[serde(default)]
     pub stops_defenders: Option<i32>,
@@ -2132,6 +2147,19 @@ impl RulesConfig {
     }
 }
 
+/// A fissure that buries: the chance for each point of defense, and the rolls for lasting damage of each unit over
+/// it, with more for one that is buried. The buried cannot move or act for the rest of the battle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Burial {
+    pub percent_per_defense: u32,
+    pub rolls: u32,
+    pub buried_rolls: u32,
+    pub roll_percent: u32,
+    pub points: i32,
+    pub block_percent: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
 pub struct BattleChanges {
@@ -2140,6 +2168,8 @@ pub struct BattleChanges {
     pub fortress_lifts_defenders: bool,
     pub web_melee_only: bool,
     pub fissure_damage: Option<(i32, u32)>,
+    /// Buries who stands over it, in place of `fissure_one_in`.
+    pub burial: Option<Burial>,
     pub herb_mastery_heals: i32,
     pub confused_desert: bool,
     pub haste_counters_once: bool,
@@ -2371,6 +2401,9 @@ pub struct FocusNumbers {
     pub ammo: i32,
     pub bolt: Option<Ability>,
     pub casting: Option<Ability>,
+    /// The bearer's Stoning and Death Touch go with its blows only.
+    #[serde(default)]
+    pub touches_in_melee_only: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -2511,6 +2544,9 @@ pub struct SpellEffectRules {
     pub doomsday_per_land_size: u32,
     pub sea_percent: u32,
     pub sanctify_power: i32,
+    /// Sanctified clergy cast: the ability, and the mana for each point of resistance.
+    #[serde(default)]
+    pub sanctified_clergy: Option<(Ability, i32)>,
     pub drought_size_penalty: u32,
     pub drought_shrink: i32,
     pub dark_ritual_percent: i32,
@@ -3541,6 +3577,34 @@ impl SpellDef {
                 _ => None,
             })
             .collect()
+    }
+
+    /// What the enchantment adds when it is cast in the battle.
+    pub fn battle_modifiers(&self, spell: SpellId) -> Vec<Modifier> {
+        let mine = self
+            .effects
+            .iter()
+            .filter(|r| r.condition == Condition::CastInBattle);
+        mine.filter_map(|r| match &r.effect {
+            Effect::Modify {
+                stat, op, value, ..
+            } => Some(Modifier::amount(*stat, *op, *value, Source::Spell(spell))),
+            _ => None,
+        })
+        .collect()
+    }
+
+    /// The abilities of the enchantment when it is cast in the battle.
+    pub fn battle_grants(&self) -> Vec<Ability> {
+        let mine = self
+            .effects
+            .iter()
+            .filter(|r| r.condition == Condition::CastInBattle);
+        mine.filter_map(|r| match r.effect {
+            Effect::GrantAbility(a) => Some(a),
+            _ => None,
+        })
+        .collect()
     }
 
     pub fn fit_to_arms(&self, mods: &mut Vec<Modifier>, melee: bool, shot: bool) {

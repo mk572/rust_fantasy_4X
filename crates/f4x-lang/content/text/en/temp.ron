@@ -29,6 +29,7 @@
     "temp.stat_thrown_second": "Second thrown or breath attack",
     "temp.stat_gaze": "Gaze attack",
     "temp.stat_thrown": "Thrown or breath attack",
+    "temp.stat_ranged_hit_percent": "To-hit of shots (%)",
     "temp.stat_block_percent": "Chance to block (%)",
     "temp.stat_construction": "Construction",
     "temp.stat_transport": "Transport",

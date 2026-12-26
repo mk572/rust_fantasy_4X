@@ -16,6 +16,8 @@ pub enum Condition {
     SpellIs(SpellTag),
     Spell(crate::rules::SpellId),
     InBattle,
+    /// The enchantment was cast in the battle that is fought, not overland.
+    CastInBattle,
     Fights(CombatRole),
     OfHomeRace,
     AtCityOfHomeRace,

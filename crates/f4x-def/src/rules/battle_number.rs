@@ -150,6 +150,9 @@ pub struct FieldRules {
     pub jinx: StatBonus,
     #[serde(default)]
     pub plague: StatBonus,
+    /// Gloom: percent points to block for the other side.
+    #[serde(default)]
+    pub gloom_block_percent: i32,
     #[serde(default)]
     pub rust: RustRules,
     /// Turns a comet's frost holds the units it reaches.
@@ -203,6 +206,18 @@ pub struct TwistRules {
 pub struct HurricaneRules {
     pub shot_to_hit: i32,
     pub breath_to_hit: i32,
+    pub sailing_moves_percent: i32,
+    /// Two of them, one of each side; without it the second adds nothing.
+    #[serde(default)]
+    pub both: Option<TwoHurricanes>,
+}
+
+/// What the second hurricane adds, in percent points of to-hit, and the part of their moves ships keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TwoHurricanes {
+    pub shot_percent: i32,
+    pub breath_percent: i32,
     pub sailing_moves_percent: i32,
 }
 

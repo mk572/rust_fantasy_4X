@@ -40,20 +40,12 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 |--------|-------|
 | `CreateUnit.CAS` | checked: race changes, race buildings, Military Workshop, Caravanserai, starving recruits |
 | `UnitCalcPre.CAS` | partly: the enchantments, global enchantments, masteries and lords; not the hero abilities or the score options |
-| `UnitCalc.CAS` | checked: the battle ground is in; the smaller statistics are listed under "Unit statistics still open" |
+| `UnitCalc.CAS` | checked: the battle ground and the smaller rules are in (`warlord.md`, "Small rules of units") |
 | `DisAbil.CAS` | not checked |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
 | `EndofCombat.CAS` | not checked |
 | `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
 | `OverlandEndTurn.CAS`, `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
-
-### Unit statistics still open
-
-Hurricane from both sides adds up, and spares flight and sails with Eye of the Storm; Cloud of Shadow makes attackers
-defend 10% worse; True Sight +5% to shots; Flame Blade cast in battle +1 fire breath; the extras of Focus Magic; Blood
-Lust cast in battle stops healing; Buried (Cracks Call) -10% to defend; the Sacred Ancient cannot move without flight or
-Wind Mastery; heavy units never fly but throw; undead healers cast Revenant; mana of heroes from Archmage's Guidance
-and items; the Outlander's Energy Beam, Psycho Converter and Power Engine; Disrupt for defenders without a spell.
 
 ## Diplomacy
 
@@ -67,6 +59,10 @@ in `Spells.pas`): Warlord still uses the base game's table.
   twice the citizens) is read as starvation.
 - Battle ground: half of the open squares of a battle in a swamp are swamp (`SwampWetChance`); a square changed under a
   unit's feet, at a Sorcery node, never becomes one it cannot stand on.
+- Sanctify makes only clergy creatures of life; the mod gives any unit the race without making it Fantastic, which has
+  no counterpart here.
+- Flame Blade cast in battle: a unit that throws gets +1 to its throw instead of a breath beside it.
+- Buried units (Cracks Call) cannot act, but what is lost to other blows can be healed as usual.
 - Idol of Divine Bull: a quarter more hit points, without the original's least of one.
 - Altar of the Moon: a Witchdoctor's poison value 100 is read as "no poison"; it steals life at -1.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.

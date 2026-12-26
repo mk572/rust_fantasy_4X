@@ -527,7 +527,7 @@ pub fn preview_attack(
             t.standing -= taken / hits_of;
         }
         if sp.destruction {
-            t.kill(n, fails(Some(Realm::Chaos), 0));
+            t.kill(n, fails(Some(Realm::Chaos), -sp.destroy_penalty));
         }
     }
     let strength = attacker.strength_against(&def.immunities);
@@ -661,7 +661,9 @@ pub fn process_attack(
                 total += unblockable(def, stolen).all_drained();
                 total.healed += stolen;
             }
-            if sp.destruction && def.resistance_failure(rules, Some(Realm::Chaos), 0, rng) > 0 {
+            if sp.destruction
+                && def.resistance_failure(rules, Some(Realm::Chaos), -sp.destroy_penalty, rng) > 0
+            {
                 total += kill_figure(def).all_gone();
             }
         }

@@ -291,6 +291,7 @@ impl World {
                     .iter()
                     .filter_map(|d| d.siege_curses.clone())
                     .collect(),
+                defenders_cast: built.iter().find_map(|d| d.defenders_cast),
                 counter_magic: {
                     let kept = f4x_def::rules::stats::compute(
                         crate::rules::Stat::CityCounterMagic,
@@ -713,6 +714,7 @@ impl World {
         if side == Side::Defender {
             self.garrison_effects(unit, def.kind, &mut sheet);
         }
+        let clergy = self.sanctified_clergy(unit, &mut sheet);
         sheet.flags = flags;
         sheet.xp = view.unit_experience(unit);
         sheet.overland_moves = view.unit_max_moves(unit).floor();
@@ -724,7 +726,8 @@ impl World {
                 .rules
                 .hero_templates
                 .get(h.kind)
-                .map_or(0, |t| t.mana_base as i32),
+                .map_or(0, |t| t.mana_base as i32)
+                + h.shape.mana,
             item_spell_skill: view
                 .items()
                 .carried(unit)
@@ -750,7 +753,7 @@ impl World {
             hero_name: hero.as_ref().map(|h| h.name.clone()).unwrap_or_default(),
             casting,
             in_stasis: self.unit_in_stasis(unit),
-            realm: view.unit_realm(unit),
+            realm: view.unit_realm(unit).or(clergy),
             undead: view.unit_counts_as_undead(unit),
             heroism: view.heroism_modifiers(unit),
             carrier: self
@@ -767,6 +770,35 @@ impl World {
             revival: None,
             overland: None,
         })
+    }
+
+    /// Sanctified clergy fight as creatures of life and cast its spells, with mana by their resistance.
+    fn sanctified_clergy(&self, unit: hecs::Entity, sheet: &mut Sheet) -> Option<Realm> {
+        let units = self.units();
+        let (ability, each) = self
+            .content()
+            .rules
+            .config
+            .spell_effects
+            .sanctified_clergy?;
+        if self.ecs.get::<&crate::hero::Hero>(unit).is_ok()
+            || !units.unit_is_sanctified(unit)
+            || !units.unit_has_flag(unit, UnitFlag::Purifies)
+        {
+            return None;
+        }
+        let def = units.unit_def(unit)?;
+        let resistance = def.stats.get(&Stat::Resistance).map_or(0, |v| v.floor());
+        sheet.modifiers.push(Modifier::new(
+            Stat::CasterMana,
+            ModOp::Add,
+            each * resistance,
+            Source::Other,
+        ));
+        if !sheet.abilities.contains(&ability) {
+            sheet.abilities.push(ability);
+        }
+        Some(Realm::Life)
     }
 
     fn is_landlocked_ship(&self, unit: hecs::Entity) -> bool {

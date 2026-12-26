@@ -26,6 +26,7 @@
     "battle.trap_sprung": (number: "unit", singular: "{unit:Def} tritt in eine Falle: {dealt} Schaden{kills}{held}", plural: "{unit:Def} treten in eine Falle: {dealt} Schaden{kills}{held}"),
     "battle.trap_holds": ", und sitzt fest",
     "battle.ground_hurts": "Der Boden schadet {unit:def_dat}: {dealt} Schaden{kills}",
+    "battle.buried": (number: "unit", singular: "{unit:Def} ist verschüttet und kann nichts mehr tun", plural: "{unit:Def} sind verschüttet und können nichts mehr tun"),
     "battle.lost_in_woods": (number: "unit", singular: "{unit:Def} hat sich im Wald verirrt", plural: "{unit:Def} haben sich im Wald verirrt"),
     "battle.found_the_way": (number: "unit", singular: "{unit:Def} findet aus dem Wald heraus", plural: "{unit:Def} finden aus dem Wald heraus"),
     "battle.surprised": "Die Verteidiger werden überrascht und verlieren ihren ersten Zug",

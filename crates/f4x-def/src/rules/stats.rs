@@ -28,6 +28,8 @@ pub enum Stat {
     SpecialLevel,
     Poison,
     BlockPercent,
+    /// Percent points of to-hit for shots alone.
+    RangedHitPercent,
     Thrown,
     ThrownSecond,
     Gaze,

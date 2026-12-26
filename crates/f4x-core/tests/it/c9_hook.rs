@@ -86,6 +86,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("battlefield", "tabula_rasa"),
                 ("battlefield", "death_reckoning"),
                 ("battlefield", "plague"),
+                ("battlefield", "gloom"),
                 ("battle_effect", "apocalypse"),
                 ("battle_effect", "install_trap"),
                 ("battle_effect", "bud"),

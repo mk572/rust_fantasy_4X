@@ -311,6 +311,7 @@ pub(crate) fn describe(
                 .text("kills", kills(texts, *k));
             say("battle.ground_hurts", args)
         }
+        BattleEvent::Buried { unit: u } => say("battle.buried", unit(*u)),
         BattleEvent::LostInWoods { unit: u } => say("battle.lost_in_woods", unit(*u)),
         BattleEvent::FoundTheWay { unit: u } => say("battle.found_the_way", unit(*u)),
         BattleEvent::Surprised { .. } => say("battle.surprised", Args::new()),

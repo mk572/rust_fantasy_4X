@@ -30,6 +30,7 @@ pub(crate) fn stat_key(stat: Stat) -> &'static str {
         Stat::ThrownSecond => "temp.stat_thrown_second",
         Stat::Gaze => "temp.stat_gaze",
         Stat::BlockPercent => "temp.stat_block_percent",
+        Stat::RangedHitPercent => "temp.stat_ranged_hit_percent",
         Stat::Construction => "temp.stat_construction",
         Stat::Transport => "temp.stat_transport",
         Stat::ManaIncome => "temp.stat_mana_income",

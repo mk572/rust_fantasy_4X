@@ -5,7 +5,7 @@ use f4x_def::id::PlayerId;
 use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::damage_type::DamageType;
 use f4x_def::rules::damage_type::DamageTypes;
-use f4x_def::rules::defs::SpellSave;
+use f4x_def::rules::defs::{Burial, SpellSave};
 use f4x_def::rules::effects::DamageTraits;
 use f4x_def::rules::immunity::{effective_resistance, Immunities};
 use f4x_def::rules::realm::Realm;
@@ -146,6 +146,12 @@ impl Battle {
         events
     }
 
+    fn echo_percent(&self, side: Side) -> Option<u32> {
+        let spells = &self.content.rules.spells;
+        let known = &self.wizards[side.index()].known;
+        known.iter().find_map(|&s| spells.get(s).physical_echo)
+    }
+
     fn physical_echo(
         &mut self,
         side: Side,
@@ -154,12 +160,7 @@ impl Battle {
         types: DamageTypes,
         traits: &DamageTraits,
     ) -> Vec<BattleEvent> {
-        let rules = &self.content.rules;
-        let Some(percent) = self.wizards[side.index()]
-            .known
-            .iter()
-            .find_map(|&s| rules.spells.get(s).physical_echo)
-        else {
+        let Some(percent) = self.echo_percent(side) else {
             return Vec::new();
         };
         let elemental = [
@@ -797,7 +798,9 @@ impl Battle {
             .unit_at(cell)
             .filter(|u| u.can_fall_in_fissure() && !self.spares(u, spell))
             .map(|u| u.id);
-        if let Some(id) = over {
+        if let (Some(id), Some(burial)) = (over, self.rules().changes.burial) {
+            events.extend(self.bury(id, burial));
+        } else if let Some(id) = over {
             let one_in = self.content.rules.battle.fissure_one_in;
             if self.roll(one_in) == 1 {
                 let dmg = match self.content.rules.battle.changes.fissure_damage {
@@ -810,6 +813,35 @@ impl Battle {
         if self.map.has_wall(cell) {
             self.map.break_wall(cell);
             events.push(BattleEvent::WallDestroyed { cell });
+        }
+        events
+    }
+
+    /// The fissure may bury who stands over it, and wounds it for good.
+    fn bury(&mut self, id: usize, burial: Burial) -> Vec<BattleEvent> {
+        let mut events = Vec::new();
+        let defense = self.now(id).map_or(0, |u| u.defense()).max(0) as u32;
+        if !self.units[id].buried && self.roll(100) <= defense * burial.percent_per_defense {
+            let u = &mut self.units[id];
+            u.buried = true;
+            u.attacked = true;
+            u.end_moves();
+            events.push(BattleEvent::Buried { unit: id });
+        }
+        let more = if self.units[id].buried {
+            burial.buried_rolls
+        } else {
+            0
+        };
+        let hits = (0..burial.rolls + more)
+            .filter(|_| self.roll(100) <= burial.roll_percent)
+            .count() as i32;
+        let side = self.units[id].side.other();
+        let echo = self.echo_percent(side).unwrap_or(0);
+        let points = hits * (burial.points + burial.points * echo as i32 / 100);
+        if points > 0 {
+            let dmg = self.take_for_good(id, |_| points);
+            events.extend(self.spell_events_for_damage(id, Some(dmg), DamageTypes::NONE));
         }
         events
     }

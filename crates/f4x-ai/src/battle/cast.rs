@@ -282,7 +282,7 @@ impl Scene<'_> {
                 (foes - f.blur_share * self.sum(own, hit), foes)
             }
             // No wizard casts it: it comes with a sick city.
-            Field::Plague => (0.0, 0.0),
+            Field::Plague | Field::Gloom => (0.0, 0.0),
             // Worth what it may wipe away of theirs.
             Field::TabulaRasa => (0.0, f.entangle_share * self.sum(foe, all)),
             Field::FreezingRain => (0.0, f.lightning_share * self.sum(foe, |u| !spared(u))),
@@ -362,7 +362,15 @@ impl Scene<'_> {
                 let over = |units: &[&BattleUnit]| {
                     self.sum(units, |u| u.cell == cell && u.can_fall_in_fissure())
                 };
-                let odds = battle.content.rules.battle.fissure_odds();
+                let rules = &battle.content.rules.battle;
+                let odds = rules.changes.burial.map_or(rules.fissure_odds(), |b| {
+                    let defense = self
+                        .enemies
+                        .iter()
+                        .find(|u| u.cell == cell)
+                        .map_or(0, |u| u.own_defense.max(0) as u32);
+                    ((defense * b.percent_per_defense) as f32 / 100.0).min(1.0)
+                });
                 (odds * (over(self.enemies) - over(self.friends)) + breach).max(0.0)
             }
             BattleEffect::SappingWall => {

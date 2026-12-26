@@ -155,6 +155,9 @@ pub struct BattleUnit {
     /// It cannot leave the woods it is in.
     #[serde(default)]
     pub lost_in_woods: bool,
+    /// Under the earth of a fissure for the rest of the battle.
+    #[serde(default)]
+    pub buried: bool,
     #[serde(skip)]
     memo: Memo,
 }
@@ -184,6 +187,13 @@ impl UnitCasting {
                 .map(AbilityCast::once)
                 .collect(),
             ..Self::default()
+        }
+    }
+
+    /// Lends a spell to a unit that has no charge of any.
+    pub(crate) fn lend(&mut self, cast: f4x_def::rules::UnitCast) {
+        if self.abilities.is_empty() && self.item_charges.is_empty() {
+            *self = std::mem::take(self).with_cast(Some(cast));
         }
     }
 
@@ -376,12 +386,19 @@ impl BattleUnit {
         self.sheet_mut().flags.insert(flag);
     }
 
+    fn is_rooted(&self, rules: &Rules) -> bool {
+        let rooted = |&a: &Ability| rules.abilities.try_get(a).is_some_and(|d| d.rooted);
+        self.abilities.iter().any(rooted) && !self.flag(UnitFlag::Flies)
+    }
+
     pub fn is_held(&self, rules: &Rules) -> bool {
         use f4x_def::rules::unit_effect::UnitEffect;
         let effects = self.effects(rules);
         let webbed = effects.contains(UnitEffect::Web);
         self.trapped > 0
             || self.lost_in_woods
+            || self.buried
+            || self.is_rooted(rules)
             || (effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules)))
     }
 
@@ -445,6 +462,7 @@ impl BattleUnit {
             web_hits: 0,
             trapped: 0,
             lost_in_woods: false,
+            buried: false,
             memo: Memo::default(),
         }
     }
@@ -947,6 +965,20 @@ impl BattleUnit {
         )
     }
 
+    /// What the unit itself adds to the to-hit of its shots, in sides of the combat die.
+    fn shot_sides(&self, rules: &Rules) -> i32 {
+        rules.battle.combat_die.sides_of_percent(self.shot_percent)
+    }
+
+    fn throws_breath(&self, abilities: &[Ability], rules: &Rules) -> bool {
+        abilities.iter().any(|&a| {
+            let attack = &rules.abilities.get(a).thrown_attack;
+            attack
+                .as_ref()
+                .is_some_and(|t| !t.types.contains(&DamageType::MundaneWeapon))
+        })
+    }
+
     pub fn rampage_breath(&self, rules: &Rules) -> Option<(Ability, Ability)> {
         self.hero_values.iter().find_map(|&(a, _)| {
             let breath = rules.abilities.try_get(a)?.rampage?.breath?;
@@ -1004,6 +1036,31 @@ impl BattleUnit {
             .filter_map(|&a| rules.abilities.try_get(a))
             .map(|d| d.dispel_penalty)
             .sum();
+        if mode != Mode::Melee
+            && rules.config.spell_effects.focus_magic.touches_in_melee_only
+            && self
+                .effects(rules)
+                .contains(f4x_def::rules::unit_effect::UnitEffect::FocusMagic)
+        {
+            special.stoning_touch = false;
+            special.death_touch = false;
+        }
+        if mode == Mode::Ranged {
+            let per = abilities
+                .iter()
+                .find_map(|&a| rules.abilities.try_get(a)?.shots_destroy_per);
+            if let Some(per) = per {
+                let die = rules.battle.combat_die;
+                let odds = die.odds_by(
+                    to_hit * die.plus_sides
+                        + bonus.hit_sides
+                        + bonus.shot_sides
+                        + self.shot_sides(rules),
+                );
+                special.destruction = true;
+                special.destroy_penalty = (odds * 100.0).round() as i32 / per.max(1);
+            }
+        }
         special.wound = abilities
             .iter()
             .find_map(|&a| rules.abilities.try_get(a).and_then(|d| d.wound));
@@ -1017,7 +1074,15 @@ impl BattleUnit {
         Combatant {
             strength,
             to_hit,
-            hit_sides: bonus.hit_sides,
+            hit_sides: bonus.hit_sides
+                + match mode {
+                    Mode::Melee => 0,
+                    Mode::Ranged => bonus.shot_sides + self.shot_sides(rules),
+                    Mode::ThrownOrBreath if self.throws_breath(&abilities, rules) => {
+                        bonus.breath_sides
+                    }
+                    Mode::ThrownOrBreath => bonus.shot_sides,
+                },
             mode,
             miss_percent: 0,
             least_damage: abilities

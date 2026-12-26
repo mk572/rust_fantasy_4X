@@ -1196,6 +1196,7 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
                 && def.cover.is_empty()
                 && def.ground.is_empty()
                 && def.siege_curses.is_none()
+                && def.defenders_cast.is_none()
                 && !makes_wall
             {
                 continue;
@@ -1206,6 +1207,9 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
             w.cheat_add_building(city, b);
             let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
             let city_facts = facts.ground.city.expect("a city");
+            if def.defenders_cast.is_some() {
+                assert_eq!(city_facts.defenders_cast, def.defenders_cast, "{name}");
+            }
             if let Some(curses) = &def.siege_curses {
                 assert!(city_facts.curses.contains(curses), "{name} {}", def.id);
             }
@@ -5269,4 +5273,125 @@ fn a_supposed_building_gives_what_it_gives_once_built() {
         }
     }
     assert!(told > 0, "no building changes what a city makes");
+}
+
+/// A battle at the wizard's city: a rival's unit beside it and a unit of this kind inside.
+fn siege_of(
+    w: &mut Table,
+    p: PlayerId,
+    city: hecs::Entity,
+    kind: f4x_core::rules::UnitId,
+) -> (hecs::Entity, hecs::Entity) {
+    let at = w.city_position(city).expect("a position");
+    let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+    let mut place = |owner, pos| {
+        let before = w.units().units_at(pos);
+        let unit = kind;
+        w.apply(Command::CreateUnit { owner, pos, unit });
+        let now = w.units().units_at(pos);
+        now.into_iter().find(|u| !before.contains(u))
+    };
+    let beside = [
+        (-1, 0),
+        (1, 0),
+        (0, -1),
+        (0, 1),
+        (-1, -1),
+        (1, 1),
+        (-1, 1),
+        (1, -1),
+    ];
+    let foe = beside.into_iter().find_map(|(dx, dy)| {
+        let to = Position {
+            x: (at.x as i32 + dx) as _,
+            y: (at.y as i32 + dy) as _,
+            ..at
+        };
+        place(other, to)
+    });
+    let own = place(p, at).expect("room in the city");
+    (foe.expect("a free square"), own)
+}
+
+#[test]
+fn sanctified_clergy_go_to_battle_as_creatures_of_life_with_mana_by_their_resistance() {
+    use f4x_def::rules::unit_effect::UnitEffect;
+    use f4x_def::rules::unit_flag::UnitFlag;
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let (ability, each) = rules
+            .config
+            .spell_effects
+            .sanctified_clergy
+            .expect("the clergy cast");
+        let sanctify = rules
+            .spells
+            .iter()
+            .find(|(_, d)| UnitEffect::Sanctify.is_in(d))
+            .expect("the spell")
+            .0;
+        let clergy = |d: &f4x_def::rules::UnitDef| {
+            d.kind == f4x_def::rules::UnitKind::Normal
+                && d.flags.contains(UnitFlag::Purifies)
+                && !d.stats.contains_key(&Stat::CasterMana)
+                && !d.abilities.contains(&ability)
+        };
+        let mut kinds = rules.units.iter().filter(|(_, d)| clergy(d));
+        let (kind, def) = kinds.next().expect("a cleric");
+        let (foe, own) = siege_of(&mut w, p, city, kind);
+        let of = |w: &World| {
+            let facts = w.battle_facts(&[foe], &[own]).expect("facts");
+            let b = f4x_battle::battle::Battle::from_facts(&facts).battle;
+            let unit = b
+                .units
+                .iter()
+                .find(|u| u.side == f4x_battle::Side::Defender);
+            unit.expect("the cleric").clone()
+        };
+        let before = of(&w);
+        assert_eq!((before.mana, before.realm), (0, None), "{name}");
+        w.scenario_enchant_unit(own, sanctify, p);
+        let after = of(&w);
+        let resistance = def.stats[&Stat::Resistance].floor();
+        assert_eq!(after.mana, each * resistance, "{name}: {}", def.id);
+        assert_eq!(after.realm, Some(Realm::Life), "{name}: {}", def.id);
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
+#[test]
+fn an_undead_healer_casts_what_the_healing_spell_says_the_undead_cast() {
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let other = |d: &f4x_def::rules::UnitDef| {
+            let cast = d
+                .cast
+                .filter(|_| d.kind == f4x_def::rules::UnitKind::Normal)?;
+            Some((cast.spell, rules.spells.get(cast.spell).undead_cast?))
+        };
+        let mut healers = rules.units.iter();
+        let (kind, (spell, undead)) = healers
+            .find_map(|(u, d)| Some((u, other(d)?)))
+            .expect("a unit whose spell the undead do not cast");
+        let (_, unit) = siege_of(&mut w, p, city, kind);
+        let now = w.units().unit_cast(unit).expect("it casts");
+        assert_eq!(now.spell, spell, "{name}");
+        let lust = rules
+            .spells
+            .iter()
+            .find(|(_, d)| f4x_def::rules::unit_effect::UnitEffect::BloodLust.is_in(d))
+            .expect("a spell that makes undead")
+            .0;
+        w.attach_enchantment(f4x_core::rules::exec::Target::Unit(unit), lust, p);
+        assert!(w.units().unit_counts_as_undead(unit), "{name}");
+        let cast = w.units().unit_cast(unit).expect("it still casts");
+        assert_eq!((cast.spell, cast.charges), (undead, now.charges), "{name}");
+        checked += 1;
+    }
+    assert!(checked > 0);
 }

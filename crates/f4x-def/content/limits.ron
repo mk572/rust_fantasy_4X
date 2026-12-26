@@ -115,6 +115,12 @@
     (files: ["battle.ron"], fields: ["ground.**.percent", "ground.**.out_percent", "ground.storms.spells.1"],
      min: 0, max: 100),
     (files: ["buildings.ron"], fields: ["siege_curses.curses.percent"], min: 0, max: 100),
+    (files: ["battle.ron"], fields: ["changes.burial.percent_per_defense", "changes.burial.roll_percent",
+        "fields.hurricane.both.sailing_moves_percent"], min: 0, max: 100),
+    // The rolls are thrown one by one.
+    (files: ["battle.ron"], fields: ["changes.burial.rolls", "changes.burial.buried_rolls"], min: 0, max: 100),
+    (files: ["battle.ron"], fields: ["changes.burial.block_percent", "fields.hurricane.both.shot_percent",
+        "fields.hurricane.both.breath_percent", "fields.gloom_block_percent"], min: -100, max: 100),
     (files: ["battle.ron"], fields: ["demon_squares", "combat_die.success_from", "combat_die.plus_sides"],
      min: 1, max: 1000),
     // Counted from the middle of the city, which is five squares wide.

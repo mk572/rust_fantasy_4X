@@ -9,7 +9,7 @@ use f4x_def::id::PlayerId;
 use f4x_def::map::{Position, TerrainClass};
 use f4x_def::rules::battle_ground::SiteLand;
 use f4x_def::rules::realm::Realm;
-use f4x_def::rules::{MovementType, SpellId, UnitId};
+use f4x_def::rules::{MovementType, SpellId, UnitCast, UnitId};
 use f4x_def::settings::RuleSettings;
 
 use super::setup::{hull_cells, place_side, Placement};
@@ -102,6 +102,8 @@ pub struct CityFacts {
     pub cover: Vec<f4x_def::rules::SiegeCover>,
     pub ground: Vec<f4x_def::rules::CityGround>,
     pub curses: Vec<f4x_def::rules::battle_ground::SiegeCurses>,
+    /// The spell of each defender that has no charge of its own.
+    pub defenders_cast: Option<UnitCast>,
 }
 
 #[derive(Debug, Clone)]
@@ -525,6 +527,11 @@ impl Battle {
                     .and_then(Field::of)
                 {
                     battle.raise_field(Side::Defender, field, spell);
+                }
+            }
+            if let Some(cast) = c.defenders_cast {
+                for u in battle.units.iter_mut().filter(|u| u.side == Side::Defender) {
+                    u.casting.lend(cast);
                 }
             }
             battle.city_cover = c.cover.clone();

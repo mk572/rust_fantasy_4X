@@ -152,7 +152,7 @@ impl SpellType {
             for r in &def.effects {
                 if matches!(
                     r.condition,
-                    Condition::LevelAtLeast(_) | Condition::KindIs(_)
+                    Condition::LevelAtLeast(_) | Condition::KindIs(_) | Condition::CastInBattle
                 ) {
                     continue;
                 }

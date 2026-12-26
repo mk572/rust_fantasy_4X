@@ -723,6 +723,10 @@ impl<'a> UnitView<'a> {
             &self.modifiers_shared(unit),
         );
         cast.charges = charges.max(0) as u32;
+        if self.unit_counts_as_undead(unit) {
+            let other = self.content.rules.spells.try_get(cast.spell);
+            cast.spell = other.and_then(|d| d.undead_cast).unwrap_or(cast.spell);
+        }
         Some(cast)
     }
 

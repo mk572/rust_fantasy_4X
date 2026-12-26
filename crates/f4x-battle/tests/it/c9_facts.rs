@@ -93,6 +93,7 @@ pub(crate) fn city() -> CityFacts {
         cover: Vec::new(),
         ground: Vec::new(),
         curses: Vec::new(),
+        defenders_cast: None,
     }
 }
 
