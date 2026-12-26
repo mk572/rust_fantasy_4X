@@ -4,15 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub use f4x_extract::spell_art::Role;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Picture {
     pub file: String,
     pub role: Role,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct SpellArt {
     #[serde(default)]
     pub shared: Vec<Picture>,
@@ -28,7 +28,7 @@ pub struct SpellArt {
     pub play: BTreeMap<u16, Play>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Play {
     pub motion: Option<Motion>,
@@ -36,7 +36,7 @@ pub struct Play {
     pub no_summon_flame: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Motion {
     Bolt(crate::spell_fx::Bolt),
     Lightning,
@@ -47,20 +47,20 @@ pub enum Motion {
     Rise(Wall),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Wall {
     Stone,
     Fire,
     Darkness,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Struck {
     Enemies,
     Own,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Show {
     SummoningCircle(usize),
     Fortress(usize),
@@ -82,13 +82,13 @@ pub enum Show {
     Row(u16),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct CitySpell {
     pub spell: u16,
     pub show: Show,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Glow {
     pub spell: u16,
     pub realm: String,
@@ -171,6 +171,7 @@ pub fn load_spell_art(dirs: &[&Path]) -> Result<SpellArt, String> {
             }
         }
     }
+    crate::limit::check("spell_art.ron", &art)?;
     Ok(art)
 }
 

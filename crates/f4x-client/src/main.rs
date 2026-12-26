@@ -89,6 +89,7 @@ mod item_screen;
 mod language;
 mod learn_spell;
 mod level_up;
+mod limit;
 mod magic_screen;
 mod map_draw;
 mod map_slide;

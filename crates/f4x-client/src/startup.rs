@@ -131,6 +131,8 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
                     texts.get("content_issue.layer_shipped", &f4x_lang::text::Args::new())
                 }))
             })?;
+    crate::limit::check("help_screens.ron", &help.screens)
+        .map_err(|e| Failed::other(&texts, "content_issue.help_failed", e))?;
     let help = f4x_lang::symbol::expand_help(help)
         .map_err(|e| Failed::other(&texts, "content_issue.help_failed", e))?;
     let degraded: Vec<ContentIssue> = content

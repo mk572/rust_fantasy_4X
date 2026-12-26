@@ -4,9 +4,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct UnitArt {
     pub num: u16,
     pub picture: Option<String>,
@@ -37,6 +37,7 @@ pub fn load_unit_art(dirs: &[&Path]) -> Result<Vec<UnitArt>, String> {
         let rows = parse_unit_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         f4x_extract::layer::upsert(&mut units, rows, |u| u.num);
     }
+    crate::limit::check("unit_art.ron", &units)?;
     Ok(units)
 }
 
@@ -50,18 +51,21 @@ mod tests {
         let game = Path::new(crate::test_app::CLIENT_CONTENT);
         let base = load_unit_art(&[game])?;
         let first = base[0].num;
+        let free = (0..u16::MAX)
+            .find(|n| base.iter().all(|u| u.num != *n))
+            .ok_or("no number is free")?;
         let own = TestDir::new("unit_art_mod");
         let row =
             |num: u16| format!("(num: {num}, picture: Some(\"p\"), figure: None, portrait: None)");
         std::fs::write(
             own.join("unit_art.ron"),
-            format!("[{}, {}]", row(first), row(u16::MAX)),
+            format!("[{}, {}]", row(first), row(free)),
         )?;
         let mixed = load_unit_art(&[own.as_ref(), game])?;
         assert_eq!(mixed.len(), base.len() + 1);
         assert_eq!(mixed[0].picture.as_deref(), Some("p"));
         assert_eq!(mixed[1..base.len()], base[1..], "the others stay in place");
-        assert_eq!(mixed[base.len()].num, u16::MAX);
+        assert_eq!(mixed[base.len()].num, free);
         Ok(())
     }
 

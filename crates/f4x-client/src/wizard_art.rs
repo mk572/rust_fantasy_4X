@@ -3,18 +3,18 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_FACE_AT: (usize, usize) = (4, 5);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 pub struct Music {
     pub friendly: u16,
     pub angry: u16,
     pub battle: (u16, u16),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct WizardPictures {
     pub portrait: String,
@@ -49,7 +49,7 @@ impl WizardPictures {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct WizardArt {
     pub num: u16,
     pub pictures: WizardPictures,
@@ -76,6 +76,7 @@ pub fn load_wizard_art(dirs: &[&Path]) -> Result<Vec<WizardArt>, String> {
         let rows = parse_wizard_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         f4x_extract::layer::upsert(&mut wizards, rows, |w| w.num);
     }
+    crate::limit::check("wizard_art.ron", &wizards)?;
     Ok(wizards)
 }
 

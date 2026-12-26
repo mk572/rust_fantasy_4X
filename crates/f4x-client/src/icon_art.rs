@@ -4,15 +4,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ItemArt {
     pub num: u16,
     pub picture: String,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct IconArt {
     pub items: Vec<ItemArt>,
     pub battle_info: BTreeMap<String, String>,
@@ -36,13 +36,13 @@ pub struct IconArt {
     pub sites: BTreeMap<u16, Site>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Missile {
     pub ability: u16,
     pub set: usize,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Site {
     pub picture: usize,
     #[serde(default)]
@@ -118,6 +118,7 @@ pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
         all.item_pictures.extend(layer.item_pictures);
         all.buildings.extend(layer.buildings);
     }
+    crate::limit::check("icon_art.ron", &all)?;
     Ok(all)
 }
 

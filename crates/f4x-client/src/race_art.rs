@@ -4,9 +4,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct RaceArt {
     pub num: u16,
     pub townsfolk: u8,
@@ -43,6 +43,7 @@ pub fn load_race_art(dirs: &[&Path]) -> Result<Vec<RaceArt>, String> {
         let rows = parse_race_art(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         f4x_extract::layer::upsert(&mut races, rows, |r| r.num);
     }
+    crate::limit::check("race_art.ron", &races)?;
     Ok(races)
 }
 

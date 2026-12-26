@@ -176,7 +176,8 @@ fn damaged_folder(
     );
 }
 
-const CLIENT_NOT_READ_BY_LOAD: [(&str, Option<Damage>); 6] = [
+const CLIENT_NOT_READ_BY_LOAD: [(&str, Option<Damage>); 7] = [
+    ("limits.ron", None),
     ("hotkeys.ron", None),
     ("font_colour_ramps.ron", None),
     ("font_colour_sets.ron", None),

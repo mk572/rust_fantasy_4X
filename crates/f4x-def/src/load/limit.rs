@@ -93,17 +93,26 @@ impl Limits {
         self.0.iter().rfind(|r| r.is_about(file, field))
     }
 
+    /// What of a table that is no part of the content (one of the client's) is outside its limits, and what has none.
+    pub fn problems_of(&self, file: &str, table: &impl Serialize) -> Vec<ContentIssue> {
+        let mut p = Issues::new();
+        let walked = each_number(table, &mut |field, v| {
+            hold(&mut p, self.of(file, field), (file, "", field), v);
+        });
+        if let Err(e) = walked {
+            p.conflict(FILE, "", e.to_string());
+        }
+        p.into_vec()
+    }
+
     /// What of a content is outside its limits, and what has none.
     pub fn problems(&self, c: &Content) -> Vec<ContentIssue> {
         let mut found: HashMap<(&'static str, String), Option<&Limit>> = HashMap::new();
         let mut p = Issues::new();
         let walked = each_setting(c, &mut |file, at, field, v| {
             let key = (file, field.to_string());
-            match *found.entry(key).or_insert_with(|| self.of(file, field)) {
-                None => p.missing(FILE, format!("{file} {at}"), field),
-                Some(limit) if !limit.holds(v) => p.out_of_range(file, at, field, v, limit),
-                Some(_) => {}
-            }
+            let limit = *found.entry(key).or_insert_with(|| self.of(file, field));
+            hold(&mut p, limit, (file, at, field), v);
         });
         if let Err(e) = walked {
             p.conflict(FILE, "", e.to_string());
@@ -113,6 +122,14 @@ impl Limits {
 }
 
 const FILE: &str = "limits.ron";
+
+fn hold(p: &mut Issues, limit: Option<&Limit>, (file, at, field): (&str, &str, &str), v: f64) {
+    match limit {
+        None => p.missing(FILE, format!("{file} {at}").trim_end(), field),
+        Some(limit) if !limit.holds(v) => p.out_of_range(file, at, field, v, limit),
+        Some(_) => {}
+    }
+}
 
 /// Calls `f` with the way to every number of a record and its value.
 pub fn each_number(value: &impl Serialize, f: &mut dyn FnMut(&str, f64)) -> Result<(), WalkError> {

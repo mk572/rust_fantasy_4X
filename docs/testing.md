@@ -48,6 +48,10 @@ pair) and the two ends. Of the rows that fit a number the last one counts, so th
 - What depends on a second setting (opponents and the most there may be, a list that rises, a reference to another
   row) is no range. The loader checks it, and `c1_content.rs` tests that the loader does.
 
+The client's own tables (`client_settings.ron`, the pictures, the help areas) have their limits in
+`crates/f4x-client/content/limits.ron`, with the same rows and the same reader; `crates/f4x-client/src/limit.rs` checks
+each table when it loads, a mod's too, and holds the one test of their values.
+
 A new number in a setting file needs a row only when the general ones do not fit it.
 
 ## Content hashes

@@ -171,8 +171,9 @@ impl Preferences {
         };
         for line in text.lines() {
             if let Some((key, value)) = line.split_once('=') {
-                let volume = value.trim().parse::<u8>().ok().map(|v| v.min(100));
-                match (key.trim(), volume) {
+                let allowed =
+                    |v: &u8| crate::limit::allows(crate::client_settings::FILE, key.trim(), *v);
+                match (key.trim(), value.trim().parse::<u8>().ok().filter(allowed)) {
                     ("music_volume", Some(v)) => prefs.music_volume = v,
                     ("effects_volume", Some(v)) => prefs.effects_volume = v,
                     ("art_scale", Some(v)) if crate::resolution::ART_SCALES.contains(&v) => {

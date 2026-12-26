@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+pub const FILE: &str = "client_settings.ron";
 const SHIPPED: &str = include_str!("../content/client_settings.ron");
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ClientSettings {
     pub language: String,
     pub music_volume: u8,
@@ -36,7 +37,7 @@ impl ClientSettings {
     pub fn load(dirs: &[&Path]) -> Result<Self, String> {
         let mut all = Self::default();
         for dir in dirs.iter().rev() {
-            let path = dir.join("client_settings.ron");
+            let path = dir.join(FILE);
             if !path.exists() {
                 continue;
             }
@@ -59,14 +60,7 @@ impl ClientSettings {
     }
 
     fn check(&self) -> Result<(), String> {
-        for (name, volume) in [
-            ("music_volume", self.music_volume),
-            ("effects_volume", self.effects_volume),
-        ] {
-            if volume > 100 {
-                return Err(format!("{name} is {volume}, more than 100"));
-            }
-        }
+        crate::limit::check(FILE, self)?;
         if !crate::resolution::ART_SCALES.contains(&self.art_scale) {
             return Err(format!("{} is no art scale", self.art_scale));
         }
@@ -100,9 +94,8 @@ mod tests {
     use f4x_def::testdir::{TestDir, TestResult};
 
     #[test]
-    fn the_shipped_settings_are_in_range_and_name_every_switch() -> TestResult {
+    fn the_shipped_settings_name_every_switch() -> TestResult {
         let c = ClientSettings::load(&[Path::new(crate::test_app::CLIENT_CONTENT)])?;
-        c.check()?;
         for p in crate::preferences::PREFS {
             assert!(c.preferences.contains_key(p.key()), "{}", p.key());
         }
@@ -112,11 +105,20 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_or_an_art_scale_out_of_range_is_refused() -> TestResult {
+    fn a_file_with_a_number_outside_its_limits_or_an_art_scale_without_art_is_refused() -> TestResult
+    {
         let over = TestDir::new("client-settings-range");
-        for bad in ["music_volume: 101", "effects_volume: 101", "art_scale: 0"] {
-            std::fs::write(over.join("client_settings.ron"), format!("({bad})"))?;
-            assert!(ClientSettings::load(&[&over]).is_err(), "{bad}");
+        for field in ["music_volume", "effects_volume", "art_scale"] {
+            for v in 0..=u8::MAX {
+                let scale = field != "art_scale" || crate::resolution::ART_SCALES.contains(&v);
+                let taken = scale && crate::limit::allows(FILE, field, v);
+                std::fs::write(over.join(FILE), format!("({field}: {v})"))?;
+                assert_eq!(
+                    ClientSettings::load(&[&over]).is_ok(),
+                    taken,
+                    "{field}: {v}"
+                );
+            }
         }
         std::fs::write(over.join("client_settings.ron"), "(music_volume: 5)")?;
         assert_eq!(ClientSettings::load(&[&over])?.music_volume, 5);

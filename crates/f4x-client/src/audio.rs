@@ -284,8 +284,8 @@ impl Audio {
     }
 
     pub fn set_volumes(&mut self, music: u8, effects: u8) {
-        let music = f32::from(music.min(100)) / 100.0;
-        self.effects_volume = f32::from(effects.min(100)) / 100.0;
+        let music = f32::from(music) / 100.0;
+        self.effects_volume = f32::from(effects) / 100.0;
         if (music - self.music_volume).abs() > f32::EPSILON {
             self.music_volume = music;
             if let Some((_, Some(sound))) = &self.playing {

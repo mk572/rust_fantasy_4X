@@ -1,0 +1,30 @@
+// The least and the greatest value the numbers of the client's own tables may have, so that no table, of the game or
+// of a mod, breaks the client. The game's setting files have theirs in `crates/f4x-def/content/limits.ron`, which
+// explains how the rows are read; OF THE ROWS THAT FIT A NUMBER THE LAST ONE COUNTS.
+//
+// Read by `crates/f4x-client/src/limit.rs` when a table loads, and by the one test of these values there
+// (`docs/testing.md`, "The limits of the settings"). It is built into the program: a mod cannot change it.
+// The colours of the fonts need no row: a part of a colour is a byte and every byte is one.
+
+[
+    // --- What a number of a table may be when no later row says otherwise: mostly the place of a picture in a file ---
+    (files: ["wizard_art.ron", "race_art.ron", "icon_art.ron", "spell_art.ron", "unit_art.ron"],
+     fields: ["**"], min: 0, max: 10000),
+
+    // --- The numbers of things (that they name one is checked apart) ---
+    (files: ["wizard_art.ron", "race_art.ron", "unit_art.ron", "icon_art.ron"],
+     fields: ["num", "items.num", "missiles.ability", "waterfront"], min: 0, max: 65534),
+    (files: ["spell_art.ron"], fields: ["city.spell", "glow.spell", "curses"], min: 0, max: 65534),
+
+    // --- Where a face goes in the gem, which has 41x43 pixels ---
+    (files: ["wizard_art.ron"], fields: ["pictures.face_at.*"], min: 0, max: 42),
+
+    // --- The help areas: the topic each opens (-1: none) and its corners on the screen of 320x200 ---
+    (files: ["help_screens.ron"], fields: ["id"], min: 0, max: 65534),
+    (files: ["help_screens.ron"], fields: ["fields.help"], min: -1, max: 65534),
+    (files: ["help_screens.ron"], fields: ["fields.rect.*"], min: 0, max: 320),
+
+    // --- The Settings screen: volumes in percent, and the art scale (only some of these there is art for) ---
+    (files: ["client_settings.ron"], fields: ["music_volume", "effects_volume"], min: 0, max: 100),
+    (files: ["client_settings.ron"], fields: ["art_scale"], min: 1, max: 4),
+]

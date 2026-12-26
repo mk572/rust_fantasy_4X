@@ -2,9 +2,9 @@
 //! `Spell_Animation_Load_Graphics` in ReMoM): how its animation moves.
 
 use crate::spell_art::{Motion, Role, SpellArt};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Bolt {
     Fire,
     Fireball,
