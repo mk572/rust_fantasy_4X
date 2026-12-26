@@ -1398,6 +1398,7 @@ pub struct RetortBattle {
     pub defense: i32,
     pub resistance: i32,
     pub to_hit: i32,
+    pub to_block: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -2358,6 +2359,11 @@ pub struct MagicLevel {
 pub struct StepCosts {
     pub open: HalfInt,
     pub road: HalfInt,
+    /// Along an enchanted road, and along every road of Myrror.
+    pub enchanted_road: HalfInt,
+    /// Who flies or has no body goes along a road at the road's price, not over it.
+    #[serde(default)]
+    pub fliers_use_roads: bool,
 }
 
 /// How units are taken over the sea.
@@ -2783,6 +2789,19 @@ pub struct PowerLinkNumbers {
     pub cheap_below: u32,
     pub cheap_times: u32,
     pub up_to: u32,
+    /// The gain goes into a pool, not into the mana; the link then turns no spell away.
+    #[serde(default)]
+    pub pool: Option<LinkPool>,
+}
+
+/// A power link's pool: how much it holds, the percent of it that is power each turn, and whether it is gone with
+/// the link or waits for the next one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkPool {
+    pub most: i32,
+    pub percent: i32,
+    pub lost_with_link: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -2860,6 +2879,9 @@ pub struct SpellEffectRules {
     pub gaia_desert_die: u32,
     pub gaia_volcano_die: u32,
     pub gaia_volcano_becomes: crate::map::TerrainClass,
+    /// The die on which a swamp changes, and into what.
+    #[serde(default)]
+    pub gaia_swamp: Option<(u32, crate::map::TerrainClass)>,
     pub charm_of_life_percent: i32,
     pub crusade_levels: usize,
     pub collapse_percent: u32,
@@ -3200,6 +3222,10 @@ pub struct WizardRules {
     pub evil_omens_percent: i32,
     pub book_steps_from: i32,
     pub book_step_percent: i32,
+    /// The same for research: the books beyond so many each speed up research in their realm by so many percent; the
+    /// numbers of the prices where not set.
+    #[serde(default)]
+    pub book_research: Option<(i32, i32)>,
     pub mastery_discount_books: i32,
     pub mastery_discount: i32,
     pub hero_mana_percent: i32,
@@ -3211,6 +3237,9 @@ pub struct WizardRules {
     /// Power of a fortress without books.
     #[serde(default)]
     pub fortress_flat: i32,
+    /// Only the books of realms with at least so many count.
+    #[serde(default)]
+    pub fortress_realm_least: i32,
     /// Books beyond the first number, squared, give power, the second number of them one point.
     #[serde(default)]
     pub fortress_square: Option<(i32, i32)>,
@@ -3700,6 +3729,44 @@ pub struct EventRules {
     pub chaos_damage_percent: i32,
     #[serde(default)]
     pub sorcery_skill_times: i32,
+    /// A conjunction doubles the nodes of its realm and halves those of the two others.
+    pub conjunction_changes_nodes: bool,
+    /// From how many turns on an event may end, and by how many percent more with each turn; `end_die` where not set.
+    #[serde(default)]
+    pub end_chance: Option<(u32, u32)>,
+    #[serde(default)]
+    pub running: Vec<RunningEvent>,
+}
+
+/// What holds while an event lasts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunningEvent {
+    pub event: crate::rules::event::EventKind,
+    /// For every unit of these in a battle, of any side; the moves also on the map. Attacks only grow where there is one.
+    #[serde(default)]
+    pub units: Option<EventUnits>,
+    /// Percent added to these yields of every city.
+    #[serde(default)]
+    pub city_percent: Vec<(Stat, i32)>,
+    /// How many times over power turns into mana, research and skill; none for once.
+    #[serde(default)]
+    pub mana_times: Option<i32>,
+    #[serde(default)]
+    pub research_times: Option<i32>,
+    #[serde(default)]
+    pub skill_times: Option<i32>,
+    /// Added to how hard every wizard's spells are to dispel.
+    #[serde(default)]
+    pub dispel_resist_percent: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventUnits {
+    /// Summoned creatures, or everyone else.
+    pub creatures: bool,
+    pub gives: Vec<(Stat, i32)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -3726,6 +3793,9 @@ pub struct NodeRules {
 pub struct WorkRules {
     pub road_turns: Vec<(crate::map::TerrainClass, u8)>,
     pub bridge_turns: u8,
+    /// Turns for a road on a river, whatever the land; else the land's and `bridge_turns`.
+    #[serde(default)]
+    pub river_turns: Option<u8>,
     pub endurance: Id<SpellDef>,
     pub endurance_construction: u32,
     pub purify_turns: u8,

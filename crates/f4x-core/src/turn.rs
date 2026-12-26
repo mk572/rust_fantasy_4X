@@ -19,6 +19,21 @@ impl World {
         events
     }
 
+    /// Moves on the map from the events that last just now.
+    fn event_moves(&self, unit: hecs::Entity) -> HalfInt {
+        let creature = self
+            .units()
+            .unit_def(unit)
+            .is_some_and(|d| d.kind == crate::rules::UnitKind::Summoned);
+        let gifts = self
+            .events
+            .unit_gifts(&self.content.rules.config.events, creature);
+        let moves = gifts
+            .iter()
+            .filter(|(stat, _)| *stat == crate::rules::Stat::Moves);
+        HalfInt::from_int(moves.map(|&(_, more)| more).sum())
+    }
+
     pub fn start_player_turn(
         &mut self,
         player: PlayerId,
@@ -36,7 +51,7 @@ impl World {
             let moves = if self.unit_in_stasis(unit) || stopper.is_some_and(|s| s != player) {
                 HalfInt::ZERO
             } else {
-                self.units().unit_max_moves(unit)
+                self.units().unit_max_moves(unit) + self.event_moves(unit)
             };
             self.put(unit, crate::unit::MovesLeft(moves));
             if self.units().unit_standby(unit) == Some(crate::unit::Standby::Done) {

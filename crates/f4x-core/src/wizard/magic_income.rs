@@ -32,6 +32,10 @@ pub(crate) trait IncomeView {
     fn mana_is_short(&self) -> bool {
         false
     }
+    /// How many times over power becomes mana, research and skill.
+    fn power_times(&self) -> (i32, i32, i32) {
+        (1, 1, 1)
+    }
     fn upkeep_total(&self, player: PlayerId) -> i32;
     fn research_partners(&self, _player: PlayerId) -> Vec<PlayerId> {
         Vec::new()
@@ -80,7 +84,11 @@ pub fn fortress_power(content: &f4x_def::content::Content, books: i32, on_myrror
 fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> HalfInt {
     let fortress = match view.fortress_plane(player) {
         Some(plane) => {
-            let books = view.wizard(player).map_or(0, |m| m.total_books());
+            let least = view.content().rules.config.wizard.fortress_realm_least;
+            let books = view.wizard(player).map_or(0, |m| {
+                let counts = crate::rules::BOOK_REALMS.iter().map(|&r| m.books_in(r));
+                counts.filter(|&n| n >= least).sum()
+            });
             let own = fortress_power(view.content(), books, plane == Plane::Myrror);
             own + HalfInt::from_int(own.percent(view.admin_power_percent(player)).floor())
                 + HalfInt::from_int(view.fortress_gift(player))
@@ -138,6 +146,11 @@ fn earnings(view: &impl IncomeView, player: PlayerId) -> Income {
                 .unwrap_or_else(|| m.power_split());
             let mut shares =
                 m.split_power_by(&view.content().rules, power_base, city_research, split);
+            let (mana, research, skill) = view.power_times();
+            shares.mana = HalfInt::from_raw(shares.mana.raw() * mana);
+            // What the cities find out themselves is in the share already.
+            shares.research += (shares.research - city_research) * (research - 1);
+            shares.skill *= skill;
             shares.skill += view.hero_skill_points(player) + view.round_skill_points(player);
             shares
         }
@@ -269,10 +282,22 @@ impl IncomeView for WorldIncome<'_> {
             + self.0.economy().forest_power(player)
             + self.0.economy().mission_power(player)
             + self.0.rune_power(player)
+            + self.0.link_power(player)
     }
 
     fn mana_is_short(&self) -> bool {
         self.0.events.mana_is_short()
+    }
+
+    fn power_times(&self) -> (i32, i32, i32) {
+        let rules = &self.0.content.rules.config.events;
+        let mut times = (1, 1, 1);
+        for running in self.0.events.running(rules) {
+            times.0 *= running.mana_times.unwrap_or(1);
+            times.1 *= running.research_times.unwrap_or(1);
+            times.2 *= running.skill_times.unwrap_or(1);
+        }
+        times
     }
 
     fn unit_power(&self, player: PlayerId) -> i32 {

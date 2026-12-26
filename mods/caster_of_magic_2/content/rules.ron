@@ -1,6 +1,10 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     first_year: 1500,
+    // `MODDING.INI`, `[OverlandMovement]`: a road takes a whole move, on both planes, also for who flies.
+    step: (road: 1, enchanted_road: 1, fliers_use_roads: true),
+    // 60 points of work make a road (`RoadBuildingSpeed`): 30 a turn on easy ground, 20, 15 and 12 on worse.
+    work: (road_turns: [(Grassland, 2), (Desert, 2), (Forest, 2), (Hills, 3), (Tundra, 3), (Mountains, 5), (Swamp, 4), (SorceryNode, 3), (NatureNode, 2), (ChaosNode, 5)], river_turns: Some(3)),
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI` of Caster of Magic: `River Mouth`, `VolcanoOwnerProduction`).
     city: (volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
@@ -41,9 +45,9 @@ Patch(
     // refuses below these, where the original refused up to 10 and 50).
     diplomacy: (pact_relation: -1, alliance_relation: 39),
     // Outposts grow steadily and start with a Smithy.
-    outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
-        spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],
-        curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (188 /* famine */, 15), (109 /* chaos_rift */, 12)]),
+    outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24, least_people: 30)), buildings: [5 /* smithy */],
+        spell_growth: [(147 /* stream_of_life */, 100)], spell_people: [(28 /* gaias_blessing */, 40), (616 /* abundance */, 40)],
+        curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (235 /* drought */, 15), (109 /* chaos_rift */, 12)]),
     // The clocks and budgets of `Neutrals.pas` and `MODDING.INI`: monsters leave from turn 28 and raiders from 25, the
     // raiders' clock keeps its count until then and goes off at 20, a lair of Life guards sends monsters too, a
     // fortress and Myrror send as many raiders as any city, and the computer wizards' land has no cut budget.
@@ -60,8 +64,15 @@ Patch(
     wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
         cost_cuts_multiply: true,
+        // `CCost.CAS` and `BookResearchMultiplier`: each book beyond eight takes 5% off the price in its realm and makes its
+        // research 92% as long.
+        book_steps_from: 8, book_step_percent: 5, book_research: Some((8, 9)),
+        // All that was spent on research shortens the Spell of Mastery.
+        mastery_gained_percent: 100, mastery_discount: 0,
+        // `Newgame.pas`: skill starts at 10 and the books of the realms with four or more, squared.
+        skill_start: Some((base: 10, realm_books: 4, points_per_other_book: 0)),
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
-        fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
+        fortress_flat: 10, fortress_realm_least: 4, fortress_half_per_book: 3, fortress_half_per_extra_book: 3, hero_fortress_share: 6,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
         hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2),
     // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
@@ -109,6 +120,11 @@ Patch(
         chaos_rift_strength: 11, meteor_strength: 6,
         // One time in 200 each turn (the program's `Cool_Off_Volcanoes`).
         cool_per_mille: 5,
+        // `Overland.pas`: corruption does not fade by itself; Gaia's Blessing cleans a square one time in four, turns a volcano
+        // into forest one time in four and a swamp one time in ten.
+        corruption_fade_percent: 0, gaia_purify_die: 4, gaia_volcano_die: 4, gaia_volcano_becomes: Forest, gaia_swamp: Some((10, Forest)),
+        // `Spells.pas`: another's overland spell fills the pool by the smaller of four times its base price and 500 less it.
+        power_link: (cheap_below: 101, pool: Some((most: 7500, percent: 34, lost_with_link: false))),
         // Stream of Life heals Death creatures but not undead.
         stream_heals_death: true,
         // Lycanthropy ends Flame Blade, Holy Weapon, Heroism and Holy Armor on the unit, takes
@@ -133,13 +149,13 @@ Patch(
     // Short were.
     events: (table: [
             (event: great_meteor, weight: 1, from_turn: 150),
-            (event: gift, weight: 1),
+            (event: gift, weight: 1, from_turn: 80),
             (event: stroke_of_genius, weight: 1),
             (event: marriage, weight: 1, from_turn: 100),
             (event: earthquake, weight: 1),
             (event: piracy, weight: 1),
-            (event: plague, weight: 1),
-            (event: rebellion, weight: 1),
+            (event: plague, weight: 1, from_turn: 100),
+            (event: rebellion, weight: 1, from_turn: 120),
             (event: donation, weight: 1),
             (event: depletion, weight: 1),
             (event: new_minerals, weight: 1),
@@ -153,9 +169,29 @@ Patch(
         ],
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
         gift_value: 3100, gift_any_item: true,
-        flux_cost_cut: 50, moon_gain_percent: 100, moon_loss_percent: 50, stroke_mastery_research: 10000,
-        good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
-        sorcery_skill_times: 3),
+        flux_cost_cut: 0, moon_gain_percent: 0, moon_loss_percent: 0, stroke_mastery_research: 10000,
+        good_moon_enchantment_cut: 0, bad_moon_resistance: 0, nature_creature_bonus: 0, chaos_damage_percent: 33,
+        sorcery_skill_times: 1,
+        // What holds while an event lasts (`Game.pas`, `UnitCalc.pas`, `DResist.CAS`, `EcoGold.CAS`, `EcoProd.CAS`).
+        running: [
+            (event: good_moon, city_percent: [(CityGold, 50)], units: Some((creatures: false, gives: [(Melee, 1), (Ranged, 1), (Defense, 1), (Moves, 1)]))),
+            (event: bad_moon, city_percent: [(CityProduction, 50)], units: Some((creatures: false, gives: [(Resistance, -3)]))),
+            (event: conjunction_nature, mana_times: Some(2), units: Some((creatures: true, gives: [(Melee, 2), (Ranged, 2), (Defense, 2), (Resistance, 2)]))),
+            (event: conjunction_chaos, research_times: Some(2)),
+            (event: conjunction_sorcery, skill_times: Some(2), dispel_resist_percent: 100),
+        ],
+        // An event may end from its sixth turn on, by 3 percent more each turn; pirates take 30 to 79 percent.
+        conjunction_changes_nodes: false, end_chance: Some((5, 3)), pirates_die: 50,
+    ),
+    // The script's price cuts while an event lasts (`CCost.CAS`).
+    spell_prices: [
+        (cause: Event(aether_flux), share: (-1, 2), except: [212 /* spell_of_mastery */]),
+        (cause: Event(good_moon), share: (-1, 3), spells: [Realm(Life), Kind(UnitEnchantment), Kind(UnitCurse)]),
+        (cause: Event(bad_moon), share: (-1, 3), spells: [Realm(Death), Kind(CityEnchantment), Kind(CityCurse)]),
+        (cause: Event(conjunction_sorcery), share: (-1, 3), spells: [Realm(Sorcery), Kind(Global), Kind(Battlefield)]),
+        (cause: Event(conjunction_chaos), share: (-1, 3), spells: [Realm(Chaos), Kind(Strike), Kind(Instant)]),
+        (cause: Event(conjunction_nature), share: (-1, 3), spells: [Realm(Nature), Kind(Summon)]),
+    ],
     item: (
         // Prices, found items and the price curve of making one (`MODDING.INI`, `Items.pas`): an item for a value is a premade
         // one half of the time, else powers drawn by their chances (`draws` of item_powers.ron) until it is worth three quarters.
@@ -209,6 +245,10 @@ Patch(
     ore_blocks: Some((block: 5, rolls: [[50, 125, 200], [75, 187, 300]], wild_game: 22, wild_game_percent: 50, nightshade: 16, nightshade_percent: 100,
         grassland: [(Forest, 1), (Swamp, 1), (Desert, 2), (Hills, 4), (Mountains, 2)], bare: [(Hills, 1), (Mountains, 1)])),
     mineral_bonus: [(feature: 2 /* adamantium_ore */, terrain: [Hills, Mountains], planes: [Myrror], one_in: [40, 20, 10])],
-    // Deserts 24, 8 and 1 patches, swamps 1, 8 and 22, and 3, 10 and 20 rivers on a plane, dry, normal and wet.
-    climates: [(id: "dry", desert_percent: 300, swamp_percent: 13, river_percent: 30), (id: "normal", desert_percent: 100, swamp_percent: 100, river_percent: 100), (id: "wet", desert_percent: 13, swamp_percent: 275, river_percent: 200)],
+    // Deserts 24, 8 and 1 patches, swamps 2, 8 and 24, and 2, 7 and 16 rivers on a plane, dry, normal and wet.
+    climates: [(id: "dry", desert_percent: 300, swamp_percent: 25, river_percent: 30), (id: "normal", desert_percent: 100, swamp_percent: 100, river_percent: 100), (id: "wet", desert_percent: 13, swamp_percent: 300, river_percent: 229),
+        // The land of a volcanic world is lifted by 0 to 3 steps of 10, and the tundra of a frozen one reaches over 35 percent of the
+        // map's height from each pole instead of 7 (`MODDING.INI`).
+        (id: "volcanic", desert_percent: 63, swamp_percent: 63, river_percent: 100, more_hills_percent: 50, more_mountains_percent: 100, volcano_percent: 15),
+        (id: "frozen", desert_percent: 100, swamp_percent: 50, river_percent: 100, tundra_reach_percent: 28, frozen: true)],
 )

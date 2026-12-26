@@ -192,6 +192,7 @@ impl World {
                 effects.gaia_volcano_die,
                 effects.gaia_volcano_becomes,
             );
+            let swamp = effects.gaia_swamp;
             for p in area {
                 if self.is_corrupted(p) && (consecrated || rng.roll(purify_die) == 1) {
                     events.extend(self.purify_square(p));
@@ -203,6 +204,11 @@ impl World {
                 match self.economy().terrain_class_at(p) {
                     Some(TerrainClass::Desert) if rng.roll(desert_die) == 1 => {
                         events.extend(self.set_class(p, TerrainClass::Grassland));
+                    }
+                    Some(TerrainClass::Swamp) => {
+                        if let Some((_, class)) = swamp.filter(|&(die, _)| rng.roll(die) == 1) {
+                            events.extend(self.set_class(p, class));
+                        }
                     }
                     Some(TerrainClass::Mountains) if has_volcano && rng.roll(volcano_die) == 1 => {
                         self.remove_volcano(p);

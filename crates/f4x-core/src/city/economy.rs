@@ -975,6 +975,11 @@ impl<'a> Economy<'a> {
                 Source::Spell(spell),
             ));
         }
+        for running in self.events.running(&rules.config.events) {
+            mods.extend(running.city_percent.iter().map(|&(stat, percent)| {
+                Modifier::new(stat, crate::rules::ModOp::Percent, percent, Source::Other)
+            }));
+        }
         if self.events.on_city(
             crate::world_event::EventKind::PopulationBoom,
             self.units().serial_of(city),

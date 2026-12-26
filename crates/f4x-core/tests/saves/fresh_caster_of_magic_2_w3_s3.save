@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 74d753e12c746976
+// f4x save, version 7, game 0.2.0, checksum 70d5f8fa724daa33
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "dfedf3fdae44783cde3afcb545e497e35177109fd4cd90b67e12dbc9f2b6da8a",
+    content: "56b47c5b6987fcc3cd857bb00fd3f15a59d7b66f91c283488398c8585fd2ba77",
     human: None,
     diplomacy: (
         pairs: [],
@@ -260,7 +260,7 @@
         fame: 0,
         books: [(Life, 10)],
         retorts: [14],
-        skill_points: 381,
+        skill_points: 400,
         skill_left: 20,
         mana_pct: 33,
         research_pct: 34,
@@ -270,7 +270,7 @@
         starting_spells: [120, 121, 123, 124, 125, 126, 128, 129, 138, 200, 213],
         lent_spells: [],
         starting_primary: Some(Life),
-        candidates: [202, 229, 671, 201, 207, 203, 122, 147],
+        candidates: [202, 229, 201, 671, 207, 203, 122, 147],
         researching: None,
         research_remaining: 0,
         fortress: Some((plane: Arcanus, x: 44, y: 21)),
@@ -287,7 +287,7 @@
         fame: 0,
         books: [(Chaos, 10)],
         retorts: [8],
-        skill_points: 381,
+        skill_points: 400,
         skill_left: 20,
         mana_pct: 33,
         research_pct: 34,
@@ -314,8 +314,8 @@
         fame: 0,
         books: [(Chaos, 5), (Death, 6)],
         retorts: [15],
-        skill_points: 463,
-        skill_left: 22,
+        skill_points: 441,
+        skill_left: 21,
         mana_pct: 33,
         research_pct: 34,
         skill_pct: 33,

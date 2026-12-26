@@ -1,5 +1,7 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
+    // The manual: a road takes a whole move whatever the land, an enchanted one half a move, also for who flies.
+    step: (road: 1, enchanted_road: 0.5, fliers_use_roads: true),
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     city: (buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
@@ -56,6 +58,8 @@ Patch(
     wizard: (start_food: [8, 10, 10], noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
         cost_cuts_multiply: true,
+        // The manual's ninth and tenth book: 5% off the price and 8% more research in the realm, each.
+        book_steps_from: 8, book_step_percent: 5, book_research: Some((8, 8)),
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
         fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.

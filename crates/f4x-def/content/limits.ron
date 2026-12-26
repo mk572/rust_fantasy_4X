@@ -166,7 +166,10 @@
     (files: ["rules.ron"], fields: ["months_per_year"], min: 1, max: 100),
     // A step over open ground that costs nothing never ends a turn; one along a road may cost nothing.
     (files: ["rules.ron"], fields: ["step.open"], min: 0.5, max: 100),
-    (files: ["rules.ron"], fields: ["step.road"], min: 0, max: 100),
+    (files: ["rules.ron"], fields: ["step.road", "step.enchanted_road"], min: 0, max: 100),
+    // What a running event adds to a unit or takes from it, and how many times over power counts.
+    (files: ["rules.ron"], fields: ["events.running.units.gives.1"], min: -20, max: 20),
+    (files: ["rules.ron"], fields: ["events.running.mana_times", "events.running.research_times", "events.running.skill_times"], min: 0, max: 10),
     // The city screen draws the squares a city works in the room of five by five.
     (files: ["rules.ron"], fields: ["city.area_radius"], min: 1, max: 4),
     (files: ["rules.ron"], fields: ["city.sight"], min: 0, max: 20),

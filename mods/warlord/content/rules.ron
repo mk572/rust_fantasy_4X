@@ -2,6 +2,10 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     first_year: 1500,
+    // `MODDING.INI`, `[OverlandMovement]`: half a move along a road, on both planes, also for who flies.
+    step: (road: 0.5, enchanted_road: 0.5, fliers_use_roads: true),
+    // 60 points of work make a road (`RoadBuildingSpeed`): 15 a turn on easy ground, 10, 8 and 6 on worse.
+    work: (road_turns: [(Grassland, 4), (Desert, 4), (Forest, 4), (Hills, 6), (Tundra, 6), (Mountains, 10), (Swamp, 8), (SorceryNode, 6), (NatureNode, 4), (ChaosNode, 10)], river_turns: Some(6)),
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI`).
     // `CreateUnit.CAS`: a city that starves (less food than citizens; the script counts food in halves) trains weak units.
@@ -56,6 +60,11 @@ Patch(
     wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on Lunatic and Phantasm.
         cost_cuts_multiply: true,
+        // `CCost.CAS` and `BookResearchMultiplier`: each book beyond six takes 3% off the price in its realm, each beyond five
+        // makes its research 95% as long.
+        book_steps_from: 6, book_step_percent: 3, book_research: Some((5, 6)),
+        // All that was spent on research shortens the Spell of Mastery.
+        mastery_gained_percent: 100, mastery_discount: 0,
         evil_omens_percent: 0,
         // The fortress gives 9 power, 1 a book, and a quarter of the square of the books beyond six (`EcoPower.CAS`).
         fortress_flat: 9, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, fortress_square: Some((6, 4)),
@@ -171,7 +180,9 @@ Patch(
         // One time in 200 each turn (the program's `Cool_Off_Volcanoes`).
         cool_per_mille: 5,
         // Corruption stays until it is cleaned; Gaia's Blessing cleans it and turns volcanoes to forest one time in four (`Game.pas`).
-        corruption_fade_percent: 0, gaia_purify_die: 4, gaia_volcano_die: 4, gaia_volcano_becomes: Forest,
+        corruption_fade_percent: 0, gaia_purify_die: 4, gaia_volcano_die: 4, gaia_volcano_becomes: Forest, gaia_swamp: Some((10, Forest)),
+        // `Spells.pas`: another's overland spell fills the pool by the smaller of four times its base price and 500 less it.
+        power_link: (cheap_below: 101, pool: Some((most: 5000, percent: 34, lost_with_link: true))),
         // A new volcano brings a mineral one time in ten (`ore.ini` `[Volcano]`: ores 75 of 750; Caster of Magic's 75 of 375).
         mineral_percent: 10,
         // Stream of Life heals Death creatures but not undead.
@@ -202,13 +213,13 @@ Patch(
     // Short were.
     events: (plague_siege_spell: Some(195 /* pestilence */), table: [
             (event: great_meteor, weight: 1, from_turn: 150),
-            (event: gift, weight: 1),
+            (event: gift, weight: 1, from_turn: 80),
             (event: stroke_of_genius, weight: 1),
             (event: marriage, weight: 1, from_turn: 100),
             (event: earthquake, weight: 1),
             (event: piracy, weight: 1),
-            (event: plague, weight: 1),
-            (event: rebellion, weight: 1),
+            (event: plague, weight: 1, from_turn: 100),
+            (event: rebellion, weight: 1, from_turn: 120),
             (event: donation, weight: 1),
             (event: depletion, weight: 1),
             (event: new_minerals, weight: 1),
@@ -223,8 +234,19 @@ Patch(
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
         gift_value: 3100, gift_any_item: true,
         flux_cost_cut: 0, moon_gain_percent: 50, moon_loss_percent: 33, stroke_mastery_research: 10000,
-        bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
-        sorcery_skill_times: 3),
+        bad_moon_resistance: 0, nature_creature_bonus: 0, chaos_damage_percent: 33,
+        sorcery_skill_times: 1,
+        // What holds while an event lasts (`Game.pas`, `UnitCalc.pas`, `DResist.CAS`).
+        running: [
+            (event: good_moon, units: Some((creatures: false, gives: [(Melee, 1), (Ranged, 1), (Defense, 1), (Moves, 1)]))),
+            (event: bad_moon, units: Some((creatures: false, gives: [(Resistance, -3)]))),
+            (event: conjunction_nature, mana_times: Some(2), units: Some((creatures: true, gives: [(Melee, 2), (Ranged, 2), (Defense, 2), (Resistance, 2)]))),
+            (event: conjunction_chaos, research_times: Some(2)),
+            (event: conjunction_sorcery, skill_times: Some(2), dispel_resist_percent: 100),
+        ],
+        // An event may end from its sixth turn on, by 3 percent more each turn; pirates take 30 to 79 percent.
+        conjunction_changes_nodes: false, end_chance: Some((5, 3)), pirates_die: 50,
+    ),
     // How a computer wizard of the levels that make one from nothing picks its retorts (`airetort.ini`: for each mix of books a
     // primary and a secondary retort, the primary with a chance of `AIPrimaryRetortChance` 50 percent). The numbers are
     // Warlord's retort numbers turned into ours: 22 tactician, 15 conjurer, 10 archmage, 14 runemaster, 8 channeler, 20 astrologer,

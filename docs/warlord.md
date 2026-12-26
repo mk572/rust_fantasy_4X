@@ -91,6 +91,11 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
 The score options (`game-settings.md` section 5.4) stand in the place of the custom settings; which are built is in
 `warlord-parity.md`.
 
+- **Shared with Caster of Magic II** (`caster-of-magic-2.md`), because both run the same Windows program: how events end, their
+  first turns and what they do while they last (`events.running`), the pool of Power Link (5000 here, lost with the link),
+  fliers on roads, Gaia's Blessing on swamps, and research that shortens the Spell of Mastery. Warlord's own numbers: half
+  a move along any road, 4 to 10 turns to build one, 3% off the price for each book beyond six and 6% more research for
+  each beyond five; its moons still act on temples.
 - **Who starts where** (`scratch_wizards.myrran` in `rules.ron`): most of the others start on the human's plane; with four
   others or more at least one starts on the other plane. Wizards are made Myrran or ordinary until that fits.
 - **Starting spells** (`spell_library` in `rules_settings.ron`, from `spells.ini` `[SpellsInBooks]`): the numbers of spells

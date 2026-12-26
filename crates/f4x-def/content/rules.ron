@@ -3,8 +3,8 @@
     first_year: 1400,
     months_per_year: 12,
     // What a step costs: over open ground (also flying, sailing, and in woods or hills for one at home there), and
-    // along a road.
-    step: (open: 1, road: 0.5),
+    // along a road, and along an enchanted one (all of Myrror's are).
+    step: (open: 1, road: 0.5, enchanted_road: 0),
     // How units are taken over the sea, by the AI and by the ship a player is offered: boarding squares that get a path
     // search per group; how far from a unit one is looked for; how many turns longer than the best a unit may walk and
     // still be taken aboard.
@@ -92,7 +92,7 @@
     score: (townsfolk_per_point: 2, conquest: 50, fame_points: 2, mastery: 250, time_from: 2000, time_per_turn: 2, best_possible: 8000),
     // The random events: the pressure's die and the tries of a draw; the victims' weights; when one ends (a d20,
     // after three turns; a world event when the roll is not over the turns less two); piracy, donation, plague.
-    events: (pressure_die: 512, draw_tries: 5, moon_gain_percent: 100, moon_loss_percent: 50, good_weight_from: 600, weight_most: 500, end_die: 20, end_after: 3, world_end_less: 2,
+    events: (pressure_die: 512, draw_tries: 5, conjunction_changes_nodes: true, moon_gain_percent: 100, moon_loss_percent: 50, good_weight_from: 600, weight_most: 500, end_die: 20, end_after: 3, world_end_less: 2,
         piracy_min_gold: 100, pirates_base: 29, pirates_die: 21, donation_base: 100, donation_die: 100, donation_step: 5, plague_die: 10, plague_least: 2,
         // The draw: equal chances, in the order of `EVENTS.LBX`.
         table: [

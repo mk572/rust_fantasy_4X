@@ -403,10 +403,12 @@ impl World {
 
     fn collect_power(&mut self, player: PlayerId, split: &PowerShares, research: i32) {
         let skill_times = self.events.skill_times(&self.content.rules.config.events);
+        let linked = self.link_power(player);
+        self.drain_link(player, linked);
         let drawn = self.rune_power(player);
         if drawn > 0 {
             if let Some((mut w, _)) = self.wizard_mut_with_rules(player) {
-                w.get_mut::<crate::wizard::sheet::RuneStore>().0 -= drawn;
+                w.get_mut::<crate::wizard::sheet::PowerStores>().runes -= drawn;
             }
         }
         let mana = match self.wizard_mut_with_rules(player) {

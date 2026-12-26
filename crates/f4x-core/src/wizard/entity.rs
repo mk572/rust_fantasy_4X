@@ -41,7 +41,7 @@ pub(crate) type WizardBundle = (
     Candidates,
     Fame,
     Origin,
-    sheet::RuneStore,
+    sheet::PowerStores,
 );
 
 pub fn portrait_of(num: u16) -> u8 {

@@ -168,12 +168,47 @@ impl World {
         } else {
             numbers.up_to.saturating_sub(cost)
         };
-        if let Some(t) = self.treasury_mut(owner) {
-            t.mana += HalfInt::from_int(gain.min(i32::MAX as u32 / 4) as i32);
+        let gain = gain.min(i32::MAX as u32 / 4) as i32;
+        if let Some(pool) = numbers.pool {
+            if let Some((mut w, _)) = self.wizard_mut_with_rules(owner) {
+                let mut store = w.get_mut::<crate::wizard::sheet::PowerStores>();
+                store.link = (store.link + gain).min(pool.most);
+            }
+        } else if let Some(t) = self.treasury_mut(owner) {
+            t.mana += HalfInt::from_int(gain);
+        }
+    }
+
+    /// The power the pool of a wizard's link gives this turn.
+    pub(crate) fn link_power(&self, player: PlayerId) -> i32 {
+        let Some(pool) = self.content.rules.config.spell_effects.power_link.pool else {
+            return 0;
+        };
+        match self.wizard(player) {
+            Some(w) if self.has_global_effect(player, GlobalEffect::PowerLink) => {
+                w.link_store() * pool.percent / 100
+            }
+            _ => 0,
+        }
+    }
+
+    /// Takes `drawn` out of the pool; all of it when it is gone with the link.
+    pub(crate) fn drain_link(&mut self, player: PlayerId, drawn: i32) {
+        let Some(pool) = self.content.rules.config.spell_effects.power_link.pool else {
+            return;
+        };
+        let gone = pool.lost_with_link && !self.has_global_effect(player, GlobalEffect::PowerLink);
+        if let Some((mut w, _)) = self.wizard_mut_with_rules(player) {
+            let mut store = w.get_mut::<crate::wizard::sheet::PowerStores>();
+            store.link = if gone { 0 } else { store.link - drawn };
         }
     }
 
     pub(crate) fn power_link_counters(&self, caster: PlayerId) -> bool {
+        let numbers = &self.content.rules.config.spell_effects.power_link;
+        if numbers.pool.is_some() {
+            return false;
+        }
         self.player_ids()
             .into_iter()
             .any(|p| p != caster && self.has_global_effect(p, GlobalEffect::PowerLink))

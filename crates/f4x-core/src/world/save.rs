@@ -23,7 +23,7 @@ use crate::unit::{Experience, Hurt, MovesLeft, Order, Unit};
 use crate::wizard::entity::Wizard;
 use crate::wizard::magic::Retort;
 use crate::wizard::sheet::{
-    Books, Candidates, KnownSpells, Origin, PowerSplit, Research, Retorts, RuneStore, Skill,
+    Books, Candidates, KnownSpells, Origin, PowerSplit, PowerStores, Research, Retorts, Skill,
     WizardMut,
 };
 use crate::world::World;
@@ -350,6 +350,8 @@ pub struct WizardSave {
     pub research_remaining: i32,
     #[serde(default, skip_serializing_if = "is_none_stored")]
     pub rune_store: i32,
+    #[serde(default, skip_serializing_if = "is_none_stored")]
+    pub link_store: i32,
     pub fortress: Option<Position>,
     pub summon_at: Option<Position>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -409,6 +411,7 @@ impl WizardSave {
             researching: w.researching().as_ref().map(name),
             research_remaining: w.research_remaining(),
             rune_store: w.rune_store(),
+            link_store: w.link_store(),
             fortress: w.fortress(),
             summon_at: w.summon_at(),
             more_circles: w.summon_circles().into_iter().skip(1).collect(),
@@ -482,7 +485,10 @@ impl WizardSave {
             spell: self.researching.as_ref().map(id).transpose()?,
             remaining: self.research_remaining,
         };
-        *wizard.get_mut::<RuneStore>() = RuneStore(self.rune_store);
+        *wizard.get_mut::<PowerStores>() = PowerStores {
+            runes: self.rune_store,
+            link: self.link_store,
+        };
         Ok(())
     }
 }

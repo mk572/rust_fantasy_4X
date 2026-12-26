@@ -44,12 +44,10 @@ impl World {
         let work = &self.content.rules.config.work;
         let class = self.economy().terrain_class_at(at)?;
         let (_, ground) = *work.road_turns.iter().find(|&&(c, _)| c == class)?;
-        let bridge = if grid.has_river(at.x as i32, at.y as i32) {
-            work.bridge_turns
-        } else {
-            0
-        };
-        Some(ground + bridge)
+        if !grid.has_river(at.x as i32, at.y as i32) {
+            return Some(ground);
+        }
+        Some(work.river_turns.unwrap_or(ground + work.bridge_turns))
     }
 
     pub fn construction_points(&self, units: &[hecs::Entity]) -> u32 {

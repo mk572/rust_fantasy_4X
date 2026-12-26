@@ -12,8 +12,8 @@ use f4x_def::half_int::HalfInt;
 use crate::rules::UnitKind;
 use crate::world::{Event, World};
 use crate::world_event::{
-    donation, fires, flat_end, pick_victim, pirates_take, victim_weights, world_end, EventKind,
-    EventNotice, Voice,
+    donation, end_die, fires, flat_end, pick_victim, pirates_take, victim_weights, world_end,
+    EventKind, EventNotice, Voice,
 };
 
 use f4x_def::rules::event::EventRow;
@@ -591,7 +591,7 @@ impl World {
             return true;
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
-        let mut over = flat_end(&rules, rng.roll(rules.end_die), turns);
+        let mut over = flat_end(&rules, rng.roll(end_die(&rules)), turns);
         self.events.age(kind);
         if self.ecs.get::<&Population>(city).map_or(0, |p| p.figures) < rules.plague_least {
             over = true;
@@ -621,7 +621,7 @@ impl World {
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
         let rules = self.content.rules.config.events.clone();
-        let over = flat_end(&rules, rng.roll(rules.end_die), turns);
+        let over = flat_end(&rules, rng.roll(end_die(&rules)), turns);
         self.events.age(kind);
         if over {
             self.events.end(kind);
@@ -643,7 +643,7 @@ impl World {
         }
         let turns = self.events.get(kind).map_or(0, |l| l.turns);
         let rules = self.content.rules.config.events.clone();
-        let over = world_end(&rules, rng.roll(rules.end_die), turns);
+        let over = world_end(&rules, rng.roll(end_die(&rules)), turns);
         self.events.age(kind);
         if over {
             self.events.end(kind);

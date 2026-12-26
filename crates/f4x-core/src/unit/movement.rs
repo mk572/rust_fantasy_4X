@@ -190,9 +190,11 @@ impl Economy<'_> {
         to: Position,
         traits: StackTraits,
     ) -> Result<HalfInt, MoveError> {
-        let terrain_cost = match self.step_entry(profile, to, traits)? {
-            StepEntry::Flat(cost) => return Ok(cost),
-            StepEntry::Land(cost) => cost,
+        let step = self.content.rules.config.step;
+        let (terrain_cost, flat) = match self.step_entry(profile, to, traits)? {
+            StepEntry::Flat(cost) if !step.fliers_use_roads => return Ok(cost),
+            StepEntry::Flat(cost) => (cost, true),
+            StepEntry::Land(cost) => (cost, false),
         };
         let Some(map) = self.map else {
             return Err(MoveError::NoMap);
@@ -200,8 +202,8 @@ impl Economy<'_> {
         let road = |p: Position| map.plane(p.plane).has_road(p.x as i32, p.y as i32);
         let river = |p: Position| map.plane(p.plane).has_river(p.x as i32, p.y as i32);
         if !(road(from) && road(to)) {
-            return Ok(if self.river_roads && river(from) && river(to) {
-                terrain_cost.min(self.content.rules.config.step.road)
+            return Ok(if self.river_roads && !flat && river(from) && river(to) {
+                terrain_cost.min(step.road)
             } else {
                 terrain_cost
             });
@@ -212,11 +214,12 @@ impl Economy<'_> {
                     .plane(p.plane)
                     .has_enchanted_road(p.x as i32, p.y as i32)
         };
-        Ok(if magic(from) && magic(to) {
-            HalfInt::ZERO
+        let along = if magic(from) && magic(to) {
+            step.enchanted_road
         } else {
-            self.content.rules.config.step.road
-        })
+            step.road
+        };
+        Ok(if flat { along.min(terrain_cost) } else { along })
     }
 
     pub(crate) fn step_entry(

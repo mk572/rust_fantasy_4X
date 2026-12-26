@@ -5,6 +5,7 @@ use f4x_core::rules::{Duration, SpellId, SpellTarget};
 use f4x_core::world::testutil::Table;
 use f4x_core::world_event::EventKind;
 use f4x_def::content::Content;
+use f4x_def::half_int::HalfInt;
 
 use crate::support::{mod_worlds, with_mod};
 
@@ -192,6 +193,91 @@ fn a_computer_wizards_outpost_adds_its_levels_excess_over_a_hundred_to_the_growt
                 (moved - want).abs() <= 1,
                 "{name}: bonus +{more}: the tens moved by {moved}, wanted about {want}"
             );
+        }
+    }
+}
+
+const WITH_RUNNING_EVENTS: [&str; 2] = ["caster_of_magic_2", "warlord"];
+
+#[test]
+fn a_running_event_does_to_cities_units_and_spells_what_its_row_says() {
+    use f4x_core::rules::{Stat, UnitKind};
+    let quiet = |m: &str| {
+        let mut w = mod_worlds(m).remove(0).1;
+        w.scenario_change_settings(|g| g.events.random_events = false);
+        w
+    };
+    for m in WITH_RUNNING_EVENTS {
+        let rules = with_mod(m).rules.config.events.clone();
+        assert!(!rules.running.is_empty(), "{m}: no event has a row");
+        let calm = quiet(m);
+        let p = calm.wizards()[0];
+        let before = calm.income(p);
+        let mut later = quiet(m);
+        later.start_player_turn(p, 1);
+        for row in &rules.running {
+            let name = format!("{m}: {:?}", row.event);
+            let mut under = quiet(m);
+            under.scenario_start_event(row.event);
+            assert_eq!(
+                under.dispel_percent(None, Some(p)),
+                calm.dispel_percent(None, Some(p)) + row.dispel_resist_percent,
+                "{name}"
+            );
+            let after = under.income(p);
+            assert_eq!(
+                after.split.research,
+                before.split.research * row.research_times.unwrap_or(1),
+                "{name}"
+            );
+            assert_eq!(
+                after.split.mana,
+                before.split.mana * row.mana_times.unwrap_or(1),
+                "{name}"
+            );
+            let gifts = row.units.as_ref();
+            let moves: i32 = gifts
+                .iter()
+                .flat_map(|u| &u.gives)
+                .filter(|(stat, _)| *stat == Stat::Moves)
+                .map(|&(_, more)| more)
+                .sum();
+            let points = |w: &Table| w.wizard(p).expect("a wizard").skill_points();
+            let had = points(&under);
+            under.start_player_turn(p, 1);
+            assert_eq!(
+                points(&under) - had,
+                (points(&later) - points(&calm)) * row.skill_times.unwrap_or(1),
+                "{name}"
+            );
+            let units = under.units();
+            for u in units.player_units(p) {
+                let creature = units
+                    .unit_def(u)
+                    .is_some_and(|d| d.kind == UnitKind::Summoned);
+                let meant = gifts.is_some_and(|g| g.creatures == creature);
+                assert_eq!(
+                    units.unit_moves_left(u),
+                    units.unit_max_moves(u) + HalfInt::from_int(if meant { moves } else { 0 }),
+                    "{name}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn an_event_ends_by_the_chance_of_its_rules() {
+    use f4x_core::world_event::{end_die, flat_end, world_end};
+    for m in WITH_RUNNING_EVENTS {
+        let rules = with_mod(m).rules.config.events.clone();
+        let (after, percent) = rules.end_chance.expect("a chance");
+        let die = end_die(&rules);
+        for turns in 0..=after + die {
+            let ends = (1..=die).filter(|&r| world_end(&rules, r, turns)).count() as u32;
+            assert_eq!(ends, (turns.saturating_sub(after) * percent).min(die));
+            let flat = (1..=die).filter(|&r| flat_end(&rules, r, turns)).count() as u32;
+            assert_eq!(flat, ends);
         }
     }
 }

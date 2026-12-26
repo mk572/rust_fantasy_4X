@@ -49,14 +49,31 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 - **Wind Mastery** lets all units of its wizard fly, 1 further; when it ends they hover until they reach land
   (`hovers_after`). Warlord has the same spell. The program lets such a unit fly on the map and walk on water in battle; ours
   walks on water in both.
+- **Roads** take a whole move whatever the land, on both planes and for who flies too (`step`); in I an enchanted road and
+  Myrror's take half a move. Engineers need 2 turns on easy land and 5 on mountains (`RoadBuildingSpeed`).
+- **Events**: one ends from its sixth turn on, by 3 percent more each turn (`end_chance`), and pirates take 30 to 79
+  percent. What the moons and conjunctions do while they last is in `running` and `spell_prices`: nodes and temples are left
+  alone, units, cities and spells change. Gifts come from turn 80, plagues from 100, rebellions from 120.
+- **Wizards**: each book beyond eight takes 5% off the price and 8% off the length of research in its realm (`book_research`);
+  the fortress gives 10 power and 1.5 for each book of a realm with four or more; skill starts at 10 and the square of those
+  books; all that was spent on research shortens the Spell of Mastery. A Conjurer's research takes 75%, a Specialist's 88%.
+- **Power Link** fills a pool (`power_link.pool`): 7500 at most, and 34% of it is power each turn. Warlord's holds 5000 and
+  is lost with the link.
+- **Land**: Gaia's Blessing makes forest of volcanoes and swamps, corruption never fades by itself, and there are a volcanic and
+  a frozen climate as in Warlord.
 - **Tree of Knowledge** opens the Armorer's Guild, the Fantastic Stable and the Linking Towers, as in Warlord.
 
 ## Still to do
 
 II started as a copy of I. What is not named above has not been compared with the Windows game and is still the DOS value.
 
-- **Tables not compared**: retorts, terrain and minerals, the rest of `MODDING.INI`, the upkeep and the
-  effects of the spells. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races.
+- **Tables not compared**: heroes and their abilities, `TERRAIN.INI`, the libraries of the realms (`SpellsInBooks`), the
+  upkeep and the effects of the spells.
+- **Not built**, in Warlord neither: the events Monster Invasion (from turn 50) and Raising Island (from turn 160), and the
+  retiring of weak wizards. Stroke of Genius finishes a spell here; the program adds the average cost of the spells on
+  offer, up to 9999, to the research.
+- **Otherwise by design**: the program halves the growth of neutral cities and ends it by level; ours grow like a wizard's,
+  because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, minerals and the other numbers of `MODDING.INI`.
 - **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.
 
 ## Found on the way

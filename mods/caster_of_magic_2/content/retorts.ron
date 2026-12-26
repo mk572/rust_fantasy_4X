@@ -12,9 +12,12 @@
         (num: 13 /* famous */, cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30))], takes_unknown_heroes: true, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hero_base_levels: 2, hire_level_free: true,
             sure_offers: Some((hero: [1], item: [7], mercenaries: [4, 10]))),
         (num: 14 /* runemaster */, cost: 2, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
-        (num: 15 /* conjurer */, cost: 1, requires: []),
+        // Research takes 75% (`ConjurerResearchMultiplier`).
+        (num: 15 /* conjurer */, cost: 1, requires: [], effects: [(condition: SpellIs(Summoning), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)), (condition: SpellIs(Summoning), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: UnitManaUpkeepPercent, op: Percent, value: -25))]),
         (num: 16 /* charismatic */, cost: 1, requires: []),
         (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)), (condition: All([RealmIs(Arcane), Not(SpellIs(Crafting))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))]),
+        // Research takes 88% (`SpecialistResearchMultiplier`).
+        (num: 23 /* specialist */, primary_realm: Some((cost_cut: 12, research_percent: 14, dispel_resist_percent: 50))),
     ],
     // The retorts the program's list no longer holds: its slots 2 to 6, 11 and 12 went to the DLC's own retorts
     // (Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer, Spellweaver; names of `WIZARDS.EXE`).

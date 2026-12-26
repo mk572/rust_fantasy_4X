@@ -3,8 +3,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use f4x_def::half_int::HalfInt;
-
 use crate::city::economy::Economy;
 use crate::fast::FastSet;
 use crate::map::{Plane, Position};
@@ -40,6 +38,7 @@ impl Economy<'_> {
         let ground = map.plane(plane);
         let (width, height) = (ground.width(), ground.height());
         let squares = width as usize * height as usize;
+        let step = self.content.rules.config.step;
         let mut roads = Vec::with_capacity(squares);
         let mut costs = Costs {
             enter: Vec::with_capacity(squares),
@@ -56,12 +55,17 @@ impl Economy<'_> {
                 });
                 let (enter, by_road, by_enchanted_road) =
                     match self.step_entry(profile, Position { plane, x, y }, traits) {
-                        Ok(StepEntry::Flat(cost)) => (Some(cost), Some(cost), Some(cost)),
-                        Ok(StepEntry::Land(cost)) => (
+                        Ok(StepEntry::Flat(cost)) if !step.fliers_use_roads => {
+                            (Some(cost), Some(cost), Some(cost))
+                        }
+                        Ok(StepEntry::Flat(cost)) => (
                             Some(cost),
-                            Some(self.content.rules.config.step.road),
-                            Some(HalfInt::ZERO),
+                            Some(cost.min(step.road)),
+                            Some(cost.min(step.enchanted_road)),
                         ),
+                        Ok(StepEntry::Land(cost)) => {
+                            (Some(cost), Some(step.road), Some(step.enchanted_road))
+                        }
                         Err(_) => (None, None, None),
                     };
                 costs.enter.push(enter);

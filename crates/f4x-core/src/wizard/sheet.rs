@@ -69,9 +69,12 @@ pub struct Candidates(pub Vec<SpellId>);
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Fame(pub i32);
 
-/// Power a rune array has stored from the spells of others.
+/// Power stored from the spells of others: by a rune array, and in the pool of a power link.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct RuneStore(pub i32);
+pub struct PowerStores {
+    pub runes: i32,
+    pub link: i32,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Origin {
@@ -89,7 +92,7 @@ pub(crate) fn bundle() -> (
     Candidates,
     Fame,
     Origin,
-    RuneStore,
+    PowerStores,
 ) {
     Default::default()
 }
@@ -214,8 +217,12 @@ impl<'a> Wizard<'a> {
             .unwrap_or_default()
     }
 
+    pub fn link_store(&self) -> i32 {
+        self.component::<PowerStores>().map_or(0, |s| s.link)
+    }
+
     pub fn rune_store(&self) -> i32 {
-        self.component::<RuneStore>().map_or(0, |r| r.0)
+        self.component::<PowerStores>().map_or(0, |s| s.runes)
     }
 
     pub fn researching(&self) -> Option<SpellId> {
@@ -354,7 +361,13 @@ impl<'a> Wizard<'a> {
     }
 
     pub fn research_bonus(&self, rules: &Rules, def: &SpellDef) -> i32 {
-        self.extra_books(rules, def) * rules.config.wizard.book_step_percent
+        let w = &rules.config.wizard;
+        let books = match w.book_research {
+            Some(_) if def.realm == Realm::Arcane => 0,
+            Some((beyond, percent)) => (self.books_in(def.realm) - beyond).max(0) * percent,
+            None => self.extra_books(rules, def) * w.book_step_percent,
+        };
+        books
             + retort::research_bonus(rules, &self.retorts(), &self.known(), def)
             + self
                 .primary(rules, def.realm)

@@ -329,8 +329,8 @@ impl World {
                 continue;
             }
             if let Some((mut w, _)) = self.wizard_mut_with_rules(player) {
-                let mut store = w.get_mut::<crate::wizard::sheet::RuneStore>();
-                store.0 = (store.0 + stored).min(most);
+                let mut store = w.get_mut::<crate::wizard::sheet::PowerStores>();
+                store.runes = (store.runes + stored).min(most);
             }
         }
     }

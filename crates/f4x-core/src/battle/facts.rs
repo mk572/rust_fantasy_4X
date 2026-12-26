@@ -672,6 +672,7 @@ impl World {
                     (Stat::Defense, bonus.defense),
                     (Stat::Resistance, bonus.resistance),
                     (Stat::ToHit, bonus.to_hit),
+                    (Stat::ToBlock, bonus.to_block),
                 ] {
                     let attack = matches!(stat, Stat::Melee | Stat::Ranged);
                     if value != 0 && (!attack || has(stat)) {
@@ -681,6 +682,19 @@ impl World {
             }
         }
         mods
+    }
+
+    /// What the events that last just now give a unit of this kind; an attack only where it has one.
+    fn event_modifiers(&self, def: &UnitDef) -> Vec<Modifier> {
+        let rules = &self.content.rules.config.events;
+        self.events
+            .unit_gifts(rules, def.kind == UnitKind::Summoned)
+            .into_iter()
+            .filter(|&(stat, _)| {
+                !matches!(stat, Stat::Melee | Stat::Ranged) || def.has_attack(stat)
+            })
+            .map(|(stat, more)| Modifier::new(stat, ModOp::Add, more, Source::Other))
+            .collect()
     }
 
     fn unit_facts(
@@ -706,6 +720,7 @@ impl World {
         sheet
             .modifiers
             .extend(self.retort_battle_modifiers(unit, side, def));
+        sheet.modifiers.extend(self.event_modifiers(def));
         sheet.granted = view.unit_granted_abilities(unit);
         sheet.weapon_bound = view.unit_weapon_abilities(unit);
         sheet.enchantments = view.unit_enchantment_ids(unit);

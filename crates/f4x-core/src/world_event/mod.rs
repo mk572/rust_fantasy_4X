@@ -158,7 +158,31 @@ impl Events {
         change
     }
 
-    pub fn node_power(&self, realm: Realm, power: i32) -> i32 {
+    /// The rules of the events that last just now.
+    pub fn running<'a>(
+        &'a self,
+        rules: &'a EventRules,
+    ) -> impl Iterator<Item = &'a f4x_def::rules::RunningEvent> {
+        rules.running.iter().filter(|r| self.is_ongoing(r.event))
+    }
+
+    /// What the running events give a unit: a creature, or anyone else.
+    pub fn unit_gifts(&self, rules: &EventRules, creature: bool) -> Vec<(crate::rules::Stat, i32)> {
+        self.running(rules)
+            .filter_map(|r| r.units.as_ref())
+            .filter(|u| u.creatures == creature)
+            .flat_map(|u| u.gives.iter().copied())
+            .collect()
+    }
+
+    pub fn dispel_resist_percent(&self, rules: &EventRules) -> u32 {
+        self.running(rules).map(|r| r.dispel_resist_percent).sum()
+    }
+
+    pub fn node_power(&self, rules: &EventRules, realm: Realm, power: i32) -> i32 {
+        if !rules.conjunction_changes_nodes {
+            return power;
+        }
         let mut power = power;
         for (kind, colour) in [
             (EventKind::ConjunctionChaos, Realm::Chaos),
@@ -269,11 +293,30 @@ pub fn pick_victim(weights: &[i32], roll: i32) -> Option<usize> {
     None
 }
 
+/// The die an event's end is rolled on.
+pub fn end_die(rules: &EventRules) -> u32 {
+    if rules.end_chance.is_some() {
+        100
+    } else {
+        rules.end_die
+    }
+}
+
+fn chance_to_end((after, percent): (u32, u32), roll: u32, turns: u32) -> bool {
+    roll <= turns.saturating_sub(after) * percent
+}
+
 pub fn flat_end(rules: &EventRules, roll: u32, turns: u32) -> bool {
+    if let Some(chance) = rules.end_chance {
+        return chance_to_end(chance, roll, turns);
+    }
     roll == 1 && turns > rules.end_after
 }
 
 pub fn world_end(rules: &EventRules, roll: u32, turns: u32) -> bool {
+    if let Some(chance) = rules.end_chance {
+        return chance_to_end(chance, roll, turns);
+    }
     turns > rules.end_after && i64::from(roll) <= i64::from(turns) - i64::from(rules.world_end_less)
 }
 

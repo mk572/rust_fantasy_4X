@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 614483d7224729a1
+// f4x save, version 7, game 0.2.0, checksum c18bff5b84a7df2f
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "4fd0cb13d010e7e0fe1c13a419d8e13e1a9a878ad05954dc0b29024e3c9f5c3c",
+    content: "383615eaf0db7671c36f8b02513152cc40ad755fe8fd9d97d22047feac88e82a",
     human: None,
     diplomacy: (
         pairs: [],
@@ -314,7 +314,7 @@
         starting_spells: [1, 4, 5, 42, 44, 48, 50, 200, 201, 213, 219, 403],
         lent_spells: [],
         starting_primary: Some(Sorcery),
-        candidates: [202, 7, 255, 40, 52, 58, 250, 59],
+        candidates: [202, 7, 40, 52, 255, 58, 250, 59],
         researching: None,
         research_remaining: 0,
         fortress: Some((plane: Arcanus, x: 38, y: 11)),

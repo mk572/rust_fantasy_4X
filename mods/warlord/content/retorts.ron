@@ -8,12 +8,13 @@
         (num: 8 /* channeler */, cost: 2, requires: [], effects: [(effect: Modify(stat: SpellUpkeepPercent, op: Percent, value: -50)), (effect: Modify(stat: CastingDistance, op: Set, value: 2)), (condition: InBattle, effect: Modify(stat: SpellCostPercent, op: Add, value: -12))], library_favors: Some((spells: CombatOnly, weight: 4))),
         (num: 9 /* myrran */, cost: 1, requires: []),
         (num: 10 /* archmage */, cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50)), (effect: Modify(stat: StartingSkill, op: Percent, value: 50))]),
-        (num: 14 /* runemaster */, cost: 1, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1)),
+        (num: 14 /* runemaster */, cost: 1, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: DispelPower, op: Add, value: 1)),
             // The manual's cuts by where the spell is cast and what it is.
             (condition: All([Not(InBattle), Not(RealmIs(Arcane)), Not(SpellIs(Summoning)), Not(SpellIs(Enchantment))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)),
             (condition: All([Not(InBattle), RealmIs(Arcane), Not(SpellIs(Crafting)), Not(SpellIs(Summoning))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
             (condition: All([InBattle, RealmIs(Arcane)]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
-        (num: 15 /* conjurer */, cost: 1, requires: []),
+        // Research takes 75% (`ConjurerResearchMultiplier`).
+        (num: 15 /* conjurer */, cost: 1, requires: [], effects: [(condition: SpellIs(Summoning), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)), (condition: SpellIs(Summoning), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: UnitManaUpkeepPercent, op: Percent, value: -25))]),
         (num: 16 /* charismatic */, cost: 1, requires: [], effects: [(effect: Modify(stat: DiplomacyGainPercent, op: Percent, value: 100)), (effect: Modify(stat: DiplomacyLossPercent, op: Percent, value: -50)), (effect: Modify(stat: HireCostPercent, op: Percent, value: -50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))]),
         (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))],
             // `CreateUnit.CAS`: the machines (Custom19 1, the `mechanical` ability) the wizard trains.
@@ -32,6 +33,8 @@
             surprises: true, power_warns_above: Some(10), spells_warn: [629 /* apotheosis */],
             home_bonus: (hit_percent: 10, defense: 2), home_gives: [FirstStrike, NegatesFirstStrike],
             gives: [(Teleports, FirstStrike), (NonCorporeal, NegatesFirstStrike)]))),
+        // Research takes 88% (`SpecialistResearchMultiplier`).
+        (num: 23 /* specialist */, primary_realm: Some((cost_cut: 12, research_percent: 14, dispel_resist_percent: 50))),
     ],
     add: [
         // The three retorts Warlord renames and makes over: numbers of their own, the old ones switched off.

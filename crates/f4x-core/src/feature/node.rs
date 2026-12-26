@@ -68,7 +68,7 @@ impl World {
             * i32::try_from(config.magic_percent(self.settings.basic.magic_strength))
                 .unwrap_or(i32::MAX)
             / 100;
-        power = self.events.node_power(node.realm, power);
+        power = self.events.node_power(&config.events, node.realm, power);
         let Some(owner) = node.owner else {
             return 0;
         };

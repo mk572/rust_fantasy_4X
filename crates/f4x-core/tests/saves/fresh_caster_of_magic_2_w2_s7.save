@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum dc3bca284084126a
+// f4x save, version 7, game 0.2.0, checksum 8a4a13681c087fa5
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "dfedf3fdae44783cde3afcb545e497e35177109fd4cd90b67e12dbc9f2b6da8a",
+    content: "56b47c5b6987fcc3cd857bb00fd3f15a59d7b66f91c283488398c8585fd2ba77",
     human: None,
     diplomacy: (
         pairs: [],
@@ -249,7 +249,7 @@
         fame: 0,
         books: [(Death, 10)],
         retorts: [19],
-        skill_points: 381,
+        skill_points: 400,
         skill_left: 20,
         mana_pct: 33,
         research_pct: 34,
@@ -276,8 +276,8 @@
         fame: 0,
         books: [(Nature, 6), (Sorcery, 6)],
         retorts: [],
-        skill_points: 553,
-        skill_left: 24,
+        skill_points: 484,
+        skill_left: 22,
         mana_pct: 33,
         research_pct: 34,
         skill_pct: 33,

@@ -89,7 +89,10 @@ impl World {
         ));
         let times =
             f4x_def::rules::stats::compute(crate::rules::Stat::DispelMultiplier, 1, &changes);
-        let extra = m.dispel_resist_percent(&self.content.rules, realm);
+        let extra = m.dispel_resist_percent(&self.content.rules, realm)
+            + self
+                .events
+                .dispel_resist_percent(&self.content.rules.config.events);
         u32::try_from(times).unwrap_or(1) * (100 + extra)
     }
 

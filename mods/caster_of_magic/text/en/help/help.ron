@@ -55,4 +55,5 @@
     (index: 2161, title: "Weakness", text: "Weakens one enemy unit: its melee and ranged attack fall by 3 unless it passes a resistance check at -2."),
     (index: 2196, title: "Eternal Night", text: "Every battle is fought in Darkness, except at a city with Heavenly Light. The units of other wizards lose 1 resistance, unless they are undead or of the death realm."),
     (index: 699, title: "Sage Master", text: "Your research is 25% faster in every realm, and you make 15 {@research} more each turn."),
+    (index: 1049, title: "Path Finding", text: "The unit and every unit stacked with it cross any land square for one move, as if on a road."),
 ]
