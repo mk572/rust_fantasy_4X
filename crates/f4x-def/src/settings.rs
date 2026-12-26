@@ -862,6 +862,9 @@ pub struct Rarities {
 pub struct SpellLibraryDef {
     #[serde(skip)]
     pub heroes_off: bool,
+    /// The spells the options of the game ban (`OptionRules::spells_banned`).
+    #[serde(skip)]
+    pub banned: Vec<SpellId>,
     pub known: Vec<Rarities>,
     pub researchable: Vec<Rarities>,
     pub chosen: Vec<Rarities>,
@@ -883,7 +886,12 @@ pub struct SpellLibraryDef {
 
 impl SpellLibraryDef {
     pub fn is_open(&self, spell: &crate::rules::SpellDef) -> bool {
-        !(self.heroes_off && spell.needs_heroes) && !spell.of_units && spell.retorts.is_empty()
+        !self.is_out(spell) && !spell.of_units && spell.retorts.is_empty()
+    }
+
+    /// The game as it is played has no such spell.
+    pub fn is_out(&self, spell: &crate::rules::SpellDef) -> bool {
+        (self.heroes_off && spell.needs_heroes) || self.banned.iter().any(|b| b.num() == spell.num)
     }
 
     pub fn row(table: &[Rarities], books: u8) -> Rarities {

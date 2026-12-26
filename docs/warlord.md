@@ -91,6 +91,8 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
 The score options (`game-settings.md` section 5.4) stand in the place of the custom settings; which are built is in
 `warlord-parity.md`.
 
+- **Who starts where** (`scratch_wizards.myrran` in `rules.ron`): most of the others start on the human's plane; with four
+  others or more at least one starts on the other plane. Wizards are made Myrran or ordinary until that fits.
 - **Starting spells** (`spell_library` in `rules_settings.ron`, from `spells.ini` `[SpellsInBooks]`): the numbers of spells
   known, researchable and chosen for 0 to 12 books are the mod's, with at most 10 books of a realm at creation. The uncommon (5
   books and more) and rare (10) spells a wizard chooses are sure to be researchable, not known; the uncommon ones are on offer

@@ -41,6 +41,8 @@ impl App {
         if !chosen.world.heroes_enabled {
             spells.retain(|&s| !content.rules.spells.get(s).needs_heroes);
         }
+        let banned = content.settings.option_rules(&chosen).spells_banned;
+        spells.retain(|s| !banned.contains(s));
         spells
     }
 }

@@ -50,7 +50,9 @@ pub fn generate_lairs(
                     continue;
                 }
                 seen_towers.push((x, y));
-                let budget = create::tower_budget(rng, content, style);
+                let budget = create::tower_budget(rng, content, style)
+                    * i32::from(params.tower_guard_percent)
+                    / 100;
                 let (lair, guards) = create::create(
                     rng,
                     content,

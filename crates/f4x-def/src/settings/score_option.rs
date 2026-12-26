@@ -9,6 +9,8 @@ use super::row::{rows, Kind, Row};
 use super::set::SetValue;
 use super::{GameSettings, SettingsDef};
 use crate::issue::{ContentIssue, IssueKind, Issues};
+use crate::rules::temperament::Personality;
+use crate::rules::SpellId;
 
 /// The numbers of the options a game is played with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -83,6 +85,52 @@ impl OptionChange {
     }
 }
 
+/// On which plane the computer wizards start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StartPlanes {
+    /// Half of them on each.
+    Even,
+    /// As many on the plane of the human as would start on the other one, and the other way round.
+    Inverted,
+    /// All on the plane the human is not on.
+    HumanAlone,
+}
+
+/// What an option changes that no row of the settings holds. The options of a game are put together: lists and
+/// numbers are added, and of a choice the last one counts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OptionRules {
+    pub start_planes: Option<StartPlanes>,
+    /// The budget for the guards of the towers.
+    pub tower_guard_percent: Option<u16>,
+    /// The human starts on the largest continent of its plane.
+    pub human_on_largest_land: bool,
+    /// The numbers of the races no computer wizard starts with.
+    pub ai_races_banned: Vec<u16>,
+    /// What no computer wizard is.
+    pub ai_never: Vec<Personality>,
+    /// Added to a computer wizard's wish for war on the human.
+    pub ai_war_on_human: i32,
+    /// Every wizard starts with these known and cast.
+    pub spells_cast_at_start: Vec<SpellId>,
+    /// No wizard can get these.
+    pub spells_banned: Vec<SpellId>,
+}
+
+impl OptionRules {
+    fn add(&mut self, more: &OptionRules) {
+        self.start_planes = more.start_planes.or(self.start_planes);
+        self.tower_guard_percent = more.tower_guard_percent.or(self.tower_guard_percent);
+        self.human_on_largest_land |= more.human_on_largest_land;
+        self.ai_races_banned.extend(&more.ai_races_banned);
+        self.ai_never.extend(&more.ai_never);
+        self.ai_war_on_human += more.ai_war_on_human;
+        self.spells_cast_at_start.extend(&more.spells_cast_at_start);
+        self.spells_banned.extend(&more.spells_banned);
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreOption {
@@ -96,14 +144,17 @@ pub struct ScoreOption {
     /// The numbers of the options it cannot be chosen with; naming it in one of the two is enough.
     #[serde(default)]
     pub excludes: Vec<u8>,
-    /// By the id of the row. Without any the option is not built yet: it is shown, but cannot be chosen.
+    /// By the id of the row. Without these and without `rules` the option is not built yet: it is shown, but
+    /// cannot be chosen.
     #[serde(default)]
     pub changes: BTreeMap<String, OptionChange>,
+    #[serde(default)]
+    pub rules: OptionRules,
 }
 
 impl ScoreOption {
     pub fn is_built(&self) -> bool {
-        !self.heading && !self.changes.is_empty()
+        !self.heading && (!self.changes.is_empty() || self.rules != OptionRules::default())
     }
 }
 
@@ -162,6 +213,17 @@ impl SettingsDef {
             }
         }
         out.score_options = kept;
+        out
+    }
+
+    /// The rules of the options a game is played with.
+    pub fn option_rules(&self, game: &GameSettings) -> OptionRules {
+        let mut out = OptionRules::default();
+        for option in &self.score_options {
+            if game.score_options.has(option.num) {
+                out.add(&option.rules);
+            }
+        }
         out
     }
 

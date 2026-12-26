@@ -746,7 +746,7 @@ impl<'a> WizardMut<'a> {
                 .spells
                 .iter()
                 .filter(|&(_, d)| {
-                    !(library.heroes_off && d.needs_heroes)
+                    !library.is_out(d)
                         && d.retorts.iter().any(|r| retorts.contains(r))
                         && d.needs.is_empty()
                         && (!d.primary_only || primary == Some(d.realm))
@@ -811,8 +811,8 @@ impl<'a> WizardMut<'a> {
             .filter(|o| total >= i32::from(o.books))
             .flat_map(|o| o.spells.iter().copied())
             .filter(|&s| {
-                let def = content.rules.spells.get(s);
-                !(content.settings.spell_library.heroes_off && def.needs_heroes)
+                let library = &content.settings.spell_library;
+                !library.is_out(content.rules.spells.get(s))
             })
             .collect();
         let (books, known) = {

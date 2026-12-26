@@ -230,6 +230,25 @@ Patch(
             (retort: 303, holding: [8]),
             (retort: 301, fewer_realms_than: 3),
         ],
+        // How many of the others are Myrran, with a human who is not and one who is (`MinimalMyrranWizards` and
+        // `MaximalMyrranWizards`): most start on the plane of the human.
+        myrran: [
+            (wizards: 2, human_not: (0, 0), human: (0, 0)),
+            (wizards: 3, human_not: (0, 2), human: (1, 1)),
+            (wizards: 4, human_not: (0, 2), human: (2, 2)),
+            (wizards: 5, human_not: (1, 2), human: (3, 3)),
+            (wizards: 6, human_not: (1, 2), human: (4, 4)),
+            (wizards: 7, human_not: (2, 3), human: (4, 4)),
+            (wizards: 8, human_not: (2, 3), human: (5, 5)),
+            (wizards: 9, human_not: (2, 3), human: (6, 6)),
+            (wizards: 10, human_not: (2, 3), human: (7, 7)),
+            (wizards: 11, human_not: (3, 4), human: (7, 7)),
+            (wizards: 12, human_not: (3, 4), human: (8, 8)),
+            (wizards: 13, human_not: (3, 4), human: (9, 9)),
+            (wizards: 14, human_not: (3, 4), human: (10, 10)),
+            (wizards: 15, human_not: (4, 5), human: (10, 10)),
+        ],
+        myrran_by_change: true,
         focused: (
             first_percent: 50,
             options: [

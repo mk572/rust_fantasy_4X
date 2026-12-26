@@ -910,6 +910,15 @@ impl<'a> PlayerView<'a> {
         self.world.difficulty()
     }
 
+    /// What the options of the game add to a computer wizard's wish for war on a player.
+    pub fn war_wish_against(&self, other: PlayerId) -> i32 {
+        if self.world.human() == Some(other) {
+            self.world.option_rules().ai_war_on_human
+        } else {
+            0
+        }
+    }
+
     pub fn settings(&self) -> &'a crate::world::setting::GameSettings {
         self.world.settings()
     }

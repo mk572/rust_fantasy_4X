@@ -33,6 +33,7 @@ pub struct GenParams {
     pub difficulty: u8,
     pub lair_guard_percent: u16,
     pub lair_treasure_percent: u16,
+    pub tower_guard_percent: u16,
     pub lair_style: f4x_core::rules::lair::LairStyle,
     pub magic_strength: u8,
     pub mineral_level: u8,

@@ -2,6 +2,8 @@
 //! MAPGEN-Generate_Home_Cities.md`). Left out: its draw of the AI's race after the site, and its
 //! bugs there.
 
+use std::collections::HashSet;
+
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::{Plane, Position};
 use f4x_core::world::rng::GameRng;
@@ -12,6 +14,8 @@ const MAX_PASSES: u32 = 60;
 pub(super) fn fortress_sites(
     world: &mut World,
     planes: &[Plane],
+    // Where the first of them stands.
+    first_on: Option<&HashSet<(u32, u32)>>,
     rng: &mut GameRng,
 ) -> Option<Vec<Position>> {
     let (w, h) = world.map().map(|m| (m.width(), m.height()))?;
@@ -42,7 +46,9 @@ pub(super) fn fortress_sites(
                     .get(pos.x as i32, pos.y as i32)
                     .and_then(|t| world.content().terrains.get(t))
                     .is_none_or(|d| d.class == TerrainClass::Ocean);
+                let elsewhere = k == 0 && first_on.is_some_and(|l| !l.contains(&(pos.x, pos.y)));
                 if water
+                    || elsewhere
                     || placed.iter().any(|f| f.plane == plane && dist(f) < apart)
                     || sites
                         .iter()
@@ -148,7 +154,7 @@ mod tests {
     fn a_game_with_no_map_has_no_sites() {
         let mut rng = GameRng::new(1);
         assert_eq!(
-            fortress_sites(&mut World::new(), &[Plane::Arcanus], &mut rng),
+            fortress_sites(&mut World::new(), &[Plane::Arcanus], None, &mut rng),
             None
         );
     }

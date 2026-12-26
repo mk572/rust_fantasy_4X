@@ -32,6 +32,26 @@ pub fn land_mass(map: &Map, content: &Content, at: Position, limit: usize) -> Ha
     mass(map, content, at, false, limit)
 }
 
+/// The land mass of a plane with the most squares; of equal ones the first from the north.
+pub fn largest_land(map: &Map, content: &Content, plane: Plane) -> HashSet<(u32, u32)> {
+    let mut seen: HashSet<(u32, u32)> = HashSet::new();
+    let mut best = HashSet::new();
+    for y in 0..map.height() {
+        for x in 0..map.width() {
+            let land = is_water(map, content, plane, x as i32, y as i32) == Some(false);
+            if !land || seen.contains(&(x, y)) {
+                continue;
+            }
+            let here = land_mass(map, content, Position { plane, x, y }, usize::MAX);
+            seen.extend(&here);
+            if here.len() > best.len() {
+                best = here;
+            }
+        }
+    }
+    best
+}
+
 pub fn water_body(map: &Map, content: &Content, at: Position) -> HashSet<(u32, u32)> {
     mass(map, content, at, true, usize::MAX)
 }

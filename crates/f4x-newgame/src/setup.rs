@@ -78,6 +78,7 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
         extend_tiny_islands: settings.rules.extend_tiny_islands,
         lair_guard_percent: settings.world.lair_guard_percent,
         lair_treasure_percent: settings.world.lair_treasure_percent,
+        tower_guard_percent: 100,
         lair_style: f4x_core::rules::lair::LairStyle {
             stronger: settings.rules.stronger_lairs,
             treasure: settings.rules.treasure_patch_150,
@@ -138,7 +139,9 @@ pub fn new_game(
     }
     let settings = spec.settings;
     let wizards = settings.basic.opponents + 1;
-    let params = gen_params(&settings);
+    let options = content.settings.option_rules(&settings);
+    let mut params = gen_params(&settings);
+    params.tower_guard_percent = options.tower_guard_percent.unwrap_or(100);
     let map = generate(spec.seed, &params, content)?;
     let mut rng = GameRng::new(spec.seed);
     let mut world = World::begin_world(
@@ -342,13 +345,25 @@ pub fn new_game(
                 let limited = settings.rules.limit_ai_races
                     && !myrran
                     && world.difficulty() >= world.content().rules.config.limited_ai_races_from;
-                let all: Vec<u16> = race_defs
-                    .iter()
-                    .filter(on_plane)
+                let computer = world.human() != Some(PlayerId(k as u8));
+                let banned = |r: &&f4x_core::rules::RaceDef| {
+                    computer && options.ai_races_banned.contains(&r.num)
+                };
+                // With every race of the plane banned a wizard takes one of the other plane.
+                let elsewhere = race_defs.iter().filter(on_plane).all(|r| banned(&r));
+                let mut open: Vec<_> = (race_defs.iter())
+                    .filter(|r| on_plane(r) != elsewhere && !banned(r))
+                    .collect();
+                if open.is_empty() {
+                    open = race_defs.iter().filter(on_plane).collect();
+                }
+                let all: Vec<u16> = open
+                    .into_iter()
                     .map(|r| r.num)
                     .filter(|n| {
                         !limited
-                            || world.human() == Some(PlayerId(k as u8))
+                            || elsewhere
+                            || !computer
                             || world
                                 .content()
                                 .rules
@@ -377,7 +392,8 @@ pub fn new_game(
                 }
             })
             .collect();
-        original::fortress_sites(&mut world, &planes, &mut rng)
+        let land = human_land(&world, planes[0]);
+        original::fortress_sites(&mut world, &planes, land.as_ref(), &mut rng)
     });
     for k in 0..wizards {
         let site = rolled.clone().flatten().map(|v| v[k as usize]);
@@ -397,6 +413,11 @@ pub fn new_game(
             launch_start_ship(&mut world, PlayerId(k), &mut rng);
         }
         reveal_start(&mut world, PlayerId(k), settings.world.start_reveal_radius);
+    }
+    for &spell in &options.spells_cast_at_start {
+        for k in 0..wizards {
+            world.start_with_global(PlayerId(k), spell);
+        }
     }
     crate::treasure::hand_out(&mut world, &mut rng);
     crate::start_lair::place_start_lairs(&mut world, &mut rng);
@@ -558,6 +579,14 @@ fn build_out_start_island(world: &mut World, player: PlayerId, rng: &mut GameRng
     crate::island::build_out(world, at, rng);
 }
 
+/// The land the human is to start on, where the options of the game say so.
+fn human_land(world: &World, plane: Plane) -> Option<std::collections::HashSet<(u32, u32)>> {
+    let asked = world.human().is_some() && world.option_rules().human_on_largest_land;
+    asked.then_some(())?;
+    let land = crate::island::largest_land(world.map()?, world.content(), plane);
+    Some(land)
+}
+
 fn start_player(
     world: &mut World,
     player: PlayerId,
@@ -659,8 +688,20 @@ fn start_player(
     if let Some(site) = site {
         spots = vec![(site.x, site.y)];
     }
-    for &(apart, clear, size) in &passes {
-        for &(x, y) in &spots {
+    let mut tries = vec![spots];
+    if world.human() == Some(player) {
+        if let Some(land) = human_land(world, plane) {
+            let on_it = |at: &(u32, u32)| land.contains(at);
+            let first = tries[0].iter().copied().filter(on_it).collect();
+            // Where nothing on it will do, the rest of the plane stands behind it.
+            tries.insert(0, first);
+        }
+    }
+    let rounds = tries
+        .iter()
+        .flat_map(|spots| passes.iter().map(move |&pass| (spots, pass)));
+    for (spots, (apart, clear, size)) in rounds {
+        for &(x, y) in spots {
             let pos = Position { plane, x, y };
             if fortresses
                 .iter()

@@ -195,7 +195,8 @@ pub(crate) fn open_to_war(
         .filter(|&&p| known::treaty(view, me, p) == Treaty::War)
         .count() as i32;
     let v = values(view, me, other, scene, &ai.memory.get(), reachable, round).enemy
-        - wars * k.war_damp;
+        - wars * k.war_damp
+        + view.war_wish_against(other);
     let late = view.levers().planning.late_declare_cut as f32 * crate::phase::boldness(view, round);
     !busy && reachable && v as f32 >= k.declare as f32 - late
 }

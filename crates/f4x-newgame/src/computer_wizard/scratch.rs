@@ -204,6 +204,7 @@ pub(super) fn make_all(
         .myrran
         .iter()
         .find(|m| u32::from(m.wizards) == wizards)
+        .filter(|_| !super::planes_are_balanced(world))
         .map(|m| if human_myrran { m.human } else { m.human_not });
     let myrran = world.content().rules.config.targets.myrran_retort;
     let mut builds = Vec::new();

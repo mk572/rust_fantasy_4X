@@ -306,6 +306,17 @@ impl World {
         self.add_city_enchantment(city, spell, caster);
     }
 
+    /// A wizard begins the game with a global enchantment known and cast.
+    pub fn start_with_global(&mut self, player: PlayerId, spell: SpellId) {
+        let content = std::sync::Arc::clone(&self.content);
+        if let Some(mut wizard) = self.wizard_mut(player) {
+            wizard.learn(&content, spell);
+        }
+        if !self.has_global(player, spell) {
+            self.add_global(player, spell);
+        }
+    }
+
     pub fn scenario_add_global(&mut self, player: PlayerId, spell: SpellId) {
         self.add_global(player, spell);
     }

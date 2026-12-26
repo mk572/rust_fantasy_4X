@@ -131,14 +131,19 @@ the computer player's own decisions here: there it pays half for a merchant's it
 ## Score options
 
 The mod's "Score Modifiers" screen is in, with all 87 lines on its six pages (`score_options` of
-`rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` there is greyed out and
+`rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` and `rules` there is greyed out and
 still to build. First the ones Caster of Magic for Windows has too (numbers 1 to 29), then Warlord's own (30 to 87).
 
-- Built: 9 Plane of Earth, 13 Smart Familiar, 15 No Overlap, 19 Disconnected, 23 Plane of Water, 81 No Secret in
+- Built: 3 World Equalizer, 9 Plane of Earth, 12 Order Please, 13 Smart Familiar, 15 No Overlap, 16 Continental Lord,
+  17 Tree Mastery, 19 Disconnected, 20 Everything Nice, 21 I Am The Boss, 22 Standardized, 23 Plane of Water,
+  24 Inverted Worlds, 27 Minor Paranoia, 28 Major Hostility, 42 to 59 the banned races, 81 No Secret in
   Mastery, 82 Wizard of Oz, 83 Among Us.
 - Differences: the original keeps the land and changes the size of the plane for 9 and 23, ours keeps the size and
   changes the land; 13 foretells every attack, not only those on lairs; 83 makes exactly one Outlander, the
-  original at least one and more by the dice.
+  original at least one and more by the dice. A spell banned by 20 leaves room for another one in the spell book, in
+  the original the place stays empty. The numbers of 27 and 28 are added to our own computer wizards' wish for war.
+- Open in the built ones: 22 is a must on the easy levels of the original; with 21 and 24 its computer wizards hurry to
+  the towers and to Plane Shift.
 
 ## Other areas (the old "Deferred" list)
 

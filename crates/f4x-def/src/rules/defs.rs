@@ -1502,6 +1502,10 @@ pub struct ScratchWizardRules {
     pub vetoes: Vec<ScratchVeto>,
     #[serde(default)]
     pub myrran: Vec<ScratchMyrran>,
+    /// The share of `myrran` holds for the ready-made wizards too: wizards are made Myrran, or ordinary, until it
+    /// fits, where without this the whole set is drawn again.
+    #[serde(default)]
+    pub myrran_by_change: bool,
     pub retort_points: u8,
 }
 

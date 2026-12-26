@@ -80,6 +80,7 @@ fn roll<T: Copy>(weights: &[(T, i32)], rng: &mut GameRng) -> Option<T> {
 }
 
 pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
+    let never = world.option_rules().ai_never;
     for id in world.player_ids() {
         if world.human() == Some(id) {
             continue;
@@ -88,7 +89,7 @@ pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
             continue;
         };
         let rules = &world.content().rules;
-        let personality = personality_weights(
+        let mut personality = personality_weights(
             rules,
             |r| sheet.books_in(r),
             sheet.retorts().iter().copied(),
@@ -98,6 +99,7 @@ pub fn assign_temperaments(world: &mut World, rng: &mut GameRng) {
             |r| sheet.books_in(r),
             sheet.retorts().iter().copied(),
         );
+        personality.retain(|(kind, _)| !never.contains(kind));
         let personality = roll(&personality, rng);
         let objective = roll(&objective, rng);
         if let Some(mut w) = world.wizard_mut(id) {
