@@ -5910,3 +5910,24 @@ fn hit_points_shared_among_figures_are_the_same_on_the_map_and_in_a_battle() {
         assert_eq!(map[2], before[2] + (hits / figures).max(1), "{name}");
     }
 }
+
+#[test]
+fn incarnation_brings_the_one_unique_hero_the_mod_leaves_on() {
+    use f4x_def::rules::HeroClass;
+    for m in ["caster_of_magic", "caster_of_magic_2", "warlord"] {
+        let content = crate::support::with_mod(m);
+        let rules = &content.rules;
+        let unique: Vec<usize> = (0..rules.hero_templates.len())
+            .filter(|&k| rules.hero_templates[k].class == HeroClass::Unique)
+            .collect();
+        assert_eq!(unique.len(), 1, "{m}: {unique:?}");
+        assert_eq!(f4x_core::spell::hero::torin(rules), Some(unique[0]), "{m}");
+        assert!(
+            rules
+                .units
+                .try_get(rules.hero_templates[unique[0]].unit)
+                .is_some(),
+            "{m}"
+        );
+    }
+}

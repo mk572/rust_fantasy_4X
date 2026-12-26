@@ -18,8 +18,12 @@ added to Caster of Magic goes into Warlord too, unless Warlord's own tables say 
 Warlord's own tables are kept: race units, ships and machines, buildings, races, item powers, neutral cities,
 racial unrest, the spells' costs, research costs, rarities and attack strengths (`spells.ini`; an attack at 60%
 to hit counts double, as ours hit at 30%), the Enchant Item limit, Invisibility giving Stealth, Exorcise by level and the Tree of
-Knowledge. Units not in its `UNITS.INI` are off. Seven of the original heroes are added as separate heroes
-with their own pictures, plus twelve new ones (the other versions disable them). Heroes have equipment slots
+Knowledge. Units not in its `UNITS.INI` are off. All heroes have the numbers and
+abilities of that file (compared 27 December 2026). Its Beastmaster, Warrior Mage, Swordsman and Necromancer are Caster of
+Magic's separate heroes (Beast Hunter, Spellsword, Templar, Death Lord) with Warlord's numbers. Seven of its heroes are
+heroes of their own with their own pictures (Master Engineer, Berserker, Centurion, Bronze Sentinel, Arcane Archer,
+Everchosen, Avatar), plus twelve new ones; the other versions disable them. The eleven originals these stand for are off, so
+Incarnation brings the Avatar. Heroes have equipment slots
 from `herodata.ini` and no race.
 
 ## Difficulty
