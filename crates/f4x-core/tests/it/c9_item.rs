@@ -265,7 +265,7 @@ fn the_anvil_pays_half_the_value_in_mana_and_the_item_is_gone() {
         let p = w.wizards()[0];
         let item = items(&w)
             .into_iter()
-            .find(|i| i.anvil_mana(&w.content().rules.config.item) > 0)
+            .find(|i| i.anvil_mana(&w.content().rules) > 0)
             .expect("a costly item");
         w.give_item(p, item.clone());
         let (m, n) = (mana(&w, p), armory_size(&w, p));
@@ -281,7 +281,7 @@ fn the_anvil_pays_half_the_value_in_mana_and_the_item_is_gone() {
         );
         assert_eq!(
             mana(&w, p),
-            m + item.anvil_mana(&w.content().rules.config.item),
+            m + item.anvil_mana(&w.content().rules),
             "{name}"
         );
         assert_eq!(armory_size(&w, p), n - 1, "{name}");
@@ -292,7 +292,7 @@ fn the_anvil_pays_half_the_value_in_mana_and_the_item_is_gone() {
         assert_eq!(item_error(&again), Some(ItemError::Empty), "{name}");
         assert_eq!(
             mana(&w, p),
-            m + item.anvil_mana(&w.content().rules.config.item),
+            m + item.anvil_mana(&w.content().rules),
             "{name}: an empty slot paid"
         );
     }
@@ -304,7 +304,7 @@ fn a_sale_pays_gold_at_once_and_the_item_is_offered_on_or_lost() {
         let p = w.wizards()[0];
         let item = items(&w)
             .into_iter()
-            .find(|i| i.anvil_mana(&w.content().rules.config.item) > 0)
+            .find(|i| i.anvil_mana(&w.content().rules) > 0)
             .expect("a costly item");
         w.give_item(p, item.clone());
         let (gld, n) = (gold(&w, p), armory_size(&w, p));
@@ -316,12 +316,12 @@ fn a_sale_pays_gold_at_once_and_the_item_is_offered_on_or_lost() {
             events
                 .iter()
                 .any(|e| matches!(e, Event::ItemSold { player, gold, .. }
-                if *player == p && *gold == item.anvil_mana(&w.content().rules.config.item))),
+                if *player == p && *gold == item.anvil_mana(&w.content().rules))),
             "{name}: {events:?}"
         );
         assert_eq!(
             gold(&w, p),
-            gld + item.anvil_mana(&w.content().rules.config.item),
+            gld + item.anvil_mana(&w.content().rules),
             "{name}"
         );
         assert_eq!(
@@ -787,12 +787,13 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
     let item_rules = rules.config.item.clone();
     let rng = &mut w.rng;
     let values = [0, 100, 300, 1000, 3000];
+    let round = 1;
     for grade in [Grade::Any, Grade::Enchant, Grade::Artifact] {
         for value in values {
             let mut taken = Vec::new();
             let mut prefabs = BTreeSet::new();
             for _ in 0..200 {
-                let item = make_item(rng, rules, grade, value, &mut taken);
+                let item = make_item(rng, rules, grade, value, round, &mut taken);
                 match item.prefab {
                     Some(id) => {
                         assert!(prefabs.insert(id), "{id:?} given twice");
@@ -805,7 +806,21 @@ fn an_item_found_is_a_prefab_one_of_the_grade_and_value_asked_once_a_game_or_one
                             Grade::Artifact => assert!(def.flag, "{id:?}"),
                         }
                         if value != 0 {
-                            assert!(def.cost <= value && value / 2 <= def.cost, "{id:?}");
+                            let least = value * item_rules.prefab_least_percent / 100;
+                            assert!((least..=value).contains(&def.cost), "{id:?}");
+                        }
+                    }
+                    None if item_rules.rolled.is_some() && value > 0 => {
+                        assert!(item.cost <= value.max(item_rules.base_cost(item.kind)));
+                        let design = design_of(&item);
+                        assert!(design.powers.len() <= item_rules.max_powers);
+                        for &power in &design.powers {
+                            let def = rules.item_powers.get(power);
+                            assert!(def.kinds.contains(&item.kind), "{item:?}");
+                            assert!(grade != Grade::Enchant || !def.artifact_only, "{item:?}");
+                            let mut others = design.clone();
+                            others.powers.retain(|&other| other != power);
+                            assert!(crafting::fits(&others, def, rules), "{item:?}");
                         }
                     }
                     None => {
@@ -1082,4 +1097,73 @@ fn an_items_hit_points_count_for_the_hero_that_carries_it() {
         tried += 1;
     }
     assert!(tried > 0, "no hero could be given an item");
+}
+
+#[test]
+fn an_item_costs_its_value_to_make_or_the_curve_of_the_rules_over_it() {
+    let (name, w) = worlds().remove(0);
+    let rules = &w.content().rules;
+    for item in items(&w) {
+        let worth = item.worth(rules);
+        let Some(curve) = rules.config.item.worth_curve else {
+            assert_eq!(worth, item.cost, "{name}: {item:?}");
+            continue;
+        };
+        if item.charges.is_none() {
+            let base = rules.config.item.base_cost(item.kind);
+            assert_eq!(worth, base + curve.of(item.cost - base), "{name}: {item:?}");
+        }
+    }
+    if let Some(curve) = rules.config.item.worth_curve {
+        let mut last = 0;
+        for value in (0..=2 * curve.turn).step_by(10) {
+            let worth = curve.of(value);
+            assert!(worth >= last, "a dearer item costs less to make: {value}");
+            last = worth;
+        }
+    }
+}
+
+#[test]
+fn an_item_drawn_by_the_chances_of_its_powers_is_worth_what_was_asked_and_fits_together() {
+    use f4x_core::item::make::{make_item, Grade};
+    let (_, mut w) = worlds().remove(0);
+    for name in ["caster_of_magic_2", "warlord"] {
+        let content = crate::support::with_mod(name);
+        let rules = &content.rules;
+        let item_rules = &rules.config.item;
+        let rolled = item_rules.rolled.as_ref().expect("rolls its items");
+        for value in [
+            rolled.dear_from / 2,
+            rolled.dear_from,
+            rolled.very_dear_from,
+        ] {
+            for round in [1, rolled.early_until] {
+                let least = value * item_rules.prefab_least_percent / 100;
+                let mut own = 0;
+                let mut met = 0;
+                for _ in 0..200 {
+                    let item =
+                        make_item(&mut w.rng, rules, Grade::Any, value, round, &mut Vec::new());
+                    if item.prefab.is_some() {
+                        continue;
+                    }
+                    own += 1;
+                    met += u32::from((least..=value).contains(&item.cost));
+                    for &power in &item.powers {
+                        let def = rules.item_powers.get(power);
+                        assert!(def.kinds.contains(&item.kind), "{name}: {item:?}");
+                        assert!(
+                            !def.clashes.iter().any(|&other| item.has_power(other)),
+                            "{name}: {item:?}"
+                        );
+                    }
+                }
+                assert!(
+                    own > 0 && met * 10 >= own * 9,
+                    "{name}: {met} of {own} worth {value}"
+                );
+            }
+        }
+    }
 }

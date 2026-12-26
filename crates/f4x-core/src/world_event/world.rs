@@ -357,6 +357,7 @@ impl World {
                     &self.content.rules,
                     grade,
                     events.gift_value,
+                    self.round(),
                     &mut self.prefab_taken,
                 );
                 notice.item = Some(item.clone());

@@ -37,21 +37,17 @@ fn design(view: &PlayerView, craft: Craft, slot: SlotKind, budget: i32) -> Optio
         powers: Vec::new(),
         charges: None,
     };
-    let mut groups = Vec::new();
     for p in powers {
         if design.powers.len() == view.levers().items.craft_powers {
             break;
         }
-        if p.group != rules.config.item.free_group && groups.contains(&p.group) {
+        if !crafting::fits(&design, p, rules) {
             continue;
         }
         let mut trial = design.clone();
         trial.powers.push(f4x_def::rules::ItemPowerId::new(p.num));
-        if crafting::cost(&trial, rules) as i32 > budget {
+        if crafting::build(&trial, rules).worth(rules) as i32 > budget {
             continue;
-        }
-        if p.group != rules.config.item.free_group {
-            groups.push(p.group);
         }
         design = trial;
     }

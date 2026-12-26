@@ -378,6 +378,7 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         }
     }
     for power in &mut p.item_powers {
+        power.clashes.retain(|x| !powers.contains(&x.num()));
         power.abilities.retain(|a| !abilities.contains(&a.num()));
     }
     for a in &mut p.abilities {
@@ -1127,8 +1128,29 @@ fn check_items(r: &Rules, p: &mut Issues) {
                 p.dangling(P, &who, "abilities", "ability", ability.num());
             }
         }
+        for &other in &power.clashes {
+            if r.item_powers.try_get(other).is_none() {
+                p.dangling(P, &who, "clashes", "item power", other.num());
+            }
+        }
         if power.kinds.is_empty() && !power.found_only {
             p.missing(P, &who, "kinds (it fits no item type)");
+        }
+    }
+    if let Some(rolled) = &r.config.item.rolled {
+        for &power in &rolled.late_powers {
+            if r.item_powers.try_get(power).is_none() {
+                p.dangling(
+                    "rules.ron",
+                    "rolled",
+                    "late_powers",
+                    "item power",
+                    power.num(),
+                );
+            }
+        }
+        if rolled.kinds.iter().all(|&(_, weight)| weight == 0) {
+            p.missing("rules.ron", "rolled", "kinds (no item type can be rolled)");
         }
     }
     for ability in r.abilities.defs() {

@@ -75,12 +75,22 @@ Patch(
     offer: (mercenary_chance: (base: 1, fame_per: 5, max: Some(33)), bonus_before_cap: true, mercenaries_to_purse: true,
         mercenary_count_from: [61, 101, 151, 201], item_out_of: 1000, hero_one_in: [6, 12, 24, 36, 48, 48], hero_most: 6,
         unpaid_hero_waits_to_level: Some(6), hero_fame_weight: 33,
+        item_value: Some((per_turn: 12, until_turn: 120, base: 1000, bonus: 3000)),
         first_turn: 19, hero_first_turn: 25, item_first_turn: 25, item_chance: (base: 20, fame_times: 10, fame_per: 20, max: Some(100)), hero_tries: 200,
         unknown_hero_reject_percent: 50, hero_level_percent: 33, mercenary_price_percent: 100, mercenary_level_percent: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
     // Vials (`heroabil.ini` `VialMin`, `VialMax`; who may learn is `Canvial`). The mod prices a vial by the spell that has the
     // number of its ability; here each is worth what it takes off its lair (`VialUsedBudget`).
-    item: (vials: Some((icon: 101, cost: 800, teach: [
+    item: (
+        // Prices, found items and the price curve of making one (`MODDING.INI`, `Items.pas`): an item for a value is a premade
+        // one half of the time, else powers drawn by their chances (`draws` of item_powers.ron) until it is worth three quarters.
+        base_cost: [(Sword, 20), (Mace, 20), (Axe, 20), (Bow, 20), (Staff, 50), (Wand, 50), (Misc, 10), (Shield, 100), (Chainmail, 100), (Platemail, 300)],
+        misc_plain_factor: 1, charge_cost_factor: 10, prefab_least_percent: 75, search_tries: 1000,
+        rolled: Some((prefab_percent: 50, kinds: [(Sword, 2), (Axe, 2), (Mace, 2), (Bow, 2), (Staff, 3), (Wand, 3), (Platemail, 2), (Chainmail, 2), (Shield, 2), (Misc, 10)],
+            cheap_kind: Some((600, Platemail, Chainmail)), early_until: 100, dear_from: 1500, very_dear_from: 2000,
+            late_powers: [64 /* invisibility */, 55 /* invulnerability */], power_tries: 1000, item_tries: 5000)),
+        worth_curve: Some((low_percent: 25, low_per: 2000, turn: 1500, high_per: 4500)),
+        vials: Some((icon: 101, cost: 800, teach: [
         (ability: 124 /* ritual_master */),
         (ability: 126 /* aether_master */),
         (ability: 115 /* capacity */, needs: [Ammo]),
@@ -211,7 +221,7 @@ Patch(
             (event: aether_flux, weight: 1),
         ],
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
-        gift_value: 6000, gift_any_item: true,
+        gift_value: 3100, gift_any_item: true,
         flux_cost_cut: 0, moon_gain_percent: 50, moon_loss_percent: 33, stroke_mastery_research: 10000,
         bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
         sorcery_skill_times: 3),

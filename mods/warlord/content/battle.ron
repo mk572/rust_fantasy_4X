@@ -121,5 +121,6 @@ Patch(
     // Invisibility is a chance to miss (`abilities.ron`), not a penalty by distance.
     to_hit: (range_penalty_squares: 4, invisibility_penalty_per_square: 0, blur_penalty: 0,
         blur_miss_percent: 20, blur_invisible_miss_percent: 30),
-    // Warlord's units' Exorcise has a strength of its own (the special level): `touches` is the base's.
+    // Warlord's units' Exorcise has a strength of its own (the special level), so `exorcise_by_level` is the base's.
+    touches: (given_life_steal_penalty: 2),
 )

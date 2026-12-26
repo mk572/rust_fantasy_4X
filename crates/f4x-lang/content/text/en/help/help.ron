@@ -773,4 +773,7 @@ To change a key, copy its line from hotkeys.ron into settings/hotkeys.ron."),
     (index: 3859, title: "Chaos Embrace", text: "Your cities make 1 {@mana} for each unhappy citizen. Each turn the units in other wizards' cities are hurt, the more the more unhappy citizens the city has. Every creature of the chaos realm, yours or not, has a Doom Gaze of 3, or 1 more if it had one."),
     (index: 3862, title: "Planetary Mastery", text: "The ores of your cities give twice their gold and mana, and each of your nodes 15 more power. Each spell you cast of a base cost of 370 or more lets you cast Earthquake once for nothing until the turn ends, at a city of your choice, whether you know the spell or not."),
     (index: 3865, title: "Roots of Genesis", text: "Each turn some land turns into forest; tundra, rivers, volcanoes and your own grasslands stay. You have 1 power for each forest square in the world. The forests around your cities come to have wild game, and the rivers nightshade."),
+    (index: 3913, title: "Recharge", text: "The unit has 4 more shots."),
+    (index: 3919, title: "Egoism", text: "The unit gains twice the experience."),
+    (index: 3920, title: "Dark Force", text: "+10% to hit and +10% to defend. The unit begins each battle with all its hit points, and loses 1 at the start of each of its turns."),
 ]

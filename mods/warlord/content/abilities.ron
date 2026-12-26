@@ -19,8 +19,6 @@
         (num: 193, id: "energy_cannon", help: Some(3910), description: "Beams of pure energy ignore defence.", attack: Some((delivery: Ranged, magic_immunity_exception: true, types: [Magic, Doom])), shots_destroy_per: Some(15), effects: []),
         (num: 194, id: "battle_armor", help: Some(3911), description: "Wears armour made with engines.", effects: []),
         (num: 195, id: "self_repair", help: Some(3912), description: "Mends itself when badly damaged.", repair: Some((mark: 141 /* mechanical */, below_percent: 50, heals: 3, own: true)), effects: []),
-        (num: 202, id: "egoism", help: Some(3919), description: "Doubles the experience it gains.", xp_percent: 100, effects: []),
-        (num: 203, id: "dark_force", help: Some(3920), description: "Darkness strengthens its blows and its guard.", starts_whole: true, turn_wound: 1, effects: [(effect: Modify(stat: ToHit, op: Add, value: 1)), (effect: Modify(stat: ToBlock, op: Add, value: 1))]),
         (num: 204, id: "regeneration_4", help: Some(3871), description: "Regeneration heals 4 hit points a turn.", regeneration_heals: Some(4), effects: []),
         (num: 207, id: "binding", help: Some(3873), description: "Friendly enchantments cannot be dispelled.", binds_enchantments: true, effects: []),
         (num: 208, id: "plague_lord", help: Some(3874), description: "Its enemies suffer from plague.", enemy_grants: [209 /* plagued */], effects: []),
@@ -32,7 +30,6 @@
         (num: 205, id: "regeneration_6", help: Some(3872), description: "Regeneration heals 6 hit points a turn.", regeneration_heals: Some(6), effects: []),
         (num: 201, id: "mariner_mastery", help: Some(3918), description: "In a battle on the sea it moves 1 faster.", on_ground: Some((sea: true, effects: [(effect: Modify(stat: Moves, op: Add, value: 1))])), effects: []),
         // The abilities of Warlord's item powers (`itempow.ini`).
-        (num: 196, id: "recharge", help: Some(3913), description: "Four more shots.", effects: [(effect: Modify(stat: Ammo, op: Add, value: 4))]),
         (num: 197, id: "colossal_power", help: Some(3914), description: "Colossal Strength and Iron Skin.", effects: [(effect: Modify(stat: Melee, op: Percent, value: 40)), (effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 5))]),
         (num: 198, id: "chaos_conduit", help: Some(3915), description: "Its battles start with Blazing March and Beat of Swiftness.", war_spells: [230 /* blazing_march */, 654 /* beat_of_swiftness */], effects: []),
         (num: 199, id: "eye_of_storm", help: Some(3916), description: "Its battles start with Hurricane, Freezing Rain and Lightning Storm.", war_spells: [647 /* hurricane */, 684 /* freezing_rain */, 435 /* lightning_storm */], side_grants: [9 /* cold_immunity */], weathers_hurricane: true, effects: [(effect: GrantAbility(9 /* cold_immunity */))]),

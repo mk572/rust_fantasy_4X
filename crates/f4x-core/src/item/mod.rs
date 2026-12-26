@@ -149,8 +149,24 @@ impl Item {
         self.powers.contains(&power)
     }
 
-    pub fn anvil_mana(&self, rules: &f4x_def::rules::ItemRules) -> i32 {
-        (self.cost * rules.anvil_percent / 100) as i32
+    /// What it costs to make the item: its value, or the curve of the rules over it.
+    pub fn worth(&self, rules: &Rules) -> u32 {
+        let item_rules = &rules.config.item;
+        let Some(curve) = item_rules.worth_curve.filter(|_| self.teaches.is_none()) else {
+            return self.cost;
+        };
+        let charge = self
+            .charges
+            .and_then(|(spell, count)| Some((rules.spells.try_get(spell)?.cost, count)));
+        let further = charge.map_or(0, |(cost, count)| {
+            cost * item_rules.charge_cost_factor * count.saturating_sub(1)
+        });
+        let plain = further + item_rules.base_cost(self.kind);
+        curve.of(self.cost.saturating_sub(plain)) + plain.min(self.cost)
+    }
+
+    pub fn anvil_mana(&self, rules: &Rules) -> i32 {
+        (self.worth(rules) * rules.config.item.anvil_percent / 100) as i32
     }
 
     pub fn granted_spells(&self, rules: &Rules) -> Vec<SpellId> {

@@ -1,10 +1,5 @@
 // The names of Warlord's placeholder item powers, by number.
 {
-    1069: "Recharge",  // recharge
-    1070: "Egoism",  // egoism
-    1071: "Dark Force",  // dark_force
-    1072: "Amplifier",  // amplifier
-    1073: "Stealth",  // stealth
     1079: "Healing Aura",  // healing_aura
     1081: "Binder",  // binder
     1082: "Sacred",  // sacred

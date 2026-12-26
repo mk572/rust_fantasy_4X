@@ -123,8 +123,6 @@ the computer player's own decisions here: there it pays half for a merchant's it
   messages. Off in the original too: 340, 675, 682.
 - The goblins' myceliums (buildings 1066 to 1074) stay off: their units name the land they need themselves.
 - A Warlord spell numbered 6xx is the original's spell 2xx (649 is its 249).
-- **Premade items** carry `ITEMS.INI`'s values. The file has no prices: a row that differs from ours is priced by
-  our crafting formula (power and charge costs), so its value is not the original's.
 - **Item powers** are all built. Binding does not keep a Fantastic bearer from being banished and does not draw the
   computer's dispels.
 

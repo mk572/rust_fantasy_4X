@@ -61,7 +61,7 @@
         (num: 58 /* lion_heart */, cost: 600, kinds: [Misc, Shield, Chainmail, Platemail], books: 3, found_only: false),
         (num: 59 /* water_walking */, cost: 80, kinds: [Misc, Shield, Chainmail, Platemail], books: 1),
         (num: 60 /* regeneration */, cost: 900, kinds: [Misc, Shield, Chainmail, Platemail], books: 5, spell: None, abilities: [54 /* regeneration */, 130 /* regeneration_1 */], artifact_only: false),
-        (num: 61 /* pathfinding */, cost: 100, kinds: [Misc], books: 1, abilities: []),
+        (num: 61 /* pathfinding */, cost: 100, kinds: [Misc], books: 1, spell: None, abilities: [49 /* pathfinding */]),
         (num: 62 /* merging */, cost: 800, kinds: [Staff, Wand, Misc, Shield, Chainmail, Platemail], books: 4, artifact_only: false),
         (num: 63 /* flight */, cost: 420, kinds: [Misc, Shield, Chainmail, Platemail], books: 3, artifact_only: false),
         (num: 64 /* invisibility */, cost: 800, kinds: [Misc, Shield, Chainmail, Platemail], books: 4, artifact_only: false),
@@ -77,5 +77,6 @@
     ],
     disable: [
         66 /* health_1 */, 67 /* health_2 */, 68 /* health_3 */, 69 /* health_4 */, 70 /* health_5 */, 71 /* health_6 */, 79 /* immolation */, 80 /* insulation */, 81 /* zeal */, 82 /* mystic_power */,
+        1069 /* recharge */, 1070 /* egoism */, 1071 /* dark_force */, 1072 /* amplifier */, 1073 /* stealth */,
     ],
 )

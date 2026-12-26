@@ -84,4 +84,9 @@
     81: "Zeal",  // zeal
     82: "Mystic Power",  // mystic_power
     83: "Inner Fire",  // inner_fire
+    1069: "Recharge",  // recharge
+    1070: "Egoism",  // egoism
+    1071: "Dark Force",  // dark_force
+    1072: "Amplifier",  // amplifier
+    1073: "Stealth",  // stealth
 }

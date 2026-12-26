@@ -144,6 +144,13 @@ pub fn check(
             return Err(CraftError::Repeated);
         }
         check_power(power, design.kind, craft, magic, rules)?;
+        let clash = |other: &ItemPowerId| {
+            let other_def = rules.item_powers.try_get(*other);
+            power.clashes.contains(other) || other_def.is_some_and(|o| o.clashes.contains(&id))
+        };
+        if design.powers[..i].iter().any(clash) {
+            return Err(CraftError::SameGroup);
+        }
         if power.group != rules.config.item.free_group {
             if groups.contains(&power.group) {
                 return Err(CraftError::SameGroup);
@@ -169,6 +176,20 @@ pub fn check(
         }
     }
     Ok(())
+}
+
+/// Whether a power may stand beside those a design has: none of its group and none it clashes with.
+pub fn fits(design: &ItemDesign, power: &ItemPowerDef, rules: &Rules) -> bool {
+    let id = ItemPowerId::new(power.num);
+    let free = rules.config.item.free_group;
+    design.powers.iter().all(|&other| {
+        other != id
+            && rules.item_powers.try_get(other).is_none_or(|o| {
+                (o.group == free || o.group != power.group)
+                    && !o.clashes.contains(&id)
+                    && !power.clashes.contains(&other)
+            })
+    })
 }
 
 fn check_power(
@@ -445,7 +466,7 @@ impl crate::world::World {
             magic.check_can_cast(spell).map_err(CraftingError::Magic)?;
             check(design, craft, &magic, &self.content.rules).map_err(CraftingError::Design)?;
             let item = build(design, &self.content.rules);
-            let price = self.crafting_price(player, spell, item.cost);
+            let price = self.crafting_price(player, spell, item.worth(&self.content.rules));
             let now = price <= magic.instant_budget(reserve.floor());
             (item, price, now)
         };

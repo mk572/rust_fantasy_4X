@@ -519,8 +519,11 @@ pub fn preview_attack(
         if sp.life_steal && !def.immunities.has(DamageType::Death) {
             let resistance =
                 effective_resistance(def.resistance, &def.immunities, Some(Realm::Death));
-            let stolen =
-                n * f4x_def::rules::resistance::mean_failure(rules, resistance, -sp.penalty);
+            let stolen = n * f4x_def::rules::resistance::mean_failure(
+                rules,
+                resistance,
+                -sp.steal_penalty(rules),
+            );
             let taken = stolen.min(t.standing * hits_of);
             t.points += taken;
             t.kills += taken / hits_of;
@@ -657,7 +660,12 @@ pub fn process_attack(
                 total += kill_figure(def);
             }
             if sp.life_steal && !def.immunities.has(DamageType::Death) {
-                let stolen = def.resistance_failure(rules, Some(Realm::Death), -sp.penalty, rng);
+                let stolen = def.resistance_failure(
+                    rules,
+                    Some(Realm::Death),
+                    -sp.steal_penalty(rules),
+                    rng,
+                );
                 total += unblockable(def, stolen).all_drained();
                 total.healed += stolen;
             }

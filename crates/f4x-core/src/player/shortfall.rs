@@ -118,7 +118,7 @@ impl World {
     ) -> Option<ItemOverflow> {
         let armory = self.items().armory(player);
         let mut lines = Vec::new();
-        let rules = &self.content.rules.config.item;
+        let rules = &self.content.rules;
         let line = |lines: &mut Vec<ItemLine>, spot: ItemSpot, item: &Item| {
             lines.push(ItemLine {
                 spot,
@@ -204,7 +204,7 @@ impl World {
         });
         for spot in spots {
             if let Some(item) = self.remove_item_at(player, spot) {
-                let mana = item.anvil_mana(&self.content.rules.config.item);
+                let mana = item.anvil_mana(&self.content.rules);
                 if let Some(t) = self.treasury_mut(player) {
                     t.mana += mana;
                 }
@@ -248,7 +248,7 @@ impl World {
             let items = self.hero_slot_items(unit);
             self.remove_unit(unit, crate::hero::Fate::Released);
             for (_, item) in items {
-                let mana = item.anvil_mana(&self.content.rules.config.item);
+                let mana = item.anvil_mana(&self.content.rules);
                 if self.give_item(player, item) == crate::item::armory::Placed::Lost {
                     if let Some(t) = self.treasury_mut(player) {
                         t.mana += mana;

@@ -534,12 +534,14 @@ impl World {
             ..Loot::default()
         };
         let mut items: Vec<crate::item::Item> = Vec::new();
+        let round = self.round();
         for &value in &lair.items {
             items.push(make_item(
                 rng,
                 &self.content.rules,
                 Grade::Any,
                 value,
+                round,
                 &mut self.prefab_taken,
             ));
         }
@@ -602,6 +604,7 @@ impl World {
                     &self.content.rules,
                     Grade::Any,
                     value,
+                    round,
                     &mut self.prefab_taken,
                 ));
             } else {

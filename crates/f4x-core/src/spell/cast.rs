@@ -1075,7 +1075,10 @@ impl World {
         // Patch 1.50, note 270.
         let crafted = crate::item::entity::crafting_of(&self.ecs, player)
             .filter(|_| self.spell_has_hook(spell, crate::item::crafting::CRAFT_ITEM))
-            .map(|(_, item)| self.crafting_price(player, spell, item.cost).max(0) as u32);
+            .map(|(_, item)| {
+                let worth = item.worth(&self.content.rules);
+                self.crafting_price(player, spell, worth).max(0) as u32
+            });
         let crafted = crafted.or_else(|| {
             (extra > 0).then(|| self.content.rules.spells.get(spell).cost + extra as u32)
         });

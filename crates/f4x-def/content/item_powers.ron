@@ -91,4 +91,10 @@
     (num: 81, id: "zeal", group: 9, abilities: [22 /* first_strike */, 47 /* negate_first_strike */], cost: 300, kinds: [Sword, Mace, Axe], realm: Some(Life), books: 3),
     (num: 82, id: "mystic_power", group: 9, abilities: [135 /* mystic_power */], cost: 1500, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Misc, Shield, Chainmail, Platemail], artifact_only: true),
     (num: 83, id: "inner_fire", group: 9, cost: 250, kinds: [Staff, Wand, Misc, Shield, Chainmail, Platemail], realm: Some(Chaos), books: 3, abilities: [31, 9, 20]),
+    // Caster of Magic for Windows (`itempow.ini`).
+    (num: 1069, id: "recharge", group: 9, cost: 180, kinds: [Bow, Staff, Wand], abilities: [196 /* recharge */], realm: Some(Chaos), books: 2),
+    (num: 1070, id: "egoism", group: 9, cost: 250, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Shield, Misc], abilities: [202 /* egoism */], realm: Some(Death), books: 5),
+    (num: 1071, id: "dark_force", group: 9, cost: 400, kinds: [Shield, Misc], abilities: [203 /* dark_force */], realm: Some(Death), books: 6),
+    (num: 1072, id: "amplifier", group: 9, cost: 100, kinds: [Sword, Mace, Axe, Bow, Staff, Wand, Shield, Misc], abilities: [188 /* amplifier */], realm: Some(Chaos), books: 3),
+    (num: 1073, id: "stealth", group: 9, cost: 200, kinds: [Shield, Misc], abilities: [138 /* stealth */], realm: Some(Death), books: 3),
 ]

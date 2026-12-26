@@ -9,7 +9,7 @@ use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::item::crafting::{
-    available_powers, check, cost, made_name, spell_charges, Craft, ItemDesign,
+    available_powers, build, check, made_name, spell_charges, Craft, ItemDesign,
 };
 use f4x_core::world::{Command, Event};
 use f4x_def::rules::ItemPowerId;
@@ -173,6 +173,7 @@ pub(crate) fn toggle_power(
     if let Some(at) = same {
         design.powers.remove(at);
     }
+    design.powers.retain(|p| !power.clashes.contains(p));
     if design.powers.len() + usize::from(design.charges.is_some()) >= rules.max_powers {
         return Err("craft.too_many");
     }
@@ -213,7 +214,7 @@ impl App {
 
     fn craft_price(&self, ui: &CraftUi) -> i32 {
         let rules = &self.game.content().rules;
-        let value = cost(&ui.design, rules) as i32;
+        let value = build(&ui.design, rules).worth(rules) as i32;
         let reduction = self
             .game
             .wizard(HUMAN)

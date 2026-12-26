@@ -7,14 +7,11 @@
     193: "Energy Cannon",
     194: "Battle Armor",
     195: "Self Repair",
-    196: "Recharge",  // recharge
     197: "Colossal Power",  // colossal_power
     198: "Chaos Conduit",  // chaos_conduit
     199: "Eye of Storm",  // eye_of_storm
     200: "Sacred",  // sacred
     201: "Mariner Mastery",  // mariner_mastery
-    202: "Egoism",  // egoism
-    203: "Dark Force",  // dark_force
     204: "Regeneration 4",  // regeneration_4
     205: "Regeneration 6",  // regeneration_6
     206: "Rot-Bound",  // rot_bound

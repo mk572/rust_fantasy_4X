@@ -2,6 +2,17 @@
 // of the ten buildings Warlord redrew (the base has Warlord's).
 (
     items: [
+        // Their icons in `ITEMS.INI`.
+        (num: 11 /* mauler */, picture: "art/items/009"),
+        (num: 99 /* plate_of_omnipotence */, picture: "art/items/059"),
+        (num: 104 /* great_sword_of_arkanna */, picture: "art/items/000"),
+        (num: 381 /* staff_of_the_archangel */, picture: "art/items/039"),
+        (num: 201 /* suit_of_power */, picture: "art/items/060"),
+        (num: 229 /* freyas_friend */, picture: "art/items/009"),
+        (num: 423 /* warrior_mage_armor */, picture: "art/items/054"),
+        (num: 240 /* sword_of_pendulum */, picture: "art/items/000"),
+        (num: 241 /* shield_of_ultimate_defense */, picture: "art/items/063"),
+        (num: 245 /* staff_of_odin */, picture: "art/items/038"),
         (num: 17 /* world_ender */, picture: "art/items/046"),
         (num: 111 /* hand_of_god */, picture: "art/items/091"),
     ],

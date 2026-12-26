@@ -1,24 +1,62 @@
-// The lair budgets of the program (`MAGIC.EXE` overlay 51, the routine that makes the towers, nodes and
-// encounter sites; docs/archive/caster_of_magic_gaps.md). The budgets are rolled as
-// `base + step * Random(rolls)`: a tower 1,800 to 4,650, a hard site 900 to 3,250 on Arcanus and 900 to 4,350
-// on Myrror, an easy site 130 to 1,300 and 130 to 1,600. A node's budget reads the squares of its aura and not
-// the magic level: `(3 + Random(3)) * (power - 0 or 2) * 50`.
+// The lairs of Caster of Magic for Windows (`MODDING.INI` `[EncounterBudget]`, `[Treasure]`; `Newgame.pas`).
+// The budgets are rolled as `base + step * Random(rolls)`: a tower 1,800 to 4,150, a hard site 900 to 3,250 on Arcanus
+// and 900 to 4,350 on Myrror, an easy one 130 to 1,300 and 130 to 1,600. A node's budget reads the squares of its aura:
+// `(3 + Random(3)) * (squares - 3 or 5) * 50`. What a creature takes of it is `lair_cost` in `units.ron`.
 Patch(
-    tower_budget: (base: 1750, rolls: 58, step: 50),
-    strong_budget: ((base: 850, rolls: 48, step: 50), (base: 850, rolls: 70, step: 50)),
-    weak_budget: ((base: 100, rolls: 40, step: 30), (base: 100, rolls: 50, step: 30)),
-    node_tiles: Some((base: 3, rolls: 3, step: 50, plane_less: (0, 2))),
-    // Tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`): while the game is young a very rare
-    // spell is a book or retort pick, and a rare one an uncommon one with an item of 1600; a reward that finds
-    // nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to
-    // 18 books in all.
-    young_game: Some((limit_months: 12, limit_steps: 16, level_from: 3, rare_earlier: 72, rare_item: 1600)),
+    tower_budget: (base: 1799, rolls: 2351, step: 1),
+    strong_budget: ((base: 899, rolls: 2351, step: 1), (base: 899, rolls: 3451, step: 1)),
+    weak_budget: ((base: 129, rolls: 1171, step: 1), (base: 129, rolls: 1471, step: 1)),
+    node_tiles: Some((base: 3, rolls: 3, step: 50, plane_less: (3, 5))),
+    // Three easy lairs of 50 to 149 near every wizard's first city (`StartingLair*`).
+    start_lairs: Some((count: 3, budget: (base: 49, rolls: 100, step: 1), near: 7, rim: 5)),
+    // Below 1500 no site but a tower has a guard of more than 300 (`Newgame.pas` `GenerateLair`).
+    dear_guards: Some((300, 1500)),
+    // Two creatures of the realm and numbers of them, thrown back until they are worth the budget (the same procedure).
+    guard_pairs: Some((within_percent: 2, loosen_percent: 2, pairs: 50, numbers: 100, tower_dearer_than: 300)),
+    // Handed out as `Newgame.pas` ("Lair treasure") does. Rolls start at 0 there and here.
+    treasure_plan: Some((
+        least_worth: 100,
+        // The plain number, one for each other wizard, one for each of them on Myrror.
+        picks: (
+            (
+                (flat: 1, base: 0, rolls: (3, 1, -1), times: (1, 0, 0)),
+                (flat: 0, base: 1, rolls: (3, 0, 0), times: (0, 0, 1)),
+            ),
+            (
+                (flat: 2, base: 1, rolls: (3, 0, 0), times: (0, 1, -1)),
+                (flat: 1, base: 0, rolls: (2, 0, 1), times: (1, 0, 0)),
+            ),
+        ),
+        picks_become: [
+            (3, (what: Spell(4), least: 1200, takes: 1200)),
+            (2, (what: Picks(1), least: 800, takes: 800)),
+            (1, (what: Picks(2), least: 2500, takes: 1600)),
+        ],
+        // `VialsX`, `VialsY`: one, and one for each pick (`VialMinBudget`, `VialUsedBudget`).
+        vials: Some((flat: 1, per_pick_percent: 100, least: 800, takes: 800)),
+        handouts: [
+            (what: Spell(3), count: (flat: -1, per_wizard_percent: 100, rolls: 4), least: 1600, takes: 1600),
+            (what: RichItem(4000), count: (chances: [50, 20, 10]), least: 3000),
+            (what: Item(2001, 3000), count: (flat: 1, per_wizard_percent: 100, rolls_per_wizard_percent: 100)),
+            (what: Item(1001, 2000), count: (flat: 6, per_wizard_percent: 300, rolls_per_wizard_percent: 200)),
+            (what: Spell(2), count: (flat: 3, per_wizard_percent: 150, rolls_per_wizard_percent: 100), least: 500, takes: 500),
+            (what: Spell(1), count: (flat: 5, per_wizard_percent: 200, rolls_per_wizard_percent: 200), least: 250, takes: 250),
+            (what: Prisoner, count: (flat: 2, per_wizard_percent: 100, rolls_per_wizard_percent: 100), least: 400, takes: 400),
+        ],
+        tower_spell: 1,
+        rest: (
+            least: 40, both_from: 100, pile: (base: 30, rolls: 3, step: 10), gold_percent: 50, mana_percent: 50,
+            item_weight: 3, item: (300, 999),
+        ),
+    )),
+    // While the game is young a very rare spell is a book or retort pick, and a rare one an uncommon one with an item of
+    // 1600 (`TreaSpell.CAS`): 16 years, from Expert on one less for each level above Advanced and one more; a reward that
+    // finds nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to 18.
+    young_game: Some((limit_months: 12, limit_steps: 16, level_from: 2, level_least: 4, rare_earlier: 72, rare_item: 1600)),
     failed_reward: Some((spell_per_tier: 300, special_item: (1800, 3600))),
     found_book_limit: Some(18),
-    // `EZ_SpecialTreasure` has no check of Life against Death books any more (its retort checks are the retorts' `excludes`).
+    // Life and Death books mix; only Myrran is never found, and which retorts shut each other out is theirs (`excludes`).
     life_death_books_mix: true,
-    // `EZ_SpecialTreasure` never picks Myrran or Omniscient (the program's slot 4), and checks only Archmage against
-    // Spellweaver (slots 10 and 12), not Warlord against Tactician.
-    retort_never: [9 /* myrran */, 24 /* omniscient */],
+    retort_never: [9 /* myrran */],
     retort_clashes: Some([(10 /* archmage */, 19 /* spellweaver */)]),
 )

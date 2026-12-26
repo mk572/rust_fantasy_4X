@@ -193,4 +193,7 @@
     226: "Super Guiding Beacon",  // super_guiding_beacon
     210: "Underworld Ward",  // underworld_ward
     211: "Dulled Weapons",  // dulled_weapons
+    196: "Recharge",  // recharge
+    202: "Egoism",  // egoism
+    203: "Dark Force",  // dark_force
 }

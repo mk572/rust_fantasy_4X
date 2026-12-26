@@ -45,14 +45,17 @@ Patch(
     outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
         spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],
         curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (188 /* famine */, 15), (109 /* chaos_rift */, 12)]),
-    // The DLC's clocks and budgets, read from `WIZARDS.EXE` overlay 164 (`docs/archive/caster_of_magic_gaps.md`): the
-    // monsters leave from turn 32 and the raiders from 26, a clock keeps its count until then, a lair of Life
-    // guards sends monsters too, more than three lairs must be intact, the raiders' clock goes off at 20, a
+    // The clocks and budgets of `Neutrals.pas` and `MODDING.INI`: monsters leave from turn 28 and raiders from 25, the
+    // raiders' clock keeps its count until then and goes off at 20, a lair of Life guards sends monsters too, a
     // fortress and Myrror send as many raiders as any city, and the computer wizards' land has no cut budget.
     threat: (raider_limit: 20, spared_realms: [], ai_land_budget_percent: 100, fortress_raiders: (1, 1), myrror_raider_until: 0,
-        clocks: (monster_roll: Some((3, -1)), monster_limit_over_players: Some(75), monster_first_turn: Some(32),
-            raider_first_turn: 26, clocks_keep_count: true, monster_lairs_over: 3,
-            monster_budget: Some((2, -24, 16)), raider_ramp_turns: 65)),
+        clocks: (monster_roll: Some((3, -1)), monster_first_turn: Some(28),
+            raider_first_turn: 25, clocks_keep_count: true,
+            // `MonsterCounter*`: 240 over two more than the wizard's cities, four times that for a computer wizard.
+            monster_clock_each: Some((limit: 240, computer_times: 4, cities_plus: 2, near: 4, lairs_least: 3)),
+            // What a party of monsters may cost, and the dearest monster in it.
+            monster_budget: Some((1, -24, 20)), monster_budget_turn_percent: Some(90), monster_budget_least: 55,
+            monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
     // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
     wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
@@ -72,6 +75,7 @@ Patch(
         mercenary_count_from: [61, 101, 151, 201], item_out_of: 1000, hero_one_in: [6, 12, 24, 36, 48, 48], hero_most: 6,
         unpaid_hero_waits_to_level: Some(6), hero_fame_weight: 33,
         item_chance: (base: 20, fame_times: 10, fame_per: 25, max: Some(100)),
+        item_value: Some((per_turn: 12, until_turn: 120, base: 1000, bonus: 3000)),
         first_turn: 25, hero_first_turn: 25, item_first_turn: 25, hero_tries: 200, unknown_hero_reject_percent: 50,
         hero_level_percent: 33, mercenary_price_percent: 100, mercenary_level_percent: 33),
     // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
@@ -149,11 +153,45 @@ Patch(
             (event: aether_flux, weight: 1),
         ],
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
-        gift_value: 6000, gift_any_item: true,
+        gift_value: 3100, gift_any_item: true,
         flux_cost_cut: 50, moon_gain_percent: 100, moon_loss_percent: 50, stroke_mastery_research: 10000,
         good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
         sorcery_skill_times: 3),
-    item: (enchant_max_power_cost: 400),
+    item: (
+        // Prices, found items and the price curve of making one (`MODDING.INI`, `Items.pas`): an item for a value is a premade
+        // one half of the time, else powers drawn by their chances (`draws` of item_powers.ron) until it is worth three quarters.
+        base_cost: [(Sword, 20), (Mace, 20), (Axe, 20), (Bow, 20), (Staff, 50), (Wand, 50), (Misc, 10), (Shield, 100), (Chainmail, 100), (Platemail, 300)],
+        misc_plain_factor: 1, charge_cost_factor: 10, prefab_least_percent: 75, search_tries: 1000,
+        rolled: Some((prefab_percent: 50, kinds: [(Sword, 2), (Axe, 2), (Mace, 2), (Bow, 2), (Staff, 3), (Wand, 3), (Platemail, 2), (Chainmail, 2), (Shield, 2), (Misc, 10)],
+            cheap_kind: Some((600, Platemail, Chainmail)), early_until: 100, dear_from: 1500, very_dear_from: 2000,
+            late_powers: [64 /* invisibility */, 55 /* invulnerability */], power_tries: 1000, item_tries: 5000)),
+        worth_curve: Some((low_percent: 25, low_per: 2000, turn: 1500, high_per: 4500)),
+        // Vials (`heroabil.ini` `VialMin`, `VialMax`; who may learn is `Canvial`), each worth what it takes off its lair.
+        vials: Some((icon: 101, cost: 800, teach: [
+        (ability: 124 /* ritual_master */),
+        (ability: 126 /* aether_master */),
+        (ability: 115 /* capacity */, needs: [Ammo]),
+        (ability: 108 /* divine_barrier */),
+        (ability: 112 /* guiding_beacon */),
+        (ability: 110 /* soul_linker */),
+        (ability: 114 /* supply_commander */),
+        (ability: 113 /* logistics */),
+        (ability: 117 /* battlemage */, needs: [Mana]),
+        (ability: 92 /* agility */),
+        (ability: 86 /* arcane_power */, needs: [MagicShots]),
+        (ability: 80 /* armsmaster */),
+        (ability: 78 /* blademaster */),
+        (ability: 94 /* charmed */),
+        (ability: 82 /* constitution */),
+        (ability: 74 /* leadership */),
+        (ability: 76 /* legendary */),
+        (ability: 38 /* lucky */),
+        (ability: 84 /* might */),
+        (ability: 95 /* noble */, until_round: Some(120)),
+        (ability: 90 /* prayermaster */),
+        (ability: 88 /* sage */),
+        (ability: 149 /* powershot */, needs: [Ammo, NoMagicShots]),
+    ]))),
     abilities: (mutation: (breath_strength: 4)),
     // The five levels of the magic power setting (the program's Min, Low, Fair, High and Max) and the node power
     // `(power + 8) * (level + 2) / 4` of `Players_Update_Magic_Power` (WIZARDS.EXE): the percents are (level + 2) / 4.

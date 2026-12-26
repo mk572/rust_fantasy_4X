@@ -32,13 +32,21 @@ pub struct YoungGame {
     pub limit_months: i32,
     pub limit_steps: i32,
     pub level_from: i32,
+    /// The levels below this one count as `level_from`.
+    #[serde(default)]
+    pub level_least: i32,
     pub rare_earlier: i32,
     pub rare_item: u32,
 }
 
 impl YoungGame {
     pub fn limit(&self, level: i32) -> i32 {
-        self.limit_months * (self.limit_steps - (level - self.level_from).max(0))
+        let above = if level < self.level_least {
+            0
+        } else {
+            (level - self.level_from).max(0)
+        };
+        self.limit_months * (self.limit_steps - above)
     }
 }
 

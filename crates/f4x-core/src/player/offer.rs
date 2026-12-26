@@ -403,11 +403,21 @@ impl World {
     }
 
     fn item_offer(&mut self, player: PlayerId, rng: &mut GameRng) -> Option<Offer> {
+        let round = self.round();
+        let value = match self.content.rules.config.offer.item_value {
+            Some(v) if round <= v.until_turn => v.per_turn * round,
+            Some(v) => {
+                let most = rng.roll(v.bonus);
+                v.base + rng.roll(most) - 1
+            }
+            None => 0,
+        };
         let item = make_item(
             rng,
             &self.content.rules,
             Grade::Any,
-            0,
+            value,
+            round,
             &mut self.prefab_taken,
         );
         let price = item_price(
@@ -670,7 +680,7 @@ impl World {
         from: crate::item::armory::Spot,
     ) -> Result<Vec<Event>, crate::item::armory::ItemError> {
         let item = self.take_item_to_sell(player, from)?;
-        let price = item.anvil_mana(&self.content.rules.config.item);
+        let price = item.anvil_mana(&self.content.rules);
         if let Some(treasury) = self.treasury_mut(player) {
             treasury.gold += price;
         }

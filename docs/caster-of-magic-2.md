@@ -24,6 +24,17 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
   works and still costs its upkeep, so no row of II replaces another.
 - **Races**: outposts of Dark Elves grow faster, those of Draconians slower; neutral Klackon cities have no Library and
   neutral Troll cities a Smithy.
+- **Items**: the 250 premade items of `ITEMS.INI` with their pictures; powers with the prices, types and books of
+  `itempow.ini`. The table has five powers more than ours had (Recharge, Egoism, Dark Force, Amplifier, Stealth; in the base
+  now) and lacks fifteen. An item's value is the sum of its type, powers and charges. Making it costs, and the anvil counts,
+  a curve over that (`worth_curve`): 500 becomes 250, 1500 stays, 3000 becomes 4000.
+- **Found items** (`item.rolled`): half are premade, the others get powers drawn by their chances (`draws`, other ones before
+  turn 100 and for a dear item) until they are worth three quarters of what was asked. Doom and To Hit shut each other
+  out (`clashes`). A merchant's item is worth 12 a turn, after turn 120 1000 to 4000, leaning to the lower end.
+- **Lairs**: budgets, guards, treasure and vials are drawn as Warlord's are (`warlord.md`), with II's own numbers; 9 towers,
+  14 nodes, 10 hard and 26 easy lairs at 60 by 40, three of the easy ones near each wizard's city. A Hydra is
+  the dearer guard half as often as others (`kept_percent`), and a Floating Island guards nothing.
+- **Monsters and raiders**: each wizard has a clock of monsters (`monster_clock_each`), from turn 28; raiders come from 25.
 - **What Windows added**: 22 spells (Planetary Mastery to Discipline), the Vampire, the Phoenix, the Monument and the Linking
   Towers. Their rows, names, help and pictures are in the base, with Warlord's values, and I, the original and the community
   patch switch them off. II changes them to its own values and names: Philosopher's Stone (617, Warlord's Magic Perimeter),
@@ -38,11 +49,17 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 
 II started as a copy of I. What is not named above has not been compared with the Windows game and is still the DOS value.
 
-- **Tables not compared**: retorts, item powers, terrain and minerals, difficulty levels, `MODDING.INI`, the upkeep and the
+- **Tables not compared**: retorts, terrain and minerals, difficulty levels, `MODDING.INI`, the upkeep and the
   effects of the spells. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races.
 - **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.
 
 ## Found on the way
+
+- `ITEMS.INI` spells three powers otherwise than `itempow.ini` ("Lion Heart" in II, "Divine Protect" and "Pathfinding" in
+  Warlord), so the program leaves them out of 13 and 27 items. We give the items what the file means.
+- Pathfinding on an item rested on a spell that I, II and Warlord switch off, so the power and nine items were missing
+  without a word. The power gives the ability itself there.
+- An item's life steal is a save at -2 in all three mods (`given_life_steal_penalty`).
 
 - In I: three easy lairs near the human's start (its manual) are missing; only Warlord has them (`start_lairs`).
 - In I, II and Warlord a spell whose casting cost the mod changes keeps the `dispel_difficulty` of the base row: Gaia's

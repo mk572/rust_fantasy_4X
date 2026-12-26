@@ -247,6 +247,9 @@ pub struct GuardTraits {
     /// Outside towers only where the budget is at least this.
     #[serde(default)]
     pub least_budget: i32,
+    /// As the dearer of the two drawn it stays only this percent of the time.
+    #[serde(default)]
+    pub kept_percent: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2021,6 +2024,26 @@ pub struct ItemPowerDef {
     pub ranged_kinds: Vec<ItemKind>,
     #[serde(default)]
     pub holds_spell: bool,
+    /// How often `item.rolled` draws it for a found item.
+    #[serde(default)]
+    pub draws: ItemPowerDraws,
+    /// Never on one item with these.
+    #[serde(default)]
+    pub clashes: Vec<Id<ItemPowerDef>>,
+}
+
+/// The weights of a power in the draw of a found item: the game's early turns or later, a dear item's first powers or any other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ItemPowerDraws {
+    #[serde(default)]
+    pub early: u32,
+    #[serde(default)]
+    pub later: u32,
+    #[serde(default)]
+    pub early_dear: u32,
+    #[serde(default)]
+    pub later_dear: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -3022,6 +3045,59 @@ pub struct ItemRules {
     pub search_tries: u32,
     #[serde(default)]
     pub vials: Option<VialRules>,
+    /// Where given, found items get any power by its `draws`, and prefab ones are only a part of them.
+    #[serde(default)]
+    pub rolled: Option<RolledItems>,
+    /// Where given, making an item costs, and melting it is worth, not its value but this curve over it.
+    #[serde(default)]
+    pub worth_curve: Option<WorthCurve>,
+}
+
+/// What the powers and the first charge of an item cost, `v`: up to `turn` it is `low_percent` of v and v * v / `low_per`,
+/// above it v and v * (v - `turn`) / `high_per`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorthCurve {
+    pub low_percent: u32,
+    pub low_per: u32,
+    pub turn: u32,
+    pub high_per: u32,
+}
+
+impl WorthCurve {
+    pub fn of(&self, value: u32) -> u32 {
+        let v = u64::from(value);
+        let turn = u64::from(self.turn);
+        let worth = if v <= turn {
+            v * u64::from(self.low_percent) / 100 + v * v / u64::from(self.low_per.max(1))
+        } else {
+            v + v * (v - turn) / u64::from(self.high_per.max(1))
+        };
+        u32::try_from(worth).unwrap_or(u32::MAX)
+    }
+}
+
+/// How an item for a value is drawn: powers one by one until it is worth at least `prefab_least_percent` of the value and
+/// at most all of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RolledItems {
+    /// How often an item is a prefab one, if there is one for the value.
+    pub prefab_percent: u32,
+    pub kinds: Vec<(ItemKind, u32)>,
+    /// Below this value the first kind becomes the second.
+    pub cheap_kind: Option<(u32, ItemKind, ItemKind)>,
+    /// Turns before this one are early.
+    pub early_until: u32,
+    /// From this value on the first two powers (later: the first one) are drawn as a dear item's.
+    pub dear_from: u32,
+    /// From this value on the second one is too, later in the game.
+    pub very_dear_from: u32,
+    /// No prefab item with one of these is found early.
+    pub late_powers: Vec<Id<ItemPowerDef>>,
+    /// Draws of a power for one item, and items thrown away.
+    pub power_tries: u32,
+    pub item_tries: u32,
 }
 
 /// Vials found in lairs, each of which teaches a hero one of these abilities.
@@ -3194,6 +3270,16 @@ pub struct DiplomacyRules {
     pub threat_peace_turns: (u32, u32),
 }
 
+/// So much for each turn up to a turn; after it `base` and a random number below a random number below `bonus`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ItemOfferValue {
+    pub per_turn: u32,
+    pub until_turn: u32,
+    pub base: u32,
+    pub bonus: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct OfferRules {
@@ -3206,6 +3292,9 @@ pub struct OfferRules {
     pub hero_first_turn: u32,
     #[serde(default)]
     pub item_first_turn: u32,
+    /// What a merchant's item may cost, where it goes by the turn.
+    #[serde(default)]
+    pub item_value: Option<ItemOfferValue>,
     #[serde(default)]
     pub unknown_hero_reject_percent: u32,
     /// What the merchant's chance is out of; 0 means a hundred.

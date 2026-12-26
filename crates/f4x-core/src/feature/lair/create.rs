@@ -158,6 +158,10 @@ fn draw_pair(
             if !fits(first, second) {
                 continue;
             }
+            let kept = traits(first.0).kept_percent;
+            if kept.is_some_and(|percent| random(rng, 100) > percent as i32) {
+                continue;
+            }
             for _ in 0..pairs.numbers {
                 let n = random(rng, most + 1 - i32::from(tower)) - i32::from(!tower);
                 let m = random(rng, most + 1) - 1;

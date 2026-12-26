@@ -21,6 +21,7 @@ pub struct SpecialAttacks {
     pub destroy_penalty: i32,
     pub stoning_given: bool,
     pub death_given: bool,
+    pub steal_given: bool,
     pub stoning_gaze: bool,
     pub death_gaze: bool,
     pub wound: Option<Wound>,
@@ -54,6 +55,7 @@ impl SpecialAttacks {
             destroy_penalty: 0,
             stoning_given: granted.contains(&Ability::new(65 /* stoning_touch */)),
             death_given: granted.contains(&Ability::new(98 /* death_touch */)),
+            steal_given: granted.contains(&Ability::new(34 /* life_steal */)),
             stoning_gaze: has(Ability::new(63 /* stoning_gaze */)),
             death_gaze: has(Ability::new(14 /* death_gaze */)),
             wound: None,
@@ -73,6 +75,14 @@ impl SpecialAttacks {
             rules.touches.given_death_touch_penalty
         } else {
             0
+        }
+    }
+
+    pub fn steal_penalty(&self, rules: &BattleRules) -> i32 {
+        if self.steal_given {
+            self.penalty.max(rules.touches.given_life_steal_penalty)
+        } else {
+            self.penalty
         }
     }
 

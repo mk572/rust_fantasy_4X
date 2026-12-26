@@ -70,4 +70,7 @@
         (num: 241 /* shield_of_ultimate_defense */, slot: Armor, kind: Shield, cost: 2191, effects: [(effect: Modify(stat: Defense, op: Add, value: 6)), (effect: Modify(stat: Resistance, op: Add, value: 4))], spell_skill: 0, spell_save: 0, powers: [43, 49], charges: None, flag: true),
         (num: 245 /* staff_of_odin */, slot: Weapon, kind: Staff, cost: 1900, effects: [(effect: Modify(stat: Melee, op: Add, value: 4))], spell_skill: 0, spell_save: 0, powers: [36, 72 /* doom */, 38], charges: None, flag: true),
     ],
+    disable: [
+        432 /* white_lightning */, 1019 /* orb_of_steaming */, 1034 /* bow_of_the_goddess */, 1044 /* key_to_the_unknown */, 1047 /* staff_of_darkness */, 1050 /* brain_blaster */, 1060 /* banisher_of_evil */, 1061 /* holy_priestess_robe */, 1063 /* the_forceful_healer */, 1071 /* the_dark_pact */, 1073 /* shield_of_the_lover */, 1075 /* nurse_wand */, 1079 /* the_decline */, 1081 /* diamond_egg */, 1082 /* wood_egg */, 1083 /* sky_egg */, 1084 /* heart_egg */, 1086 /* ninth_orb_of_the_fairy */, 1087 /* rod_of_freezing */, 1095 /* plate_from_hell */, 1098 /* hairpin_of_stalking */, 1102 /* robe_of_witches */, 1136 /* the_lone_wolf */, 1156 /* katana_of_the_half_ghost */, 1161 /* queen_of_death */, 1162 /* the_lurking_evil */, 1209 /* irresistable_material */, 1210 /* gem_of_greed */, 1211 /* fallen_angel_plate */,
+    ],
 )

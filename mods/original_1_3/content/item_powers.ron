@@ -65,5 +65,6 @@
     ],
     disable: [
         66 /* health_1 */, 67 /* health_2 */, 68 /* health_3 */, 69 /* health_4 */, 70 /* health_5 */, 71 /* health_6 */, 72 /* doom */, 73 /* divine_protection */, 74 /* exorcist */, 75 /* pandoras_box */, 76 /* shadow */, 77 /* teleportation */, 78 /* necromancy */, 79 /* immolation */, 80 /* insulation */, 81 /* zeal */, 82 /* mystic_power */, 83 /* inner_fire */,
+        1069 /* recharge */, 1070 /* egoism */, 1071 /* dark_force */, 1072 /* amplifier */, 1073 /* stealth */,
     ],
 )

@@ -34,6 +34,9 @@ fn game(content: &std::sync::Arc<Content>, level: u8, seed: u64, all_ai: bool) -
         .0
 }
 
+/// The mods that plan their treasure over the world.
+const WITH_A_PLAN: [&str; 2] = ["caster_of_magic_2", "warlord"];
+
 #[test]
 fn the_mod_makes_its_wizards_both_ways() {
     let content = with_mod("caster_of_magic");
@@ -325,7 +328,13 @@ fn a_wizard_starts_with_the_number_of_spells_its_books_give() {
 
 #[test]
 fn every_wizard_starts_with_weak_lairs_around_its_city() {
-    let content = with_mod("warlord");
+    for name in WITH_A_PLAN {
+        weak_lairs_around_every_city(name);
+    }
+}
+
+fn weak_lairs_around_every_city(name: &str) {
+    let content = with_mod(name);
     let rules = &content.rules;
     let rule = rules.lairs.start_lairs.expect("the mod places lairs");
     let most = rule.budget.base + rule.budget.rolls * rule.budget.step;
@@ -366,9 +375,15 @@ fn every_wizard_starts_with_weak_lairs_around_its_city() {
 
 #[test]
 fn treasure_is_handed_out_over_the_world_as_the_plan_says() {
+    for name in WITH_A_PLAN {
+        treasure_is_as_the_plan_says(name);
+    }
+}
+
+fn treasure_is_as_the_plan_says(name: &str) {
+    let content = with_mod(name);
     use f4x_core::feature::def::FeatureKind;
     use f4x_core::rules::lair::{Count, Treasure};
-    let content = with_mod("warlord");
     let rules = &content.rules.lairs;
     let plan = rules.treasure_plan.as_ref().expect("the mod has a plan");
     let mut given = std::collections::BTreeMap::new();

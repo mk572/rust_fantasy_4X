@@ -319,7 +319,7 @@ impl World {
 
     pub fn scrap_item(&mut self, player: PlayerId, from: Spot) -> Result<(Item, i32), ItemError> {
         let item = self.take_item_to_sell(player, from)?;
-        let mana = item.anvil_mana(&self.content.rules.config.item);
+        let mana = item.anvil_mana(&self.content.rules);
         if let Some(treasury) = self.treasury_mut(player) {
             treasury.mana += mana;
         }

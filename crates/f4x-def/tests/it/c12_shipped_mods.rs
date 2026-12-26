@@ -176,20 +176,27 @@ fn a_casters_own_mana_replaces_the_abilitys() {
 
 #[test]
 fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
-    let c = with(&["caster_of_magic"]);
-    let l = &c.rules.lairs;
-    let young = l.young_game.expect("the mod sets the tiers");
-    let flat = young.limit(0);
-    assert_eq!(
-        young.limit(young.level_from),
-        flat,
-        "no change up to the level"
-    );
-    assert_eq!(
-        young.limit(young.level_from + 2),
-        flat - 2 * young.limit_months,
-        "one step of months a level"
-    );
+    for name in ["caster_of_magic", "caster_of_magic_2", "warlord"] {
+        let c = with(&[name]);
+        let young = c.rules.lairs.young_game.expect("the mod sets the tiers");
+        let flat = young.limit(0);
+        let first = young.level_least.max(young.level_from + 1);
+        for level in 0..first {
+            assert_eq!(
+                young.limit(level),
+                flat,
+                "{name}: no change up to the level"
+            );
+        }
+        for level in first..first + 3 {
+            let steps = level - young.level_from;
+            assert_eq!(
+                young.limit(level),
+                flat - steps * young.limit_months,
+                "{name}: one step of months a level"
+            );
+        }
+    }
 }
 
 #[test]

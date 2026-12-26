@@ -249,6 +249,9 @@ pub struct TouchRules {
     pub dispel_evil_undead_modifier: i32,
     pub given_stoning_touch_penalty: i32,
     pub given_death_touch_penalty: i32,
+    /// A life steal given by an item is at least this hard to resist.
+    #[serde(default)]
+    pub given_life_steal_penalty: i32,
     pub given_doom_percent: i32,
     pub exorcise_modifier: i32,
     pub exorcise_undead_modifier: i32,
