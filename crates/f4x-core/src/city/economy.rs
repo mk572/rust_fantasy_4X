@@ -1786,8 +1786,10 @@ impl<'a> Economy<'a> {
                 let enemy = self
                     .units()
                     .units_at(near)
-                    .first()
-                    .and_then(|&u| self.units().unit_owner(u))
+                    .into_iter()
+                    // The guards of a lair keep to it.
+                    .find(|&u| !self.units().unit_is_hiding(u))
+                    .and_then(|u| self.units().unit_owner(u))
                     .is_some_and(|them| {
                         them == MONSTERS
                             || them != owner

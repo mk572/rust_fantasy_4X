@@ -96,6 +96,10 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
 - **Lairs** (`lairs.ron`, `MODDING.INI`): budgets of towers, nodes, hard and easy sites; three easy lairs around every
   wizard's first city (`start_lairs`); no guard dearer than 300 where the budget is at most 1500 (`dear_guards`). What a creature takes of a
   budget is its `lair_cost` in `units.ron`, mostly half again to twice its cost.
+- **Treasure** (`treasure_plan`, `[Treasure]`): not rolled lair by lair but handed out over the world. The picks of each plane
+  (more the more wizards start there) become very rare spells, books and retorts outside of towers; then come so many rare spells, items,
+  uncommon and common spells and prisoners, by the number of wizards, each into a lair whose guards are worth enough. What is left of a lair's worth is
+  gold, mana or cheap items. Every tower has a spell. The three easy lairs at a wizard's city hold gold alone.
 - **Counts** on a map of 60 by 40: 9 towers, 15 nodes on each plane, 14 hard and 26 easy sites.
 - **Wild game** on 5% of the tundra, 15% in a volcanic climate, but for the 7 rows at each edge (`EnterGame.CAS`,
   `ore_blocks.tundra_game`).

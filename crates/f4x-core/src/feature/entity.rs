@@ -78,6 +78,7 @@ pub struct LairInfo {
     pub items: Vec<u32>,
     pub prisoner: bool,
     pub special: u8,
+    pub spell: u8,
     pub fought_by: Vec<PlayerId>,
     pub apparent: Option<u32>,
 }
@@ -148,6 +149,7 @@ impl<'a> Economy<'a> {
             items: lair.items.clone(),
             prisoner: lair.prisoner,
             special: lair.special,
+            spell: lair.spell,
             fought_by: lair.fought_by.clone(),
             apparent: lair.apparent,
         })

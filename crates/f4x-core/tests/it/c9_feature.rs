@@ -904,6 +904,34 @@ fn winning_pays_the_winner_what_the_event_tells_and_clears_the_site() {
     );
 }
 
+#[test]
+fn a_spell_beside_a_book_is_paid_with_it() {
+    let mut paid = 0;
+    for i in 0..sample(40, 12) {
+        let (mut s, lair) = rich_site(i, true);
+        if lair.guards.is_empty() {
+            continue;
+        }
+        let hoard = f4x_core::feature::lair::Hoard {
+            spell: 1,
+            picks: 1,
+            ..Default::default()
+        };
+        s.w.set_hoard(lair.entity, hoard);
+        let lair = s.w.economy().lair_of(lair.entity).expect("a lair");
+        let (_, events) = win(&mut s);
+        let name = format!("{}: {lair:?}", s.name);
+        let (_, loot) = cleared(&events).unwrap_or_else(|| panic!("{name}: {events:?}"));
+        assert!(loot.spell.is_some(), "{name}: {loot:?}");
+        assert!(
+            picks_paid(&s.w, &loot) == 1 || paid_instead(&lair, &loot),
+            "{name}: {loot:?}"
+        );
+        paid += 1;
+    }
+    assert!(paid > 0);
+}
+
 fn picks_paid(w: &World, loot: &Loot) -> i32 {
     let retorts = &w.content().rules.retorts;
     let spent = loot.retorts.iter().map(|&r| i32::from(retorts.get(r).cost));

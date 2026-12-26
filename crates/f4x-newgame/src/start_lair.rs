@@ -29,8 +29,26 @@ pub(crate) fn place_start_lairs(world: &mut World, rng: &mut GameRng) {
             let kind = kinds[dice.random_range(0..kinds.len())];
             let budget = create::roll_budget(&mut dice, rule.budget);
             world.raise_lair(at, kind, budget, &mut dice);
+            pay_in_gold(world, at);
         }
     }
+}
+
+/// Where treasure is handed out over the world, these lairs come after it and hold their worth in gold.
+fn pay_in_gold(world: &mut World, at: Position) {
+    let content = world.content().clone();
+    let (Some(plan), Some(lair)) = (
+        &content.rules.lairs.treasure_plan,
+        world.economy().lair_at(at),
+    ) else {
+        return;
+    };
+    let gold = crate::treasure::worth(world, plan, &lair) as u32;
+    let hoard = f4x_core::feature::lair::Hoard {
+        gold,
+        ..Default::default()
+    };
+    world.set_hoard(lair.entity, hoard);
 }
 
 /// The empty land around the city, each square with the sites its terrain may have.

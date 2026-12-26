@@ -398,6 +398,7 @@ pub fn new_game(
         }
         reveal_start(&mut world, PlayerId(k), settings.world.start_reveal_radius);
     }
+    crate::treasure::hand_out(&mut world, &mut rng);
     crate::start_lair::place_start_lairs(&mut world, &mut rng);
     for plane in [Plane::Arcanus, Plane::Myrror] {
         crate::neutral::generate_neutral_cities(&mut world, plane, &mut rng);

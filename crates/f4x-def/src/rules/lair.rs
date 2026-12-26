@@ -107,6 +107,101 @@ pub struct StartLairs {
     pub rim: u32,
 }
 
+/// `flat` and `per_wizard_percent` of the other wizards, and a number below `rolls` and
+/// `rolls_per_wizard_percent` of them; or so many percent for one, for two and so on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Count {
+    #[serde(default)]
+    pub flat: i32,
+    #[serde(default)]
+    pub per_wizard_percent: i32,
+    #[serde(default)]
+    pub rolls: i32,
+    #[serde(default)]
+    pub rolls_per_wizard_percent: i32,
+    #[serde(default)]
+    pub chances: Vec<u32>,
+}
+
+/// A plain number, one for each other wizard, and one for each of them that starts on Myrror.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ByWizards(pub i32, pub i32, pub i32);
+
+impl ByWizards {
+    pub fn of(self, others: i32, beyond: i32) -> i32 {
+        self.0 + self.1 * others + self.2 * beyond
+    }
+}
+
+/// `flat + (base + a number below rolls) * times`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct PickCount {
+    pub flat: i32,
+    pub base: i32,
+    pub rolls: ByWizards,
+    pub times: ByWizards,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Treasure {
+    /// A spell of this rarity, from 1 for a common one.
+    Spell(u8),
+    /// Picks for books and retorts.
+    Picks(u8),
+    /// An item worth between the two, taken off the lair.
+    Item(i32, i32),
+    /// An item worth all the lair has left, up to this.
+    RichItem(i32),
+    Prisoner,
+}
+
+/// Into a lair with at least `least` left, which it takes `takes` off; an item takes its worth.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handout {
+    pub what: Treasure,
+    #[serde(default)]
+    pub count: Count,
+    #[serde(default)]
+    pub least: i32,
+    #[serde(default)]
+    pub takes: i32,
+}
+
+/// Treasure handed out over all lairs of a new world. Each has what its guards are worth to spend.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TreasurePlan {
+    pub least_worth: i32,
+    /// For a human who starts on Arcanus and one who starts on Myrror: the picks on Arcanus and on Myrror.
+    pub picks: [[PickCount; 2]; 2],
+    /// What picks become, by weight. One of a rarity counts as one pick. None of it lies in a tower.
+    pub picks_become: Vec<(u32, Handout)>,
+    /// In this order, over both planes.
+    pub handouts: Vec<Handout>,
+    /// The rarity of the spell of a tower that has none yet.
+    pub tower_spell: u8,
+    pub rest: RestOfTreasure,
+}
+
+/// What a lair has left becomes gold, mana, both, or items by `item_weight` against one for each of the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RestOfTreasure {
+    /// Less than this is nothing.
+    pub least: i32,
+    pub both_from: i32,
+    /// Of gold and mana together, neither is below this.
+    pub pile: Roll,
+    pub gold_percent: i32,
+    pub mana_percent: i32,
+    pub item_weight: u32,
+    pub item: (i32, i32),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct LairRules {
@@ -135,6 +230,9 @@ pub struct LairRules {
     /// A site other than a tower with a budget of at most the second number has no guard dearer than the first.
     #[serde(default)]
     pub dear_guards: Option<(i32, i32)>,
+    /// Where given, a new world's hoards are handed out by it and not rolled lair by lair.
+    #[serde(default)]
+    pub treasure_plan: Option<TreasurePlan>,
     pub second_share: i32,
     pub plane_loot: [Roll; 2],
     pub min_loot: i32,

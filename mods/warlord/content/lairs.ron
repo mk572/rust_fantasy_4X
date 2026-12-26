@@ -11,6 +11,41 @@ Patch(
     start_lairs: Some((count: 3, budget: (base: 79, rolls: 121, step: 1), near: 7, rim: 5)),
     // Below 1500 no site but a tower has a guard of more than 300 (`Newgame.pas` `GenerateLair`).
     dear_guards: Some((300, 1500)),
+    // `MODDING.INI` `[Treasure]`, handed out as `Newgame.pas` ("Lair treasure") does. Rolls start at 0 there and here.
+    treasure_plan: Some((
+        least_worth: 100,
+        // The plain number, one for each other wizard, one for each of them on Myrror.
+        picks: (
+            (
+                (flat: 3, base: 0, rolls: (3, 1, -1), times: (1, 0, 0)),
+                (flat: 2, base: 1, rolls: (3, 0, 0), times: (0, 0, 1)),
+            ),
+            (
+                (flat: 2, base: 1, rolls: (3, 0, 0), times: (0, 1, -1)),
+                (flat: 3, base: 0, rolls: (3, 0, 1), times: (1, 0, 0)),
+            ),
+        ),
+        picks_become: [
+            (3, (what: Spell(4), least: 3000, takes: 2000)),
+            // The program takes all it asks for, not the 1200 of its settings.
+            (2, (what: Picks(1), least: 2400, takes: 2400)),
+            (1, (what: Picks(2), least: 3600, takes: 2400)),
+        ],
+        handouts: [
+            (what: Spell(3), count: (flat: 1, per_wizard_percent: 200, rolls: 4), least: 2100, takes: 1000),
+            (what: RichItem(4000), count: (chances: [40, 32, 16, 8, 4]), least: 3000),
+            (what: Item(2001, 3000), count: (flat: 1, per_wizard_percent: 300, rolls_per_wizard_percent: 100)),
+            (what: Item(1001, 2000), count: (flat: 6, per_wizard_percent: 500, rolls_per_wizard_percent: 100)),
+            (what: Spell(2), count: (flat: 3, per_wizard_percent: 300, rolls_per_wizard_percent: 100), least: 1200, takes: 500),
+            (what: Spell(1), count: (flat: 5, per_wizard_percent: 400, rolls_per_wizard_percent: 200), least: 200, takes: 200),
+            (what: Prisoner, count: (flat: 2, per_wizard_percent: 100, rolls_per_wizard_percent: 100), least: 1200, takes: 400),
+        ],
+        tower_spell: 1,
+        rest: (
+            least: 40, both_from: 100, pile: (base: 30, rolls: 3, step: 10), gold_percent: 50, mana_percent: 50,
+            item_weight: 1, item: (300, 999),
+        ),
+    )),
     // Tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`): while the game is young a very rare
     // spell is a book or retort pick, and a rare one an uncommon one with an item of 1600; a reward that finds
     // nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to

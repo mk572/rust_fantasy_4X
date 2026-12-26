@@ -17,8 +17,9 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
 3. Go through the judgement calls below and close those that differ from the mod.
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
-5. The treasure of lairs: the mod hands out a set number of picks, vials, items and prisoners over each plane (`Newgame.pas`
-   "Lair treasure", `MODDING.INI` `[Treasure]`); ours rolls each lair's hoard by itself.
+5. Vials: a lair may hold one (one a plane and one more for each pick there, `VialsX`, `VialsY`), which teaches a hero an ability
+   (`Heroes.pas` `Canvial`). And the guards of a lair: the mod draws two creatures and how many of each until they are worth the
+   budget within 2%; ours takes the dearest it can pay first.
 6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
 7. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
    ours is that of the older Caster of Magic).

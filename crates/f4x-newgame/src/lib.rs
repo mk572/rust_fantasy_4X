@@ -34,3 +34,4 @@ pub mod temperament;
     clippy::let_underscore_must_use
 )]
 pub mod testutil;
+mod treasure;

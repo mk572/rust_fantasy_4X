@@ -3472,6 +3472,23 @@ fn enemies_next_to_a_city_cut_what_it_makes() {
             .expect("a garrison");
         let unit = w.content().rules.units.id_numbered(unit).expect("its row");
         let free = w.economy().city_economy(city).expect("an economy");
+        let sites: Vec<_> = (w.content().features.weighted(
+            f4x_core::feature::def::FeatureKind::Encounter,
+            w.economy().terrain_class_at(near).expect("a terrain"),
+            near.plane,
+            0,
+        ))
+        .into_iter()
+        .map(|(f, _)| f)
+        .collect();
+        if sites
+            .iter()
+            .any(|&f| w.cheat_add_lair(near, f, false).is_ok())
+        {
+            let beside = w.economy().city_economy(city).expect("an economy");
+            assert_eq!(beside.food, free.food, "{name}: a lair is no siege");
+            w.cheat_remove_lair(near);
+        }
         w.spawn_unit(f4x_core::player::MONSTERS, near, unit);
         let held = w.economy().city_economy(city).expect("an economy");
         assert!(held.production < free.production, "{name}: production");

@@ -363,3 +363,62 @@ fn every_wizard_starts_with_weak_lairs_around_its_city() {
     // A small island may have no room for all of them.
     assert!(found * 10 >= asked * 9, "{found} of {asked} weak lairs");
 }
+
+#[test]
+fn treasure_is_handed_out_over_the_world_as_the_plan_says() {
+    use f4x_core::feature::def::FeatureKind;
+    use f4x_core::rules::lair::{Count, Treasure};
+    let content = with_mod("warlord");
+    let rules = &content.rules.lairs;
+    let plan = rules.treasure_plan.as_ref().expect("the mod has a plan");
+    let mut given = std::collections::BTreeMap::new();
+    for level in 0..=content.settings.last_level() {
+        for seed in SEEDS {
+            let w = game(&content, level, seed, true);
+            let others = w.wizards().len() as i32 - 1;
+            let most = |c: &Count| {
+                let rolls = c.rolls + others * c.rolls_per_wizard_percent / 100;
+                c.flat + others * c.per_wizard_percent / 100 + rolls + c.chances.len() as i32
+            };
+            // A pick is a very rare spell as well.
+            let most_picks: i32 = (plan.picks.iter().flatten())
+                .map(|c| {
+                    let top = |b: f4x_core::rules::lair::ByWizards| {
+                        b.0 + (b.1.max(0) + b.2.max(0)) * others
+                    };
+                    c.flat + (c.base + top(c.rolls)) * top(c.times)
+                })
+                .sum();
+            let (mut spells, mut prisoners, mut picks) = ([0; 5], 0, 0);
+            for lair in w.economy().lairs() {
+                let what = format!("level {level}, seed {seed}: {lair:?}");
+                let tower = w.economy().feature_kind_at(lair.pos) == Some(FeatureKind::Tower);
+                let over = i32::from(lair.special) - rules.spell_total;
+                let spell = if over > 0 { lair.spell } else { lair.special };
+                assert!(!tower || (spell >= plan.tower_spell && over <= 0), "{what}");
+                assert!(lair.items.len() <= rules.max_items, "{what}");
+                if !tower {
+                    spells[usize::from(spell)] += 1;
+                }
+                picks += over.max(0);
+                prisoners += i32::from(lair.prisoner);
+            }
+            for handout in &plan.handouts {
+                let (found, name) = match handout.what {
+                    Treasure::Spell(rarity) => (spells[usize::from(rarity)], "spells"),
+                    Treasure::Prisoner => (prisoners, "prisoners"),
+                    _ => continue,
+                };
+                assert!(
+                    found <= most(&handout.count),
+                    "{name}: {found} of {handout:?}"
+                );
+                *given.entry(format!("{:?}", handout.what)).or_insert(0) += found;
+            }
+            let rarest = plan.handouts.iter().any(|h| h.what == Treasure::Spell(4));
+            assert!(rarest || picks + spells[4] <= most_picks, "{picks} picks");
+            *given.entry("picks".to_string()).or_insert(0) += picks + spells[4];
+        }
+    }
+    assert!(given.values().all(|&n| n > 0), "{given:?}");
+}

@@ -155,6 +155,8 @@ pub struct LairSave {
     pub prisoner: bool,
     pub special: u8,
     #[serde(default)]
+    pub spell: u8,
+    #[serde(default)]
     pub fought_by: Vec<PlayerId>,
     #[serde(default)]
     pub apparent: Option<u32>,
@@ -830,6 +832,7 @@ impl World {
                         items: l.items.clone(),
                         prisoner: l.prisoner,
                         special: l.special,
+                        spell: l.spell,
                         fought_by: l.fought_by.clone(),
                         apparent: l.apparent,
                     });
@@ -1575,6 +1578,7 @@ impl Snapshot {
                 items: l.items,
                 prisoner: l.prisoner,
                 special: l.special,
+                spell: l.spell,
                 fought_by: l.fought_by,
                 apparent: l.apparent,
             });

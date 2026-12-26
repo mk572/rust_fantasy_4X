@@ -342,6 +342,7 @@ pub(crate) fn restock(
     });
     let (first, total) = values.fold((0, 0), |(first, total), v| (v.max(first), total + v));
     (lair.gold, lair.mana, lair.prisoner, lair.special) = (0, 0, false, 0);
+    lair.spell = 0;
     lair.items.clear();
     let plane = if site == SiteType::Tower {
         Plane::Arcanus
@@ -394,6 +395,7 @@ pub fn create(
         items: Vec::new(),
         prisoner: false,
         special: 0,
+        spell: 0,
         fought_by: Vec::new(),
         apparent: None,
     };

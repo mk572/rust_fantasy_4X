@@ -106,6 +106,9 @@ pub struct Lair {
     pub items: Vec<u32>,
     pub prisoner: bool,
     pub special: u8,
+    /// The rarity of a spell beside the books or retorts of `special`.
+    #[serde(default)]
+    pub spell: u8,
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
     #[serde(default)]
@@ -296,7 +299,34 @@ pub(crate) fn award_special(
     wasted
 }
 
+/// What a lair holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Hoard {
+    pub gold: u32,
+    pub mana: u32,
+    pub items: Vec<u32>,
+    pub prisoner: bool,
+    /// The rarity of its spell, 0 for none.
+    pub spell: u8,
+    pub picks: u8,
+}
+
 impl World {
+    pub fn set_hoard(&mut self, site: hecs::Entity, hoard: Hoard) {
+        let spells = self.content.rules.lairs.spell_total as u8;
+        if let Ok(mut lair) = self.ecs.get::<&mut Lair>(site) {
+            let picks = hoard.picks > 0;
+            (lair.special, lair.spell) = if picks {
+                (spells + hoard.picks, hoard.spell)
+            } else {
+                (hoard.spell, 0)
+            };
+            (lair.gold, lair.mana) = (hoard.gold, hoard.mana);
+            lair.items = hoard.items;
+            lair.prisoner = hoard.prisoner;
+        }
+    }
+
     pub fn enter_site(
         &mut self,
         slot: &mut Option<crate::battle::world::ActiveBattle>,
@@ -409,10 +439,21 @@ impl World {
         if let Some(young) = lair_rules.young_game {
             let limit = young.limit(i32::from(self.difficulty_level()));
             let round = i64::from(self.round());
-            if lair.special == 4 && round < i64::from(limit) {
-                lair.special = 5;
-            } else if lair.special == 3 && round < i64::from(limit - young.rare_earlier) {
-                lair.special = 2;
+            let rarity = if lair.spell > 0 {
+                lair.spell
+            } else {
+                lair.special
+            };
+            if rarity == 4 && round < i64::from(limit) {
+                // Beside a book it is another pick.
+                lair.special = if lair.spell > 0 { lair.special + 1 } else { 5 };
+                lair.spell = 0;
+            } else if rarity == 3 && round < i64::from(limit - young.rare_earlier) {
+                if lair.spell > 0 {
+                    lair.spell = 2;
+                } else {
+                    lair.special = 2;
+                }
                 if self.settings.world.heroes_enabled && lair.items.len() < lair_rules.max_items {
                     lair.items.push(young.rare_item);
                 } else {
@@ -432,17 +473,22 @@ impl World {
         if !wizard {
             unused += match lair.special {
                 1..=4 => i32::from(lair.special) * i32::from(lair.special) * lair_rules.spell_cost,
-                5 | 6 => lair_rules.special_cost,
-                _ => 0,
-            };
-            lair.special = 0;
+                0 => 0,
+                _ => lair_rules.special_cost,
+            } + i32::from(lair.spell).pow(2) * lair_rules.spell_cost;
+            (lair.special, lair.spell) = (0, 0);
         }
         let mut spell = None;
-        if wizard && matches!(lair.special, 1..=4) {
-            spell = self.award_lair_spell(player, lair.special, rng);
+        let rarity = if matches!(lair.special, 1..=4) {
+            std::mem::take(&mut lair.special)
+        } else {
+            std::mem::take(&mut lair.spell)
+        };
+        if wizard && rarity > 0 {
+            spell = self.award_lair_spell(player, rarity, rng);
             if spell.is_none() {
                 if let Some(failed) = lair_rules.failed_reward {
-                    let value = failed.spell_per_tier * u32::from(lair.special);
+                    let value = failed.spell_per_tier * u32::from(rarity);
                     if self.settings.world.heroes_enabled && lair.items.len() < lair_rules.max_items
                     {
                         lair.items.push(value);
@@ -450,11 +496,9 @@ impl World {
                         lair.mana += value;
                     }
                 } else {
-                    unused +=
-                        i32::from(lair.special) * i32::from(lair.special) * lair_rules.spell_cost;
+                    unused += i32::from(rarity).pow(2) * lair_rules.spell_cost;
                 }
             }
-            lair.special = 0;
         }
         let heroes = self.settings.world.heroes_enabled;
         let has_hero =
@@ -502,7 +546,7 @@ impl World {
             .map(|e| crate::wizard::sheet::WizardMut::new(&mut self.ecs, e))
         {
             match lair.special {
-                5 | 6 => {
+                5.. => {
                     let picks = lair.special - 4;
                     wasted = award_special(
                         &self.content.rules,
@@ -544,7 +588,7 @@ impl World {
             let lair_rules = &self.content.rules.lairs;
             if heroes && items.len() < lair_rules.max_items {
                 let value = match lair_rules.failed_reward {
-                    Some(f) => f.special_item[usize::from(special_kind == 6)],
+                    Some(f) => f.special_item[usize::from(special_kind >= 6)],
                     None => lair_rules.wasted_pick_item,
                 };
                 items.push(make_item(
