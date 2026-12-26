@@ -78,7 +78,10 @@ alliance from 40; a good deed counts the same whatever the feeling, and a bad on
 counts double; the first feeling is 2 for each shared book less 3 for each point the alignments (Nature + Life -
 Chaos - Death) are more than 4 apart; an agreed trade is worth 7; breaking a treaty costs nothing with the
 bystanders. Lawful, Maniacal and Charismatic stay (both programs keep them). In Warlord a bad deed by one disliked fades in
-steps of 20 points of feeling, not 25. Not taken, because they do not fit
+steps of 20 points of feeling, not 25; enchantments and curses count as `Diplomacy.pas` and `Spells.pas` have them, not at all for a wizard who
+keeps the same enchantment; and the great enchantments frighten everybody each turn (`threats`): the sum of their weights, less half
+of one's books in a realm one of them helps, takes half of itself off the feeling for the keeper and adds a tenth to that for
+every other wizard. Not taken, because they do not fit
 these rules: scaling what computer wizards feel for each other after turn 150 (treats the human differently), a
 rolled penalty for a human who breaks a treaty, the answer to an offer as one rolled score, patience, giving a
 spell the receiver knows, and a hostility state of its own for the Spell of Mastery. Tribute rising by the turn is

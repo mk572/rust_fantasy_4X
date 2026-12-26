@@ -1104,6 +1104,16 @@
             (189 /* cursed_lands */, -5),
             (195 /* pestilence */, -8),
         ],
+        // The great enchantments that frighten every other wizard while they are kept: the spell and its weight. The sum, less the books
+        // of a realm one of them helps (`threat_favors`) over `threat_book_divisor`, is taken off the feeling for the keeper each turn,
+        // over `threat_divisor`, and the frightened think better of each other by it over `threat_others_divisor`. Below
+        // nothing it is a favour, over `threat_favor_divisor`. No spell here: none of this.
+        threats: [],
+        threat_favors: [],
+        threat_book_divisor: 2,
+        threat_divisor: 2,
+        threat_favor_divisor: 10,
+        threat_others_divisor: 10,
         // On the colour wheel, for each pair of books of one realm,
         wheel_kin: 2,
         // of neighbouring realms,

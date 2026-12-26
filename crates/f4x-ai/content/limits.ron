@@ -27,7 +27,7 @@
               "**.gift_steps", "**.drift_range"], min: 0.001, max: 10000),
     (files: ["ai_strategy.ron"],
      fields: ["diplomacy.audience_refused_below", "diplomacy_b.*_below", "opinion.city_spells.1",
-              "opinion.enchantments.value", "spell_value.army_spells.rivals", "spell_value.army_spells.share"],
+              "opinion.enchantments.value", "opinion.threats.1", "spell_value.army_spells.rivals", "spell_value.army_spells.share"],
      min: -1000, max: 1000),
     (files: ["ai_strategy.ron"], fields: ["economy.tall_below", "economy.wide_above"], min: 0, max: 1),
     (files: ["ai_battle.ron"],

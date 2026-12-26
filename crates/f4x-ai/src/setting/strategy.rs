@@ -580,6 +580,9 @@ pub enum ArmyScope {
 pub struct FeelingScale {
     pub from: i32,
     pub step: i32,
+    /// Taken off `from` for each wizard still in the game.
+    #[serde(default)]
+    pub per_wizard: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -595,6 +598,9 @@ pub struct EnchantmentFeeling {
     pub with_books: Vec<Realm>,
     #[serde(default)]
     pub without_books: Vec<Realm>,
+    /// A wizard who keeps the same enchantment does not mind it.
+    #[serde(default)]
+    pub unless_kept: bool,
 }
 
 levers!(
@@ -695,8 +701,14 @@ levers!(
         war_start: i32,
         war_default_penalty: i32,
         peace_gain: i32,
+        threat_book_divisor: i32,
+        threat_divisor: i32,
+        threat_favor_divisor: i32,
+        threat_others_divisor: i32,
     }
     lists {
+        threats: Vec<(Id<SpellDef>, i32)>,
+        threat_favors: Vec<(Id<SpellDef>, Realm)>,
         enchantments: Vec<EnchantmentFeeling>,
         city_spells: Vec<(Id<SpellDef>, i32)>,
     }
@@ -798,6 +810,8 @@ impl StrategyAiRules {
         let o = &mut self.opinion;
         o.enchantments.retain(|s| !off(s.spell.num()));
         o.city_spells.retain(|(s, _)| !off(s.num()));
+        o.threats.retain(|(s, _)| !off(s.num()));
+        o.threat_favors.retain(|(s, _)| !off(s.num()));
     }
 
     /// Tells of each race, retort and spell it names that the content does not have.
@@ -822,7 +836,9 @@ impl StrategyAiRules {
             .enchantments
             .iter()
             .map(|e| ("enchantments", e.spell))
-            .chain(o.city_spells.iter().map(|&(n, _)| ("city_spells", n)));
+            .chain(o.city_spells.iter().map(|&(n, _)| ("city_spells", n)))
+            .chain(o.threats.iter().map(|&(n, _)| ("threats", n)))
+            .chain(o.threat_favors.iter().map(|&(n, _)| ("threat_favors", n)));
         for (what, n) in spells {
             if r.spells.try_get(n).is_none() {
                 p.dangling(F, "opinion", what, "spell", n);

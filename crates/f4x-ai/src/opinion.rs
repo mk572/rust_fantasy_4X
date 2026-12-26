@@ -497,6 +497,7 @@ impl Memory {
                 _ => 0,
             };
             self.grow(view, me, other, growth);
+            self.perceive_threat(view, k, me, other);
             if view.mirror(other).is_some() {
                 let mut active: Vec<(u16, i32)> = view
                     .globals_of(other)
@@ -564,6 +565,51 @@ impl Memory {
         }
     }
 
+    /// The great enchantments a wizard keeps frighten the others, who feel the closer to each other; books of the
+    /// realm one of them helps take the edge off.
+    fn perceive_threat(
+        &mut self,
+        view: &PlayerView,
+        k: &OpinionLevers,
+        me: PlayerId,
+        keeper: PlayerId,
+    ) {
+        let kept: Vec<u16> = (view.globals_of(keeper).iter()).map(|s| s.num()).collect();
+        let weight: i32 = (k.threats.iter())
+            .filter(|(s, _)| kept.contains(&s.num()))
+            .map(|&(_, n)| n)
+            .sum();
+        if weight == 0 {
+            return;
+        }
+        let books: i32 = (k.threat_favors.iter())
+            .filter(|(s, _)| kept.contains(&s.num()))
+            .map(|&(_, realm)| view.mirror(me).map_or(0, |m| m.books_in(realm)))
+            .sum();
+        let threat = weight - books / k.threat_book_divisor.max(1);
+        let stat = if threat > 0 {
+            Stat::DiplomacyLossPercent
+        } else {
+            Stat::DiplomacyGainPercent
+        };
+        let percent = (view.mirror(keeper)).map_or(100, |m| m.retort_stat(stat, 100));
+        let threat = threat * percent / 100;
+        let mut shift = |to: PlayerId, by: i32| {
+            let o = self.slot(view, me, to);
+            o.friendship = (o.friendship + by).clamp(-100, 100);
+        };
+        if threat <= 0 {
+            shift(keeper, -threat / k.threat_favor_divisor.max(1));
+            return;
+        }
+        shift(keeper, -threat / k.threat_divisor.max(1));
+        for third in view.partners() {
+            if third != me && third != keeper && known::met(view, me, third) {
+                shift(third, threat / k.threat_others_divisor.max(1));
+            }
+        }
+    }
+
     fn drift(
         &mut self,
         view: &PlayerView,
@@ -622,6 +668,7 @@ fn enchantment_reaction(
         e.spell.num() == spell
             && (e.with_books.is_empty() || has_books(&e.with_books))
             && !has_books(&e.without_books)
+            && !(e.unless_kept && view.globals_of(me).iter().any(|s| s.num() == spell))
     })?;
     let def = view.content().rules.spells.id_numbered(spell);
     let def = def.map(|s| view.content().rules.spells.get(s))?;
@@ -632,12 +679,22 @@ fn enchantment_reaction(
     } else {
         Action::Enchantment
     };
-    Some((feeling_value(found, feeling), action, found.ongoing_divisor))
+    let wizards = (view.partners().into_iter())
+        .filter(|&p| view.is_wizard(p))
+        .count() as i32;
+    let value = feeling_value(found, feeling, wizards);
+    Some((value, action, found.ongoing_divisor))
 }
 
-fn feeling_value(entry: &crate::setting::strategy::EnchantmentFeeling, feeling: i32) -> i32 {
+fn feeling_value(
+    entry: &crate::setting::strategy::EnchantmentFeeling,
+    feeling: i32,
+    wizards: i32,
+) -> i32 {
     match entry.by_feeling {
-        Some(scale) => ((scale.from - feeling) / scale.step.max(1)).max(0),
+        Some(scale) => {
+            ((scale.from - scale.per_wizard * wizards - feeling) / scale.step.max(1)).max(0)
+        }
         None => entry.value,
     }
 }
@@ -687,12 +744,18 @@ mod tests {
             ongoing_divisor: None,
             with_books: Vec::new(),
             without_books: Vec::new(),
+            unless_kept: false,
         };
-        let scaled = entry(Some(FeelingScale { from, step }));
-        assert_eq!(feeling_value(&scaled, from - 3 * step), 3);
-        assert_eq!(feeling_value(&scaled, from), 0);
-        assert_eq!(feeling_value(&scaled, 100), 0);
-        assert_eq!(feeling_value(&entry(None), 50), -7);
+        let scaled = entry(Some(FeelingScale {
+            from,
+            step,
+            per_wizard: 2,
+        }));
+        assert_eq!(feeling_value(&scaled, from - 3 * step, 0), 3);
+        assert_eq!(feeling_value(&scaled, from - 3 * step, step / 2), 2);
+        assert_eq!(feeling_value(&scaled, from, 0), 0);
+        assert_eq!(feeling_value(&scaled, 100, 0), 0);
+        assert_eq!(feeling_value(&entry(None), 50, 3), -7);
     }
 
     fn levers(w: &World) -> &OpinionLevers {
@@ -1179,6 +1242,35 @@ mod tests {
         let before = m.slot(&view, P0, P1).hidden;
         m.feel(&view, P0, &Event::Diplomacy(lasting), w.round());
         assert_eq!(m.slot(&view, P0, P1).hidden, before - 7);
+    }
+
+    #[test]
+    fn a_great_enchantment_frightens_the_others_and_books_of_the_realm_it_helps_ease_that() {
+        let mut w = pair(8, 8, 100);
+        let (spell, _) = (w.content().rules.spells.iter())
+            .find(|(_, d)| GlobalEffect::AuraOfMajesty.is_in(d))
+            .expect("an enchantment over the world");
+        let mut k = levers(&w).clone();
+        let weight = 10 * k.threat_divisor;
+        k.threats = vec![(spell, weight)];
+        let feels = |w: &World, k: &OpinionLevers| {
+            let mut m = mind(w, 0);
+            m.perceive_threat(&PlayerView::new(w, P0), k, P0, P1);
+            m.friendship(&PlayerView::new(w, P0), P0, P1)
+        };
+        assert_eq!(feels(&w, &k), 0, "nobody keeps it");
+        w.scenario_add_global(P1, spell);
+        assert_eq!(feels(&w, &k), -10);
+        // The two wizards of the test have books of Life.
+        let books = w.wizard(P0).expect("a wizard").books_in(Realm::Life);
+        assert!(books >= k.threat_book_divisor);
+        k.threat_favors = vec![(spell, Realm::Life)];
+        let eased = weight - books / k.threat_book_divisor;
+        assert_eq!(feels(&w, &k), -eased / k.threat_divisor);
+        k.threats = vec![(spell, 1)];
+        k.threat_book_divisor = 1;
+        k.threat_favor_divisor = 1;
+        assert_eq!(feels(&w, &k), books - 1, "a favour");
     }
 
     fn looks(w: &mut Game, m: &mut Memory, turns: u32) {

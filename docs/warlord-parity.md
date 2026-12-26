@@ -20,14 +20,12 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
    - Marionette. (Archmage's Guidance is switched off in the mod's own table, so there is nothing to build.)
 3. Go through the judgement calls below and close those that differ from the mod.
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
-5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are
-   the base.
-6. The treasure of lairs: the mod hands out a set number of picks, vials, items and prisoners over each plane (`Newgame.pas`
+5. The treasure of lairs: the mod hands out a set number of picks, vials, items and prisoners over each plane (`Newgame.pas`
    "Lair treasure", `MODDING.INI` `[Treasure]`); ours rolls each lair's hoard by itself.
-7. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
-8. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
+6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
+7. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
    ours is that of the older Caster of Magic).
-9. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
+8. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
    Wanderer.
 
 ## Scripts, checked one by one
@@ -42,7 +40,7 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 | `EndofCombat.CAS` | checked: but for Book Collectors (a score option) and a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
 | `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line; the score options in them are open |
-| `OverlandEndTurn.CAS` | the land of the world is in; open: the feelings of its "Threat Perception" (see Diplomacy) and the score options |
+| `OverlandEndTurn.CAS` | the land of the world is in; open: the score options |
 | `OLSpell.CAS`, `COSpell.CAS` | read; open: the resistance rolls of Hierophany and Rust under Fate Mastery |
 | `DisInfo.CAS` | checked: it only draws |
 | `EnterGame.CAS` | read: the wild game on tundra is in; the rest are score options and repairs of old saves |
@@ -50,9 +48,9 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 
 ## Diplomacy
 
-The numbers are in (`diplomacy.md` 5). Not taken over: the feelings an overland enchantment and a curse on a city
-stir (`Diplomacy.pas` `GlobalEnchantmentCastDiplomacy`, `GlobalEnchantmentPerTurnDiplomacy`; the curses' values are
-in `Spells.pas`): Warlord still uses the base game's table.
+The numbers are in (`diplomacy.md` 5), with the feelings overland enchantments and curses stir (`Diplomacy.pas`, `Spells.pas`)
+and "Threat Perception" of `OverlandEndTurn.CAS`. Not taken over from the last: it also raises a hostility of its own by
+dice, which our wizards decide from their feelings; and a curse on land beside a city is minded with the Aura of Majesty too.
 
 ## Judgement calls
 

@@ -13,5 +13,39 @@ Patch(
         start_alignment_free: 4,
         trade_agreed: 7,
         broken_bystander: 0,
+        // `GlobalEnchantmentCastDiplomacy` and `GlobalEnchantmentPerTurnDiplomacy`: the value when it is cast, then a part of it each turn.
+        mastery_ongoing_divisor: 5,
+        enchantments: [
+            (spell: 212 /* spell_of_mastery */, value: -50),
+            (spell: 58 /* aura_of_majesty */, value: 0, by_feeling: Some((from: 74, step: 30, per_wizard: 3)), ongoing_divisor: Some(1)),
+            (spell: 618 /* darkest_hour */, value: -10, unless_kept: true),
+            (spell: 197 /* evil_omens */, value: -20, unless_kept: true),
+            (spell: 479 /* rune_formation_array */, value: -10, unless_kept: true),
+            (spell: 238 /* doomsday */, value: -20, unless_kept: true),
+            (spell: 112 /* meteor_storm */, value: -15, ongoing_divisor: Some(7), unless_kept: true),
+            (spell: 119 /* armageddon */, value: -25, unless_kept: true),
+        ],
+        // The curses of `Spells.pas` and `DiplomacyEffectTileTargetingSpell`; the others are not minded.
+        city_spells: [
+            (25 /* earthquake */, -9),
+            (84 /* corruption */, -5),
+            (97 /* raise_volcano */, -10),
+            (109 /* chaos_rift */, -9),
+            (118 /* call_the_void */, -40),
+            (182 /* evil_presence */, -9),
+            (195 /* pestilence */, -12),
+            (235 /* drought */, -9),
+        ],
+        // "Threat Perception" of `OverlandEndTurn.CAS`.
+        threats: [
+            (243 /* seismic_mastery */, 3), (302 /* great_unbinding */, 3), (301 /* death_reckoning */, 3),
+            (623 /* nature_embrace */, 5), (246 /* divine_order */, 5), (196 /* eternal_night */, 5), (625 /* ruler_of_underworld */, 5),
+            (79 /* time_stop */, 8), (627 /* chaos_embrace */, 8), (197 /* evil_omens */, 8), (618 /* darkest_hour */, 8), (237 /* enlightenment */, 8),
+            (303 /* ice_age */, 13), (238 /* doomsday */, 13), (112 /* meteor_storm */, 13), (119 /* armageddon */, 13),
+        ],
+        threat_favors: [
+            (626 /* roots_of_genesis */, Nature), (115 /* chaos_surge */, Chaos), (627 /* chaos_embrace */, Chaos),
+            (246 /* divine_order */, Life), (196 /* eternal_night */, Death),
+        ],
     ),
 )
