@@ -231,6 +231,24 @@ pub enum HeroPath {
     Leader,
 }
 
+/// What sets a creature apart when the guards of a lair are drawn in pairs (`LairRules::guard_pairs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct GuardTraits {
+    /// In no lair at all, whichever way the guards are drawn.
+    #[serde(default)]
+    pub never: bool,
+    /// Not without another beside it.
+    #[serde(default)]
+    pub not_alone: bool,
+    /// Does not count as company for such a one.
+    #[serde(default)]
+    pub no_company: bool,
+    /// Outside towers only where the budget is at least this.
+    #[serde(default)]
+    pub least_budget: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PickGain {
     Ability(Id<AbilityDef>),
@@ -436,6 +454,8 @@ pub struct UnitDef {
     /// What it takes of the budget of a lair's guards, when that is not its cost.
     #[serde(default)]
     pub lair_cost: Option<u32>,
+    #[serde(default)]
+    pub guard: GuardTraits,
     #[serde(default)]
     pub cuts: Vec<UnitCut>,
     #[serde(default)]
@@ -1926,6 +1946,8 @@ pub enum ItemKind {
     Shield,
     Chainmail,
     Platemail,
+    /// Teaches a hero an ability; nobody carries it.
+    Vial,
 }
 
 impl ItemKind {
@@ -1934,7 +1956,7 @@ impl ItemKind {
             Self::Sword | Self::Mace | Self::Axe | Self::Bow | Self::Staff | Self::Wand => {
                 ItemSlot::Weapon
             }
-            Self::Misc => ItemSlot::Misc,
+            Self::Misc | Self::Vial => ItemSlot::Misc,
             Self::Shield | Self::Chainmail | Self::Platemail => ItemSlot::Armor,
         }
     }
@@ -1949,7 +1971,7 @@ impl ItemKind {
             Self::Chainmail => (47, 54),
             Self::Platemail => (55, 61),
             Self::Shield => (62, 71),
-            Self::Misc => (72, 106),
+            Self::Misc | Self::Vial => (72, 106),
             Self::Wand => (107, 115),
         }
     }
@@ -2988,6 +3010,39 @@ pub struct ItemRules {
     pub anvil_percent: u32,
     pub prefab_least_percent: u32,
     pub search_tries: u32,
+    #[serde(default)]
+    pub vials: Option<VialRules>,
+}
+
+/// Vials found in lairs, each of which teaches a hero one of these abilities.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VialRules {
+    pub icon: u16,
+    pub cost: u32,
+    pub teach: Vec<VialRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VialRow {
+    pub ability: Id<AbilityDef>,
+    /// The first and the last round it is found in.
+    #[serde(default)]
+    pub from_round: Option<u32>,
+    #[serde(default)]
+    pub until_round: Option<u32>,
+    /// What a hero must have to learn it.
+    #[serde(default)]
+    pub needs: Vec<VialNeed>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VialNeed {
+    Ammo,
+    Mana,
+    MagicShots,
+    NoMagicShots,
 }
 
 impl WizardRules {

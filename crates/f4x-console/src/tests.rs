@@ -3444,6 +3444,7 @@ fn a_ring() -> f4x_core::item::Item {
         charges: None,
         prefab: None,
         made: None,
+        teaches: None,
     }
 }
 

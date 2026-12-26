@@ -53,6 +53,7 @@
     "refuse_wizard.item_error_transfer": "Den Gegenstand zu einem Helden anderswo zu bringen kostet Mana.",
     "refuse_wizard.item_error_no_mana": "Du hast nicht genug Mana, um den Gegenstand zu senden.",
     "refuse_wizard.item_error_would_drown": "Nähme man diesen Gegenstand, ertränke der Held.",
+    "refuse_wizard.item_error_cannot_learn": "Dieser Held kann diese Fähigkeit nicht lernen.",
     "refuse_wizard.craft_error_no_powers": "Ein Gegenstand braucht mindestens eine Kraft.",
     "refuse_wizard.craft_error_too_many_powers": "Ein Gegenstand fasst höchstens vier Kräfte.",
     "refuse_wizard.craft_error_unknown_power": "Es gibt keine solche Kraft.",

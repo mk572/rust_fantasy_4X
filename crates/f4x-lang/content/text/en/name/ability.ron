@@ -189,4 +189,6 @@
     186: "Trap Immunity",  // trap_immunity
     187: "Regeneration 5",  // regeneration_5
     188: "Amplifier",  // amplifier
+    215: "Super Logistics",  // super_logistics
+    226: "Super Guiding Beacon",  // super_guiding_beacon
 }

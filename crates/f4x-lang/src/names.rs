@@ -471,6 +471,10 @@ impl Names {
         if let Some(made) = &item.made {
             return self.made_name(made, texts);
         }
+        if let Some(a) = item.teaches {
+            let args = Args::new().term("ability", self.ability_term(a.num()));
+            return texts.get("item.vial_of", &args);
+        }
         item.prefab
             .map_or_else(String::new, |id| self.item(id.num()).to_string())
     }

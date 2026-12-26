@@ -48,11 +48,28 @@ pub(crate) fn hand_out(world: &mut World, rng: &mut GameRng) {
         heroes: world.settings().world.heroes_enabled,
     };
     let (home, others, beyond) = wizards(world);
+    let mut vials = Vec::new();
     for plane in Plane::all() {
         let count = plan.picks[home.index()][plane.index()];
         let rolled = table.below(count.rolls.of(others, beyond));
         let picks = count.flat + (count.base + rolled) * count.times.of(others, beyond);
         table.picks(plan, plane, picks);
+        if let Some(v) = plan.vials {
+            vials.push((plane, v, v.flat + picks * v.per_pick_percent / 100));
+        }
+    }
+    for (plane, v, count) in vials {
+        let handout = Handout {
+            what: Treasure::Vial,
+            count: Count::default(),
+            least: v.least,
+            takes: v.takes,
+        };
+        for _ in 0..count {
+            if !table.give(&handout, Some(plane)) {
+                break;
+            }
+        }
     }
     for handout in &plan.handouts {
         for _ in 0..table.count(&handout.count, others) {
@@ -160,6 +177,7 @@ impl Table<'_> {
                 self.heroes && h.items.len() < self.max_items
             }
             Treasure::Prisoner => self.heroes && !h.prisoner,
+            Treasure::Vial => self.heroes && !h.vial,
         };
         (self.sites.iter().enumerate())
             .filter(|(_, s)| plane.is_none_or(|p| s.plane == p && !s.tower))
@@ -185,6 +203,7 @@ impl Table<'_> {
             Treasure::Spell(rarity) => site.hoard.spell = rarity,
             Treasure::Picks(picks) => site.hoard.picks = picks,
             Treasure::Prisoner => site.hoard.prisoner = true,
+            Treasure::Vial => site.hoard.vial = true,
             Treasure::Item(..) => {
                 takes = price;
                 site.hoard.items.push(price as u32);

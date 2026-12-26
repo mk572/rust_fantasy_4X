@@ -107,15 +107,11 @@ const TIERED: &[&str] = &[
     "irresistible_charge",
     "righteous_ward",
     "arcane_ward",
-];
-
-const SINGLE: &[&str] = &[
     "guiding_beacon",
     "logistics",
-    "supply_commander",
-    "chaos_boon",
-    "death_ascension",
 ];
+
+const SINGLE: &[&str] = &["supply_commander", "chaos_boon", "death_ascension"];
 
 impl HeroAbilities {
     pub fn from_ids(ids: &[Ability]) -> Self {
@@ -169,6 +165,14 @@ impl HeroAbilities {
             _ => return false,
         };
         !std::mem::replace(flag, true)
+    }
+
+    /// What it becomes when it is learned once more.
+    pub fn doubled(id: Ability) -> Option<Ability> {
+        let mut twice = Self::default();
+        (twice.grant(id) && twice.grant(id))
+            .then(|| twice.ids())?
+            .pop()
     }
 
     pub fn is_hero_ability(id: Ability) -> bool {
@@ -243,9 +247,10 @@ impl HeroAbilities {
     }
 }
 
-/// The ability that is the doubled form. Logistics has its own far from the plain one, whose neighbour is taken.
-fn super_number(name: &str) -> Option<u16> {
+/// The ability that is the doubled form, next to the plain one but where another has that number.
+pub fn super_number(name: &str) -> Option<u16> {
     match name {
+        "guiding_beacon" => Some(226),
         "logistics" => Some(215),
         _ if TIERED.contains(&name) => Some(tiered_number(name) + 1),
         _ => None,

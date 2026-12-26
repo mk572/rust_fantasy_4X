@@ -412,6 +412,17 @@ impl<'a> PlayerView<'a> {
         self.world.units().hero_units(self.me)
     }
 
+    pub fn hero_level(&self, hero: hecs::Entity) -> usize {
+        if !self.is_my_unit(hero) {
+            return 0;
+        }
+        self.world.units().unit_level(hero)
+    }
+
+    pub fn hero_can_learn(&self, hero: hecs::Entity, ability: crate::rules::Ability) -> bool {
+        self.is_my_unit(hero) && self.world.units().can_learn(hero, ability)
+    }
+
     pub fn armory(&self) -> crate::item::armory::Armory {
         self.world.items().armory(self.me)
     }

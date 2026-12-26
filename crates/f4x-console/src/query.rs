@@ -648,6 +648,9 @@ fn treasure_list(lair: &LairInfo) -> String {
     if lair.prisoner {
         parts.push("a prisoner hero".into());
     }
+    if lair.vial {
+        parts.push("a vial".into());
+    }
     for rarity in [lair.special, lair.spell] {
         match rarity {
             1 => parts.push("a common spell".into()),

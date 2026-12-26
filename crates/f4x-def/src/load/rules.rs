@@ -1007,6 +1007,12 @@ fn check_hero_templates(r: &Rules, p: &mut Issues) {
             }
         }
     }
+    for row in r.config.item.vials.iter().flat_map(|v| &v.teach) {
+        if !crate::hero::HeroAbilities::default().grant(row.ability) {
+            let n = row.ability.num();
+            p.dangling("rules.ron", "vials", "ability", "hero ability", n);
+        }
+    }
     let mut seen = HashSet::new();
     for t in &r.hero_templates {
         let who = format!("hero template for unit {}", t.unit.num());

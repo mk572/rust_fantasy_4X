@@ -48,6 +48,7 @@ pub enum ItemError {
     Transfer,
     NoMana,
     WouldDrown,
+    CannotLearn,
 }
 
 impl ItemError {
@@ -59,6 +60,7 @@ impl ItemError {
             Self::Transfer => "refuse_wizard.item_error_transfer",
             Self::NoMana => "refuse_wizard.item_error_no_mana",
             Self::WouldDrown => "refuse_wizard.item_error_would_drown",
+            Self::CannotLearn => "refuse_wizard.item_error_cannot_learn",
         }
     }
 }
@@ -69,6 +71,7 @@ pub trait ItemWorld {
     fn hero_position(&self, unit: hecs::Entity) -> Option<Position>;
     fn fortress(&self, player: PlayerId) -> Option<Position>;
     fn transfer_mana(&self) -> i32;
+    fn can_learn(&self, unit: hecs::Entity, ability: crate::rules::Ability) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,6 +79,8 @@ pub struct MovePlan {
     pub moving: Item,
     pub other: Option<Item>,
     pub cost: i32,
+    /// A vial is used up on the hero and changes places with nothing.
+    pub taught: Option<(hecs::Entity, crate::rules::Ability)>,
 }
 
 fn item_at(
@@ -134,10 +139,18 @@ pub fn plan_move(
 ) -> Result<MovePlan, ItemError> {
     let moving = item_at(world, armory, player, from)?.ok_or(ItemError::Empty)?;
     let other = item_at(world, armory, player, to)?;
-    if !fits(world, player, to, &moving) {
+    let taught = match (moving.teaches, to) {
+        (Some(ability), ItemSpot::Hero(unit, _)) => Some((unit, ability)),
+        _ => None,
+    };
+    if let Some((unit, ability)) = taught {
+        if !world.can_learn(unit, ability) {
+            return Err(ItemError::CannotLearn);
+        }
+    } else if !fits(world, player, to, &moving) {
         return Err(ItemError::WrongSlot);
     }
-    if let Some(other) = &other {
+    if let Some(other) = other.as_ref().filter(|_| taught.is_none()) {
         if !fits(world, player, from, other) {
             return Err(ItemError::WrongSlot);
         }
@@ -158,6 +171,7 @@ pub fn plan_move(
         moving,
         other,
         cost,
+        taught,
     })
 }
 
@@ -184,6 +198,10 @@ impl ItemWorld for ItemView<'_> {
 
     fn transfer_mana(&self) -> i32 {
         self.content.rules.config.item.transfer_mana
+    }
+
+    fn can_learn(&self, unit: hecs::Entity, ability: crate::rules::Ability) -> bool {
+        self.units().can_learn(unit, ability)
     }
 }
 
@@ -225,6 +243,14 @@ impl World {
             let mana = self.player(player).map_or(0, |p| p.treasury().mana.floor());
             plan_move(&self.items(), &armory, mana, player, from, to, pay)?
         };
+        if let Some((unit, ability)) = plan.taught {
+            self.remove_item_at(player, from);
+            self.teach_hero(unit, ability);
+            if let Some(t) = self.treasury_mut(player) {
+                t.mana -= plan.cost;
+            }
+            return Ok(());
+        }
         let heroes: Vec<hecs::Entity> = [from, to]
             .iter()
             .filter_map(|s| match s {

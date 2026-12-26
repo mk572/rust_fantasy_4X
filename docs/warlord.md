@@ -100,6 +100,12 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
   (more the more wizards start there) become very rare spells, books and retorts outside of towers; then come so many rare spells, items,
   uncommon and common spells and prisoners, by the number of wizards, each into a lair whose guards are worth enough. What is left of a lair's worth is
   gold, mana or cheap items. Every tower has a spell. The three easy lairs at a wizard's city hold gold alone.
+- **Vials** (`treasure_plan.vials`, `item.vials`): each plane has one, and one more for each of its picks, in lairs outside towers.
+  A found vial teaches a random hero ability; some are found only early or late. It lies in the vault until it is put on a
+  hero, who learns the ability, or has it doubled, and the vial is gone. A hero who could not use the ability cannot learn it.
+- **Guards** (`guard_pairs`): two creatures of the realm and numbers of them are drawn until they are worth the budget, within
+  2% or a little more where nothing fits. A tower has a creature dearer than 300. The `guard` of a creature in `units.ron`
+  keeps it out of lairs or of cheap ones, or from standing alone (`AIFlags.INI`).
 - **Counts** on a map of 60 by 40: 9 towers, 15 nodes on each plane, 14 hard and 26 easy sites.
 - **Wild game** on 5% of the tundra, 15% in a volcanic climate, but for the 7 rows at each edge (`EnterGame.CAS`,
   `ore_blocks.tundra_game`).

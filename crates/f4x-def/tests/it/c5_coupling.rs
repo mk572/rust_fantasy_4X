@@ -252,14 +252,10 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         "irresistible_charge",
         "righteous_ward",
         "arcane_ward",
-    ];
-    const SINGLE: &[&str] = &[
         "guiding_beacon",
         "logistics",
-        "supply_commander",
-        "chaos_boon",
-        "death_ascension",
     ];
+    const SINGLE: &[&str] = &["supply_commander", "chaos_boon", "death_ascension"];
     for name in SINGLE {
         let n = f4x_def::hero::tiered_number(name);
         assert_eq!(ability_alias(n), *name);
@@ -269,7 +265,7 @@ fn the_hero_abilities_the_code_numbers_are_the_rows_of_their_names() {
         let n = f4x_def::hero::tiered_number(name);
         assert_eq!(ability_alias(n), *name, "the plain form of {name}");
         assert_eq!(
-            ability_alias(n + 1),
+            ability_alias(f4x_def::hero::super_number(name).expect("a doubled form")),
             format!("super_{name}"),
             "the doubled form of {name}"
         );

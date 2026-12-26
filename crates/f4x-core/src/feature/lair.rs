@@ -40,6 +40,7 @@ pub(crate) fn guard_cost(def: &crate::rules::UnitDef) -> i32 {
 fn creatures(content: &Content, realm: Realm) -> impl Iterator<Item = &crate::rules::UnitDef> {
     content.rules.units.defs().iter().filter(move |d| {
         d.kind == UnitKind::Summoned
+            && !d.guard.never
             && d.realm == Some(realm)
             && d.stats.get(&Stat::Transport).map_or(0, |v| v.floor()) == 0
     })
@@ -109,6 +110,8 @@ pub struct Lair {
     /// The rarity of a spell beside the books or retorts of `special`.
     #[serde(default)]
     pub spell: u8,
+    #[serde(default)]
+    pub vial: bool,
     #[serde(default)]
     pub fought_by: Vec<PlayerId>,
     #[serde(default)]
@@ -309,6 +312,7 @@ pub struct Hoard {
     /// The rarity of its spell, 0 for none.
     pub spell: u8,
     pub picks: u8,
+    pub vial: bool,
 }
 
 impl World {
@@ -324,6 +328,7 @@ impl World {
             (lair.gold, lair.mana) = (hoard.gold, hoard.mana);
             lair.items = hoard.items;
             lair.prisoner = hoard.prisoner;
+            lair.vial = hoard.vial;
         }
     }
 
@@ -506,6 +511,10 @@ impl World {
         if !has_hero {
             unused += lair.items.iter().map(|&v| v as i32).sum::<i32>();
             lair.items.clear();
+            if std::mem::take(&mut lair.vial) {
+                let vials = &content.rules.config.item.vials;
+                unused += vials.as_ref().map_or(0, |v| v.cost as i32);
+            }
         }
         if unused > 0 {
             let room = if has_hero {
@@ -605,6 +614,14 @@ impl World {
                     t.mana += mana as i32;
                 }
             }
+        }
+        if lair.vial {
+            let round = self.round();
+            items.extend(crate::item::vial::make_vial(
+                rng,
+                &self.content.rules,
+                round,
+            ));
         }
         for item in &items {
             self.give_item(player, item.clone());

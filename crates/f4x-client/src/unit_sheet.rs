@@ -290,7 +290,8 @@ fn hero_abilities(input: &SpecialsInput, level: usize, out: &mut Vec<Special>) {
         let Some(tier) = abilities.tier(name).filter(|&t| t != Tier::None) else {
             continue;
         };
-        let id = Ability::new(hero::tiered_number(name) + u16::from(tier == Tier::Super));
+        let doubled = hero::super_number(name).filter(|_| tier == Tier::Super);
+        let id = Ability::new(doubled.unwrap_or(hero::tiered_number(name)));
         let shown = (input.ability_name)(id);
         let n = match name {
             "logistics" => 0,

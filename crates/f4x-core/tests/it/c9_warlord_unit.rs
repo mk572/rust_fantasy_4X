@@ -414,3 +414,85 @@ fn a_guide_between_the_planes_takes_its_stack_along() {
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn a_vial_teaches_a_hero_until_it_can_learn_no_more() {
+    use f4x_core::item::armory::{ItemError, ItemSpot, Placed};
+    use f4x_core::rules::{ItemKind, VialNeed};
+    use f4x_core::world::{Command, Event, Rejection};
+    use f4x_def::hero::HeroAbilities;
+    let (mut learned, mut refused) = (0, 0);
+    for Site { name, mut w, p, .. } in sites() {
+        let content = w.content().clone();
+        let vials = content.rules.config.item.vials.as_ref().expect("vials");
+        w.treasury_mut(p).expect("a treasury").gold = HalfInt::from_int(1_000_000);
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(1_000_000);
+        let heroes: Vec<_> = (0..content.rules.hero_templates.len())
+            .filter_map(|k| w.cheat_hire_hero(p, k, None).ok())
+            .collect();
+        assert!(!heroes.is_empty(), "{name}: no hero");
+        for hero in heroes {
+            for row in &vials.teach {
+                w.scenario_set_hero_abilities(hero, &[]);
+                let who = format!("{name}: {:?}, {row:?}", w.units().hero_name(hero));
+                let magic = f4x_core::battle::world::ranged_kind_of(
+                    &w.units().unit_abilities(hero),
+                    &content.rules,
+                ) == f4x_def::rules::damage_type::RangedKind::Magic;
+                let fit = row.needs.iter().all(|need| match need {
+                    VialNeed::Ammo => w.units().unit_stat(hero, f4x_def::rules::Stat::Ammo) > 0,
+                    VialNeed::Mana => w.units().hero_mana(hero) > 0,
+                    VialNeed::MagicShots => magic,
+                    VialNeed::NoMagicShots => !magic,
+                });
+                let doubled = HeroAbilities::doubled(row.ability);
+                let steps = [Some(row.ability), doubled, None];
+                for step in steps
+                    .into_iter()
+                    .take(if doubled.is_some() { 3 } else { 1 })
+                {
+                    let vial = f4x_core::item::Item {
+                        name: String::new(),
+                        kind: ItemKind::Vial,
+                        cost: vials.cost,
+                        icon: vials.icon,
+                        bonus: Default::default(),
+                        powers: Vec::new(),
+                        charges: None,
+                        prefab: None,
+                        made: None,
+                        teaches: Some(row.ability),
+                    };
+                    let Placed::Vault(i) = w.give_item(p, vial) else {
+                        panic!("{who}: no vault")
+                    };
+                    let events = w.apply(Command::MoveItem {
+                        player: p,
+                        from: ItemSpot::Vault(i),
+                        to: ItemSpot::Hero(hero, 0),
+                        pay: true,
+                    });
+                    let left = w.items().armory(p).items().count();
+                    match step.filter(|_| fit) {
+                        Some(ability) => {
+                            assert!(events.is_empty(), "{who}: {events:?}");
+                            assert_eq!(left, 0, "{who}: the vial is used up");
+                            assert!(w.units().unit_has_ability(hero, ability), "{who}");
+                            learned += 1;
+                        }
+                        None => {
+                            let no = Event::Rejected(Rejection::Item(ItemError::CannotLearn));
+                            assert_eq!(events, [no], "{who}");
+                            assert_eq!(left, 1, "{who}: the vial is kept");
+                            w.scrap_item(p, f4x_core::item::armory::Spot::Vault(i))
+                                .expect("scrapped");
+                            refused += 1;
+                        }
+                    }
+                }
+            }
+            w.scenario_remove_unit(hero);
+        }
+    }
+    assert!(learned > 0 && refused > 0);
+}

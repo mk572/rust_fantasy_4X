@@ -156,6 +156,8 @@ pub enum Treasure {
     /// An item worth all the lair has left, up to this.
     RichItem(i32),
     Prisoner,
+    /// A vial that teaches a hero (`ItemRules::vials`).
+    Vial,
 }
 
 /// Into a lair with at least `least` left, which it takes `takes` off; an item takes its worth.
@@ -171,6 +173,30 @@ pub struct Handout {
     pub takes: i32,
 }
 
+/// Guards drawn at random and thrown back until what they are worth is near enough to the budget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuardPairs {
+    /// How far off the budget it may be, in percent, and how much more after each round without a find.
+    pub within_percent: i32,
+    pub loosen_percent: i32,
+    /// The pairs drawn in a round, and the numbers drawn for each.
+    pub pairs: u32,
+    pub numbers: u32,
+    /// A tower has a creature that costs more than this.
+    pub tower_dearer_than: i32,
+}
+
+/// The vials of a plane, by its picks. They go into lairs outside its towers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaneVials {
+    pub flat: i32,
+    pub per_pick_percent: i32,
+    pub least: i32,
+    pub takes: i32,
+}
+
 /// Treasure handed out over all lairs of a new world. Each has what its guards are worth to spend.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -180,6 +206,9 @@ pub struct TreasurePlan {
     pub picks: [[PickCount; 2]; 2],
     /// What picks become, by weight. One of a rarity counts as one pick. None of it lies in a tower.
     pub picks_become: Vec<(u32, Handout)>,
+    /// After the picks and before the rest.
+    #[serde(default)]
+    pub vials: Option<PlaneVials>,
     /// In this order, over both planes.
     pub handouts: Vec<Handout>,
     /// The rarity of the spell of a tower that has none yet.
@@ -230,6 +259,9 @@ pub struct LairRules {
     /// A site other than a tower with a budget of at most the second number has no guard dearer than the first.
     #[serde(default)]
     pub dear_guards: Option<(i32, i32)>,
+    /// Where given, guards are two creatures and numbers of them drawn until they are worth the budget.
+    #[serde(default)]
+    pub guard_pairs: Option<GuardPairs>,
     /// Where given, a new world's hoards are handed out by it and not rolled lair by lair.
     #[serde(default)]
     pub treasure_plan: Option<TreasurePlan>,

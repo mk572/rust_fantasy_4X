@@ -287,6 +287,9 @@ pub fn item_worth(view: &World, holder: PlayerId, item: &Item) -> i32 {
         let Some(slots) = items.hero_slots(holder, hero) else {
             continue;
         };
+        if (item.teaches).is_some_and(|a| view.units().can_learn(hero, a)) {
+            pct = pct.max(rules.item_free_slot_pct);
+        }
         let used: Vec<u8> = items.carried(hero).iter().map(|(s, _)| *s).collect();
         for (i, kind) in slots.into_iter().enumerate() {
             if !kind.fits(item.kind) {

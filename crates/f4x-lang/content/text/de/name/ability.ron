@@ -136,4 +136,6 @@
     133: "Regeneration 0",  // regeneration_0
     134: "Regeneration 2",  // regeneration_2
     148: "Elementeresistenz",  // resist_elements
+    215: "Mächtige Logistik",  // super_logistics
+    226: "Mächtiges Leitfeuer",  // super_guiding_beacon
 }

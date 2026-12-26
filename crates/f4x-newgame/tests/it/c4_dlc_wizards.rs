@@ -389,7 +389,7 @@ fn treasure_is_handed_out_over_the_world_as_the_plan_says() {
                     c.flat + (c.base + top(c.rolls)) * top(c.times)
                 })
                 .sum();
-            let (mut spells, mut prisoners, mut picks) = ([0; 5], 0, 0);
+            let (mut spells, mut prisoners, mut picks, mut vials) = ([0; 5], 0, 0, 0);
             for lair in w.economy().lairs() {
                 let what = format!("level {level}, seed {seed}: {lair:?}");
                 let tower = w.economy().feature_kind_at(lair.pos) == Some(FeatureKind::Tower);
@@ -402,6 +402,8 @@ fn treasure_is_handed_out_over_the_world_as_the_plan_says() {
                 }
                 picks += over.max(0);
                 prisoners += i32::from(lair.prisoner);
+                assert!(!(tower && lair.vial), "{what}");
+                vials += i32::from(lair.vial);
             }
             for handout in &plan.handouts {
                 let (found, name) = match handout.what {
@@ -418,6 +420,11 @@ fn treasure_is_handed_out_over_the_world_as_the_plan_says() {
             let rarest = plan.handouts.iter().any(|h| h.what == Treasure::Spell(4));
             assert!(rarest || picks + spells[4] <= most_picks, "{picks} picks");
             *given.entry("picks".to_string()).or_insert(0) += picks + spells[4];
+            if let Some(v) = plan.vials {
+                let most = 2 * v.flat + most_picks * v.per_pick_percent / 100;
+                assert!(vials <= most, "{vials} vials of {most}");
+                *given.entry("vials".to_string()).or_insert(0) += vials;
+            }
         }
     }
     assert!(given.values().all(|&n| n > 0), "{given:?}");

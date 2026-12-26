@@ -4,6 +4,12 @@
     "item.bonus": "+{n} {stat}",
     "item.spell_save": "-{n} Zauberrettung",
     "item.charges": "{spell} x {n}",
+    // A vial teaches a hero an ability.
+    "item.vial_of": "Phiole: {ability}",
+    "item.teaches": "Lehrt {ability}",
+    "item.doubles": "Oder verdoppelt: {ability}",
+    "item.learned": "{hero} lernt {ability}.",
+    "item.cannot_learn": "Dieser Held kann diese Fähigkeit nicht lernen.",
     "item.wrong_slot": "Dieser Gegenstand kann nicht in diesem Platz getragen werden.",
     "item.no_mana": "Du hast nicht das Mana, um den Gegenstand dorthin zu senden.",
     "item.would_drown": "Diese Einheit ertrinkt, wenn der Gegenstand entfernt wird.",

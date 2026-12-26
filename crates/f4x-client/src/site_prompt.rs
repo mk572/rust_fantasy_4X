@@ -79,6 +79,7 @@ fn kind_key(kind: f4x_def::rules::ItemKind) -> &'static str {
         K::Staff => "site.item.staff",
         K::Wand => "site.item.wand",
         K::Misc => "site.item.jewelry",
+        K::Vial => "site.item.vial",
         K::Shield => "site.item.shield",
         K::Chainmail => "site.item.chainmail",
         K::Platemail => "site.item.platemail",

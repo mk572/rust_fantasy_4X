@@ -5,7 +5,8 @@ use rand_pcg::Pcg64Mcg;
 use super::Lair;
 use crate::feature::def::FeatureKind;
 use crate::map::Plane;
-use crate::rules::lair::{HoardKind, LairRules, LairStyle, Roll};
+use crate::rules::lair::{GuardPairs, HoardKind, LairRules, LairStyle, Roll};
+use crate::rules::unit_flag::UnitFlag;
 use crate::rules::{Realm, UnitId};
 use crate::world::rng::random;
 use f4x_def::content::Content;
@@ -117,6 +118,66 @@ fn pick_guards(
         }
     }
     (guards, first_value, second_value)
+}
+
+/// Two creatures and numbers of them, worth about the budget; the dearer first, but an invisible one last.
+fn draw_pair(
+    rng: &mut Pcg64Mcg,
+    content: &Content,
+    pairs: &GuardPairs,
+    tower: bool,
+    list: &[(UnitId, i32)],
+    budget: i32,
+) -> Option<Vec<(UnitId, u32)>> {
+    let units = &content.rules.units;
+    let traits = |id: UnitId| units.get(id).guard;
+    let unseen = |id: UnitId| {
+        let flags = content.rules.flags_of(&units.get(id).abilities);
+        flags.contains(UnitFlag::Invisible)
+    };
+    let list: Vec<_> = (list.iter().copied())
+        .filter(|&(id, _)| tower || traits(id).least_budget <= budget)
+        .collect();
+    let most = content.rules.lairs.max_guards as i32;
+    let fits = |a: (UnitId, i32), b: (UnitId, i32)| {
+        a.0 != b.0
+            && !(traits(a.0).not_alone && traits(b.0).no_company)
+            && (!tower || a.1.max(b.1) > pairs.tower_dearer_than)
+    };
+    if !list.iter().any(|&a| list.iter().any(|&b| fits(a, b))) {
+        return None;
+    }
+    let mut within = pairs.within_percent;
+    while within <= 100 {
+        for _ in 0..pairs.pairs {
+            let mut first = list[random(rng, list.len() as i32) as usize - 1];
+            let mut second = list[random(rng, list.len() as i32) as usize - 1];
+            if unseen(first.0) || (!unseen(second.0) && first.1 < second.1) {
+                (first, second) = (second, first);
+            }
+            if !fits(first, second) {
+                continue;
+            }
+            for _ in 0..pairs.numbers {
+                let n = random(rng, most + 1 - i32::from(tower)) - i32::from(!tower);
+                let m = random(rng, most + 1) - 1;
+                let off = (first.1 * n + second.1 * m - budget).abs();
+                if n + m > most || off * 100 > budget * within {
+                    continue;
+                }
+                let guards: Vec<_> = [(first.0, n as u32), (second.0, m as u32)]
+                    .into_iter()
+                    .filter(|&(_, count)| count > 0)
+                    .collect();
+                if !matches!(guards[..], [(alone, _)] if traits(alone).not_alone) {
+                    return (!guards.is_empty()).then_some(guards);
+                }
+                break;
+            }
+        }
+        within += pairs.loosen_percent.max(1);
+    }
+    None
 }
 
 fn hoard_table(table: &[(HoardKind, u32)], style: LairStyle) -> Vec<(HoardKind, u32)> {
@@ -343,6 +404,7 @@ pub(crate) fn restock(
     let (first, total) = values.fold((0, 0), |(first, total), v| (v.max(first), total + v));
     (lair.gold, lair.mana, lair.prisoner, lair.special) = (0, 0, false, 0);
     lair.spell = 0;
+    lair.vial = false;
     lair.items.clear();
     let plane = if site == SiteType::Tower {
         Plane::Arcanus
@@ -387,7 +449,20 @@ pub fn create(
             list.retain(|&(_, cost)| cost <= dear);
         }
     }
-    let (guards, first, second) = pick_guards(rng, rules, style, &list, budget);
+    let tower = site == SiteType::Tower;
+    let drawn = (rules.guard_pairs.as_ref())
+        .and_then(|pairs| draw_pair(rng, content, pairs, tower, &list, budget));
+    let (guards, first, second) = match drawn {
+        Some(guards) => {
+            let worth = |&(id, count): &(UnitId, u32)| {
+                super::guard_cost(content.rules.units.get(id)) * count as i32
+            };
+            let (first, second) = (guards.first(), guards.get(1));
+            let (first, second) = (first.map_or(0, worth), second.map_or(0, worth));
+            (guards, first, second)
+        }
+        None => pick_guards(rng, rules, style, &list, budget),
+    };
     let mut lair = Lair {
         intact: true,
         gold: 0,
@@ -396,6 +471,7 @@ pub fn create(
         prisoner: false,
         special: 0,
         spell: 0,
+        vial: false,
         fought_by: Vec::new(),
         apparent: None,
     };

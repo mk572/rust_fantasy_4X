@@ -53,6 +53,7 @@
     "refuse_wizard.item_error_transfer": "Moving the item to a hero elsewhere costs mana.",
     "refuse_wizard.item_error_no_mana": "You do not have enough mana to send the item.",
     "refuse_wizard.item_error_would_drown": "Taking that item would leave the hero to drown.",
+    "refuse_wizard.item_error_cannot_learn": "This hero cannot learn that ability.",
     "refuse_wizard.craft_error_no_powers": "An item needs at least one power.",
     "refuse_wizard.craft_error_too_many_powers": "An item holds at most four powers.",
     "refuse_wizard.craft_error_unknown_power": "There is no such power.",

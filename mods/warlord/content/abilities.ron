@@ -12,8 +12,6 @@
         // `UnitCalcPre.CAS`: the Midget Submarine under water, or where it can go through the ground.
         (num: 224, id: "submerge", help: Some(3933), description: "Under water nobody sees it and few weapons reach it.", unmeasured: true, on_ground: Some((sea: true, with: [48 /* non_corporeal */], under: Some(625 /* ruler_of_underworld */), effects: [(effect: GrantAbility(20 /* fire_immunity */)), (effect: GrantAbility(136 /* lightning_resistance */)), (effect: GrantAbility(71 /* weapon_immunity */)), (effect: GrantAbility(43 /* missile_immunity */)), (effect: GrantAbility(32 /* invisibility */))])), effects: []),
         (num: 223, id: "master_mariners", help: Some(3932), description: "Its crew are master mariners.", effects: []),
-        // Logistics doubled (`HeroBonus` tier 2), which a Procurator's Wanderer has.
-        (num: 215, id: "super_logistics", help: Some(3903), description: "Hero ability: Super Logistics.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
         (num: 189, id: "power_engine", help: Some(3906), description: "Driven by an engine.", effects: []),
         (num: 190, id: "armorclad", help: Some(3907), description: "Clad in armour plates.", effects: []),
         (num: 191, id: "blackpowder", help: Some(3908), description: "Armed with black powder.", effects: []),

@@ -1101,3 +1101,45 @@ fn creatures_leave_the_units_of_a_friend_of_the_wild_alone() -> TestResult {
     assert!(fought(soldiers, true), "and brigands know no friend");
     Ok(())
 }
+
+#[test]
+fn a_wizard_gives_its_vials_to_heroes_that_can_learn() -> TestResult {
+    use f4x_newgame::setup::{new_game, NewGame};
+    let content = Arc::new(warlord()?);
+    let vials = (content.rules.config.item.vials.as_ref()).ok_or("no vials")?;
+    let spec = NewGame {
+        all_ai: true,
+        ..NewGame::with_wizards(2)
+    };
+    let mut g = f4x_master::Game::from(new_game(&content, &spec)?);
+    let owner = g.wizards()[0];
+    let hero = (0..content.rules.hero_templates.len())
+        .find_map(|k| g.cheat_hire_hero(owner, k, None).ok())
+        .ok_or("no hero")?;
+    let ability = (vials.teach.iter())
+        .map(|r| r.ability)
+        .find(|&a| g.units().can_learn(hero, a) && !g.units().unit_has_ability(hero, a))
+        .ok_or("nothing to learn")?;
+    let vial = f4x_core::item::Item {
+        name: String::new(),
+        kind: f4x_def::rules::ItemKind::Vial,
+        cost: vials.cost,
+        icon: vials.icon,
+        bonus: Default::default(),
+        powers: Vec::new(),
+        charges: None,
+        prefab: None,
+        made: None,
+        teaches: Some(ability),
+    };
+    g.world_mut().give_item(owner, vial);
+    let mut ai = f4x_ai::Ai::new(owner);
+    ai.play_turn(&mut f4x_master::Seat::new(&mut g, owner));
+    assert!(g.units().unit_has_ability(hero, ability), "it learned");
+    assert_eq!(
+        g.items().armory(owner).items().count(),
+        0,
+        "the vial is gone"
+    );
+    Ok(())
+}

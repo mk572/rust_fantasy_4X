@@ -4,6 +4,7 @@ pub mod armory;
 pub mod crafting;
 pub mod entity;
 pub mod make;
+pub mod vial;
 
 use crate::rules::Ability;
 use crate::rules::ItemId;
@@ -55,6 +56,9 @@ pub struct Item {
     pub prefab: Option<ItemId>,
     #[serde(default)]
     pub made: Option<crafting::MadeName>,
+    /// The hero ability a vial teaches.
+    #[serde(default)]
+    pub teaches: Option<Ability>,
 }
 
 fn unread_kind() -> ItemKind {
@@ -70,7 +74,7 @@ impl Serialize for Item {
             out.serialize_field("prefab", &self.prefab)?;
             return out.end();
         }
-        let mut out = s.serialize_struct("Item", 9)?;
+        let mut out = s.serialize_struct("Item", 10)?;
         out.serialize_field("name", &self.name)?;
         out.serialize_field("kind", &self.kind)?;
         out.serialize_field("cost", &self.cost)?;
@@ -80,6 +84,7 @@ impl Serialize for Item {
         out.serialize_field("charges", &self.charges)?;
         out.serialize_field("prefab", &self.prefab)?;
         out.serialize_field("made", &self.made)?;
+        out.serialize_field("teaches", &self.teaches)?;
         out.end()
     }
 }
@@ -136,6 +141,7 @@ impl Item {
             charges: def.charges.as_ref().map(|&(spell, n)| (spell, n)),
             prefab: Some(ItemId::new(def.num)),
             made: None,
+            teaches: None,
         }
     }
 
@@ -182,7 +188,11 @@ impl Item {
             ItemKind::Sword | ItemKind::Mace => Some((true, false, false)),
             ItemKind::Axe => Some((true, true, false)),
             ItemKind::Bow | ItemKind::Staff | ItemKind::Wand => Some((false, false, true)),
-            ItemKind::Misc | ItemKind::Shield | ItemKind::Chainmail | ItemKind::Platemail => None,
+            ItemKind::Misc
+            | ItemKind::Shield
+            | ItemKind::Chainmail
+            | ItemKind::Platemail
+            | ItemKind::Vial => None,
         }
     }
 

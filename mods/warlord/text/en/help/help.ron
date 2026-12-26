@@ -239,7 +239,6 @@
     (index: 3900, title: "Procurator", text: "A master of statecraft. The penalties of distance and banishment are a quarter smaller in your cities, and your administrative skill counts three times."),
     (index: 3901, title: "Benefactor", text: "You start with 30 fame and Heroic Heart, and your heroes gain +2 attack, +1 defense and +1 resistance. Merchants call twice and mercenaries four times as often. From 1502, if you have the gold, a hero offers service in January and a merchant calls in July; mercenaries come in April and October. Heroes and companies join at a higher level and no level adds to their price."),
     (index: 3902, title: "Enchanter", text: "Enchantments and curses cost a quarter less and are much harder to dispel. Costs 2 picks."),
-    (index: 3903, title: "Super Logistics", text: "In battle all friendly units move further, half as much again as with Logistics."),
     (index: 3904, title: "Hadriex", text: "A statesman with two books in each of the five realms. A Procurator and an Archmage: more casting skill, gained faster."),
     (index: 3905, title: "Tactical Recall", text: "A spell of the Tactician: one of your units leaves the battle, and if you win it, returns to you at full health."),
     (index: 2011, title: "Nature's Eye", text: "Gives the city sight of 4.5 squares around and +4 {@research} for as long as the spell is kept up."),

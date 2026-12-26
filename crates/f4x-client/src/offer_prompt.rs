@@ -410,6 +410,15 @@ impl App {
             let args = Args::new().term("spell", name).count("n", *count);
             lines.push(self.text_with("item.charges", &args));
         }
+        if let Some(a) = item.teaches {
+            let args = |a: f4x_def::rules::Ability| {
+                Args::new().term("ability", self.names.ability_term(a.num()))
+            };
+            lines.push(self.text_with("item.teaches", &args(a)));
+            if let Some(twice) = f4x_def::hero::HeroAbilities::doubled(a) {
+                lines.push(self.text_with("item.doubles", &args(twice)));
+            }
+        }
         for &id in &item.powers {
             let def = rules.item_powers.try_get(id);
             let line = def

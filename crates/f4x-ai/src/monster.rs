@@ -356,6 +356,7 @@ mod tests {
                 prisoner: false,
                 special: 0,
                 spell: 0,
+                vial: false,
                 fought_by: Vec::new(),
                 apparent: None,
             }),

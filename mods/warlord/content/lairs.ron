@@ -11,6 +11,8 @@ Patch(
     start_lairs: Some((count: 3, budget: (base: 79, rolls: 121, step: 1), near: 7, rim: 5)),
     // Below 1500 no site but a tower has a guard of more than 300 (`Newgame.pas` `GenerateLair`).
     dear_guards: Some((300, 1500)),
+    // Two creatures of the realm and numbers of them, thrown back until they are worth the budget (the same procedure).
+    guard_pairs: Some((within_percent: 2, loosen_percent: 2, pairs: 50, numbers: 100, tower_dearer_than: 300)),
     // `MODDING.INI` `[Treasure]`, handed out as `Newgame.pas` ("Lair treasure") does. Rolls start at 0 there and here.
     treasure_plan: Some((
         least_worth: 100,
@@ -31,6 +33,8 @@ Patch(
             (2, (what: Picks(1), least: 2400, takes: 2400)),
             (1, (what: Picks(2), least: 3600, takes: 2400)),
         ],
+        // `VialsX`, `VialsY`: one, and one for each pick (`VialMinBudget`, `VialUsedBudget`).
+        vials: Some((flat: 1, per_pick_percent: 100, least: 1800, takes: 800)),
         handouts: [
             (what: Spell(3), count: (flat: 1, per_wizard_percent: 200, rolls: 4), least: 2100, takes: 1000),
             (what: RichItem(4000), count: (chances: [40, 32, 16, 8, 4]), least: 3000),

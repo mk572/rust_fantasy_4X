@@ -7,6 +7,12 @@
     "item.spell_save": "-{n} Spell Save",
     // A spell charged into an item: "Fire Bolt x 3".
     "item.charges": "{spell} x {n}",
+    // A vial teaches a hero an ability.
+    "item.vial_of": "Vial of {ability}",
+    "item.teaches": "Teaches {ability}",
+    "item.doubles": "Or doubles it: {ability}",
+    "item.learned": "{hero} learns {ability}.",
+    "item.cannot_learn": "This hero cannot learn that ability.",
     "item.wrong_slot": "That item cannot be carried in that slot.",
     "item.no_mana": "You do not have the mana to send the item there.",
     "item.would_drown": "This unit will drown if the item is removed.",

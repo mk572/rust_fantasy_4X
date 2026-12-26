@@ -224,4 +224,7 @@
     (num: 186, id: "trap_immunity", sheet_line: Some(99), help: Some(3579), description: "A trap on the square it ends its turn on does not spring.", unmeasured: true, trap_immune: true, effects: []),
     (num: 187, id: "regeneration_5", help: Some(1136), description: "Regeneration heals 5 hit points a turn.", regeneration_heals: Some(5), effects: []),
     (num: 188, id: "amplifier", help: Some(3590), description: "The spells of its side deal or heal one more in a battle where it stands.", unmeasured: true, amplifies_spells: true, effects: []),
+    // The two hero abilities whose doubled form has no number next to the plain one.
+    (num: 215, id: "super_logistics", help: Some(3903), description: "Hero ability: Super Logistics.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
+    (num: 226, id: "super_guiding_beacon", help: Some(3935), description: "Hero ability: Super Guiding Beacon.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
 ]

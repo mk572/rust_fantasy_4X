@@ -881,6 +881,9 @@ fn item_label(world: &World, item: &f4x_core::item::Item) -> String {
     }
     match item.prefab {
         Some(id) => world.content().rules.items.get(id).id.clone(),
-        None => "made item".to_string(),
+        None => match item.teaches {
+            Some(a) => format!("vial of {}", world.content().rules.abilities.get(a).id),
+            None => "made item".to_string(),
+        },
     }
 }

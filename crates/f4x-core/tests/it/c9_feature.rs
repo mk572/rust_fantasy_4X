@@ -267,6 +267,62 @@ fn a_new_site_is_guarded_by_creatures_of_one_realm_its_kind_allows() {
 }
 
 #[test]
+fn guards_drawn_in_pairs_are_worth_the_budget_and_keep_the_traits_of_the_creatures() {
+    let content = crate::support::with_mod("warlord");
+    let rules = &content.rules.lairs;
+    let pairs = rules.guard_pairs.as_ref().expect("the mod draws pairs");
+    let mut rng = Pcg64Mcg::seed_from_u64(1);
+    let (mut near, mut drawn, mut two) = (0, 0, 0);
+    for site in [SiteType::Tower, SiteType::Holy, SiteType::Wild] {
+        for i in 0..sample(600, 200) {
+            // A tower has the least of its own budgets, the others may have a small one.
+            let least = match site {
+                SiteType::Tower => rules.tower_budget.base,
+                _ => rules.start_lairs.as_ref().map_or(100, |l| l.budget.base),
+            };
+            let budget = least + 100 * (i as i32 % 14);
+            let style = LairStyle {
+                stronger: false,
+                treasure: false,
+                no_heroes: false,
+            };
+            let (_, guards) = create(
+                &mut rng,
+                &content,
+                Plane::Arcanus,
+                site,
+                budget,
+                100,
+                100,
+                style,
+            );
+            let what = format!("{site:?}, budget {budget}: {guards:?}");
+            let def = |id: UnitId| content.rules.units.get(id);
+            let cost = |id| def(id).lair_cost.unwrap_or(def(id).cost) as i32;
+            let tower = site == SiteType::Tower;
+            assert!(!guards.is_empty(), "{what}");
+            assert!(
+                guards.iter().map(|g| g.1).sum::<u32>() <= rules.max_guards,
+                "{what}"
+            );
+            for &(id, _) in &guards {
+                let traits = def(id).guard;
+                assert!(!traits.never, "{what}");
+                assert!(tower || traits.least_budget <= budget, "{what}");
+                assert!(!traits.not_alone || guards.len() > 1, "{what}");
+            }
+            let worth: i32 = guards.iter().map(|&(id, n)| cost(id) * n as i32).sum();
+            let off = (worth - budget).abs() * 100;
+            near += u32::from(off <= budget * (pairs.within_percent + 2 * pairs.loosen_percent));
+            two += u32::from(guards.len() > 1);
+            drawn += 1;
+        }
+    }
+    assert!(near * 2 > drawn, "{near} of {drawn} near the budget");
+    assert!(two * 2 > drawn, "{two} of {drawn} of two kinds");
+}
+
+#[test]
 fn a_hoard_of_the_first_treasure_rules_that_holds_a_book_or_retort_holds_nothing_else() {
     let mut s = scene_at(0);
     s.w.scenario_change_settings(|g| {
@@ -930,6 +986,42 @@ fn a_spell_beside_a_book_is_paid_with_it() {
         paid += 1;
     }
     assert!(paid > 0);
+}
+
+#[test]
+fn a_vial_in_a_hoard_is_found_where_the_mod_has_vials() {
+    let mut found = 0;
+    let vials = scenes_in(crate::support::mod_worlds("warlord"));
+    for mut s in vials.into_iter().chain(scenes()) {
+        let feature = encounter(&s.w);
+        let lair = put_lair(&mut s.w, s.site, feature, false);
+        if lair.guards.is_empty() {
+            continue;
+        }
+        let hoard = f4x_core::feature::lair::Hoard {
+            vial: true,
+            ..Default::default()
+        };
+        s.w.set_hoard(lair.entity, hoard);
+        let (_, events) = win(&mut s);
+        let (_, loot) = cleared(&events).unwrap_or_else(|| panic!("{}: {events:?}", s.name));
+        let taught: Vec<_> = loot.items.iter().filter_map(|i| i.teaches).collect();
+        let round = s.w.round();
+        let Some(vials) = &s.w.content().rules.config.item.vials else {
+            assert_eq!(taught, [], "{}", s.name);
+            continue;
+        };
+        let row = vials
+            .teach
+            .iter()
+            .find(|r| Some(&r.ability) == taught.first());
+        let row = row.unwrap_or_else(|| panic!("{}: {loot:?}", s.name));
+        assert!(row.from_round.is_none_or(|n| n <= round), "{row:?}");
+        assert!(row.until_round.is_none_or(|n| n >= round), "{row:?}");
+        assert_eq!(taught.len(), 1, "{}", s.name);
+        found += 1;
+    }
+    assert!(found > 0, "no lair paid a vial");
 }
 
 fn picks_paid(w: &World, loot: &Loot) -> i32 {

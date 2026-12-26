@@ -247,6 +247,7 @@ pub fn build(design: &ItemDesign, rules: &Rules) -> Item {
         charges: design.charges,
         prefab: None,
         made,
+        teaches: None,
     }
 }
 
@@ -298,7 +299,7 @@ impl TypeName {
             ItemKind::Bow => Self::Bow,
             ItemKind::Staff => Self::Staff,
             ItemKind::Wand => Self::Wand,
-            ItemKind::Misc => match icon {
+            ItemKind::Misc | ItemKind::Vial => match icon {
                 ..=77 => Self::Amulet,
                 78..=83 => Self::Ring,
                 84..=89 => Self::Cloak,

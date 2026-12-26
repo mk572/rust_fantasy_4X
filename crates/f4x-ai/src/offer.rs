@@ -80,7 +80,39 @@ pub fn equip(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             }
         }
     }
+    teach(ai, game, events);
     scrap(ai, game, events);
+}
+
+/// Each vial goes to the hero of the highest level that can learn from it.
+fn teach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
+    for i in 0..game.view().armory().vault.len() {
+        let pupil = {
+            let view = game.view();
+            let armory = view.armory();
+            let Some(ability) = armory.vault[i].as_ref().and_then(|item| item.teaches) else {
+                continue;
+            };
+            let near = |h| view.own_position(h) == view.fortress();
+            let rich = view.treasury().mana.floor() >= view.levers().shared.mana_reserve;
+            (view.my_heroes().into_iter())
+                .filter(|&h| (rich || near(h)) && view.hero_can_learn(h, ability))
+                .max_by_key(|&h| view.hero_level(h))
+                .map(|h| (h, !near(h)))
+        };
+        if let Some((hero, far)) = pupil {
+            ai.order(
+                game,
+                Command::MoveItem {
+                    player: ai.player,
+                    from: ItemSpot::Vault(i),
+                    to: ItemSpot::Hero(hero, 0),
+                    pay: far,
+                },
+                events,
+            );
+        }
+    }
 }
 
 fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
@@ -104,7 +136,10 @@ fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .enumerate()
                 .filter_map(|(i, item)| Some((Spot::Vault(i), item.as_ref()?)));
             let mut unusable: Vec<(Spot, u32)> = vault
-                .filter(|(_, item)| !kinds.iter().any(|k| k.fits(item.kind)))
+                .filter(|(_, item)| match item.teaches {
+                    Some(a) => !heroes.iter().any(|&h| view.hero_can_learn(h, a)),
+                    None => !kinds.iter().any(|k| k.fits(item.kind)),
+                })
                 .map(|(spot, item)| (spot, item.cost))
                 .collect();
             if unusable.len() <= game.levers().items.keep_unusable {

@@ -17,13 +17,10 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
 3. Go through the judgement calls below and close those that differ from the mod.
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
-5. Vials: a lair may hold one (one a plane and one more for each pick there, `VialsX`, `VialsY`), which teaches a hero an ability
-   (`Heroes.pas` `Canvial`). And the guards of a lair: the mod draws two creatures and how many of each until they are worth the
-   budget within 2%; ours takes the dearest it can pay first.
-6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
-7. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
+5. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
+6. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
    ours is that of the older Caster of Magic).
-8. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
+7. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
    Wanderer.
 
 ## Scripts, checked one by one
@@ -79,6 +76,8 @@ dice, which our wizards decide from their feelings; and a curse on land beside a
 - `EcoGrowth.CAS` halves the growth of neutral cities and ends it by level; not taken over (see the race players below).
 - Planetary Mastery: the mod puts the wizard to aim the earthquake at once; here it is a free casting of Earthquake, lost
   if it is not used by the end of the turn. A wizard who does not know the spell has it for that long.
+- Vials: the mod prices one by the spell that has the number of its ability; ours are worth what they take off their lair. Its
+  computer player keeps a vial for a hero it favours; ours gives it at once to the one of the highest level that can learn it.
 - Marionette: the mod takes the spell away while a Wanderer lives or six heroes serve; here it stays in the book and
   cannot be cast then.
 - Earth Elemental: a square of our battlefield counts as grass, water, ice, woods, rocks, sand or swamp by what stands on
@@ -133,17 +132,3 @@ the computer player's own decisions here: there it pays half for a merchant's it
 
 Book picks and starting power, retort extras, the realms' spell lists,
 rampaging lords, new summons, score; world events; the computer wizards playing the Outlander (task 1234).
-
-## Vials: the plan (not built yet)
-
-- The mod: each plane's lairs hold 1 vial and 1 more for each of the plane's picks (a lair with at least 1800 left, which
-  it takes 800 off; never a tower; handed out after the picks and before the rare spells). A found vial teaches a random
-  hero ability of `heroabil.ini`: any but Caster, Noble only until turn 120, Rampage only from turn 180.
-- A hero can learn an ability it lacks, or double one it has once if that is `Super=Yes`. Capacity and Powershot need
-  ammunition, Powershot no magical shots, Arcane Power magical ones, Battlemage mana (`Heroes.pas` `Canvial`).
-- Here: `ItemKind::Vial` fits no slot; the item names its ability (`Suffix` of its made name too); `MoveItem` from the
-  vault onto a hero teaches it and uses the vial up. The abilities, their turns and needs, the icon and the worth are settings of
-  the items; the count for each plane is one of `treasure_plan`. `Hoard`, `Lair` and the save gain the vial.
-- Guiding Beacon and Logistics are doubled in both mods, but `hero.rs` keeps them single. The doubled Logistics (215) is
-  only in Warlord's content and a doubled Guiding Beacon has no number yet (226 is free): both belong in the base.
-- The computer gives a vial to the first hero that can learn it and is worth it, and else keeps it in the vault.

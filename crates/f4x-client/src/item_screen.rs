@@ -75,6 +75,7 @@ pub(crate) fn refusal(error: ItemError) -> &'static str {
         ItemError::WrongSlot => "item.wrong_slot",
         ItemError::NoMana => "item.no_mana",
         ItemError::WouldDrown => "item.would_drown",
+        ItemError::CannotLearn => "item.cannot_learn",
         ItemError::NoSuchPlace | ItemError::Empty | ItemError::Transfer => "",
     }
 }
@@ -165,7 +166,9 @@ impl ItemUi {
     }
 
     fn try_move(&mut self, app: &mut App, from: ItemSpot, to: ItemSpot, pay: bool) {
-        let before = app.item_at(to);
+        let taught = app.item_at(from).and_then(|i| i.teaches);
+        let taught = taught.filter(|_| matches!(to, ItemSpot::Hero(..)));
+        let before = app.item_at(to).filter(|_| taught.is_none());
         let events = app.game.apply(
             HUMAN,
             Command::MoveItem {
@@ -191,6 +194,12 @@ impl ItemUi {
             }
             None => {
                 self.held = before.map(|_| from);
+                if let (Some(a), ItemSpot::Hero(hero, _)) = (taught, to) {
+                    let args = Args::new()
+                        .text("hero", app.game.units().hero_name(hero).unwrap_or_default())
+                        .term("ability", app.names.ability_term(a.num()));
+                    self.message = Some(app.text_with("item.learned", &args));
+                }
                 app.note(events);
             }
         }
