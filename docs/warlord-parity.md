@@ -133,3 +133,17 @@ the computer player's own decisions here: there it pays half for a merchant's it
 
 Book picks and starting power, retort extras, the realms' spell lists,
 rampaging lords, new summons, score; world events; the computer wizards playing the Outlander (task 1234).
+
+## Vials: the plan (not built yet)
+
+- The mod: each plane's lairs hold 1 vial and 1 more for each of the plane's picks (a lair with at least 1800 left, which
+  it takes 800 off; never a tower; handed out after the picks and before the rare spells). A found vial teaches a random
+  hero ability of `heroabil.ini`: any but Caster, Noble only until turn 120, Rampage only from turn 180.
+- A hero can learn an ability it lacks, or double one it has once if that is `Super=Yes`. Capacity and Powershot need
+  ammunition, Powershot no magical shots, Arcane Power magical ones, Battlemage mana (`Heroes.pas` `Canvial`).
+- Here: `ItemKind::Vial` fits no slot; the item names its ability (`Suffix` of its made name too); `MoveItem` from the
+  vault onto a hero teaches it and uses the vial up. The abilities, their turns and needs, the icon and the worth are settings of
+  the items; the count for each plane is one of `treasure_plan`. `Hoard`, `Lair` and the save gain the vial.
+- Guiding Beacon and Logistics are doubled in both mods, but `hero.rs` keeps them single. The doubled Logistics (215) is
+  only in Warlord's content and a doubled Guiding Beacon has no number yet (226 is free): both belong in the base.
+- The computer gives a vial to the first hero that can learn it and is worth it, and else keeps it in the vault.

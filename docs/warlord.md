@@ -112,7 +112,7 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
 In: racial unrest of 18 races, growth, farmer food, worker production, mana per citizen, food and unit upkeep,
 distance penalty from the fortress, trade caps, ore and start rules (volcano production, ore blocks, start
 food and ore limits), Dwarf and Klackon workers and taxes, Goblin tax avoidance (paid in full by the Goblin
-player). Each neighbouring square held by an enemy at war (or by monsters) takes an eighth of a city's food,
+player). Each neighbouring square held by an enemy at war (or by monsters, but not the guards of a lair) takes an eighth of a city's food,
 production and gold (`siege_squares`). Nomad cities get food from their grassland, desert and tundra (their
 herds), and a wizard who researches nothing gets half of the research as gold.
 
