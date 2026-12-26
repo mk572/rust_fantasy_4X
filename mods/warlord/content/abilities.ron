@@ -24,8 +24,6 @@
         (num: 204, id: "regeneration_4", help: Some(3871), description: "Regeneration heals 4 hit points a turn.", regeneration_heals: Some(4), effects: []),
         (num: 207, id: "binding", help: Some(3873), description: "Friendly enchantments cannot be dispelled.", binds_enchantments: true, effects: []),
         (num: 208, id: "plague_lord", help: Some(3874), description: "Its enemies suffer from plague.", enemy_grants: [209 /* plagued */], effects: []),
-        (num: 210, id: "underworld_ward", help: Some(3839), description: "No enemy weapon is fine enough to pass its ward.", enemy_grants: [211 /* dulled_weapons */], effects: []),
-        (num: 211, id: "dulled_weapons", help: Some(3839), description: "Its weapons are as plain ones.", blunts_weapons: true, effects: []),
         (num: 212, id: "guarded_exorcism", help: Some(3852), description: "Guardian angels strengthen its exorcising touch.", dispel_penalty: 2, effects: []),
         (num: 213, id: "guarded_life_exorcism", help: Some(3852), description: "Guardian angels greatly strengthen its exorcising touch.", dispel_penalty: 3, effects: []),
         (num: 214, id: "lent_exorcism", help: Some(3852), description: "Guardian angels strengthen the touch they lend.", dispel_penalty: 1, effects: []),

@@ -366,4 +366,6 @@
     (num: 359 /* war_chief */, picture: Some("art/units/war_chief/picture"), figure: Some("art/units/war_chief/figure"), portrait: Some("art/units/war_chief/portrait")),
     (num: 360 /* planewalker */, picture: Some("art/units/planewalker/picture"), figure: Some("art/units/planewalker/figure"), portrait: Some("art/units/planewalker/portrait")),
     (num: 361 /* elementalist */, picture: Some("art/units/elementalist/picture"), figure: Some("art/units/elementalist/figure"), portrait: Some("art/units/elementalist/portrait")),
+    (num: 1199 /* vampire_lord */, picture: Some("art/units/vampire_lord/picture"), figure: Some("art/units/vampire_lord/figure"), portrait: None),
+    (num: 1200 /* phoenix */, picture: Some("art/units/phoenix/picture"), figure: Some("art/units/phoenix/figure"), portrait: None),
 ]

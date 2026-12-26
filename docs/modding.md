@@ -40,7 +40,7 @@ mods/<mod id>/
 
 ## Version mods
 
-The base content is the **union** of the original 1.3, the community patch, Caster of Magic and Warlord, built
+The base content is the **union** of the original 1.3, the community patch, both Casters of Magic and Warlord, built
 on Warlord's rows. A **version mod** (`version_of`) switches off what its version lacks (`disable`) and restores
 its values (`change`). At most one is active; the mods screen turns the other off, and nothing lifts the
 conflict. Without one the player has the whole union (a sandbox). Tests play the base with `original_1_3`

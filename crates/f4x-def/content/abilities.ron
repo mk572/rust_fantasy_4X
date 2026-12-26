@@ -225,6 +225,8 @@
     (num: 187, id: "regeneration_5", help: Some(1136), description: "Regeneration heals 5 hit points a turn.", regeneration_heals: Some(5), effects: []),
     (num: 188, id: "amplifier", help: Some(3590), description: "The spells of its side deal or heal one more in a battle where it stands.", unmeasured: true, amplifies_spells: true, effects: []),
     // The two hero abilities whose doubled form has no number next to the plain one.
+    (num: 210, id: "underworld_ward", help: Some(3839), description: "No enemy weapon is fine enough to pass its ward.", enemy_grants: [211 /* dulled_weapons */], effects: []),
+    (num: 211, id: "dulled_weapons", help: Some(3839), description: "Its weapons are as plain ones.", blunts_weapons: true, effects: []),
     (num: 215, id: "super_logistics", help: Some(3903), description: "Hero ability: Super Logistics.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
     (num: 226, id: "super_guiding_beacon", help: Some(3935), description: "Hero ability: Super Guiding Beacon.", per_level: Some((numerator: 1, denominator: 2, level_offset: 1)), unmeasured: true, effects: []),
 ]

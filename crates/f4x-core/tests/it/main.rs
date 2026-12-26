@@ -11,6 +11,7 @@ mod c9_battle;
 mod c9_city;
 mod c9_com_events;
 mod c9_com_neutral;
+mod c9_com_windows;
 mod c9_conquest;
 mod c9_difficulty;
 mod c9_diplomacy;

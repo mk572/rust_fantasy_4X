@@ -109,6 +109,8 @@ pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &'r SpellDef) -> Option<G
     };
     if !def.scaled.is_empty()
         || !def.trained.is_empty()
+        || def.node_power > 0
+        || def.wild.is_some()
         || aims(&[TargetSel::AllOwnUnits, TargetSel::AllOwnCities])
     {
         return Some(GlobalUse::Boon);
@@ -139,6 +141,8 @@ pub(crate) fn acts_otherwise(def: &SpellDef) -> bool {
         || !def.once.is_empty()
         || def.by_relations.is_some()
         || def.builds.is_some()
+        || def.node_power > 0
+        || def.wild.is_some()
 }
 
 fn leans_to(view: &PlayerView, realm: Realm) -> bool {

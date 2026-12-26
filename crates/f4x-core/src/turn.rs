@@ -47,6 +47,7 @@ impl World {
         events.extend(self.process_purify(player));
         self.unload_in_ports(player);
         events.extend(self.sail_marooned(player));
+        self.end_hovering(&self.units().player_units(player));
         events.extend(self.drown_stranded(Some(player), rng));
         events.extend(self.process_road_work(player));
         self.warn_trespassers(player);

@@ -1,10 +1,7 @@
 // The pictures of the units Warlord has that the game lacks (placeholders), copied from Warlord's own
-// `Units` folder into the base's `assets-local/` by `scripts/warlord_mod_art.py`. Vampire Lord and the Refugees of the original
+// `Units` folder into the base's `assets-local/` by `scripts/warlord_mod_art.py`. The Refugees of the original
 // races have none in Warlord's files.
 [
-    // A stand-in: Warlord's files hold no picture of the Vampire Lord, so it shows the Wraiths'.
-    (num: 1199 /* vampire_lord */, picture: Some("art/units/wraiths/picture"), figure: Some("art/units/wraiths/figure"), portrait: None),
-    (num: 1200 /* phoenix */, picture: Some("art/units/phoenix/picture"), figure: Some("art/units/phoenix/figure"), portrait: None),
     (num: 1208 /* coatl */, picture: Some("art/units/coatl/picture"), figure: Some("art/units/coatl/figure"), portrait: None),
     (num: 1211 /* ethereal_knight */, picture: Some("art/units/ethereal_knight/picture"), figure: Some("art/units/ethereal_knight/figure"), portrait: None),
     (num: 1251 /* cloud_giant */, picture: Some("art/units/cloud_giant/picture"), figure: Some("art/units/cloud_giant/figure"), portrait: None),

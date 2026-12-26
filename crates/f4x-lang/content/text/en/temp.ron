@@ -7,6 +7,7 @@
     "temp.modifier_max": "{stat} at most {value}",
     "temp.modifier_set": "{stat} set to {value}",
     "temp.grant": "Gains {ability}",
+    "temp.hover": "Gains {ability} until it reaches land",
     "temp.cast": "Casts {spell}",
     "temp.remove": "Loses {ability}",
     "temp.stat_melee": "Melee",

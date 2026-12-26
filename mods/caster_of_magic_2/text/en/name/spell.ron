@@ -1,0 +1,10 @@
+// The version's own names where the base (Warlord's) differs.
+{
+    617: "Philosopher's Stone",  // magic_perimeter
+    619: "Fate Mastery",  // dance_of_death
+    623: "Call the Wild",  // nature_embrace
+    627: "Blazing Eyes",  // chaos_embrace
+    629: "Destiny",  // apotheosis
+    630: "Mislead",  // liability
+    631: "Vampire",  // vampire_lord
+}

@@ -419,6 +419,9 @@ impl World {
         caster: PlayerId,
     ) {
         remove_on(&mut self.ecs, target, |s, c| s == spell && c == caster);
+        if target == SpellTarget::Global {
+            self.hover_after(caster, spell);
+        }
     }
 
     pub(crate) fn turn_off_enchantment(
@@ -470,7 +473,13 @@ impl World {
     }
 
     pub(crate) fn despawn_spell(&mut self, instance: hecs::Entity) {
+        let spells = self.spells();
+        let global = spells.target(instance) == Some(SpellTarget::Global);
+        let ended = (spells.caster_player(instance).zip(spells.def(instance))).filter(|_| global);
         despawn_instance(&mut self.ecs, instance);
+        if let Some((caster, spell)) = ended {
+            self.hover_after(caster, spell);
+        }
     }
 
     pub(crate) fn despawn_with_spells(&mut self, entity: hecs::Entity) {

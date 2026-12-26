@@ -2111,7 +2111,7 @@ fn battle_stat(unit: &f4x_battle::unit::BattleUnit, stat: Stat) -> i32 {
     }
 }
 
-fn two_squares_beside(
+pub(crate) fn two_squares_beside(
     w: &mut Table,
     city: hecs::Entity,
     kind: f4x_core::rules::UnitId,

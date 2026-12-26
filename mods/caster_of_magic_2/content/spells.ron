@@ -1,6 +1,41 @@
 // Spells: the original's with Caster of Magic's costs and changes; then its own.
 (
     change: [
+        // The spells the Windows game added (`spells.ini`, `HELP.TXT`, `Units.pas`), where they differ from the base's (Warlord's).
+        (num: 56 /* wind_mastery */, hovers_after: Some(70 /* water_walking */), cost: 900, research_cost: 15000, rarity: VeryRare, upkeep: 30, dispel_difficulty: 0, effects: [(target: AllOwnUnits, effect: GrantAbility(23 /* flying */)), (target: AllOwnUnits, effect: Modify(stat: Moves, op: Add, value: 1))]),
+        (num: 214 /* tree_of_knowledge */, cost: 108, research_cost: 180),
+        (num: 434 /* planetary_mastery */, research_cost: 8000, upkeep: 20, effects: []),
+        (num: 481 /* animate_ammo */, research_cost: 320),
+        (num: 616 /* abundance */, research_cost: 3600),
+        // Philosopher's Stone: half as much again from the Monument and the Linking Towers.
+        (num: 617 /* magic_perimeter */, cost: 100, research_cost: 1280, upkeep: 2, dispel_difficulty: 0, scaled: [(stat: CombatSkillPool, per: Building(36 /* monument */), times: Some(90)), (stat: CombatSkillPool, per: Building(37 /* linking_towers */), times: Some(600))], effects: [(effect: Modify(stat: CityCounterMagic, op: Add, value: 70))]),
+        (num: 618 /* darkest_hour */, research_cost: 15000, once: [], effects: [(target: AllEnemyCities, effect: Modify(stat: ReligiousPowerPercent, op: Add, value: -50)), (target: AllEnemyCities, effect: Modify(stat: BuildingResearchPercent, op: Add, value: -50)), (effect: Modify(stat: DispelMultiplier, op: Add, value: 1))]),
+        // Fate Mastery.
+        (num: 619 /* dance_of_death */, realm: Chaos, rarity: Uncommon, cost: 250, research_cost: 1920, upkeep: 12, dispel_difficulty: 0),
+        (num: 620 /* clairvoyance */, cost: 600, research_cost: 6000, upkeep: 15, dispel_difficulty: 0, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["clairvoyance"])), (target: AllOwnUnits, effect: GrantAbility(24 /* forester */))]),
+        // Call the Wild.
+        (num: 623 /* nature_embrace */, research_cost: 4000, trained: []),
+        (num: 625 /* ruler_of_underworld */, research_cost: 10000, scaled: []),
+        (num: 626 /* roots_of_genesis */, research_cost: 24000, land_work: []),
+        // Blazing Eyes.
+        (num: 627 /* chaos_embrace */, cost: 900, research_cost: 8000, upkeep: 20, dispel_difficulty: 0, rebel_toll: false, scaled: []),
+        (num: 628 /* inner_power */, cost: 390, research_cost: 3600, upkeep: 12, dispel_difficulty: 0, effects: [(condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Melee, op: Add, value: 3)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Ranged, op: Add, value: 3)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Defense, op: Add, value: 2)), (condition: Any([Has(20 /* fire_immunity */), Has(136 /* lightning_resistance */)]), target: AllOwnUnits, effect: Modify(stat: Resistance, op: Add, value: 2))]),
+        // Destiny, Mislead, Vampire.
+        (num: 629 /* apotheosis */, research_cost: 15000),
+        (num: 630 /* liability */, research_cost: 480),
+        (num: 631 /* vampire_lord */, research_cost: 4400),
+        (num: 632 /* phoenix */, research_cost: 12000),
+        (num: 633 /* disillusionise */, research_cost: 4000),
+        (num: 634 /* ruler_of_heaven */, research_cost: 12000, scaled: [(stat: CityMana, per: ReligiousBuildings, times: Some(2))]),
+        (num: 635 /* chain_lightning */, research_cost: 20000, effects: [(when: OnCast, target: Chosen, effect: Damage(amount: 40, types: [Lightning, Magic, ChaosRealm], resistible: false, traits: (chain: 2)))]),
+        (num: 671 /* discipline */, realm: Life, cost: 8, overland_x5: true, upkeep: 1, dispel_difficulty: 0, of_units: false, unit_only: [Normal], contexts: [Battle, Overland], effects: [
+            (effect: Modify(stat: Defense, op: Add, value: 1)),
+            (condition: LevelAtLeast(1), effect: Modify(stat: Defense, op: Add, value: 1)),
+            (condition: LevelAtLeast(2), effect: Modify(stat: Melee, op: Add, value: 1)),
+            (condition: LevelAtLeast(2), effect: Modify(stat: Ranged, op: Add, value: 1)),
+            (condition: All([LevelAtLeast(3), Not(CastInBattle)]), effect: Modify(stat: Moves, op: Add, value: 1)),
+            (condition: All([LevelAtLeast(3), CastInBattle]), effect: GrantAbility(47 /* negate_first_strike */)),
+        ]),
         (num: 233 /* final_wave */, research_cost: 20000),
         (num: 235 /* drought */, research_cost: 3200),
         (num: 241 /* wave_of_despair */, research_cost: 5200),
@@ -198,13 +233,12 @@
         2 /* wall_of_stone */, 3 /* giant_strength */, 6 /* stone_skin */, 15 /* path_finding */, 19 /* basilisk */,
         24 /* ice_storm */, 27 /* move_fortress */, 33 /* nature_awareness */, 39 /* natures_wrath */,
         41 /* dispel_magic_true */, 46 /* word_of_recall */, 51 /* disenchant_true */, 54 /* enchant_road */,
-        56 /* wind_mastery */, 60 /* disjunction_true */, 78 /* suppress_magic */, 85 /* eldritch_weapon */,
+        60 /* disjunction_true */, 78 /* suppress_magic */, 85 /* eldritch_weapon */,
         101 /* metal_fires */, 113 /* great_wasting */, 114 /* call_chaos */, 127 /* true_light */,
         133 /* dispel_evil */, 134 /* planar_seal */, 137 /* planar_travel */, 143 /* righteousness */,
         152 /* astral_gate */, 156 /* tranquility */, 162 /* dark_rituals */, 174 /* black_channels */,
         176 /* subversion */, 178 /* berserk */, 181 /* wrack */, 186 /* black_wind */, 188 /* famine */,
         189 /* cursed_lands */, 190 /* cruel_unminding */, 191 /* word_of_death */, 193 /* death_spell */,
         198 /* death_wish */, 204 /* recall_hero */, 208 /* awareness */,
-        214 /* tree_of_knowledge */,
     ],
 )

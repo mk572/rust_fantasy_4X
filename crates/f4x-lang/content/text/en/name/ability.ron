@@ -191,4 +191,6 @@
     188: "Amplifier",  // amplifier
     215: "Super Logistics",  // super_logistics
     226: "Super Guiding Beacon",  // super_guiding_beacon
+    210: "Underworld Ward",  // underworld_ward
+    211: "Dulled Weapons",  // dulled_weapons
 }

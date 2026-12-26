@@ -363,4 +363,6 @@
     359: (text: "War Chief", plural: false, short: "War Chief"),  // war_chief
     360: (text: "Planewalker", plural: false, short: "Planewalker"),  // planewalker
     361: (text: "Elementalist", plural: false, short: "Elementalist"),  // elementalist
+    1199: "Vampire Lord",  // vampire_lord
+    1200: "Phoenix",  // phoenix
 }

@@ -1,6 +1,9 @@
 // Units: the original's, with Caster of Magic's values where it has the same unit; then its own.
 (
     change: [
+        // The Vampire.
+        (num: 1199 /* vampire_lord */, cost: 329, lair_cost: Some(500), stats: {Melee: 20, Defense: 10, Resistance: 6, MaxHp: 25, Figures: 1, Moves: 4, Sight: 2.5, ToHit: 2}, abilities: [9 /* cold_immunity */, 15 /* death_immunity */, 23 /* flying */, 30 /* illusion_immunity */, 51 /* poison_immunity */, 54 /* regeneration */, 71 /* weapon_immunity */, 134 /* regeneration_2 */, 139 /* bloodsucker */], cast: None),
+        (num: 1200 /* phoenix */, cost: 550, lair_cost: Some(800), stats: {Melee: 20, Defense: 6, Resistance: 10, MaxHp: 32, Figures: 1, Moves: 5, Sight: 1.5, ToHit: 2}, abilities: [15 /* death_immunity */, 20 /* fire_immunity */, 23 /* flying */, 54 /* regeneration */, 131 /* regeneration_3 */, 140 /* healing_aura */]),
         (num: 338 /* orc_archer */, stats: {Melee: 7, Defense: 6, Resistance: 7, MaxHp: 12, Figures: 1, Moves: 3, Sight: 1.5, Ranged: 10, Ammo: 8}),
         (num: 331 /* halfling_magicians */, stats: {Melee: 0, Ranged: 7, Defense: 3, Resistance: 8, MaxHp: 1, Figures: 4, Moves: 3, Sight: 1.5, Ammo: 4}),
         (num: 328 /* dark_elf_apprentices */, stats: {Melee: 1, Ranged: 3, Defense: 2, Resistance: 6, MaxHp: 1, Figures: 6, Moves: 2, Sight: 2.5, Ammo: 4, CasterMana: 14}),

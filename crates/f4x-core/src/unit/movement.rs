@@ -710,6 +710,7 @@ impl World {
             to,
             flies.flies,
         );
+        self.end_hovering(units);
         Ok(Entry::Free)
     }
 

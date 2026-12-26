@@ -149,6 +149,9 @@ impl App {
             TempKind::Grant(id) => {
                 self.text_with("temp.grant", &Args::new().term("ability", ability(*id)))
             }
+            TempKind::Hover(id) => {
+                self.text_with("temp.hover", &Args::new().term("ability", ability(*id)))
+            }
             TempKind::Remove(id) => {
                 self.text_with("temp.remove", &Args::new().term("ability", ability(*id)))
             }

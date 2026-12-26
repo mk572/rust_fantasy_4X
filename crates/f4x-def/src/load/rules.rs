@@ -1920,6 +1920,11 @@ fn check_spells(r: &Rules, p: &mut Issues) {
                 p.dangling(F, &who, "lasting_under", "spell", keeper.num());
             }
         }
+        if let Some(a) = s.hovers_after {
+            if r.abilities.try_get(a).is_none() {
+                p.dangling(F, &who, "hovers_after", "ability", a.num());
+            }
+        }
         for gift in &s.trained {
             let mut gift = gift;
             while let crate::rules::UnitGift::When { gift: inner, .. }

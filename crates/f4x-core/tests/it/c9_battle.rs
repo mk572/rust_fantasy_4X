@@ -1305,7 +1305,7 @@ fn all_the_drained_dead_rise_on_the_winners_square_however_full_it_is() {
     assert!(tried > 0, "no world had room for a battle");
 }
 
-fn beside_the_sea(
+pub(crate) fn beside_the_sea(
     w: &World,
     first: TerrainClass,
 ) -> Option<(f4x_core::map::Position, f4x_core::map::Position)> {
@@ -1365,7 +1365,7 @@ fn kind_moving(movement: f4x_def::rules::MovementType) -> f4x_def::rules::UnitId
     found.expect("such a unit")
 }
 
-fn make(
+pub(crate) fn make(
     w: &mut Table,
     owner: PlayerId,
     pos: f4x_core::map::Position,

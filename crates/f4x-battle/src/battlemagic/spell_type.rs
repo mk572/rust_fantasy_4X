@@ -150,10 +150,7 @@ impl SpellType {
             let mut mods = Vec::new();
             let mut grants = Vec::new();
             for r in &def.effects {
-                if matches!(
-                    r.condition,
-                    Condition::LevelAtLeast(_) | Condition::KindIs(_) | Condition::CastInBattle
-                ) {
+                if r.condition.is_of_cast() || matches!(r.condition, Condition::KindIs(_)) {
                     continue;
                 }
                 if r.when != Trigger::Passive || r.condition != Condition::Always {

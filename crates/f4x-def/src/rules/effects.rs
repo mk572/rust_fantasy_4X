@@ -39,6 +39,49 @@ pub enum Condition {
     All(Vec<Condition>),
 }
 
+impl Condition {
+    /// Whether it asks only for the unit's level and where the enchantment was cast.
+    pub fn is_of_cast(&self) -> bool {
+        match self {
+            Self::CastInBattle | Self::LevelAtLeast(_) => true,
+            Self::Not(c) => **c == Self::CastInBattle,
+            Self::All(all) => all.iter().all(Self::is_of_cast),
+            _ => false,
+        }
+    }
+
+    /// Whether it asks for a cast on the map, not in the battle, and a unit of this level fulfils the rest.
+    pub fn holds_of_map_cast(&self, level: usize) -> bool {
+        let on_map = |c: &Self| matches!(c, Self::Not(c) if **c == Self::CastInBattle);
+        match self {
+            Self::All(all) => {
+                all.iter().any(on_map)
+                    && all.iter().all(|c| match c {
+                        Self::LevelAtLeast(n) => level >= *n,
+                        c => on_map(c),
+                    })
+            }
+            c => on_map(c),
+        }
+    }
+
+    /// Whether it asks for a cast in the battle and a unit of this level fulfils the rest.
+    pub fn holds_of_battle_cast(&self, level: usize) -> bool {
+        match self {
+            Self::CastInBattle => true,
+            Self::All(all) => {
+                all.contains(&Self::CastInBattle)
+                    && all.iter().all(|c| match c {
+                        Self::CastInBattle => true,
+                        Self::LevelAtLeast(n) => level >= *n,
+                        _ => false,
+                    })
+            }
+            _ => false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CombatRole {
     Attacker,

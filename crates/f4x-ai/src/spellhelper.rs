@@ -675,6 +675,13 @@ fn standing_worth(view: &PlayerView, spell: SpellId, cast_before: &[u16]) -> f32
     0.0
 }
 
+/// The power more that the enchantment draws from the nodes the player holds.
+fn node_worth(view: &PlayerView, spell: SpellId) -> f32 {
+    let nodes = view.nodes().into_iter();
+    let held = nodes.filter(|n| n.owner == Some(view.me())).count();
+    view.spell(spell).node_power as f32 * held as f32 * per_output(view.content())
+}
+
 fn mastery_worth(view: &PlayerView, spell: SpellId) -> f32 {
     use f4x_core::spell::global_enchantment::GlobalEffect;
     let def = view.spell(spell);
@@ -747,6 +754,7 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
         .sum();
     own + army_share(view, spell)
         + mastery_worth(view, spell)
+        + node_worth(view, spell)
         + view.levers().spell_value.harm_weight * harm
 }
 

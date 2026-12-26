@@ -91,7 +91,8 @@ who lacks the maker's retort: its own gifts, and the summonings that may bring i
 
 `turns_land: Some((on: [classes], becomes: class, deposit: Some((ore, percent))))` changes the land of the square an
 overland spell is cast on; a river stays. `lasting_under: Some(spell)` makes a Stasis, or a unit curse of the battle, stay on its target for good if its caster keeps that
-global enchantment at the time of the cast. The ability flag `TanglesFeet` holds the enemies beside its bearer that go on
+global enchantment at the time of the cast. `hovers_after: Some(ability)` on a global enchantment leaves its wizard's units over the
+sea that ability when it ends, until they reach land (Wind Mastery). The ability flag `TanglesFeet` holds the enemies beside its bearer that go on
 the ground.
 
 ### The hooks

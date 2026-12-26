@@ -98,7 +98,7 @@ fn an_enchantment_cast_in_the_battle_adds_what_only_battle_gives() {
     let content = content();
     let mut checked = 0;
     for (spell, def) in content.rules.spells.iter() {
-        let of_battle = |c: &Condition| *c == Condition::CastInBattle;
+        let of_battle = |c: &Condition| c.holds_of_battle_cast(0);
         if !def.effects.iter().any(|r| of_battle(&r.condition)) {
             continue;
         }

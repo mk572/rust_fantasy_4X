@@ -265,7 +265,7 @@ Hit points that Endurance, Lionheart and the Elixir of Vitality give are of the 
 among its figures. Bloodlust, Berserk, Flame Blade, Discipline, Construct Catapult and the like are cast by units, not
 by wizards (`of_units`); several base spells the mod dropped are switched off.
 
-The Vampire Lord has no picture in Warlord's files and uses the Wraiths'.
+The Vampire Lord has no picture in Warlord's files and uses that of Caster of Magic for Windows.
 
 ## Deferred
 

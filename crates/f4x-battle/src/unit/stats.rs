@@ -159,14 +159,14 @@ impl Stats {
         spell: f4x_def::rules::SpellId,
         def: &f4x_def::rules::SpellDef,
         rules: &Rules,
-        figures: i32,
+        (level, figures): (usize, i32),
     ) {
-        let mut grants = def.battle_grants();
+        let mut grants = def.battle_grants(level);
         let throws = |a: &Ability| rules.abilities.get(*a).thrown_attack.is_some();
         if self.abilities.iter().any(throws) {
             grants.retain(|a| !throws(a));
         }
-        let mods = def.battle_modifiers(spell);
+        let mods = def.battle_modifiers(spell, level);
         if !mods.is_empty() || !grants.is_empty() {
             self.apply(&mods, &grants, figures);
         }
@@ -598,14 +598,14 @@ impl BattleUnit {
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
                     s.apply(&mods, &l.grants, figures);
-                    s.apply_of_battle(l.spell, def, rules, figures);
+                    s.apply_of_battle(l.spell, def, rules, (level, figures));
                     s.revoke(def);
                 }
                 Some((rules, def)) => {
                     let mut mods = l.mods.clone();
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
                     s.apply(&mods, &l.grants, figures);
-                    s.apply_of_battle(l.spell, def, rules, figures);
+                    s.apply_of_battle(l.spell, def, rules, (level, figures));
                     s.revoke(def);
                 }
                 _ => s.apply(&l.mods, &l.grants, figures),

@@ -5,8 +5,6 @@
     1100: "Refugees",  // high_elf_refugees
     1125: "Refugees",  // lizardmen_refugees
     1151: "Refugees",  // troll_refugees
-    1199: "Vampire Lord",  // vampire_lord
-    1200: "Phoenix",  // phoenix
     1208: "Coatl",  // coatl
     1211: "Ethereal Knight",  // ethereal_knight
     1251: "Cloud Giant",  // cloud_giant

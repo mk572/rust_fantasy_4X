@@ -280,6 +280,7 @@ fn say_temp_effects(ctx: &mut Ctx, e: hecs::Entity) {
                     stat, op, value, ..
                 } => format!("{stat:?} {op:?} {value}"),
                 TempKind::Grant(a) => format!("grants {}", name(a)),
+                TempKind::Hover(a) => format!("grants {} until on land", name(a)),
                 TempKind::Remove(a) => format!("removes {}", name(a)),
                 TempKind::Cast(s) => format!("casts spell {}", s.num()),
             };

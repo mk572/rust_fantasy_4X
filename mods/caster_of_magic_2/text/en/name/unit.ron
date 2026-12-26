@@ -20,4 +20,5 @@
     143: (text: "Orcish Magicians", plural: true, short: "Magicians"),  // orc_magicians
     150: (text: "Troll Shaman", short: "Shaman"),  // troll_shaman
     203: (text: "Gnoll Jackal Riders", plural: true, short: "Riders"),  // gnoll_jackal_riders
+    1199: "Vampire",  // vampire_lord
 }

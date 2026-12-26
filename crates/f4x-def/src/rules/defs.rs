@@ -1857,6 +1857,9 @@ pub struct SpellDef {
     /// never ends, a curse outlasts its battle, and neither can be dispelled.
     #[serde(default)]
     pub lasting_under: Option<Id<SpellDef>>,
+    /// When it ends, its wizard's units over the sea keep this ability until they reach land.
+    #[serde(default)]
+    pub hovers_after: Option<Ability>,
     /// While its wizard keeps it, these damage spells of theirs strike their target a second time.
     #[serde(default)]
     pub second_strike: Option<SecondStrike>,
@@ -4010,11 +4013,17 @@ impl SpellDef {
     }
 
     /// What the enchantment adds when it is cast in the battle.
-    pub fn battle_modifiers(&self, spell: SpellId) -> Vec<Modifier> {
-        let mine = self
-            .effects
-            .iter()
-            .filter(|r| r.condition == Condition::CastInBattle);
+    pub fn battle_modifiers(&self, spell: SpellId, level: usize) -> Vec<Modifier> {
+        self.modifiers_where(spell, |c| c.holds_of_battle_cast(level))
+    }
+
+    /// What the enchantment adds when it is cast on the map, and not in a battle.
+    pub fn map_modifiers(&self, spell: SpellId, level: usize) -> Vec<Modifier> {
+        self.modifiers_where(spell, |c| c.holds_of_map_cast(level))
+    }
+
+    fn modifiers_where(&self, spell: SpellId, holds: impl Fn(&Condition) -> bool) -> Vec<Modifier> {
+        let mine = self.effects.iter().filter(|r| holds(&r.condition));
         mine.filter_map(|r| match &r.effect {
             Effect::Modify {
                 stat, op, value, ..
@@ -4025,11 +4034,11 @@ impl SpellDef {
     }
 
     /// The abilities of the enchantment when it is cast in the battle.
-    pub fn battle_grants(&self) -> Vec<Ability> {
+    pub fn battle_grants(&self, level: usize) -> Vec<Ability> {
         let mine = self
             .effects
             .iter()
-            .filter(|r| r.condition == Condition::CastInBattle);
+            .filter(|r| r.condition.holds_of_battle_cast(level));
         mine.filter_map(|r| match r.effect {
             Effect::GrantAbility(a) => Some(a),
             _ => None,

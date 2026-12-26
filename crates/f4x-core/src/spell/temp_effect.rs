@@ -24,6 +24,8 @@ pub enum TempKind {
     Grant(Ability),
     Remove(Ability),
     Cast(f4x_def::rules::SpellId),
+    /// An ability that ends when the unit reaches land.
+    Hover(Ability),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -286,7 +288,7 @@ impl<'a> UnitView<'a> {
         if let Ok(list) = self.ecs.get::<&TempEffects>(unit) {
             for t in &list.0 {
                 match &t.kind {
-                    TempKind::Grant(a) if !out.contains(a) => out.push(*a),
+                    TempKind::Grant(a) | TempKind::Hover(a) if !out.contains(a) => out.push(*a),
                     TempKind::Remove(a) => out.retain(|x| x != a),
                     _ => {}
                 }

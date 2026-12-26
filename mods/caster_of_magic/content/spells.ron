@@ -193,5 +193,6 @@
         189 /* cursed_lands */, 190 /* cruel_unminding */, 191 /* word_of_death */, 193 /* death_spell */,
         198 /* death_wish */, 204 /* recall_hero */, 208 /* awareness */,
         214 /* tree_of_knowledge */,
+        434 /* planetary_mastery */, 481 /* animate_ammo */, 616 /* abundance */, 617 /* magic_perimeter */, 618 /* darkest_hour */, 619 /* dance_of_death */, 620 /* clairvoyance */, 623 /* nature_embrace */, 624 /* reinforce_magic */, 625 /* ruler_of_underworld */, 626 /* roots_of_genesis */, 627 /* chaos_embrace */, 628 /* inner_power */, 629 /* apotheosis */, 630 /* liability */, 631 /* vampire_lord */, 632 /* phoenix */, 633 /* disillusionise */, 634 /* ruler_of_heaven */, 635 /* chain_lightning */, 636 /* breakthrough */, 671 /* discipline */,
     ],
 )

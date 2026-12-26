@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 4bb06f55f298b5d2
+// f4x save, version 7, game 0.2.0, checksum 3a99194153aa294d
 (
     version: 7,
     game_version: "0.2.0",
@@ -16,7 +16,7 @@
         console_cheats: true,
         score_options: [],
     ),
-    content: "2eee067c7fcba4f58541ae612d9272c74433bb817c8874e3368dcf9d0ee8874c",
+    content: "0ba031e26c26f7f03a461cb194419d460255d36791c014daa2f2bc3b6adff553",
     human: None,
     diplomacy: (
         pairs: [],
@@ -326,11 +326,11 @@
         research_pct: 34,
         skill_pct: 33,
         known: [1, 4, 5, 42, 44, 48, 50, 200, 201, 213, 219, 403],
-        researchable: [7, 9, 14, 16, 17, 26, 28, 35, 37, 38, 40, 45, 47, 49, 53, 57, 58, 61, 66, 69, 71, 72, 73, 202, 203, 205, 206, 207, 209, 210, 211, 214, 217, 229, 242, 245, 250, 358, 409, 416, 479, 617, 624, 626, 633, 644, 647, 648, 664, 665, 696],
+        researchable: [7, 9, 14, 16, 17, 26, 28, 35, 37, 38, 40, 45, 47, 49, 53, 57, 58, 61, 66, 68, 70, 71, 73, 202, 203, 205, 206, 207, 209, 210, 211, 214, 217, 229, 242, 245, 250, 358, 409, 416, 479, 617, 624, 626, 633, 644, 647, 648, 664, 665, 696],
         starting_spells: [1, 4, 5, 42, 44, 48, 50, 200, 201, 213, 219, 403],
         lent_spells: [],
         starting_primary: Some(Sorcery),
-        candidates: [202, 9, 206, 7, 40, 409, 49, 217],
+        candidates: [202, 9, 7, 40, 49, 58, 45, 648],
         researching: None,
         research_remaining: 0,
         fortress: Some((plane: Arcanus, x: 21, y: 18)),

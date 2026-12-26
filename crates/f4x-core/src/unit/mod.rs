@@ -4,6 +4,7 @@ pub(crate) mod bare;
 pub mod bridge_walk;
 pub mod experience;
 pub(crate) mod healing;
+mod hovering;
 pub(crate) mod kept;
 pub mod ledger;
 pub mod mobility;
@@ -569,6 +570,7 @@ impl<'a> UnitView<'a> {
             let mut found = passive_modifiers(&def.effects, Source::Spell(spell));
             let kind = self.unit_def(unit).map(|d| d.kind);
             found.extend(def.unit_modifiers(spell, self.unit_level(unit), kind));
+            found.extend(def.map_modifiers(spell, self.unit_level(unit)));
             if def.thrown_to_melee_percent != 0 {
                 for stat in [Stat::Thrown, Stat::ThrownSecond] {
                     let had = self
