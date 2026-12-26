@@ -1255,6 +1255,9 @@ pub struct RetortDef {
     /// (`OfferRules::unknown_hero_reject_percent`).
     #[serde(default)]
     pub takes_unknown_heroes: bool,
+    /// Of the heroes of no renown so many more turn this wizard down.
+    #[serde(default)]
+    pub unknown_hero_reject_percent: u32,
     /// Levels above the first at which every hero stands before this wizard has hired it.
     #[serde(default)]
     pub hero_base_levels: u32,

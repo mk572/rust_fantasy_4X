@@ -11,7 +11,7 @@ importer is gone: edit the files by hand.
 
 ## On top of Caster of Magic
 
-The mod holds what `mods/caster_of_magic` holds (rules, lairs, battle numbers,
+The mod holds what `mods/caster_of_magic_2` holds (rules, lairs, battle numbers,
 spells, retorts, ready-made wizards, heroes, items, minerals, terrain, experience, ability levers). A rule
 added to Caster of Magic goes into Warlord too, unless Warlord's own tables say otherwise.
 

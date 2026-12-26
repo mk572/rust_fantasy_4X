@@ -147,7 +147,12 @@ fn a_casters_own_mana_replaces_the_abilitys() {
     use f4x_def::rules::weapon::{caster_mana_of, caster_mana_with};
     use f4x_def::rules::Stat;
     let mut own = 0;
-    for ids in [vec![], vec!["caster_of_magic"], vec!["warlord"]] {
+    for ids in [
+        vec![],
+        vec!["caster_of_magic"],
+        vec!["caster_of_magic_2"],
+        vec!["warlord"],
+    ] {
         let c = with(&ids);
         for u in c.rules.units.defs() {
             let stat = u.stats.get(&Stat::CasterMana).map_or(0, |v| v.floor());

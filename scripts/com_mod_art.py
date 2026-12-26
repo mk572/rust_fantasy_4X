@@ -15,6 +15,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 CONTENT = REPO / "crates/f4x-def/content"
 MOD = REPO / "mods/caster_of_magic"
+# Caster of Magic II has the same units and buildings, so the pictures Warlord draws differently lie there too.
+SECOND = REPO / "mods/caster_of_magic_2"
 # The base's pictures live in the player's own tree (`assets-local/`), where the base's art tables find them
 # (Warlord's are put there by `warlord_mod_art.py`). A picture of the same name that Warlord draws differently
 # stays in this mod's folder, which the lookup tries first.
@@ -78,7 +80,7 @@ def copy_art(game_dir):
                         str(game_dir / "Master of Magic Caster of Magic DLC"), str(root / "art"), "--loose"],
                        cwd=REPO, check=True)
         # Only what this script writes: the pictures of the mod's other scripts stay.
-        for own in ("art/units", "buildings"):
+        for own in ("art/units", "buildings", "screens/main_menu"):
             shutil.rmtree(MOD / "assets-local" / own, ignore_errors=True)
         assets = BASE / "art"
         count = 0
@@ -121,6 +123,9 @@ def copy_art(game_dir):
                 frame = path.stem.split("_", 2)[2]
                 shutil.copyfile(path, home(name) / "buildings" / f"{name}_{frame}.png")
                 count += 1
+        shutil.copytree(root / "screens/main_menu", MOD / "assets-local/screens/main_menu")
+        for own in ("art/units", "buildings"):
+            shutil.copytree(MOD / "assets-local" / own, SECOND / "assets-local" / own, dirs_exist_ok=True)
     return count
 
 

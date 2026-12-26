@@ -39,7 +39,7 @@
     (index: 772, title: "Nature Conjunction", text: "Nature nodes give twice their power and other nodes half. Fantastic creatures other than those of Death gain +2 defense and resistance."),
     (index: 773, title: "Bad Moon", text: "The temples of the evil give twice their power and those of the good half. All units lose 2 resistance in battle."),
     (index: 774, title: "Good Moon", text: "The temples of the good give twice their power and those of the evil half. Unit enchantments cost half as much."),
-    (index: 702, title: "Famous", text: "You start with 30 fame. From 1502, if you have the gold, a hero offers service in January, a merchant calls in July and mercenaries come in April and October. Heroes join at a higher level and no level adds to the price of a hero or a company."),
+    (index: 702, title: "Famous", text: "You start with 10 fame. Merchants call twice as often and mercenaries four times as often. Heroes may join at a higher level, and more of them are famous ones."),
     (index: 3500, title: "Colosseum", text: "Entertains the people."),
     (index: 2144, title: "Prosperity", text: "The city makes 50% more {@gold}."),
     (index: 2145, title: "Altar of Battle", text: "Units you train in the city start with at least 180 experience."),

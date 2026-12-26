@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cut the tower that marks a wizard's fortress city on the map out of Caster of Magic for Windows' city
-pictures into the gitignored `assets-local/art/map/locations/` of `mods/caster_of_magic` and `mods/warlord`
+pictures into the gitignored `assets-local/art/map/locations/` of `mods/caster_of_magic_2` and `mods/warlord`
 (the client draws it over the city's own picture, so it needs no banner colours). Needs Pillow.
 
     .venv/bin/python -I scripts/mod_fortress_art.py [--windows DIR]
@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent
-MODS = ("caster_of_magic", "warlord")
+MODS = ("caster_of_magic_2", "warlord")
 # Where the tower stands in `city_0_fortress.png` (left, top, right, bottom).
 TOWER = (7, 0, 17, 20)
 

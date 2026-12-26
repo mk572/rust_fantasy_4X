@@ -1,0 +1,32 @@
+// Abilities Caster of Magic changed. Hero abilities: what one gives per level,
+// the doubled one half as much again.
+(
+    change: [
+        (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
+        (num: 89 /* super_sage */, per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),
+        (num: 76 /* legendary */, per_level: Some((numerator: 5, denominator: 1, level_offset: 1))),
+        (num: 77 /* super_legendary */, per_level: Some((numerator: 15, denominator: 2, level_offset: 1))),
+        (num: 78 /* blademaster */, per_level: Some((numerator: 1, denominator: 3, level_offset: 1))),
+        (num: 79 /* super_blademaster */, per_level: Some((numerator: 1, denominator: 2, level_offset: 1))),
+        (num: 90 /* prayermaster */, per_level: Some((numerator: 1, denominator: 2, level_offset: 1))),
+        (num: 91 /* super_prayermaster */, per_level: Some((numerator: 3, denominator: 4, level_offset: 1))),
+        (num: 22 /* first_strike */, first_blow_most: 24),
+        (num: 48 /* non_corporeal */, full_move_step: true),
+        (num: 49 /* pathfinding */, full_move_step: true),
+        (num: 27 /* holy_bonus */, ranged_percent: 100),
+        (num: 32 /* invisibility */, miss_percent: 20, unseen_overland: false),
+        (num: 80 /* armsmaster */, hero_xp_most: 2),
+        (num: 81 /* super_armsmaster */, hero_xp_most: 2),
+        // Magic Immunity no longer stops breath.
+        (num: 39 /* magic_immunity */, defence: [(against: [Magic], without: [Breath], effect: Immune), (against: [NatureRealm, SorceryRealm, ChaosRealm, LifeRealm, DeathRealm, ArcaneRealm], effect: ResistanceBonus(30))]),
+        (num: 12 /* create_undead */, spares_sleepers: true),
+        (num: 54 /* regeneration */, lost_by_raised: true),
+        (num: 71 /* weapon_immunity */, defence: [(against: [MundaneWeapon], effect: DefenceBonus(8))], ignored_by_heroes: true),
+        (num: 33 /* large_shield */, defence: [(with: [Ranged], effect: DefenceBonus(3))]),
+        // The Golems are made with the spell Resist Elements on them (the program's `Battle_Unit_Regular_Stats`); the spell is +4 here.
+        (num: 148 /* resist_elements */, defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(4)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(4))]),
+    ],
+    disable: [
+        135 /* mystic_power */, 136 /* lightning_resistance */, 137 /* nature_link */, 138 /* stealth */, 139 /* bloodsucker */, 140 /* healing_aura */, 141 /* mechanical */, 142 /* mechanical_expert */, 143 /* primal_lord */, 144 /* create_power_7 */, 145 /* create_power_12 */, 146 /* create_power_24 */,
+    ],
+)

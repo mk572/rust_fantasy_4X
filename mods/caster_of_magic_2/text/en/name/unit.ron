@@ -1,0 +1,23 @@
+// The version's own names where the base (Warlord's) differs.
+{
+    43: (text: "Barbarian Shaman", short: "Shaman"),  // barbarian_shaman
+    51: (text: "Beastmen Magicians", plural: true, short: "Magicians"),  // beastmen_magicians
+    70: (text: "Draconian Shaman", short: "Shaman"),  // draconian_shaman
+    71: (text: "Draconian Magicians", plural: true, short: "Magicians"),  // draconian_magicians
+    78: (text: "Dwarven Engineers", plural: true, short: "Engineers"),  // dwarven_engineers
+    92: (text: "Halfling Shaman", short: "Shaman"),  // halfling_shaman
+    99: (text: "High Elven Magicians", plural: true, short: "Magicians"),  // high_elf_magicians
+    102: (text: "High Elven Lords", plural: true, short: "Elven Lords"),  // high_elf_elven_lords
+    103: (text: "High Elven Pegasai", plural: true, short: "Pegasai"),  // high_elf_pegasai
+    108: (text: "High Men Priests", plural: true, short: "Priests"),  // high_men_priests
+    109: (text: "High Men Magicians", plural: true, short: "Magicians"),  // high_men_magicians
+    122: (text: "Lizardman Halberdiers", plural: true, short: "Halberdiers"),  // lizardman_halberdiers
+    124: (text: "Lizardman Shaman", short: "Shaman"),  // lizardman_shaman
+    131: (text: "Nomad Magicians", plural: true, short: "Magicians"),  // nomad_magicians
+    134: (text: "Nomad Pikemen", plural: true, short: "Pikemen"),  // nomad_pikemen
+    136: (text: "Nomad Griffins", plural: true, short: "Griffins"),  // nomad_griffins
+    142: (text: "Orcish Shaman", an: true, short: "Shaman"),  // orc_shaman
+    143: (text: "Orcish Magicians", plural: true, short: "Magicians"),  // orc_magicians
+    150: (text: "Troll Shaman", short: "Shaman"),  // troll_shaman
+    203: (text: "Gnoll Jackal Riders", plural: true, short: "Riders"),  // gnoll_jackal_riders
+}

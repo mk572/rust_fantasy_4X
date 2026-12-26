@@ -1,0 +1,19 @@
+// The ready-made wizards of Caster of Magic (the table in `MAGIC.EXE` of the DLC): 12 picks each.
+(
+    change: [
+        (num: 0 /* merlin */, books: [(Life, 6), (Nature, 5)], retorts: [7 /* sage_master */]),
+        (num: 1 /* raven */, books: [(Sorcery, 6), (Nature, 6)], retorts: []),
+        (num: 2 /* sharee */, books: [(Death, 6), (Chaos, 5)], retorts: [15 /* conjurer */]),
+        (num: 3 /* lo_pan */, books: [(Sorcery, 5), (Chaos, 6)], retorts: [0 /* alchemy */]),
+        (num: 4 /* jafar */, books: [(Sorcery, 10)], retorts: [1 /* warlord */]),
+        (num: 5 /* oberic */, books: [(Nature, 6), (Chaos, 5)], retorts: [20 /* astrologer */]),
+        (num: 6 /* rjak */, books: [(Death, 10)], retorts: [19 /* spellweaver */]),
+        (num: 7 /* sssra */, books: [(Life, 5), (Chaos, 6)], retorts: [9 /* myrran */]),
+        (num: 8 /* tauron */, books: [(Chaos, 10)], retorts: [8 /* channeler */]),
+        (num: 9 /* freya */, books: [(Nature, 10)], retorts: [21 /* guardian */]),
+        (num: 10 /* horus */, books: [(Life, 6), (Sorcery, 5)], retorts: [10 /* archmage */]),
+        (num: 11 /* ariel */, books: [(Life, 10)], retorts: [14 /* runemaster */]),
+        (num: 12 /* tlaloc */, books: [(Nature, 5), (Death, 6)], retorts: [18 /* cult_leader */]),
+        (num: 13 /* kali */, books: [(Sorcery, 6), (Death, 5)], retorts: [17 /* artificer */], without_heroes: Some((books: [(Sorcery, 6), (Death, 6)], retorts: []))),
+    ],
+)

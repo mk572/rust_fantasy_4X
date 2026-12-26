@@ -1,0 +1,9 @@
+(
+    id: "caster_of_magic_2",
+    name: "Caster of Magic II",
+    version: "0.1.0",
+    game: ">=0.1.0",
+    author: "After the game by Seravy (Windows, version 1.5.12)",
+    description: "The units, buildings, races, spells, retorts, heroes, items and rules of Caster of Magic for Windows, as far as the game's rules can say them.",
+    version_of: Some("Caster of Magic II"),
+)

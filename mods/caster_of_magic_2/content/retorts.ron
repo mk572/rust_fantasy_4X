@@ -1,0 +1,25 @@
+// Retorts: Caster of Magic's pick costs, without book requirements; then its own.
+(
+    change: [
+        (num: 0 /* alchemy */, cost: 1, requires: []),
+        (num: 1 /* warlord */, cost: 2, requires: []),
+        (num: 7 /* sage_master */, cost: 1, requires: [], research_per_turn: 15),
+        (num: 8 /* channeler */, cost: 2, requires: [], library_favors: Some((spells: CombatOnly, weight: 4))),
+        (num: 9 /* myrran */, cost: 1, requires: []),
+        (num: 10 /* archmage */, cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50)), (effect: Modify(stat: StartingSkill, op: Percent, value: 50))]),
+        // `Game.pas` and `MODDING.INI` `Famous*`: 30 fame; offers no more often, but sure in their months; heroes stand two levels
+        // higher and more of them wait higher still; no price for a level; heroes of no renown do not turn it down.
+        (num: 13 /* famous */, cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30))], takes_unknown_heroes: true, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hero_base_levels: 2, hire_level_free: true,
+            sure_offers: Some((hero: [1], item: [7], mercenaries: [4, 10]))),
+        (num: 14 /* runemaster */, cost: 2, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 100)), (effect: Modify(stat: DispelPower, op: Add, value: 1))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
+        (num: 15 /* conjurer */, cost: 1, requires: []),
+        (num: 16 /* charismatic */, cost: 1, requires: []),
+        (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)), (condition: All([RealmIs(Arcane), Not(SpellIs(Crafting))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))]),
+    ],
+    // The retorts the program's list no longer holds: its slots 2 to 6, 11 and 12 went to the DLC's own retorts
+    // (Specialist, Tactician, Omniscient, Cult Leader, Guardian, Astrologer, Spellweaver; names of `WIZARDS.EXE`).
+    disable: [
+        2 /* chaos_mastery */, 3 /* nature_mastery */, 4 /* sorcery_mastery */, 5 /* infernal_power */,
+        6 /* divine_power */, 11 /* mana_focusing */, 12 /* node_mastery */,
+    ],
+)

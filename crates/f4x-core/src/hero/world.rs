@@ -164,18 +164,19 @@ impl UnitView<'_> {
 
     pub fn hero_standing(&self, player: PlayerId) -> Standing {
         let magic = self.wizard(player);
+        let retorts = || {
+            let held = magic.as_ref().into_iter().flat_map(|m| m.retorts());
+            held.filter_map(|r| self.content.rules.retorts.try_get(r))
+        };
+        let unknown_reject = if retorts().any(|d| d.takes_unknown_heroes) {
+            0
+        } else {
+            let own: u32 = retorts().map(|d| d.unknown_hero_reject_percent).sum();
+            self.content.rules.config.offer.unknown_hero_reject_percent + own
+        };
         Standing {
             fame: self.fame(player),
-            unknown_reject: if magic.as_ref().is_some_and(|m| {
-                m.retorts()
-                    .iter()
-                    .filter_map(|&r| self.content.rules.retorts.try_get(r))
-                    .any(|d| d.takes_unknown_heroes)
-            }) {
-                0
-            } else {
-                self.content.rules.config.offer.unknown_hero_reject_percent
-            },
+            unknown_reject,
             books: Realm::ALL.map(|realm| magic.as_ref().map_or(0, |m| m.books_in(realm))),
         }
     }

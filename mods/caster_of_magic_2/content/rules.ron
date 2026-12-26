@@ -1,0 +1,177 @@
+// Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
+Patch(
+    first_year: 1500,
+    // Razing gains fame; production above the cost is not lost; no cities by the poles.
+    // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI` of Caster of Magic: `River Mouth`, `VolcanoOwnerProduction`).
+    city: (volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
+        // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
+        housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
+        food_buildings_raise_size: false,
+        // The guild adds half to what iron and coal save, not double.
+        miners_guild_half_ore: true,
+        // Neutral cities: 1 to 5 citizens, above the easiest level one in five bigger; half the
+        // garrison melee and half ranged.
+        neutral: (base: 0, die: 5, big_from_difficulty: 1, big_chance_die: 5, big_die: 5, big_base: 4, big_bonus: 1,
+            big_bonus_below: 3, citizens_per_defender: 4, garrison: Halves(max: 9),
+    big_level_bonus: 0,)),
+    // Taxes from 1 gold and 1% unrest to 2.5 gold and 55%: a gold each citizen pays, and half
+    // the original's rate on top.
+    tax_unrest_percent: [1, 9, 18, 27, 36, 45, 55],
+    tax_gold_quarters: [4, 5, 6, 7, 8, 9, 10],
+    // The unrest between the races (`TERRSTAT.LBX`): `{capital race: {city race: tens of percent}}`.
+    racial_unrest: {
+        0 /* barbarian */: {0 /* barbarian */: 0, 1 /* beastmen */: 1, 2 /* dark_elf */: 3, 3 /* draconian */: 3, 4 /* dwarven */: 1, 5 /* gnoll */: 0, 6 /* halfling */: 1, 7 /* high_elf */: 2, 8 /* high_men */: 3, 9 /* klackon */: 1, 10 /* lizardman */: 0, 11 /* nomad */: 1, 12 /* orc */: 0, 13 /* troll */: 2},
+        1 /* beastmen */: {0 /* barbarian */: 1, 1 /* beastmen */: 0, 2 /* dark_elf */: 1, 3 /* draconian */: 1, 4 /* dwarven */: 1, 5 /* gnoll */: 1, 6 /* halfling */: 1, 7 /* high_elf */: 1, 8 /* high_men */: 3, 9 /* klackon */: 1, 10 /* lizardman */: 1, 11 /* nomad */: 1, 12 /* orc */: 1, 13 /* troll */: 1},
+        2 /* dark_elf */: {0 /* barbarian */: 3, 1 /* beastmen */: 0, 2 /* dark_elf */: 0, 3 /* draconian */: 0, 4 /* dwarven */: 3, 5 /* gnoll */: 3, 6 /* halfling */: 0, 7 /* high_elf */: 2, 8 /* high_men */: 2, 9 /* klackon */: 1, 10 /* lizardman */: 2, 11 /* nomad */: 0, 12 /* orc */: 1, 13 /* troll */: 3},
+        3 /* draconian */: {0 /* barbarian */: 0, 1 /* beastmen */: 0, 2 /* dark_elf */: 0, 3 /* draconian */: 0, 4 /* dwarven */: 3, 5 /* gnoll */: 3, 6 /* halfling */: 0, 7 /* high_elf */: 0, 8 /* high_men */: 3, 9 /* klackon */: 4, 10 /* lizardman */: -1, 11 /* nomad */: 1, 12 /* orc */: 1, 13 /* troll */: 3},
+        4 /* dwarven */: {0 /* barbarian */: 0, 1 /* beastmen */: 0, 2 /* dark_elf */: 3, 3 /* draconian */: 3, 4 /* dwarven */: 0, 5 /* gnoll */: 0, 6 /* halfling */: 0, 7 /* high_elf */: 3, 8 /* high_men */: 1, 9 /* klackon */: 1, 10 /* lizardman */: 0, 11 /* nomad */: 0, 12 /* orc */: 4, 13 /* troll */: 1},
+        5 /* gnoll */: {0 /* barbarian */: 0, 1 /* beastmen */: 0, 2 /* dark_elf */: 3, 3 /* draconian */: 3, 4 /* dwarven */: 2, 5 /* gnoll */: 0, 6 /* halfling */: 1, 7 /* high_elf */: 2, 8 /* high_men */: 4, 9 /* klackon */: 1, 10 /* lizardman */: 0, 11 /* nomad */: 2, 12 /* orc */: 1, 13 /* troll */: 1},
+        6 /* halfling */: {0 /* barbarian */: 1, 1 /* beastmen */: 0, 2 /* dark_elf */: 0, 3 /* draconian */: 0, 4 /* dwarven */: 0, 5 /* gnoll */: 1, 6 /* halfling */: 0, 7 /* high_elf */: 0, 8 /* high_men */: 0, 9 /* klackon */: 0, 10 /* lizardman */: 1, 11 /* nomad */: 0, 12 /* orc */: 0, 13 /* troll */: 1},
+        7 /* high_elf */: {0 /* barbarian */: 3, 1 /* beastmen */: 0, 2 /* dark_elf */: 2, 3 /* draconian */: 0, 4 /* dwarven */: 3, 5 /* gnoll */: 3, 6 /* halfling */: 0, 7 /* high_elf */: 0, 8 /* high_men */: 2, 9 /* klackon */: 0, 10 /* lizardman */: 1, 11 /* nomad */: 0, 12 /* orc */: 4, 13 /* troll */: 3},
+        8 /* high_men */: {0 /* barbarian */: 1, 1 /* beastmen */: 2, 2 /* dark_elf */: 2, 3 /* draconian */: 3, 4 /* dwarven */: 0, 5 /* gnoll */: 2, 6 /* halfling */: 0, 7 /* high_elf */: 2, 8 /* high_men */: 1, 9 /* klackon */: 4, 10 /* lizardman */: 3, 11 /* nomad */: 2, 12 /* orc */: 3, 13 /* troll */: 4},
+        9 /* klackon */: {0 /* barbarian */: 2, 1 /* beastmen */: 3, 2 /* dark_elf */: 4, 3 /* draconian */: 4, 4 /* dwarven */: 2, 5 /* gnoll */: 2, 6 /* halfling */: 3, 7 /* high_elf */: 3, 8 /* high_men */: 4, 9 /* klackon */: -4, 10 /* lizardman */: 2, 11 /* nomad */: 3, 12 /* orc */: 2, 13 /* troll */: 2},
+        10 /* lizardman */: {0 /* barbarian */: 0, 1 /* beastmen */: 1, 2 /* dark_elf */: 3, 3 /* draconian */: 0, 4 /* dwarven */: 1, 5 /* gnoll */: 1, 6 /* halfling */: 0, 7 /* high_elf */: 3, 8 /* high_men */: 4, 9 /* klackon */: 1, 10 /* lizardman */: -1, 11 /* nomad */: 2, 12 /* orc */: 1, 13 /* troll */: 0},
+        11 /* nomad */: {0 /* barbarian */: 1, 1 /* beastmen */: 1, 2 /* dark_elf */: 1, 3 /* draconian */: 1, 4 /* dwarven */: 1, 5 /* gnoll */: 1, 6 /* halfling */: 0, 7 /* high_elf */: 1, 8 /* high_men */: 3, 9 /* klackon */: 3, 10 /* lizardman */: 1, 11 /* nomad */: 0, 12 /* orc */: 1, 13 /* troll */: 1},
+        12 /* orc */: {0 /* barbarian */: 0, 1 /* beastmen */: 0, 2 /* dark_elf */: 3, 3 /* draconian */: 1, 4 /* dwarven */: 3, 5 /* gnoll */: 0, 6 /* halfling */: 0, 7 /* high_elf */: 4, 8 /* high_men */: 3, 9 /* klackon */: 1, 10 /* lizardman */: 0, 11 /* nomad */: 0, 12 /* orc */: 0, 13 /* troll */: 0},
+        13 /* troll */: {0 /* barbarian */: 0, 1 /* beastmen */: 2, 2 /* dark_elf */: 3, 3 /* draconian */: 3, 4 /* dwarven */: 1, 5 /* gnoll */: 0, 6 /* halfling */: 0, 7 /* high_elf */: 3, 8 /* high_men */: 4, 9 /* klackon */: 1, 10 /* lizardman */: 0, 11 /* nomad */: 3, 12 /* orc */: 0, 13 /* troll */: 0},
+    },
+    // Combat spells cost less by distance than in the original; a banished wizard can still cast
+    // them at four times the cost, a Channeler at twice.
+    casting_range: (beyond: [5, 8, 13, 17, 20], values: [12, 15, 20, 25, 30], banished: Some((40, 20))),
+    // A wizard pact is taken from a feeling of 0 and an alliance from 40 (`Diplomacy_Propose_Treaty` of the program
+    // refuses below these, where the original refused up to 10 and 50).
+    diplomacy: (pact_relation: -1, alliance_relation: 39),
+    // Outposts grow steadily and start with a Smithy.
+    outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24)), buildings: [5 /* smithy */],
+        spell_growth: [(28 /* gaias_blessing */, 40), (147 /* stream_of_life */, 100)],
+        curse_shrink: [(182 /* evil_presence */, 7), (195 /* pestilence */, 25), (188 /* famine */, 15), (109 /* chaos_rift */, 12)]),
+    // The DLC's clocks and budgets, read from `WIZARDS.EXE` overlay 164 (`docs/archive/caster_of_magic_gaps.md`): the
+    // monsters leave from turn 32 and the raiders from 26, a clock keeps its count until then, a lair of Life
+    // guards sends monsters too, more than three lairs must be intact, the raiders' clock goes off at 20, a
+    // fortress and Myrror send as many raiders as any city, and the computer wizards' land has no cut budget.
+    threat: (raider_limit: 20, spared_realms: [], ai_land_budget_percent: 100, fortress_raiders: (1, 1), myrror_raider_until: 0,
+        clocks: (monster_roll: Some((3, -1)), monster_limit_over_players: Some(75), monster_first_turn: Some(32),
+            raider_first_turn: 26, clocks_keep_count: true, monster_lairs_over: 3,
+            monster_budget: Some((2, -24, 16)), raider_ramp_turns: 65)),
+    // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
+    // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
+    wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
+        // Cost cuts multiply; the computer wizards get 13 and 14 picks on the two hardest levels.
+        cost_cuts_multiply: true,
+        // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
+        fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
+        // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
+        hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2),
+    // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
+    // Offers begin in January 1502 (`MODDING.INI` `First*Turn`); the dice try 200 times for a hero who will serve, and half
+    // the heroes of no renown turn a wizard down unless a retort says otherwise (`SummonHeroType`). Each level adds a third
+    // to a hero's or a mercenary's price (`HeroOffer`, `MercenaryOffer`).
+    // The chances, sizes and limits of the three offers as `HeroOffer`, `MerchantOffer` and `MercenaryOffer` of `Game.pas`
+    // with `MODDING.INI`.
+    offer: (mercenary_chance: (base: 1, fame_per: 5, max: Some(33)), bonus_before_cap: true, mercenaries_to_purse: true,
+        mercenary_count_from: [61, 101, 151, 201], item_out_of: 1000, hero_one_in: [6, 12, 24, 36, 48, 48], hero_most: 6,
+        unpaid_hero_waits_to_level: Some(6), hero_fame_weight: 33,
+        item_chance: (base: 20, fame_times: 10, fame_per: 25, max: Some(100)),
+        first_turn: 25, hero_first_turn: 25, item_first_turn: 25, hero_tries: 200, unknown_hero_reject_percent: 50,
+        hero_level_percent: 33, mercenary_price_percent: 100, mercenary_level_percent: 33),
+    // Heroes are warriors, mages, leaders or several of these, with more abilities to draw.
+    hero_picks: [
+        (gain: Ability(92 /* agility */), needs: [Warrior]),
+        (gain: Ability(78 /* blademaster */), needs: [Warrior]),
+        (gain: Ability(82 /* constitution */), needs: [Warrior]),
+        (gain: Ability(84 /* might */), needs: [Warrior]),
+        (gain: Ability(124 /* ritual_master */), needs: [Mage]),
+        (gain: Ability(126 /* aether_master */), needs: [Mage]),
+        (gain: Ability(115 /* capacity */), needs: [Mage]),
+        (gain: Ability(86 /* arcane_power */), needs: [Mage], magic_ranged_only: true),
+        (gain: Ability(88 /* sage */), needs: [Mage]),
+        (gain: Skill, needs: [Mage]),
+        (gain: Ability(108 /* divine_barrier */), needs: [Mage, Leader]),
+        (gain: Ability(112 /* guiding_beacon */), needs: [Mage, Leader]),
+        (gain: Ability(110 /* soul_linker */), needs: [Mage, Leader]),
+        (gain: Ability(90 /* prayermaster */), needs: [Mage, Leader]),
+        (gain: Ability(114 /* supply_commander */), needs: [Leader]),
+        (gain: Ability(80 /* armsmaster */), needs: [Leader]),
+        (gain: Ability(113 /* logistics */), needs: [Warrior, Leader]),
+        (gain: Ability(74 /* leadership */), needs: [Warrior, Leader]),
+        (gain: Ability(117 /* battlemage */), needs: [Warrior, Mage]),
+        (gain: Ability(94 /* charmed */), not_with: Some(39 /* magic_immunity */)),
+        (gain: Ability(76 /* legendary */)),
+        (gain: Ability(38 /* lucky */)),
+        (gain: Ability(95 /* noble */)),
+    ],
+    spell_effects: (
+        earthquake_building_percent: 40, earthquake_unit_percent: 4,
+        void_building_percent: 66, void_unit_damage: 12, void_citizen_percent: 66,
+        chaos_rift_strength: 11, meteor_strength: 6,
+        // One time in 200 each turn (the program's `Cool_Off_Volcanoes`).
+        cool_per_mille: 5,
+        // Stream of Life heals Death creatures but not undead.
+        stream_heals_death: true,
+        // Lycanthropy ends Flame Blade, Holy Weapon, Heroism and Holy Armor on the unit, takes
+        // off the armor the ores gave it and the quality of its weapons.
+        lycanthropy_clears: (spells: [93 /* flame_blade */, 123 /* holy_weapon */, 129 /* heroism */, 125 /* holy_armor */],
+            abilities: [147 /* orihalcon_armor */], weapon_quality: true),
+        // The program's Great Wasting (Doomsday here) and Armageddon: 120 tries a square, and
+        // (land size + 1) times 4 and times 8 squares a turn.
+        scatter_tries: 120, doomsday_per_land_size: 4, armageddon_per_land_size: 8,
+        unsummoning_modifier: -3, unsummoning_strikes_own: false,
+        evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane],
+        // What Caster of Magic changed in the way spells act on the map.
+        changes: (gaia_size_percent: Some(50), gaia_forest_factor: 3, stream_calms: Some(3), life_force_power_a_citizen: 1,
+            volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,
+            no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
+            eternal_night: Some(50), evil_presence_calm: true, consecration_purifies: true,
+            heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
+            time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
+    // Mana Short and Disjunction give way to AEther Flux and Stroke of Genius; the moons and
+    // conjunctions do more.
+    // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana
+    // Short were.
+    events: (table: [
+            (event: great_meteor, weight: 1, from_turn: 150),
+            (event: gift, weight: 1),
+            (event: stroke_of_genius, weight: 1),
+            (event: marriage, weight: 1, from_turn: 100),
+            (event: earthquake, weight: 1),
+            (event: piracy, weight: 1),
+            (event: plague, weight: 1),
+            (event: rebellion, weight: 1),
+            (event: donation, weight: 1),
+            (event: depletion, weight: 1),
+            (event: new_minerals, weight: 1),
+            (event: population_boom, weight: 1),
+            (event: good_moon, weight: 1),
+            (event: bad_moon, weight: 1),
+            (event: conjunction_chaos, weight: 1),
+            (event: conjunction_nature, weight: 1),
+            (event: conjunction_sorcery, weight: 1),
+            (event: aether_flux, weight: 1),
+        ],
+        donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
+        gift_value: 6000, gift_any_item: true,
+        flux_cost_cut: 50, moon_gain_percent: 100, moon_loss_percent: 50, stroke_mastery_research: 10000,
+        good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
+        sorcery_skill_times: 3),
+    item: (enchant_max_power_cost: 400),
+    abilities: (mutation: (breath_strength: 4)),
+    // The five levels of the magic power setting (the program's Min, Low, Fair, High and Max) and the node power
+    // `(power + 8) * (level + 2) / 4` of `Players_Update_Magic_Power` (WIZARDS.EXE): the percents are (level + 2) / 4.
+    node: (power_add: 8),
+    magic_levels: [(id: "min", percent: 50), (id: "low", percent: 75), (id: "fair", percent: 100), (id: "high", percent: 125), (id: "max", percent: 150)],
+    // The settings Poor and Rich minerals and Dry and Wet climate (`NEWG` of MAGIC.EXE). The program tries a
+    // mineral 0.5, 1.25 and 2 times for each 5 by 5 squares on Arcanus (0.75, 1.9 and 3 on Myrror): 40, 100 and
+    // 160 percent of the fair number; which mineral follows the spawn rules of `features.ron` for the level.
+    mineral_amount_percent: [40, 100, 160],
+    // Hills and mountains of Myrror turn adamantium one time in 40, 20 and 10 (the program leaves out the
+    // mountains at Rich, which looks like a slip of its own).
+    // The minerals are rolled in blocks of land (`ore.ini`): blocks 5 apart, each a ten by ten of squares, rolling
+    // the percent of an ore of `OreAmount` (Arcanus 50, 125 and 200, Myrror 75, 187 and 300 for a poor, fair and rich setting);
+    // wild game on half the forests and nightshade on every swamp that is rolled, hills or mountains on the rest, and grassland
+    // becomes a forest, swamp, desert, hills or mountains (1, 1, 2, 4 and 2 of ten) first.
+    ore_blocks: Some((block: 5, rolls: [[50, 125, 200], [75, 187, 300]], wild_game: 22, wild_game_percent: 50, nightshade: 16, nightshade_percent: 100,
+        grassland: [(Forest, 1), (Swamp, 1), (Desert, 2), (Hills, 4), (Mountains, 2)], bare: [(Hills, 1), (Mountains, 1)])),
+    mineral_bonus: [(feature: 2 /* adamantium_ore */, terrain: [Hills, Mountains], planes: [Myrror], one_in: [40, 20, 10])],
+    // Deserts 24, 8 and 1 patches, swamps 1, 8 and 22, and 3, 10 and 20 rivers on a plane, dry, normal and wet.
+    climates: [(id: "dry", desert_percent: 300, swamp_percent: 13, river_percent: 30), (id: "normal", desert_percent: 100, swamp_percent: 100, river_percent: 100), (id: "wet", desert_percent: 13, swamp_percent: 275, river_percent: 200)],
+)

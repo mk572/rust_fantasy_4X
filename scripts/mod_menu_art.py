@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Copy each mod's own main menu picture into its `assets-local/` (gitignored, needs Pillow): Warlord's from
-its `mainscr000.png` to `mainscr019.png`, Caster of Magic's from Caster of Magic for Windows. The client draws
+its `mainscr000.png` to `mainscr019.png`, Caster of Magic II's from Caster of Magic for Windows. The client draws
 the title (the top strip) and the background from separate files, so each picture is cut in two. Replaces the
 mods' `assets-local/screens/main_menu` and touches nothing else.
 
@@ -41,7 +41,7 @@ def main() -> None:
                     default=REPO / "reference/com-windows/Master of Magic Caster Windows/Data",
                     help="the data folder of Caster of Magic for Windows")
     args = ap.parse_args()
-    for source, name in ((args.warlord, "warlord"), (args.windows, "caster_of_magic")):
+    for source, name in ((args.warlord, "warlord"), (args.windows, "caster_of_magic_2")):
         print(f"copied {copy_menu(source, REPO / 'mods' / name)} pictures to mods/{name}/assets-local")
 
 

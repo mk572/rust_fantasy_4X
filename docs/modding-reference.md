@@ -15,7 +15,7 @@ the game's code and is not a mod (`docs/modding.md`, "Not planned").
 | `f4x-client --mod DIR` | plays with a mod without turning it on in the mods screen (after the screen's mods); `--mods-anyway` accepts mods that do not say they go together (also for `validate`) |
 
 The mods screen of the start menu turns mods on and orders them (`settings/mods.ron`); a change applies when the game starts again.
-The mods in `mods/` are working mods; Half upkeep (`mods/half_upkeep`) is the smallest, Caster of Magic and Warlord (`mods/caster_of_magic`, `mods/warlord`) use most of what is here: the best places to start.
+The mods in `mods/` are working mods; Half upkeep (`mods/half_upkeep`) is the smallest, the two Caster of Magics and Warlord (`mods/caster_of_magic`, `mods/caster_of_magic_2`, `mods/warlord`) use most of what is here: the best places to start.
 
 ## Where each kind of file goes
 

@@ -576,8 +576,10 @@ reading `LoadUnitsINI`. Delphi adds a range and overflow check to nearly every i
 
 ## The two Caster of Magics are different programs
 
-`mods/caster_of_magic` ports the **DOS** game (`reference/mom-classic/Master of Magic Caster of Magic DLC/`), Warlord
-is built on **Caster of Magic for Windows**. Their rules differ; read each mod's own program and manual. The DOS
+`mods/caster_of_magic` ports the **DOS** game (`reference/mom-classic/Master of Magic Caster of Magic DLC/`),
+`mods/caster_of_magic_2` **Caster of Magic for Windows**, on which Warlord is built. Their rules differ; read each mod's
+own program and manual. A rule from an `.ini`, a `.CAS` or `Game.pas` never goes into the DOS mod: once it did, and Famous
+gave 30 fame there instead of 10. The DOS
 programs are the original's, patched (16-bit, same size within a few hundred bytes): find a function by ReMoM's
 overlay names, compare the bytes with the Official Release's `MAGIC.EXE`, disassemble the changed runs with
 `capstone` (`CS_MODE_16`). `Generate_Neutral_Cities` is at file offset 0x3D872 of `MAGIC.EXE`; tables lie in
@@ -621,8 +623,8 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   also has to repoint the lists that name the old number.
 
 - **Turn 1 is a January** (`RulesConfig::date`, `first_year` in the rules). Do not work out months from `round % 12`.
-- **The Warlord mod is not laid on top of the Caster of Magic mod**: it carries its own copy of those rules, so a change
-  to one is made to both (`c12_shipped_mods` compares them and names what may differ).
+- **No version mod is laid on top of another**: Caster of Magic II and Warlord carry their own copies of the rules they
+  share, so a change to such a rule is made in both, and in the DOS mod only if its own program or manual has it.
 
 ## A rule asks what a thing does, not which one it is (25 December 2026)
 

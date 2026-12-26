@@ -1,9 +1,9 @@
 (
     id: "caster_of_magic",
-    name: "Caster of Magic",
+    name: "Caster of Magic I",
     version: "0.1.0",
     game: ">=0.1.0",
-    author: "After the mod by Seravy (version 6.08)",
-    description: "The units, buildings, races, spells, retorts, heroes, items and rules of Caster of Magic, as far as the game's rules can say them.",
-    version_of: Some("Caster of Magic"),
+    author: "After the mod by Seravy (DOS, version 6.08)",
+    description: "The units, buildings, races, spells, retorts, heroes, items and rules of Caster of Magic for DOS, as far as the game's rules can say them.",
+    version_of: Some("Caster of Magic I"),
 )

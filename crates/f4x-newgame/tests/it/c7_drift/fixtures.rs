@@ -17,6 +17,8 @@ pub const FIXTURES: &[(u8, u64)] = &[(2, 7), (3, 3), (3, 7), (3, 11)];
 pub const MOD_FIXTURES: &[(&str, u8, u64)] = &[
     ("caster_of_magic", 2, 7),
     ("caster_of_magic", 3, 3),
+    ("caster_of_magic_2", 2, 7),
+    ("caster_of_magic_2", 3, 3),
     ("warlord", 2, 7),
     ("warlord", 3, 3),
 ];

@@ -3,7 +3,7 @@
     // Caster of Magic calls the strength of the nodes "Power".
     "options.magic": "Power",
     // The name on the plate of the new game picture.
-    "options.game_name": "Caster of Magic",
+    "options.game_name": "Caster of Magic I",
     "options.land_tiny": "Tiny",
     "options.land_fair": "Fair",
     "options.magic_min": "Min",
