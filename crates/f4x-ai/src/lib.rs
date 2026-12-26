@@ -76,6 +76,7 @@ pub mod roles;
 mod scout;
 mod settler_fate;
 mod shortfall;
+mod siege;
 mod site;
 mod spellhelper;
 mod statecraft;
@@ -276,6 +277,8 @@ pub struct Ai {
     march_target: Option<Position>,
     #[serde(default)]
     fronts: Vec<front::Front>,
+    #[serde(default)]
+    siege: Option<siege::Siege>,
     naval: Option<naval::Plan>,
     naval_bad: Vec<Position>,
     naval_wait: u32,
@@ -465,6 +468,7 @@ impl Ai {
             march_started: 0,
             march_target: None,
             fronts: Vec::new(),
+            siege: None,
             naval: None,
             naval_bad: Vec::new(),
             naval_wait: 0,
@@ -1296,6 +1300,7 @@ mod send_tests {
             &mut Seat::new(&mut w, P0),
             &force,
             at(5, 9),
+            false,
             &mut events,
         );
         assert_eq!(left, None);
@@ -1317,6 +1322,7 @@ mod send_tests {
             &mut Seat::new(&mut w, P0),
             &weak,
             at(5, 9),
+            false,
             &mut events,
         );
         assert!(left.is_some(), "{events:?}");
@@ -1339,6 +1345,7 @@ mod send_tests {
             &mut Seat::new(&mut w, P0),
             &units,
             at(5, 9),
+            false,
             &mut Vec::new(),
         );
         let refused = ai.take_refusals();

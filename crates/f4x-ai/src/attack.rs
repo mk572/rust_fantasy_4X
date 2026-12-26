@@ -118,7 +118,8 @@ fn target_at(
             stand,
         });
     }
-    if crate::site::open(view, square) {
+    let besieged = ai.siege.is_some_and(|s| s.site == square) && crate::site::live(view, square);
+    if besieged || crate::site::open(view, square) {
         return Some(Target {
             square,
             owner: MONSTERS,
@@ -280,6 +281,10 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
                     fight(ai, game, force, &target, (defenders, *theirs), events)
                 }
             };
+            let again = ai.siege.is_some_and(|s| s.site == target.square);
+            if again && !matches!(went, Went::No) {
+                pass.rest.insert(0, (pos, serials.clone()));
+            }
             match went {
                 Went::No => {}
                 Went::Yes => break,
@@ -318,9 +323,17 @@ fn assault_site(
     site: Position,
     events: &mut Vec<Event>,
 ) -> Went {
-    let (band, serials, strength) = {
+    let (band, serials, strength, storm) = {
+        let round = game.round();
         let view = game.view();
-        if units.iter().any(|&u| view.unit_moves_left(u) <= 0) {
+        let storm = crate::siege::storms(ai, &view, site, round);
+        let fresh: Vec<hecs::Entity> = units
+            .iter()
+            .copied()
+            .filter(|&u| view.unit_moves_left(u) > 0)
+            .collect();
+        let units = if storm { &fresh } else { units };
+        if units.is_empty() || units.iter().any(|&u| view.unit_moves_left(u) <= 0) {
             return Went::No;
         }
         let band = party(&view, units);
@@ -328,14 +341,14 @@ fn assault_site(
         let needed = expected_vs(&view, site, unarmed_share(&view, &band))
             * view.levers().attack.attack_force;
         let retry = view.levers().sites.retry_edge;
-        if strength < needed || lost_before(&ai.site_losses, site, strength, retry) {
+        if !storm && (strength < needed || lost_before(&ai.site_losses, site, strength, retry)) {
             return Went::No;
         }
         let serials: Vec<Serial> = units.iter().map(|&u| view.serial_of(u)).collect();
-        (band, serials, strength)
+        (band, serials, strength, storm)
     };
     let before = events.len();
-    if let Some(ours) = assault(ai, game, &band, site, events) {
+    if let Some(ours) = assault(ai, game, &band, site, storm, events) {
         ai.site_losses.retain(|&(p, _)| p != site);
         ai.site_losses.push((site, ours));
         return Went::No;
@@ -375,7 +388,7 @@ fn after_fight(
             strength,
         } => {
             let (lost, cleared) = told.unwrap_or((ai.turn.fought.lost, ai.turn.fought.cleared));
-            if lost && !cleared {
+            if lost && !cleared && ai.siege.is_none_or(|s| s.site != site) {
                 ai.site_losses.retain(|&(p, _)| p != site);
                 ai.site_losses.push((site, strength));
             }
@@ -578,7 +591,9 @@ mod tests {
     #[test]
     fn a_stack_attacks_with_a_battle_party_and_leaves_the_rest_on_its_square() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
-        let (side, tile) = (w.max_battle_side(), w.max_tile());
+        let side = w.max_battle_side();
+        let tile = side + 2;
+        w.scenario_change_settings(|s| s.rules.max_tile = tile);
         let stack = spawn(
             &mut w,
             P0,

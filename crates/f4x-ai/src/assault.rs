@@ -34,6 +34,7 @@ pub(crate) fn assault(
     game: &mut Seat,
     units: &[hecs::Entity],
     site: Position,
+    storm: bool,
     events: &mut Vec<Event>,
 ) -> Option<f32> {
     let (fighters, beside) = {
@@ -97,7 +98,7 @@ pub(crate) fn assault(
             crate::view::fighting_strength(&view, &defenders),
         )
     };
-    if ours < theirs * game.view().levers().attack.attack_force {
+    if !storm && ours < theirs * game.view().levers().attack.attack_force {
         return Some(ours);
     }
     crate::military::engage(ai, game, fighters, defenders, events);

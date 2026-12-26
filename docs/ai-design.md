@@ -80,6 +80,11 @@ there; `attack.rs` **when**.
 - **Fronts** (`front.rs`): with `front_soldiers` idle soldiers a wizard opens another operation beside the campaign, a march
   or a landing with a target, port and time limit of its own, up to `most_fronts` in all and only on players it is at war
   with. Musters and marches belong to the operation of their target; one that ends frees only its own soldiers.
+- **Sieges** (`siege.rs`): a tower no single stack can take is attacked by several, one after another in the same turn;
+  guards that fall stay dead, their wounds heal. Waves add up by the square of their strength, so 16 stacks count as 4.
+  The nearest soldiers that are enough gather on the squares beside the tower they get to, and strike when they are strong
+  enough or nobody is still on the way. Only while no tower of the plane is open; with a rival's city in reach by land, only
+  with idle soldiers for every front. A siege that kills nobody counts as a lost attack.
 - **Special routes**: by sea (gather at the landing site; ships fetch walkers); raids (closest site first,
   wizard's spells counted); towers and Astral Gate in parties of at least `min_crossing`; Plane Shift when
   `min_shift` fighters stand together; gates cast near the rally point.

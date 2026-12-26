@@ -695,6 +695,9 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   -5,198 +-2,368 on maps 17-32 of Caster of Magic, nothing in Warlord. Not kept.
 - A mistyped `AIS_NAME` only prints a warning and the run plays with the content's value: look for "names no strategic
   lever" in the log before believing that a lever makes no difference.
+- Long games (800 to 900 turns, four current AIs, 16 maps a mod): in 20 of 28 nobody ever crossed to the other plane,
+  because one stack of nine is weaker than a tower's guards (853 against 5,806 on one map, with 1,143 soldiers idle).
+  A 200-turn soak does not show it: the wizard there still has land of its own to fill.
 
 ## A switched-off row is still in play
 

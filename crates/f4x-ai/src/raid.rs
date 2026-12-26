@@ -45,6 +45,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         (parties, done)
     };
+    parties.retain(|&(site, _)| ai.siege.is_none_or(|s| s.site != site));
     parties.sort_by_key(|(p, _)| (p.plane as u8, p.y, p.x));
     for (site, units) in parties {
         if game.game_over().is_some() {
@@ -65,6 +66,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.write(game)
         .retain_role(Role::Raid, |s| !done.contains(&s));
     form(ai, game, events);
+    crate::siege::run(ai, game, events);
 }
 
 fn beside(view: &PlayerView, pos: Position, site: Position) -> bool {
