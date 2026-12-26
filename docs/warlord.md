@@ -13,10 +13,11 @@ importer is gone: edit the files by hand.
 
 The mod holds what `mods/caster_of_magic` holds (rules, seven difficulty levels, lairs, battle numbers,
 spells, retorts, ready-made wizards, heroes, items, minerals, terrain, experience, ability levers). A rule
-added to Caster of Magic goes into Warlord too (a test fails until it does).
+added to Caster of Magic goes into Warlord too, unless Warlord's own tables say otherwise.
 
 Warlord's own tables are kept: race units, ships and machines, buildings, races, item powers, neutral cities,
-racial unrest, the Enchant Item limit, Invisibility giving Stealth, Exorcise by level and the Tree of
+racial unrest, the spells' costs, research costs, rarities and attack strengths (`spells.ini`; an attack at 60%
+to hit counts double, as ours hit at 30%), the Enchant Item limit, Invisibility giving Stealth, Exorcise by level and the Tree of
 Knowledge. Units not in its `UNITS.INI` are off. Seven of the original heroes are added as separate heroes
 with their own pictures, plus twelve new ones (the other versions disable them). Heroes have equipment slots
 from `herodata.ini` and no race.
