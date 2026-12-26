@@ -744,6 +744,12 @@ impl<'a> UnitView<'a> {
         } else {
             compute(stat, base, &mods)
         };
+        let value = if stat == Stat::MaxHp {
+            let figures = self.unit_stat(unit, Stat::Figures);
+            value + crate::rules::shared_hits(&mods, figures)
+        } else {
+            value
+        };
         if stat == Stat::MaxHp
             && self.unit_owner(unit).is_some_and(|o| {
                 self.has_global_effect(

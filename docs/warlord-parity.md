@@ -12,17 +12,12 @@ never by the number in a script.
 
 Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or random is still to be built.
 
-1. Audit the scripts the table below marks as not checked or partly checked: unit statistics (`DisAbil.CAS`,
-   `UnitCalc.CAS`, the hero abilities and score options of `UnitCalcPre.CAS`), combat (`EnterCombat.CAS`,
-   `CombatEndTurn.CAS`, `EndofCombat.CAS`), economy and costs, and the overland and casting scripts.
+1. Audit the scripts the table below marks as not checked or partly checked.
 2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
    - Planetary Mastery: the mod's earthquake strikes at once; ours is a free casting the wizard aims.
    - Nature Embrace: a unit standing in a monster's way is still fought.
-   - Fire Storm of a wizard who keeps Meteor Storm strikes a second time: three quarters of its strength for each figure,
-     by to-hit 30, not against Fire or Magic Immunity (`OLSpell.CAS`, "NOMETEORFIRESTORM").
-   - The spell tables were compared number by number; still unclear are Blood Lust, Marionette, Archmage's Guidance, some
-     rarities, and the second rows of Flame Blade, Berserk and Construct Catapult.
+   - Marionette. (Archmage's Guidance is switched off in the mod's own table, so there is nothing to build.)
 3. Go through the judgement calls below and close those that differ from the mod.
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
 5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are
@@ -44,9 +39,11 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 | `DisAbil.CAS` | not checked |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
 | `EndofCombat.CAS` | checked: but for Book Collectors (a score option) and a nearly beaten wizard's wish for peace, which is the AI's own decision here |
-| `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
+| `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
+| `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
 | `OverlandEndTurn.CAS` | the land of the world is in; open: the feelings of its "Threat Perception" (see Diplomacy) and the score options |
-| `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
+| `OLSpell.CAS`, `COSpell.CAS` | read; open: the ore a raised volcano may bring, Floating Island with Mariner Mastery, and the resistance rolls of Hierophany and Rust under Fate Mastery |
+| `EnterGame.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
 
 ## Diplomacy
 
@@ -60,6 +57,13 @@ in `Spells.pas`): Warlord still uses the base game's table.
   twice the citizens) is read as starvation.
 - Battle ground: half of the open squares of a battle in a swamp are swamp (`SwampWetChance`); a square changed under a
   unit's feet, at a Sorcery node, never becomes one it cannot stand on.
+- Spell prices: the Enchanter's discount and Divine Order's line for summons follow the help text, because the order in
+  which the script joins its conditions cannot be read from the sources. Spells cast in battle while time stands still do
+  not count as casts since it stopped.
+- Blizzard's second strike counts for each figure, like Fire Storm's; the script strikes six times in all.
+- Bloodlust does not stop its bearer from casting, as in the script; the mod's help says it does.
+- Upkeeps come from `upkeep.ini` where the help differs
+  (Domain of the Enchanter costs none).
 - Sanctify makes only clergy creatures of life; the mod gives any unit the race without making it Fantastic, which has
   no counterpart here.
 - Flame Blade cast in battle: a unit that throws gets +1 to its throw instead of a breath beside it.

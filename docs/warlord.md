@@ -180,6 +180,23 @@ casts other battle spells together (`casts`); enchantments that take abilities a
 enchantments no base spell raises; damage traits (to hit, chains, bursts, a kind
 of unit destroyed).
 
+### Prices of spells
+
+`spell_prices` of `rules.ron` is the original's `CCost.CAS`: each row names a cause (an enchantment somebody, the payer
+or another wizard keeps; an event; the casts since time stopped; a world with much land or many wizards), the spells,
+realms or kinds it touches, and the share of the price it moves. The rows are applied in their order, each to the price
+the last one left, after what the difficulty changes. A unit's own cast pays none of it.
+
+A storm on the map can strike twice: with Meteor Storm kept, a Fire Storm, Blizzard and the like strike again with three
+quarters of their strength (`second_strike`), and Magic-Fused Power adds its second, physical blow.
+
+Time Stop costs 50 mana more each turn and 250 more for each city taken, makes each spell 2% dearer than the last, and
+takes 3% of its keeper's casting skill on the map each turn, at most 90% (`time_stop_growth`, `time_stop_skill_loss`).
+
+Hit points that Endurance, Lionheart and the Elixir of Vitality give are of the whole unit (`UnitHits`), shared evenly
+among its figures. Bloodlust, Berserk, Flame Blade, Discipline, Construct Catapult and the like are cast by units, not
+by wizards (`of_units`); several base spells the mod dropped are switched off.
+
 The Vampire Lord has no picture in Warlord's files and uses the Wraiths'.
 
 ## Deferred

@@ -234,4 +234,11 @@
     // So many dice, of so many sides.
     (files: ["rules_settings.ron"], fields: ["levels.ai.wizards.erasure_dice.0"], min: 0, max: 10),
     (files: ["rules_settings.ron"], fields: ["levels.ai.wizards.erasure_dice.1"], min: 0, max: 20),
+    // A part of a price and what divides it: no price falls to nothing by one cause alone.
+    (files: ["rules.ron"], fields: ["spell_prices.share.0"], min: -10, max: 100),
+    (files: ["rules.ron"], fields: ["spell_prices.share.1"], min: 1, max: 1000),
+    // Percent of its skill the keeper of Time Stop loses each turn, and the most: some skill stays.
+    (files: ["rules.ron"], fields: ["**.time_stop_skill_loss.0"], min: 1, max: 99),
+    (files: ["rules.ron"], fields: ["**.time_stop_skill_loss.1"], min: 1, max: 99),
+    (files: ["spells.ron"], fields: ["second_strike.percent"], min: 1, max: 1000),
 ]

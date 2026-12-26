@@ -1,7 +1,9 @@
 //! The game's side of magic.
 
 use crate::player::PlayerId;
-use crate::rules::{CastContext, Duration, Realm, SpellDef, SpellId, SpellTarget};
+use crate::rules::{
+    CastContext, Duration, KeptBy, PriceCause, Realm, SpellDef, SpellId, SpellTarget,
+};
 use crate::wizard::magic::{
     base_casting_skill, upkeep_plan, CastStart, MagicError, PowerShares, Retort,
 };
@@ -142,7 +144,8 @@ impl World {
         );
         let cost = self.event_cost(&def, cost);
         let cost = self.divine_order_cost(&def, cost, false);
-        self.difficulty_cost(player, &def, cost, false)
+        let cost = self.difficulty_cost(player, &def, cost, false);
+        self.priced(player, spell, cost, false)
     }
 
     fn difficulty_cost(&self, player: PlayerId, def: &SpellDef, cost: i32, in_battle: bool) -> i32 {
@@ -152,6 +155,57 @@ impl World {
         let percent = crate::player::component::<crate::player::Bonus>(&self.ecs, player)
             .map_or(100, |b| b.spell_cost);
         crate::player::Bonus::of(percent, cost)
+    }
+
+    /// The cost after the `spell_prices` of the rules.
+    fn priced(&self, player: PlayerId, spell: SpellId, cost: i32, in_battle: bool) -> i32 {
+        let rules = &self.content.rules;
+        let def = rules.spells.get(spell);
+        if def.fixed_cost {
+            return cost;
+        }
+        rules
+            .config
+            .spell_prices
+            .iter()
+            .filter(|price| price.holds_for(spell, def, in_battle))
+            .fold(cost, |cost, price| {
+                price.of(cost, self.price_steps(player, &price.cause))
+            })
+    }
+
+    fn price_steps(&self, player: PlayerId, cause: &PriceCause) -> i32 {
+        match cause {
+            PriceCause::Kept(global, by) => {
+                let keeps = |p| self.wizard(p).is_some_and(|w| w.has_global(*global));
+                let holds = match by {
+                    KeptBy::Anyone => true,
+                    KeptBy::Payer => keeps(player),
+                    KeptBy::Others => !keeps(player),
+                };
+                if holds {
+                    self.player_ids().into_iter().filter(|&p| keeps(p)).count() as i32
+                } else {
+                    0
+                }
+            }
+            PriceCause::Event(kind) => i32::from(self.events.is_ongoing(*kind)),
+            PriceCause::TimeStopCasts => self.extras.time_stop_casts as i32,
+            PriceCause::World {
+                land_from,
+                opponents_over,
+            } => {
+                let land = self.settings.basic.land_percent;
+                let land = 1 + land_from.iter().filter(|&&f| land >= f).count() as i32;
+                let opponents = i32::from(self.settings.basic.opponents);
+                let crowd = (opponents - *opponents_over as i32).max(1);
+                if land * crowd == 1 {
+                    0
+                } else {
+                    land * crowd
+                }
+            }
+        }
     }
 
     fn event_cost(&self, def: &SpellDef, cost: i32) -> i32 {
@@ -178,7 +232,8 @@ impl World {
         );
         let cost = self.event_cost(def, cost);
         let cost = self.divine_order_cost(def, cost, in_battle);
-        self.difficulty_cost(player, def, cost, in_battle)
+        let cost = self.difficulty_cost(player, def, cost, in_battle);
+        self.priced(player, spell, cost, in_battle)
     }
 
     pub fn set_research(&mut self, player: PlayerId, spell: SpellId) -> Result<(), MagicError> {
@@ -260,7 +315,8 @@ impl World {
             } else {
                 let added = self.hero_casting_skill(player)
                     + self.overland_building_skill(player)
-                    + self.difficulty_skill(player);
+                    + self.difficulty_skill(player)
+                    - self.time_stop_skill_lost(player);
                 self.pay_for_casting(player, added);
                 events.extend(self.finish_casting(player, rng));
             }
@@ -274,6 +330,23 @@ impl World {
             .map_or(0, |b| b.skill_more);
         let own = |w: crate::wizard::entity::Wizard<'_>| w.casting_skill(&self.content.rules);
         self.wizard(player).map_or(0, own) * more / 100
+    }
+
+    /// Casting skill on the map the keeper of Time Stop has lost since it stopped the time.
+    pub fn time_stop_skill_lost(&self, player: PlayerId) -> i32 {
+        let changes = &self.content.rules.config.spell_effects.changes;
+        let Some((each, most)) = changes.time_stop_skill_loss else {
+            return 0;
+        };
+        if self.time_stopper() != Some(player) {
+            return 0;
+        }
+        let percent = (each * self.extras.time_stop_turns as i32).min(most);
+        let own = |w: crate::wizard::entity::Wizard<'_>| w.casting_skill(&self.content.rules);
+        let skill = self.wizard(player).map_or(0, own)
+            + self.overland_building_skill(player)
+            + self.difficulty_skill(player);
+        skill * percent / 100
     }
 
     pub fn overland_building_skill(&self, player: PlayerId) -> i32 {

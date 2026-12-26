@@ -117,6 +117,10 @@ pub enum Stat {
     SharesMinerals,
     ProductionToPowerPercent,
     ProductionPerPower,
+    /// Hit points of the whole unit, shared evenly among its figures: each figure gets at least one.
+    UnitHits,
+    /// Percent points of to-hit for every attack of the unit.
+    HitPercent,
 }
 
 impl Stat {
@@ -237,6 +241,14 @@ pub fn compute(stat: Stat, base: i32, mods: &[Modifier]) -> i32 {
         Some(floor) => v.max(floor),
         None => v,
     }
+}
+
+/// The hit points a figure gets from what is given to the whole unit; each giver is shared out by itself.
+pub fn shared_hits(mods: &[Modifier], figures: i32) -> i32 {
+    mods.iter()
+        .filter(|m| m.stat == Stat::UnitHits && m.op == ModOp::Add)
+        .map(|m| (m.value.floor() / figures.max(1)).max(1))
+        .sum()
 }
 
 pub fn compute_half(stat: Stat, base: HalfInt, mods: &[Modifier]) -> HalfInt {

@@ -51,6 +51,7 @@ Patch(
     wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on Lunatic and Phantasm.
         cost_cuts_multiply: true,
+        evil_omens_percent: 0,
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
         fortress_half_per_book: 3, fortress_books_full: 8, fortress_half_per_extra_book: 6, hero_fortress_share: 6,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
@@ -126,13 +127,15 @@ Patch(
         scatter_tries: 120, doomsday_per_land_size: 4, armageddon_per_land_size: 8,
         unsummoning_modifier: -3, unsummoning_strikes_own: false,
         evil_omens_realms: [Nature, Sorcery, Chaos, Life, Death, Arcane],
+        // What these two do to prices is in `spell_prices`.
+        divine_order: (city_and_unit_percent: 0, global_percent: 0, summon_percent: 0, combat_percent: 0),
         // What Caster of Magic changed in the way spells act on the map.
         changes: (gaia_size_percent: Some(50), gaia_forest_factor: 3, stream_calms: Some(3), life_force_power_a_citizen: 1,
             volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,
             no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
             eternal_night: Some(50), evil_presence_calm: true, consecration_purifies: true,
             heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
-            time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
+            time_stop_growth: Some((50, 250)), time_stop_skill_loss: Some((3, 90)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
     // Mana Short and Disjunction give way to AEther Flux and Stroke of Genius; the moons and
     // conjunctions do more.
     // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana
@@ -159,8 +162,8 @@ Patch(
         ],
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
         gift_value: 6000, gift_any_item: true,
-        flux_cost_cut: 33, moon_gain_percent: 50, moon_loss_percent: 33, stroke_mastery_research: 10000,
-        good_moon_enchantment_cut: 50, bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
+        flux_cost_cut: 0, moon_gain_percent: 50, moon_loss_percent: 33, stroke_mastery_research: 10000,
+        bad_moon_resistance: 2, nature_creature_bonus: 2, chaos_damage_percent: 33,
         sorcery_skill_times: 3),
     // How a computer wizard of the levels that make one from nothing picks its retorts (`airetort.ini`: for each mix of books a
     // primary and a secondary retort, the primary with a chance of `AIPrimaryRetortChance` 50 percent). The numbers are
@@ -237,6 +240,45 @@ Patch(
         (on: [Forest], corrupted: true, per_mille: 30, becomes: Land(Swamp)),
         (on: [Mountains], volcano: true, climates: [3], or_spell: Some(119 /* armageddon */), per_mille: 30, becomes: Cold),
         (on: [Mountains], climates: [3], or_spell: Some(119 /* armageddon */), per_mille: 10, becomes: Volcano),
+    ],
+    // What makes spells dearer or cheaper for every wizard (`CCost.CAS`).
+    spell_prices: [
+        // The worlds with much land and many wizards: what works on all of it is dearer, what works on one place cheaper.
+        (cause: World(land_from: [23, 29], opponents_over: 5), in_battle: Some(false), share: (1, 30),
+            spells: [Kind(Global), Spell(209 /* disjunction */), Spell(75 /* spell_binding */), Spell(356 /* divine_judgement */)],
+            except: [659 /* natural_selection */, 58 /* aura_of_majesty */, 641 /* spirit_of_community */, 205 /* detect_magic */]),
+        (cause: World(land_from: [23, 29], opponents_over: 5), in_battle: Some(false), share: (-1, 150), spells: [
+            Kind(UnitEnchantment), Kind(UnitCurse), Kind(CityEnchantment), Kind(CityCurse), Spell(22 /* stone_giant */),
+            Spell(26 /* gorgons */), Spell(663 /* thunderbird */), Spell(31 /* behemoth */), Spell(35 /* colossus */), Spell(38 /* great_wyrm */),
+            Spell(465 /* cloud_giant */), Spell(650 /* kraken */), Spell(70 /* djinn */), Spell(77 /* sky_drake */), Spell(102 /* chaos_spawn */),
+            Spell(105 /* efreet */), Spell(96 /* doom_bat */), Spell(110 /* hydra */), Spell(117 /* great_drake */), Spell(643 /* valkyries */),
+            Spell(146 /* angel */), Spell(158 /* arch_angel */), Spell(632 /* phoenix */), Spell(183 /* wraiths */), Spell(591 /* demon */),
+            Spell(631 /* vampire_lord */), Spell(192 /* death_knights */), Spell(199 /* demon_lord */), Spell(9 /* earth_lore */),
+            Spell(14 /* change_terrain */), Spell(17 /* transmute */), Spell(218 /* blizzard */), Spell(25 /* earthquake */), Spell(67 /* stasis */),
+            Spell(227 /* dispelling_wave */), Spell(84 /* corruption */), Spell(97 /* raise_volcano */), Spell(106 /* fire_storm */),
+            Spell(185 /* warp_node */), Spell(203 /* disenchant_area */), Spell(131 /* plane_shift */), Spell(633 /* disillusionise */)]),
+        // Half more for those who keep no Evil Omens, and a quarter for each further one.
+        (cause: Kept(197 /* evil_omens */, Others), share: (1, 4), steps_more: 1),
+        // The skies: a third off the spells of a realm and of a kind.
+        (cause: Event(aether_flux), share: (-1, 3), except: [212 /* spell_of_mastery */]),
+        (cause: Event(good_moon), share: (-1, 3), spells: [Realm(Life), Kind(UnitEnchantment), Kind(UnitCurse)]),
+        (cause: Event(bad_moon), share: (-1, 3), spells: [Realm(Death), Kind(CityEnchantment), Kind(CityCurse)]),
+        (cause: Event(conjunction_sorcery), share: (-1, 3), spells: [Realm(Sorcery), Kind(Global), Kind(Battlefield)]),
+        (cause: Event(conjunction_chaos), share: (-1, 3), spells: [Realm(Chaos), Kind(Strike), Kind(Instant)]),
+        (cause: Event(conjunction_nature), share: (-1, 3), spells: [Realm(Nature), Kind(Summon)]),
+        // Divine Order: a quarter off what helps units and cities and off healing, for everyone; what works on all is a tenth cheaper
+        // for its keepers and a tenth dearer for the others, who pay a tenth more for creatures and a quarter for curses and blows. Each
+        // further one counts half as much.
+        (cause: Kept(246 /* divine_order */, Anyone), share: (-1, 8), steps_more: 1, spells: [Kind(UnitEnchantment), Kind(CityEnchantment),
+            Spell(18 /* natures_cures */), Spell(124 /* healing */), Spell(222 /* exaltation */), Spell(148 /* mass_healing */),
+            Spell(229 /* heroic_heart */), Spell(172 /* lycanthropy */)]),
+        (cause: Kept(246 /* divine_order */, Payer), share: (-1, 20), steps_more: 1, spells: [Kind(Global), Kind(Battlefield)]),
+        (cause: Kept(246 /* divine_order */, Others), share: (1, 20), steps_more: 1, spells: [Kind(Global), Kind(Battlefield), Kind(Summon)]),
+        (cause: Kept(246 /* divine_order */, Others), share: (1, 8), steps_more: 1, spells: [Kind(UnitCurse), Kind(CityCurse), Kind(Strike),
+            Spell(10 /* cracks_call */), Spell(25 /* earthquake */), Spell(67 /* stasis */), Spell(104 /* magic_vortex */), Spell(108 /* flame_strike */),
+            Spell(253 /* apocalypse */), Spell(118 /* call_the_void */), Spell(149 /* holy_word */), Spell(232 /* massacre */), Spell(635 /* chain_lightning */)]),
+        // A fiftieth more for each spell cast since time stopped.
+        (cause: TimeStopCasts, share: (1, 50)),
     ],
     // In a dry climate droughts come over cities in the desert.
     climate_curses: [(climates: [0], from_turn: 25, spell: 235 /* drought */, land: Desert, squares: 2, ends_percent: 9)],

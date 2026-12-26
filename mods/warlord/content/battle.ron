@@ -75,8 +75,8 @@ Patch(
         ],
         // In a wet climate a storm may break, more often at sea.
         storms: [
-            (at: (class: [Ocean], city: Some(false), climate: [2]), spells: [(647 /* hurricane */, 20), (34 /* call_lightning */, 4)]),
-            (at: (class: [Grassland, Forest], city: Some(false), climate: [2]), spells: [(647 /* hurricane */, 10), (34 /* call_lightning */, 2)]),
+            (at: (class: [Ocean], city: Some(false), climate: [2]), spells: [(647 /* hurricane */, 20), (435 /* lightning_storm */, 4)]),
+            (at: (class: [Grassland, Forest], city: Some(false), climate: [2]), spells: [(647 /* hurricane */, 10), (435 /* lightning_storm */, 2)]),
         ],
         springs: [(units: [335 /* water_elemental */, 361 /* elementalist */], most_ammo: 4, on: [
             (ground: Water, at: (class: [Ocean], city: Some(false)), heals: 8, ammo: 2),

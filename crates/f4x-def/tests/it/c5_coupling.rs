@@ -47,6 +47,7 @@ fn every_unit_effect_is_given_by_a_spell_and_every_spell_argument_is_an_effect()
                 | UnitEffect::BlazeOfGlory
                 | UnitEffect::LuckyStar
                 | UnitEffect::Jinx
+                | UnitEffect::Frenzy
         ) {
             continue;
         }

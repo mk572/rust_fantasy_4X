@@ -152,39 +152,32 @@ impl Battle {
         known.iter().find_map(|&s| spells.get(s).physical_echo)
     }
 
+    /// The blow without magic that comes with the spells of a wizard who knows how.
     fn physical_echo(
         &mut self,
         side: Side,
-        primary: usize,
+        targets: &[usize],
         strength: i32,
         types: DamageTypes,
         traits: &DamageTraits,
     ) -> Vec<BattleEvent> {
-        let Some(percent) = self.echo_percent(side) else {
-            return Vec::new();
-        };
-        let elemental = [
-            DamageType::Fire,
-            DamageType::Lightning,
-            DamageType::Cold,
-            DamageType::Poison,
-        ];
-        if !(elemental.iter().any(|&t| types.contains(t)) || !types.contains(DamageType::Magic)) {
-            return Vec::new();
+        match self.echo_percent(side) {
+            Some(percent) if types.is_partly_mundane() => {
+                let strength = strength * percent as i32 / 100;
+                self.strike(side, targets, strength, types.mundane(), traits)
+            }
+            _ => Vec::new(),
         }
-        let mundane = [
-            DamageType::Magic,
-            DamageType::NatureRealm,
-            DamageType::SorceryRealm,
-            DamageType::ChaosRealm,
-            DamageType::LifeRealm,
-            DamageType::DeathRealm,
-            DamageType::ArcaneRealm,
-        ]
-        .into_iter()
-        .fold(types, DamageTypes::without);
-        let strength = strength * percent as i32 / 100;
-        self.strike(side, &[primary], strength, mundane, traits)
+    }
+
+    /// The part of its strength this spell strikes with again, by a global enchantment of its wizard.
+    fn second_strike_percent(&self, side: Side, spell: SpellId) -> Option<u32> {
+        let spells = &self.content.rules.spells;
+        let kept = &self.wizards[side.index()].globals;
+        kept.iter()
+            .filter_map(|&s| spells.get(s).second_strike.as_ref())
+            .find(|again| again.spells.contains(&spell))
+            .map(|again| again.percent)
     }
 
     /// The units a spell aimed at `target` strikes: it, and the `chain` nearest others of its side.
@@ -334,9 +327,16 @@ impl Battle {
                 let strength = self.boosted(strength + extra);
                 let cell = targets.first().map(|&t| self.units[t].cell);
                 let mut events = self.strike(side, &targets, strength, *types, traits);
-                if let (false, Some(&primary)) = (*all, targets.first()) {
-                    events.extend(self.physical_echo(side, primary, strength, *types, traits));
+                let primary = if *all {
+                    &targets[..]
+                } else {
+                    &targets[..targets.len().min(1)]
+                };
+                if let Some(percent) = self.second_strike_percent(side, spell) {
+                    let strength = strength * percent as i32 / 100;
+                    events.extend(self.strike(side, primary, strength, *types, traits));
                 }
+                events.extend(self.physical_echo(side, primary, strength, *types, traits));
                 if let Some(cell) = cell.filter(|_| traits.burst) {
                     events.extend(self.burst(side, cell, strength, *types, traits));
                 }
@@ -1027,6 +1027,11 @@ impl Battle {
                     aim: cast.aim,
                     pool: def.cost as i32,
                 }));
+            }
+        }
+        if let (true, SpellAim::Unit(target)) = (cast.def.channels_all, &cast.aim) {
+            for one in 0..3 {
+                self.channel(*target, cast.spell, one);
             }
         }
         for rule in &cast.def.effects {

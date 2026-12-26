@@ -961,6 +961,11 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
             for b in buildings(&w, |_| true) {
                 w.scenario_set_building(city, b, false);
             }
+            // A city that starves trains weak units.
+            let fed = w.economy().city_economy(city).expect("an economy");
+            if fed.food < HalfInt::from_int(2 * fed.figures as i32) {
+                w.cheat_set_citizens(city, 1);
+            }
             for (u, def) in rules.units.iter().filter(|(_, d)| d.race.is_none()) {
                 let item = ProductionItem::Unit(u);
                 if !def.is_fighter() || def.is_settler() {
@@ -4116,7 +4121,8 @@ fn a_hero_who_cannot_be_paid_waits_a_level_higher() {
         assert_eq!(month, 0, "{name}");
         let before = w.wizard(p).expect("a wizard").hero_gains();
         let offers = offers_with(&mut w, p, january, 0);
-        assert!(offers.is_empty(), "{name}: {offers:?}");
+        // What costs nothing (refugees) is offered to anyone.
+        assert!(offers.iter().all(|o| o.price() == 0), "{name}: {offers:?}");
         assert_ne!(
             w.wizard(p).expect("a wizard").hero_gains(),
             before,
@@ -5566,4 +5572,281 @@ fn droughts_come_and_go_by_themselves_in_their_climate_alone() {
         }
     }
     assert!(seen > 0, "a curse of the climate");
+}
+
+/// What every spell costs the wizard on the map and in a battle.
+fn prices(w: &World, p: PlayerId) -> Vec<(SpellId, bool, i32)> {
+    let spells = w.content().rules.spells.iter();
+    spells
+        .filter(|(_, d)| !d.fixed_cost)
+        .flat_map(|(id, _)| [false, true].map(|b| (id, b, w.casting_cost(p, id, b))))
+        .collect()
+}
+
+/// Every price moved as the rows of the cause say, `steps` telling how far each row is.
+fn prices_moved(
+    name: &str,
+    w: &World,
+    p: PlayerId,
+    before: &[(SpellId, bool, i32)],
+    steps: impl Fn(&f4x_def::rules::PriceCause) -> i32,
+) -> usize {
+    let rules = &w.content().rules;
+    let mut moved = 0;
+    for &(spell, in_battle, was) in before {
+        let def = rules.spells.get(spell);
+        let rows = rules.config.spell_prices.iter();
+        let want = rows
+            .filter(|r| r.holds_for(spell, def, in_battle))
+            .fold(was, |cost, r| r.of(cost, steps(&r.cause)));
+        let is = w.casting_cost(p, spell, in_battle);
+        assert_eq!(is, want, "{name}: {} in battle: {in_battle}", def.id);
+        moved += usize::from(is != was);
+    }
+    moved
+}
+
+#[test]
+fn the_enchantments_that_change_prices_do_so_for_their_keepers_and_the_others_as_the_rules_say() {
+    use f4x_def::rules::{KeptBy, PriceCause};
+    let content = crate::support::with_mod("warlord");
+    let kept: std::collections::BTreeSet<SpellId> = (content.rules.config.spell_prices.iter())
+        .filter_map(|r| match r.cause {
+            PriceCause::Kept(s, _) => Some(s),
+            _ => None,
+        })
+        .collect();
+    assert!(!kept.is_empty());
+    for global in kept {
+        for (name, mut w, _, _) in games() {
+            let wizards = w.wizards();
+            let before: Vec<_> = wizards.iter().map(|&q| (q, prices(&w, q))).collect();
+            let mut moved = 0;
+            for (n, &keeper) in wizards.iter().enumerate() {
+                w.scenario_add_global(keeper, global);
+                for (q, before) in &before {
+                    let keeps = wizards[..=n].contains(q);
+                    let copies = n as i32 + 1;
+                    moved += prices_moved(&name, &w, *q, before, |cause| match cause {
+                        PriceCause::Kept(s, by) if *s == global => match by {
+                            KeptBy::Anyone => copies,
+                            KeptBy::Payer => copies * i32::from(keeps),
+                            KeptBy::Others => copies * i32::from(!keeps),
+                        },
+                        _ => 0,
+                    });
+                }
+            }
+            assert!(moved > 0, "{name}: no price moved");
+        }
+    }
+}
+
+#[test]
+fn an_event_makes_the_spells_cheaper_that_its_rows_name() {
+    use f4x_def::rules::PriceCause;
+    let content = crate::support::with_mod("warlord");
+    for row in &content.rules.config.spell_prices {
+        let PriceCause::Event(event) = row.cause else {
+            continue;
+        };
+        for (name, mut w, p, _) in games() {
+            let before = prices(&w, p);
+            w.scenario_start_event(event);
+            let moved = prices_moved(&name, &w, p, &before, |cause| {
+                i32::from(*cause == PriceCause::Event(event))
+            });
+            assert!(moved > 0, "{name}: no price moved");
+        }
+    }
+}
+
+#[test]
+fn a_world_with_much_land_and_many_wizards_moves_the_prices() {
+    use f4x_def::rules::PriceCause;
+    let content = crate::support::with_mod("warlord");
+    let rows = &content.rules.config.spell_prices;
+    let Some((marks, over)) = rows.iter().find_map(|r| match &r.cause {
+        PriceCause::World {
+            land_from,
+            opponents_over,
+        } => Some((land_from.clone(), *opponents_over)),
+        _ => None,
+    }) else {
+        panic!("the rules have no such row");
+    };
+    for (name, mut w, p, _) in games() {
+        w.scenario_change_settings(|s| {
+            s.basic.land_percent = marks[0] - 1;
+            s.basic.opponents = over as u8;
+        });
+        let before = prices(&w, p);
+        for (land, crowd) in [(0, 2), (1, 1), (marks.len(), 1), (marks.len(), 3)] {
+            w.scenario_change_settings(|s| {
+                s.basic.land_percent = if land == 0 {
+                    marks[0] - 1
+                } else {
+                    marks[land - 1]
+                };
+                s.basic.opponents = (over + crowd) as u8;
+            });
+            let moved = prices_moved(&name, &w, p, &before, |cause| match cause {
+                PriceCause::World { .. } => (1 + land as i32) * crowd as i32,
+                _ => 0,
+            });
+            assert!(moved > 0, "{name}: no price moved");
+        }
+    }
+}
+
+#[test]
+fn each_spell_cast_since_time_stopped_makes_the_next_dearer() {
+    use f4x_def::rules::PriceCause;
+    let time_stop = SpellId::new(79 /* time_stop */);
+    for (name, mut w, p, _) in games() {
+        let before = prices(&w, p);
+        for casts in 1..4 {
+            w.scenario_learn(p, time_stop);
+            w.scenario_casting(p, time_stop, 0);
+            w.end_player_turn(p);
+            assert_eq!(w.time_stopper(), Some(p), "{name}");
+            let moved = prices_moved(&name, &w, p, &before, |cause| {
+                casts * i32::from(*cause == PriceCause::TimeStopCasts)
+            });
+            assert!(moved > 0, "{name}: no price moved");
+        }
+    }
+}
+
+#[test]
+fn a_storm_on_the_map_strikes_again_for_what_its_wizard_keeps_and_knows() {
+    use f4x_core::rules::exec::Target;
+    use f4x_def::rules::effects::{Effect, TargetSel};
+    const CASTS: u32 = 40;
+    let content = crate::support::with_mod("warlord");
+    let rules = &content.rules;
+    let keeps = the_spell(rules, |d| d.second_strike.is_some());
+    let again = rules.spells.get(keeps).second_strike.clone().expect("one");
+    let knows = the_spell(rules, |d| d.physical_echo.is_some());
+    let falls = |d: &f4x_def::rules::SpellDef| {
+        d.effects.iter().any(|e| {
+            e.target == TargetSel::UnitsOnChosenSquare && matches!(e.effect, Effect::Damage { .. })
+        })
+    };
+    let storms: Vec<SpellId> = (rules.spells.iter())
+        .filter(|(_, d)| falls(d))
+        .map(|(s, _)| s)
+        .collect();
+    assert!(storms.iter().any(|s| again.spells.contains(s)));
+    let kind = rules
+        .units
+        .iter()
+        .filter(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+        .min_by_key(|(_, d)| d.stats.get(&Stat::Defense).copied())
+        .map(|(u, _)| u)
+        .expect("a unit");
+    for storm in storms {
+        for (name, mut w, p, city) in games() {
+            let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+            let (at, _) = two_squares_beside(&mut w, city, kind, other);
+            // The hits that a number of casts take, each on a fresh unit.
+            let hits = |w: &mut Table| {
+                let mut hits = 0;
+                for _ in 0..CASTS {
+                    let unit = make_unit(w, other, at, kind);
+                    let whole = w.units().unit_hits(unit).1;
+                    w.scenario_casting_with(p, storm, 0, 0);
+                    w.apply(Command::ResolveCast {
+                        player: p,
+                        target: Target::Tile(at),
+                    });
+                    if w.units().units_at(at).contains(&unit) {
+                        hits += whole - w.units().unit_hits(unit).0;
+                        w.scenario_remove_unit(unit);
+                    } else {
+                        hits += whole;
+                    }
+                }
+                hits
+            };
+            w.cheat_learn_spell(p, storm);
+            let once = hits(&mut w);
+            w.scenario_add_global(p, keeps);
+            if again.spells.contains(&storm) {
+                assert!(hits(&mut w) > once, "{name}: {storm:?} kept");
+            }
+            w.scenario_learn(p, knows);
+            assert!(hits(&mut w) > once, "{name}: {storm:?} known");
+        }
+    }
+}
+
+#[test]
+fn the_keeper_of_time_stop_loses_skill_each_turn_up_to_the_most() {
+    let time_stop = SpellId::new(79 /* time_stop */);
+    for (name, mut w, p, _) in games() {
+        let changes = &w.content().rules.config.spell_effects.changes;
+        let (each, most) = changes.time_stop_skill_loss.expect("the setting");
+        w.scenario_add_global(p, time_stop);
+        assert_eq!(w.time_stopper(), Some(p), "{name}");
+        let mut lost = w.time_stop_skill_lost(p);
+        assert_eq!(lost, 0, "{name}");
+        let own = |w: &World| {
+            let wizard = w.wizard(p).expect("a wizard");
+            wizard.casting_skill(&w.content().rules)
+                + w.overland_building_skill(p)
+                + w.difficulty_skill(p)
+        };
+        for turn in 1..=most / each + 2 {
+            w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(9000);
+            w.end_player_turn(p);
+            assert_eq!(w.time_stopper(), Some(p), "{name}: turn {turn}");
+            let percent = (turn * each).min(most);
+            assert_eq!(w.time_stop_skill_lost(p), own(&w) * percent / 100, "{name}");
+            lost = lost.max(w.time_stop_skill_lost(p));
+        }
+        assert!(lost > 0 && lost < own(&w), "{name}: some skill is left");
+        let other = w.wizards()[1];
+        assert_eq!(w.time_stop_skill_lost(other), 0, "{name}");
+    }
+}
+
+#[test]
+fn hit_points_shared_among_figures_are_the_same_on_the_map_and_in_a_battle() {
+    use f4x_core::rules::Stat;
+    use f4x_def::rules::effects::Effect;
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let gives = |d: &f4x_def::rules::SpellDef| {
+            d.effects.iter().find_map(|r| match r.effect {
+                Effect::Modify {
+                    stat: Stat::UnitHits,
+                    value,
+                    ..
+                } => Some(value.floor()),
+                _ => None,
+            })
+        };
+        let overland = |d: &f4x_def::rules::SpellDef| {
+            (d.contexts).contains(&f4x_def::rules::CastContext::Overland)
+        };
+        let spell = the_spell(&content.rules, |d| gives(d).is_some() && overland(d));
+        let hits = gives(content.rules.spells.get(spell)).expect("hit points");
+        let mut fighters = content
+            .rules
+            .units
+            .iter()
+            .filter(|(_, d)| d.is_fighter() && d.kind == f4x_core::rules::UnitKind::Normal);
+        let kind = fighters.next().expect("a fighter").0;
+        let other = w.wizards()[1];
+        let (first, second) = two_squares_beside(&mut w, city, kind, other);
+        let unit = make_unit(&mut w, p, first, kind);
+        let foe = make_unit(&mut w, other, second, kind);
+        let (before, _) = on_map_and_in_battle(&w, unit, foe);
+        let figures = w.units().unit_stat(unit, Stat::Figures);
+        w.scenario_enchant_unit(unit, spell, p);
+        let (map, battle) = on_map_and_in_battle(&w, unit, foe);
+        assert_eq!(map, battle, "{name}");
+        assert_eq!(map[2], before[2] + (hits / figures).max(1), "{name}");
+    }
 }

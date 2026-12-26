@@ -42,7 +42,7 @@ pub use resource::Resource;
 
 pub type Ability = Id<AbilityDef>;
 pub use registry::{Def, Registry};
-pub use stats::{ModOp, Modifier, Source, Stat};
+pub use stats::{shared_hits, ModOp, Modifier, Source, Stat};
 
 pub type RaceId = Id<RaceDef>;
 pub type UnitId = Id<UnitDef>;

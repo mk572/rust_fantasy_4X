@@ -1572,6 +1572,14 @@ pub struct Meteors {
     pub bolt: super::SpellId,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecondStrike {
+    pub spells: Vec<super::SpellId>,
+    /// Of the first strike's strength.
+    pub percent: u32,
+}
+
 /// A mission in another wizard's city: power for its caster, and the city's defenders fight the caster worse for
 /// each unhappy citizen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1593,6 +1601,9 @@ pub struct SpellDef {
     pub retorts: Vec<Id<RetortDef>>,
     #[serde(default)]
     pub of_units: bool,
+    /// Cast on a unit in battle, it gives the armor, the wings and the breath of the chaos channels together.
+    #[serde(default)]
+    pub channels_all: bool,
     #[serde(default)]
     pub primary_only: bool,
     #[serde(default)]
@@ -1756,6 +1767,9 @@ pub struct SpellDef {
     /// A Stasis by a wizard who keeps this global enchantment never ends.
     #[serde(default)]
     pub lasting_under: Option<Id<SpellDef>>,
+    /// While its wizard keeps it, these damage spells of theirs strike their target a second time.
+    #[serde(default)]
+    pub second_strike: Option<SecondStrike>,
     /// A direct damage spell of its wizard that burns, shocks, freezes or poisons, or is no magic, also strikes its
     /// primary target without magic, at this percent of its strength.
     #[serde(default)]
@@ -2062,6 +2076,130 @@ pub enum LandResult {
     Cold,
 }
 
+/// What makes the spells of wizards dearer or cheaper: the price grows or shrinks by the share
+/// for each step the cause counts. The prices multiply; units and monsters' own spells pay none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpellPrice {
+    pub cause: PriceCause,
+    /// Any of these; empty for every spell.
+    #[serde(default)]
+    pub spells: Vec<PricedSpell>,
+    #[serde(default)]
+    pub except: Vec<super::SpellId>,
+    /// Only in a battle, or only outside of one.
+    #[serde(default)]
+    pub in_battle: Option<bool>,
+    /// A fraction: the part of the price, and what divides it.
+    pub share: (i32, i32),
+    /// Steps on top of what the cause counts, once it counts any.
+    #[serde(default)]
+    pub steps_more: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PriceCause {
+    /// Every copy of a global enchantment, for these wizards.
+    Kept(super::SpellId, KeptBy),
+    /// While the event lasts: one step.
+    Event(super::event::EventKind),
+    /// The spells cast since time stopped.
+    TimeStopCasts,
+    /// One more than the marks of land (percent) the world reaches, times the opponents beyond
+    /// this many (at least one); nothing when both are one.
+    World {
+        land_from: Vec<u8>,
+        opponents_over: u32,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KeptBy {
+    Anyone,
+    /// The wizard who pays keeps one.
+    Payer,
+    /// Others keep it and the wizard who pays does not.
+    Others,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PricedSpell {
+    Spell(super::SpellId),
+    Realm(Realm),
+    Kind(PricedKind),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PricedKind {
+    Summon,
+    UnitEnchantment,
+    UnitCurse,
+    CityEnchantment,
+    CityCurse,
+    Global,
+    /// A lasting spell on a whole battle.
+    Battlefield,
+    /// Works at once on an enemy in a battle.
+    Strike,
+    /// Any other that works at once.
+    Instant,
+}
+
+impl PricedKind {
+    pub fn of(def: &SpellDef) -> Option<Self> {
+        let summons = def
+            .effects
+            .iter()
+            .any(|r| matches!(r.effect, super::effects::Effect::Summon { .. }));
+        if summons || def.is(SpellTag::Summoning) {
+            return Some(PricedKind::Summon);
+        }
+        let battle = def.contexts.contains(&CastContext::Battle);
+        match (def.duration, def.target) {
+            (Duration::Instant, SpellTarget::EnemyUnit) if battle => Some(PricedKind::Strike),
+            (Duration::Instant, _) => Some(PricedKind::Instant),
+            (_, SpellTarget::OwnUnit | SpellTarget::AnyUnit) => Some(PricedKind::UnitEnchantment),
+            (_, SpellTarget::EnemyUnit) => Some(PricedKind::UnitCurse),
+            (_, SpellTarget::OwnCity) => Some(PricedKind::CityEnchantment),
+            (_, SpellTarget::EnemyCity) => Some(PricedKind::CityCurse),
+            (_, SpellTarget::None | SpellTarget::Battlefield) => {
+                if def.contexts.contains(&CastContext::Overland) {
+                    Some(PricedKind::Global)
+                } else if battle {
+                    Some(PricedKind::Battlefield)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+}
+
+impl SpellPrice {
+    pub fn holds_for(&self, spell: super::SpellId, def: &SpellDef, in_battle: bool) -> bool {
+        self.in_battle.is_none_or(|b| b == in_battle)
+            && !self.except.contains(&spell)
+            && (self.spells.is_empty()
+                || self.spells.iter().any(|s| match *s {
+                    PricedSpell::Spell(id) => id == spell,
+                    PricedSpell::Realm(realm) => def.realm == realm,
+                    PricedSpell::Kind(kind) => PricedKind::of(def) == Some(kind),
+                }))
+    }
+
+    /// The price after so many steps of the cause.
+    pub fn of(&self, cost: i32, steps: i32) -> i32 {
+        if steps == 0 {
+            return cost;
+        }
+        let (part, of) = (i64::from(self.share.0), i64::from(self.share.1.max(1)));
+        let whole = of + part * i64::from(steps + self.steps_more);
+        let cost = i64::from(cost) * whole.max(0);
+        i32::try_from((cost + of / 2) / of).unwrap_or(i32::MAX)
+    }
+}
+
 /// A curse that comes and goes by itself with the climate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2152,6 +2290,8 @@ pub struct RulesConfig {
     pub land_changes: Vec<LandChange>,
     #[serde(default)]
     pub climate_curses: Vec<ClimateCurse>,
+    #[serde(default)]
+    pub spell_prices: Vec<SpellPrice>,
     #[serde(default)]
     pub magic_levels: Vec<MagicLevel>,
     pub wizard: WizardRules,
@@ -2554,6 +2694,8 @@ pub struct OverlandChanges {
     pub evil_omens_spares_keeper: bool,
     pub guardian_node_power: i32,
     pub time_stop_growth: Option<(i32, i32)>,
+    /// Percent of the skill on the map the keeper of Time Stop loses each turn, and the most it loses.
+    pub time_stop_skill_loss: Option<(i32, i32)>,
     pub seismic_is_aimed: bool,
     pub binding_copies: Option<(u32, u32, u32)>,
 }

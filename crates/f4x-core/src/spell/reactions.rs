@@ -26,6 +26,9 @@ impl World {
         spell: SpellId,
         rng: &mut GameRng,
     ) -> Vec<Event> {
+        if self.time_stopper().is_some() {
+            self.extras.time_stop_casts += 1;
+        }
         let cost = self.listed_overland_price(spell);
         let mut events = Vec::new();
         let others: Vec<PlayerId> = self

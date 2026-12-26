@@ -1481,10 +1481,9 @@ impl Battle {
     fn bloodlust_strength(&self, by: usize, against: usize, strength: i32) -> i32 {
         let rules = &self.content.rules;
         let target = &self.units[against];
-        let lusting = self.units[by]
-            .effects(rules)
-            .contains(f4x_def::rules::unit_effect::UnitEffect::BloodLust);
-        if !lusting || target.is_fantastic() || target.sheet().hero.is_some() {
+        let effects = self.units[by].effects(rules);
+        let lusts = effects.contains(UnitEffect::BloodLust) && target.sheet().hero.is_none();
+        if target.is_fantastic() || !(lusts || effects.contains(UnitEffect::Frenzy)) {
             return strength;
         }
         strength * rules.config.spell_effects.blood_lust_percent / 100

@@ -1155,6 +1155,7 @@ impl World {
             chosen: target.or(Some(this)),
             source: Source::Spell(spell),
         };
+        let effects = self.with_second_strikes(player, spell);
         let mut host = WorldHost {
             world: self,
             rng,
@@ -1164,7 +1165,7 @@ impl World {
             boost,
             recall_to,
         };
-        let outcomes = run_rules(&def.effects, Trigger::OnCast, &ctx, &mut host);
+        let outcomes = run_rules(&effects, Trigger::OnCast, &ctx, &mut host);
         let WorldHost {
             events: hook_events,
             slain,

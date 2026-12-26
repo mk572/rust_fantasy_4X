@@ -107,6 +107,8 @@ pub(crate) fn stat_key(stat: Stat) -> &'static str {
         Stat::SharesMinerals => "temp.stat_shares_minerals",
         Stat::ProductionToPowerPercent => "temp.stat_production_to_power_percent",
         Stat::ProductionPerPower => "temp.stat_production_per_power",
+        Stat::UnitHits => "temp.stat_unit_hits",
+        Stat::HitPercent => "temp.stat_hit_percent",
     }
 }
 

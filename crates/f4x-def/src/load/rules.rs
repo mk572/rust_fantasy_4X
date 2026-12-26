@@ -1,6 +1,6 @@
 //! Loading and cross-reference validation of the rules.
 
-use crate::rules::{MakerGive, MakerNeed};
+use crate::rules::{MakerGive, MakerNeed, PriceCause, PricedSpell};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
@@ -1259,6 +1259,31 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     check_ids("building", &r.buildings, &mut p);
     check_ids("realm", &r.realms, &mut p);
     check_ids("spell", &r.spells, &mut p);
+    for (i, price) in r.config.spell_prices.iter().enumerate() {
+        let kept = match price.cause {
+            PriceCause::Kept(s, _) => Some(s),
+            _ => None,
+        };
+        let named = price.spells.iter().filter_map(|s| match s {
+            PricedSpell::Spell(s) => Some(*s),
+            _ => None,
+        });
+        for s in kept
+            .into_iter()
+            .chain(named)
+            .chain(price.except.iter().copied())
+        {
+            if r.spells.try_get(s).is_none() {
+                p.dangling(
+                    "rules.ron",
+                    format!("spell price {i}"),
+                    "spells",
+                    "spell",
+                    s.num(),
+                );
+            }
+        }
+    }
     check_ids("item", &r.items, &mut p);
     check_ids("item power", &r.item_powers, &mut p);
     check_ids("level path", &r.level_paths, &mut p);

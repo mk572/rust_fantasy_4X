@@ -970,6 +970,11 @@ impl BattleUnit {
         rules.battle.combat_die.sides_of_percent(self.shot_percent)
     }
 
+    /// The same for every attack.
+    fn own_sides(&self, rules: &Rules) -> i32 {
+        rules.battle.combat_die.sides_of_percent(self.hit_percent)
+    }
+
     fn throws_breath(&self, abilities: &[Ability], rules: &Rules) -> bool {
         abilities.iter().any(|&a| {
             let attack = &rules.abilities.get(a).thrown_attack;
@@ -1054,6 +1059,7 @@ impl BattleUnit {
                 let odds = die.odds_by(
                     to_hit * die.plus_sides
                         + bonus.hit_sides
+                        + self.own_sides(rules)
                         + bonus.shot_sides
                         + self.shot_sides(rules),
                 );
@@ -1075,6 +1081,7 @@ impl BattleUnit {
             strength,
             to_hit,
             hit_sides: bonus.hit_sides
+                + self.own_sides(rules)
                 + match mode {
                     Mode::Melee => 0,
                     Mode::Ranged => bonus.shot_sides + self.shot_sides(rules),

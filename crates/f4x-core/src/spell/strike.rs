@@ -1,8 +1,8 @@
 //! The expected cost of a strike (`docs/ai-design.md` 14).
 
 use f4x_def::rules::attack_nature::AttackNature;
-use f4x_def::rules::damage_type::DamageType;
-use f4x_def::rules::effects::{DamageTraits, Effect, TargetSel};
+use f4x_def::rules::damage_type::{DamageType, DamageTypes};
+use f4x_def::rules::effects::{DamageTraits, Effect, EffectRule, TargetSel};
 use f4x_def::rules::global_effect::GlobalEffect;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::resistance::failure_chance;
@@ -113,7 +113,7 @@ impl World {
             if UnitEffect::BlackWind.is_in(def) {
                 self.preview_black_wind(spell, at, &mut out);
             } else {
-                self.preview_area_damage(spell, at, &mut out);
+                self.preview_area_damage(caster, spell, at, &mut out);
             }
         }
         out
@@ -409,9 +409,52 @@ impl World {
         }
     }
 
-    fn preview_area_damage(&self, spell: SpellId, at: Position, out: &mut StrikePreview) {
-        let def = self.content.rules.spells.get(spell);
-        for rule in &def.effects {
+    /// The effects of the spell with the further strikes that what its wizard keeps and knows adds.
+    pub(crate) fn with_second_strikes(&self, caster: PlayerId, spell: SpellId) -> Vec<EffectRule> {
+        let spells = &self.content.rules.spells;
+        let effects = &spells.get(spell).effects;
+        let mut all = effects.clone();
+        let Some(wizard) = self.wizard(caster) else {
+            return all;
+        };
+        let again = wizard.global().into_iter().find_map(|s| {
+            let again = spells.get(s).second_strike.as_ref()?;
+            again.spells.contains(&spell).then_some(again.percent)
+        });
+        let known = wizard.known();
+        let bare = known.iter().find_map(|&s| spells.get(s).physical_echo);
+        for (percent, magic) in [(again, true), (bare, false)] {
+            let Some(percent) = percent else {
+                continue;
+            };
+            all.extend(effects.iter().filter_map(|rule| {
+                let mut rule = rule.clone();
+                let Effect::Damage { amount, types, .. } = &mut rule.effect else {
+                    return None;
+                };
+                *amount = *amount * percent as i32 / 100;
+                if !magic {
+                    let all = DamageTypes::of(types);
+                    if !all.is_partly_mundane() {
+                        return None;
+                    }
+                    let left = all.mundane();
+                    types.retain(|&t| left.contains(t));
+                }
+                Some(rule)
+            }));
+        }
+        all
+    }
+
+    fn preview_area_damage(
+        &self,
+        caster: PlayerId,
+        spell: SpellId,
+        at: Position,
+        out: &mut StrikePreview,
+    ) {
+        for rule in &self.with_second_strikes(caster, spell) {
             let (
                 TargetSel::UnitsOnChosenSquare,
                 Effect::Damage {

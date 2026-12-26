@@ -16,7 +16,9 @@ use f4x_def::rules::stats::{
     compute, compute_half, thrown_modifiers, ModOp, Modifier, Source, Stat,
 };
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
-use f4x_def::rules::{Ability, Id, LevelPathDef, MovementType, Rules, SpellId, UnitDef, UnitKind};
+use f4x_def::rules::{
+    shared_hits, Ability, Id, LevelPathDef, MovementType, Rules, SpellId, UnitDef, UnitKind,
+};
 
 use super::sheet::WizardSheet;
 use super::BattleUnit;
@@ -41,6 +43,7 @@ pub struct Stats {
     pub own_to_block: i32,
     pub own_block_percent: i32,
     pub shot_percent: i32,
+    pub hit_percent: i32,
     pub hits: i32,
     pub moves: HalfInt,
     pub special_level: i32,
@@ -113,7 +116,7 @@ impl Stats {
         }
     }
 
-    pub fn apply(&mut self, mods: &[Modifier], grants: &[Ability]) {
+    pub fn apply(&mut self, mods: &[Modifier], grants: &[Ability], figures: i32) {
         let comp = |stat: Stat, base: i32| compute(stat, base, mods);
         self.own_melee = comp(Stat::Melee, self.own_melee);
         self.own_ranged = comp(Stat::Ranged, self.own_ranged);
@@ -138,7 +141,8 @@ impl Stats {
         self.own_to_block = comp(Stat::ToBlock, self.own_to_block);
         self.own_block_percent = comp(Stat::BlockPercent, self.own_block_percent);
         self.shot_percent = comp(Stat::RangedHitPercent, self.shot_percent);
-        self.hits = comp(Stat::MaxHp, self.hits).max(1);
+        self.hit_percent = comp(Stat::HitPercent, self.hit_percent);
+        self.hits = comp(Stat::MaxHp, self.hits).max(1) + shared_hits(mods, figures);
         self.moves = compute_half(Stat::Moves, self.moves, mods).max(HalfInt::ZERO);
         for g in grants {
             self.weapon_bound.retain(|b| b.ability != *g);
@@ -155,6 +159,7 @@ impl Stats {
         spell: f4x_def::rules::SpellId,
         def: &f4x_def::rules::SpellDef,
         rules: &Rules,
+        figures: i32,
     ) {
         let mut grants = def.battle_grants();
         let throws = |a: &Ability| rules.abilities.get(*a).thrown_attack.is_some();
@@ -163,7 +168,7 @@ impl Stats {
         }
         let mods = def.battle_modifiers(spell);
         if !mods.is_empty() || !grants.is_empty() {
-            self.apply(&mods, &grants);
+            self.apply(&mods, &grants, figures);
         }
     }
 
@@ -462,6 +467,7 @@ impl BattleUnit {
         s.own_to_block = stat(Stat::ToBlock) + lucky.to_block;
         s.own_block_percent = stat(Stat::BlockPercent);
         s.shot_percent = stat(Stat::RangedHitPercent);
+        s.hit_percent = stat(Stat::HitPercent);
         s.melee_plus = stat(Stat::MeleeToHit);
         s.ranged_plus = stat(Stat::RangedToHit);
         s.melee_parts = typed(Stat::Melee);
@@ -477,7 +483,8 @@ impl BattleUnit {
         } else {
             Vec::new()
         };
-        s.hits = stat(Stat::MaxHp).max(1);
+        let figures = self.figures_start as i32;
+        s.hits = stat(Stat::MaxHp).max(1) + shared_hits(&mods, figures);
         s.special_level = stat(Stat::SpecialLevel);
         s.poison = stat(Stat::Poison);
         s.ranged_kind = sheet.ranged_kind;
@@ -590,18 +597,18 @@ impl BattleUnit {
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
-                    s.apply(&mods, &l.grants);
-                    s.apply_of_battle(l.spell, def, rules);
+                    s.apply(&mods, &l.grants, figures);
+                    s.apply_of_battle(l.spell, def, rules, figures);
                     s.revoke(def);
                 }
                 Some((rules, def)) => {
                     let mut mods = l.mods.clone();
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
-                    s.apply(&mods, &l.grants);
-                    s.apply_of_battle(l.spell, def, rules);
+                    s.apply(&mods, &l.grants, figures);
+                    s.apply_of_battle(l.spell, def, rules, figures);
                     s.revoke(def);
                 }
-                _ => s.apply(&l.mods, &l.grants),
+                _ => s.apply(&l.mods, &l.grants, figures),
             }
         }
         for &a in &of_globals.gained {

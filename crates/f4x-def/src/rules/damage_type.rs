@@ -104,6 +104,32 @@ impl DamageTypes {
         DamageTypes(self.0 & !t.bit())
     }
 
+    /// Without what makes it magic: the blow of an element, or a bare blow.
+    pub fn mundane(self) -> DamageTypes {
+        [
+            DamageType::Magic,
+            DamageType::NatureRealm,
+            DamageType::SorceryRealm,
+            DamageType::ChaosRealm,
+            DamageType::LifeRealm,
+            DamageType::DeathRealm,
+            DamageType::ArcaneRealm,
+        ]
+        .into_iter()
+        .fold(self, DamageTypes::without)
+    }
+
+    /// Whether a blow of these types has one without magic in it (`SpellDef::physical_echo`).
+    pub fn is_partly_mundane(self) -> bool {
+        let elemental = [
+            DamageType::Fire,
+            DamageType::Lightning,
+            DamageType::Cold,
+            DamageType::Poison,
+        ];
+        elemental.iter().any(|&t| self.contains(t)) || !self.contains(DamageType::Magic)
+    }
+
     pub fn minus(self, other: DamageTypes) -> DamageTypes {
         DamageTypes(self.0 & !other.0)
     }

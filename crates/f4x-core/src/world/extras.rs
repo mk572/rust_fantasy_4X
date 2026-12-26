@@ -14,6 +14,10 @@ pub struct Extras {
     #[serde(default)]
     pub time_stop_upkeep: i32,
     #[serde(default)]
+    pub time_stop_casts: u32,
+    #[serde(default)]
+    pub time_stop_turns: u32,
+    #[serde(default)]
     pub bindings: BTreeMap<PlayerId, (u32, u32)>,
     /// The spells a wizard may cast for nothing, and how often.
     #[serde(default)]

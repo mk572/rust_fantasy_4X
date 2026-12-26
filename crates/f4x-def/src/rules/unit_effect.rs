@@ -32,6 +32,8 @@ crate::effect_enum! {
     LuckyStar = "lucky_star",
     Jinx = "jinx",
     Confusion = "confusion",
+    // Strikes as with Blood Lust, at heroes too, and stays alive.
+    Frenzy = "frenzy",
 }
 
 impl UnitEffect {

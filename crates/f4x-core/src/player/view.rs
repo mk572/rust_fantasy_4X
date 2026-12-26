@@ -394,6 +394,7 @@ impl<'a> PlayerView<'a> {
             + self.world.hero_casting_skill(self.me)
             + self.world.overland_building_skill(self.me)
             + self.world.difficulty_skill(self.me)
+            - self.world.time_stop_skill_lost(self.me)
     }
 
     pub fn proposals_to_me(&self) -> Vec<Proposal> {

@@ -124,6 +124,14 @@ fn an_enchantment_cast_in_the_battle_adds_what_only_battle_gives() {
             }
         }
         // Who throws already does not start to breathe.
+        let breath = Ability::new(19 /* fire_breath */);
+        let breathes = |r: &f4x_def::rules::effects::EffectRule| {
+            of_battle(&r.condition) && r.effect == Effect::GrantAbility(breath)
+        };
+        if !def.effects.iter().any(breathes) {
+            checked += 1;
+            continue;
+        }
         if let Some(&thrower) = units(|u| u.has(Ability::new(68 /* thrown */))).first() {
             let mut b = plain_battle(thrower, plain());
             let had = b.units[0].abilities.clone();
@@ -396,4 +404,66 @@ fn heroes_get_the_mana_of_their_wizard_and_their_items() {
         mana(&f),
         content.rules.abilities.get(casts).caster_mana + 15
     );
+}
+
+/// What the first unit's side lays on it in the battle.
+fn laid_on(b: &mut Battle, spell: SpellId) {
+    let content = content();
+    let def = content.rules.spells.get(spell);
+    let source = f4x_def::rules::Source::Spell(spell);
+    let mods = f4x_def::rules::stats::passive_modifiers(&def.effects, source);
+    b.enchant_unit(0, spell, b.attacker, &mods, &[]);
+}
+
+fn given(def: &f4x_def::rules::SpellDef, wanted: Stat) -> Option<i32> {
+    def.effects.iter().find_map(|r| match r.effect {
+        Effect::Modify { stat, value, .. } if stat == wanted => Some(value.floor()),
+        _ => None,
+    })
+}
+
+#[test]
+fn hit_points_given_to_a_unit_are_shared_out_among_its_figures() {
+    let content = content();
+    let spells = (content.rules.spells.iter())
+        .filter_map(|(s, d)| Some((s, given(d, Stat::UnitHits)?)))
+        .collect::<Vec<_>>();
+    assert!(!spells.is_empty());
+    let mut sizes = std::collections::BTreeMap::new();
+    for number in units(|_| true) {
+        let figures = plain_battle(number, plain()).units[0].figures_start as i32;
+        sizes.entry(figures).or_insert(number);
+    }
+    assert!(sizes.len() > 1);
+    for &(spell, hits) in &spells {
+        for (&figures, &number) in &sizes {
+            let mut b = plain_battle(number, plain());
+            let before = b.units[0].hits;
+            laid_on(&mut b, spell);
+            let each = b.units[0].hits - before;
+            assert_eq!(each, (hits / figures).max(1), "{figures} figures");
+        }
+    }
+}
+
+#[test]
+fn a_better_aim_for_every_attack_helps_every_attack_alike() {
+    let content = content();
+    let (spell, percent) = (content.rules.spells.iter())
+        .find_map(|(s, d)| Some((s, given(d, Stat::HitPercent)?)))
+        .expect("a spell for every attack");
+    let mut b = plain_battle(plain(), plain());
+    let sides = |b: &Battle| {
+        [Mode::Melee, Mode::Ranged, Mode::ThrownOrBreath].map(|mode| {
+            let u = &b.units[0];
+            let bonus = b.field_bonus_for(u);
+            u.combatant(mode, 5, 0, &b.content.rules, false, bonus)
+                .hit_sides
+        })
+    };
+    let before = sides(&b);
+    laid_on(&mut b, spell);
+    let more = b.rules().combat_die.sides_of_percent(percent);
+    assert!(more > 0);
+    assert_eq!(sides(&b), before.map(|n| n + more));
 }

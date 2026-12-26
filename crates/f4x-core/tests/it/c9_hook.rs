@@ -63,6 +63,7 @@ fn every_hook_the_code_has_and_every_name_it_takes_is_used_by_the_content() {
                 ("unit_effect", "land_linking"),
                 ("unit_effect", "focus_magic"),
                 ("unit_effect", "blood_lust"),
+                ("unit_effect", "frenzy"),
                 ("unit_effect", "mystic_surge"),
                 ("unit_effect", "shadow_strike"),
                 ("unit_effect", "blaze_of_glory"),

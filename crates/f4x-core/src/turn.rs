@@ -103,8 +103,15 @@ impl World {
             Some((a_turn, _)) if stopper == Some(player) => {
                 self.extras.time_stop_upkeep += a_turn;
             }
-            _ if stopper.is_none() => self.extras.time_stop_upkeep = 0,
+            _ if stopper.is_none() => {
+                self.extras.time_stop_upkeep = 0;
+                self.extras.time_stop_casts = 0;
+                self.extras.time_stop_turns = 0;
+            }
             _ => {}
+        }
+        if stopper == Some(player) {
+            self.extras.time_stop_turns += 1;
         }
         for city in self.player_cities(player) {
             if self.ecs.get::<&Population>(city).map_or(0, |p| p.figures) == 0 {

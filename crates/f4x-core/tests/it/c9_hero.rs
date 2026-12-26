@@ -1031,11 +1031,33 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
     }
 }
 
+/// The mod's content with the spells its heroes bring switched off, whether the mod does so itself or not.
+fn every_hero_spell_off(name: &str) -> std::sync::Arc<f4x_def::content::Content> {
+    let mut content = std::sync::Arc::into_inner(crate::support::with_mod(name)).expect("ours");
+    let templates = &content.rules.hero_templates;
+    let brought: Vec<u16> = templates
+        .iter()
+        .flat_map(|t| t.spells.iter().map(|s| s.num()))
+        .collect();
+    let spells = &content.rules.spells;
+    let off: Vec<u16> = spells.off_nums().chain(brought).collect();
+    let mut nums: Vec<u16> = (spells.iter().map(|(_, d)| d.num))
+        .chain(spells.off_nums())
+        .collect();
+    nums.sort_unstable();
+    let defs = nums.iter().filter_map(|&n| spells.by_num(n).cloned());
+    let spells = f4x_def::rules::Registry::try_new_with_off(defs.collect(), |n| off.contains(&n));
+    content.rules.spells = spells.expect("the same rows");
+    std::sync::Arc::new(content)
+}
+
 #[test]
 fn every_hero_of_a_mod_reaches_the_top_level_also_by_spells_the_mod_switched_off() {
     let mut switched_off = 0;
-    let all = ["caster_of_magic", "warlord"].map(crate::support::mod_worlds);
-    for (name, mut w) in all.into_iter().flatten() {
+    for (name, wizards, seed) in f4x_core::world::testutil::MOD_FRESH_WORLDS {
+        let content = every_hero_spell_off(name);
+        let mut w = f4x_core::world::testutil::fresh_mod(name, content, wizards, seed)
+            .unwrap_or_else(|e| panic!("{e}"));
         let content = w.content().clone();
         let rules = &content.rules;
         let p = w.wizards()[0];
