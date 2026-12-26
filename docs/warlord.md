@@ -76,6 +76,16 @@ and `CombatEndTurn.CAS`. The base game and Caster of Magic have no such rows, so
 
 The battle AI does not avoid harmful ground yet.
 
+### The land of the world
+From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
+- **Climates** (`climates`, by name): dry, normal, wet, volcanic (more hills and mountains, some of them volcanoes
+  nobody owns) and frozen (tundra far from the poles, battles on ice as in an Ice Age).
+- **`land_changes`**, for each square each turn: corrupted land goes to waste (3%), and in a volcanic climate or while
+  anyone keeps Armageddon mountains break open (1%) and volcanoes cool (3%). Corruption no longer fades by itself.
+- **`climate_curses`**: from turn 25 of a dry world, droughts come over wizards' cities in the desert and end again.
+  Nature holds them, so nobody pays for them and anyone can dispel them.
+- **`land_work`** of a city spell works its city's land: Gaia's Blessing also turns swamp to forest and tundra to swamp.
+
 ## City economy
 
 In: racial unrest of 18 races, growth, farmer food, worker production, mana per citizen, food and unit upkeep,

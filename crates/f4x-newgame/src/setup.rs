@@ -148,6 +148,7 @@ pub fn new_game(
         map.map,
         map.placements,
     );
+    world.raise_wild_volcanoes(&mut rng);
     for k in 0..wizards {
         let name = match (k, spec.all_ai) {
             (0, false) => "player".to_string(),

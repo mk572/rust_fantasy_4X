@@ -331,16 +331,17 @@ fn check_feature_references(
     }
     let config = &rules.config;
     let levels = config.mineral_level_count();
-    for (field, n) in [
-        (
-            "mineral_amount_percent",
-            config.mineral_amount_percent.len(),
-        ),
-        ("climates", config.climates.len()),
-    ] {
-        if n > 1 && n != 3 {
-            problems.out_of_range("rules.ron", "", field, n, "none, one or three levels");
-        }
+    let amounts = config.mineral_amount_percent.len();
+    if amounts > 1 && amounts != 3 {
+        let field = "mineral_amount_percent";
+        problems.out_of_range("rules.ron", "", field, amounts, "none, one or three levels");
+    }
+    let climates = config.climate_level_count();
+    let named = (config.land_changes.iter().map(|c| &c.climates))
+        .chain(config.climate_curses.iter().map(|c| &c.climates))
+        .flatten();
+    for &l in named.filter(|&&l| usize::from(l) >= climates) {
+        problems.out_of_range("rules.ron", "", "climates", l, "a climate of the list");
     }
     for f in features.defs() {
         for (i, r) in f.spawn.iter().enumerate() {

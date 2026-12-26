@@ -125,7 +125,7 @@ fn walk(
     }
 }
 
-fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate, counts: MapCounts) {
+fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: &Climate, counts: MapCounts) {
     let (w, h) = (grid.width() as i32, grid.height() as i32);
     let is = |grid: &Grid, x: i32, y: i32, id| grid.get(x, y) == Some(id);
     for y in 2..8 {
@@ -133,6 +133,17 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate, c
             for row in [y, h - 1 - y] {
                 let open = is(grid, x, row, t.grass) || is(grid, x, row, t.forest);
                 if open && 2 + random(rng, 8) >= y {
+                    grid.set(x as u32, row as u32, t.tundra);
+                }
+            }
+        }
+    }
+    let further = h * weather.tundra_reach_percent as i32 / 100;
+    for y in 2..2 + further {
+        for x in 0..w {
+            for row in [y, h - 1 - y] {
+                let open = is(grid, x, row, t.grass) || is(grid, x, row, t.forest);
+                if open && random(rng, further) >= y - 1 {
                     grid.set(x as u32, row as u32, t.tundra);
                 }
             }
@@ -181,7 +192,7 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate, c
 pub fn generate_plane(
     rng: &mut Pcg64Mcg,
     params: &GenParams,
-    weather: Climate,
+    weather: &Climate,
     t: Terrain,
     numbers: &MapRules,
 ) -> Grid {
@@ -210,6 +221,22 @@ pub fn generate_plane(
                     if x + k < w {
                         grid.set(x + k, row, t.tundra);
                     }
+                }
+            }
+        }
+    }
+    // A rough climate lifts a share of the woods and hills.
+    for (class, higher, percent) in [
+        (t.hills, t.mountains, weather.more_mountains_percent),
+        (t.forest, t.hills, weather.more_hills_percent),
+    ] {
+        for y in 0..h {
+            for x in 0..w {
+                if percent > 0
+                    && grid.get(x as i32, y as i32) == Some(class)
+                    && random(rng, 100 + percent as i32) > 100
+                {
+                    grid.set(x, y, higher);
                 }
             }
         }

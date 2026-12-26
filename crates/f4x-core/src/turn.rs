@@ -159,6 +159,8 @@ impl World {
         let mut cooling = rand_pcg::Pcg64Mcg::seed_from_u64(rng.next_u64() ^ 0xC001);
         self.cool_volcanoes(&mut cooling);
         self.fade_corruption(&mut cooling);
+        events.extend(self.change_land(rng));
+        self.climate_curses(self.round.get(), rng);
         self.record_history();
         self.process_diplomacy();
         events

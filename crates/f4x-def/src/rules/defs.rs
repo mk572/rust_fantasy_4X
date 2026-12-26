@@ -1993,20 +1993,86 @@ pub struct OreBlocks {
     pub bare: Vec<(TerrainClass, u32)>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Climate {
+    /// Its name is the text `custom.climate_` and this.
+    pub id: String,
     pub desert_percent: u32,
     pub swamp_percent: u32,
     pub river_percent: u32,
+    /// So many percent more hills and mountains.
+    #[serde(default)]
+    pub more_hills_percent: u32,
+    #[serde(default)]
+    pub more_mountains_percent: u32,
+    /// How many of the mountains of a new world are volcanoes nobody owns.
+    #[serde(default)]
+    pub volcano_percent: u32,
+    /// How far tundra reaches from each edge of the map, in percent of its height, on top of what every map has.
+    #[serde(default)]
+    pub tundra_reach_percent: u32,
+    /// The lands of battles are under ice, as in an Ice Age.
+    #[serde(default)]
+    pub frozen: bool,
 }
 
 impl Climate {
-    pub const NORMAL: Climate = Climate {
-        desert_percent: 100,
-        swamp_percent: 100,
-        river_percent: 100,
-    };
+    pub fn normal() -> Climate {
+        Climate {
+            id: "normal".into(),
+            desert_percent: 100,
+            swamp_percent: 100,
+            river_percent: 100,
+            more_hills_percent: 0,
+            more_mountains_percent: 0,
+            volcano_percent: 0,
+            tundra_reach_percent: 0,
+            frozen: false,
+        }
+    }
+}
+
+/// A chance each turn for every square of the world that fits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandChange {
+    pub on: Vec<crate::map::TerrainClass>,
+    /// Only corrupted land.
+    #[serde(default)]
+    pub corrupted: bool,
+    /// Only volcanoes, and otherwise only land without one.
+    #[serde(default)]
+    pub volcano: bool,
+    /// In these climates, or while anyone keeps the spell; with neither, always.
+    #[serde(default)]
+    pub climates: Vec<u8>,
+    #[serde(default)]
+    pub or_spell: Option<super::SpellId>,
+    pub per_mille: u32,
+    pub becomes: LandResult,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LandResult {
+    Land(crate::map::TerrainClass),
+    /// A volcano nobody owns.
+    Volcano,
+    /// The volcano goes out.
+    Cold,
+}
+
+/// A curse that comes and goes by itself with the climate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClimateCurse {
+    pub climates: Vec<u8>,
+    pub from_turn: u32,
+    pub spell: super::SpellId,
+    /// The chance each turn in percent, for so many squares of this land around a wizard's city.
+    pub land: crate::map::TerrainClass,
+    pub squares: u32,
+    pub ends_percent: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2083,6 +2149,10 @@ pub struct RulesConfig {
     #[serde(default)]
     pub climates: Vec<Climate>,
     #[serde(default)]
+    pub land_changes: Vec<LandChange>,
+    #[serde(default)]
+    pub climate_curses: Vec<ClimateCurse>,
+    #[serde(default)]
     pub magic_levels: Vec<MagicLevel>,
     pub wizard: WizardRules,
     pub item: ItemRules,
@@ -2138,8 +2208,14 @@ impl RulesConfig {
         let last = self.climate_level_count() - 1;
         self.climates
             .get(usize::from(set).min(last))
-            .copied()
-            .unwrap_or(Climate::NORMAL)
+            .cloned()
+            .unwrap_or_else(Climate::normal)
+    }
+
+    pub fn climate_keys(&self) -> Vec<String> {
+        (0..self.climate_level_count())
+            .map(|i| format!("custom.climate_{}", self.climate(i as u8).id))
+            .collect()
     }
 
     pub fn unrest_between(&self, capital: u16, city: u16) -> Option<i8> {
@@ -2495,6 +2571,7 @@ pub struct SpellEffectRules {
     pub gaia_purify_die: u32,
     pub gaia_desert_die: u32,
     pub gaia_volcano_die: u32,
+    pub gaia_volcano_becomes: crate::map::TerrainClass,
     pub charm_of_life_percent: i32,
     pub crusade_levels: usize,
     pub collapse_percent: u32,

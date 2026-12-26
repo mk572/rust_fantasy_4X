@@ -134,14 +134,6 @@ const WIZARD_WAY: Words = Words {
         "custom.way_scratch",
     ],
 };
-const CLIMATE: Words = Words {
-    prefix: "climate_",
-    keys: &[
-        "custom.climate_dry",
-        "custom.climate_normal",
-        "custom.climate_wet",
-    ],
-};
 const MELEE: Words = Words {
     prefix: "melee_",
     keys: &[
@@ -785,12 +777,14 @@ pub fn rows() -> Vec<Row> {
             )
         },
         Row {
+            most_by: Some(|rules| rules.config.climate_level_count() as i32 - 1),
             levels_by: Some(|rules| rules.config.climate_level_count()),
-            closed_value: 1,
-            ..choice(
+            names_by: Some(|rules| rules.config.climate_keys()),
+            ..num(
                 Tab::Map,
                 "custom.climate",
-                CLIMATE,
+                limits("world.climate", 1),
+                "",
                 |s| s.world.climate.into(),
                 |s, v| s.world.climate = v as u8,
             )

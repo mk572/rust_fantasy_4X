@@ -317,7 +317,7 @@
         // Charm of Life adds this percent of a figure's hits (at least 1); Crusade this many levels.
         charm_of_life_percent: 25, crusade_levels: 1,
         // Gaia's Blessing on a square of its city's area, one time in: purify, desert to grassland, volcano to hills.
-        gaia_purify_die: 5, gaia_desert_die: 10, gaia_volcano_die: 10,
+        gaia_purify_die: 5, gaia_desert_die: 10, gaia_volcano_die: 10, gaia_volcano_becomes: Hills,
         // Suppress Magic's die, Cruel Unminding's die (percent of the skill), Call the Void's reach.
         suppress_magic_die: 250, unminding_die: 10, void_radius: 2,
         consecration_realms: [Death, Chaos],

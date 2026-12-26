@@ -60,6 +60,8 @@
     "custom.climate_dry": "Dry",
     "custom.climate_normal": "Normal",
     "custom.climate_wet": "Wet",
+    "custom.climate_volcanic": "Volcanic",
+    "custom.climate_frozen": "Frozen",
     "custom.strong_sites": "Strong encounter sites",
     "custom.weak_sites": "Weak encounter sites",
     "custom.max_city_size": "Largest city size",

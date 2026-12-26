@@ -187,7 +187,8 @@ impl<'a> Spells<'a> {
 
     pub fn caster_player(&self, instance: hecs::Entity) -> Option<PlayerId> {
         let wizard = self.caster(instance)?;
-        let player = self.ecs.get::<&PlayerLink>(wizard).ok()?.0;
+        // Nature has no wizard: its spells hang on the player itself.
+        let player = (self.ecs.get::<&PlayerLink>(wizard)).map_or(wizard, |link| link.0);
         crate::player::id_of(self.ecs, player)
     }
 
@@ -390,7 +391,7 @@ impl World {
         spell: SpellId,
         caster: PlayerId,
     ) {
-        let Some(wizard) = self.wizard(caster).map(|w| w.entity()) else {
+        let Some(wizard) = self.spell_holder(caster) else {
             return;
         };
         if self
@@ -401,6 +402,14 @@ impl World {
             return;
         }
         self.spawn_spell(spell, wizard, target);
+    }
+
+    /// Who can keep a spell: a wizard, and nature (the owner of the monsters) for what a climate does.
+    pub(crate) fn spell_holder(&self, caster: PlayerId) -> Option<hecs::Entity> {
+        if caster == crate::player::MONSTERS {
+            return self.player_entity(caster);
+        }
+        self.wizard(caster).map(|w| w.entity())
     }
 
     pub(crate) fn remove_enchantment(

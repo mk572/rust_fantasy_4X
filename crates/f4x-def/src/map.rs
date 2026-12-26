@@ -24,9 +24,10 @@ pub struct TerrainId(pub u16);
 
 pub type FeatureId = crate::rules::Id<crate::feature::FeatureDef>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum TerrainClass {
     Ocean,
+    #[default]
     Grassland,
     Forest,
     Hills,

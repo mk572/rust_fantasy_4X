@@ -57,7 +57,6 @@ impl World {
     }
 
     fn work_land(&mut self, rng: &mut GameRng) -> Vec<Event> {
-        use rand::RngExt as _;
         let rules = &self.content.rules;
         let players: Vec<PlayerId> = crate::player::ids(&self.ecs);
         let mut spells: Vec<(crate::rules::SpellId, Vec<PlayerId>)> = Vec::new();
@@ -73,8 +72,21 @@ impl World {
             }
         }
         let mut events = Vec::new();
+        let content = self.content.clone();
+        for (city, ..) in self.economy().cities() {
+            let blessed: Vec<Position> = match self.ecs.get::<&Position>(city) {
+                Ok(at) => (self.economy().city_area(*at).into_iter())
+                    .map(|(at, _)| at)
+                    .collect(),
+                Err(_) => continue,
+            };
+            for (spell, _) in self.economy().city_spells(city) {
+                for work in &content.rules.spells.get(spell).land_work {
+                    events.extend(self.work_squares(work, &blessed, work.per_mille, rng));
+                }
+            }
+        }
         for (spell, keepers) in spells {
-            let content = self.content.clone();
             for work in &content.rules.spells.get(spell).land_work {
                 let chance = work.per_mille
                     * if work.per_copy {
@@ -93,45 +105,192 @@ impl World {
                         .map(|(at, _)| at)
                         .collect()
                 };
-                for at in squares {
-                    let (x, y) = (at.x as i32, at.y as i32);
-                    let Some(grid) = self.map.as_ref().map(|m| m.plane(at.plane)) else {
-                        return events;
-                    };
-                    let river = grid.has_river(x, y);
-                    let free = grid.mineral(x, y).is_none();
-                    let fits = if work.river {
-                        river
-                    } else {
-                        !river
-                            && self
-                                .economy()
-                                .terrain_class_at(at)
-                                .is_some_and(|c| work.on.contains(&c))
-                    };
-                    if !fits || (work.deposit.is_some() && !free) {
+                events.extend(self.work_squares(work, &squares, chance, rng));
+            }
+        }
+        events
+    }
+
+    fn work_squares(
+        &mut self,
+        work: &crate::rules::LandWork,
+        squares: &[Position],
+        chance: u32,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        use rand::RngExt as _;
+        let content = self.content.clone();
+        let mut events = Vec::new();
+        for &at in squares {
+            let (x, y) = (at.x as i32, at.y as i32);
+            let Some(grid) = self.map.as_ref().map(|m| m.plane(at.plane)) else {
+                return events;
+            };
+            let river = grid.has_river(x, y);
+            let free = grid.mineral(x, y).is_none();
+            let fits = if work.river {
+                river
+            } else {
+                !river
+                    && self
+                        .economy()
+                        .terrain_class_at(at)
+                        .is_some_and(|c| work.on.contains(&c))
+            };
+            if !fits || (work.deposit.is_some() && !free) || rng.random_range(1..=1000) > chance {
+                continue;
+            }
+            let terrain = work
+                .becomes
+                .and_then(|c| content.terrains.first_of_class(c, at.plane));
+            if let Some(map) = self.map.as_mut() {
+                let grid = map.plane_mut(at.plane);
+                if let Some(id) = terrain {
+                    grid.set(at.x, at.y, id);
+                }
+                if let Some(deposit) = work.deposit {
+                    grid.set_mineral(at.x, at.y, Some(deposit));
+                }
+                events.push(Event::TerrainChanged { pos: at });
+            }
+        }
+        events
+    }
+
+    /// What the land does by itself: corrupted ground decays, mountains break open and cool.
+    pub(crate) fn change_land(&mut self, rng: &mut GameRng) -> Vec<Event> {
+        use f4x_def::rules::LandResult;
+        use rand::RngExt as _;
+        let content = self.content.clone();
+        let climate = self.settings.world.climate;
+        let changes: Vec<&crate::rules::LandChange> = (content.rules.config.land_changes.iter())
+            .filter(|c| match (c.climates.is_empty(), c.or_spell) {
+                (true, None) => true,
+                (_, spell) => {
+                    c.climates.contains(&climate) || spell.is_some_and(|s| self.keeps_anywhere(s))
+                }
+            })
+            .collect();
+        let mut events = Vec::new();
+        if changes.is_empty() {
+            return events;
+        }
+        let Some((w, h)) = self.map.as_ref().map(|m| (m.width(), m.height())) else {
+            return events;
+        };
+        for plane in Plane::all() {
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                let at = Position { plane, x, y };
+                let Some(class) = self.economy().terrain_class_at(at) else {
+                    continue;
+                };
+                if !changes.iter().any(|c| c.on.contains(&class)) {
+                    continue;
+                }
+                let river = (self.map.as_ref())
+                    .is_some_and(|m| m.plane(plane).has_river(x as i32, y as i32));
+                let volcano = self.economy().volcano_at(at).is_some();
+                let corrupted = self.is_corrupted(at);
+                // One change a turn: what comes of a square is not looked at again.
+                for change in &changes {
+                    if river
+                        || !change.on.contains(&class)
+                        || change.volcano != volcano
+                        || (change.corrupted && !corrupted)
+                        || rng.random_range(1..=1000) > change.per_mille
+                    {
                         continue;
                     }
-                    if rng.random_range(1..=1000) > chance {
-                        continue;
-                    }
-                    let terrain = work
-                        .becomes
-                        .and_then(|c| content.terrains.first_of_class(c, at.plane));
-                    if let Some(map) = self.map.as_mut() {
-                        let grid = map.plane_mut(at.plane);
-                        if let Some(id) = terrain {
-                            grid.set(at.x, at.y, id);
+                    match change.becomes {
+                        LandResult::Land(class) => events.extend(self.set_class(at, class)),
+                        LandResult::Cold => {
+                            self.remove_volcano(at);
+                            events.push(Event::TerrainChanged { pos: at });
                         }
-                        if let Some(deposit) = work.deposit {
-                            grid.set_mineral(at.x, at.y, Some(deposit));
-                        }
-                        events.push(Event::TerrainChanged { pos: at });
+                        LandResult::Volcano => events.extend(self.break_open(at)),
                     }
+                    break;
                 }
             }
         }
         events
+    }
+
+    fn keeps_anywhere(&self, spell: crate::rules::SpellId) -> bool {
+        crate::player::ids(&self.ecs)
+            .into_iter()
+            .any(|p| self.wizard(p).is_some_and(|w| w.global().contains(&spell)))
+    }
+
+    /// A volcano that belongs to nobody, on a mountain with no city, site or volcano.
+    fn break_open(&mut self, at: Position) -> Option<Event> {
+        let economy = self.economy();
+        if economy.feature_entity_at(at).is_some() || economy.city_at(at).is_some() {
+            return None;
+        }
+        self.spawn_volcano(crate::player::MONSTERS, at)?;
+        Some(Event::TerrainChanged { pos: at })
+    }
+
+    /// The volcanoes a new world of this climate has.
+    pub fn raise_wild_volcanoes(&mut self, rng: &mut GameRng) {
+        use rand::RngExt as _;
+        let percent = self.climate().volcano_percent;
+        let Some((w, h)) = self.map.as_ref().map(|m| (m.width(), m.height())) else {
+            return;
+        };
+        if percent == 0 {
+            return;
+        }
+        for plane in Plane::all() {
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                let at = Position { plane, x, y };
+                if self.economy().terrain_class_at(at)
+                    == Some(crate::map::terrain::TerrainClass::Mountains)
+                    && rng.random_range(1..=100) <= percent
+                {
+                    self.break_open(at);
+                }
+            }
+        }
+    }
+
+    /// Droughts and the like, which a climate lays on wizards' cities and takes away again.
+    pub(crate) fn climate_curses(&mut self, turn: u32, rng: &mut GameRng) {
+        use rand::RngExt as _;
+        let content = self.content.clone();
+        let climate = self.settings.world.climate;
+        for curse in &content.rules.config.climate_curses {
+            if turn < curse.from_turn || !curse.climates.contains(&climate) {
+                continue;
+            }
+            for (city, c, at) in self.economy().cities() {
+                let held = (self.economy().city_spells(city).into_iter())
+                    .find(|&(s, _)| s == curse.spell)
+                    .map(|(_, by)| by);
+                let wizard = self.wizard(c.owner).is_some();
+                match held {
+                    Some(crate::player::MONSTERS) => {
+                        if !wizard || rng.random_range(1..=100) <= curse.ends_percent {
+                            let by = crate::player::MONSTERS;
+                            self.remove_city_enchantment(city, curse.spell, by);
+                        }
+                    }
+                    Some(_) => {}
+                    None if wizard => {
+                        let economy = self.economy();
+                        let around = (economy.city_area(at).into_iter())
+                            .filter(|&(p, _)| economy.terrain_class_at(p) == Some(curse.land))
+                            .count() as u32;
+                        if rng.random_range(0..100) < around / curse.squares.max(1) {
+                            let by = crate::player::MONSTERS;
+                            self.add_city_enchantment(city, curse.spell, by);
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
     }
 
     /// The building `spell` raises in the city it is cast on.

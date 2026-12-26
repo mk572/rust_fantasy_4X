@@ -32,11 +32,6 @@ const MINERAL_NAMES: &[&str] = &[
     "custom.mineral_fair",
     "custom.mineral_rich",
 ];
-const CLIMATE_NAMES: &[&str] = &[
-    "custom.climate_dry",
-    "custom.climate_normal",
-    "custom.climate_wet",
-];
 const OPPONENT_NAMES: &[&str] = &[
     "options.one",
     "options.two",
@@ -265,7 +260,8 @@ impl Page for OptionsPage {
             let word =
                 |words: &[&str], at: u8| app.text(words[usize::from(at).min(words.len() - 1)]);
             labels.push(word(MINERAL_NAMES, o.minerals));
-            labels.push(word(CLIMATE_NAMES, o.climate));
+            let climates = app.game.content().as_loaded().rules.config.climate_keys();
+            labels.push(app.text(&climates[usize::from(o.climate).min(climates.len() - 1)]));
             names.push(app.text("options.minerals"));
             names.push(app.text("options.climate"));
         }
@@ -327,7 +323,7 @@ impl Page for OptionsPage {
             let settings = app.game.content().as_loaded().settings.clone();
             let config = &app.game.content().as_loaded().rules.config;
             let levels = config.magic_level_count();
-            let (minerals, climates) = (config.mineral_amount_percent.len(), config.climates.len());
+            let (minerals, climates) = (config.mineral_level_count(), config.climate_level_count());
             app.options.click(button, &settings, levels);
             app.options
                 .click_terrain(button, &settings, minerals, climates);
@@ -421,7 +417,7 @@ mod tests {
     #[test]
     fn the_minerals_and_the_climate_are_asked_where_the_content_says_so() {
         let mut settings = shipped_settings().clone();
-        let (minerals, climates) = (MINERAL_NAMES.len(), CLIMATE_NAMES.len());
+        let (minerals, climates) = (MINERAL_NAMES.len(), 3);
         for asked in [false, true] {
             settings.options_minerals_climate = asked;
             let mut o = OptionsState::from_settings(&settings);
@@ -465,9 +461,8 @@ mod tests {
             if loaded.settings.options_minerals_climate {
                 let config = &loaded.rules.config;
                 assert_eq!(config.mineral_level_count(), MINERAL_NAMES.len());
-                assert_eq!(config.climate_level_count(), CLIMATE_NAMES.len());
-                let words = MINERAL_NAMES.iter().chain(CLIMATE_NAMES);
-                keys.extend(words.map(|w| w.to_string()));
+                keys.extend(MINERAL_NAMES.iter().map(|w| w.to_string()));
+                keys.extend(config.climate_keys());
                 keys.extend(["options.minerals".into(), "options.climate".into()]);
             }
             for key in keys {

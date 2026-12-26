@@ -189,3 +189,64 @@ fn a_content_with_one_level_leaves_the_settings_without_effect() {
         );
     }
 }
+
+#[test]
+fn a_climate_lifts_the_land_and_carries_the_tundra_as_its_setting_says() {
+    let content = with_mod("warlord");
+    let config = &content.rules.config;
+    let (_, count) = levels(&content);
+    let mut compared = 0;
+    for original in [false, true] {
+        let total = |level: u8, class: TerrainClass| -> usize {
+            SEEDS
+                .map(|seed| tiles(&make(&content, seed, 1, level, original), &content, class))
+                .sum()
+        };
+        let plain = f4x_def::rules::Climate::normal();
+        let fair = (0..count)
+            .find(|&l| config.climate(l) == plain)
+            .expect("a normal climate");
+        for level in 0..count {
+            let climate = config.climate(level);
+            let at = format!("original generator {original}, climate {}", climate.id);
+            if climate.more_mountains_percent > plain.more_mountains_percent {
+                let class = TerrainClass::Mountains;
+                assert!(total(level, class) > total(fair, class), "{at}");
+                compared += 1;
+            }
+            if climate.tundra_reach_percent > plain.tundra_reach_percent {
+                let class = TerrainClass::Tundra;
+                assert!(total(level, class) > total(fair, class), "{at}");
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared > 0, "a climate with other hills or tundra");
+}
+
+#[test]
+fn a_new_world_has_wild_volcanoes_where_its_climate_has_them() {
+    use f4x_newgame::setup::{new_game, NewGame};
+    let content = with_mod("warlord");
+    let (_, count) = levels(&content);
+    let mut seen = 0;
+    for level in 0..count {
+        let mut spec = NewGame::with_wizards(2);
+        spec.settings.world.climate = level;
+        let (world, _) = new_game(&content, &spec).expect("a game");
+        let volcanoes = world.economy().volcanoes();
+        let climate = content.rules.config.climate(level);
+        assert_eq!(
+            !volcanoes.is_empty(),
+            climate.volcano_percent > 0,
+            "{}",
+            climate.id
+        );
+        assert_eq!(world.is_land_frozen(), climate.frozen, "{}", climate.id);
+        for (_, owner) in volcanoes {
+            assert!(world.wizard(owner).is_none(), "a wild volcano has a wizard");
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "a climate with volcanoes");
+}

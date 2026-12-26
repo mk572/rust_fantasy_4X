@@ -117,8 +117,8 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
     let mut rng = Pcg64Mcg::seed_from_u64(seed);
     let rng = &mut rng;
     let climate = content.rules.config.climate(params.climate);
-    let arcanus = generate_plane(rng, Plane::Arcanus, params, content, climate)?;
-    let myrror = generate_plane(rng, Plane::Myrror, params, content, climate)?;
+    let arcanus = generate_plane(rng, Plane::Arcanus, params, content, &climate)?;
+    let myrror = generate_plane(rng, Plane::Myrror, params, content, &climate)?;
     let mut map = Map::new(arcanus, myrror);
     let placed = place::place_features(rng, params, content, &mut map)?;
     let nodes = crate::node::generate_nodes(rng, &map, &placed, content);
@@ -185,7 +185,7 @@ fn generate_plane(
     plane: Plane,
     params: &GenParams,
     content: &Content,
-    climate: Climate,
+    climate: &Climate,
 ) -> Result<Grid, GenError> {
     let pick = |class| {
         content
@@ -228,6 +228,10 @@ fn generate_plane(
         ));
     }
     let shares = numbers.shares;
+    let (mountain_share, hill_share) = (
+        shares.mountain * (100 + climate.more_mountains_percent) / 100,
+        shares.hill * (100 + climate.more_hills_percent) / 100,
+    );
     let size = Size::new(w, h);
     let across = |freq: u32| ((freq * w + 30) / 60).max(2);
     let elevation = noise_field(rng, size, across(numbers.land_lattice), 4);
@@ -270,15 +274,15 @@ fn generate_plane(
     // Of equal squares the order is that of the rows.
     let row_first = |(x, y): (u32, u32)| (y, x);
     core.sort_by_key(|&i| std::cmp::Reverse((elevation[i], row_first(i))));
-    let mount = take(&mut core, shares.mountain);
-    let hilly = take(&mut core, shares.hill * 1000 / (1000 - shares.mountain));
+    let mount = take(&mut core, mountain_share);
+    let hilly = take(&mut core, hill_share * 1000 / (1000 - mountain_share));
     let belt = |i: (u32, u32)| {
         let half = (h - 1) as i32;
         let from_equator = (i.1 as i32 * 2 - half).abs() * 100 / half;
         moisture[i] + (from_equator - numbers.desert_belt).abs() * numbers.desert_pull / 10
     };
     core.sort_by_key(|&i| (belt(i), row_first(i)));
-    let rest = 1000 - shares.mountain - shares.hill;
+    let rest = 1000 - mountain_share - hill_share;
     let desert_share = (shares.desert * climate.desert_percent / 100).min(rest - shares.forest);
     let swamp_share =
         (shares.swamp * climate.swamp_percent / 100).min(rest - desert_share - shares.forest);
@@ -300,7 +304,9 @@ fn generate_plane(
     paint(&wet, swamp);
     paint(&green, forest);
     paint(&core, grass);
-    let pole_band = (h / 5).min(8);
+    let further = h * climate.tundra_reach_percent / 100;
+    let pole_band = (h / 5).min(8).max(further);
+    let reach = numbers.tundra_reach + further;
     for y in 0..h {
         for x in 0..w {
             let from_pole = y.min(h - 1 - y);
@@ -308,9 +314,7 @@ fn generate_plane(
                 .get(x as i32, y as i32)
                 .is_some_and(|t| t == grass || t == forest);
             if cap[(x, y)]
-                || (from_pole < pole_band
-                    && open
-                    && rng.random_range(1..=numbers.tundra_reach) > from_pole)
+                || (from_pole < pole_band && open && rng.random_range(1..=reach) > from_pole)
             {
                 grid.set(x, y, tundra);
             }

@@ -173,5 +173,5 @@ Patch(
         grassland: [(Forest, 1), (Swamp, 1), (Desert, 2), (Hills, 4), (Mountains, 2)], bare: [(Hills, 1), (Mountains, 1)])),
     mineral_bonus: [(feature: 2 /* adamantium_ore */, terrain: [Hills, Mountains], planes: [Myrror], one_in: [40, 20, 10])],
     // Deserts 24, 8 and 1 patches, swamps 1, 8 and 22, and 3, 10 and 20 rivers on a plane, dry, normal and wet.
-    climates: [(desert_percent: 300, swamp_percent: 13, river_percent: 30), (desert_percent: 100, swamp_percent: 100, river_percent: 100), (desert_percent: 13, swamp_percent: 275, river_percent: 200)],
+    climates: [(id: "dry", desert_percent: 300, swamp_percent: 13, river_percent: 30), (id: "normal", desert_percent: 100, swamp_percent: 100, river_percent: 100), (id: "wet", desert_percent: 13, swamp_percent: 275, river_percent: 200)],
 )

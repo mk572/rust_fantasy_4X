@@ -60,6 +60,8 @@
     "custom.climate_dry": "Trocken",
     "custom.climate_normal": "Gemäßigt",
     "custom.climate_wet": "Feucht",
+    "custom.climate_volcanic": "Vulkanisch",
+    "custom.climate_frozen": "Eisig",
     "custom.strong_sites": "Starke Begegnungsorte",
     "custom.weak_sites": "Schwache Begegnungsorte",
     "custom.max_city_size": "Größte Stadtgröße",

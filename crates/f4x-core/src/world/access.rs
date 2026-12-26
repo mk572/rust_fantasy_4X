@@ -419,6 +419,10 @@ impl World {
         }
     }
 
+    pub fn scenario_corrupt(&mut self, at: crate::map::Position) {
+        self.corrupt(at);
+    }
+
     pub fn scenario_enchant_roads(&mut self, at: crate::map::Position) {
         self.enchant_roads(at);
     }

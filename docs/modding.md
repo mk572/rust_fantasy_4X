@@ -94,7 +94,7 @@ adds rows with numbers no row has had (Warlord uses 300 and 1000 up).
 
 ## Extensible lists in the content
 
-- `rules.ron`: `magic_levels` and, with three entries, `mineral_amount_percent` and `climates` (the settings
+- `rules.ron`: `magic_levels` and, with three entries, `mineral_amount_percent`; `climates`, any number, each with an `id` its name is found by (the settings
   are grey with one level). Level words are text keys `options.magic_<id>`.
 - `rules_settings.ron`: `land_sizes`, and difficulty `levels` (easiest first; `id`, `rank`, never falling, that the rules read
   as the difficulty number, the figures). A version replaces the list whole.

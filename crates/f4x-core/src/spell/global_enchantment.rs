@@ -90,9 +90,16 @@ impl World {
         self.held_global_effect(effect).is_some()
     }
 
-    /// Whether an enchantment of any wizard has the lands under ice.
+    pub fn climate(&self) -> crate::rules::Climate {
+        self.content
+            .rules
+            .config
+            .climate(self.settings.world.climate)
+    }
+
+    /// Whether the climate or an enchantment of any wizard has the lands under ice.
     pub fn is_land_frozen(&self) -> bool {
-        self.held_global(|def| def.freezes_land).is_some()
+        self.climate().frozen || self.held_global(|def| def.freezes_land).is_some()
     }
 
     pub fn freezes_land(&self, player: PlayerId) -> bool {

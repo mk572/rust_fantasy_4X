@@ -5395,3 +5395,175 @@ fn an_undead_healer_casts_what_the_healing_spell_says_the_undead_cast() {
     }
     assert!(checked > 0);
 }
+
+/// Every open square of the land: no river, no site, no city.
+fn open_land(w: &World) -> Vec<Position> {
+    let map = w.map().expect("a map");
+    let (width, height) = (map.width(), map.height());
+    f4x_core::map::Plane::all()
+        .flat_map(|plane| {
+            (0..height).flat_map(move |y| (0..width).map(move |x| Position { plane, x, y }))
+        })
+        .filter(|at| {
+            let class = w.economy().terrain_class_at(*at);
+            class.is_some_and(|c| c != f4x_core::map::terrain::TerrainClass::Ocean && !c.is_node())
+                && w.economy().feature_entity_at(*at).is_none()
+                && w.economy().city_at(*at).is_none()
+                && !map.plane(at.plane).has_river(at.x as i32, at.y as i32)
+        })
+        .collect()
+}
+
+#[test]
+fn the_land_changes_by_itself_as_the_settings_say_and_in_no_other_way() {
+    use f4x_def::rules::LandResult;
+    const ROUNDS: u32 = 40;
+    let (name, w, ..) = games().remove(0);
+    let content = w.content().clone();
+    let config = &content.rules.config;
+    assert!(!config.land_changes.is_empty(), "the mod's land changes");
+    for climate in 0..config.climate_level_count() as u8 {
+        for change in config.land_changes.iter().filter(|c| !c.volcano) {
+            for &class in &change.on {
+                let (_, mut w, ..) = games().remove(0);
+                w.scenario_change_settings(|s| s.world.climate = climate);
+                let land = open_land(&w);
+                for &at in &land {
+                    let id = content.terrains.first_of_class(class, at.plane);
+                    w.scenario_set_terrain(at, id.expect("the land"));
+                    if change.corrupted {
+                        w.scenario_corrupt(at);
+                    }
+                }
+                w.end_round();
+                let changed = |w: &World| {
+                    let e = w.economy();
+                    let of = |&&at: &&Position| match change.becomes {
+                        LandResult::Land(to) => e.terrain_class_at(at) == Some(to),
+                        _ => e.volcano_at(at).is_some(),
+                    };
+                    land.iter().filter(of).count()
+                };
+                let live = change.climates.is_empty() || change.climates.contains(&climate);
+                let at = format!("{name}, climate {climate}: {change:?}");
+                for _ in 1..ROUNDS {
+                    w.end_round();
+                }
+                assert_eq!(changed(&w) > 0, live, "{at}");
+            }
+        }
+    }
+}
+
+#[test]
+fn corrupted_land_stays_corrupted_until_it_is_cleaned() {
+    let (_, mut w, ..) = games().remove(0);
+    let fades = w
+        .content()
+        .rules
+        .config
+        .spell_effects
+        .corruption_fade_percent;
+    let land = open_land(&w);
+    for &at in &land {
+        w.scenario_corrupt(at);
+    }
+    for _ in 0..20 {
+        w.end_round();
+    }
+    let left = land.iter().filter(|&&at| w.is_corrupted(at)).count();
+    assert_eq!(left < land.len(), fades > 0);
+}
+
+#[test]
+fn a_blessing_works_the_land_of_its_city_alone() {
+    let mut checked = 0;
+    for (nth, (name, w, p, city)) in games().into_iter().enumerate().take(2) {
+        let content = w.content().clone();
+        let spells = content.rules.spells.iter();
+        let mut of_city = spells.filter(|(_, d)| {
+            d.target == f4x_def::rules::SpellTarget::OwnCity && !d.land_work.is_empty()
+        });
+        let (spell, def) = of_city.next().expect("a blessing that works the land");
+        let home = w.city_position(city).expect("a position");
+        let area: Vec<Position> = w
+            .economy()
+            .city_area(home)
+            .into_iter()
+            .map(|a| a.0)
+            .collect();
+        for work in &def.land_work {
+            let (Some(&from), Some(to)) = (work.on.first(), work.becomes) else {
+                continue;
+            };
+            let (_, mut w, ..) = games().remove(nth);
+            let land = open_land(&w);
+            for &at in &land {
+                let id = content.terrains.first_of_class(from, at.plane);
+                w.scenario_set_terrain(at, id.expect("the land"));
+            }
+            w.scenario_enchant_city(city, spell, p);
+            for _ in 0..60 {
+                w.end_round();
+            }
+            let now = |at: &Position| w.economy().terrain_class_at(*at);
+            let (inside, outside): (Vec<_>, Vec<_>) =
+                land.iter().partition(|&at| area.contains(at));
+            if inside.is_empty() {
+                continue;
+            }
+            assert!(
+                inside.iter().any(|at| now(at) != Some(from)),
+                "{name}: {to:?}"
+            );
+            assert!(
+                outside.iter().all(|at| now(at) == Some(from)),
+                "{name}: {to:?}"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+}
+
+#[test]
+fn droughts_come_and_go_by_themselves_in_their_climate_alone() {
+    let mut seen = 0;
+    for (nth, (name, w, _, city)) in games().into_iter().enumerate().take(2) {
+        let content = w.content().clone();
+        let config = &content.rules.config;
+        for curse in &config.climate_curses {
+            for climate in 0..config.climate_level_count() as u8 {
+                let (_, mut w, ..) = games().remove(nth);
+                w.scenario_change_settings(|s| s.world.climate = climate);
+                for at in open_land(&w) {
+                    let id = content.terrains.first_of_class(curse.land, at.plane);
+                    w.scenario_set_terrain(at, id.expect("the land"));
+                }
+                let (mut turns, mut saved) = ([false; 2], false);
+                for turn in 1..curse.from_turn + 200 {
+                    w.set_round(turn);
+                    w.end_round();
+                    let held = w.economy().city_has_enchantment(city, curse.spell);
+                    assert!(!held || turn >= curse.from_turn, "{name}: too early");
+                    turns[usize::from(held)] |= turn >= curse.from_turn;
+                    if held && !saved {
+                        saved = true;
+                        let again = w.snapshot().restore(content.clone()).expect("it loads");
+                        let curses = |w: &World| -> usize {
+                            let cities = w.economy().cities();
+                            let held = |c| w.economy().city_has_enchantment(c, curse.spell);
+                            cities.into_iter().filter(|c| held(c.0)).count()
+                        };
+                        assert_eq!(curses(&again), curses(&w), "{name}: saved");
+                    }
+                }
+                let dry = curse.climates.contains(&climate);
+                assert_eq!(turns[1], dry, "{name}, climate {climate}: a drought");
+                assert!(turns[0], "{name}, climate {climate}: a time without one");
+                seen += u32::from(dry);
+            }
+        }
+    }
+    assert!(seen > 0, "a curse of the climate");
+}

@@ -186,10 +186,11 @@ impl World {
                 .map(|(p, _)| p)
                 .collect();
             let effects = &self.content.rules.config.spell_effects;
-            let (purify_die, desert_die, volcano_die) = (
+            let (purify_die, desert_die, volcano_die, cold) = (
                 effects.gaia_purify_die,
                 effects.gaia_desert_die,
                 effects.gaia_volcano_die,
+                effects.gaia_volcano_becomes,
             );
             for p in area {
                 if self.is_corrupted(p) && (consecrated || rng.roll(purify_die) == 1) {
@@ -205,7 +206,7 @@ impl World {
                     }
                     Some(TerrainClass::Mountains) if has_volcano && rng.roll(volcano_die) == 1 => {
                         self.remove_volcano(p);
-                        events.extend(self.set_class(p, TerrainClass::Hills));
+                        events.extend(self.set_class(p, cold));
                     }
                     _ => {}
                 }
@@ -214,7 +215,7 @@ impl World {
         events
     }
 
-    fn set_class(&mut self, at: Position, class: TerrainClass) -> Vec<Event> {
+    pub(crate) fn set_class(&mut self, at: Position, class: TerrainClass) -> Vec<Event> {
         let Some(id) = self.content.terrains.first_of_class(class, at.plane) else {
             return Vec::new();
         };

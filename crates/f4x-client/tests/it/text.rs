@@ -127,6 +127,16 @@ fn every_key_that_is_written_is_used() -> TestResult {
     by_row
         .extend((base.settings.land_sizes.iter()).map(|size| format!("options.land_{}", size.id)));
     by_row.extend(rules.config.magic_keys());
+    // The base texts name the climates of the versions.
+    for entry in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
+        let dir = entry?.path().join("content");
+        if dir.join("rules.ron").exists() {
+            let base = f4x_def::testdir::shipped_dir();
+            let layers = [dir.as_path(), base.as_path()];
+            let loaded = f4x_def::load::load_content_layers(&layers)?;
+            by_row.extend(loaded.rules.config.climate_keys());
+        }
+    }
     for level in &base.settings.levels {
         by_row.insert(format!("options.difficulty_{}", level.id));
         by_row.insert(format!("options.level_{}", level.id));

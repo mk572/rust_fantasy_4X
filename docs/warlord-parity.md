@@ -43,9 +43,10 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 | `UnitCalc.CAS` | checked: the battle ground and the smaller rules are in (`warlord.md`, "Small rules of units") |
 | `DisAbil.CAS` | not checked |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
-| `EndofCombat.CAS` | not checked |
+| `EndofCombat.CAS` | checked: but for Book Collectors (a score option) and a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
-| `OverlandEndTurn.CAS`, `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
+| `OverlandEndTurn.CAS` | the land of the world is in; open: the feelings of its "Threat Perception" (see Diplomacy) and the score options |
+| `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
 
 ## Diplomacy
 
@@ -63,6 +64,8 @@ in `Spells.pas`): Warlord still uses the base game's table.
   no counterpart here.
 - Flame Blade cast in battle: a unit that throws gets +1 to its throw instead of a breath beside it.
 - Buried units (Cracks Call) cannot act, but what is lost to other blows can be healed as usual.
+- A mountain breaks open only where no city or site stands. The mod lifts the land of a volcanic world by 0 to 3 steps
+  of 10; ours has half again as many hills and twice the mountains, 15% of them volcanoes.
 - Idol of Divine Bull: a quarter more hit points, without the original's least of one.
 - Altar of the Moon: a Witchdoctor's poison value 100 is read as "no poison"; it steals life at -1.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.

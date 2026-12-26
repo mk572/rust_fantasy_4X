@@ -48,7 +48,7 @@ Patch(
             monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65)),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
     // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
-    wizard: (start_food: [8, 10, 12], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
+    wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on Lunatic and Phantasm.
         cost_cuts_multiply: true,
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
@@ -111,6 +111,8 @@ Patch(
         chaos_rift_strength: 11, meteor_strength: 6,
         // One time in 200 each turn (the program's `Cool_Off_Volcanoes`).
         cool_per_mille: 5,
+        // Corruption stays until it is cleaned; Gaia's Blessing cleans it and turns volcanoes to forest one time in four (`Game.pas`).
+        corruption_fade_percent: 0, gaia_purify_die: 4, gaia_volcano_die: 4, gaia_volcano_becomes: Forest,
         // A new volcano brings a mineral one time in ten (`ore.ini` `[Volcano]`: ores 75 of 750; Caster of Magic's 75 of 375).
         mineral_percent: 10,
         // Stream of Life heals Death creatures but not undead.
@@ -221,5 +223,21 @@ Patch(
         grassland: [(Forest, 1), (Swamp, 1), (Desert, 2), (Hills, 4), (Mountains, 2)], bare: [(Hills, 1), (Mountains, 1)])),
     mineral_bonus: [(feature: 2 /* adamantium_ore */, terrain: [Hills, Mountains], planes: [Myrror], one_in: [40, 20, 10])],
     // Deserts 24, 8 and 1 patches, swamps 1, 8 and 22, and 3, 10 and 20 rivers on a plane, dry, normal and wet.
-    climates: [(desert_percent: 300, swamp_percent: 13, river_percent: 30), (desert_percent: 100, swamp_percent: 100, river_percent: 100), (desert_percent: 13, swamp_percent: 275, river_percent: 200)],
+    climates: [
+        (id: "dry", desert_percent: 300, swamp_percent: 25, river_percent: 30), (id: "normal", desert_percent: 100, swamp_percent: 100, river_percent: 100), (id: "wet", desert_percent: 13, swamp_percent: 300, river_percent: 229),
+        // The mod lifts the land of a volcanic world by 0 to 3 steps of 10, and carries the tundra of a frozen one over 35
+        // percent of the map's height from each pole instead of 7 (`MODDING.INI`).
+        (id: "volcanic", desert_percent: 63, swamp_percent: 63, river_percent: 100, more_hills_percent: 50, more_mountains_percent: 100, volcano_percent: 15),
+        (id: "frozen", desert_percent: 100, swamp_percent: 50, river_percent: 100, tundra_reach_percent: 28, frozen: true),
+    ],
+    // `OverlandEndTurn.CAS`: corrupted land goes to waste; in a volcanic climate or under Armageddon mountains break open.
+    land_changes: [
+        (on: [Grassland], corrupted: true, per_mille: 30, becomes: Land(Desert)),
+        (on: [Hills], corrupted: true, per_mille: 30, becomes: Land(Mountains)),
+        (on: [Forest], corrupted: true, per_mille: 30, becomes: Land(Swamp)),
+        (on: [Mountains], volcano: true, climates: [3], or_spell: Some(119 /* armageddon */), per_mille: 30, becomes: Cold),
+        (on: [Mountains], climates: [3], or_spell: Some(119 /* armageddon */), per_mille: 10, becomes: Volcano),
+    ],
+    // In a dry climate droughts come over cities in the desert.
+    climate_curses: [(climates: [0], from_turn: 25, spell: 235 /* drought */, land: Desert, squares: 2, ends_percent: 9)],
 )

@@ -29,7 +29,7 @@ Patch(
         // Aether Surge (`CombatEndTurn.CAS`): a spell slow to come back is recharged every four turns.
         surge_recharge: Some((slower_than: 4, every: 4))),
     // The land of a battle (`EnterCombat.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`; warlord.md, "The battle ground").
-    // Climates: 0 dry, 1 normal, 2 wet.
+    // Climates: 0 dry, 1 normal, 2 wet, 3 volcanic, 4 frozen.
     ground: (
         home: [(flag: Forester, on: [Woods]), (flag: Mountaineer, on: [Rocks]), (flag: WaterWalking, on: [Ice, Swamp])],
         home_bonus: (hit_percent: 5, defense: 1),
@@ -38,9 +38,9 @@ Patch(
             (at: (class: [Hills], frozen: Some(true)), from: [Grass], to: Some(Ice), percent: 100, spares: Nothing),
             (at: (class: [Swamp]), from: [Swamp], to: Some(Bog), percent: 50),
             // By a river a third of the grass is swamp, in a wet climate two thirds.
-            (at: (river: Some(true), climate: [1, 2]), from: [Grass], to: Some(Bog), percent: 33),
+            (at: (river: Some(true), climate: [1, 2, 3, 4]), from: [Grass], to: Some(Bog), percent: 33),
             (at: (river: Some(true), climate: [2]), from: [Grass], to: Some(Bog), percent: 50),
-            (at: (river: Some(true), climate: [1, 2], frozen: Some(true)), from: [Swamp], to: Some(Ice), percent: 100, spares: Nothing),
+            (at: (river: Some(true), climate: [1, 2, 3, 4], frozen: Some(true)), from: [Swamp], to: Some(Ice), percent: 100, spares: Nothing),
             (at: (class: [Grassland], river: Some(false), climate: [2]), from: [Grass], to: Some(Bog), percent: 33),
             (at: (class: [Forest], river: Some(false), climate: [2]), from: [Grass], to: Some(Bog), percent: 100),
             // Of an icy sea a tenth is berg and three tenths are ice.

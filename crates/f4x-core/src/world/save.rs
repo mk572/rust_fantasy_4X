@@ -1922,15 +1922,9 @@ impl Snapshot {
                 .spells
                 .id_numbered(i.spell)
                 .ok_or_else(|| LoadError::UnknownId("spell", i.spell.to_string()))?;
-            let caster = world
-                .wizard(PlayerId(i.caster))
-                .map(|w| w.entity())
-                .ok_or_else(|| {
-                    LoadError::Inconsistent(format!(
-                        "a spell cast by the missing player {}",
-                        i.caster
-                    ))
-                })?;
+            let caster = world.spell_holder(PlayerId(i.caster)).ok_or_else(|| {
+                LoadError::Inconsistent(format!("a spell cast by the missing player {}", i.caster))
+            })?;
             let on = |serial: u64, what: &str, has: &dyn Fn(hecs::Entity) -> bool| {
                 by_serial
                     .get(&serial)
