@@ -541,41 +541,150 @@ impl Economy<'_> {
         self.city_weapon_quality_with(city, false)
     }
 
-    pub fn city_weapon_quality_with(&self, city: hecs::Entity, without_guild: bool) -> u8 {
-        use crate::unit::WEAPON_MAGIC;
-        if self
-            .content
+    /// Evil Presence over a city keeps what the city gives its new units from them.
+    fn corrupts_training(&self, city: hecs::Entity) -> bool {
+        self.content
             .rules
             .config
             .spell_effects
             .changes
             .evil_presence_calm
             && self.evil_presence_active(city)
-        {
+    }
+
+    /// Whether the city makes weapons of the ores in its reach.
+    fn city_smiths(&self, city: hecs::Entity) -> bool {
+        self.city_has_tag(city, crate::rules::BuildingTag::Weapons)
+            || self.city_spells(city).iter().any(|&(s, _)| {
+                self.content
+                    .rules
+                    .spells
+                    .get(s)
+                    .trained
+                    .contains(&f4x_def::rules::UnitGift::OreWeapons)
+            })
+    }
+
+    pub fn city_weapon_quality_with(&self, city: hecs::Entity, without_guild: bool) -> u8 {
+        if self.corrupts_training(city) || !(without_guild || self.city_smiths(city)) {
             return 0;
         }
-        if !without_guild && !self.city_has_tag(city, crate::rules::BuildingTag::Weapons) {
-            return 0;
-        }
+        self.weapons_of(&self.ores_in_reach(city))
+    }
+
+    fn weapons_of(&self, ores: &[f4x_def::map::FeatureId]) -> u8 {
+        ores.iter()
+            .filter_map(|&f| self.content.features.try_get(f))
+            .map(|f| f.weapons)
+            .fold(crate::unit::WEAPON_MAGIC, u8::max)
+    }
+
+    /// The kinds of mineral on the clean squares of the city's land.
+    fn ores_in_reach(&self, city: hecs::Entity) -> Vec<f4x_def::map::FeatureId> {
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
-            return WEAPON_MAGIC;
+            return Vec::new();
         };
-        let grid = map.plane(at.plane);
-        let mut quality = WEAPON_MAGIC;
+        let mut found = Vec::new();
         for (p, _) in self.city_area(at) {
-            if self
-                .map
-                .is_some_and(|m| m.plane(p.plane).is_corrupted(p.x as i32, p.y as i32))
-            {
+            let grid = map.plane(p.plane);
+            if grid.is_corrupted(p.x as i32, p.y as i32) {
                 continue;
             }
-            let ore = grid
-                .mineral(p.x as i32, p.y as i32)
-                .and_then(|f| self.content.features.try_get(f))
-                .map_or(0, |f| f.weapons);
-            quality = quality.max(ore);
+            if let Some(ore) = grid.mineral(p.x as i32, p.y as i32) {
+                if !found.contains(&ore) {
+                    found.push(ore);
+                }
+            }
         }
-        quality
+        found
+    }
+
+    /// The ores the city's smiths have: those in its reach, and those of the wizard's other cities
+    /// if the wizard shares minerals.
+    pub(crate) fn city_ores(
+        &self,
+        city: hecs::Entity,
+        owner: PlayerId,
+    ) -> Vec<f4x_def::map::FeatureId> {
+        let mut ores = self.ores_in_reach(city);
+        if self.shares_minerals(owner) {
+            for (other, _) in self.cities_of(owner) {
+                for ore in self.ores_in_reach(other) {
+                    if !ores.contains(&ore) {
+                        ores.push(ore);
+                    }
+                }
+            }
+        }
+        ores
+    }
+
+    pub(crate) fn shares_minerals(&self, owner: PlayerId) -> bool {
+        self.wizard(owner)
+            .is_some_and(|m| m.stat(&self.content.rules, crate::rules::Stat::SharesMinerals, 0) > 0)
+    }
+
+    /// The weapons and the armor the city gives a new regular unit.
+    pub(crate) fn city_arms(
+        &self,
+        city: hecs::Entity,
+        owner: PlayerId,
+        adamant_alchemy: bool,
+    ) -> (u8, Vec<crate::rules::Ability>) {
+        use f4x_def::rules::UnitGift;
+        let mut weapons = self.start_weapons(city, owner, adamant_alchemy);
+        let mut armor = self.city_ore_abilities(city, owner, adamant_alchemy);
+        if self.corrupts_training(city) {
+            return (weapons, armor);
+        }
+        let rules = &self.content.rules;
+        let buildings: Vec<_> = self
+            .built(city)
+            .map_or_else(Vec::new, |b| b.iter().copied().collect());
+        let spells = self.city_spells(city);
+        let gifts = buildings
+            .iter()
+            .flat_map(|&b| &rules.buildings.get(b).trained)
+            .chain(
+                spells
+                    .iter()
+                    .flat_map(|&(s, _)| &rules.spells.get(s).trained),
+            );
+        let mut finer = 0;
+        for mut gift in gifts {
+            if let UnitGift::WithBuilding { building, gift: of } = gift {
+                if !buildings.contains(building) {
+                    continue;
+                }
+                gift = of;
+            }
+            match gift {
+                UnitGift::Weapons(quality) => weapons = weapons.max(*quality),
+                UnitGift::BetterWeapons(by) => finer += *by,
+                _ => {}
+            }
+        }
+        weapons = weapons.saturating_add(finer);
+        let finest = rules.battle.weapon_material_bonus.len() as u8;
+        if weapons > finest {
+            weapons = finest;
+            armor.extend(
+                rules
+                    .battle
+                    .armor_beyond_weapons
+                    .map(|a| crate::rules::Ability::new(a.num()))
+                    .filter(|a| !armor.contains(a)),
+            );
+        }
+        (weapons, armor)
+    }
+
+    /// The experience a unit trained in the city starts with.
+    pub(crate) fn city_training_xp(&self, city: hecs::Entity) -> u32 {
+        match self.corrupts_training(city) {
+            true => 0,
+            false => self.city_starting_xp(city),
+        }
     }
 
     pub fn city_starting_xp(&self, city: hecs::Entity) -> u32 {
@@ -661,20 +770,10 @@ impl Economy<'_> {
             && self.wizard(owner).is_some_and(|m| {
                 m.stat(&self.content.rules, crate::rules::Stat::StartingWeapons, 0) >= 1
             });
-        let own = self.city_weapon_quality_with(city, alchemist);
-        let shares = self.wizard(owner).is_some_and(|m| {
-            m.stat(&self.content.rules, crate::rules::Stat::SharesMinerals, 0) > 0
-        });
-        if !shares {
-            return own;
+        match self.city_weapon_quality_with(city, alchemist) {
+            0 => 0,
+            _ => self.weapons_of(&self.city_ores(city, owner)),
         }
-        self.cities()
-            .into_iter()
-            .filter(|(_, info, _)| info.owner == owner)
-            .map(|(c, _, _)| self.city_weapon_quality_with(c, alchemist))
-            .max()
-            .unwrap_or(own)
-            .max(own)
     }
 
     pub(crate) fn city_ore_abilities(
@@ -686,25 +785,15 @@ impl Economy<'_> {
         if self.city_ore_weapons(city, owner, adamant_alchemy) == 0 {
             return Vec::new();
         }
-        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
-            return Vec::new();
-        };
-        let grid = map.plane(at.plane);
         let mut found = Vec::new();
-        for (p, _) in self.city_area(at) {
-            if map.plane(p.plane).is_corrupted(p.x as i32, p.y as i32) {
-                continue;
-            }
-            let ability = grid
-                .mineral(p.x as i32, p.y as i32)
-                .and_then(|f| self.content.features.try_get(f))
+        for ore in self.city_ores(city, owner) {
+            let ability = self
+                .content
+                .features
+                .try_get(ore)
                 .and_then(|f| f.city.recruit_ability)
                 .map(crate::rules::Ability::new);
-            if let Some(a) = ability {
-                if !found.contains(&a) {
-                    found.push(a);
-                }
-            }
+            found.extend(ability.filter(|a| !found.contains(a)));
         }
         found
     }
@@ -738,12 +827,12 @@ impl Economy<'_> {
             .collect()
     }
 
-    pub(crate) fn new_unit_start(
+    pub(crate) fn start_weapons(
         &self,
         city: hecs::Entity,
         owner: PlayerId,
         adamant_alchemy: bool,
-    ) -> (u32, u8) {
+    ) -> u8 {
         let mut weapons = self.city_ore_weapons(city, owner, adamant_alchemy);
         if let Some(m) = self.wizard(owner) {
             let better = m.stat(
@@ -756,8 +845,20 @@ impl Economy<'_> {
         if self.city_has_effect(city, crate::spell::city::CityEffect::UranusBlessing) {
             weapons = weapons.max(1);
         }
-        (self.city_starting_xp(city), weapons)
+        weapons
     }
+}
+
+/// What a wizard whose reform retrains can give any unit.
+#[derive(Default)]
+struct Stock {
+    weapons: u8,
+    armor: Vec<crate::rules::Ability>,
+    gifts: Vec<(
+        f4x_def::rules::Source,
+        hecs::Entity,
+        Vec<f4x_def::rules::UnitGift>,
+    )>,
 }
 
 impl World {
@@ -953,25 +1054,28 @@ impl World {
         let content = self.shared_content();
         let own = self.units().unit_def(unit).map(|d| d.stats.clone());
         let mut givers: Vec<(Source, Vec<UnitGift>)> = Vec::new();
-        for b in self.city_buildings(city) {
-            givers.push((
-                Source::Building(b),
-                content.rules.buildings.get(b).trained.clone(),
-            ));
+        let corrupt = self.economy().corrupts_training(city);
+        if !corrupt {
+            for b in self.city_buildings(city) {
+                givers.push((
+                    Source::Building(b),
+                    content.rules.buildings.get(b).trained.clone(),
+                ));
+            }
+        }
+        for (s, _) in self.economy().city_spells(city) {
+            let def = content.rules.spells.get(s);
+            if !def.trained.is_empty() && (!corrupt || def.trains_in_evil) {
+                givers.push((Source::Spell(s), def.trained.clone()));
+            }
         }
         for (s, def) in content.rules.spells.iter() {
-            if def.trained.is_empty() {
+            if def.trained.is_empty() || corrupt {
                 continue;
             }
             let kept = self.has_global(owner, s)
                 || (def.reform && self.wizard(owner).is_some_and(|w| w.knows(s)));
             if kept {
-                givers.push((Source::Spell(s), def.trained.clone()));
-            }
-        }
-        for (s, _) in self.economy().city_spells(city) {
-            let def = content.rules.spells.get(s);
-            if !def.trained.is_empty() {
                 givers.push((Source::Spell(s), def.trained.clone()));
             }
         }
@@ -1037,6 +1141,122 @@ impl World {
         }
     }
 
+    /// What buildings that look after their garrison give the regular units in their city that
+    /// lack it.
+    pub(crate) fn refit_garrisons(&mut self, player: PlayerId, rng: &mut GameRng) {
+        use f4x_def::rules::Source;
+        let content = self.shared_content();
+        for city in self.player_cities(player) {
+            let buildings: Vec<_> = self
+                .city_buildings(city)
+                .into_iter()
+                .map(|b| (b, content.rules.buildings.get(b)))
+                .filter(|(_, def)| def.trains_garrison || def.arms_garrison)
+                .collect();
+            if buildings.is_empty() || self.economy().corrupts_training(city) {
+                continue;
+            }
+            let Some(at) = self.city_position(city) else {
+                continue;
+            };
+            let arms = buildings.iter().any(|(_, def)| def.arms_garrison);
+            let arms = arms.then(|| self.new_unit_arms(city, player));
+            for unit in self.units().units_at(at) {
+                let Some(def) = self.units().unit_def(unit) else {
+                    continue;
+                };
+                if !def.kind.is_normal() || self.units().unit_owner(unit) != Some(player) {
+                    continue;
+                }
+                let own = def.stats.clone();
+                for (b, def) in buildings.iter().filter(|(_, def)| def.trains_garrison) {
+                    if self.lacks_reform_gifts(unit, &def.trained) {
+                        let from = Source::Building(*b);
+                        self.apply_gifts(city, unit, player, from, &def.trained, Some(&own), rng);
+                    }
+                }
+                if let Some((weapons, armor)) = &arms {
+                    self.arm_unit(unit, *weapons, armor);
+                }
+            }
+        }
+    }
+
+    fn new_unit_arms(
+        &self,
+        city: hecs::Entity,
+        owner: PlayerId,
+    ) -> (u8, Vec<crate::rules::Ability>) {
+        self.economy()
+            .city_arms(city, owner, self.settings.rules.adamant_alchemy)
+    }
+
+    /// Weapons at least so fine, and the armor.
+    fn arm_unit(&mut self, unit: hecs::Entity, weapons: u8, armor: &[crate::rules::Ability]) {
+        let had = self.units().unit_weapon_quality(unit);
+        if weapons > had {
+            self.put(unit, crate::unit::WeaponQuality(weapons));
+        }
+        for &a in armor {
+            if !self.units().unit_has_ability(unit, a) {
+                self.grant_temp_ability(crate::rules::exec::Target::Unit(unit), a);
+            }
+        }
+    }
+
+    /// With shared minerals a reform that rearms also hands out what any city of the wizard can
+    /// make: the best arms, and what its buildings, reforms and global enchantments retrain.
+    fn retrain_unit(
+        &mut self,
+        unit: hecs::Entity,
+        player: PlayerId,
+        stock: &Stock,
+        rng: &mut GameRng,
+    ) {
+        self.arm_unit(unit, stock.weapons, &stock.armor);
+        let own = self.units().unit_def(unit).map(|d| d.stats.clone());
+        for (from, city, gifts) in &stock.gifts {
+            if self.lacks_reform_gifts(unit, gifts) {
+                self.apply_gifts(*city, unit, player, *from, gifts, own.as_ref(), rng);
+            }
+        }
+    }
+
+    fn stock_of(&self, player: PlayerId) -> Stock {
+        use f4x_def::rules::Source;
+        let rules = &self.content.rules;
+        let mut stock = Stock::default();
+        let mut seen = Vec::new();
+        let cities = self.player_cities(player);
+        for &city in &cities {
+            let (weapons, armor) = self.new_unit_arms(city, player);
+            stock.weapons = stock.weapons.max(weapons);
+            for a in armor {
+                if !stock.armor.contains(&a) {
+                    stock.armor.push(a);
+                }
+            }
+            for b in self.city_buildings(city) {
+                let gifts = &rules.buildings.get(b).retrains;
+                if !gifts.is_empty() && !seen.contains(&b) {
+                    seen.push(b);
+                    stock.gifts.push((Source::Building(b), city, gifts.clone()));
+                }
+            }
+        }
+        if let (Some(&city), Some(wizard)) = (cities.first(), self.wizard(player)) {
+            for (s, def) in rules.spells.iter() {
+                let kept = !def.retrains.is_empty()
+                    && (self.has_global(player, s) || (def.reform && wizard.knows(s)));
+                if kept {
+                    let gifts = def.retrains.clone();
+                    stock.gifts.push((Source::Spell(s), city, gifts));
+                }
+            }
+        }
+        stock
+    }
+
     /// What the wizard's reforms give each unit as a turn passes.
     pub(crate) fn rearm_units(&mut self, player: PlayerId, rng: &mut GameRng) {
         use f4x_def::rules::{Source, UnitGift};
@@ -1057,28 +1277,36 @@ impl World {
         let Some(city) = self.player_cities(player).first().copied() else {
             return;
         };
+        let rearms = each.iter().any(|(_, g)| **g == UnitGift::Rearm);
+        let stock =
+            (rearms && self.economy().shares_minerals(player)).then(|| self.stock_of(player));
         for unit in self.units().player_units(player) {
             let Some(def) = self.units().unit_def(unit) else {
                 continue;
             };
-            if !def.kind.is_normal() {
-                continue;
-            }
+            let normal = def.kind.is_normal();
+            // A creature or hero gets what is for the undead.
+            let fits = |g: &UnitGift| normal || matches!(g, UnitGift::IfUndead(_));
             let own = def.stats.clone();
             for &(spell, gift) in &each {
                 if *gift == UnitGift::Rearm {
                     for &(reform, def) in &known {
-                        if self.lacks_reform_gifts(unit, &def.trained) {
+                        let gifts: Vec<UnitGift> =
+                            def.trained.iter().filter(|g| fits(g)).cloned().collect();
+                        if self.lacks_reform_gifts(unit, &gifts) {
                             let from = Source::Spell(reform);
-                            let gifts = &def.trained;
+                            let gifts = &gifts;
                             self.apply_gifts(city, unit, player, from, gifts, Some(&own), rng);
                         }
                     }
-                } else if self.lacks_reform_gifts(unit, std::slice::from_ref(gift)) {
+                } else if fits(gift) && self.lacks_reform_gifts(unit, std::slice::from_ref(gift)) {
                     let from = Source::Spell(spell);
                     let gifts = std::slice::from_ref(gift);
                     self.apply_gifts(city, unit, player, from, gifts, Some(&own), rng);
                 }
+            }
+            if let Some(stock) = stock.as_ref().filter(|_| normal) {
+                self.retrain_unit(unit, player, stock, rng);
             }
         }
     }
@@ -1092,6 +1320,7 @@ impl World {
             | UnitGift::Afloat(inner)
             | UnitGift::IfUndead(inner)
             | UnitGift::Ashore(inner)
+            | UnitGift::WithOres { gift: inner, .. }
             | UnitGift::Only { gift: inner, .. }
             | UnitGift::Except { gift: inner, .. } = gift
             {
@@ -1131,6 +1360,12 @@ impl World {
                 let UnitGift::Afloat(inner) = gift else {
                     continue;
                 };
+                if let UnitGift::Grant(a) = **inner {
+                    self.grant_temp_ability(
+                        Target::Unit(unit),
+                        crate::rules::Ability::new(a.num()),
+                    );
+                }
                 if let UnitGift::Modify {
                     stat,
                     op,
@@ -1199,11 +1434,10 @@ impl World {
                         gift,
                     ),
                     UnitGift::Ashore(gift) => (!sails, gift),
-                    UnitGift::WithOres { ores, gift } => (
-                        ores.iter()
-                            .all(|&o| self.economy().city_ore_veins(city, o) > 0),
-                        gift,
-                    ),
+                    UnitGift::WithOres { ores, gift } => {
+                        let held = self.economy().city_ores(city, owner);
+                        (ores.iter().all(|o| held.contains(o)), gift)
+                    }
                     UnitGift::Afloat(gift) => (sails, gift),
                     _ => break,
                 };
@@ -1225,43 +1459,17 @@ impl World {
                 | UnitGift::IfUndead(_)
                 | UnitGift::Rearm
                 | UnitGift::Afloat(_) => None,
-                UnitGift::BetterWeapons(finer) => {
-                    let had = self
-                        .ecs
-                        .get::<&crate::unit::WeaponQuality>(unit)
-                        .map_or(0, |w| w.0);
-                    self.put(unit, crate::unit::WeaponQuality(had.saturating_add(*finer)));
-                    None
-                }
+                // Given with the unit's weapons (`Economy::city_arms`).
+                UnitGift::BetterWeapons(_) | UnitGift::OreWeapons => None,
                 UnitGift::Channel => {
-                    let m = content.rules.config.abilities.mutation.clone();
-                    let (marker, ability, change) = match rng.roll(3) {
-                        1 => (
-                            m.armor_marker,
-                            None,
-                            Some((Stat::Defense, ModOp::Add, m.armor_defense)),
-                        ),
-                        2 => (
-                            m.wings_marker,
-                            Some(m.wings_ability),
-                            Some((Stat::Moves, ModOp::Min, m.wings_moves)),
-                        ),
-                        _ => (
-                            m.breath_marker,
-                            Some(m.breath_ability),
-                            Some((Stat::Thrown, ModOp::Set, m.breath_strength)),
-                        ),
-                    };
-                    for a in [Some(m.mutated), Some(marker), ability]
-                        .into_iter()
-                        .flatten()
-                    {
-                        self.grant_temp_ability(
-                            Target::Unit(unit),
-                            crate::rules::Ability::new(a.num()),
-                        );
+                    use crate::unit::mutation::Mutation;
+                    let all = [Mutation::Armor, Mutation::Wings, Mutation::Breath];
+                    if self.gets_every_change(owner) {
+                        self.channel_into(unit, owner, rng);
+                    } else if !self.units().unit_is_mutated(unit) {
+                        self.apply_mutation(unit, all[rng.roll(all.len() as u32) as usize - 1]);
                     }
-                    change
+                    None
                 }
                 UnitGift::Undead => {
                     self.make_undead(unit);
@@ -1402,9 +1610,8 @@ impl World {
                 }
             }
             ProductionItem::Unit(u) => {
-                let (xp, weapons) =
-                    self.economy()
-                        .new_unit_start(city, owner, self.settings.rules.adamant_alchemy);
+                let xp = self.economy().city_training_xp(city);
+                let (weapons, armor) = self.new_unit_arms(city, owner);
                 if self.economy().costs_a_citizen(u) {
                     self.change_population(city, |p| {
                         p.figures = p.figures.saturating_sub(1).max(1)
@@ -1413,16 +1620,7 @@ impl World {
                 let unit = self.spawn_unit(owner, at, u);
                 self.doom_mastery_mutates(unit, owner, rng);
                 self.put(unit, Experience(xp));
-                if weapons > 0 {
-                    self.put(unit, crate::unit::WeaponQuality(weapons));
-                }
-                for ability in self.economy().city_ore_abilities(
-                    city,
-                    owner,
-                    self.settings.rules.adamant_alchemy,
-                ) {
-                    self.grant_temp_ability(crate::rules::exec::Target::Unit(unit), ability);
-                }
+                self.arm_unit(unit, weapons, &armor);
                 self.give_trained_gifts(city, unit, owner, rng);
             }
             ProductionItem::TradeGoods | ProductionItem::Housing => return None,

@@ -77,6 +77,10 @@ halves. Land (`Mineral`, `Terrain`, `Volcanoes`, `WaterSquares`, `ShoreSquares`)
 
 A spell's `trained` list is what units trained under it (or in the city it is on) get: `Grant(ability)`, `Revoke(ability)`, `Modify`, `Cast`, `ByOre`, `Weapons(quality)`, `PerReligiousBuilding(stat, value)`, `Enchant(spell)`, `BetterWeapons(steps)`, `Undead`, `Channel`, `PerStat(stat, from)`, `Rearm`, and around any of them `When(condition, gift)`, `AtFortress(gift)`, `Afloat(gift)`, `Ashore(gift)`, `Only(units, gift)`, `Except(units, gift)`, `WithBuilding(building, gift)`, `WithOres(ores, gift)`, `IfUndead(gift)`, `Chance(percent, gift)`. A spell may also name `garrison` rules (what its city enchantment does to the defenders in battle), `war_spells` (battlefield spells in each of its wizard's battles) and `siege_spells`, and count what a city has with `scaled`.
 
+`OreWeapons` in a city enchantment's `trained` makes the city work the ores in reach as a building with the tag `Weapons` does, and `BetterWeapons(n)` (also in a building's) makes the arms n ores finer. A building with `trains_garrison` gives its `trained` list also to the regular units in its city that lack an ability or enchantment of it, one with `arms_garrison` the arms of new units; both as a turn begins. `retrains` (buildings, reforms, global enchantments) is handed to units already serving by a reform with `each_turn: [Rearm]` once the wizard shares minerals: put an ability into the list that marks who has had it. `trains_in_evil` lets a city enchantment's gifts through under Evil Presence.
+
+An ability's `map_moves` are squares more on the map and not in battle. Its `on_ground` effects come at sea (`sea`), at a node (`node`), and on any ground `with` one of some abilities or `under` a global enchantment of the owner.
+
 A spell that calls a unit into a battle may list `summon_gifts`, rows of `(needs: [...], give: ...)` (`MakerGift`):
 each row whose needs are all met gives the called unit something for that battle. The needs and gives are those of
 `MakerNeed` and `MakerGive` in `defs.rs`: what the wizard knows, holds or has in play, what stands in the fortress

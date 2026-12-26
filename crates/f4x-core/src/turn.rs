@@ -75,6 +75,8 @@ impl World {
         }
         self.process_experience(player);
         self.heal_units(player, rng);
+        self.complete_changes(player);
+        self.refit_garrisons(player, rng);
         self.rearm_units(player, rng);
         events
     }

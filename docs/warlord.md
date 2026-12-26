@@ -123,6 +123,17 @@ A race's own building, the Military Workshop, the Caravanserai and a starving ci
 (`CreateUnit.CAS`). New units start at levels 2 to 4 with Barracks, War College or Altar of Battle, by starting experience.
 Children of the Mother and Survival Instinct give trained units lasting gifts (`trained`).
 
+What a city gives its units (`CreateUnit.CAS`, `OverlandEndTurn.CAS`; tests in `c9_warlord_arms.rs`):
+
+- Weapons and armor are made in one place, `Economy::city_arms`: an Alchemists' Guild or a Philosopher's Stone works the best ore in reach; a Lava Smelter, and a guild and a Stone together, each make it one ore finer (`BetterWeapons`). Beyond adamantium comes orihalcon armor (`armor_beyond_weapons`). With Strategic Logistic the ores of all the wizard's cities count, but the city still needs its own smith.
+- At the start of each turn a Caravanserai gives the regular units in its city those arms (`arms_garrison`), and a Military Workshop its black powder (`trains_garrison`).
+- Evil Presence keeps everything from new units but the gifts of their race and of the wizard's retorts, and Necropolis (`trains_in_evil`).
+- Upgrade & Retrain gives serving units what the reforms give new ones, and Bloodlust to the undead with a Pneuma Reactor. With Strategic Logistic it adds the best arms of any city and the `retrains` lists of buildings, reforms and global enchantments. The abilities 219 to 223 note what a unit has had, so that nothing is given twice.
+- Moves that count on the map alone (Caravan Logistic, the Nomads' Wayfaring) are an ability's `map_moves`.
+- Under Doom Mastery (`every_change_under`) Chaos Channels and Chaos' Blessing give all three changes, heroes with one get the rest, and Warp Creature does all three harms.
+- A volcano raised near a city of its caster draws a second time for a mineral (`volcano_near_city`). The script's own test for the city is turned round and can never hold; the game does what the help text says.
+- The Midget Submarine is submerged at sea, without a body, or under Ruler of Underworld (ability 224). A Tree of Life halves what unrest is left for a wizard whose home race is the city's (`home_unrest_percent`).
+
 A unit may have two ranged attacks (`combat.md`); Poison is its own stat; `ToDefend` is `BlockPercent`.
 
 ## Item powers

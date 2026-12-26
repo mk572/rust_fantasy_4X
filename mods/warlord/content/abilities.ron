@@ -2,6 +2,14 @@
 // the doubled one half as much again.
 (
     add: [
+        // What `CreateUnit.CAS` notes on a unit about where it was trained.
+        (num: 219, id: "caravan_logistic", help: Some(3928), description: "Caravans supply it: it moves 2 squares more on the map.", map_moves: 2, effects: []),
+        (num: 220, id: "wayfaring", help: Some(3929), description: "At home on the road: it moves 1 square more on the map.", map_moves: 1, effects: []),
+        (num: 221, id: "local_tradition", help: Some(3930), description: "Trained in the tradition of its city.", effects: []),
+        (num: 222, id: "archmages_pupil", help: Some(3931), description: "An Archmage taught it.", effects: []),
+        // `UnitCalcPre.CAS`: the Midget Submarine under water, or where it can go through the ground.
+        (num: 224, id: "submerge", help: Some(3933), description: "Under water nobody sees it and few weapons reach it.", unmeasured: true, on_ground: Some((sea: true, with: [48 /* non_corporeal */], under: Some(625 /* ruler_of_underworld */), effects: [(effect: GrantAbility(20 /* fire_immunity */)), (effect: GrantAbility(136 /* lightning_resistance */)), (effect: GrantAbility(71 /* weapon_immunity */)), (effect: GrantAbility(43 /* missile_immunity */)), (effect: GrantAbility(32 /* invisibility */))])), effects: []),
+        (num: 223, id: "master_mariners", help: Some(3932), description: "Its crew are master mariners.", effects: []),
         // Logistics doubled (`HeroBonus` tier 2), which a Procurator's Wanderer has.
         (num: 215, id: "super_logistics", help: Some(3903), description: "Hero ability: Super Logistics.", per_level: Some((numerator: 3, denominator: 4, level_offset: 1)), unmeasured: true, effects: []),
         (num: 189, id: "power_engine", help: Some(3906), description: "Driven by an engine.", effects: []),

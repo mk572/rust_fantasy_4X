@@ -33,6 +33,12 @@ pub struct GroundGift {
     pub sea: bool,
     #[serde(default)]
     pub node: Option<Realm>,
+    /// On any ground, for a bearer with one of these.
+    #[serde(default)]
+    pub with: Vec<Id<AbilityDef>>,
+    /// On any ground, for a bearer whose wizard keeps this global enchantment.
+    #[serde(default)]
+    pub under: Option<SpellId>,
     pub effects: Vec<EffectRule>,
 }
 
@@ -525,6 +531,9 @@ pub struct AbilityDef {
     /// Its bearer's shots destroy, the save lowered by one for each of so many percent to hit.
     #[serde(default)]
     pub shots_destroy_per: Option<i32>,
+    /// The squares more its bearer moves on the map, and not in battle.
+    #[serde(default)]
+    pub map_moves: HalfInt,
     /// The bearer begins each battle whole.
     #[serde(default)]
     pub starts_whole: bool,
@@ -826,6 +835,19 @@ pub struct BuildingDef {
     pub garrison_hall: Option<GarrisonHall>,
     #[serde(default)]
     pub trained: Vec<UnitGift>,
+    /// The percent of the unrest that is left which stays, in a city of its wizard's home race.
+    #[serde(default)]
+    pub home_unrest_percent: Option<i32>,
+    /// The regular units in its city get what it gives new ones as a turn passes.
+    #[serde(default)]
+    pub trains_garrison: bool,
+    /// The regular units in its city get the weapons and armor of new ones as a turn passes.
+    #[serde(default)]
+    pub arms_garrison: bool,
+    /// Gifts that a reform which rearms, with shared minerals, hands to units already serving
+    /// that lack them, wherever the building stands.
+    #[serde(default)]
+    pub retrains: Vec<UnitGift>,
     #[serde(default)]
     pub reformed: Vec<ReformEffects>,
     #[serde(default)]
@@ -1064,6 +1086,8 @@ pub enum UnitGift {
         percent: u32,
         gift: Box<UnitGift>,
     },
+    /// The city smiths the weapons of the finest ore in reach, as an alchemists' guild does.
+    OreWeapons,
     /// Weapons this much finer than the unit would start with.
     BetterWeapons(u8),
     /// The gift, for a unit that is undead.
@@ -1830,6 +1854,13 @@ pub struct SpellDef {
     /// Battlefield spells that stand for the enchantment's wizard as each of their battles begins.
     #[serde(default)]
     pub war_spells: Vec<Id<SpellDef>>,
+    /// Its gifts reach new units even where Evil Presence keeps the others away.
+    #[serde(default)]
+    pub trains_in_evil: bool,
+    /// Gifts that a reform which rearms, with shared minerals, hands to units already serving
+    /// that lack them.
+    #[serde(default)]
+    pub retrains: Vec<UnitGift>,
     /// Gifts every unit of the reform's wizard gets as a turn passes.
     #[serde(default)]
     pub each_turn: Vec<UnitGift>,
@@ -2507,6 +2538,9 @@ pub struct BattleRules {
     pub dispel_die: u32,
     pub to_hit: ToHitRules,
     pub weapon_material_bonus: Vec<i32>,
+    /// The ability a new unit has whose weapons would be finer than the finest.
+    #[serde(default)]
+    pub armor_beyond_weapons: Option<Id<AbilityDef>>,
     pub lucky: LuckyRules,
     pub fields: FieldRules,
     pub touches: TouchRules,
@@ -2716,6 +2750,8 @@ pub struct OverlandChanges {
     pub dispel_squares: Vec<(SpellId, DispelSquare)>,
     pub holy_arms_ends_holy_weapons: bool,
     pub earthquake_ignores_wards: bool,
+    /// A second chance of a mineral for a volcano raised near a city of its caster.
+    pub volcano_near_city: Option<VolcanoOres>,
     pub meteor_spares_own: bool,
     pub evil_omens_spares_keeper: bool,
     pub guardian_node_power: i32,
@@ -2724,6 +2760,15 @@ pub struct OverlandChanges {
     pub time_stop_skill_loss: Option<(i32, i32)>,
     pub seismic_is_aimed: bool,
     pub binding_copies: Option<(u32, u32, u32)>,
+}
+
+/// One draw of a mineral: a number below `out_of`, and how many of them bring each.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VolcanoOres {
+    pub squares: u32,
+    pub out_of: u32,
+    pub ores: Vec<(crate::map::FeatureId, u32)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -2895,6 +2940,9 @@ pub struct MutationRules {
     pub armor_defense: i32,
     pub wings_moves: i32,
     pub breath_strength: i32,
+    /// The global enchantment whose keeper's channels and warped creatures get every change.
+    #[serde(default)]
+    pub every_change_under: Option<SpellId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

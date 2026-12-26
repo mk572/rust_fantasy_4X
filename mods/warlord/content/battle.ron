@@ -4,6 +4,8 @@
 // Regeneration heals what the unit, spell or item says, 2 where none of them says.
 Patch(
     turn_limit: 50,
+    // Arms finer than adamantium are orihalcon armor (`CreateUnit.CAS`).
+    armor_beyond_weapons: Some(147 /* orihalcon_armor */),
     regeneration_heals: 2,
     // Counter Magic is a fixed pool of 70 that each countered or passed spell lowers by 10.
     counter_magic_pool: Some(70),

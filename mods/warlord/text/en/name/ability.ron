@@ -30,4 +30,10 @@
     216: "Tangling Roots",  // tangling_roots
     217: "Rooted",  // rooted
     218: "Ponderous",  // ponderous
+    219: "Caravan Logistic",  // caravan_logistic
+    220: "Wayfaring",  // wayfaring
+    221: "Local Tradition",  // local_tradition
+    222: "Archmage's Pupil",  // archmages_pupil
+    224: "Submerge",  // submerge
+    223: "Master Mariners",  // master_mariners
 }

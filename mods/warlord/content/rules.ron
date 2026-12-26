@@ -139,6 +139,8 @@ Patch(
         // What Caster of Magic changed in the way spells act on the map.
         changes: (gaia_size_percent: Some(50), gaia_forest_factor: 3, stream_calms: Some(3), life_force_power_a_citizen: 1,
             volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,
+            // `OLSpell.CAS`: near a city of the caster a volcano without a mineral has three chances in ten of one.
+            volcano_near_city: Some((squares: 2, out_of: 500, ores: [(23 /* orihalcon_ore */, 2), (2 /* adamantium_ore */, 8), (12 /* mithril_ore */, 10), (10 /* gold_ore */, 20), (19 /* silver_ore */, 20), (5 /* coal */, 20), (11 /* iron_ore */, 20), (9 /* gem */, 20), (17 /* quork */, 20), (6 /* crysx_crystal */, 10)])),
             no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
             eternal_night: Some(50), evil_presence_calm: true, consecration_purifies: true,
             heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
@@ -214,7 +216,8 @@ Patch(
         ),
     ),
     // Which spell adds an item power is the power's own `artifact_only` (Warlord), so `item` is the base's.
-    abilities: (mutation: (breath_strength: 4)),
+    // Doom Mastery's keeper gives and warps with all three changes (`CreateUnit.CAS`, `OLSpell.CAS`, `UnitCalcPre.CAS`).
+    abilities: (mutation: (breath_strength: 4, every_change_under: Some(116 /* doom_mastery */))),
     // The five levels of the magic power setting (the program's Min, Low, Fair, High and Max) and the node power
     // `(power + 8) * (level + 2) / 4` of `Players_Update_Magic_Power` (WIZARDS.EXE): the percents are (level + 2) / 4.
     node: (power_add: 8, node_power_step: 12 /* a year of twelve turns: an Astrologer's node makes two more power each year */),

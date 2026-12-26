@@ -130,6 +130,33 @@ impl World {
         self.make_volcano(owner, at, rng, true)
     }
 
+    /// The second draw of a mineral, for a volcano raised near a city of its caster.
+    fn volcano_near_city(
+        &self,
+        owner: PlayerId,
+        at: Position,
+        rng: &mut dyn Rng,
+    ) -> Option<f4x_def::map::FeatureId> {
+        let changes = &self.content.rules.config.spell_effects.changes;
+        let draw = changes.volcano_near_city.as_ref()?;
+        let map = self.map.as_ref()?;
+        let near = self.economy().cities_of(owner).into_iter().any(|(_, c)| {
+            c.plane == at.plane
+                && map.plane(at.plane).chebyshev((at.x, at.y), (c.x, c.y)) <= draw.squares
+        });
+        if !near {
+            return None;
+        }
+        let mut roll = rng.next_u32() % draw.out_of.max(1);
+        draw.ores.iter().find_map(|&(ore, share)| {
+            if roll < share {
+                return Some(ore);
+            }
+            roll -= share;
+            None
+        })
+    }
+
     fn make_volcano(
         &mut self,
         owner: PlayerId,
@@ -174,6 +201,10 @@ impl World {
             } else {
                 None
             };
+        let mineral = match armageddon {
+            false => mineral.or_else(|| self.volcano_near_city(owner, at, rng)),
+            true => mineral,
+        };
         let ships: Vec<hecs::Entity> = self
             .units()
             .units_at(at)

@@ -33,17 +33,18 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 
 | Script | State |
 |--------|-------|
-| `CreateUnit.CAS` | checked: race changes, race buildings, Military Workshop, Caravanserai, starving recruits |
+| `CreateUnit.CAS` | checked line by line |
 | `UnitCalcPre.CAS` | partly: the enchantments, global enchantments, masteries and lords; not the hero abilities or the score options |
 | `UnitCalc.CAS` | checked: the battle ground and the smaller rules are in (`warlord.md`, "Small rules of units") |
-| `DisAbil.CAS` | not checked |
+| `DisAbil.CAS` | checked: it only draws the lines of a unit's sheet; the Wanderer's line is open |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
 | `EndofCombat.CAS` | checked: but for Book Collectors (a score option) and a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
 | `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line; the score options in them are open |
 | `OverlandEndTurn.CAS` | the land of the world is in; open: the feelings of its "Threat Perception" (see Diplomacy) and the score options |
-| `OLSpell.CAS`, `COSpell.CAS` | read; open: the ore a raised volcano may bring, Floating Island with Mariner Mastery, and the resistance rolls of Hierophany and Rust under Fate Mastery |
-| `EnterGame.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
+| `OLSpell.CAS`, `COSpell.CAS` | read; open: the resistance rolls of Hierophany and Rust under Fate Mastery |
+| `DisInfo.CAS` | checked: it only draws |
+| `EnterGame.CAS`, `MASTER.CAS` | not audited |
 
 ## Diplomacy
 

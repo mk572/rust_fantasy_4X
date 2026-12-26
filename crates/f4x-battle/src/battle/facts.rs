@@ -231,13 +231,20 @@ impl BattleFacts {
         use f4x_def::rules::effects::Effect;
         use f4x_def::rules::stats::{passive_modifiers, Source};
         let abilities = &self.content.rules.abilities;
+        let kept = &self.side(unit.side).wizard.globals;
+        let has = |a: &f4x_def::rules::Id<f4x_def::rules::AbilityDef>| {
+            unit.has(f4x_def::rules::Ability::new(a.num()))
+        };
         let gifts: Vec<_> = unit
             .sheet()
             .abilities
             .iter()
             .filter_map(|&a| Some((a, abilities.try_get(a)?.on_ground.clone()?)))
             .filter(|(_, g)| {
-                (g.sea && ocean) || (g.node.is_some() && g.node == self.ground.node_site)
+                (g.sea && ocean)
+                    || (g.node.is_some() && g.node == self.ground.node_site)
+                    || g.with.iter().any(has)
+                    || g.under.is_some_and(|s| kept.contains(&s))
             })
             .collect();
         if gifts.is_empty() {

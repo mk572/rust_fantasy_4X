@@ -24,10 +24,28 @@ impl World {
         if units.unit_counts_as_undead(unit) {
             return Err(TargetError::Undead);
         }
-        if units.unit_is_mutated(unit) {
+        let all = units
+            .unit_owner(unit)
+            .is_some_and(|o| self.gets_every_change(o));
+        let full = !all || self.missing_changes(unit).is_empty();
+        if units.unit_is_mutated(unit) && full {
             return Err(TargetError::AlreadyMutated);
         }
         Ok(())
+    }
+
+    /// Whether the player keeps the enchantment under which channels give every change.
+    pub(crate) fn gets_every_change(&self, player: crate::player::PlayerId) -> bool {
+        let mutation = &self.content.rules.config.abilities.mutation;
+        (mutation.every_change_under).is_some_and(|spell| self.has_global(player, spell))
+    }
+
+    fn missing_changes(&self, unit: hecs::Entity) -> Vec<Mutation> {
+        let rules = &self.content.rules.config.abilities.mutation;
+        [Mutation::Armor, Mutation::Wings, Mutation::Breath]
+            .into_iter()
+            .filter(|m| !self.units().unit_has_ability(unit, m.marker(rules)))
+            .collect()
     }
 
     fn mutations_for(&self, unit: hecs::Entity) -> Vec<Mutation> {
@@ -39,6 +57,41 @@ impl World {
             units.unit_stat(unit, Stat::Ranged),
             units.unit_stat(unit, Stat::Thrown),
         )
+    }
+
+    /// The changes the unit gets: one, or all it lacks for a caster with every change.
+    pub(crate) fn channel_into(
+        &mut self,
+        unit: hecs::Entity,
+        caster: crate::player::PlayerId,
+        rng: &mut GameRng,
+    ) -> Vec<Mutation> {
+        if self.gets_every_change(caster) && self.check_mutate(unit).is_ok() {
+            let missing = self.missing_changes(unit);
+            for &change in &missing {
+                self.apply_mutation(unit, change);
+            }
+            return missing;
+        }
+        self.mutate(unit, rng).into_iter().collect()
+    }
+
+    /// Heroes with one of the changes get the others under the enchantment that gives them all.
+    pub(crate) fn complete_changes(&mut self, player: crate::player::PlayerId) {
+        if !self.gets_every_change(player) {
+            return;
+        }
+        for unit in self.units().player_units(player) {
+            let units = self.units();
+            let hero = units
+                .unit_def(unit)
+                .is_some_and(|d| d.kind == UnitKind::Hero);
+            if hero && units.unit_is_mutated(unit) {
+                for change in self.missing_changes(unit) {
+                    self.apply_mutation(unit, change);
+                }
+            }
+        }
     }
 
     pub(crate) fn mutate(&mut self, unit: hecs::Entity, rng: &mut GameRng) -> Option<Mutation> {

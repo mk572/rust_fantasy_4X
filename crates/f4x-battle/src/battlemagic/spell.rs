@@ -1134,11 +1134,24 @@ impl Battle {
         if kinds.is_empty() {
             return vec![BattleEvent::SpellResisted { unit: target }];
         }
-        let kind = kinds[self.roll(kinds.len() as u32) as usize - 1];
-        mods.extend(warp_mods(kind, spell, self.rules()));
+        let every = self
+            .content
+            .rules
+            .config
+            .abilities
+            .mutation
+            .every_change_under;
+        let every = every.is_some_and(|s| self.caster_has_global(player, s));
+        let picked = match every {
+            true => kinds,
+            false => vec![kinds[self.roll(kinds.len() as u32) as usize - 1]],
+        };
+        for &kind in &picked {
+            mods.extend(warp_mods(kind, spell, self.rules()));
+        }
         self.enchant_unit(target, spell, player, &mods, &[]);
-        self.units[target].warp = Some(kind);
-        self.units[target].warped.push(kind);
+        self.units[target].warp = picked.last().copied();
+        self.units[target].warped.extend(picked);
         vec![BattleEvent::SpellEnchanted {
             unit: target,
             spell,

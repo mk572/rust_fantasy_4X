@@ -619,13 +619,14 @@ impl World {
             .filter(|&o| sharing.iter().any(|&c| economy.city_ore_veins(c, o) > 0))
             .collect();
         let adamant = self.settings.rules.adamant_alchemy;
+        let (weapons, abilities) = economy.city_arms(city, player, adamant);
         Some(Headquarters {
             buildings,
             works,
             spells: economy.city_spells(city).into_iter().map(|s| s.0).collect(),
             ores,
-            weapons: economy.city_ore_weapons(city, player, adamant),
-            abilities: economy.city_ore_abilities(city, player, adamant),
+            weapons,
+            abilities,
             experience: economy.city_starting_xp(city),
         })
     }

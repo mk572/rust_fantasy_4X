@@ -529,7 +529,7 @@ impl WorldHost<'_> {
                 }
             }
             U::ChaosChannels => {
-                if let Some(mutation) = self.world.mutate(unit, &mut *self.rng) {
+                for mutation in self.world.channel_into(unit, player, &mut *self.rng) {
                     self.events.push(Event::UnitMutated { unit, mutation });
                 }
             }

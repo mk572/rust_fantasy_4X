@@ -1737,11 +1737,19 @@ impl<'a> Economy<'a> {
             pacify += self.police_order(city, owner, police);
         }
         let stream = self.city_has_effect(city, CityEffect::StreamOfLife);
-        match self.content.rules.config.spell_effects.changes.stream_calms {
-            _ if !stream => (raw_rebels - pacify).clamp(0, figures as i32) as u32,
-            Some(calmed) => (raw_rebels - pacify - calmed).clamp(0, figures as i32) as u32,
-            None => 0,
+        let calmed = match self.content.rules.config.spell_effects.changes.stream_calms {
+            _ if !stream => 0,
+            Some(calmed) => calmed,
+            None => return 0,
+        };
+        let mut left = (raw_rebels - pacify - calmed).max(0);
+        if left > 0 && race_id.is_some() && capital == race_id {
+            for b in self.built(city).iter().flat_map(|b| b.iter()) {
+                let stays = rules.buildings.get(*b).home_unrest_percent;
+                left = left * stays.unwrap_or(100) / 100;
+            }
         }
+        left.min(figures as i32) as u32
     }
 
     fn scaled_modifiers(

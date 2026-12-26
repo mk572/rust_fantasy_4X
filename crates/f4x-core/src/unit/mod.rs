@@ -779,7 +779,15 @@ impl<'a> UnitView<'a> {
     }
 
     pub fn unit_max_moves(&self, unit: hecs::Entity) -> HalfInt {
-        let moves = self.unit_moves(unit).max(HalfInt::ZERO);
+        let on_map = (self.abilities_shared(unit).iter())
+            .filter_map(|a| {
+                self.content
+                    .rules
+                    .abilities
+                    .try_get(f4x_def::rules::Id::new(a.num()))
+            })
+            .fold(HalfInt::ZERO, |sum, def| sum + def.map_moves);
+        let moves = self.unit_moves(unit).max(HalfInt::ZERO) + on_map;
         // Wind Mastery: our rule.
         if self.is_ship_or_flier(unit) {
             if let Some(owner) = self.unit_owner(unit) {
