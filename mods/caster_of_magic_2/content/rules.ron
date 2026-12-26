@@ -168,7 +168,22 @@ Patch(
             (event: conjunction_nature, weight: 1),
             (event: conjunction_sorcery, weight: 1),
             (event: aether_flux, weight: 1),
+            (event: monster_invasion, weight: 1, from_turn: 50),
+            (event: raising_island, weight: 1, from_turn: 160),
         ],
+        // Monster Invasion and Raising Island (`Game.pas`; the turns are those of `MODDING.INI`).
+        invasion: Some((turns_less: 25, cost_per_turn: 2, least_part: 3, squares: 3, out_of: 50, stacks: [
+            (chance: 4, size: (base: 0, rolls: 2, step: 1)), (chance: 1, size: (base: 2, rolls: 2, step: 1)),
+        ])),
+        island: Some((land: 1, sea: 1, site: 18 /* ruins */, sites: 3, guards: (base: 3999, rolls: 2000, step: 1),
+            guard_realms: [(Nature, 1), (Sorcery, 1), (Chaos, 1), (Life, 1), (Death, 1)],
+            first_hoard: (spell: 4),
+            hoards: [
+                (mana: Some((base: 5999, rolls: 3000, step: 1))),
+                (spell: 3),
+                (items: [(base: 2999, rolls: 1000, step: 1)]),
+                (items: [(base: 1499, rolls: 1000, step: 1), (base: 1499, rolls: 1000, step: 1)]),
+            ])),
         donation_die: 5, donation_per_turn: true, rebellion_held_on_tie: true,
         gift_value: 3100, gift_any_item: true,
         flux_cost_cut: 0, moon_gain_percent: 0, moon_loss_percent: 0, stroke_mastery_research: 10000,

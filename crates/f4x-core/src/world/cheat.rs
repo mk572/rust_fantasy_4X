@@ -360,6 +360,18 @@ impl World {
         budget: i32,
         rng: &mut rand_pcg::Pcg64Mcg,
     ) {
+        self.raise_lair_of(pos, feature, None, budget, rng);
+    }
+
+    /// Its guards are of the realm, or of one that suits the site.
+    pub(crate) fn raise_lair_of(
+        &mut self,
+        pos: Position,
+        feature: crate::map::FeatureId,
+        realm: Option<Realm>,
+        budget: i32,
+        rng: &mut rand_pcg::Pcg64Mcg,
+    ) {
         use crate::feature::def::FeatureKind;
         use crate::feature::lair::create;
         let Some(def) = self.content.features.try_get(feature) else {
@@ -386,6 +398,7 @@ impl World {
             &self.content,
             plane,
             site,
+            realm,
             budget,
             guards,
             treasure,

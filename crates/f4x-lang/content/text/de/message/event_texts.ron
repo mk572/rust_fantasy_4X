@@ -81,4 +81,6 @@
     (event: 19, voice: 1, text: "Die Flut ist verebbt. Zauber kosten wieder wie eh und je."),
     (event: 19, voice: 3, text: "Ätherflut! Die Winde der Magie wehen stark, und jeder Zauber kostet nur die Hälfte."),
     (event: 20, voice: 3, text: "Ein Geistesblitz! Jeder Magier erkennt mit einem Mal, wie sein Zauber zu vollenden ist."),
+    (event: 21, voice: 3, text: "Monsterinvasion! Wilde Magie bricht hervor und ruft Kreaturen in die Länder der Magier: {unit}, insgesamt {number}."),
+    (event: 22, voice: 3, text: "Eine versunkene Stadt taucht auf! Ein Vulkan hebt eine Insel aus dem Meer, und an seinen Hängen stehen Ruinen voller Schätze samt ihren Wächtern."),
 ]

@@ -78,6 +78,9 @@ pub fn compose(
         .ore
         .map(|num| names.word(&format!("ore.{num}")))
         .unwrap_or_default();
+    let unit = notice
+        .unit
+        .map_or_else(String::new, |n| names.unit_term(n).text);
     let lang = words.language();
     let plural = |n: u32| words.get("event.plural_ending", &Args::new().count("n", n as i32));
     Some(
@@ -95,6 +98,7 @@ pub fn compose(
             .replace("{ore:A}", &ore.render_form("A", lang))
             .replace("{ore}", &ore.text)
             .replace("{item}", item)
+            .replace("{unit}", &unit)
             .replace("{units}", &count(notice.lost_units, "event.number"))
             .replace("{people}", &count(notice.lost_population, "event.thousand"))
             .replace("{buildings}", &count(notice.lost_buildings, "event.number"))
@@ -224,6 +228,7 @@ mod tests {
             "ore:a",
             "ore:A",
             "item",
+            "unit",
             "units",
             "people",
             "buildings",

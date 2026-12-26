@@ -3737,6 +3737,64 @@ pub struct EventRules {
     pub end_chance: Option<(u32, u32)>,
     #[serde(default)]
     pub running: Vec<RunningEvent>,
+    /// What a Monster Invasion brings; none: it cannot happen.
+    #[serde(default)]
+    pub invasion: Option<InvasionRules>,
+    /// What comes with an island from the sea; none: it cannot happen.
+    #[serde(default)]
+    pub island: Option<IslandRules>,
+}
+
+/// One creature appears in stacks on the free land near the wizards' cities.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InvasionRules {
+    /// The creature costs a guard's price of at most (turn - `turns_less`) * `cost_per_turn`, and at least one part in
+    /// `least_part` of that.
+    pub turns_less: i32,
+    pub cost_per_turn: i32,
+    pub least_part: i32,
+    /// How far from a wizard's city.
+    pub squares: u32,
+    /// Each square rolls this die once for a stack.
+    pub out_of: u32,
+    pub stacks: Vec<InvasionStack>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InvasionStack {
+    pub chance: u32,
+    pub size: crate::rules::lair::Roll,
+}
+
+/// Mountains around a volcano, with guarded sites on them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IslandRules {
+    /// Squares of land, then of sea, on each side of the volcano; all of it must be sea before.
+    pub land: i32,
+    pub sea: i32,
+    pub site: crate::map::FeatureId,
+    pub sites: u32,
+    pub guards: crate::rules::lair::Roll,
+    pub guard_realms: crate::rules::lair::RealmWeights,
+    /// What the first site holds; each other holds one of `hoards`.
+    pub first_hoard: IslandHoard,
+    pub hoards: Vec<IslandHoard>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IslandHoard {
+    #[serde(default)]
+    pub mana: Option<crate::rules::lair::Roll>,
+    /// The rarity of its spell, 0 for none.
+    #[serde(default)]
+    pub spell: u8,
+    /// The worth of each item.
+    #[serde(default)]
+    pub items: Vec<crate::rules::lair::Roll>,
 }
 
 /// What holds while an event lasts.

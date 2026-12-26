@@ -281,3 +281,129 @@ fn an_event_ends_by_the_chance_of_its_rules() {
         }
     }
 }
+
+/// Class 8 of the events that bring something: what is on the map after them is what their rules say.
+#[test]
+fn a_monster_invasion_puts_stacks_of_one_creature_on_free_land_near_the_wizards_cities() {
+    use f4x_core::player::MONSTERS;
+    let mut came = 0;
+    for m in WITH_RUNNING_EVENTS {
+        let rules = with_mod(m).rules.config.events.invasion.clone();
+        let rules = rules.expect("an invasion");
+        let largest = (rules.stacks.iter())
+            .map(|s| s.size.base + s.size.rolls * s.size.step)
+            .max()
+            .expect("a stack");
+        for (name, mut w) in mod_worlds(m) {
+            for later in [30, 100, 200] {
+                let round = rules.turns_less as u32 + later;
+                w.set_round(round);
+                let before = w.units().all_units();
+                let taken: Vec<_> = (before.iter())
+                    .filter_map(|&u| w.units().unit_position(u))
+                    .collect();
+                let p = w.wizards()[0];
+                w.cheat_event(EventKind::MonsterInvasion, p)
+                    .expect("an invasion");
+                let new: Vec<_> = (w.units().all_units().into_iter())
+                    .filter(|u| !before.contains(u))
+                    .collect();
+                came += new.len();
+                let most = later as i32 * rules.cost_per_turn;
+                let kinds: std::collections::BTreeSet<_> = new
+                    .iter()
+                    .filter_map(|&u| w.units().unit_kind_id(u))
+                    .collect();
+                assert!(kinds.len() <= 1, "{name}: {kinds:?}");
+                for &u in &new {
+                    let at = w.units().unit_position(u).expect("a place");
+                    let def = w.units().unit_def(u).expect("a kind");
+                    let cost = def.lair_cost.unwrap_or(def.cost) as i32;
+                    assert_eq!(w.units().unit_owner(u), Some(MONSTERS), "{name}");
+                    assert!(
+                        (most / rules.least_part..=most).contains(&cost),
+                        "{name}: {cost}"
+                    );
+                    assert!(!taken.contains(&at), "{name}: {at:?} was not free");
+                    assert!(w.units().units_at(at).len() as i32 <= largest, "{name}");
+                    assert!(w.economy().feature_entity_at(at).is_none(), "{name}");
+                    let near = w.wizards().iter().any(|&p| {
+                        w.economy().cities_of(p).iter().any(|(_, c)| {
+                            let grid = w.map().expect("a map").plane(at.plane);
+                            c.plane == at.plane
+                                && grid.chebyshev((at.x, at.y), (c.x, c.y)) <= rules.squares
+                        })
+                    });
+                    assert!(near, "{name}: {at:?} is far from every wizard");
+                }
+            }
+        }
+    }
+    assert!(came > 0, "no invasion brought anyone");
+}
+
+#[test]
+fn an_island_rises_from_the_open_sea_with_guarded_sites_that_hold_what_the_rules_say() {
+    use f4x_core::map::terrain::TerrainClass;
+    let mut rose = 0;
+    for m in WITH_RUNNING_EVENTS {
+        let rules = with_mod(m)
+            .rules
+            .config
+            .events
+            .island
+            .clone()
+            .expect("an island");
+        for (name, mut w) in mod_worlds(m) {
+            let p = w.wizards()[0];
+            let sea = |w: &Table| -> Vec<_> {
+                let map = w.map().expect("a map");
+                f4x_core::map::Plane::all()
+                    .flat_map(|plane| {
+                        let all: Vec<_> = map.plane(plane).size().all().collect();
+                        all.into_iter()
+                            .map(move |(x, y)| f4x_core::map::Position { plane, x, y })
+                    })
+                    .filter(|&at| w.economy().terrain_class_at(at) == Some(TerrainClass::Ocean))
+                    .collect()
+            };
+            let before = sea(&w);
+            let sites = w.economy().lairs().len();
+            if w.cheat_event(EventKind::RaisingIsland, p).is_err() {
+                continue;
+            }
+            rose += 1;
+            let after = sea(&w);
+            let land: Vec<_> = before.into_iter().filter(|a| !after.contains(a)).collect();
+            let side = 2 * rules.land + 1;
+            assert_eq!(land.len() as i32, side * side, "{name}");
+            let volcanoes = land
+                .iter()
+                .filter(|&&a| w.economy().volcano_at(a).is_some());
+            assert_eq!(volcanoes.count(), 1, "{name}");
+            let lairs: Vec<_> = land
+                .iter()
+                .filter_map(|&a| w.economy().lair_at(a))
+                .collect();
+            assert_eq!(lairs.len() as u32, rules.sites, "{name}");
+            assert_eq!(w.economy().lairs().len() - sites, lairs.len(), "{name}");
+            assert!(
+                lairs.iter().all(|l| !l.guards.is_empty()),
+                "{name}: no guards"
+            );
+            let first = (lairs.iter()).any(|l| l.special == rules.first_hoard.spell);
+            assert!(first, "{name}: no site holds the first hoard");
+            for lair in &lairs {
+                let holds = std::iter::once(&rules.first_hoard)
+                    .chain(&rules.hoards)
+                    .any(|h| {
+                        h.spell == lair.special
+                            && h.items.len() == lair.items.len()
+                            && h.mana.is_some() == (lair.mana > 0)
+                    });
+                assert!(holds && lair.gold == 0, "{name}: {lair:?}");
+            }
+        }
+    }
+    assert!(rose > 0, "no world had the sea for an island");
+}

@@ -145,6 +145,8 @@ impl App {
         let shown = match notice.kind {
             EventKind::AetherFlux => EventKind::ManaShort,
             EventKind::StrokeOfGenius => EventKind::Disjunction,
+            EventKind::MonsterInvasion => EventKind::Rebellion,
+            EventKind::RaisingIsland => EventKind::Earthquake,
             kind => kind,
         };
         let number = shown.number() as usize - 1;

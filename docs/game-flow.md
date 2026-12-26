@@ -218,6 +218,8 @@ a table in `World` (`world_event/`); events have no timers.
 - **Lasting:** Plague and Population Boom (city, 5% a turn to end after 3); Good and Bad Moon (religious mana
   doubled or halved by life and death books), Conjunctions (one node kind double, others half), Mana Short (no
   power). World events end with growing chance. No Turns-left countdown.
+- **Of the Windows versions**: Monster Invasion (one creature in stacks near the wizards' cities, dearer by turn) and Raising
+  Island (a volcano in mountains out of the open sea, with guarded ruins); `events.invasion` and `events.island`.
 
 ## 14. Game end
 

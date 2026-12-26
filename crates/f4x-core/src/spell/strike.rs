@@ -496,7 +496,8 @@ impl World {
         }
     }
 
-    fn square_around(&self, at: Position, radius: i32) -> Vec<Position> {
+    /// The squares up to `radius` away, round the world and not over the poles.
+    pub(crate) fn square_around(&self, at: Position, radius: i32) -> Vec<Position> {
         let Some((w, h)) = self
             .map
             .as_ref()

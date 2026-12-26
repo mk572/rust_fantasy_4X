@@ -169,6 +169,13 @@
     (files: ["rules.ron"], fields: ["step.road", "step.enchanted_road"], min: 0, max: 100),
     // What a running event adds to a unit or takes from it, and how many times over power counts.
     (files: ["rules.ron"], fields: ["events.running.units.gives.1"], min: -20, max: 20),
+    // An invasion's dice and stacks (a square holds nine), and an island that fits the smallest world.
+    (files: ["rules.ron"], fields: ["events.invasion.least_part", "events.invasion.out_of"], min: 1, max: 1000),
+    (files: ["rules.ron"], fields: ["events.invasion.squares"], min: 1, max: 10),
+    (files: ["rules.ron"], fields: ["events.invasion.stacks.size.**"], min: 0, max: 4),
+    (files: ["rules.ron"], fields: ["events.island.land", "events.island.sea"], min: 1, max: 3),
+    (files: ["rules.ron"], fields: ["events.island.sites"], min: 0, max: 8),
+    (files: ["rules.ron"], fields: ["events.island.*hoard*.spell"], min: 0, max: 4),
     (files: ["rules.ron"], fields: ["events.running.mana_times", "events.running.research_times", "events.running.skill_times"], min: 0, max: 10),
     // The city screen draws the squares a city works in the room of five by five.
     (files: ["rules.ron"], fields: ["city.area_radius"], min: 1, max: 4),

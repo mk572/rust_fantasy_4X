@@ -434,6 +434,7 @@ pub fn create(
     content: &Content,
     plane: Plane,
     site: SiteType,
+    realm: Option<Realm>,
     budget: i32,
     guard_percent: i32,
     treasure_percent: i32,
@@ -441,7 +442,8 @@ pub fn create(
 ) -> (Lair, Vec<(UnitId, u32)>) {
     let rules = &content.rules.lairs;
     let budget = budget * guard_percent / 100;
-    let mut list = guard_realm(rng, site, content)
+    let mut list = realm
+        .or_else(|| guard_realm(rng, site, content))
         .map_or_else(Vec::new, |realm| super::guard_candidates(content, realm));
     if style.stronger {
         for (id, cost) in &mut list {

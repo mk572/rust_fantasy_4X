@@ -76,9 +76,12 @@ II started as a copy of I. What is not named above has not been compared with th
 
 - **Spell effects** that are in the program (`Combat.pas`, `Overland.pas`) have been compared only where this page names them; II's
   scripts of spells and units (`OLSpell.CAS`, `COSpell.CAS`, `UnitCalc*.CAS`) are empty.
-- **Not built**, in Warlord neither: the events Monster Invasion (from turn 50) and Raising Island (from turn 160), and the
-  retiring of weak wizards. Stroke of Genius finishes a spell here; the program adds the average cost of the spells on
+- **Not built**, in Warlord neither: the retiring of weak wizards, and what Monsters Gone Wild (score option 7) adds to an
+  invasion (twice the chances). Stroke of Genius finishes a spell here; the program adds the average cost of the spells on
   offer, up to 9999, to the research.
+- **Monster Invasion and Raising Island** (`events.invasion`, `events.island` in `rules.ron`, Warlord too). The program means an
+  invasion to come within three squares of a wizard's city but mixes up the coordinates it measures with; ours measures
+  right. Its monsters choose their goal as all roaming monsters here do, the program's go for the wizard they came to.
 - **Otherwise by design**: the program halves the growth of neutral cities and ends it by level; ours grow like a wizard's,
   because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, terrain, minerals, heroes, libraries, upkeep and the other numbers of `MODDING.INI`.
 - **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.

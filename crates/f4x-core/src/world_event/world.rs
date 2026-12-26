@@ -133,6 +133,16 @@ impl World {
         if kind == EventKind::Rebellion && !self.can_rebel(victim, city?) {
             return None;
         }
+        let rules = &self.content.rules.config.events;
+        match kind {
+            EventKind::MonsterInvasion if rules.invasion.is_none() => return None,
+            EventKind::RaisingIsland
+                if (rules.island.as_ref()).is_none_or(|r| self.island_sites(r).is_empty()) =>
+            {
+                return None
+            }
+            _ => {}
+        }
         let deposit = match kind {
             EventKind::Depletion => Some(self.find_deposit(victim, false, rng)?),
             EventKind::NewMinerals => Some(self.find_deposit(victim, true, rng)?),
@@ -370,6 +380,27 @@ impl World {
             EventKind::StrokeOfGenius => {
                 self.stroke_of_genius();
                 notice.voice = Voice::Happened;
+            }
+            EventKind::MonsterInvasion => {
+                let rules = self.content.rules.config.events.invasion.clone();
+                let Some((unit, count)) = rules.and_then(|r| self.invade(&r, rng)) else {
+                    return;
+                };
+                notice.unit = Some(unit.num());
+                notice.number = count as i32;
+            }
+            EventKind::RaisingIsland => {
+                let Some(rules) = self.content.rules.config.events.island.clone() else {
+                    return;
+                };
+                let sites = self.island_sites(&rules);
+                if sites.is_empty() {
+                    return;
+                }
+                let at = sites[rng.roll(sites.len() as u32) as usize - 1];
+                if !self.raise_island(&rules, at, rng) {
+                    return;
+                }
             }
             EventKind::Marriage => {
                 let (Some(neutral), Some(_)) = (other, city) else {

@@ -36,6 +36,8 @@ pub enum EventKind {
     ManaShort,
     AetherFlux,
     StrokeOfGenius,
+    MonsterInvasion,
+    RaisingIsland,
 }
 
 impl EventKind {
@@ -69,6 +71,8 @@ impl EventKind {
             EventKind::ManaShort => "mana_short",
             EventKind::AetherFlux => "aether_flux",
             EventKind::StrokeOfGenius => "stroke_of_genius",
+            EventKind::MonsterInvasion => "monster_invasion",
+            EventKind::RaisingIsland => "raising_island",
         }
     }
 
@@ -87,6 +91,7 @@ impl EventKind {
                 | EventKind::Depletion
                 | EventKind::ManaShort
                 | EventKind::AetherFlux
+                | EventKind::MonsterInvasion
         )
     }
 
@@ -104,7 +109,13 @@ impl EventKind {
     }
 
     pub fn is_for_all(self) -> bool {
-        matches!(self, EventKind::Disjunction | EventKind::StrokeOfGenius)
+        matches!(
+            self,
+            EventKind::Disjunction
+                | EventKind::StrokeOfGenius
+                | EventKind::MonsterInvasion
+                | EventKind::RaisingIsland
+        )
     }
 
     pub fn lasts(self) -> bool {

@@ -1,5 +1,6 @@
 //! Random events (`docs/game-flow.md` 13).
 
+mod arrival;
 pub(crate) mod world;
 
 use crate::player::PlayerId;
@@ -350,6 +351,8 @@ pub struct EventNotice {
     pub number: i32,
     pub item: Option<crate::item::Item>,
     pub ore: Option<u16>,
+    /// The number of the creature that came.
+    pub unit: Option<u16>,
     pub lost_units: u32,
     pub lost_population: u32,
     pub lost_buildings: u32,
@@ -368,6 +371,7 @@ impl EventNotice {
             number: 0,
             item: None,
             ore: None,
+            unit: None,
             lost_units: 0,
             lost_population: 0,
             lost_buildings: 0,
