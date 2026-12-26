@@ -1116,7 +1116,7 @@ fn starting_points(
         return 0;
     }
     let deep: i32 = counts().filter(|&n| n >= start.realm_books).sum();
-    let root = start.base + deep;
+    let root = (start.base + deep) * i32::from(start.root_percent.unwrap_or(100)) / 100;
     stat(Stat::StartingSkill, root * root)
         + stat(Stat::StartingSkill, total - deep) * start.points_per_other_book
 }

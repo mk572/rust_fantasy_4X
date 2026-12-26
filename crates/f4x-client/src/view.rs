@@ -974,6 +974,10 @@ impl App {
                     let args = self.wizard_arg(Args::new(), "wizard", caster);
                     Some(self.text_with("log.mastery_started", &args))
                 }
+                Event::FinalWarStarted => {
+                    self.modals.enqueue(crate::final_war_notice::FinalWarNotice);
+                    Some(self.text("diplomacy.final_war"))
+                }
                 Event::StasisEnded { unit } => {
                     let stasis = UnitEffect::Stasis.spell_in(&self.game.content().rules);
                     if let Some(spell) = stasis {

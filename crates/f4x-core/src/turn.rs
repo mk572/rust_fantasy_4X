@@ -13,9 +13,11 @@ impl World {
         self.round.set(round);
         self.diplomacy.age_wars(1);
         let mut events = vec![Event::TurnStarted { turn: round }];
-        events.extend(self.process_events(round, rng));
-        events.extend(self.process_threats(round, rng));
+        let progress = self.turn_progress(round);
+        events.extend(self.process_events(progress, rng));
+        events.extend(self.process_threats(progress, rng));
         self.reckon_tally(round);
+        events.extend(self.check_final_war(round));
         events
     }
 

@@ -13,12 +13,18 @@ use f4x_newgame::setup::{new_game, NewGame};
 use crate::support::with_mod;
 
 const SEEDS: std::ops::Range<u64> = 1..5;
-const HUMAN: PlayerId = PlayerId(0);
+pub const HUMAN: PlayerId = PlayerId(0);
 
-fn mod_content() -> std::sync::Arc<Content> {
-    let content = with_mod("warlord");
-    assert!(content.settings.offers_score_options());
-    content
+/// Every shipped mod that offers score options.
+fn mod_contents() -> Vec<(String, std::sync::Arc<Content>)> {
+    let mods = std::fs::read_dir(f4x_def::testdir::mods_dir()).expect("the mods");
+    let names = mods.filter_map(|d| d.ok()?.file_name().into_string().ok());
+    let offering: Vec<_> = (names.filter(|n| f4x_def::testdir::mods_dir().join(n).is_dir()))
+        .map(|n| (n.clone(), with_mod(&n)))
+        .filter(|(_, c)| c.settings.offers_score_options())
+        .collect();
+    assert!(!offering.is_empty(), "no mod has score options");
+    offering
 }
 
 fn game(content: &std::sync::Arc<Content>, level: u8, wizards: u8, seed: u64, num: u8) -> World {
@@ -34,33 +40,36 @@ fn game(content: &std::sync::Arc<Content>, level: u8, wizards: u8, seed: u64, nu
 }
 
 /// Every option whose rules say something of a kind, played on an easy and on the hardest level.
-fn games(
+pub fn games(
     wanted: impl Fn(&OptionRules) -> bool,
     wizards: &[u8],
-    check: impl Fn(&World, &ScoreOption, &str),
+    check: impl Fn(&mut World, &ScoreOption, &str),
 ) {
-    let content = mod_content();
-    let options: Vec<_> = (content.settings.score_options.iter())
-        .filter(|o| wanted(&o.rules))
-        .collect();
-    assert!(!options.is_empty(), "no option has the rule");
-    for option in options {
-        for level in [0, content.settings.last_level()] {
-            for &n in wizards {
-                for seed in SEEDS {
-                    let w = game(&content, level, n, seed, option.num);
-                    let of = format!(
-                        "option {}, level {level}, seed {seed}, {n} wizards",
-                        option.num
-                    );
-                    check(&w, option, &of);
+    let mut played = 0;
+    for (name, content) in mod_contents() {
+        for option in &content.settings.score_options {
+            if !wanted(&option.rules) {
+                continue;
+            }
+            played += 1;
+            for level in [0, content.settings.last_level()] {
+                for &n in wizards {
+                    for seed in SEEDS {
+                        let mut w = game(&content, level, n, seed, option.num);
+                        let num = option.num;
+                        let of = format!(
+                            "{name}: option {num}, level {level}, seed {seed}, {n} wizards"
+                        );
+                        check(&mut w, option, &of);
+                    }
                 }
             }
         }
     }
+    assert!(played > 0, "no option has the rule");
 }
 
-fn computers(w: &World) -> Vec<PlayerId> {
+pub fn computers(w: &World) -> Vec<PlayerId> {
     w.wizards().into_iter().filter(|&p| p != HUMAN).collect()
 }
 
@@ -80,6 +89,7 @@ fn the_wizards_start_on_the_planes_the_option_says() {
             let (near, all) = (near.count(), others.len());
             match option.rules.start_planes.expect("asked for") {
                 StartPlanes::HumanAlone => assert_eq!(near, 0, "{of}"),
+                StartPlanes::Together => assert_eq!(near, all, "{of}"),
                 StartPlanes::Even => assert!(near.abs_diff(all - near) <= 1, "{of}: {near}"),
                 StartPlanes::Inverted => assert!(near * 2 <= all + 1, "{of}: {near} of {all}"),
             }
@@ -111,7 +121,7 @@ fn no_computer_wizard_has_a_race_or_a_temper_that_is_ruled_out() {
 
 #[test]
 fn with_every_race_of_a_plane_banned_the_wizards_there_take_one_of_the_other() {
-    let content = mod_content();
+    let content = with_mod("warlord");
     for plane_is_myrror in [false, true] {
         let races = content.rules.races.defs().iter();
         let there: BTreeSet<u16> = races
@@ -197,4 +207,113 @@ fn the_wish_for_war_rises_against_the_human_and_nobody_else() {
             }
         },
     );
+}
+
+/// The same game with the option and without.
+fn beside_plain(
+    wanted: impl Fn(&OptionRules) -> bool,
+    check: impl Fn(&World, &World, &ScoreOption, &str),
+) {
+    for (name, content) in mod_contents() {
+        for option in &content.settings.score_options {
+            if wanted(&option.rules) {
+                for seed in SEEDS {
+                    let with = game(&content, 0, 4, seed, option.num);
+                    let mut spec = NewGame::with_wizards(4);
+                    spec.seed = seed;
+                    spec.settings = GameSettings::for_difficulty(&content.settings, 0);
+                    spec.settings.basic.opponents = 3;
+                    let plain = new_game(&content, &spec).expect("a game").0;
+                    let of = format!("{name}: option {}, seed {seed}", option.num);
+                    check(&with, &plain, option, &of);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_undeveloped_start_has_less_of_everything() {
+    beside_plain(
+        |r| r.start_skill_percent.is_some(),
+        |with, plain, option, of| {
+            let rules = &option.rules;
+            let people = |w: &World| {
+                let (city, _) = w.economy().cities_of(HUMAN)[0];
+                w.city_population(city).figures
+            };
+            assert_eq!(
+                people(with),
+                people(plain) - rules.capital_people_less,
+                "{of}"
+            );
+            // The human of the test has no books, so no skill either.
+            let skill = |w: &World| -> i32 {
+                let points = |p| w.wizard(p).map_or(0, |w| w.skill_points());
+                computers(w).into_iter().map(points).sum()
+            };
+            assert!(skill(with) < skill(plain), "{of}");
+            let units = |w: &World| w.units().player_units(HUMAN).len();
+            assert!(units(with) <= units(plain), "{of}");
+            let power = |w: &World| {
+                f4x_core::wizard::magic_income::fortress_power(w.content(), 10, false).floor()
+            };
+            let percent = i32::from(rules.fortress_power_percent.expect("with the skill"));
+            assert_eq!(power(with), power(plain) * percent / 100, "{of}");
+        },
+    );
+}
+
+#[test]
+fn a_spell_the_option_changes_costs_its_part_and_has_its_rarity() {
+    beside_plain(
+        |r| !r.spell_changes.is_empty(),
+        |with, plain, option, of| {
+            for change in &option.rules.spell_changes {
+                let def = |w: &World| w.content().rules.spells.get(change.spell).clone();
+                let (new, old) = (def(with), def(plain));
+                assert_eq!(
+                    new.cost,
+                    (old.cost * change.cost_percent.unwrap_or(100)).div_ceil(100),
+                    "{of}"
+                );
+                let research =
+                    (old.research_cost * change.research_percent.unwrap_or(100)).div_ceil(100);
+                assert_eq!(new.research_cost, research, "{of}");
+                assert_eq!(new.rarity, change.rarity.unwrap_or(old.rarity), "{of}");
+            }
+        },
+    );
+}
+
+#[test]
+fn lairs_hold_more_or_less_as_the_option_says() {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+    let sums: RefCell<BTreeMap<String, (i64, i64, u16)>> = RefCell::default();
+    beside_plain(
+        |r| r.picks_percent.is_some(),
+        |with, plain, option, of| {
+            let hoard = |w: &World| -> i64 {
+                let lairs = w.economy().lairs();
+                let picks = |l: &f4x_core::feature::entity::LairInfo| {
+                    i64::from(l.spell)
+                        + i64::from(l.special)
+                        + l.items.iter().map(|&i| i64::from(i)).sum::<i64>()
+                };
+                lairs.iter().map(picks).sum()
+            };
+            let mut sums = sums.borrow_mut();
+            let sum = sums
+                .entry(of.split(", seed").next().unwrap_or(of).to_string())
+                .or_default();
+            sum.0 += hoard(with);
+            sum.1 += hoard(plain);
+            sum.2 = option.rules.picks_percent.expect("asked for");
+        },
+    );
+    for (of, (with, plain, percent)) in sums.into_inner() {
+        assert_eq!(with > plain, percent > 100, "{of}: {with} and {plain}");
+        assert_ne!(with, plain, "{of}");
+    }
 }

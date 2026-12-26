@@ -53,6 +53,7 @@ fn variant(e: BattleError) -> String {
                     SpellError::AlreadyEnchanted => "AlreadyEnchanted",
                     SpellError::NotCumulative => "NotCumulative",
                     SpellError::AlreadyAble => "AlreadyAble",
+                    SpellError::Immune => "Immune",
                     SpellError::Warded => "Warded",
                 }
             )
@@ -61,7 +62,7 @@ fn variant(e: BattleError) -> String {
     name.to_string()
 }
 
-const EVERY_VARIANT: [&str; 31] = [
+const EVERY_VARIANT: [&str; 32] = [
     "Over",
     "NoSuchUnit",
     "NotYours",
@@ -92,6 +93,7 @@ const EVERY_VARIANT: [&str; 31] = [
     "Spell(AlreadyEnchanted)",
     "Spell(NotCumulative)",
     "Spell(AlreadyAble)",
+    "Spell(Immune)",
     "Spell(Warded)",
 ];
 
@@ -643,6 +645,22 @@ fn every_refusal() -> Vec<Refusal> {
         },
         s(SpellError::AlreadyAble),
     ));
+    let mut warned = battle_of(
+        &[(104 /* high_men_spearmen */, (5, 10))],
+        &[(196 /* sky_drake */, (15, 10))],
+        1,
+    );
+    warned.warns_of_immunity = true;
+    out.push(refusal(
+        "a fire bolt on a unit magic does not touch, where the game warns",
+        warned,
+        C::Cast {
+            spell: spell(82 /* fire_bolt */),
+            aim: SpellAim::Unit(1),
+            mana: 0,
+        },
+        s(SpellError::Immune),
+    ));
     let mut full = plain();
     full.max_side = 2;
     out.push(refusal(
@@ -1169,6 +1187,7 @@ fn every_refusal_has_its_sentence_in_the_shipped_text() {
             S::AlreadyEnchanted,
             S::NotCumulative,
             S::AlreadyAble,
+            S::Immune,
             S::Warded,
         ] {
             v.push(E::Spell(s));

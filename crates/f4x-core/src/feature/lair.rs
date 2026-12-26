@@ -443,7 +443,7 @@ impl World {
         let lair_rules = &content.rules.lairs;
         if let Some(young) = lair_rules.young_game {
             let limit = young.limit(i32::from(self.difficulty_level()));
-            let round = i64::from(self.round());
+            let round = i64::from(self.turn_progress(self.round()));
             let rarity = if lair.spell > 0 {
                 lair.spell
             } else {
@@ -534,7 +534,7 @@ impl World {
             ..Loot::default()
         };
         let mut items: Vec<crate::item::Item> = Vec::new();
-        let round = self.round();
+        let round = self.turn_progress(self.round());
         for &value in &lair.items {
             items.push(make_item(
                 rng,
@@ -616,7 +616,7 @@ impl World {
             }
         }
         if lair.vial {
-            let round = self.round();
+            let round = self.turn_progress(self.round());
             items.extend(crate::item::vial::make_vial(
                 rng,
                 &self.content.rules,

@@ -510,6 +510,7 @@ impl World {
             .iter()
             .map(|&(s, i)| (s, entity_of(s, i)))
             .collect();
+        battle.warns_of_immunity = self.option_rules().immunity_warning;
         let opening = battle.start();
         self.battle_between = Some((a_owner, d_owner));
         *slot = Some(ActiveBattle {

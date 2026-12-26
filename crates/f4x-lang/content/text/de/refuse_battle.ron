@@ -29,6 +29,7 @@
     "refuse_battle.spell_error_already_up": "Dieser Zauber wirkt bereits.",
     "refuse_battle.spell_error_already_enchanted": "Auf dieser Einheit liegt dieser Zauber bereits.",
     "refuse_battle.spell_error_not_cumulative": "Dieser Zauber lässt sich nicht mit einem bereits wirkenden verbinden.",
+    "refuse_battle.spell_error_immune": "Diese Einheit ist gegen den Zauber immun.",
     "refuse_battle.spell_error_already_able": "Diese Einheit hat diese Fähigkeit von Natur aus.",
     "refuse_battle.spell_error_warded": "Ein Zauberschutz schützt diese Stadt vor dem Bereich dieses Zaubers.",
 }

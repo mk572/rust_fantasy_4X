@@ -9,8 +9,9 @@ use super::row::{rows, Kind, Row};
 use super::set::SetValue;
 use super::{GameSettings, SettingsDef};
 use crate::issue::{ContentIssue, IssueKind, Issues};
+use crate::rules::lair::Treasure;
 use crate::rules::temperament::Personality;
-use crate::rules::SpellId;
+use crate::rules::{Id, Rarity, RetortDef, SpellId};
 
 /// The numbers of the options a game is played with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -94,6 +95,71 @@ pub enum StartPlanes {
     Inverted,
     /// All on the plane the human is not on.
     HumanAlone,
+    /// All on the plane of the human.
+    Together,
+}
+
+/// How a spell differs in the game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpellChange {
+    pub spell: SpellId,
+    #[serde(default)]
+    pub cost_percent: Option<u32>,
+    #[serde(default)]
+    pub research_percent: Option<u32>,
+    #[serde(default)]
+    pub rarity: Option<Rarity>,
+}
+
+/// How many of a treasure of the plan (`treasure_plan` of `lairs.ron`) a new world has: `percent` of what the plan
+/// rolls, `flat` more, and `per_wizard` for each other wizard.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TreasureChange {
+    pub what: Treasure,
+    #[serde(default)]
+    pub percent: Option<u32>,
+    #[serde(default)]
+    pub flat: i32,
+    #[serde(default)]
+    pub per_wizard: i32,
+}
+
+/// What the wizards that are made from nothing get in place of `scratch_wizards` of `rules.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchChange {
+    /// The books of a wizard of one realm and of each realm of a pair: the fewest and the most.
+    pub focused_books: (u8, u8),
+    pub paired_books: (u8, u8),
+    pub top_up_most_books: u8,
+    /// Retorts that are drawn once more, on the levels up to this rank.
+    pub lottery_more: Vec<Id<RetortDef>>,
+    pub lottery_more_up_to: u8,
+}
+
+/// Gold or a spell given to a computer wizard out of war binds it to peace. A step of gold is so many percent of
+/// the turn, and of the gold the receiver has beyond the first part of `wealth_per_turn` a turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TributePeace {
+    pub step_percent: i32,
+    pub wealth_percent: i32,
+    pub wealth_per_turn: i32,
+    pub turns_per_step: u32,
+    /// For each step of rarity of a spell, and one more.
+    pub turns_per_rarity: u32,
+}
+
+/// From a turn on all other wizards ally and declare war on the human whose standing passes so many percent of all
+/// the others' together, or of the best one's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FinalWar {
+    pub from_turn: u32,
+    pub all_percent: i32,
+    pub best_percent: i32,
 }
 
 /// What an option changes that no row of the settings holds. The options of a game are put together: lists and
@@ -116,6 +182,45 @@ pub struct OptionRules {
     pub spells_cast_at_start: Vec<SpellId>,
     /// No wizard can get these.
     pub spells_banned: Vec<SpellId>,
+    pub spell_changes: Vec<SpellChange>,
+    /// Every battle is worked out at once.
+    pub battles_automatic: bool,
+    /// The game asks before a battle spell is cast on a unit that is immune to it.
+    pub immunity_warning: bool,
+    /// What comes with the turns comes so many turns later.
+    pub turns_later: u32,
+    /// The figures a first city has less.
+    pub capital_people_less: u32,
+    /// The part of the root of the casting skill the wizards start with (`skill_start` of `rules.ron`), and of the
+    /// power of a fortress.
+    pub start_skill_percent: Option<u16>,
+    pub fortress_power_percent: Option<u16>,
+    /// More units in a raid, and where the raiders' clock starts again after one.
+    pub raiders_more: u32,
+    pub raider_clock_from: u32,
+    pub monster_budget_percent: Option<u16>,
+    /// The die of a Monster Invasion.
+    pub invasion_die_percent: Option<u16>,
+    pub treasure: Vec<TreasureChange>,
+    /// Picks for books and retorts on each plane: the percent of the plan, and more for each other wizard.
+    pub picks_percent: Option<u16>,
+    pub picks_per_wizard: i32,
+    /// More of them on the plane the human does not start on, for a human on Arcanus and one on Myrror: so many and
+    /// a number below that of the other wizards.
+    pub picks_beyond: Option<(i32, i32)>,
+    /// A tower may have only cheap guards.
+    pub tower_any_guards: bool,
+    pub scratch_wizards: Option<ScratchChange>,
+    /// Computer wizards found no city so near one of the human.
+    pub ai_keeps_off_human: u32,
+    /// Computer wizards declare no war on the human, but may answer a trespass with one.
+    pub ai_spares_human: bool,
+    /// Spells can be given, but not traded.
+    pub no_spell_trade: bool,
+    pub tribute_peace: Option<TributePeace>,
+    /// All other wizards are allied and at war with the human from the start, and there is no diplomacy.
+    pub all_against_human: bool,
+    pub final_war: Option<FinalWar>,
 }
 
 impl OptionRules {
@@ -128,6 +233,30 @@ impl OptionRules {
         self.ai_war_on_human += more.ai_war_on_human;
         self.spells_cast_at_start.extend(&more.spells_cast_at_start);
         self.spells_banned.extend(&more.spells_banned);
+        self.spell_changes
+            .extend(more.spell_changes.iter().cloned());
+        self.battles_automatic |= more.battles_automatic;
+        self.immunity_warning |= more.immunity_warning;
+        self.turns_later += more.turns_later;
+        self.capital_people_less += more.capital_people_less;
+        self.start_skill_percent = more.start_skill_percent.or(self.start_skill_percent);
+        self.fortress_power_percent = more.fortress_power_percent.or(self.fortress_power_percent);
+        self.raiders_more += more.raiders_more;
+        self.raider_clock_from = self.raider_clock_from.max(more.raider_clock_from);
+        self.monster_budget_percent = more.monster_budget_percent.or(self.monster_budget_percent);
+        self.invasion_die_percent = more.invasion_die_percent.or(self.invasion_die_percent);
+        self.treasure.extend(more.treasure.iter().cloned());
+        self.picks_percent = more.picks_percent.or(self.picks_percent);
+        self.picks_per_wizard += more.picks_per_wizard;
+        self.picks_beyond = more.picks_beyond.or(self.picks_beyond);
+        self.tower_any_guards |= more.tower_any_guards;
+        self.scratch_wizards = more.scratch_wizards.clone().or(self.scratch_wizards.take());
+        self.ai_keeps_off_human = self.ai_keeps_off_human.max(more.ai_keeps_off_human);
+        self.ai_spares_human |= more.ai_spares_human;
+        self.no_spell_trade |= more.no_spell_trade;
+        self.tribute_peace = more.tribute_peace.or(self.tribute_peace);
+        self.all_against_human |= more.all_against_human;
+        self.final_war = more.final_war.or(self.final_war);
     }
 }
 

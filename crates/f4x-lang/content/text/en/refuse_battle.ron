@@ -29,6 +29,7 @@
     "refuse_battle.spell_error_already_up": "That spell is in effect already.",
     "refuse_battle.spell_error_already_enchanted": "That unit has this spell cast on it already.",
     "refuse_battle.spell_error_not_cumulative": "That spell does not combine with one already in effect.",
+    "refuse_battle.spell_error_immune": "That unit is immune to the spell.",
     "refuse_battle.spell_error_already_able": "That unit has this ability by its nature.",
     "refuse_battle.spell_error_warded": "A Spell Ward protects that city from this spell's realm.",
 }

@@ -3238,6 +3238,9 @@ pub struct WizardRules {
     /// Power of a fortress without books.
     #[serde(default)]
     pub fortress_flat: i32,
+    /// Only so many percent of what the books and the base give, rounded down.
+    #[serde(default)]
+    pub fortress_percent: Option<u16>,
     /// Only the books of realms with at least so many count.
     #[serde(default)]
     pub fortress_realm_least: i32,
@@ -3257,6 +3260,9 @@ pub struct SkillStart {
     pub base: i32,
     pub realm_books: i32,
     pub points_per_other_book: i32,
+    /// Only so many percent of what is squared.
+    #[serde(default)]
+    pub root_percent: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

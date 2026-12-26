@@ -49,6 +49,7 @@ pub(crate) fn may_declare(view: &PlayerView, owner: PlayerId) -> bool {
     view.is_diplomat(owner)
         && view.treaty_with(owner) == Treaty::None
         && !view.peace_period_with(owner)
+        && view.may_start_war_on(owner)
 }
 
 pub(crate) fn may_target(view: &PlayerView, owner: PlayerId) -> bool {

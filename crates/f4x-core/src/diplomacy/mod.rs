@@ -159,11 +159,13 @@ pub enum DiplomacyError {
     NotEnoughGold,
     SpellUnavailable,
     Banished,
+    NoDiplomacy,
 }
 
 impl DiplomacyError {
     pub fn key(self) -> &'static str {
         match self {
+            Self::NoDiplomacy => "refuse_wizard.diplomacy_error_no_diplomacy",
             Self::NotWizards => "refuse_wizard.diplomacy_error_not_wizards",
             Self::SameWizard => "refuse_wizard.diplomacy_error_same_wizard",
             Self::NotContacted => "refuse_wizard.diplomacy_error_not_contacted",
@@ -379,6 +381,8 @@ pub struct Diplomacy {
     proposals: Vec<Proposal>,
     picks: Vec<(PlayerId, PlayerId, crate::world::serial::Serial)>,
     queue: Vec<DiplomacyEvent>,
+    /// All are allied against the human for good (an option of the game).
+    fixed: bool,
 }
 
 fn key(a: PlayerId, b: PlayerId) -> (u8, u8) {
@@ -399,6 +403,11 @@ fn city_allowance(view: &World) -> i32 {
     ((land_size(view) + 1) * per_land * squares / reference).max(per_land)
 }
 
+/// Whether the options of the game let these goods be traded.
+fn trades_allowed(view: &World, goods: &[Goods]) -> bool {
+    goods.iter().all(|g| g.spell.is_none()) || !view.option_rules().no_spell_trade
+}
+
 impl Diplomacy {
     pub fn pair(&self, a: PlayerId, b: PlayerId) -> Option<&Pair> {
         self.pairs.get(&key(a, b))
@@ -414,6 +423,15 @@ impl Diplomacy {
 
     pub fn proposals(&self) -> &[Proposal] {
         &self.proposals
+    }
+
+    pub(crate) fn is_fixed(&self) -> bool {
+        self.fixed
+    }
+
+    pub(crate) fn fix(&mut self) {
+        self.fixed = true;
+        self.lapse_proposals();
     }
 }
 
@@ -733,6 +751,11 @@ impl Diplomacy {
                 && self.have_met(from, third)
                 && self.have_met(to, third)
         };
+        let spared = |who: PlayerId, third: PlayerId| {
+            view.option_rules().ai_spares_human
+                && view.human() == Some(third)
+                && view.human() != Some(who)
+        };
         let ok = match kind {
             ProposalKind::Pact => status == Treaty::None,
             ProposalKind::Alliance => matches!(status, Treaty::None | Treaty::Pact),
@@ -759,6 +782,7 @@ impl Diplomacy {
             ProposalKind::WarOn(third) => {
                 status != Treaty::War
                     && known_third(third)
+                    && !spared(to, third)
                     && !matches!(self.treaty(to, third), Treaty::War | Treaty::Alliance)
             }
             ProposalKind::BreakAllianceWith(third) => {
@@ -768,6 +792,7 @@ impl Diplomacy {
             }
             ProposalKind::Trade { give, get } => {
                 status != Treaty::War
+                    && trades_allowed(view, &[give, get])
                     && !(give.is_empty() && get.is_empty())
                     && !(give.is_only_gold() && get.is_only_gold())
                     && trade::can_hand_over(view, from, to, give)
@@ -776,13 +801,16 @@ impl Diplomacy {
             ProposalKind::WarPrice { third, price } => {
                 status == Treaty::Alliance
                     && known_third(third)
+                    && !spared(from, third)
                     && self.treaty(to, third) == Treaty::War
                     && !matches!(self.treaty(from, third), Treaty::War | Treaty::Alliance)
                     && !price.is_empty()
+                    && trades_allowed(view, &[price])
                     && trade::can_hand_over(view, to, from, price)
             }
             ProposalKind::Priced { deal, give, get } => {
                 self.check_proposal(view, from, to, deal.kind()).is_ok()
+                    && trades_allowed(view, &[give, get])
                     && !(give.is_empty() && get.is_empty())
                     && trade::can_hand_over(view, from, to, give)
                     && trade::can_hand_over(view, to, from, get)
@@ -1051,6 +1079,9 @@ impl Diplomacy {
             return Err(DiplomacyError::NotEnoughGold);
         }
         ctx.out.push(Outcome::Gold { from, to, amount });
+        self.buy_peace(ctx.view, from, to, |view, rules| {
+            view.peace_for_gold(rules, to, amount)
+        });
         self.queue.push(DiplomacyEvent::GoldGiven {
             from,
             to,
@@ -1071,9 +1102,30 @@ impl Diplomacy {
             return Err(DiplomacyError::SpellUnavailable);
         }
         ctx.out.push(Outcome::Spell { player: to, spell });
+        self.buy_peace(ctx.view, from, to, |view, rules| {
+            let rarity = view.content().rules.spells.get(spell).rarity as u32;
+            rules.turns_per_rarity * (rarity + 1)
+        });
         self.queue
             .push(DiplomacyEvent::SpellGiven { from, to, spell });
         Ok(())
+    }
+
+    /// Where the options of the game say so, a gift out of war binds the computer wizard who takes it to peace.
+    fn buy_peace(
+        &mut self,
+        view: &World,
+        from: PlayerId,
+        to: PlayerId,
+        turns: impl FnOnce(&World, f4x_def::settings::score_option::TributePeace) -> u32,
+    ) {
+        let rules = view.option_rules().tribute_peace;
+        if let Some(rules) = rules.filter(|_| {
+            view.human() != Some(to) && view.is_wizard(to) && self.treaty(from, to) != Treaty::War
+        }) {
+            let turns = turns(view, rules);
+            self.stance_mut(to, from).peace_duration += turns;
+        }
     }
 
     fn check_gift(&self, view: &World, from: PlayerId, to: PlayerId) -> Result<(), DiplomacyError> {
@@ -1102,6 +1154,12 @@ impl Diplomacy {
         {
             return vec![Event::Rejected(crate::world::Rejection::Diplomacy(
                 DiplomacyError::NotWizards,
+            ))];
+        }
+        let talk = !matches!(command, DiplomacyCommand::Greeted { .. });
+        if self.fixed && talk {
+            return vec![Event::Rejected(crate::world::Rejection::Diplomacy(
+                DiplomacyError::NoDiplomacy,
             ))];
         }
         let actor = match command {
@@ -1704,6 +1762,8 @@ pub struct DiplomacySave {
     pub proposals: Vec<ProposalSave>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub picks: Vec<(u8, u8, crate::world::serial::Serial)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1748,6 +1808,7 @@ impl Diplomacy {
                 .collect(),
             personalities: Vec::new(),
             objectives: Vec::new(),
+            fixed: self.fixed,
             proposals: self
                 .proposals
                 .iter()
@@ -1782,6 +1843,7 @@ impl Diplomacy {
     }
 
     pub(crate) fn restore(&mut self, save: DiplomacySave) {
+        self.fixed = save.fixed;
         self.picks = save
             .picks
             .iter()

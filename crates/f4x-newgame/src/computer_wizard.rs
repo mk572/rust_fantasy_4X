@@ -62,6 +62,8 @@ pub(crate) fn myrrans_asked(world: &World, total: usize, human_myrran: bool) -> 
         Some(StartPlanes::Even) => (others.div_ceil(2), others.div_ceil(2)),
         Some(StartPlanes::HumanAlone) if human_myrran => (0, 0),
         Some(StartPlanes::HumanAlone) => (others, others),
+        Some(StartPlanes::Together) if human_myrran => (others, others),
+        Some(StartPlanes::Together) => (0, 0),
         Some(StartPlanes::Inverted) => {
             let (least, most) = usual_myrrans(world, total, human_myrran);
             (others.saturating_sub(most), others.saturating_sub(least))

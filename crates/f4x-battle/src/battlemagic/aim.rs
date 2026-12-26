@@ -2,7 +2,7 @@
 
 use f4x_def::id::PlayerId;
 use f4x_def::map::Position;
-use f4x_def::rules::damage_type::{DamageType, RangedKind};
+use f4x_def::rules::damage_type::{DamageType, DamageTypes, RangedKind};
 use f4x_def::rules::defs::{SpellDef, SpellSave, SpellTarget};
 use f4x_def::rules::stacking::{stacking_refusal, unit_only_refusal, Carrier};
 use f4x_def::rules::target_error::TargetError;
@@ -267,6 +267,9 @@ impl Battle {
                 if !may_be_thrown_at(def, u) {
                     return Err(SpellError::Target(TargetError::NotAffected));
                 }
+                if self.warns_of_immunity && !self.confirmed && self.is_immune(u, def, kind) {
+                    return Err(SpellError::Immune);
+                }
                 if let SpellType::Slay {
                     only, all: false, ..
                 } = kind
@@ -279,6 +282,19 @@ impl Battle {
             }
             _ => Err(SpellError::Target(TargetError::WrongTarget)),
         }
+    }
+
+    /// Whether the spell would do nothing to the unit, whatever the dice say.
+    fn is_immune(&self, unit: &BattleUnit, def: &SpellDef, kind: &SpellType) -> bool {
+        let pierces = def.death_immunity_exception && self.death_immunity_exceptions;
+        let types = match kind {
+            SpellType::Damage { types, .. } => *types,
+            SpellType::Slay { types, .. } if !pierces => DamageTypes::of(types),
+            SpellType::Rust => DamageTypes::of(&[DamageType::ChaosRealm]),
+            SpellType::LifeDrain => DamageTypes::of(&[DamageType::Death]),
+            _ => return false,
+        };
+        unit.is_immune_to_set(types, &self.content.rules)
     }
 
     pub fn check_stacking(

@@ -16,6 +16,15 @@ pub struct Astrology {
     pub research: i32,
 }
 
+/// What the chart shows of a number: at most 200.
+fn share(v: i32, max: i32) -> i32 {
+    if max > 200 {
+        v * 200 / max
+    } else {
+        v
+    }
+}
+
 impl World {
     pub fn mastery_turns(&self, player: PlayerId) -> Option<u32> {
         let content = &self.content;
@@ -104,6 +113,30 @@ impl World {
         }
     }
 
+    /// The four shares of every wizard, of power, armies, research and people, added up: 200 for the best of all.
+    pub(crate) fn standing(&self) -> Vec<(PlayerId, i32)> {
+        let table = self.astrology_table();
+        let people = |id: PlayerId| self.people_of(id) / 10;
+        let most = table.iter().map(|r| people(r.0)).max().unwrap_or(0);
+        (table.iter())
+            .map(|&(id, a, _)| {
+                let people = share(people(id), most);
+                (id, a.power + a.strength + a.research + people)
+            })
+            .collect()
+    }
+
+    fn people_of(&self, id: PlayerId) -> i32 {
+        (self.economy().cities().iter())
+            .filter(|(_, c, _)| c.owner == id)
+            .map(|(e, ..)| {
+                self.ecs
+                    .get::<&crate::city::economy::Population>(*e)
+                    .map_or(0, |p| p.figures as i32)
+            })
+            .sum()
+    }
+
     pub fn astrology_table(&self) -> Vec<(PlayerId, Astrology, u8)> {
         let wizards: Vec<PlayerId> = self
             .player_ids()
@@ -114,25 +147,13 @@ impl World {
             .iter()
             .map(|&id| {
                 let a = self.astrology(id);
-                let pops: i32 = self
-                    .economy()
-                    .cities()
-                    .iter()
-                    .filter(|(_, c, _)| c.owner == id)
-                    .map(|(e, ..)| {
-                        self.ecs
-                            .get::<&crate::city::economy::Population>(*e)
-                            .map_or(0, |p| p.figures as i32)
-                    })
-                    .sum::<i32>()
-                    / 10;
+                let pops = self.people_of(id) / 10;
                 (id, a, a.power + a.strength + a.research + pops)
             })
             .collect();
         let top = |f: fn(&Astrology) -> i32| rows.iter().map(|r| f(&r.1)).max().unwrap_or(0);
         let (max_power, max_strength, max_research) =
             (top(|a| a.power), top(|a| a.strength), top(|a| a.research));
-        let cut = |v: i32, max: i32| if max > 200 { v * 200 / max } else { v };
         let max_total = rows.iter().map(|r| r.2).max().unwrap_or(0) / 7;
         rows.iter()
             .map(|&(id, a, total)| {
@@ -143,9 +164,9 @@ impl World {
                 (
                     id,
                     Astrology {
-                        power: cut(a.power, max_power),
-                        strength: cut(a.strength, max_strength),
-                        research: cut(a.research, max_research),
+                        power: share(a.power, max_power),
+                        strength: share(a.strength, max_strength),
+                        research: share(a.research, max_research),
                     },
                     power.clamp(0, 255) as u8,
                 )

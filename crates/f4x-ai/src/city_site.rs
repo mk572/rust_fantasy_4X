@@ -151,6 +151,8 @@ struct Ground {
     home: FastSet<Position>,
     shores: FastSet<Position>,
     by_sea: FastMap<Position, bool>,
+    /// The human's cities to keep away from and how far, where the options of the game say so.
+    far_from: (u32, Vec<Position>),
 }
 
 impl Ground {
@@ -169,6 +171,11 @@ impl Ground {
             home,
             shores,
             by_sea: FastMap::default(),
+            far_from: {
+                let (far, cities) = view.cities_to_keep_off();
+                let known = cities.into_iter().filter(|&c| view.explored(c));
+                (far, known.collect())
+            },
         }
     }
 
@@ -176,6 +183,11 @@ impl Ground {
         if !view.can_found_city(at)
             || view.has_lair(at)
             || view.in_node(at)
+            || self
+                .far_from
+                .1
+                .iter()
+                .any(|&c| view.distance(c, at).is_some_and(|d| d <= self.far_from.0))
             || self.cities.iter().any(|&c| {
                 view.distance(c, at)
                     .is_some_and(|d| d < view.min_city_distance())

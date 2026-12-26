@@ -242,7 +242,7 @@ impl World {
         for offer in &old {
             self.release_offer(id, offer);
         }
-        for offer in self.offers_for(id, round, rng) {
+        for offer in self.offers_for(id, self.turn_progress(round), rng) {
             if let Some(o) = self.player_component_mut::<Offers>(id) {
                 o.0.push(offer.clone());
             }
@@ -403,7 +403,7 @@ impl World {
     }
 
     fn item_offer(&mut self, player: PlayerId, rng: &mut GameRng) -> Option<Offer> {
-        let round = self.round();
+        let round = self.turn_progress(self.round());
         let value = match self.content.rules.config.offer.item_value {
             Some(v) if round <= v.until_turn => v.per_turn * round,
             Some(v) => {

@@ -271,6 +271,7 @@ pub enum Event {
     MasteryStarted {
         caster: player::PlayerId,
     },
+    FinalWarStarted,
     StasisEnded {
         unit: hecs::Entity,
     },

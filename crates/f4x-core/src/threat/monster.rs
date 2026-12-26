@@ -216,6 +216,9 @@ impl World {
                     as i32
             }
         };
+        if let Some(percent) = self.option_rules().monster_budget_percent {
+            budget = budget * i32::from(percent) / 100;
+        }
         if ai_land {
             budget = budget * threat.ai_land_budget_percent / 100;
         }

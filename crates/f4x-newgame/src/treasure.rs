@@ -48,11 +48,22 @@ pub(crate) fn hand_out(world: &mut World, rng: &mut GameRng) {
         heroes: world.settings().world.heroes_enabled,
     };
     let (home, others, beyond) = wizards(world);
+    let options = world.option_rules();
     let mut vials = Vec::new();
     for plane in Plane::all() {
         let count = plan.picks[home.index()][plane.index()];
         let rolled = table.below(count.rolls.of(others, beyond));
-        let picks = count.flat + (count.base + rolled) * count.times.of(others, beyond);
+        let mut picks = count.flat + (count.base + rolled) * count.times.of(others, beyond);
+        picks += options.picks_per_wizard * others;
+        if let Some((arcanian, myrran)) = options.picks_beyond.filter(|_| plane != home) {
+            let more = if home == Plane::Myrror {
+                myrran
+            } else {
+                arcanian
+            };
+            picks += more + table.below(others);
+        }
+        picks = picks * i32::from(options.picks_percent.unwrap_or(100)) / 100;
         table.picks(plan, plane, picks);
         if let Some(v) = plan.vials {
             vials.push((plane, v, v.flat + picks * v.per_pick_percent / 100));
@@ -72,7 +83,15 @@ pub(crate) fn hand_out(world: &mut World, rng: &mut GameRng) {
         }
     }
     for handout in &plan.handouts {
-        for _ in 0..table.count(&handout.count, others) {
+        let mut count = table.count(&handout.count, others);
+        let changes: Vec<_> = (options.treasure.iter())
+            .filter(|c| c.what == handout.what)
+            .collect();
+        count += changes.iter().map(|c| c.per_wizard * others).sum::<i32>();
+        for change in changes {
+            count = count * change.percent.unwrap_or(100) as i32 / 100 + change.flat;
+        }
+        for _ in 0..count {
             if !table.give(handout, None) {
                 break;
             }

@@ -183,6 +183,7 @@
 
     "diplomacy.met": "Du bist {wizard} begegnet",
     "diplomacy.at_war_with_you": "{wizard} befindet sich im Krieg mit dir",
+    "diplomacy.final_war": "Der letzte Krieg hat begonnen! Alle anderen Magier sind verbündet und führen Krieg gegen dich.",
     "diplomacy.declares_war": "{attacker} erklärt {defender} den Krieg",
     "diplomacy.breaks_treaty": "{breaker} bricht einen Vertrag mit {victim}",
     "diplomacy.remark_dominant_war": "{wizard}: „Du bist schwach, und deine Städte sind reif. Ich werde sie nehmen.“",

@@ -919,6 +919,26 @@ impl<'a> PlayerView<'a> {
         }
     }
 
+    pub fn diplomacy_is_over(&self) -> bool {
+        self.world.diplomacy_is_over()
+    }
+
+    /// Whether the options of the game leave this player free to declare war on another.
+    pub fn may_start_war_on(&self, other: PlayerId) -> bool {
+        !(self.world.human() == Some(other) && self.world.option_rules().ai_spares_human)
+    }
+
+    /// How far from the cities of the human the options of the game keep a computer wizard's own, and those cities.
+    pub fn cities_to_keep_off(&self) -> (u32, Vec<Position>) {
+        let far = self.world.option_rules().ai_keeps_off_human;
+        let human = self.world.human().filter(|&h| h != self.me && far > 0);
+        let cities = human.map_or_else(Vec::new, |h| {
+            let cities = self.world.economy().cities_of(h);
+            cities.into_iter().map(|(_, at)| at).collect()
+        });
+        (far, cities)
+    }
+
     pub fn settings(&self) -> &'a crate::world::setting::GameSettings {
         self.world.settings()
     }

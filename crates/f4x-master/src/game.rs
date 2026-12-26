@@ -37,6 +37,14 @@ fn auto_fights(command: &Command, by_human: bool) -> bool {
     }
 }
 
+fn starts_battle(command: &Command) -> bool {
+    match command {
+        Command::Anyway(inner) => starts_battle(inner),
+        Command::BeginBattle { .. } | Command::Defend { .. } | Command::EnterSite { .. } => true,
+        _ => false,
+    }
+}
+
 pub struct Game {
     world: World,
     battle: Option<ActiveBattle>,
@@ -199,10 +207,12 @@ impl Game {
         if let Some((order, confirmed)) = battle_order(&command) {
             return self.play_battle(order, confirmed);
         }
-        if !auto_fights(&command, self.world.human() == Some(player)) {
-            return self.run_undoable(command);
-        }
+        let auto = auto_fights(&command, self.world.human() == Some(player))
+            || (starts_battle(&command) && self.world.option_rules().battles_automatic);
         let mut events = self.run_undoable(command);
+        if !auto {
+            return events;
+        }
         if !self.replaying
             && !self.defer_fights
             && !events.iter().any(|e| matches!(e, Event::Rejected(_)))

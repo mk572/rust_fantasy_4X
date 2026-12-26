@@ -43,7 +43,8 @@ impl World {
         if clocks.clocks_keep_count && round < clocks.raider_first_turn {
             return Vec::new();
         }
-        self.threat.raider_clock = 0;
+        let options = self.option_rules();
+        self.threat.raider_clock = options.raider_clock_from;
         if round < clocks.raider_first_turn {
             return Vec::new();
         }
@@ -69,6 +70,7 @@ impl World {
         if pos.plane == crate::map::Plane::Myrror && round < threat.myrror_raider_until {
             count /= threat.myrror_raider_divisor.max(1);
         }
+        count += options.raiders_more;
         let ramp = threat.clocks.raider_ramp_turns;
         if ramp > 0 && round < ramp {
             count = count * round / ramp;

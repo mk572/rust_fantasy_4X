@@ -101,7 +101,10 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         return;
     }
     ai.war_on = Some(rival);
-    if game.view().treaty_with(rival) != Treaty::War && game.view().knows(rival) {
+    if game.view().treaty_with(rival) != Treaty::War
+        && game.view().knows(rival)
+        && game.view().may_start_war_on(rival)
+    {
         ai.order(
             game,
             Command::Diplomacy(DiplomacyCommand::DeclareWar {

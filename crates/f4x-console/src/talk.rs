@@ -89,6 +89,7 @@ pub fn treaty_word(t: Treaty) -> &'static str {
 
 pub fn error_word(e: DiplomacyError) -> &'static str {
     match e {
+        DiplomacyError::NoDiplomacy => "no diplomacy in this game any more",
         DiplomacyError::NotWizards => "not wizards",
         DiplomacyError::SameWizard => "that is you",
         DiplomacyError::NotContacted => "you have not met",

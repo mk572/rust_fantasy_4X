@@ -57,6 +57,7 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 - **Wizards**: each book beyond eight takes 5% off the price and 8% off the length of research in its realm (`book_research`);
   the fortress gives 10 power and 1.5 for each book of a realm with four or more; skill starts at 10 and the square of those
   books; all that was spent on research shortens the Spell of Mastery. A Conjurer's research takes 75%, a Specialist's 88%.
+- **Planes**: most wizards start on the plane of the human (`scratch_wizards.myrran`, `MinimalMyrranWizards`), as in Warlord.
 - **Power Link** fills a pool (`power_link.pool`): 7500 at most, and 34% of it is power each turn. Warlord's holds 5000 and
   is lost with the link.
 - **Land**: Gaia's Blessing makes forest of volcanoes and swamps, corruption never fades by itself, and there are a volcanic and
@@ -76,15 +77,16 @@ II started as a copy of I. What is not named above has not been compared with th
 
 - **Spell effects** that are in the program (`Combat.pas`, `Overland.pas`) have been compared only where this page names them; II's
   scripts of spells and units (`OLSpell.CAS`, `COSpell.CAS`, `UnitCalc*.CAS`) are empty.
-- **Not built**, in Warlord neither: the retiring of weak wizards, and what Monsters Gone Wild (score option 7) adds to an
-  invasion (twice the chances). Stroke of Genius finishes a spell here; the program adds the average cost of the spells on
+- **Not built**, in Warlord neither: the retiring of weak wizards. Stroke of Genius finishes a spell here; the program adds the average cost of the spells on
   offer, up to 9999, to the research.
 - **Monster Invasion and Raising Island** (`events.invasion`, `events.island` in `rules.ron`, Warlord too). The program means an
   invasion to come within three squares of a wizard's city but mixes up the coordinates it measures with; ours measures
   right. Its monsters choose their goal as all roaming monsters here do, the program's go for the wizard they came to.
 - **Otherwise by design**: the program halves the growth of neutral cities and ends it by level; ours grow like a wizard's,
   because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, terrain, minerals, heroes, libraries, upkeep and the other numbers of `MODDING.INI`.
-- **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.
+- **Score options**: the 29 of `Scoring.ini` with its order and scores, and Warlord's Savage Lairs (88). What is left out or
+  differs is in `warlord-parity.md`, "Score options". II's own: Everything Nice bans 13 spells, Inverted Worlds weakens the tower
+  guards to 80%, Race to the Unknown puts fewer picks on the other plane.
 
 ## Found on the way
 

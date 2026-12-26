@@ -62,6 +62,69 @@ Patch(
     ),
     // The new game asks for the minerals and the climate too.
     options_minerals_climate: true,
+    // The 29 options of its `Scoring.ini`, with its numbers, order and scores, and Warlord's Savage Lairs (88) beside its
+    // Easy Lairs: both mods offer both.
+    score_options_on_page: 15,
+    score_options: [
+        (num: 11 /* Sandbox Mode */, score_percent: Some(50), rules: (ai_spares_human: true)),
+        (num: 10 /* Leave me Alone */, score_percent: Some(70), rules: (ai_keeps_off_human: 6)),
+        (num: 13 /* Smart Familiar */, score_percent: Some(92), changes: {"combat_forecast": Set(true)}),
+        (num: 8 /* Targeting Aid */, score_percent: Some(94), rules: (immunity_warning: true)),
+        (num: 20 /* Everything Nice */, score_percent: Some(75), rules: (spells_banned: [
+            84 /* corruption */, 97 /* raise_volcano */, 182 /* evil_presence */, 185 /* warp_node */, 434 /* planetary_mastery */,
+            238 /* doomsday */, 119 /* armageddon */, 112 /* meteor_storm */, 235 /* drought */, 195 /* pestilence */,
+            118 /* call_the_void */, 109 /* chaos_rift */, 25 /* earthquake */,
+        ])),
+        (num: 5 /* Easy Lairs */, score_percent: Some(90), excludes: [88], changes: {"lair_guards": Percent(50)}, rules: (
+            picks_percent: Some(67), tower_any_guards: true, treasure: [
+                (what: RichItem(4000), percent: Some(0)), (what: Item(2001, 3000), percent: Some(50)), (what: Spell(2), percent: Some(50)), (what: Spell(1), percent: Some(50)),
+            ],
+        )),
+        (num: 88 /* Savage Lairs */, score_percent: Some(125), changes: {"lair_guards": Percent(150)}, rules: (
+            picks_percent: Some(150), tower_any_guards: true, treasure: [
+                (what: RichItem(4000), percent: Some(0), flat: 150), (what: Item(2001, 3000), percent: Some(150)), (what: Spell(2), percent: Some(150)), (what: Spell(1), percent: Some(150)),
+            ],
+        )),
+        // Left out on purpose: the option keeps neutral armies from playing for time, and our battle AI has no such stalling. In
+        // battles worked out at once it also takes flying and invisibility from units (`docs/warlord-parity.md`).
+        (num: 6 /* Dumb Neutrals */, score_percent: Some(85)),
+        (num: 22 /* Standardized */, score_percent: Some(90), changes: {"ai_way": Set("ready")}),
+        (num: 12 /* Order Please */, score_percent: Some(100), rules: (ai_never: [Chaotic])),
+        (num: 1 /* Automatic Combat */, score_percent: Some(100), rules: (battles_automatic: true)),
+        (num: 18 /* Undeveloped Start */, score_percent: Some(100), changes: {"start_settler": Set(false)}, rules: (
+            capital_people_less: 1, start_skill_percent: Some(50), fortress_power_percent: Some(50), turns_later: 20,
+        )),
+        (num: 3 /* World Equalizer */, score_percent: Some(50), excludes: [4, 21, 24], rules: (start_planes: Some(Even))),
+        (num: 4 /* Race to the Unknown */, score_percent: Some(75), excludes: [21, 24], rules: (
+            start_planes: Some(Together), tower_guard_percent: Some(50), picks_beyond: Some((3, 1)),
+            spell_changes: [(spell: 131 /* plane_shift */, cost_percent: Some(50), research_percent: Some(50), rarity: Some(Uncommon))],
+        )),
+        (num: 21 /* I Am The Boss */, score_percent: Some(30), excludes: [24], rules: (start_planes: Some(HumanAlone), tower_guard_percent: Some(70))),
+        (num: 24 /* Inverted Worlds */, score_percent: Some(40), rules: (start_planes: Some(Inverted), tower_guard_percent: Some(80))),
+        (num: 9 /* Plane of Earth */, score_percent: Some(80), excludes: [23], changes: {"land": Percent(167)}),
+        (num: 23 /* Plane of Water */, score_percent: Some(115), changes: {"land": Percent(56)}),
+        (num: 14 /* No Trading */, score_percent: Some(125), rules: (no_spell_trade: true)),
+        (num: 19 /* Disconnected */, score_percent: Some(95), changes: {"towers": PercentAtLeast(40, 2)}),
+        (num: 15 /* No Overlap */, score_percent: Some(70), changes: {"min_city_distance": Set(5)}),
+        (num: 16 /* Continental Lord */, score_percent: Some(85), rules: (human_on_largest_land: true)),
+        (num: 17 /* Tree Mastery */, score_percent: Some(100), rules: (spells_cast_at_start: [214 /* tree_of_knowledge */])),
+        (num: 25 /* Treasure Impact */, score_percent: Some(75), rules: (
+            picks_per_wizard: 2,
+            treasure: [(what: Spell(3), per_wizard: 3), (what: RichItem(4000), per_wizard: 2), (what: Item(2001, 3000), per_wizard: 3)],
+            scratch_wizards: Some((
+                focused_books: (6, 8), paired_books: (4, 4), top_up_most_books: 2,
+                lottery_more: [24 /* omniscient */, 20 /* astrologer */], lottery_more_up_to: 5,
+            )),
+        )),
+        (num: 26 /* Corrupt Leaders */, score_percent: Some(94), rules: (tribute_peace: Some((
+            step_percent: 200, wealth_percent: 50, wealth_per_turn: 8, turns_per_step: 2, turns_per_rarity: 2,
+        )))),
+        (num: 7 /* Monsters Gone Wild */, score_percent: Some(130), rules: (raiders_more: 2, raider_clock_from: 12, monster_budget_percent: Some(150), invasion_die_percent: Some(50))),
+        (num: 27 /* Minor Paranoia */, score_percent: Some(120), excludes: [28], rules: (ai_never: [Peaceful], ai_war_on_human: 12)),
+        (num: 28 /* Major Hostility */, score_percent: Some(150), rules: (ai_never: [Peaceful, Lawful], ai_war_on_human: 24)),
+        (num: 2 /* Against The Worlds */, score_percent: Some(200), excludes: [11, 14, 27, 28, 29], rules: (all_against_human: true)),
+        (num: 29 /* Final War */, score_percent: Some(150), rules: (final_war: Some((from_turn: 50, all_percent: 100, best_percent: 150)))),
+    ],
     // The five sizes of land (MAGIC.EXE: Tiny, Small, Fair, Large, Huge). Its landmass loop asks for 150, 250, 400,
     // 550 and 700 squares of the 2400 of a plane; the original's 360, 480 and 720 are 15, 20 and 30 percent, so these
     // are 6, 10, 17, 23 and 29 percent. A new game starts at Fair land and Fair magic power.

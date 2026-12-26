@@ -15,6 +15,7 @@ mod regression;
 mod replay;
 mod request;
 mod save;
+mod score_option;
 mod sender;
 mod setting;
 mod start;

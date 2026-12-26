@@ -339,6 +339,7 @@ impl<'a> PlayerView<'a> {
         let w = self.world;
         let units = w.units();
         let goods: Vec<Goods> = match kind {
+            GoodsKind::Spell if w.option_rules().no_spell_trade => Vec::new(),
             GoodsKind::Spell => match (w.wizard(owner), w.wizard(to)) {
                 (Some(mine), Some(theirs)) => w
                     .content()

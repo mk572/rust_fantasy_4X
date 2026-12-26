@@ -179,7 +179,7 @@ pub(crate) fn shortfall(
 
 pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    if game.view().out_of_diplomacy() {
+    if game.view().out_of_diplomacy() || game.view().diplomacy_is_over() {
         return;
     }
     let k = game.levers().diplomacy_b;
@@ -211,7 +211,10 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) 
 
 pub(crate) fn approach(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let view = game.view();
-    if view.wizard().is_some_and(|w| w.is_banished()) || view.out_of_diplomacy() {
+    if view.wizard().is_some_and(|w| w.is_banished())
+        || view.out_of_diplomacy()
+        || view.diplomacy_is_over()
+    {
         return;
     }
     for other in Scene::new(&game.view()).others {
@@ -239,7 +242,11 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
         let memory = ai.memory.get();
         regard(&game.view(), me, other, &scene, &memory, game.round()).friendship
     };
-    if treaty == Treaty::None && friendship <= k.war_below && game.round() >= k.from_turn {
+    if treaty == Treaty::None
+        && friendship <= k.war_below
+        && game.round() >= k.from_turn
+        && game.view().may_start_war_on(other)
+    {
         declare_on(ai, game, events, other);
         return;
     }

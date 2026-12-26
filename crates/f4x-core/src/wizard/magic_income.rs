@@ -77,8 +77,14 @@ pub fn fortress_power(content: &f4x_def::content::Content, books: i32, on_myrror
     let many = w
         .fortress_square
         .map_or(0, |(from, per)| (books - from).max(0).pow(2) / per.max(1));
-    HalfInt::from_raw(full * w.fortress_half_per_book + extra * w.fortress_half_per_extra_book)
-        + HalfInt::from_int(w.fortress_flat + many + myrror)
+    let own =
+        HalfInt::from_raw(full * w.fortress_half_per_book + extra * w.fortress_half_per_extra_book)
+            + HalfInt::from_int(w.fortress_flat + many);
+    let own = match w.fortress_percent {
+        Some(percent) => HalfInt::from_int(own.floor() * i32::from(percent) / 100),
+        None => own,
+    };
+    own + HalfInt::from_int(myrror)
 }
 
 fn base_from(view: &impl IncomeView, player: PlayerId, city_mana: HalfInt) -> HalfInt {
@@ -313,7 +319,7 @@ impl IncomeView for WorldIncome<'_> {
             .0
             .has_global_effect(player, GlobalEffect::AetherBinding);
         let grown = match bound {
-            true => i32::try_from(self.0.tally().round).unwrap_or(i32::MAX),
+            true => i32::try_from(self.0.turn_progress(self.0.tally().round)).unwrap_or(i32::MAX),
             false => 0,
         };
         grown.saturating_add(self.0.blessed_yield(player).skill)

@@ -43,7 +43,8 @@ impl World {
     }
 
     fn invader(&self, rules: &InvasionRules, rng: &mut GameRng) -> Option<UnitId> {
-        let most = (self.round() as i32 - rules.turns_less) * rules.cost_per_turn;
+        let most =
+            (self.turn_progress(self.round()) as i32 - rules.turns_less) * rules.cost_per_turn;
         let least = most / rules.least_part;
         let kinds: Vec<UnitId> = (self.content.rules.units.iter())
             .filter(|(_, d)| d.kind == UnitKind::Summoned && d.is_fighter())

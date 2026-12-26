@@ -142,7 +142,10 @@ pub fn new_game(
     let options = content.settings.option_rules(&settings);
     let mut params = gen_params(&settings);
     params.tower_guard_percent = options.tower_guard_percent.unwrap_or(100);
-    let map = generate(spec.seed, &params, content)?;
+    let mut changed = content.copy_to_change();
+    let rank = content.settings.rank(settings.basic.difficulty);
+    f4x_core::world::option_effect::change_content(&mut changed, &options, rank);
+    let map = generate(spec.seed, &params, &changed)?;
     let mut rng = GameRng::new(spec.seed);
     let mut world = World::begin_world(
         settings,
@@ -432,6 +435,7 @@ pub fn new_game(
     crate::temperament::assign_temperaments(&mut world, &mut rng);
     // Heroes' abilities are rolled last, so the map and start stay as they were.
     init_heroes(&mut world, &mut rng);
+    world.turn_all_against_human();
     Ok((world, rng))
 }
 

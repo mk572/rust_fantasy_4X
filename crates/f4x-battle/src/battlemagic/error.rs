@@ -18,12 +18,16 @@ pub enum SpellError {
     AlreadyEnchanted,
     NotCumulative,
     AlreadyAble,
+    Immune,
     Warded,
 }
 
 impl SpellError {
     pub fn is_pointless(self) -> bool {
-        matches!(self, Self::AlreadyEnchanted | Self::AlreadyAble)
+        matches!(
+            self,
+            Self::AlreadyEnchanted | Self::AlreadyAble | Self::Immune
+        )
     }
 }
 
@@ -44,6 +48,7 @@ impl SpellError {
             Self::AlreadyEnchanted => "refuse_battle.spell_error_already_enchanted",
             Self::NotCumulative => "refuse_battle.spell_error_not_cumulative",
             Self::AlreadyAble => "refuse_battle.spell_error_already_able",
+            Self::Immune => "refuse_battle.spell_error_immune",
             Self::Warded => "refuse_battle.spell_error_warded",
         }
     }

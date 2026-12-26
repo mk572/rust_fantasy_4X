@@ -17,6 +17,7 @@
     "refuse_wizard.magic_error_not_enough_mana": "Du hast nicht genug Mana.",
     "refuse_wizard.magic_error_banished": "Solange du verbannt bist, darfst du keine Zauber wirken.",
     "refuse_wizard.diplomacy_error_banished": "Solange du verbannt bist, darfst du keine anderen Magier kontaktieren.",
+    "refuse_wizard.diplomacy_error_no_diplomacy": "In diesem Spiel gibt es keine Diplomatie mehr: Alle anderen Magier sind gegen dich verbündet.",
     "refuse_wizard.diplomacy_error_not_wizards": "Beide Seiten müssen Magier im Spiel sein.",
     "refuse_wizard.diplomacy_error_same_wizard": "Ein Magier kann nicht mit sich selbst verhandeln.",
     "refuse_wizard.diplomacy_error_not_contacted": "Du bist diesem Magier noch nicht begegnet.",

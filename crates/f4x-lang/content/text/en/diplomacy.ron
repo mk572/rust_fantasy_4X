@@ -185,6 +185,7 @@
     // Lines of the message log.
     "diplomacy.met": "You have met {wizard}",
     "diplomacy.at_war_with_you": "{wizard} is at war with you",
+    "diplomacy.final_war": "The final war has begun! All other wizards are allied and at war with you.",
     "diplomacy.declares_war": "{attacker} declares war on {defender}",
     "diplomacy.breaks_treaty": "{breaker} breaks a treaty with {victim}",
     "diplomacy.remark_dominant_war": "{wizard}: \"You are weak, and your cities are ripe. I will take them.\"",

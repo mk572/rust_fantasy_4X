@@ -150,8 +150,12 @@ the settings of a running game open `score_option_screen.rs` instead of the Cust
   of what the level and the map give, `PercentAtLeast(40, 2)`). A `heading` is a line without a choice.
 - What no row holds is in `rules` (`OptionRules`): on which plane the computer wizards start, the budget of the
   tower guards, the human on the largest continent, races and tempers no computer wizard has, its wish for war on
-  the human, spells every wizard starts with cast, and banned spells. `World::option_rules` puts those of the chosen
-  options together.
+  the human, spells every wizard starts with cast, banned and changed spells, what lairs hold, a poorer start, a later
+  clock, stronger monsters and raiders, what computer wizards leave alone, and wars and peace that the scenario sets.
+  Each field is explained in `score_option.rs`. `World::option_rules` puts those of the chosen options together; what
+  is a change of the content is made once, when the game is set up or loaded (`option_effect::change_content`).
+- Against The Worlds and Final War set treaties by rule, which the game otherwise never does (`design.md` section 8):
+  the player chose the scenario.
 - An option without `changes` and `rules` is not built yet: it is shown greyed out and cannot be chosen.
 - The list is in the order of the screen, `score_options_on_page` to a page.
 - The texts are `options.score.NUM` and `options.score_help.NUM` in the mod's `text`.

@@ -377,7 +377,8 @@ impl App {
             let auto = auto
                 || self
                     .prefs
-                    .get(crate::preferences::Pref::StrategicCombatOnly);
+                    .get(crate::preferences::Pref::StrategicCombatOnly)
+                || self.game.option_rules().battles_automatic;
             let mine = if attack.defending {
                 &attack.defenders
             } else {

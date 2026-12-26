@@ -128,19 +128,25 @@ the computer player's own decisions here: there it pays half for a merchant's it
 
 ## Score options
 
-The mod's "Score Modifiers" screen is in, with all 87 lines on its six pages (`score_options` of
-`rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` and `rules` there is greyed out and
-still to build. First the ones Caster of Magic for Windows has too (numbers 1 to 29), then Warlord's own (30 to 87).
+The mod's "Score Modifiers" screen is in, with its 87 lines on six pages and Easy Lairs of Caster of Magic II beside
+Savage Lairs (`score_options` of `rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` and
+`rules` there is greyed out. The numbers 1 to 29 are Caster of Magic II's too, which has a screen of its own (`caster-of-magic-2.md`).
 
-- Built: 3 World Equalizer, 9 Plane of Earth, 12 Order Please, 13 Smart Familiar, 15 No Overlap, 16 Continental Lord,
-  17 Tree Mastery, 19 Disconnected, 20 Everything Nice, 21 I Am The Boss, 22 Standardized, 23 Plane of Water,
-  24 Inverted Worlds, 27 Minor Paranoia, 28 Major Hostility, 42 to 59 the banned races, 81 No Secret in
-  Mastery, 82 Wizard of Oz, 83 Among Us.
+- Built: 1 to 5, 7 to 29, 42 to 59 the banned races, 81 No Secret in Mastery, 82 Wizard of Oz, 83 Among Us, 88 Savage Lairs.
+- **Easy and Savage Lairs**: both are number 5 in their own game. Both mods offer both, one or the other, so a number means
+  one thing: 5 is Easy Lairs, 88 Savage Lairs.
+- **Left out on purpose: 6 Dumb Neutrals.** It keeps neutral armies from playing for time in battle, and our battle AI has no
+  such stalling. In battles worked out at once it also takes flying and invisibility from the units: from neutral ones by the
+  help text, from all of them in the program.
+- To build: Warlord's own, 30 to 37, 41, 60 to 80 and 84 to 87.
 - Differences: the original keeps the land and changes the size of the plane for 9 and 23, ours keeps the size and
   changes the land; 13 foretells every attack, not only those on lairs; 83 makes exactly one Outlander, the
   original at least one and more by the dice. A spell banned by 20 leaves room for another one in the spell book, in
   the original the place stays empty. The numbers of 27 and 28 are added to our own computer wizards' wish for war.
-- Open in the built ones: 22 is a must on the easy levels of the original; with 21 and 24 its computer wizards hurry to
+  8 asks before a spell is wasted on an immune unit, the program refuses it. With 25 a wizard of one realm gets 6 to 8
+  books, in the program 6 or 8, and the program's computer wizards hold lairs ten times as dear, ours do not. With 14 an
+  item, a unit or gold can still be traded.
+- Open in the built ones: 22 is a must on the easy levels of the original; with 4, 21 and 24 its computer wizards hurry to
   the towers and to Plane Shift.
 
 ## Other areas (the old "Deferred" list)

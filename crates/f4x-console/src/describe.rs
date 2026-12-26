@@ -329,6 +329,9 @@ pub fn event(world: &World, e: &Event) -> String {
         } => format!("An earthquake kills {units_lost} units and destroys {buildings_lost} buildings"),
         Event::StasisEnded { .. } => "A unit breaks free of stasis".to_string(),
         Event::UnitMutated { mutation, .. } => format!("A unit is mutated by chaos: {mutation:?}"),
+        Event::FinalWarStarted => {
+            "The final war: all other wizards ally and declare war on you".to_string()
+        }
         Event::MasteryStarted { caster } => format!(
             "{} has started casting the Spell of Mastery",
             player(world, *caster)
