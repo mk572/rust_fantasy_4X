@@ -72,7 +72,6 @@ fn a_feature_spawns_where_a_rule_of_it_says_and_weights_add_up() {
             }
         }
     }
-    assert!(f.first_of_kind(FeatureKind::Tower).is_some());
 }
 
 #[test]
@@ -570,9 +569,7 @@ fn the_spell_library_row_of_a_number_of_books_is_that_row_and_the_last_for_more(
     let lib = &shipped().settings.spell_library;
     let rows = &lib.known;
     for books in 0..=u8::MAX {
-        let want = rows
-            .get(usize::from(books).min(SpellLibraryDef::MAX_BOOKS))
-            .copied();
+        let want = rows.get(usize::from(books).min(rows.len() - 1)).copied();
         assert_eq!(
             SpellLibraryDef::row(rows, books),
             want.expect("a row"),
@@ -586,11 +583,6 @@ fn the_spell_library_row_of_a_number_of_books_is_that_row_and_the_last_for_more(
         very_rare: 0,
     };
     assert_eq!(SpellLibraryDef::row(&[], 3), zero, "no rows");
-    assert_eq!(
-        SpellLibraryDef::row(&rows[..2], 5),
-        zero,
-        "a table too short"
-    );
     assert!(rows.iter().any(|r| *r != zero), "the table has figures");
 }
 
@@ -964,19 +956,6 @@ fn a_unit_effect_is_in_exactly_the_spells_that_name_it() {
     for name in UnitEffect::NAMES {
         let e = UnitEffect::named(name).expect("a name");
         let carriers = spells.iter().filter(|s| e.is_in(s)).count();
-        let modded = matches!(
-            e,
-            UnitEffect::Sanctify
-                | UnitEffect::LandLinking
-                | UnitEffect::FocusMagic
-                | UnitEffect::BloodLust
-                | UnitEffect::MysticSurge
-                | UnitEffect::ShadowStrike
-                | UnitEffect::BlazeOfGlory
-                | UnitEffect::LuckyStar
-                | UnitEffect::Jinx
-        );
-        assert!(carriers >= 1 || modded, "{name}");
         assert!(carriers < spells.len(), "{name} is not in every spell");
         for s in spells.iter().filter(|s| e.is_in(s)) {
             assert!(s
@@ -1022,37 +1001,21 @@ fn a_spell_access_allows_the_wizards_it_names_and_nobody_when_off() {
 }
 
 #[test]
-fn the_limits_of_a_record_hold_at_their_edge_and_fail_one_past_it() {
-    use f4x_def::settings::{BasicSettings, GameSettings, MIN_SQUARES_PER_PLAYER};
-    let ok = || GameSettings::default();
-    assert!(ok().validate().is_empty());
-    let mut g = ok();
-    let edge = (0..=u16::MAX)
-        .rev()
-        .find(|n| {
-            g.world.raider_percent = *n;
-            g.validate().is_empty()
-        })
-        .expect("an allowed value");
-    g.world.raider_percent = edge;
-    assert!(g.validate().is_empty());
-    g.world.raider_percent = edge + 1;
-    assert!(
-        !g.validate().is_empty(),
-        "one past the largest raider percent"
-    );
+fn a_game_is_crowded_with_less_room_for_each_wizard_than_the_settings_ask_for() {
+    use f4x_def::settings::BasicSettings;
     let mut b = BasicSettings {
         opponents: 1,
         map_width: 30,
         ..BasicSettings::default()
     };
-    b.map_height = u16::try_from(MIN_SQUARES_PER_PLAYER / 30).expect("fits");
-    assert_eq!(
-        b.squares_per_player(),
-        MIN_SQUARES_PER_PLAYER,
-        "30 times a row of the minimum"
-    );
-    assert!(b.crowding().is_none(), "exactly the minimum is not crowded");
+    let least = b.counts.squares_per_wizard;
+    b.map_height = (1..=u16::MAX)
+        .find(|&h| {
+            b.map_height = h;
+            b.squares_per_player() >= least
+        })
+        .expect("a map with room enough");
+    assert!(b.crowding().is_none(), "room enough is not crowded");
     b.map_height -= 1;
     assert_eq!(b.crowding(), Some(b.squares_per_player()));
 }

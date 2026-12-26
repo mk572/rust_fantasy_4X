@@ -2,9 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::lever::{allows, levers, wanted};
+use super::lever::{allows, levers};
 pub use super::lever::{Lever, OverrideError};
-use crate::issue::{ContentIssue, Issues};
 
 const FILE: &str = "ai_battle.ron";
 
@@ -81,20 +80,6 @@ levers!(GroundSpellLevers {
     sap_share: f32,
 });
 
-pub const AT_MOST_ONE: &[&str] = &[
-    "least_hit_share",
-    "merge_hurt_health",
-    "merge_dying_health",
-    "surface_far_health",
-    "blow_share",
-    "kill_odds",
-    "heal_health",
-    "recall_health",
-    "breach_far_part",
-];
-
-pub const ABOVE_ZERO: &[&str] = &["mana_softening"];
-
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct BattleAiRules {
@@ -118,30 +103,14 @@ impl BattleAiRules {
     pub fn set(&mut self, name: &str, text: &str) -> Result<(), OverrideError> {
         let mut next = *self;
         let mut result = Err(OverrideError::UnknownLever);
-        next.each(&mut |_, lever_name, lever| {
+        next.each(&mut |group, lever_name, lever| {
             if !lever_name.eq_ignore_ascii_case(name) {
                 return;
             }
-            result = lever.take(text, |v| ok(lever_name, v));
+            result = lever.take(text, |v| allows(FILE, group, lever_name, v));
         });
         result?;
         *self = next;
         Ok(())
     }
-
-    pub fn problems(&self) -> Vec<ContentIssue> {
-        let mut p = Issues::new();
-        let mut copy = *self;
-        copy.each(&mut |group, name, lever| {
-            let v = lever.value();
-            if !ok(name, v) {
-                p.out_of_range(FILE, group, name, v, wanted(name, AT_MOST_ONE, ABOVE_ZERO));
-            }
-        });
-        p.into_vec()
-    }
-}
-
-fn ok(name: &str, v: f64) -> bool {
-    allows(name, v, false, AT_MOST_ONE, ABOVE_ZERO)
 }

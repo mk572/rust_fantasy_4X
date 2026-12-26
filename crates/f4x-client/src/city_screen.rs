@@ -1243,21 +1243,27 @@ impl App {
         };
         let (width, height) = (map.width() as i32, map.height() as i32);
         let area: Vec<_> = self.game.economy().city_area(at);
-        let tile = vec2(TILE_W * lay.scale, TILE_H * lay.scale);
+        let reach = self.game.content().rules.config.city.area_radius;
+        // The area has the room of five by five squares, whatever its size.
+        let (room_w, room_h) = (5.0 * TILE_W, 5.0 * TILE_H);
+        let across = (2 * reach + 1) as f32;
+        let (tile_w, tile_h) = (room_w / across, room_h / across);
+        let tile = vec2(tile_w * lay.scale, tile_h * lay.scale);
         let anim = (get_time() * 4.0) as usize;
-        let map = lay.rect(215.0, 4.0, 5.0 * TILE_W, 5.0 * TILE_H);
+        let map = lay.rect(215.0, 4.0, room_w, room_h);
         if ui::hit(map, !self.choosing, input).clicked() {
             page.area_figures = !page.area_figures;
         }
-        for dy in -2i32..=2 {
-            for dx in -2i32..=2 {
-                let corner = !f4x_core::city::economy::in_area(dx, dy);
+        let far = reach as i32;
+        for dy in -far..=far {
+            for dx in -far..=far {
+                let corner = !f4x_core::city::economy::in_area(reach, dx, dy);
                 let (x, y) = ((at.x as i32 + dx).rem_euclid(width), at.y as i32 + dy);
                 let (cx, cy) = (
-                    215.0 + (dx + 2) as f32 * TILE_W,
-                    4.0 + (dy + 2) as f32 * TILE_H,
+                    215.0 + (dx + far) as f32 * tile_w,
+                    4.0 + (dy + far) as f32 * tile_h,
                 );
-                let r = lay.rect(cx, cy, TILE_W, TILE_H);
+                let r = lay.rect(cx, cy, tile_w, tile_h);
                 if !(0..height).contains(&y) {
                     draw_rectangle(r.x, r.y, r.w, r.h, BLACK);
                     continue;

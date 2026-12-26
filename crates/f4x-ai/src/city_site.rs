@@ -271,7 +271,7 @@ fn score(
 ) -> f32 {
     let w = &view.levers().city_site;
     let mut land = 0.0;
-    for (dx, dy) in area_offsets() {
+    for (dx, dy) in area_offsets(view.content().rules.config.city.area_radius) {
         let Some(p) = view.shift(at, dx, dy) else {
             continue;
         };
@@ -389,11 +389,10 @@ mod tests {
 
     #[test]
     fn the_sites_keep_the_distance_the_game_asks_for() {
-        use f4x_def::settings::MIN_CITY_DISTANCE_RANGE;
         let mut counts = Vec::new();
         for least in [
-            *MIN_CITY_DISTANCE_RANGE.start(),
-            *MIN_CITY_DISTANCE_RANGE.end(),
+            *f4x_def::settings::GameSettings::range_of::<u8>("rules.min_city_distance").start(),
+            *f4x_def::settings::GameSettings::range_of::<u8>("rules.min_city_distance").end(),
         ] {
             let mut w = explored_island();
             w.scenario_change_settings(|s| s.rules.min_city_distance = least);

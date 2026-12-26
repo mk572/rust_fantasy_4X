@@ -6,13 +6,10 @@ use crate::player::PlayerId;
 use crate::unit::movement::MoveError;
 use crate::unit::MovesLeft;
 use crate::world::{Event, World};
-use f4x_def::half_int::HalfInt;
 
 pub const GATE: &str = "gate";
 pub const EARTH_GATE: &str = "earth";
 pub const ASTRAL_GATE: &str = "astral";
-
-const FULL_MOVE: HalfInt = HalfInt::from_int(1);
 
 impl World {
     pub fn can_use_earth_gate(
@@ -52,7 +49,10 @@ impl World {
         self.can_use_earth_gate(units, to)?;
         let (from, owner) = self.economy().check_stack(units)?;
         for &u in units {
-            let left = self.units().unit_moves_left(u).saturating_sub(FULL_MOVE);
+            let left = self
+                .units()
+                .unit_moves_left(u)
+                .saturating_sub(self.content.rules.config.step.open);
             self.put(u, MovesLeft(left));
             self.put(u, to);
         }

@@ -22,6 +22,12 @@
                                        // true: random-walk continents, as the original
         map_width: 60,       // squares of each plane
         map_height: 40,
+        // How many there are on a map of `squares` squares a plane, when the game does not say: towers (the planes
+        // share them), and on each plane neutral cities, nodes (Arcanus, Myrror), strong and weak sites. Another
+        // map has them in proportion. With fewer squares than `squares_per_wizard` each, the game warns that it
+        // is crowded.
+        counts: (squares: 2400, towers: 6, neutral_cities: 15, nodes: (16, 14), strong_sites: 25, weak_sites: 32,
+            squares_per_wizard: 900),
     ),
 
     // The mana a fortress on Myrror adds to the power base (`two_pick_myrran` takes it away).
@@ -46,8 +52,6 @@
     // share them) and the most neutral cities on each plane. The 6 and 15 are for 2400
     // squares; the others follow the area. The counts of magic nodes and encounter sites follow
     // the area too. The tested range is 45 to 90 across and 30 to 60 down.
-    // For a map of none of the sizes: the neutral cities of 2400 squares.
-    neutral_cities_per_plane: 15,
     map_sizes: [
         (id: "small", width: 45, height: 30, towers: 3, neutral_cities: 8),
         (id: "medium", width: 60, height: 40, towers: 6, neutral_cities: 15),

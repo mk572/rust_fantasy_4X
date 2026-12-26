@@ -1,10 +1,10 @@
 //! The levers of the strategic AI (`ai_strategy.ron`): tuning, not rules.
 
-use super::{Id, RaceDef, RetortDef, SpellDef};
+use super::{Id, RaceDef, Realm, RetortDef, SpellDef};
 use serde::{Deserialize, Serialize};
 
-use super::lever::{allows, levers, wanted, Lever, OverrideError};
-use crate::issue::{ContentIssue, Issues};
+use super::focus::Focus;
+use super::lever::{allows, levers, Lever, OverrideError};
 use crate::map::TerrainClass;
 
 const FILE: &str = "ai_strategy.ron";
@@ -15,6 +15,7 @@ levers!(SharedLevers {
     rival_range: u32,
     river_worth: f32,
     mana_reserve: i32,
+    fiercer_above_difficulty: u8,
 });
 
 levers!(AttackLevers {
@@ -474,6 +475,45 @@ pub struct ObjectiveTable {
     pub expansionist: ObjectiveLevers,
 }
 
+/// A kind of spells a wizard may like more than others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Like {
+    Summon,
+    UnitBuff,
+    CityBuff,
+    GlobalBuff,
+    Explore,
+    Holy,
+    Curse,
+}
+
+/// What a city is built up for, first and second.
+pub type Focuses = (Focus, Option<Focus>);
+
+/// What a wizard of an objective leans to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Leaning {
+    /// While it settles.
+    pub expanding: Focuses,
+    /// Afterwards.
+    pub settled: Focuses,
+    /// Of every `variety_every`-th city then.
+    pub other: Option<Focuses>,
+    pub lean_mana: bool,
+    pub likes: Vec<Like>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct LeaningTable {
+    pub pragmatist: Leaning,
+    pub militarist: Leaning,
+    pub theurgist: Leaning,
+    pub perfectionist: Leaning,
+    pub expansionist: Leaning,
+}
+
 levers!(
     SpellValueLevers {
         harm_weight: f32,
@@ -693,81 +733,13 @@ pub struct StrategyAiRules {
     pub diplomacy_b: DiplomacyBLevers,
     pub raze: RazeLevers,
     pub objectives: ObjectiveTable,
+    pub leanings: LeaningTable,
+    /// The realms around the colour wheel, each next to the two it is akin to.
+    pub color_wheel: Vec<Realm>,
     pub width: WidthLevers,
     pub research: ResearchLevers,
     pub opinion: OpinionLevers,
 }
-
-pub const AT_MOST_ONE: &[&str] = &[
-    "move_share",
-    "stasis_share",
-    "spell_lock_share",
-    "output_time_value",
-    "wound_share",
-    "calm_defence",
-    "military_share",
-    "shared_share",
-    "neutral_share",
-    "late_force_cut",
-    "late_garrison_cut",
-    "tall_below",
-    "wide_above",
-    "no_limit",
-    "least_need",
-    "immune_discount",
-    "blind_share",
-    "stake_city",
-    "stake_lair",
-    "stake_home",
-    "stake_open",
-    "stake_hero",
-];
-
-pub const SIGNED: &[&str] = &[
-    "audience_refused_below",
-    "warn_below",
-    "break_below",
-    "war_below",
-    "trespass_break_below",
-    "trespass_war_below",
-];
-
-pub const ABOVE_ZERO: &[&str] = &[
-    "time_stop_turns",
-    "resources_per_rating",
-    "immune_discount",
-    "mana_per_soldier",
-    "most_paying_turns",
-    "split_step",
-    "cities_per_forge",
-    "cities_per_engineer",
-    "fame_per_point",
-    "mood_div",
-    "built_per_point",
-    "enemy_range",
-    "fighters_per_ship",
-    "gold_spread_turns",
-    "cities_per_strike_fighter",
-    "horizon",
-    "rich_cities_per_forge",
-    "reserve_turns",
-    "strong_fear_divisor",
-    "strike_fear_divisor",
-    "gold_step",
-    "tribute_fear_per_step",
-    "demand_share_divisor",
-    "spell_gift_every",
-    "diminish_step",
-    "good_diminish_step",
-    "gift_divisor",
-    "spell_divisor",
-    "ongoing_divisor",
-    "mastery_ongoing_divisor",
-    "overcrowd_every",
-    "drift_down_every",
-    "gift_steps",
-    "drift_range",
-];
 
 impl StrategyAiRules {
     pub fn each(&mut self, f: &mut dyn FnMut(&'static str, &'static str, &'static str, Lever<'_>)) {
@@ -829,7 +801,7 @@ impl StrategyAiRules {
             .map(|(_, lever)| lever);
         let mut next = self.clone();
         let mut result = Err(OverrideError::UnknownLever);
-        next.each(&mut |_, prefix, lever_name, lever| {
+        next.each(&mut |group, prefix, lever_name, lever| {
             let named = match every_objective {
                 Some(wanted) => lever_name == wanted,
                 None => {
@@ -841,42 +813,12 @@ impl StrategyAiRules {
             if !named || result == Err(OverrideError::BadValue) {
                 return;
             }
-            result = lever.take(text, |v| ok(lever_name, v));
+            result = lever.take(text, |v| allows(FILE, group, lever_name, v));
         });
         result?;
         *self = next;
         Ok(())
     }
-
-    pub fn problems(&self) -> Vec<ContentIssue> {
-        let mut p = Issues::new();
-        let mut copy = self.clone();
-        copy.each(&mut |group, _, name, lever| {
-            let v = lever.value();
-            if !ok(name, v) {
-                p.out_of_range(FILE, group, name, v, wanted(name, AT_MOST_ONE, ABOVE_ZERO));
-            }
-        });
-        for (class, v) in self
-            .city_site
-            .land_values
-            .iter()
-            .filter(|(_, v)| !v.is_finite() || *v < 0.0)
-        {
-            p.out_of_range(
-                FILE,
-                "land_values",
-                &format!("{class:?}"),
-                v,
-                "a number of 0 or more",
-            );
-        }
-        p.into_vec()
-    }
-}
-
-fn ok(name: &str, v: f64) -> bool {
-    allows(name, v, SIGNED.contains(&name), AT_MOST_ONE, ABOVE_ZERO)
 }
 
 impl CitySiteLevers {

@@ -18,7 +18,9 @@ struct Threat {
 
 pub fn zone(view: &PlayerView, city: Position) -> Vec<Position> {
     let mut squares = Vec::new();
-    for (dx, dy) in area_offsets().filter(|&offset| offset != (0, 0)) {
+    for (dx, dy) in area_offsets(view.content().rules.config.city.area_radius)
+        .filter(|&offset| offset != (0, 0))
+    {
         if let Some(p) = view.shift(city, dx, dy) {
             squares.push(p);
         }

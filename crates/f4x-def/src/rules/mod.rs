@@ -11,6 +11,7 @@ pub mod defs;
 pub mod effects;
 pub mod event;
 pub mod facts;
+pub mod focus;
 pub mod forecast;
 pub mod global_effect;
 pub mod hook_name;

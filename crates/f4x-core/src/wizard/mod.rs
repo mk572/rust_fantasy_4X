@@ -20,9 +20,6 @@ use crate::wizard::magic::{MagicError, Retort};
 use crate::world::setting::SpellLibraryDef;
 use crate::world::World;
 
-pub use f4x_def::settings::PICKS;
-pub const MAX_BOOKS: u8 = f4x_def::settings::DEFAULT_MAX_BOOKS_PER_REALM;
-
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WizardBuild {
     pub name: String,

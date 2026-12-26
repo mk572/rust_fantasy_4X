@@ -32,7 +32,8 @@ fn tier(class: TerrainClass) -> Option<Tier> {
 
 /// The squares of a city's area, the nearest first.
 pub(crate) fn worked(view: &PlayerView, city: Position) -> Vec<Position> {
-    let mut offsets: Vec<(i32, i32)> = area_offsets().collect();
+    let mut offsets: Vec<(i32, i32)> =
+        area_offsets(view.content().rules.config.city.area_radius).collect();
     offsets.sort_by_key(|&(dx, dy)| dx.abs().max(dy.abs()));
     offsets
         .into_iter()

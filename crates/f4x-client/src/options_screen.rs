@@ -368,11 +368,11 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_a_normal_two_wizard_game() {
+    fn a_new_game_starts_with_the_choices_of_the_settings() {
         let settings = shipped_settings();
         let o = OptionsState::from_settings(settings);
-        assert_eq!(o.opponents, 1);
-        assert_eq!(o.land_percent(settings), f4x_newgame::setup::LAND_LARGE);
+        assert_eq!(o.opponents, settings.new_game.opponents);
+        assert_eq!(o.land_percent(settings), settings.new_game.land_percent);
         assert_eq!(o.difficulty, settings.new_game.difficulty);
     }
 

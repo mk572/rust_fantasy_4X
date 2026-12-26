@@ -54,9 +54,9 @@ impl SquareChange {
         }
     }
 
-    pub fn reaches(&self, width: u32, city: Position) -> bool {
+    pub fn reaches(&self, radius: u32, width: u32, city: Position) -> bool {
         use crate::city::economy::works;
-        if works(width, city, self.at) {
+        if works(radius, width, city, self.at) {
             return true;
         }
         self.terrain.is_some()
@@ -65,6 +65,7 @@ impl SquareChange {
                     let y = self.at.y as i32 + dy;
                     y >= 0
                         && works(
+                            radius,
                             width,
                             city,
                             Position {
@@ -136,16 +137,17 @@ mod tests {
             x: 30,
             y: 20,
         };
-        let reach = area_offsets().map(|(dx, _)| dx).max().unwrap_or(0) as u32;
+        let radius = f4x_def::testdir::shipped().rules.config.city.area_radius;
+        let reach = area_offsets(radius).map(|(dx, _)| dx).max().unwrap_or(0) as u32;
         let city = |d: u32| Position { x: at.x + d, ..at };
         let mut corrupted = SquareChange::at(at);
         corrupted.corrupted = true;
         let mut changed = corrupted;
         changed.terrain = Some(TerrainId(0));
-        assert!(works(width, city(reach), at));
-        assert!(corrupted.reaches(width, city(reach)));
-        assert!(!corrupted.reaches(width, city(reach + 1)));
-        assert!(changed.reaches(width, city(reach + 1)));
-        assert!(!changed.reaches(width, city(reach + 2)));
+        assert!(works(radius, width, city(reach), at));
+        assert!(corrupted.reaches(radius, width, city(reach)));
+        assert!(!corrupted.reaches(radius, width, city(reach + 1)));
+        assert!(changed.reaches(radius, width, city(reach + 1)));
+        assert!(!changed.reaches(radius, width, city(reach + 2)));
     }
 }

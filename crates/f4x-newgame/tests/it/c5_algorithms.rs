@@ -11,7 +11,7 @@ use f4x_core::rules::Realm;
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::objective::{Objective, Personality};
 use f4x_newgame::island::{growth, land_mass, land_near};
-use f4x_newgame::neutral::{neutral_city_count, range};
+use f4x_newgame::neutral::range;
 use f4x_newgame::setup::parse_retort;
 use f4x_newgame::temperament::{objective_weights, personality_weights, pick};
 
@@ -40,19 +40,18 @@ fn a_map_wraps_east_and_west_in_the_range() {
 }
 
 #[test]
-fn the_number_of_neutral_cities_grows_with_the_area_and_never_shrinks() {
-    let mut last = 0;
-    for width in [45u32, 60, 75, 90] {
-        let mut row = 0;
-        for height in [30u32, 40, 50, 60] {
-            let n = neutral_city_count(width, height);
-            assert!(n >= row, "{width}x{height}");
-            row = n;
+fn a_bigger_map_never_has_fewer_neutral_cities() {
+    let count = |width: u16, height: u16| {
+        let mut basic = f4x_def::settings::GameSettings::default().basic;
+        (basic.map_width, basic.map_height) = (width, height);
+        basic.neutral_city_count()
+    };
+    for width in 40u16..90 {
+        for height in 30u16..60 {
+            assert!(count(width + 1, height) >= count(width, height));
+            assert!(count(width, height + 1) >= count(width, height));
         }
-        assert!(row >= last);
-        last = row;
     }
-    assert!(neutral_city_count(45, 30) >= 1);
 }
 
 #[test]
@@ -372,7 +371,7 @@ fn a_mass_too_small_is_built_out_even_when_there_is_ground_to_work_round_it() {
         x: 12,
         y: 10,
     };
-    let radius = f4x_newgame::island::WORK_RADIUS as i32;
+    let radius = c.rules.config.city.area_radius as i32;
     let mut land = vec![(12, 10), (13, 10)];
     for dy in -radius..=radius {
         for dx in -radius..=radius {
@@ -415,7 +414,7 @@ fn ground_to_work_comes_first_and_nothing_more_than_needed_is_added() {
         land_mass(&s.map, c, at, map_rules().start_land as usize).len()
             >= map_rules().start_land as usize
     );
-    let radius = f4x_newgame::island::WORK_RADIUS;
+    let radius = c.rules.config.city.area_radius;
     for seed in 0..100 {
         let added = growth(&s.map, c, &mut stream(seed), at, &|_, _| false);
         assert_eq!(

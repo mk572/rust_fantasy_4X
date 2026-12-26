@@ -265,7 +265,7 @@ impl App {
                 self.log.push(line);
             }
         }
-        if let Ok(base) = crate::preferences::Preferences::from_defaults(&settings.preferences) {
+        if let Ok(base) = crate::preferences::Preferences::from_defaults(&settings) {
             self.prefs = crate::preferences::Preferences::load(
                 &self.player_dir.join(crate::preferences::FILE),
                 base,

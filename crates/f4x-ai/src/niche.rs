@@ -40,13 +40,14 @@ pub(crate) fn transmute_target(view: &PlayerView, spell: SpellId) -> Option<Targ
     });
     let (width, _) = view.map_size()?;
     cities.into_iter().find_map(|(_, at)| {
-        area_offsets()
+        area_offsets(view.content().rules.config.city.area_radius)
             .filter_map(|(dx, dy)| view.shift(at, dx, dy))
             .filter(|&p| arms(p) && !view.is_corrupted(p))
             .filter(|&p| {
-                !rivals
-                    .iter()
-                    .any(|&r| r.plane == p.plane && works(width, r, p))
+                !rivals.iter().any(|&r| {
+                    r.plane == p.plane
+                        && works(view.content().rules.config.city.area_radius, width, r, p)
+                })
             })
             .map(Target::Tile)
             .find(|&t| view.can_aim(spell, Some(t)))

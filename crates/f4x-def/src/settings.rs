@@ -11,59 +11,42 @@ use set::SettingSet;
 
 pub type Retort = Id<RetortDef>;
 
-pub const REFERENCE_AREA: u32 = 60 * 40;
-
-pub fn scaled_count(base: u32, width: u32, height: u32) -> u32 {
-    let area = u128::from(base) * u128::from(width) * u128::from(height);
-    u32::try_from((area + u128::from(REFERENCE_AREA) / 2) / u128::from(REFERENCE_AREA))
-        .unwrap_or(u32::MAX)
+/// How many of each thing of the map there are on so many squares of a plane; a map of another size has them in
+/// proportion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MapCounts {
+    pub squares: u32,
+    /// The planes share them.
+    pub towers: u32,
+    pub neutral_cities: u32,
+    /// Of Arcanus and of Myrror.
+    pub nodes: (u32, u32),
+    pub strong_sites: u32,
+    pub weak_sites: u32,
+    /// With less room for each wizard the game is crowded.
+    pub squares_per_wizard: u32,
 }
 
-pub const TOWERS_PER_REFERENCE_AREA: u32 = 6;
-
-pub const NEUTRAL_CITIES_PER_PLANE: u32 = 15;
-
-fn default_neutral_cities() -> u32 {
-    NEUTRAL_CITIES_PER_PLANE
+impl MapCounts {
+    /// A count of the settings on a map of a size.
+    pub fn on_map(&self, count: u32, width: u32, height: u32) -> u32 {
+        let all = u128::from(count) * u128::from(width) * u128::from(height);
+        let squares = u128::from(self.squares.max(1));
+        u32::try_from((all + squares / 2) / squares).unwrap_or(u32::MAX)
+    }
 }
 
-pub const DEFAULT_MAX_CITY_SIZE: u8 = 25;
-pub const MAX_CITY_SIZE_RANGE: std::ops::RangeInclusive<u8> = 5..=40;
-pub const DEFAULT_MIN_CITY_DISTANCE: u8 = 4;
-pub const MIN_CITY_DISTANCE_RANGE: std::ops::RangeInclusive<u8> = 2..=5;
-pub const DEFAULT_EVENT_START_TURN: u8 = 6;
-pub const EVENT_START_TURN_RANGE: std::ops::RangeInclusive<u8> = 1..=50;
-pub const NODES_PER_REFERENCE_AREA: [u32; 2] = [16, 14];
-pub const NODES_RANGE: std::ops::RangeInclusive<u8> = 0..=40;
-pub const DEFAULT_MINERAL_PERCENT: [u8; 2] = [6, 10];
-pub const MINERAL_PERCENT_RANGE: std::ops::RangeInclusive<u8> = 0..=30;
-pub const STRONG_SITES_PER_REFERENCE_AREA: u32 = 25;
-pub const WEAK_SITES_PER_REFERENCE_AREA: u32 = 32;
-pub const SITES_RANGE: std::ops::RangeInclusive<u8> = 0..=100;
-
-pub const DEFAULT_MAX_TILE: usize = 20;
-
-/// A tower takes twice the walking limit, so this is half the sanity limit.
-pub const MAX_TILE_LIMIT: usize = TILE_SANITY_LIMIT / 2;
-
+fn default_counts() -> MapCounts {
+    fallback("counts", |g| g.basic.counts)
+}
+/// A tower takes twice the walking limit, so that limit goes up to half of this (`limits.ron`).
 pub const TILE_SANITY_LIMIT: usize = 100;
-
-pub const PICKS: u8 = 11;
 
 pub const MAX_STACK: usize = 9;
 
-pub const LAND_SMALL: u8 = 15;
-pub const LAND_MEDIUM: u8 = 20;
-pub const LAND_LARGE: u8 = 30;
-
 /// The original generator runs out of room above this.
 pub const ORIGINAL_GENERATOR_MAX_LAND: u8 = 50;
-
-pub const MAP_WIDTH: u16 = 60;
-pub const MAP_HEIGHT: u16 = 40;
-pub const MAP_WIDTHS: std::ops::RangeInclusive<u16> = 45..=90;
-pub const MAP_HEIGHTS: std::ops::RangeInclusive<u16> = 30..=60;
-pub const DEFAULT_MAGIC_STRENGTH: u8 = 1;
 
 thread_local! {
     static FALLBACK: std::cell::Cell<Option<GameSettings>> = const { std::cell::Cell::new(None) };
@@ -136,6 +119,8 @@ pub struct BasicSettings {
     pub diagonal_extra_cost: bool,
     #[serde(default = "fb_original_map_generator")]
     pub original_map_generator: bool,
+    #[serde(default = "default_counts")]
+    pub counts: MapCounts,
 }
 
 fn default_difficulty() -> u8 {
@@ -163,28 +148,19 @@ fn default_map_height() -> u16 {
 }
 
 impl BasicSettings {
+    fn on_map(&self, count: u32) -> u32 {
+        self.counts
+            .on_map(count, self.map_width.into(), self.map_height.into())
+    }
+
     pub fn tower_count(&self) -> u8 {
-        self.towers.unwrap_or_else(|| {
-            scaled_count(
-                TOWERS_PER_REFERENCE_AREA,
-                self.map_width.into(),
-                self.map_height.into(),
-            )
-            .min(255) as u8
-        })
+        self.towers
+            .unwrap_or_else(|| self.on_map(self.counts.towers).min(255) as u8)
     }
 
     pub fn neutral_city_count(&self) -> u32 {
-        self.neutral_cities.map_or_else(
-            || {
-                scaled_count(
-                    NEUTRAL_CITIES_PER_PLANE,
-                    self.map_width.into(),
-                    self.map_height.into(),
-                )
-            },
-            u32::from,
-        )
+        self.neutral_cities
+            .map_or_else(|| self.on_map(self.counts.neutral_cities), u32::from)
     }
 
     pub fn squares_per_player(&self) -> u32 {
@@ -194,7 +170,7 @@ impl BasicSettings {
 
     pub fn crowding(&self) -> Option<u32> {
         let each = self.squares_per_player();
-        (each < MIN_SQUARES_PER_PLAYER).then_some(each)
+        (each < self.counts.squares_per_wizard).then_some(each)
     }
 }
 
@@ -233,11 +209,6 @@ pub struct WizardSettings {
     #[serde(default = "fb_outlanders")]
     pub outlanders: Split<u8>,
 }
-
-pub const DEFAULT_MAX_BOOKS_PER_REALM: u8 = 11;
-pub const DEFAULT_MAX_BOOKS_TOTAL: u8 = 12;
-pub const BOOKS_TOTAL_RANGE: std::ops::RangeInclusive<u8> = 12..=65;
-pub const BOOKS_PER_REALM_RANGE: std::ops::RangeInclusive<u8> = 5..=13;
 
 fn fb_outlanders() -> Split<u8> {
     fallback("outlanders", |g| g.wizards.outlanders)
@@ -435,13 +406,6 @@ fn fb_spell_of_return() -> SpellAccess {
 fn fb_limit_ai_races() -> bool {
     fallback("limit_ai_races", |g| g.rules.limit_ai_races)
 }
-
-pub const TRIREME_CAPACITY: u8 = 2;
-pub const GALLEY_CAPACITY: u8 = 5;
-pub const MAX_SHIP_CAPACITY: u8 = 8;
-
-pub const MONSTER_START_TURN: u8 = 50;
-pub const MONSTER_START_EARLIEST: u8 = 30;
 
 fn fb_heroes_enabled() -> bool {
     fallback("heroes_enabled", |g| g.world.heroes_enabled)
@@ -817,10 +781,6 @@ pub struct MapSize {
     pub neutral_cities: u8,
 }
 
-pub const MAX_OPPONENTS: u8 = 9;
-
-pub const MIN_SQUARES_PER_PLAYER: u32 = 900;
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SettingsDef {
@@ -836,8 +796,6 @@ pub struct SettingsDef {
     pub event_pressure_percent: Option<u16>,
     #[serde(default)]
     pub event_start_turn: Option<u8>,
-    #[serde(default = "default_neutral_cities")]
-    pub neutral_cities_per_plane: u32,
     pub levels: Vec<LevelDef>,
     pub setting_sets: Vec<SettingSet>,
     pub spell_library: SpellLibraryDef,
@@ -875,8 +833,6 @@ impl SpellLibraryDef {
         !(self.heroes_off && spell.needs_heroes) && !spell.of_units && spell.retorts.is_empty()
     }
 
-    pub const MAX_BOOKS: usize = 11;
-
     pub fn row(table: &[Rarities], books: u8) -> Rarities {
         let zero = Rarities {
             common: 0,
@@ -885,7 +841,7 @@ impl SpellLibraryDef {
             very_rare: 0,
         };
         table
-            .get(usize::from(books).min(Self::MAX_BOOKS))
+            .get(usize::from(books).min(table.len().saturating_sub(1)))
             .copied()
             .unwrap_or(zero)
     }
@@ -897,13 +853,13 @@ impl SpellLibraryDef {
             ("researchable", &self.researchable),
             ("chosen", &self.chosen),
         ] {
-            if rows.len() != Self::MAX_BOOKS + 1 {
+            if rows.is_empty() || rows.len() != self.known.len() {
                 problems.out_of_range(
                     "rules_settings.ron",
                     "spell_library",
                     name,
                     rows.len(),
-                    format!("{} rows", Self::MAX_BOOKS + 1),
+                    format!("as many rows as known ({})", self.known.len().max(1)),
                 );
             }
         }
@@ -918,6 +874,12 @@ impl Default for BasicSettings {
 }
 
 impl SettingsDef {
+    /// The rules a new game starts with: those of the level it is set to.
+    pub fn new_game_rules(&self) -> RuleSettings {
+        self.level(self.new_game.difficulty)
+            .map_or_else(|| GameSettings::default().rules, |level| level.rules)
+    }
+
     pub fn base_set(&self) -> &SettingSet {
         static NONE: SettingSet = SettingSet {
             id: String::new(),
@@ -1009,15 +971,7 @@ impl SettingsDef {
                 problems.push(p);
             }
         }
-        if !(1..=MAX_OPPONENTS).contains(&self.max_opponents) {
-            problems.out_of_range(
-                F,
-                "",
-                "max_opponents",
-                self.max_opponents,
-                format!("1 to {MAX_OPPONENTS}"),
-            );
-        } else if self.new_game.opponents > self.max_opponents {
+        if self.new_game.opponents > self.max_opponents {
             problems.out_of_range(
                 F,
                 "new_game",
@@ -1029,30 +983,8 @@ impl SettingsDef {
         if self.land_sizes.is_empty() {
             problems.missing(F, "", "land_sizes");
         }
-        for size in &self.land_sizes {
-            if !(1..=99).contains(&size.land_percent) {
-                problems.out_of_range(
-                    F,
-                    format!("land size {:?}", size.id),
-                    "land_percent",
-                    size.land_percent,
-                    "1 to 99",
-                );
-            }
-        }
         if self.map_sizes.is_empty() {
             problems.missing(F, "", "map_sizes");
-        }
-        for size in &self.map_sizes {
-            if !MAP_WIDTHS.contains(&size.width) || !MAP_HEIGHTS.contains(&size.height) {
-                problems.out_of_range(
-                    F,
-                    format!("map size {:?}", size.id),
-                    "width and height",
-                    format!("{} by {}", size.width, size.height),
-                    format!("a width of {MAP_WIDTHS:?} and a height of {MAP_HEIGHTS:?}"),
-                );
-            }
         }
         for (kind, ids) in [
             (
@@ -1088,10 +1020,10 @@ impl SettingsDef {
 impl GameSettings {
     pub fn node_count(&self, plane: usize) -> u8 {
         let (set, per) = match plane {
-            0 => (self.world.nodes_arcanus, NODES_PER_REFERENCE_AREA[0]),
-            _ => (self.world.nodes_myrror, NODES_PER_REFERENCE_AREA[1]),
+            0 => (self.world.nodes_arcanus, self.basic.counts.nodes.0),
+            _ => (self.world.nodes_myrror, self.basic.counts.nodes.1),
         };
-        set.unwrap_or_else(|| self.scaled_to_map(per))
+        set.unwrap_or_else(|| self.basic.on_map(per).min(255) as u8)
     }
 
     pub fn monsters_roam(&self) -> bool {
@@ -1103,7 +1035,7 @@ impl GameSettings {
             return 0;
         }
         self.world.strong_sites.map_or_else(
-            || self.scaled_to_map_u32(STRONG_SITES_PER_REFERENCE_AREA),
+            || self.basic.on_map(self.basic.counts.strong_sites),
             u32::from,
         )
     }
@@ -1113,21 +1045,9 @@ impl GameSettings {
             return 0;
         }
         self.world.weak_sites.map_or_else(
-            || self.scaled_to_map_u32(WEAK_SITES_PER_REFERENCE_AREA),
+            || self.basic.on_map(self.basic.counts.weak_sites),
             u32::from,
         )
-    }
-
-    fn scaled_to_map_u32(&self, base: u32) -> u32 {
-        scaled_count(
-            base,
-            self.basic.map_width.into(),
-            self.basic.map_height.into(),
-        )
-    }
-
-    fn scaled_to_map(&self, base: u32) -> u8 {
-        self.scaled_to_map_u32(base).min(255) as u8
     }
 
     pub fn for_difficulty(def: &SettingsDef, difficulty: u8) -> Self {
@@ -1178,414 +1098,141 @@ impl GameSettings {
             && self.scoring == level.scoring
     }
 
-    pub fn validate(&self) -> Vec<crate::issue::ContentIssue> {
-        use crate::issue::{ContentIssue, IssueKind};
-        let b = &self.basic;
-        let mut problems = Vec::new();
-        let mut check = |ok: bool, name: &str, found: &dyn std::fmt::Display, allowed: String| {
-            if !ok {
-                problems.push(ContentIssue::new("", name, IssueKind::OutOfRange).with([
-                    name.to_string(),
-                    found.to_string(),
-                    allowed,
-                ]));
-            }
+    /// What `limits.ron` says of a number of the settings, by its way in the record.
+    fn limit_of(field: &str) -> Option<&'static crate::load::limit::Limit> {
+        let way = match field.strip_prefix("basic.") {
+            Some(choice) => format!("new_game.{choice}"),
+            None => format!("levels.{field}"),
         };
-        check(
-            (1..=MAX_OPPONENTS).contains(&b.opponents),
-            "opponents",
-            &b.opponents,
-            format!("1 to {MAX_OPPONENTS}"),
-        );
-        let most_land = if b.original_map_generator {
-            ORIGINAL_GENERATOR_MAX_LAND
-        } else {
-            99
-        };
-        check(
-            (1..=most_land).contains(&b.land_percent),
-            "land_percent",
-            &b.land_percent,
-            format!("1 to {most_land}"),
-        );
-        check(
-            MAP_WIDTHS.contains(&b.map_width),
-            "map_width",
-            &b.map_width,
-            format!("{} to {}", MAP_WIDTHS.start(), MAP_WIDTHS.end()),
-        );
-        check(
-            MAP_HEIGHTS.contains(&b.map_height),
-            "map_height",
-            &b.map_height,
-            format!("{} to {}", MAP_HEIGHTS.start(), MAP_HEIGHTS.end()),
-        );
-        check(
-            (1..=MAX_STACK).contains(&self.rules.max_battle_side),
-            "max_battle_side",
-            &self.rules.max_battle_side,
-            format!("1 to {MAX_STACK}"),
-        );
-        check(
-            (self.rules.max_battle_side..=MAX_TILE_LIMIT).contains(&self.rules.max_tile),
-            "max_tile",
-            &self.rules.max_tile,
-            format!(
-                "{} (a battle side) to {MAX_TILE_LIMIT}",
-                self.rules.max_battle_side
-            ),
-        );
-        check(
-            MAX_CITY_SIZE_RANGE.contains(&self.rules.max_city_size),
-            "max_city_size",
-            &self.rules.max_city_size,
-            format!(
-                "{} to {}",
-                MAX_CITY_SIZE_RANGE.start(),
-                MAX_CITY_SIZE_RANGE.end()
-            ),
-        );
-        check(
-            MIN_CITY_DISTANCE_RANGE.contains(&self.rules.min_city_distance),
-            "min_city_distance",
-            &self.rules.min_city_distance,
-            format!(
-                "{} to {}",
-                MIN_CITY_DISTANCE_RANGE.start(),
-                MIN_CITY_DISTANCE_RANGE.end()
-            ),
-        );
-        check(
-            EVENT_START_TURN_RANGE.contains(&self.events.start_turn),
-            "events.start_turn",
-            &self.events.start_turn,
-            format!(
-                "{} to {}",
-                EVENT_START_TURN_RANGE.start(),
-                EVENT_START_TURN_RANGE.end()
-            ),
-        );
-        for (name, set) in [
-            ("world.nodes_arcanus", self.world.nodes_arcanus),
-            ("world.nodes_myrror", self.world.nodes_myrror),
-        ] {
-            check(
-                set.is_none_or(|n| NODES_RANGE.contains(&n)),
-                name,
-                &set.unwrap_or_default(),
-                format!("at most {}", NODES_RANGE.end()),
-            );
-        }
-        for (name, level) in [
-            ("world.mineral_level", self.world.mineral_level),
-            ("world.climate", self.world.climate),
-        ] {
-            check(level <= 2, name, &level, "0 to 2".to_string());
-        }
-        for (name, percent) in [
-            (
-                "world.mineral_percent_arcanus",
-                self.world.mineral_percent_arcanus,
-            ),
-            (
-                "world.mineral_percent_myrror",
-                self.world.mineral_percent_myrror,
-            ),
-        ] {
-            check(
-                MINERAL_PERCENT_RANGE.contains(&percent),
-                name,
-                &percent,
-                format!(
-                    "{} to {}",
-                    MINERAL_PERCENT_RANGE.start(),
-                    MINERAL_PERCENT_RANGE.end()
-                ),
-            );
-        }
-        for (name, set) in [
-            ("world.strong_sites", self.world.strong_sites),
-            ("world.weak_sites", self.world.weak_sites),
-        ] {
-            check(
-                set.is_none_or(|n| SITES_RANGE.contains(&n)),
-                name,
-                &set.unwrap_or_default(),
-                format!("at most {}", SITES_RANGE.end()),
-            );
-        }
-        let w = &self.wizards;
-        for (name, gold) in [
-            ("wizards.starting_gold.human", w.starting_gold.human),
-            ("wizards.starting_gold.ai", w.starting_gold.ai),
-            ("wizards.starting_mana.human", w.starting_mana.human),
-            ("wizards.starting_mana.ai", w.starting_mana.ai),
-        ] {
-            check((0..=2000).contains(&gold), name, &gold, "0 to 2000".into());
-        }
-        check(
-            w.outlanders.human <= 1,
-            "wizards.outlanders.human",
-            &w.outlanders.human,
-            "0 or 1".into(),
-        );
-        check(
-            w.outlanders.ai <= MAX_OPPONENTS,
-            "wizards.outlanders.ai",
-            &w.outlanders.ai,
-            format!("at most {MAX_OPPONENTS}"),
-        );
-        check(
-            BOOKS_PER_REALM_RANGE.contains(&w.max_books_per_realm),
-            "wizards.max_books_per_realm",
-            &w.max_books_per_realm,
-            format!(
-                "{} to {}",
-                BOOKS_PER_REALM_RANGE.start(),
-                BOOKS_PER_REALM_RANGE.end()
-            ),
-        );
-        check(
-            BOOKS_TOTAL_RANGE.contains(&w.max_books_total),
-            "wizards.max_books_total",
-            &w.max_books_total,
-            format!(
-                "{} to {}",
-                BOOKS_TOTAL_RANGE.start(),
-                BOOKS_TOTAL_RANGE.end()
-            ),
-        );
-        for (name, picks) in [
-            ("wizards.picks.human", w.picks.human),
-            ("wizards.picks.ai", w.picks.ai),
-        ] {
-            check((5..=20).contains(&picks), name, &picks, "5 to 20".into());
-        }
-        let a = &self.ai;
-        for (name, v) in [
-            ("ai.growth_percent", a.growth_percent),
-            ("ai.outpost_growth_percent", a.outpost_growth_percent),
-            ("ai.production_percent", a.production_percent),
-            ("ai.gold_percent", a.gold_percent),
-            ("ai.mana_percent", a.mana_percent),
-            ("ai.food_percent", a.food_percent),
-            ("ai.research_percent", a.research_percent),
-            ("ai.maintenance_percent", a.maintenance_percent),
-            ("ai.unit_upkeep_percent", a.unit_upkeep_percent),
-            ("ai.spell_cost_percent", a.spell_cost_percent),
-        ] {
-            check((10..=800).contains(&v), name, &v, "10 to 800".into());
-        }
-        let aw = &a.wizards;
-        check(
-            aw.consolidate_percent <= 100,
-            "ai.wizards.consolidate_percent",
-            &aw.consolidate_percent,
-            "0 to 100".into(),
-        );
-        check(
-            aw.erasure_dice.0 <= 10,
-            "ai.wizards.erasure_dice (dice)",
-            &aw.erasure_dice.0,
-            "0 to 10".into(),
-        );
-        check(
-            aw.erasure_dice.1 <= 20,
-            "ai.wizards.erasure_dice (sides)",
-            &aw.erasure_dice.1,
-            "0 to 20".into(),
-        );
-        check(
-            self.world.lair_guard_percent <= 300,
-            "world.lair_guard_percent",
-            &self.world.lair_guard_percent,
-            "0 to 300".into(),
-        );
-        check(
-            self.world.lair_treasure_percent <= 500,
-            "world.lair_treasure_percent",
-            &self.world.lair_treasure_percent,
-            "0 to 500".into(),
-        );
-        check(
-            self.world.conquest_toll_percent <= 75,
-            "world.conquest_toll_percent",
-            &self.world.conquest_toll_percent,
-            "0 to 75".into(),
-        );
-        check(
-            self.ai.extra_defenders <= 8,
-            "ai.extra_defenders",
-            &self.ai.extra_defenders,
-            "0 to 8".into(),
-        );
-        for (name, v) in [
-            ("ai.hero_xp_percent", self.ai.hero_xp_percent),
-            ("ai.unit_cost_cut_percent", self.ai.unit_cost_cut_percent),
-            (
-                "ai.lightning_turns_percent",
-                self.ai.lightning_turns_percent,
-            ),
-        ] {
-            check((0..=800).contains(&v), name, &v, "0 to 800".into());
-        }
-        check(
-            self.world.neutral_city_size_bonus <= 6,
-            "world.neutral_city_size_bonus",
-            &self.world.neutral_city_size_bonus,
-            "0 to 6".into(),
-        );
-        check(
-            self.world.raider_percent <= 300,
-            "world.raider_percent",
-            &self.world.raider_percent,
-            "0 to 300".into(),
-        );
-        check(
-            (HalfInt::ZERO..=HalfInt::from_int(10)).contains(&self.world.start_reveal_radius),
-            "world.start_reveal_radius",
-            &self.world.start_reveal_radius,
-            "0 to 10".into(),
-        );
-        check(
-            (MONSTER_START_EARLIEST..=MONSTER_START_TURN).contains(&self.world.monster_start_turn),
-            "world.monster_start_turn",
-            &self.world.monster_start_turn,
-            format!("{MONSTER_START_EARLIEST} to {MONSTER_START_TURN}"),
-        );
-        check(
-            (TRIREME_CAPACITY..=MAX_SHIP_CAPACITY).contains(&self.rules.trireme_capacity),
-            "rules.trireme_capacity",
-            &self.rules.trireme_capacity,
-            format!("{TRIREME_CAPACITY} to {MAX_SHIP_CAPACITY}"),
-        );
-        check(
-            (GALLEY_CAPACITY..=MAX_SHIP_CAPACITY).contains(&self.rules.galley_capacity),
-            "rules.galley_capacity",
-            &self.rules.galley_capacity,
-            format!("{GALLEY_CAPACITY} to {MAX_SHIP_CAPACITY}"),
-        );
-        check(
-            (10..=200).contains(&self.events.pressure_percent),
-            "events.pressure_percent",
-            &self.events.pressure_percent,
-            "10 to 200".into(),
-        );
-        check(
-            (10..=500).contains(&self.scoring.score_percent),
-            "scoring.score_percent",
-            &self.scoring.score_percent,
-            "10 to 500".into(),
-        );
-        problems
+        crate::load::limit::Limits::shipped().of("rules_settings.ron", &way)
     }
 
+    /// The numbers outside their limits (`limits.ron`), and those that do not go together.
+    pub fn validate(&self) -> Vec<crate::issue::ContentIssue> {
+        use crate::issue::Issues;
+        let mut p = Issues::new();
+        let walked = crate::load::limit::each_number(self, &mut |field, v| {
+            let name = field.strip_prefix("basic.").unwrap_or(field);
+            if let Some(limit) = Self::limit_of(field).filter(|l| !l.holds(v)) {
+                p.out_of_range("", name, name, v, limit);
+            }
+        });
+        if let Err(e) = walked {
+            p.conflict("", "", e.to_string());
+        }
+        let b = &self.basic;
+        if b.original_map_generator
+            && (ORIGINAL_GENERATOR_MAX_LAND + 1..=99).contains(&b.land_percent)
+        {
+            let most = format!("1 to {ORIGINAL_GENERATOR_MAX_LAND}");
+            p.out_of_range("", "land_percent", "land_percent", b.land_percent, most);
+        }
+        if self.rules.max_tile < self.rules.max_battle_side {
+            let least = format!("{} (a battle side) or more", self.rules.max_battle_side);
+            p.out_of_range(
+                "",
+                "rules.max_tile",
+                "rules.max_tile",
+                self.rules.max_tile,
+                least,
+            );
+        }
+        p.into_vec()
+    }
+
+    /// The settings with every number brought inside its limits (`limits.ron`).
     pub fn normalised(mut self) -> Self {
-        let b = &mut self.basic;
-        b.opponents = b.opponents.clamp(1, MAX_OPPONENTS);
-        let most_land = if b.original_map_generator {
-            ORIGINAL_GENERATOR_MAX_LAND
-        } else {
-            99
-        };
-        b.land_percent = b.land_percent.clamp(1, most_land);
-        b.map_width = b.map_width.clamp(*MAP_WIDTHS.start(), *MAP_WIDTHS.end());
-        b.map_height = b.map_height.clamp(*MAP_HEIGHTS.start(), *MAP_HEIGHTS.end());
-        let w = &mut self.wizards;
-        w.starting_gold.human = w.starting_gold.human.clamp(0, 2000);
-        w.starting_gold.ai = w.starting_gold.ai.clamp(0, 2000);
-        w.starting_mana.human = w.starting_mana.human.clamp(0, 2000);
-        w.starting_mana.ai = w.starting_mana.ai.clamp(0, 2000);
-        w.picks.human = w.picks.human.clamp(5, 20);
-        w.picks.ai = w.picks.ai.clamp(5, 20);
-        w.max_books_total = w
-            .max_books_total
-            .clamp(*BOOKS_TOTAL_RANGE.start(), *BOOKS_TOTAL_RANGE.end());
-        w.outlanders.human = w.outlanders.human.min(1);
-        w.outlanders.ai = w.outlanders.ai.min(MAX_OPPONENTS);
-        w.max_books_per_realm = w
-            .max_books_per_realm
-            .clamp(*BOOKS_PER_REALM_RANGE.start(), *BOOKS_PER_REALM_RANGE.end());
-        let a = &mut self.ai;
-        for v in [
-            &mut a.growth_percent,
-            &mut a.outpost_growth_percent,
-            &mut a.production_percent,
-            &mut a.gold_percent,
-            &mut a.mana_percent,
-            &mut a.food_percent,
-            &mut a.research_percent,
-            &mut a.maintenance_percent,
-            &mut a.unit_upkeep_percent,
-            &mut a.spell_cost_percent,
-        ] {
-            *v = (*v).clamp(10, 800);
+        macro_rules! bring_in {
+            ($($($part:ident).+ $([$n:tt])?,)*) => {
+                $(self.$($part).+$(.$n)?.bring_in(concat!($(".", stringify!($part)),+ $(, ".", $n)?));)*
+            };
         }
-        a.wizards.consolidate_percent = a.wizards.consolidate_percent.min(100);
-        a.wizards.erasure_dice = (
-            a.wizards.erasure_dice.0.min(10),
-            a.wizards.erasure_dice.1.min(20),
-        );
-        self.world.lair_guard_percent = self.world.lair_guard_percent.min(300);
-        self.world.lair_treasure_percent = self.world.lair_treasure_percent.min(500);
-        self.world.neutral_city_size_bonus = self.world.neutral_city_size_bonus.min(6);
-        self.world.conquest_toll_percent = self.world.conquest_toll_percent.min(75);
-        self.ai.hero_xp_percent = self.ai.hero_xp_percent.min(800);
-        self.ai.unit_cost_cut_percent = self.ai.unit_cost_cut_percent.min(800);
-        self.ai.lightning_turns_percent = self.ai.lightning_turns_percent.min(800);
-        self.ai.extra_defenders = self.ai.extra_defenders.min(8);
-        self.world.raider_percent = self.world.raider_percent.min(300);
-        self.world.start_reveal_radius = self
-            .world
-            .start_reveal_radius
-            .clamp(HalfInt::ZERO, HalfInt::from_int(10));
-        self.world.monster_start_turn = self
-            .world
-            .monster_start_turn
-            .clamp(MONSTER_START_EARLIEST, MONSTER_START_TURN);
-        self.rules.trireme_capacity = self
-            .rules
-            .trireme_capacity
-            .clamp(TRIREME_CAPACITY, MAX_SHIP_CAPACITY);
-        self.rules.galley_capacity = self
-            .rules
-            .galley_capacity
-            .clamp(GALLEY_CAPACITY, MAX_SHIP_CAPACITY);
-        self.rules.max_battle_side = self.rules.max_battle_side.clamp(1, MAX_STACK);
-        self.rules.max_tile = self
-            .rules
-            .max_tile
-            .clamp(self.rules.max_battle_side, MAX_TILE_LIMIT);
-        self.rules.max_city_size = self
-            .rules
-            .max_city_size
-            .clamp(*MAX_CITY_SIZE_RANGE.start(), *MAX_CITY_SIZE_RANGE.end());
-        self.rules.min_city_distance = self.rules.min_city_distance.clamp(
-            *MIN_CITY_DISTANCE_RANGE.start(),
-            *MIN_CITY_DISTANCE_RANGE.end(),
-        );
-        self.events.start_turn = self.events.start_turn.clamp(
-            *EVENT_START_TURN_RANGE.start(),
-            *EVENT_START_TURN_RANGE.end(),
-        );
-        for percent in [
-            &mut self.world.mineral_percent_arcanus,
-            &mut self.world.mineral_percent_myrror,
-        ] {
-            *percent =
-                (*percent).clamp(*MINERAL_PERCENT_RANGE.start(), *MINERAL_PERCENT_RANGE.end());
+        bring_in! {
+            basic.opponents, basic.land_percent, basic.map_width, basic.map_height,
+            basic.towers, basic.neutral_cities,
+            wizards.starting_gold.human, wizards.starting_gold.ai,
+            wizards.starting_mana.human, wizards.starting_mana.ai,
+            wizards.picks.human, wizards.picks.ai,
+            wizards.outlanders.human, wizards.outlanders.ai,
+            wizards.max_books_total, wizards.max_books_per_realm,
+            ai.growth_percent, ai.outpost_growth_percent, ai.production_percent, ai.gold_percent,
+            ai.mana_percent, ai.food_percent, ai.research_percent, ai.maintenance_percent,
+            ai.unit_upkeep_percent, ai.spell_cost_percent, ai.hero_xp_percent,
+            ai.unit_cost_cut_percent, ai.lightning_turns_percent, ai.extra_defenders,
+            ai.wizards.consolidate_percent, ai.wizards.erasure_dice[0], ai.wizards.erasure_dice[1],
+            world.lair_guard_percent, world.lair_treasure_percent, world.neutral_city_size_bonus,
+            world.conquest_toll_percent, world.raider_percent, world.start_reveal_radius,
+            basic.counts.squares, basic.counts.towers, basic.counts.neutral_cities, basic.counts.nodes[0],
+            basic.counts.nodes[1], basic.counts.strong_sites, basic.counts.weak_sites,
+            basic.counts.squares_per_wizard,
+            world.monster_start_turn, world.mineral_percent_arcanus, world.mineral_percent_myrror,
+            world.mineral_level, world.climate, world.nodes_arcanus, world.nodes_myrror,
+            world.strong_sites, world.weak_sites,
+            rules.trireme_capacity, rules.galley_capacity, rules.max_battle_side, rules.max_tile,
+            rules.max_city_size, rules.min_city_distance,
+            events.start_turn, events.pressure_percent, scoring.score_percent,
         }
-        self.world.mineral_level = self.world.mineral_level.min(2);
-        self.world.climate = self.world.climate.min(2);
-        for nodes in [&mut self.world.nodes_arcanus, &mut self.world.nodes_myrror] {
-            *nodes = nodes.map(|n| n.min(*NODES_RANGE.end()));
+        if self.basic.original_map_generator {
+            self.basic.land_percent = self.basic.land_percent.min(ORIGINAL_GENERATOR_MAX_LAND);
         }
-        for sites in [&mut self.world.strong_sites, &mut self.world.weak_sites] {
-            *sites = sites.map(|n| n.min(*SITES_RANGE.end()));
-        }
-        self.events.pressure_percent = self.events.pressure_percent.clamp(10, 200);
-        self.scoring.score_percent = self.scoring.score_percent.clamp(10, 500);
+        self.rules.max_tile = self.rules.max_tile.max(self.rules.max_battle_side);
         self
+    }
+
+    /// The least and the greatest value a number of the settings may have (`limits.ron`), by its way in the
+    /// record: `rules.max_city_size`.
+    pub fn range_of<T: Limited>(field: &str) -> std::ops::RangeInclusive<T> {
+        #[expect(
+            clippy::expect_used,
+            reason = "the file is built in and a test looks up each"
+        )]
+        let limit = Self::limit_of(field).expect("a number of the settings has a limit");
+        T::from_limit(limit.min)..=T::from_limit(limit.max)
+    }
+}
+
+/// A kind of number a setting has.
+pub trait Limited: Copy + PartialOrd {
+    fn from_limit(v: f64) -> Self;
+
+    fn bring_in(&mut self, field: &str) {
+        let range = GameSettings::range_of::<Self>(field.trim_start_matches('.'));
+        if *self < *range.start() {
+            *self = *range.start();
+        } else if *self > *range.end() {
+            *self = *range.end();
+        }
+    }
+}
+
+macro_rules! limited {
+    ($($kind:ty)*) => {
+        $(impl Limited for $kind {
+            fn from_limit(v: f64) -> Self {
+                v as $kind
+            }
+        })*
+    };
+}
+
+limited!(u8 u16 u32 usize i32);
+
+impl Limited for HalfInt {
+    fn from_limit(v: f64) -> Self {
+        HalfInt::from_raw((v * 2.0) as i32)
+    }
+}
+
+/// A setting that may be left to the game has no number to bring in.
+impl<T: Limited> Limited for Option<T> {
+    fn from_limit(v: f64) -> Self {
+        Some(T::from_limit(v))
+    }
+
+    fn bring_in(&mut self, field: &str) {
+        if let Some(v) = self {
+            v.bring_in(field);
+        }
     }
 }
 

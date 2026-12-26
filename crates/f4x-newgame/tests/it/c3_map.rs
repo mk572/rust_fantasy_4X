@@ -919,8 +919,8 @@ fn every_mineral_kind_a_plane_allows_is_made_on_it_somewhere_in_the_matrix() {
 fn every_size_the_settings_allow_makes_a_map_that_keeps_the_rules() {
     let std = standard();
     let (ws, hs) = (
-        f4x_def::settings::MAP_WIDTHS,
-        f4x_def::settings::MAP_HEIGHTS,
+        f4x_def::settings::GameSettings::range_of::<u16>("basic.map_width"),
+        f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height"),
     );
     for width in ws.clone().step_by(7).chain([*ws.end()]) {
         for height in hs.clone().step_by(7).chain([*hs.end()]) {

@@ -387,20 +387,15 @@ fn key(a: PlayerId, b: PlayerId) -> (u8, u8) {
 
 fn land_size(view: &World) -> i32 {
     let land = view.settings.basic.land_percent;
-    if land <= crate::world::setting::LAND_SMALL {
-        0
-    } else if land <= crate::world::setting::LAND_MEDIUM {
-        1
-    } else {
-        2
-    }
+    let from = &view.content.rules.config.diplomacy.land_size_from;
+    from.iter().filter(|&&f| land >= f).count() as i32
 }
 
 fn city_allowance(view: &World) -> i32 {
     let basic = &view.settings.basic;
     let per_land = view.content.rules.config.diplomacy.cities_per_land;
     let squares = i32::from(basic.map_width) * i32::from(basic.map_height);
-    let reference = f4x_def::settings::REFERENCE_AREA as i32;
+    let reference = (basic.counts.squares as i32).max(1);
     ((land_size(view) + 1) * per_land * squares / reference).max(per_land)
 }
 

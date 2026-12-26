@@ -9,7 +9,7 @@ use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
 use f4x_core::unit::movement::{Entry, MoveError};
 use f4x_core::world::{Command, Event, World};
-use f4x_def::rules::{MovementType, Stat};
+use f4x_def::rules::Stat;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -82,26 +82,6 @@ fn at_sea(w: &World, p: Position) -> bool {
 }
 
 #[test]
-fn the_shipped_ships_sail_and_carry_as_the_help_says() -> TestResult {
-    let w = game(COAST_CITY, 8 /* high_men */);
-    let units = &w.content().rules.units;
-    for (id, carries) in [
-        (35 /* trireme */, 2),
-        (36 /* galley */, 5),
-        (38 /* warship */, 3),
-    ] {
-        let def = units.get(units.id_numbered(id).ok_or("no such unit")?);
-        assert_eq!(def.movement, MovementType::Sailing, "{id} sails");
-        assert_eq!(
-            def.stats.get(&Stat::Transport),
-            Some(&f4x_def::half_int::HalfInt::from_int(carries)),
-            "{id} carries"
-        );
-    }
-    Ok(())
-}
-
-#[test]
 fn each_ship_needs_its_building() -> TestResult {
     let mut w = game(COAST_CITY, 8 /* high_men */);
     assert!(can_build(&w, 35 /* trireme */)?.is_err());
@@ -147,11 +127,15 @@ fn board(ship: u16, count: usize) -> Result<Entry, MoveError> {
 
 #[test]
 fn each_ship_takes_only_as_many_as_it_carries() {
-    for (ship, carries) in [
-        (35 /* trireme */, 2),
-        (36 /* galley */, 5),
-        (38 /* warship */, 3),
+    let w = game(COAST_CITY, 8 /* high_men */);
+    let units = &w.content().rules.units;
+    for ship in [
+        35, /* trireme */
+        36, /* galley */
+        38, /* warship */
     ] {
+        let def = units.by_num(ship).expect("the ship");
+        let carries = def.stats[&Stat::Transport].floor() as usize;
         assert!(board(ship, carries).is_ok(), "{ship} takes {carries}");
         assert_eq!(
             board(ship, carries + 1),
@@ -182,6 +166,7 @@ fn ships_keep_to_the_sea_and_their_own_cities() -> TestResult {
 fn troops_sail_a_galley_across_and_step_ashore() -> TestResult {
     let mut w = game(COAST_CITY, 8 /* high_men */);
     let galley = spawn(&mut w, P0, port(), 36 /* galley */, 1)[0];
+    let empty = w.economy().ship_room(galley);
     let troops = spawn(&mut w, P0, port(), 104 /* high_men_spearmen */, 4);
     fund(&mut w)?;
     let stack: Vec<_> = std::iter::once(galley)
@@ -218,7 +203,7 @@ fn troops_sail_a_galley_across_and_step_ashore() -> TestResult {
     }
     assert_eq!(
         w.economy().ship_room(galley),
-        5,
+        empty,
         "the places are free again"
     );
     assert_ne!(far_shore(), at(ENEMY_CITY.0, ENEMY_CITY.1));

@@ -220,23 +220,23 @@ pub struct CityEconomy {
     pub unit_cut: i32,
 }
 
-pub const AREA_RADIUS: i32 = 2;
-
-pub fn in_area(dx: i32, dy: i32) -> bool {
-    let (dx, dy) = (dx.abs(), dy.abs());
-    dx <= AREA_RADIUS && dy <= AREA_RADIUS && !(dx == AREA_RADIUS && dy == AREA_RADIUS)
+/// Whether a city works the square so far from it: the block around it, `radius` squares each way, without its
+/// corners.
+pub fn in_area(radius: u32, dx: i32, dy: i32) -> bool {
+    let (dx, dy) = (dx.unsigned_abs(), dy.unsigned_abs());
+    dx <= radius && dy <= radius && (dx, dy) != (radius, radius)
 }
 
-pub fn area_offsets() -> impl Iterator<Item = (i32, i32)> {
-    let side = -AREA_RADIUS..=AREA_RADIUS;
+pub fn area_offsets(radius: u32) -> impl Iterator<Item = (i32, i32)> {
+    let side = -(radius as i32)..=radius as i32;
     side.clone()
         .flat_map(move |dy| side.clone().map(move |dx| (dx, dy)))
-        .filter(|&(dx, dy)| in_area(dx, dy))
+        .filter(move |&(dx, dy)| in_area(radius, dx, dy))
 }
 
-pub fn works(width: u32, city: Position, at: Position) -> bool {
+pub fn works(radius: u32, width: u32, city: Position, at: Position) -> bool {
     let dx = wrap_distance(width, city.x, at.x) as i32;
-    city.plane == at.plane && in_area(dx, city.y.abs_diff(at.y) as i32)
+    city.plane == at.plane && in_area(radius, dx, city.y.abs_diff(at.y) as i32)
 }
 
 fn wrap_distance(width: u32, a: u32, b: u32) -> u32 {
@@ -330,7 +330,9 @@ impl<'a> Economy<'a> {
         self.max_battle_side
     }
 
+    /// With the choices of a new game as the content has them; a world puts its own in their place.
     pub fn new(ecs: &'a hecs::World, map: Option<&'a Map>, content: &'a Content) -> Self {
+        let rules = content.settings.new_game_rules();
         Economy {
             ecs,
             map,
@@ -341,11 +343,11 @@ impl<'a> Economy<'a> {
             diagonal_extra: false,
             river_roads: false,
             settlers_cost_citizen: true,
-            max_tile: f4x_def::settings::DEFAULT_MAX_TILE,
-            max_city_size: u32::from(f4x_def::settings::DEFAULT_MAX_CITY_SIZE),
-            min_city_distance: u32::from(f4x_def::settings::DEFAULT_MIN_CITY_DISTANCE),
+            max_tile: rules.max_tile,
+            max_city_size: u32::from(rules.max_city_size),
+            min_city_distance: u32::from(rules.min_city_distance),
             round: 0,
-            max_battle_side: crate::unit::MAX_STACK,
+            max_battle_side: rules.max_battle_side,
             miners_half_ore: false,
             ship_room: None,
             own_cities: None,
@@ -483,12 +485,12 @@ impl<'a> Economy<'a> {
 
     pub fn farmer_food(&self, race: Option<&RaceDef>) -> HalfInt {
         race.and_then(|r| r.farmer_food)
-            .unwrap_or(f4x_def::rules::FARMER_FOOD)
+            .unwrap_or(self.content.rules.config.city.farmer_food)
     }
 
     pub fn worker_production(&self, race: Option<&RaceDef>) -> HalfInt {
         race.and_then(|r| r.worker_production)
-            .unwrap_or(f4x_def::rules::WORKER_PRODUCTION)
+            .unwrap_or(self.content.rules.config.city.worker_production)
     }
 
     pub fn with_miners_half_ore(mut self, half: bool) -> Self {
@@ -646,7 +648,8 @@ impl<'a> Economy<'a> {
             return Vec::new();
         };
         let (w, h) = (map.width() as i32, map.height() as i32);
-        let reach = 2 * AREA_RADIUS as u32;
+        let radius = self.content.rules.config.city.area_radius;
+        let reach = 2 * radius;
         let others: Vec<Position> = self
             .city_rows()
             .iter()
@@ -659,7 +662,7 @@ impl<'a> Economy<'a> {
             })
             .collect();
         let mut out = Vec::new();
-        for (dx, dy) in area_offsets() {
+        for (dx, dy) in area_offsets(radius) {
             let y = at.y as i32 + dy;
             if !(0..h).contains(&y) {
                 continue;
@@ -670,7 +673,9 @@ impl<'a> Economy<'a> {
                 x,
                 y: y as u32,
             };
-            let shared = others.iter().any(|&o| works(map.width(), o, square));
+            let shared = others
+                .iter()
+                .any(|&o| works(radius, map.width(), o, square));
             out.push((square, shared));
         }
         out

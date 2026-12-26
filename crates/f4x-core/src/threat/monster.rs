@@ -10,7 +10,6 @@ use crate::unit::Unit;
 use crate::world::rng::{GameRng, Rng};
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
-use f4x_def::settings::MONSTER_START_TURN;
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
@@ -41,7 +40,7 @@ impl World {
         {
             u32::from(self.settings.world.monster_start_turn)
         } else {
-            u32::from(MONSTER_START_TURN)
+            self.content.rules.config.threat.monster_first_turn
         }
     }
 
@@ -253,7 +252,7 @@ impl World {
             self.put(u, crate::unit::Hiding);
         }
         let style = self.lair_style();
-        let treasure = i32::from(self.settings.world.lair_treasure_percent.min(500));
+        let treasure = i32::from(self.settings.world.lair_treasure_percent);
         if let Ok(mut lair) = self.ecs.get::<&mut Lair>(zone) {
             lair.intact = true;
             let tallied = tally(&guards);

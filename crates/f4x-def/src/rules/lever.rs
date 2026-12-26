@@ -74,21 +74,11 @@ pub enum OverrideError {
     BadValue,
 }
 
-pub fn allows(name: &str, v: f64, signed: bool, at_most_one: &[&str], above_zero: &[&str]) -> bool {
-    v.is_finite()
-        && (signed || v >= 0.0)
-        && (v <= 1.0 || !at_most_one.contains(&name))
-        && (v > 0.0 || !above_zero.contains(&name))
-}
-
-pub(super) fn wanted(name: &str, at_most_one: &[&str], above_zero: &[&str]) -> &'static str {
-    if at_most_one.contains(&name) {
-        "a share, 0 to 1"
-    } else if above_zero.contains(&name) {
-        "a number above 0"
-    } else {
-        "a number of 0 or more"
-    }
+/// Whether a lever of an AI file may have a value (`limits.ron`).
+pub(super) fn allows(file: &str, group: &str, name: &str, v: f64) -> bool {
+    crate::load::limit::Limits::shipped()
+        .of(file, &format!("{group}.{name}"))
+        .is_some_and(|limit| limit.holds(v))
 }
 
 macro_rules! levers {

@@ -9,7 +9,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::rules::effects::{Condition, Effect, SpellTag};
 use f4x_core::rules::{Rarity, Realm, SpellDef, SpellId, Stat, BOOK_REALMS};
 use f4x_core::wizard::magic::{spells_of, MagicError, Retort};
-use f4x_core::wizard::{BuildError, WizardBuild, PICKS};
+use f4x_core::wizard::{BuildError, WizardBuild};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::setting::SpellLibraryDef;
 use f4x_core::world::testutil::Table;
@@ -266,7 +266,8 @@ fn a_wizard_is_made_of_a_build_that_spends_every_pick_and_has_what_it_picked() {
     let (fame_retort, fame) = famous(&w);
     let cost = rules.retorts.get(fame_retort).cost;
     let (r1, r2, r3) = (BOOK_REALMS[0], BOOK_REALMS[1], BOOK_REALMS[2]);
-    let books = PICKS - cost;
+    let picks = w.settings().wizards.picks.human;
+    let books = picks - cost;
     let (b1, b2) = (books.div_ceil(2), books / 2);
     let with_fame = build(&[(r1, b1), (r2, b2)], &[fame_retort]);
     let plain = build(&[(r1, b1), (r2, b2 + cost)], &[]);
@@ -379,20 +380,21 @@ fn a_build_that_breaks_the_pick_rules_is_refused_and_a_ready_made_one_is_not() {
     let over = rules.config.wizard.max_retorts + 1;
     let all: Vec<Retort> = rules.retorts.iter().map(|(r, _)| r).take(over).collect();
     assert_eq!(all.len(), over, "{name}: too few retorts in the rules");
+    let picks = settings.picks.human;
     let per_realm = settings.max_books_per_realm;
     let total = settings.max_books_total;
     for (b, why) in [
         (
-            build(&split(PICKS - 1), &[]),
+            build(&split(picks - 1), &[]),
             BuildError::UnspentPicks { left: 1 },
         ),
         (
-            build(&split(PICKS), &[first]),
+            build(&split(picks), &[first]),
             BuildError::TooManyPicks {
-                spent: PICKS + first_cost,
+                spent: picks + first_cost,
             },
         ),
-        (build(&split(PICKS), &all), BuildError::TooManyRetorts),
+        (build(&split(picks), &all), BuildError::TooManyRetorts),
         (
             build(&[(r1, 1)], &[needy]),
             BuildError::RetortNotAvailable(needy),

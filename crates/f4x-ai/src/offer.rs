@@ -131,8 +131,9 @@ fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
 fn item_wanted(view: &PlayerView, item: &Item, price: i32, gold: HalfInt) -> bool {
     let heroes = view.my_heroes().len();
-    let markup = view.content().rules.config.offer.item_price_markup as i32;
-    ai_accepts_item(price, gold, heroes)
+    let rules = &view.content().rules.config.offer;
+    let markup = rules.item_price_markup as i32;
+    ai_accepts_item(rules, price, gold, heroes)
         && view.item_worth(item) * markup * 100 >= price * view.levers().items.worth_percent
 }
 
@@ -147,7 +148,9 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             (offer, view.treasury().gold, game.round())
         };
         let accept = match &offer {
-            Offer::Hero { price, .. } => ai_accepts_hero(*price, gold),
+            Offer::Hero { price, .. } => {
+                ai_accepts_hero(&game.content().rules.config.offer, *price, gold)
+            }
             Offer::Summoned { .. } => true,
             Offer::Mercenaries { price, .. } => {
                 ai_accepts_mercenaries(&game.content().rules.config.offer, turn, *price, gold)

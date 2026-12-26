@@ -4,21 +4,31 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde::Deserialize;
+const SHIPPED: &str = include_str!("../content/client_settings.ron");
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientSettings {
     pub language: String,
+    pub music_volume: u8,
+    pub effects_volume: u8,
+    pub art_scale: u8,
     pub preferences: BTreeMap<String, bool>,
 }
 
 impl Default for ClientSettings {
+    /// The shipped file, which is built into the program.
     fn default() -> Self {
-        Self {
+        let mut all = Self {
             language: f4x_def::text::FALLBACK_LANGUAGE.into(),
+            music_volume: 0,
+            effects_volume: 0,
+            art_scale: 1,
             preferences: BTreeMap::new(),
+        };
+        if let Ok(layer) = parse(SHIPPED) {
+            all.lay(layer);
         }
+        all
     }
 }
 
@@ -30,23 +40,56 @@ impl ClientSettings {
             if !path.exists() {
                 continue;
             }
-            let text =
-                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let layer: Layer =
-                ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-            if !layer.language.is_empty() {
-                all.language = layer.language;
-            }
-            all.preferences.extend(layer.preferences);
+            let at = |e: String| format!("{}: {e}", path.display());
+            let text = std::fs::read_to_string(&path).map_err(|e| at(e.to_string()))?;
+            all.lay(parse(&text).map_err(|e| at(e.to_string()))?);
+            all.check().map_err(at)?;
         }
         Ok(all)
     }
+
+    fn lay(&mut self, layer: Layer) {
+        if !layer.language.is_empty() {
+            self.language = layer.language;
+        }
+        self.music_volume = layer.music_volume.unwrap_or(self.music_volume);
+        self.effects_volume = layer.effects_volume.unwrap_or(self.effects_volume);
+        self.art_scale = layer.art_scale.unwrap_or(self.art_scale);
+        self.preferences.extend(layer.preferences);
+    }
+
+    fn check(&self) -> Result<(), String> {
+        for (name, volume) in [
+            ("music_volume", self.music_volume),
+            ("effects_volume", self.effects_volume),
+        ] {
+            if volume > 100 {
+                return Err(format!("{name} is {volume}, more than 100"));
+            }
+        }
+        if !crate::resolution::ART_SCALES.contains(&self.art_scale) {
+            return Err(format!("{} is no art scale", self.art_scale));
+        }
+        Ok(())
+    }
+}
+
+fn parse(text: &str) -> Result<Layer, ron::error::SpannedError> {
+    ron::Options::default()
+        .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
+        .from_str(text)
 }
 
 #[derive(serde::Deserialize)]
 struct Layer {
     #[serde(default)]
     language: String,
+    #[serde(default)]
+    music_volume: Option<u8>,
+    #[serde(default)]
+    effects_volume: Option<u8>,
+    #[serde(default)]
+    art_scale: Option<u8>,
     #[serde(default)]
     preferences: BTreeMap<String, bool>,
 }
@@ -57,11 +100,26 @@ mod tests {
     use f4x_def::testdir::{TestDir, TestResult};
 
     #[test]
-    fn the_shipped_settings_name_the_language_and_every_switch() -> TestResult {
+    fn the_shipped_settings_are_in_range_and_name_every_switch() -> TestResult {
         let c = ClientSettings::load(&[Path::new(crate::test_app::CLIENT_CONTENT)])?;
-        assert_eq!(c.language, "en");
+        c.check()?;
+        for p in crate::preferences::PREFS {
+            assert!(c.preferences.contains_key(p.key()), "{}", p.key());
+        }
         assert_eq!(c.preferences.len(), crate::preferences::PREFS.len());
-        assert!(!c.preferences["strategic_combat_only"] && c.preferences["sound_effects"]);
+        assert_eq!(c, ClientSettings::default());
+        Ok(())
+    }
+
+    #[test]
+    fn a_volume_or_an_art_scale_out_of_range_is_refused() -> TestResult {
+        let over = TestDir::new("client-settings-range");
+        for bad in ["music_volume: 101", "effects_volume: 101", "art_scale: 0"] {
+            std::fs::write(over.join("client_settings.ron"), format!("({bad})"))?;
+            assert!(ClientSettings::load(&[&over]).is_err(), "{bad}");
+        }
+        std::fs::write(over.join("client_settings.ron"), "(music_volume: 5)")?;
+        assert_eq!(ClientSettings::load(&[&over])?.music_volume, 5);
         Ok(())
     }
 

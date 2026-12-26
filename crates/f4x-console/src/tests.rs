@@ -352,11 +352,12 @@ fn new_game_settings_reach_the_game() -> TestResult {
     );
     assert_eq!(wizards(&base), 2);
 
+    let small_land = base.content().settings.land_sizes[0].land_percent;
     let small = made(NewGame {
         seed: 7,
         settings: {
             let mut s = NewGame::with_wizards(5).settings;
-            s.basic.land_percent = f4x_newgame::setup::LAND_SMALL;
+            s.basic.land_percent = small_land;
             s.basic.difficulty = 4;
             s.basic.magic_strength = 2;
             s
@@ -365,10 +366,7 @@ fn new_game_settings_reach_the_game() -> TestResult {
     });
     assert_eq!(wizards(&small), 5, "four opponents");
     assert_eq!(small.settings().basic.opponents, 4);
-    assert_eq!(
-        small.settings().basic.land_percent,
-        f4x_newgame::setup::LAND_SMALL
-    );
+    assert_eq!(small.settings().basic.land_percent, small_land);
     assert_eq!(
         (
             small.settings().basic.difficulty,
@@ -493,7 +491,7 @@ fn each_level_gives_its_starting_gold_and_the_computer_wizards_their_bonuses() -
         );
         assert_eq!(
             w.player(ai).expect("the player exists").treasury().gold,
-            150
+            def.wizards.starting_gold.ai
         );
         let percent = |p| {
             w.player_component::<f4x_core::player::Bonus>(p)
@@ -3598,7 +3596,6 @@ fn every_map_size_makes_a_game_with_the_counts_in_proportion() -> TestResult {
         );
         assert_eq!(wizards(&world), 5);
         let cities = world.economy().cities();
-        let (w, h) = (u32::from(size.width), u32::from(size.height));
         let neutral = cities
             .iter()
             .filter(|(c, _, _)| {
@@ -3608,7 +3605,7 @@ fn every_map_size_makes_a_game_with_the_counts_in_proportion() -> TestResult {
                     .is_some_and(|o| world.is_neutral_player(o))
             })
             .count() as u32;
-        let wanted = 2 * f4x_newgame::neutral::neutral_city_count(w, h);
+        let wanted = 2 * world.settings().basic.neutral_city_count();
         assert!(
             neutral >= 2 && neutral <= wanted,
             "{}: {neutral} neutral cities of {wanted}",
@@ -3616,7 +3613,10 @@ fn every_map_size_makes_a_game_with_the_counts_in_proportion() -> TestResult {
         );
         assert_eq!(cities.len() as u32, 5 + neutral, "{}", size.id);
         let back = world.snapshot().restore(content.clone())?;
-        assert_eq!(back.map().expect("the game has a map").width(), w);
+        assert_eq!(
+            back.map().expect("the game has a map").width(),
+            u32::from(size.width)
+        );
     }
     Ok(())
 }

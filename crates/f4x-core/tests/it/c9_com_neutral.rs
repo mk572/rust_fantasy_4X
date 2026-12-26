@@ -115,18 +115,3 @@ fn a_mods_neutral_city_has_the_races_buildings_and_the_mods_garrison() {
         }
     }
 }
-
-#[test]
-fn caster_of_magic_has_its_own_number_of_neutral_cities_by_the_area_of_the_map() {
-    let settings = with_mod("caster_of_magic").settings.clone();
-    let base = &f4x_def::testdir::shipped().settings;
-    assert!(settings.neutral_cities_per_plane < base.neutral_cities_per_plane);
-    for size in &settings.map_sizes {
-        let scaled = f4x_def::settings::scaled_count(
-            settings.neutral_cities_per_plane,
-            size.width.into(),
-            size.height.into(),
-        );
-        assert_eq!(u32::from(size.neutral_cities), scaled, "{}", size.id);
-    }
-}

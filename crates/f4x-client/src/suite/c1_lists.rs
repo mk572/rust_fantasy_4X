@@ -158,7 +158,13 @@ fn the_hall_of_fame_shows_rank_name_score_and_share_in_that_order_a_row_apart() 
             .find(|l| l.0.contains(&e.name))
             .unwrap_or_else(|| panic!("{} is not shown", e.name));
         let score = find(&drawn, &e.score.to_string());
-        let share = find(&drawn, &format!("({}%)", hall_of_fame::percent(e.score)));
+        let share = find(
+            &drawn,
+            &format!(
+                "({}%)",
+                hall_of_fame::percent(e.score, &app.game.content().rules.config.score)
+            ),
+        );
         let rank = drawn
             .iter()
             .find(|l| (l.1 .1 - who.1 .1).abs() < 0.01 && l.1 .0 < who.1 .0)
@@ -214,7 +220,10 @@ fn the_test_table_of_the_hall_of_fame_fills_every_row() {
     app.open_test_hall_of_fame();
     assert_eq!(app.screen, Screen::HallOfFame);
     let drawn = lines(&frame(&mut app, &Input::default()));
-    let first = format!("({}%)", hall_of_fame::percent(7400));
+    let first = format!(
+        "({}%)",
+        hall_of_fame::percent(7400, &app.game.content().rules.config.score)
+    );
     assert!(
         drawn.iter().any(|l| l.0 == first && !l.0.is_empty()),
         "the best score is not shown"

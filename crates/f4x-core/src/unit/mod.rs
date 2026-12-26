@@ -81,7 +81,7 @@ impl UnitView<'_> {
     }
 }
 
-pub use f4x_def::settings::{MAX_STACK, MAX_TILE_LIMIT, TILE_SANITY_LIMIT};
+pub use f4x_def::settings::{MAX_STACK, TILE_SANITY_LIMIT};
 
 #[derive(Clone, Copy)]
 pub struct UnitView<'a> {

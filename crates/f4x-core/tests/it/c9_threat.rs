@@ -461,10 +461,11 @@ fn wipe_out(w: &mut Table, side: Side) -> Vec<Event> {
 
 fn first_turn(w: &World) -> u32 {
     let setting = w.settings().world.monster_start_turn;
-    if w.difficulty() >= 2 {
+    let threat = &w.content().rules.config.threat;
+    if w.difficulty() >= threat.monster_setting_from_difficulty {
         u32::from(setting)
     } else {
-        u32::from(f4x_def::settings::MONSTER_START_TURN)
+        threat.monster_first_turn
     }
 }
 

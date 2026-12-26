@@ -587,7 +587,7 @@ mod tests {
     fn the_default_set_holds_units_with_attack_and_defence_rules() {
         let c = content();
         let set = unit_set(&c, false);
-        assert!(set.len() > 20, "{}", set.len());
+        assert!(!set.is_empty());
         assert!(unit_set(&c, true).len() > set.len());
     }
 

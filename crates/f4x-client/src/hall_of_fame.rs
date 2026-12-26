@@ -2,6 +2,7 @@
 //! with the wizard's name, race and score, kept between games in `saves/hall_of_fame.txt` (the
 //! original keeps them in `MAGIC.SET`).
 
+use f4x_core::rules::ScoreRules;
 use std::path::Path;
 
 use crate::font::{rgb, Ink, Style};
@@ -22,8 +23,6 @@ fn hof_style(font: usize) -> Style {
         .shadow()
         .edge(rgb(0x18, 0x24, 0x45))
 }
-
-const BEST_POSSIBLE: i64 = 8000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Entry {
@@ -93,8 +92,8 @@ pub(crate) fn plural(
         )
 }
 
-pub(crate) fn percent(score: i32) -> i64 {
-    i64::from(score) * 100 / BEST_POSSIBLE
+pub(crate) fn percent(score: i32, rules: &ScoreRules) -> i64 {
+    i64::from(score) * 100 / i64::from(rules.best_possible.max(1))
 }
 
 impl App {
@@ -162,7 +161,10 @@ impl Page for HallPage {
                 x + 170.0,
                 y,
             );
-            let share = format!("({}%)", percent(e.score));
+            let share = format!(
+                "({}%)",
+                percent(e.score, &app.game.content().rules.config.score)
+            );
             app.draw_styled(view, &hof_style(2).right(), &share, x + 198.0, y);
             y += 13.0;
         }
@@ -256,8 +258,9 @@ mod tests {
     }
 
     #[test]
-    fn the_percentage_is_of_eight_thousand() {
-        assert_eq!(percent(8000), 100);
-        assert_eq!(percent(1200), 15);
+    fn the_percentage_is_of_the_best_possible_score() {
+        let rules = &crate::test_app::shipped::content().rules.config.score;
+        assert_eq!(percent(rules.best_possible, rules), 100);
+        assert_eq!(percent(0, rules), 0);
     }
 }

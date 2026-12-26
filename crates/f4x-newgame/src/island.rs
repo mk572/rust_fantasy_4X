@@ -10,8 +10,6 @@ use f4x_def::content::Content;
 use rand::RngExt;
 use rand_pcg::Pcg64Mcg;
 
-pub const WORK_RADIUS: u32 = 2;
-
 const SIDES: [(i32, i32); 4] = [(0, 1), (-1, 0), (0, -1), (1, 0)];
 const AROUND: [(i32, i32); 8] = [
     (-1, -1),
@@ -71,9 +69,10 @@ fn mass(
 }
 
 pub fn land_near(map: &Map, content: &Content, at: Position) -> usize {
+    let radius = content.rules.config.city.area_radius as i32;
     let mut count = 0;
-    for dy in -(WORK_RADIUS as i32)..=WORK_RADIUS as i32 {
-        for dx in -(WORK_RADIUS as i32)..=WORK_RADIUS as i32 {
+    for dy in -radius..=radius {
+        for dx in -radius..=radius {
             if (dx, dy) != (0, 0)
                 && is_water(map, content, at.plane, at.x as i32 + dx, at.y as i32 + dy)
                     == Some(false)
@@ -104,7 +103,8 @@ pub fn growth(
     }
     let grid = map.plane(at.plane);
     let mut added = Vec::new();
-    let within = |key: &(u32, u32)| grid.chebyshev((key.0, key.1), (at.x, at.y)) <= WORK_RADIUS;
+    let radius = content.rules.config.city.area_radius;
+    let within = |key: &(u32, u32)| grid.chebyshev((key.0, key.1), (at.x, at.y)) <= radius;
     while land.len() < least || near < least_near {
         let mut frontier: Vec<(u32, u32)> = Vec::new();
         for &(x, y) in &land {

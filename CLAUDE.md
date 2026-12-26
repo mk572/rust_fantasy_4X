@@ -35,7 +35,9 @@ Refer to `docs/ecs-structure.md`
   changing code and tests. That doc is general: it names nothing of this project, so what is particular
   to this project's tests goes into `docs/testing.md`. A test never carries a game rule of its own (a
   limit, a count, a price): it reads it from the game (`w.max_tile()`, the shipped content);
-  `scripts/imaginary_tests.py` flags the offenders.
+  `scripts/imaginary_tests.py` flags the offenders. The settings define the game, not the tests: the only check of
+  a setting itself is its range, a row in `crates/f4x-def/content/limits.ron` that one test reads
+  (`docs/testing.md`, "The limits of the settings").
 
 - **The `.ron` content is hash-guarded**: each crate with `.ron` files has a `content.sha256` and a test
   that fails when a file differs. After a change of content made on purpose, run

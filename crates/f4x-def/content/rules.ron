@@ -1,6 +1,10 @@
 (
     // The first turn is January of this year.
     first_year: 1400,
+    months_per_year: 12,
+    // What a step costs: over open ground (also flying, sailing, and in woods or hills for one at home there), and
+    // along a road.
+    step: (open: 1, road: 0.5),
     tax_unrest_percent: [0, 10, 20, 30, 45, 60, 75],
     tax_gold_quarters: [0, 2, 4, 6, 8, 10, 12],
     racial_unrest: {
@@ -38,7 +42,8 @@
     forecast: (bands_pct: (33, 60, 85)),
     // A treaty partner's units within `trespass_distance` squares of a city trespass (settlers and engineers
     // do not); each turn of it in a row is a warning, and at `trespass_warnings` the city's owner chooses.
-    diplomacy: (subversion_penalty: 25, cities_per_land: 3, max_rounds: 4, pact_relation: 10, alliance_relation: 50, trespass_distance: 2, trespass_warnings: 3,
+    // `land_size_from`: the shares of land (percent) from which a world counts as one of medium and of large land.
+    diplomacy: (subversion_penalty: 25, cities_per_land: 3, land_size_from: [16, 21], max_rounds: 4, pact_relation: 10, alliance_relation: 50, trespass_distance: 2, trespass_warnings: 3,
         // Trade: percent of a town's gold, for each citizen. Research: percent of what both partners research.
         trade_cap_percent: 3, trade_pact_cap_percent: 1, trade_pact_percent: 2, research_pact_percent: 3, research_pact_book_percent: 1,
         // Turns left alone after peace, after yielding to a threat: the first number plus a die of the second's sides.
@@ -46,7 +51,8 @@
     // Offers: the chance of the merchant, the mercenaries and a hero (base + fame / fame_per percent); a
     // company's level and size (one more from each roll-plus-fame reached); a mercenary's price, a hero's
     // price for each level, and the fame a hero needs ((cost - base) / per below the fame), in tries.
-    offer: (first_turn: 30, ai_first_turn: 50, max_chance: 10, ai_bonus: 10, item_price_markup: 3,
+    // A computer wizard takes a hero or an item that costs at most a share of its gold.
+    offer: (ai_hero_gold_percent: 90, ai_item_gold_percent: 50, first_turn: 30, ai_first_turn: 50, max_chance: 10, ai_bonus: 10, item_price_markup: 3,
         item_chance: (base: 2, fame_per: 25), mercenary_chance: (base: 1, fame_per: 20), hero_chance: (base: 3, fame_per: 25),
         mercenary_level_from: [61, 91], mercenary_count_from: [61, 91], mercenary_price_percent: 150, mercenary_level_percent: 50,
         hero_level_percent: 25, hero_fame_base: 100, hero_fame_per: 10, hero_tries: 10, hero_one_in: [], hero_fame_weight: 0),
@@ -62,7 +68,10 @@
     // Pestilence's die; a conquest's toll on citizens and buildings (base + per_damage * damage, at most most),
     // razing's loot, the fame of keeping it; healing (1 in field, city, a building's heal_divisor; a healer 1 in
     // heal_healer more); landing from a sunk ship; a neutral city's size and garrison.
-    city: (buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50, unit_cost_floor_ai_percent: 50, unit_cost_least_percent: 5, settler_cut_per_city_percent: 0,
+    // `area_radius`: a city works the squares up to so far away, without the corners; `sight`: how far it sees;
+    // `farmer_food`, `worker_production`: what a citizen makes when its race says nothing else.
+    city: (area_radius: 2, sight: 2.5, farmer_food: 2, worker_production: 2,
+        buy_factor: (4, 3, 2), sale_divisor: 3, walls_sale_divisor: 2, unit_cost_floor_percent: 50, unit_cost_floor_ai_percent: 50, unit_cost_least_percent: 5, settler_cut_per_city_percent: 0,
         housing_one_citizen: 50,
         housing_formula: None, food_buildings_raise_size: true,
         shore_trade: 10, river_trade: 20, river_mouth_trade: 30, river_mouth_food: 2, police_per_rebel: 2, starve_tens: 5, pestilence_die: 10,
@@ -76,7 +85,7 @@
     garrison: OneKind(min: 4, max: 9),)),
     // The final score: citizens per point, points for a banished wizard, a point of fame and the Spell of
     // Mastery, and for time (from less per turn).
-    score: (townsfolk_per_point: 2, conquest: 50, fame_points: 2, mastery: 250, time_from: 2000, time_per_turn: 2),
+    score: (townsfolk_per_point: 2, conquest: 50, fame_points: 2, mastery: 250, time_from: 2000, time_per_turn: 2, best_possible: 8000),
     // The random events: the pressure's die and the tries of a draw; the victims' weights; when one ends (a d20,
     // after three turns; a world event when the roll is not over the turns less two); piracy, donation, plague.
     events: (pressure_die: 512, draw_tries: 5, moon_gain_percent: 100, moon_loss_percent: 50, good_weight_from: 600, weight_most: 500, end_die: 20, end_after: 3, world_end_less: 2,
@@ -115,7 +124,8 @@
     // level), budget (turns over this) and its share on the computer wizards' land; ruins and their guards;
     // the raiders' clock when nobody can raid, their share from a fortress, their count on Myrror, their level.
     threat: (raider_limit: 30, rampage_damage: 40, cheapest_monster: 25, spared_realms: [Life],
-        monster_setting_from_difficulty: 2, monster_clock_base: 50, monster_clock_step: 5, monster_budget_turns: 5, ai_land_budget_percent: 50,
+        // Below that level of difficulty monsters roam from `monster_first_turn` on, whatever the game's settings say.
+        monster_setting_from_difficulty: 2, monster_first_turn: 50, monster_clock_base: 50, monster_clock_step: 5, monster_budget_turns: 5, ai_land_budget_percent: 50,
         ruins_die: 2, ruin_guard_kinds: 2, no_raider_monster_clock: 15, fortress_raiders: (2, 3), myrror_raider_until: 200, myrror_raider_divisor: 2,
         raider_level_from: [41, 121, 251],
         // The raid from the sea (setting `sea_raids`): the ship by turn, the party's size and strength by turn.
@@ -139,7 +149,7 @@
     // original's own generator); the least land of a wizard's island, and around its city.
     map: (shares: (mountain: 165, hill: 165, desert: 110, swamp: 57, forest: 320),
         desert_belt: 40, desert_pull: 30, land_lattice: 6, tundra_reach: 3,
-        tower_spacing: 10, node_spacing: 4, site_spacing: 2, pole_margin: 3, site_margin: 2, city_margin: 4,
+        river_source_height: 150, squares_per_lake: 450, start_road_range: 10, tower_spacing: 10, node_spacing: 4, site_spacing: 2, pole_margin: 3, site_margin: 2, city_margin: 4,
         node_aura_reach: 2, neutral_city_least_size: 5,
         neutral_city_clearance: (fortress: 6, site: 5, city: 6), original_city_clearance: (fortress: 5, site: 4),
         start_land: 12, start_land_near: 4),
@@ -232,7 +242,7 @@
     // turn, and the empire's spare food sells at 2 for a gold. The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
     // overland costs 5 times its battle price; each book beyond the 7th takes 10 percent off a cost; Evil
     // Omens adds half; a hero's battle mana is (skill + 1) * (level + 1) * 2.5.
-    wizard: (start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, cost_cuts_multiply: false, food_per_gold: 2, capital_figures: 4, capital_farmers: 3,start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, max_chosen_retorts: 6, creation_picks: 11, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250, hero_mana_skill_add: 1, hero_mana_level_add: 1, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, hero_fortress_share: 2),
+    wizard: (start_apart: (16, 10), start_clear: (3, 1), start_tax_rate: 2, start_gold: 100, min_start_size: 5, skill_per_book: 2, mastery_gained_percent: 50, undead_upkeep_percent: 150, noble_hero_gold: 10, cost_cuts_multiply: false, food_per_gold: 2, capital_figures: 4, capital_farmers: 3,start_spirit: 154 /* magic_spirit */, start_ship: 35 /* trireme */, max_retorts: 6, max_chosen_retorts: 6, creation_picks: 11, research_slots: 8, resign_below_skill: 40, overland_cost_factor: 5, alchemy_percent: 50, evil_omens_percent: 50, book_steps_from: 7, book_step_percent: 10, mastery_discount_books: 11, mastery_discount: 3000, hero_mana_percent: 250, hero_mana_skill_add: 1, hero_mana_level_add: 1, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, hero_fortress_share: 2),
     // Items: the plain item's cost by kind, the mail's own defence, the limits of a design, the mana to move an item to a hero far away, and the random item.
     item: (
         base_cost: [(Sword, 100), (Mace, 100), (Axe, 100), (Bow, 100), (Staff, 300), (Wand, 200), (Misc, 50), (Shield, 100), (Chainmail, 100), (Platemail, 300)],

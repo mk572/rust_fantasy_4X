@@ -4,7 +4,6 @@ use crate::support::{knobs, limits};
 use f4x_core::wizard::BuildError;
 use f4x_core::world::World;
 use f4x_def::content::Content;
-use f4x_def::settings::{BOOKS_PER_REALM_RANGE, BOOKS_TOTAL_RANGE};
 use f4x_def::testdir::TestResult;
 use f4x_newgame::error::NewGameError;
 use f4x_newgame::setup::{new_game, NewGame};
@@ -150,7 +149,10 @@ fn fewest_ready_made_picks() -> u8 {
 
 #[test]
 fn no_wizard_starts_with_more_books_in_a_realm_than_the_setting_allows() -> TestResult {
-    let (lo, hi) = (*BOOKS_PER_REALM_RANGE.start(), *BOOKS_PER_REALM_RANGE.end());
+    let (lo, hi) = (
+        *f4x_def::settings::GameSettings::range_of::<u8>("wizards.max_books_per_realm").start(),
+        *f4x_def::settings::GameSettings::range_of::<u8>("wizards.max_books_per_realm").end(),
+    );
     let picks = most_picks();
     for most in [lo, (lo + hi) / 2, hi] {
         for randomise in [true, false] {
@@ -162,7 +164,9 @@ fn no_wizard_starts_with_more_books_in_a_realm_than_the_setting_allows() -> Test
                 };
                 spec.settings.basic.opponents = 5;
                 spec.settings.wizards.max_books_per_realm = most;
-                spec.settings.wizards.max_books_total = *BOOKS_TOTAL_RANGE.end();
+                spec.settings.wizards.max_books_total =
+                    *f4x_def::settings::GameSettings::range_of::<u8>("wizards.max_books_total")
+                        .end();
                 spec.settings.wizards.picks.ai = picks;
                 spec.settings.ai.wizards.randomise = randomise;
                 let w = new_game(shipped(), &spec)?.0;

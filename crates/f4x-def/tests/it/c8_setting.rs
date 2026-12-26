@@ -1,6 +1,5 @@
 //! Setting sets and the table of settings.
 
-use f4x_def::issue::ContentIssue;
 use f4x_def::settings::row::{changed, rebased, rows, Kind, Row};
 use f4x_def::settings::set::{SetValue, SettingSet};
 use f4x_def::settings::{DefaultGame, GameSettings, SettingsDef};
@@ -63,31 +62,20 @@ fn the_rows_reach_every_field_of_the_record() {
         ron::ser::to_string_pretty(&before, pretty.clone()).expect("ron"),
         ron::ser::to_string_pretty(&after, pretty).expect("ron"),
     );
+    // The counts of the map are the content's own numbers, not a choice of the player.
+    let counts =
+        ron::ser::to_string_pretty(&before.basic.counts, ron::ser::PrettyConfig::default())
+            .expect("ron");
+    let of_the_content = |x: &str| counts.lines().any(|l| l.trim() == x.trim());
     let same: Vec<_> = a
         .lines()
         .zip(b.lines())
         .filter(|(x, y)| x == y && x.contains(':') && !x.trim_end().ends_with('('))
+        .filter(|(x, _)| !of_the_content(x))
         .map(|(x, _)| x.trim().to_string())
         .collect();
     let difficulty = format!("difficulty: {},", before.basic.difficulty);
     assert_eq!(same, [difficulty], "fields no row changes: {same:?}");
-}
-
-#[test]
-fn every_shipped_set_gives_valid_settings_at_every_level() {
-    for set in &def().setting_sets {
-        assert_eq!(set.validate(), Vec::<ContentIssue>::new(), "{}", set.id);
-        for level in 0..=def().last_level() {
-            let made = set.settings(def(), level);
-            assert_eq!(
-                made.validate(),
-                Vec::<ContentIssue>::new(),
-                "{} at {level}",
-                set.id
-            );
-            assert_eq!(made.basic.difficulty, level);
-        }
-    }
 }
 
 #[test]

@@ -16,7 +16,8 @@ pub(super) fn fortress_sites(
 ) -> Option<Vec<Position>> {
     let (w, h) = world.map().map(|m| (m.width(), m.height()))?;
     let sites = world.economy().site_squares();
-    let (mut apart, mut clear) = (16u32, 8u32);
+    let (wanted, least) = world.content().rules.config.wizard.start_apart;
+    let (mut apart, mut clear) = (wanted, 8u32);
     for _ in 0..MAX_PASSES {
         let mut placed: Vec<Position> = Vec::new();
         let (mut tries, mut hungry) = (0, 0);
@@ -64,7 +65,7 @@ pub(super) fn fortress_sites(
         if placed.len() == planes.len() {
             return Some(placed);
         }
-        apart = (apart - 1).max(10);
+        apart = apart.saturating_sub(1).max(least);
         clear = (clear - 1).max(1);
     }
     None

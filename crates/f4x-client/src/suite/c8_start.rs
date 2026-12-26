@@ -124,6 +124,9 @@ fn every_mod_at_hand_loads() {
     );
 }
 
+/// Built into the program, not read from the folder.
+const BUILT_IN: &str = "limits.ron";
+
 fn damaged_folder(
     label: &str,
     shipped: &Path,
@@ -136,7 +139,7 @@ fn damaged_folder(
     ron_files(shipped, &mut files);
     files.retain(|f| {
         f.strip_prefix(shipped)
-            .is_ok_and(|r| r.starts_with(only_under))
+            .is_ok_and(|r| r.starts_with(only_under) && r != Path::new(BUILT_IN))
     });
     assert!(
         !files.is_empty(),

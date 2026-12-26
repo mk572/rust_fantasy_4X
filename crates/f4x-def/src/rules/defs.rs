@@ -1,8 +1,7 @@
 //! Static content definitions of races, units, buildings, spells.
 
 use super::battle_number::{
-    at_least_one, BattleSpellRules, FieldRules, FleeRules, LuckyRules, MovementRules, ToHitRules,
-    TouchRules,
+    BattleSpellRules, FieldRules, FleeRules, LuckyRules, MovementRules, ToHitRules, TouchRules,
 };
 use super::combat_die::CombatDie;
 use std::collections::BTreeMap;
@@ -44,8 +43,6 @@ pub struct RoomBonus {
 }
 
 /// Fixed on purpose, no setting: growth, prices and the AI's plans are made for it.
-pub const FARMER_FOOD: HalfInt = HalfInt::from_int(2);
-pub const WORKER_PRODUCTION: HalfInt = HalfInt::from_int(2);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1954,11 +1951,21 @@ pub struct MagicLevel {
     pub percent: u32,
 }
 
+/// What a step costs over open ground and along a road.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct StepCosts {
+    pub open: HalfInt,
+    pub road: HalfInt,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct RulesConfig {
     /// The year of the first turn, a January.
     pub first_year: u32,
+    pub months_per_year: u32,
+    pub step: StepCosts,
     pub tax_unrest_percent: Vec<u8>,
     pub tax_gold_quarters: Vec<u32>,
     pub racial_unrest: BTreeMap<u16, BTreeMap<u16, i8>>,
@@ -2199,14 +2206,12 @@ impl BattleRules {
         1.0 / self.fissure_one_in.max(1) as f32
     }
 
+    /// What does not go together; what each number may be by itself is in `limits.ron`.
     pub fn problems(&self) -> Vec<crate::issue::ContentIssue> {
         const F: &str = "battle.ron";
         let mut p = crate::issue::Issues::new();
         let die = self.combat_die;
-        if die.sides < 1 {
-            p.out_of_range(F, "combat_die", "sides", die.sides, "at least 1");
-        }
-        if die.success_from < 1 || die.success_from > die.sides {
+        if die.success_from > die.sides {
             p.out_of_range(
                 F,
                 "combat_die",
@@ -2215,43 +2220,7 @@ impl BattleRules {
                 "a side of the die",
             );
         }
-        if die.plus_sides < 1 {
-            p.out_of_range(F, "combat_die", "plus_sides", die.plus_sides, "at least 1");
-        }
-        let percent = self.armor_piercing_defense_percent;
-        if !(0..=100).contains(&percent) {
-            p.out_of_range(F, "", "armor_piercing_defense_percent", percent, "0 to 100");
-        }
-        if self.fissure_one_in == 0 {
-            p.out_of_range(F, "", "fissure_one_in", 0, "at least 1");
-        }
-        if self.city_wall.ring > 2 {
-            p.out_of_range(F, "city_wall", "ring", self.city_wall.ring, "at most 2");
-        }
         let lightning = self.fields.call_lightning;
-        for (record, field, value) in [
-            ("", "resistance_die", i64::from(self.resistance_die)),
-            ("", "dispel_die", i64::from(self.dispel_die)),
-            ("", "vortex_bolt_one_in", i64::from(self.vortex_bolt_one_in)),
-            (
-                "to_hit",
-                "range_penalty_squares",
-                i64::from(self.to_hit.range_penalty_squares),
-            ),
-            ("call_lightning", "one_in", i64::from(lightning.one_in)),
-            ("", "demon_squares", self.demon_squares as i64),
-        ] {
-            at_least_one(&mut p, record, field, value);
-        }
-        if let Some(f) = self.fields.fortress_lightning {
-            for (field, value) in [
-                ("skill_divisor", f.skill_divisor),
-                ("divide", f.divide),
-                ("turns_skill_divisor", f.turns_skill_divisor as i32),
-            ] {
-                at_least_one(&mut p, "fortress_lightning", field, i64::from(value));
-            }
-        }
         if lightning.least_bolts > lightning.most_bolts {
             p.out_of_range(
                 F,
@@ -2261,19 +2230,6 @@ impl BattleRules {
                 "at most most_bolts",
             );
         }
-        for (record, field, value) in [
-            ("flee", "loss_percent", self.flee.loss_percent),
-            ("flee", "hero_loss_percent", self.flee.hero_loss_percent),
-            (
-                "spells",
-                "raise_dead_figures_percent",
-                self.spells.raise_dead_figures_percent,
-            ),
-            ("", "background_mana_percent", self.background_mana_percent),
-        ] {
-            super::battle_number::percent(&mut p, record, field, i64::from(value));
-        }
-        self.movement.problems(&mut p);
         p.into_vec()
     }
 }
@@ -2659,6 +2615,10 @@ pub struct WizardRules {
     pub start_food: Vec<u32>,
     #[serde(default)]
     pub start_ore_max: Option<u32>,
+    /// How far the starting cities lie from each other, and from lairs and other cities: first the distance wished
+    /// for, then the least that will do.
+    pub start_apart: (u32, u32),
+    pub start_clear: (u32, u32),
     pub mastery_gained_percent: i32,
     pub skill_per_book: i32,
     pub undead_upkeep_percent: i32,
@@ -2715,6 +2675,7 @@ pub struct ForecastRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct DiplomacyRules {
+    pub land_size_from: Vec<u8>,
     pub subversion_penalty: i32,
     pub cities_per_land: i32,
     pub max_rounds: u8,
@@ -2735,6 +2696,9 @@ pub struct DiplomacyRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct OfferRules {
+    /// A computer wizard takes a hero, or an item, that costs at most this share of its gold.
+    pub ai_hero_gold_percent: u32,
+    pub ai_item_gold_percent: u32,
     /// The first turn mercenaries come; heroes and merchants have their own.
     pub first_turn: u32,
     #[serde(default)]
@@ -2885,6 +2849,11 @@ pub struct HungryRecruits {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// A city works the squares up to so far away, without the corners.
+    pub area_radius: u32,
+    pub sight: HalfInt,
+    pub farmer_food: HalfInt,
+    pub worker_production: HalfInt,
     /// The share of a city's research that is gold while its wizard researches nothing.
     #[serde(default)]
     pub idle_research_gold_percent: i32,
@@ -2983,6 +2952,10 @@ pub struct PlainWizard {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct MapRules {
+    /// A river rises above that height (of 255).
+    pub river_source_height: i32,
+    pub squares_per_lake: u32,
+    pub start_road_range: u32,
     pub shares: LandShares,
     /// Percent of the way from the equator to a pole where deserts gather, and how strongly (in tenths).
     pub desert_belt: i32,
@@ -3064,6 +3037,8 @@ pub struct ScoreRules {
     pub mastery: i32,
     pub time_from: i32,
     pub time_per_turn: i32,
+    /// The score the hall of fame shows as 100%.
+    pub best_possible: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -3145,6 +3120,7 @@ pub struct WorkRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ThreatRules {
+    pub monster_first_turn: u32,
     pub raider_limit: u32,
     pub rampage_damage: u32,
     pub cheapest_monster: i32,
@@ -3670,15 +3646,13 @@ impl Rules {
     }
 }
 
-pub const MONTHS_PER_YEAR: u32 = 12;
-
 impl RulesConfig {
     /// The month (0 is January) and the year of a turn; the first turn is turn 1.
     pub fn date(&self, turn: u32) -> (u32, u32) {
         let passed = turn.saturating_sub(1);
         (
-            passed % MONTHS_PER_YEAR,
-            self.first_year + passed / MONTHS_PER_YEAR,
+            passed % self.months_per_year.max(1),
+            self.first_year + passed / self.months_per_year.max(1),
         )
     }
 }

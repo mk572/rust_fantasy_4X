@@ -4,7 +4,7 @@ use crate::support::games;
 
 #[test]
 fn a_city_stops_growing_at_its_setting() {
-    for setting in f4x_def::settings::MAX_CITY_SIZE_RANGE {
+    for setting in f4x_def::settings::GameSettings::range_of::<u8>("rules.max_city_size") {
         let (_, mut w) = games().remove(0);
         w.scenario_change_settings(|s| s.rules.max_city_size = setting);
         let cities: Vec<_> = w.economy().cities().into_iter().map(|c| c.0).collect();

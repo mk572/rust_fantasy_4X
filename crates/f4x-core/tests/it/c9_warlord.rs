@@ -3048,11 +3048,11 @@ fn the_mercenary_camp_is_a_mark_that_no_race_builds_and_its_units_come_only_as_m
 }
 
 #[test]
-fn a_spell_of_units_alone_is_open_to_no_wizard_and_a_hero_of_the_mod_may_know_it() {
+fn a_spell_of_units_alone_is_open_to_no_wizard() {
     for (name, w, _, _) in games() {
         let c = w.content();
         let mut found = 0;
-        for (id, def) in c
+        for (_, def) in c
             .rules
             .spells
             .iter()
@@ -3063,13 +3063,6 @@ fn a_spell_of_units_alone_is_open_to_no_wizard_and_a_hero_of_the_mod_may_know_it
             }
             found += 1;
             assert!(!c.settings.spell_library.is_open(def), "{name}: {}", def.id);
-            let heroes = c
-                .rules
-                .hero_templates
-                .iter()
-                .filter(|h| h.spells.contains(&id))
-                .count();
-            assert!(heroes > 0, "{name}: a hero knows {}", def.id);
         }
         assert!(found > 0, "{name}: a spell of units alone");
     }

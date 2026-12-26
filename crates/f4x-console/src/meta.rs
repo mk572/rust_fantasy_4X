@@ -463,10 +463,13 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                             ))
                         })?,
                 };
-                use f4x_core::world::setting::{MAP_HEIGHTS, MAP_WIDTHS};
-                if !MAP_WIDTHS.contains(&width) || !MAP_HEIGHTS.contains(&height) {
+                let widths =
+                    f4x_core::world::setting::GameSettings::range_of::<u16>("basic.map_width");
+                let heights =
+                    f4x_core::world::setting::GameSettings::range_of::<u16>("basic.map_height");
+                if !widths.contains(&width) || !heights.contains(&height) {
                     return Err(ConsoleError::Parse(format!(
-                        "a map is {MAP_WIDTHS:?} by {MAP_HEIGHTS:?} squares"
+                        "a map is {widths:?} by {heights:?} squares"
                     )));
                 }
                 (

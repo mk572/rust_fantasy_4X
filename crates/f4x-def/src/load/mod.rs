@@ -1,5 +1,6 @@
 //! Loading and validation of game content files.
 
+pub mod limit;
 mod patch;
 pub mod rules;
 
@@ -39,9 +40,7 @@ pub fn validate_terrains(defs: &[TerrainDef]) -> Vec<ContentIssue> {
         if !seen.insert(d.id.as_str()) {
             problems.duplicate(F, &at, "the id", format!("{:?}", d.id));
         }
-        if d.num == 0 {
-            problems.out_of_range(F, &at, "num", 0, "above 0");
-        } else if !nums.insert(d.num) {
+        if !nums.insert(d.num) {
             problems.duplicate(F, &at, "the number", d.num);
         }
         if d.planes.is_empty() {
@@ -117,9 +116,7 @@ pub fn validate_features(defs: &[FeatureDef]) -> Vec<ContentIssue> {
         if !seen.insert(d.id.as_str()) {
             problems.duplicate(F, &at, "the id", format!("{:?}", d.id));
         }
-        if d.num == 0 {
-            problems.out_of_range(F, &at, "num", 0, "above 0");
-        } else if !nums.insert(d.num) {
+        if !nums.insert(d.num) {
             problems.duplicate(F, &at, "the number", d.num);
         }
         if d.kind != FeatureKind::Tower && d.spawn.is_empty() {
@@ -131,9 +128,6 @@ pub fn validate_features(defs: &[FeatureDef]) -> Vec<ContentIssue> {
         }
         for (i, r) in d.spawn.iter().enumerate() {
             let at = format!("feature {:?} spawn rule {i}", d.id);
-            if r.weight == 0 {
-                problems.out_of_range(F, &at, "weight", 0, "at least 1");
-            }
             if r.planes.is_empty() || r.terrain.is_empty() {
                 problems.missing(F, &at, "a terrain class and a plane (at least one of each)");
             }
@@ -258,7 +252,7 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
     let mut settings = settings;
     cascade_spell_library(&mut settings, &rules);
     check_spell_library(&settings, &rules)?;
-    Ok(Content {
+    let content = Content {
         terrains,
         features,
         rules,
@@ -268,7 +262,13 @@ pub fn load_content_layers(dirs: &[&Path]) -> Result<Content, ContentError> {
         notes: patch::take_notes(),
         removed: patch::take_removed(),
         loaded: None,
-    })
+    };
+    let outside = limit::Limits::shipped().problems(&content);
+    if outside.is_empty() {
+        Ok(content)
+    } else {
+        Err(ContentError::new(outside))
+    }
 }
 
 fn cascade_features(features: &mut Features, rules: &mut crate::rules::Rules) {
@@ -358,9 +358,6 @@ fn check_feature_references(
             if !features.defs().iter().any(|f| f.num == n) {
                 problems.dangling("rules.ron", "ore_blocks", field, "feature", n);
             }
-        }
-        if ore.block == 0 {
-            problems.out_of_range("rules.ron", "ore_blocks", "block", 0, "at least 1");
         }
         if ore.rolls.len() != 2 || ore.rolls.iter().any(|r| r.len() != levels) {
             problems.out_of_range(

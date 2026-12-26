@@ -10,7 +10,7 @@ use crate::fast::FastSet;
 use crate::map::{Plane, Position};
 use crate::path_grid::{Costs, PathGrid, Road, Searcher, Square};
 use crate::player::PlayerId;
-use crate::unit::movement::{MoveError, StackTraits, StepEntry, StepProfile, ROAD_MOVE};
+use crate::unit::movement::{MoveError, StackTraits, StepEntry, StepProfile};
 use crate::world::World;
 
 impl From<Position> for Square {
@@ -57,9 +57,11 @@ impl Economy<'_> {
                 let (enter, by_road, by_enchanted_road) =
                     match self.step_entry(profile, Position { plane, x, y }, traits) {
                         Ok(StepEntry::Flat(cost)) => (Some(cost), Some(cost), Some(cost)),
-                        Ok(StepEntry::Land(cost)) => {
-                            (Some(cost), Some(ROAD_MOVE), Some(HalfInt::ZERO))
-                        }
+                        Ok(StepEntry::Land(cost)) => (
+                            Some(cost),
+                            Some(self.content.rules.config.step.road),
+                            Some(HalfInt::ZERO),
+                        ),
                         Err(_) => (None, None, None),
                     };
                 costs.enter.push(enter);

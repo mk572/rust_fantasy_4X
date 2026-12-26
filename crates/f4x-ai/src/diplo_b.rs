@@ -119,7 +119,12 @@ pub(crate) fn peace_wish(
     } else {
         -r.fear * k.fear_pct / (100 * k.strong_fear_divisor)
     };
-    let mood = crate::objective::temper(known::personality(view, me), view.difficulty()).modifier();
+    let mood = crate::objective::temper(
+        view.levers(),
+        known::personality(view, me),
+        view.difficulty(),
+    )
+    .modifier();
     let young = match view.war_age(me, other) {
         Some(age) if age < k.young_age => k.young,
         _ => 0,

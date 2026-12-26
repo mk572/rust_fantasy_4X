@@ -7,6 +7,11 @@
     // The language of the messages: a folder of `content/text/`.
     language: "en",
 
+    // The volumes (percent) and the art scale (1, 2 or 4) before the player changes them.
+    music_volume: 70,
+    effects_volume: 100,
+    art_scale: 1,
+
     // The switches of the Settings screen (client preferences, kept in `settings/preferences.txt`
     // once the player changes them): the state of each before that.
     preferences: {

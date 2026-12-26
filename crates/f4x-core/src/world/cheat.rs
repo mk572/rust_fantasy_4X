@@ -349,9 +349,9 @@ impl World {
                 .level(self.settings.basic.difficulty)
                 .map_or(100, |l| l.stronger_guard_percent)
         } else {
-            i32::from(self.settings.world.lair_guard_percent.min(300))
+            i32::from(self.settings.world.lair_guard_percent)
         };
-        let treasure = i32::from(self.settings.world.lair_treasure_percent.min(500));
+        let treasure = i32::from(self.settings.world.lair_treasure_percent);
         let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(rng.next_u64());
         let (plane, budget) = if kind == FeatureKind::Tower {
             let budget = create::tower_budget(&mut rng, &self.content, style);

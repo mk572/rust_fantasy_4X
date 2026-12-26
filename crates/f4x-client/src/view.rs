@@ -2680,7 +2680,8 @@ impl App {
         };
         let (width, height) = (map.width(), map.height());
         let cities = self.cities_with_owners(self.plane);
-        let edges = self.borders.get(self.plane, width, height, cities);
+        let radius = self.game.content().rules.config.city.area_radius;
+        let edges = self.borders.get(radius, self.plane, width, height, cities);
         let pixel = crate::frame::Layout::new().scale;
         let r = self.map_rect();
         for edge in edges.iter() {

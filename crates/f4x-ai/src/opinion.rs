@@ -69,15 +69,15 @@ pub(crate) struct Opinion {
     pub moved: u32,
 }
 
-fn wheel_affinity(x: Realm, y: Realm, k: &OpinionLevers) -> i32 {
-    const WHEEL: [u16; 5] = [2, 0, 3, 1, 4];
-    let place = |r: Realm| WHEEL.iter().position(|&n| n == r.num());
+fn wheel_affinity(wheel: &[Realm], x: Realm, y: Realm, k: &OpinionLevers) -> i32 {
+    let place = |r: Realm| wheel.iter().position(|&n| n == r);
     let (Some(i), Some(j)) = (place(x), place(y)) else {
         return 0;
     };
-    match (i + 5 - j) % 5 {
+    let apart = i.abs_diff(j);
+    match apart.min(wheel.len() - apart) {
         0 => k.wheel_kin,
-        1 | 4 => k.wheel_next,
+        1 => k.wheel_next,
         _ => -k.wheel_opposed,
     }
 }
@@ -86,17 +86,11 @@ pub(crate) fn start_feeling(view: &PlayerView, a: PlayerId, b: PlayerId) -> i32 
     let books = |p: PlayerId, r: Realm| -> i32 { view.mirror(p).map_or(0, |m| m.books_in(r)) };
     let k = &view.levers().opinion;
     if view.settings().rules.color_wheel_relations {
-        let realms = [
-            Realm::Chaos,
-            Realm::Nature,
-            Realm::Life,
-            Realm::Sorcery,
-            Realm::Death,
-        ];
+        let realms = &view.levers().color_wheel;
         let score: i32 = realms
             .iter()
             .flat_map(|&x| realms.iter().map(move |&y| (x, y)))
-            .map(|(x, y)| books(a, x).min(books(b, y)) * wheel_affinity(x, y, k))
+            .map(|(x, y)| books(a, x).min(books(b, y)) * wheel_affinity(realms, x, y, k))
             .sum();
         return score.max(-k.start_floor);
     }

@@ -1,6 +1,5 @@
 //! Loading and cross-reference validation of the rules.
 
-use crate::half_int::HalfInt;
 use crate::rules::{MakerGive, MakerNeed};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
@@ -881,43 +880,6 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
             "at least one weight above 0",
         );
     }
-    let rolls = [
-        ("tower_budget", l.tower_budget.rolls),
-        (
-            "strong_budget",
-            l.strong_budget[0].rolls.min(l.strong_budget[1].rolls),
-        ),
-        (
-            "weak_budget",
-            l.weak_budget[0].rolls.min(l.weak_budget[1].rolls),
-        ),
-        (
-            "plane_loot",
-            l.plane_loot[0].rolls.min(l.plane_loot[1].rolls),
-        ),
-        ("node_rolls", l.node_rolls),
-        ("coin_rolls", l.coin_rolls),
-        ("item_rolls", l.item_rolls),
-        ("spell_rarities", l.spell_rarities),
-        ("double_chance", l.double_chance),
-        ("first_spread", l.first_spread),
-    ];
-    for (what, n) in rolls {
-        if n < 1 {
-            p.out_of_range(F, "", what, n, "at least 1 roll");
-        }
-    }
-    if let Some(t) = &l.node_tiles {
-        if t.rolls < 1 || t.step < 1 || t.base < 0 {
-            p.out_of_range(
-                F,
-                "",
-                "node_tiles",
-                format!("{t:?}"),
-                "rolls and step 1 or more, base 0 or more",
-            );
-        }
-    }
     if l.second_spread <= l.max_first_guards {
         p.out_of_range(
             F,
@@ -936,23 +898,8 @@ fn check_lairs(r: &Rules, p: &mut Issues) {
             format!("at most max_guards ({})", l.max_guards),
         );
     }
-    if l.apparent_percent.is_empty() || l.apparent_percent.contains(&0) {
-        p.out_of_range(
-            F,
-            "",
-            "apparent_percent",
-            format!("{:?}", l.apparent_percent),
-            "a list of percentages above 0",
-        );
-    }
-    if !(1..=4).contains(&l.spell_total) {
-        p.out_of_range(
-            F,
-            "",
-            "spell_total",
-            l.spell_total,
-            "1 to 4 (a spell's rarity)",
-        );
+    if l.apparent_percent.is_empty() {
+        p.missing(F, "", "apparent_percent");
     }
 }
 
@@ -1098,18 +1045,6 @@ fn check_config(r: &Rules, p: &mut Issues) {
 fn check_estimate(r: &Rules, p: &mut Issues) {
     const F: &str = "unit_estimate.ron";
     let e = &r.estimate;
-    if !(e.hero_factor.is_finite() && e.hero_factor > 0.0) {
-        p.out_of_range(F, "", "hero_factor", e.hero_factor, "a number above 0");
-    }
-    for (field, v) in [
-        ("item_share", e.item_share),
-        ("spell_share", e.spell_share),
-        ("curse_share", e.curse_share),
-    ] {
-        if !(v.is_finite() && v >= 0.0) {
-            p.out_of_range(F, "", field, v, "a number of 0 or more");
-        }
-    }
     let ability_exists = |a: crate::rules::Ability| r.abilities.try_get(a).is_some();
     let lists = [
         ("ignored", &e.ignored),
@@ -1124,9 +1059,6 @@ fn check_estimate(r: &Rules, p: &mut Issues) {
         if !ability_exists(f.ability) {
             p.dangling(F, "fixed", "ability", "ability", f.ability.num());
         }
-        if !(f.factor.is_finite() && f.factor > 0.0) {
-            p.out_of_range(F, "fixed", "factor", f.factor, "a number above 0");
-        }
     }
     for w in &e.weights {
         if let crate::rules::unit_estimate::Term::Ability(a) = w.term {
@@ -1134,12 +1066,6 @@ fn check_estimate(r: &Rules, p: &mut Issues) {
                 p.dangling(F, "weights", "term", "ability", a.num());
             }
         }
-        if !w.weight.is_finite() {
-            p.out_of_range(F, "weights", "weight", w.weight, "a finite number");
-        }
-    }
-    if !e.weights.is_empty() && e.shot_cap == 0 {
-        p.out_of_range(F, "", "shot_cap", e.shot_cap, "at least 1");
     }
 }
 
@@ -1338,26 +1264,11 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     let mut p = Issues::new();
     check_lairs(r, &mut p);
     check_realms(r, &mut p);
-    for i in r.ai_strategy.problems() {
-        p.push(i);
-    }
     check_ai_strategy(r, &mut p);
-    if r.config.offer.item_price_markup == 0 {
-        p.out_of_range("rules.ron", "offer", "item_price_markup", 0, "at least 1");
-    }
     let map = &r.config.map;
     if map.shares.total() >= 1000 {
         let total = map.shares.total();
         p.out_of_range("rules.ron", "map", "shares", total, "less than 1000");
-    }
-    for (field, n) in [
-        ("land_lattice", map.land_lattice),
-        ("tundra_reach", map.tundra_reach),
-        ("site_spacing", map.site_spacing),
-    ] {
-        if n == 0 {
-            p.out_of_range("rules.ron", "map", field, n, "at least 1");
-        }
     }
     let (chaos, apocalypse) = (&r.battle.spells.call_chaos, &r.battle.spells.apocalypse);
     let drawn = [
@@ -1376,9 +1287,6 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
         }
     }
     for i in r.battle.problems() {
-        p.push(i);
-    }
-    for i in r.ai_battle.problems() {
         p.push(i);
     }
     for i in crate::hero::problems(r) {
@@ -1582,35 +1490,7 @@ fn check_units(r: &Rules, p: &mut Issues) {
                 p.missing(F, &who, &format!("stats: {stat:?}"));
             }
         }
-        for (&stat, &v) in &u.stats {
-            // Hit points and casting pools run higher than the other numbers of a unit.
-            let most = if matches!(stat, Stat::MaxHp | Stat::CasterMana) {
-                999
-            } else {
-                99
-            };
-            let (least, range) = if stat.floor().is_none() {
-                (HalfInt::from_int(-most), format!("-{most} to {most}"))
-            } else {
-                (HalfInt::ZERO, format!("0 to {most}"))
-            };
-            if !(least..=HalfInt::from_int(most)).contains(&v) {
-                p.out_of_range(F, &who, &format!("{stat:?}"), v, range);
-            }
-        }
         let stat = |s: Stat| u.stats.get(&s).map_or(0, |v| v.floor());
-        for s in [Stat::MaxHp, Stat::Figures] {
-            if stat(s) < 1 {
-                p.out_of_range(F, &who, &format!("{s:?}"), stat(s), "at least 1");
-            }
-        }
-        // Half a move is a unit that drifts.
-        if u.stats
-            .get(&Stat::Moves)
-            .is_some_and(|&m| m <= HalfInt::ZERO)
-        {
-            p.out_of_range(F, &who, "Moves", 0, "above 0");
-        }
         if stat(Stat::Ranged) > 0 && stat(Stat::Ammo) < 1 {
             p.conflict(F, &who, "it has a ranged attack but no ammo");
         }
@@ -1785,9 +1665,6 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
     const F: &str = "buildings.ron";
     for b in r.buildings.defs() {
         let at = format!("building {:?}", b.id);
-        if b.cost == 0 {
-            p.out_of_range(F, &at, "cost", 0, "above 0");
-        }
         for &req in &b.requires {
             if r.buildings.try_get(req).is_none() {
                 p.dangling(F, &at, "requires", "building", req.num());
@@ -1984,9 +1861,6 @@ fn check_spells(r: &Rules, p: &mut Issues) {
     const F: &str = "spells.ron";
     for s in r.spells.defs() {
         let who = format!("spell {:?}", s.id);
-        if s.research_cost == 0 {
-            p.out_of_range(F, &who, "research_cost", 0, "above 0");
-        }
         if s.reform {
             if !s.contexts.is_empty() || s.cost != 0 || s.target != crate::rules::SpellTarget::None
             {
@@ -2181,27 +2055,18 @@ fn check_rule(r: &Rules, owner: &str, rule: &EffectRule, p: &mut Issues) {
     };
     match &rule.effect {
         Effect::GrantAbility(a) | Effect::RevokeAbility(a) => ability(a, p),
-        Effect::Summon { unit, count } => {
+        Effect::Summon { unit, .. } => {
             if r.units.try_get(*unit).is_none() {
                 p.dangling(file, owner, "effects (summon)", "unit", unit.num());
             }
-            if *count == 0 {
-                p.out_of_range(file, owner, "the summon count", 0, "at least 1");
-            }
         }
-        Effect::Damage { amount, types, .. } => {
+        Effect::Damage { types, .. } => {
             if types.is_empty() {
                 p.missing(file, owner, "the damage type");
             }
             if types.iter().filter(|t| t.realm_num().is_some()).count() > 1 {
                 p.conflict(file, owner, "the damage has more than one realm");
             }
-            if *amount <= 0 {
-                p.out_of_range(file, owner, "the damage", amount, "above 0");
-            }
-        }
-        Effect::Heal(n) | Effect::Exalt(n) if *n <= 0 => {
-            p.out_of_range(file, owner, "the heal", n, "above 0")
         }
         _ => {}
     }

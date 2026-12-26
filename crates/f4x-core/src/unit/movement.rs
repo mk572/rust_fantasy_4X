@@ -58,9 +58,6 @@ pub enum Entry {
     Site(hecs::Entity),
 }
 
-pub(crate) const FULL_MOVE: HalfInt = HalfInt::from_int(1);
-pub(crate) const ROAD_MOVE: HalfInt = HalfInt::HALF;
-
 pub(crate) fn adjacent(width: u32, a: Position, b: Position) -> bool {
     if a.plane != b.plane || a == b {
         return false;
@@ -204,7 +201,7 @@ impl Economy<'_> {
         let river = |p: Position| map.plane(p.plane).has_river(p.x as i32, p.y as i32);
         if !(road(from) && road(to)) {
             return Ok(if self.river_roads && river(from) && river(to) {
-                terrain_cost.min(ROAD_MOVE)
+                terrain_cost.min(self.content.rules.config.step.road)
             } else {
                 terrain_cost
             });
@@ -218,7 +215,7 @@ impl Economy<'_> {
         Ok(if magic(from) && magic(to) {
             HalfInt::ZERO
         } else {
-            ROAD_MOVE
+            self.content.rules.config.step.road
         })
     }
 
@@ -252,17 +249,19 @@ impl Economy<'_> {
             || flags.flier
             || (is_water && flags.water_walker)
         {
-            return Ok(StepEntry::Flat(FULL_MOVE));
+            return Ok(StepEntry::Flat(self.content.rules.config.step.open));
         }
         match def.movement {
             MovementType::Sailing => {
                 return if is_water || self.city_of_owner_at(to, owner) {
-                    Ok(StepEntry::Flat(FULL_MOVE))
+                    Ok(StepEntry::Flat(self.content.rules.config.step.open))
                 } else {
                     Err(MoveError::Impassable)
                 };
             }
-            MovementType::Swimming if is_water => return Ok(StepEntry::Flat(FULL_MOVE)),
+            MovementType::Swimming if is_water => {
+                return Ok(StepEntry::Flat(self.content.rules.config.step.open))
+            }
             _ => {}
         }
         if is_water {
@@ -270,7 +269,7 @@ impl Economy<'_> {
                 return Ok(StepEntry::Flat(HalfInt::ZERO));
             }
             return if owner.is_some_and(|o| self.ship_room_at(to, o)) {
-                Ok(StepEntry::Flat(FULL_MOVE))
+                Ok(StepEntry::Flat(self.content.rules.config.step.open))
             } else {
                 Err(MoveError::Impassable)
             };
@@ -283,12 +282,12 @@ impl Economy<'_> {
             cost = cost.min(self.easy_step(49 /* pathfinding */));
         }
         if (flags.forester || traits.forester) && terrain.class.is_forest() {
-            cost = cost.min(FULL_MOVE);
+            cost = cost.min(self.content.rules.config.step.open);
         }
         if (flags.mountaineer || traits.mountaineer)
             && (terrain.class == TerrainClass::Hills || terrain.class.is_mountain())
         {
-            cost = cost.min(FULL_MOVE);
+            cost = cost.min(self.content.rules.config.step.open);
         }
         Ok(StepEntry::Land(cost))
     }
@@ -301,9 +300,9 @@ impl Economy<'_> {
             .by_num(ability)
             .is_some_and(|a| a.full_move_step);
         if full {
-            FULL_MOVE
+            self.content.rules.config.step.open
         } else {
-            ROAD_MOVE
+            self.content.rules.config.step.road
         }
     }
 
@@ -748,7 +747,10 @@ impl World {
         }
         for &u in units {
             if !in_tower {
-                let left = self.units().unit_moves_left(u).saturating_sub(FULL_MOVE);
+                let left = self
+                    .units()
+                    .unit_moves_left(u)
+                    .saturating_sub(self.content.rules.config.step.open);
                 self.put(u, MovesLeft(left));
             }
             self.put(u, to);

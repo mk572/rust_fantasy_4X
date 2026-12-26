@@ -1,7 +1,7 @@
 //! Switches for how the game is shown or asked about, not its rules; kept outside the saves in
 //! `settings/preferences.txt`.
 
-use std::collections::BTreeMap;
+use crate::client_settings::ClientSettings;
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,10 +109,6 @@ impl Pref {
             Pref::CityBorders => "preferences.city_borders",
         }
     }
-
-    fn default_on(self) -> bool {
-        !matches!(self, Pref::StrategicCombatOnly | Pref::EdgeScrolling)
-    }
 }
 
 pub(crate) const FILE: &str = "settings/preferences.txt";
@@ -126,18 +122,11 @@ pub(crate) struct Preferences {
     unknown: Vec<String>,
 }
 
-const MUSIC_VOLUME: u8 = 70;
-const EFFECTS_VOLUME: u8 = 100;
-
 impl Default for Preferences {
+    /// What the shipped `client_settings.ron` says.
     fn default() -> Self {
-        Self {
-            on: PREFS.iter().copied().map(Pref::default_on).collect(),
-            music_volume: MUSIC_VOLUME,
-            effects_volume: EFFECTS_VOLUME,
-            art_scale: 1,
-            unknown: Vec::new(),
-        }
+        let shipped = ClientSettings::default();
+        Self::from_defaults(&shipped).unwrap_or_else(|_| Self::plain(&shipped))
     }
 }
 
@@ -154,9 +143,19 @@ impl Preferences {
         self.on[p as usize] = !self.on[p as usize];
     }
 
-    pub fn from_defaults(named: &BTreeMap<String, bool>) -> Result<Self, String> {
-        let mut prefs = Self::default();
-        for (key, &on) in named {
+    fn plain(settings: &ClientSettings) -> Self {
+        Self {
+            on: vec![false; PREFS.len()],
+            music_volume: settings.music_volume,
+            effects_volume: settings.effects_volume,
+            art_scale: settings.art_scale,
+            unknown: Vec::new(),
+        }
+    }
+
+    pub fn from_defaults(settings: &ClientSettings) -> Result<Self, String> {
+        let mut prefs = Self::plain(settings);
+        for (key, &on) in &settings.preferences {
             let Some(&p) = PREFS.iter().find(|p| p.key() == key) else {
                 return Err(format!("client_settings.ron: {key:?} is not a preference"));
             };
@@ -219,13 +218,6 @@ mod tests {
     use f4x_def::testdir::{TestDir, TestResult};
 
     #[test]
-    fn everything_is_on_but_strategic_combat_and_edge_scrolling() {
-        let p = Preferences::default();
-        assert!(p.get(Pref::SoundEffects) && p.get(Pref::SpellAnimations));
-        assert!(!p.get(Pref::StrategicCombatOnly) && !p.get(Pref::EdgeScrolling));
-    }
-
-    #[test]
     fn preferences_survive_a_save_and_unknown_lines_are_skipped() -> TestResult {
         let dir = TestDir::new("prefs");
         let path = dir.join("p.txt");
@@ -257,26 +249,21 @@ mod tests {
 
     #[test]
     fn the_defaults_come_from_the_settings_file_and_a_saved_file_wins() -> TestResult {
-        let named: BTreeMap<_, _> = [("sound_effects".to_string(), false)].into();
-        let base = Preferences::from_defaults(&named)?;
-        assert!(!base.get(Pref::SoundEffects) && base.get(Pref::RazeCity));
+        let mut settings = ClientSettings::default();
+        for on in [false, true] {
+            settings.preferences.insert("sound_effects".into(), on);
+            assert_eq!(
+                Preferences::from_defaults(&settings)?.get(Pref::SoundEffects),
+                on
+            );
+        }
+        settings.music_volume = 5;
+        let base = Preferences::from_defaults(&settings)?;
+        assert_eq!(base.music_volume, 5);
         let gone = Path::new("no/such/preferences.txt");
         assert_eq!(Preferences::load(gone, base.clone()), base);
-        let typo: BTreeMap<_, _> = [("sound_effect".to_string(), false)].into();
-        assert!(Preferences::from_defaults(&typo).is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn the_shipped_settings_name_every_preference() -> TestResult {
-        let def = crate::client_settings::ClientSettings::load(&[std::path::Path::new(
-            crate::test_app::CLIENT_CONTENT,
-        )])?;
-        for &p in PREFS {
-            assert!(def.preferences.contains_key(p.key()), "{}", p.key());
-        }
-        let base = Preferences::from_defaults(&def.preferences)?;
-        assert!(!base.get(Pref::StrategicCombatOnly) && base.get(Pref::SoundEffects));
+        settings.preferences.insert("sound_effect".into(), false);
+        assert!(Preferences::from_defaults(&settings).is_err());
         Ok(())
     }
 

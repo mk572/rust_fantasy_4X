@@ -4,8 +4,6 @@ use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
 use crate::world::World;
 
-const MAX_ROAD_RANGE: u32 = 10;
-
 pub fn path_wrap(x1: i32, y1: i32, mut x2: i32, y2: i32, width: i32) -> Vec<(i32, i32)> {
     if (width - x2 + x1).abs() < (x2 - x1).abs() {
         x2 -= width;
@@ -74,6 +72,7 @@ impl World {
             .map(|(_, info, p)| (p, self.is_neutral_player(info.owner)))
             .collect();
         let mass = |p: Position| land.at(p).copied().unwrap_or(0);
+        let range = self.content.rules.config.map.start_road_range;
         let mut roads: Vec<(u32, u32)> = Vec::new();
         for (i, &(from, from_neutral)) in cities.iter().enumerate() {
             for &(to, to_neutral) in &cities[i + 1..] {
@@ -82,7 +81,7 @@ impl World {
                 }
                 let dx = from.x.abs_diff(to.x);
                 let (dx, dy) = (dx.min(width - dx), from.y.abs_diff(to.y));
-                if dx.max(dy) + dx.min(dy) / 2 > MAX_ROAD_RANGE {
+                if dx.max(dy) + dx.min(dy) / 2 > range {
                     continue;
                 }
                 let line = path_wrap(

@@ -538,7 +538,15 @@ mod tests {
             ..at(ENEMY_CITY.0, ENEMY_CITY.1)
         };
         let width = w.map().ok_or("the game has a map")?.width();
-        assert!(square != enemy && works(width, enemy, square));
+        assert!(
+            square != enemy
+                && works(
+                    w.content().rules.config.city.area_radius,
+                    width,
+                    enemy,
+                    square
+                )
+        );
         change_worked_land(&mut w, enemy, |grid, x, y| grid.set_corrupted(x, y, true))?;
         assert_eq!(
             land_curse_target(&PlayerView::new(&w, P0), corruption),
@@ -558,7 +566,15 @@ mod tests {
         };
         let city = at(COAST_CITY.0, COAST_CITY.1);
         let width = w.map().ok_or("the game has a map")?.width();
-        assert!(square != city && works(width, city, square));
+        assert!(
+            square != city
+                && works(
+                    w.content().rules.config.city.area_radius,
+                    width,
+                    city,
+                    square
+                )
+        );
         let mountains = w
             .content()
             .terrains

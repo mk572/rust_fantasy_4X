@@ -13,7 +13,8 @@ use f4x_core::map::layer::{Layer, Size};
 use f4x_core::map::terrain::{TerrainClass, Terrains, REQUIRED_CLASSES};
 use f4x_core::map::{Grid, Map, Plane, Position, TerrainId};
 use f4x_def::content::Content;
-use f4x_def::rules::Climate;
+use f4x_def::rules::{Climate, MapRules};
+use f4x_def::settings::GameSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlaneParams {
@@ -39,56 +40,37 @@ pub struct GenParams {
     pub original_generator: bool,
     pub extend_tiny_islands: bool,
     pub planes: [PlaneParams; 2],
+    pub counts: f4x_def::settings::MapCounts,
 }
 
+/// The map of an unchanged new game, by the generator of this game.
 impl Default for GenParams {
     fn default() -> Self {
-        Self {
-            width: 60,
-            height: 40,
-            land_percent: 30,
-            tower_count: 6,
-            strong_sites: f4x_def::settings::STRONG_SITES_PER_REFERENCE_AREA,
-            weak_sites: f4x_def::settings::WEAK_SITES_PER_REFERENCE_AREA,
-            difficulty: 2,
-            lair_guard_percent: 75,
-            lair_treasure_percent: 133,
-            lair_style: f4x_core::rules::lair::LairStyle::default(),
-            magic_strength: 1,
-            mineral_level: 1,
-            climate: 1,
-            original_generator: false,
-            extend_tiny_islands: false,
-            planes: [
-                PlaneParams {
-                    mineral_percent: f4x_def::settings::DEFAULT_MINERAL_PERCENT[0],
-                    node_count: f4x_def::settings::NODES_PER_REFERENCE_AREA[0] as u8,
-                },
-                PlaneParams {
-                    mineral_percent: f4x_def::settings::DEFAULT_MINERAL_PERCENT[1],
-                    node_count: f4x_def::settings::NODES_PER_REFERENCE_AREA[1] as u8,
-                },
-            ],
-        }
+        let mut settings = GameSettings::default();
+        settings.basic.original_map_generator = false;
+        crate::setup::gen_params(&settings)
     }
 }
 
-pub use f4x_def::settings::{scaled_count, REFERENCE_AREA};
-
 impl GenParams {
+    /// The same on a map of another size.
     pub fn sized(width: u32, height: u32) -> Self {
         let d = Self::default();
-        let nodes = |p: PlaneParams| PlaneParams {
-            node_count: scaled_count(u32::from(p.node_count), width, height).min(255) as u8,
+        let on_map = |count| d.counts.on_map(count, width, height);
+        let nodes = |p: PlaneParams, count| PlaneParams {
+            node_count: on_map(count).min(255) as u8,
             ..p
         };
         Self {
             width,
             height,
-            tower_count: scaled_count(u32::from(d.tower_count), width, height).min(255) as u8,
-            strong_sites: scaled_count(d.strong_sites, width, height),
-            weak_sites: scaled_count(d.weak_sites, width, height),
-            planes: [nodes(d.planes[0]), nodes(d.planes[1])],
+            tower_count: on_map(d.counts.towers).min(255) as u8,
+            strong_sites: on_map(d.counts.strong_sites),
+            weak_sites: on_map(d.counts.weak_sites),
+            planes: [
+                nodes(d.planes[0], d.counts.nodes.0),
+                nodes(d.planes[1], d.counts.nodes.1),
+            ],
             ..d
         }
     }
@@ -122,8 +104,6 @@ pub struct Generated {
 }
 
 pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 8..=1024;
-pub const LAND_RANGE: std::ops::RangeInclusive<u8> = 1..=99;
-pub const MINERAL_MOST: u8 = 100;
 
 pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Generated, GenError> {
     if !SIDE_RANGE.contains(&params.width) || !SIDE_RANGE.contains(&params.height) {
@@ -131,22 +111,6 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
             "width and height must be {} to {}",
             SIDE_RANGE.start(),
             SIDE_RANGE.end()
-        )));
-    }
-    if !LAND_RANGE.contains(&params.land_percent) {
-        return Err(GenError::BadParams(format!(
-            "land_percent must be in {}..={}",
-            LAND_RANGE.start(),
-            LAND_RANGE.end()
-        )));
-    }
-    if params
-        .planes
-        .iter()
-        .any(|p| p.mineral_percent > MINERAL_MOST)
-    {
-        return Err(GenError::BadParams(format!(
-            "mineral_percent must be at most {MINERAL_MOST}"
         )));
     }
     // One stream for the whole map; the order of the draws matters.
@@ -244,6 +208,7 @@ fn generate_plane(
     );
 
     let (w, h) = (params.width, params.height);
+    let numbers = &content.rules.config.map;
     if params.original_generator {
         return Ok(original::generate_plane(
             rng,
@@ -259,9 +224,9 @@ fn generate_plane(
                 desert,
                 tundra,
             },
+            numbers,
         ));
     }
-    let numbers = &content.rules.config.map;
     let shares = numbers.shares;
     let size = Size::new(w, h);
     let across = |freq: u32| ((freq * w + 30) / 60).max(2);
@@ -358,8 +323,9 @@ fn generate_plane(
         [hills, mountains],
         ocean,
         (rng, climate.river_percent),
+        numbers,
     );
-    place_lakes(&mut grid, ocean, [hills, mountains], rng);
+    place_lakes(&mut grid, ocean, [hills, mountains], rng, numbers);
     Ok(grid)
 }
 
@@ -370,12 +336,18 @@ fn place_rivers(
     steep: [TerrainId; 2],
     ocean: TerrainId,
     (rng, river_percent): (&mut Pcg64Mcg, u32),
+    numbers: &MapRules,
 ) {
     let (w, h) = (grid.width(), grid.height());
     let land = is_land.iter().filter(|&&l| l).count();
     let mut sources: Vec<(u32, u32)> = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
-        .filter(|&(x, y)| is_land[(x, y)] && y >= 2 && y + 2 < h && elevation[(x, y)] > 150)
+        .filter(|&(x, y)| {
+            is_land[(x, y)]
+                && y >= 2
+                && y + 2 < h
+                && elevation[(x, y)] > numbers.river_source_height
+        })
         .collect();
     for i in (1..sources.len()).rev() {
         sources.swap(i, rng.random_range(0..=i));
@@ -451,13 +423,19 @@ fn place_rivers(
     }
 }
 
-fn place_lakes(grid: &mut Grid, ocean: TerrainId, steep: [TerrainId; 2], rng: &mut Pcg64Mcg) {
+fn place_lakes(
+    grid: &mut Grid,
+    ocean: TerrainId,
+    steep: [TerrainId; 2],
+    rng: &mut Pcg64Mcg,
+    numbers: &MapRules,
+) {
     let (w, h) = (grid.width(), grid.height());
     let land = (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
         .filter(|&(x, y)| grid.get(x as i32, y as i32).is_some_and(|t| t != ocean))
         .count();
-    let want = land / 450;
+    let want = land / numbers.squares_per_lake.max(1) as usize;
     let mut tries = want * 40 + 20;
     let mut placed = 0;
     while placed < want && tries > 0 {
@@ -575,11 +553,6 @@ mod tests {
     #[test]
     fn rejects_bad_params_and_missing_content() {
         let c = shipped();
-        let bad = GenParams {
-            land_percent: 0,
-            ..GenParams::default()
-        };
-        assert!(matches!(generate(1, &bad, c), Err(GenError::BadParams(_))));
         let tiny = GenParams {
             width: 2,
             ..GenParams::default()
@@ -714,18 +687,17 @@ mod tests {
     }
 
     #[test]
-    fn the_counts_follow_the_area_with_the_originals_for_60_by_40() {
-        assert_eq!(GenParams::sized(60, 40), GenParams::default());
-        let huge = GenParams::sized(90, 60);
-        assert_eq!(huge.tower_count, 14);
-        assert_eq!((huge.strong_sites, huge.weak_sites), (56, 72));
-        assert_eq!(huge.planes[0].node_count, 36);
-        let small = GenParams::sized(45, 30);
-        assert_eq!(
-            (small.tower_count, small.strong_sites, small.weak_sites),
-            (3, 14, 18)
-        );
-        assert_eq!(scaled_count(15, 75, 50), 23);
+    fn the_counts_of_a_map_are_those_of_the_settings_in_proportion_to_its_area() {
+        let counts = GenParams::default().counts;
+        for (width, height) in [(45, 30), (60, 40), (90, 60)] {
+            let p = GenParams::sized(width, height);
+            let on_map = |count| counts.on_map(count, width, height);
+            assert_eq!(u32::from(p.tower_count), on_map(counts.towers));
+            assert_eq!(p.strong_sites, on_map(counts.strong_sites));
+            assert_eq!(p.weak_sites, on_map(counts.weak_sites));
+            assert_eq!(u32::from(p.planes[0].node_count), on_map(counts.nodes.0));
+            assert_eq!(u32::from(p.planes[1].node_count), on_map(counts.nodes.1));
+        }
     }
 
     #[test]

@@ -1,7 +1,6 @@
 //! A new game takes its turns without refusal or panic.
 
 use f4x_core::world::Event;
-use f4x_def::settings::{BOOKS_PER_REALM_RANGE, BOOKS_TOTAL_RANGE};
 use f4x_def::testdir::{shipped, TestResult};
 use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
@@ -23,7 +22,9 @@ fn most_picks() -> u8 {
 
 #[test]
 fn wizards_with_more_books_in_a_realm_than_the_default_allows_play_on() -> TestResult {
-    use f4x_def::settings::DEFAULT_MAX_BOOKS_PER_REALM;
+    let default = f4x_def::settings::GameSettings::default()
+        .wizards
+        .max_books_per_realm;
     let mut most_seen = 0;
     for seed in 1..40 {
         let mut spec = NewGame {
@@ -32,8 +33,10 @@ fn wizards_with_more_books_in_a_realm_than_the_default_allows_play_on() -> TestR
             ..Default::default()
         };
         spec.settings.basic.opponents = 5;
-        spec.settings.wizards.max_books_per_realm = *BOOKS_PER_REALM_RANGE.end();
-        spec.settings.wizards.max_books_total = *BOOKS_TOTAL_RANGE.end();
+        spec.settings.wizards.max_books_per_realm =
+            *f4x_def::settings::GameSettings::range_of::<u8>("wizards.max_books_per_realm").end();
+        spec.settings.wizards.max_books_total =
+            *f4x_def::settings::GameSettings::range_of::<u8>("wizards.max_books_total").end();
         spec.settings.wizards.picks.ai = most_picks();
         let mut w = Game::from(new_game(shipped(), &spec)?);
         for p in w.player_ids() {
@@ -48,8 +51,8 @@ fn wizards_with_more_books_in_a_realm_than_the_default_allows_play_on() -> TestR
         assert!(refused.is_empty(), "seed {seed}: {refused:?}");
     }
     assert!(
-        most_seen > DEFAULT_MAX_BOOKS_PER_REALM,
-        "no wizard went over the default most of {DEFAULT_MAX_BOOKS_PER_REALM} books in a realm in 39 games: {most_seen}"
+        most_seen > default,
+        "no wizard went over the default most of {default} books in a realm in 39 games: {most_seen}"
     );
     Ok(())
 }

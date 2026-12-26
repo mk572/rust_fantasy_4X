@@ -2,7 +2,6 @@ use super::*;
 use f4x_core::rules::Realm;
 use f4x_core::rules::Rules;
 use f4x_core::rules::WizardDef;
-use f4x_core::wizard::MAX_BOOKS;
 use f4x_core::world::setting::AiWizardSettings;
 use f4x_core::world::testutil::Table;
 use std::collections::BTreeSet;
@@ -12,7 +11,18 @@ fn shipped() -> std::sync::Arc<f4x_def::content::Content> {
 }
 
 const SEEDS: std::ops::Range<u64> = 1..60;
-const PICKS: u8 = 11;
+
+fn wizard_settings() -> f4x_core::world::setting::WizardSettings {
+    f4x_core::world::setting::GameSettings::default().wizards
+}
+
+fn picks() -> u8 {
+    wizard_settings().picks.ai
+}
+
+fn most_books() -> u8 {
+    wizard_settings().max_books_per_realm
+}
 
 fn build(books: &[(Realm, u8)], retorts: &[Retort]) -> WizardBuild {
     WizardBuild {
@@ -51,10 +61,13 @@ fn assert_sound(b: &WizardBuild, picks: u8) {
         "{b:?} has too many retorts"
     );
     assert!(
-        b.books.values().all(|&n| n <= MAX_BOOKS),
+        b.books.values().all(|&n| n <= most_books()),
         "{b:?} has too many books in a realm"
     );
-    assert!(book_total(b) <= 12, "{b:?} has too many books");
+    assert!(
+        book_total(b) <= wizard_settings().max_books_total,
+        "{b:?} has too many books"
+    );
     for &r in &b.retorts {
         assert!(
             retort_available(rules(), r, &b.books),
@@ -113,7 +126,15 @@ fn too_few_myrran_wizards_are_made_by_giving_up_three_books() {
             &[],
         );
         let mut builds = vec![before.clone(); 6];
-        balance_planes(&mut w.world, &mut builds, false, 6, PICKS, true, &mut w.rng);
+        balance_planes(
+            &mut w.world,
+            &mut builds,
+            false,
+            6,
+            picks(),
+            true,
+            &mut w.rng,
+        );
         let made: Vec<&WizardBuild> = builds.iter().filter(|b| myrran(b)).collect();
         let (least, most) = myrran_range(6);
         assert!(
@@ -132,7 +153,15 @@ fn a_wizard_with_one_book_left_gives_up_no_more() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         let mut builds = vec![build(&[(Realm::Life, 2)], &[]); 2];
-        balance_planes(&mut w.world, &mut builds, false, 4, PICKS, true, &mut w.rng);
+        balance_planes(
+            &mut w.world,
+            &mut builds,
+            false,
+            4,
+            picks(),
+            true,
+            &mut w.rng,
+        );
         assert!(
             builds.iter().filter(|b| myrran(b)).count() >= 1,
             "seed {seed}"
@@ -146,7 +175,15 @@ fn the_human_myrran_wizard_counts_toward_the_share() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         let mut builds = vec![build(&[(Realm::Life, 5)], &[]); 3];
-        balance_planes(&mut w.world, &mut builds, true, 4, PICKS, true, &mut w.rng);
+        balance_planes(
+            &mut w.world,
+            &mut builds,
+            true,
+            4,
+            picks(),
+            true,
+            &mut w.rng,
+        );
         assert!(builds.iter().all(|b| !myrran(b)), "seed {seed}");
         assert!(builds.iter().all(|b| book_total(b) == 5), "seed {seed}");
     }
@@ -157,7 +194,15 @@ fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         let mut builds = vec![build(&[(Realm::Nature, 1)], &[Retort::new(9 /* myrran */)]); 4];
-        balance_planes(&mut w.world, &mut builds, false, 4, PICKS, true, &mut w.rng);
+        balance_planes(
+            &mut w.world,
+            &mut builds,
+            false,
+            4,
+            picks(),
+            true,
+            &mut w.rng,
+        );
         let (_, most) = myrran_range(4);
         assert_eq!(
             builds.iter().filter(|b| myrran(b)).count(),
@@ -165,7 +210,7 @@ fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
             "seed {seed}"
         );
         for b in builds.iter().filter(|b| !myrran(b)) {
-            assert_sound(b, PICKS);
+            assert_sound(b, picks());
             assert!(
                 b.picks_spent(rules()) > 1,
                 "seed {seed}: not refilled: {b:?}"
@@ -180,8 +225,8 @@ fn the_refill_spends_the_picks_without_breaking_a_rule() {
     for seed in SEEDS {
         let mut w = new_game(seed);
         let mut b = build(&[], &[]);
-        refill(&mut w.world, &mut b, PICKS, true, &mut w.rng);
-        assert_sound(&b, PICKS);
+        refill(&mut w.world, &mut b, picks(), true, &mut w.rng);
+        assert_sound(&b, picks());
         assert!(!myrran(&b), "seed {seed}: the refill picked Myrran");
         assert!(
             b.books_in(Realm::Life) == 0 || b.books_in(Realm::Death) == 0,
@@ -190,7 +235,7 @@ fn the_refill_spends_the_picks_without_breaking_a_rule() {
         spent.insert(b.picks_spent(rules()));
     }
     assert!(
-        spent.contains(&PICKS),
+        spent.contains(&picks()),
         "no seed filled the budget: {spent:?}"
     );
 }
@@ -200,7 +245,7 @@ fn the_refill_leaves_a_full_build_alone() {
     let mut w = new_game(3);
     let mut b = build(&[(Realm::Life, 5), (Realm::Nature, 6)], &[]);
     let before = b.clone();
-    refill(&mut w.world, &mut b, PICKS, true, &mut w.rng);
+    refill(&mut w.world, &mut b, picks(), true, &mut w.rng);
     assert_eq!(b, before);
 }
 
@@ -209,7 +254,7 @@ fn the_same_seed_makes_the_same_wizard() {
     let make_one = |seed| {
         let mut w = new_game(seed);
         let mut b = build(&[], &[]);
-        refill(&mut w.world, &mut b, PICKS, true, &mut w.rng);
+        refill(&mut w.world, &mut b, picks(), true, &mut w.rng);
         b
     };
     assert_eq!(make_one(7), make_one(7));
@@ -226,7 +271,7 @@ fn without_the_ban_the_refill_gives_life_and_death_to_one_wizard() {
         SEEDS.into_iter().any(|seed| {
             let mut w = new_game(seed);
             let mut b = build(&[], &[]);
-            refill(&mut w.world, &mut b, PICKS, ban, &mut w.rng);
+            refill(&mut w.world, &mut b, picks(), ban, &mut w.rng);
             b.books_in(Realm::Life) > 0 && b.books_in(Realm::Death) > 0
         })
     };
@@ -237,15 +282,15 @@ fn without_the_ban_the_refill_gives_life_and_death_to_one_wizard() {
 #[test]
 fn books_stop_at_the_limit_and_at_an_opposed_realm() {
     let mut b = build(&[(Realm::Life, 9)], &[]);
-    add_books(&mut b, Realm::Life, 4, Some(Realm::Death), MAX_BOOKS);
-    assert_eq!(b.books_in(Realm::Life), MAX_BOOKS);
-    add_books(&mut b, Realm::Life, 1, Some(Realm::Death), MAX_BOOKS);
-    assert_eq!(b.books_in(Realm::Life), MAX_BOOKS);
+    add_books(&mut b, Realm::Life, 4, Some(Realm::Death), most_books());
+    assert_eq!(b.books_in(Realm::Life), most_books());
+    add_books(&mut b, Realm::Life, 1, Some(Realm::Death), most_books());
+    assert_eq!(b.books_in(Realm::Life), most_books());
 
     let mut b = build(&[(Realm::Life, 2)], &[]);
-    add_books(&mut b, Realm::Death, 3, Some(Realm::Life), MAX_BOOKS);
+    add_books(&mut b, Realm::Death, 3, Some(Realm::Life), most_books());
     assert_eq!(b.books_in(Realm::Death), 0);
-    add_books(&mut b, Realm::Nature, 3, None, MAX_BOOKS);
+    add_books(&mut b, Realm::Nature, 3, None, most_books());
     assert_eq!(b.books_in(Realm::Nature), 3);
 }
 
@@ -276,9 +321,9 @@ fn a_mastery_comes_from_a_realm_of_four_books() {
         let mut w = new_game(seed);
         let mut b = build(&[(Realm::Nature, 4), (Realm::Chaos, 1)], &[]);
         for _ in 0..300 {
-            add_retort(&mut w.world, &mut b, PICKS, &mut w.rng);
+            add_retort(&mut w.world, &mut b, picks(), &mut w.rng);
         }
-        assert_sound(&b, PICKS);
+        assert_sound(&b, picks());
         got.extend(masteries(&w, &b));
     }
     assert_eq!(got, BTreeSet::from([Realm::Nature]));
@@ -352,7 +397,7 @@ fn the_same_seed_draws_the_same_wizards() {
         .collect();
     let run = |seed| {
         let mut w = new_game(seed);
-        let mut s = settings(4, PICKS);
+        let mut s = settings(4, picks());
         s.ai.wizards.consolidate_percent = 50;
         s.ai.wizards.erasure_dice = (2, 3);
         make(
@@ -510,7 +555,7 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
     }
     for seed in SEEDS {
         let mut w = new_game(seed);
-        let mut s = settings(3, PICKS);
+        let mut s = settings(3, picks());
         s.ai.wizards.myrran_rule = true;
         let builds = make(
             &mut w.world,
@@ -526,7 +571,7 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
         let n = builds.iter().filter(|b| myrran(b)).count();
         assert!((least..=most).contains(&n), "seed {seed}: {n} Myrran");
         for b in &builds {
-            assert_sound(b, PICKS);
+            assert_sound(b, picks());
         }
     }
 }
@@ -538,7 +583,7 @@ fn the_lottery_will_not_give_a_retort_its_veto_holds_against_and_gives_it_otherw
     let maker = scratch::Maker {
         world: &w.world,
         rules: sw,
-        picks: PICKS,
+        picks: picks(),
         cap: 11,
         total: 12,
         ban: true,

@@ -272,9 +272,14 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn city_works(&self, city: Position, at: Position) -> bool {
-        self.world
-            .map()
-            .is_some_and(|m| crate::city::economy::works(m.width(), city, at))
+        self.world.map().is_some_and(|m| {
+            crate::city::economy::works(
+                self.world.content.rules.config.city.area_radius,
+                m.width(),
+                city,
+                at,
+            )
+        })
     }
 
     pub fn alchemy_percent(&self) -> i32 {

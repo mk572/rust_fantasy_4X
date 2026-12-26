@@ -7,12 +7,6 @@ use f4x_core::rules::RaceId;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
 
-pub use f4x_def::settings::NEUTRAL_CITIES_PER_PLANE;
-
-pub fn neutral_city_count(width: u32, height: u32) -> u32 {
-    crate::mapgen::scaled_count(NEUTRAL_CITIES_PER_PLANE, width, height)
-}
-
 /// The original's `Range`: longer side plus half the shorter; the map wraps east and west.
 pub fn range(width: u32, x1: u32, y1: u32, x2: u32, y2: u32) -> u32 {
     let dx = x1.abs_diff(x2);
@@ -107,7 +101,9 @@ fn terrain_round(world: &World, at: Position, class: TerrainClass) -> u32 {
         return 0;
     };
     let mut count = 0;
-    for (dx, dy) in f4x_core::city::economy::area_offsets() {
+    for (dx, dy) in
+        f4x_core::city::economy::area_offsets(world.content().rules.config.city.area_radius)
+    {
         let y = at.y as i32 + dy;
         if y < 0 || y >= grid.height() as i32 {
             continue;
@@ -208,7 +204,12 @@ fn choose_sites(world: &mut World, plane: Plane, target: u32, rng: &mut GameRng)
     let (w, h) = (map.width(), map.height());
     let mut chosen: Vec<Position> = Vec::new();
     let original = world.settings().basic.original_map_generator;
-    let max_tries = crate::mapgen::scaled_count(MAX_TRIES, w, h).max(MAX_TRIES);
+    let max_tries = world
+        .settings()
+        .basic
+        .counts
+        .on_map(MAX_TRIES, w, h)
+        .max(MAX_TRIES);
     let numbers = world.content().rules.config.map;
     let rows = scan_rows(h, numbers.city_margin);
     let (mut row, mut x, mut tries) = (0, 2, 0);
@@ -263,12 +264,7 @@ pub fn generate_neutral_cities(world: &mut World, plane: Plane, rng: &mut GameRn
     if races.is_empty() {
         return 0;
     }
-    let target = if world.settings().basic.neutral_cities.is_some() {
-        world.settings().basic.neutral_city_count()
-    } else {
-        let per_plane = world.content().settings.neutral_cities_per_plane;
-        crate::mapgen::scaled_count(per_plane, w, h)
-    };
+    let target = world.settings().basic.neutral_city_count();
     let sites = choose_sites(world, plane, target, rng);
     if world.settings().rules.extend_tiny_islands {
         for &site in &sites {
@@ -342,13 +338,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plane_of_sixty_by_forty_gets_fifteen_cities_and_a_bigger_one_more() {
-        assert_eq!(neutral_city_count(60, 40), NEUTRAL_CITIES_PER_PLANE);
-        assert!(neutral_city_count(120, 80) > neutral_city_count(60, 40));
-        assert!(neutral_city_count(30, 20) < neutral_city_count(60, 40));
-    }
-
-    #[test]
     fn the_scan_starts_at_the_equator_and_leaves_out_the_poles() {
         let polar = f4x_def::testdir::shipped().rules.config.map.city_margin;
         let rows = scan_rows(40, polar);
@@ -378,8 +367,7 @@ mod tests {
             .into_iter()
             .filter(|(_, info, _)| w.is_neutral_player(info.owner))
             .collect();
-        let (width, h) = w.map().map(|m| (m.width(), m.height())).ok_or("no map")?;
-        let most = 2 * neutral_city_count(width, h) as usize;
+        let most = 2 * w.settings().basic.neutral_city_count() as usize;
         assert!(
             !neutral.is_empty(),
             "a world starts with independent cities"

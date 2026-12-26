@@ -144,8 +144,9 @@ mod tests {
         assert_eq!(previewed, after, "spell {num}");
         if let Supposed::Square(change) = supposed {
             let width = w.map().map_or(0, |m| m.width());
+            let radius = w.content().rules.config.city.area_radius;
             for ((at, then), (_, now)) in after.iter().zip(&before.0) {
-                if !change.reaches(width, *at) {
+                if !change.reaches(radius, width, *at) {
                     assert_eq!(then, now, "spell {num}: {at:?} not reached");
                 }
             }

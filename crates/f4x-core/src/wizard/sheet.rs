@@ -48,8 +48,6 @@ impl Default for PowerSplit {
     }
 }
 
-pub const BOOKS_BEFORE_LIMIT: i32 = f4x_def::settings::DEFAULT_MAX_BOOKS_TOTAL as i32;
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Research {
     pub spell: Option<SpellId>,
@@ -667,7 +665,7 @@ impl<'a> WizardMut<'a> {
         let mut known = BTreeSet::new();
         let mut available = BTreeSet::new();
         for (realm, n) in books {
-            let n = n.clamp(1, SpellLibraryDef::MAX_BOOKS as u8);
+            let n = n.max(1);
             let (want, open) = (
                 SpellLibraryDef::row(&library.known, n),
                 SpellLibraryDef::row(&library.researchable, n),

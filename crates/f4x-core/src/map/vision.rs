@@ -13,8 +13,6 @@ use f4x_def::half_int::HalfInt;
 use crate::rules::stats::compute_half;
 use crate::rules::Stat;
 
-const CITY_SIGHT: HalfInt = HalfInt::from_raw(5);
-
 impl Economy<'_> {
     pub fn unit_visible_to(&self, unit: hecs::Entity, viewer: PlayerId) -> bool {
         let units = self.units();
@@ -133,7 +131,11 @@ impl Economy<'_> {
     }
 
     pub fn city_sight(&self, city: hecs::Entity) -> HalfInt {
-        compute_half(Stat::CitySight, CITY_SIGHT, &self.city_modifiers(city))
+        compute_half(
+            Stat::CitySight,
+            self.content.rules.config.city.sight,
+            &self.city_modifiers(city),
+        )
     }
 
     pub fn visibility(&self, player: PlayerId, plane: Plane) -> Layer<bool> {

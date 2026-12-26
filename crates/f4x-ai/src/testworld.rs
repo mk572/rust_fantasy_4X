@@ -124,9 +124,6 @@ fn build_game_in(
         .expect("the race exists");
     let mut world = Table::empty(seed);
     world.set_content(content);
-    world.scenario_change_settings(|s| {
-        s.rules.max_tile = f4x_core::world::setting::DEFAULT_MAX_TILE
-    });
     world.set_map(Map::new(build(rivers), build(&[])));
     world.add_player(P0, "West");
     world.add_player(P1, "East");

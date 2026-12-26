@@ -10,7 +10,6 @@ use f4x_def::half_int::HalfInt;
 use crate::fast::FastSet;
 
 use crate::map::Position;
-use crate::unit::movement::FULL_MOVE;
 use crate::world::World;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -273,7 +272,7 @@ impl World {
             .iter()
             .map(|&u| self.units().unit_max_moves(u))
             .min()
-            .unwrap_or(FULL_MOVE)
+            .unwrap_or(self.content.rules.config.step.open)
             .max(HalfInt::HALF);
         let mut left = if from == stands {
             movers
@@ -295,7 +294,7 @@ impl World {
                     .iter()
                     .filter_map(|&u| self.economy().step_cost(u, at, next, flies).ok())
                     .max()
-                    .unwrap_or(FULL_MOVE);
+                    .unwrap_or(self.content.rules.config.step.open);
                 left = left.saturating_sub(cost);
                 at = next;
                 turns

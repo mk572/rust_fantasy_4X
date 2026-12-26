@@ -440,11 +440,7 @@ impl Empire {
                 .ceil() as usize,
             traits: crate::objective::traits(view),
             temper: view.wizard().map_or(0, |w| {
-                crate::objective::army_bias(
-                    &view.levers().economy,
-                    w.personality(),
-                    view.difficulty(),
-                )
+                crate::objective::army_bias(view.levers(), w.personality(), view.difficulty())
             }),
             known: view.known_cities(),
         }
@@ -895,7 +891,16 @@ mod tests {
     #[test]
     fn an_idle_trireme_is_a_fleet_only_for_as_many_units_as_it_holds() -> TestResult {
         use crate::testworld::{at, build, spawn};
-        for (waiting, builds_galley) in [(2, false), (6, true)] {
+        let holds = f4x_def::testdir::shipped()
+            .rules
+            .units
+            .by_num(35 /* trireme */)
+            .and_then(|d| d.stats.get(&f4x_core::rules::Stat::Transport))
+            .ok_or("a trireme carries")?
+            .floor() as usize;
+        // A trireme that takes a whole load counts as the port's ship.
+        let small = holds < crate::testworld::levers().transport.min_load;
+        for (waiting, builds_galley) in [(holds, false), (holds + 1, small)] {
             let port = at(COAST_CITY.0, COAST_CITY.1);
             let mut w = game(COAST_CITY, 8 /* high_men */);
             build(

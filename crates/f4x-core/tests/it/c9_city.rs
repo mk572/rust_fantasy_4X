@@ -756,7 +756,7 @@ fn a_city_is_renamed_trimmed_and_cut_and_an_empty_name_changes_nothing() {
 
 #[test]
 fn a_city_works_the_squares_of_its_area_round_the_edge_of_the_map_and_no_corner() {
-    use f4x_core::city::economy::{area_offsets, works, AREA_RADIUS};
+    use f4x_core::city::economy::{area_offsets, works};
     use f4x_core::map::{Plane, Position};
     let (width, y) = (60, 10);
     let at = |x: i32, y: i32| Position {
@@ -765,19 +765,20 @@ fn a_city_works_the_squares_of_its_area_round_the_edge_of_the_map_and_no_corner(
         y: y as u32,
     };
     let city = at(0, y);
-    let reach = AREA_RADIUS + 1;
+    let radius = f4x_def::testdir::shipped().rules.config.city.area_radius;
+    let reach = radius as i32 + 1;
     for dy in -reach..=reach {
         for dx in -reach..=reach {
-            let listed = area_offsets().any(|o| o == (dx, dy));
+            let listed = area_offsets(radius).any(|o| o == (dx, dy));
             assert_eq!(
-                works(width as u32, city, at(dx, y + dy)),
+                works(radius, width as u32, city, at(dx, y + dy)),
                 listed,
                 "{dx},{dy}"
             );
         }
     }
-    let corner = at(AREA_RADIUS, y + AREA_RADIUS);
-    assert!(!works(width as u32, city, corner), "a corner");
+    let corner = at(radius as i32, y + radius as i32);
+    assert!(!works(radius, width as u32, city, corner), "a corner");
 }
 
 #[test]
@@ -785,12 +786,13 @@ fn a_square_of_a_city_area_is_shared_when_another_city_works_it_too() {
     let mut shared = 0;
     for (name, w) in worlds() {
         let width = w.map().expect("a map").width();
+        let radius = w.content().rules.config.city.area_radius;
         let all = w.economy().city_positions();
         for &at in &all {
             for (p, flag) in w.economy().city_area(at) {
                 let others = all
                     .iter()
-                    .any(|&o| o != at && f4x_core::city::economy::works(width, o, p));
+                    .any(|&o| o != at && f4x_core::city::economy::works(radius, width, o, p));
                 assert_eq!(flag, others, "{name}: {p:?} of the city on {at:?}");
                 shared += usize::from(flag);
             }
@@ -1519,14 +1521,14 @@ fn farmers_and_workers_yield_their_races_value_or_the_base() {
                     Item::Farmers,
                     eco.farmers as i32,
                     race.farmer_food,
-                    f4x_def::rules::FARMER_FOOD,
+                    w.content().rules.config.city.farmer_food,
                 ),
                 (
                     Resource::Production,
                     Item::Workers,
                     eco.workers as i32,
                     race.worker_production,
-                    f4x_def::rules::WORKER_PRODUCTION,
+                    w.content().rules.config.city.worker_production,
                 ),
             ] {
                 if count == 0 {

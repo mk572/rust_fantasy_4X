@@ -159,6 +159,10 @@ on purpose, and that shows nothing about the program. The test reads the setting
 - **Example.** A test finds an entry that forbids an action for some kind of object, tries the
   action and checks that it is not offered and is refused; it finds one that allows it, and checks
   that it is offered and succeeds.
+- **The one check of the settings themselves is that they are in range**: a number the program can work
+  with, that causes no crash. The ranges live in one file, and one test (per crate with settings) holds
+  every number against it. No test says that one setting is larger than another, that two sets of
+  settings are alike, or that a mod gives a certain thing a certain ability.
 - **A test names the setting it reads** (a comment or the helper's name), so that a reader sees what
   the behaviour is checked against.
 - **Fixed values as input are no shadow settings.** Which entry to create, a position, a seed, the

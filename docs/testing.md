@@ -33,6 +33,23 @@ Run it after adding tests or changing content. How to write a test that holds in
 
 The test mod is hand-written. Widen it when a kind of assumption gets past it, and update `content.sha256`.
 
+## The limits of the settings
+
+`crates/f4x-def/content/limits.ron` holds, for every number of the content of `f4x-def`, the least and the greatest
+value it may have: what the game can take, not what plays well. A row names the files, the way to the number inside a
+record (`city.area_radius`; `*` for any letters of a name, `**` for any number of names, `.0` and `.1` for the parts of a
+pair) and the two ends. Of the rows that fit a number the last one counts, so the general rows come first.
+
+- One reader, `f4x_def::load::limit`. The loader refuses content, a mod's too, with a number outside its limits. The
+  options of a new game, saved games, setting sets and overrides of AI levers use the same rows
+  (`GameSettings::range_of`). The file is built into the program, so no mod changes it.
+- One test, `crates/f4x-def/tests/it/c14_limits.rs`: every number has limits and is inside them, and every row is about
+  a number there is. Do not write a test for the range of a single setting, nor a range check in code: add a row.
+- What depends on a second setting (opponents and the most there may be, a list that rises, a reference to another
+  row) is no range. The loader checks it, and `c1_content.rs` tests that the loader does.
+
+A new number in a setting file needs a row only when the general ones do not fit it.
+
 ## Content hashes
 
 Each crate with `.ron` files has `content.sha256`; after an intended change run

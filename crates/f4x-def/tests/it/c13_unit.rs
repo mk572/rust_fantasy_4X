@@ -42,7 +42,7 @@ mod lever {
     #[test]
     fn a_value_that_is_not_allowed_is_not_taken() {
         let mut share = 0.5f32;
-        let at_most_one = |v| allows("share", v, false, &["share"], &[]);
+        let at_most_one = |v| v <= 1.0;
         assert_eq!(
             Lever::from(&mut share).take("1.5", at_most_one),
             Err(OverrideError::BadValue)
@@ -73,16 +73,6 @@ mod ai_battle {
         all.sort_unstable();
         all.dedup();
         assert_eq!(all.len(), count, "two groups share a lever's name");
-    }
-
-    #[test]
-    fn the_checked_names_are_names_of_levers() {
-        for checked in AT_MOST_ONE.iter().chain(ABOVE_ZERO) {
-            assert!(
-                names().iter().any(|(_, n)| n == checked),
-                "{checked} is no lever"
-            );
-        }
     }
 
     #[test]
@@ -182,12 +172,6 @@ mod ai_strategy {
         f4x_def::testdir::shipped().rules.ai_strategy.clone()
     }
 
-    fn names() -> Vec<(&'static str, &'static str)> {
-        let mut found = Vec::new();
-        shipped().each(&mut |_, prefix, name, _| found.push((prefix, name)));
-        found
-    }
-
     fn values(mut r: StrategyAiRules) -> Vec<(String, f64)> {
         let mut found = Vec::new();
         r.each(&mut |_, prefix, name, lever| {
@@ -203,16 +187,6 @@ mod ai_strategy {
         all.sort_unstable();
         all.dedup();
         assert_eq!(all.len(), count, "two levers share an override's name");
-    }
-
-    #[test]
-    fn the_checked_names_are_names_of_levers() {
-        for checked in AT_MOST_ONE.iter().chain(ABOVE_ZERO).chain(SIGNED) {
-            assert!(
-                names().iter().any(|(_, n)| n == checked),
-                "{checked} is no lever"
-            );
-        }
     }
 
     #[test]

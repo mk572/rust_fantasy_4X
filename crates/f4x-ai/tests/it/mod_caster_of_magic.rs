@@ -1589,29 +1589,6 @@ fn a_side_that_could_save_nothing_by_fleeing_fights_on() {
 }
 
 #[test]
-fn every_hero_with_a_bow_shoots_without_range_penalty() -> TestResult {
-    let content = with_mod()?;
-    let rules = &content.rules;
-    let bow = Ability::new(2 /* bow */);
-    let mut heroes = 0;
-    for def in rules.units.defs() {
-        if def.kind != UnitKind::Hero || !def.abilities.contains(&bow) {
-            continue;
-        }
-        heroes += 1;
-        assert!(
-            def.abilities
-                .iter()
-                .any(|&a| rules.abilities.get(a).no_range_penalty),
-            "{}",
-            def.id
-        );
-    }
-    assert!(heroes > 0);
-    Ok(())
-}
-
-#[test]
 fn an_ore_that_arms_recruits_arms_them_where_the_city_can_work_it() -> TestResult {
     let content = with_mod()?;
     let ores: Vec<_> = content

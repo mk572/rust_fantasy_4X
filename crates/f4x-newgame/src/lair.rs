@@ -30,9 +30,9 @@ pub fn generate_lairs(
             .level(params.difficulty)
             .map_or(100, |l| l.stronger_guard_percent)
     } else {
-        i32::from(params.lair_guard_percent.min(300))
+        i32::from(params.lair_guard_percent)
     };
-    let treasure = i32::from(params.lair_treasure_percent.min(500));
+    let treasure = i32::from(params.lair_treasure_percent);
     let magic = i32::try_from(content.rules.config.magic_percent(params.magic_strength))
         .unwrap_or(i32::MAX);
     let mut lairs: Vec<(Position, Lair, Guards)> = Vec::new();

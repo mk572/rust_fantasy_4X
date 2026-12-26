@@ -954,14 +954,16 @@ fn the_smallest_and_largest_amounts_are_read_back_and_one_beyond_is_refused() {
 
 #[test]
 fn counts_scaled_to_a_map_do_not_overflow_for_any_size() {
-    use f4x_def::settings::{scaled_count, BasicSettings, GameSettings};
+    use f4x_def::settings::{BasicSettings, GameSettings};
+    let counts = GameSettings::default().basic.counts;
+    let squares = u128::from(counts.squares);
     for base in [0, 1, 6, u32::MAX] {
         for width in [0, 1, 90, u32::from(u16::MAX), u32::MAX] {
             for h in [0, 1, 60, u32::from(u16::MAX), u32::MAX] {
-                let exact =
-                    (u128::from(base) * u128::from(width) * u128::from(h) + 1200).div_euclid(2400);
+                let exact = (u128::from(base) * u128::from(width) * u128::from(h) + squares / 2)
+                    .div_euclid(squares);
                 assert_eq!(
-                    u128::from(scaled_count(base, width, h)),
+                    u128::from(counts.on_map(base, width, h)),
                     exact.min(u128::from(u32::MAX)),
                     "{base} {width} {h}"
                 );

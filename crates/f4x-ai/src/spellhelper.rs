@@ -831,7 +831,10 @@ fn priced_strike(
         })
         .sum();
     let per_citizen = citizen_output(view);
-    let squares = f4x_core::city::economy::area_offsets().count().max(1) as f32;
+    let squares =
+        f4x_core::city::economy::area_offsets(view.content().rules.config.city.area_radius)
+            .count()
+            .max(1) as f32;
     let cities: f32 = preview
         .cities
         .iter()
@@ -890,7 +893,9 @@ pub(crate) fn land_worth(view: &PlayerView, spell: SpellId, target: Target) -> f
         .my_cities()
         .into_iter()
         .filter(|&(_, at)| match supposed {
-            Supposed::Square(change) => change.reaches(width, at),
+            Supposed::Square(change) => {
+                change.reaches(view.content().rules.config.city.area_radius, width, at)
+            }
             _ => true,
         })
         .map(|(c, _)| {
@@ -929,7 +934,10 @@ fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange
     let Some((width, _)) = view.map_size().filter(|_| change.spoils()) else {
         return nodes;
     };
-    let squares = f4x_core::city::economy::area_offsets().count().max(1) as f32;
+    let squares =
+        f4x_core::city::economy::area_offsets(view.content().rules.config.city.area_radius)
+            .count()
+            .max(1) as f32;
     let per_citizen = citizen_output(view);
     let land: f32 = view
         .known_cities()
@@ -937,7 +945,12 @@ fn foe_land_loss(view: &PlayerView, change: &f4x_core::map::ground::SquareChange
         .filter(|&(_, owner, at)| {
             foes.contains(&owner)
                 && at.plane == sq.plane
-                && f4x_core::city::economy::works(width, at, sq)
+                && f4x_core::city::economy::works(
+                    view.content().rules.config.city.area_radius,
+                    width,
+                    at,
+                    sq,
+                )
         })
         .filter_map(|(c, _, _)| view.city_report(c))
         .map(|r| r.figures as f32 * per_citizen / squares * per)

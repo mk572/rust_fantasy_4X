@@ -18,7 +18,12 @@ use crate::Ai;
 use f4x_master::Seat;
 
 fn mood(view: &PlayerView, me: PlayerId, k: &DiplomacyBLevers) -> i32 {
-    crate::objective::temper(known::personality(view, me), view.difficulty()).modifier()
+    crate::objective::temper(
+        view.levers(),
+        known::personality(view, me),
+        view.difficulty(),
+    )
+    .modifier()
         / k.mood_div
 }
 

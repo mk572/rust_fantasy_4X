@@ -12,9 +12,11 @@ use f4x_core::map::{Map, Plane};
 use f4x_core::world::rng::random;
 use f4x_def::content::Content;
 
-use super::{place_lakes, place_rivers, scaled_count, GenParams};
+use f4x_def::settings::MapCounts;
+
+use super::{place_lakes, place_rivers, GenParams};
 use f4x_core::map::{Grid, TerrainId};
-use f4x_def::rules::Climate;
+use f4x_def::rules::{Climate, MapRules};
 
 pub struct Terrain {
     pub ocean: TerrainId,
@@ -123,7 +125,7 @@ fn walk(
     }
 }
 
-fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate) {
+fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate, counts: MapCounts) {
     let (w, h) = (grid.width() as i32, grid.height() as i32);
     let is = |grid: &Grid, x: i32, y: i32, id| grid.get(x, y) == Some(id);
     for y in 2..8 {
@@ -138,7 +140,7 @@ fn climate(rng: &mut Pcg64Mcg, grid: &mut Grid, t: &Terrain, weather: Climate) {
     }
     let patches = |percent: u32| match percent {
         0 => 0,
-        p => (scaled_count(8, w as u32, h as u32).max(1) * p / 100).max(1),
+        p => (counts.on_map(8, w as u32, h as u32).max(1) * p / 100).max(1),
     };
     for _ in 0..patches(weather.desert_percent) {
         let (bx, by) = (2 + random(rng, w - 6), 8 + random(rng, h - 16));
@@ -181,6 +183,7 @@ pub fn generate_plane(
     params: &GenParams,
     weather: Climate,
     t: Terrain,
+    numbers: &MapRules,
 ) -> Grid {
     let (w, h) = (params.width, params.height);
     let hits = create_lands(rng, w as i32, h as i32, params.land_percent);
@@ -211,7 +214,7 @@ pub fn generate_plane(
             }
         }
     }
-    climate(rng, &mut grid, &t, weather);
+    climate(rng, &mut grid, &t, weather, params.counts);
     let is_land = hits.map(|&n| n > 0);
     let height = hits.map(|&n| i32::from(n) * 40);
     place_rivers(
@@ -221,8 +224,9 @@ pub fn generate_plane(
         [t.hills, t.mountains],
         t.ocean,
         (rng, weather.river_percent),
+        numbers,
     );
-    place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], rng);
+    place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], rng, numbers);
     grid
 }
 

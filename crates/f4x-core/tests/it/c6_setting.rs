@@ -15,7 +15,7 @@ fn the_least_distance_between_cities_follows_its_setting() {
             let m = w.map().expect("a map");
             (m.width(), m.height())
         };
-        let range = f4x_def::settings::MIN_CITY_DISTANCE_RANGE;
+        let range = f4x_def::settings::GameSettings::range_of::<u8>("rules.min_city_distance");
         let mut squares = Vec::new();
         for plane in [Plane::Arcanus, Plane::Myrror] {
             let grid = w.map().expect("a map").plane(plane);
@@ -114,8 +114,11 @@ fn the_most_units_on_a_square_follows_its_setting() {
     }
     let (unit, to) = found.expect("some unit walks to some neighbour of the city");
     let low = base.settings().rules.max_battle_side;
-    let default = f4x_def::settings::DEFAULT_MAX_TILE;
-    for limit in f4x_def::testdir::spread(low..=f4x_def::settings::MAX_TILE_LIMIT, &default) {
+    let default = base.settings().rules.max_tile;
+    for limit in f4x_def::testdir::spread(
+        low..=*f4x_def::settings::GameSettings::range_of::<usize>("rules.max_tile").end(),
+        &default,
+    ) {
         let mut w = fresh(wizards, seed).expect("a fresh game");
         w.scenario_change_settings(|s| s.rules.max_tile = limit);
         let here = w.units().units_at(to).len();
@@ -223,7 +226,8 @@ fn a_ship_carries_as_many_units_as_its_setting() {
     use f4x_core::rules::UnitId;
     use f4x_core::unit::movement::MoveError;
     use f4x_core::world::{Event, Rejection};
-    use f4x_def::settings::{GALLEY_CAPACITY, MAX_SHIP_CAPACITY, TRIREME_CAPACITY};
+    use f4x_def::settings::GameSettings;
+    let most_aboard = *GameSettings::range_of::<u8>("rules.galley_capacity").end();
     let (wizards, seed) = crate::support::WORLDS[0];
     let name = format!("{wizards} wizards, seed {seed}");
     let fresh = || f4x_core::world::testutil::fresh(wizards, seed).expect("a fresh game");
@@ -255,18 +259,20 @@ fn a_ship_carries_as_many_units_as_its_setting() {
                 .map(|land| (sea, land))
         })
         .expect("a shore");
+    let shipped = base.settings().rules;
+    let (trireme, galley) = (shipped.trireme_capacity, shipped.galley_capacity);
     let targets = base.content().rules.config.targets.clone();
     let mut tried = 0;
     for (ship, least, default) in [
-        (targets.trireme_unit, TRIREME_CAPACITY, TRIREME_CAPACITY),
-        (targets.galley_unit, GALLEY_CAPACITY, GALLEY_CAPACITY),
+        (targets.trireme_unit, trireme, trireme),
+        (targets.galley_unit, galley, galley),
     ] {
-        for capacity in f4x_def::testdir::spread(least..=MAX_SHIP_CAPACITY, &default) {
+        for capacity in f4x_def::testdir::spread(least..=most_aboard, &default) {
             let mut w = fresh();
             w.reveal_map(player);
             w.scenario_change_settings(|s| {
-                s.rules.trireme_capacity = capacity.max(TRIREME_CAPACITY);
-                s.rules.galley_capacity = capacity.max(GALLEY_CAPACITY);
+                s.rules.trireme_capacity = capacity.max(trireme);
+                s.rules.galley_capacity = capacity.max(galley);
             });
             let create = |w: &mut f4x_core::world::testutil::Table, at, unit: u16| {
                 w.apply(Command::CreateUnit {
@@ -292,7 +298,7 @@ fn a_ship_carries_as_many_units_as_its_setting() {
                     None => aboard += 1,
                 }
                 assert!(
-                    aboard <= MAX_SHIP_CAPACITY,
+                    aboard <= most_aboard,
                     "{name}: the ship takes more than any setting"
                 );
             };

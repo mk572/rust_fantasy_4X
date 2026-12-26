@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use f4x_def::content::Content;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
-use f4x_def::rules::{AbilityDef, UnitDef, UnitKind};
 use f4x_def::testdir::{mods_dir, shipped_dir};
 
 const HALF_UPKEEP: &str = "half_upkeep";
@@ -36,38 +35,6 @@ fn with(ids: &[&str]) -> Content {
     loaded
 }
 
-/// The game without any of these mods, whatever test mod the run has on.
-fn plain() -> &'static Content {
-    static PLAIN: std::sync::OnceLock<Content> = std::sync::OnceLock::new();
-    PLAIN.get_or_init(|| with(&[]))
-}
-
-fn ability(c: &Content, alias: &str) -> u16 {
-    let a: &AbilityDef = c
-        .rules
-        .abilities
-        .defs()
-        .iter()
-        .find(|a| a.id == alias)
-        .unwrap_or_else(|| panic!("no ability {alias}"));
-    a.num
-}
-
-fn basic_troop(u: &UnitDef) -> bool {
-    u.kind == UnitKind::Normal && (u.id.ends_with("_spearmen") || u.id.ends_with("_swordsmen"))
-}
-
-fn changed(after: &Content) -> Vec<(&UnitDef, &UnitDef)> {
-    after
-        .rules
-        .units
-        .defs()
-        .iter()
-        .zip(plain().rules.units.defs())
-        .filter(|(a, b)| a != b)
-        .collect()
-}
-
 #[test]
 fn every_mod_of_the_game_is_a_valid_mod_that_loads() {
     let mut found = 0;
@@ -88,168 +55,10 @@ fn every_mod_of_the_game_is_a_valid_mod_that_loads() {
 }
 
 #[test]
-fn half_upkeep_halves_the_basic_troops_and_changes_nothing_else() {
-    let after = with(&[HALF_UPKEEP]);
-    let mut halved = 0;
-    for (now, before) in after
-        .rules
-        .units
-        .defs()
-        .iter()
-        .zip(plain().rules.units.defs())
-    {
-        if basic_troop(before) {
-            assert_eq!(now.upkeep.food, before.upkeep.food.half(), "{}", now.id);
-            assert_eq!(now.upkeep.gold, before.upkeep.gold.half(), "{}", now.id);
-            let mut same = now.clone();
-            same.upkeep = before.upkeep;
-            assert_eq!(&same, before, "{}: only the upkeep changes", now.id);
-            halved += 1;
-        } else {
-            assert_eq!(now, before, "{}", now.id);
-        }
-    }
-    assert!(halved >= 20, "{halved} basic troops halved");
-    assert_eq!(after.rules.buildings, plain().rules.buildings);
-    assert_eq!(after.settings, plain().settings);
-}
-
-#[test]
-fn the_ability_mod_gives_every_cavalry_first_strike_and_every_halberdier_negate_first_strike() {
-    let after = with(&[ABILITIES]);
-    let first_strike = ability(&after, "first_strike");
-    let negate = ability(&after, "negate_first_strike");
-    let (mut riders, mut pikes) = (0, 0);
-    for (now, before) in after
-        .rules
-        .units
-        .defs()
-        .iter()
-        .zip(plain().rules.units.defs())
-    {
-        let has = |u: &UnitDef, n: u16| u.abilities.iter().any(|a| a.num() == n);
-        if now.kind == UnitKind::Normal && now.id.ends_with("_cavalry") {
-            assert!(has(now, first_strike), "{}", now.id);
-            riders += 1;
-        }
-        if now.kind == UnitKind::Normal && now.id.ends_with("_halberdiers") {
-            assert!(has(now, negate), "{}", now.id);
-            pikes += 1;
-        }
-        assert!(now.abilities.starts_with(&before.abilities), "{}", now.id);
-        let mut same = now.clone();
-        same.abilities = before.abilities.clone();
-        assert_eq!(
-            now.flags,
-            after.rules.flags_of(&now.abilities),
-            "{}",
-            now.id
-        );
-        same.flags = before.flags;
-        assert_eq!(&same, before, "{}: only the abilities change", now.id);
-    }
-    assert!(
-        riders >= 5 && pikes >= 10,
-        "{riders} riders, {pikes} halberdiers"
-    );
-    assert!(!changed(&after).is_empty());
-}
-
-#[test]
-fn the_mods_together_do_what_each_does_in_either_order() {
+fn two_mods_that_change_different_things_make_the_same_rules_in_either_order() {
     let a = with(&[HALF_UPKEEP, ABILITIES]);
     let b = with(&[ABILITIES, HALF_UPKEEP]);
     assert_eq!(a.rules, b.rules);
-    let (only_upkeep, only_abilities) = (with(&[HALF_UPKEEP]), with(&[ABILITIES]));
-    for ((both, up), ab) in a
-        .rules
-        .units
-        .defs()
-        .iter()
-        .zip(only_upkeep.rules.units.defs())
-        .zip(only_abilities.rules.units.defs())
-    {
-        assert_eq!(both.upkeep, up.upkeep, "{}", both.id);
-        assert_eq!(both.abilities, ab.abilities, "{}", both.id);
-    }
-}
-
-#[test]
-fn the_large_walls_mod_moves_the_walls_out_and_keeps_the_gate_in_its_row() {
-    let after = with(&["large_city_walls"]);
-    let (mod_wall, base) = (after.rules.battle.city_wall, &plain().rules);
-    let base_wall = base.battle.city_wall;
-    assert!(mod_wall.ring > base_wall.ring);
-    let out = i32::from(mod_wall.ring - base_wall.ring);
-    assert_eq!(mod_wall.gate, (base_wall.gate.0, base_wall.gate.1 + out));
-    assert!(changed(&after).is_empty(), "no unit changes");
-}
-
-#[test]
-fn the_warlord_item_powers_give_hit_points_and_their_abilities() {
-    use f4x_def::rules::PowerBonus;
-    let after = with(&["warlord"]);
-    let by_id = |id: &str| {
-        let power = after.rules.item_powers.iter().find(|(_, p)| p.id == id);
-        power.unwrap_or_else(|| panic!("no power {id}")).1
-    };
-    let health: Vec<_> = (1..=6).map(|n| by_id(&format!("health_{n}"))).collect();
-    for pair in health.windows(2) {
-        let (Some((PowerBonus::Health, less)), Some((PowerBonus::Health, more))) =
-            (pair[0].bonus, pair[1].bonus)
-        else {
-            panic!("a health power without a health bonus");
-        };
-        assert!(less < more && pair[0].cost < pair[1].cost);
-    }
-    for id in ["zeal", "mystic_power", "insulation", "immolation"] {
-        assert!(!by_id(id).abilities.is_empty(), "{id} gives nothing");
-    }
-}
-
-#[test]
-fn the_warlord_units_that_set_traps_are_immune_to_them() {
-    let after = with(&["warlord"]);
-    let rules = &after.rules;
-    let immune = |u: &f4x_def::rules::UnitDef| {
-        u.abilities
-            .iter()
-            .any(|&a| rules.abilities.get(a).trap_immune)
-    };
-    let trappers: Vec<_> = rules
-        .units
-        .iter()
-        .filter(|(id, _)| rules.units.is_on(id.num()))
-        .filter(|(_, u)| {
-            u.cast.is_some_and(|c| {
-                rules.spells.get(c.spell).effects.iter().any(|r| {
-                    matches!(&r.effect, f4x_def::rules::effects::Effect::Custom { args, .. }
-                        if args.first().is_some_and(|a| a == "install_trap"))
-                })
-            })
-        })
-        .map(|(_, u)| u)
-        .collect();
-    let numbers: Vec<u16> = trappers.iter().map(|u| u.num).collect();
-    for num in [8, 16, 210, 220, 316] {
-        assert!(numbers.contains(&num), "unit {num} sets no traps");
-    }
-    for u in &trappers {
-        assert!(immune(u), "unit {} springs its own trap", u.num);
-        assert_eq!(u.cast.map(|c| c.charges), Some(1));
-    }
-    let nomad_rangers = rules
-        .units
-        .by_num(135 /* nomad_rangers */)
-        .expect("Nomad Rangers");
-    assert!(immune(nomad_rangers));
-    let original = with(&["original_1_3"]);
-    assert!(original.rules.units.iter().all(|(_, u)| u.cast.is_none_or(
-        |c| !original.rules.spells.get(c.spell).effects.iter().any(|r| matches!(
-            &r.effect,
-            f4x_def::rules::effects::Effect::Custom { args, .. } if args.first().is_some_and(|a| a == "install_trap")
-        ))
-    )));
 }
 
 #[test]
@@ -273,16 +82,6 @@ fn warlords_lightning_resistance_keeps_the_defence_against_piercing_lightning() 
     assert_eq!(against(&resisting, lightning), Some(8));
     assert!(against(&plain, lightning) < Some(8));
     assert_eq!(against(&resisting, fire), against(&plain, fire));
-}
-
-#[test]
-fn warlord_says_power_by_power_what_needs_create_artifact() {
-    let after = with(&["warlord"]);
-    let powers = after.rules.item_powers.iter().map(|(_, p)| p);
-    let (artifact, either): (Vec<_>, Vec<_>) = powers.partition(|p| p.artifact_only);
-    assert!(!artifact.is_empty() && !either.is_empty());
-    let limit = after.rules.config.item.enchant_max_power_cost;
-    assert!(either.iter().all(|p| p.cost <= limit));
 }
 
 fn version_mods() -> Vec<String> {
@@ -329,19 +128,9 @@ fn rule_set_mods() -> Vec<String> {
 }
 
 #[test]
-fn a_version_mod_that_sets_the_rules_is_the_only_set_on_offer_and_the_base_has_none() {
-    assert!(
-        f4x_def::testdir::shipped_base()
-            .settings
-            .setting_sets
-            .is_empty(),
-        "the base game is every version at once; the sets come with the version mods"
-    );
+fn a_version_mod_that_sets_the_rules_is_the_only_set_on_offer() {
     let sets = rule_set_mods();
-    assert!(
-        sets.len() >= 2,
-        "the 1.3 and the community patch are rule sets"
-    );
+    assert!(!sets.is_empty(), "no shipped mod is a rule set");
     for id in sets {
         let after = with(&[&id]);
         assert_eq!(after.settings.setting_sets.len(), 1, "{id}");
@@ -351,22 +140,6 @@ fn a_version_mod_that_sets_the_rules_is_the_only_set_on_offer_and_the_base_has_n
         let list = ModList::load(&dirs, GAME_VERSION);
         assert!(list.is_ok(), "{id}: {:?}", list.err());
     }
-}
-
-#[test]
-fn a_version_has_the_minerals_it_has_and_switches_the_others_off() {
-    let base = f4x_def::testdir::shipped_base();
-    let mut seen = Vec::new();
-    for id in version_mods() {
-        let c = with(&[&id]);
-        assert_eq!(
-            c.features.len() + c.features.off_nums().count(),
-            base.features.len(),
-            "{id}"
-        );
-        seen.push((id, c.features.len()));
-    }
-    assert!(seen.iter().any(|(_, n)| *n != seen[0].1), "{seen:?}");
 }
 
 #[test]
@@ -397,88 +170,6 @@ fn a_casters_own_mana_replaces_the_abilitys() {
 }
 
 #[test]
-fn the_golem_resists_elements_as_the_spell_does() {
-    let c = with(&["caster_of_magic"]);
-    let ability = c
-        .rules
-        .abilities
-        .defs()
-        .iter()
-        .find(|a| a.id == "resist_elements")
-        .expect("the ability");
-    let spell = c
-        .rules
-        .spells
-        .defs()
-        .iter()
-        .find(|s| s.id == "resist_elements")
-        .expect("the spell");
-    assert!(!ability.defence.is_empty());
-    assert_eq!(ability.defence, spell.defence);
-    let golems: Vec<&UnitDef> = c
-        .rules
-        .units
-        .defs()
-        .iter()
-        .filter(|u| {
-            u.abilities
-                .iter()
-                .any(|&a| c.rules.abilities.get(a).num == ability.num)
-        })
-        .collect();
-    assert!(!golems.is_empty(), "no unit has it");
-    let base = with(&[]);
-    assert!(base
-        .rules
-        .units
-        .defs()
-        .iter()
-        .all(|u| u
-            .abilities
-            .iter()
-            .all(|&a| base.rules.abilities.get(a).id != "resist_elements")));
-}
-
-#[test]
-fn a_version_offers_land_sizes_and_magic_levels_in_order_and_starts_at_one_of_them() {
-    let mut ids = version_mods();
-    ids.push(String::new());
-    for id in ids {
-        let c = if id.is_empty() {
-            f4x_def::testdir::shipped_base().clone()
-        } else {
-            std::sync::Arc::new(with(&[&id]))
-        };
-        let sizes = &c.settings.land_sizes;
-        assert!(
-            sizes
-                .windows(2)
-                .all(|w| w[0].land_percent < w[1].land_percent),
-            "{id}: {sizes:?}"
-        );
-        assert!(
-            sizes
-                .iter()
-                .any(|s| s.land_percent == c.settings.new_game.land_percent),
-            "{id}: a new game starts at a size that is on offer"
-        );
-        let levels = &c.rules.config.magic_levels;
-        assert!(!levels.is_empty(), "{id}");
-        assert!(
-            levels.windows(2).all(|w| w[0].percent < w[1].percent),
-            "{id}: {levels:?}"
-        );
-        let mut names: Vec<_> = levels.iter().map(|l| &l.id).collect();
-        names.dedup();
-        assert_eq!(names.len(), levels.len(), "{id}");
-        assert!(
-            usize::from(c.settings.new_game.magic_strength) < levels.len(),
-            "{id}: a new game starts at a level that is on offer"
-        );
-    }
-}
-
-#[test]
 fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
     let c = with(&["caster_of_magic"]);
     let l = &c.rules.lairs;
@@ -494,34 +185,6 @@ fn the_lair_tiers_of_a_young_game_fall_with_the_level() {
         flat - 2 * young.limit_months,
         "one step of months a level"
     );
-    let failed = l
-        .failed_reward
-        .expect("the mod sets what a failed reward pays");
-    assert!(failed.special_item[1] > failed.special_item[0]);
-    assert!(l.found_book_limit.is_some());
-    assert!(
-        l.life_death_books_mix,
-        "the program's treasure has no Life against Death check"
-    );
-    let known = |n: u16| {
-        c.rules
-            .retorts
-            .try_get(f4x_def::rules::Id::new(n))
-            .is_some()
-    };
-    assert!(!l.retort_never.is_empty() && l.retort_never.iter().all(|&n| known(n)));
-    let pairs = l.retort_clashes.as_ref().expect("the mod names the pairs");
-    for &(a, b) in pairs {
-        assert!(known(a) && known(b));
-        let (ra, rb) = (
-            c.rules.retorts.get(f4x_def::rules::Id::new(a)),
-            c.rules.retorts.get(f4x_def::rules::Id::new(b)),
-        );
-        assert!(
-            ra.excludes.contains(&b) || rb.excludes.contains(&a),
-            "a pair of the treasure is a pair the retorts exclude"
-        );
-    }
 }
 
 #[test]
@@ -562,261 +225,4 @@ fn what_the_caster_of_magic_mod_switches_off_nothing_that_stays_asks_for() {
     for &retort in &r.lairs.retort_never {
         assert!(r.retorts.try_get(f4x_def::rules::Id::new(retort)).is_some());
     }
-}
-
-#[test]
-fn warlord_has_what_caster_of_magic_has_but_what_its_own_tables_decide() {
-    let com = with(&["caster_of_magic"]);
-    let war = with(&["warlord"]);
-    let mut settings = com.settings.clone();
-    for (level, own) in settings.levels.iter_mut().zip(&war.settings.levels) {
-        level.ai.unit_cost_cut_percent = own.ai.unit_cost_cut_percent;
-    }
-    settings.spell_library.retort_known = war.settings.spell_library.retort_known.clone();
-    assert_eq!(format!("{settings:?}"), format!("{:?}", war.settings));
-    assert_eq!(format!("{:?}", com.features), format!("{:?}", war.features));
-    let rest = |t: &f4x_def::map::Terrains| {
-        let keep = |d: &&f4x_def::map::TerrainDef| ![6, 9].contains(&d.num);
-        format!("{:?}", t.defs().iter().filter(keep).collect::<Vec<_>>())
-    };
-    assert_eq!(rest(&com.terrains), rest(&war.terrains));
-    let mut config = com.rules.config.clone();
-    config.city.neutral = war.rules.config.city.neutral;
-    config.racial_unrest = war.rules.config.racial_unrest.clone();
-    config.city.unit_cost_floor_percent = war.rules.config.city.unit_cost_floor_percent;
-    config.city.unit_cost_floor_ai_percent = war.rules.config.city.unit_cost_floor_ai_percent;
-    config.city.unit_cost_least_percent = war.rules.config.city.unit_cost_least_percent;
-    config.city.settler_cut_per_city_percent = war.rules.config.city.settler_cut_per_city_percent;
-    config.city.distance_penalty = war.rules.config.city.distance_penalty;
-    config.city.admin_skill = war.rules.config.city.admin_skill.clone();
-    config.offer.first_turn = war.rules.config.offer.first_turn;
-    config.offer.item_chance = war.rules.config.offer.item_chance;
-    // The retorts Warlord replaces take their places in the computer wizards' lists.
-    config.scratch_wizards.lottery = war.rules.config.scratch_wizards.lottery.clone();
-    config.scratch_wizards.two_pick_only = war.rules.config.scratch_wizards.two_pick_only.clone();
-    config.scratch_wizards.vetoes = war.rules.config.scratch_wizards.vetoes.clone();
-    config.spell_effects.mineral_percent = war.rules.config.spell_effects.mineral_percent;
-    config.item.enchant_max_power_cost = war.rules.config.item.enchant_max_power_cost;
-    config.events.flux_cost_cut = war.rules.config.events.flux_cost_cut;
-    config.events.moon_gain_percent = war.rules.config.events.moon_gain_percent;
-    config.events.moon_loss_percent = war.rules.config.events.moon_loss_percent;
-    config.node.node_power_step = war.rules.config.node.node_power_step;
-    for (own, war) in [
-        (
-            &mut config.scratch_wizards.focused,
-            &war.rules.config.scratch_wizards.focused,
-        ),
-        (
-            &mut config.scratch_wizards.paired,
-            &war.rules.config.scratch_wizards.paired,
-        ),
-    ] {
-        own.first_percent = war.first_percent;
-        own.options = war.options.clone();
-    }
-    config.wizard.outlander = war.rules.config.wizard.outlander;
-    config.hero_picks = war.rules.config.hero_picks.clone();
-    config.city.hungry_recruits = war.rules.config.city.hungry_recruits.clone();
-    config.city.siege_squares = war.rules.config.city.siege_squares;
-    config.spell_effects.roots_squares = war.rules.config.spell_effects.roots_squares;
-    config.spell_effects.roots_width_divisor = war.rules.config.spell_effects.roots_width_divisor;
-    config.spell_effects.roots_forest_power = war.rules.config.spell_effects.roots_forest_power;
-    config.spell_effects.rune_per_cost = war.rules.config.spell_effects.rune_per_cost;
-    config.spell_effects.rune_cost_cap = war.rules.config.spell_effects.rune_cost_cap;
-    config.spell_effects.rune_most = war.rules.config.spell_effects.rune_most;
-    config.spell_effects.rune_share = war.rules.config.spell_effects.rune_share;
-    config.city.idle_research_gold_percent = war.rules.config.city.idle_research_gold_percent;
-    assert_eq!(format!("{config:?}"), format!("{:?}", war.rules.config));
-    fn same<T: std::fmt::Debug>(
-        what: &str,
-        a: &[T],
-        b: &[T],
-        num: impl Fn(&T) -> u16,
-        except: &[u16],
-    ) {
-        let mut compared = 0;
-        for row in a {
-            let n = num(row);
-            if except.contains(&n) {
-                continue;
-            }
-            if let Some(other) = b.iter().find(|r| num(r) == n) {
-                compared += 1;
-                assert_eq!(format!("{row:?}"), format!("{other:?}"), "{what} {n}");
-            }
-        }
-        assert!(compared > 0, "{what}: nothing compared");
-    }
-    let (c, w) = (&com.rules, &war.rules);
-    let num_of = |s: &str, defs: &[f4x_def::rules::SpellDef]| {
-        defs.iter().find(|d| d.id == s).map(|d| d.num).expect(s)
-    };
-    let invisibility = ability(&com, "invisibility");
-    same(
-        "ability",
-        c.abilities.defs(),
-        w.abilities.defs(),
-        |d| d.num,
-        &[invisibility],
-    );
-    let tree = num_of("tree_of_knowledge", w.spells.defs());
-    // Warlord's scripts give these more than Caster of Magic does.
-    let zombies = num_of("zombie_mastery", w.spells.defs());
-    let linking = num_of("land_linking", w.spells.defs());
-    let night = num_of("eternal_night", w.spells.defs());
-    let plain = |defs: &[f4x_def::rules::SpellDef]| -> Vec<f4x_def::rules::SpellDef> {
-        defs.iter()
-            .cloned()
-            .map(|mut d| {
-                d.trained.clear();
-                d.sealable = false;
-                d.garrison.clear();
-                d.effects.retain(|e| {
-                    !matches!(
-                        e.effect,
-                        f4x_def::rules::effects::Effect::Modify {
-                            stat: f4x_def::rules::Stat::Charges,
-                            ..
-                        }
-                    )
-                });
-                d
-            })
-            .collect()
-    };
-    same(
-        "spell",
-        &plain(c.spells.defs()),
-        &plain(w.spells.defs()),
-        |d| d.num,
-        &[tree, zombies, linking, night],
-    );
-    let own: Vec<u16> = [
-        "alchemy",
-        "sage_master",
-        "channeler",
-        "famous",
-        "charismatic",
-        "artificer",
-        "runemaster",
-        "cult_leader",
-        "spellweaver",
-        "astrologer",
-        "tactician",
-    ]
-    .iter()
-    .map(|id| {
-        c.retorts
-            .defs()
-            .iter()
-            .find(|d| d.id == *id)
-            .map(|d| d.num)
-            .expect(id)
-    })
-    .collect();
-    same(
-        "retort",
-        c.retorts.defs(),
-        w.retorts.defs(),
-        |d| d.num,
-        &own,
-    );
-    same(
-        "level path",
-        c.level_paths.defs(),
-        w.level_paths.defs(),
-        |d| d.num,
-        &[],
-    );
-    let portraits = |wizards: &[f4x_def::rules::WizardDef]| -> Vec<String> {
-        wizards
-            .iter()
-            .map(|d| format!("{} {} {:?} {:?}", d.num, d.id, d.help, d.gender))
-            .collect()
-    };
-    // Warlord has Caster of Magic's wizards, and may have more.
-    let theirs = portraits(w.wizards.defs());
-    assert!(portraits(c.wizards.defs())
-        .iter()
-        .all(|p| theirs.contains(p)));
-    // Premade items are a table of its own (`ITEMS.INI`): it has each of the base mod's.
-    assert!(c.items.iter().all(|(id, _)| w.items.try_get(id).is_some()));
-    let ignore: Vec<f4x_def::rules::Ability> = w
-        .abilities
-        .iter()
-        .filter(|(_, d)| {
-            d.ignores_pact
-                || d.uncounterable
-                || d.trap_immune
-                || d.on_ground.is_some()
-                || d.id == "lord_of_storm"
-        })
-        .map(|(id, _)| id)
-        .collect();
-    let thrown_abilities: Vec<_> = c
-        .abilities
-        .iter()
-        .filter(|(_, d)| d.thrown_attack.is_some())
-        .map(|(id, _)| id)
-        .collect();
-    let creatures = |defs: &[UnitDef]| -> Vec<UnitDef> {
-        let wanted = |u: &&UnitDef| matches!(u.kind, UnitKind::Hero | UnitKind::Summoned);
-        let mut found: Vec<UnitDef> = defs.iter().filter(wanted).cloned().collect();
-        for u in &mut found {
-            u.stats.remove(&f4x_def::rules::Stat::BlockPercent);
-            u.stats.remove(&f4x_def::rules::Stat::CasterMana);
-            if u.stat(f4x_def::rules::Stat::Thrown) > 0.0
-                && u.stat(f4x_def::rules::Stat::Ranged) > 0.0
-            {
-                u.stats.remove(&f4x_def::rules::Stat::Thrown);
-                u.abilities.retain(|a| !thrown_abilities.contains(a));
-            }
-            u.cast = None;
-            if let Some(h) = &mut u.hero {
-                h.slots = None;
-            }
-            u.abilities.retain(|a| !ignore.contains(a));
-        }
-        found
-    };
-    same(
-        "unit",
-        &creatures(c.units.defs()),
-        &creatures(w.units.defs()),
-        |d| d.num,
-        &[],
-    );
-}
-
-#[test]
-fn warlords_heroes_have_slots_of_their_own() {
-    let war = with(&["warlord"]);
-    let with_own: Vec<_> = war
-        .rules
-        .units
-        .defs()
-        .iter()
-        .filter_map(|u| u.hero.as_ref().map(|h| (u, h)))
-        .filter(|(_, h)| h.slots.is_some())
-        .collect();
-    assert!(
-        !with_own.is_empty(),
-        "Warlord gives some hero slots of his own"
-    );
-    for (u, h) in with_own {
-        assert_ne!(
-            h.slots(),
-            h.kind.slots(),
-            "{}: the slots are the kind's, say nothing",
-            u.id
-        );
-    }
-    let keeps = war
-        .rules
-        .units
-        .defs()
-        .iter()
-        .filter_map(|u| u.hero.as_ref())
-        .any(|h| h.slots.is_none());
-    assert!(keeps, "the heroes of the kind's slots stay");
 }

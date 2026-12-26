@@ -183,8 +183,19 @@ fn access_of(value: i32) -> SpellAccess {
     }
 }
 
-fn span(range: &std::ops::RangeInclusive<u8>) -> (i32, i32, i32) {
-    (i32::from(*range.start()), i32::from(*range.end()), 1)
+/// The range of a number of the settings (`limits.ron`), with the step of its row.
+fn limits(field: &str, step: i32) -> (i32, i32, i32) {
+    let range = GameSettings::range_of::<i32>(field);
+    (*range.start(), *range.end(), step)
+}
+
+/// The same of a number in halves, which the row counts.
+fn half_limits(field: &str) -> Kind {
+    let range = GameSettings::range_of::<HalfInt>(field);
+    Kind::Half {
+        min: range.start().raw(),
+        max: range.end().raw(),
+    }
 }
 
 fn row(
@@ -280,7 +291,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.gold_you",
-            (0, 2000, 25),
+            limits("wizards.starting_gold.human", 25),
             "",
             |s| s.wizards.starting_gold.human,
             |s, v| s.wizards.starting_gold.human = v,
@@ -288,7 +299,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.gold_ai",
-            (0, 2000, 25),
+            limits("wizards.starting_gold.ai", 25),
             "",
             |s| s.wizards.starting_gold.ai,
             |s, v| s.wizards.starting_gold.ai = v,
@@ -296,7 +307,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.mana_you",
-            (0, 2000, 25),
+            limits("wizards.starting_mana.human", 25),
             "",
             |s| s.wizards.starting_mana.human,
             |s, v| s.wizards.starting_mana.human = v,
@@ -304,7 +315,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.mana_ai",
-            (0, 2000, 25),
+            limits("wizards.starting_mana.ai", 25),
             "",
             |s| s.wizards.starting_mana.ai,
             |s, v| s.wizards.starting_mana.ai = v,
@@ -312,7 +323,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.picks_you",
-            (5, 20, 1),
+            limits("wizards.picks.human", 1),
             "",
             |s| s.wizards.picks.human.into(),
             |s, v| s.wizards.picks.human = v as u8,
@@ -320,7 +331,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.picks_ai",
-            (5, 20, 1),
+            limits("wizards.picks.ai", 1),
             "",
             |s| s.wizards.picks.ai.into(),
             |s, v| s.wizards.picks.ai = v as u8,
@@ -328,7 +339,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_growth",
-            (10, 800, 5),
+            limits("ai.growth_percent", 5),
             "%",
             |s| s.ai.growth_percent.into(),
             |s, v| s.ai.growth_percent = v as u16,
@@ -336,7 +347,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_outpost_growth",
-            (10, 800, 5),
+            limits("ai.outpost_growth_percent", 5),
             "%",
             |s| s.ai.outpost_growth_percent.into(),
             |s, v| s.ai.outpost_growth_percent = v as u16,
@@ -344,7 +355,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_production",
-            (10, 800, 5),
+            limits("ai.production_percent", 5),
             "%",
             |s| s.ai.production_percent.into(),
             |s, v| s.ai.production_percent = v as u16,
@@ -352,7 +363,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_gold",
-            (10, 800, 5),
+            limits("ai.gold_percent", 5),
             "%",
             |s| s.ai.gold_percent.into(),
             |s, v| s.ai.gold_percent = v as u16,
@@ -360,7 +371,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_mana",
-            (10, 800, 5),
+            limits("ai.mana_percent", 5),
             "%",
             |s| s.ai.mana_percent.into(),
             |s, v| s.ai.mana_percent = v as u16,
@@ -368,7 +379,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_food",
-            (10, 800, 5),
+            limits("ai.food_percent", 5),
             "%",
             |s| s.ai.food_percent.into(),
             |s, v| s.ai.food_percent = v as u16,
@@ -376,7 +387,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_research",
-            (10, 800, 5),
+            limits("ai.research_percent", 5),
             "%",
             |s| s.ai.research_percent.into(),
             |s, v| s.ai.research_percent = v as u16,
@@ -384,7 +395,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_maintenance",
-            (10, 800, 5),
+            limits("ai.maintenance_percent", 5),
             "%",
             |s| s.ai.maintenance_percent.into(),
             |s, v| s.ai.maintenance_percent = v as u16,
@@ -392,7 +403,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_unit_upkeep",
-            (10, 800, 5),
+            limits("ai.unit_upkeep_percent", 5),
             "%",
             |s| s.ai.unit_upkeep_percent.into(),
             |s, v| s.ai.unit_upkeep_percent = v as u16,
@@ -400,7 +411,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.ai_spell_cost",
-            (10, 800, 5),
+            limits("ai.spell_cost_percent", 5),
             "%",
             |s| s.ai.spell_cost_percent.into(),
             |s, v| s.ai.spell_cost_percent = v as u16,
@@ -408,7 +419,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Unit,
             "custom.ai_unit_cost_cut",
-            (0, 80, 5),
+            limits("ai.unit_cost_cut_percent", 5),
             "%",
             |s| s.ai.unit_cost_cut_percent.into(),
             |s, v| s.ai.unit_cost_cut_percent = v as u16,
@@ -416,7 +427,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Unit,
             "custom.ai_hero_xp",
-            (0, 800, 5),
+            limits("ai.hero_xp_percent", 5),
             "%",
             |s| s.ai.hero_xp_percent.into(),
             |s, v| s.ai.hero_xp_percent = v as u16,
@@ -424,7 +435,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Battle,
             "custom.ai_lightning_turns",
-            (0, 800, 25),
+            limits("ai.lightning_turns_percent", 25),
             "%",
             |s| s.ai.lightning_turns_percent.into(),
             |s, v| s.ai.lightning_turns_percent = v as u16,
@@ -432,7 +443,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Battle,
             "custom.conquest_toll",
-            (0, 75, 1),
+            limits("world.conquest_toll_percent", 1),
             "%",
             |s| s.world.conquest_toll_percent.into(),
             |s, v| s.world.conquest_toll_percent = v as u8,
@@ -440,7 +451,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.city_bonus",
-            (0, 6, 1),
+            limits("world.neutral_city_size_bonus", 1),
             "",
             |s| s.world.neutral_city_size_bonus.into(),
             |s, v| s.world.neutral_city_size_bonus = v as u8,
@@ -448,7 +459,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.raider_size",
-            (0, 300, 5),
+            limits("world.raider_percent", 5),
             "%",
             |s| s.world.raider_percent.into(),
             |s, v| s.world.raider_percent = v as u16,
@@ -456,7 +467,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Difficulty,
             "custom.score",
-            (10, 500, 10),
+            limits("scoring.score_percent", 10),
             "%",
             |s| s.scoring.score_percent.into(),
             |s, v| s.scoring.score_percent = v as u16,
@@ -464,7 +475,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Wizard,
             "custom.max_books",
-            (5, 13, 1),
+            limits("wizards.max_books_per_realm", 1),
             "",
             |s| s.wizards.max_books_per_realm.into(),
             |s, v| s.wizards.max_books_per_realm = v as u8,
@@ -472,7 +483,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Wizard,
             "custom.max_books_total",
-            (12, 65, 1),
+            limits("wizards.max_books_total", 1),
             "",
             |s| s.wizards.max_books_total.into(),
             |s, v| s.wizards.max_books_total = v as u8,
@@ -486,7 +497,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Wizard,
             "custom.outlanders_ai",
-            (0, 9, 1),
+            limits("wizards.outlanders.ai", 1),
             "",
             |s| s.wizards.outlanders.ai.into(),
             |s, v| s.wizards.outlanders.ai = v as u8,
@@ -543,7 +554,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Unit,
             "custom.ai_defenders",
-            (0, 8, 1),
+            limits("ai.extra_defenders", 1),
             "",
             |s| s.ai.extra_defenders.into(),
             |s, v| s.ai.extra_defenders = v as u8,
@@ -557,7 +568,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Wizard,
             "custom.ai_merge",
-            (0, 100, 5),
+            limits("ai.wizards.consolidate_percent", 5),
             "%",
             |s| s.ai.wizards.consolidate_percent.into(),
             |s, v| s.ai.wizards.consolidate_percent = v as u8,
@@ -565,7 +576,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Wizard,
             "custom.ai_erasure_dice",
-            (0, 10, 1),
+            limits("ai.wizards.erasure_dice.0", 1),
             "",
             |s| s.ai.wizards.erasure_dice.0.into(),
             |s, v| s.ai.wizards.erasure_dice.0 = v as u8,
@@ -573,7 +584,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Wizard,
             "custom.ai_erasure_sides",
-            (0, 20, 1),
+            limits("ai.wizards.erasure_dice.1", 1),
             "",
             |s| s.ai.wizards.erasure_dice.1.into(),
             |s, v| s.ai.wizards.erasure_dice.1 = v as u8,
@@ -605,7 +616,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.opponents",
-            (1, i32::from(MAX_OPPONENTS), 1),
+            limits("basic.opponents", 1),
             "",
             |s| s.basic.opponents.into(),
             |s, v| s.basic.opponents = v as u8,
@@ -613,7 +624,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.land",
-            (1, 99, 1),
+            limits("basic.land_percent", 1),
             "%",
             |s| s.basic.land_percent.into(),
             |s, v| {
@@ -628,11 +639,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.map_width",
-            (
-                i32::from(*MAP_WIDTHS.start()),
-                i32::from(*MAP_WIDTHS.end()),
-                5,
-            ),
+            limits("basic.map_width", 5),
             "",
             |s| s.basic.map_width.into(),
             |s, v| s.basic.map_width = v as u16,
@@ -640,11 +647,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.map_height",
-            (
-                i32::from(*MAP_HEIGHTS.start()),
-                i32::from(*MAP_HEIGHTS.end()),
-                5,
-            ),
+            limits("basic.map_height", 5),
             "",
             |s| s.basic.map_height.into(),
             |s, v| s.basic.map_height = v as u16,
@@ -688,14 +691,14 @@ pub fn rows() -> Vec<Row> {
         row(
             Tab::Map,
             "custom.start_reveal_radius",
-            Kind::Half { min: 0, max: 20 },
+            half_limits("world.start_reveal_radius"),
             |s| s.world.start_reveal_radius.raw(),
             |s, v| s.world.start_reveal_radius = HalfInt::from_raw(v),
         ),
         num(
             Tab::Map,
             "custom.towers",
-            (0, 40, 1),
+            limits("basic.towers", 1),
             "",
             |s| s.basic.tower_count().into(),
             |s, v| s.basic.towers = Some(v as u8),
@@ -703,7 +706,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.neutral_cities",
-            (0, 60, 1),
+            limits("basic.neutral_cities", 1),
             "",
             |s| s.basic.neutral_city_count() as i32,
             |s, v| s.basic.neutral_cities = Some(v as u8),
@@ -717,7 +720,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.nodes_arcanus",
-            span(&NODES_RANGE),
+            limits("world.nodes_arcanus", 1),
             "",
             |s| s.node_count(0).into(),
             |s, v| s.world.nodes_arcanus = Some(v as u8),
@@ -725,7 +728,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.nodes_myrror",
-            span(&NODES_RANGE),
+            limits("world.nodes_myrror", 1),
             "",
             |s| s.node_count(1).into(),
             |s, v| s.world.nodes_myrror = Some(v as u8),
@@ -733,7 +736,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.mineral_arcanus",
-            span(&MINERAL_PERCENT_RANGE),
+            limits("world.mineral_percent_arcanus", 1),
             "%",
             |s| s.world.mineral_percent_arcanus.into(),
             |s, v| s.world.mineral_percent_arcanus = v as u8,
@@ -741,7 +744,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.mineral_myrror",
-            span(&MINERAL_PERCENT_RANGE),
+            limits("world.mineral_percent_myrror", 1),
             "%",
             |s| s.world.mineral_percent_myrror.into(),
             |s, v| s.world.mineral_percent_myrror = v as u8,
@@ -777,7 +780,7 @@ pub fn rows() -> Vec<Row> {
         sites(num(
             Tab::Map,
             "custom.strong_sites",
-            span(&SITES_RANGE),
+            limits("world.strong_sites", 1),
             "",
             |s| with_lairs_on(s).strong_site_count() as i32,
             |s, v| s.world.strong_sites = Some(v as u8),
@@ -785,7 +788,7 @@ pub fn rows() -> Vec<Row> {
         sites(num(
             Tab::Map,
             "custom.weak_sites",
-            span(&SITES_RANGE),
+            limits("world.weak_sites", 1),
             "",
             |s| with_lairs_on(s).weak_site_count() as i32,
             |s, v| s.world.weak_sites = Some(v as u8),
@@ -793,7 +796,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Map,
             "custom.lair_guards",
-            (0, 300, 5),
+            limits("world.lair_guard_percent", 5),
             "%",
             |s| s.world.lair_guard_percent.into(),
             |s, v| s.world.lair_guard_percent = v as u16,
@@ -813,7 +816,7 @@ pub fn rows() -> Vec<Row> {
         with_lairs(num(
             Tab::Map,
             "custom.monster_start",
-            (MONSTER_START_EARLIEST.into(), MONSTER_START_TURN.into(), 10),
+            limits("world.monster_start_turn", 10),
             "",
             |s| s.world.monster_start_turn.into(),
             |s, v| s.world.monster_start_turn = v as u8,
@@ -845,7 +848,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Economy,
             "custom.max_city_size",
-            span(&MAX_CITY_SIZE_RANGE),
+            limits("rules.max_city_size", 1),
             "",
             |s| s.rules.max_city_size.into(),
             |s, v| s.rules.max_city_size = v as u8,
@@ -853,7 +856,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Economy,
             "custom.min_city_distance",
-            span(&MIN_CITY_DISTANCE_RANGE),
+            limits("rules.min_city_distance", 1),
             "",
             |s| s.rules.min_city_distance.into(),
             |s, v| s.rules.min_city_distance = v as u8,
@@ -873,7 +876,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Economy,
             "custom.lair_treasure",
-            (0, 500, 5),
+            limits("world.lair_treasure_percent", 5),
             "%",
             |s| s.world.lair_treasure_percent.into(),
             |s, v| s.world.lair_treasure_percent = v as u16,
@@ -915,7 +918,7 @@ pub fn rows() -> Vec<Row> {
             ..num(
                 Tab::Magic,
                 "custom.arcane_cap",
-                (0, i32::from(u8::MAX), 1),
+                limits("rules.arcane_candidate_cap", 1),
                 "",
                 |s| s.rules.arcane_candidate_cap.into(),
                 |s, v| s.rules.arcane_candidate_cap = v as u8,
@@ -942,7 +945,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Battle,
             "custom.max_battle_side",
-            (1, MAX_STACK as i32, 1),
+            limits("rules.max_battle_side", 1),
             "",
             |s| s.rules.max_battle_side as i32,
             |s, v| s.rules.max_battle_side = v as usize,
@@ -950,7 +953,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Battle,
             "custom.max_tile",
-            (MAX_STACK as i32, MAX_TILE_LIMIT as i32, 1),
+            (MAX_STACK as i32, limits("rules.max_tile", 1).1, 1),
             "",
             |s| s.rules.max_tile as i32,
             |s, v| s.rules.max_tile = v as usize,
@@ -1011,7 +1014,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Unit,
             "custom.trireme_capacity",
-            (TRIREME_CAPACITY.into(), MAX_SHIP_CAPACITY.into(), 1),
+            limits("rules.trireme_capacity", 1),
             "",
             |s| s.rules.trireme_capacity.into(),
             |s, v| s.rules.trireme_capacity = v as u8,
@@ -1019,7 +1022,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Unit,
             "custom.galley_capacity",
-            (GALLEY_CAPACITY.into(), MAX_SHIP_CAPACITY.into(), 1),
+            limits("rules.galley_capacity", 1),
             "",
             |s| s.rules.galley_capacity.into(),
             |s, v| s.rules.galley_capacity = v as u8,
@@ -1080,7 +1083,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Diplomacy,
             "custom.event_pressure",
-            (10, 200, 5),
+            limits("events.pressure_percent", 5),
             "%",
             |s| s.events.pressure_percent.into(),
             |s, v| s.events.pressure_percent = v as u16,
@@ -1088,7 +1091,7 @@ pub fn rows() -> Vec<Row> {
         num(
             Tab::Diplomacy,
             "custom.event_start",
-            span(&EVENT_START_TURN_RANGE),
+            limits("events.start_turn", 1),
             "",
             |s| s.events.start_turn.into(),
             |s, v| s.events.start_turn = v as u8,

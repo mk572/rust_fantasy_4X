@@ -13,7 +13,7 @@ use f4x_core::check::world_problems;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::Event;
-use f4x_def::settings::{GameSettings, SpellAccess, MAP_HEIGHTS, MAP_WIDTHS};
+use f4x_def::settings::{GameSettings, SpellAccess};
 use f4x_def::testdir::{sample, shipped};
 use f4x_master::Entry;
 use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Replay, Seat, Status, Until};
@@ -30,7 +30,7 @@ pub struct Spec {
 fn shipped_settings(_: &mut GameSettings) {}
 
 pub fn cut() -> Vec<Spec> {
-    let most = f4x_def::settings::MAX_OPPONENTS + 1;
+    let most = GameSettings::range_of::<u8>("basic.opponents").end() + 1;
     vec![
         Spec {
             name: "2 wizards",
@@ -49,8 +49,10 @@ pub fn cut() -> Vec<Spec> {
             seed: 3,
             wizards: most,
             settings: |s| {
-                s.basic.map_width = *MAP_WIDTHS.end();
-                s.basic.map_height = *MAP_HEIGHTS.end();
+                s.basic.map_width =
+                    *f4x_def::settings::GameSettings::range_of::<u16>("basic.map_width").end();
+                s.basic.map_height =
+                    *f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height").end();
             },
         },
         Spec {
@@ -58,8 +60,10 @@ pub fn cut() -> Vec<Spec> {
             seed: 3,
             wizards: 2,
             settings: |s| {
-                s.basic.map_width = *MAP_WIDTHS.start();
-                s.basic.map_height = *MAP_HEIGHTS.start();
+                s.basic.map_width =
+                    *f4x_def::settings::GameSettings::range_of::<u16>("basic.map_width").start();
+                s.basic.map_height =
+                    *f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height").start();
             },
         },
         Spec {

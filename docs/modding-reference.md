@@ -121,7 +121,7 @@ A mod's file lists only the rows it adds or replaces. It is **not** the `change/
 | `race_art.ron` | `(num, townsfolk, score_icon, portrait, gem, hall)` | by the race's `num`; a race without a row has no pictures of its own |
 | `spell_art.ron` | `spells: {num: [(file, role)]}`, `shared`, `city`, `glow`, `play`, `curses` | a spell's picture replaces its picture of the same `role`; shared ones are added; `city`, `glow` and `play` say how the spell is shown. Files as above; `Icon`, `Curse`, `CityIcon`, `FieldIcon` and `Ward` are a lasting spell's |
 | `sound.ron` | `spells`, `units`, `global_music` maps | key by key |
-| `client_settings.ron` | `language`, preferences | the fields named |
+| `client_settings.ron` | `language`, volumes, `art_scale`, preferences | the fields named |
 | `hotkeys.ron` | | the mods' keys are defaults under the player's |
 | `help_screens.ron` | by `id` | upsert |
 

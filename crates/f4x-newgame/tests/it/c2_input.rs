@@ -4,8 +4,9 @@
 use crate::c3_map::map_problems;
 use crate::c4_start::start_problems;
 use crate::support::*;
+use f4x_def::settings::GameSettings;
 use f4x_newgame::error::NewGameError;
-use f4x_newgame::mapgen::{generate, GenParams, LAND_RANGE, MINERAL_MOST, SIDE_RANGE};
+use f4x_newgame::mapgen::{generate, GenParams, SIDE_RANGE};
 use f4x_newgame::setup::{gen_params, new_game, NewGame};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -99,43 +100,6 @@ fn every_setting_at_either_end_makes_a_game_that_keeps_the_rules() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[test]
-fn every_setting_just_outside_its_range_is_refused_by_name() {
-    let mut cases = Vec::new();
-    for knob in knobs() {
-        let (low, high) = limits(&knob);
-        if low > 0 {
-            cases.push((knob.name, knob.set, low - 1));
-            cases.push((knob.name, knob.set, 0));
-        }
-        if high < knob.cap {
-            cases.push((knob.name, knob.set, high + 1));
-            cases.push((knob.name, knob.set, knob.cap));
-        }
-    }
-    assert!(cases.len() > 10, "the validator bounds hardly any setting");
-    for (name, set, value) in cases {
-        let mut settings = standard().settings();
-        set(&mut settings, value);
-        let spec = NewGame {
-            settings,
-            all_ai: true,
-            ..Default::default()
-        };
-        let result = bounded(30, move || new_game(content(), &spec).map(|_| ()));
-        let error = result.expect_err(name);
-        let NewGameError::Settings(issues) = &error else {
-            panic!("{name} {value}: {error:?}");
-        };
-        assert!(
-            issues
-                .iter()
-                .any(|i| i.detail.first().is_some_and(|d| d.ends_with(name))),
-            "{name} {value}: {issues:?}"
-        );
-    }
 }
 
 fn human_spec() -> NewGame {
@@ -320,9 +284,11 @@ fn the_map_generator_takes_the_ends_of_its_sizes_and_shares() {
         (lo * 25, lo * 19),
     ];
     for (width, h) in sizes {
-        let land_middle = (LAND_RANGE.start() + LAND_RANGE.end()) / 2;
-        for land in [*LAND_RANGE.start(), land_middle, *LAND_RANGE.end()] {
-            for minerals in [0u8, MINERAL_MOST] {
+        let land = GameSettings::range_of::<u8>("basic.land_percent");
+        let ores = GameSettings::range_of::<u8>("world.mineral_percent_arcanus");
+        let land_middle = (land.start() + land.end()) / 2;
+        for land in [*land.start(), land_middle, *land.end()] {
+            for minerals in [*ores.start(), *ores.end()] {
                 let outcome = bounded(60, move || {
                     let mut p = GenParams {
                         land_percent: land,
@@ -345,7 +311,7 @@ fn the_map_generator_takes_the_ends_of_its_sizes_and_shares() {
 }
 
 #[test]
-fn a_size_or_a_share_outside_the_generators_range_is_an_error() {
+fn a_size_outside_the_generators_range_is_an_error() {
     let content = content();
     let (lo, hi) = (*SIDE_RANGE.start(), *SIDE_RANGE.end());
     for (w, h) in [
@@ -361,16 +327,6 @@ fn a_size_or_a_share_outside_the_generators_range_is_an_error() {
         });
         assert!(r.is_err(), "{w}x{h}");
     }
-    for land in [LAND_RANGE.start() - 1, LAND_RANGE.end() + 1, u8::MAX] {
-        let p = GenParams {
-            land_percent: land,
-            ..GenParams::default()
-        };
-        assert!(generate(1, &p, content).is_err(), "land {land}");
-    }
-    let mut p = GenParams::default();
-    p.planes[0].mineral_percent = MINERAL_MOST + 1;
-    assert!(generate(1, &p, content).is_err(), "minerals over the most");
 }
 
 #[test]

@@ -33,7 +33,7 @@ impl Case {
 fn temper_part(view: &PlayerView, from: PlayerId, k: &RazeLevers) -> Option<i32> {
     let temper = view
         .wizard()
-        .map(|w| crate::objective::temper(w.personality(), view.difficulty()));
+        .map(|w| crate::objective::temper(view.levers(), w.personality(), view.difficulty()));
     match temper {
         Some(Personality::Peaceful) => None,
         Some(Personality::Lawful) => (view.treaty_with(from) == Treaty::War).then_some(0),

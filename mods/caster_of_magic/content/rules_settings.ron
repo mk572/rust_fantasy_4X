@@ -4,7 +4,6 @@ Patch(
     // Random events are as likely on every level, and at least five turns apart.
     event_pressure_percent: Some(100),
     event_start_turn: Some(5),
-    neutral_cities_per_plane: 7,
     // The fortress adds no power for standing on Myrror.
     myrror_fortress_power: 0,
     // The new game asks for the minerals and the climate too.
@@ -19,7 +18,7 @@ Patch(
         (id: "large", land_percent: 23),
         (id: "huge", land_percent: 29),
     ],
-    new_game: (difficulty: 1, land_percent: 17, magic_strength: 2),
+    new_game: (difficulty: 1, land_percent: 17, magic_strength: 2, counts: (neutral_cities: 7)),
     map_sizes: [
         (id: "small", width: 45, height: 30, towers: 3, neutral_cities: 4),
         (id: "medium", width: 60, height: 40, towers: 6, neutral_cities: 7),

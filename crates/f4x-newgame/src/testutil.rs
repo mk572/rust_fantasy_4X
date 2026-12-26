@@ -117,8 +117,8 @@ pub fn standard() -> WorldCase {
 
 pub fn sizes() -> Vec<(u16, u16)> {
     let (w, h) = (
-        f4x_def::settings::MAP_WIDTHS,
-        f4x_def::settings::MAP_HEIGHTS,
+        f4x_def::settings::GameSettings::range_of::<u16>("basic.map_width"),
+        f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height"),
     );
     let std = standard();
     let mut v = vec![

@@ -38,8 +38,6 @@ pub fn parse_retort(rules: &f4x_core::rules::Rules, text: &str) -> Option<Retort
         .map(|(id, _)| id)
 }
 
-pub use f4x_core::world::setting::{LAND_LARGE, LAND_MEDIUM, LAND_SMALL};
-
 #[derive(Debug, Clone, Default)]
 pub struct NewGame {
     pub seed: u64,
@@ -64,7 +62,13 @@ impl NewGame {
 }
 
 pub fn gen_params(settings: &GameSettings) -> GenParams {
-    let params = GenParams {
+    let plane = |k: usize, percent: u8| PlaneParams {
+        mineral_percent: percent,
+        node_count: settings.node_count(k),
+    };
+    GenParams {
+        width: settings.basic.map_width.into(),
+        height: settings.basic.map_height.into(),
         land_percent: settings.basic.land_percent,
         difficulty: settings.basic.difficulty,
         magic_strength: settings.basic.magic_strength,
@@ -79,16 +83,6 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
             treasure: settings.rules.treasure_patch_150,
             no_heroes: !settings.world.heroes_enabled,
         },
-        ..GenParams::sized(
-            u32::from(settings.basic.map_width),
-            u32::from(settings.basic.map_height),
-        )
-    };
-    let plane = |k: usize, percent: u8| PlaneParams {
-        mineral_percent: percent,
-        node_count: settings.node_count(k),
-    };
-    GenParams {
         tower_count: settings.basic.tower_count(),
         strong_sites: settings.strong_site_count(),
         weak_sites: settings.weak_site_count(),
@@ -96,7 +90,7 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
             plane(0, settings.world.mineral_percent_arcanus),
             plane(1, settings.world.mineral_percent_myrror),
         ],
-        ..params
+        counts: settings.basic.counts,
     }
 }
 
@@ -644,13 +638,13 @@ fn start_player(
         .copied()
         .unwrap_or(8 - u32::from(player.0) / 3);
     let ore_max = wizard_rules.start_ore_max;
-    let passes: &[(u32, u32, u32)] = if site.is_some() {
-        &[(0, 0, 0)]
+    let passes: Vec<(u32, u32, u32)> = if site.is_some() {
+        vec![(0, 0, 0)]
     } else {
-        &[
-            (16, 3, need),
-            (10, 3, need),
-            (10, 1, need),
+        vec![
+            (wizard_rules.start_apart.0, wizard_rules.start_clear.0, need),
+            (wizard_rules.start_apart.1, wizard_rules.start_clear.0, need),
+            (wizard_rules.start_apart.1, wizard_rules.start_clear.1, need),
             // 1.60: a starting city always has a maximum population of at least 5.
             (0, 0, world.content().rules.config.wizard.min_start_size),
             (0, 0, 0),
@@ -659,7 +653,7 @@ fn start_player(
     if let Some(site) = site {
         spots = vec![(site.x, site.y)];
     }
-    for &(apart, clear, size) in passes {
+    for &(apart, clear, size) in &passes {
         for &(x, y) in &spots {
             let pos = Position { plane, x, y };
             if fortresses
@@ -838,19 +832,24 @@ mod tests {
 
     fn every_start_spot_case() -> impl Iterator<Item = (u32, u32, u8, u8)> {
         let most = shipped().settings.max_opponents + 1;
-        f4x_def::settings::MAP_WIDTHS.flat_map(move |w| {
-            f4x_def::settings::MAP_HEIGHTS.flat_map(move |h| {
-                (1..=most)
-                    .flat_map(move |n| (0..n).map(move |k| (u32::from(w), u32::from(h), k, n)))
-            })
+        f4x_def::settings::GameSettings::range_of::<u16>("basic.map_width").flat_map(move |w| {
+            f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height").flat_map(
+                move |h| {
+                    (1..=most)
+                        .flat_map(move |n| (0..n).map(move |k| (u32::from(w), u32::from(h), k, n)))
+                },
+            )
         })
     }
 
     #[test]
     fn the_start_spots_are_inside_the_map_and_apart_for_every_size_and_number_of_wizards() {
         let most = shipped().settings.max_opponents + 1;
-        for w in f4x_def::settings::MAP_WIDTHS.map(u32::from) {
-            for h in f4x_def::settings::MAP_HEIGHTS.map(u32::from) {
+        for w in f4x_def::settings::GameSettings::range_of::<u16>("basic.map_width").map(u32::from)
+        {
+            for h in
+                f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height").map(u32::from)
+            {
                 for n in 1..=most {
                     let spots: Vec<_> = (0..n).map(|k| anchor(w, h, k, n)).collect();
                     assert!(
@@ -902,7 +901,7 @@ mod tests {
 
     #[test]
     fn a_start_row_that_is_exactly_a_half_goes_up_on_every_odd_height() {
-        for h in f4x_def::settings::MAP_HEIGHTS
+        for h in f4x_def::settings::GameSettings::range_of::<u16>("basic.map_height")
             .map(u32::from)
             .filter(|h| h % 2 == 1)
         {

@@ -10,7 +10,7 @@ never by the number in a script.
 
 ## Outstanding tasks
 
-Open as of 2026-12-25. Parity is with the mod, so an effect that is rare or random is still to be built.
+Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or random is still to be built.
 
 1. Audit the scripts the table below marks as not checked or partly checked: unit statistics (`DisAbil.CAS`,
    `UnitCalc.CAS`, the hero abilities and score options of `UnitCalcPre.CAS`), combat (`EnterCombat.CAS`,
@@ -21,6 +21,13 @@ Open as of 2026-12-25. Parity is with the mod, so an effect that is rare or rand
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
    - Planetary Mastery: the mod's earthquake strikes at once; ours is a free casting the wizard aims.
    - Nature Embrace: a unit standing in a monster's way is still fought.
+   - Blizzard and Fire Storm change the land: to tundra, or to desert with a chance of a gem vein (`World::work_land`).
+   - An Earth Elemental summoned in battle takes gifts from the ores and the ground of the square.
+   - Stasis cast by a wizard with Domain of the Enchanter is permanent.
+   - 338 `rebuild`: a hero gets none of its bonuses.
+   - Meteor Storm: check whether the keeper's strike hits once more.
+   - The spell tables were compared number by number; still unclear are Blood Lust, Marionette, Archmage's Guidance, some
+     rarities, and the second rows of Flame Blade, Berserk and Construct Catapult.
 3. Go through the judgement calls below and close those that differ from the mod.
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
 5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are

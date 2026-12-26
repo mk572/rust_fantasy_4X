@@ -1,0 +1,241 @@
+// The least and the greatest value the numbers of the setting files may have, so that no setting, of the game or
+// of a mod, breaks the game (a division by nothing, a die without sides, a map too large to make, a sum that does
+// not fit). It says what the game can take, not what plays well: the values themselves are in the setting files.
+//
+// `files`: the setting files a row is about. `fields`: the way to the number inside a record or a row of the file,
+// its names joined by `.`; the parts of a list have the way of the list, those of a pair `.0` and `.1`. In a name
+// `*` stands for any letters; `**` stands for any number of names. OF THE ROWS THAT FIT A NUMBER THE LAST ONE
+// COUNTS, so the general rows come first and the exceptions after them.
+//
+// Read by `f4x_def::load::limit`, which the loading of the content and of mods, the options of a new game and the
+// one test of the settings' values use (`docs/testing.md`, "The limits of the settings"). It is built into the
+// program: a mod cannot change it. What depends on a second setting (at most the opponents there can be, a list
+// that rises) is checked by the loader, not here.
+
+[
+    // --- What a number of a file may be when no later row says otherwise ---
+    (files: ["abilities.ron", "battle.ron", "buildings.ron", "features.ron", "heroes.ron", "item_powers.ron",
+             "items.ron", "lairs.ron", "level_paths.ron", "races.ron", "realms.ron", "retorts.ron", "rules.ron",
+             "spells.ron", "terrain.ron", "units.ron", "wizards.ron"],
+     fields: ["**"], min: 0, max: 10000),
+    (files: ["ai_strategy.ron", "ai_battle.ron", "unit_estimate.ron"], fields: ["**"], min: 0, max: 10000),
+    (files: ["rules_settings.ron"], fields: ["**"], min: 0, max: 1000),
+
+    // --- The numbers of things and their help topics: a number names them (that it names one is checked apart) ---
+    (files: ["abilities.ron", "buildings.ron", "features.ron", "item_powers.ron", "items.ron", "level_paths.ron",
+             "races.ron", "retorts.ron", "spells.ron", "terrain.ron", "units.ron", "wizards.ron"],
+     fields: ["num"], min: 0, max: 65534),
+    (files: ["features.ron", "terrain.ron"], fields: ["num"], min: 1, max: 65534),
+    (files: ["abilities.ron", "buildings.ron", "races.ron", "realms.ron", "retorts.ron", "spells.ron", "wizards.ron"],
+     fields: ["help"], min: 0, max: 65534),
+
+    // --- What is added to a number of a unit, a city or a wizard: it may take away ---
+    (files: ["abilities.ron", "buildings.ron", "items.ron", "level_paths.ron", "races.ron", "retorts.ron",
+             "rules.ron", "spells.ron"],
+     fields: ["**.Modify.**"], min: -10000, max: 10000),
+    (files: ["battle.ron", "rules.ron", "spells.ron", "races.ron", "buildings.ron"],
+     fields: ["**.*modifier", "**.*_to_hit", "**.scaled.times", "**.enemy_scaled.times", "confuses_fantastic", "outpost_growth"],
+     min: -1000, max: 10000),
+
+    // --- Shares in percent: beyond ten times the whole nothing sensible is left of a game ---
+    (files: ["abilities.ron", "battle.ron", "buildings.ron", "features.ron", "lairs.ron", "races.ron", "retorts.ron",
+             "rules.ron", "spells.ron", "terrain.ron", "units.ron"],
+     fields: ["**.*percent*", "**.*_pct"], min: 0, max: 1000),
+
+    // --- What is divided by, and dice: never nothing ---
+    (files: ["abilities.ron", "battle.ron", "buildings.ron", "heroes.ron", "lairs.ron", "retorts.ron", "rules.ron",
+             "spells.ron"],
+     fields: ["**.*divisor", "**.divide", "**.computer_divide", "**.denominator", "**.*_die", "**.die",
+              "**.sides", "**.*one_in", "**.every", "**.ratio.1", "**.fame_per", "**.*_step",
+              "**.step", "**.*_spread", "maker.books_per_charge"],
+     min: 1, max: 10000),
+    // An amount for each step, and what nothing switches off.
+    (files: ["retorts.ron"], fields: ["node_power_per_step"], min: 0, max: 1000),
+    (files: ["spells.ron"], fields: ["**.Slay.mana_per_step"], min: 0, max: 10000),
+    (files: ["buildings.ron"], fields: ["heal_divisor"], min: 0, max: 100),
+    (files: ["rules.ron"], fields: ["spell_effects.roots_width_divisor"], min: 0, max: 1000),
+    (files: ["abilities.ron"], fields: ["least_damage.divisor"], min: 1, max: 1000),
+
+    // --- Prices and research: a wizard's stock and the sums over all cities must hold them ---
+    (files: ["buildings.ron", "item_powers.ron", "items.ron", "units.ron", "retorts.ron"],
+     fields: ["cost", "hero.hire_cost"], min: 0, max: 100000),
+    (files: ["buildings.ron"], fields: ["cost"], min: 1, max: 100000),
+    (files: ["spells.ron"], fields: ["cost"], min: 0, max: 2000000),
+    (files: ["spells.ron"], fields: ["research_cost"], min: 1, max: 2000000),
+    (files: ["rules.ron"], fields: ["item.enchant_max_power_cost", "item.random_max_power_cost"],
+     min: 0, max: 1000000),
+    (files: ["lairs.ron"], fields: ["node_cap", "strong_budget.**", "weak_budget.**", "tower_budget.**",
+             "patch_150.*_budget.**"], min: 0, max: 100000),
+    (files: ["lairs.ron"], fields: ["*_budget.rolls", "*_budget.step",
+             "patch_150.*_budget.rolls", "patch_150.*_budget.step"], min: 1, max: 10000),
+
+    // --- terrain.ron, features.ron ---
+    (files: ["terrain.ron"], fields: ["food", "move_cost"], min: 0, max: 100),
+    (files: ["features.ron"], fields: ["city.food", "city.gold", "city.mana"], min: 0, max: 1000),
+    (files: ["features.ron"], fields: ["spawn.weight"], min: 1, max: 10000),
+    (files: ["features.ron"], fields: ["weapons"], min: 0, max: 3),
+
+    // --- units.ron: hit points and casting pools run higher than the other numbers of a unit ---
+    (files: ["units.ron"], fields: ["stats.*"], min: 0, max: 99),
+    (files: ["units.ron"], fields: ["stats.ToHit", "stats.ToBlock"], min: -99, max: 99),
+    (files: ["units.ron"], fields: ["stats.CasterMana"], min: 0, max: 999),
+    (files: ["units.ron"], fields: ["stats.MaxHp"], min: 1, max: 999),
+    (files: ["units.ron"], fields: ["stats.Figures"], min: 1, max: 99),
+    (files: ["units.ron"], fields: ["stats.Moves"], min: 0.5, max: 99),
+    (files: ["units.ron"], fields: ["upkeep.*"], min: 0, max: 1000),
+    (files: ["units.ron"], fields: ["cuts.**"], min: -1000, max: 100),
+    (files: ["units.ron"], fields: ["cast.charges"], min: 1, max: 100),
+
+    // --- spells.ron ---
+    (files: ["spells.ron"], fields: ["by_relations.*"], min: -1000, max: 1000),
+    (files: ["spells.ron"], fields: ["**.Summon.count"], min: 1, max: 9),
+    (files: ["spells.ron"], fields: ["**.Damage.amount", "**.Heal", "**.Exalt"], min: 1, max: 1000),
+    (files: ["spells.ron"], fields: ["save.modifier"], min: -1000, max: 1000),
+
+    // --- items.ron ---
+    (files: ["items.ron"], fields: ["spell_skill", "spell_save"], min: 0, max: 1000),
+
+    // --- realms.ron: the parts of a colour ---
+    (files: ["realms.ron"], fields: ["color.*"], min: 0, max: 255),
+
+    // --- battle.ron ---
+    (files: ["battle.ron"], fields: ["fields.*.defense", "fields.*.melee", "fields.*.ranged", "fields.*.resistance",
+             "fields.*.to_block", "fields.*.to_hit", "spells.warp_creature.*", "changes.stasis_in_battle",
+             "fields.terror_to_hit", "lucky.*"], min: -1000, max: 1000),
+    (files: ["battle.ron"], fields: ["movement.*"], min: 0.5, max: 100),
+    (files: ["battle.ron"], fields: ["movement.diagonal_extra", "movement.scenery_extra"], min: 0, max: 100),
+    // Of a whole: no more than all of it.
+    (files: ["battle.ron"], fields: ["armor_piercing_defense_percent", "background_mana_percent", "flee.*loss_percent",
+             "spells.raise_dead_figures_percent"], min: 0, max: 100),
+    (files: ["battle.ron"], fields: ["demon_squares", "combat_die.success_from", "combat_die.plus_sides"],
+     min: 1, max: 1000),
+    // Counted from the middle of the city, which is five squares wide.
+    (files: ["battle.ron"], fields: ["city_wall.ring"], min: 0, max: 2),
+    // A battle has to end.
+    (files: ["battle.ron"], fields: ["turn_limit"], min: 1, max: 1000),
+    (files: ["battle.ron"], fields: ["to_hit.range_penalty_squares"], min: 1, max: 100),
+    // The squares of the battle map, which is of one size.
+
+    // --- lairs.ron: a site holds no more guards than a battle has places for ---
+    (files: ["lairs.ron"], fields: ["max_guards", "max_first_guards", "patch_150.max_first_guards"], min: 1, max: 9),
+    (files: ["lairs.ron"], fields: ["coin_rolls", "item_rolls", "node_rolls", "patch_150.coin_rolls",
+             "patch_150.item_rolls", "spell_rarities", "double_chance", "node_tiles.rolls", "node_tiles.step", "apparent_percent"],
+     min: 1, max: 1000),
+    // A spell's rarity.
+    (files: ["lairs.ron"], fields: ["spell_total", "arcane_rarity_cap"], min: 1, max: 4),
+
+    // --- rules.ron ---
+    (files: ["rules.ron"], fields: ["racial_unrest.**", "node.warped_power", "threat.clocks.**",
+             "diplomacy.*_relation", "city.razing_fame_percent", "spell_effects.divine_order.**",
+             "spell_effects.altar_of_peace.*"], min: -1000, max: 1000),
+    (files: ["rules.ron"], fields: ["map.land_lattice", "map.tundra_reach", "map.site_spacing"], min: 1, max: 100),
+    (files: ["rules.ron"], fields: ["map.shares.*"], min: 0, max: 999),
+    (files: ["rules.ron"], fields: ["offer.item_price_markup"], min: 1, max: 100),
+    // The books a wizard can hold of one realm, and the slots of the research screen.
+    (files: ["rules.ron"], fields: ["wizard.creation_picks"], min: 1, max: 20),
+    (files: ["rules.ron"], fields: ["wizard.research_slots"], min: 1, max: 8),
+    (files: ["rules.ron"], fields: ["wizard.min_start_size"], min: 1, max: 25),
+    (files: ["rules.ron"], fields: ["wizard.food_per_gold", "city.police_per_rebel",
+             "city.neutral.citizens_per_defender", "score.townsfolk_per_point", "autobuild.cities_per_*",
+             "diplomacy.cities_per_land", "item.max_powers", "item.search_tries"], min: 1, max: 1000),
+    (files: ["rules.ron"], fields: ["garrison_minimum.*"], min: 0, max: 9),
+    (files: ["rules.ron"], fields: ["score.best_possible"], min: 1, max: 1000000),
+    (files: ["rules.ron"], fields: ["ore_blocks.block"], min: 1, max: 10000),
+    (files: ["rules.ron"], fields: ["map.squares_per_lake"], min: 1, max: 100000),
+    (files: ["rules.ron"], fields: ["map.river_source_height"], min: 0, max: 255),
+    (files: ["rules.ron"], fields: ["wizard.start_apart.*", "wizard.start_clear.*"], min: 0, max: 60),
+    (files: ["rules.ron"], fields: ["months_per_year"], min: 1, max: 100),
+    // A step over open ground that costs nothing never ends a turn; one along a road may cost nothing.
+    (files: ["rules.ron"], fields: ["step.open"], min: 0.5, max: 100),
+    (files: ["rules.ron"], fields: ["step.road"], min: 0, max: 100),
+    // The city screen draws the squares a city works in the room of five by five.
+    (files: ["rules.ron"], fields: ["city.area_radius"], min: 1, max: 4),
+    (files: ["rules.ron"], fields: ["city.sight"], min: 0, max: 20),
+    (files: ["rules.ron"], fields: ["city.farmer_food", "city.worker_production"], min: 0, max: 100),
+    (files: ["rules.ron"], fields: ["map.start_road_range"], min: 0, max: 100),
+    (files: ["rules.ron"], fields: ["diplomacy.land_size_from"], min: 0, max: 100),
+
+    // --- unit_estimate.ron ---
+    (files: ["unit_estimate.ron"], fields: ["weights.weight"], min: -1000, max: 1000),
+    (files: ["unit_estimate.ron"], fields: ["hero_factor", "fixed.factor"], min: 0.001, max: 1000),
+    (files: ["unit_estimate.ron"], fields: ["shot_cap"], min: 1, max: 1000),
+
+    // --- ai_strategy.ron: shares of a whole, what is divided by, and feelings, which run below nothing ---
+    (files: ["ai_strategy.ron"],
+     fields: ["**.move_share", "**.stasis_share", "**.spell_lock_share", "**.output_time_value", "**.wound_share",
+              "**.calm_defence", "**.military_share", "**.shared_share", "**.neutral_share", "**.late_force_cut",
+              "**.late_garrison_cut", "**.tall_below", "**.wide_above", "**.no_limit", "**.least_need",
+              "**.blind_share", "**.stake_*"], min: 0, max: 1),
+    (files: ["ai_strategy.ron"], fields: ["**.immune_discount"], min: 0.001, max: 1),
+    (files: ["ai_strategy.ron"],
+     fields: ["**.time_stop_turns", "**.resources_per_rating", "**.mana_per_soldier", "**.most_paying_turns",
+              "**.split_step", "**.*cities_per_*", "**.fame_per_point", "**.mood_div", "**.built_per_point",
+              "city_site.enemy_range", "**.fighters_per_ship", "**.gold_spread_turns", "building.horizon",
+              "**.reserve_turns", "**.*divisor", "**.gold_step", "**.tribute_fear_per_step", "**.spell_gift_every",
+              "**.diminish_step", "**.good_diminish_step", "**.overcrowd_every", "**.drift_down_every",
+              "**.gift_steps", "**.drift_range"], min: 0.001, max: 10000),
+    (files: ["ai_strategy.ron"],
+     fields: ["diplomacy.audience_refused_below", "diplomacy_b.*_below", "opinion.city_spells.1",
+              "opinion.enchantments.value", "spell_value.army_spells.rivals", "spell_value.army_spells.share"],
+     min: -1000, max: 1000),
+    (files: ["ai_strategy.ron"], fields: ["economy.tall_below", "economy.wide_above"], min: 0, max: 1),
+    (files: ["ai_battle.ron"],
+     fields: ["**.least_hit_share", "**.merge_*_health", "**.surface_far_health", "**.blow_share", "**.kill_odds",
+              "**.heal_health", "**.recall_health", "**.breach_far_part"], min: 0, max: 1),
+    (files: ["ai_battle.ron"], fields: ["**.mana_softening"], min: 0.001, max: 10000),
+
+    (files: ["ai_strategy.ron"], fields: ["shared.fiercer_above_difficulty"], min: 0, max: 100),
+
+    // --- rules_settings.ron: the choices of a new game (`levels.*` are the options of the game screen; a player's
+    // own settings and sets of settings are held to the same rows) ---
+    (files: ["rules_settings.ron"], fields: ["max_opponents", "new_game.opponents"], min: 1, max: 9),
+    (files: ["rules_settings.ron"], fields: ["levels.wizards.outlanders.ai"], min: 0, max: 9),
+    (files: ["rules_settings.ron"], fields: ["levels.wizards.outlanders.human"], min: 0, max: 1),
+    (files: ["rules_settings.ron"], fields: ["land_sizes.land_percent", "new_game.land_percent"], min: 1, max: 99),
+    (files: ["rules_settings.ron"], fields: ["map_sizes.width", "new_game.map_width"], min: 45, max: 90),
+    (files: ["rules_settings.ron"], fields: ["map_sizes.height", "new_game.map_height"], min: 30, max: 60),
+    (files: ["rules_settings.ron"], fields: ["new_game.towers", "map_sizes.towers"], min: 0, max: 40),
+    (files: ["rules_settings.ron"], fields: ["new_game.neutral_cities", "map_sizes.neutral_cities"], min: 0, max: 60),
+    (files: ["rules_settings.ron"], fields: ["new_game.counts.squares", "new_game.counts.squares_per_wizard"], min: 1, max: 100000),
+    (files: ["rules_settings.ron"], fields: ["new_game.counts.towers", "new_game.counts.nodes.*"], min: 0, max: 40),
+    (files: ["rules_settings.ron"], fields: ["new_game.counts.neutral_cities"], min: 0, max: 60),
+    (files: ["rules_settings.ron"], fields: ["new_game.counts.*_sites"], min: 0, max: 100),
+    // A side of a battle has nine places on the battle map; a tower holds twice the units of a square.
+    (files: ["rules_settings.ron"], fields: ["levels.rules.max_battle_side"], min: 1, max: 9),
+    (files: ["rules_settings.ron"], fields: ["levels.rules.max_tile", "setting_sets.changes.max_tile"], min: 1, max: 50),
+    (files: ["rules_settings.ron"], fields: ["levels.rules.max_city_size"], min: 5, max: 40),
+    (files: ["rules_settings.ron"], fields: ["levels.rules.min_city_distance"], min: 2, max: 5),
+    (files: ["rules_settings.ron"], fields: ["levels.rules.trireme_capacity", "setting_sets.changes.trireme_capacity"],
+     min: 2, max: 8),
+    (files: ["rules_settings.ron"], fields: ["levels.rules.galley_capacity", "setting_sets.changes.galley_capacity"],
+     min: 5, max: 8),
+    (files: ["rules_settings.ron"], fields: ["levels.events.start_turn", "event_start_turn"], min: 1, max: 50),
+    (files: ["rules_settings.ron"], fields: ["levels.events.pressure_percent", "event_pressure_percent"],
+     min: 10, max: 200),
+    (files: ["rules_settings.ron"], fields: ["levels.scoring.score_percent"], min: 10, max: 500),
+    (files: ["rules_settings.ron"], fields: ["levels.world.nodes_*"], min: 0, max: 40),
+    (files: ["rules_settings.ron"], fields: ["levels.world.*_sites"], min: 0, max: 100),
+    (files: ["rules_settings.ron"], fields: ["levels.world.mineral_percent_*"], min: 0, max: 30),
+    (files: ["rules_settings.ron"], fields: ["levels.world.mineral_level", "levels.world.climate"], min: 0, max: 2),
+    (files: ["rules_settings.ron"], fields: ["levels.world.lair_guard_percent", "levels.world.raider_percent"],
+     min: 0, max: 300),
+    (files: ["rules_settings.ron"], fields: ["levels.world.lair_treasure_percent"], min: 0, max: 500),
+    (files: ["rules_settings.ron"], fields: ["levels.world.conquest_toll_percent"], min: 0, max: 75),
+    (files: ["rules_settings.ron"], fields: ["levels.world.neutral_city_size_bonus"], min: 0, max: 6),
+    (files: ["rules_settings.ron"], fields: ["levels.world.start_reveal_radius"], min: 0, max: 10),
+    (files: ["rules_settings.ron"], fields: ["levels.world.monster_start_turn"], min: 30, max: 50),
+    (files: ["rules_settings.ron"], fields: ["levels.wizards.starting_*.*"], min: 0, max: 2000),
+    (files: ["rules_settings.ron"], fields: ["levels.wizards.picks.*"], min: 5, max: 20),
+    (files: ["rules_settings.ron"], fields: ["levels.wizards.max_books_per_realm"], min: 5, max: 13),
+    (files: ["rules_settings.ron"], fields: ["levels.wizards.max_books_total"], min: 12, max: 65),
+    (files: ["rules_settings.ron"], fields: ["levels.ai.*_percent"], min: 10, max: 800),
+    (files: ["rules_settings.ron"], fields: ["levels.ai.hero_xp_percent", "levels.ai.lightning_turns_percent"],
+     min: 0, max: 800),
+    (files: ["rules_settings.ron"], fields: ["levels.ai.unit_cost_cut_percent"], min: 0, max: 80),
+    (files: ["rules_settings.ron"], fields: ["levels.rules.arcane_candidate_cap"], min: 0, max: 255),
+    (files: ["rules_settings.ron"], fields: ["levels.ai.extra_defenders"], min: 0, max: 8),
+    (files: ["rules_settings.ron"], fields: ["levels.ai.wizards.consolidate_percent"], min: 0, max: 100),
+    // So many dice, of so many sides.
+    (files: ["rules_settings.ron"], fields: ["levels.ai.wizards.erasure_dice.0"], min: 0, max: 10),
+    (files: ["rules_settings.ron"], fields: ["levels.ai.wizards.erasure_dice.1"], min: 0, max: 20),
+]

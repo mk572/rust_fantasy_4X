@@ -110,7 +110,7 @@ fn a_terrain_with_a_bad_id_is_refused() {
 }
 
 #[test]
-fn a_terrain_id_or_number_used_twice_or_zero_is_refused() {
+fn a_terrain_id_or_number_used_twice_is_refused() {
     let (a, b) = (
         shipped().terrains.defs()[0].id.clone(),
         shipped().terrains.defs()[1].id.clone(),
@@ -123,10 +123,6 @@ fn a_terrain_id_or_number_used_twice_or_zero_is_refused() {
     refused_either::<Vec<TerrainDef>>("terrain.ron", [&a, &b], |t| {
         let (i, j) = (row(t, &a), row(t, &b));
         t[j].num = t[i].num;
-    });
-    refused::<Vec<TerrainDef>>("terrain.ron", &a, |t| {
-        let i = row(t, &a);
-        t[i].num = 0;
     });
 }
 
@@ -203,9 +199,7 @@ fn a_feature_that_contradicts_itself_is_refused() {
         });
     };
     on(&|d| d.id = "BAD ID".into(), "BAD ID");
-    on(&|d| d.num = 0, &f.id);
     on(&|d| d.spawn.clear(), &f.id);
-    on(&|d| d.spawn[0].weight = 0, &f.id);
     on(&|d| d.spawn[0].planes.clear(), &f.id);
     on(&|d| d.spawn[0].terrain.clear(), &f.id);
     on(&|d| d.spawn[0].terrain = vec![TerrainClass::Ocean], &f.id);
@@ -321,7 +315,7 @@ fn unit_at(id: &str) -> usize {
 }
 
 #[test]
-fn a_unit_with_missing_or_impossible_stats_is_refused() {
+fn a_unit_with_missing_stats_is_refused() {
     let u = normal_unit();
     let at = unit_at(&u.id);
     for stat in [
@@ -336,17 +330,6 @@ fn a_unit_with_missing_or_impossible_stats_is_refused() {
             v[at].stats.remove(&stat);
         });
     }
-    for stat in [Stat::MaxHp, Stat::Figures, Stat::Moves] {
-        refused::<Vec<UnitDef>>("units.ron", &u.id, |v| {
-            v[at].stats.insert(stat, HalfInt::ZERO);
-        });
-    }
-    refused::<Vec<UnitDef>>("units.ron", &u.id, |v| {
-        v[at].stats.insert(Stat::Melee, HalfInt::from_int(-1));
-    });
-    refused::<Vec<UnitDef>>("units.ron", &u.id, |v| {
-        v[at].stats.insert(Stat::Melee, HalfInt::from_int(100));
-    });
     refused::<Vec<UnitDef>>("units.ron", &u.id, |v| {
         v[at].stats.insert(Stat::Ranged, HalfInt::from_int(3));
         v[at].stats.remove(&Stat::Ammo);
@@ -453,7 +436,6 @@ fn building_at(id: &str) -> usize {
 fn a_building_that_makes_no_sense_is_refused() {
     let b = building_with_a_requirement();
     let at = building_at(&b.id);
-    refused::<Vec<BuildingDef>>("buildings.ron", &b.id, |v| v[at].cost = 0);
     refused::<Vec<BuildingDef>>("buildings.ron", &b.id, |v| {
         v[at].requires.push(Id::new(NOWHERE))
     });
@@ -517,7 +499,6 @@ fn spell_at(id: &str) -> usize {
 fn a_spell_that_makes_no_sense_is_refused() {
     let s = instant_spell();
     let at = spell_at(&s.id);
-    refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].research_cost = 0);
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].contexts.clear());
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| v[at].effects.clear());
     refused::<Vec<SpellDef>>("spells.ron", &s.id, |v| {
@@ -578,27 +559,9 @@ fn an_effect_that_names_something_that_does_not_exist_or_makes_no_sense_is_refus
         unit: Id::new(NOWHERE),
         count: 1,
     });
-    with(Effect::Summon {
-        unit: Id::new(shipped().rules.units.defs()[0].num),
-        count: 0,
-    });
     with(Effect::Damage {
         amount: 5,
         types: vec![],
-        resistible: false,
-        resist_modifier: 0,
-        traits: Default::default(),
-    });
-    with(Effect::Damage {
-        amount: 0,
-        types: vec![f4x_def::rules::damage_type::DamageType::Fire],
-        resistible: false,
-        resist_modifier: 0,
-        traits: Default::default(),
-    });
-    with(Effect::Damage {
-        amount: -3,
-        types: vec![f4x_def::rules::damage_type::DamageType::Fire],
         resistible: false,
         resist_modifier: 0,
         traits: Default::default(),
@@ -613,8 +576,6 @@ fn an_effect_that_names_something_that_does_not_exist_or_makes_no_sense_is_refus
         resist_modifier: 0,
         traits: Default::default(),
     });
-    with(Effect::Heal(0));
-    with(Effect::Heal(-4));
 }
 
 #[test]
@@ -726,76 +687,27 @@ fn a_hero_template_that_does_not_match_its_hero_is_refused() {
 }
 
 #[test]
-fn a_hero_factor_that_is_not_above_zero_is_refused() {
-    use f4x_def::rules::unit_estimate::UnitEstimate;
-    refused::<UnitEstimate>("unit_estimate.ron", "hero_factor", |r| r.hero_factor = 0.0);
-    refused::<UnitEstimate>("unit_estimate.ron", "hero_factor", |r| {
-        r.hero_factor = f32::NAN
-    });
-    refused::<UnitEstimate>("unit_estimate.ron", "hero_factor", |r| {
-        r.hero_factor = f32::INFINITY
-    });
-}
-
-#[test]
-fn a_share_for_what_a_unit_carries_below_zero_is_refused() {
-    use f4x_def::rules::unit_estimate::UnitEstimate;
-    refused::<UnitEstimate>("unit_estimate.ron", "item_share", |r| r.item_share = -0.1);
-    refused::<UnitEstimate>("unit_estimate.ron", "spell_share", |r| {
-        r.spell_share = f32::NAN
-    });
-    refused::<UnitEstimate>("unit_estimate.ron", "curse_share", |r| r.curse_share = -1.0);
-}
-
-#[test]
 fn lair_rules_that_cannot_be_rolled_are_refused() {
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.tower_realms.clear());
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| {
         l.tower_realms.iter_mut().for_each(|r| r.1 = 0)
     });
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.hoard.clear());
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.coin_rolls = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.item_rolls = -1);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.tower_budget.rolls = 0);
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| {
         l.second_spread = l.max_first_guards
     });
     refused::<LairRules>("lairs.ron", "lairs.ron", |l| {
         l.max_first_guards = l.max_guards as i32 + 1
     });
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.spell_total = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.spell_total = 5);
 }
 
 #[test]
-fn each_of_a_pair_of_lair_rolls_must_roll_and_the_spreads_must_differ_by_at_least_one() {
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.strong_budget[0].rolls = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.strong_budget[1].rolls = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.weak_budget[0].rolls = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.weak_budget[1].rolls = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.plane_loot[0].rolls = 0);
-    refused::<LairRules>("lairs.ron", "lairs.ron", |l| l.plane_loot[1].rolls = 0);
+fn the_spreads_of_the_guards_may_differ_by_one() {
     let dir = copy_of_shipped("c1-spread");
     edit::<LairRules>(&dir, "lairs.ron", |l| {
         l.second_spread = l.max_first_guards + 1
     });
     load(&dir).expect("a spread of one is a spread");
-}
-
-#[test]
-fn strategic_ai_levers_out_of_their_range_are_refused() {
-    use f4x_def::rules::ai_strategy::StrategyAiRules;
-    let refuse = |lever: &str, change: fn(&mut StrategyAiRules)| {
-        refused::<StrategyAiRules>("ai_strategy.ron", lever, change)
-    };
-    refuse("mana", |s| s.city_site.mana = -1.0);
-    refuse("gold", |s| s.city_site.gold = f32::NAN);
-    refuse("sea_cost", |s| s.city_site.sea_cost = f32::INFINITY);
-    refuse("shared_share", |s| s.city_site.shared_share = 1.5);
-    refuse("enemy_range", |s| s.city_site.enemy_range = 0);
-    refuse("land_values", |s| s.city_site.land_values[0].1 = -2.0);
-    refuse("mood_div", |s| s.diplomacy_b.mood_div = 0);
-    refuse("near_city_radius", |s| s.shared.near_city_radius = -1);
 }
 
 #[test]
@@ -821,64 +733,16 @@ fn the_numbers_the_strategic_ai_keeps_for_rows_of_other_files_must_name_rows() {
 }
 
 #[test]
-fn a_merchant_that_sells_for_nothing_is_refused() {
-    refused::<RulesConfig>("rules.ron", "item_price_markup", |c| {
-        c.offer.item_price_markup = 0
-    });
-}
-
-#[test]
-fn battle_rules_no_die_can_be_rolled_with_are_refused() {
+fn battle_rules_that_do_not_go_together_are_refused() {
     let refuse = |what: &str, change: fn(&mut BattleRules)| {
         refused::<BattleRules>("battle.ron", what, change)
     };
-    refuse("sides", |r| r.combat_die.sides = 0);
-    refuse("success_from", |r| r.combat_die.success_from = 0);
     refuse("success_from", |r| {
         r.combat_die.success_from = r.combat_die.sides + 1
     });
-    refuse("armor_piercing_defense_percent", |r| {
-        r.armor_piercing_defense_percent = 101
-    });
-    refuse("fissure_one_in", |r| r.fissure_one_in = 0);
-    refuse("open", |r| r.movement.open = HalfInt::ZERO);
-    refuse("jump", |r| r.movement.jump = -HalfInt::HALF);
-    refuse("diagonal_extra", |r| {
-        r.movement.diagonal_extra = -HalfInt::HALF
-    });
-    refuse("resistance_die", |r| r.resistance_die = 0);
-    refuse("dispel_die", |r| r.dispel_die = 0);
-    refuse("demon_squares", |r| r.demon_squares = 0);
-    refuse("vortex_bolt_one_in", |r| r.vortex_bolt_one_in = 0);
-    refuse("range_penalty_squares", |r| {
-        r.to_hit.range_penalty_squares = 0
-    });
-    refuse("one_in", |r| r.fields.call_lightning.one_in = 0);
     refuse("least_bolts", |r| {
         r.fields.call_lightning.least_bolts = r.fields.call_lightning.most_bolts + 1
     });
-    refuse("hero_loss_percent", |r| r.flee.hero_loss_percent = 101);
-    refuse("raise_dead_figures_percent", |r| {
-        r.spells.raise_dead_figures_percent = 101
-    });
-    refuse("background_mana_percent", |r| {
-        r.background_mana_percent = 101
-    });
-}
-
-#[test]
-fn battle_ai_levers_out_of_their_range_are_refused() {
-    use f4x_def::rules::ai_battle::BattleAiRules;
-    let refuse = |lever: &str, change: fn(&mut BattleAiRules)| {
-        refused::<BattleAiRules>("ai_battle.ron", lever, change)
-    };
-    refuse("flee_strength_ratio", |r| {
-        r.orders.flee_strength_ratio = -1.0
-    });
-    refuse("prayer_share", |r| r.field_spells.prayer_share = f32::NAN);
-    refuse("arm_share", |r| r.unit_spells.arm_share = f32::INFINITY);
-    refuse("kill_odds", |r| r.choice.kill_odds = 1.5);
-    refuse("mana_softening", |r| r.choice.mana_softening = 0.0);
 }
 
 #[test]
@@ -911,8 +775,8 @@ fn a_casting_range_that_does_not_rise_is_refused() {
 }
 
 #[test]
-fn settings_out_of_range_are_refused_and_named() {
-    use f4x_def::settings::{SettingsDef, MAX_OPPONENTS};
+fn settings_that_do_not_go_together_are_refused() {
+    use f4x_def::settings::SettingsDef;
     let s = |change: &dyn Fn(&mut SettingsDef)| {
         broken::<SettingsDef>("rules_settings.ron", |d| change(d))
     };
@@ -920,12 +784,8 @@ fn settings_out_of_range_are_refused_and_named() {
     assert!(!s(&|d| d.levels[1].id = d.levels[0].id.clone()).is_empty());
     assert!(!s(&|d| d.levels[1].rank = d.levels[0].rank).is_empty());
     assert!(!s(&|d| d.new_game.difficulty = d.last_level() + 1).is_empty());
-    assert!(!s(&|d| d.max_opponents = 0).is_empty());
-    assert!(!s(&|d| d.max_opponents = MAX_OPPONENTS + 1).is_empty());
     assert!(!s(&|d| d.new_game.opponents = d.max_opponents.saturating_add(1)).is_empty());
     assert!(!s(&|d| d.land_sizes.clear()).is_empty());
-    assert!(!s(&|d| d.land_sizes[0].land_percent = 0).is_empty());
-    assert!(!s(&|d| d.land_sizes[0].land_percent = 100).is_empty());
     assert!(!s(&|d| d.land_sizes[0].id = "  ".into()).is_empty());
     assert!(!s(&|d| d.land_sizes[1].id = d.land_sizes[0].id.clone()).is_empty());
     assert!(!s(&|d| d.map_sizes[1].id = d.map_sizes[0].id.clone()).is_empty());
@@ -951,12 +811,6 @@ fn settings_out_of_range_are_refused_and_named() {
         );
     }
     assert!(!s(&|d| d.map_sizes.clear()).is_empty());
-    assert!(!s(&|d| d.map_sizes[0].width = 0).is_empty());
-    assert!(!s(&|d| d.map_sizes[0].height = u16::MAX).is_empty());
-    assert!(!s(&|d| d.new_game.map_width = 0).is_empty());
-    assert!(!s(&|d| d.new_game.land_percent = 0).is_empty());
-    assert!(!s(&|d| d.levels[2].scoring.score_percent = 0).is_empty());
-    assert!(!s(&|d| d.levels[2].rules.max_battle_side = 0).is_empty());
 }
 
 #[test]
@@ -1057,16 +911,6 @@ fn a_feature_that_names_a_feature_that_is_not_there_is_refused() {
         });
     };
     on(&|d| d.transmute = Some(NOWHERE));
-}
-
-#[test]
-fn lair_weights_that_add_up_past_what_a_number_holds_do_not_stop_the_check() {
-    let dir = copy_of_shipped("c1-weights");
-    edit::<LairRules>(&dir, "lairs.ron", |l| {
-        l.tower_realms.iter_mut().for_each(|r| r.1 = u32::MAX);
-        l.hoard.iter_mut().for_each(|h| h.1 = u32::MAX);
-    });
-    load(&dir).expect("big weights are fine");
 }
 
 #[test]

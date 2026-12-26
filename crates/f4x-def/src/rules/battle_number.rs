@@ -3,10 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::half_int::HalfInt;
-use crate::issue::Issues;
 use crate::rules::SpellId;
-
-const FILE: &str = "battle.ron";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -347,47 +344,6 @@ pub struct MovementRules {
     pub mud: HalfInt,
     pub jump: HalfInt,
     pub diagonal_extra: HalfInt,
-}
-
-impl MovementRules {
-    pub(super) fn problems(&self, p: &mut Issues) {
-        let steps = [
-            ("open", self.open),
-            ("rough", self.rough),
-            ("road", self.road),
-            ("sail", self.sail),
-            ("flying", self.flying),
-            ("teleport", self.teleport),
-            ("mud", self.mud),
-            ("jump", self.jump),
-        ];
-        for (field, cost) in steps {
-            if cost <= HalfInt::ZERO {
-                p.out_of_range(FILE, "movement", field, cost, "above 0");
-            }
-        }
-        let extras = [
-            ("scenery_extra", self.scenery_extra),
-            ("diagonal_extra", self.diagonal_extra),
-        ];
-        for (field, cost) in extras {
-            if cost < HalfInt::ZERO {
-                p.out_of_range(FILE, "movement", field, cost, "0 or more");
-            }
-        }
-    }
-}
-
-pub(super) fn at_least_one(p: &mut Issues, record: &str, field: &str, value: i64) {
-    if value < 1 {
-        p.out_of_range(FILE, record, field, value, "at least 1");
-    }
-}
-
-pub(super) fn percent(p: &mut Issues, record: &str, field: &str, value: i64) {
-    if !(0..=100).contains(&value) {
-        p.out_of_range(FILE, record, field, value, "0 to 100");
-    }
 }
 
 /// The two saves against rust: the first costs the fine weapons, the second the edge.

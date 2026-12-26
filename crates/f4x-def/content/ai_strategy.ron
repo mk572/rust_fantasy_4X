@@ -18,6 +18,8 @@
         river_worth: 0.5,
         // Mana the wizard keeps back from a craft, before it starts a global enchantment and before it sends an item to a hero away from the fortress.
         mana_reserve: 200,
+        // Above this level of difficulty every wizard is a step fiercer than its nature for each level more.
+        fiercer_above_difficulty: 2,
     ),
     // When the armies, parties and monsters attack.
     attack: (
@@ -1005,6 +1007,23 @@
             boost_curse: 0,
         ),
     ),
+    // What a wizard of each objective leans to. `expanding`: what its cities are built up for while it settles, first and
+    // second; `settled`: afterwards; `other`: that of every `variety_every`-th city then; `lean_mana`: whether it holds to
+    // mana; `likes`: the kinds of spells it learns first.
+    leanings: (
+        pragmatist: (expanding: (Production, Some(Population)), settled: (Balanced, None), other: None,
+            lean_mana: false, likes: []),
+        militarist: (expanding: (Production, Some(Offense)), settled: (Offense, Some(Production)),
+            other: Some((Gold, Some(Production))), lean_mana: false, likes: [Summon, UnitBuff]),
+        theurgist: (expanding: (Production, Some(Magic)), settled: (Magic, Some(Population)),
+            other: Some((Production, Some(Gold))), lean_mana: true, likes: [Holy]),
+        perfectionist: (expanding: (Population, Some(Production)), settled: (Magic, Some(Gold)),
+            other: Some((Population, Some(Production))), lean_mana: true, likes: [CityBuff, GlobalBuff]),
+        expansionist: (expanding: (Population, Some(Production)), settled: (Production, Some(Population)),
+            other: Some((Gold, Some(Production))), lean_mana: false, likes: [Explore]),
+    ),
+    // The realms around the colour wheel, each next to the two it is akin to.
+    color_wheel: [Chaos, Nature, Life, Sorcery, Death],
     // The wide or tall lean (phase.rs). Overrides: AIS_WIDTH_<NAME>; none reaches the lists.
     width: (
         // Races whose strength is in the field.

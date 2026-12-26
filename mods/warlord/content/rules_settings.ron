@@ -5,7 +5,6 @@ Patch(
     // Random events are as likely on every level, and at least five turns apart.
     event_pressure_percent: Some(100),
     event_start_turn: Some(5),
-    neutral_cities_per_plane: 7,
     // The spells a retort starts a wizard with (`EnterGame.CAS`; Warlord's manual): Heroic Heart for the Benefactor,
     // Dispel Magic for the Runemaster, Summoning Circle for the Conjurer and Enchant Item for the Artificer, whose
     // Create Artifact is researched like any other spell.
@@ -31,7 +30,7 @@ Patch(
         (id: "large", land_percent: 23),
         (id: "huge", land_percent: 29),
     ],
-    new_game: (difficulty: 1, land_percent: 17, magic_strength: 2),
+    new_game: (difficulty: 1, land_percent: 17, magic_strength: 2, counts: (neutral_cities: 7)),
     map_sizes: [
         (id: "small", width: 45, height: 30, towers: 3, neutral_cities: 4),
         (id: "medium", width: 60, height: 40, towers: 6, neutral_cities: 7),
