@@ -1,4 +1,4 @@
-// The words of the options step (the seven difficulty levels, the land sizes and magic levels) where Caster of Magic's levels differ from the base's.
+// The words of the options step (the nine difficulty levels, the land sizes and magic levels) where Caster of Magic's levels differ from the base's.
 {
     // Caster of Magic calls the strength of the nodes "Power".
     "options.magic": "Power",
@@ -11,6 +11,8 @@
     "options.magic_fair": "Fair",
     "options.magic_high": "High",
     "options.magic_max": "Max",
+    "options.level_beginner": "Beginner",
+    "options.difficulty_beginner": "Beginner",
     "options.level_normal": "Normal",
     "options.difficulty_normal": "Normal",
     "options.level_fair": "Fair",
@@ -23,4 +25,6 @@
     "options.difficulty_master": "Master",
     "options.level_lunatic": "Lunatic",
     "options.difficulty_lunatic": "Lunatic",
+    "options.level_phantasm": "Phantasm",
+    "options.difficulty_phantasm": "Phantasm",
 }

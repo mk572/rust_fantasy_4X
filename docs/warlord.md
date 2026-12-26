@@ -24,7 +24,7 @@ from `herodata.ini` and no race.
 
 ## Difficulty
 
-Nine levels, Beginner to Phantasm (`mods/warlord/content/rules_settings.ron`), where Caster of Magic has seven of its own.
+Nine levels, Beginner to Phantasm (`mods/warlord/content/rules_settings.ron`), as in Caster of Magic II; Caster of Magic I has seven of its own.
 
 | From | What |
 |---|---|

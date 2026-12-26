@@ -16,7 +16,7 @@ Patch(
     vortex_crush_damage: 7, vortex_bolt_strength: 8, vortex_bolt_one_in: 1,
     // The fortress throws a bolt each turn at first: (18 + skill / 8) / 2 strong, 60 at most, for 3 + skill / 20 turns; a computer wizard's is also times difficulty / 2.
     // Call Lightning picks any unit that is not Magic Immune, up to 100 times for each bolt.
-    fields: (call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 1, tries: 100), fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20, computer_divide: 2)),
+    fields: (call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 1, tries: 100), fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20, computer_percent: [50, 100, 100, 150, 150, 300] /* `FortLig.CAS`, from Easy on */)),
         // `UnitCalc.CAS`: the second hurricane counts half of the first.
         hurricane: (shot_to_hit: -2, breath_to_hit: -3, sailing_moves_percent: 50,
             both: Some((shot_percent: -10, breath_percent: -15, sailing_moves_percent: 25))),

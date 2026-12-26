@@ -48,7 +48,7 @@
     // --- What is divided by, and dice: never nothing ---
     (files: ["abilities.ron", "battle.ron", "buildings.ron", "heroes.ron", "lairs.ron", "retorts.ron", "rules.ron",
              "spells.ron"],
-     fields: ["**.*divisor", "**.divide", "**.computer_divide", "**.denominator", "**.*_die", "**.die",
+     fields: ["**.*divisor", "**.divide", "**.denominator", "**.*_die", "**.die",
               "**.sides", "**.*one_in", "**.every", "**.ratio.1", "**.fame_per", "**.*_step",
               "**.step", "**.*_spread", "maker.books_per_charge"],
      min: 1, max: 10000),

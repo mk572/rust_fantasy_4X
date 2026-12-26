@@ -821,7 +821,7 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
     }
     let mut seen = 0;
     for content in contents {
-        let rule = content.rules.battle.fields.fortress_lightning;
+        let rule = content.rules.battle.fields.fortress_lightning.as_ref();
         if let Some(r) = rule {
             for skill in [0, 40, 400] {
                 let mut before = 0;
@@ -887,6 +887,7 @@ fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turn
         .battle
         .fields
         .fortress_lightning
+        .as_ref()
         .expect("the mod has the bolt");
     for skill in [0, 40] {
         for percent in [None, Some(0), Some(100), Some(200), Some(300)] {

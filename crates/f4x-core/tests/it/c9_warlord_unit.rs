@@ -183,7 +183,7 @@ fn darkness_lifts_the_born_dead_more_under_eternal_night_and_also_once_they_are_
     {
         let content = w.shared_content();
         let rules = &content.rules;
-        let fields = rules.battle.fields;
+        let fields = &rules.battle.fields;
         let dead = unit_kind(&w, |d| {
             d.kind == UnitKind::Summoned && d.realm == Some(Realm::Death)
         });
@@ -233,7 +233,7 @@ fn a_prayer_beside_a_high_prayer_adds_what_the_settings_say() {
         at,
     } in sites()
     {
-        let fields = w.content().rules.battle.fields;
+        let fields = w.content().rules.battle.fields.clone();
         let kind = regular(&w);
         let (unit, enemy) = (w.spawn_unit(p, at, kind), w.spawn_unit(foe, at, kind));
         let mut b = fight(&w, &[unit], &[enemy]);

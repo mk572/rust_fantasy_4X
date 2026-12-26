@@ -34,6 +34,12 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 - **Lairs**: budgets, guards, treasure and vials are drawn as Warlord's are (`warlord.md`), with II's own numbers; 9 towers,
   14 nodes, 10 hard and 26 easy lairs at 60 by 40, three of the easy ones near each wizard's city. A Hydra is
   the dearer guard half as often as others (`kept_percent`), and a Floating Island guards nothing.
+- **Difficulty**: nine levels, Beginner to Phantasm, with the figures of `difficulty.ini`; I has seven of its own. On
+  Beginner and Easy lairs have half the guards and twice their worth in treasure, from Expert the computer wizards start
+  with 1 to 5 swordsmen more, and from Lunatic with 1 and 2 picks more. The human's cities are the same on every level,
+  other than in Warlord. A computer wizard's fortress bolt grows with the level (`computer_percent`, `FortLig.CAS`).
+- **Neutral cities**: one in five is big from Normal, all have a citizen more from Normal to Advanced, and the garrison
+  is of one kind, the dearest shooter the city can train.
 - **Monsters and raiders**: each wizard has a clock of monsters (`monster_clock_each`), from turn 28; raiders come from 25.
 - **What Windows added**: 22 spells (Planetary Mastery to Discipline), the Vampire, the Phoenix, the Monument and the Linking
   Towers. Their rows, names, help and pictures are in the base, with Warlord's values, and I, the original and the community
@@ -49,7 +55,7 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 
 II started as a copy of I. What is not named above has not been compared with the Windows game and is still the DOS value.
 
-- **Tables not compared**: retorts, terrain and minerals, difficulty levels, `MODDING.INI`, the upkeep and the
+- **Tables not compared**: retorts, terrain and minerals, the rest of `MODDING.INI`, the upkeep and the
   effects of the spells. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races.
 - **Score options** (`warlord-parity.md`, numbers 1 to 29): belong here too; the screen exists only in Warlord.
 

@@ -698,7 +698,7 @@ fn under(
 fn rally_and_breakthrough_help_their_own_side_alone() -> TestResult {
     use f4x_battle::battlemagic::field::Field;
     let (content, battle) = under(Field::Rally)?;
-    let fields = content.rules.battle.fields;
+    let fields = &content.rules.battle.fields;
     let bonus = |b: &Battle, u: usize| b.field_bonus_for(&b.units[u]);
     assert_eq!(bonus(&battle, 0).resistance, fields.rally_resistance);
     assert_eq!(bonus(&battle, 1).resistance, 0);

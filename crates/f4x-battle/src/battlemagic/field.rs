@@ -770,7 +770,8 @@ impl Battle {
 
     /// What the enchantments add to or take from the moves of a unit whose side's turn begins.
     fn field_moves(&mut self, id: usize) {
-        let fields = self.rules().fields;
+        let content = self.content.clone();
+        let fields = &content.rules.battle.fields;
         let side = self.units[id].side;
         if self.has_field(side, Field::BeatOfSwiftness) {
             let u = &self.units[id];
@@ -903,7 +904,8 @@ impl Battle {
     }
 
     pub fn fortress_lightning(&mut self) -> Vec<BattleEvent> {
-        let Some(rules) = self.rules().fields.fortress_lightning else {
+        let content = self.content.clone();
+        let Some(rules) = &content.rules.battle.fields.fortress_lightning else {
             return Vec::new();
         };
         let Some(skill) = self.casters[Side::Defender.index()]

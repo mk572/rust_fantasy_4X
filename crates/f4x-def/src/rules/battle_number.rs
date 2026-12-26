@@ -60,7 +60,7 @@ pub struct LightningRules {
     pub tries: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FortressLightningRules {
     pub base: i32,
@@ -69,20 +69,23 @@ pub struct FortressLightningRules {
     pub most: i32,
     pub turns_base: u32,
     pub turns_skill_divisor: u32,
+    /// What a computer wizard's bolt has of it, by the rank of the level; a higher rank has the last one's.
     #[serde(default)]
-    pub computer_divide: i32,
+    pub computer_percent: Vec<i32>,
 }
 
 impl FortressLightningRules {
     pub fn strength(&self, skill: i32, computer: Option<u32>) -> i32 {
-        let plain = (self.base + skill / self.skill_divisor.max(1)) / self.divide.max(1);
-        let scaled = match computer {
-            Some(difficulty) if self.computer_divide > 0 => {
-                plain * difficulty as i32 / self.computer_divide
-            }
-            _ => plain,
-        };
-        scaled.min(self.most)
+        let percent = computer
+            .and_then(|rank| {
+                self.computer_percent
+                    .get(rank as usize)
+                    .or(self.computer_percent.last())
+            })
+            .copied()
+            .unwrap_or(100);
+        let plain = self.base + skill / self.skill_divisor.max(1);
+        (plain * percent / 100 / self.divide.max(1)).min(self.most)
     }
 
     pub fn turns_for(&self, skill: i32, percent: Option<u32>) -> u32 {
@@ -109,7 +112,7 @@ pub struct ReckoningRules {
     pub creature_curse: crate::rules::SpellId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct FieldRules {
     pub light_and_darkness: i32,
