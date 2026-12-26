@@ -108,6 +108,8 @@ there; `attack.rs` **when**.
   buildings bring for the turns left of `horizon`; more production brings the rest sooner. The plan grows by the
   building (with what it needs first) that adds most for its cost, then neighbours swap while that helps. It is
   worked out again whenever a city is open, so no queue has to be kept up to date.
+- **No idle soldiers**: with `most_idle` idle fighters, a city out of danger that has nothing left to build makes trade
+  goods, not one more soldier.
 - **Forge cities** (`forge.rs`) build a few strong units late in the game. The AI does not use the
   player's auto-builder; its plan per city is its own (`economy::plan_for`).
 - **Settlers** (`city_site.rs`, `expand.rs`, `escort.rs`): one ranked list of sites on the explored map (land,
@@ -145,7 +147,7 @@ The AI takes it when offered, raises skill and mana while casting, sheds upkeep 
 From the day it is researched, `mastery.rs` works out the power split every turn: of all splits in steps of `split_step`
 the one that ends the casting soonest, counting the research left, then a casting that pays each turn the lesser of the
 casting skill (which grows with the points put into it) and the mana. Gold above `gold_kept` counts as the mana it
-would buy. So a rich wizard puts everything into skill, a skilled one into mana.
+would buy, and so does the net gold income. So a rich wizard puts everything into skill, a skilled one into mana.
 
 When a rival starts it (`Event::MasteryStarted`), `race.rs` compares turns needed: at least a quarter faster,
 it races; else it declares war on the caster whatever the treaty and attacks that wizard's cities first.

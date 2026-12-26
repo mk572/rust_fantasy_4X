@@ -127,6 +127,7 @@ levers!(EconomyLevers {
     ships: usize,
     max_ships: usize,
     idle_surplus: usize,
+    most_idle: usize,
     rich_gold: i32,
     tall_below: f32,
     wide_above: f32,

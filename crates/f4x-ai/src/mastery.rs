@@ -40,10 +40,13 @@ impl Course {
         } else {
             view.research_cost(mastery)
         };
+        // Gold is turned into mana when the casting needs it.
+        let gold_income = view.budget().net_gold().floor().max(0);
+        let mana_income = (gold_income * view.alchemy_percent() / 100) as f32;
         let at = |mana, research, skill| {
             let income = view.income_at_split(mana, research, skill)?;
             Some(Yield {
-                mana: (income.split.mana - income.mana_upkeep).as_f32(),
+                mana: (income.split.mana - income.mana_upkeep).as_f32() + mana_income,
                 research: income.research as f32,
                 skill: income.split.skill as f32,
             })

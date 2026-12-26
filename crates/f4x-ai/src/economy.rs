@@ -532,6 +532,8 @@ fn plan_for(
         Mix::Buildings
     } else if army_short {
         Mix::Units
+    } else if roster.idle_army(levers.most_idle) && garrison >= 1 && !threatened {
+        Mix::Buildings
     } else if gold >= levers.rich_gold {
         // Gold with nothing to buy.
         Mix::Units

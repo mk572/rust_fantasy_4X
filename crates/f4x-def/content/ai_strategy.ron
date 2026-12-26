@@ -221,6 +221,8 @@
         max_ships: 4,
         // With this many idle fighters the wizard builds no more soldiers.
         idle_surplus: 4,
+        // With this many a city that is not in danger and has nothing left to build makes trade goods, not one more soldier.
+        most_idle: 90,
         // With this much gold the cities build units to spend it on.
         rich_gold: 1500,
         // Below this width (0 to 1) the wizard builds up its cities,
