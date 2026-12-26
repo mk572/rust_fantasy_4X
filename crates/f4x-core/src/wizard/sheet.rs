@@ -59,6 +59,8 @@ pub struct KnownSpells {
     pub known: BTreeSet<SpellId>,
     pub researchable: BTreeSet<SpellId>,
     pub starting: BTreeSet<SpellId>,
+    /// Known only for as long as a casting of it for nothing is owed.
+    pub lent: BTreeSet<SpellId>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -191,6 +193,12 @@ impl<'a> Wizard<'a> {
     pub fn researchable(&self) -> BTreeSet<SpellId> {
         self.component::<KnownSpells>()
             .map(|k| k.researchable.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn lent_spells(&self) -> BTreeSet<SpellId> {
+        self.component::<KnownSpells>()
+            .map(|k| k.lent.clone())
             .unwrap_or_default()
     }
 
@@ -761,6 +769,7 @@ impl<'a> WizardMut<'a> {
         *self.get_mut::<KnownSpells>() = KnownSpells {
             researchable: available.difference(&known).copied().collect(),
             starting: known.clone(),
+            lent: BTreeSet::new(),
             known,
         };
         offered.truncate(content.rules.config.wizard.research_slots);
@@ -945,8 +954,27 @@ impl<'a> WizardMut<'a> {
                 *research = Research::default();
             }
         }
-        self.get_mut::<KnownSpells>().known.insert(spell);
+        {
+            let mut spells = self.get_mut::<KnownSpells>();
+            spells.known.insert(spell);
+            spells.lent.remove(&spell);
+        }
         self.discount_mastery_research(content, spell);
+    }
+
+    /// The wizard can cast the spell until it is taken back; learning it meanwhile makes it theirs.
+    pub fn lend(&mut self, spell: SpellId) {
+        let mut spells = self.get_mut::<KnownSpells>();
+        if spells.known.insert(spell) {
+            spells.lent.insert(spell);
+        }
+    }
+
+    pub fn take_back(&mut self, spell: SpellId) {
+        let mut spells = self.get_mut::<KnownSpells>();
+        if spells.lent.remove(&spell) {
+            spells.known.remove(&spell);
+        }
     }
 
     pub fn gain_skill_points(&mut self, points: i32) {

@@ -1070,9 +1070,14 @@ impl<'a> PlayerView<'a> {
             .flatten()
     }
 
-    /// Whether the wild leaves that player alone.
-    pub fn wild_spares(&self, player: PlayerId) -> bool {
-        self.world.wild_of(player).is_some()
+    /// Whether these units are creatures of the wild, which leaves that player alone.
+    pub fn wild_spares(&self, units: &[hecs::Entity], player: PlayerId) -> bool {
+        self.me == crate::player::MONSTERS
+            && self.world.wild_of(player).is_some()
+            && (units.iter()).any(|&u| {
+                use f4x_def::rules::UnitKind::{Summoned, Undead};
+                (self.unit_def(u)).is_some_and(|d| matches!(d.kind, Summoned | Undead))
+            })
     }
 
     pub fn city_owner(&self, city: hecs::Entity) -> Option<PlayerId> {

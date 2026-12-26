@@ -85,6 +85,7 @@ impl World {
     pub fn end_player_turn(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         self.diplomacy.lapse_proposals();
         self.lapse_trespass(player);
+        self.lapse_free_casts(player);
         let mut events = self.walk_orders(player, rng);
         self.close_raze_windows(player);
         if player == crate::player::MONSTERS {

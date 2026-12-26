@@ -92,12 +92,26 @@ impl World {
         };
         if let Some(left) = owed.get_mut(&spell) {
             *left -= 1;
-            if *left == 0 {
-                owed.remove(&spell);
+            if *left > 0 {
+                return;
             }
+            owed.remove(&spell);
         }
         if owed.is_empty() {
             self.extras.free_casts.remove(&player);
+        }
+        if let Some(mut w) = self.wizard_mut(player) {
+            w.take_back(spell);
+        }
+    }
+
+    /// A free casting not used by the end of the turn is lost.
+    pub(crate) fn lapse_free_casts(&mut self, player: PlayerId) {
+        let owed = self.extras.free_casts.remove(&player).unwrap_or_default();
+        if let Some(mut w) = self.wizard_mut(player) {
+            for spell in owed.into_keys() {
+                w.take_back(spell);
+            }
         }
     }
 
@@ -114,9 +128,8 @@ impl World {
             .map(|f| f.spell)
             .collect();
         for spell in earned {
-            let content = std::sync::Arc::clone(&self.content);
             if let Some(mut w) = self.wizard_mut(player) {
-                w.learn(&content, spell);
+                w.lend(spell);
             }
             *self
                 .extras

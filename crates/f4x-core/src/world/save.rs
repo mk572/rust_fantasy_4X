@@ -336,6 +336,8 @@ pub struct WizardSave {
     #[serde(default)]
     pub starting_spells: Vec<u16>,
     #[serde(default)]
+    pub lent_spells: Vec<u16>,
+    #[serde(default)]
     pub starting_primary: Option<crate::rules::Realm>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hero_gain: Vec<(usize, u32)>,
@@ -396,6 +398,7 @@ impl WizardSave {
             known: w.known().iter().map(name).collect(),
             researchable: w.researchable().iter().map(name).collect(),
             starting_spells: w.starting_spells().iter().map(name).collect(),
+            lent_spells: w.lent_spells().iter().map(name).collect(),
             starting_primary: w.starting_primary_realm(),
             hero_gain: w.hero_gains(),
             candidates: w.candidates().iter().map(name).collect(),
@@ -464,6 +467,7 @@ impl WizardSave {
             known,
             researchable,
             starting: ids(&self.starting_spells)?.into_iter().collect(),
+            lent: ids(&self.lent_spells)?.into_iter().collect(),
         };
         *wizard.get_mut::<Origin>() = Origin {
             primary: self.starting_primary,

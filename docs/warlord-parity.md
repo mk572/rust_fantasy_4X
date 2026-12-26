@@ -15,9 +15,6 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 1. Audit the scripts the table below marks as not checked or partly checked.
 2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
-   - Planetary Mastery: the mod's earthquake strikes at once; ours is a free casting the wizard aims.
-   - Nature Embrace: a unit standing in a monster's way is still fought.
-   - Marionette. (Archmage's Guidance is switched off in the mod's own table, so there is nothing to build.)
 3. Go through the judgement calls below and close those that differ from the mod.
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
 5. The treasure of lairs: the mod hands out a set number of picks, vials, items and prisoners over each plane (`Newgame.pas`
@@ -79,9 +76,10 @@ dice, which our wizards decide from their feelings; and a curse on land beside a
 - A Necropolis under siege loses food by a formula with the wrong sign in `EcoFood.CAS`, and `EcoProd.CAS` takes a siege's
   part of the land's production alone; here a siege takes its part of all food and production.
 - `EcoGrowth.CAS` halves the growth of neutral cities and ends it by level; not taken over (see the race players below).
-- Nature Embrace: monsters do not march on the caster's cities; a unit standing in their way is still fought.
-- Planetary Mastery: the earthquake is a free casting of Earthquake that the wizard aims when they like, and
-  Earthquake is taught to a wizard who does not know it.
+- Planetary Mastery: the mod puts the wizard to aim the earthquake at once; here it is a free casting of Earthquake, lost
+  if it is not used by the end of the turn. A wizard who does not know the spell has it for that long.
+- Marionette: the mod takes the spell away while a Wanderer lives or six heroes serve; here it stays in the book and
+  cannot be cast then.
 - Earth Elemental: a square of our battlefield counts as grass, water, ice, woods, rocks, sand or swamp by what stands on
   it and by the land the battle is on (`BattleMap::ground`); the area of a flying fortress is the original's clouds.
 - Tangling Roots: who is held cannot leave the square, teleporting included; the script only makes it a ship on land, and

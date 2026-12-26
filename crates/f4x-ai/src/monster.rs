@@ -103,7 +103,10 @@ fn act(
             }
         }
         for (entity, _, city) in view.known_cities() {
-            if view.city_owner(entity).is_some_and(|o| view.wild_spares(o)) {
+            if view
+                .city_owner(entity)
+                .is_some_and(|o| view.wild_spares(&units, o))
+            {
                 continue;
             }
             if mine

@@ -4570,6 +4570,15 @@ fn a_great_spell_of_one_who_masters_the_planet_earns_a_free_earthquake() {
         w.earn_follow_up(p, great);
         assert_eq!(w.free_casts(p, follow.spell), 1, "{name}");
         assert_eq!(w.casting_cost(p, follow.spell, false), 0, "{name}");
+        let knows = |w: &World| w.wizard(p).expect("a wizard").knows(follow.spell);
+        assert!(knows(&w), "{name}: it can be cast");
+        w.end_player_turn(p);
+        assert_eq!(w.free_casts(p, follow.spell), 0, "{name}: lost unused");
+        assert!(!knows(&w), "{name}: it was only lent");
+        w.scenario_learn(p, follow.spell);
+        w.earn_follow_up(p, great);
+        w.end_player_turn(p);
+        assert!(knows(&w), "{name}: what the wizard knew stays known");
     }
 }
 

@@ -1067,3 +1067,37 @@ fn a_warded_sides_enemies_fight_with_plain_weapons() -> TestResult {
     assert!(!armed(&battle).unwrap_or(true));
     Ok(())
 }
+
+#[test]
+fn creatures_leave_the_units_of_a_friend_of_the_wild_alone() -> TestResult {
+    use crate::testworld::{at, game, spawn, COAST_CITY, P0};
+    use f4x_core::player::MONSTERS;
+    let content = Arc::new(warlord()?);
+    let (friendship, _) = (content.rules.spells.iter())
+        .find(|(_, d)| d.wild.is_some())
+        .ok_or("no such spell")?;
+    let fought = |creature: u16, friend: bool| {
+        let mut g = game(COAST_CITY, 8 /* high_men */);
+        g.world_mut().set_content(content.clone());
+        // All around, so that the band cannot walk off before it chooses whom to strike.
+        for (x, y) in (3..=5).flat_map(|x| (3..=5).map(move |y| (x, y))) {
+            if (x, y) != (4, 4) {
+                spawn(&mut g, P0, at(x, y), 104 /* high_men_spearmen */, 1);
+            }
+        }
+        spawn(&mut g, MONSTERS, at(4, 4), creature, 4);
+        if friend {
+            g.scenario_add_global(P0, friendship);
+        }
+        g.reveal_map(MONSTERS);
+        g.set_human(None);
+        let events =
+            f4x_ai::Ai::new(MONSTERS).play_turn(&mut f4x_master::Seat::new(&mut g, MONSTERS));
+        (events.iter()).any(|e| matches!(e, f4x_core::world::Event::BattleStarted { .. }))
+    };
+    let (drakes, soldiers) = (164 /* great_drake */, 113 /* high_men_paladins */);
+    assert!(fought(drakes, false), "creatures attack others");
+    assert!(!fought(drakes, true), "but not a friend");
+    assert!(fought(soldiers, true), "and brigands know no friend");
+    Ok(())
+}

@@ -251,6 +251,9 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
                         .contains(&square)
                     };
                     let target = target_at(ai, &view, game.round(), square, near_city)?;
+                    if view.wild_spares(&units, target.owner) {
+                        return None;
+                    }
                     let allowed: Vec<hecs::Entity> = units
                         .iter()
                         .copied()
