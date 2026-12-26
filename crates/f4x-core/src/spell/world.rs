@@ -450,7 +450,7 @@ impl World {
             .collect()
     }
 
-    /// Land turns to forest. The tundra, rivers, volcanoes and the caster's own grasslands stay.
+    /// Land turns to forest. The tundra, rivers and the caster's own volcanoes and grasslands stay.
     fn roots_of_genesis(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         use crate::map::terrain::TerrainClass;
         let spells = &self.content.rules.config.spell_effects;
@@ -471,7 +471,7 @@ impl World {
                     .as_ref()
                     .is_some_and(|m| m.plane(at.plane).has_river(at.x as i32, at.y as i32));
                 !river
-                    && economy.volcano_at(at).is_none()
+                    && economy.volcano_at(at) != Some(player)
                     && match economy.terrain_class_at(at) {
                         Some(TerrainClass::Grassland) => !w.near_city_of(player, at),
                         Some(
@@ -494,6 +494,7 @@ impl World {
             else {
                 continue;
             };
+            self.remove_volcano(at);
             if let Some(map) = self.map.as_mut() {
                 map.plane_mut(at.plane).set(at.x, at.y, id);
                 events.push(Event::TerrainChanged { pos: at });

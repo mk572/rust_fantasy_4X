@@ -5932,3 +5932,47 @@ fn incarnation_brings_the_one_unique_hero_the_mod_leaves_on() {
         );
     }
 }
+
+/// Both wizards raise volcanoes all over the world; only those of the other one turn to forest.
+#[test]
+fn roots_of_genesis_spares_its_keepers_volcanoes_and_takes_those_of_others() {
+    use f4x_core::map::terrain::TerrainClass;
+    const ROUNDS: usize = 200;
+    const ENOUGH: usize = 5;
+    let (name, mut w, p, _) = games().remove(0);
+    let other = w.wizards()[1];
+    w.scenario_add_global(p, SpellId::new(626 /* roots_of_genesis */));
+    for keeper in [p, other] {
+        w.scenario_add_global(keeper, SpellId::new(119 /* armageddon */));
+    }
+    let (mut taken, mut most_own) = (0, 0);
+    for _ in 0..ROUNDS {
+        let mut owners: std::collections::HashMap<Position, PlayerId> =
+            w.economy().volcanoes().into_iter().collect();
+        let events = w.end_round();
+        owners.extend(events.iter().filter_map(|e| match e {
+            Event::VolcanoRaised { player, pos } => Some((*pos, *player)),
+            _ => None,
+        }));
+        most_own = most_own.max(owners.values().filter(|&&o| o == p).count());
+        for e in &events {
+            let Event::TerrainChanged { pos } = e else {
+                continue;
+            };
+            let forest = w.economy().terrain_class_at(*pos) == Some(TerrainClass::Forest);
+            if let Some(&owner) = owners.get(pos).filter(|_| forest) {
+                assert_ne!(owner, p, "{name}: {pos:?} was the keeper's own volcano");
+                assert_eq!(w.economy().volcano_at(*pos), None, "{name}: {pos:?}");
+                taken += 1;
+            }
+        }
+        if taken >= ENOUGH {
+            break;
+        }
+    }
+    assert!(
+        taken >= ENOUGH,
+        "{name}: only {taken} volcanoes turned to forest"
+    );
+    assert!(most_own > 0, "{name}: the keeper had no volcano to spare");
+}
