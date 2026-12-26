@@ -97,6 +97,16 @@ pub struct Patch150Rules {
     pub special_double_sure: i32,
 }
 
+/// So many lairs within `near` squares of the city, and at least `rim` rows from the edge of the map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartLairs {
+    pub count: u32,
+    pub budget: Roll,
+    pub near: u32,
+    pub rim: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct LairRules {
@@ -119,6 +129,12 @@ pub struct LairRules {
     pub node_tiles: Option<NodeTiles>,
     pub strong_budget: [Roll; 2],
     pub weak_budget: [Roll; 2],
+    /// Weak lairs around every wizard's first city.
+    #[serde(default)]
+    pub start_lairs: Option<StartLairs>,
+    /// A site other than a tower with a budget of at most the second number has no guard dearer than the first.
+    #[serde(default)]
+    pub dear_guards: Option<(i32, i32)>,
     pub second_share: i32,
     pub plane_loot: [Roll; 2],
     pub min_loot: i32,

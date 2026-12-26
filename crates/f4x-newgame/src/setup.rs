@@ -268,7 +268,10 @@ pub fn new_game(
             &mut rng,
         );
     }
-    for (k, build) in builds.iter().enumerate() {
+    for (k, build) in builds.iter_mut().enumerate() {
+        if k > 0 || spec.all_ai {
+            crate::main_realm_spell::choose_main_realm_spell(&world, build);
+        }
         world.create_wizard(PlayerId(k as u8), build, &mut rng)?;
     }
     let mut used = BTreeSet::new();
@@ -395,6 +398,7 @@ pub fn new_game(
         }
         reveal_start(&mut world, PlayerId(k), settings.world.start_reveal_radius);
     }
+    crate::start_lair::place_start_lairs(&mut world, &mut rng);
     for plane in [Plane::Arcanus, Plane::Myrror] {
         crate::neutral::generate_neutral_cities(&mut world, plane, &mut rng);
     }

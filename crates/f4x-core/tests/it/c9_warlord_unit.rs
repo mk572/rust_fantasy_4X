@@ -199,7 +199,7 @@ fn darkness_lifts_the_born_dead_more_under_eternal_night_and_also_once_they_are_
         let lifted = |w: &World, unit| {
             let mut b = fight(w, &[unit], &[enemy]);
             let before = bonus(&b, Side::Attacker).defense;
-            let any = SpellId::new(181 /* darkness */);
+            let any = SpellId::new(168 /* darkness */);
             b.raise_field(Side::Attacker, Field::Darkness, any);
             bonus(&b, Side::Attacker).defense - before
         };
@@ -238,10 +238,18 @@ fn a_prayer_beside_a_high_prayer_adds_what_the_settings_say() {
         let (unit, enemy) = (w.spawn_unit(p, at, kind), w.spawn_unit(foe, at, kind));
         let mut b = fight(&w, &[unit], &[enemy]);
         let none = bonus(&b, Side::Attacker).resistance;
-        b.raise_field(Side::Attacker, Field::HighPrayer, SpellId::new(150));
+        b.raise_field(
+            Side::Attacker,
+            Field::HighPrayer,
+            SpellId::new(150 /* high_prayer */),
+        );
         let high = bonus(&b, Side::Attacker).resistance;
         assert_eq!(high - none, fields.high_prayer.resistance, "{name}");
-        b.raise_field(Side::Attacker, Field::Prayer, SpellId::new(127));
+        b.raise_field(
+            Side::Attacker,
+            Field::Prayer,
+            SpellId::new(127 /* true_light */),
+        );
         let both = bonus(&b, Side::Attacker).resistance;
         assert_eq!(
             both - high,

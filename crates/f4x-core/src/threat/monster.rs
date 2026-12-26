@@ -1,7 +1,7 @@
 //! Monsters leaving their lairs (`Make_Monsters`, `AIDATA.c`).
 
 use crate::feature::def::FeatureKind;
-use crate::feature::entity::Placement;
+use crate::feature::entity::{LairInfo, Placement};
 use crate::feature::lair::{candidates, create, Lair};
 use crate::map::Position;
 use crate::player::MONSTERS;
@@ -44,6 +44,72 @@ impl World {
         }
     }
 
+    fn monster_clock_step(&self, rng: &mut GameRng) -> u32 {
+        let d = u32::from(self.difficulty());
+        match self.content.rules.config.threat.clocks.monster_roll {
+            Some((sides, offset)) => {
+                (i64::from(rng.roll(sides.max(1))) + i64::from(offset) + i64::from(d)).max(0) as u32
+            }
+            None => rng.roll(d + 1),
+        }
+    }
+
+    /// Each wizard's clock sends monsters out of the lairs around its own cities.
+    fn monsters_of_each(
+        &mut self,
+        zones: &[LairInfo],
+        each: f4x_def::rules::WizardClock,
+        round: u32,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        if round < self.monster_first_turn() {
+            return Vec::new();
+        }
+        let lands = self.all_landmasses();
+        let human = self.human();
+        let Some(map) = self.map.clone() else {
+            return Vec::new();
+        };
+        let mut events = Vec::new();
+        for player in self.wizards() {
+            if self.wild_of(player).is_some() {
+                continue;
+            }
+            let cities = self.economy().cities_of(player);
+            let times = if Some(player) == human {
+                1
+            } else {
+                each.computer_times
+            };
+            let limit = each.limit * times / (cities.len() as u32 + each.cities_plus).max(1);
+            let grown = self.monster_clock_step(rng);
+            let clock = self.threat.monster_clocks.entry(player).or_default();
+            *clock += grown;
+            if *clock <= limit {
+                continue;
+            }
+            *clock = 0;
+            let near: Vec<&LairInfo> = zones
+                .iter()
+                .filter(|l| {
+                    cities.iter().any(|&(_, c)| {
+                        Self::same_land(&lands, l.pos, c)
+                            && map.plane(c.plane).chebyshev((l.pos.x, l.pos.y), (c.x, c.y))
+                                <= each.near
+                    })
+                })
+                .collect();
+            if near.len() < each.lairs_least || near.is_empty() {
+                continue;
+            }
+            let lair = near[rng.roll(near.len() as u32) as usize - 1];
+            if let Some(realm) = self.guard_realm_of(&lair.guards) {
+                events.extend(self.send_monsters(lair.pos, lair.site, realm, round, false, rng));
+            }
+        }
+        events
+    }
+
     pub(super) fn make_monsters(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
         let d = u32::from(self.difficulty());
         let spared = self.content.rules.config.threat.spared_realms.clone();
@@ -58,15 +124,13 @@ impl World {
             })
             .collect();
         let clocks = self.content.rules.config.threat.clocks.clone();
+        if let Some(each) = clocks.monster_clock_each {
+            return self.monsters_of_each(&zones, each, round, rng);
+        }
         if zones.is_empty() || zones.len() as u32 <= clocks.monster_lairs_over {
             return Vec::new();
         }
-        let grown = match clocks.monster_roll {
-            Some((sides, offset)) => {
-                (i64::from(rng.roll(sides.max(1))) + i64::from(offset) + i64::from(d)).max(0) as u32
-            }
-            None => rng.roll(d + 1),
-        };
+        let grown = self.monster_clock_step(rng);
         self.threat.monster_clock += grown;
         let threat = &self.content.rules.config.threat;
         let limit = match clocks.monster_limit_over_players {

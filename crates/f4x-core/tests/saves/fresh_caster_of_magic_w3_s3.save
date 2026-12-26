@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum c82e6f6ffac86b83
+// f4x save, version 7, game 0.2.0, checksum 98057088947eb88f
 (
     version: 7,
     game_version: "0.2.0",
@@ -32,6 +32,7 @@
     threat: (
         raider_clock: 0,
         monster_clock: 0,
+        monster_clocks: {},
     ),
     tally: Some((
         round: 0,

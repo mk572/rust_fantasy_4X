@@ -11,10 +11,13 @@ use crate::map::terrain::TerrainClass;
 use crate::map::{Plane, Position};
 use crate::world::{Event, World};
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Threat {
     pub raider_clock: u32,
     pub monster_clock: u32,
+    /// The clocks of the wizards, where each has its own (`monster_clock_each`).
+    #[serde(default)]
+    pub monster_clocks: std::collections::BTreeMap<crate::player::PlayerId, u32>,
 }
 
 impl World {
@@ -30,8 +33,8 @@ impl World {
         events
     }
 
-    pub fn threat(&self) -> Threat {
-        self.threat
+    pub fn threat(&self) -> &Threat {
+        &self.threat
     }
 
     fn same_land(lands: &[crate::map::layer::Layer<u32>; 2], a: Position, b: Position) -> bool {

@@ -263,12 +263,12 @@ fn cities_with_nobody_fit_to_raid_raise_no_party_and_feed_the_monsters_clock() {
 #[test]
 fn a_threat_switched_off_does_not_run_its_clock() {
     for (name, mut w) in quiet(false, false) {
-        let before = w.threat();
+        let before = w.threat().clone();
         let units = all_units(&w);
         for round in 2..sample(500, 150) as u32 {
             start_round(&mut w, round);
         }
-        assert_eq!(w.threat(), before, "{name}");
+        assert_eq!(w.threat(), &before, "{name}");
         assert_eq!(all_units(&w), units, "{name}");
     }
 }
@@ -933,19 +933,18 @@ fn a_sea_raid_lands_on_the_coast_whichever_square_the_dice_pick() {
 }
 
 fn dlc_worlds(raiders: bool, monsters: bool) -> Vec<(String, Table)> {
-    let content = crate::support::with_mod("caster_of_magic");
-    let hardest = content.settings.last_level();
-    quiet_in(
-        crate::support::mod_worlds("caster_of_magic"),
-        raiders,
-        monsters,
-    )
-    .into_iter()
-    .map(|(name, mut w)| {
-        w.scenario_change_settings(|g| g.basic.difficulty = hardest);
-        (name, w)
-    })
-    .collect()
+    hardest_worlds("caster_of_magic", raiders, monsters)
+}
+
+fn hardest_worlds(of: &str, raiders: bool, monsters: bool) -> Vec<(String, Table)> {
+    let hardest = crate::support::with_mod(of).settings.last_level();
+    quiet_in(crate::support::mod_worlds(of), raiders, monsters)
+        .into_iter()
+        .map(|(name, mut w)| {
+            w.scenario_change_settings(|g| g.basic.difficulty = hardest);
+            (name, w)
+        })
+        .collect()
 }
 
 #[test]
@@ -953,6 +952,9 @@ fn the_dlcs_monster_clock_keeps_its_count_until_the_first_turn_and_goes_off_by_t
     let mut fired = 0;
     for (name, mut w) in dlc_worlds(false, true) {
         let clocks = w.content().rules.config.threat.clocks.clone();
+        if clocks.monster_limit_over_players.is_none() {
+            continue;
+        }
         let (sides, offset) = clocks.monster_roll.expect("the mod has its own roll");
         let offset = i64::from(offset);
         let first = clocks.monster_first_turn.expect("the mod has a first turn");
@@ -1000,6 +1002,78 @@ fn the_dlcs_monster_clock_keeps_its_count_until_the_first_turn_and_goes_off_by_t
         }
     }
     assert!(fired > 0, "no world's clock went off");
+}
+
+#[test]
+fn a_wizards_own_clock_of_monsters_counts_from_the_first_turn_and_goes_off_by_its_cities() {
+    let (mut fired, mut raided) = (0, 0);
+    for (name, mut w) in hardest_worlds("warlord", false, true) {
+        let clocks = w.content().rules.config.threat.clocks.clone();
+        let Some(each) = clocks.monster_clock_each else {
+            continue;
+        };
+        let (sides, offset) = clocks.monster_roll.expect("the mod has its own roll");
+        let first = clocks.monster_first_turn.expect("the mod has a first turn");
+        let most = i64::from(sides) + i64::from(offset) + i64::from(w.difficulty());
+        let human = w.human();
+        for round in 1..first + 400 {
+            let before = w.threat().monster_clocks.clone();
+            let cities: Vec<_> = w
+                .wizards()
+                .into_iter()
+                .map(|p| (p, w.economy().cities_of(p)))
+                .collect();
+            let events = start_round(&mut w, round);
+            if round < first {
+                assert!(
+                    w.threat().monster_clocks.is_empty(),
+                    "{name}: round {round}"
+                );
+            }
+            let mut off = 0;
+            for (p, held) in cities {
+                let count = before.get(&p).copied().unwrap_or(0);
+                let now = w.threat().monster_clocks.get(&p).copied().unwrap_or(0);
+                if count == 0 || now != 0 {
+                    continue;
+                }
+                let times = if Some(p) == human {
+                    1
+                } else {
+                    each.computer_times
+                };
+                let limit = each.limit * times / (held.len() as u32 + each.cities_plus);
+                assert!(
+                    i64::from(count) + most > i64::from(limit),
+                    "{name}: {count} went off below {limit}"
+                );
+                off += 1;
+            }
+            fired += off;
+            let raids: Vec<_> = events
+                .iter()
+                .filter_map(|e| match e {
+                    Event::MonstersRaided { pos, .. } => Some(*pos),
+                    _ => None,
+                })
+                .collect();
+            assert!(
+                raids.len() <= off,
+                "{name}: more parties than clocks that went off"
+            );
+            for pos in raids {
+                let map = w.map().expect("a map");
+                let near = w.economy().cities().into_iter().any(|(_, _, c)| {
+                    c.plane == pos.plane
+                        && map.plane(pos.plane).chebyshev((pos.x, pos.y), (c.x, c.y)) <= each.near
+                });
+                assert!(near, "{name}: monsters from {pos:?}, far from every city");
+                raided += 1;
+            }
+        }
+    }
+    assert!(fired > 0, "no wizard's clock went off");
+    assert!(raided > 0, "no lair sent anything");
 }
 
 #[test]
@@ -1057,7 +1131,7 @@ fn a_party_of_monsters_costs_what_the_level_and_the_turn_allow_and_no_monster_mo
                 g.world.monster_cap_more_percent = of.monster_cap_more_percent;
             });
             let rank = f64::from(w.difficulty());
-            for round in 150..190 {
+            for round in 150..150 + sample(300, 120) as u32 {
                 let before = w.units().all_units();
                 if start_round(&mut w, round).is_empty() {
                     continue;

@@ -1,14 +1,16 @@
 // Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
-// The lair budgets of the program (`MAGIC.EXE` overlay 51, the routine that makes the towers, nodes and
-// encounter sites; docs/archive/caster_of_magic_gaps.md). The budgets are rolled as
-// `base + step * Random(rolls)`: a tower 1,800 to 4,650, a hard site 900 to 3,250 on Arcanus and 900 to 4,350
-// on Myrror, an easy site 130 to 1,300 and 130 to 1,600. A node's budget reads the squares of its aura and not
-// the magic level: `(3 + Random(3)) * (power - 0 or 2) * 50`.
+// The budgets of `MODDING.INI` `[EncounterBudget]`, rolled as `base + step * Random(rolls)`: a tower 3,000 to 4,444, a hard
+// site 1,100 to 3,500 on Arcanus and 1,600 to 4,000 on Myrror, an easy one 140 to 1,700 and 140 to 2,500. A node's budget reads
+// the squares of its aura: `(3 + Random(3)) * (squares - 1 or 3) * 50`. What a creature takes of it is `lair_cost` in `units.ron`.
 Patch(
-    tower_budget: (base: 1750, rolls: 58, step: 50),
-    strong_budget: ((base: 850, rolls: 48, step: 50), (base: 850, rolls: 70, step: 50)),
-    weak_budget: ((base: 100, rolls: 40, step: 30), (base: 100, rolls: 50, step: 30)),
-    node_tiles: Some((base: 3, rolls: 3, step: 50, plane_less: (0, 2))),
+    tower_budget: (base: 2999, rolls: 1445, step: 1),
+    strong_budget: ((base: 1099, rolls: 2401, step: 1), (base: 1599, rolls: 2401, step: 1)),
+    weak_budget: ((base: 139, rolls: 1561, step: 1), (base: 139, rolls: 2361, step: 1)),
+    node_tiles: Some((base: 3, rolls: 3, step: 50, plane_less: (1, 3))),
+    // Three easy lairs of 80 to 200 near every wizard's first city (`StartingLair*`).
+    start_lairs: Some((count: 3, budget: (base: 79, rolls: 121, step: 1), near: 7, rim: 5)),
+    // Below 1500 no site but a tower has a guard of more than 300 (`Newgame.pas` `GenerateLair`).
+    dear_guards: Some((300, 1500)),
     // Tasks 1084 and 1085 (`Lair_Generate_Treasure`, `EZ_SpecialTreasure`): while the game is young a very rare
     // spell is a book or retort pick, and a rare one an uncommon one with an item of 1600; a reward that finds
     // nothing pays an item of 300 a tier (a failed pick 1800 or, for two picks, 3600); a book is found up to

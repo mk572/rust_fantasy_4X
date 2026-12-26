@@ -1,6 +1,7 @@
 // Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
 // Caster of Magic has 7 neutral cities on a plane of 60 by 40 (MAGIC.EXE); the other sizes follow the
-// area. The towers are the game's.
+// area. Nine towers on a map of 60 by 40, 15 nodes on each plane, and on each 8 easy and 4 hard lairs with 5 and 3 more for
+// each such map's worth of land (`MODDING.INI` `[EncounterAmounts]`).
 Patch(
     // Random events are as likely on every level, and at least five turns apart.
     event_pressure_percent: Some(100),
@@ -8,7 +9,60 @@ Patch(
     // The spells a retort starts a wizard with (`EnterGame.CAS`; Warlord's manual): Heroic Heart for the Benefactor,
     // Dispel Magic for the Runemaster, Summoning Circle for the Conjurer and Enchant Item for the Artificer, whose
     // Create Artifact is researched like any other spell.
-    spell_library: (retort_known: {
+    // What the books give (`spells.ini` `[SpellsInBooks]`), for 0 to 12 books; from 11 on a found book opens two very rare
+    // spells and nothing else (`Game.pas`).
+    spell_library: (
+        known: [
+            (common: 0, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 0, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 1, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 2, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 3, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 4, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 5, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 5, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 5, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 6, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 7, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 7, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 7, uncommon: 0, rare: 0, very_rare: 0),
+        ],
+        researchable: [
+            (common: 0, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 3, uncommon: 1, rare: 0, very_rare: 0),
+            (common: 4, uncommon: 3, rare: 1, very_rare: 0),
+            (common: 5, uncommon: 4, rare: 3, very_rare: 1),
+            (common: 6, uncommon: 5, rare: 4, very_rare: 3),
+            (common: 7, uncommon: 6, rare: 5, very_rare: 4),
+            (common: 8, uncommon: 7, rare: 6, very_rare: 5),
+            (common: 10, uncommon: 8, rare: 7, very_rare: 6),
+            (common: 10, uncommon: 10, rare: 8, very_rare: 7),
+            (common: 10, uncommon: 12, rare: 10, very_rare: 8),
+            (common: 10, uncommon: 12, rare: 12, very_rare: 10),
+            (common: 10, uncommon: 12, rare: 12, very_rare: 12),
+            (common: 10, uncommon: 12, rare: 12, very_rare: 14),
+        ],
+        // The uncommon and rare ones are sure to be researchable; the uncommon ones are on offer at once from 8 books on.
+        chosen: [
+            (common: 0, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 0, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 1, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 2, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 3, uncommon: 0, rare: 0, very_rare: 0),
+            (common: 4, uncommon: 1, rare: 0, very_rare: 0),
+            (common: 5, uncommon: 2, rare: 0, very_rare: 0),
+            (common: 5, uncommon: 2, rare: 0, very_rare: 0),
+            (common: 5, uncommon: 2, rare: 0, very_rare: 0),
+            (common: 6, uncommon: 2, rare: 0, very_rare: 0),
+            (common: 7, uncommon: 2, rare: 2, very_rare: 0),
+            (common: 7, uncommon: 2, rare: 2, very_rare: 0),
+            (common: 7, uncommon: 2, rare: 2, very_rare: 0),
+        ],
+        offer_chosen_from: [(Uncommon, 8)],
+        // A computer wizard gets as many spells as anybody: its sure summoning spell is one of them.
+        ai_main_realm_counts: true,
+        ai_main_realm_researchable: {},
+        retort_known: {
         302: [229 /* heroic_heart */],
         14: [201 /* dispel_magic */],
         15: [202 /* summoning_circle */],
@@ -30,12 +84,12 @@ Patch(
         (id: "large", land_percent: 23),
         (id: "huge", land_percent: 29),
     ],
-    new_game: (difficulty: 2, land_percent: 17, magic_strength: 2, counts: (neutral_cities: 7)),
+    new_game: (difficulty: 2, land_percent: 17, magic_strength: 2, counts: (neutral_cities: 7, towers: 9, nodes: (15, 15), strong_sites: 14, weak_sites: 26)),
     map_sizes: [
-        (id: "small", width: 45, height: 30, towers: 3, neutral_cities: 4),
-        (id: "medium", width: 60, height: 40, towers: 6, neutral_cities: 7),
-        (id: "large", width: 75, height: 50, towers: 9, neutral_cities: 11),
-        (id: "huge", width: 90, height: 60, towers: 14, neutral_cities: 16),
+        (id: "small", width: 45, height: 30, towers: 5, neutral_cities: 4),
+        (id: "medium", width: 60, height: 40, towers: 9, neutral_cities: 7),
+        (id: "large", width: 75, height: 50, towers: 14, neutral_cities: 11),
+        (id: "huge", width: 90, height: 60, towers: 20, neutral_cities: 16),
     ],
     // The nine levels of the mod: the figures of its `difficulty.ini`, and what its scripts and `MODDING.INI` make of
     // the level (`docs/warlord.md`, "Difficulty"). `rank` is the mod's own number less 2, as the formulas of `rules.ron` count; Beginner
@@ -46,7 +100,7 @@ Patch(
             id: "beginner", rank: 0, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 160, ai: 75), starting_mana: (human: 0, ai: 0),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             human: (city_production: 10, fortress_power: 50),
             ai: (
@@ -73,7 +127,7 @@ Patch(
             id: "easy", rank: 0, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 160, ai: 75), starting_mana: (human: 0, ai: 0),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             human: (city_production: 5, fortress_power: 25),
             ai: (
@@ -100,7 +154,7 @@ Patch(
             id: "normal", rank: 1, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 140, ai: 120), starting_mana: (human: 0, ai: 30),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 100, outpost_growth_percent: 100, production_percent: 85, gold_percent: 100,
@@ -126,7 +180,7 @@ Patch(
             id: "fair", rank: 2, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 120, ai: 140), starting_mana: (human: 0, ai: 35),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 100, outpost_growth_percent: 110, production_percent: 100, gold_percent: 100,
@@ -152,7 +206,7 @@ Patch(
             id: "advanced", rank: 3, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 100, ai: 200), starting_mana: (human: 0, ai: 60),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             ai: (
                 growth_percent: 110, outpost_growth_percent: 120, production_percent: 115, gold_percent: 130,
@@ -178,7 +232,7 @@ Patch(
             id: "expert", rank: 4, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 80, ai: 350), starting_mana: (human: 0, ai: 125),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             human: (unrest_percent: 5),
             ai: (
@@ -205,7 +259,7 @@ Patch(
             id: "master", rank: 5, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 60, ai: 700), starting_mana: (human: 0, ai: 175),
-                picks: (human: 11, ai: 12), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             human: (production_cut_percent: 10, gold_cut_percent: 10, food_cut_percent: 10, research_cut_percent: 10, unrest_percent: 15),
             ai: (
@@ -232,7 +286,7 @@ Patch(
             id: "lunatic", rank: 6, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 40, ai: 900), starting_mana: (human: 0, ai: 225),
-                picks: (human: 11, ai: 13), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 13), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             human: (production_cut_percent: 20, gold_cut_percent: 20, food_cut_percent: 20, research_cut_percent: 20, unrest_percent: 10),
             ai: (
@@ -259,7 +313,7 @@ Patch(
             id: "phantasm", rank: 7, stronger_guard_percent: 100,
             wizards: (
                 starting_gold: (human: 20, ai: 900), starting_mana: (human: 0, ai: 225),
-                picks: (human: 11, ai: 14), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0),
+                picks: (human: 11, ai: 14), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
             human: (production_cut_percent: 25, gold_cut_percent: 25, food_cut_percent: 25, research_cut_percent: 25, unrest_percent: 20),
             ai: (

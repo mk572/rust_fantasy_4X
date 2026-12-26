@@ -75,6 +75,8 @@ pub fn place_features(
         let grid = map.plane_mut(plane);
         if let Some(blocks) = &content.rules.config.ore_blocks {
             roll_ore_blocks(rng, plane, level, blocks, content, grid, &mut placed);
+            let climate = content.rules.config.climate(params.climate);
+            place_tundra_game(rng, plane, blocks, &climate, content, grid, &mut placed);
             continue;
         }
         let mineral_tiles = candidates(grid, &placed, plane, content, |c| {
@@ -515,6 +517,27 @@ fn roll_ore_blocks(
             left += size;
         }
         top += size;
+    }
+}
+
+fn place_tundra_game(
+    rng: &mut Pcg64Mcg,
+    plane: Plane,
+    blocks: &f4x_def::rules::OreBlocks,
+    climate: &f4x_def::rules::Climate,
+    content: &Content,
+    grid: &Grid,
+    layer: &mut Placed,
+) {
+    let Some((percent, rim)) = blocks.tundra_game else {
+        return;
+    };
+    let percent = percent * climate.tundra_game_percent.unwrap_or(100) / 100;
+    let rows = rim..grid.height().saturating_sub(rim);
+    for (x, y, _) in candidates(grid, layer, plane, content, |c| c == TerrainClass::Tundra) {
+        if rows.contains(&y) && rng.random_range(0..100) < percent {
+            layer.set(plane, x, y, FeatureId::new(blocks.wild_game));
+        }
     }
 }
 

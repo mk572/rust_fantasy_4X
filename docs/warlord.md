@@ -86,6 +86,23 @@ From `OverlandEndTurn.CAS` and the engine's `Game.pas`, all in `rules.ron`:
   Nature holds them, so nobody pays for them and anyone can dispel them.
 - **`land_work`** of a city spell works its city's land: Gaia's Blessing also turns swamp to forest and tundra to swamp.
 
+### A new game
+
+- **Starting spells** (`spell_library` in `rules_settings.ron`, from `spells.ini` `[SpellsInBooks]`): the numbers of spells
+  known, researchable and chosen for 0 to 12 books are the mod's, with at most 10 books of a realm at creation. The uncommon (5
+  books and more) and rare (10) spells a wizard chooses are sure to be researchable, not known; the uncommon ones are on offer
+  at once from 8 books on (`offer_chosen_from`). A computer wizard gets the same numbers: its sure summoning spell is one of
+  them (`ai_main_realm_counts`). Who chooses nothing gets the realm's default spells (`realms.ron`, `[DefaultPick...]`).
+- **Lairs** (`lairs.ron`, `MODDING.INI`): budgets of towers, nodes, hard and easy sites; three easy lairs around every
+  wizard's first city (`start_lairs`); no guard dearer than 300 where the budget is at most 1500 (`dear_guards`). What a creature takes of a
+  budget is its `lair_cost` in `units.ron`, mostly half again to twice its cost.
+- **Counts** on a map of 60 by 40: 9 towers, 15 nodes on each plane, 14 hard and 26 easy sites.
+- **Wild game** on 5% of the tundra, 15% in a volcanic climate, but for the 7 rows at each edge (`EnterGame.CAS`,
+  `ore_blocks.tundra_game`).
+- **Monsters and raiders** (`Neutrals.pas`, `threat.clocks`): raiders from turn 25, monsters from 28. Every wizard has a
+  clock of monsters (`monster_clock_each`): it grows as before and goes off at 480 over one more than the wizard's cities, at three times that
+  for a computer wizard; the party comes out of a lair within 4 squares of one of its cities, if there are at least three.
+
 ## City economy
 
 In: racial unrest of 18 races, growth, farmer food, worker production, mana per citizen, food and unit upkeep,

@@ -308,6 +308,10 @@ pub fn map_problems(g: &Generated, c: &Content, p: &GenParams, count_rules: bool
                             )
                             .iter()
                             .any(|(f, _)| *f == m)
+                            && !(class == TerrainClass::Tundra
+                                && c.rules.config.ore_blocks.as_ref().is_some_and(|b| {
+                                    b.tundra_game.is_some() && b.wild_game == m.num()
+                                }))
                         {
                             say(
                                 "mineral-allowed",
@@ -968,14 +972,67 @@ fn a_mod_that_rolls_minerals_in_blocks_keeps_the_placement_rules_and_never_rolls
             let blocks_down = grid.height().div_ceil(blocks.block);
             let rate = blocks.rolls[plane.index()][usize::from(level)];
             let most = blocks_across * blocks_down * rate.div_ceil(100);
+            let on_tundra = |x: u32, y: u32| {
+                grid.get(x as i32, y as i32)
+                    .and_then(|t| content.terrains.get(t))
+                    .is_some_and(|t| t.class == TerrainClass::Tundra)
+            };
             let ores = (0..grid.height())
                 .flat_map(|y| (0..grid.width()).map(move |x| (x, y)))
                 .filter(|&(x, y)| grid.mineral(x as i32, y as i32).is_some())
+                .filter(|&(x, y)| blocks.tundra_game.is_none() || !on_tundra(x, y))
                 .count() as u32;
             assert!(
                 ores > 0 && ores <= most,
                 "seed {seed} {plane:?}: {ores} of at most {most}"
             );
         }
+    }
+}
+
+#[test]
+fn wild_game_roams_the_tundra_of_a_mod_that_puts_it_there_more_of_it_in_a_rough_climate() {
+    let content = with_mod("warlord");
+    let config = &content.rules.config;
+    let blocks = config
+        .ore_blocks
+        .clone()
+        .expect("the mod rolls its minerals");
+    let (percent, rim) = blocks.tundra_game.expect("wild game on tundra");
+    for climate in 0..config.climate_level_count() as u8 {
+        let share = percent * config.climate(climate).tundra_game_percent.unwrap_or(100) / 100;
+        let (mut open, mut game) = (0u32, 0u32);
+        for seed in 0..24 {
+            let mut settings = content.settings.default_game().expect("a default game");
+            settings.world.climate = climate;
+            let p = f4x_newgame::setup::gen_params(&settings);
+            let g = f4x_newgame::mapgen::generate(seed, &p, &content)
+                .unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+            for plane in Plane::all() {
+                let grid = g.map.plane(plane);
+                for y in rim..grid.height() - rim {
+                    for x in 0..grid.width() {
+                        let class = grid
+                            .get(x as i32, y as i32)
+                            .and_then(|t| content.terrains.get(t))
+                            .map(|t| t.class);
+                        if class != Some(TerrainClass::Tundra) {
+                            continue;
+                        }
+                        open += 1;
+                        let ore = grid.mineral(x as i32, y as i32);
+                        game += u32::from(ore.is_some_and(|m| m.num() == blocks.wild_game));
+                    }
+                }
+            }
+        }
+        if open < 400 {
+            continue;
+        }
+        let (low, high) = (open * share / 250, open * share / 40);
+        assert!(
+            (low..=high).contains(&game),
+            "climate {climate}: {game} of {open} squares have wild game, not about {share}%"
+        );
     }
 }

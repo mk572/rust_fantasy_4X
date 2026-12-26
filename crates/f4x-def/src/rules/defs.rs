@@ -433,6 +433,9 @@ pub struct UnitDef {
     #[serde(default)]
     pub min_citizens: u32,
     pub cost: u32,
+    /// What it takes of the budget of a lair's guards, when that is not its cost.
+    #[serde(default)]
+    pub lair_cost: Option<u32>,
     #[serde(default)]
     pub cuts: Vec<UnitCut>,
     #[serde(default)]
@@ -2068,6 +2071,9 @@ pub struct OreBlocks {
     pub rolls: Vec<Vec<u32>>,
     pub wild_game: u16,
     pub wild_game_percent: u32,
+    /// Wild game in percent of the tundra, but for so many rows from each edge of the map.
+    #[serde(default)]
+    pub tundra_game: Option<(u32, u32)>,
     pub nightshade: u16,
     pub nightshade_percent: u32,
     pub grassland: Vec<(TerrainClass, u32)>,
@@ -2093,6 +2099,9 @@ pub struct Climate {
     /// How far tundra reaches from each edge of the map, in percent of its height, on top of what every map has.
     #[serde(default)]
     pub tundra_reach_percent: u32,
+    /// `tundra_game` in this climate, in percent of what it is.
+    #[serde(default)]
+    pub tundra_game_percent: Option<u32>,
     /// The lands of battles are under ice, as in an Ice Age.
     #[serde(default)]
     pub frozen: bool,
@@ -2109,6 +2118,7 @@ impl Climate {
             more_mountains_percent: 0,
             volcano_percent: 0,
             tundra_reach_percent: 0,
+            tundra_game_percent: None,
             frozen: false,
         }
     }
@@ -3614,6 +3624,18 @@ impl MonsterCap {
     }
 }
 
+/// Goes off at `limit / (cities + cities_plus)`, for a computer wizard at `computer_times` that, when at least
+/// `lairs_least` lairs lie within `near` squares of a city of the wizard's on the same land.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WizardClock {
+    pub limit: u32,
+    pub computer_times: u32,
+    pub cities_plus: u32,
+    pub near: u32,
+    pub lairs_least: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ClockRules {
@@ -3621,6 +3643,9 @@ pub struct ClockRules {
     pub monster_roll: Option<(u32, i32)>,
     #[serde(default)]
     pub monster_limit_over_players: Option<u32>,
+    /// Every wizard has a clock of monsters of its own, in place of the one for all.
+    #[serde(default)]
+    pub monster_clock_each: Option<WizardClock>,
     #[serde(default)]
     pub monster_first_turn: Option<u32>,
     #[serde(default)]

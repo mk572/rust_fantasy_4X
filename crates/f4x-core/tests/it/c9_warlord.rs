@@ -403,10 +403,20 @@ fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
                 least: 0,
             }),
         );
-        assert_eq!(
-            size(&w),
-            (plain + plain * 50 / 100).min(w.economy().max_city_size()),
-            "{name}"
+        let half = size(&w);
+        set(
+            &mut w,
+            Some(RoomBonus {
+                percent: 100,
+                least: 0,
+            }),
+        );
+        let (more, twice) = (half - plain, size(&w) - plain);
+        assert!(more > 0 && twice > more, "{name}: {plain}, {half}, {twice}");
+        // Citizens are whole, and a city has a most.
+        assert!(
+            twice.abs_diff(2 * more) <= 1 || plain + twice == w.economy().max_city_size(),
+            "{name}: {more} more, then {twice}"
         );
         set(
             &mut w,
@@ -575,7 +585,8 @@ fn a_spell_that_gives_by_the_ores_gives_the_units_trained_under_it_what_the_vein
             .step_by(SITE_STEP)
             .collect();
         let race = rules.races.iter().next().expect("a race").0;
-        for (spell, stat, per, divide) in gifts {
+        for (spell, stat) in gifts.iter().map(|g| (g.0, g.1)) {
+            let same = || gifts.iter().filter(|g| g.0 == spell && g.1 == stat);
             for &at in &sites {
                 if w.can_found_city(at).is_err() {
                     continue;
@@ -583,21 +594,24 @@ fn a_spell_that_gives_by_the_ores_gives_the_units_trained_under_it_what_the_vein
                 let city = w.scenario_found_city(wizard, at, "Test", Some(race), 3);
                 let veins: i32 = {
                     let map = w.map().expect("a map");
-                    w.economy()
-                        .city_area(at)
-                        .iter()
-                        .filter_map(|(p, shared)| {
-                            let m = map.plane(p.plane).mineral(p.x as i32, p.y as i32)?;
-                            Some((m, if *shared { 1 } else { 2 }))
-                        })
-                        .map(|(m, halves)| {
-                            per.iter()
-                                .filter(|(f, _)| *f == m)
-                                .map(|(_, n)| n * halves)
+                    let area = w.economy().city_area(at);
+                    same()
+                        .map(|(_, _, per, divide)| {
+                            (area.iter())
+                                .filter_map(|(p, shared)| {
+                                    let m = map.plane(p.plane).mineral(p.x as i32, p.y as i32)?;
+                                    Some((m, if *shared { 1 } else { 2 }))
+                                })
+                                .map(|(m, halves)| {
+                                    per.iter()
+                                        .filter(|(f, _)| *f == m)
+                                        .map(|(_, n)| n * halves)
+                                        .sum::<i32>()
+                                })
                                 .sum::<i32>()
+                                / divide
                         })
-                        .sum::<i32>()
-                        / divide
+                        .sum()
                 };
                 w.scenario_add_global(wizard, spell);
                 let free = rules.units.iter().map(|(u, _)| u).find(|&u| {
@@ -2115,6 +2129,11 @@ fn two_squares_beside(
             })
             .collect()
     };
+    for near in around(at) {
+        for to in around(near) {
+            w.cheat_remove_lair(to);
+        }
+    }
     let free = |w: &mut Table, to: Position| {
         w.units().units_at(to).is_empty()
             && w.economy().city_at(to).is_none()

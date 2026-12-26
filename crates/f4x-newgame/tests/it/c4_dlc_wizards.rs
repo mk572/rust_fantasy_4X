@@ -229,3 +229,137 @@ fn a_capital_starts_with_the_buildings_its_versions_content_tags() {
         assert_eq!(held, want, "{p:?}");
     }
 }
+
+#[test]
+fn a_wizard_starts_with_the_number_of_spells_its_books_give() {
+    use f4x_core::rules::Rarity;
+    use f4x_core::world::setting::SpellLibraryDef;
+    let content = with_mod("warlord");
+    let library = &content.settings.spell_library;
+    let rules = &content.rules;
+    let mut sure = 0;
+    for level in 0..=content.settings.last_level() {
+        for seed in SEEDS {
+            let w = game(&content, level, seed, true);
+            for p in (0..WIZARDS).map(PlayerId) {
+                let sheet = w.wizard(p).expect("a wizard");
+                let given: Vec<_> = library
+                    .always_known
+                    .iter()
+                    .chain(library.retort_known.values().flatten())
+                    .copied()
+                    .collect();
+                let (known, open, offer) =
+                    (sheet.known(), sheet.researchable(), sheet.candidates());
+                for (&realm, &n) in &sheet.books() {
+                    let at = format!("level {level}, seed {seed}, {p:?}: {n} books of {realm:?}");
+                    let of = |s: &&f4x_core::rules::SpellId, rarity| {
+                        let def = rules.spells.get(**s);
+                        def.realm == realm
+                            && def.rarity == rarity
+                            && library.is_open(def)
+                            && !given.contains(s)
+                    };
+                    let start = SpellLibraryDef::row(&library.known, n);
+                    let all = SpellLibraryDef::row(&library.researchable, n);
+                    let picks = SpellLibraryDef::row(&library.chosen, n);
+                    for (rarity, start, all, picks) in [
+                        (Rarity::Common, start.common, all.common, picks.common),
+                        (
+                            Rarity::Uncommon,
+                            start.uncommon,
+                            all.uncommon,
+                            picks.uncommon,
+                        ),
+                        (Rarity::Rare, start.rare, all.rare, picks.rare),
+                        (
+                            Rarity::VeryRare,
+                            start.very_rare,
+                            all.very_rare,
+                            picks.very_rare,
+                        ),
+                    ] {
+                        let pool = (rules.spells.iter())
+                            .filter(|(s, _)| {
+                                of(&s, rarity)
+                                    || given.contains(s) && {
+                                        let def = rules.spells.get(*s);
+                                        def.realm == realm && def.rarity == rarity
+                                    }
+                            })
+                            .count();
+                        let gifts = (known.iter().chain(&open))
+                            .filter(|s| {
+                                let def = rules.spells.get(**s);
+                                given.contains(s) && def.realm == realm && def.rarity == rarity
+                            })
+                            .count();
+                        let knows = known.iter().filter(|s| of(s, rarity)).count();
+                        let has = knows + open.iter().filter(|s| of(s, rarity)).count();
+                        let (start, all) =
+                            (usize::from(start).min(pool), usize::from(all).min(pool));
+                        assert!(
+                            (start.saturating_sub(gifts)..=start).contains(&knows),
+                            "{at}: knows {knows} {rarity:?}, not {start}"
+                        );
+                        assert!(
+                            (all.saturating_sub(gifts)..=all).contains(&has),
+                            "{at}: {has} {rarity:?} in all, not {all}"
+                        );
+                        let from = (library.offer_chosen_from.iter()).find(|o| o.0 == rarity);
+                        if from.is_some_and(|&(_, from)| n >= from) {
+                            let first = offer.iter().filter(|s| of(s, rarity)).count();
+                            assert!(
+                                first >= usize::from(picks).saturating_sub(start).min(pool),
+                                "{at}: {first} {rarity:?} on offer, {picks} chosen"
+                            );
+                            sure += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(sure > 0, "no wizard had the books for a sure offer");
+}
+
+#[test]
+fn every_wizard_starts_with_weak_lairs_around_its_city() {
+    let content = with_mod("warlord");
+    let rules = &content.rules;
+    let rule = rules.lairs.start_lairs.expect("the mod places lairs");
+    let most = rule.budget.base + rule.budget.rolls * rule.budget.step;
+    let worth = |guards: &[(f4x_core::rules::UnitId, u32)]| {
+        (guards.iter())
+            .map(|&(u, n)| {
+                let def = rules.units.get(u);
+                def.lair_cost.unwrap_or(def.cost) as i32 * n as i32
+            })
+            .sum::<i32>()
+    };
+    let (mut found, mut asked) = (0, 0);
+    for level in 0..=content.settings.last_level() {
+        let settings = settings_of(&content, level);
+        let most = most * i32::from(settings.world.lair_guard_percent) / 100;
+        for seed in SEEDS {
+            let w = game(&content, level, seed, true);
+            let map = w.map().expect("a map");
+            for p in w.wizards() {
+                let home = w.wizard(p).and_then(|s| s.fortress()).expect("a fortress");
+                let weak = (w.economy().lairs().into_iter())
+                    .filter(|l| l.pos.plane == home.plane)
+                    .filter(|l| {
+                        map.plane(home.plane)
+                            .chebyshev((l.pos.x, l.pos.y), (home.x, home.y))
+                            <= rule.near
+                    })
+                    .filter(|l| worth(&l.guards) <= most)
+                    .count() as u32;
+                found += weak.min(rule.count);
+                asked += rule.count;
+            }
+        }
+    }
+    // A small island may have no room for all of them.
+    assert!(found * 10 >= asked * 9, "{found} of {asked} weak lairs");
+}

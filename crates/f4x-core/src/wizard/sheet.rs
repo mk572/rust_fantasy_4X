@@ -654,45 +654,54 @@ impl<'a> WizardMut<'a> {
             .collect();
         let mut known = BTreeSet::new();
         let mut available = BTreeSet::new();
+        let mut offered = Vec::new();
         for (realm, n) in books {
             let n = n.max(1);
-            let (want, open) = (
+            let (want, open, picks) = (
                 SpellLibraryDef::row(&library.known, n),
                 SpellLibraryDef::row(&library.researchable, n),
+                SpellLibraryDef::row(&library.chosen, n),
             );
-            for (rarity, count, limit) in [
-                (Rarity::Common, want.common, open.common),
-                (Rarity::Uncommon, want.uncommon, open.uncommon),
-                (Rarity::Rare, want.rare, open.rare),
-                (Rarity::VeryRare, want.very_rare, open.very_rare),
+            for (rarity, count, limit, picks) in [
+                (Rarity::Common, want.common, open.common, picks.common),
+                (
+                    Rarity::Uncommon,
+                    want.uncommon,
+                    open.uncommon,
+                    picks.uncommon,
+                ),
+                (Rarity::Rare, want.rare, open.rare, picks.rare),
+                (
+                    Rarity::VeryRare,
+                    want.very_rare,
+                    open.very_rare,
+                    picks.very_rare,
+                ),
             ] {
+                let sure = usize::from(picks.saturating_sub(count));
                 let pool = open_spells_of(content, realm, rarity);
                 let count = usize::from(count).min(pool.len());
-                let start: Vec<SpellId> = match start_spells {
+                let start = match start_spells {
                     Some(chosen) => {
-                        let mut start: Vec<SpellId> = chosen
-                            .iter()
-                            .copied()
-                            .filter(|s| pool.contains(s))
-                            .take(count)
-                            .collect();
-                        let defaults = default_spells(content, realm, rarity)
-                            .into_iter()
-                            .filter(|s| pool.contains(s));
-                        for s in defaults.into_iter().chain(pool.iter().copied()) {
-                            if start.len() >= count {
-                                break;
-                            }
-                            if !start.contains(&s) {
-                                start.push(s);
-                            }
-                        }
-                        start
+                        chosen_spells(content, (realm, rarity), &pool, &known, chosen, count)
                     }
                     None => pick_favored(rng, content, &favors, &pool, &known, count),
                 };
                 known.extend(start.iter().copied());
                 available.extend(start);
+                if sure > 0 {
+                    let sure = match start_spells {
+                        Some(chosen) => {
+                            chosen_spells(content, (realm, rarity), &pool, &known, chosen, sure)
+                        }
+                        None => pick_favored(rng, content, &favors, &pool, &known, sure),
+                    };
+                    let mut offers = library.offer_chosen_from.iter();
+                    if offers.any(|&(of, books)| of == rarity && n >= books) {
+                        offered.extend(sure.iter().copied());
+                    }
+                    available.extend(sure);
+                }
                 let limit = usize::from(limit).min(pool.len());
                 let have = pool.iter().filter(|s| available.contains(s)).count();
                 let more = pick_favored(
@@ -754,7 +763,8 @@ impl<'a> WizardMut<'a> {
             starting: known.clone(),
             known,
         };
-        self.get_mut::<Candidates>().0.clear();
+        offered.truncate(content.rules.config.wizard.research_slots);
+        *self.get_mut::<Candidates>() = Candidates(offered);
     }
 
     pub fn open_book_spells(&mut self, content: &Content, rng: &mut GameRng, realm: Realm) {
@@ -1078,6 +1088,28 @@ fn combined_cut(rules: &Rules, cuts: &[i32]) -> i32 {
         .iter()
         .fold(1000, |left, &cut| left * (100 - cut.min(100)) / 100);
     (1000 - left) / 10
+}
+
+/// The chosen spells of the pool, then the realm's default ones, then any, until there are `count`.
+fn chosen_spells(
+    content: &Content,
+    (realm, rarity): (Realm, Rarity),
+    pool: &[SpellId],
+    have: &BTreeSet<SpellId>,
+    chosen: &[SpellId],
+    count: usize,
+) -> Vec<SpellId> {
+    let defaults = default_spells(content, realm, rarity);
+    let mut out: Vec<SpellId> = Vec::new();
+    for &s in chosen.iter().chain(&defaults).chain(pool) {
+        if out.len() >= count {
+            break;
+        }
+        if pool.contains(&s) && !have.contains(&s) && !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    out
 }
 
 fn pick_favored(

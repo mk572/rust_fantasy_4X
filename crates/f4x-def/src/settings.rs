@@ -3,7 +3,7 @@
 use crate::half_int::HalfInt;
 use serde::{Deserialize, Serialize};
 
-use crate::rules::{Id, Realm, RetortDef, SpellId};
+use crate::rules::{Id, Rarity, Realm, RetortDef, SpellId};
 
 pub mod row;
 pub mod set;
@@ -856,11 +856,17 @@ pub struct SpellLibraryDef {
     pub known: Vec<Rarities>,
     pub researchable: Vec<Rarities>,
     pub chosen: Vec<Rarities>,
+    /// From so many books on, the chosen spells of the rarity a wizard does not know are on offer at the start.
+    #[serde(default)]
+    pub offer_chosen_from: Vec<(Rarity, u8)>,
     pub always_known: Vec<SpellId>,
     pub retort_known: std::collections::BTreeMap<Retort, Vec<SpellId>>,
     pub arcane_closed: Vec<SpellId>,
     /// The original's table is off by one spell from what its code names (`INITGAME.c`).
     pub ai_main_realm_known: std::collections::BTreeMap<Realm, SpellId>,
+    /// That spell is one of those its books give, not one more.
+    #[serde(default)]
+    pub ai_main_realm_counts: bool,
     pub ai_main_realm_researchable: std::collections::BTreeMap<Realm, SpellId>,
     pub ai_main_realm_researchable_from: u8,
     pub arcane_candidate_cap: u8,

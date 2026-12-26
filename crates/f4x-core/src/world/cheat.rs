@@ -334,7 +334,6 @@ impl World {
         if !matches!(kind, FeatureKind::Encounter | FeatureKind::Tower) {
             return Err("only an encounter site or a tower has a lair".into());
         }
-        let site = create::site_type(def);
         let on_map = self.map.as_ref().is_some_and(|m| {
             let grid = m.plane(pos.plane);
             pos.x < grid.width() && pos.y < grid.height()
@@ -342,6 +341,31 @@ impl World {
         if !on_map {
             return Err("that square is off the map".into());
         }
+        let style = self.lair_style();
+        let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(rng.next_u64());
+        let budget = if kind == FeatureKind::Tower {
+            create::tower_budget(&mut rng, &self.content, style)
+        } else {
+            create::site_budget(&mut rng, &self.content, pos.plane, strong, style)
+        };
+        self.raise_lair(pos, feature, budget, &mut rng);
+        Ok(())
+    }
+
+    /// A lair of the budget stands on the square, in place of what was there.
+    pub fn raise_lair(
+        &mut self,
+        pos: Position,
+        feature: crate::map::FeatureId,
+        budget: i32,
+        rng: &mut rand_pcg::Pcg64Mcg,
+    ) {
+        use crate::feature::def::FeatureKind;
+        use crate::feature::lair::create;
+        let Some(def) = self.content.features.try_get(feature) else {
+            return;
+        };
+        let (kind, site) = (def.kind, create::site_type(def));
         let style = self.lair_style();
         let guards = if style.stronger {
             self.content
@@ -352,16 +376,13 @@ impl World {
             i32::from(self.settings.world.lair_guard_percent)
         };
         let treasure = i32::from(self.settings.world.lair_treasure_percent);
-        let mut rng = rand_pcg::Pcg64Mcg::seed_from_u64(rng.next_u64());
-        let (plane, budget) = if kind == FeatureKind::Tower {
-            let budget = create::tower_budget(&mut rng, &self.content, style);
-            (Plane::Arcanus, budget)
+        let plane = if kind == FeatureKind::Tower {
+            Plane::Arcanus
         } else {
-            let budget = create::site_budget(&mut rng, &self.content, pos.plane, strong, style);
-            (pos.plane, budget)
+            pos.plane
         };
         let (lair, guards) = create::create(
-            &mut rng,
+            rng,
             &self.content,
             plane,
             site,
@@ -378,7 +399,6 @@ impl World {
             lair: Some(lair),
             guards,
         });
-        Ok(())
     }
 
     pub fn cheat_remove_lair(&mut self, pos: Position) -> bool {

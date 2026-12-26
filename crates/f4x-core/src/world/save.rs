@@ -1122,7 +1122,7 @@ impl World {
             human: self.human().map(|h| h.0),
             diplomacy: self.diplomacy_to_save(),
             events: self.events.to_save(|e| crate::player::id_of(&self.ecs, e)),
-            threat: self.threat,
+            threat: self.threat.clone(),
             tally: Some(self.tally.clone()),
             extras: self.extras.clone(),
             locations: self.locations.clone(),

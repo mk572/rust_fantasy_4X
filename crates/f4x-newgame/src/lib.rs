@@ -24,6 +24,7 @@ pub mod node;
 pub mod outlander;
 pub mod place;
 pub mod setup;
+mod start_lair;
 pub mod temperament;
 #[cfg(feature = "testutil")]
 #[allow(

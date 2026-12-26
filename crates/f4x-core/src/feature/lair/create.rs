@@ -338,7 +338,7 @@ pub(crate) fn restock(
     let rules = &content.rules.lairs;
     let values = guards.iter().map(|&(id, count)| {
         let patched = style.stronger.then(|| patched_cost(rules, id)).flatten();
-        patched.unwrap_or(content.rules.units.get(id).cost as i32) * count as i32
+        patched.unwrap_or(super::guard_cost(content.rules.units.get(id))) * count as i32
     });
     let (first, total) = values.fold((0, 0), |(first, total), v| (v.max(first), total + v));
     (lair.gold, lair.mana, lair.prisoner, lair.special) = (0, 0, false, 0);
@@ -375,10 +375,15 @@ pub fn create(
     let rules = &content.rules.lairs;
     let budget = budget * guard_percent / 100;
     let mut list = guard_realm(rng, site, content)
-        .map_or_else(Vec::new, |realm| super::candidates(content, realm));
+        .map_or_else(Vec::new, |realm| super::guard_candidates(content, realm));
     if style.stronger {
         for (id, cost) in &mut list {
             *cost = patched_cost(rules, *id).unwrap_or(*cost);
+        }
+    }
+    if let Some((dear, least)) = rules.dear_guards {
+        if site != SiteType::Tower && budget <= least {
+            list.retain(|&(_, cost)| cost <= dear);
         }
     }
     let (guards, first, second) = pick_guards(rng, rules, style, &list, budget);
@@ -445,10 +450,16 @@ pub fn site_budget(
     } else {
         (&rules.strong_budget, &rules.weak_budget)
     };
-    let roll: Roll = if strong {
-        strong_rolls[plane.index()]
-    } else {
-        weak_rolls[plane.index()]
-    };
+    roll_budget(
+        rng,
+        if strong {
+            strong_rolls[plane.index()]
+        } else {
+            weak_rolls[plane.index()]
+        },
+    )
+}
+
+pub fn roll_budget(rng: &mut Pcg64Mcg, roll: Roll) -> i32 {
     roll.base + random(rng, roll.rolls) * roll.step
 }

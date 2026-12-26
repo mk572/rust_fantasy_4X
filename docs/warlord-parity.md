@@ -22,11 +22,12 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
 5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are
    the base.
-6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
-7. Difficulty, what is left: check that a computer wizard gets as many spells as in the mod; the strength of the fortress bolt by level (its script `FortLig.CAS` is not among
-   the mod's files; ours is that of the older Caster of Magic). Also seen: the mod's monsters start on turn 28 and raiders on 25,
-   and each wizard has a clock of monsters of its own (ours: 32, 26 and one clock).
-8. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
+6. The treasure of lairs: the mod hands out a set number of picks, vials, items and prisoners over each plane (`Newgame.pas`
+   "Lair treasure", `MODDING.INI` `[Treasure]`); ours rolls each lair's hoard by itself.
+7. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
+8. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
+   ours is that of the older Caster of Magic).
+9. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
    Wanderer.
 
 ## Scripts, checked one by one
@@ -44,7 +45,8 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 | `OverlandEndTurn.CAS` | the land of the world is in; open: the feelings of its "Threat Perception" (see Diplomacy) and the score options |
 | `OLSpell.CAS`, `COSpell.CAS` | read; open: the resistance rolls of Hierophany and Rust under Fate Mastery |
 | `DisInfo.CAS` | checked: it only draws |
-| `EnterGame.CAS`, `MASTER.CAS` | not audited |
+| `EnterGame.CAS` | read: the wild game on tundra is in; the rest are score options and repairs of old saves |
+| `MASTER.CAS` | only the names of numbers |
 
 ## Diplomacy
 
@@ -91,6 +93,8 @@ in `Spells.pas`): Warlord still uses the base game's table.
   script is taken, though it looks like a slip.
 - Difficulty: the bonuses the scripts give every player but the human go to the computer wizards only, not to the
   neutral race players, who play like wizards here; so their cities have no limit of growth by level either.
+- Monsters: in the mod's code only the human's clock sends a party; here every wizard's does, the computers' at the slower
+  pace its settings give them (`MonsterCounterKAI`), as the rules treat all wizards alike.
 - The parties a wizard friend of the wild calls out of nodes cost what those of lairs do; the mod has a formula of its own.
 - From Advanced the mod makes a computer wizard anew until it can get a strong late spell (`AIRerollDifficulty`,
   `aireroll.ini`). Decided: not taken over; only the number of its spells has to be right.

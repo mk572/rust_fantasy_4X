@@ -19,19 +19,30 @@ use crate::unit::movement::MoveError;
 use crate::wizard::{all_retorts, retort_available, retort_cost, retort_excluded, retort_in_game};
 use crate::world::{Event, World};
 
+/// The creatures of a realm with their costs.
 pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
-    content
-        .rules
-        .units
-        .defs()
-        .iter()
-        .filter(|d| {
-            d.kind == UnitKind::Summoned
-                && d.realm == Some(realm)
-                && d.stats.get(&Stat::Transport).map_or(0, |v| v.floor()) == 0
-        })
+    creatures(content, realm)
         .map(|d| (UnitId::new(d.num), d.cost as i32))
         .collect()
+}
+
+/// The creatures of a realm with what each takes of a lair's budget.
+pub(crate) fn guard_candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
+    creatures(content, realm)
+        .map(|d| (UnitId::new(d.num), guard_cost(d)))
+        .collect()
+}
+
+pub(crate) fn guard_cost(def: &crate::rules::UnitDef) -> i32 {
+    def.lair_cost.unwrap_or(def.cost) as i32
+}
+
+fn creatures(content: &Content, realm: Realm) -> impl Iterator<Item = &crate::rules::UnitDef> {
+    content.rules.units.defs().iter().filter(move |d| {
+        d.kind == UnitKind::Summoned
+            && d.realm == Some(realm)
+            && d.stats.get(&Stat::Transport).map_or(0, |v| v.floor()) == 0
+    })
 }
 
 pub(crate) fn reroll_hoard(

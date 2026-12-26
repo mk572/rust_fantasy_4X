@@ -1,0 +1,10 @@
+// The spells a wizard of a realm starts with when it chooses none (`spells.ini` `[DefaultPick...]`).
+(
+    change: [
+        (realm: Nature, default_spells: [4 /* web */, 403 /* natures_witness */, 5 /* war_bears */, 1 /* resist_elements */, 7 /* water_walking */, 255 /* wild_boars */, 409 /* killer_wasps */, 416 /* nature_link */, 13 /* giant_spiders */, 22 /* stone_giant */, 26 /* gorgons */]),
+        (realm: Sorcery, default_spells: [219 /* aether_sparks */, 42 /* floating_island */, 44 /* phantom_warriors */, 48 /* nagas */, 50 /* blur */, 40 /* resist_magic */, 52 /* vertigo */, 45 /* confusion */, 250 /* focus_magic */, 465 /* cloud_giant */, 624 /* reinforce_magic */]),
+        (realm: Chaos, default_spells: [82 /* fire_bolt */, 486 /* fiery_fury */, 481 /* animate_ammo */, 83 /* hell_hounds */, 86 /* wall_of_fire */, 488 /* rust */, 88 /* warp_creature */, 230 /* blazing_march */, 94 /* gargoyles */, 100 /* warp_lightning */, 91 /* fire_giant */]),
+        (realm: Life, default_spells: [124 /* healing */, 129 /* heroism */, 123 /* holy_weapon */, 138 /* heavenly_light */, 125 /* holy_armor */, 641 /* spirit_of_community */, 120 /* bless */, 139 /* prayer */, 147 /* stream_of_life */, 141 /* incarnation */, 151 /* inspirations */]),
+        (realm: Death, default_spells: [163 /* cloak_of_fear */, 166 /* life_drain */, 180 /* wraith_form */, 165 /* ghouls */, 168 /* darkness */, 161 /* weakness */, 164 /* black_sleep */, 173 /* black_prayer */, 171 /* possession */, 187 /* zombie_mastery */, 631 /* vampire_lord */]),
+    ],
+)

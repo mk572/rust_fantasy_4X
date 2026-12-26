@@ -1,10 +1,47 @@
 //! A computer wizard's guaranteed spell of its main realm (`spell_library.ai_main_realm_known`).
 
 use f4x_core::player::PlayerId;
-use f4x_core::rules::Realm;
+use f4x_core::rules::{Realm, SpellId};
 use f4x_core::wizard::sheet::KnownSpells;
+use f4x_core::wizard::WizardBuild;
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::World;
+
+fn main_realm(books: &std::collections::BTreeMap<Realm, u8>) -> Option<Realm> {
+    Realm::ALL
+        .into_iter()
+        .filter_map(|id| Some((id, *books.get(&id)?)))
+        .fold(None, |best: Option<(Realm, u8)>, (id, n)| match best {
+            Some((_, b)) if b >= n => best,
+            _ => Some((id, n)),
+        })
+        .map(|(realm, _)| realm)
+}
+
+/// Where the guaranteed spell is one of those its books give, a computer wizard chooses it.
+pub(crate) fn choose_main_realm_spell(world: &World, build: &mut WizardBuild) {
+    let content = world.content();
+    let library = &content.settings.spell_library;
+    if !library.ai_main_realm_counts || !world.settings().ai.wizards.guaranteed_summoning_spell {
+        return;
+    }
+    let Some(realm) = main_realm(&build.books) else {
+        return;
+    };
+    let Some(&spell) = library.ai_main_realm_known.get(&realm) else {
+        return;
+    };
+    let rarity = content.rules.spells.get(spell).rarity;
+    let of = |s: &SpellId| {
+        let def = content.rules.spells.get(*s);
+        def.realm == realm && def.rarity == rarity
+    };
+    let chosen = build.spells.iter().filter(|s| of(s)).count();
+    let room = build.spell_choices_of(library, realm, rarity);
+    if chosen < room && !build.spells.contains(&spell) {
+        build.spells.push(spell);
+    }
+}
 
 pub fn give_main_realm_spell(world: &mut World, player: PlayerId, rng: &mut GameRng) {
     if world.human() == Some(player) {
@@ -15,18 +52,11 @@ pub fn give_main_realm_spell(world: &mut World, player: PlayerId, rng: &mut Game
         return;
     };
     let books = w.books();
-    let main = Realm::ALL
-        .into_iter()
-        .filter_map(|id| Some((id, *books.get(&id)?)))
-        .fold(None, |best: Option<(Realm, u8)>, (id, n)| match best {
-            Some((_, b)) if b >= n => best,
-            _ => Some((id, n)),
-        });
-    let Some((realm, _)) = main else {
+    let Some(realm) = main_realm(&books) else {
         return;
     };
     let library = &world.content().settings.spell_library;
-    let known = guaranteed
+    let known = (guaranteed && !library.ai_main_realm_counts)
         .then(|| library.ai_main_realm_known.get(&realm).copied())
         .flatten();
     let open = (world.difficulty() >= library.ai_main_realm_researchable_from)
@@ -55,7 +85,6 @@ mod tests {
     use super::*;
     use f4x_core::map::{Grid, Map};
     use f4x_core::wizard::magic::Retort;
-    use f4x_core::wizard::WizardBuild;
     use f4x_core::world::rng::GameRng;
     use f4x_core::world::setting::GameSettings;
     use f4x_core::world::testutil::Table;
