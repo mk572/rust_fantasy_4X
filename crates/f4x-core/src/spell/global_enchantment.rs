@@ -264,22 +264,7 @@ impl<'a> UnitView<'a> {
         if standing.is_empty() {
             return Vec::new();
         }
-        let abilities = own.to_vec();
-        let mutated = abilities.contains(&rules.config.abilities.mutation.mutated);
-        let mut facts = Facts {
-            realm: self.unit_realm_with(unit, mutated),
-            kind: Some(if self.unit_is_undead(unit) {
-                crate::rules::UnitKind::Undead
-            } else {
-                def.kind
-            }),
-            abilities,
-            sails: def.movement == crate::rules::MovementType::Sailing,
-            swims: def.movement == crate::rules::MovementType::Swimming,
-            of_wizard: self.wizard(owner).is_some(),
-            owner_keeps: self.wizard(owner).map(|w| w.global()).unwrap_or_default(),
-            ..Facts::default()
-        };
+        let mut facts = self.standing_facts(unit, def, owner, own.to_vec());
         let sentient = self.sentient_path(unit).is_some();
         standing.retain(|&(_, rule, of_home_race)| {
             facts.of_home_race = of_home_race;
@@ -293,6 +278,64 @@ impl<'a> UnitView<'a> {
             is_new
         });
         standing.into_iter().map(|(s, r, _)| (s, r)).collect()
+    }
+
+    fn standing_facts(
+        &self,
+        unit: hecs::Entity,
+        def: &crate::rules::UnitDef,
+        owner: PlayerId,
+        abilities: Vec<Ability>,
+    ) -> Facts {
+        let mutated = abilities.contains(&self.content.rules.config.abilities.mutation.mutated);
+        Facts {
+            realm: self.unit_realm_with(unit, mutated),
+            kind: Some(if self.unit_is_undead(unit) {
+                crate::rules::UnitKind::Undead
+            } else {
+                def.kind
+            }),
+            abilities,
+            sails: def.movement == crate::rules::MovementType::Sailing,
+            swims: def.movement == crate::rules::MovementType::Swimming,
+            of_wizard: self.wizard(owner).is_some(),
+            owner_keeps: self.wizard(owner).map(|w| w.global()).unwrap_or_default(),
+            ..Facts::default()
+        }
+    }
+
+    /// Whether the global enchantment, kept by the caster, makes the unit better (above 0) or worse
+    /// (below 0). What is aimed at the units of others is meant to harm them.
+    pub fn global_sway(&self, unit: hecs::Entity, spell: SpellId, caster: PlayerId) -> i32 {
+        let (Some(owner), Some(def)) = (self.unit_owner(unit), self.unit_def(unit)) else {
+            return 0;
+        };
+        let whose = if caster == owner {
+            Whose::Own
+        } else {
+            Whose::Enemy
+        };
+        let aimed = aimed_at_units(&self.content.rules, whose, &[spell], &[]);
+        if aimed.is_empty() {
+            return 0;
+        }
+        let abilities = self.unit_abilities(unit);
+        let mut facts = self.standing_facts(unit, def, owner, abilities.clone());
+        let home = self.wizard(caster).and_then(|w| w.capital_race());
+        facts.of_home_race = home.is_some() && def.race == home;
+        let sentient = self.sentient_path(unit).is_some();
+        let sway: i32 = aimed
+            .into_iter()
+            .filter(|&(_, rule)| holds(rule, &facts, sentient))
+            .map(|(_, rule)| match &rule.effect {
+                _ if caster != owner => -1,
+                Effect::GrantAbility(a) => i32::from(!abilities.contains(a)),
+                Effect::RevokeAbility(a) => -i32::from(abilities.contains(a)),
+                Effect::Modify { value, .. } => value.raw().signum(),
+                _ => 0,
+            })
+            .sum();
+        sway.signum()
     }
 
     /// Gives and takes the abilities the standing global rules say, and tells the modifiers they give.

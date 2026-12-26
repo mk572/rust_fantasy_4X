@@ -95,7 +95,49 @@ pub(crate) fn global_use_of<'r>(rules: &'r Rules, def: &'r SpellDef) -> Option<G
             matches!(r.effect, Effect::Modify { stat, value, .. }
                 if gain_when_added(stat, value >= HalfInt::ZERO))
         });
-    strengthens.then_some(GlobalUse::Boon)
+    if strengthens {
+        return Some(GlobalUse::Boon);
+    }
+    if def.duration != Duration::Permanent {
+        return None;
+    }
+    let aims = |targets: &[TargetSel]| {
+        def.effects
+            .iter()
+            .chain(&def.once)
+            .any(|r| targets.contains(&r.target))
+    };
+    if !def.scaled.is_empty()
+        || !def.trained.is_empty()
+        || aims(&[TargetSel::AllOwnUnits, TargetSel::AllOwnCities])
+    {
+        return Some(GlobalUse::Boon);
+    }
+    let harms = fights_along(def)
+        || !def.enemy_scaled.is_empty()
+        || aims(&[TargetSel::AllEnemyUnits, TargetSel::AllEnemyCities]);
+    harms.then_some(GlobalUse::War)
+}
+
+/// Whether the global enchantment acts in its wizard's battles: a change of the battlefield, or a
+/// spell cast in each of them.
+pub(crate) fn fights_along(def: &SpellDef) -> bool {
+    def.target == SpellTarget::None
+        && def.duration == Duration::Permanent
+        && (!def.war_spells.is_empty()
+            || def
+                .effects
+                .iter()
+                .any(|r| matches!(&r.effect, Effect::Custom { name, .. } if name == "battlefield")))
+}
+
+/// Whether the spell acts by more than its effects: by what a city has, on what it trains.
+pub(crate) fn acts_otherwise(def: &SpellDef) -> bool {
+    !def.scaled.is_empty()
+        || !def.enemy_scaled.is_empty()
+        || !def.trained.is_empty()
+        || !def.once.is_empty()
+        || def.by_relations.is_some()
 }
 
 fn leans_to(view: &PlayerView, realm: Realm) -> bool {

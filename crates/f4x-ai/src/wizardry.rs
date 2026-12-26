@@ -217,7 +217,9 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
     {
         return Kind::UnitBuff;
     }
-    if (def.effects.is_empty() && def.defence.is_empty()) || has_hook(def, "unimplemented") {
+    let idle =
+        def.effects.is_empty() && def.defence.is_empty() && !crate::intent::acts_otherwise(def);
+    if idle || has_hook(def, "unimplemented") {
         return Kind::Other;
     }
     if def.target == SpellTarget::GlobalEnchantment {
@@ -267,8 +269,8 @@ pub fn kind(rules: &Rules, def: &SpellDef) -> Kind {
             Kind::UnitBuff
         }
         SpellTarget::OwnCity
-            if (def.duration == Duration::Permanent || has_hook(def, "wall"))
-                && def.effects.iter().all(helps) =>
+            if def.duration == Duration::Permanent
+                || (has_hook(def, "wall") && def.effects.iter().all(helps)) =>
         {
             Kind::CityBuff
         }
@@ -2860,6 +2862,40 @@ mod tests {
         let mut expected: Vec<u16> = LEFT_ALONE.iter().map(|&(n, _)| n).collect();
         expected.sort_unstable();
         assert_eq!(left, expected, "a spell gained or lost its use");
+    }
+
+    #[test]
+    fn every_overland_spell_of_a_shipped_mod_has_a_use() -> TestResult {
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        for entry in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
+            let dir = entry?.path();
+            if !dir.join("content/spells.ron").is_file() {
+                continue;
+            }
+            let list = ModList::load(std::slice::from_ref(&dir), GAME_VERSION)?;
+            let layers = list.layers(Part::Content);
+            let base = f4x_def::testdir::shipped_dir();
+            let dirs: Vec<&std::path::Path> = layers
+                .iter()
+                .map(|p| p.as_path())
+                .chain([base.as_path()])
+                .collect();
+            let content = f4x_def::load::load_content_layers(&dirs)?;
+            let left: Vec<(u16, &str)> = content
+                .rules
+                .spells
+                .iter()
+                .map(|(_, d)| d)
+                .filter(|d| {
+                    d.contexts.contains(&CastContext::Overland)
+                        && kind(&content.rules, d) == Kind::Other
+                        && !LEFT_ALONE.iter().any(|&(num, _)| num == d.num)
+                })
+                .map(|d| (d.num, d.id.as_str()))
+                .collect();
+            assert!(left.is_empty(), "{}: never cast: {left:?}", dir.display());
+        }
+        Ok(())
     }
 
     #[test]

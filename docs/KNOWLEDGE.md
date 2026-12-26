@@ -693,6 +693,9 @@ and once or never in battle. `a_standing_spell_does_the_same_to_a_unit_on_the_ma
   score +21 +-71. Before it a wizard with 1,430 units ran one landing at a time.
 - Summoning creatures stronger than the average fighter also with a full army: +3,530 +-2,585 production on maps 1-16 and
   -5,198 +-2,368 on maps 17-32 of Caster of Magic, nothing in Warlord. Not kept.
+- Dividing a spell's worth by the turns of casting where mana is plenty, and summoning with a full army while few
+  soldiers are as strong as the creature: no gain either (32 games each against the reference, 18 and 20 wins with it, 19
+  and 21 without). Not kept.
 - A mistyped `AIS_NAME` only prints a warning and the run plays with the content's value: look for "names no strategic
   lever" in the log before believing that a lever makes no difference.
 - Long games (800 to 900 turns, four current AIs, 16 maps a mod): in 20 of 28 nobody ever crossed to the other plane,

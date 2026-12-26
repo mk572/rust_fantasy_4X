@@ -191,6 +191,10 @@ Both lever files are complete; a missing value is an error. `AIS_<NAME>`/`AIK_<N
 Tracked as tasks: complex war (pincers, several groups, screens), armies across planes by ship, rally square
 safety, retraining the learned AI. The economy limiting a war is balance, not AI.
 
+The mods, still to be taught: overland spells and summons rated 0 or never picked, battle spells of the mods, and a large
+sample of games by race and retort. The games against the reference of December 2026 used Warlord's old, too cheap Spell of
+Mastery; play them again before reading anything into how Warlord is won.
+
 ## 13. The unit registry
 
 Records: `f4x-core/src/unit/task.rs`; walking: `unit/task_walk.rs`, `unit/travel.rs`; rules that fill them:
@@ -317,6 +321,8 @@ all.
 | City defences (walls, wards) | the spell's share (table in `spell_value`) × (city + garrison worth), × `calm_defence` with no enemy near |
 | Strikes (Ice Storm, Earthquake, Armageddon, ...) | core's loss preview (`World::strike_preview`): units killed at worth, wounds at `wound_share`, buildings at cost, citizens and land at output; own losses count in full; lasting strikes: one turn × `upkeep_turns` × `output_time_value` |
 | Spells on every unit (Crusade, Eternal Night, ...) | the `army_spells` table: a share per unit group (may be negative), `rivals` share for units of wizards at war; Doom Mastery by future trained units, Zombie Mastery by `zombies_at_war` when at war |
+| Global enchantments on units without a row in `army_spells` (most of the mods') | one more enchantment on each fighter it makes better (`World::global_sway`), less on each it makes worse; on rivals at war at `harm_weight`; a battlefield or battle spell of its own (`intent::fights_along`) as an enchantment against every enemy in sight |
+| Spells that give the units a city trains something | the soldiers the city will train × the share that gets the gift (chance, building, ore) × one enchantment (`spellhelper::gifts_share`) |
 | Nature's Eye, Detect Magic, Awareness, Aura of Majesty, Subversion, Planar Seal, Summoning Circle | levers (`standing_worth`), by personality for Aura of Majesty; Detect Magic only with Spell Blast, Awareness once |
 | Ending a rival's spell (Disjunction, Disenchant, Spell Binding, Spell Blast) | what the spell costs us (`held_spell_cost`) × `World::dispel_odds`; Spell Binding adds its worth to us; Spell Blast needs to see the cast |
 | Counter spells (Suppress Magic, Tranquility, ...) | `counter_spell` × the share of rival spellbooks in the realms acted on, less the caster's own if struck |

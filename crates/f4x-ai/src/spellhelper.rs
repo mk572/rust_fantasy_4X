@@ -163,8 +163,12 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     ) else {
         return 0.0;
     };
+    let army = economy.production.as_f32()
+        * view.levers().spell_value.military_share
+        * per_output(&view.content().rules);
+    let gifts = army * gifts_share(view, city, spell);
     if then <= now {
-        return 0.0;
+        return gifts;
     }
     let rules = &view.content().rules;
     let strongest = rules
@@ -183,7 +187,7 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
                 .then(b.num.cmp(&a.num))
         });
     let Some(unit) = strongest else {
-        return 0.0;
+        return gifts;
     };
     let rating = |xp| {
         rules
@@ -192,11 +196,71 @@ fn trained_worth(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
     };
     let before = rating(now);
     if before <= 0.0 {
-        return 0.0;
+        return gifts;
     }
-    let army =
-        economy.production.as_f32() * view.levers().spell_value.military_share * per_output(rules);
-    army * (rating(then) / before - 1.0)
+    gifts + army * (rating(then) / before - 1.0)
+}
+
+/// How much stronger what the city trains gets by the spell's gifts: each counts as an enchantment.
+fn gifts_share(view: &PlayerView, city: hecs::Entity, spell: SpellId) -> f32 {
+    let gifts: f32 = view
+        .spell(spell)
+        .trained
+        .iter()
+        .map(|gift| gift_chance(view, city, gift))
+        .sum();
+    let estimate = &view.content().rules.estimate;
+    gifts * (estimate.carried_factor(0, 1, 0) - 1.0)
+}
+
+/// The share of the soldiers of the city that get the gift. A gift for ships, for the undead or for
+/// single units counts as none.
+fn gift_chance(view: &PlayerView, city: hecs::Entity, gift: &f4x_def::rules::UnitGift) -> f32 {
+    use f4x_def::rules::UnitGift as G;
+    let when = |holds: bool, gift: &G| {
+        if holds {
+            gift_chance(view, city, gift)
+        } else {
+            0.0
+        }
+    };
+    match gift {
+        G::Chance { percent, gift } => {
+            gift_chance(view, city, gift) * (*percent as f32 / 100.0).min(1.0)
+        }
+        G::WithBuilding { building, gift } => {
+            when(view.city_buildings(city).contains(building), gift)
+        }
+        G::WithOres { ores, gift } => {
+            when(ores.iter().all(|&o| view.city_ore_veins(city, o) > 0), gift)
+        }
+        G::Ashore(gift) | G::When { gift, .. } | G::Except { gift, .. } => when(true, gift),
+        G::ByOre { per, divide, .. } => {
+            let amount: i32 = per
+                .iter()
+                .map(|&(ore, each)| each * view.city_ore_veins(city, ore))
+                .sum();
+            if amount >= (*divide).max(1) {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        G::PerReligiousBuilding { .. } => {
+            let religious = view.city_buildings(city).into_iter().any(|b| {
+                view.content()
+                    .rules
+                    .buildings
+                    .get(b)
+                    .tags
+                    .contains(&f4x_def::rules::BuildingTag::Religious)
+            });
+            f32::from(u8::from(religious))
+        }
+        G::Afloat(_) | G::IfUndead(_) | G::AtFortress(_) | G::Only { .. } => 0.0,
+        G::Revoke(_) | G::Rearm => 0.0,
+        _ => 1.0,
+    }
 }
 
 fn city_spell_worth(view: &PlayerView, c: hecs::Entity, at: Position, spell: SpellId) -> f32 {
@@ -259,6 +323,38 @@ fn group_power(
         .sum()
 }
 
+/// What one more enchantment on each of the fighters is worth.
+fn enchanted_power(view: &PlayerView, units: &[hecs::Entity], spell: SpellId) -> f32 {
+    units
+        .iter()
+        .filter(|&&u| is_fighter(view, u))
+        .map(|&u| view.unit_power_with_spell(u, spell) - view.unit_power(u))
+        .sum()
+}
+
+/// The power the units win or lose by a global enchantment of the caster, which counts like one more
+/// enchantment on each unit it reaches.
+fn swayed_power(
+    view: &PlayerView,
+    units: &[hecs::Entity],
+    spell: SpellId,
+    caster: PlayerId,
+) -> f32 {
+    use f4x_def::rules::effects::TargetSel as T;
+    let on_units = |t| matches!(t, T::AllOwnUnits | T::AllEnemyUnits | T::AllOtherUnits);
+    if !view.spell(spell).effects.iter().any(|r| on_units(r.target)) {
+        return 0.0;
+    }
+    units
+        .iter()
+        .filter(|&&u| is_fighter(view, u))
+        .map(|&u| {
+            let share = view.unit_power_with_spell(u, spell) - view.unit_power(u);
+            share * view.global_sway(u, spell, caster) as f32
+        })
+        .sum()
+}
+
 fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
     let num = view.spell(spell).num;
     let reach = |units: &[hecs::Entity], scope| group_power(view, units, scope);
@@ -270,7 +366,22 @@ fn army_share(view: &PlayerView, spell: SpellId) -> f32 {
         .filter(|a| a.spell.num() == num)
         .collect();
     if rows.is_empty() {
-        return 0.0;
+        let harm = view.levers().spell_value.harm_weight;
+        let foes = view.foes_at_war();
+        let in_battle = crate::intent::fights_along(view.spell(spell));
+        let lost: f32 = foes
+            .into_iter()
+            .map(|f| {
+                let units = view.seen_units_of(f);
+                let cursed = if in_battle {
+                    enchanted_power(view, &units, spell)
+                } else {
+                    0.0
+                };
+                cursed - swayed_power(view, &units, spell, view.me())
+            })
+            .sum();
+        return swayed_power(view, &view.my_units(), spell, view.me()) + harm * lost;
     }
     let mine = view.my_units();
     let foes: Vec<Vec<hecs::Entity>> = view
@@ -343,6 +454,12 @@ fn held_spell_cost(view: &PlayerView, caster: PlayerId, held: SpellId) -> f32 {
                 + levers.harm_weight * a.share * group_power(view, &theirs, a.units)
         })
         .sum();
+    let army = if levers.army_spells.iter().any(|a| a.spell.num() == num) {
+        army
+    } else {
+        levers.harm_weight * swayed_power(view, &theirs, held, caster)
+            - swayed_power(view, &mine, held, caster)
+    };
     let me = view.me();
     let strike = -priced_strike(
         view,
@@ -608,7 +725,13 @@ pub(crate) fn global_worth(view: &PlayerView, spell: SpellId) -> f32 {
     let own: f32 = view
         .my_cities()
         .into_iter()
-        .map(|(c, _)| city_change(view, c, spell, view.me()))
+        .map(|(c, _)| {
+            let output = view.city_economy(c).map_or(0.0, |e| e.production.as_f32());
+            let army = output
+                * view.levers().spell_value.military_share
+                * per_output(&view.content().rules);
+            city_change(view, c, spell, view.me()) + army * gifts_share(view, c, spell)
+        })
         .sum();
     let foes = view.foes_at_war();
     let harm: f32 = foes

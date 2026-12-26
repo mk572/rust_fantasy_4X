@@ -560,6 +560,18 @@ impl<'a> PlayerView<'a> {
         self.world.units().unit_power_with_spell(unit, spell)
     }
 
+    /// Whether a global enchantment of the caster makes a unit in sight better (above 0) or worse.
+    pub fn global_sway(&self, unit: hecs::Entity, spell: SpellId, caster: PlayerId) -> i32 {
+        self.world.units().global_sway(unit, spell, caster)
+    }
+
+    pub fn city_ore_veins(&self, city: hecs::Entity, ore: f4x_def::map::FeatureId) -> i32 {
+        if !self.is_my_city(city) {
+            return 0;
+        }
+        self.world.economy().city_ore_veins(city, ore)
+    }
+
     pub fn unit_has_order(&self, unit: hecs::Entity) -> bool {
         self.world.unit_has_order(unit)
     }
