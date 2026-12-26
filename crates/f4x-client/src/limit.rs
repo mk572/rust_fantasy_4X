@@ -34,9 +34,9 @@ pub fn allows(file: &str, field: &str, v: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use f4x_def::load::limit::{each_number, way_fits};
+    use f4x_def::load::limit::each_number;
     use f4x_def::testdir::{mods_dir, TestResult};
-    use std::collections::BTreeSet;
+    use std::collections::HashSet;
     use std::path::{Path, PathBuf};
 
     /// The one test of the values in the client's tables. Loading one refuses what is outside its limits.
@@ -50,7 +50,7 @@ mod tests {
                 layers.push(vec![own, game.clone()]);
             }
         }
-        let mut ways = BTreeSet::new();
+        let mut ways = HashSet::new();
         for dirs in &layers {
             let dirs: Vec<&Path> = dirs.iter().map(PathBuf::as_path).collect();
             macro_rules! tables {
@@ -72,17 +72,7 @@ mod tests {
                 "help_screens.ron" f4x_def::load::load_help(&dirs, "en")?.screens;
             }
         }
-        for row in shipped().rows() {
-            assert!(row.min <= row.max, "{row:?}");
-            for way in &row.fields {
-                assert!(
-                    ways.iter()
-                        .any(|(file, w)| row.files.iter().any(|f| f == file) && way_fits(way, w)),
-                    "about no number: {way} of {:?}",
-                    row.files
-                );
-            }
-        }
+        assert_eq!(shipped().idle(&ways), [] as [String; 0]);
         Ok(())
     }
 }

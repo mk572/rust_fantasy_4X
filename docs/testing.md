@@ -48,6 +48,10 @@ pair) and the two ends. Of the rows that fit a number the last one counts, so th
 - What depends on a second setting (opponents and the most there may be, a list that rises, a reference to another
   row) is no range. The loader checks it, and `c1_content.rs` tests that the loader does.
 
+The levers of the AI (`ai_strategy.ron`, `ai_battle.ron`) have their rows in a file of their own beside them,
+`crates/f4x-def/content/limits_ai.ron`; the loader reads both files, and the test of these rows is
+`crates/f4x-ai/tests/it/limit.rs`.
+
 The client's own tables (`client_settings.ron`, the pictures, the help areas) have their limits in
 `crates/f4x-client/content/limits.ron`, with the same rows and the same reader; `crates/f4x-client/src/limit.rs` checks
 each table when it loads, a mod's too, and holds the one test of their values.

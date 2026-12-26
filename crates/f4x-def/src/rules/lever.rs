@@ -74,7 +74,7 @@ pub enum OverrideError {
     BadValue,
 }
 
-/// Whether a lever of an AI file may have a value (`limits.ron`).
+/// Whether a lever of an AI file may have a value (`limits_ai.ron`).
 pub(super) fn allows(file: &str, group: &str, name: &str, v: f64) -> bool {
     crate::load::limit::Limits::shipped()
         .of(file, &format!("{group}.{name}"))

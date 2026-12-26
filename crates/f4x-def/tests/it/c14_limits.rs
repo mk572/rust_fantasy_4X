@@ -1,10 +1,10 @@
 //! The one test of the values of the settings: they are inside `limits.ron`. What the game does with a value is
-//! tested where it does it.
+//! tested where it does it. The rows of the AI (`limits_ai.ron`) have theirs in `f4x-ai`.
 
 use std::collections::HashSet;
 
 use f4x_def::content::Content;
-use f4x_def::load::limit::{each_number, each_setting, way_fits, Limits};
+use f4x_def::load::limit::{each_number, each_setting, Limits};
 use f4x_def::load::load_content_layers;
 use f4x_def::settings::{GameSettings, TILE_SANITY_LIMIT};
 use f4x_def::testdir::{mods_dir, shipped, shipped_base, shipped_dir};
@@ -47,19 +47,7 @@ fn every_setting_is_inside_its_limits_and_every_limit_is_about_a_setting() {
     })
     .expect("the settings can be walked");
 
-    let mut unused = Vec::new();
-    for row in limits.rows() {
-        assert!(row.min <= row.max, "{row:?}");
-        for way in &row.fields {
-            let about = |(file, w): &(&str, String)| {
-                row.files.iter().any(|f| f == file) && way_fits(way, w)
-            };
-            if !ways.iter().any(about) {
-                unused.push(format!("{way} of {:?}", row.files));
-            }
-        }
-    }
-    assert!(unused.is_empty(), "about no setting: {unused:#?}");
+    assert_eq!(Limits::of_game().idle(&ways), [] as [String; 0]);
     let most_on_a_tile = *GameSettings::range_of::<usize>("rules.max_tile").end();
     assert!(
         2 * most_on_a_tile <= TILE_SANITY_LIMIT,

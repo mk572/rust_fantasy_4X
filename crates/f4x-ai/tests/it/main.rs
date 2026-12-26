@@ -11,6 +11,7 @@ mod c6_plans;
 mod c7_coupling;
 mod c8_diplomacy;
 mod c9_capability;
+mod limit;
 mod mod_caster_of_magic;
 mod mod_small;
 mod mod_warlord;

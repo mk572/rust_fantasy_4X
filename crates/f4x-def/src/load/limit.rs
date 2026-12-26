@@ -1,10 +1,10 @@
-//! The least and the greatest value each number of the setting files may have (`limits.ron`), and the walk over
+//! The least and the greatest value each number of the setting files may have (`limits.ron`, `limits_ai.ron`), and the walk over
 //! a loaded record that holds its numbers against them (`docs/testing.md`, "The limits of the settings").
 
 use crate::content::Content;
 use crate::issue::{ContentError, ContentIssue, Issues};
 use serde::ser::{self, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 /// Some rows of `limits.ron`: the numbers they are about and what those may be.
@@ -74,14 +74,44 @@ impl Limits {
             .map_err(|e| ContentError::parse(FILE, src, &e))
     }
 
-    /// The limits of the game, built into the program so that no mod changes them.
+    /// The limits of every setting file, built into the program so that no mod changes them.
     pub fn shipped() -> &'static Limits {
         static SHIPPED: std::sync::OnceLock<Limits> = std::sync::OnceLock::new();
-        #[expect(clippy::expect_used, reason = "the file is built into the program")]
-        SHIPPED.get_or_init(|| {
-            Limits::parse(include_str!("../../content/limits.ron"))
-                .expect("crates/f4x-def/content/limits.ron parses")
-        })
+        SHIPPED.get_or_init(|| Limits([Limits::of_game().0, Limits::of_ai().0].concat()))
+    }
+
+    /// `limits.ron`: the rules and the choices of a new game.
+    #[expect(clippy::expect_used, reason = "the file is built into the program")]
+    pub fn of_game() -> Limits {
+        Limits::parse(include_str!("../../content/limits.ron"))
+            .expect("crates/f4x-def/content/limits.ron parses")
+    }
+
+    /// `limits_ai.ron`: the levers of the AI.
+    #[expect(clippy::expect_used, reason = "the file is built into the program")]
+    pub fn of_ai() -> Limits {
+        Limits::parse(include_str!("../../content/limits_ai.ron"))
+            .expect("crates/f4x-def/content/limits_ai.ron parses")
+    }
+
+    /// The rows that make no sense: about none of these numbers (a file and the way in it), or with no value between
+    /// their ends.
+    pub fn idle(&self, numbers: &HashSet<(&str, String)>) -> Vec<String> {
+        let mut idle = Vec::new();
+        for row in &self.0 {
+            if row.min > row.max {
+                idle.push(format!("{row} holds nothing: {row:?}"));
+            }
+            for way in &row.fields {
+                let about = |(file, have): &(&str, String)| {
+                    row.files.iter().any(|f| f == file) && way_fits(way, have)
+                };
+                if !numbers.iter().any(about) {
+                    idle.push(format!("{way} of {:?} is no number", row.files));
+                }
+            }
+        }
+        idle
     }
 
     pub fn rows(&self) -> &[Limit] {

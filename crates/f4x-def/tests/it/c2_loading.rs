@@ -74,7 +74,7 @@ const REQUIRED: &[&str] = &[
     "unit_estimate.ron",
 ];
 /// Built into the program, not read from the folder: no mod changes it.
-const BUILT_IN: &str = "limits.ron";
+const BUILT_IN: [&str; 2] = ["limits.ron", "limits_ai.ron"];
 const OPTIONAL: &[&str] = &["heroes.ron", "wizards.ron"];
 
 fn mentions_file(e: &ContentError, file: &str) -> bool {
@@ -100,7 +100,7 @@ fn only_conflicts(e: &ContentError) -> bool {
 #[test]
 fn the_shipped_files_are_exactly_the_required_and_the_optional_ones() {
     let mut known: Vec<&str> = REQUIRED.iter().chain(OPTIONAL).copied().collect();
-    known.push(BUILT_IN);
+    known.extend(BUILT_IN);
     known.sort_unstable();
     assert_eq!(
         shipped_files(),
@@ -370,7 +370,10 @@ fn a_field_that_is_written_twice_is_refused() {
 
 #[test]
 fn a_field_that_no_type_has_is_refused_so_a_typo_does_not_silently_drop_a_setting() {
-    for file in shipped_files().into_iter().filter(|f| f != BUILT_IN) {
+    for file in shipped_files()
+        .into_iter()
+        .filter(|f| !BUILT_IN.contains(&f.as_str()))
+    {
         let dir = copy_of_shipped("c2-unknown");
         let file = file.as_str();
         let original = read(&dir, file);
@@ -641,7 +644,7 @@ fn a_number_made_something_else_is_refused_or_harmless() {
 fn a_key_no_type_has_is_refused_wherever_it_is_put() {
     let dir = copy_of_shipped("c2-keys");
     let mut files = shipped_files();
-    files.retain(|f| f != BUILT_IN);
+    files.retain(|f| !BUILT_IN.contains(&f.as_str()));
     let originals: Vec<String> = files.iter().map(|f| read(&dir, f)).collect();
     let places: Vec<Vec<usize>> = originals
         .iter()

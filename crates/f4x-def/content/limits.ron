@@ -7,6 +7,8 @@
 // `*` stands for any letters; `**` stands for any number of names. OF THE ROWS THAT FIT A NUMBER THE LAST ONE
 // COUNTS, so the general rows come first and the exceptions after them.
 //
+// The levers of the AI have their limits in `limits_ai.ron`, beside this file.
+//
 // Read by `f4x_def::load::limit`, which the loading of the content and of mods, the options of a new game and the
 // one test of the settings' values use (`docs/testing.md`, "The limits of the settings"). It is built into the
 // program: a mod cannot change it. What depends on a second setting (at most the opponents there can be, a list
@@ -18,7 +20,7 @@
              "items.ron", "lairs.ron", "level_paths.ron", "races.ron", "realms.ron", "retorts.ron", "rules.ron",
              "spells.ron", "terrain.ron", "units.ron", "wizards.ron"],
      fields: ["**"], min: 0, max: 10000),
-    (files: ["ai_strategy.ron", "ai_battle.ron", "unit_estimate.ron"], fields: ["**"], min: 0, max: 10000),
+    (files: ["unit_estimate.ron"], fields: ["**"], min: 0, max: 10000),
     (files: ["rules_settings.ron"], fields: ["**"], min: 0, max: 1000),
 
     // --- The numbers of things and their help topics: a number names them (that it names one is checked apart) ---
@@ -161,32 +163,6 @@
     (files: ["unit_estimate.ron"], fields: ["weights.weight"], min: -1000, max: 1000),
     (files: ["unit_estimate.ron"], fields: ["hero_factor", "fixed.factor"], min: 0.001, max: 1000),
     (files: ["unit_estimate.ron"], fields: ["shot_cap"], min: 1, max: 1000),
-
-    // --- ai_strategy.ron: shares of a whole, what is divided by, and feelings, which run below nothing ---
-    (files: ["ai_strategy.ron"],
-     fields: ["**.move_share", "**.stasis_share", "**.spell_lock_share", "**.output_time_value", "**.wound_share",
-              "**.calm_defence", "**.military_share", "**.shared_share", "**.neutral_share", "**.late_force_cut",
-              "**.late_garrison_cut", "**.tall_below", "**.wide_above", "**.no_limit", "**.least_need",
-              "**.blind_share", "**.stake_*"], min: 0, max: 1),
-    (files: ["ai_strategy.ron"], fields: ["**.immune_discount"], min: 0.001, max: 1),
-    (files: ["ai_strategy.ron"],
-     fields: ["**.time_stop_turns", "**.resources_per_rating", "**.mana_per_soldier", "**.most_paying_turns",
-              "**.split_step", "**.*cities_per_*", "**.fame_per_point", "**.mood_div", "**.built_per_point",
-              "city_site.enemy_range", "**.fighters_per_ship", "**.gold_spread_turns", "building.horizon",
-              "**.reserve_turns", "**.*divisor", "**.gold_step", "**.tribute_fear_per_step", "**.spell_gift_every",
-              "**.diminish_step", "**.good_diminish_step", "**.overcrowd_every", "**.drift_down_every",
-              "**.gift_steps", "**.drift_range"], min: 0.001, max: 10000),
-    (files: ["ai_strategy.ron"],
-     fields: ["diplomacy.audience_refused_below", "diplomacy_b.*_below", "opinion.city_spells.1",
-              "opinion.enchantments.value", "spell_value.army_spells.rivals", "spell_value.army_spells.share"],
-     min: -1000, max: 1000),
-    (files: ["ai_strategy.ron"], fields: ["economy.tall_below", "economy.wide_above"], min: 0, max: 1),
-    (files: ["ai_battle.ron"],
-     fields: ["**.least_hit_share", "**.merge_*_health", "**.surface_far_health", "**.blow_share", "**.kill_odds",
-              "**.heal_health", "**.recall_health", "**.breach_far_part"], min: 0, max: 1),
-    (files: ["ai_battle.ron"], fields: ["**.mana_softening"], min: 0.001, max: 10000),
-
-    (files: ["ai_strategy.ron"], fields: ["shared.fiercer_above_difficulty"], min: 0, max: 100),
 
     // --- rules_settings.ron: the choices of a new game (`levels.*` are the options of the game screen; a player's
     // own settings and sets of settings are held to the same rows) ---

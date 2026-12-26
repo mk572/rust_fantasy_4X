@@ -1,0 +1,38 @@
+// The least and the greatest value the levers of the AI (`ai_strategy.ron`, `ai_battle.ron`) may have, so that no lever,
+// of the game or of a mod, breaks the AI (a division by nothing, a share above the whole). It says what the AI can
+// take, not what plays well. How the rows are read is written in `limits.ron`; OF THE ROWS THAT FIT A NUMBER THE LAST
+// ONE COUNTS.
+//
+// It lies here and not in `crates/f4x-ai` because the levers do, and the loader refuses a mod's bad lever. The one test
+// of these values is in the AI's crate (`crates/f4x-ai/tests/it/limit.rs`; `docs/testing.md`, "The limits of the
+// settings"). It is built into the program: a mod cannot change it.
+
+[
+    // --- What a lever may be when no later row says otherwise ---
+    (files: ["ai_strategy.ron", "ai_battle.ron"], fields: ["**"], min: 0, max: 10000),
+
+    // --- ai_strategy.ron: shares of a whole, what is divided by, and feelings, which run below nothing ---
+    (files: ["ai_strategy.ron"],
+     fields: ["**.move_share", "**.stasis_share", "**.spell_lock_share", "**.output_time_value", "**.wound_share",
+              "**.calm_defence", "**.military_share", "**.shared_share", "**.neutral_share", "**.late_force_cut",
+              "**.late_garrison_cut", "**.tall_below", "**.wide_above", "**.no_limit", "**.least_need",
+              "**.blind_share", "**.stake_*"], min: 0, max: 1),
+    (files: ["ai_strategy.ron"], fields: ["**.immune_discount"], min: 0.001, max: 1),
+    (files: ["ai_strategy.ron"],
+     fields: ["**.time_stop_turns", "**.resources_per_rating", "**.mana_per_soldier", "**.most_paying_turns",
+              "**.split_step", "**.*cities_per_*", "**.fame_per_point", "**.mood_div", "**.built_per_point",
+              "city_site.enemy_range", "**.fighters_per_ship", "**.gold_spread_turns", "building.horizon",
+              "**.reserve_turns", "**.*divisor", "**.gold_step", "**.tribute_fear_per_step", "**.spell_gift_every",
+              "**.diminish_step", "**.good_diminish_step", "**.overcrowd_every", "**.drift_down_every",
+              "**.gift_steps", "**.drift_range"], min: 0.001, max: 10000),
+    (files: ["ai_strategy.ron"],
+     fields: ["diplomacy.audience_refused_below", "diplomacy_b.*_below", "opinion.city_spells.1",
+              "opinion.enchantments.value", "spell_value.army_spells.rivals", "spell_value.army_spells.share"],
+     min: -1000, max: 1000),
+    (files: ["ai_strategy.ron"], fields: ["economy.tall_below", "economy.wide_above"], min: 0, max: 1),
+    (files: ["ai_battle.ron"],
+     fields: ["**.least_hit_share", "**.merge_*_health", "**.surface_far_health", "**.blow_share", "**.kill_odds",
+              "**.heal_health", "**.recall_health", "**.breach_far_part"], min: 0, max: 1),
+    (files: ["ai_battle.ron"], fields: ["**.mana_softening"], min: 0.001, max: 10000),
+    (files: ["ai_strategy.ron"], fields: ["shared.fiercer_above_difficulty"], min: 0, max: 100),
+]

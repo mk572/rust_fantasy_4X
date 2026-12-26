@@ -36,8 +36,8 @@ Refer to `docs/ecs-structure.md`
   to this project's tests goes into `docs/testing.md`. A test never carries a game rule of its own (a
   limit, a count, a price): it reads it from the game (`w.max_tile()`, the shipped content);
   `scripts/imaginary_tests.py` flags the offenders. The settings define the game, not the tests: the only check of
-  a setting itself is its range, a row in `crates/f4x-def/content/limits.ron` (the client's tables:
-  `crates/f4x-client/content/limits.ron`) that one test per crate reads
+  a setting itself is its range, a row in `crates/f4x-def/content/limits.ron` (the AI's levers:
+  `limits_ai.ron` beside it; the client's tables: `crates/f4x-client/content/limits.ron`) that one test per crate reads
   (`docs/testing.md`, "The limits of the settings").
 
 - **The `.ron` content is hash-guarded**: each crate with `.ron` files has a `content.sha256` and a test
