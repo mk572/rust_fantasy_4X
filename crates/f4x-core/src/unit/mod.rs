@@ -592,9 +592,10 @@ impl<'a> UnitView<'a> {
                     .unit_def(unit)
                     .and_then(|d| d.stats.get(&Stat::Melee))
                     .is_some_and(|v| v.floor() > 0);
-                let shot =
-                    f4x_def::rules::weapon::drawn_shot_of(&self.abilities_shared(unit), rules);
-                def.fit_to_arms(&mut found, melee, shot);
+                let abilities = self.abilities_shared(unit);
+                let shot = f4x_def::rules::weapon::drawn_shot_of(&abilities, rules);
+                let throws = f4x_def::rules::weapon::only_throws(&abilities, rules);
+                def.fit_to_arms(&mut found, melee, shot, throws);
             }
             match f4x_def::rules::unit_effect::UnitEffect::of(def) {
                 Some(f4x_def::rules::unit_effect::UnitEffect::LandLinking) => {

@@ -2261,3 +2261,34 @@ fn a_gift_unit_appears_in_the_receivers_nearest_city_on_the_plane_it_came_from_f
     }
     assert!(checked > 0, "no gift was checked");
 }
+
+#[test]
+fn a_unit_in_a_tower_trespasses_unless_the_rules_spare_towers() {
+    use f4x_core::feature::def::FeatureKind;
+    let mut tried = 0;
+    for (name, mut w, a, b, unit) in neighbours() {
+        let at = w.units().unit_position(unit).expect("on the map");
+        let tower = (w.content().features.iter())
+            .find(|(_, d)| d.kind == FeatureKind::Tower)
+            .map(|(id, _)| id)
+            .expect("the content has a tower");
+        for spares in [false, true] {
+            let mut content = w.content().copy_to_change();
+            content.rules.config.diplomacy.trespass_spares_towers = spares;
+            content.loaded = None;
+            w.set_content(content);
+            assert!(w.trespassers(a).contains(&b), "{name}: in the open");
+        }
+        if !w.cheat_set_feature(at, Some(tower)) {
+            continue;
+        }
+        tried += 1;
+        assert!(!w.trespassers(a).contains(&b), "{name}: spared in a tower");
+        let mut content = w.content().copy_to_change();
+        content.rules.config.diplomacy.trespass_spares_towers = false;
+        content.loaded = None;
+        w.set_content(content);
+        assert!(w.trespassers(a).contains(&b), "{name}: not spared");
+    }
+    assert!(tried > 0, "no world took a tower");
+}

@@ -83,7 +83,13 @@ II started as a copy of I. What is not named above has not been compared with th
   invasion to come within three squares of a wizard's city but mixes up the coordinates it measures with; ours measures
   right. Its monsters choose their goal as all roaming monsters here do, the program's go for the wizard they came to.
 - **Otherwise by design**: the program halves the growth of neutral cities and ends it by level; ours grow like a wizard's,
-  because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, terrain, minerals, heroes, libraries, upkeep and the other numbers of `MODDING.INI`.
+  because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, terrain, minerals, heroes, libraries and upkeep.
+- **The numbers of `MODDING.INI`** were compared one by one, for II and Warlord each with its own value (`battle.ron`, `rules.ron`,
+  `spells.ron`, `abilities.ron`). What needed a rule of its own is a setting only these two mods switch on: the growing penalty
+  of a far shot (`to_hit.far`), the reserve of Counter Magic and of the nodes, the tearing of a web (`web_burn`), poison's
+  modifier, experience and fame by the cost of the fallen (`renown.by_cost`), towers under a pact. I (DOS) keeps its own.
+  Left as it is: Warlord's cheaper research counts from the sixth book, as its help says; the program looks for nine books
+  first (`EffectiveRPCost`), and then counts from the sixth.
 - **Score options**: the 29 of `Scoring.ini` with its order and scores, and Warlord's Savage Lairs (88). What is left out or
   differs is in `warlord-parity.md`, "Score options". II's own: Everything Nice bans 13 spells, Inverted Worlds weakens the tower
   guards to 80%, Race to the Unknown puts fewer picks on the other plane.

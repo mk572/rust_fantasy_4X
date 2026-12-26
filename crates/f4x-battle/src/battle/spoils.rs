@@ -1,7 +1,7 @@
 //! Experience and fame of an ended battle (the original's rules; wiki article "Fame").
 
 use f4x_def::id::MONSTERS;
-use f4x_def::rules::{Rules, UnitKind};
+use f4x_def::rules::{Rules, SpoilsByCost, UnitKind};
 
 use super::Battle;
 use crate::unit::{BattleUnit, Status};
@@ -32,16 +32,20 @@ impl Battle {
         let renown = &rules.config.renown;
         let fallen = |u: &&BattleUnit| u.side != winner && u.status == Status::Dead;
         let killed = self.units.iter().filter(fallen).count();
-        out.experience = killed as u32 * renown.xp_per_kill;
-        let point = i32::from(killed >= renown.fame_kills)
-            + i32::from(
-                self.units
-                    .iter()
-                    .filter(fallen)
-                    .any(|u| very_rare(rules, u)),
-            );
-        out.winner_fame += point;
-        out.loser_fame -= point;
+        if let Some(by_cost) = renown.by_cost {
+            self.spoils_by_cost(rules, winner, by_cost, &mut out);
+        } else {
+            out.experience = killed as u32 * renown.xp_per_kill;
+            let point = i32::from(killed >= renown.fame_kills)
+                + i32::from(
+                    self.units
+                        .iter()
+                        .filter(fallen)
+                        .any(|u| very_rare(rules, u)),
+                );
+            out.winner_fame += point;
+            out.loser_fame -= point;
+        }
         for u in self
             .units
             .iter()
@@ -57,6 +61,36 @@ impl Battle {
             }
         }
         out
+    }
+
+    fn spoils_by_cost(
+        &self,
+        rules: &Rules,
+        winner: crate::Side,
+        by_cost: SpoilsByCost,
+        out: &mut Spoils,
+    ) {
+        let cost = |u: &BattleUnit| u.unit_id.map_or(0, |id| rules.units.get(id).cost);
+        let neutral = self.player_of(winner.other()) == MONSTERS;
+        let dead = || self.units.iter().filter(|u| u.status == Status::Dead);
+        out.experience = dead()
+            .filter(|u| u.side != winner)
+            .map(|u| {
+                let xp = by_cost.xp_each + cost(u) / by_cost.cost_per_xp.max(1);
+                if neutral {
+                    (xp / by_cost.neutral_divisor.max(1)).max(1)
+                } else {
+                    xp
+                }
+            })
+            .sum();
+        let dear =
+            |side: crate::Side| dead().any(|u| u.side == side && cost(u) >= by_cost.dear_unit_cost);
+        let point = i32::from(out.experience >= by_cost.fame_from_xp)
+            + i32::from(dear(winner.other()))
+            - i32::from(dear(winner));
+        out.winner_fame += point;
+        out.loser_fame -= point;
     }
 }
 

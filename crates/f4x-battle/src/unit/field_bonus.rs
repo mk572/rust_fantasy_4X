@@ -11,6 +11,8 @@ use super::BattleUnit;
 pub struct FieldBonus {
     pub melee: i32,
     pub ranged: i32,
+    #[serde(default)]
+    pub thrown: i32,
     pub defense: i32,
     pub resistance: i32,
     pub hits: i32,
@@ -79,7 +81,7 @@ impl<'a> UnitNow<'a> {
         if self.unit.own_thrown <= 0 {
             return 0;
         }
-        (self.unit.own_thrown + self.bonus.ranged).max(0)
+        (self.unit.own_thrown + self.bonus.ranged + self.bonus.thrown).max(0)
     }
 
     pub fn thrown_second(&self) -> i32 {

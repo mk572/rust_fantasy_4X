@@ -1,6 +1,9 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     first_year: 1500,
+    // `MODDING.INI`: a fallen foe is worth a point of experience and one for each 32 it cost, a neutral one half; fame is
+    // won by a battle worth 12, and by the fall of a unit that cost 500.
+    renown: (by_cost: Some((xp_each: 1, cost_per_xp: 32, neutral_divisor: 2, fame_from_xp: 12, dear_unit_cost: 500))),
     // `MODDING.INI`, `[OverlandMovement]`: a road takes a whole move, on both planes, also for who flies.
     step: (road: 1, enchanted_road: 1, fliers_use_roads: true),
     // 60 points of work make a road (`RoadBuildingSpeed`): 30 a turn on easy ground, 20, 15 and 12 on worse.
@@ -43,7 +46,8 @@ Patch(
     casting_range: (beyond: [5, 8, 13, 17, 20], values: [12, 15, 20, 25, 30], banished: Some((40, 20))),
     // A wizard pact is taken from a feeling of 0 and an alliance from 40 (`Diplomacy_Propose_Treaty` of the program
     // refuses below these, where the original refused up to 10 and 50).
-    diplomacy: (pact_relation: -1, alliance_relation: 39),
+    // `MODDING.INI`: who stands in a tower breaks no pact.
+    diplomacy: (pact_relation: -1, alliance_relation: 39, trespass_spares_towers: true),
     // Outposts grow steadily and start with a Smithy.
     outpost: (steady: Some((extra_size: 10, factor: 2, shrink_from: 12, shrink_tens: 24, least_people: 30)), buildings: [5 /* smithy */],
         spell_growth: [(147 /* stream_of_life */, 100)], spell_people: [(28 /* gaias_blessing */, 40), (616 /* abundance */, 40)],
@@ -72,7 +76,7 @@ Patch(
         // `Newgame.pas`: skill starts at 10 and the books of the realms with four or more, squared.
         skill_start: Some((base: 10, realm_books: 4, points_per_other_book: 0)),
         // The fortress gives 1.5 power a book (half points: 3), and 3 (6) for each book beyond eight.
-        fortress_flat: 10, fortress_realm_least: 4, fortress_half_per_book: 3, fortress_half_per_extra_book: 3, hero_fortress_share: 6,
+        fortress_flat: 10, fortress_realm_least: 4, fortress_half_per_book: 3, fortress_half_per_extra_book: 3, hero_fortress_share: 5,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
         hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2),
     // A hero calls whatever the fame (the fame says who), mercenaries more often than in the original.
@@ -144,7 +148,7 @@ Patch(
             no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
             eternal_night: Some(50), evil_presence_calm: true, consecration_purifies: true,
             heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
-            time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
+            time_stop_growth: Some((30, 150)), seismic_is_aimed: true, binding_copies: Some((12, 12, 5)))),
     // Mana Short and Disjunction give way to AEther Flux and Stroke of Genius; the moons and
     // conjunctions do more.
     // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana

@@ -33,7 +33,11 @@ impl World {
     }
 
     pub fn trespassers(&self, owner: PlayerId) -> Vec<PlayerId> {
-        let reach = self.content().rules.config.diplomacy.trespass_distance;
+        let diplomacy = &self.content().rules.config.diplomacy;
+        let (reach, spares_towers) = (
+            diplomacy.trespass_distance,
+            diplomacy.trespass_spares_towers,
+        );
         let view = PlayerView::new(self, owner);
         let mut found = BTreeSet::new();
         for (_, city) in view.my_cities() {
@@ -41,6 +45,7 @@ impl World {
                 for dx in -reach..=reach {
                     let units = view
                         .shift(city, dx, dy)
+                        .filter(|&square| !(spares_towers && self.economy().is_tower(square)))
                         .and_then(|square| view.hostile_at(square));
                     for unit in units.into_iter().flatten() {
                         if self.unit_can_trespass(unit) {

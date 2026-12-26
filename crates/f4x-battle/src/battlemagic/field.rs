@@ -409,6 +409,9 @@ impl Battle {
         if own(Field::BlazingMarch) {
             let shoots = f4x_def::rules::weapon::drawn_shot_of(&u.abilities, &self.content.rules);
             b.add(fields.blazing_march, u.own_melee > 0, shoots);
+            if f4x_def::rules::weapon::only_throws(&u.abilities, &self.content.rules) {
+                b.thrown += fields.blazing_march.thrown;
+            }
             b.magical = true;
         }
         // Highest level among standing units, never added up (`Update_Battlefield_Bonuses`, `COMBINIT.c`).
@@ -581,12 +584,14 @@ impl Battle {
             b.resistance += fields.rally_resistance;
         }
         if own(Field::Breakthrough) {
+            let summoned = u.is_reinforcement();
+            let bodiless = u.flag(UnitFlag::NonCorporeal);
+            let normal = !summoned && !u.is_fantastic();
+            let times = i32::from(summoned) + i32::from(bodiless);
             if u.own_melee > 0 {
-                b.melee += fields.breakthrough_melee;
+                b.melee += fields.breakthrough_melee * (times + i32::from(normal));
             }
-            if u.flag(UnitFlag::NonCorporeal) {
-                b.defense += fields.breakthrough_melee;
-            }
+            b.defense += fields.breakthrough_melee * times;
         }
         if self.has_field_either(Field::BeatOfSwiftness) {
             b.defense -= u.own_defense * fields.swiftness.defense_percent / 100;

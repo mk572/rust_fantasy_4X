@@ -824,6 +824,30 @@ impl BattleUnit {
             (self.own_ranged + bonus.ranged).max(0),
         );
         let mut strength = melee;
+        if let Some(burn) = rules.battle.changes.web_burn {
+            for slot in 0..2 {
+                let tears = f4x_def::rules::weapon::thrown_slot(&self.abilities, rules, slot)
+                    .iter()
+                    .any(|(_, a)| {
+                        a.types.contains(&DamageType::MundaneWeapon)
+                            || a.types.contains(&DamageType::Fire)
+                    });
+                let own = if slot == 0 {
+                    self.own_thrown
+                } else {
+                    self.own_thrown_second
+                };
+                if tears && own > 0 {
+                    strength = strength.max(own + bonus.ranged + bonus.thrown);
+                }
+            }
+            return strength
+                + if self.flag(UnitFlag::Immolates) {
+                    burn
+                } else {
+                    0
+                };
+        }
         if rules.battle.changes.web_melee_only {
             return strength;
         }
@@ -877,6 +901,9 @@ impl BattleUnit {
     }
 
     pub fn shoots_without_range_penalty(&self, rules: &Rules) -> bool {
+        if rules.battle.to_hit.heroes_ignore_distance && self.sheet().hero.is_some() {
+            return true;
+        }
         self.abilities
             .iter()
             .filter_map(|&a| rules.abilities.try_get(a))

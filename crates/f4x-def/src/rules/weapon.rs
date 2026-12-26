@@ -18,6 +18,11 @@ pub fn drawn_shot_of(abilities: &[Ability], rules: &Rules) -> bool {
     weapon_attack_of(abilities, rules).is_some_and(|a| !a.bodily)
 }
 
+/// Has a thrown weapon and draws no bow.
+pub fn only_throws(abilities: &[Ability], rules: &Rules) -> bool {
+    thrown_is_weapon(abilities, rules) && !drawn_shot_of(abilities, rules)
+}
+
 pub fn focus_abilities(abilities: &mut Vec<Ability>, rules: &Rules) {
     let numbers = rules.config.spell_effects.focus_magic;
     if !has_magic_or_breath(abilities, rules) {

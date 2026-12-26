@@ -2,6 +2,9 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     first_year: 1500,
+    // `MODDING.INI`: a fallen foe is worth a point of experience and one for each 32 it cost, a neutral one half; fame is
+    // won by a battle worth 12, and by the fall of a unit that cost 500.
+    renown: (by_cost: Some((xp_each: 1, cost_per_xp: 32, neutral_divisor: 2, fame_from_xp: 12, dear_unit_cost: 500))),
     // `MODDING.INI`, `[OverlandMovement]`: half a move along a road, on both planes, also for who flies.
     step: (road: 0.5, enchanted_road: 0.5, fliers_use_roads: true),
     // 60 points of work make a road (`RoadBuildingSpeed`): 15 a turn on easy ground, 10, 8 and 6 on worse.
@@ -70,7 +73,7 @@ Patch(
         fortress_flat: 9, fortress_half_per_book: 2, fortress_books_full: 8, fortress_half_per_extra_book: 2, fortress_square: Some((6, 4)),
         // `EcoSkill.CAS`: the start is the square of 10 and the books of realms with four or more, and 32 points for each
         // other book; on the map a third of all books is taken from the skill.
-        skill_start: Some((base: 10, realm_books: 4, points_per_other_book: 32)), books_per_overland_skill_lost: Some(3), hero_fortress_share: 6,
+        skill_start: Some((base: 10, realm_books: 4, points_per_other_book: 32)), books_per_overland_skill_lost: Some(3), hero_fortress_share: 5,
         // A hero's mana in battle is its skill times (level + 2), plus a number of its own.
         hero_mana_percent: 100, hero_mana_skill_add: 0, hero_mana_level_add: 2,
         // What `wizards.outlanders` of the settings makes.
@@ -207,7 +210,7 @@ Patch(
             no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
             eternal_night: Some(50), evil_presence_calm: true, consecration_purifies: true,
             heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
-            time_stop_growth: Some((50, 250)), time_stop_skill_loss: Some((3, 90)), seismic_is_aimed: true, binding_copies: Some((12, 36, 5)))),
+            time_stop_growth: Some((50, 250)), time_stop_skill_loss: Some((3, 90)), seismic_is_aimed: true, binding_copies: Some((12, 12, 5)))),
     // Mana Short and Disjunction give way to AEther Flux and Stroke of Genius; the moons and
     // conjunctions do more.
     // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana

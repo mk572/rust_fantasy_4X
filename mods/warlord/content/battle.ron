@@ -1,25 +1,29 @@
 // Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
-// A battle lasts 25 turns a side (the turn limit counts both sides' turns) and ranged attacks lose a point
-// for each 4 squares.
+// A battle lasts 25 turns a side (the turn limit counts both sides' turns) and ranged attacks lose more
+// the farther they go.
 // Regeneration heals what the unit, spell or item says, 2 where none of them says.
 Patch(
     turn_limit: 50,
     // Arms finer than adamantium are orihalcon armor (`CreateUnit.CAS`).
     armor_beyond_weapons: Some(147 /* orihalcon_armor */),
     regeneration_heals: 2,
-    // Counter Magic is a fixed pool of 70 that each countered or passed spell lowers by 10.
-    counter_magic_pool: Some(70),
+    // The numbers below are `MODDING.INI`'s where nothing else is said; `Combat.pas` says how they are used.
+    // Counter Magic is a fixed pool of 60 that each spell it stops lowers by 10; a node is one of 60 that never tires.
+    counter_magic_pool: Some(60),
+    node_counter_strength: 60,
     counter_magic_drain: 10,
     // Caster of Magic's strengths: lightning, walls, the vortex, Terror, Entangle, Blur and fear.
     call_lightning_strength: 10,
     // Warp Creature takes two thirds of the defence.
-    vortex_crush_damage: 7, vortex_bolt_strength: 8, vortex_bolt_one_in: 1,
+    vortex_crush_damage: 7, vortex_bolt_strength: 10, vortex_bolt_one_in: 1,
     // The fortress throws a bolt each turn at first: (18 + skill / 8) / 2 strong, 60 at most, for 3 + skill / 20 turns; a computer wizard's is also times difficulty / 2.
     // Call Lightning picks any unit that is not Magic Immune, up to 100 times for each bolt.
     fields: (call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 1, tries: 100), fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20, computer_percent: [50, 100, 100, 150, 150, 300] /* `FortLig.CAS`, from Easy on */)),
         // `UnitCalc.CAS`: the second hurricane counts half of the first.
         hurricane: (shot_to_hit: -20, breath_to_hit: -30, sailing_moves_percent: 50,
             both: Some((shot_percent: -10, breath_percent: -15, sailing_moves_percent: 25))),
+        // It strengthens thrown weapons too.
+        blazing_march: (melee: 3, ranged: 3, thrown: 3),
         gloom_block_percent: -10,
         // `UnitCalcPre.CAS`: a Prayer counts on top of a High Prayer; Just Cause helps the regular units while a hero stands;
         // a creature of death turned to chaos still gains from Darkness.
@@ -103,7 +107,7 @@ Patch(
     movement: (woods: Some(2), rocks: Some(3), swamp: Some(4), river: Some(4)),
     fear_modifier: -3,
     // What Caster of Magic changed in the way spells act in a battle.
-    changes: (web_melee_only: true,
+    changes: (web_melee_only: true, web_burn: Some(10), node_counters_as_reserve: true, counter_magic_tires_on_stops: true, poison_modifier: -1,
         // `SpellCracksCall.CAS` and the help: four rolls for 4 lasting points, two more for the buried.
         burial: Some((percent_per_defense: 4, rolls: 4, buried_rolls: 2, roll_percent: 25, points: 4, block_percent: -10)),
         herb_mastery_heals: 2, confused_desert: true,
@@ -119,7 +123,8 @@ Patch(
     // Fleeing goes by the speeds: see `FleeRules`.
     flee: (by_speed: Some((50, 50, 34, 25))),
     // Invisibility is a chance to miss (`abilities.ron`), not a penalty by distance.
-    to_hit: (range_penalty_squares: 4, invisibility_penalty_per_square: 0, blur_penalty: 0,
+    // From 4 squares on a shot loses 10 percent, and 3 more for each further square; heroes lose nothing.
+    to_hit: (far: Some((from: 4, first: 10, more: 3)), heroes_ignore_distance: true, range_penalty_squares: 4, invisibility_penalty_per_square: 0, blur_penalty: 0,
         blur_miss_percent: 20, blur_invisible_miss_percent: 30),
     // Warlord's units' Exorcise has a strength of its own (the special level), so `exorcise_by_level` is the base's.
     touches: (given_life_steal_penalty: 2),

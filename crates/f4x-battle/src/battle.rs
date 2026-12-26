@@ -455,10 +455,21 @@ impl Battle {
         let drain = self.rules().counter_magic_drain;
         let reserve = &mut self.counter_magic[side.other().index()];
         let strength = *reserve;
-        *reserve = reserve.saturating_sub(drain);
+        let tires_on_stops = self
+            .content
+            .rules
+            .battle
+            .changes
+            .counter_magic_tires_on_stops;
+        if !tires_on_stops {
+            *reserve = reserve.saturating_sub(drain);
+        }
         if self.content.rules.battle.counter_magic_pool.is_some() {
-            // Cost over reserve is the chance to get through.
-            return difficulty < strength && self.rng.roll(strength) > difficulty;
+            let stops = self.reserve_stops(strength, difficulty);
+            if stops && tires_on_stops {
+                self.counter_magic[side.other().index()] = strength.saturating_sub(drain);
+            }
+            return stops;
         }
         f4x_def::rules::resistance::dispel_roll(
             &self.content.rules.battle,
@@ -468,6 +479,11 @@ impl Battle {
         )
     }
 
+    /// Cost over reserve is the chance to get through.
+    fn reserve_stops(&mut self, strength: u32, difficulty: u32) -> bool {
+        difficulty < strength && self.rng.roll(strength) > difficulty
+    }
+
     pub fn node_stops(&mut self, realm: Option<Realm>, difficulty: u32) -> bool {
         let Some(node) = self.node_site else {
             return false;
@@ -475,9 +491,13 @@ impl Battle {
         if realm == Some(node) {
             return false;
         }
+        let strength = self.content.rules.battle.node_counter_strength;
+        if self.content.rules.battle.changes.node_counters_as_reserve {
+            return self.reserve_stops(strength, difficulty);
+        }
         f4x_def::rules::resistance::dispel_roll(
             &self.content.rules.battle,
-            self.content.rules.battle.node_counter_strength,
+            strength,
             difficulty,
             &mut self.rng,
         )

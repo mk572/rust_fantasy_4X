@@ -551,7 +551,7 @@ pub fn preview_attack(
         out.blocked = n.min(def.figures as f32) * one.blocks;
     }
     if sp.poison > 0 && !def.immunities.has(DamageType::Poison) {
-        let each = fails(None, 0);
+        let each = fails(None, rules.changes.poison_modifier);
         let taken =
             (n * sp.poison as f32 * each).min((def.hit_points() as f32 - t.points).max(0.0));
         t.points += taken;
@@ -716,7 +716,9 @@ pub fn process_attack(
         }
         if sp.poison > 0 && !def.immunities.has(DamageType::Poison) {
             for _ in 0..sp.poison {
-                if def.figures > 0 && def.resistance_failure(rules, None, 0, rng) > 0 {
+                if def.figures > 0
+                    && def.resistance_failure(rules, None, rules.changes.poison_modifier, rng) > 0
+                {
                     total += unblockable(def, 1);
                 }
             }

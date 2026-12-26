@@ -18,14 +18,36 @@ pub struct ToHitRules {
     pub blur_invisible_miss_percent: i32,
     pub magic_weapon_bonus: i32,
     pub eldritch_block_penalty: i32,
+    /// The penalty of distance as one step and a growth, in place of `range_penalty_squares`.
+    #[serde(default)]
+    pub far: Option<FarShot>,
+    /// Heroes shoot without a penalty for the distance.
+    #[serde(default)]
+    pub heroes_ignore_distance: bool,
+}
+
+/// From so many squares on a shot loses `first`, and `more` for each further square.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FarShot {
+    pub from: u32,
+    pub first: i32,
+    pub more: i32,
 }
 
 impl ToHitRules {
     pub fn range_penalty(&self, distance: u32, long_range: bool) -> i32 {
-        let p = distance
-            .checked_div(self.range_penalty_squares)
-            .unwrap_or(0) as i32
-            * self.range_penalty;
+        let p = match self.far {
+            Some(far) => distance
+                .checked_sub(far.from)
+                .map_or(0, |beyond| far.first + beyond as i32 * far.more),
+            None => {
+                distance
+                    .checked_div(self.range_penalty_squares)
+                    .unwrap_or(0) as i32
+                    * self.range_penalty
+            }
+        };
         if long_range {
             p.min(self.long_range_most_penalty)
         } else {
@@ -52,6 +74,8 @@ pub struct StatBonus {
     pub resistance: i32,
     pub to_hit: i32,
     pub to_block: i32,
+    /// To the thrown weapon of a unit that draws no bow.
+    pub thrown: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -142,6 +166,7 @@ pub struct FieldRules {
     pub lightning_storm: LightningRules,
     pub lightning_storm_strength: i32,
     pub rally_resistance: i32,
+    /// To the melee of normal units; bodiless and summoned ones get it for each of the two, and to the defense.
     pub breakthrough_melee: i32,
     pub swiftness: SwiftnessRules,
     pub temporal_twist: TwistRules,

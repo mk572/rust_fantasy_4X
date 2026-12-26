@@ -807,10 +807,16 @@ pub struct LeastDamage {
     pub from: i32,
     pub less: i32,
     pub divisor: i32,
+    /// This share of the hits, rounded, in place of the numbers above.
+    #[serde(default)]
+    pub percent: Option<i32>,
 }
 
 impl LeastDamage {
     pub fn of(self, hits: i32) -> i32 {
+        if let Some(percent) = self.percent {
+            return (hits.max(0) * percent + 50) / 100;
+        }
         if hits < self.from {
             0
         } else {
@@ -2530,6 +2536,14 @@ pub struct BattleChanges {
     pub ward_weakens: Option<(i32, i32, i32)>,
     pub fortress_lifts_defenders: bool,
     pub web_melee_only: bool,
+    /// Thrown weapons and fire breath tear a web too, if stronger than the melee, and immolation adds this much.
+    pub web_burn: Option<i32>,
+    /// A node stops a spell as a reserve of Counter Magic does: the cost over its strength is the chance to get through.
+    pub node_counters_as_reserve: bool,
+    /// Only a spell it stops takes from the reserve of Counter Magic.
+    pub counter_magic_tires_on_stops: bool,
+    /// Added to the resistance of the checks against poison.
+    pub poison_modifier: i32,
     pub fissure_damage: Option<(i32, u32)>,
     /// Buries who stands over it, in place of `fissure_one_in`.
     pub burial: Option<Burial>,
@@ -2749,6 +2763,23 @@ pub struct RenownRules {
     pub fortress_prize_fame: i32,
     pub heroism_level: usize,
     pub charmed_resistance: i32,
+    /// Experience and fame by what the fallen cost, in place of `xp_per_kill`, `fame_kills` and `rare_foe_cost`.
+    #[serde(default)]
+    pub by_cost: Option<SpoilsByCost>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpoilsByCost {
+    /// Each fallen foe gives this much experience, and a point for each so much of its cost.
+    pub xp_each: u32,
+    pub cost_per_xp: u32,
+    /// What the fallen of the neutral player give is divided by this; a point at least.
+    pub neutral_divisor: u32,
+    /// A battle worth this much experience gives a point of fame and takes one from the loser.
+    pub fame_from_xp: u32,
+    /// So does the fall of a unit that cost this much, on either side.
+    pub dear_unit_cost: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -3303,6 +3334,9 @@ pub struct DiplomacyRules {
     pub pact_relation: i32,
     pub alliance_relation: i32,
     pub trespass_distance: i32,
+    /// Units in a tower are no trespassers.
+    #[serde(default)]
+    pub trespass_spares_towers: bool,
     pub trespass_warnings: u8,
     pub trade_cap_percent: i32,
     pub trade_pact_cap_percent: i32,
@@ -4294,11 +4328,13 @@ impl SpellDef {
         .collect()
     }
 
-    pub fn fit_to_arms(&self, mods: &mut Vec<Modifier>, melee: bool, shot: bool) {
+    /// `throws`: it has a thrown weapon and draws no bow.
+    pub fn fit_to_arms(&self, mods: &mut Vec<Modifier>, melee: bool, shot: bool, throws: bool) {
         if self.arms_only {
             mods.retain(|m| match m.stat {
                 Stat::Melee => melee,
                 Stat::Ranged => shot,
+                Stat::Thrown => throws,
                 _ => true,
             });
         }

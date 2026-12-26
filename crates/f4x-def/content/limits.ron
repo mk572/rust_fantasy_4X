@@ -133,7 +133,12 @@
     (files: ["battle.ron"], fields: ["city_wall.ring"], min: 0, max: 2),
     // A battle has to end.
     (files: ["battle.ron"], fields: ["turn_limit"], min: 1, max: 1000),
-    (files: ["battle.ron"], fields: ["to_hit.range_penalty_squares"], min: 1, max: 100),
+    (files: ["battle.ron"], fields: ["to_hit.range_penalty_squares", "to_hit.far.from"], min: 1, max: 100),
+    (files: ["battle.ron"], fields: ["to_hit.far.first", "to_hit.far.more"], min: 0, max: 100),
+    (files: ["battle.ron"], fields: ["changes.poison_modifier"], min: -1000, max: 1000),
+    (files: ["battle.ron"], fields: ["changes.web_burn"], min: 0, max: 1000),
+    (files: ["abilities.ron"], fields: ["least_damage.percent"], min: 0, max: 100),
+    (files: ["rules.ron"], fields: ["renown.by_cost.cost_per_xp", "renown.by_cost.neutral_divisor"], min: 1, max: 100000),
     // The squares of the battle map, which is of one size.
 
     // --- lairs.ron: a site holds no more guards than a battle has places for ---

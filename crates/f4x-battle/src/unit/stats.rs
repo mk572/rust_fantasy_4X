@@ -590,7 +590,8 @@ impl BattleUnit {
                     let mut mods = l.mods.clone();
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
                     let shot = f4x_def::rules::weapon::drawn_shot_of(&s.abilities, rules);
-                    def.fit_to_arms(&mut mods, s.own_melee > 0, shot);
+                    let throws = f4x_def::rules::weapon::only_throws(&s.abilities, rules);
+                    def.fit_to_arms(&mut mods, s.own_melee > 0, shot, throws);
                     s.apply(&mods, &l.grants, figures);
                     s.apply_of_battle(l.spell, def, rules, (level, figures));
                     s.revoke(def);

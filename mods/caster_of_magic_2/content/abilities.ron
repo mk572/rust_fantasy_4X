@@ -2,6 +2,8 @@
 // the doubled one half as much again.
 (
     change: [
+        // `MODDING.INI`: 34 percent of the hits go through; 200 casting skill raises it.
+        (num: 105 /* supernatural */, least_damage: Some((from: 0, less: 0, divisor: 1, percent: Some(34))), raised_only_with_skill: 200),
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
         (num: 89 /* super_sage */, per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),
         (num: 76 /* legendary */, per_level: Some((numerator: 5, denominator: 1, level_offset: 1))),

@@ -39,6 +39,10 @@
         (num: 218, id: "ponderous", help: Some(3924), description: "Too heavy to fly: what would lift it lets it throw instead.", flags: [Grounds], lifted_throw: 1, effects: []),
     ],
     change: [
+        // `MODDING.INI`: 34 percent of the hits go through; 200 casting skill raises it.
+        (num: 105 /* supernatural */, least_damage: Some((from: 0, less: 0, divisor: 1, percent: Some(34))), raised_only_with_skill: 200),
+        (num: 139 /* bloodsucker */, description: "A blow that hurts the enemy deals 2 damage more, which no armor blocks, and gives this unit back 2 hit points.", wound: Some((damage: 2, heals: 2))),
+        (num: 123 /* pandoras_box */, summon_budgets: [100, 130, 180, 240, 310, 420, 560, 750, 1000]),
         // `UnitCalcPre.CAS`: what these four give as the hero grows. Only the doubled wards get past 9.
         (num: 169 /* righteous_ward */, grants_by_level: [(at: 3, spell: Some(120 /* bless */)), (at: 5, spell: Some(125 /* holy_armor */)), (at: 7, spell: Some(678 /* divine_protection */)), (at: 10, spell: Some(130 /* true_sight */)), (at: 10, ability: Some(20 /* fire_immunity */)), (at: 10, realm: Some(Life)), (at: 12, spell: Some(142 /* invulnerability */)), (at: 13, spell: Some(68 /* magic_immunity */))]),
         (num: 170 /* super_righteous_ward */, grants_by_level: [(at: 3, spell: Some(120 /* bless */)), (at: 5, spell: Some(125 /* holy_armor */)), (at: 7, spell: Some(678 /* divine_protection */)), (at: 10, spell: Some(130 /* true_sight */)), (at: 10, ability: Some(20 /* fire_immunity */)), (at: 10, realm: Some(Life)), (at: 12, spell: Some(142 /* invulnerability */)), (at: 13, spell: Some(68 /* magic_immunity */))]),
@@ -67,7 +71,7 @@
         (num: 39 /* magic_immunity */, defence: [(against: [Magic], without: [Breath], effect: Immune), (against: [NatureRealm, SorceryRealm, ChaosRealm, LifeRealm, DeathRealm, ArcaneRealm], effect: ResistanceBonus(30))]),
         (num: 12 /* create_undead */, spares_sleepers: true),
         (num: 54 /* regeneration */, lost_by_raised: true),
-        (num: 71 /* weapon_immunity */, defence: [(against: [MundaneWeapon], effect: DefenceBonus(8))], ignored_by_heroes: true),
+        (num: 71 /* weapon_immunity */, defence: [(against: [MundaneWeapon], effect: DefenceBonus(10))], ignored_by_heroes: true),
         (num: 33 /* large_shield */, defence: [(with: [Ranged], effect: DefenceBonus(3))]),
         // The Golems are made with the spell Resist Elements on them (the program's `Battle_Unit_Regular_Stats`); the spell is +4 here.
         (num: 148 /* resist_elements */, defence: [(against: [ChaosRealm, NatureRealm], effect: DefenceBonus(4)), (against: [ChaosRealm, NatureRealm], effect: ResistanceBonus(4))]),
