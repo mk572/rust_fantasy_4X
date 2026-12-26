@@ -28,7 +28,10 @@
         // The seven retorts the DLC added (Warlord's manual and `retorts.ini`).
         (num: 18 /* cult_leader */, effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 100)), (effect: Modify(stat: ReligiousPacifyPercent, op: Add, value: -50))]),
         (num: 20 /* astrologer */, cost: 2, node_power_per_step: 2),
-        (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)]),
+        (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)], tactics: Some((
+            surprises: true, power_warns_above: Some(10), spells_warn: [629 /* apotheosis */],
+            home_bonus: (hit_percent: 10, defense: 2), home_gives: [FirstStrike, NegatesFirstStrike],
+            gives: [(Teleports, FirstStrike), (NonCorporeal, NegatesFirstStrike)]))),
     ],
     add: [
         // The three retorts Warlord renames and makes over: numbers of their own, the old ones switched off.

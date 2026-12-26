@@ -1,6 +1,7 @@
 //! Definitions, registries, stats and effects (`docs/ecs-structure.md` 4).
 
 pub mod attack_nature;
+pub mod battle_ground;
 pub mod battle_number;
 pub mod combat_die;
 pub mod counter_effect;

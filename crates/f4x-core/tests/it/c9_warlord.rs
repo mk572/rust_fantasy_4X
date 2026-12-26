@@ -1192,7 +1192,12 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
                     .try_get(s)
                     .is_some_and(|d| d.hook_args(f4x_def::rules::hook_name::WALL).is_some())
             });
-            if spells.is_empty() && def.cover.is_empty() && def.ground.is_empty() && !makes_wall {
+            if spells.is_empty()
+                && def.cover.is_empty()
+                && def.ground.is_empty()
+                && def.siege_curses.is_none()
+                && !makes_wall
+            {
                 continue;
             }
             for need in def.requires.clone() {
@@ -1201,6 +1206,9 @@ fn a_battle_at_a_city_starts_from_the_buildings_that_defend_it() {
             w.cheat_add_building(city, b);
             let facts = w.battle_facts(&[attacker], &[defender]).expect("facts");
             let city_facts = facts.ground.city.expect("a city");
+            if let Some(curses) = &def.siege_curses {
+                assert!(city_facts.curses.contains(curses), "{name} {}", def.id);
+            }
             for s in &spells {
                 assert!(
                     city_facts.siege_fields.iter().any(|f| f.num() == s.num()),

@@ -50,6 +50,31 @@ Warlord's Hold; towers adding casting skill.
 - `cover`: abilities for defenders, some only inside the city area.
 - `ground`: a ring of cliff or water round the city with gaps at the gate and opposite (Hillfort,
   Fortification), or flooding (Baray).
+- `siege_curses`: each attacker may start the battle cursed, 4% for each of six curses at the Witches' Convent
+  and 8% for each of six at the Altar of the Moon. Who is immune to a curse's damage types is spared.
+- A city with the plague, or under Pestilence, defends itself sick (`fields.plague` in `battle.ron`,
+  `plague_siege_spell` in `rules.ron`).
+
+### The battle ground
+`ground` in `battle.ron` (engine: `crates/f4x-battle/src/battle/land.rs`), from `EnterCombat.CAS`, `UnitCalc.CAS`
+and `CombatEndTurn.CAS`. The base game and Caster of Magic have no such rows, so nothing changes there.
+- **`turns`**, once at the start, by the overland square: more rocks on hills, swamp by rivers and in wet
+  climates, smog on volcanoes and Chaos nodes, sand and wasteland on corrupted land, and ice under an Ice Age
+  (`freezes_land`), where a sea has floes and bergs and moats freeze, except those of the Ice Age's own wizard.
+- **`shifts`:** at a Sorcery node swamp and water holes come and go each turn.
+- **`hazards`**, for who ends its turn there: smog (poison and fire), corrupted ground (one point, or worse on a
+  failed save; clergy are spared), and the woods of a Nature node, in which a unit may lose its way.
+- **`home`:** Forester in woods, Mountaineer on rocks and Water Walking on ice or swamp give to-hit and defense.
+- **`storms`:** in a wet climate Hurricane or Call Lightning may break over both sides.
+- **`springs`:** the Water Elemental and the Elementalist heal and regain shots on wet ground.
+- **`movement`:** woods, rocks, swamp and rivers cost more, except to units that know them.
+- **Tactician** (`tactics` in `retorts.ron`): attackers surprise the defenders, who lose their first turn unless
+  they are warned (a guarded node, a fortress, a Tactician of their own, a unit whose Primal power is above 10, Apotheosis);
+  home ground is
+  worth twice as much and gives First Strike and Negate First Strike.
+- **Time Stop** (`stops_defenders`): defenders who fail a save at -6 stand in stasis when its wizard attacks.
+
+The battle AI does not avoid harmful ground yet.
 
 ## City economy
 

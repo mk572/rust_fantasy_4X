@@ -50,6 +50,8 @@ pub enum Field {
     FreezingRain,
     TabulaRasa,
     DeathReckoning,
+    /// Sickness among the side that has it.
+    Plague,
 }
 
 impl Field {
@@ -80,6 +82,7 @@ impl Field {
         "freezing_rain",
         "tabula_rasa",
         "death_reckoning",
+        "plague",
     ];
 
     pub fn name(self) -> &'static str {
@@ -110,6 +113,7 @@ impl Field {
             Field::FreezingRain => "freezing_rain",
             Field::TabulaRasa => "tabula_rasa",
             Field::DeathReckoning => "death_reckoning",
+            Field::Plague => "plague",
         }
     }
 
@@ -141,6 +145,7 @@ impl Field {
             "freezing_rain" => Some(Field::FreezingRain),
             "tabula_rasa" => Some(Field::TabulaRasa),
             "death_reckoning" => Some(Field::DeathReckoning),
+            "plague" => Some(Field::Plague),
             _ => None,
         }
     }
@@ -534,6 +539,13 @@ impl Battle {
             b.defense += self.rules().node_aura_bonus;
             b.resistance += self.rules().node_aura_bonus;
         }
+        if let Some(home) = self.home_bonus(u) {
+            b.hit_sides += sides_of(home.hit_percent);
+            b.defense += home.defense;
+        }
+        if own(Field::Plague) {
+            b.add(fields.plague, u.own_melee > 0, u.has_ranged_attack());
+        }
         if own(Field::Rally) {
             b.resistance += fields.rally_resistance;
         }
@@ -593,6 +605,7 @@ impl Battle {
         for i in 0..self.units.len() {
             let lost = self.lost_to_fields(self.units[i].side);
             self.units[i].lost_to_fields = lost;
+            self.units[i].given_by_ground = self.given_by_ground(&self.units[i]);
         }
         let unseen: Vec<bool> = {
             let _held = self.hold();
@@ -995,6 +1008,9 @@ impl Battle {
                 self.take_down_field(side.other(), field);
             }
         }
+        if self.has_field(side, Field::Plague) && self.roll(100) <= percent {
+            self.take_down_field(side, Field::Plague);
+        }
     }
 
     pub fn side_turn_effects(&mut self, side: Side) -> Vec<BattleEvent> {
@@ -1060,7 +1076,10 @@ impl Battle {
                 u.end_moves();
                 u.attacked = true;
             }
-            if self.units[id].in_stasis || self.units[id].trapped > 0 {
+            if self.units[id].in_stasis
+                || self.units[id].trapped > 0
+                || self.units[id].lost_in_woods
+            {
                 let u = &mut self.units[id];
                 u.end_moves();
                 u.attacked = true;

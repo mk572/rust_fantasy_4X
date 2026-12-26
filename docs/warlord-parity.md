@@ -16,8 +16,6 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
    `UnitCalc.CAS`, the hero abilities and score options of `UnitCalcPre.CAS`), combat (`EnterCombat.CAS`,
    `CombatEndTurn.CAS`, `EndofCombat.CAS`), economy and costs, and the overland and casting scripts.
 2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
-   - 539 `altar_of_duality`: read the AI's feelings, not the treaties. Needs a change of design: the core holds no
-     relation table (`diplomacy.md`).
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
    - Planetary Mastery: the mod's earthquake strikes at once; ours is a free casting the wizard aims.
    - Nature Embrace: a unit standing in a monster's way is still fought.
@@ -30,8 +28,7 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 5. The feelings an overland enchantment and a city curse stir (see Diplomacy). Ask first: our diplomacy rules are
    the base.
 6. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
-7. Difficulty, what is left: from Advanced the mod makes a computer wizard anew until it can get a strong late spell
-   (`AIRerollDifficulty`, `aireroll.ini`); the strength of the fortress bolt by level (its script `FortLig.CAS` is not among
+7. Difficulty, what is left: check that a computer wizard gets as many spells as in the mod; the strength of the fortress bolt by level (its script `FortLig.CAS` is not among
    the mod's files; ours is that of the older Caster of Magic). Also seen: the mod's monsters start on turn 28 and raiders on 25,
    and each wizard has a clock of monsters of its own (ours: 32, 26 and one clock).
 8. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
@@ -43,10 +40,20 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 |--------|-------|
 | `CreateUnit.CAS` | checked: race changes, race buildings, Military Workshop, Caravanserai, starving recruits |
 | `UnitCalcPre.CAS` | partly: the enchantments, global enchantments, masteries and lords; not the hero abilities or the score options |
-| `DisAbil.CAS`, `UnitCalc.CAS` | not checked (unit statistics) |
-| `EnterCombat.CAS`, `CombatEndTurn.CAS`, `EndofCombat.CAS` | not checked |
+| `UnitCalc.CAS` | checked: the battle ground is in; the smaller statistics are listed under "Unit statistics still open" |
+| `DisAbil.CAS` | not checked |
+| `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
+| `EndofCombat.CAS` | not checked |
 | `Eco*.CAS`, `ProdCost.CAS`, `CCost.CAS` | the economy rules in `warlord.md`, with siege, herds, idle research and industry; not audited line by line |
 | `OverlandEndTurn.CAS`, `EnterGame.CAS`, `OLSpell.CAS`, `COSpell.CAS`, `DisInfo.CAS`, `MASTER.CAS` | not audited |
+
+### Unit statistics still open
+
+Hurricane from both sides adds up, and spares flight and sails with Eye of the Storm; Cloud of Shadow makes attackers
+defend 10% worse; True Sight +5% to shots; Flame Blade cast in battle +1 fire breath; the extras of Focus Magic; Blood
+Lust cast in battle stops healing; Buried (Cracks Call) -10% to defend; the Sacred Ancient cannot move without flight or
+Wind Mastery; heavy units never fly but throw; undead healers cast Revenant; mana of heroes from Archmage's Guidance
+and items; the Outlander's Energy Beam, Psycho Converter and Power Engine; Disrupt for defenders without a spell.
 
 ## Diplomacy
 
@@ -58,6 +65,8 @@ in `Spells.pas`): Warlord still uses the base game's table.
 
 - A script's movement of 2 is one square (its stats count halves), and `CDFOOD` below the citizens (in halves
   twice the citizens) is read as starvation.
+- Battle ground: half of the open squares of a battle in a swamp are swamp (`SwampWetChance`); a square changed under a
+  unit's feet, at a Sorcery node, never becomes one it cannot stand on.
 - Idol of Divine Bull: a quarter more hit points, without the original's least of one.
 - Altar of the Moon: a Witchdoctor's poison value 100 is read as "no poison"; it steals life at -1.
 - Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.
@@ -77,6 +86,8 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - Difficulty: the bonuses the scripts give every player but the human go to the computer wizards only, not to the
   neutral race players, who play like wizards here; so their cities have no limit of growth by level either.
 - The parties a wizard friend of the wild calls out of nodes cost what those of lairs do; the mod has a formula of its own.
+- From Advanced the mod makes a computer wizard anew until it can get a strong late spell (`AIRerollDifficulty`,
+  `aireroll.ini`). Decided: not taken over; only the number of its spells has to be right.
 - Gospel of Evangelism: to-hit is counted in halves of a tenth, so the 2% per rebel counts from each whole 5%; the
   missionaries' power is not raised by what raises religious power.
 
@@ -85,7 +96,7 @@ in `Spells.pas`): Warlord still uses the base game's table.
 - 626 `roots_of_genesis`: what the AI thinks of it is what it thinks of any enchantment (the mod's computer
   player is not ported).
 - 539 `altar_of_duality`: the standing is read from the treaties (war -100, none 0, pact 50, alliance 100), not
-  from the AI's feelings, which the game's core does not hold.
+  from the AI's feelings, which the game's core does not hold. Decided: it stays so.
 
 ## Retorts
 

@@ -248,6 +248,12 @@ impl World {
                         .into_iter()
                         .flat_map(|(s, _)| rules.spells.get(s).siege_spells.clone()),
                 )
+                .chain(rules.config.events.plague_siege_spell.filter(|_| {
+                    self.events.on_city(
+                        crate::world_event::EventKind::Plague,
+                        self.units().serial_of(c),
+                    )
+                }))
                 .filter_map(|s| Some((s, rules.spells.try_get(s)?)))
                 .collect();
             let builds_wall = |kind: &str| {
@@ -281,6 +287,10 @@ impl World {
                     .collect(),
                 cover: built.iter().flat_map(|d| d.cover.clone()).collect(),
                 ground: built.iter().flat_map(|d| d.ground.clone()).collect(),
+                curses: built
+                    .iter()
+                    .filter_map(|d| d.siege_curses.clone())
+                    .collect(),
                 counter_magic: {
                     let kept = f4x_def::rules::stats::compute(
                         crate::rules::Stat::CityCounterMagic,
@@ -315,6 +325,13 @@ impl World {
                 .and_then(|m| m.plane(site.plane).mineral(site.x as i32, site.y as i32)),
             guarded_node: city_entity.is_none()
                 && economy.node_at(site).is_some_and(|n| n.guardian),
+            volcano: economy.volcano_at(site).is_some(),
+            corrupted: self.is_corrupted(site),
+            frozen: self.is_land_frozen(),
+            frozen_by_owner: city_entity
+                .and_then(|c| economy.city_owner(c))
+                .is_some_and(|p| self.freezes_land(p)),
+            climate: self.settings.world.climate,
         };
         (ground.node_aura, ground.node_site) = self.node_realms_at(site, city_entity.is_none());
         if let Some(map) = self.map() {

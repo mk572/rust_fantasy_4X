@@ -132,7 +132,7 @@ Patch(
     // conjunctions do more.
     // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana
     // Short were.
-    events: (table: [
+    events: (plague_siege_spell: Some(195 /* pestilence */), table: [
             (event: great_meteor, weight: 1, from_turn: 150),
             (event: gift, weight: 1),
             (event: stroke_of_genius, weight: 1),

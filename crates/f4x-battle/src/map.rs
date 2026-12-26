@@ -9,6 +9,7 @@ pub mod layout;
 pub mod squares;
 
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::battle_ground::Laid;
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::DeploymentRules;
 use layout::{Layout, Look, Set, Spec};
@@ -69,6 +70,17 @@ pub struct Mover {
     pub through_walls: bool,
     pub ignores_mud: bool,
     pub passes_rock: bool,
+    pub forester: bool,
+    pub mountaineer: bool,
+}
+
+/// Ground that is hard to cross.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+enum Hard {
+    Woods,
+    Rocks,
+    Swamp,
+    River,
 }
 
 impl Mover {
@@ -90,6 +102,12 @@ pub struct BattleMap {
     ship_deck: Vec<bool>,
     #[serde(default)]
     cliff: Vec<bool>,
+    /// What the land's rules made of single squares, over what the map was laid out with.
+    #[serde(default)]
+    laid: Vec<Option<Laid>>,
+    /// The squares that are hard to cross, by what they are.
+    #[serde(default)]
+    hard: Vec<Option<Hard>>,
     #[serde(default)]
     wall_rules: Option<f4x_def::rules::CityWallRules>,
     movement: MovementRules,
@@ -107,6 +125,8 @@ impl BattleMap {
             mud: vec![false; (GRID_W * GRID_H) as usize],
             ship_deck: vec![false; (GRID_W * GRID_H) as usize],
             cliff: vec![false; (GRID_W * GRID_H) as usize],
+            laid: Vec::new(),
+            hard: Vec::new(),
             wall_rules: None,
             movement,
         }
@@ -200,6 +220,7 @@ impl BattleMap {
     pub fn is_flooded(&self, pos: Pos) -> bool {
         Self::in_bounds(pos)
             && !self.is_ship_deck(pos)
+            && self.laid(pos).is_none()
             && self.get(pos) == Some(Cell::Blocked)
             && self.sail[Self::index(pos)].is_some()
     }
@@ -322,6 +343,15 @@ impl BattleMap {
         if self.is_mud(pos) {
             return G::Swamp;
         }
+        match self.laid(pos) {
+            Some(Laid::Bog) => return G::Swamp,
+            Some(Laid::Rocks | Laid::Berg) => return G::Rocks,
+            Some(Laid::Ice) => return G::Ice,
+            Some(Laid::Sand) => return G::Sand,
+            Some(Laid::Fumes) => return G::Air,
+            Some(Laid::Well) => return G::Grass,
+            None => {}
+        }
         let on_it = |props: &[layout::Prop]| props.iter().any(|p| p.cell == cg_of(pos));
         if let Some(look) = self.look() {
             if on_it(&look.trees) {
@@ -337,6 +367,114 @@ impl BattleMap {
             Set::Desert => G::Sand,
             _ if terrain == Some(TerrainClass::Swamp) => G::Swamp,
             _ => G::Grass,
+        }
+    }
+
+    pub fn laid(&self, pos: Pos) -> Option<Laid> {
+        if !Self::in_bounds(pos) {
+            return None;
+        }
+        self.laid.get(Self::index(pos)).copied().flatten()
+    }
+
+    fn hard(&self, pos: Pos) -> Option<Hard> {
+        self.hard.get(Self::index(pos)).copied().flatten()
+    }
+
+    fn hard_squares(look: &Look, movement: &MovementRules) -> Vec<Option<Hard>> {
+        let set = [
+            movement.woods,
+            movement.rocks,
+            movement.swamp,
+            movement.river,
+        ];
+        if set.iter().all(Option::is_none) {
+            return Vec::new();
+        }
+        let mut hard = vec![None; (GRID_W * GRID_H) as usize];
+        let cells = (0..GRID_H).flat_map(|y| (0..GRID_W).map(move |x| (x, y)));
+        for pos in cells.clone() {
+            let (cgx, cgy) = cg_of(pos);
+            if look.set != Set::Water && look.tiles[layout::cell(cgx, cgy)] >= layout::RIVER_TILE {
+                hard[Self::index(pos)] = Some(Hard::River);
+            }
+        }
+        for (props, kind) in [(&look.trees, Hard::Woods), (&look.rocks, Hard::Rocks)] {
+            for prop in props {
+                hard[Self::index(pos_of_cg(prop.cell))] = Some(kind);
+            }
+        }
+        for pos in cells {
+            let (cgx, cgy) = cg_of(pos);
+            if look.roads[layout::cell(cgx, cgy)] != 0 {
+                hard[Self::index(pos)] = None;
+            }
+        }
+        hard
+    }
+
+    /// The moves a step into hard ground takes, where the rules price it by itself.
+    fn hard_cost(&self, hard: Hard, mover: Mover) -> Option<HalfInt> {
+        let (price, known) = match hard {
+            Hard::Woods => (self.movement.woods, mover.forester),
+            Hard::Rocks => (self.movement.rocks, mover.mountaineer),
+            Hard::Swamp => (self.movement.swamp, mover.swims),
+            Hard::River => (self.movement.river, mover.swims),
+        };
+        let known = known || mover.passes_rock || (mover.forester && mover.mountaineer);
+        price.map(|p| if known { self.movement.open } else { p })
+    }
+
+    /// Whether the square is one the land's rules may change: no road, deck, cliff or mud.
+    pub fn may_be_laid(&self, pos: Pos) -> bool {
+        let (cgx, cgy) = cg_of(pos);
+        let road = self
+            .look()
+            .is_some_and(|l| l.roads[layout::cell(cgx, cgy)] != 0);
+        self.is_playable(pos)
+            && !road
+            && !self.is_ship_deck(pos)
+            && !self.is_cliff(pos)
+            && !self.is_mud(pos)
+    }
+
+    /// Turns the square into this, or back into open ground.
+    pub fn lay(&mut self, pos: Pos, laid: Option<Laid>) {
+        if !self.may_be_laid(pos) {
+            return;
+        }
+        let cell = cg_of(pos);
+        if let Some(look) = self.look.as_mut() {
+            look.rocks.retain(|p| p.cell != cell);
+        }
+        if let Some(hard) = self.hard.get_mut(Self::index(pos)) {
+            *hard = None;
+        }
+        if self.laid.is_empty() {
+            self.laid = vec![None; (GRID_W * GRID_H) as usize];
+        }
+        self.laid[Self::index(pos)] = laid;
+        match laid {
+            Some(Laid::Rocks | Laid::Berg) => self.add_rocks(pos),
+            None if self.costs[Self::index(pos)].is_some() => self.set(pos, Cell::Open),
+            _ => {}
+        }
+    }
+
+    /// The moves a step onto a laid square takes a unit that does not fly; none where it cannot go.
+    fn laid_cost(&self, laid: Laid, mover: Mover) -> Option<HalfInt> {
+        if mover.sails {
+            return None;
+        }
+        match laid {
+            Laid::Ice | Laid::Sand | Laid::Fumes => Some(self.movement.open),
+            Laid::Rocks => self
+                .hard_cost(Hard::Rocks, mover)
+                .or(Some(self.movement.rough)),
+            Laid::Bog => self
+                .hard_cost(Hard::Swamp, mover)
+                .or(Some(self.movement.rough)),
+            Laid::Well | Laid::Berg => None,
         }
     }
 
@@ -484,6 +622,7 @@ impl BattleMap {
                 };
             }
         }
+        map.hard = Self::hard_squares(&layout.look, &layout.movement);
         map.look = Some(Box::new(layout.look));
         map
     }
@@ -546,6 +685,9 @@ impl BattleMap {
         match (self.get(pos)?, flying) {
             (Cell::Void, _) => None,
             (_, true) => Some(self.movement.flying),
+            _ if self.laid(pos).is_some() => self
+                .laid(pos)
+                .and_then(|l| self.laid_cost(l, Mover::walker())),
             (Cell::Blocked, false) => None,
             _ => self.costs[Self::index(pos)],
         }
@@ -559,11 +701,19 @@ impl BattleMap {
         if mover.flying {
             return Some(self.movement.flying);
         }
+        if let Some(laid) = self.laid(pos) {
+            return self.laid_cost(laid, mover);
+        }
         let i = Self::index(pos);
         if self.is_cliff(pos) {
             return mover.passes_rock.then_some(self.movement.open);
         }
         let (walk, sail) = (self.costs[i], self.sail[i]);
+        let walk = walk.map(|c| {
+            self.hard(pos)
+                .and_then(|h| self.hard_cost(h, mover))
+                .unwrap_or(c)
+        });
         if mover.swims {
             [walk, sail].into_iter().flatten().min()
         } else if mover.sails {

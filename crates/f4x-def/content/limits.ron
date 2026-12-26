@@ -37,7 +37,7 @@
              "rules.ron", "spells.ron"],
      fields: ["**.Modify.**"], min: -10000, max: 10000),
     (files: ["battle.ron", "rules.ron", "spells.ron", "races.ron", "buildings.ron"],
-     fields: ["**.*modifier", "**.*_to_hit", "**.scaled.times", "**.enemy_scaled.times", "confuses_fantastic", "outpost_growth"],
+     fields: ["**.*modifier", "**.*_to_hit", "**.scaled.times", "**.enemy_scaled.times", "confuses_fantastic", "stops_defenders", "outpost_growth"],
      min: -1000, max: 10000),
 
     // --- Shares in percent: beyond ten times the whole nothing sensible is left of a game ---
@@ -112,6 +112,9 @@
     // Of a whole: no more than all of it.
     (files: ["battle.ron"], fields: ["armor_piercing_defense_percent", "background_mana_percent", "flee.*loss_percent",
              "spells.raise_dead_figures_percent"], min: 0, max: 100),
+    (files: ["battle.ron"], fields: ["ground.**.percent", "ground.**.out_percent", "ground.storms.spells.1"],
+     min: 0, max: 100),
+    (files: ["buildings.ron"], fields: ["siege_curses.curses.percent"], min: 0, max: 100),
     (files: ["battle.ron"], fields: ["demon_squares", "combat_die.success_from", "combat_die.plus_sides"],
      min: 1, max: 1000),
     // Counted from the middle of the city, which is five squares wide.

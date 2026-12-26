@@ -300,6 +300,20 @@ pub(crate) fn describe(
                 .text("held", held);
             say("battle.trap_sprung", args)
         }
+        BattleEvent::GroundHurt {
+            unit: u,
+            dealt,
+            kills: k,
+            ..
+        } => {
+            let args = unit(*u)
+                .count("dealt", *dealt)
+                .text("kills", kills(texts, *k));
+            say("battle.ground_hurts", args)
+        }
+        BattleEvent::LostInWoods { unit: u } => say("battle.lost_in_woods", unit(*u)),
+        BattleEvent::FoundTheWay { unit: u } => say("battle.found_the_way", unit(*u)),
+        BattleEvent::Surprised { .. } => say("battle.surprised", Args::new()),
         BattleEvent::LifeDrained { unit: u, points } => {
             say("battle.life_drained", unit(*u).count("points", *points))
         }

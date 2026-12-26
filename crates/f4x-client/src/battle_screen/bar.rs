@@ -100,7 +100,8 @@ fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static
             Field::TemporalTwist => (12, BATTLEFIELD, field.name()),
             Field::MassInvisibility => (11, BATTLEFIELD, field.name()),
             Field::Entangle => (12, BATTLEFIELD, field.name()),
-            // It has no picture of its own: Wrack's is shown.
+            // These have no picture of their own: Wrack's is shown.
+            Field::Plague => (4, BATTLEFIELD, Field::Wrack.name()),
             Field::DeathReckoning => (4, BATTLEFIELD, Field::Wrack.name()),
             Field::ManaLeak => (13, BATTLEFIELD, field.name()),
             Field::Blur => (14, BATTLEFIELD, field.name()),

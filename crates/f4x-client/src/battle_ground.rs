@@ -3,11 +3,12 @@
 //! and the like: ground 0 to 47, trees 48 to 52, rocks 53 to 57), `cmbtcity` (roads, houses, the
 //! city base, structures) and `citywall`.
 
-use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
+use crate::gfx::{draw_rectangle, draw_texture_ex, draw_triangle, get_time};
 use f4x_battle::battle::Battle;
 use f4x_battle::map::layout::{self, Set, Site, Structure, W};
 use f4x_battle::map::{cg_of, pos_of_cg, Pos, Wall, GRID_H, GRID_W};
 use f4x_core::map::Plane;
+use f4x_def::rules::battle_ground::Laid;
 use macroquad::prelude::*;
 
 use crate::battle_turn::Turn;
@@ -110,6 +111,16 @@ pub(crate) fn ground_file(set: Set, plane: Plane) -> &'static str {
     match plane {
         Plane::Arcanus => arcanus,
         Plane::Myrror => myrror,
+    }
+}
+
+/// The colour laid over a square of the ground, for what no picture of the game shows.
+fn laid_tint(laid: Laid) -> Option<Color> {
+    match laid {
+        Laid::Bog => Some(Color::new(0.16, 0.22, 0.08, 0.55)),
+        Laid::Fumes => Some(Color::new(0.62, 0.66, 0.12, 0.45)),
+        Laid::Well => Some(Color::new(0.25, 0.10, 0.45, 0.75)),
+        Laid::Rocks | Laid::Ice | Laid::Sand | Laid::Berg => None,
     }
 }
 
@@ -283,6 +294,9 @@ impl App {
                         }
                     }
                 }
+                if let Some(laid) = battle.map.laid(core_pos(cgx, cgy)) {
+                    self.draw_laid(laid, plane, (cgx + cgy) & 3, anim, (sx, sy), scale);
+                }
                 if battle.map.is_mud(core_pos(cgx, cgy)) {
                     let frame = (cgx + cgy) as usize + anim;
                     self.draw_native("cmbtcity", MUD, frame % 5, (sx, sy), scale);
@@ -454,6 +468,36 @@ impl App {
                 },
             );
         }
+    }
+
+    fn draw_laid(
+        &mut self,
+        laid: Laid,
+        plane: Plane,
+        variant: i32,
+        anim: usize,
+        at: (f32, f32),
+        scale: f32,
+    ) {
+        let set = match laid {
+            Laid::Ice | Laid::Berg => Some(Set::Tundra),
+            Laid::Sand => Some(Set::Desert),
+            _ => None,
+        };
+        if let Some(set) = set {
+            self.draw_native(ground_file(set, plane), variant as usize, 0, at, scale);
+        }
+        let Some(mut tint) = laid_tint(laid) else {
+            return;
+        };
+        if laid == Laid::Fumes {
+            tint.a += anim as f32 * 0.03;
+        }
+        let (w, h) = (CELL_W * scale, CELL_H * scale);
+        let left = vec2(at.0, at.1 + h / 2.0);
+        let right = vec2(at.0 + w, at.1 + h / 2.0);
+        draw_triangle(left, vec2(at.0 + w / 2.0, at.1), right, tint);
+        draw_triangle(left, vec2(at.0 + w / 2.0, at.1 + h), right, tint);
     }
 
     fn draw_native_rising(

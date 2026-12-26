@@ -345,7 +345,7 @@ pub enum MakerNeed {
 }
 
 /// What a square of the battlefield is made of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumIter, Serialize, Deserialize)]
 pub enum BattleGround {
     Grass,
     Water,
@@ -820,6 +820,9 @@ pub struct BuildingDef {
     pub reformed: Vec<ReformEffects>,
     #[serde(default)]
     pub siege_spells: Vec<Id<SpellDef>>,
+    /// The curses the attackers of its city may come under as a battle begins.
+    #[serde(default)]
+    pub siege_curses: Option<super::battle_ground::SiegeCurses>,
     #[serde(default)]
     pub cover: Vec<SiegeCover>,
     #[serde(default)]
@@ -951,6 +954,9 @@ pub struct SiegeCover {
     pub instead: Option<(Id<AbilityDef>, Id<AbilityDef>)>,
     #[serde(default)]
     pub inside: bool,
+    /// A unit with this ability does not get it.
+    #[serde(default)]
+    pub unless: Option<Id<AbilityDef>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1136,6 +1142,8 @@ pub struct RetortDef {
     pub excludes: Vec<u16>,
     #[serde(default)]
     pub battle: Vec<RetortBattle>,
+    #[serde(default)]
+    pub tactics: Option<super::battle_ground::Tactics>,
     #[serde(default)]
     pub home_race_size: u32,
     #[serde(default)]
@@ -1653,6 +1661,12 @@ pub struct SpellDef {
     /// As a battle begins, each fantastic creature of the other side saves at this modifier or is confused.
     #[serde(default)]
     pub confuses_fantastic: Option<i32>,
+    /// While any wizard holds it, battles are fought on frozen land.
+    #[serde(default)]
+    pub freezes_land: bool,
+    /// As a battle its wizard attacks begins, each defender saves at this modifier or is in stasis.
+    #[serde(default)]
+    pub stops_defenders: Option<i32>,
     /// The caster's skill in this battle grows by this much for each unit it takes hold of.
     #[serde(default)]
     pub caster_skill: i32,
@@ -2215,6 +2229,8 @@ pub struct BattleRules {
     pub combat_die: CombatDie,
     pub armor_piercing_defense_percent: i32,
     pub fissure_one_in: u32,
+    #[serde(default)]
+    pub ground: super::battle_ground::GroundRules,
     pub resistance_die: i32,
     pub dispel_die: u32,
     pub to_hit: ToHitRules,
@@ -3111,6 +3127,9 @@ pub struct EventRules {
     pub donation_step: i32,
     pub plague_die: u32,
     pub plague_least: u32,
+    /// The battlefield spell the defenders of a city with the plague fight under.
+    #[serde(default)]
+    pub plague_siege_spell: Option<Id<SpellDef>>,
     pub table: Vec<crate::rules::event::EventRow>,
     #[serde(default)]
     pub donation_per_turn: bool,

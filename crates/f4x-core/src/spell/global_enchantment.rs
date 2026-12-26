@@ -90,14 +90,34 @@ impl World {
         self.held_global_effect(effect).is_some()
     }
 
+    /// Whether an enchantment of any wizard has the lands under ice.
+    pub fn is_land_frozen(&self) -> bool {
+        self.held_global(|def| def.freezes_land).is_some()
+    }
+
+    pub fn freezes_land(&self, player: PlayerId) -> bool {
+        let rules = &self.content.rules;
+        self.wizard(player).is_some_and(|w| {
+            let spells = self.spells();
+            let held = spells.globals_of(w.entity());
+            held.into_iter()
+                .filter_map(|i| spells.def(i))
+                .any(|s| rules.spells.get(s).freezes_land)
+        })
+    }
+
     pub fn held_global_effect(&self, effect: GlobalEffect) -> Option<SpellId> {
+        self.held_global(|def| effect.is_in(def))
+    }
+
+    fn held_global(&self, wanted: impl Fn(&crate::rules::SpellDef) -> bool) -> Option<SpellId> {
         let spells = self.spells();
         self.player_ids()
             .into_iter()
             .filter_map(|p| self.wizard(p).map(|w| w.entity()))
             .flat_map(|w| spells.globals_of(w))
             .filter_map(|i| spells.def(i))
-            .find(|&s| effect.is_in(self.content.rules.spells.get(s)))
+            .find(|&s| wanted(self.content.rules.spells.get(s)))
     }
 
     pub fn global_instance(&self, player: PlayerId, spell: SpellId) -> Option<hecs::Entity> {

@@ -7,6 +7,7 @@ use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::id::PlayerId;
 use f4x_def::map::{Position, TerrainClass};
+use f4x_def::rules::battle_ground::SiteLand;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::{MovementType, SpellId, UnitId};
 use f4x_def::settings::RuleSettings;
@@ -100,6 +101,7 @@ pub struct CityFacts {
     pub siege_fields: Vec<SpellId>,
     pub cover: Vec<f4x_def::rules::SiegeCover>,
     pub ground: Vec<f4x_def::rules::CityGround>,
+    pub curses: Vec<f4x_def::rules::battle_ground::SiegeCurses>,
 }
 
 #[derive(Debug, Clone)]
@@ -114,6 +116,27 @@ pub struct GroundFacts {
     pub node_site: Option<Realm>,
     pub guarded_node: bool,
     pub ore: Option<f4x_def::map::FeatureId>,
+    pub volcano: bool,
+    pub corrupted: bool,
+    pub frozen: bool,
+    pub frozen_by_owner: bool,
+    pub climate: u8,
+}
+
+impl GroundFacts {
+    pub fn land(&self) -> SiteLand {
+        SiteLand {
+            class: self.terrain,
+            volcano: self.volcano,
+            // The middle one of the nine squares around the site.
+            river: self.rivers[4],
+            corrupted: self.corrupted,
+            city: self.city.is_some(),
+            frozen: self.frozen,
+            frozen_by_owner: self.frozen_by_owner,
+            climate: self.climate,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -239,6 +262,12 @@ impl BattleFacts {
             return;
         };
         for c in city.cover.iter().filter(|c| !c.inside) {
+            if c.unless.is_some_and(|a| {
+                let known = f4x_def::rules::Ability::new(a.num());
+                unit.sheet().abilities.contains(&known)
+            }) {
+                continue;
+            }
             let granted = f4x_def::rules::Ability::new(c.grant.num());
             if !unit.sheet().abilities.contains(&granted) {
                 unit.sheet_mut().abilities.push(granted);
@@ -455,6 +484,8 @@ impl Battle {
         battle.node_site = facts.ground.node_site;
         battle.site_terrain = facts.ground.terrain;
         battle.site_ore = facts.ground.ore;
+        battle.land = facts.ground.land();
+        battle.turn_the_land();
         battle.bless_the_ground(&facts.ground);
         for side in [Side::Attacker, Side::Defender] {
             battle.set_wizard(side, facts.side(side).wizard.clone());
@@ -534,6 +565,15 @@ impl Battle {
         for side in [Side::Attacker, Side::Defender] {
             battle.ready_side(side);
         }
+        battle.break_storms();
+        battle.stop_defenders();
+        if let Some(c) = city {
+            for curses in &c.curses {
+                battle.curse_attackers(curses);
+            }
+        }
+        battle.surprised = battle.is_surprise(&facts.ground);
+        battle.note_invisibility();
         for side in [Side::Attacker, Side::Defender] {
             if let Some(c) = facts.side(side).caster {
                 let mut caster = BattleCaster::with_mana(c.skill, c.mana, c.range);

@@ -149,6 +149,8 @@ pub struct FieldRules {
     #[serde(default)]
     pub jinx: StatBonus,
     #[serde(default)]
+    pub plague: StatBonus,
+    #[serde(default)]
     pub rust: RustRules,
     /// Turns a comet's frost holds the units it reaches.
     #[serde(default)]
@@ -344,6 +346,16 @@ pub struct MovementRules {
     pub mud: HalfInt,
     pub jump: HalfInt,
     pub diagonal_extra: HalfInt,
+    /// What a step into such ground takes a unit that does not know it (a forester knows woods, a mountaineer
+    /// rocks, one that walks on water the rest); `rough` and `scenery_extra` where none is set.
+    #[serde(default)]
+    pub woods: Option<HalfInt>,
+    #[serde(default)]
+    pub rocks: Option<HalfInt>,
+    #[serde(default)]
+    pub swamp: Option<HalfInt>,
+    #[serde(default)]
+    pub river: Option<HalfInt>,
 }
 
 /// The two saves against rust: the first costs the fine weapons, the second the edge.

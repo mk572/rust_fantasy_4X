@@ -1205,6 +1205,11 @@ fn blessed_and_lifted_defenders() -> TestResult {
         .collect();
     let ground = GroundFacts {
         ore: None,
+        volcano: false,
+        corrupted: false,
+        frozen: false,
+        frozen_by_owner: false,
+        climate: 1,
         terrain: None,
         feature: None,
         roads: [false; 9],
@@ -1223,6 +1228,7 @@ fn blessed_and_lifted_defenders() -> TestResult {
             cloud_of_shadow: None,
             heavenly_light: None,
             counter_magic: 0,
+            curses: Vec::new(),
             siege_fields: Vec::new(),
             cover: Vec::new(),
             ground: Vec::new(),

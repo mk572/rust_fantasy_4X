@@ -69,6 +69,9 @@ pub struct BattleUnit {
     /// What the battlefield enchantments take from the unit while they are up.
     #[serde(default)]
     pub lost_to_fields: f4x_def::rules::unit_flag::UnitFlags,
+    /// What its wizard's tactics give it where it stands.
+    #[serde(default)]
+    pub given_by_ground: f4x_def::rules::unit_flag::UnitFlags,
     /// Turns of its side that frost still holds it.
     #[serde(default)]
     pub frozen: u32,
@@ -149,6 +152,9 @@ pub struct BattleUnit {
     pub web_hits: i32,
     #[serde(default)]
     pub trapped: u32,
+    /// It cannot leave the woods it is in.
+    #[serde(default)]
+    pub lost_in_woods: bool,
     #[serde(skip)]
     memo: Memo,
 }
@@ -375,6 +381,7 @@ impl BattleUnit {
         let effects = self.effects(rules);
         let webbed = effects.contains(UnitEffect::Web);
         self.trapped > 0
+            || self.lost_in_woods
             || (effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules)))
     }
 
@@ -385,6 +392,7 @@ impl BattleUnit {
             source: None,
             heroism: Vec::new(),
             lost_to_fields: Default::default(),
+            given_by_ground: Default::default(),
             frozen: 0,
             surge_mana: 0,
             surge_regain: 0,
@@ -436,6 +444,7 @@ impl BattleUnit {
             bound_from: None,
             web_hits: 0,
             trapped: 0,
+            lost_in_woods: false,
             memo: Memo::default(),
         }
     }
@@ -633,6 +642,8 @@ impl BattleUnit {
                 || self.flag(UnitFlag::NonCorporeal),
             ignores_mud: self.flag(UnitFlag::NonCorporeal),
             passes_rock: self.flag(UnitFlag::NonCorporeal),
+            forester: self.flag(UnitFlag::Forester) || self.flag(UnitFlag::Pathfinding),
+            mountaineer: self.flag(UnitFlag::Mountaineer) || self.flag(UnitFlag::Pathfinding),
         }
     }
 
@@ -750,7 +761,7 @@ impl BattleUnit {
 
     pub fn flag(&self, flag: UnitFlag) -> bool {
         // A frozen unit cannot fly.
-        self.flags.contains(flag)
+        (self.flags.contains(flag) || self.given_by_ground.contains(flag))
             && !self.lost_to_fields.contains(flag)
             && !(flag == UnitFlag::Flies && self.frozen > 0)
     }

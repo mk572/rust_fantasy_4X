@@ -67,10 +67,15 @@ fn open_ground() -> GroundFacts {
         city: None,
         node_aura: None,
         node_site: None,
+        volcano: false,
+        corrupted: false,
+        frozen: false,
+        frozen_by_owner: false,
+        climate: 1,
     }
 }
 
-fn city() -> CityFacts {
+pub(crate) fn city() -> CityFacts {
     CityFacts {
         wards: Vec::new(),
         population: 5,
@@ -87,10 +92,11 @@ fn city() -> CityFacts {
         siege_fields: Vec::new(),
         cover: Vec::new(),
         ground: Vec::new(),
+        curses: Vec::new(),
     }
 }
 
-fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
+pub(crate) fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     BattleFacts {
         computer_difficulty: None,
         computer_turns_percent: None,
@@ -109,7 +115,7 @@ fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
     }
 }
 
-fn numbers() -> Vec<u16> {
+pub(crate) fn numbers() -> Vec<u16> {
     f4x_battle::testutil::every_unit()
         .into_iter()
         .take(3)
@@ -529,7 +535,7 @@ fn an_ability_with_a_ground_gift_gives_it_on_that_ground_only() {
     }
 }
 
-fn warlord() -> std::sync::Arc<f4x_def::content::Content> {
+pub(crate) fn warlord() -> std::sync::Arc<f4x_def::content::Content> {
     let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
     let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
         .unwrap_or_else(|e| panic!("{e}"));

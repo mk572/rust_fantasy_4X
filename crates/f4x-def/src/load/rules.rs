@@ -1186,6 +1186,41 @@ fn check_items(r: &Rules, p: &mut Issues) {
     p.row(None);
 }
 
+/// What the ground rules of a battle, and the tactics of a retort, refer to.
+fn check_battle_ground(r: &Rules, p: &mut Issues) {
+    const F: &str = "battle.ron";
+    let ground = &r.battle.ground;
+    for storm in &ground.storms {
+        for (spell, _) in &storm.spells {
+            if r.spells.try_get(*spell).is_none() {
+                p.dangling(F, "ground", "storms", "spell", spell.num());
+            }
+        }
+    }
+    for unit in ground.springs.iter().flat_map(|s| &s.units) {
+        if r.units.try_get(*unit).is_none() {
+            p.dangling(F, "ground", "springs", "unit", unit.num());
+        }
+    }
+    for ability in ground.hazards.iter().flat_map(|h| &h.spares_abilities) {
+        if r.abilities.try_get(*ability).is_none() {
+            p.dangling(F, "ground", "hazards", "ability", ability.num());
+        }
+    }
+    let warned = r.retorts.iter().filter_map(|(_, d)| d.tactics.as_ref());
+    for spell in warned.flat_map(|t| &t.spells_warn) {
+        if r.spells.try_get(*spell).is_none() {
+            p.dangling(
+                "retorts.ron",
+                "tactics",
+                "spells_warn",
+                "spell",
+                spell.num(),
+            );
+        }
+    }
+}
+
 pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
     let mut p = Issues::new();
     check_lairs(r, &mut p);
@@ -1211,6 +1246,7 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
             }
         }
     }
+    check_battle_ground(r, &mut p);
     for i in r.battle.problems() {
         p.push(i);
     }
@@ -1663,9 +1699,23 @@ fn check_buildings(r: &Rules, p: &mut Issues) {
                 _ => {}
             }
         }
+        for curse in b.siege_curses.iter().flat_map(|c| &c.curses) {
+            use crate::rules::battle_ground::CurseKind;
+            let spells = match curse.kind {
+                CurseKind::Spell(s) => vec![s],
+                CurseKind::ByKind { creature, other } => vec![creature, other],
+                _ => Vec::new(),
+            };
+            for s in spells {
+                if r.spells.try_get(s).is_none() {
+                    p.dangling(F, &at, "siege_curses", "spell", s.num());
+                }
+            }
+        }
         for c in &b.cover {
             for a in [
                 Some(c.grant),
+                c.unless,
                 c.instead.map(|i| i.0),
                 c.instead.map(|i| i.1),
             ]

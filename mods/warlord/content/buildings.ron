@@ -42,7 +42,24 @@
             Only(units: [306 /* hawkmen_holy_mother */], gift: Modify(stat: Melee, op: Add, value: 1)),
             Except(units: [306 /* hawkmen_holy_mother */], gift: Modify(stat: Figures, op: Add, value: 1)),
         ]),
-        (num: 58 /* altar_of_the_moon */, trained: [
+        // The curses on who attacks its city (`EnterCombat.CAS`): four in a hundred for each.
+        (num: 48 /* witches_convent */, siege_curses: Some((magic_immune_spared: true, curses: [
+            (percent: 4, kind: WarpAttack),
+            (percent: 4, kind: WarpDefense),
+            (percent: 4, kind: WarpResistance),
+            (percent: 4, kind: Spell(161 /* weakness */)),
+            (percent: 4, kind: Spell(52 /* vertigo */), types: [Illusion]),
+            (percent: 4, kind: Spell(630 /* liability */), types: [Illusion, Death]),
+        ]))),
+        (num: 42 /* tree_of_life */, cover: [(grant: 133 /* regeneration_0 */, unless: Some(54 /* regeneration */)), (grant: 54 /* regeneration */)]),
+        (num: 58 /* altar_of_the_moon */, siege_curses: Some((magic_immune_spared: false, curses: [
+            (percent: 8, kind: Stasis),
+            (percent: 8, kind: Spell(87 /* shatter */)),
+            (percent: 8, kind: Spell(66 /* mind_storm */), types: [Illusion]),
+            (percent: 8, kind: Spell(164 /* black_sleep */), types: [Death]),
+            (percent: 8, kind: ByKind(creature: 639 /* hierophany */, other: 668 /* soul_flay */)),
+            (percent: 8, kind: ByKind(creature: 72 /* creature_binding */, other: 171 /* possession */), spares_heroes: true),
+        ])), trained: [
             Grant(179 /* rage */),
             Modify(stat: Resistance, op: Add, value: 1),
             Grant(51 /* poison_immunity */),

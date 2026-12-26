@@ -281,6 +281,8 @@ impl Scene<'_> {
                 let foes = f.blur_share * self.sum(foe, hit);
                 (foes - f.blur_share * self.sum(own, hit), foes)
             }
+            // No wizard casts it: it comes with a sick city.
+            Field::Plague => (0.0, 0.0),
             // Worth what it may wipe away of theirs.
             Field::TabulaRasa => (0.0, f.entangle_share * self.sum(foe, all)),
             Field::FreezingRain => (0.0, f.lightning_share * self.sum(foe, |u| !spared(u))),

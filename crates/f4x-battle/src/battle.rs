@@ -6,6 +6,7 @@ pub mod content_ref;
 pub mod facts;
 mod ground;
 pub mod info;
+mod land;
 pub mod legal_command;
 pub mod load;
 pub mod outcome;
@@ -304,6 +305,21 @@ pub enum BattleEvent {
         kills: u32,
         held: bool,
     },
+    GroundHurt {
+        unit: usize,
+        cell: Pos,
+        dealt: i32,
+        kills: u32,
+    },
+    LostInWoods {
+        unit: usize,
+    },
+    FoundTheWay {
+        unit: usize,
+    },
+    Surprised {
+        side: Side,
+    },
     VortexMoved {
         index: usize,
         to: Pos,
@@ -394,6 +410,11 @@ pub struct Battle {
     pub site_terrain: Option<f4x_def::map::TerrainClass>,
     #[serde(default)]
     pub site_ore: Option<f4x_def::map::FeatureId>,
+    #[serde(default)]
+    pub land: f4x_def::rules::battle_ground::SiteLand,
+    /// The defenders lose their first turn.
+    #[serde(default)]
+    pub surprised: bool,
     pub vortices: Vec<vortex::Vortex>,
     #[serde(default)]
     pub traps: Vec<trap::Trap>,
@@ -505,6 +526,8 @@ impl Battle {
             node_site: None,
             site_terrain: None,
             site_ore: None,
+            land: Default::default(),
+            surprised: false,
             vortices: Vec::new(),
             traps: Vec::new(),
             save_penalty: 0,
@@ -740,7 +763,11 @@ impl Battle {
         }
         self.vortex_new_turn(side);
         events.extend(self.open_boxes(side));
+        self.shift_the_land(side);
+        events.extend(self.find_ways_out(side));
+        events.extend(self.spring_waters(side));
         events.extend(self.side_turn_effects(side));
+        events.extend(self.lose_first_turn(side));
         events.extend(self.healing_auras(side));
         events.extend(self.junk_repairs(side));
         let surge = self.rules().fields.surge_recharge;
@@ -1327,6 +1354,7 @@ impl Battle {
             }
             BattleCommand::EndTurn => {
                 events.extend(self.spring_traps(self.active));
+                events.extend(self.ground_hazards(self.active));
                 self.active = self.active.other();
                 if self.active == Side::Attacker {
                     self.turn += 1;

@@ -15,6 +15,8 @@ Patch(
     // The fortress throws a bolt each turn at first: (18 + skill / 8) / 2 strong, 60 at most, for 3 + skill / 20 turns; a computer wizard's is also times difficulty / 2.
     // Call Lightning picks any unit that is not Magic Immune, up to 100 times for each bolt.
     fields: (call_lightning: (least_bolts: 3, most_bolts: 5, one_in: 1, tries: 100), fortress_lightning: Some((base: 18, skill_divisor: 8, divide: 2, most: 60, turns_base: 3, turns_skill_divisor: 20, computer_divide: 2)),
+        // A sick city, by plague or Pestilence (`UnitCalcPre.CAS`).
+        plague: (melee: -3, ranged: -3, defense: -3, resistance: -6, to_hit: -1, to_block: 0),
         terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true,
         // Death Reckoning (`CombatEndTurn.CAS`): 1 to 4 damage a turn, and 13 percent for Soul Flay, or for
         // Weakness on a creature.
@@ -22,6 +24,70 @@ Patch(
             creature_curse: 161 /* weakness */)),
         // Aether Surge (`CombatEndTurn.CAS`): a spell slow to come back is recharged every four turns.
         surge_recharge: Some((slower_than: 4, every: 4))),
+    // The land of a battle (`EnterCombat.CAS`, `UnitCalc.CAS`, `CombatEndTurn.CAS`; warlord.md, "The battle ground").
+    // Climates: 0 dry, 1 normal, 2 wet.
+    ground: (
+        home: [(flag: Forester, on: [Woods]), (flag: Mountaineer, on: [Rocks]), (flag: WaterWalking, on: [Ice, Swamp])],
+        home_bonus: (hit_percent: 5, defense: 1),
+        turns: [
+            (at: (class: [Hills]), from: [Grass, Woods], to: Some(Rocks), percent: 20),
+            (at: (class: [Hills], frozen: Some(true)), from: [Grass], to: Some(Ice), percent: 100, spares: Nothing),
+            (at: (class: [Swamp]), from: [Swamp], to: Some(Bog), percent: 50),
+            // By a river a third of the grass is swamp, in a wet climate two thirds.
+            (at: (river: Some(true), climate: [1, 2]), from: [Grass], to: Some(Bog), percent: 33),
+            (at: (river: Some(true), climate: [2]), from: [Grass], to: Some(Bog), percent: 50),
+            (at: (river: Some(true), climate: [1, 2], frozen: Some(true)), from: [Swamp], to: Some(Ice), percent: 100, spares: Nothing),
+            (at: (class: [Grassland], river: Some(false), climate: [2]), from: [Grass], to: Some(Bog), percent: 33),
+            (at: (class: [Forest], river: Some(false), climate: [2]), from: [Grass], to: Some(Bog), percent: 100),
+            // Of an icy sea a tenth is berg and three tenths are ice.
+            (at: (class: [Ocean], frozen: Some(true)), from: [Water], to: Some(Berg), percent: 10, spares: Start),
+            (at: (class: [Ocean], frozen: Some(true)), from: [Water], to: Some(Ice), percent: 33, spares: Start),
+            (at: (class: [Mountains], volcano: Some(false), frozen: Some(true)), from: [Grass], to: Some(Ice), percent: 100, spares: Nothing),
+            (at: (volcano: Some(true), frozen: Some(false)), from: [Grass], to: Some(Fumes), percent: 100, spares: Start),
+            (at: (class: [ChaosNode], volcano: Some(false), frozen: Some(false)), from: [Grass], to: Some(Fumes), percent: 100, spares: Start),
+            (at: (class: [Forest, NatureNode], frozen: Some(true)), from: [Grass], to: Some(Ice), percent: 100, spares: Nothing),
+            (at: (class: [Hills, Forest, NatureNode], river: Some(false), corrupted: Some(true)), from: [Grass], to: Some(Sand), percent: 33),
+            (at: (class: [Grassland, SorceryNode], river: Some(false), corrupted: Some(true)), from: [Grass], to: Some(Sand), percent: 25),
+            (at: (river: Some(true), corrupted: Some(true)), from: [Grass], to: Some(Sand), percent: 25),
+            // Moats freeze, but not those of the wizard whose Ice Age it is.
+            (at: (city: Some(true), frozen: Some(true), frozen_by_owner: Some(false)), from: [Water], to: Some(Ice), percent: 100, spares: Nothing),
+        ],
+        // The ground of a sorcery node is never the same for long.
+        shifts: [
+            (at: (class: [SorceryNode], corrupted: Some(false)), attacker_turn: false, from: Some(Bog), to: None, percent: 40),
+            (at: (class: [SorceryNode], corrupted: Some(false)), attacker_turn: false, from: Some(Well), to: Some(Bog), percent: 80),
+            (at: (class: [SorceryNode], corrupted: Some(false)), attacker_turn: true, from: Some(Bog), to: Some(Well), percent: 20),
+            (at: (class: [SorceryNode], corrupted: Some(false)), attacker_turn: true, from: None, to: Some(Bog), percent: 40),
+        ],
+        hazards: [
+            // The smog of a volcano: a point of poison for each figure, and fire.
+            (at: (), laid: Some(Fumes), harm: Points(points: 1, each_figure: true), spares: [Flies, Mountaineer], types: [Poison]),
+            (at: (), laid: Some(Fumes), harm: Blow(strength: 10, hit_percent_more: 30), spares: [Flies, Mountaineer], types: [Fire]),
+            // The fairy maze.
+            (at: (class: [NatureNode], corrupted: Some(false)), laid: None, ground: [Woods], harm: Lost(percent: 25, out_percent: 25), spares: [Forester, Flies], spares_realm: Some(Nature)),
+            // Corrupted ground; clergy walk it unharmed.
+            (at: (corrupted: Some(true), not_class: [SorceryNode, NatureNode, ChaosNode]), laid: None, ground: [Sand, Swamp], harm: Rot(points: 1, modifier: -1), spares: [Purifies], types: [Poison, Magic]),
+            (at: (corrupted: Some(true), class: [Mountains]), laid: None, ground: [Grass], harm: Rot(points: 1, modifier: -1), spares: [Purifies], types: [Poison, Magic]),
+        ],
+        // In a wet climate a storm may break, more often at sea.
+        storms: [
+            (at: (class: [Ocean], city: Some(false), climate: [2]), spells: [(647 /* hurricane */, 20), (34 /* call_lightning */, 4)]),
+            (at: (class: [Grassland, Forest], city: Some(false), climate: [2]), spells: [(647 /* hurricane */, 10), (34 /* call_lightning */, 2)]),
+        ],
+        springs: [(units: [335 /* water_elemental */, 361 /* elementalist */], most_ammo: 4, on: [
+            (ground: Water, at: (class: [Ocean], city: Some(false)), heals: 8, ammo: 2),
+            (ground: Water, heals: 4, ammo: 1),
+            (ground: Air, heals: 1),
+            (ground: Ice, at: (class: [Ocean, Tundra]), heals: 2, ammo: 1),
+            (ground: Ice, at: (river: Some(true)), heals: 2, ammo: 1),
+            (ground: Ice, heals: 1),
+            (ground: Swamp, at: (class: [Swamp, SorceryNode]), heals: 2, ammo: 1),
+            (ground: Swamp, at: (river: Some(true)), heals: 2, ammo: 1),
+            (ground: Swamp, heals: 1),
+        ])],
+    ),
+    // `MODDING.INI`, `[CombatMovement]`: who does not know the woods, rocks or swamp goes slower there.
+    movement: (woods: Some(2), rocks: Some(3), swamp: Some(4), river: Some(4)),
     fear_modifier: -3,
     // What Caster of Magic changed in the way spells act in a battle.
     changes: (web_melee_only: true, fissure_damage: Some((21, 5)), herb_mastery_heals: 2, confused_desert: true,

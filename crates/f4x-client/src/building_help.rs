@@ -305,6 +305,20 @@ pub(crate) fn effects(rules: &Rules, names: &Names, texts: &Texts, building: Bui
         let spell = names.spell_term(rules.spells.get(spell).num);
         parts.push(texts.get("effect.siege_spell", &Args::new().term("spell", spell)));
     }
+    for c in &def.cover {
+        let ability = names.ability_term(rules.abilities.get(c.grant).num);
+        let key = if c.inside {
+            "effect.cover_inside"
+        } else {
+            "effect.cover"
+        };
+        parts.push(texts.get(key, &Args::new().term("ability", ability)));
+    }
+    if let Some(curses) = &def.siege_curses {
+        let percent: u32 = curses.curses.iter().map(|c| c.percent).sum();
+        let args = Args::new().count("n", percent);
+        parts.push(texts.get("effect.siege_curses", &args));
+    }
     if parts.is_empty() {
         return String::new();
     }
