@@ -35,5 +35,6 @@
     221: "Local Tradition",  // local_tradition
     222: "Archmage's Pupil",  // archmages_pupil
     224: "Submerge",  // submerge
+    225: "Plane Guide",  // plane_guide
     223: "Master Mariners",  // master_mariners
 }

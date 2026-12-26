@@ -174,6 +174,7 @@
         (num: 294 /* rakhshasa_blood_priests */, cast: Some((spell: 124 /* healing */, charges: 2)), abilities: [24 /* forester */, 26 /* healer */, 53 /* purify */, 139 /* bloodsucker */, 57 /* shaman_bolt */, 55 /* resist_all */, 181 /* ignore_pact */]),
         (num: 296 /* rakhshasa_rishi */, cast: Some((spell: 49 /* psionic_blast */, charges: 1))),
         (num: 304 /* hawkmen_huichilobos */, cast: Some((spell: 44 /* phantom_warriors */, charges: 1))),
+        (num: 360 /* planewalker */, abilities: [21 /* fireball_attack */, 43 /* missile_immunity */, 48 /* non_corporeal */, 73 /* wind_walking */, 50 /* planar_travel */, 71 /* weapon_immunity */, 67 /* teleport */, 225 /* plane_guide */]),
         (num: 306 /* hawkmen_holy_mother */, cast: Some((spell: 124 /* healing */, charges: 4)), abilities: [22 /* first_strike */, 23 /* flying */, 26 /* healer */, 53 /* purify */, 38 /* lucky */, 43 /* missile_immunity */, 39 /* magic_immunity */, 73 /* wind_walking */, 105 /* supernatural */, 120 /* exorcise */, 55 /* resist_all */, 181 /* ignore_pact */]),
         (num: 307 /* hawkmen_enchantresses */, cast: Some((spell: 164 /* black_sleep */, charges: 1))),
         (num: 308 /* hawkmen_sirens */, stats: {Melee: 4, Defense: 4, Resistance: 9, MaxHp: 4, Figures: 3, Moves: 3, Sight: 2.5, SpecialLevel: 2, Poison: 3}, abilities: [33 /* large_shield */, 22 /* first_strike */, 23 /* flying */, 43 /* missile_immunity */, 52 /* poison_touch */, 14 /* death_gaze */, 60 /* spellcaster */], cast: Some((spell: 171 /* possession */, charges: 1))),

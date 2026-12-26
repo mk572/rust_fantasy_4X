@@ -206,6 +206,16 @@ impl World {
         self.put(unit, Experience(xp));
     }
 
+    pub fn scenario_set_hero_abilities(
+        &mut self,
+        unit: hecs::Entity,
+        ids: &[crate::rules::Ability],
+    ) {
+        if let Ok(mut hero) = self.ecs.get::<&mut crate::hero::Hero>(unit) {
+            hero.abilities = f4x_def::hero::HeroAbilities::from_ids(ids);
+        }
+    }
+
     pub fn scenario_make_hero(&mut self, hero: crate::hero::Hero) -> hecs::Entity {
         self.make_hero(hero, crate::hero::HeroState::Free, 0)
     }

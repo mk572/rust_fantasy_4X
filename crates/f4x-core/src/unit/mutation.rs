@@ -76,8 +76,25 @@ impl World {
         self.mutate(unit, rng).into_iter().collect()
     }
 
+    /// The changes of chaos the heroes' own abilities have brought them to.
+    fn grow_into_changes(&mut self, player: crate::player::PlayerId) {
+        for unit in self.units().player_units(player) {
+            let grants = self.items().hero_grants(unit);
+            if grants.iter().all(|(_, g)| g.mutation.is_none()) {
+                continue;
+            }
+            let missing = self.missing_changes(unit);
+            for change in grants.into_iter().filter_map(|(_, g)| g.mutation) {
+                if missing.contains(&change) {
+                    self.apply_mutation(unit, change);
+                }
+            }
+        }
+    }
+
     /// Heroes with one of the changes get the others under the enchantment that gives them all.
     pub(crate) fn complete_changes(&mut self, player: crate::player::PlayerId) {
+        self.grow_into_changes(player);
         if !self.gets_every_change(player) {
             return;
         }

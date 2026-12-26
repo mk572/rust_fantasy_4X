@@ -158,6 +158,14 @@ From `UnitCalc.CAS`, `SpellCracksCall.CAS` and `EnterCombat.CAS`, each a setting
 - an undead unit with the spell Healing casts Revenant (`undead_cast`);
 - energy cannons destroy, the save lowered by 1 for each 15% to hit (`shots_destroy_per`);
 - the Sacred Ancient is `rooted` in a battle unless it flies; great beasts are `ponderous` and never fly;
+- the curses of a wizard who keeps Domain of Enchanter outlast the battle (`lasting_under`): the unit takes them home, meets them
+  in every later battle, and nothing dispels them;
+- Just Cause gives the regular units of a side +1 while a hero of it stands (`just_cause`); a Prayer beside a High Prayer still adds 1
+  (`prayer_with_high_prayer`); Darkness counts twice for the dead under Eternal Night (`eternal_darkness`), and also for the dead turned
+  to chaos (`darkness_knows_its_own`);
+- a mutated unit is of the home race for Blood and Iron and a creature for Great Unbinding; a Spirit Link protects from the latter;
+- the wards, Chaos Boon and Death Ascension of heroes give spells, abilities, a realm or changes of chaos by level (`grants_by_level`);
+- the Planewalker takes its stack to the other plane (`carries_between_planes`);
 - a defender of a walled city without a spell of its own can cast Disrupt once (`defenders_cast`).
 
 ### Spell charges

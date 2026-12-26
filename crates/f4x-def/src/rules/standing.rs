@@ -69,6 +69,7 @@ pub fn holds(rule: &EffectRule, facts: &Facts, sentient: bool) -> bool {
     let holds_as = |kind| {
         let facts = Facts {
             kind: Some(kind),
+            sentient,
             ..facts.clone()
         };
         eval(&rule.condition, &facts)

@@ -28,6 +28,8 @@ pub enum Condition {
     Sails,
     /// The unit swims.
     Swims,
+    /// An enchantment made the unit sentient (`sentient` of the spell).
+    Sentient,
     /// The unit is a wizard's, not a raider's or a race player's.
     OfWizard,
     /// The unit's wizard keeps this global enchantment.

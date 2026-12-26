@@ -136,6 +136,7 @@ fn a_condition_is_true_of_the_facts_it_names() {
         sails: false,
         swims: false,
         of_wizard: true,
+        sentient: true,
         owner_keeps: vec![kept],
     };
     let none = Facts::default();
@@ -150,6 +151,7 @@ fn a_condition_is_true_of_the_facts_it_names() {
             && eval(&Condition::AtCityOfHeldRace, &facts)
             && !eval(&Condition::AtCityOfHeldRace, &none)
     );
+    assert!(eval(&Condition::Sentient, &facts) && !eval(&Condition::Sentient, &none));
     assert!(eval(&Condition::OfWizard, &facts) && !eval(&Condition::OfWizard, &none));
     assert!(
         eval(&Condition::OwnerKeeps(kept), &facts)

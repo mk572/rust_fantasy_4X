@@ -691,6 +691,14 @@ impl World {
                     }
                 }
             }
+            if u.curses.is_empty() {
+                self.strip::<crate::unit::Cursed>(entity);
+            } else {
+                self.put(entity, crate::unit::Cursed(u.curses.clone()));
+            }
+            if u.stasis_for_good {
+                self.put(entity, crate::unit::stasis::Stasis::Lasting);
+            }
             if u.made_undead {
                 self.put(entity, crate::unit::undead::Undead);
             }

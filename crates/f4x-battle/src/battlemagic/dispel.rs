@@ -107,10 +107,18 @@ impl Battle {
             return Vec::new();
         }
         let unit = self.units[target].clone();
+        let fixed = |s: SpellId, c: PlayerId| {
+            self.is_surge(s)
+                || self.content.rules.spells.get(s).undispellable
+                || self.lasts_for_good(s, c)
+                || (unit.sheet().curses.iter()).any(|k| k.curse.spell == s && k.curse.caster == c)
+        };
+        let mut untouched = unit.lasting().to_vec();
+        untouched.retain(|l| fixed(l.spell, l.caster));
         let combat: Vec<Met> = unit
             .combat_spells()
             .into_iter()
-            .filter(|&(s, _)| !self.is_surge(s) && !self.content.rules.spells.get(s).undispellable)
+            .filter(|&(s, c)| !fixed(s, c))
             .map(|(s, c)| self.met(s, c))
             .collect();
         let (kept, gone) = self.dispel_list(combat, strength, by);
@@ -162,8 +170,10 @@ impl Battle {
                 self.mutate_sheet(&mut base, m);
             }
         }
-        let kept: Vec<(SpellId, PlayerId)> = kept.iter().map(|m| (m.spell, m.caster)).collect();
-        let lasting = self.lasting_for(&unit, &kept, &base, target);
+        let mut kept: Vec<(SpellId, PlayerId)> = kept.iter().map(|m| (m.spell, m.caster)).collect();
+        let mut lasting = self.lasting_for(&unit, &kept, &base, target);
+        kept.extend(untouched.iter().map(|l| (l.spell, l.caster)));
+        lasting.splice(0..0, untouched);
         let spells = &self.content.rules.spells;
         let warped = kept
             .iter()
@@ -199,14 +209,20 @@ impl Battle {
             .iter()
             .filter_map(|&(spell, caster)| {
                 let def = self.content.rules.spells.get(spell);
-                let (mods, grants) = match SpellType::of(spell, def)? {
+                let as_cast =
+                    || (unit.lasting().iter()).find(|l| l.spell == spell && l.caster == caster);
+                let Some(kind) = SpellType::of(spell, def) else {
+                    return as_cast().cloned();
+                };
+                let (mods, grants) = match kind {
                     SpellType::Enchant { mods, grants, .. } => (mods, grants),
                     SpellType::Turn { bind: true, .. } => (Vec::new(), Vec::new()),
                     SpellType::Warp { .. } => (
                         warp_mods(unit.warp?, spell, &self.content.rules.battle),
                         Vec::new(),
                     ),
-                    _ => return None,
+                    // What the casting itself rolled, such as Rust.
+                    _ => return as_cast().cloned(),
                 };
                 Some(Lasting {
                     spell,

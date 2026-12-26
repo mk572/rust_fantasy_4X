@@ -42,6 +42,7 @@ mod c9_voyage;
 mod c9_warlord;
 mod c9_warlord_arms;
 mod c9_warlord_land;
+mod c9_warlord_unit;
 mod c9_wizard;
 mod c9_world;
 mod support;

@@ -34,7 +34,7 @@ Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or rand
 | Script | State |
 |--------|-------|
 | `CreateUnit.CAS` | checked line by line |
-| `UnitCalcPre.CAS` | partly: the enchantments, global enchantments, masteries and lords; not the hero abilities or the score options |
+| `UnitCalcPre.CAS` | checked line by line; the score options in it are open |
 | `UnitCalc.CAS` | checked: the battle ground and the smaller rules are in (`warlord.md`, "Small rules of units") |
 | `DisAbil.CAS` | checked: it only draws the lines of a unit's sheet; the Wanderer's line is open |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |

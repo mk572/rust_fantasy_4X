@@ -4,6 +4,8 @@
     add: [
         // What `CreateUnit.CAS` notes on a unit about where it was trained.
         (num: 219, id: "caravan_logistic", help: Some(3928), description: "Caravans supply it: it moves 2 squares more on the map.", map_moves: 2, effects: []),
+        // `UnitCalcPre.CAS`: the Planewalker takes its stack along.
+        (num: 225, id: "plane_guide", help: Some(3934), description: "It takes the units that travel with it to the other plane.", carries_between_planes: true, effects: []),
         (num: 220, id: "wayfaring", help: Some(3929), description: "At home on the road: it moves 1 square more on the map.", map_moves: 1, effects: []),
         (num: 221, id: "local_tradition", help: Some(3930), description: "Trained in the tradition of its city.", effects: []),
         (num: 222, id: "archmages_pupil", help: Some(3931), description: "An Archmage taught it.", effects: []),
@@ -44,6 +46,14 @@
         (num: 218, id: "ponderous", help: Some(3924), description: "Too heavy to fly: what would lift it lets it throw instead.", flags: [Grounds], lifted_throw: 1, effects: []),
     ],
     change: [
+        // `UnitCalcPre.CAS`: what these four give as the hero grows. Only the doubled wards get past 9.
+        (num: 169 /* righteous_ward */, grants_by_level: [(at: 3, spell: Some(120 /* bless */)), (at: 5, spell: Some(125 /* holy_armor */)), (at: 7, spell: Some(678 /* divine_protection */)), (at: 10, spell: Some(130 /* true_sight */)), (at: 10, ability: Some(20 /* fire_immunity */)), (at: 10, realm: Some(Life)), (at: 12, spell: Some(142 /* invulnerability */)), (at: 13, spell: Some(68 /* magic_immunity */))]),
+        (num: 170 /* super_righteous_ward */, grants_by_level: [(at: 3, spell: Some(120 /* bless */)), (at: 5, spell: Some(125 /* holy_armor */)), (at: 7, spell: Some(678 /* divine_protection */)), (at: 10, spell: Some(130 /* true_sight */)), (at: 10, ability: Some(20 /* fire_immunity */)), (at: 10, realm: Some(Life)), (at: 12, spell: Some(142 /* invulnerability */)), (at: 13, spell: Some(68 /* magic_immunity */))]),
+        (num: 171 /* arcane_ward */, grants_by_level: [(at: 3, spell: Some(40 /* resist_magic */)), (at: 5, spell: Some(1 /* resist_elements */)), (at: 7, spell: Some(20 /* elemental_armor */)), (at: 9, spell: Some(23 /* iron_skin */)), (at: 10, spell: Some(652 /* insulation */)), (at: 12, spell: Some(61 /* invisibility */)), (at: 13, spell: Some(68 /* magic_immunity */))]),
+        (num: 172 /* super_arcane_ward */, grants_by_level: [(at: 3, spell: Some(40 /* resist_magic */)), (at: 5, spell: Some(1 /* resist_elements */)), (at: 7, spell: Some(20 /* elemental_armor */)), (at: 9, spell: Some(23 /* iron_skin */)), (at: 10, spell: Some(652 /* insulation */)), (at: 12, spell: Some(61 /* invisibility */)), (at: 13, spell: Some(68 /* magic_immunity */))]),
+        (num: 173 /* chaos_boon */, grants_by_level: [(at: 2, spell: Some(486 /* fiery_fury */)), (at: 3, spell: Some(98 /* immolation */)), (at: 4, spell: Some(178 /* berserk */)), (at: 5, spell: Some(344 /* spirit_link */)), (at: 6, mutation: Some(Breath)), (at: 7, mutation: Some(Armor)), (at: 8, mutation: Some(Wings)), (at: 9, spell: Some(652 /* insulation */))]),
+        // Its Revenant is what the spell gives; the hero is a creature of death from the start.
+        (num: 174 /* death_ascension */, grants_by_level: [(at: 1, realm: Some(Death)), (at: 2, ability: Some(139 /* bloodsucker */)), (at: 2, ability: Some(51 /* poison_immunity */)), (at: 3, ability: Some(15 /* death_immunity */)), (at: 3, spell: Some(163 /* cloak_of_fear */)), (at: 4, spell: Some(344 /* spirit_link */)), (at: 5, ability: Some(30 /* illusion_immunity */)), (at: 5, spell: Some(180 /* wraith_form */)), (at: 6, ability: Some(121 /* shadow_strike */)), (at: 7, spell: Some(637 /* bloodlust */)), (at: 8, ability: Some(98 /* death_touch */)), (at: 8, ability: Some(130 /* regeneration_1 */)), (at: 9, ability: Some(12 /* create_undead */))]),
         (num: 88 /* sage */, per_level: Some((numerator: 10, denominator: 1, level_offset: 0))),
         (num: 89 /* super_sage */, per_level: Some((numerator: 15, denominator: 1, level_offset: 0))),
         (num: 76 /* legendary */, per_level: Some((numerator: 5, denominator: 1, level_offset: 1))),

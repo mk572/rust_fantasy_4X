@@ -709,6 +709,11 @@ impl World {
         sheet.granted = view.unit_granted_abilities(unit);
         sheet.weapon_bound = view.unit_weapon_abilities(unit);
         sheet.enchantments = view.unit_enchantment_ids(unit);
+        sheet.curses = self
+            .ecs
+            .get::<&crate::unit::Cursed>(unit)
+            .map(|c| c.0.clone())
+            .unwrap_or_default();
         sheet.items = view.items().carried(unit).len() as u32;
         sheet.ranged_kind = super::world::ranged_kind_of(&abilities, rules);
         sheet.abilities = abilities;

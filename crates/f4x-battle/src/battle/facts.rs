@@ -214,6 +214,14 @@ impl UnitFacts {
         built.heroism = self.heroism.clone();
         built.realm = self.realm;
         built.undead = self.undead;
+        let curses = self.sheet.curses.clone();
+        for c in &curses {
+            built.warp = c.warps.last().copied().or(built.warp);
+            built.warped.extend(c.warps.iter().copied());
+        }
+        built
+            .lasting_mut()
+            .extend(curses.into_iter().map(|c| c.curse));
         built.bind(content);
         built
     }

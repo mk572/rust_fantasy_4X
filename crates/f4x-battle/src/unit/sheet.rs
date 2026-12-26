@@ -30,6 +30,9 @@ pub struct Sheet {
     pub xp: u32,
     pub hero: Option<HeroSheet>,
     pub home: Side,
+    /// What earlier battles left on the unit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curses: Vec<super::lasting::LastingCurse>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -74,6 +77,7 @@ impl Sheet {
             xp: 0,
             hero: None,
             home,
+            curses: Vec::new(),
         }
     }
 

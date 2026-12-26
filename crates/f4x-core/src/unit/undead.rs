@@ -38,6 +38,7 @@ impl UnitView<'_> {
             return Some(crate::rules::Realm::Chaos);
         }
         self.enchanted_realm(unit)
+            .or_else(|| self.items().hero_realm(unit))
             .or_else(|| self.unit_def(unit).and_then(|d| d.realm))
     }
 

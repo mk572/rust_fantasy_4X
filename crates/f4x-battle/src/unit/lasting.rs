@@ -14,6 +14,14 @@ pub struct Lasting {
     pub grants: Vec<Ability>,
 }
 
+/// A curse that outlasts the battle it was cast in and is met again in the next.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LastingCurse {
+    pub curse: Lasting,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warps: Vec<super::WarpKind>,
+}
+
 impl BattleUnit {
     pub fn web_closes(&mut self, web_hits: i32) {
         self.web_hits = web_hits;

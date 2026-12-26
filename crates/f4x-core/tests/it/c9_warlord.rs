@@ -4882,7 +4882,9 @@ fn stasis_never_ends_when_its_caster_keeps_the_enchantment_that_makes_it_last() 
             .map(|(u, _)| u)
             .expect("a unit");
         let (at, _) = two_squares_beside(&mut w, city, kind, other);
-        let spell = the_spell(rules, |d| d.lasting_under.is_some());
+        let spell = the_spell(rules, |d| {
+            d.lasting_under.is_some() && d.contexts.contains(&f4x_def::rules::CastContext::Overland)
+        });
         let keeper = rules.spells.get(spell).lasting_under.expect("a keeper");
         w.cheat_learn_spell(p, spell);
         let ever_freed = |w: &mut Table| {

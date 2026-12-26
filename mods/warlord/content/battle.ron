@@ -21,6 +21,13 @@ Patch(
         hurricane: (shot_to_hit: -2, breath_to_hit: -3, sailing_moves_percent: 50,
             both: Some((shot_percent: -10, breath_percent: -15, sailing_moves_percent: 25))),
         gloom_block_percent: -10,
+        // `UnitCalcPre.CAS`: a Prayer counts on top of a High Prayer; Just Cause helps the regular units while a hero stands;
+        // a creature of death turned to chaos still gains from Darkness.
+        prayer_with_high_prayer: (melee: 1, ranged: 1, defense: 1, resistance: 1),
+        just_cause: (melee: 1, ranged: 1, defense: 1, resistance: 1),
+        darkness_knows_its_own: true,
+        // Under Eternal Night Darkness counts twice for attack and armor.
+        eternal_darkness: (melee: 1, ranged: 1, defense: 1, resistance: 0),
         // A sick city, by plague or Pestilence (`UnitCalcPre.CAS`).
         plague: (melee: -3, ranged: -3, defense: -3, resistance: -6, to_hit: -1, to_block: 0),
         terror_modifier: -3, terror_to_hit: -1, entangle_moves: 2, entangle_fliers: true,

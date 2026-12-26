@@ -117,6 +117,18 @@ pub struct FieldRules {
     pub black_prayer: StatBonus,
     pub prayer: StatBonus,
     pub high_prayer: StatBonus,
+    /// What a Prayer adds on a side that has a High Prayer as well.
+    #[serde(default)]
+    pub prayer_with_high_prayer: StatBonus,
+    /// What Darkness adds to a creature of death while a wizard keeps Eternal Night.
+    #[serde(default)]
+    pub eternal_darkness: StatBonus,
+    /// A creature born of death that was made one of another realm still gains from Darkness.
+    #[serde(default)]
+    pub darkness_knows_its_own: bool,
+    /// What Just Cause gives the regular units of its wizard's side while a hero of it stands.
+    #[serde(default)]
+    pub just_cause: StatBonus,
     pub metal_fires: StatBonus,
     pub blazing_march: StatBonus,
     pub leadership_ranged_percent: i32,

@@ -42,6 +42,10 @@ pub struct UnitOutcome {
     pub made_undead: bool,
     pub pacted: bool,
     pub rusted: Option<f4x_def::rules::SpellId>,
+    /// The curses the unit takes home.
+    pub curses: Vec<crate::unit::LastingCurse>,
+    /// A Stasis that never ends holds it.
+    pub stasis_for_good: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +131,8 @@ impl Battle {
                     made_undead: u.made_undead,
                     pacted: u.pacted,
                     rusted: u.rusted,
+                    curses: self.lasting_curses(u),
+                    stasis_for_good: u.stasis_for_good,
                     dispelled: u.dispelled.clone(),
                     recalled_to: u.recalled_to,
                     fled: u.status == Status::Fled && !u.slipped,

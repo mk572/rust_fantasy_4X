@@ -15,7 +15,7 @@ use super::error::SpellError;
 use super::spell_type::{may_be_thrown_at, slay_allows, CityWall, SpellType};
 use crate::battle::Battle;
 use crate::side::Side;
-use crate::unit::{BattleUnit, Fate, Status};
+use crate::unit::{BattleUnit, Fate, LastingCurse, Status};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::stacking::Stacking;
 
@@ -359,6 +359,36 @@ impl Battle {
         self.side_of(player)
             .map(|s| self.summon_circles[s.index()].clone())
             .unwrap_or_default()
+    }
+
+    /// Whether what the player casts stays on its target after the battle, whatever tries to dispel it.
+    pub fn lasts_for_good(&self, spell: SpellId, player: PlayerId) -> bool {
+        self.content
+            .rules
+            .spells
+            .get(spell)
+            .lasting_under
+            .is_some_and(|keeper| self.caster_has_global(player, keeper))
+    }
+
+    /// The curses that go with the unit when the battle is over, once each.
+    pub(crate) fn lasting_curses(&self, u: &BattleUnit) -> Vec<LastingCurse> {
+        let brought = &u.sheet().curses;
+        let mut out = brought.clone();
+        for l in u.lasting() {
+            let own = self.player_of(u.sheet().home);
+            let warps = UnitEffect::WarpCreature.is_in(self.content.rules.spells.get(l.spell));
+            if l.caster == own || !self.lasts_for_good(l.spell, l.caster) {
+                continue;
+            }
+            // The last casting holds what the ones before it did.
+            out.retain(|c| c.curse.spell != l.spell);
+            out.push(LastingCurse {
+                curse: l.clone(),
+                warps: if warps { u.warped.clone() } else { Vec::new() },
+            });
+        }
+        out
     }
 
     pub fn caster_has_global(&self, player: PlayerId, spell: SpellId) -> bool {

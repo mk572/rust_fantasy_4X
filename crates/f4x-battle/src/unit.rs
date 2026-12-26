@@ -24,7 +24,7 @@ pub mod sheet;
 pub mod stats;
 
 pub use field_bonus::{FieldBonus, UnitNow};
-pub use lasting::Lasting;
+pub use lasting::{Lasting, LastingCurse};
 pub use sheet::{Headquarters, HeroSheet, Sheet, WizardSheet};
 use stats::Memo;
 pub use stats::Stats;
@@ -122,6 +122,8 @@ pub struct BattleUnit {
     pub weapon_quality: u8,
     #[serde(default)]
     pub in_stasis: bool,
+    #[serde(default)]
+    pub stasis_for_good: bool,
     #[serde(default)]
     pub warp: Option<WarpKind>,
     pub realm: Option<Realm>,
@@ -441,6 +443,7 @@ impl BattleUnit {
             swims: false,
             weapon_quality: 0,
             in_stasis: false,
+            stasis_for_good: false,
             warp: None,
             realm: None,
             undead: false,
@@ -786,6 +789,11 @@ impl BattleUnit {
 
     pub fn has(&self, ability: Ability) -> bool {
         self.abilities.contains(&ability)
+    }
+
+    pub fn is_hero(&self, rules: &Rules) -> bool {
+        self.unit_id
+            .is_some_and(|id| rules.units.get(id).kind == f4x_def::rules::UnitKind::Hero)
     }
 
     pub fn is_settler(&self) -> bool {

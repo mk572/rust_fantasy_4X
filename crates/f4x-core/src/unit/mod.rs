@@ -48,6 +48,10 @@ pub struct Hurt(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unpaid;
 
+/// What battles left on the unit for good.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cursed(pub Vec<f4x_battle::unit::LastingCurse>);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hiding;
 
@@ -413,6 +417,18 @@ impl<'a> UnitView<'a> {
         let xp = self.ecs.get::<&Experience>(unit).map_or(0, |x| x.0);
         let path = def.level_path.or_else(|| self.sentient_path(unit));
         self.content.rules.xp_level_on(path, xp)
+    }
+
+    /// The curses battles left on the unit for good, with who cast them.
+    pub fn unit_curses(&self, unit: hecs::Entity) -> Vec<(crate::rules::SpellId, PlayerId)> {
+        self.ecs
+            .get::<&Cursed>(unit)
+            .map(|c| {
+                c.0.iter()
+                    .map(|c| (c.curse.spell, c.curse.caster))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     pub fn unit_enchantments(&self, unit: hecs::Entity) -> Vec<(crate::rules::SpellId, PlayerId)> {
@@ -1149,6 +1165,7 @@ pub(crate) fn strip_body(ecs: &mut hecs::World, entity: hecs::Entity) {
     strip_in::<crate::spell::temp_effect::TempEffects>(ecs, entity);
     strip_in::<undead::Undead>(ecs, entity);
     strip_in::<stasis::Stasis>(ecs, entity);
+    strip_in::<Cursed>(ecs, entity);
     strip_in::<transport::Aboard>(ecs, entity);
     strip_in::<transport::Marooned>(ecs, entity);
     strip_in::<transport::Bridge>(ecs, entity);

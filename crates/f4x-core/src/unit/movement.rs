@@ -569,7 +569,8 @@ impl Economy<'_> {
         let on_tower = self.is_tower(from);
         let all_travel = units
             .iter()
-            .all(|&u| self.units().unit_has_flag(u, UnitFlag::PlanarTravel));
+            .all(|&u| self.units().unit_has_flag(u, UnitFlag::PlanarTravel))
+            || units.iter().any(|&u| self.carries_between_planes(u));
         let (_, owner) = self.check_stack(units)?;
         let on_gate = self.has_gate(from, owner, crate::city::gate::ASTRAL_GATE);
         if !on_tower && !all_travel && !on_gate {
@@ -596,6 +597,13 @@ impl Economy<'_> {
                 .map_err(|_| MoveError::CannotShiftPlane)?;
         }
         Ok(to)
+    }
+
+    fn carries_between_planes(&self, unit: hecs::Entity) -> bool {
+        let abilities = &self.content.rules.abilities;
+        let own = self.units().unit_abilities(unit);
+        let mut defs = own.iter().filter_map(|&a| abilities.try_get(a));
+        defs.any(|d| d.carries_between_planes)
     }
 
     pub fn tile_limit(&self, at: Position) -> usize {

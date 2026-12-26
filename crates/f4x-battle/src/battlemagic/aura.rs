@@ -15,6 +15,7 @@ use crate::unit::{BattleUnit, FieldBonus};
 pub(crate) struct Auras {
     pub lucky_star: bool,
     pub jinx: bool,
+    pub hero: bool,
     pub weathers_hurricane: bool,
     pub holy: i32,
     pub resist_all: i32,
@@ -55,6 +56,7 @@ impl Auras {
         for u in battle.active_units(side) {
             let effects = u.effects(rules);
             out.lucky_star |= effects.contains(UnitEffect::LuckyStar);
+            out.hero |= u.is_hero(rules);
             out.jinx |= effects.contains(UnitEffect::Jinx);
             prayer.see(u.prayermaster);
             leadership.see(u.leadership);

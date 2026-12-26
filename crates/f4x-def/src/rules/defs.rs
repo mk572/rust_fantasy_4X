@@ -534,6 +534,9 @@ pub struct AbilityDef {
     /// The squares more its bearer moves on the map, and not in battle.
     #[serde(default)]
     pub map_moves: HalfInt,
+    /// Its bearer takes the units that travel with it to the other plane.
+    #[serde(default)]
+    pub carries_between_planes: bool,
     /// The bearer begins each battle whole.
     #[serde(default)]
     pub starts_whole: bool,
@@ -748,6 +751,12 @@ pub struct LevelGrant {
     pub spell: Option<SpellId>,
     #[serde(default)]
     pub ability: Option<Id<AbilityDef>>,
+    /// The hero becomes a creature of this realm.
+    #[serde(default)]
+    pub realm: Option<Realm>,
+    /// A change of chaos the hero undergoes for good.
+    #[serde(default)]
+    pub mutation: Option<super::mutation::Mutation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1814,7 +1823,8 @@ pub struct SpellDef {
     pub land_work: Vec<LandWork>,
     #[serde(default)]
     pub turns_land: Option<LandTurn>,
-    /// A Stasis by a wizard who keeps this global enchantment never ends.
+    /// Cast by a wizard who keeps this global enchantment, the harm stays on the unit for good: a Stasis
+    /// never ends, a curse outlasts its battle, and neither can be dispelled.
     #[serde(default)]
     pub lasting_under: Option<Id<SpellDef>>,
     /// While its wizard keeps it, these damage spells of theirs strike their target a second time.

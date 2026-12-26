@@ -5,6 +5,7 @@ use f4x_def::rules::attack_nature::AttackNature;
 use f4x_def::rules::battle_number::{LightningRules, TwoHurricanes};
 use f4x_def::rules::damage_type::{DamageType, DamageTypes, RangedKind};
 use f4x_def::rules::effects::DamageTraits;
+use f4x_def::rules::global_effect::GlobalEffect;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
@@ -321,6 +322,17 @@ impl Battle {
         if !u.is_fantastic() && auras.jinx {
             b.add(fields.jinx, u.own_melee > 0, u.has_ranged_attack());
         }
+        let kept = |side: Side, effect: GlobalEffect| {
+            let spells = &self.content.rules.spells;
+            (self.wizards[side.index()].globals.iter()).any(|&s| effect.is_in(spells.get(s)))
+        };
+        if auras.hero
+            && !u.is_fantastic()
+            && !u.is_hero(&self.content.rules)
+            && kept(mine, GlobalEffect::JustCause)
+        {
+            b.add(fields.just_cause, u.own_melee > 0, u.has_ranged_attack());
+        }
         if theirs(Field::Terror) && !self.field_spares(u, Field::Terror) {
             b.to_hit += fields.terror_to_hit;
         }
@@ -330,11 +342,26 @@ impl Battle {
         let dark = i32::from(
             self.has_field_either(Field::Darkness) && !self.field_spares(u, Field::Darkness),
         );
+        let born_of_death = u.realm == Some(Realm::Death)
+            || (fields.darkness_knows_its_own
+                && u.unit_id
+                    .is_some_and(|d| self.content.rules.units.get(d).realm == Some(Realm::Death)));
         let swing = match u.realm {
             Some(Realm::Life) => light - dark,
             Some(Realm::Death) => dark - light,
+            _ if born_of_death => dark,
             _ => 0,
         };
+        let eternal_night = [Side::Attacker, Side::Defender]
+            .into_iter()
+            .any(|side| kept(side, GlobalEffect::EternalNight));
+        if born_of_death && dark > 0 && eternal_night {
+            b.add(
+                fields.eternal_darkness,
+                u.own_melee > 0,
+                u.has_ranged_attack(),
+            );
+        }
         for _ in 0..swing.abs() {
             let step = swing.signum() * fields.light_and_darkness;
             b.melee += if step > 0 && u.own_melee <= 0 {
@@ -361,6 +388,13 @@ impl Battle {
         }
         if own(Field::HighPrayer) {
             b.add(fields.high_prayer, u.own_melee > 0, u.has_ranged_attack());
+            if own(Field::Prayer) {
+                b.add(
+                    fields.prayer_with_high_prayer,
+                    u.own_melee > 0,
+                    u.has_ranged_attack(),
+                );
+            }
         } else if own(Field::Prayer) {
             b.add(fields.prayer, u.own_melee > 0, u.has_ranged_attack());
         }
@@ -458,13 +492,7 @@ impl Battle {
                 b.defense -= loss.defense;
                 b.resistance -= loss.resistance;
             }
-            let night = self.has_field_either(Field::Darkness)
-                || self.wizards.iter().any(|w| {
-                    w.globals.iter().any(|&s| {
-                        f4x_def::rules::global_effect::GlobalEffect::EternalNight
-                            .is_in(rules.spells.get(s))
-                    })
-                });
+            let night = self.has_field_either(Field::Darkness) || eternal_night;
             let vision = u
                 .abilities
                 .iter()

@@ -520,6 +520,8 @@ pub struct UnitSave {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stasis: Option<crate::unit::stasis::Stasis>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curses: Vec<f4x_battle::unit::LastingCurse>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<crate::spell::temp_effect::TempEffect>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub marooned: bool,
@@ -1031,6 +1033,11 @@ impl World {
                         .get::<&crate::unit::stasis::Stasis>(u)
                         .ok()
                         .map(|s| *s),
+                    curses: self
+                        .ecs
+                        .get::<&crate::unit::Cursed>(u)
+                        .map(|c| c.0.clone())
+                        .unwrap_or_default(),
                 })
             })
             .collect();
@@ -1715,6 +1722,9 @@ impl Snapshot {
             }
             if let Some(stasis) = u.stasis {
                 world.put(entity, stasis);
+            }
+            if !u.curses.is_empty() {
+                world.put(entity, crate::unit::Cursed(u.curses));
             }
             if let Some(work) = u.road_work {
                 crate::unit::ledger::give_order(&world.ecs, entity, Order::Road(work), &[]);

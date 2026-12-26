@@ -326,7 +326,7 @@ impl<'a> ItemView<'a> {
             }
         }
         for (_, grant) in self.hero_grants(unit) {
-            if let (Some(id), true) = (grant.spell, true) {
+            if let Some(id) = grant.spell {
                 if !out.contains(&id) {
                     out.push(id);
                 }
@@ -335,7 +335,10 @@ impl<'a> ItemView<'a> {
         out
     }
 
-    fn hero_grants(&self, unit: hecs::Entity) -> Vec<(Ability, f4x_def::rules::LevelGrant)> {
+    pub(crate) fn hero_grants(
+        &self,
+        unit: hecs::Entity,
+    ) -> Vec<(Ability, f4x_def::rules::LevelGrant)> {
         let rules = &self.content.rules;
         let mut out = Vec::new();
         // Asked for every unit, and few are heroes: the level is worked out only for those.
@@ -378,6 +381,13 @@ impl<'a> ItemView<'a> {
             }
         }
         out
+    }
+
+    /// The realm a hero has grown into.
+    pub(crate) fn hero_realm(&self, unit: hecs::Entity) -> Option<f4x_def::rules::Realm> {
+        self.hero_grants(unit)
+            .into_iter()
+            .find_map(|(_, g)| g.realm)
     }
 
     pub(crate) fn modifiers(&self, unit: hecs::Entity) -> Vec<Modifier> {

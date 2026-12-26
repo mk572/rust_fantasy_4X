@@ -323,15 +323,24 @@ pub fn problems(rules: &crate::rules::Rules) -> Vec<crate::issue::ContentIssue> 
     for a in rules.abilities.defs() {
         let at = format!("ability {:?}", a.id);
         for g in &a.grants_by_level {
-            match (g.spell, g.ability) {
-                (Some(spell), None) if rules.spells.try_get(spell).is_none() => {
-                    p.dangling(F, &at, "grants_by_level", "spell", spell.num())
-                }
-                (None, Some(ability)) if rules.abilities.try_get(ability).is_none() => {
-                    p.dangling(F, &at, "grants_by_level", "ability", ability.num())
-                }
-                (Some(_), None) | (None, Some(_)) => {}
-                _ => p.conflict(F, &at, "a grant of a level gives one spell or one ability"),
+            if let Some(spell) = g.spell.filter(|&s| rules.spells.try_get(s).is_none()) {
+                p.dangling(F, &at, "grants_by_level", "spell", spell.num());
+            }
+            if let Some(ability) = g.ability.filter(|&b| rules.abilities.try_get(b).is_none()) {
+                p.dangling(F, &at, "grants_by_level", "ability", ability.num());
+            }
+            let gives = [
+                g.spell.is_some(),
+                g.ability.is_some(),
+                g.realm.is_some(),
+                g.mutation.is_some(),
+            ];
+            if gives.into_iter().filter(|&g| g).count() != 1 {
+                p.conflict(
+                    F,
+                    &at,
+                    "a grant of a level gives one spell, ability, realm or mutation",
+                );
             }
         }
         if let Some(mark) = a.hero_aura.and_then(|h| h.mark) {

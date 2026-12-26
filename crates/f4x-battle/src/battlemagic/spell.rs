@@ -417,7 +417,7 @@ impl Battle {
             (SpellType::Composite, _) => self.composite(cast),
             (SpellType::Channel, SpellAim::Unit(t)) => self.channel_event(spell, t),
             (SpellType::Raise, SpellAim::Unit(t)) => self.raise_dead(side, t),
-            (SpellType::Stasis, SpellAim::Unit(t)) => self.stasis(def.realm, t),
+            (SpellType::Stasis, SpellAim::Unit(t)) => self.stasis(spell, def, player, t),
             (SpellType::Animate, SpellAim::Unit(t)) => self.animate_dead(side, t),
             (SpellType::CounterMagic, _) => {
                 let strength = self.rules().counter_magic_pool.unwrap_or(pool as u32);
@@ -852,15 +852,23 @@ impl Battle {
             .then(|| Modifier::new(Stat::Defense, ModOp::Add, bonus, Source::Spell(spell)))
     }
 
-    fn stasis(&mut self, realm: Realm, target: usize) -> Vec<BattleEvent> {
+    fn stasis(
+        &mut self,
+        spell: SpellId,
+        def: &SpellDef,
+        player: PlayerId,
+        target: usize,
+    ) -> Vec<BattleEvent> {
         let Some(modifier) = self.rules().changes.stasis_in_battle else {
             return Vec::new();
         };
-        if !self.resist_fails(target, Some(realm), modifier) {
+        if !self.resist_fails(target, Some(def.realm), modifier) {
             return vec![BattleEvent::SpellResisted { unit: target }];
         }
+        let for_good = self.lasts_for_good(spell, player);
         let u = &mut self.units[target];
         u.in_stasis = true;
+        u.stasis_for_good |= for_good;
         u.attacked = true;
         u.end_moves();
         Vec::new()

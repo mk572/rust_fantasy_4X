@@ -63,7 +63,7 @@ What an ability, building, spell or item does is a list of `EffectRule` (`f4x-de
 
 | Part | Choices |
 |---|---|
-| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting \| Enchantment)`, `Has(ability)`, `LevelAtLeast(n)`, `OfWizard` (the unit is a wizard's), `OwnerKeeps(spell)` (its wizard keeps this global enchantment), `All(list)`, `Any(list)`, `Not(condition)` |
+| `condition` | `Always`, `RealmIs(realm)`, `KindIs(kind)`, `SpellIs(Summoning \| Crafting \| Enchantment)`, `Has(ability)`, `LevelAtLeast(n)`, `OfWizard` (the unit is a wizard's), `Sentient` (an enchantment made it so), `OwnerKeeps(spell)` (its wizard keeps this global enchantment), `All(list)`, `Any(list)`, `Not(condition)` |
 | `target` | `This`, `Owner`, `AllOwnUnits`, `AllEnemyUnits`, `Tile`, `Chosen`, `UnitsOnChosenSquare`; standing effects of a global enchantment or reform alone: `AllOtherUnits` (everyone else's, also in a battle the wizard has no part in; `AllEnemyUnits` reaches only those that fight the wizard), `AllOwnCities`, `AllEnemyCities` |
 | `effect` | `Modify(stat, op, value, types)`, `GrantAbility(id)`, `RevokeAbility(id)` (a battle enchantment's), `Damage(amount, types, resistible, resist_modifier, traits)`, `Heal(n)`, `Exalt(n)` (battle: healing whose surplus is extra hit points), `Slay(realm, modifier, ...)`, `Summon(unit, count)`, `Custom(name, args)` |
 
@@ -79,7 +79,7 @@ A spell's `trained` list is what units trained under it (or in the city it is on
 
 `OreWeapons` in a city enchantment's `trained` makes the city work the ores in reach as a building with the tag `Weapons` does, and `BetterWeapons(n)` (also in a building's) makes the arms n ores finer. A building with `trains_garrison` gives its `trained` list also to the regular units in its city that lack an ability or enchantment of it, one with `arms_garrison` the arms of new units; both as a turn begins. `retrains` (buildings, reforms, global enchantments) is handed to units already serving by a reform with `each_turn: [Rearm]` once the wizard shares minerals: put an ability into the list that marks who has had it. `trains_in_evil` lets a city enchantment's gifts through under Evil Presence.
 
-An ability's `map_moves` are squares more on the map and not in battle. Its `on_ground` effects come at sea (`sea`), at a node (`node`), and on any ground `with` one of some abilities or `under` a global enchantment of the owner.
+An ability's `map_moves` are squares more on the map and not in battle; with `carries_between_planes` its bearer takes its stack to the other plane. Its `on_ground` effects come at sea (`sea`), at a node (`node`), and on any ground `with` one of some abilities or `under` a global enchantment of the owner.
 
 A spell that calls a unit into a battle may list `summon_gifts`, rows of `(needs: [...], give: ...)` (`MakerGift`):
 each row whose needs are all met gives the called unit something for that battle. The needs and gives are those of
@@ -90,7 +90,7 @@ an ore on the map square of the battle. A hero of class `Each` has a `maker` of 
 who lacks the maker's retort: its own gifts, and the summonings that may bring it (`summoned_as`).
 
 `turns_land: Some((on: [classes], becomes: class, deposit: Some((ore, percent))))` changes the land of the square an
-overland spell is cast on; a river stays. `lasting_under: Some(spell)` makes a Stasis endless if its caster keeps that
+overland spell is cast on; a river stays. `lasting_under: Some(spell)` makes a Stasis, or a unit curse of the battle, stay on its target for good if its caster keeps that
 global enchantment at the time of the cast. The ability flag `TanglesFeet` holds the enemies beside its bearer that go on
 the ground.
 

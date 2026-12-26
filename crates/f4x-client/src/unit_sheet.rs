@@ -628,6 +628,7 @@ impl App {
             .iter()
             .copied()
             .chain(from_items.filter(|(s, _)| !own.iter().any(|(o, _)| o == s)))
+            .chain(units.unit_curses(unit))
             .map(|(spell, caster)| {
                 let def = content.rules.spells.get(spell);
                 (
