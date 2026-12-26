@@ -9,10 +9,12 @@ pairs by that number only, never by name or by likeness, and lists:
   * sources: a number the table lacks, a comment that is not the table's name, a row of the table no unit
     names, and a unit of the mod that is not switched off and names none;
   * stats that differ, as `ours -> the original's`;
-  * abilities the table gives and the unit lacks (+) or has besides (-), of those in `ABILITIES`; not for DOS.
+  * abilities the table gives and the unit lacks (+) or has besides (-), of those the script knows; not for DOS.
 
 The originals have one Settlers unit for every race (row 44); the game has settlers of each race on purpose
 (`docs/divergences.md` section 60), so neither that row nor a race's settlers without a row are listed.
+In the Windows program `settler.CAS` sets a settler's stats by its race, whatever its row says, so the stats of
+settlers are compared for the DOS version only.
 
 It needs the original mod's files in `reference/` (git-ignored). Exit status 1 when anything is listed.
 """
@@ -81,6 +83,11 @@ STRENGTHS = {
     "DoomGaze": 45,  # doom_gaze
     "Poison": 52,  # poison_touch
     "StoningGaze": 63,  # stoning_gaze
+}
+# Keys that give the ability by being there, whatever the value (0 is a life steal without a penalty).
+PRESENT = {
+    "Life Steal": 34,  # life_steal
+    "Regeneration": 54,  # regeneration
 }
 # A movement that does the work of an ability.
 MOVEMENTS = {"Flying": (23,), "Swimming": (70,)}  # flying, water_walking
@@ -242,6 +249,7 @@ def original(path: Path) -> dict[int, Row]:
     for num, row in read_table(path).items():
         abilities = {a for key, a in ABILITIES.items() if row.get(key) == "Yes"}
         abilities |= {a for key, a in STRENGTHS.items() if number(row.get(key))}
+        abilities |= {a for key, a in PRESENT.items() if key in row}
         rows[num] = Row(row.get("Name", ""), their_stats(row), abilities)
     return rows
 
@@ -277,12 +285,12 @@ def compare(mod: str) -> int:
     wrong += [f"{title[n]}: no source" for n in sorted(set(units) - set(sources) - off - settlers)]
     differing: list[str] = []
     for num, source in sorted(sources.items()):
-        if source not in table:
+        if source not in table or (table[source].name == "Settlers" and TABLES[mod].suffix == ".INI"):
             continue
         ours, row = our_stats(units[num], mana), table[source]
         gaps = [f"{k} {ours[k]:g} -> {v:g}" for k, v in row.stats.items() if ours[k] != v]
         if row.abilities is not None:
-            known = {*ABILITIES.values(), *STRENGTHS.values()}
+            known = {*ABILITIES.values(), *STRENGTHS.values(), *PRESENT.values()}
             has = {*numbers(units[num].get("abilities")), *MOVEMENTS.get(units[num]["movement"], ())} & known
             gaps += [f"+{names[a]}" for a in sorted(row.abilities - has)]
             gaps += [f"-{names[a]}" for a in sorted(has - row.abilities)]

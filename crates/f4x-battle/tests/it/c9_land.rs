@@ -14,13 +14,13 @@ use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{BattleGround, CityGround, GroundKind, UnitId, UnitKind};
 use strum::IntoEnumIterator;
 
-use crate::c9_facts::{city, facts, warlord};
+use crate::c9_facts::{city, facts, warlord_with_a_bare_unit};
 
 const HERE: Pos = (9, 6);
 
 pub(crate) fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
-    CONTENT.get_or_init(warlord).clone()
+    CONTENT.get_or_init(warlord_with_a_bare_unit).clone()
 }
 
 fn ground() -> GroundRules {

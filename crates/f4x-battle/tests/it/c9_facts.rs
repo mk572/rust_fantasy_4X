@@ -537,6 +537,32 @@ fn an_ability_with_a_ground_gift_gives_it_on_that_ground_only() {
 }
 
 pub(crate) fn warlord() -> std::sync::Arc<f4x_def::content::Content> {
+    std::sync::Arc::new(load_warlord())
+}
+
+/// Warlord's content with one walking unit stripped of its abilities, for what is told of a unit without any:
+/// a mod need not have one.
+pub(crate) fn warlord_with_a_bare_unit() -> std::sync::Arc<f4x_def::content::Content> {
+    use f4x_def::rules::{MovementType, Stat, UnitKind};
+    let mut content = load_warlord();
+    let rules = &content.rules;
+    let plainest = |u: &f4x_def::rules::UnitDef| {
+        u.kind == UnitKind::Normal
+            && u.movement == MovementType::Walking
+            && u.stats.get(&Stat::Melee).is_some_and(|m| m.floor() > 0)
+            && (u.abilities.iter()).all(|&a| rules.abilities.get(a).flags.is_empty())
+    };
+    let (_, found) = (rules.units.iter())
+        .find(|(_, u)| plainest(u))
+        .expect("a walking unit whose abilities set no flag");
+    let number = found.num;
+    let bare = content.rules.units.by_num_mut(number).expect("it is there");
+    bare.abilities.clear();
+    bare.flags = Default::default();
+    std::sync::Arc::new(content)
+}
+
+fn load_warlord() -> f4x_def::content::Content {
     let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
     let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
         .unwrap_or_else(|e| panic!("{e}"));
@@ -544,7 +570,7 @@ pub(crate) fn warlord() -> std::sync::Arc<f4x_def::content::Content> {
     let shipped = f4x_def::testdir::shipped_dir();
     let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
     all.push(&shipped);
-    std::sync::Arc::new(f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")))
+    f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]
@@ -674,7 +700,7 @@ fn the_ground_of_a_city_battle_is_what_its_buildings_make_of_it() {
 fn a_unit_whose_ability_is_taken_away_loses_its_flags_too() {
     use f4x_def::rules::effects::Effect;
     use f4x_def::rules::MovementType;
-    let content = warlord();
+    let content = warlord_with_a_bare_unit();
     let rules = &content.rules;
     let (bare, _) = (rules.units.iter())
         .find(|(_, u)| u.abilities.is_empty() && u.movement == MovementType::Walking)
