@@ -12,7 +12,7 @@ use f4x_battle::battle::facts::{
     UnitFacts,
 };
 use f4x_battle::battlemagic::spell_type::SpellType;
-use f4x_battle::battlemagic::wizard_cast::{KnownSpell, WizardMagic};
+use f4x_battle::battlemagic::wizard_cast::{KnownSpell, TimeStopped, WizardMagic};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::UnitEffect;
@@ -550,6 +550,14 @@ impl World {
                 .known()
                 .iter()
                 .any(|&s| rules.spells.get(s).id == crate::spell::special::SPELL_OF_MASTERY),
+            time_stopped: self.time_stopper().map(|_| TimeStopped {
+                casts: self.extras.time_stop_casts,
+                costs: magic
+                    .known()
+                    .iter()
+                    .map(|&s| (s, self.cost_but_for_time_stop(player, s, true)))
+                    .collect(),
+            }),
         }
     }
 

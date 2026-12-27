@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum 3ab62b7510f9ab37
+// f4x save, version 7, game 0.2.0, checksum dd5df7ae8d08dfe6
 (
     version: 7,
     game_version: "0.2.0",
@@ -46,7 +46,6 @@
         time_stop_casts: 0,
         time_stop_turns: 0,
         bindings: {},
-        free_casts: {},
     ),
     override_log: [],
     prefab_taken: [],
@@ -257,7 +256,6 @@
         known: [161, 164, 165, 166, 168, 200, 213],
         researchable: [160, 163, 167, 169, 170, 171, 172, 173, 175, 177, 179, 180, 182, 183, 184, 185, 187, 192, 194, 195, 196, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 224, 225, 226, 229, 232, 233, 235, 236, 239, 240, 241, 251, 618, 630, 631],
         starting_spells: [161, 164, 165, 166, 168, 200, 213],
-        lent_spells: [],
         starting_primary: Some(Death),
         candidates: [160, 202, 163, 224, 180, 630, 169, 173],
         researching: None,
@@ -284,7 +282,6 @@
         known: [0, 4, 5, 7, 8, 42, 44, 45, 48, 49, 200, 213],
         researchable: [1, 12, 13, 16, 17, 21, 23, 26, 30, 32, 36, 38, 47, 50, 52, 55, 59, 61, 62, 64, 66, 68, 71, 74, 75, 77, 201, 202, 203, 205, 206, 207, 209, 210, 211, 214, 217, 218, 219, 220, 227, 228, 229, 248, 249, 255, 623, 624, 626],
         starting_spells: [0, 4, 5, 7, 8, 42, 44, 45, 48, 49, 200, 213],
-        lent_spells: [],
         starting_primary: Some(Nature),
         candidates: [202, 214, 219, 255, 205, 229, 201, 207],
         researching: None,

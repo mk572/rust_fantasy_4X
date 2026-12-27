@@ -148,8 +148,8 @@ impl Stats {
         }
     }
 
-    /// What an enchantment gives only when it is cast in the battle. A thrown attack or breath is not turned into
-    /// another by it.
+    /// What an enchantment gives only when it is cast in the battle. A breath takes the attack slot that is free beside
+    /// a thrown attack or another breath, and strengthens what the unit has when none is.
     fn apply_of_battle(
         &mut self,
         spell: f4x_def::rules::SpellId,
@@ -158,11 +158,26 @@ impl Stats {
         (level, figures): (usize, i32),
     ) {
         let mut grants = def.battle_grants(level);
+        let mut mods = def.battle_modifiers(spell, level);
         let throws = |a: &Ability| rules.abilities.get(*a).thrown_attack.is_some();
-        if self.abilities.iter().any(throws) {
-            grants.retain(|a| !throws(a));
+        if let Some(breath) = grants.iter().copied().find(throws) {
+            let mut all = self.abilities.clone();
+            if !all.contains(&breath) {
+                all.push(breath);
+            }
+            let sits = |slot| {
+                f4x_def::rules::weapon::thrown_slot(&all, rules, slot)
+                    .iter()
+                    .any(|(a, _)| *a == breath)
+            };
+            if sits(1) {
+                for m in mods.iter_mut().filter(|m| m.stat == Stat::Thrown) {
+                    m.stat = Stat::ThrownSecond;
+                }
+            } else if !sits(0) {
+                grants.retain(|a| !throws(a));
+            }
         }
-        let mods = def.battle_modifiers(spell, level);
         if !mods.is_empty() || !grants.is_empty() {
             self.apply(&mods, &grants, figures);
         }

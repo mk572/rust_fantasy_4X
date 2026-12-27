@@ -329,7 +329,7 @@ fn the_spoils_of_a_battle_go_by_what_the_fallen_cost() {
 }
 
 #[test]
-fn flame_blade_strengthens_a_thrown_weapon_by_its_own_number_and_no_breath() {
+fn flame_blade_gives_a_thrower_a_breath_beside_its_thrown_weapon() {
     use f4x_battle::battlemagic::caster::SpellAim;
     use f4x_battle::battlemagic::wizard_cast::KnownSpell;
     use f4x_def::rules::effects::{Condition, Effect};
@@ -362,16 +362,18 @@ fn flame_blade_strengthens_a_thrown_weapon_by_its_own_number_and_no_breath() {
             cost,
             cut: 0,
         }];
-        let thrown = |b: &Battle| b.now_of(&b.units[0]).thrown();
+        let thrown = |b: &Battle| {
+            let now = b.now_of(&b.units[0]);
+            (now.thrown(), now.thrown_second())
+        };
         let before = thrown(&b);
         b.cast(blade, SpellAim::Unit(0), 0)
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));
-        assert_eq!(
-            thrown(&b) - before,
-            given(false) + given(true),
-            "{name}: {}",
-            thrower.id
-        );
+        assert_eq!(before.1, 0, "{name}: {}", thrower.id);
+        let after = (before.0 + given(false), given(true));
+        assert_eq!(thrown(&b), after, "{name}: {}", thrower.id);
+        let second = b.units[0].thrown_second_combatant(rules, false, Default::default());
+        assert_eq!(second.is_some(), given(true) > 0, "{name}: {}", thrower.id);
     }
 }
 

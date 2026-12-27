@@ -91,14 +91,31 @@ impl World {
             .iter()
             .find(|(_, d)| crate::spell::wizard::CityStrike::Earthquake.is_in(d))
             .map(|(id, _)| id);
+        quake.map_or_else(Vec::new, |quake| self.ready_for_nothing(caster, quake))
+    }
+
+    /// The spell a kept one earns its wizard for a great spell, to aim at once (`Spells.pas`, "Seismic Mastery EQ").
+    pub(crate) fn follow_up_to(&mut self, caster: PlayerId, great: SpellId) -> Vec<Event> {
+        let rules = &self.content.rules;
+        let cost = rules.spells.get(great).cost;
+        let kept = self.wizard(caster).map(|w| w.global()).unwrap_or_default();
+        let earned = kept
+            .into_iter()
+            .filter(|&s| s != great)
+            .filter_map(|s| rules.spells.get(s).follow_up)
+            .find(|f| cost >= f.cost_at_least);
+        earned.map_or_else(Vec::new, |f| self.ready_for_nothing(caster, f.spell))
+    }
+
+    fn ready_for_nothing(&mut self, caster: PlayerId, spell: SpellId) -> Vec<Event> {
         let busy = self.wizard(caster).is_none_or(|w| w.casting().is_some());
-        let Some(quake) = quake.filter(|&q| !busy && self.spell_has_target(caster, q)) else {
+        if busy || !self.spell_has_target(caster, spell) {
             return Vec::new();
-        };
-        self.begin_casting_with(caster, quake, 0, 0);
+        }
+        self.begin_casting_with(caster, spell, 0, 0);
         vec![Event::SpellReady {
             player: caster,
-            spell: quake,
+            spell,
         }]
     }
 

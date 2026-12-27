@@ -121,7 +121,7 @@ fn an_enchantment_cast_in_the_battle_adds_what_only_battle_gives() {
                 other => panic!("{}: no check for {other:?}", def.id),
             }
         }
-        // Who throws already does not start to breathe.
+        // Who throws already breathes beside it, and throws no better for it.
         let breath = Ability::new(19 /* fire_breath */);
         let breathes = |r: &f4x_def::rules::effects::EffectRule| {
             of_battle(&r.condition) && r.effect == Effect::GrantAbility(breath)
@@ -133,8 +133,15 @@ fn an_enchantment_cast_in_the_battle_adds_what_only_battle_gives() {
         if let Some(&thrower) = units(|u| u.has(Ability::new(68 /* thrown */))).first() {
             let mut b = plain_battle(thrower, plain());
             let had = b.units[0].abilities.clone();
+            let mut overland = plain_facts(thrower, plain());
+            overland.attackers.units[0].sheet.enchantments.push(spell);
+            let overland = Battle::from_facts(&overland).battle;
             b.enchant_unit(0, spell, b.attacker, &[], &[]);
-            assert_eq!(b.units[0].abilities, had, "{}", def.id);
+            assert!(!had.contains(&breath), "{}", def.id);
+            assert!(b.units[0].has(breath), "{}", def.id);
+            assert!(b.units[0].own_thrown_second > 0, "{}", def.id);
+            let thrown = |b: &Battle| b.units[0].own_thrown;
+            assert_eq!(thrown(&b), thrown(&overland), "{}", def.id);
         }
         checked += 1;
     }

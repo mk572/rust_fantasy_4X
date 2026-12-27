@@ -1665,7 +1665,7 @@ pub struct Wild {
     pub node_raid_percent: u32,
 }
 
-/// While its wizard keeps the spell, casting a great spell earns them one casting of another for nothing.
+/// While its wizard keeps the spell, casting a great spell lets them aim another at once, for nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FollowUp {
@@ -2354,6 +2354,27 @@ impl SpellPrice {
         let whole = of + part * i64::from(steps + self.steps_more);
         let cost = i64::from(cost) * whole.max(0);
         i32::try_from((cost + of / 2) / of).unwrap_or(i32::MAX)
+    }
+}
+
+impl RulesConfig {
+    /// The price after so many casts since time stopped.
+    pub fn time_stopped_price(
+        &self,
+        spell: super::SpellId,
+        def: &SpellDef,
+        in_battle: bool,
+        cost: i32,
+        casts: u32,
+    ) -> i32 {
+        if def.fixed_cost {
+            return cost;
+        }
+        self.spell_prices
+            .iter()
+            .filter(|p| p.cause == PriceCause::TimeStopCasts)
+            .filter(|p| p.holds_for(spell, def, in_battle))
+            .fold(cost, |cost, price| price.of(cost, casts as i32))
     }
 }
 

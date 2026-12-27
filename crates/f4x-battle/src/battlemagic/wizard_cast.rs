@@ -29,6 +29,17 @@ pub struct WizardMagic {
     pub node_mastery: bool,
     #[serde(default)]
     pub researched_mastery: bool,
+    /// While time stands still, when each spell cast makes the next dearer.
+    #[serde(default)]
+    pub time_stopped: Option<TimeStopped>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TimeStopped {
+    /// The spells cast since time stopped, before this battle.
+    pub casts: u32,
+    /// The prices without what those casts add.
+    pub costs: Vec<(SpellId, i32)>,
 }
 
 impl Default for WizardMagic {
@@ -39,6 +50,7 @@ impl Default for WizardMagic {
             dispel_power: 1,
             node_mastery: false,
             researched_mastery: false,
+            time_stopped: None,
         }
     }
 }
@@ -248,7 +260,7 @@ impl Battle {
                 aim,
                 pool,
             };
-            self.casts += 1;
+            self.count_cast();
             events.extend(self.apply_spell(&cast));
         }
         let ended = self.settle_cast();
@@ -295,13 +307,34 @@ impl Battle {
                 aim,
                 pool,
             };
-            self.casts += 1;
+            self.count_cast();
             events.extend(self.apply_spell(&cast));
             self.save_penalty = 0;
             self.spell_caster = None;
         }
         let ended = self.settle_cast();
         Ok(Casting { events, ended })
+    }
+
+    fn count_cast(&mut self) {
+        self.casts += 1;
+        let content = self.content.clone();
+        let rules = &content.rules;
+        for magic in &mut self.magic {
+            let Some(stopped) = &magic.time_stopped else {
+                continue;
+            };
+            let casts = stopped.casts + self.casts;
+            for known in &mut magic.spells {
+                if let Some(&(spell, cost)) = stopped.costs.iter().find(|(s, _)| *s == known.spell)
+                {
+                    let def = rules.spells.get(spell);
+                    known.cost = rules
+                        .config
+                        .time_stopped_price(spell, def, true, cost, casts);
+                }
+            }
+        }
     }
 
     fn settle_cast(&mut self) -> Vec<BattleEvent> {

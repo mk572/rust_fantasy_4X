@@ -4722,29 +4722,121 @@ fn a_pact_teaches_the_summoning_of_a_creature_where_the_books_reach_far_enough()
 }
 
 #[test]
-fn a_great_spell_of_one_who_masters_the_planet_earns_a_free_earthquake() {
+fn a_great_spell_of_one_who_masters_the_planet_lets_them_aim_an_earthquake_at_once() {
+    use f4x_core::rules::exec::Target;
+    use f4x_core::world::Command;
+    use f4x_core::world::Event;
     for (name, mut w, p, _) in games() {
         let content = w.content().clone();
         let rules = &content.rules;
         let mastery = the_spell(rules, |d| d.follow_up.is_some());
         let follow = rules.spells.get(mastery).follow_up.expect("a follow up");
-        let great = the_spell(rules, |d| d.cost >= follow.cost_at_least);
-        w.earn_follow_up(p, great);
-        assert_eq!(w.free_casts(p, follow.spell), 0, "{name}: not kept yet");
-        w.scenario_add_global(p, mastery);
-        w.earn_follow_up(p, great);
-        assert_eq!(w.free_casts(p, follow.spell), 1, "{name}");
-        assert_eq!(w.casting_cost(p, follow.spell, false), 0, "{name}");
-        let knows = |w: &World| w.wizard(p).expect("a wizard").knows(follow.spell);
-        assert!(knows(&w), "{name}: it can be cast");
-        w.end_player_turn(p);
-        assert_eq!(w.free_casts(p, follow.spell), 0, "{name}: lost unused");
-        assert!(!knows(&w), "{name}: it was only lent");
-        w.scenario_learn(p, follow.spell);
-        w.earn_follow_up(p, great);
-        w.end_player_turn(p);
-        assert!(knows(&w), "{name}: what the wizard knew stays known");
+        let aimless = |great: bool| {
+            the_spell(rules, |d| {
+                d.follow_up.is_none()
+                    && d.target == f4x_def::rules::SpellTarget::None
+                    && d.duration == f4x_def::rules::Duration::Permanent
+                    && d.contexts
+                        .contains(&f4x_def::rules::defs::CastContext::Overland)
+                    && (d.cost >= follow.cost_at_least) == great
+            })
+        };
+        let other = w.wizards()[1];
+        w.declare_war(p, other);
+        w.cheat_reveal(p);
+        let cast = |w: &mut Table, spell| {
+            w.scenario_learn(p, spell);
+            w.treasury_mut(p).expect("a treasury").mana =
+                f4x_def::half_int::HalfInt::from_int(10_000);
+            w.scenario_casting(p, spell, 0);
+            let events = w.end_player_turn(p);
+            events
+                .iter()
+                .any(|e| matches!(e, Event::SpellReady { spell, .. } if *spell == follow.spell))
+        };
+        assert!(!cast(&mut w, mastery), "{name}: not for the mastery itself");
+        assert!(!cast(&mut w, aimless(false)), "{name}: a small spell");
+        assert!(cast(&mut w, aimless(true)), "{name}: a great one");
+        let mana = w.treasury_mut(p).map(|t| t.mana);
+        let city = w.economy().cities_of(other)[0].0;
+        let events = w.apply(Command::ResolveCast {
+            player: p,
+            target: Target::City(city),
+        });
+        let struck = |e: &Event| matches!(e, Event::EarthquakeStruck { .. });
+        assert!(events.iter().any(struck), "{name}: {events:?}");
+        assert_eq!(
+            w.treasury_mut(p).map(|t| t.mana),
+            mana,
+            "{name}: for nothing"
+        );
+        let knows = w.wizard(p).expect("a wizard").knows(follow.spell);
+        assert!(!knows, "{name}: it is not learned");
     }
+}
+
+#[test]
+fn a_spell_cast_in_a_battle_while_time_stands_still_makes_the_next_dearer_at_once() {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    let time_stop = SpellId::new(79 /* time_stop */);
+    let mut checked = 0;
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let (kind, _) = (rules.units.iter())
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .expect("a unit");
+        let (foe, own) = siege_of(&mut w, p, city, kind);
+        for (spell, _) in rules.spells.iter() {
+            w.scenario_learn(p, spell);
+        }
+        for stopped in [false, true] {
+            if stopped {
+                w.scenario_add_global(p, time_stop);
+            }
+            let facts = w.battle_facts(&[foe], &[own]).expect("facts");
+            let mut b = f4x_battle::battle::Battle::from_facts(&facts).battle;
+            let side = b.units[1].side;
+            b.active = side;
+            let costs = |b: &f4x_battle::battle::Battle| -> Vec<i32> {
+                b.magic[side.index()]
+                    .spells
+                    .iter()
+                    .map(|k| k.cost)
+                    .collect()
+            };
+            let before = costs(&b);
+            let Some(cast) = b.legal_casts().into_iter().next() else {
+                continue;
+            };
+            let aim: SpellAim = cast.aims[0];
+            b.cast(cast.spell, aim, cast.least_mana).expect("a cast");
+            let after = costs(&b);
+            if !stopped || b.casts == 0 {
+                assert_eq!(after, before, "{name}");
+                continue;
+            }
+            assert!(after.iter().sum::<i32>() > before.iter().sum(), "{name}");
+            let outcome = b.outcome(rules);
+            let roster = f4x_core::battle::world::Roster {
+                sources: vec![foe, own],
+                lair: None,
+                left_out: Vec::new(),
+                benched: Vec::new(),
+            };
+            let mut rng = f4x_core::world::rng::GameRng::new(1);
+            let known: Vec<_> = b.magic[side.index()]
+                .spells
+                .iter()
+                .map(|k| k.spell)
+                .collect();
+            w.apply_battle_outcome(&outcome, roster, &mut rng);
+            let later: Vec<i32> = known.iter().map(|&s| w.casting_cost(p, s, true)).collect();
+            assert_eq!(after, later, "{name}: as after the battle");
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
 }
 
 #[test]

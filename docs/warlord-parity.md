@@ -69,13 +69,10 @@ dice, which our wizards decide from their feelings; and a curse on land beside a
 **Different from the mod:**
 
 - A square changed under a unit's feet, at a Sorcery node, never becomes one it cannot stand on.
-- Spells cast in a battle while time stands still make the later ones dearer once the battle is over, not within it.
 - A mountain breaks open only where no city or site stands. The mod lifts the land of a volcanic world by 0 to 3 steps
   of 10 in its own map generator; ours has half again as many hills and twice the mountains, 15% of them volcanoes.
 - `EcoGrowth.CAS` halves the growth of neutral cities and ends it by level, and the scripts give every player but the human the
   difficulty's bonuses; here the neutral race players play like wizards, without either.
-- Planetary Mastery: the mod puts the wizard to aim the earthquake at once; here it is a free casting of Earthquake, lost
-  if it is not used by the end of the turn. A wizard who does not know the spell has it for that long.
 - Vials: the mod's computer player keeps a vial for a hero it favours; ours gives it at once to the one of the highest level that can learn it.
 - Marionette: the mod takes the spell away while a Wanderer lives or six heroes serve; here it stays in the book and
   cannot be cast then.

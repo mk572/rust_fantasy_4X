@@ -76,75 +76,7 @@ impl World {
                 || crate::spell::wizard::CityStrike::Disillusion.is_in(def))
     }
 
-    /// How often the wizard may cast the spell for nothing.
-    pub fn free_casts(&self, player: PlayerId, spell: SpellId) -> u32 {
-        self.extras
-            .free_casts
-            .get(&player)
-            .and_then(|m| m.get(&spell))
-            .copied()
-            .unwrap_or(0)
-    }
-
-    pub(crate) fn spend_free_cast(&mut self, player: PlayerId, spell: SpellId) {
-        let Some(owed) = self.extras.free_casts.get_mut(&player) else {
-            return;
-        };
-        if let Some(left) = owed.get_mut(&spell) {
-            *left -= 1;
-            if *left > 0 {
-                return;
-            }
-            owed.remove(&spell);
-        }
-        if owed.is_empty() {
-            self.extras.free_casts.remove(&player);
-        }
-        if let Some(mut w) = self.wizard_mut(player) {
-            w.take_back(spell);
-        }
-    }
-
-    /// A free casting not used by the end of the turn is lost.
-    pub(crate) fn lapse_free_casts(&mut self, player: PlayerId) {
-        let owed = self.extras.free_casts.remove(&player).unwrap_or_default();
-        if let Some(mut w) = self.wizard_mut(player) {
-            for spell in owed.into_keys() {
-                w.take_back(spell);
-            }
-        }
-    }
-
-    /// A great spell of one who keeps a spell that follows such up earns its free casting.
-    pub fn earn_follow_up(&mut self, player: PlayerId, great: SpellId) {
-        let cost = self.content.rules.spells.get(great).cost;
-        let earned: Vec<SpellId> = self
-            .wizard(player)
-            .map(|w| w.global())
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|s| self.content.rules.spells.get(s).follow_up)
-            .filter(|f| cost >= f.cost_at_least)
-            .map(|f| f.spell)
-            .collect();
-        for spell in earned {
-            if let Some(mut w) = self.wizard_mut(player) {
-                w.lend(spell);
-            }
-            *self
-                .extras
-                .free_casts
-                .entry(player)
-                .or_default()
-                .entry(spell)
-                .or_default() += 1;
-        }
-    }
-
     pub fn casting_cost_with_extra(&self, player: PlayerId, spell: SpellId, extra: i32) -> i32 {
-        if self.free_casts(player, spell) > 0 {
-            return 0;
-        }
         let mut def = self.content.rules.spells.get(spell).clone();
         def.cost += extra.max(0) as u32;
         let evil_omens = self.evil_omens_against(player);
@@ -158,7 +90,10 @@ impl World {
         let cost = self.event_cost(&def, cost);
         let cost = self.divine_order_cost(&def, cost, false);
         let cost = self.difficulty_cost(player, &def, cost, false);
-        self.priced(player, spell, cost, false)
+        let cost = self.priced(player, spell, cost, false);
+        let casts = self.extras.time_stop_casts;
+        let config = &self.content.rules.config;
+        config.time_stopped_price(spell, &def, false, cost, casts)
     }
 
     fn difficulty_cost(&self, player: PlayerId, def: &SpellDef, cost: i32, in_battle: bool) -> i32 {
@@ -170,7 +105,7 @@ impl World {
         crate::player::Bonus::of(percent, cost)
     }
 
-    /// The cost after the `spell_prices` of the rules.
+    /// The cost after the `spell_prices` of the rules, but for `TimeStopCasts`, which comes last.
     fn priced(&self, player: PlayerId, spell: SpellId, cost: i32, in_battle: bool) -> i32 {
         let rules = &self.content.rules;
         let def = rules.spells.get(spell);
@@ -203,7 +138,7 @@ impl World {
                 }
             }
             PriceCause::Event(kind) => i32::from(self.events.is_ongoing(*kind)),
-            PriceCause::TimeStopCasts => self.extras.time_stop_casts as i32,
+            PriceCause::TimeStopCasts => 0,
             PriceCause::World {
                 land_from,
                 opponents_over,
@@ -231,10 +166,24 @@ impl World {
     }
 
     pub fn casting_cost(&self, player: PlayerId, spell: SpellId, in_battle: bool) -> i32 {
+        let cost = self.cost_but_for_time_stop(player, spell, in_battle);
+        self.content.rules.config.time_stopped_price(
+            spell,
+            self.content.rules.spells.get(spell),
+            in_battle,
+            cost,
+            self.extras.time_stop_casts,
+        )
+    }
+
+    /// The price without what the casts since time stopped add to it.
+    pub(crate) fn cost_but_for_time_stop(
+        &self,
+        player: PlayerId,
+        spell: SpellId,
+        in_battle: bool,
+    ) -> i32 {
         let def = self.content.rules.spells.get(spell);
-        if !in_battle && self.free_casts(player, spell) > 0 {
-            return 0;
-        }
         let evil_omens = self.evil_omens_against(player);
         let cost = crate::wizard::sheet::casting_cost(
             &self.content.rules,

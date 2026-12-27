@@ -1060,6 +1060,7 @@ impl World {
             |e| matches!(e, Event::SpellCast { player: p, spell: s } if *p == player && *s == spell),
         ) {
             events.extend(self.seismic_mastery_strikes(player, spell, rng));
+            events.extend(self.follow_up_to(player, spell));
         }
         events
     }
@@ -1198,8 +1199,6 @@ impl World {
             _ => None,
         };
         self.cast_relations(player, spell, victim);
-        self.spend_free_cast(player, spell);
-        self.earn_follow_up(player, spell);
         if let Some(Target::Player(wizard)) = target {
             let def = self.content.rules.spells.get(spell);
             if crate::spell::wizard::WizardEffect::Subversion.is_in(def) {
