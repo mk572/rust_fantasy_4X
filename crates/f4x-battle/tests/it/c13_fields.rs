@@ -817,16 +817,7 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
         "caster_of_magic",
         "warlord",
     ] {
-        let dirs = [f4x_def::testdir::mods_dir().join(name)];
-        let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-            .unwrap_or_else(|e| panic!("{e}"));
-        let layers = list.layers(f4x_def::modding::Part::Content);
-        let shipped = f4x_def::testdir::shipped_dir();
-        let mut all: Vec<&std::path::Path> =
-            layers.iter().map(std::path::PathBuf::as_path).collect();
-        all.push(&shipped);
-        let loaded = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
-        contents.push(std::sync::Arc::new(loaded));
+        contents.push(f4x_def::testdir::modded(name));
     }
     let mut seen = 0;
     for content in contents {
@@ -881,16 +872,7 @@ fn a_fortress_throws_a_bolt_each_turn_for_the_turns_its_wizards_skill_gives() {
 #[test]
 fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turns() {
     use f4x_battle::battlemagic::caster::BattleCaster;
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let content = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let content = f4x_def::testdir::modded("caster_of_magic");
     let rule = content
         .rules
         .battle
@@ -928,16 +910,7 @@ fn a_computer_wizards_fortress_throws_its_bolts_for_its_levels_share_of_the_turn
 
 #[test]
 fn call_lightning_in_the_mod_passes_over_magic_immune_units() {
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let content = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let content = f4x_def::testdir::modded("caster_of_magic");
     let immune = content
         .rules
         .units

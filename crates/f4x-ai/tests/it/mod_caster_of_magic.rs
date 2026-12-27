@@ -40,6 +40,11 @@ use f4x_newgame::setup::{new_game, NewGame};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(crate) fn with_mod() -> Result<Arc<Content>, Box<dyn std::error::Error>> {
+    static KEPT: std::sync::Mutex<Option<Arc<Content>>> = std::sync::Mutex::new(None);
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(content) = kept.as_ref() {
+        return Ok(content.clone());
+    }
     let list = ModList::load(&[mods_dir().join("caster_of_magic")], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
     let ai = list.layers(Part::Ai);
@@ -52,7 +57,7 @@ pub(crate) fn with_mod() -> Result<Arc<Content>, Box<dyn std::error::Error>> {
         .collect();
     let mut content = f4x_ai::setting::load_game(&dirs, &ai)?;
     content.mods = list.records();
-    Ok(Arc::new(content))
+    Ok(kept.insert(Arc::new(content)).clone())
 }
 
 #[test]

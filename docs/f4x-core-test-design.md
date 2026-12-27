@@ -198,7 +198,7 @@ Names follow the project's singular rule.
 
 ## Normal and deep runs
 
-The suite is run after every change, so it has to be short (about eleven seconds with nextest). A test that
+The suite is run after every change, so it has to be short (`scripts/test_all.py`). A test that
 sweeps a range does not run every value there: two sizes of the same test.
 
 - **Normal:** the lowest value, the highest and the default of a range (`f4x_def::testdir::spread`), one world of

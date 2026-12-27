@@ -1249,16 +1249,7 @@ fn a_casters_own_mana_is_its_battle_mana() {
 #[test]
 fn a_units_own_to_block_stat_is_the_block_it_fights_with() {
     use f4x_def::rules::stats::Stat;
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let content = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let content = f4x_def::testdir::modded("caster_of_magic");
     let with_stat: Vec<_> = content
         .rules
         .units
@@ -1295,16 +1286,7 @@ fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
     use f4x_battle::battle::content_ref::ContentRef;
     use f4x_battle::unit::{BattleUnit, Status};
     use f4x_battle::Side;
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let modded = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let modded = f4x_def::testdir::modded("caster_of_magic");
     let with_ability = |num: u16| {
         modded
             .rules
@@ -1378,16 +1360,7 @@ fn animate_dead_in_the_mod_takes_the_other_sides_dead() {
 fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
     use f4x_battle::battle::content_ref::ContentRef;
     use f4x_battle::unit::{BattleUnit, Status};
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let modded = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let modded = f4x_def::testdir::modded("caster_of_magic");
     let percent = modded
         .rules
         .battle
@@ -1428,14 +1401,7 @@ fn a_raised_unit_keeps_its_share_of_hit_points_rounded_up() {
 
 #[test]
 fn the_to_block_bonus_only_counts_for_the_first_dice_of_a_defence_roll() {
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let content = f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"));
+    let content = f4x_def::testdir::modded("caster_of_magic");
     let modded = &content.rules.battle;
     let Some(cap) = modded.changes.block_bonus_dice else {
         return;

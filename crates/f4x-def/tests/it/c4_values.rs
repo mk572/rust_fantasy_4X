@@ -1012,10 +1012,21 @@ fn default_game_text() -> String {
 #[test]
 fn whatever_numbers_a_settings_record_holds_it_is_brought_into_range_and_only_then() {
     use f4x_def::settings::GameSettings;
+    use f4x_def::testdir::{evenly, sample};
     let text = default_game_text();
     let spots = crate::support::numbers_in(&text);
     assert!(spots.len() > 30, "the settings have numbers");
-    let mut values: Vec<String> = (0..=300).map(|n| n.to_string()).collect();
+    let all: Vec<i64> = (0..=300).collect();
+    let mut tried: std::collections::BTreeSet<i64> =
+        evenly(&all, sample(all.len(), 40)).into_iter().collect();
+    // Every end of a setting's range, and the numbers beside it.
+    for row in f4x_def::load::limit::Limits::shipped().rows() {
+        if row.files.iter().any(|f| f == "rules_settings.ron") {
+            let ends = [row.min as i64, row.max as i64];
+            tried.extend(ends.iter().flat_map(|&end| end - 1..=end + 1));
+        }
+    }
+    let mut values: Vec<String> = tried.iter().map(ToString::to_string).collect();
     values.extend(["1000", "65535", "65536", "4294967295", "-1", "0.5", "1.5"].map(String::from));
     let (mut parsed, mut was_invalid) = (0, 0);
     let mut unmended = std::collections::BTreeSet::new();

@@ -6,6 +6,8 @@ loads it with `f4x_def::testdir::shipped()` (`F4X_TEST_MOD`). A test that fails 
 carries a number, a count or a name of the shipped game: it should read it from the content, or set up what it
 needs. Left out are the tests that compare with records of the shipped game (pins, regression saves, saved games).
 
+The whole suite runs with `test_all.py`; with a filter or a crate named, nextest runs the choice.
+
 Writes the saved new games of the changed game to `target/test-mod-saves/NAME`, nothing else.
 """
 
@@ -15,17 +17,27 @@ import subprocess
 import sys
 from pathlib import Path
 
+import test_all
+
 ROOT = Path(__file__).resolve().parent.parent
 MODS = ROOT / "crates/f4x-def/tests/mods"
-# The tests whose expected result is a record of the shipped game itself.
-RECORDS = " | ".join(
-    [
-        "(package(f4x-battle) & test(/^c12_drift::/))",
-        "(package(f4x-core) & test(/^c8_drift::/))",
-        "(package(f4x-ai) & test(/^(c10_drift|c11_work)::/))",
-        "(package(f4x-master) & test(/^(drift|regression)::/))",
+# The tests whose expected result is a record of the shipped game itself: modules, by crate.
+RECORDS = {
+    "f4x-battle": ["c12_drift::"],
+    "f4x-core": ["c8_drift::"],
+    "f4x-ai": ["c10_drift::", "c11_work::"],
+    "f4x-master": ["drift::", "regression::"],
+}
+
+
+def but_records() -> str:
+    """The filter of nextest that leaves the records out."""
+    left_out = [
+        f"(package({crate}) & test(/^{module}/))"
+        for crate, modules in RECORDS.items()
+        for module in modules
     ]
-)
+    return f"not ({' | '.join(left_out)})"
 
 
 def run(args: list[str], env: dict[str, str]) -> int:
@@ -43,8 +55,10 @@ def main() -> int:
     status = run(fixtures, {**env, "F4X_REFRESH_FIXTURES": "1"})
     if status:
         return status
+    if not args.rest:
+        return test_all.run_all(skip=RECORDS, env=env)
     scope = [] if "-p" in args.rest else ["--workspace"]
-    suite = ["cargo", "nextest", "run", *scope, "--no-fail-fast", "--status-level", "fail", "-E", f"not ({RECORDS})"]
+    suite = ["cargo", "nextest", "run", *scope, "--no-fail-fast", "--status-level", "fail", "-E", but_records()]
     return run([*suite, *args.rest], env)
 
 

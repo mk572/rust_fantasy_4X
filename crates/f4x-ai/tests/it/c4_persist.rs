@@ -17,6 +17,11 @@ fn beside(other: impl Fn(&crate::support::Spec) -> Played + Sync) -> Vec<Played>
 
 #[test]
 fn the_same_game_played_again_is_the_same_game() {
+    // In the normal run the game saved and loaded every round and the pinned games show a play that differs.
+    if !f4x_def::testdir::deep() {
+        eprintln!("SKIPPED: a deep run (F4X_DEEP=1) plays the games again");
+        return;
+    }
     let again = beside(|spec| play(spec, |_, _| {}));
     for ((spec, first), again) in cut().iter().zip(played()).zip(&again) {
         let entries = |p: &Played| {

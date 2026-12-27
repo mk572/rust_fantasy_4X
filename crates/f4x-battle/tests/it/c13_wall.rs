@@ -616,16 +616,7 @@ fn a_wall_of_fire_burns_every_figure_of_a_walker_not_one() {
 
 #[test]
 fn the_defenders_of_a_walled_city_gain_the_mods_garrison_defence() {
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let content = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let content = f4x_def::testdir::modded("caster_of_magic");
     let gain = content.rules.battle.changes.garrison_defense;
     let mut b = battle_of(
         &[(105 /* high_men_swordsmen */, (3, 3))],
@@ -654,16 +645,7 @@ fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
     use f4x_battle::battlemagic::caster::SpellAim;
     use f4x_battle::battlemagic::wizard_cast::KnownSpell;
     use f4x_def::rules::SpellId;
-    let dirs = [f4x_def::testdir::mods_dir().join("caster_of_magic")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    let modded = std::sync::Arc::new(
-        f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}")),
-    );
+    let modded = f4x_def::testdir::modded("caster_of_magic");
     let dispel = SpellId::new(201 /* dispel_magic */);
     let trials = 400;
     let taken_down = |modded_content: bool, of_city: bool| {

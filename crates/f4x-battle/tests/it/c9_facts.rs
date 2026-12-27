@@ -563,14 +563,7 @@ pub(crate) fn warlord_with_a_bare_unit() -> std::sync::Arc<f4x_def::content::Con
 }
 
 fn load_warlord() -> f4x_def::content::Content {
-    let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
-    let list = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let layers = list.layers(f4x_def::modding::Part::Content);
-    let shipped = f4x_def::testdir::shipped_dir();
-    let mut all: Vec<&std::path::Path> = layers.iter().map(std::path::PathBuf::as_path).collect();
-    all.push(&shipped);
-    f4x_def::load::load_content_layers(&all).unwrap_or_else(|e| panic!("{e}"))
+    f4x_def::testdir::modded("warlord").copy_to_change()
 }
 
 #[test]

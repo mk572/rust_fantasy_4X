@@ -67,6 +67,26 @@ pub fn shipped_base() -> &'static std::sync::Arc<crate::content::Content> {
     })
 }
 
+/// The shipped game under a mod of `mods/`, read once a process. A test that changes it takes `copy_to_change()`.
+pub fn modded(name: &str) -> std::sync::Arc<crate::content::Content> {
+    use crate::modding::{ModList, Part, GAME_VERSION};
+    type Kept = std::collections::BTreeMap<String, std::sync::Arc<crate::content::Content>>;
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept::new());
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    let read = || {
+        let list = ModList::load(&[mods_dir().join(name)], GAME_VERSION)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        let layers = list.layers(Part::Content);
+        let shipped = shipped_dir();
+        let all: Vec<&Path> = (layers.iter().map(PathBuf::as_path))
+            .chain([shipped.as_path()])
+            .collect();
+        let content = crate::load::load_content_layers(&all);
+        std::sync::Arc::new(content.unwrap_or_else(|e| panic!("{name}: {e}")))
+    };
+    kept.entry(name.to_string()).or_insert_with(read).clone()
+}
+
 pub fn version_settings() -> &'static crate::settings::SettingsDef {
     static CELL: std::sync::OnceLock<crate::settings::SettingsDef> = std::sync::OnceLock::new();
     CELL.get_or_init(|| {

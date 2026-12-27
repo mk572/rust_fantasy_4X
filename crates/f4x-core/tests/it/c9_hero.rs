@@ -1033,7 +1033,7 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
 
 /// The mod's content with the spells its heroes bring switched off, whether the mod does so itself or not.
 fn every_hero_spell_off(name: &str) -> std::sync::Arc<f4x_def::content::Content> {
-    let mut content = std::sync::Arc::into_inner(crate::support::with_mod(name)).expect("ours");
+    let mut content = crate::support::with_mod(name).copy_to_change();
     let templates = &content.rules.hero_templates;
     let brought: Vec<u16> = templates
         .iter()

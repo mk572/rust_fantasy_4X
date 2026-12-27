@@ -23,9 +23,11 @@ fn sweep(every: usize) -> (usize, usize) {
                 w.give_item(p, item.clone());
             }
         }
+        // Nothing changed after a refusal, so what was read then is what the next command starts from.
+        let mut known = None;
         for command in commands(&w) {
             let label = format!("{command:?}");
-            let before = state(&w);
+            let before = known.take().unwrap_or_else(|| state(&w));
             let events =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.apply(command)))
                     .unwrap_or_else(|_| panic!("{name}: {label} panicked"));
@@ -43,11 +45,12 @@ fn sweep(every: usize) -> (usize, usize) {
             }
             if rejected {
                 refused += 1;
+                let after = state(&w);
                 assert_eq!(
-                    state(&w),
-                    before,
+                    after, before,
                     "{name}: {label} was refused, and changed the game"
                 );
+                known = Some(after);
             }
         }
     }
@@ -219,12 +222,14 @@ fn a_refused_battle_order_changes_neither_the_battle_nor_the_world() {
             continue;
         }
         for turn in 0..2 {
+            let mut known = None;
             for command in battle_orders(&w) {
                 if !w.in_battle() {
                     break;
                 }
                 let label = format!("{command:?}");
-                let before = (w.snapshot().to_text().expect("a text"), w.draws());
+                let read = || (w.snapshot().to_text().expect("a text"), w.draws());
+                let before = known.take().unwrap_or_else(read);
                 let events =
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.apply(command)))
                         .unwrap_or_else(|_| panic!("{name}: {label} panicked"));
@@ -245,6 +250,7 @@ fn a_refused_battle_order_changes_neither_the_battle_nor_the_world() {
                         before.1,
                         after.1
                     );
+                    known = Some(after);
                 }
             }
         }

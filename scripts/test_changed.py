@@ -10,7 +10,8 @@ What it does:
   * Content (`crates/f4x-def/content/`), a mod's own files (`mods/`), `Cargo.toml` and `Cargo.lock` run everything;
     docs and scripts alone run only the tests that
     read them (the version the saves carry, the mod hooks list).
-  * The plan is one `cargo nextest run` with a filter, so everything selected runs in parallel in one pass.
+  * The plan is one `cargo nextest run` with a filter, so everything selected runs in parallel in one pass; when
+    everything is to run, it is `test_all.py`.
   * `--all` is the whole workspace plus the slow tests: run it before a commit.
 The module graph of f4x-core is tightly connected (game, rules, map, unit, wizard, player and city
 are used nearly everywhere), so a change there still selects most of the core tests. The saving is
@@ -115,7 +116,7 @@ def plan(files, run_all, with_slow):
     """The nextest command to run, as a list of (label, argv): one command, a filter that unites what the changes reach."""
     graph = crate_graph()
     if run_all or any(f.startswith(EVERYTHING) for f in files):
-        return [("everything", ["cargo", "nextest", "run", "--workspace", "--no-fail-fast"])]
+        return [("everything", [sys.executable, "scripts/test_all.py"])]
 
     crates, areas, core_mods = set(), set(), set()
     unmapped = False

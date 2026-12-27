@@ -7,6 +7,10 @@ How `rust_coding_rules.md` applies here. Commands: `CLAUDE.md`. Test design per 
 
 - Tests load the real content with the game's loader: `f4x_def::testdir::shipped()`,
   `world::testutil::shipped()` in core, `tests/it/support.rs`, the client's `test_app.rs`.
+- A mod's game is `f4x_def::testdir::modded("warlord")` (`support::with_mod` in core and newgame). It, the shipped
+  content and the saved new games (`testutil::fresh`, `fresh_mod`) are read once a process, and each test gets a world
+  of its own: load none of them by hand. A test leaves no static or environment variable changed, since `test_all.py`
+  runs the tests of a crate in one process.
 - `Content` and `Rules` are not `Clone`. Read them through the shared handle (`w.content()`, `shipped()`; a `clone`
   of it copies nothing); only a test that changes the content takes `copy_to_change()`.
 - Do not hand-build units, spells, buildings or terrain. Limits of a game in play come from the game
@@ -91,7 +95,17 @@ Test a prompt by splitting its `frame` into drawing and an answer method, called
 ## Ignored tests
 
 Whole-game tests carry `#[ignore]`: the AI capability tests (`cargo test -p f4x-ai --test it c9_ -- --ignored`,
-when the AI changes).
+when the AI changes). The learning tool's (`cargo test --manifest-path tools/f4x-learn/Cargo.toml --test it mirror --
+--ignored`) wait for task 860: the tool does not compile today.
+
+## Which run to use
+
+- `scripts/test_all.py` runs each test program as one process, `cargo nextest run` each test as its own. Use nextest
+  for a filter, a single test, or a test that fails only beside others.
+- `cargo test --workspace --lib --bins --tests` runs the same tests, a crate at a time. None of these runs doctests.
+- The integration tests of a crate are one program, `tests/it/main.rs` with a `mod` per file, so a crate links once.
+- A commit made after a green full run, with only docs or notes changed since, needs no new run.
+- `cargo clippy --tests` alone does not see the main code of the client, the setup and the tools: use `--all-targets`.
 
 ## The deep run's time
 

@@ -55,22 +55,58 @@ pub fn fresh_mod(
     load_fresh(&fresh_mod_file(name, wizards, seed), content)
 }
 
+/// A saved game as it was read, with the dice beside it.
+type Kept = (crate::world::save::Snapshot, crate::world::rng::GameRng);
+
+/// The file is read once a process; each call builds a world of its own from it.
 fn load_fresh(
     path: &std::path::Path,
     content: impl Into<std::sync::Arc<Content>>,
 ) -> Result<Table, String> {
+    use crate::world::save::file::with_content_fallback;
+    use std::collections::BTreeMap;
+    use std::sync::{Arc, Mutex};
+    type Key = (std::path::PathBuf, Option<std::time::SystemTime>, String);
+    static KEPT: Mutex<BTreeMap<Key, Arc<Kept>>> = Mutex::new(BTreeMap::new());
+    let content = content.into();
     let failed = |e: String| {
         format!(
             "{}: {e} (rewrite the fresh games with F4X_REFRESH_FIXTURES=1 cargo test -p f4x-newgame --test it fixtures)",
             path.display()
         )
     };
-    let (world, _) =
-        crate::world::save::file::load_game(path, content).map_err(|e| failed(e.to_string()))?;
-    let dice =
-        std::fs::read_to_string(path.with_extension("rng")).map_err(|e| failed(e.to_string()))?;
-    let rng = ron::from_str(&dice).map_err(|e| failed(e.to_string()))?;
-    Ok(Table::new(world, rng))
+    let read = || -> Result<Kept, String> {
+        let text = crate::world::save::file::read_text(path).map_err(|e| e.to_string())?;
+        let game =
+            with_content_fallback(&content, || crate::world::save::Snapshot::from_text(&text));
+        let dice =
+            std::fs::read_to_string(path.with_extension("rng")).map_err(|e| e.to_string())?;
+        let rng = ron::from_str(&dice).map_err(|e| e.to_string())?;
+        Ok((game.map_err(|e| e.to_string())?, rng))
+    };
+    let written = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let key = (
+        path.to_path_buf(),
+        written,
+        format!("{:?}", content.fingerprint),
+    );
+    let known = KEPT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        .cloned();
+    let kept = match known {
+        Some(kept) => kept,
+        None => {
+            let kept = Arc::new(read().map_err(failed)?);
+            let mut all = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+            all.insert(key, kept.clone());
+            kept
+        }
+    };
+    let world = with_content_fallback(&content, || kept.0.clone().restore(content.clone()))
+        .map_err(|e| failed(e.to_string()))?;
+    Ok(Table::new(world, kept.1.clone()))
 }
 
 pub struct Table {

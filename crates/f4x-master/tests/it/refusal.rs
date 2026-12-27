@@ -15,10 +15,12 @@ fn sweep(every: usize, warm: usize) -> (usize, usize) {
         }
         w.start_recording();
         w.set_undo(true);
-        // Accepted commands change the game, so later ones also try stale handles.
+        // Accepted commands change the game, so later ones also try stale handles. Nothing changed after a refusal,
+        // so what was read then is what the next command starts from.
+        let mut known = None;
         for command in commands(&w) {
             let label = format!("{command:?}");
-            let before = state(&w);
+            let before = known.take().unwrap_or_else(|| state(&w));
             let history = (
                 w.replay_so_far().ok().map(|r| r.entries.len()),
                 w.can_undo(),
@@ -30,9 +32,9 @@ fn sweep(every: usize, warm: usize) -> (usize, usize) {
             tried += 1;
             if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
                 refused += 1;
+                let after = state(&w);
                 assert_eq!(
-                    state(&w),
-                    before,
+                    after, before,
                     "{name}: {label} was refused, and changed the game"
                 );
                 // A command that cannot be written down ends the recording.
@@ -49,6 +51,7 @@ fn sweep(every: usize, warm: usize) -> (usize, usize) {
                     (history.1, history.2),
                     "{name}: {label} was refused and changed the undo history"
                 );
+                known = Some(after);
             }
         }
     }
