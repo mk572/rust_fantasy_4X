@@ -754,6 +754,7 @@ impl<'a> WizardMut<'a> {
                     !library.is_out(d)
                         && d.retorts.iter().any(|r| retorts.contains(r))
                         && d.needs.is_empty()
+                        && !d.by_pact
                         && (!d.primary_only || primary == Some(d.realm))
                 })
                 .map(|(id, _)| id),
@@ -803,6 +804,67 @@ impl<'a> WizardMut<'a> {
         }
     }
 
+    /// The wizard can research it, whatever its books say.
+    pub fn open_spell(&mut self, spell: SpellId) {
+        self.get_mut::<KnownSpells>().researchable.insert(spell);
+    }
+
+    /// What it could research it knows from the start, but for the Spell of Mastery and what the options opened.
+    pub fn know_the_library(&mut self, content: &Content) {
+        let rules = &content.rules.spells;
+        let kept = |s: SpellId| {
+            let def = rules.get(s);
+            def.optional || def.has_hook(crate::spell::special::SPELL_OF_MASTERY)
+        };
+        let mut spells = self.get_mut::<KnownSpells>();
+        let (stay, learned): (BTreeSet<_>, BTreeSet<_>) =
+            spells.researchable.iter().partition(|&&s| kept(s));
+        spells.researchable = stay;
+        spells.known.extend(&learned);
+        spells.starting.extend(&learned);
+        drop(spells);
+        self.get_mut::<Candidates>()
+            .0
+            .retain(|s| !learned.contains(s));
+    }
+
+    /// An Outlander who was a wizard before: it keeps its books and what it could research as known spells.
+    pub fn become_outlander(&mut self, content: &Content, outlander: Retort) {
+        self.know_the_library(content);
+        self.get_mut::<KnownSpells>().researchable.clear();
+        *self.get_mut::<Candidates>() = Candidates::default();
+        self.get_mut::<Retorts>().0.insert(outlander);
+        self.open_with_books(content);
+    }
+
+    /// It knows the spells of all realms, those by a pact too, and can research what its retorts and options open.
+    pub fn know_all_realms(&mut self, content: &Content) {
+        let library = &content.settings.spell_library;
+        let retorts = self.view().retorts();
+        let mut spells = self.get_mut::<KnownSpells>();
+        for (id, def) in content.rules.spells.iter() {
+            let of_retort = !def.retorts.is_empty() && !def.by_pact;
+            let mastery = def.has_hook(crate::spell::special::SPELL_OF_MASTERY);
+            if library.is_out(def) || spells.known.contains(&id) {
+                continue;
+            }
+            if mastery {
+                spells.researchable.insert(id);
+            } else if !of_retort {
+                spells.researchable.remove(&id);
+                spells.known.insert(id);
+            } else if def.needs.is_empty() && def.retorts.iter().any(|r| retorts.contains(r)) {
+                spells.researchable.insert(id);
+            }
+        }
+        let known = spells.known.clone();
+        spells.starting.extend(&known);
+        drop(spells);
+        self.get_mut::<Candidates>()
+            .0
+            .retain(|s| !known.contains(s));
+    }
+
     pub fn open_with_books(&mut self, content: &Content) {
         let (total, retorts) = {
             let w = self.view();
@@ -823,12 +885,16 @@ impl<'a> WizardMut<'a> {
             let w = self.view();
             (w.books(), w.known())
         };
+        let primary = self.get_mut::<Origin>().primary;
+        // A retort found during the game opens its spells too.
         let waiting: Vec<SpellId> = content
             .rules
             .spells
             .iter()
             .filter(|(_, d)| {
-                !d.needs.is_empty()
+                !d.by_pact
+                    && !content.settings.spell_library.is_out(d)
+                    && (!d.primary_only || primary == Some(d.realm))
                     && d.retorts.iter().any(|r| retorts.contains(r))
                     && d.needs.iter().all(|n| n.holds(&books, &known))
             })

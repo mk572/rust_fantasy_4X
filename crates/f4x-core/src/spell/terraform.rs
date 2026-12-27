@@ -113,6 +113,20 @@ impl World {
         self.make_volcano(owner, at, rng, false)
     }
 
+    /// The volcano a fortress stands on by an option of the game. It does the city no harm.
+    pub(crate) fn fortress_volcano(&mut self, owner: PlayerId, at: Position, rng: &mut dyn Rng) {
+        let mineral = |w: &World| {
+            let map = w.map.as_ref()?;
+            map.plane(at.plane).mineral(at.x as i32, at.y as i32)
+        };
+        let had = mineral(self);
+        // The city is spared, unlike under an eruption.
+        self.lay_volcano(owner, at, rng, true);
+        if let Some((had, map)) = had.zip(self.map.as_mut()) {
+            map.plane_mut(at.plane).set_mineral(at.x, at.y, Some(had));
+        }
+    }
+
     pub fn can_armageddon_volcano(&self, at: Position) -> bool {
         self.economy().terrain_class_at(at).is_some()
             && self.economy().feature_entity_at(at).is_none()
@@ -158,6 +172,20 @@ impl World {
     }
 
     fn make_volcano(
+        &mut self,
+        owner: PlayerId,
+        at: Position,
+        rng: &mut dyn Rng,
+        armageddon: bool,
+    ) -> Vec<Event> {
+        let mut events = self.lay_volcano(owner, at, rng, armageddon);
+        if !events.is_empty() {
+            self.shake_volcano_city(owner, at, rng, armageddon, &mut events);
+        }
+        events
+    }
+
+    fn lay_volcano(
         &mut self,
         owner: PlayerId,
         at: Position,
@@ -235,12 +263,23 @@ impl World {
             player: owner,
             pos: at,
         });
+        events
+    }
+
+    fn shake_volcano_city(
+        &mut self,
+        owner: PlayerId,
+        at: Position,
+        rng: &mut dyn Rng,
+        armageddon: bool,
+        events: &mut Vec<Event>,
+    ) {
         let Some(city) = self.economy().city_at(at) else {
-            return events;
+            return;
         };
         if armageddon {
             events.extend(self.devastate_city(city, owner, rng));
-            return events;
+            return;
         }
         self.mark_struck_outpost(city);
         let mut lost = 0;
@@ -260,7 +299,6 @@ impl World {
                 count: lost as u32,
             });
         }
-        events
     }
 
     fn devastate_city(

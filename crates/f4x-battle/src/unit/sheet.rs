@@ -91,6 +91,8 @@ pub struct WizardSheet {
     /// The side is a wizard's.
     #[serde(default)]
     pub is_wizard: bool,
+    #[serde(default)]
+    pub is_human: bool,
     pub globals: Vec<SpellId>,
     pub retorts: Vec<Id<RetortDef>>,
     #[serde(default)]

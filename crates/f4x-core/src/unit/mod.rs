@@ -313,6 +313,25 @@ impl<'a> UnitView<'a> {
         self.unit_def(unit).is_some() && self.abilities_shared(unit).contains(&ability)
     }
 
+    /// What an option of the game gives a creature without a wizard that does not regenerate anyway.
+    pub(crate) fn neutral_healing(&self, unit: hecs::Entity) -> &'a [Ability] {
+        let rules = &self.content.rules;
+        let gift = &rules.battle.options.neutral_creatures_heal;
+        let creature = !gift.is_empty()
+            && (self.unit_def(unit))
+                .is_some_and(|d| matches!(d.kind, UnitKind::Summoned | UnitKind::Undead));
+        let owner = self.unit_owner_entity(unit);
+        let neutral = owner
+            .and_then(|o| self.ecs.get::<&crate::player::PlayerKind>(o).ok())
+            .is_some_and(|k| k.is_neutral());
+        let undead = self.unit_is_undead(unit);
+        if creature && neutral && !rules.regenerates(&self.unit_abilities(unit), undead) {
+            gift
+        } else {
+            &[]
+        }
+    }
+
     pub fn unit_is_stealthy(&self, unit: hecs::Entity) -> bool {
         self.hidden_by_carrier(unit) || self.stealthy_by_itself(unit)
     }
@@ -464,6 +483,26 @@ impl<'a> UnitView<'a> {
                 level +=
                     usize::try_from(m.stat(&self.content.rules, crate::rules::Stat::UnitLevels, 0))
                         .unwrap_or(0);
+            } else {
+                let rules = &self.content.rules;
+                let retorts = rules
+                    .battle
+                    .options
+                    .neutral_retorts
+                    .iter()
+                    .copied()
+                    .collect();
+                let stat = crate::rules::Stat::UnitLevels;
+                let facts = Default::default();
+                let more = crate::wizard::retort::stat_with(
+                    rules,
+                    &retorts,
+                    &Default::default(),
+                    stat,
+                    0,
+                    &facts,
+                );
+                level += usize::try_from(more).unwrap_or(0);
             }
             let normal = self
                 .unit_def(unit)

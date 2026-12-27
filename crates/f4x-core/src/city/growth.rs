@@ -151,7 +151,9 @@ impl World {
         } else {
             people.max(steady.least_people)
         } + economy.outpost_mineral_growth(city);
-        let shrink = (steady.shrink_from - size).max(0) + from_spells(&rules.curse_shrink);
+        let (below, around) = economy.outpost_land(city);
+        let shrink = (steady.shrink_from - size).max(0) + from_spells(&rules.curse_shrink) + around;
+        let people = people + below + (-shrink).max(0);
         let roll = rng.roll(100) as i32;
         let lost = match steady.shrink_tens as i32 * 10 {
             _ if roll > shrink => 0,

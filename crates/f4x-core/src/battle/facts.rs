@@ -565,6 +565,7 @@ impl World {
         self.wizard(player)
             .map(|m| WizardSheet {
                 is_wizard: true,
+                is_human: self.human() == Some(player),
                 globals: m.global(),
                 retorts: m.retorts().into_iter().collect(),
                 known: m.known().into_iter().collect(),
@@ -585,7 +586,10 @@ impl World {
                 globals_of_bystanders: Vec::new(),
                 headquarters: self.headquarters(player),
             })
-            .unwrap_or_default()
+            .unwrap_or_else(|| WizardSheet {
+                retorts: self.content.rules.battle.options.neutral_retorts.clone(),
+                ..WizardSheet::default()
+            })
     }
 
     /// Read only for a wizard who has a spell whose units are fitted out from there. A wizard
@@ -648,8 +652,9 @@ impl World {
         let Some(owner) = view.unit_owner(unit) else {
             return Vec::new();
         };
-        let Some(m) = self.wizard(owner) else {
-            return Vec::new();
+        let retorts = match self.wizard(owner) {
+            Some(m) => m.retorts().into_iter().collect(),
+            None => self.content.rules.battle.options.neutral_retorts.clone(),
         };
         let economy = self.economy();
         let at_home = side == Side::Defender
@@ -660,7 +665,7 @@ impl World {
         let hero = def.kind == UnitKind::Hero;
         let has = |s: Stat| def.has_attack(s);
         let mut mods = Vec::new();
-        for r in m.retorts() {
+        for r in retorts {
             let Some(row) = self.content.rules.retorts.try_get(r) else {
                 continue;
             };
@@ -729,6 +734,7 @@ impl World {
             .extend(self.retort_battle_modifiers(unit, side, def));
         sheet.modifiers.extend(self.event_modifiers(def));
         sheet.granted = view.unit_granted_abilities(unit);
+        sheet.granted.extend(view.neutral_healing(unit));
         sheet.weapon_bound = view.unit_weapon_abilities(unit);
         sheet.enchantments = view.unit_enchantment_ids(unit);
         sheet.curses = self

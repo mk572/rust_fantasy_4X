@@ -181,6 +181,21 @@ pub fn event(world: &World, e: &Event) -> String {
             format!("{} is banished by {}", player(world, *p), player(world, *by))
         }
         Event::WizardReturned { player: p, .. } => format!("{} has returned", player(world, *p)),
+        Event::ConquestBook {
+            winner,
+            loser,
+            realm,
+            retort,
+        } => format!(
+            "{} takes {} from {}",
+            player(world, *winner),
+            match (realm, retort) {
+                (Some(r), _) => format!("a {r:?} book"),
+                (_, Some(r)) => world.content().rules.retorts.get(*r).id.clone(),
+                _ => "nothing".to_string(),
+            },
+            player(world, *loser)
+        ),
         Event::ConquestSpells {
             winner,
             loser,

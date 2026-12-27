@@ -9,9 +9,12 @@ use super::row::{rows, Kind, Row};
 use super::set::SetValue;
 use super::{GameSettings, SettingsDef};
 use crate::issue::{ContentIssue, IssueKind, Issues};
+use crate::map::{FeatureId, TerrainClass};
+use crate::rules::battle_ground::BattleOptions;
 use crate::rules::lair::Treasure;
-use crate::rules::temperament::Personality;
-use crate::rules::{Id, Rarity, RetortDef, SpellId};
+use crate::rules::realm::Realm;
+use crate::rules::temperament::{Objective, Personality};
+use crate::rules::{Ability, BuildingId, Id, RaceId, Rarity, RetortDef, SpellId};
 
 /// The numbers of the options a game is played with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -162,6 +165,106 @@ pub struct FinalWar {
     pub best_percent: i32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FortressOf {
+    Human,
+    Computers,
+}
+
+/// When a master wizard with room for another retort takes one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MasterRetort {
+    Personality(Personality),
+    Objective(Objective),
+    Any,
+}
+
+/// One computer wizard who knows the spells of every realm.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MasterWizard {
+    /// So many of each realm.
+    pub books: u8,
+    pub never: Vec<Personality>,
+    /// One of these in place of what it never is.
+    pub instead: Vec<Personality>,
+    pub drops: Vec<Id<RetortDef>>,
+    /// In this order, up to so many in all.
+    pub retorts: Vec<(MasterRetort, Id<RetortDef>)>,
+    pub retorts_up_to: usize,
+}
+
+/// What a wizard's fall gives of its spell books.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BookPrize {
+    /// While the loser has a city left there are twice as many tries as one die shows more than another.
+    pub die: u32,
+    pub percent: u32,
+    /// Who has so many takes none.
+    pub total_below: i32,
+    pub realm_below: i32,
+    /// With the retort; who lacks it and has `realm_below` books gets it in place of the book.
+    pub retort: Id<RetortDef>,
+    pub realm_below_with_retort: i32,
+    /// The spells of each rarity that come with the first, second... book of a realm; the last row is for all above.
+    pub spells: Vec<[u8; 4]>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Land {
+    Water,
+    River,
+    Volcano,
+    Terrain(TerrainClass),
+}
+
+/// How a race likes the land of its outposts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RaceLand {
+    pub race: RaceId,
+    /// More or fewer people a turn on such a square.
+    pub below: Vec<(Land, i32)>,
+    /// Half percents of the chance to shrink, for each such square in its area.
+    pub around: Vec<(Land, i32)>,
+}
+
+/// What the fortresses of some wizards start with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FortressGift {
+    pub of: FortressOf,
+    /// The land it stands on; on a river the land around a human's changes instead, and a computer's stays.
+    #[serde(default)]
+    pub ground: Option<TerrainClass>,
+    /// In place of the ground.
+    #[serde(default)]
+    pub volcano: bool,
+    /// They cost nothing as long as they stand in the fortress city.
+    #[serde(default)]
+    pub free_buildings: Vec<BuildingId>,
+    #[serde(default)]
+    pub buildings: Vec<BuildingId>,
+    /// Below it, or beside it where something else is in the ground.
+    #[serde(default)]
+    pub ore: Option<FeatureId>,
+    /// What the first normal units carry.
+    #[serde(default)]
+    pub weapons: u8,
+    #[serde(default)]
+    pub armor: Vec<Ability>,
+    /// A Spell of Return brings the ground and the free buildings to the new fortress too.
+    #[serde(default)]
+    pub after_return: bool,
+}
+
+impl FortressGift {
+    pub fn is_for(&self, human: bool) -> bool {
+        human == (self.of == FortressOf::Human)
+    }
+}
+
 /// What an option changes that no row of the settings holds. The options of a game are put together: lists and
 /// numbers are added, and of a choice the last one counts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,6 +324,23 @@ pub struct OptionRules {
     /// All other wizards are allied and at war with the human from the start, and there is no diplomacy.
     pub all_against_human: bool,
     pub final_war: Option<FinalWar>,
+    pub fortress: Vec<FortressGift>,
+    /// Each square of land is corrupted at the start with so many percent for each level of difficulty.
+    pub corrupted_percent_per_level: u32,
+    /// Distance and sieges cost a city nothing, and settlers cost the same however many cities there are.
+    pub perfect_administration: bool,
+    /// Lairs give their rare spells from the first turn (`young_game` of `lairs.ron`).
+    pub rare_spells_at_once: bool,
+    /// The spells marked `optional` are in the game.
+    pub optional_spells: bool,
+    /// A wizard without a book of the realm can research one of these, an Outlander none.
+    pub bookless_spells: Vec<(Realm, Vec<SpellId>)>,
+    /// The human knows from the start what it could research, but for the Spell of Mastery and the `optional` spells.
+    pub human_knows_spells: bool,
+    pub battle: BattleOptions,
+    pub master_wizard: Option<MasterWizard>,
+    pub book_prize: Option<BookPrize>,
+    pub outpost_land: Vec<RaceLand>,
 }
 
 impl OptionRules {
@@ -257,6 +377,18 @@ impl OptionRules {
         self.tribute_peace = more.tribute_peace.or(self.tribute_peace);
         self.all_against_human |= more.all_against_human;
         self.final_war = more.final_war.or(self.final_war);
+        self.fortress.extend(more.fortress.iter().cloned());
+        self.corrupted_percent_per_level += more.corrupted_percent_per_level;
+        self.perfect_administration |= more.perfect_administration;
+        self.rare_spells_at_once |= more.rare_spells_at_once;
+        self.optional_spells |= more.optional_spells;
+        self.bookless_spells
+            .extend(more.bookless_spells.iter().cloned());
+        self.human_knows_spells |= more.human_knows_spells;
+        self.battle.add(&more.battle);
+        self.master_wizard = more.master_wizard.clone().or(self.master_wizard.take());
+        self.book_prize = more.book_prize.clone().or(self.book_prize.take());
+        self.outpost_land.extend(more.outpost_land.iter().cloned());
     }
 }
 

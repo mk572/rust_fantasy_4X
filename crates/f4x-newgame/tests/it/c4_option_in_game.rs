@@ -1,8 +1,10 @@
 //! Class 4: what the score options of a mod do while the game runs (`docs/game-settings.md` section 5.4).
 
 use f4x_core::diplomacy::{DiplomacyCommand, Goods, ProposalKind, Treaty};
+use f4x_core::map::Position;
 use f4x_core::player::view::{GoodsKind, PlayerView};
-use f4x_core::player::PlayerId;
+use f4x_core::player::{PlayerId, MONSTERS};
+use f4x_core::rules::{Ability, UnitId, UnitKind};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::half_int::HalfInt;
@@ -187,6 +189,61 @@ fn what_comes_with_the_turns_comes_later() {
             assert_eq!(w.turn_progress(later), 0, "{of}");
             assert_eq!(w.turn_progress(later + 7), 7, "{of}");
             assert_eq!(w.turn_progress(1), 0, "{of}");
+        },
+    );
+}
+
+/// A unit without a wizard beside the human's first, of the kind wanted.
+fn meet(w: &mut World, wanted: impl Fn(&World, UnitId) -> bool) -> [hecs::Entity; 2] {
+    let units = w.content().rules.units.iter().map(|(id, _)| id);
+    let kind = units
+        .collect::<Vec<_>>()
+        .into_iter()
+        .find(|&u| wanted(w, u));
+    let ours = w.units().player_units(HUMAN)[0];
+    let at = w.units().unit_position(ours).expect("a place");
+    let there = Position { x: at.x + 1, ..at };
+    let theirs = w.spawn_unit(MONSTERS, there, kind.expect("such a unit"));
+    [ours, theirs]
+}
+
+#[test]
+fn units_without_a_wizard_fight_with_the_retorts_of_the_option() {
+    games(
+        |r| !r.battle.neutral_retorts.is_empty(),
+        &[2],
+        |w, option, of| {
+            let [ours, theirs] = meet(w, |w, u| {
+                let def = w.content().rules.units.get(u);
+                def.kind == UnitKind::Normal && def.level_path.is_some()
+            });
+            let facts = w.battle_facts(&[theirs], &[ours]).expect("facts");
+            let wanted = &option.rules.battle.neutral_retorts;
+            assert_eq!(&facts.attackers.wizard.retorts, wanted, "{of}");
+            assert_ne!(&facts.defenders.wizard.retorts, wanted, "{of}");
+            // A new unit is at the first level, and a retort lifts it.
+            assert!(w.units().unit_level(theirs) > 0, "{of}");
+        },
+    );
+}
+
+#[test]
+fn creatures_without_a_wizard_heal_after_a_battle() {
+    games(
+        |r| !r.battle.neutral_creatures_heal.is_empty(),
+        &[2],
+        |w, option, of| {
+            let heals = &option.rules.battle.neutral_creatures_heal;
+            let regenerates = |w: &World, a: &[Ability]| w.content().rules.regenerates(a, false);
+            let [ours, theirs] = meet(w, |w, u| {
+                let def = w.content().rules.units.get(u);
+                def.kind == UnitKind::Summoned && !regenerates(w, &def.abilities)
+            });
+            let facts = w.battle_facts(&[theirs], &[ours]).expect("facts");
+            let [creature, own] = [&facts.attackers, &facts.defenders].map(|s| &s.units[0].sheet);
+            assert!(regenerates(w, &creature.granted), "{of}");
+            assert!(heals.iter().all(|a| creature.granted.contains(a)), "{of}");
+            assert!(!heals.iter().any(|a| own.granted.contains(a)), "{of}");
         },
     );
 }

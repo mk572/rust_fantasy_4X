@@ -22,6 +22,7 @@ impl crate::world::World {
         content.settings.spell_library.arcane_candidate_cap = rules.arcane_candidate_cap;
         content.settings.spell_library.heroes_off = !self.settings.world.heroes_enabled;
         content.settings.spell_library.banned = options.spells_banned;
+        content.settings.spell_library.optional_open = options.optional_spells;
         for retort in [targets.alchemy_retort, targets.myrran_retort] {
             let def = content.rules.retorts.by_num_mut(retort.num());
             if let Some((def, price)) = def.zip(targets.set_price(&rules, retort)) {

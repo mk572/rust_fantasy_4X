@@ -260,3 +260,45 @@ pub struct SiegeCurses {
     pub magic_immune_spared: bool,
     pub curses: Vec<SiegeCurse>,
 }
+
+/// Battlefield and unit enchantments that come from outside the armies.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnseenHelp {
+    pub realm: Realm,
+    /// At a node one of them, always the same; for the creatures of the realm each with its percent.
+    pub fields: Vec<(u32, SpellId)>,
+    /// One of them for each unit, by dice.
+    pub gifts: Vec<SpellId>,
+}
+
+/// What the score options of a game change in its battles.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BattleOptions {
+    /// Units without a wizard fight as if theirs had these.
+    pub neutral_retorts: Vec<crate::rules::Id<crate::rules::RetortDef>>,
+    /// Creatures without a wizard that do not regenerate have these abilities.
+    pub neutral_creatures_heal: Vec<crate::rules::Ability>,
+    /// For every unit that meets the human's.
+    pub against_human: Option<crate::rules::battle_number::StatBonus>,
+    /// Each unit's resistance for the battle: so many percent of them have so much more or less.
+    pub resistance_dice: Vec<(u32, i32)>,
+    /// For those without a wizard who hold a node of the realm.
+    pub node_help: Vec<UnseenHelp>,
+    /// For the creatures of the realm without a wizard.
+    pub creature_help: Vec<UnseenHelp>,
+}
+
+impl BattleOptions {
+    pub fn add(&mut self, more: &BattleOptions) {
+        self.neutral_retorts.extend(&more.neutral_retorts);
+        self.neutral_creatures_heal
+            .extend(&more.neutral_creatures_heal);
+        self.against_human = more.against_human.or(self.against_human);
+        self.resistance_dice.extend(&more.resistance_dice);
+        self.node_help.extend(more.node_help.iter().cloned());
+        self.creature_help
+            .extend(more.creature_help.iter().cloned());
+    }
+}

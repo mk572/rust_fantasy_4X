@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum dc3fa7b61cfd1011
+// f4x save, version 7, game 0.2.0, checksum bb479ec1e3ad5abb
 (
     version: 7,
     game_version: "0.2.0",
@@ -31,7 +31,7 @@
             console_cheats: true,
             score_options: [],
         ),
-        content: "0bb44c5ec97bdc9af98e04ac7178dcaf78d30e5ce0a999ef1ff6a2f6231ffce8",
+        content: "df744dbe3e96c1f3e71efe8fbc1e22361df7f65026938daeb5f5d9c60ddeceb3",
         human: None,
         diplomacy: (
             pairs: [(0, 1, (contacted: true, status: War, war_age: Some(0), war_cities: (1, 1)))],
@@ -61,7 +61,6 @@
             time_stop_casts: 0,
             time_stop_turns: 0,
             bindings: {},
-            free_casts: {},
         ),
         override_log: [],
         prefab_taken: [],
@@ -284,7 +283,6 @@
             known: [81, 82, 83, 84, 85, 86, 87, 88, 89, 200, 213],
             researchable: [80, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 162, 163, 169, 179, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211],
             starting_spells: [81, 82, 83, 84, 85, 86, 87, 88, 89, 200, 213],
-            lent_spells: [],
             starting_primary: Some(Chaos),
             candidates: [80, 162, 201, 202, 169, 204, 95, 207],
             researching: None,
@@ -311,7 +309,6 @@
             known: [5, 6, 7, 8, 82, 85, 89, 200, 213],
             researchable: [2, 3, 4, 9, 11, 13, 17, 18, 19, 22, 26, 28, 29, 30, 32, 34, 80, 84, 86, 88, 92, 93, 94, 97, 101, 102, 108, 112, 119, 162, 164, 165, 179, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211],
             starting_spells: [5, 6, 7, 8, 82, 85, 89, 200, 213],
-            lent_spells: [],
             starting_primary: Some(Nature),
             candidates: [2, 162, 84, 201, 165, 202, 204, 205],
             researching: None,

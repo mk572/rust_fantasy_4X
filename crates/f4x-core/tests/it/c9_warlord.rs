@@ -30,6 +30,18 @@ fn games() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
         .collect()
 }
 
+/// The same games with the option that opens the spells of the retorts.
+fn games_with_retort_spells() -> Vec<(String, Table, PlayerId, hecs::Entity)> {
+    let mut all = games();
+    for (name, w, ..) in &mut all {
+        let options = &w.content().settings.score_options;
+        let opening = options.iter().find(|o| o.rules.optional_spells);
+        let num = opening.unwrap_or_else(|| panic!("{name}: no option")).num;
+        w.scenario_change_settings(|s| s.score_options = s.score_options.with(num));
+    }
+    all
+}
+
 fn buildings(w: &World, keep: impl Fn(&BuildingDef) -> bool) -> Vec<BuildingId> {
     let all = w.content().rules.buildings.iter();
     all.filter(|(_, d)| keep(d)).map(|(b, _)| b).collect()
@@ -1449,7 +1461,7 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
     use f4x_core::rules::BOOK_REALMS;
     use f4x_core::wizard::WizardBuild;
     let mut seen = 0;
-    for (name, mut w, p, _) in games() {
+    for (name, mut w, p, _) in games_with_retort_spells() {
         let rules_content = w.shared_content();
         let content = w.content().clone();
         let rules = &content.rules;
@@ -1484,6 +1496,7 @@ fn a_spell_of_a_retort_is_researched_by_the_wizards_with_that_retort_and_by_no_o
                 assert_eq!(
                     may,
                     def.retorts.contains(&retort)
+                        && !def.by_pact
                         && (!def.primary_only
                             || Some(def.realm)
                                 == f4x_def::rules::primary_realm(|r| u32::from(
@@ -4099,8 +4112,31 @@ fn an_administrator_gets_more_casting_skill_from_the_cities() {
 }
 
 #[test]
+fn a_retort_found_during_the_game_opens_its_spells_where_the_option_is_on() {
+    for (on, games) in [(false, games()), (true, games_with_retort_spells())] {
+        let mut seen = 0;
+        for (name, mut w, p, _) in games {
+            let of_retorts: Vec<_> = (w.content().rules.spells.iter())
+                .filter(|(_, d)| d.optional && d.needs.is_empty() && !d.primary_only)
+                .map(|(id, d)| (id, d.retorts[0]))
+                .collect();
+            for (spell, retort) in of_retorts {
+                bare(&mut w, p);
+                w.cheat_forget_spell(p, spell);
+                w.cheat_set_retort(p, retort, true);
+                w.refill_research(p);
+                let opened = w.wizard(p).is_some_and(|w| w.can_research(spell));
+                assert_eq!(opened, on, "{name}: {spell:?}");
+                seen += 1;
+            }
+        }
+        assert!(seen > 0, "no spell of a retort");
+    }
+}
+
+#[test]
 fn a_spell_that_comes_with_what_it_needs_is_known_without_research() {
-    for (name, mut w, p, _) in games() {
+    for (name, mut w, p, _) in games_with_retort_spells() {
         let ready: Vec<(SpellId, Vec<Retort>, Vec<SpellId>)> = {
             let spells = &w.content().rules.spells;
             spells

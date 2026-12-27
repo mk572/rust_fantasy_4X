@@ -62,7 +62,8 @@ pub(crate) fn healing(
         let regenerates = units
             .content
             .rules
-            .regenerates(&units.unit_abilities(unit), undead);
+            .regenerates(&units.unit_abilities(unit), undead)
+            || !units.neutral_healing(unit).is_empty();
         if regenerates {
             out.push((unit, 0));
             continue;

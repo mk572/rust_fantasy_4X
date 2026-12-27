@@ -52,6 +52,15 @@ impl World {
         if !retorts.contains(&outlander) {
             retorts.push(outlander);
         }
+        if self.option_rules().human_knows_spells && self.human() == Some(player) {
+            let content = self.shared_content();
+            if let Some(mut w) = self.wizard_mut(player) {
+                w.become_outlander(&content, outlander);
+            }
+            self.grant_retort_spells(player, outlander);
+            self.refill_research(player, rng);
+            return Ok(true);
+        }
         self.init_wizard(player, &[], &retorts, Some(&[]), rng)?;
         Ok(true)
     }

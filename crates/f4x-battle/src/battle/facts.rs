@@ -588,6 +588,7 @@ impl Battle {
             battle.ready_side(side);
         }
         battle.break_storms();
+        battle.play_options(facts.site, facts.ground.node_site);
         battle.stop_defenders();
         if let Some(c) = city {
             for curses in &c.curses {

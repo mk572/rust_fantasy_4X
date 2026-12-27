@@ -8,6 +8,7 @@ pub mod endgame;
 pub mod event;
 pub mod extras;
 pub mod option_effect;
+pub mod option_start;
 pub mod rng;
 pub mod save;
 pub mod serial;

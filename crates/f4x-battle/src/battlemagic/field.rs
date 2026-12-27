@@ -316,6 +316,12 @@ impl Battle {
         let own = |f| self.has_field(mine, f);
         let theirs = |f| self.has_field(mine.other(), f);
         let mut b = FieldBonus::default();
+        let human = |side: Side| self.wizards[side.index()].is_human;
+        if let Some(harder) = self.rules().options.against_human {
+            if human(mine.other()) && !human(mine) {
+                b.add(harder, u.own_melee > 0, u.has_ranged_attack());
+            }
+        }
         if auras.lucky_star {
             b.add(fields.lucky_star, u.own_melee > 0, u.has_ranged_attack());
         }

@@ -1605,6 +1605,10 @@ pub enum Rarity {
     VeryRare,
 }
 
+impl Rarity {
+    pub const ALL: [Rarity; 4] = [Self::Common, Self::Uncommon, Self::Rare, Self::VeryRare];
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CastContext {
     Overland,
@@ -1858,6 +1862,12 @@ pub struct SpellDef {
     /// The books that learning it that way takes, where its rarity does not say.
     #[serde(default)]
     pub pact_books: Option<u32>,
+    /// It is only in a game whose score options say so (`OptionRules::optional_spells`).
+    #[serde(default)]
+    pub optional: bool,
+    /// Nobody researches it: a creature turned by a pact teaches it (`pact_tier_books`).
+    #[serde(default)]
+    pub by_pact: bool,
     /// Where its wizard knows it, those aboard a ship with this ability are not seen.
     #[serde(default)]
     pub hides_passengers: Option<crate::rules::Ability>,
@@ -2631,6 +2641,9 @@ pub struct SelfDestructRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct BattleRules {
+    /// Those of the game's score options (`World::option_rules`), no part of the file.
+    #[serde(skip)]
+    pub options: super::battle_ground::BattleOptions,
     #[serde(default)]
     pub changes: BattleChanges,
     pub immolation_strength: i32,
@@ -2784,6 +2797,9 @@ pub struct CityWallRules {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct RenownRules {
+    /// That of the game's score options, no part of the file.
+    #[serde(skip)]
+    pub book_prize: Option<crate::settings::score_option::BookPrize>,
     pub hero_levels_per_fame: i32,
     pub xp_per_kill: u32,
     pub xp_per_turn: u32,
@@ -3477,6 +3493,9 @@ pub struct OutpostRules {
     pub loss_die: u32,
     #[serde(default)]
     pub steady: Option<SteadyOutpost>,
+    /// Those of the game's score options, no part of the file.
+    #[serde(skip)]
+    pub race_land: Vec<crate::settings::score_option::RaceLand>,
     #[serde(default)]
     pub buildings: Vec<Id<BuildingDef>>,
 }
@@ -3559,6 +3578,9 @@ pub struct HungryRecruits {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// Those of the game's score options (`World::option_rules`), no part of the file.
+    #[serde(skip)]
+    pub fortress_gifts: Vec<crate::settings::score_option::FortressGift>,
     /// A city works the squares up to so far away, without the corners.
     pub area_radius: u32,
     pub sight: HalfInt,

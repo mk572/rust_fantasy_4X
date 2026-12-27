@@ -13,7 +13,9 @@ use rand::Rng;
 use super::facts::GroundFacts;
 use super::{Battle, BattleEvent};
 use crate::attack::{process_attack, unblockable, Combatant, Damage};
+use crate::battlemagic::caster::SpellAim;
 use crate::battlemagic::field::Field;
+use crate::battlemagic::spell::Cast;
 use crate::battlemagic::spell_type::{warp_mods, SpellType};
 use crate::map::{city_deployment, deployment, Pos, GRID_H, GRID_W, STRUCTURE};
 use crate::side::Side;
@@ -158,6 +160,98 @@ impl Battle {
             u.attacked = true;
         }
         Some(BattleEvent::Surprised { side })
+    }
+
+    /// What the score options of the game bring into a battle as it begins.
+    pub(crate) fn play_options(&mut self, site: f4x_def::map::Position, node: Option<Realm>) {
+        let content = self.content.clone();
+        let options = &content.rules.battle.options;
+        if let Some(realm) = node.filter(|_| !self.wizards[Side::Defender.index()].is_wizard) {
+            for help in options.node_help.iter().filter(|h| h.realm == realm) {
+                let at = (site.x + site.y) as usize % help.fields.len().max(1);
+                if let Some(&(_, spell)) = help.fields.get(at) {
+                    self.help_side(Side::Defender, spell);
+                }
+                for id in self.enemies_of(Side::Attacker) {
+                    self.give_one_of(id, &help.gifts);
+                }
+            }
+        }
+        for side in [Side::Attacker, Side::Defender] {
+            if self.wizards[side.index()].is_wizard || options.creature_help.is_empty() {
+                continue;
+            }
+            for id in self.enemies_of(side.other()) {
+                let Some(realm) = self.units[id]
+                    .realm
+                    .filter(|_| self.units[id].is_fantastic())
+                else {
+                    continue;
+                };
+                for help in options.creature_help.iter().filter(|h| h.realm == realm) {
+                    let mut roll = self.roll(100);
+                    for &(percent, spell) in &help.fields {
+                        if roll <= percent {
+                            self.help_side(side, spell);
+                            break;
+                        }
+                        roll -= percent;
+                    }
+                    self.give_one_of(id, &help.gifts);
+                }
+            }
+        }
+        if options.resistance_dice.is_empty() {
+            return;
+        }
+        for id in 0..self.units.len() {
+            let mut roll = self.roll(100);
+            for &(percent, more) in &options.resistance_dice {
+                if roll <= percent {
+                    use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
+                    let fate = Modifier::new(Stat::Resistance, ModOp::Add, more, Source::Other);
+                    self.units[id].sheet_mut().modifiers.push(fate);
+                    break;
+                }
+                roll -= percent;
+            }
+        }
+    }
+
+    /// The spell works for a side as if its wizard had cast it.
+    fn help_side(&mut self, side: Side, spell: SpellId) {
+        let content = self.content.clone();
+        let Some(def) = content.rules.spells.try_get(spell) else {
+            return;
+        };
+        if let Some(field) = Field::of(def) {
+            self.raise_field(side, field, spell);
+        } else if let Some(kind) = SpellType::of(spell, def) {
+            let player = match side {
+                Side::Attacker => self.attacker,
+                Side::Defender => self.defender,
+            };
+            self.apply_spell(&Cast {
+                spell,
+                def,
+                kind,
+                side,
+                player,
+                aim: SpellAim::None,
+                pool: def.cost as i32,
+            });
+        }
+    }
+
+    fn give_one_of(&mut self, id: usize, gifts: &[SpellId]) {
+        if !gifts.is_empty() {
+            let at = self.roll(gifts.len() as u32) as usize - 1;
+            let caster = match self.units[id].side {
+                Side::Attacker => self.attacker,
+                Side::Defender => self.defender,
+            };
+            self.lay_enchantment(id, gifts[at], caster);
+        }
     }
 
     fn put_in_stasis(&mut self, id: usize) {

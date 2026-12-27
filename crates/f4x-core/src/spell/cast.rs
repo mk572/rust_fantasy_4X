@@ -318,6 +318,9 @@ impl EffectHost for WorldHost<'_> {
         if hook == crate::spell::special::SPELL_OF_RETURN {
             if let Target::City(city) = who {
                 let result = self.world.return_to_fortress(ctx.owner, city);
+                if result.is_ok() {
+                    self.world.give_to_fortress(ctx.owner, true, &mut *self.rng);
+                }
                 self.building_moved(result);
             }
         }

@@ -1,6 +1,7 @@
 //! Creating a wizard: picks, retorts and starting spells.
 
 pub mod astrology;
+pub mod book_prize;
 pub mod entity;
 pub mod fortress;
 pub mod magic;

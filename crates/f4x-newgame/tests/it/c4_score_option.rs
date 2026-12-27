@@ -210,7 +210,7 @@ fn the_wish_for_war_rises_against_the_human_and_nobody_else() {
 }
 
 /// The same game with the option and without.
-fn beside_plain(
+pub fn beside_plain(
     wanted: impl Fn(&OptionRules) -> bool,
     check: impl Fn(&World, &World, &ScoreOption, &str),
 ) {

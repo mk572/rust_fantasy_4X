@@ -852,6 +852,31 @@ impl App {
                     }
                     None
                 }
+                Event::ConquestBook {
+                    winner,
+                    loser,
+                    realm,
+                    retort,
+                } if winner == HUMAN || loser == HUMAN => {
+                    let other = if winner == HUMAN { loser } else { winner };
+                    let args = self.wizard_arg(Args::new(), "wizard", other);
+                    match (realm, retort) {
+                        (Some(r), _) => {
+                            let args = args.term("realm", self.names.realm_term(r));
+                            let key = if winner == HUMAN {
+                                "log.book_taken"
+                            } else {
+                                "log.book_lost"
+                            };
+                            Some(self.text_with(key, &args))
+                        }
+                        (_, Some(r)) if winner == HUMAN => {
+                            let args = args.term("retort", self.names.retort_term(r.num()));
+                            Some(self.text_with("log.retort_from_wizard", &args))
+                        }
+                        _ => None,
+                    }
+                }
                 Event::FortressMoved { .. } => Some(self.text("log.fortress_moved")),
                 Event::UnitsLostFleeing { player, units } if player == HUMAN => {
                     self.announce_fled_losses(units);

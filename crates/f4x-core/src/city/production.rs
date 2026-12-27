@@ -1192,7 +1192,12 @@ impl World {
     }
 
     /// Weapons at least so fine, and the armor.
-    fn arm_unit(&mut self, unit: hecs::Entity, weapons: u8, armor: &[crate::rules::Ability]) {
+    pub(crate) fn arm_unit(
+        &mut self,
+        unit: hecs::Entity,
+        weapons: u8,
+        armor: &[crate::rules::Ability],
+    ) {
         let had = self.units().unit_weapon_quality(unit);
         if weapons > had {
             self.put(unit, crate::unit::WeaponQuality(weapons));

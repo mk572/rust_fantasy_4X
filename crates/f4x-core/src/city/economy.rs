@@ -1998,6 +1998,42 @@ impl<'a> Economy<'a> {
     }
 
     /// Halves of a square: two for a square of the city's land, one for a square it shares with another city.
+    /// What the race of an outpost makes of the land: more people a turn, and more percent to shrink.
+    pub fn outpost_land(&self, city: hecs::Entity) -> (i32, i32) {
+        use f4x_def::settings::score_option::Land;
+        let rows = &self.content.rules.config.outpost.race_land;
+        let race = self.city_race(city);
+        let Some(row) = rows.iter().find(|r| Some(r.race) == race) else {
+            return (0, 0);
+        };
+        let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
+            return (0, 0);
+        };
+        let land = |p: Position| {
+            if self.volcano_at(p).is_some() {
+                return Some(Land::Volcano);
+            }
+            if map.plane(p.plane).has_river(p.x as i32, p.y as i32) {
+                return Some(Land::River);
+            }
+            Some(match self.terrain_class_at(p)? {
+                TerrainClass::Ocean => Land::Water,
+                class => Land::Terrain(class),
+            })
+        };
+        let of = |likes: &[(Land, i32)], p: Position| {
+            let here = land(p);
+            let points = likes.iter().filter(|(l, _)| Some(*l) == here);
+            points.map(|(_, n)| n).sum::<i32>()
+        };
+        let area = self.city_area(at);
+        let around: i32 = area.into_iter().map(|(p, _)| of(&row.around, p)).sum();
+        (
+            of(&row.below, at),
+            around.div_euclid(2) + around.rem_euclid(2),
+        )
+    }
+
     fn squares_of(&self, city: hecs::Entity, keep: impl Fn(&Changed<'_>, i32, i32) -> bool) -> u32 {
         let (Some(map), Ok(at)) = (self.map, self.ecs.get::<&Position>(city).map(|p| *p)) else {
             return 0;
@@ -2789,6 +2825,15 @@ impl<'a> Economy<'a> {
                 .into_iter()
                 .filter_map(|(s, _)| rules.spells.get(s).keeps_up),
         );
+        let gifts = &rules.config.city.fortress_gifts;
+        if !gifts.is_empty() && self.is_fortress_city(city) {
+            let kind = self.city_owner(city).and_then(|o| {
+                crate::player::component::<crate::player::PlayerKind>(self.ecs, o).map(|k| *k)
+            });
+            let human = kind == Some(crate::player::PlayerKind::Wizard { human: true });
+            let given = gifts.iter().filter(|g| g.is_for(human));
+            free.extend(given.flat_map(|g| g.free_buildings.iter().copied()));
+        }
         buildings
             .iter()
             .filter(|b| !free.contains(b))

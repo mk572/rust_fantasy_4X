@@ -380,7 +380,11 @@ impl World {
                 t.mana += mana;
             }
         }
-        self.conquest_spells(winner, loser, rng)
+        let mut events = self.conquest_spells(winner, loser, rng);
+        if fall != Fall::Resigned {
+            events.extend(self.take_book(winner, loser, rng));
+        }
+        events
     }
 
     fn conquest_spells(

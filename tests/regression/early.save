@@ -1,4 +1,4 @@
-// f4x save, version 7, game 0.2.0, checksum ff4680b81b9ed4ba
+// f4x save, version 7, game 0.2.0, checksum 87dc19fcc55a75b8
 (
     version: 7,
     game_version: "0.2.0",
@@ -31,7 +31,7 @@
             console_cheats: true,
             score_options: [],
         ),
-        content: "0bb44c5ec97bdc9af98e04ac7178dcaf78d30e5ce0a999ef1ff6a2f6231ffce8",
+        content: "df744dbe3e96c1f3e71efe8fbc1e22361df7f65026938daeb5f5d9c60ddeceb3",
         human: None,
         diplomacy: (
             pairs: [],
@@ -61,7 +61,6 @@
             time_stop_casts: 0,
             time_stop_turns: 0,
             bindings: {},
-            free_casts: {},
         ),
         override_log: [],
         prefab_taken: [],
@@ -280,7 +279,6 @@
             known: [5, 6, 7, 8, 42, 44, 45, 48, 49, 200, 213],
             researchable: [1, 2, 3, 4, 12, 13, 16, 18, 19, 20, 24, 26, 29, 30, 31, 37, 40, 43, 46, 47, 50, 52, 53, 55, 57, 58, 60, 61, 63, 65, 67, 70, 73, 74, 76, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211],
             starting_spells: [5, 6, 7, 8, 42, 44, 45, 48, 49, 200, 213],
-            lent_spells: [],
             starting_primary: Some(Sorcery),
             candidates: [40, 1, 2, 43, 3, 201, 202, 206],
             researching: None,
@@ -307,7 +305,6 @@
             known: [121, 122, 123, 124, 125, 126, 127, 128, 129, 200, 213],
             researchable: [120, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211],
             starting_spells: [121, 122, 123, 124, 125, 126, 127, 128, 129, 200, 213],
-            lent_spells: [],
             starting_primary: Some(Life),
             candidates: [120, 201, 202, 203, 205, 206, 207, 139],
             researching: None,

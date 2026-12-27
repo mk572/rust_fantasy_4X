@@ -26,14 +26,14 @@ Open as of 2026-12-27. Parity is with the mod, so an effect that is rare or rand
 | Script | State |
 |--------|-------|
 | `CreateUnit.CAS` | checked line by line |
-| `UnitCalcPre.CAS` | checked line by line; the score options in it are open |
+| `UnitCalcPre.CAS` | checked line by line |
 | `UnitCalc.CAS` | checked: the battle ground and the smaller rules are in (`warlord.md`, "Small rules of units") |
 | `DisAbil.CAS` | checked: it only draws the lines of a unit's sheet; the Wanderer's line is open |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
-| `EndofCombat.CAS` | checked: but for Book Collectors (a score option) and a nearly beaten wizard's wish for peace, which is the AI's own decision here |
+| `EndofCombat.CAS` | checked: but for a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
-| `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line; the score options in them are open |
-| `OverlandEndTurn.CAS` | the land of the world is in; open: the score options |
+| `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line |
+| `OverlandEndTurn.CAS` | the land of the world and the score options are in |
 | `OLSpell.CAS`, `COSpell.CAS` | read; open: the resistance rolls of Hierophany and Rust under Fate Mastery |
 | `DisInfo.CAS` | checked: it only draws |
 | `EnterGame.CAS` | read: the wild game on tundra is in; the rest are score options and repairs of old saves |
@@ -120,13 +120,20 @@ The mod's "Score Modifiers" screen is in, with its 87 lines on six pages and Eas
 Savage Lairs (`score_options` of `rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` and
 `rules` there is greyed out. The numbers 1 to 29 are Caster of Magic II's too, which has a screen of its own (`caster-of-magic-2.md`).
 
-- Built: 1 to 5, 7 to 29, 42 to 59 the banned races, 81 No Secret in Mastery, 82 Wizard of Oz, 83 Among Us, 88 Savage Lairs.
+- Built: all but 6.
 - **Easy and Savage Lairs**: both are number 5 in their own game. Both mods offer both, one or the other, so a number means
   one thing: 5 is Easy Lairs, 88 Savage Lairs.
 - **Left out on purpose: 6 Dumb Neutrals.** It keeps neutral armies from playing for time in battle, and our battle AI has no
   such stalling. In battles worked out at once it also takes flying and invisibility from the units: from neutral ones by the
   help text, from all of them in the program.
-- To build: Warlord's own, 30 to 37, 41, 60 to 80 and 84 to 87.
+- **As the scripts have it, where the help says less or something else:** 35 Uphill Battle strengthens neutral units too; 36 Gods
+  Play Dices rolls for every unit alike (the help gives the computer's units half the chance); with 31 creatures heal after a
+  battle and not in it.
+- **Not as the scripts have it:** 71 gives a new castle after a Spell of Return only to the other wizards (`OLSpell.CAS` asks
+  nobody whose it is); 75 gives the workshop to the human's fortress (the script writes to city 1); with 86 a wizard has no
+  Narcissist's Cult Leader, an objective ours do not have; with 82 and 85 together the human is an Outlander with books, whose
+  technologies go on and whose skill grows at half (the scripts give six technologies and no more, and the full skill);
+  36 rolls in battles worked out at once too; with 30 the loser keeps the spell it is just researching.
 - Differences: the original keeps the land and changes the size of the plane for 9 and 23, ours keeps the size and
   changes the land; 13 foretells every attack, not only those on lairs; 83 makes exactly one Outlander, the
   original at least one and more by the dice. A spell banned by 20 leaves room for another one in the spell book, in

@@ -124,6 +124,13 @@ pub enum Event {
         loser: player::PlayerId,
         spells: Vec<rules::SpellId>,
     },
+    /// The winner took a book, or the retort for one realm above all others.
+    ConquestBook {
+        winner: player::PlayerId,
+        loser: player::PlayerId,
+        realm: Option<rules::Realm>,
+        retort: Option<wizard::magic::Retort>,
+    },
     WizardDefeated {
         player: player::PlayerId,
     },

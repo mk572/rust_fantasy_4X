@@ -30,6 +30,29 @@ pub fn change_content(content: &mut Content, options: &OptionRules, rank: u8) {
         start.root_percent = options.start_skill_percent.or(start.root_percent);
     }
     wizard.fortress_percent = options.fortress_power_percent.or(wizard.fortress_percent);
+    let city = &mut content.rules.config.city;
+    city.fortress_gifts.clone_from(&options.fortress);
+    if options.perfect_administration {
+        city.distance_penalty = None;
+        city.siege_squares = None;
+        city.settler_cut_per_city_percent = 0;
+    }
+    content
+        .rules
+        .config
+        .outpost
+        .race_land
+        .clone_from(&options.outpost_land);
+    content
+        .rules
+        .config
+        .renown
+        .book_prize
+        .clone_from(&options.book_prize);
+    if options.rare_spells_at_once {
+        content.rules.lairs.young_game = None;
+    }
+    content.rules.battle.options.clone_from(&options.battle);
     if options.tower_any_guards {
         if let Some(pairs) = &mut content.rules.lairs.guard_pairs {
             pairs.tower_dearer_than = 0;
