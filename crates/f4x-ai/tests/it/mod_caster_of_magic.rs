@@ -699,9 +699,15 @@ fn seismic_mastery_shows_the_world_feeds_the_nodes_and_shakes_an_enemy() -> Test
     let mastery = added_spell(w.content(), "seismic_mastery")?;
     let dear = added_spell(w.content(), "arch_angel")?;
     assert!(!w.sees_all(player));
-    w.scenario_add_global(player, mastery);
-    assert!(w.sees_all(player));
     w.declare_war(player, other);
+    w.cheat_reveal(player);
+    w.cheat_learn_spell(player, mastery);
+    w.scenario_casting(player, mastery, 0);
+    let events = w.end_player_turn(player);
+    let shakes = |e: &Event| matches!(e, Event::SpellReady { .. } | Event::EarthquakeStruck { .. });
+    assert!(w.wizard(player).ok_or("a wizard")?.has_global(mastery));
+    assert!(!events.iter().any(shakes), "not for itself: {events:?}");
+    assert!(w.sees_all(player));
     w.cheat_learn_spell(player, dear);
     w.scenario_casting(player, dear, 0);
     let at = w.economy().cities_of(player)[0].1;

@@ -55,7 +55,9 @@ impl World {
     ) -> Vec<Event> {
         let cost = self.listed_overland_price(spell);
         let least = self.content.rules.config.spell_effects.seismic_cast_cost;
-        if cost < least || !self.has_global_effect(caster, GlobalEffect::SeismicMastery) {
+        // Not for its own casting (the changelog of Caster of Magic, and `Spells.pas`).
+        let itself = GlobalEffect::SeismicMastery.is_in(self.content.rules.spells.get(spell));
+        if itself || cost < least || !self.has_global_effect(caster, GlobalEffect::SeismicMastery) {
             return Vec::new();
         }
         if self
