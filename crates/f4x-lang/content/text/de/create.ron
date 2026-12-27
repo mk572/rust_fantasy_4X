@@ -36,4 +36,32 @@
     "create.race.15": "Katzenwesen von Myrror, geborene Jäger und Mystiker. Ihre Truppen sind schnell, zäh und trinken Blut, ihre Städte erzeugen etwas Kraft und gedeihen im Wald.", // rakhshasa
     "create.race.16": "Ein geflügeltes Volk Arkanums: jeder Soldat fliegt und schlägt zuerst, in kleineren Verbänden. Sehr langsames Wachstum, keine Häfen, Platz im Gebirge.", // hawkmen
     "create.race.17": "Pilzwesen von Myrror. Sie vermehren sich rasend und stellen große, billige, schwache Truppen samt seltsamen Spezialisten, die passendes Land brauchen. Überall unruhig.", // goblin
+    // What a retort does, in a line or two: the wizard step tells it of the ready-made wizards. A mod that changes the
+    // retort has its own.
+    "create.retort_line": "{retort}: {text}",
+    "create.retort.0": "Gold und Mana tauschen eins zu eins, und deine Einheiten haben magische Waffen.",
+    "create.retort.1": "Alle deine Einheiten haben eine Stufe mehr.",
+    "create.retort.2": "Chaoszauber sind billiger und schwerer zu bannen, Chaosknoten geben doppelte Kraft.",
+    "create.retort.3": "Naturzauber sind billiger und schwerer zu bannen, Naturknoten geben doppelte Kraft.",
+    "create.retort.4": "Zaubereizauber sind billiger und schwerer zu bannen, Zaubereiknoten geben doppelte Kraft.",
+    "create.retort.5": "Deine religiösen Gebäude geben 50% mehr Kraft und Ruhe.",
+    "create.retort.6": "Deine religiösen Gebäude geben 50% mehr Kraft und Ruhe.",
+    "create.retort.7": "Deine Forschung ist 25% schneller.",
+    "create.retort.8": "Kampfzauber kosten fern der Heimat nicht mehr, und der Unterhalt deiner Zauber ist halbiert.",
+    "create.retort.9": "Du beginnst auf Myrror mit einem Volk von Myrror.",
+    "create.retort.10": "10 mehr Zauberkraft, die auch schneller wächst, und deine Zauber sind schwerer zu bannen.",
+    "create.retort.11": "25% mehr Mana aus deiner Kraft.",
+    "create.retort.12": "Knoten geben doppelte Kraft und bannen deine Zauber nicht.",
+    "create.retort.13": "10 Ruhm zu Beginn und doppelt so viele Angebote von Helden, Söldnern und Händlern.",
+    "create.retort.14": "Arkane Zauber sind 25% billiger, und dein Bannen ist doppelt so stark.",
+    "create.retort.15": "Beschwörungen sind 25% billiger.",
+    "create.retort.16": "Helden, Söldner und Gegenstände kosten die Hälfte, und andere sehen dir mehr nach.",
+    "create.retort.17": "Magische Gegenstände kosten die Hälfte.",
+    "create.retort.18": "Deine religiösen Gebäude geben 75% mehr Kraft und beruhigen mehr.",
+    "create.retort.19": "Landzauber kosten ein Drittel weniger, außer Beschwörungen und Gegenständen.",
+    "create.retort.20": "Deine Einheiten sind vor Knotenauren sicher, und deine Knoten geben mit der Zeit mehr Mana.",
+    "create.retort.21": "Verteidiger deiner Städte kämpfen besser, und Städte deines Volkes werden größer.",
+    "create.retort.22": "Deine Einheiten haben +1 Verteidigung, deine Helden kämpfen noch besser.",
+    "create.retort.23": "Zauber deines stärksten Reiches sind billiger und schwerer zu bannen.",
+    "create.retort.24": "Jedes deiner Bücher verbessert deine Städte.",
 }

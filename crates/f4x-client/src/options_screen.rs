@@ -3,6 +3,7 @@
 
 use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
+use crate::newgame_button_art::option_row;
 use crate::page::Page;
 use crate::text::Args;
 use f4x_core::world::setting::row::rebased;
@@ -26,8 +27,8 @@ pub(crate) fn level_key(settings: &SettingsDef, level: u8) -> String {
     format!("options.level_{id}")
 }
 /// Where the buttons of the rows and their words are.
-const ROWS: &[(f32, f32)] = &[(39.0, 43.0), (66.0, 70.0), (93.0, 96.0), (120.0, 123.0)];
-const TERRAIN_ROWS: &[(f32, f32)] = &[(140.0, 144.0), (158.0, 162.0)];
+/// How far below the top of each of the four button pictures its text is.
+const TEXT_BELOW: &[f32] = &[4.0, 4.0, 3.0, 3.0];
 const MINERAL_NAMES: &[&str] = &[
     "custom.mineral_poor",
     "custom.mineral_fair",
@@ -276,20 +277,17 @@ impl Page for OptionsPage {
         let title = app.text("options.title");
         let names: Vec<&str> = names.iter().map(|n| &**n).collect();
         app.draw_options_frame(&lay, &names, &title);
-        let clicked = input.mouse_pressed(MouseButton::Left);
         let mut changed = None;
-        let rows = ROWS.iter().chain(TERRAIN_ROWS).copied();
-        for (i, ((y, text_y), label)) in rows.zip(labels).enumerate() {
-            let hover = ui::hit(lay.rect((250.0, y - 1.0, 66.0, 17.0)), true, input).hovered();
-            let shift = if hover { 1.0 } else { 0.0 };
-            app.draw_pic(
-                &lay,
-                "newgame",
-                4 + i % ROWS.len(),
-                0,
-                251.0 + shift,
-                y + shift,
-            );
+        let count = labels.len();
+        for (i, label) in labels.into_iter().enumerate() {
+            let y = option_row(i, count);
+            let picture = i % TEXT_BELOW.len();
+            let text_y = y + TEXT_BELOW[picture];
+            let state = ui::hit(lay.rect((250.0, y - 1.0, 66.0, 17.0)), true, input);
+            let shift = state.push();
+            let at = (251.0 + shift, y + shift);
+            app.draw_pic(&lay, "newgame", 4 + picture, 0, at.0, at.1);
+            app.light_pic(&lay, ("newgame", 4 + picture, 0), at, state);
             app.draw_styled(
                 view,
                 &ng_ink(3, 31).center(),
@@ -304,7 +302,7 @@ impl Page for OptionsPage {
                 282.0 + shift,
                 text_y + shift,
             );
-            if hover && clicked {
+            if state.clicked() {
                 changed = Some(i);
             }
         }

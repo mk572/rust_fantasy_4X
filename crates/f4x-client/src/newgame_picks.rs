@@ -138,8 +138,14 @@ impl App {
         }
     }
 
-    fn ng_picture_part(&mut self, lay: &Layout, entry: usize, part: Rect, (x, y): (f32, f32)) {
-        let Some(tex) = self.art_picture("newgame", entry, 0) else {
+    pub(crate) fn draw_pic_part(
+        &mut self,
+        lay: &Layout,
+        (lbx, entry): (&str, usize),
+        part: Rect,
+        (x, y): (f32, f32),
+    ) {
+        let Some(tex) = self.art_picture(lbx, entry, 0) else {
             return;
         };
         let k = tex.width() / crate::resolution::logical_size(&tex).x;
@@ -366,7 +372,12 @@ impl CreateState {
         let mut filled = 0.0;
         while filled < extra {
             let part = Rect::new(0.0, 1.0, 152.0, (extra - filled).min(RETORT_HALF - 2.0));
-            app.ng_picture_part(lay, 49, part, (167.0, RETORT_TOP + RETORT_HALF + filled));
+            app.draw_pic_part(
+                lay,
+                ("newgame", 49),
+                part,
+                (167.0, RETORT_TOP + RETORT_HALF + filled),
+            );
             filled += part.h;
         }
         for (entry, from, top) in [
@@ -374,7 +385,7 @@ impl CreateState {
             (49, 1.0, RETORT_TOP + RETORT_HALF + extra),
         ] {
             let part = Rect::new(0.0, from, 152.0, RETORT_HALF);
-            app.ng_picture_part(lay, entry, part, (167.0, top));
+            app.draw_pic_part(lay, ("newgame", entry), part, (167.0, top));
         }
         let mut clicked = None;
         let mut hovered = None;

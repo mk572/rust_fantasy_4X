@@ -18,7 +18,7 @@ use f4x_def::half_int::HalfInt;
 use f4x_def::rules::{Resource, SpellId};
 use macroquad::prelude::*;
 
-use crate::frame::Layout;
+use crate::frame::{Disabled, Layout};
 use crate::ui::button;
 use crate::view::{App, Screen, HUMAN};
 
@@ -99,6 +99,21 @@ pub(crate) fn staff_adjust(pos: [i32; 3], locked: [bool; 3], changed: usize, new
     }
     out
 }
+
+const fn stone(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect { x, y, w, h }
+}
+
+/// Pieces of blank stone of the background and where they go: over the four boxes, and over the ends of the
+/// long boxes below them.
+const STONE_OVER_GEM_BOXES: &[(Rect, (f32, f32))] = &[
+    (stone(4.0, 176.0, 50.0, 17.0), (20.0, 0.0)),
+    (stone(60.0, 176.0, 50.0, 17.0), (97.0, 0.0)),
+    (stone(116.0, 176.0, 50.0, 17.0), (174.0, 0.0)),
+    (stone(172.0, 176.0, 50.0, 17.0), (251.0, 0.0)),
+    (stone(8.0, 34.0, 6.0, 11.0), (8.0, 50.0)),
+    (stone(308.0, 34.0, 6.0, 11.0), (308.0, 50.0)),
+];
 
 pub(crate) fn staves_from_split(mana: u8, research: u8, skill: u8) -> [i32; 3] {
     let (r, s) = (i32::from(research) / 2, i32::from(skill) / 2);
@@ -610,8 +625,8 @@ impl MagicUi {
             py + 26.0,
         );
         let click = |app: &mut App, entry: usize, x: f32, y: f32| {
-            let r = app.draw_pic(lay, "magic", entry, 0, x, y);
-            r.is_some_and(|r| ui::hit(r, true, input).clicked())
+            let look = (true, Disabled::Frame(0));
+            app.pic_button(lay, ("magic", entry), (x, y), look, input)
         };
         let cancel = app.alchemy_stone_button(lay, "ui.cancel", (px + 13.0, py + 39.0), input);
         let turn = click(
@@ -701,6 +716,10 @@ impl Page for MagicUi {
                 full.h,
                 Color::new(0.18, 0.2, 0.3, 1.0),
             );
+        }
+        // The empty boxes of the original's gems, which stick out from under the panel, get the picture's own stone.
+        for &(part, at) in STONE_OVER_GEM_BOXES {
+            app.draw_pic_part(&lay, ("magic", 0), part, at);
         }
         self.magic_headings(app, &lay, view);
         self.magic_staves(app, &lay, !modal, input);

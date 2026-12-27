@@ -118,6 +118,7 @@ fn every_key_that_is_written_is_used() -> TestResult {
     let mut by_row: BTreeSet<String> = (rules.races.defs().iter())
         .map(|r| format!("create.race.{}", r.num))
         .collect();
+    by_row.extend((rules.retorts.defs().iter()).map(|r| format!("create.retort.{}", r.num)));
     for f in f4x_def::testdir::shipped_base().features.defs() {
         by_row.insert(format!("site.found.{}", f.num));
         by_row.insert(format!("site.name.{}", f.num));
@@ -198,8 +199,10 @@ const EXEMPT_LINES: &[&str] = &[
     "options.difficulty_{id}",
     "options.level_{id}",
     "create.race.{num}",
+    "create.retort.{num}",
     "options.score.{num}",
     "options.score_help.{num}",
+    "options.score_tab.{num}",
 ];
 
 const EXEMPT_FRAGMENTS: &[&str] = &[

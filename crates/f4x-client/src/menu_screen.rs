@@ -181,7 +181,7 @@ impl App {
     ) -> bool {
         let state = ui::hit(lay.rect((at.0, at.1, width as f32, 13.0)), enabled, input);
         let fade = if enabled { 1.0 } else { 0.4 };
-        self.draw_plank(lay, width, key, at, state.held(), fade);
+        self.draw_plank(lay, width, key, at, state, fade);
         state.clicked()
     }
 }

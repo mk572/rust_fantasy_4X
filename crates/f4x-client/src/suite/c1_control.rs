@@ -189,3 +189,37 @@ fn with_the_art_every_screen_and_prompt_has_a_control_a_click_finds() {
         sweep_all(true);
     }
 }
+
+/// Where the pictures of a frame are, without those that light a button up.
+fn picture_places(app: &mut crate::view::App, input: &Input) -> Vec<(f32, f32)> {
+    (super::support::frame(app, input).iter())
+        .filter_map(|d| match d {
+            Draw::Texture { at, .. } => Some(*at),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_button_lights_up_under_the_mouse_and_moves_only_while_it_is_pressed() {
+    let Some(mut app) = super::support::app_with_art("a button lights up") else {
+        return;
+    };
+    app.open_options();
+    let mouse = crate::frame::Layout::new().point(280.0, 45.0).into();
+    let over = Input {
+        mouse,
+        ..Input::default()
+    };
+    let held = Input {
+        buttons_down: vec![MouseButton::Left],
+        ..over.clone()
+    };
+    let away = picture_places(&mut app, &Input::default());
+    let lit = picture_places(&mut app, &over);
+    let pushed = picture_places(&mut app, &held);
+    assert_eq!(lit.len(), away.len() + 1, "one picture more: the light");
+    assert!(lit.iter().all(|at| away.contains(at)), "nothing moves");
+    assert_eq!(pushed.len(), lit.len());
+    assert!(pushed.iter().any(|at| !away.contains(at)), "it moves");
+}

@@ -1049,7 +1049,7 @@ pub fn rows() -> Vec<Row> {
             |s, v| s.rules.max_battle_side = v as usize,
         ),
         num(
-            Tab::Battle,
+            Tab::Unit,
             "custom.max_tile",
             (MAX_STACK as i32, limits("rules.max_tile", 1).1, 1),
             "",
@@ -1108,6 +1108,12 @@ pub fn rows() -> Vec<Row> {
             "custom.combat_forecast",
             |s| s.rules.combat_forecast.into(),
             |s, v| s.rules.combat_forecast = v != 0,
+        ),
+        flag(
+            Tab::Battle,
+            "custom.immunity_warning",
+            |s| s.rules.immunity_warning.into(),
+            |s, v| s.rules.immunity_warning = v != 0,
         ),
         num(
             Tab::Unit,

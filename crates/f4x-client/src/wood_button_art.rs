@@ -97,16 +97,15 @@ impl App {
         let p = lay.point(at.0, at.1);
         let state = ui::hit(Rect::new(p.x, p.y, size.x * s, size.y * s), enabled, input);
         let alpha = if enabled { 1.0 } else { 0.45 };
-        let pressed = state.held();
         crate::menu_bar_art::draw_button(
             &tex,
             p,
             size * s,
             s,
-            pressed,
+            state,
             Color::new(1.0, 1.0, 1.0, alpha),
         );
-        let push = f32::from(u8::from(pressed));
+        let push = state.push();
         let label = self.text(which.key());
         let ink = rgb(178, 178, 195);
         let style = Style::flat(1, Color::new(ink.r, ink.g, ink.b, alpha)).center();

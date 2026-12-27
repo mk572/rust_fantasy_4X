@@ -10,6 +10,7 @@ use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
 use f4x_core::rules::RaceId;
+use f4x_core::wizard::magic::Retort;
 use f4x_def::rules::Realm;
 use macroquad::prelude::*;
 
@@ -26,19 +27,30 @@ pub(crate) fn ng_ink(font: usize, colour: u8) -> Style {
     Style::inked(font, Ink::Set(crate::font_ramp::flat(colour)))
 }
 
-const RACE_ROW: f32 = 10.0;
+/// The races of the two planes stand side by side: the left edge and the width of each column.
+const RACE_COLUMNS: [f32; 2] = [167.0, 243.0];
+const RACE_WIDTH: f32 = 73.0;
 const RACE_TOP: f32 = 38.0;
-const RACE_LAST_ROW: f32 = 190.0;
-const RACE_GAP: f32 = 6.0;
-const RACE_HEADING: f32 = 13.0;
+const RACE_ROW: f32 = 8.0;
+/// Below them is what is told about a race, down to the buttons.
+const RACE_HELP_FOOT: f32 = 179.0;
+const RACE_HELP_ROOM: f32 = 56.0;
+/// The explanation of a ready-made wizard's retorts is at the foot of the left page.
+const RETORT_HELP: (f32, f32, f32) = (7.0, 199.0, 148.0);
+#[cfg(test)]
+const RETORT_HELP_LINES: usize = 6;
 
-fn race_places(arcanian: usize, myrran: usize) -> (f32, f32, f32) {
-    let rows = (arcanian + myrran).max(1) as f32;
-    let room = RACE_LAST_ROW - RACE_TOP - RACE_GAP - RACE_HEADING;
-    let step = (room / rows).floor().min(RACE_ROW);
-    let heading = RACE_TOP + step * arcanian as f32 + RACE_GAP;
-    (step, heading, heading + RACE_HEADING)
+/// How far apart the rows are when the longer column has so many, and where the text below them begins.
+fn race_places(rows: usize) -> (f32, f32) {
+    let room = RACE_HELP_FOOT - RACE_HELP_ROOM - RACE_TOP;
+    let step = (room / rows.max(1) as f32).min(RACE_ROW);
+    (step, RACE_TOP + step * rows as f32 + 3.0)
 }
+
+pub(crate) fn retort_key(num: u16) -> String {
+    format!("create.retort.{num}")
+}
+
 const FLAG_BANNERS: &[u8] = &[1, 0, 3, 2, 4, 5, 6, 7, 8, 9];
 
 const SHELF_ORDER: &[Realm] = &[
@@ -110,11 +122,68 @@ impl App {
         (races.iter().map(|(id, _)| id)).partition(|&r| !races.get(r).myrror)
     }
 
-    fn race_summary_box(&mut self, lay: &Layout, view: (f32, f32, f32), race: Option<RaceId>) {
-        let (x, top, w, h) = (236.0, 34.0, 80.0, 143.0);
-        let r = lay.rect((x, top, w, h));
+    fn dark_box(lay: &Layout, area: (f32, f32, f32, f32)) {
+        let r = lay.rect(area);
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.07, 0.05, 0.75));
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.35, 0.25, 0.15, 1.0));
+    }
+
+    /// The lines that say what retorts do, and for the line each begins with its name.
+    fn retort_lines(&self, retorts: &[Retort]) -> Vec<(String, Option<String>)> {
+        let mut out = Vec::new();
+        for &retort in retorts {
+            let name = self.retort_name(retort);
+            let key = retort_key(
+                self.game
+                    .content()
+                    .as_loaded()
+                    .rules
+                    .retorts
+                    .get(retort)
+                    .num,
+            );
+            let text = if self.texts.has(&key) {
+                self.text_with(
+                    "create.retort_line",
+                    &Args::new()
+                        .text("retort", name.clone())
+                        .text("text", self.text(&key)),
+                )
+            } else {
+                name.clone()
+            };
+            let lines = self
+                .bm_wrap(0, &text, RETORT_HELP.2 - 8.0)
+                .into_iter()
+                .enumerate();
+            out.extend(lines.map(|(i, line)| (line, (i == 0).then(|| name.clone()))));
+        }
+        out
+    }
+
+    fn draw_retort_help(&mut self, lay: &Layout, retorts: &[Retort]) {
+        let lines = self.retort_lines(retorts);
+        if lines.is_empty() {
+            return;
+        }
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let (x, foot, w) = RETORT_HELP;
+        let top = foot - 7.0 * lines.len() as f32 - 3.0;
+        Self::dark_box(lay, (x, top, w, foot - top));
+        for (i, (line, name)) in lines.iter().enumerate() {
+            let y = top + 2.0 + 7.0 * i as f32;
+            self.draw_styled(view, &ng_ink(0, 50), line, x + 4.0, y);
+            if let Some(name) = name {
+                self.draw_styled(view, &ng_ink(0, 178), name, x + 4.0, y);
+            }
+        }
+    }
+
+    fn race_summary_box(&mut self, lay: &Layout, top: f32, race: Option<RaceId>) {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let x = RACE_COLUMNS[0];
+        let w = RACE_COLUMNS[1] + RACE_WIDTH - x;
+        Self::dark_box(lay, (x, top, w, RACE_HELP_FOOT - top));
         let Some(race) = race else {
             let hint = self.text("create.race_hint");
             for (i, line) in self.bm_wrap(0, &hint, w - 8.0).iter().enumerate() {
@@ -129,7 +198,7 @@ impl App {
             return;
         };
         let name = self.names.race(race.num()).to_string();
-        self.draw_styled(view, &ng_ink(1, 178), &name, x + 4.0, top + 4.0);
+        self.draw_styled(view, &ng_ink(1, 178), &name, x + 4.0, top + 3.0);
         let key = race_summary_key(race.num());
         let text = if self.texts.has(&key) {
             self.text(&key)
@@ -139,10 +208,10 @@ impl App {
         for (i, line) in self.bm_wrap(0, &text, w - 8.0).iter().enumerate() {
             self.draw_styled(
                 view,
-                &ng_ink(0, 187),
+                &ng_ink(0, 50),
                 line,
                 x + 4.0,
-                top + 15.0 + 7.0 * i as f32,
+                top + 12.0 + 7.0 * i as f32,
             );
         }
     }
@@ -308,14 +377,7 @@ impl CreateState {
         };
         let r = lay.rect((left, 182.0, 30.0, 14.0));
         let state = ui::hit(r, self.ng_input(), input);
-        app.draw_board(
-            lay,
-            Board::Small,
-            "ui.back",
-            (left, 182.0),
-            state.held(),
-            1.0,
-        );
+        app.draw_board(lay, Board::Small, "ui.back", (left, 182.0), state, 1.0);
         if state.clicked() {
             self.create_back(app);
         }
@@ -376,9 +438,9 @@ impl CreateState {
             "create.select_wizard"
         });
         app.draw_styled(view, &ng_title().center(), &title, 242.0, 1.0);
-        let clicked = input.mouse_pressed(MouseButton::Left) && self.ng_input();
         let mut chosen = None;
         let mut over = None;
+        let mut look = ui::Hit::None;
         for i in 0..total {
             let (col, row) = if i < left_count {
                 (LEFT, i)
@@ -386,10 +448,10 @@ impl CreateState {
                 (RIGHT, i - left_count)
             };
             let y = col.1 + step * row as f32;
-            let hot = ui::hit(lay.rect((col.0, y, 70.0, 17.0)), self.ng_input(), input).hovered();
-            if hot {
-                over = Some(i);
-                if clicked {
+            let state = ui::hit(lay.rect((col.0, y, 70.0, 17.0)), self.ng_input(), input);
+            if state.hovered() {
+                (over, look) = (Some(i), state);
+                if state.clicked() {
                     chosen = Some(i);
                 }
             }
@@ -403,10 +465,16 @@ impl CreateState {
             } else {
                 (245.0, i - left_count, PLATES + (i - left_count).min(PLATES))
             };
-            let hot = over == Some(i);
-            let shift = if hot { 1.0 } else { 0.0 };
+            let state = if over == Some(i) { look } else { ui::Hit::None };
+            let shift = state.push();
             let y = 27.0 + step * row as f32;
             app.draw_pic(lay, "newgame", 9 + plate, 0, x0 + shift, y + shift);
+            app.light_pic(
+                lay,
+                ("newgame", 9 + plate, 0),
+                (x0 + shift, y + shift),
+                state,
+            );
             let name = defs
                 .get(i)
                 .map_or_else(|| app.text("create.custom"), |d| d.1.clone());
@@ -430,13 +498,8 @@ impl CreateState {
                         .filter(|&r| build.books_in(r) > 0)
                         .collect();
                     self.ng_shelf(app, lay, &shelf, &|r| build.books_in(r));
-                    let names: Vec<String> =
-                        build.retorts.iter().map(|&r| app.retort_name(r)).collect();
-                    if let Some(first) = names.first() {
-                        let text = format!("{first}{}", app.text("ui.full_stop"));
-                        app.draw_styled(view, &ng_ink(0, 187), &text, 13.0, 181.0);
-                        app.draw_styled(view, &ng_ink(0, 178), &text, 12.0, 180.0);
-                    }
+                    let retorts: Vec<Retort> = build.retorts.iter().copied().collect();
+                    app.draw_retort_help(lay, &retorts);
                 }
             }
         }
@@ -543,7 +606,6 @@ impl CreateState {
     fn step_race(&mut self, app: &mut App, lay: &Layout, input: &Input) {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         app.draw_pic(lay, "newgame", 54, 0, 164.0, 18.0);
-        app.draw_pic(lay, "newgame", 55, 0, 166.0, 34.0);
         let portrait = self.build.portrait.map(usize::from);
         let title = app.text("create.select_race");
         app.ng_frame(lay, &title, portrait);
@@ -553,7 +615,7 @@ impl CreateState {
         let retort = app.game.content().rules.config.targets.myrran_retort;
         let myrran = self.build.retorts.contains(&retort);
         let (arcanian, myrran_list) = app.race_lists();
-        let (step, myrran_heading, myrran_top) = race_places(arcanian.len(), myrran_list.len());
+        let (step, help_top) = race_places(arcanian.len().max(myrran_list.len()));
         let myrror: std::collections::BTreeSet<u16> =
             (app.game.content().rules.races.defs().iter())
                 .filter(|r| r.myrror)
@@ -563,36 +625,24 @@ impl CreateState {
         self.race_pick = self.race_pick.filter(|&r| on_myrror(r) == myrran);
         let live = self.ng_input();
         let clicked = input.mouse_pressed(MouseButton::Left) && live;
-        let (arcanian_title, myrran_title) =
-            (app.text("create.arcanian"), app.text("create.myrran"));
-        app.draw_styled(
-            view,
-            &ng_ink(3, 180)
-                .shadow()
-                .edge(Color::new(0.0, 0.0, 0.0, 1.0))
-                .center(),
-            &arcanian_title,
-            199.0,
-            25.0,
-        );
-        app.draw_styled(
-            view,
-            &ng_ink(3, 180)
-                .shadow()
-                .edge(Color::new(0.0, 0.0, 0.0, 1.0))
-                .center(),
-            &myrran_title,
-            199.0,
-            myrran_heading,
-        );
+        let columns = [
+            ("create.arcanian", &arcanian, RACE_COLUMNS[0]),
+            ("create.myrran", &myrran_list, RACE_COLUMNS[1]),
+        ];
         let mut chosen = None;
         let mut refused = None;
         let mut hovered = None;
-        for (list, top) in [(&arcanian, RACE_TOP), (&myrran_list, myrran_top)] {
+        for (title, list, left) in columns {
+            let title = app.text(title);
+            let style = ng_ink(3, 180).shadow().edge(Color::new(0.0, 0.0, 0.0, 1.0));
+            app.draw_styled(view, &style.center(), &title, left + RACE_WIDTH / 2.0, 25.0);
+            let height = help_top - RACE_TOP + 1.0;
+            App::dark_box(lay, (left, RACE_TOP - 3.0, RACE_WIDTH, height));
             for (i, &race) in list.iter().enumerate() {
                 let allowed = on_myrror(race) == myrran;
-                let y = top + step * i as f32;
-                let hot = ui::hit(lay.rect((168.0, y, 64.0, step.min(8.0))), live, input).hovered();
+                let y = RACE_TOP + step * i as f32;
+                let cell = lay.rect((left, y, RACE_WIDTH, step));
+                let hot = ui::hit(cell, live, input).hovered();
                 if hot {
                     hovered = Some(race);
                 }
@@ -604,12 +654,11 @@ impl CreateState {
                 } else {
                     50
                 };
-                let font = if step < RACE_ROW { 0 } else { 2 };
                 let name = app.names.race(race.num()).to_string();
-                app.draw_styled(view, &ng_ink(font, 2), &name, 179.0, y + 1.0);
-                app.draw_styled(view, &ng_ink(font, ink), &name, 178.0, y);
+                app.draw_styled(view, &ng_ink(0, 2), &name, left + 13.0, y + 1.0);
+                app.draw_styled(view, &ng_ink(0, ink), &name, left + 12.0, y);
                 if picked {
-                    app.draw_pic(lay, "newgame", 52, 0, 169.0, y);
+                    app.draw_pic(lay, "newgame", 52, 0, left + 3.0, y);
                 }
                 if hot && clicked {
                     if allowed {
@@ -624,7 +673,7 @@ impl CreateState {
                 }
             }
         }
-        app.race_summary_box(lay, view, hovered.or(self.race_pick));
+        app.race_summary_box(lay, help_top, hovered.or(self.race_pick));
         if let Some(key) = refused {
             self.warn = Some(app.text(key));
         }
@@ -798,12 +847,73 @@ mod tests {
         assert_eq!(seen, (0..10).collect::<Vec<u8>>());
     }
 
+    /// Every mod of a game version with the shipped rules, and the app that plays it.
+    fn every_version() -> Vec<(String, App)> {
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        let mut dirs = vec![Vec::new()];
+        for entry in std::fs::read_dir(f4x_def::testdir::mods_dir()).expect("the mods") {
+            let dir = entry.expect("an entry").path();
+            if dir.join("mod.ron").exists() {
+                dirs.push(vec![dir]);
+            }
+        }
+        (dirs.into_iter())
+            .map(|dirs| {
+                let name = format!("{dirs:?}");
+                let mods = ModList::load(&dirs, GAME_VERSION).expect("the mod");
+                let mut content = mods.layers(Part::Content);
+                content.push(f4x_def::testdir::shipped_dir());
+                let content: Vec<_> = content.iter().map(|p| p.as_path()).collect();
+                let content = f4x_def::load::load_content_layers(&content).expect("content");
+                let mut lang: Vec<_> = (mods.layers(Part::Text).iter())
+                    .filter_map(|d| d.parent().map(std::path::Path::to_path_buf))
+                    .collect();
+                lang.push(crate::test_app::LANG_CONTENT.into());
+                let lang: Vec<_> = lang.iter().map(|p| p.as_path()).collect();
+                let mut app = App::for_test_with(content);
+                app.texts = crate::text::load_texts(&lang, "en").expect("the texts");
+                (name, app)
+            })
+            .collect()
+    }
+
     #[test]
-    fn the_race_rows_fit_however_many_races_there_are() {
-        for (arcanian, myrran) in [(9, 5), (10, 8), (8, 10)] {
-            let (step, heading, top) = race_places(arcanian, myrran);
-            assert!(RACE_TOP + step * arcanian as f32 <= heading);
-            assert!(top + step * (myrran - 1) as f32 <= RACE_LAST_ROW);
+    fn what_a_ready_made_wizards_retorts_do_is_told_in_the_room_there_is() {
+        let mut seen = 0;
+        for (version, app) in every_version() {
+            for def in app.game.content().rules.wizards.defs() {
+                for heroes in [true, false] {
+                    let (_, retorts) = def.loadout(heroes);
+                    for &retort in retorts {
+                        let num = app.game.content().rules.retorts.get(retort).num;
+                        assert!(app.texts.has(&retort_key(num)), "{version}: retort {num}");
+                    }
+                    let lines = app.retort_lines(retorts).len();
+                    assert!(lines <= RETORT_HELP_LINES, "{version}: {} {lines}", def.id);
+                    seen += lines;
+                }
+            }
+        }
+        assert!(seen > 0, "no wizard has a retort");
+    }
+
+    #[test]
+    fn the_races_and_what_is_told_about_them_fit_the_race_step() {
+        for (version, app) in every_version() {
+            let (arcanian, myrran) = app.race_lists();
+            let (step, top) = race_places(arcanian.len().max(myrran.len()));
+            assert!(step >= 7.0, "{version}: the rows are too close");
+            let width = RACE_COLUMNS[1] + RACE_WIDTH - RACE_COLUMNS[0] - 8.0;
+            for race in app.game.content().rules.races.defs() {
+                let text = app.text(&race_summary_key(race.num));
+                let lines = app.bm_wrap(0, &text, width).len();
+                let end = top + 12.0 + 7.0 * lines as f32;
+                assert!(
+                    end <= RACE_HELP_FOOT + 1.0,
+                    "{version}: {} ends at {end}",
+                    race.id
+                );
+            }
         }
     }
 }

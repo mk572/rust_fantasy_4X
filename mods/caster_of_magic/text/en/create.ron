@@ -1,0 +1,7 @@
+// What the retorts this mod changes do, in a line or two (`create.retort.NUM`, by the number in `retorts.ron`).
+{
+    "create.retort.7": "Your research is 25% faster, with 15 more each turn.",
+    "create.retort.10": "50% more casting skill to start with, and it grows 50% faster.",
+    "create.retort.14": "Arcane spells research twice as fast, your dispels are twice as strong and your spells hard to dispel.",
+    "create.retort.17": "Magic items cost half to make, and other arcane spells 25% less.",
+}

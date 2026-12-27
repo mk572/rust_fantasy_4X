@@ -98,8 +98,8 @@ impl App {
         let size = vec2(tex.width(), tex.height());
         let p = lay.point(at.0, at.1);
         let state = ui::hit(Rect::new(p.x, p.y, size.x * s, size.y * s), true, input);
-        crate::menu_bar_art::draw_button(&tex, p, size * s, s, state.held(), WHITE);
-        let push = f32::from(u8::from(state.held()));
+        crate::menu_bar_art::draw_button(&tex, p, size * s, s, state, WHITE);
+        let push = state.push();
         let label = self.text(key);
         self.draw_styled(
             (lay.origin.x, lay.origin.y, s),

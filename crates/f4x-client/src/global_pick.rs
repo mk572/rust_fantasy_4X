@@ -2,7 +2,7 @@
 //! `SPLMASTR.c`): Disjunction (and its True version) ends one, Spell Binding takes one over.
 
 use crate::font::Style;
-use crate::frame::{Align, Layout};
+use crate::frame::{Align, Disabled, Layout};
 use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::Modal;
@@ -161,10 +161,7 @@ impl App {
         at: (f32, f32),
         input: &Input,
     ) -> bool {
-        let rect = lay.rect((at.0, at.1, 9.0, 9.0));
-        let hovered = ui::hit(rect, true, input) != ui::Hit::None;
-        self.draw_pic(lay, lbx, entry, usize::from(hovered), at.0, at.1);
-        ui::hit(rect, true, input).clicked()
+        self.pic_button(lay, (lbx, entry), at, (true, Disabled::Frame(0)), input)
     }
 
     fn global_pick_frame(&mut self, mut pick: Global, input: &Input) -> Option<Global> {

@@ -399,8 +399,8 @@ impl App {
     }
 }
 
-const TAB_WIDTH: f32 = 70.0;
-const TAB_GAP: f32 = 2.0;
+pub(crate) const TAB_WIDTH: f32 = 70.0;
+pub(crate) const TAB_GAP: f32 = 2.0;
 const MARGIN: f32 = 3.0;
 const TAB_HEIGHT: f32 = 17.0;
 pub(crate) const COLUMN: usize = 15;
@@ -455,12 +455,33 @@ impl App {
         input: &Input,
     ) -> Option<Tab> {
         let all = rows();
+        let tabs: Vec<(String, usize)> = (Tab::ALL.iter())
+            .map(|&tab| {
+                let changed = all.iter().filter(|r| r.tab == tab && own.contains(&r.id));
+                (self.text(tab_key(tab)).to_string(), changed.count())
+            })
+            .collect();
+        let current = Tab::ALL.iter().position(|&t| t == current);
+        self.tab_column(&at.lay, at.y, &tabs, current, input)
+            .map(|i| Tab::ALL[i])
+    }
+
+    /// The tabs at the left edge of a screen of settings, each with how many of its settings are chosen.
+    pub(crate) fn tab_column(
+        &mut self,
+        lay: &Layout,
+        top: f32,
+        tabs: &[(String, usize)],
+        current: Option<usize>,
+        input: &Input,
+    ) -> Option<usize> {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
         let mut clicked = None;
-        for (i, tab) in Tab::ALL.into_iter().enumerate() {
-            let y = at.y + 2.0 + i as f32 * (TAB_HEIGHT + 1.0);
-            let on = tab == current;
+        for (i, (name, count)) in tabs.iter().enumerate() {
+            let y = top + 2.0 + i as f32 * (TAB_HEIGHT + 1.0);
+            let on = current == Some(i);
             let w = TAB_WIDTH + if on { TAB_GAP + 3.0 } else { 0.0 };
-            let r = at.lay.rect((MARGIN, y, w, TAB_HEIGHT));
+            let r = lay.rect((MARGIN, y, w, TAB_HEIGHT));
             let state = ui::hit(r, true, input);
             let fill = if on {
                 Color::new(0.5, 0.38, 0.26, 1.0)
@@ -471,35 +492,24 @@ impl App {
             };
             draw_rectangle(r.x, r.y, r.w, r.h, fill);
             draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.65, 0.5, 0.35, 1.0));
-            let count = all
-                .iter()
-                .filter(|r| r.tab == tab && own.contains(&r.id))
-                .count();
             let ink = Ink::Set(if on {
                 font_ramp::NOTIFY_TEXT
             } else {
                 font_ramp::DIALOG_TEXT
             });
-            let name = self.text(tab_key(tab));
-            let lines = self.bm_wrap(1, &name, TAB_WIDTH - 16.0);
+            let lines = self.bm_wrap(1, name, TAB_WIDTH - 16.0);
             let first = y + (TAB_HEIGHT - 8.0 * lines.len() as f32) / 2.0;
             for (n, line) in lines.iter().enumerate() {
                 let ly = first + 8.0 * n as f32;
-                self.stone_text(at.view(), 1, ink, line, MARGIN + 4.0, ly, Align::Left);
+                self.stone_text(view, 1, ink, line, MARGIN + 4.0, ly, Align::Left);
             }
-            if count > 0 {
-                self.stone_text(
-                    at.view(),
-                    1,
-                    Ink::Flat(RED),
-                    &count.to_string(),
-                    MARGIN + TAB_WIDTH - 3.0,
-                    y + 5.0,
-                    Align::Right,
-                );
+            if *count > 0 {
+                let x = MARGIN + TAB_WIDTH - 3.0;
+                let count = count.to_string();
+                self.stone_text(view, 1, Ink::Flat(RED), &count, x, y + 5.0, Align::Right);
             }
             if state.clicked() {
-                clicked = Some(tab);
+                clicked = Some(i);
             }
         }
         clicked

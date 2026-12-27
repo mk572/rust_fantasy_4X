@@ -1,7 +1,7 @@
 //! The score options of a new game, in the place of the Custom screen where a mod has them
 //! (`docs/game-settings.md` section 5.4).
 
-use crate::custom_screen::Mode;
+use crate::custom_screen::{Mode, TAB_GAP, TAB_WIDTH};
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::frame::{Align, Layout};
@@ -20,7 +20,11 @@ const FRAME: Color = Color::new(0.65, 0.5, 0.35, 1.0);
 const HOVER: Color = Color::new(0.5, 0.38, 0.26, 1.0);
 
 const MARGIN: f32 = 3.0;
-const TOP: f32 = 19.0;
+const TOP: f32 = 10.0;
+/// The rows of a long tab move closer together, but no closer than this.
+const LEAST_ROW: f32 = 7.0;
+/// The lower edge of the box, where the buttons are.
+const FOOT: f32 = 27.0;
 const ROW: f32 = 9.0;
 const HEIGHT: f32 = 184.0;
 const CHECK: f32 = 6.0;
@@ -34,6 +38,16 @@ pub(crate) fn help_key(num: u8) -> String {
     format!("options.score_help.{num}")
 }
 
+pub(crate) fn tab_key(num: u8) -> String {
+    format!("options.score_tab.{num}")
+}
+
+/// How far apart the rows of a tab are.
+fn row_step(rows: usize) -> f32 {
+    let room = HEIGHT - TOP - FOOT;
+    (room / rows.max(1) as f32).clamp(LEAST_ROW, ROW)
+}
+
 /// A percent of the score as the factor the player reads: 125 is 1.25.
 fn factor(texts: &Texts, percent: i32) -> String {
     let n = format!("{}.{:02}", percent / 100, percent % 100);
@@ -43,8 +57,8 @@ fn factor(texts: &Texts, percent: i32) -> String {
 pub(crate) struct ScoreOptionPage {
     chosen: ChosenOptions,
     mode: Mode,
-    page: usize,
-    /// The option whose help is shown: the last one under the mouse, at first the first of the page.
+    tab: usize,
+    /// The option whose help is shown: the last one under the mouse, at first the first of the tab.
     told: Option<u8>,
 }
 
@@ -53,14 +67,18 @@ impl ScoreOptionPage {
         Self {
             chosen,
             mode,
-            page: 0,
+            tab: 0,
             told: None,
         }
     }
 
     pub(crate) fn turn(&mut self, def: &SettingsDef, back: bool) {
-        let pages = def.score_option_pages().len().max(1);
-        self.page = (self.page + if back { pages - 1 } else { 1 }) % pages;
+        let tabs = def.score_option_tabs.len().max(1);
+        self.show((self.tab + if back { tabs - 1 } else { 1 }) % tabs);
+    }
+
+    fn show(&mut self, tab: usize) {
+        self.tab = tab;
         self.told = None;
     }
 
@@ -97,16 +115,16 @@ impl ScoreOptionPage {
         app: &mut App,
         lay: &Layout,
         (x, y, width): (f32, f32, f32),
-        options: &[ScoreOption],
+        options: &[&ScoreOption],
         input: &Input,
     ) -> Option<u8> {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
         let light = Ink::Set(font_ramp::DIALOG_TEXT);
+        let step = row_step(options.len());
         let mut clicked = None;
         for (i, option) in options.iter().enumerate() {
-            let y = y + i as f32 * ROW;
-            let r = lay.rect((x, y - 1.0, width, ROW));
+            let y = y + i as f32 * step;
+            let r = lay.rect((x, y - 1.0, width, step));
             let state = ui::hit(r, true, input);
             if state.hovered() {
                 self.told = Some(option.num);
@@ -115,10 +133,6 @@ impl ScoreOptionPage {
                 }
             }
             let name = app.text(&name_key(option.num));
-            if option.heading {
-                app.stone_text(view, 1, gold, &name, x + 2.0, y, Align::Left);
-                continue;
-            }
             let built = option.is_built();
             let ink = if built { light } else { Ink::Flat(GREY) };
             let b = lay.rect((x + 2.0, y, CHECK, CHECK));
@@ -129,7 +143,7 @@ impl ScoreOptionPage {
                 draw_rectangle(m.x, m.y, m.w, m.h, ui::GOLD);
             }
             app.stone_text(view, 1, ink, &name, x + 11.0, y, Align::Left);
-            let score = factor(app.texts(), option.score_percent.map_or(100, i32::from));
+            let score = factor(app.texts(), i32::from(option.score_percent));
             app.stone_text(view, 1, ink, &score, x + width - 2.0, y, Align::Right);
             if state.clicked() {
                 clicked = Some(option.num);
@@ -165,7 +179,7 @@ impl ScoreOptionPage {
             let args = Args::new().text("others", names.join(", "));
             add(light, &app.text_with("options.score_excludes", &args));
         }
-        if !option.heading && !option.is_built() {
+        if !option.is_built() {
             add(Ink::Flat(GREY), &app.text("options.score_unbuilt"));
         }
         for (i, (ink, line)) in lines.iter().enumerate() {
@@ -176,7 +190,7 @@ impl ScoreOptionPage {
 }
 
 impl App {
-    pub(crate) fn open_score_options(&mut self, mode: Mode, page: usize) {
+    pub(crate) fn open_score_options(&mut self, mode: Mode, tab: usize) {
         let (chosen, screen) = match mode {
             Mode::NewGame => (self.options.score, Screen::Options),
             Mode::Defaults => (
@@ -186,7 +200,7 @@ impl App {
             Mode::Running => (self.game.settings().score_options, Screen::GameSettings),
         };
         let mut open = ScoreOptionPage::new(mode, chosen);
-        open.page = page;
+        open.tab = tab;
         self.open_page(screen, open);
     }
 }
@@ -201,30 +215,33 @@ impl Page for ScoreOptionPage {
         let lay = Layout::with_width(width + 2.0 * MARGIN);
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let top = crate::resolution::DESIGN_H - HEIGHT - 1.0;
-        let light = Ink::Set(font_ramp::DIALOG_TEXT);
         let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
-        let middle = MARGIN + width / 2.0;
         let def = &app.game.content().as_loaded().settings.clone();
-        let pages = def.score_option_pages();
-        self.page = self.page.min(pages.len().saturating_sub(1));
+        let tabs = &def.score_option_tabs;
+        self.tab = self.tab.min(tabs.len().saturating_sub(1));
+        let names: Vec<(String, usize)> = (tabs.iter())
+            .map(|t| {
+                let chosen = t.options.iter().filter(|&&n| self.chosen.has(n));
+                (app.text(&tab_key(t.num)).to_string(), chosen.count())
+            })
+            .collect();
+        let turned = app.tab_column(&lay, top, &names, Some(self.tab), input);
 
-        app.draw_wide_stone_box(&lay, MARGIN, top, width, HEIGHT);
+        let left = MARGIN + TAB_WIDTH + TAB_GAP;
+        let width = width - TAB_WIDTH - TAB_GAP;
+        let middle = left + width / 2.0;
+        app.draw_wide_stone_box(&lay, left, top, width, HEIGHT);
         let title = app.text("options.score_title");
         let style = Style::sh_nearest(5, ui::GOLD).center();
         app.draw_styled(view, &style, &title, middle, 1.0);
-        let args = Args::new()
-            .count("n", self.page + 1)
-            .count("all", pages.len());
-        let of = app.text_with("options.score_page", &args);
-        app.stone_text(view, 1, light, &of, middle, top + 7.0, Align::Center);
 
-        let list = (MARGIN + EDGE, top + TOP, width / 2.0 - EDGE - 6.0);
-        let options = pages.get(self.page).copied().unwrap_or_default();
+        let list = (left + EDGE, top + TOP, width / 2.0 - EDGE + 4.0);
+        let options = (tabs.get(self.tab)).map_or_else(Vec::new, |t| def.options_of_tab(t));
         self.told = self.told.or(options.first().map(|o| o.num));
-        if let Some(num) = self.draw_list(app, &lay, list, options, input) {
+        if let Some(num) = self.draw_list(app, &lay, list, &options, input) {
             self.click(def, num);
         }
-        let help = (middle + 6.0, top + TOP, width / 2.0 - EDGE - 12.0);
+        let help = (middle + 10.0, top + TOP, width / 2.0 - EDGE - 12.0);
         self.draw_help(app, &lay, help, def);
 
         let game = app.options.settings(def);
@@ -239,32 +256,19 @@ impl Page for ScoreOptionPage {
         app.stone_text(view, 1, gold, &total, middle, buttons + 3.0, Align::Center);
 
         let label = app.text("ui.back");
-        let back = app.red_button_sized(&lay, &label, MARGIN + 20.0, buttons, 60.0, input);
+        let back = app.red_button_sized(&lay, &label, left + 20.0, buttons, 60.0, input);
         let mut ok = false;
         if self.mode != Mode::Running {
             let label = app.text("ui.ok");
-            let x = MARGIN + width - 80.0;
+            let x = left + width - 80.0;
             ok = app.red_button_sized(&lay, &label, x, buttons, 60.0, input);
         }
-        let mut turned = None;
-        if pages.len() > 1 {
-            for (key, x, before) in [
-                ("options.score_before", middle - 98.0, true),
-                ("options.score_next", middle + 58.0, false),
-            ] {
-                let label = app.text(key);
-                if app.red_button_sized(&lay, &label, x, buttons, 40.0, input) {
-                    turned = Some(before);
-                }
-            }
-        }
-        if input.key_pressed(KeyCode::Left) {
-            turned = Some(true);
-        } else if input.key_pressed(KeyCode::Right) {
-            turned = Some(false);
-        }
-        if let Some(before) = turned {
-            self.turn(def, before);
+        if let Some(tab) = turned {
+            self.show(tab);
+        } else if input.key_pressed(KeyCode::Up) || input.key_pressed(KeyCode::Left) {
+            self.turn(def, true);
+        } else if input.key_pressed(KeyCode::Down) || input.key_pressed(KeyCode::Right) {
+            self.turn(def, false);
         }
         if ok || (self.mode != Mode::Running && input.key_pressed(KeyCode::Enter)) {
             self.keep(app);
@@ -309,6 +313,16 @@ mod tests {
                 for key in [name_key(option.num), help_key(option.num)] {
                     assert!(texts.has(&key), "{dir}: no text for {key}");
                 }
+            }
+            for tab in &content.settings.score_option_tabs {
+                let key = tab_key(tab.num);
+                assert!(texts.has(&key), "{dir}: no text for {key}");
+                let rows = tab.options.len() as f32;
+                let room = HEIGHT - TOP - FOOT;
+                assert!(
+                    rows * row_step(tab.options.len()) <= room,
+                    "{dir}: {key} is too long"
+                );
             }
         }
     }
@@ -356,19 +370,19 @@ mod tests {
     }
 
     #[test]
-    fn the_pages_go_round_and_every_one_of_them_draws() {
+    fn the_tabs_go_round_and_every_one_of_them_draws() {
         for (dir, content, _) in with_options() {
             let def = content.settings.clone();
             let mut app = App::for_test_with(content);
             let mut page = ScoreOptionPage::new(Mode::NewGame, ChosenOptions::default());
-            let count = def.score_option_pages().len();
+            let count = def.score_option_tabs.len();
             for _ in 0..count {
                 page.frame(&mut app, &Input::default());
                 page.turn(&def, false);
             }
-            assert_eq!(page.page, 0, "{dir}");
+            assert_eq!(page.tab, 0, "{dir}");
             page.turn(&def, true);
-            assert_eq!(page.page, count - 1, "{dir}");
+            assert_eq!(page.tab, count - 1, "{dir}");
         }
     }
 }

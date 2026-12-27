@@ -1,7 +1,7 @@
 use crate::action_button_art::Action;
 use crate::font::Style;
 use crate::gfx::{
-    draw_rectangle, draw_texture_ex, get_time, screen_height, screen_width, Texture2D,
+    draw_glow, draw_rectangle, draw_texture_ex, get_time, screen_height, screen_width, Texture2D,
 };
 use crate::input::Input;
 use crate::spell_art::Role;
@@ -254,11 +254,36 @@ impl App {
             (false, Disabled::Fade(alpha)) => tint = Color::new(1.0, 1.0, 1.0, alpha),
             _ => {}
         }
+        // A picture without a pressed look of its own is moved instead.
+        let mut push = 0.0;
         if self.art_picture(lbx, entry, frame).is_none() {
             frame = 0;
+            push = state.push();
         }
-        self.draw_pic_tinted(lay, lbx, entry, frame, x, y, tint);
+        self.draw_pic_tinted(lay, lbx, entry, frame, x + push, y + push, tint);
+        self.light_pic(lay, (lbx, entry, frame), (x + push, y + push), state);
         state.clicked()
+    }
+
+    /// Lights up a picture just drawn there if the mouse is on it.
+    pub(crate) fn light_pic(
+        &mut self,
+        lay: &Layout,
+        (lbx, entry, frame): (&str, usize, usize),
+        (x, y): (f32, f32),
+        state: ui::Hit,
+    ) {
+        if !state.hovered() {
+            return;
+        }
+        if let Some(tex) = self.art_picture(lbx, entry, frame) {
+            let at = lay.point(x, y);
+            let params = DrawTextureParams {
+                dest_size: Some(crate::resolution::logical_size(&tex) * lay.scale),
+                ..Default::default()
+            };
+            draw_glow(&tex, at.x, at.y, params);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -322,14 +347,17 @@ impl App {
             let size = vec2(up.width(), up.height()) * s;
             let at = lay.point(x, spot::MENU_Y);
             let state = ui::hit(Rect::new(at.x, at.y, size.x, size.y), true, input);
-            crate::menu_bar_art::draw_button(&up, at, size, s, state.held(), WHITE);
+            crate::menu_bar_art::draw_button(&up, at, size, s, state, WHITE);
             let label = self.text(crate::menu_bar_art::KEYS[i]);
             self.draw_styled_in(
                 &crate::menu_bar_art::label_font(),
                 (lay.origin.x, lay.origin.y, s),
                 &crate::menu_bar_art::label_style(),
                 &label,
-                (x + up.width() / 2.0 + 0.5, spot::MENU_Y + 1.0),
+                (
+                    x + up.width() / 2.0 + 0.5 + state.push(),
+                    spot::MENU_Y + 1.0 + state.push(),
+                ),
             );
             if state.clicked() {
                 click.menu = Some(i);
@@ -457,18 +485,16 @@ impl App {
             let size = vec2(tex.width(), tex.height());
             let p = lay.point(bx, by);
             let state = ui::hit(Rect::new(p.x, p.y, size.x * s, size.y * s), true, input);
-            let push = if state.held() { 2.0 } else { 0.0 };
+            let push = 2.0 * state.push();
             let at = lay.point(bx + push, by + push);
-            draw_texture_ex(
-                &tex,
-                at.x,
-                at.y,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(size * s),
-                    ..Default::default()
-                },
-            );
+            let params = DrawTextureParams {
+                dest_size: Some(size * s),
+                ..Default::default()
+            };
+            draw_texture_ex(&tex, at.x, at.y, WHITE, params.clone());
+            if state.hovered() {
+                draw_glow(&tex, at.x, at.y, params);
+            }
             let label = self.text("ui.next_turn");
             for style in crate::action_button_art::next_turn_styles() {
                 self.draw_styled_in(

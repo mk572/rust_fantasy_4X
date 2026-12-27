@@ -3,7 +3,7 @@
 //! `World::spell_takes_extra_mana`) asks how much to put into it before it is cast.
 
 use crate::font::Style;
-use crate::frame::{Align, Layout};
+use crate::frame::{Align, Disabled, Layout};
 use crate::gfx::{draw_rectangle, draw_rectangle_lines, get_time};
 use crate::input::Input;
 use crate::modal::Modal;
@@ -150,8 +150,9 @@ impl Modal for ExtraMana {
         }
         app.draw_pic(&lay, "spellscr", 3, 0, x + at + 5.0, y + 22.0);
 
-        let ok = app.draw_pic(&lay, "spellscr", 42, 0, x + 123.0, y + 18.0);
-        let ok_hit = ok.is_some_and(|r| ui::hit(r, true, input).clicked());
+        let ok_at = (x + 123.0, y + 18.0);
+        let look = (true, Disabled::Frame(0));
+        let ok_hit = app.pic_button(&lay, ("spellscr", 42), ok_at, look, input);
         let cancel_text = app.text("ui.cancel");
         let cancel_at = (x + 4.0, y + bh + 3.0);
         app.draw_styled(

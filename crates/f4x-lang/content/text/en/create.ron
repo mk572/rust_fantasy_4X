@@ -37,4 +37,32 @@
     "create.race.15": "Cat folk of Myrror, born hunters and mystics. Their troops are quick, tough and drink blood, their cities make some power and they thrive in forests. Grow slowly.", // rakhshasa
     "create.race.16": "A winged people of Arcanus: every soldier flies and strikes first, in smaller companies. Very slow growth, no harbours, and room to live among mountains.", // hawkmen
     "create.race.17": "Fungus folk of Myrror. They breed at a furious rate and field large, cheap, frail companies with strange specialists that need the right land. Restless everywhere.", // goblin
+    // What a retort does, in a line or two: the wizard step tells it of the ready-made wizards. A mod that changes the
+    // retort has its own.
+    "create.retort_line": "{retort}: {text}",
+    "create.retort.0": "Gold and mana change one for one, and your units have magic weapons.",
+    "create.retort.1": "All your units have one more level.",
+    "create.retort.2": "Chaos spells are cheaper and harder to dispel, and Chaos nodes give twice the power.",
+    "create.retort.3": "Nature spells are cheaper and harder to dispel, and Nature nodes give twice the power.",
+    "create.retort.4": "Sorcery spells are cheaper and harder to dispel, and Sorcery nodes give twice the power.",
+    "create.retort.5": "Your religious buildings give 50% more power and calm.",
+    "create.retort.6": "Your religious buildings give 50% more power and calm.",
+    "create.retort.7": "Your research is 25% faster.",
+    "create.retort.8": "Battle spells cost no more far from home, and the upkeep of your spells is halved.",
+    "create.retort.9": "You start on Myrror with a Myrror race.",
+    "create.retort.10": "10 more casting skill, which also grows faster, and your spells are harder to dispel.",
+    "create.retort.11": "25% more mana from your power.",
+    "create.retort.12": "Nodes give twice the power and cannot dispel your spells.",
+    "create.retort.13": "10 fame to start with, and twice as many offers from heroes, mercenaries and merchants.",
+    "create.retort.14": "Arcane spells are 25% cheaper, and your dispels are twice as strong.",
+    "create.retort.15": "Summoning spells are 25% cheaper.",
+    "create.retort.16": "Heroes, mercenaries and items cost half, and others take what you do more kindly.",
+    "create.retort.17": "Magic items cost half to make.",
+    "create.retort.18": "Your religious buildings make 75% more power and calm more unrest.",
+    "create.retort.19": "Overland spells cost a third less, but not summonings and items.",
+    "create.retort.20": "Your units are safe from node auras, and your nodes make more mana as the game goes on.",
+    "create.retort.21": "Units defending your cities fight better, and cities of your home race grow larger.",
+    "create.retort.22": "Your units have +1 defense, and your heroes fight better still.",
+    "create.retort.23": "Spells of the realm you have most books of are cheaper and harder to dispel.",
+    "create.retort.24": "Each of your books improves your cities.",
 }

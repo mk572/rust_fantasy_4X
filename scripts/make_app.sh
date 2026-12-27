@@ -5,12 +5,12 @@
 # shipped rules, texts and client tables, an icon and an Info.plist, signed ad hoc (no developer
 # account; the right-click Open steps are in packaging/macos/README-macOS.txt).
 #
-#   scripts/make_app.sh [--dist] [--link-assets] [--open]
+#   scripts/make_app.sh [--dist] [--link-assets] [--mod-art] [--open]
 #   scripts/make_app.sh -h | --help
 set -eu
 usage() {
     cat <<'USAGE'
-Usage: make_app.sh [--dist] [--link-assets] [--open]
+Usage: make_app.sh [--dist] [--link-assets] [--mod-art] [--open]
        make_app.sh -h | --help
 
 Build target/Fantasy4X.app (the game) and "target/Fantasy 4X Setup.app" (the setup program) for Apple
@@ -26,6 +26,9 @@ Options:
   --link-assets   for play on this machine: point ~/Library/Application Support/Fantasy4X/assets-local
                   at this repository's assets-local (the original's art and sound, extracted by
                   f4x-extract); this is outside the project, so it only happens when asked for
+  --mod-art       for play on this machine: put the mods' own pictures and sounds (mods/*/assets-local, made
+                  from this machine's copies of the games) into the app; not to be given away, so not with
+                  --dist. Without it a mod's own wizards and units have no pictures
   --open          open the game when it is built
   -h, --help      print this help and exit
 
@@ -36,16 +39,22 @@ USAGE
 }
 dist=0
 link_assets=0
+mod_art=0
 open_after=0
 for arg in "$@"; do
     case "$arg" in
         -h|--help) usage; exit 0 ;;
         --dist) dist=1 ;;
         --link-assets) link_assets=1 ;;
+        --mod-art) mod_art=1 ;;
         --open) open_after=1 ;;
         *) echo "make_app: unknown option: $arg (see --help)" >&2; exit 2 ;;
     esac
 done
+if [ "$dist" = 1 ] && [ "$mod_art" = 1 ]; then
+    echo "make_app: --mod-art pictures stay on this machine, so not with --dist" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 
@@ -81,7 +90,7 @@ make_bundle() {
     if [ "$program" = f4x-client ]; then
         cp -R mods "$res/mods"
         # What was imported from the player's copy of a game stays on this machine.
-        rm -rf "$res"/mods/*/assets-local
+        [ "$mod_art" = 1 ] || rm -rf "$res"/mods/*/assets-local
     fi
     cp packaging/macos/Fantasy4X.icns "$res/Fantasy4X.icns"
     find "$bundle" \( -name '.DS_Store' -o -name '*.orig' \) -type f -delete

@@ -116,7 +116,7 @@ the computer player's own decisions here: there it pays half for a merchant's it
 
 ## Score options
 
-The mod's "Score Modifiers" screen is in, with its 87 lines on six pages and Easy Lairs of Caster of Magic II beside
+The mod's "Score Modifiers" screen is in, with its options sorted into tabs by topic instead of six pages, and Easy Lairs of Caster of Magic II beside
 Savage Lairs (`score_options` of `rules_settings.ron`, texts in `text/en/score_option.ron`). An option without `changes` and
 `rules` there is greyed out. The numbers 1 to 29 are Caster of Magic II's too, which has a screen of its own (`caster-of-magic-2.md`).
 

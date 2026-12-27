@@ -18,7 +18,7 @@ use f4x_def::rules::{CastContext, ItemKind, ItemPowerDef, ItemRules, Rules};
 use macroquad::prelude::*;
 
 use crate::craft_art::TAB_KEYS;
-use crate::frame::Layout;
+use crate::frame::{Disabled, Layout};
 use crate::view::{App, Screen, HUMAN};
 
 pub(crate) const KINDS: &[ItemKind] = &[
@@ -302,14 +302,16 @@ impl App {
         let pages = spells.len().div_ceil(SPELLS_PER_PAGE).max(1);
         pick.page = pick.page.min(pages - 1);
         if pick.page > 0 {
-            let r = self.draw_pic(lay, "spells", 1, 0, bx + 13.0, by + 4.0);
-            if r.is_some_and(|r| ui::hit(r, click, input).clicked()) {
+            let at = (bx + 13.0, by + 4.0);
+            let look = (click, Disabled::Frame(0));
+            if self.pic_button(lay, ("spells", 1), at, look, input) {
                 pick.page -= 1;
             }
         }
         if pick.page + 1 < pages {
-            let r = self.draw_pic(lay, "spells", 2, 0, bx + 258.0, by + 4.0);
-            if r.is_some_and(|r| ui::hit(r, click, input).clicked()) {
+            let at = (bx + 258.0, by + 4.0);
+            let look = (click, Disabled::Frame(0));
+            if self.pic_button(lay, ("spells", 2), at, look, input) {
                 pick.page += 1;
             }
         }
@@ -365,8 +367,8 @@ impl App {
                     bx + 158.0 + 23.0 * n as f32 - 140.0 * col as f32,
                     by + 11.0 + row * 10.0 + 10.0 * col as f32,
                 );
-                let r = self.draw_pic(lay, "spellscr", 38 + n as usize, 0, x, y);
-                if r.is_some_and(|r| ui::hit(r, click, input).clicked()) {
+                let pic = ("spellscr", 38 + n as usize);
+                if self.pic_button(lay, pic, (x, y), (click, Disabled::Frame(0)), input) {
                     done = Some((id, n + 1));
                 }
             }
@@ -412,8 +414,8 @@ impl Page for CraftUi {
         let file = app.art.item_type_file(ui.design.picture());
         app.draw_pic(&lay, &file, 0, 0, 4.0, 5.0);
         for (forward, x, entry) in [(false, 4.0, 35), (true, 17.0, 36)] {
-            let rect = app.draw_pic(&lay, "spellscr", entry, 0, x, 24.0);
-            if rect.is_some_and(|r| ui::hit(r, click, input).clicked()) {
+            let look = (click, Disabled::Frame(0));
+            if app.pic_button(&lay, ("spellscr", entry), (x, 24.0), look, input) {
                 ui.step_icon(forward);
             }
         }

@@ -1,0 +1,15 @@
+// What the retorts this mod changes do, in a line or two (`create.retort.NUM`, by the number in `retorts.ron`).
+{
+    "create.retort.7": "Your research is 33% faster, with 15 more each turn.",
+    "create.retort.8": "Battle spells cost 12% less and no more far from home, and the upkeep of your spells is halved.",
+    "create.retort.10": "50% more casting skill to start with, and it grows 50% faster.",
+    "create.retort.14": "Arcane spells are far cheaper and most others 25% cheaper on the map, and your dispels are twice as strong.",
+    "create.retort.15": "Summoning spells and the mana upkeep of units cost 25% less.",
+    "create.retort.16": "Heroes, mercenaries and items cost half, and each of your cities has 1 unrest less.",
+    "create.retort.17": "Magic items cost half to make, and the machines you train are better.",
+    "create.retort.18": "Your religious buildings make twice the power and calm more unrest.",
+    "create.retort.22": "Your units have +1 defense, and fight better on their home ground.",
+    "create.retort.301": "Distance costs your cities a quarter less, and your administrative skill counts three times.",
+    "create.retort.302": "30 fame to start with, better heroes, and more offers from heroes, merchants and mercenaries.",
+    "create.retort.303": "Enchantments and curses are 25% cheaper and much harder to dispel.",
+}

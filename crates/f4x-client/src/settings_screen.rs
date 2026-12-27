@@ -190,14 +190,7 @@ impl Page for SettingsPage {
         let (l, t, r, b) = OK_AREA;
         let ok = lay.rect((l, t, r - l, b - t));
         let ok_hit = ui::hit(ok, true, input);
-        app.draw_plank(
-            &lay,
-            40,
-            "ui.button_ok_mixed",
-            (266.0, 176.0),
-            ok_hit.held(),
-            1.0,
-        );
+        app.draw_plank(&lay, 40, "ui.button_ok_mixed", (266.0, 176.0), ok_hit, 1.0);
         app.volume_sliders(&lay, mouse, input);
         let defaults_label = app.text("settings.default_game");
         let (x, y, w) = DEFAULT_GAME_AT;

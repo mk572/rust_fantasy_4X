@@ -1,7 +1,8 @@
 //! The seven buttons of the main screen's menu bar (Game, Spells, Armies, Cities, Magic, Info,
 //! Plane) without their labels.
 
-use crate::gfx::{draw_rectangle, draw_texture_ex, BmFont, Texture2D};
+use crate::gfx::{draw_glow, draw_rectangle, draw_texture_ex, BmFont, Texture2D};
+use crate::ui::Hit;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -53,41 +54,31 @@ pub(crate) fn draw_button(
     p: Vec2,
     size: Vec2,
     scale: f32,
-    pressed: bool,
+    state: Hit,
     tint: Color,
 ) {
-    if !pressed {
-        draw_texture_ex(
-            tex,
+    let mut at = p;
+    let mut params = DrawTextureParams {
+        dest_size: Some(size),
+        ..Default::default()
+    };
+    if state.held() {
+        draw_rectangle(
             p.x,
             p.y,
-            tint,
-            DrawTextureParams {
-                dest_size: Some(size),
-                ..Default::default()
-            },
+            size.x,
+            size.y,
+            Color::new(8.0 / 255.0, 4.0 / 255.0, 4.0 / 255.0, tint.a),
         );
-        return;
+        let (w, h) = (tex.width(), tex.height());
+        at += vec2(scale, scale);
+        params.dest_size = Some(size - vec2(scale, scale));
+        params.source = Some(Rect::new(0.0, 0.0, w - 1.0, h - 1.0));
     }
-    draw_rectangle(
-        p.x,
-        p.y,
-        size.x,
-        size.y,
-        Color::new(8.0 / 255.0, 4.0 / 255.0, 4.0 / 255.0, tint.a),
-    );
-    let (w, h) = (tex.width(), tex.height());
-    draw_texture_ex(
-        tex,
-        p.x + scale,
-        p.y + scale,
-        tint,
-        DrawTextureParams {
-            dest_size: Some(size - vec2(scale, scale)),
-            source: Some(Rect::new(0.0, 0.0, w - 1.0, h - 1.0)),
-            ..Default::default()
-        },
-    );
+    draw_texture_ex(tex, at.x, at.y, tint, params.clone());
+    if state.hovered() {
+        draw_glow(tex, at.x, at.y, params);
+    }
 }
 
 pub(crate) fn label_font() -> Rc<BmFont> {

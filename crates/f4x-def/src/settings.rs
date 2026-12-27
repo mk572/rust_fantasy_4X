@@ -8,7 +8,7 @@ use crate::rules::{Id, Rarity, Realm, RetortDef, SpellId};
 pub mod row;
 pub mod score_option;
 pub mod set;
-use score_option::{ChosenOptions, ScoreOption};
+use score_option::{ChosenOptions, ScoreOption, ScoreOptionTab};
 use set::SettingSet;
 
 pub type Retort = Id<RetortDef>;
@@ -354,6 +354,9 @@ pub struct RuleSettings {
     pub max_battle_side: usize,
     #[serde(default = "fb_combat_forecast")]
     pub combat_forecast: bool,
+    /// The game asks before a battle spell is cast on a unit that is immune to it.
+    #[serde(default = "fb_immunity_warning")]
+    pub immunity_warning: bool,
     #[serde(default = "fb_arcane_candidate_cap")]
     pub arcane_candidate_cap: u8,
     #[serde(default = "default_trireme")]
@@ -485,6 +488,10 @@ fn fb_melee_vs_fliers() -> MeleeVsFliers {
 
 fn fb_combat_forecast() -> bool {
     fallback("combat_forecast", |g| g.rules.combat_forecast)
+}
+
+fn fb_immunity_warning() -> bool {
+    fallback("immunity_warning", |g| g.rules.immunity_warning)
 }
 
 pub fn arcane_cap_most(rules: &crate::rules::Rules) -> u8 {
@@ -844,7 +851,7 @@ pub struct SettingsDef {
     #[serde(default)]
     pub score_options: Vec<ScoreOption>,
     #[serde(default)]
-    pub score_options_on_page: u8,
+    pub score_option_tabs: Vec<ScoreOptionTab>,
     pub spell_library: SpellLibraryDef,
 }
 

@@ -288,8 +288,6 @@ pub struct OptionRules {
     pub spell_changes: Vec<SpellChange>,
     /// Every battle is worked out at once.
     pub battles_automatic: bool,
-    /// The game asks before a battle spell is cast on a unit that is immune to it.
-    pub immunity_warning: bool,
     /// What comes with the turns comes so many turns later.
     pub turns_later: u32,
     /// The figures a first city has less.
@@ -356,7 +354,6 @@ impl OptionRules {
         self.spell_changes
             .extend(more.spell_changes.iter().cloned());
         self.battles_automatic |= more.battles_automatic;
-        self.immunity_warning |= more.immunity_warning;
         self.turns_later += more.turns_later;
         self.capital_people_less += more.capital_people_less;
         self.start_skill_percent = more.start_skill_percent.or(self.start_skill_percent);
@@ -396,12 +393,8 @@ impl OptionRules {
 #[serde(deny_unknown_fields)]
 pub struct ScoreOption {
     pub num: u8,
-    /// A line of the list that names the options after it and cannot be chosen.
-    #[serde(default)]
-    pub heading: bool,
-    /// The score of the game is so many percent; a heading has none.
-    #[serde(default)]
-    pub score_percent: Option<u16>,
+    /// The score of the game is so many percent.
+    pub score_percent: u16,
     /// The numbers of the options it cannot be chosen with; naming it in one of the two is enough.
     #[serde(default)]
     pub excludes: Vec<u8>,
@@ -413,9 +406,18 @@ pub struct ScoreOption {
     pub rules: OptionRules,
 }
 
+/// The options shown together on the options screen; its name is the text `options.score_tab.NUM`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScoreOptionTab {
+    pub num: u8,
+    /// The numbers of the options, in the order they are shown.
+    pub options: Vec<u8>,
+}
+
 impl ScoreOption {
     pub fn is_built(&self) -> bool {
-        !self.heading && (!self.changes.is_empty() || self.rules != OptionRules::default())
+        !self.changes.is_empty() || self.rules != OptionRules::default()
     }
 }
 
@@ -428,9 +430,10 @@ impl SettingsDef {
         self.score_options.iter().find(|o| o.num == num)
     }
 
-    pub fn score_option_pages(&self) -> Vec<&[ScoreOption]> {
-        let on_page = usize::from(self.score_options_on_page).max(1);
-        self.score_options.chunks(on_page).collect()
+    pub fn options_of_tab<'a>(&'a self, tab: &'a ScoreOptionTab) -> Vec<&'a ScoreOption> {
+        (tab.options.iter())
+            .filter_map(|&num| self.score_option(num))
+            .collect()
     }
 
     /// The options an option cannot be chosen with, in the order of the list.
@@ -495,15 +498,12 @@ impl SettingsDef {
             .iter()
             .filter(|o| game.score_options.has(o.num));
         let percent = options.fold(f64::from(game.scoring.score_percent), |all, o| {
-            all * f64::from(o.score_percent.unwrap_or(100)) / 100.0
+            all * f64::from(o.score_percent) / 100.0
         });
         percent.round() as i32
     }
 
     pub(super) fn validate_score_options(&self, file: &str, problems: &mut Issues) {
-        if self.offers_score_options() && self.score_options_on_page == 0 {
-            problems.missing(file, "", "score_options_on_page");
-        }
         let rows = rows();
         let mut seen = std::collections::HashSet::new();
         for option in &self.score_options {
@@ -515,8 +515,8 @@ impl SettingsDef {
                 let allowed = format!("below {}", u128::BITS);
                 problems.out_of_range(file, at.clone(), "num", option.num, allowed);
             }
-            if option.heading == option.score_percent.is_some() {
-                problems.missing(file, at.clone(), "score_percent");
+            if !(self.score_option_tabs.iter()).any(|t| t.options.contains(&option.num)) {
+                problems.missing(file, at.clone(), "score_option_tabs");
             }
             for other in &option.excludes {
                 if *other == option.num || self.score_option(*other).is_none() {
@@ -533,6 +533,23 @@ impl SettingsDef {
                 if let Err(allowed) = change.value(row, 0) {
                     problems.out_of_range(file, at.clone(), key, format!("{change:?}"), allowed);
                 }
+            }
+        }
+        let (mut tabs, mut shown) = (Vec::new(), Vec::new());
+        for tab in &self.score_option_tabs {
+            let at = format!("score option tab {}", tab.num);
+            if tabs.contains(&tab.num) {
+                problems.duplicate(file, at.clone(), "num", tab.num);
+            }
+            tabs.push(tab.num);
+            for &num in &tab.options {
+                if self.score_option(num).is_none() {
+                    let allowed = "the number of an option";
+                    problems.out_of_range(file, at.clone(), "options", num, allowed);
+                } else if shown.contains(&num) {
+                    problems.duplicate(file, at.clone(), "options", num);
+                }
+                shown.push(num);
             }
         }
     }

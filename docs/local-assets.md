@@ -32,9 +32,9 @@ to OGG by `tools/xmi-play`), timbre banks and `index.tsv`. `sound.ron` maps spel
 
 ## Mac app
 
-`scripts/make_app.sh [--dist] [--link-assets] [--open]` builds `Fantasy4X.app` and the setup program; it
+`scripts/make_app.sh [--dist] [--link-assets] [--mod-art] [--open]` builds `Fantasy4X.app` and the setup program; it
 carries nothing of the original. Data and saves live in `~/Library/Application Support/Fantasy4X/`
-(`--data DIR`). See `installer-design.md`.
+(`--data DIR`). A mod's own pictures are in it only with `--mod-art`, for play on this machine. See `installer-design.md`.
 
 ## Exceptions committed at the owner's choice
 

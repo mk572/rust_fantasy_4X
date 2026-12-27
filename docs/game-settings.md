@@ -147,7 +147,7 @@ the settings of a running game open `score_option_screen.rs` instead of the Cust
 
 - An option has a number (`num`, 1 to 127), the factor of the score (`score_percent`), the numbers it cannot be
   chosen with (`excludes`; one side is enough) and what it changes (`changes`, by row id: `Set(5)`, `Percent(167)`
-  of what the level and the map give, `PercentAtLeast(40, 2)`). A `heading` is a line without a choice.
+  of what the level and the map give, `PercentAtLeast(40, 2)`).
 - What no row holds is in `rules` (`OptionRules`): on which plane the computer wizards start, the budget of the
   tower guards, the human on the largest continent, races and tempers no computer wizard has, its wish for war on
   the human, spells every wizard starts with cast, banned and changed spells, what lairs hold, a poorer start, a later
@@ -160,7 +160,7 @@ the settings of a running game open `score_option_screen.rs` instead of the Cust
 - Against The Worlds and Final War set treaties by rule, which the game otherwise never does (`design.md` section 8):
   the player chose the scenario.
 - An option without `changes` and `rules` is not built yet: it is shown greyed out and cannot be chosen.
-- The list is in the order of the screen, `score_options_on_page` to a page.
+- `score_option_tabs` sorts them into the tabs of the screen, each option in one tab; a tab's name is `options.score_tab.NUM`.
 - The texts are `options.score.NUM` and `options.score_help.NUM` in the mod's `text`.
 - The chosen numbers are in `GameSettings::score_options`; `SettingsDef::score_percent` multiplies their factors
   into the score of the level.

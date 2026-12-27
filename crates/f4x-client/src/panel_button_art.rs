@@ -237,9 +237,8 @@ impl App {
         let s = lay.scale;
         let size = vec2(tex.width(), tex.height());
         let state = ui::hit(lay.rect((at.0, at.1, size.x, size.y)), true, input);
-        let pressed = state.held();
-        draw_button(&tex, lay.point(at.0, at.1), size * s, s, pressed, WHITE);
-        let shift = if pressed { 1.0 } else { 0.0 };
+        draw_button(&tex, lay.point(at.0, at.1), size * s, s, state, WHITE);
+        let shift = state.push();
         let label = self.text(key);
         if let Some(sheen) = panel.sheen() {
             let cached = LABELS.with(|c| {

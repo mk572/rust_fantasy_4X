@@ -8,6 +8,7 @@ use crate::font::{rgb, Style};
 use crate::frame::Layout;
 use crate::menu_bar_art::draw_button;
 use crate::menu_bar_art::label_font;
+use crate::ui::Hit;
 use crate::view::App;
 
 const PLANKS: &[(u32, &[u8])] = &[
@@ -42,7 +43,7 @@ impl App {
         width: u32,
         key: &str,
         at: (f32, f32),
-        pressed: bool,
+        state: Hit,
         fade: f32,
     ) -> bool {
         let Some(tex) = texture(width) else {
@@ -51,15 +52,8 @@ impl App {
         let s = lay.scale;
         let size = vec2(tex.width(), tex.height());
         let p = lay.point(at.0, at.1);
-        draw_button(
-            &tex,
-            p,
-            size * s,
-            s,
-            pressed,
-            Color::new(1.0, 1.0, 1.0, fade),
-        );
-        let shift = if pressed { 1.0 } else { 0.0 };
+        draw_button(&tex, p, size * s, s, state, Color::new(1.0, 1.0, 1.0, fade));
+        let shift = state.push();
         let label = self.text(key);
         let ink = rgb(97, 56, 16);
         let style = Style::flat(4, Color::new(ink.r, ink.g, ink.b, fade))

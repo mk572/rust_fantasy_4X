@@ -18,6 +18,8 @@ pub fn button(rect: Rect, label: &str, enabled: bool, input: &Input) -> bool {
     } else {
         Color::new(0.2, 0.2, 0.2, 1.0)
     };
+    let push = 2.0 * state.push();
+    let rect = Rect::new(rect.x + push, rect.y + push, rect.w, rect.h);
     draw_rectangle(rect.x, rect.y, rect.w, rect.h, base);
     draw_rectangle_lines(
         rect.x,
@@ -84,6 +86,12 @@ impl Hit {
 
     pub(crate) fn held(self) -> bool {
         matches!(self, Hit::Pressed | Hit::Clicked)
+    }
+
+    /// How far down and to the right a button is pushed, in the pixels of the original's screen: every button
+    /// lights up under the mouse (`gfx::draw_glow`) and moves only while it is pressed.
+    pub(crate) fn push(self) -> f32 {
+        f32::from(u8::from(self.held()))
     }
 }
 

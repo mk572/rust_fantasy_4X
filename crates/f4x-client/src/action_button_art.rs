@@ -3,7 +3,7 @@
 //! `assets/button/<name>_<frame>.png`, frame 1 is the pressed button, and `<name>_locked.png` the
 //! dimmed one).
 
-use crate::gfx::{draw_rectangle, draw_texture_ex, BmFont, Texture2D};
+use crate::gfx::{draw_glow, draw_rectangle, draw_texture_ex, BmFont, Texture2D};
 use macroquad::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -187,15 +187,8 @@ impl App {
         } else {
             Look::Up
         };
-        crate::menu_bar_art::draw_button(
-            &texture(action, look),
-            p,
-            size * s,
-            s,
-            look == Look::Pressed,
-            WHITE,
-        );
-        let push = f32::from(u8::from(look == Look::Pressed));
+        crate::menu_bar_art::draw_button(&texture(action, look), p, size * s, s, state, WHITE);
+        let push = state.push();
         let label = self.text(action.key());
         let font = label_font(action);
         self.draw_styled_in(
@@ -261,8 +254,8 @@ impl App {
         let size = vec2(tex.width(), tex.height());
         let p = lay.point(at.0, at.1);
         let state = ui::hit(Rect::new(p.x, p.y, size.x * s, size.y * s), true, input);
-        crate::menu_bar_art::draw_button(&tex, p, size * s, s, state.held(), WHITE);
-        let push = f32::from(u8::from(state.held()));
+        crate::menu_bar_art::draw_button(&tex, p, size * s, s, state, WHITE);
+        let push = state.push();
         let label = self.text(key);
         let ink = match slab {
             Slab::Yes => rgb(4, 69, 36),
@@ -319,8 +312,8 @@ impl App {
             (_, true) => Look::Pressed,
             _ => Look::Up,
         };
-        crate::menu_bar_art::draw_button(&tex, p, size * s, s, look == Look::Pressed, WHITE);
-        let push = f32::from(u8::from(look == Look::Pressed));
+        crate::menu_bar_art::draw_button(&tex, p, size * s, s, state, WHITE);
+        let push = state.push();
         let label = self.text(key);
         let font = battle_font();
         self.draw_styled_in(
@@ -355,23 +348,22 @@ impl App {
         let p = lay.point(at.0, at.1);
         let state = ui::hit(Rect::new(p.x, p.y, width * s, th * s), true, input);
         let pressed = state.held();
-        let push = f32::from(u8::from(pressed)) * s;
+        let push = state.push() * s;
         if pressed {
             draw_rectangle(p.x, p.y, width * s, th * s, rgb(8, 4, 4));
         }
         let edge = 3.0_f32.min(width / 2.0);
         for (from, to, w) in [(0.0, 0.0, width - edge), (tw - edge, width - edge, edge)] {
-            draw_texture_ex(
-                &tex,
-                p.x + to * s + push,
-                p.y + push,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(vec2(w, th - f32::from(u8::from(pressed))) * s),
-                    source: Some(Rect::new(from, 0.0, w, th)),
-                    ..Default::default()
-                },
-            );
+            let (x, y) = (p.x + to * s + push, p.y + push);
+            let params = DrawTextureParams {
+                dest_size: Some(vec2(w, th - state.push()) * s),
+                source: Some(Rect::new(from, 0.0, w, th)),
+                ..Default::default()
+            };
+            draw_texture_ex(&tex, x, y, WHITE, params.clone());
+            if state.hovered() {
+                draw_glow(&tex, x, y, params);
+            }
         }
         let rows = icon.len() as f32;
         let cols = icon.iter().map(|r| r.len()).max().unwrap_or(0) as f32;

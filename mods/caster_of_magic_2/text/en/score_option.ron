@@ -1,5 +1,13 @@
 // The score options of a new game (`score_options` of `rules_settings.ron`), by their numbers.
 {
+    "options.score_tab.2": "World",
+    "options.score_tab.3": "Cities",
+    "options.score_tab.5": "Magic",
+    "options.score_tab.6": "Wizards",
+    "options.score_tab.7": "Diplomacy",
+    "options.score_tab.8": "Monsters",
+    "options.score_tab.9": "Battle",
+    "options.score_tab.10": "Hints",
     "options.score.1": "Automatic Combat",
     "options.score_help.1": "Every battle is worked out at once, as battles between computer players are. No spells are cast in them by hand.",
     "options.score.2": "Against The Worlds",

@@ -61,10 +61,10 @@ impl App {
         let size = vec2(tex.width(), tex.height());
         let p = lay.point(at.0, at.1);
         let rect = Rect::new(p.x, p.y, size.x * s, size.y * s);
-        let held = enabled && ui::hit(rect, true, input).held();
-        crate::menu_bar_art::draw_button(&tex, p, size * s, s, held, WHITE);
+        let state = ui::hit(rect, enabled, input);
+        crate::menu_bar_art::draw_button(&tex, p, size * s, s, state, WHITE);
         if !key.is_empty() {
-            let push = f32::from(u8::from(held));
+            let push = state.push();
             let label = self.text(key);
             self.draw_styled(
                 (lay.origin.x, lay.origin.y, s),

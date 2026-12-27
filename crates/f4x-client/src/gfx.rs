@@ -206,6 +206,66 @@ pub(crate) fn draw_texture_ex(
     }
 }
 
+const GLOW_VERTEX: &str = "#version 100
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+varying lowp vec2 uv;
+varying lowp vec4 color;
+uniform mat4 Model;
+uniform mat4 Projection;
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    color = color0 / 255.0;
+    uv = texcoord;
+}";
+
+const GLOW_FRAGMENT: &str = "#version 100
+varying lowp vec2 uv;
+varying lowp vec4 color;
+uniform sampler2D Texture;
+void main() {
+    gl_FragColor = texture2D(Texture, uv) * color;
+}";
+
+/// How much of its own light a picture gets on top when it is lit up.
+const GLOW: Color = Color::new(1.0, 0.92, 0.7, 0.4);
+
+/// Drawing with this adds to what is there. Without it nothing lights up, and the game plays on.
+fn glow_material() -> Option<mq::Material> {
+    use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};
+    thread_local! {
+        static MATERIAL: Option<mq::Material> = mq::load_material(
+            mq::ShaderSource::Glsl { vertex: GLOW_VERTEX, fragment: GLOW_FRAGMENT },
+            mq::MaterialParams {
+                pipeline_params: mq::PipelineParams {
+                    color_blend: Some(BlendState::new(
+                        Equation::Add,
+                        BlendFactor::Value(BlendValue::SourceAlpha),
+                        BlendFactor::One,
+                    )),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .inspect_err(|why| eprintln!("buttons do not light up: {why}"))
+        .ok();
+    }
+    MATERIAL.with(Clone::clone)
+}
+
+/// Lights up a picture that was just drawn at the same place: its own colours once more on top.
+pub(crate) fn draw_glow(texture: &Texture2D, x: f32, y: f32, params: DrawTextureParams) {
+    if is_headless() {
+        draw_texture_ex(texture, x, y, GLOW, params);
+    } else if let Some(material) = glow_material() {
+        mq::gl_use_material(&material);
+        draw_texture_ex(texture, x, y, GLOW, params);
+        mq::gl_use_default_material();
+    }
+}
+
 pub(crate) fn clip(rect: Option<(i32, i32, i32, i32)>) {
     if is_headless() {
         record(Draw::Clip(rect));

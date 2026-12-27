@@ -752,6 +752,8 @@ impl App {
             no_at.0,
             no_at.1,
         );
+        self.light_pic(&lay, ("resource", 3, usize::from(yes.held())), yes_at, yes);
+        self.light_pic(&lay, ("resource", 4, usize::from(no.held())), no_at, no);
         Some(prompt)
     }
 }

@@ -3,7 +3,7 @@
 //! the original's panel (`spellscr` 0, or 72 for Spell Blast) with four gem slots, two by two.
 
 use crate::font::Style;
-use crate::frame::{Align, Layout};
+use crate::frame::{Align, Disabled, Layout};
 use crate::gfx::{draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::modal::Modal;
@@ -191,13 +191,14 @@ impl App {
         enabled: bool,
         input: &Input,
     ) -> bool {
-        if !enabled {
-            return false;
-        }
-        let rect = lay.rect((at.0, at.1, 7.0, 9.0));
-        let frame = usize::from(ui::hit(rect, true, input) != ui::Hit::None);
-        self.draw_pic(lay, "spellscr", entry, frame, at.0, at.1);
-        ui::hit(rect, true, input).clicked()
+        enabled
+            && self.pic_button(
+                lay,
+                ("spellscr", entry),
+                at,
+                (true, Disabled::Frame(0)),
+                input,
+            )
     }
 }
 
@@ -301,10 +302,12 @@ impl Modal for WizardPick {
             &lay,
             "spellscr",
             71,
-            usize::from(held == ui::Hit::Pressed),
+            usize::from(held.held()),
             cancel_at.0,
             cancel_at.1,
         );
+        let frame = usize::from(held.held());
+        app.light_pic(&lay, ("spellscr", 71, frame), cancel_at, held);
         if drawn.is_none() {
             let text = app.text("ui.cancel");
             app.draw_styled(

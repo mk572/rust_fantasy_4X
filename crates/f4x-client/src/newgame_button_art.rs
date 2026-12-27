@@ -65,10 +65,10 @@ impl App {
         board: Board,
         key: &str,
         at: (f32, f32),
-        pressed: bool,
+        state: ui::Hit,
         fade: f32,
     ) {
-        self.draw_board_inked(lay, board, key, at, pressed, fade, rgb(60, 42, 34));
+        self.draw_board_inked(lay, board, key, at, state, fade, rgb(60, 42, 34));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -78,7 +78,7 @@ impl App {
         board: Board,
         key: &str,
         at: (f32, f32),
-        pressed: bool,
+        state: ui::Hit,
         fade: f32,
         ink: Color,
     ) {
@@ -91,10 +91,10 @@ impl App {
             lay.point(at.0 - ox, at.1 - oy),
             size * s,
             s,
-            pressed,
+            state,
             Color::new(1.0, 1.0, 1.0, fade),
         );
-        let shift = if pressed { 1.0 } else { 0.0 };
+        let shift = state.push();
         let style = Style::flat(4, Color::new(ink.r, ink.g, ink.b, fade))
             .shadow()
             .edge(Color::from_rgba(142, 113, 89, (128.0 * fade) as u8))
@@ -117,9 +117,13 @@ impl App {
         at: (f32, f32),
         enabled: bool,
     ) {
-        let held = ui::hit(lay.rect((at.0 - 1.0, at.1 - 1.0, 32.0, 16.0)), true, input).held();
+        let state = ui::hit(
+            lay.rect((at.0 - 1.0, at.1 - 1.0, 32.0, 16.0)),
+            enabled,
+            input,
+        );
         let fade = if enabled { 1.0 } else { 0.5 };
-        self.draw_board(lay, Board::Small, "ui.ok", at, held, fade);
+        self.draw_board(lay, Board::Small, "ui.ok", at, state, fade);
     }
 
     pub(crate) fn board_button_gold(
@@ -131,7 +135,7 @@ impl App {
     ) -> bool {
         let state = ui::hit(lay.rect((at.0, at.1, 63.0, 14.0)), true, input);
         let gold = rgb(255, 196, 64);
-        self.draw_board_inked(lay, Board::Wide, key, at, state.held(), 1.0, gold);
+        self.draw_board_inked(lay, Board::Wide, key, at, state, 1.0, gold);
         state.clicked()
     }
 
@@ -144,7 +148,7 @@ impl App {
     ) -> bool {
         let size = vec2(63.0, 14.0);
         let state = ui::hit(lay.rect((at.0, at.1, size.x, size.y)), true, input);
-        self.draw_board(lay, Board::Wide, key, at, state.held(), 1.0);
+        self.draw_board(lay, Board::Wide, key, at, state, 1.0);
         state.clicked()
     }
 }
@@ -177,8 +181,13 @@ const PLAQUE_LINE: f32 = 28.0;
 
 const TITLE: (f32, f32) = (242.5, 1.0);
 const LABEL_X: f32 = 166.0;
-const LABEL_Y: &[f32] = &[39.0, 66.0, 93.0, 120.0, 141.0, 159.0];
+const FIRST_ROW: f32 = 39.0;
+/// The rows of the picture, and how far apart they are; more rows share the same place.
 const PICTURE_ROWS: usize = 4;
+const PICTURE_STEP: f32 = 27.0;
+const CLOSER_STEP: f32 = 23.0;
+/// Below the row boxes of the picture are only those of its two buttons.
+const PICTURE_FOOT: f32 = 160.0;
 /// The first box of the options picture.
 const BOX: Rect = Rect {
     x: 83.0,
@@ -186,7 +195,16 @@ const BOX: Rect = Rect {
     w: 71.0,
     h: 21.0,
 };
-const BOX_SQUEEZED: f32 = 18.0;
+
+/// Where row `i` of so many begins on the options screen: all of them are equally far apart.
+pub(crate) fn option_row(i: usize, count: usize) -> f32 {
+    let step = if count > PICTURE_ROWS {
+        CLOSER_STEP
+    } else {
+        PICTURE_STEP
+    };
+    FIRST_ROW + step * i as f32
+}
 
 impl App {
     /// The name of the game on the plate of the new game picture: the painted name is covered with blank
@@ -243,28 +261,28 @@ impl App {
                 .clone()
         });
         let s = lay.scale;
-        let at = lay.point(165.0, 0.0);
-        draw_texture_ex(
-            &tex,
-            at.x,
-            at.y,
-            WHITE,
-            DrawTextureParams {
-                dest_size: Some(vec2(tex.width() * s, tex.height() * s)),
-                ..Default::default()
-            },
-        );
-        // The rows after the four of the picture get its first box, set closer together.
-        for &y in LABEL_Y.iter().take(labels.len()).skip(PICTURE_ROWS) {
-            let at = lay.point(165.0 + BOX.x, y - 2.0);
+        // The picture without its row boxes, and one box for each row.
+        let (w, h) = (tex.width(), tex.height());
+        let foot = Rect::new(0.0, PICTURE_FOOT, w, h - PICTURE_FOOT);
+        let mut parts = vec![(Rect::new(0.0, 0.0, w, BOX.y), 0.0), (foot, PICTURE_FOOT)];
+        for i in 0..labels.len() {
+            let from = Rect {
+                y: BOX.y + PICTURE_STEP * (i % PICTURE_ROWS) as f32,
+                ..BOX
+            };
+            let y = option_row(i, labels.len()) + BOX.y - FIRST_ROW;
+            parts.push((from, y));
+        }
+        for (source, y) in parts {
+            let at = lay.point(165.0 + source.x, y);
             draw_texture_ex(
                 &tex,
                 at.x,
                 at.y,
                 WHITE,
                 DrawTextureParams {
-                    source: Some(BOX),
-                    dest_size: Some(vec2(BOX.w * s, BOX_SQUEEZED * s)),
+                    source: Some(source),
+                    dest_size: Some(vec2(source.w * s, source.h * s)),
                     ..Default::default()
                 },
             );
@@ -274,7 +292,8 @@ impl App {
             .shadow()
             .edge(Color::from_rgba(100, 62, 30, 128));
         self.draw_styled(view, &style.center(), title, TITLE.0, TITLE.1);
-        for (label, y) in labels.iter().zip(LABEL_Y.iter().copied()) {
+        for (i, label) in labels.iter().enumerate() {
+            let y = option_row(i, labels.len());
             self.draw_styled(view, &style, label, LABEL_X, y);
         }
     }

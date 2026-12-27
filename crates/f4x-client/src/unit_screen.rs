@@ -1,7 +1,7 @@
 //! Drawing and handling the unit statistics sheet (the data is in `unit_sheet.rs`).
 
 use crate::font::Style;
-use crate::gfx::{clear_background, draw_rectangle, draw_texture_ex};
+use crate::gfx::{clear_background, draw_glow, draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -467,16 +467,14 @@ impl App {
         if let Some(tex) = self.art_picture("backgrnd", 24, usize::from(down)) {
             let at = lay.point(x, y);
             let height = crate::resolution::logical_h(&tex);
-            draw_texture_ex(
-                &tex,
-                at.x,
-                at.y,
-                tint,
-                DrawTextureParams {
-                    dest_size: Some(vec2(w * lay.scale, height * lay.scale)),
-                    ..Default::default()
-                },
-            );
+            let params = DrawTextureParams {
+                dest_size: Some(vec2(w * lay.scale, height * lay.scale)),
+                ..Default::default()
+            };
+            draw_texture_ex(&tex, at.x, at.y, tint, params.clone());
+            if state.hovered() {
+                draw_glow(&tex, at.x, at.y, params);
+            }
         } else {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.5, 0.15, 0.1, 1.0));
         }
@@ -490,8 +488,8 @@ impl App {
             view,
             &Style::nearest(1, color).center(),
             label,
-            x + w / 2.0,
-            y + 3.0 + f32::from(u8::from(down)),
+            x + w / 2.0 + state.push(),
+            y + 3.0 + state.push(),
         );
         state.clicked()
     }

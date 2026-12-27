@@ -55,7 +55,7 @@ fn an_option_changes_the_rows_it_names_as_it_says_and_the_score() {
                     let wanted = wanted.clamp(min.into(), max.into());
                     assert!((f64::from(new) - wanted).abs() <= 0.5, "{}: {new}", row.id);
                 }
-                let of = option.score_percent.expect("a built option has a score");
+                let of = option.score_percent;
                 let plain_score = f64::from(plain.scoring.score_percent);
                 let wanted = plain_score * f64::from(of) / 100.0;
                 assert!((f64::from(def.score_percent(&made)) - wanted).abs() <= 0.5);

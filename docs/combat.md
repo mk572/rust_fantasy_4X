@@ -149,7 +149,8 @@ field and figures (`battle_ground.rs`), plays the events as animations (`battle_
 and keeps the original's draw order (by row, column, then offset). Click a unit, then a blue square or enemy;
 Space or D done, Tab next, Enter or E end turn, R / Shift+R turn the view (four views; only a view, the field
 keeps its coordinates). Game menu saves and loads. The other side is the battle AI (`ai-design.md` section 9).
-Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N`, `--shot-after S`.
+Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N`, `--shot-after S`, `--mouse X,Y` (where the mouse is, in
+the pixels of the original's screen; with `--mouse-down` its button is held).
 
 ## 7. City sieges
 
@@ -238,6 +239,7 @@ AI, lairs, diplomacy, the builder and the client weigh units by it. It says noth
 - A unit's strength (`unit_power`) is its level's rating x `carried_factor` for items (+0.15), friendly
   spells and curses (±0.10).
 - A group is the sum of its strongest `max_battle_side` ratings; the larger sum wins about 93% of fights.
+- **Immunity warning** (setting `immunity_warning`): the game asks before a battle spell is cast on a unit immune to it.
 - **Combat forecast** (setting `combat_forecast`): before an attack, seven bands of the two sums
   (`forecast.bands_pct` in `rules.ron`).
 - **Refit** after unit, ability, spell or battle changes: run the ladder (`scripts/ladder_run.py`), then
