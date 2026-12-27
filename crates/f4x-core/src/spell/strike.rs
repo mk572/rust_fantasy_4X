@@ -412,7 +412,8 @@ impl World {
     /// The effects of the spell with the further strikes that what its wizard keeps and knows adds.
     pub(crate) fn with_second_strikes(&self, caster: PlayerId, spell: SpellId) -> Vec<EffectRule> {
         let spells = &self.content.rules.spells;
-        let effects = &spells.get(spell).effects;
+        let def = spells.get(spell);
+        let effects = &def.effects;
         let mut all = effects.clone();
         let Some(wizard) = self.wizard(caster) else {
             return all;
@@ -429,11 +430,18 @@ impl World {
             };
             all.extend(effects.iter().filter_map(|rule| {
                 let mut rule = rule.clone();
-                let Effect::Damage { amount, types, .. } = &mut rule.effect else {
+                let Effect::Damage {
+                    amount,
+                    types,
+                    traits,
+                    ..
+                } = &mut rule.effect
+                else {
                     return None;
                 };
                 *amount = *amount * percent as i32 / 100;
                 if !magic {
+                    traits.once_a_unit |= def.echo_once_a_unit;
                     let all = DamageTypes::of(types);
                     if !all.is_partly_mundane() {
                         return None;

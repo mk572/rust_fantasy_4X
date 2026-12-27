@@ -1504,6 +1504,13 @@ impl World {
                         .map_or(0, |v| v.floor());
                     (amount != 0).then_some((*stat, ModOp::Add, amount))
                 }
+                UnitGift::Share {
+                    stat,
+                    percent,
+                    least,
+                } => own
+                    .and_then(|stats| stats.get(stat))
+                    .map(|v| (*stat, ModOp::Add, (v.floor() * percent / 100).max(*least))),
                 UnitGift::Enchant(spell) => {
                     self.add_unit_enchantment(unit, crate::rules::SpellId::new(spell.num()), owner);
                     None

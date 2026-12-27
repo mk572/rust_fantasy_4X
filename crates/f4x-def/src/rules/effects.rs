@@ -126,6 +126,8 @@ pub enum Trigger {
 pub struct DamageTraits {
     pub armor_piercing: bool,
     pub area: bool,
+    /// A blow on an area falls on each unit once, not on each of its figures.
+    pub once_a_unit: bool,
     pub decaying: bool,
     pub mana_per_point: u32,
     /// Added to the to-hit of the blows, in percent points.

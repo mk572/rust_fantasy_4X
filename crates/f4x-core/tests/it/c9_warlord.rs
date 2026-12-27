@@ -438,7 +438,7 @@ fn a_race_with_a_room_bonus_has_that_share_more_room_and_at_least_its_least() {
 #[test]
 fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
     let (mut checked, mut cast, mut shooters, mut granted) = (0, 0, 0, 0);
-    let mut picked = 0;
+    let (mut picked, mut shared) = (0, 0);
     for (name, mut w, _, _) in games() {
         w.add_race_players();
         let content = w.content().clone();
@@ -526,6 +526,20 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
                                 );
                                 shooters += usize::from(needs.is_some());
                             }
+                            UnitGift::Share {
+                                stat,
+                                percent,
+                                least,
+                            } => {
+                                let more = (own(stat) * percent / 100).max(least);
+                                assert_eq!(
+                                    w.units().unit_stat(made, stat),
+                                    own(stat) + more,
+                                    "{name}: {} {stat:?}",
+                                    unit_def.id
+                                );
+                                shared += 1;
+                            }
                             UnitGift::Modify {
                                 stat: Stat::Charges,
                                 op: ModOp::Percent,
@@ -554,8 +568,8 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
         }
     }
     assert!(
-        checked > 0 && cast > 0 && shooters > 0 && granted > 0 && picked > 0,
-        "{checked} {cast} {shooters} {granted} {picked}"
+        checked > 0 && cast > 0 && shooters > 0 && granted > 0 && picked > 0 && shared > 0,
+        "{checked} {cast} {shooters} {granted} {picked} {shared}"
     );
 }
 
@@ -3492,7 +3506,6 @@ fn enemies_next_to_a_city_cut_what_it_makes() {
         }
         w.spawn_unit(f4x_core::player::MONSTERS, near, unit);
         let held = w.economy().city_economy(city).expect("an economy");
-        assert!(held.production < free.production, "{name}: production");
         assert!(held.gold < free.gold, "{name}: gold");
     }
 }
@@ -4219,6 +4232,112 @@ fn a_mission_gives_its_caster_power_and_weakens_the_citys_defenders_against_them
 }
 
 #[test]
+fn the_power_of_missions_is_power_of_religion_in_the_fortress_city() {
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let rules = &content.rules;
+        let spell = the_spell(rules, |d| d.mission.is_some());
+        let power = rules.spells.get(spell).mission.expect("a mission").power;
+        let other = w.wizards().into_iter().find(|&q| q != p).expect("a rival");
+        let home = w.economy().fortress_city(other).expect("a fortress");
+        w.scenario_learn(other, spell);
+        let mana = |w: &World| w.economy().city_economy(home).expect("an economy").mana;
+        let before = mana(&w);
+        w.scenario_enchant_city(city, spell, other);
+        let devout = w
+            .wizard(other)
+            .expect("a wizard")
+            .stat(rules, Stat::ReligiousPercent, 100);
+        assert_eq!(
+            mana(&w) - before,
+            HalfInt::from_int(power * devout / 100),
+            "{name}: devout {devout}"
+        );
+    }
+}
+
+#[test]
+fn a_battle_won_while_time_stands_still_counts_its_casts() {
+    let time_stop = SpellId::new(79 /* time_stop */);
+    for (name, mut w, p, city) in games() {
+        let content = w.content().clone();
+        let kind = content
+            .rules
+            .units
+            .iter()
+            .find(|(_, d)| d.is_fighter() && !d.is_settler() && d.race.is_some())
+            .map(|(u, _)| u)
+            .expect("a unit");
+        let (foe, own) = siege_of(&mut w, p, city, kind);
+        let costs = |w: &World| -> i32 {
+            let all = content.rules.spells.iter();
+            all.map(|(s, _)| w.casting_cost(p, s, false)).sum()
+        };
+        let fight = |w: &mut Table, casts| {
+            let facts = w.battle_facts(&[foe], &[own]).expect("facts");
+            let mut b = f4x_battle::battle::Battle::from_facts(&facts).battle;
+            b.casts = casts;
+            let outcome = b.outcome(&content.rules);
+            let roster = f4x_core::battle::world::Roster {
+                sources: vec![foe, own],
+                lair: None,
+                left_out: Vec::new(),
+                benched: Vec::new(),
+            };
+            let mut rng = f4x_core::world::rng::GameRng::new(1);
+            w.apply_battle_outcome(&outcome, roster, &mut rng);
+        };
+        let before = costs(&w);
+        fight(&mut w, 5);
+        assert_eq!(costs(&w), before, "{name}: time runs");
+        w.scenario_add_global(p, time_stop);
+        let before = costs(&w);
+        fight(&mut w, 5);
+        assert!(costs(&w) > before, "{name}: time stands still");
+    }
+}
+
+#[test]
+fn a_siege_takes_what_the_land_adds_to_production_and_not_the_work_of_the_people() {
+    let mut checked = 0;
+    for (name, mut w, _, city) in games() {
+        let at = w.city_position(city).expect("a city");
+        let (grass, hills) = {
+            use f4x_core::map::terrain::TerrainClass::{Grassland, Hills};
+            let terrains = &w.content().terrains;
+            let of = |class| terrains.first_of_class(class, at.plane).expect("a terrain");
+            (of(Grassland), of(Hills))
+        };
+        let area = w.economy().city_area(at);
+        let kind = w.units().unit_def(w.units().units_at(at)[0]).map(|d| d.num);
+        let kind = kind.and_then(|n| w.content().rules.units.id_numbered(n));
+        let near = area
+            .iter()
+            .map(|&(sq, _)| sq)
+            .find(|sq| sq.x.abs_diff(at.x) + sq.y.abs_diff(at.y) == 1)
+            .expect("a square beside");
+        let mut lost = Vec::new();
+        for terrain in [grass, hills] {
+            for &(sq, _) in &area {
+                w.scenario_set_terrain(sq, terrain);
+            }
+            // A big city, or the share of one square is rounded away.
+            let most = w.economy().max_city_size();
+            w.cheat_set_citizens(city, most);
+            let made = |w: &World| w.economy().city_economy(city).expect("one").production;
+            let free = made(&w);
+            let foe = w.spawn_unit(f4x_core::player::MONSTERS, near, kind.expect("a kind"));
+            lost.push(free - made(&w));
+            w.scenario_remove_unit(foe);
+        }
+        assert_eq!(lost[0], HalfInt::ZERO, "{name}: grass adds nothing");
+        assert!(lost[1] > HalfInt::ZERO, "{name}: hills do");
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
+#[test]
 fn a_raised_building_stands_again_until_its_owner_sells_it() {
     for (name, mut w, p, city) in games() {
         let content = w.content().clone();
@@ -4442,6 +4561,34 @@ fn the_nodes_others_hold_stir_against_a_friend_of_the_wild() {
             .flat_map(|round| w.start_round(round))
             .any(|e| matches!(e, f4x_core::world::Event::MonstersRaided { .. }));
         assert!(raided, "{name}");
+    }
+}
+
+#[test]
+fn a_node_with_no_city_of_another_near_it_sends_nobody_out() {
+    for (name, mut w, p, _) in games() {
+        let content = w.content().clone();
+        let spell = the_spell(&content.rules, |d| d.wild.is_some());
+        let party = content.rules.config.threat.clocks.node_party;
+        let within = party.expect("the setting").city_within;
+        w.scenario_add_global(p, spell);
+        let nodes: Vec<Position> = w.economy().nodes().into_iter().map(|n| n.pos).collect();
+        for round in 100..160 {
+            for event in w.start_round(round) {
+                let f4x_core::world::Event::MonstersRaided { pos, .. } = event else {
+                    continue;
+                };
+                if !nodes.contains(&pos) {
+                    continue;
+                }
+                let map = w.map().expect("a map");
+                let near = w.economy().cities().into_iter().any(|(_, c, at)| {
+                    let far = map.plane(at.plane).chebyshev((pos.x, pos.y), (at.x, at.y));
+                    c.owner != p && at.plane == pos.plane && far <= within
+                });
+                assert!(near, "{name}: {pos:?}");
+            }
+        }
     }
 }
 
@@ -5414,6 +5561,26 @@ fn sanctified_clergy_go_to_battle_as_creatures_of_life_with_mana_by_their_resist
         let resistance = def.stats[&Stat::Resistance].floor();
         assert_eq!(after.mana, each * resistance, "{name}: {}", def.id);
         assert_eq!(after.realm, Some(Realm::Life), "{name}: {}", def.id);
+        let layman = |d: &f4x_def::rules::UnitDef| {
+            d.kind == f4x_def::rules::UnitKind::Normal
+                && d.race.is_some()
+                && d.is_fighter()
+                && !d.is_settler()
+                && !d.flags.contains(UnitFlag::Purifies)
+                && !d.stats.contains_key(&Stat::CasterMana)
+        };
+        let mut kinds = rules.units.iter().filter(|(_, d)| layman(d));
+        let (kind, def) = kinds.next().expect("a layman");
+        let at = w.city_position(city).expect("a position");
+        let layman = make_unit(&mut w, p, at, kind);
+        w.scenario_enchant_unit(layman, sanctify, p);
+        let facts = w.battle_facts(&[foe], &[layman]).expect("facts");
+        let b = f4x_battle::battle::Battle::from_facts(&facts).battle;
+        let mut units = b.units.iter();
+        let unit = units.find(|u| u.side == f4x_battle::Side::Defender);
+        let unit = unit.expect("the layman");
+        assert_eq!(unit.realm, Some(Realm::Life), "{name}: {}", def.id);
+        assert_eq!(unit.mana, 0, "{name}: {} casts nothing", def.id);
         checked += 1;
     }
     assert!(checked > 0);

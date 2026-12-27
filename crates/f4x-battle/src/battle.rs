@@ -422,6 +422,9 @@ pub struct Battle {
     /// The defenders lose their first turn.
     #[serde(default)]
     pub surprised: bool,
+    /// The spells cast in the battle, those a counter stopped left out.
+    #[serde(default)]
+    pub casts: u32,
     pub vortices: Vec<vortex::Vortex>,
     #[serde(default)]
     pub traps: Vec<trap::Trap>,
@@ -556,6 +559,7 @@ impl Battle {
             site_ore: None,
             land: Default::default(),
             surprised: false,
+            casts: 0,
             vortices: Vec::new(),
             traps: Vec::new(),
             save_penalty: 0,

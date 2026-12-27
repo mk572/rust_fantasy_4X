@@ -229,7 +229,7 @@
     (index: 2124, title: "Healing", text: "Heals a unit of up to five hit points. An undead unit that would cast it on its own casts Revenant."),
     (index: 2130, title: "True Sight", text: "Gives a unit Illusion Immunity: it sees through illusions and the invisible. Its shots hit 5% more often."),
     (index: 2184, title: "Cloud of Shadow", text: "Hides your city in shadow. Battles there are fought under your Darkness, Terror, Black Prayer and Mana Leak, and the attackers defend 10% worse."),
-    (index: 3020, title: "Sanctify", text: "The unit serves a higher power: it costs no gold to keep and makes power for you. Clergy fight as creatures of life: they cast life spells, with 2 mana for each point of resistance."),
+    (index: 3020, title: "Sanctify", text: "The unit serves a higher power: it costs no gold to keep, makes power for you and fights as one of the realm of Life. Clergy also cast life spells, with 2 mana for each point of resistance."),
     (index: 2093, title: "Flame Blade", text: "Adds +3 to a unit's melee, +2 to its ranged attack and +2 to a thrown attack, and makes its attacks magical, for as long as the spell is kept up. Cast in battle it also gives fire breath 1, or +1 to a thrown attack or breath."),
     (index: 2115, title: "Chaos Surge", text: "Your units of the chaos realm fight with +3 melee, +2 ranged attack and +2 resistance, on the map and in battles."),
     (index: 2122, title: "Endurance", text: "Adds one move to a unit, and 4 hit points shared evenly among its figures, at least 1 for each, for as long as the spell is kept up."),

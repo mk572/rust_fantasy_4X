@@ -393,7 +393,7 @@ Patch(
                 starting_gold: (human: 60, ai: 700), starting_mana: (human: 0, ai: 175),
                 picks: (human: 11, ai: 12), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
-            human: (production_cut_percent: 10, gold_cut_percent: 10, food_cut_percent: 10, research_cut_percent: 10, unrest_percent: 15),
+            human: (production_cut_percent: 10, gold_cut_percent: 10, food_cut_percent: 10, research_cut_percent: 10, unrest_percent: 10),
             ai: (
                 growth_percent: 120, outpost_growth_percent: 140, production_percent: 140, gold_percent: 150,
                 mana_percent: 180, food_percent: 100, research_percent: 170, maintenance_percent: 70,
@@ -420,7 +420,7 @@ Patch(
                 starting_gold: (human: 40, ai: 900), starting_mana: (human: 0, ai: 225),
                 picks: (human: 11, ai: 13), max_books_per_realm: 10, max_books_total: 12, outlanders: (human: 0, ai: 0),
             ),
-            human: (production_cut_percent: 20, gold_cut_percent: 20, food_cut_percent: 20, research_cut_percent: 20, unrest_percent: 10),
+            human: (production_cut_percent: 20, gold_cut_percent: 20, food_cut_percent: 20, research_cut_percent: 20, unrest_percent: 15),
             ai: (
                 growth_percent: 130, outpost_growth_percent: 150, production_percent: 160, gold_percent: 170,
                 mana_percent: 225, food_percent: 100, research_percent: 200, maintenance_percent: 50,

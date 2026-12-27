@@ -57,6 +57,7 @@ pub struct BattleOutcome {
     pub city_damage: u32,
     pub spoils: Spoils,
     pub mana: [Option<HalfInt>; 2],
+    pub casts: u32,
     pub units: Vec<UnitOutcome>,
 }
 
@@ -144,6 +145,7 @@ impl Battle {
             })
             .collect();
         BattleOutcome {
+            casts: self.casts,
             attacker: self.attacker,
             defender: self.defender,
             winner: self.winner,

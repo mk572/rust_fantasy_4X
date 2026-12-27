@@ -248,6 +248,7 @@ impl Battle {
                 aim,
                 pool,
             };
+            self.casts += 1;
             events.extend(self.apply_spell(&cast));
         }
         let ended = self.settle_cast();
@@ -294,6 +295,7 @@ impl Battle {
                 aim,
                 pool,
             };
+            self.casts += 1;
             events.extend(self.apply_spell(&cast));
             self.save_penalty = 0;
             self.spell_caster = None;

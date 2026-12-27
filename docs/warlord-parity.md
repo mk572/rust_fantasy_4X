@@ -11,17 +11,14 @@ number. `scripts/mod_sources.py warlord` lists the stats that differ.
 
 ## Outstanding tasks
 
-Open as of 2026-12-26. Parity is with the mod, so an effect that is rare or random is still to be built.
+Open as of 2026-12-27. Parity is with the mod, so an effect that is rare or random is still to be built.
 
 1. Audit the scripts the table below marks as not checked or partly checked.
 2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
-3. Go through the judgement calls below and close those that differ from the mod.
-4. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
-5. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
-6. Difficulty, what is left: the strength of the fortress bolt by level (its script `FortLig.CAS` is not among the mod's files;
-   ours is that of the older Caster of Magic).
-7. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
+3. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
+4. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
+5. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
    Wanderer.
 
 ## Scripts, checked one by one
@@ -50,53 +47,46 @@ dice, which our wizards decide from their feelings; and a curse on land beside a
 
 ## Judgement calls
 
-- A script's movement of 2 is one square (its stats count halves), and `CDFOOD` below the citizens (in halves
-  twice the citizens) is read as starvation.
-- Battle ground: half of the open squares of a battle in a swamp are swamp (`SwampWetChance`); a square changed under a
-  unit's feet, at a Sorcery node, never becomes one it cannot stand on.
-- Spell prices: the Enchanter's discount and Divine Order's line for summons follow the help text, because the order in
-  which the script joins its conditions cannot be read from the sources. Spells cast in battle while time stands still do
-  not count as casts since it stopped.
-- Blizzard's second strike counts for each figure, like Fire Storm's; the script strikes six times in all.
-- Bloodlust does not stop its bearer from casting, as in the script; the mod's help says it does.
-- Upkeeps come from `upkeep.ini` where the help differs
-  (Domain of the Enchanter costs none).
-- Sanctify makes only clergy creatures of life; the mod gives any unit the race without making it Fantastic, which has
-  no counterpart here.
-- Flame Blade cast in battle: a unit that throws gets +1 to its throw instead of a breath beside it.
-- Buried units (Cracks Call) cannot act, but what is lost to other blows can be healed as usual.
+**The same as the mod:**
+
+- A script's movement of 2 is one square, and `CDFOOD` below the citizens is starvation.
+- Half of the squares of a battle in a swamp are swamp (`SwampWetChance`).
+- The Enchanter's discount: the interpreter (`Scripts.pas`) knows no precedence and groups to the right, so the script says
+  what the help says (`KNOWLEDGE.md`).
+- Bloodlust does not stop its bearer from casting (the help says it does). Domain of the Enchanter costs no upkeep (`upkeep.ini`).
+- A Witchdoctor's poison value of 100 at the Altar of the Moon is "no poison". Altar of Storm turns a throw into breath, and
+  the Draconians of the Dragon Mound have breath and no throw.
+- Spirit Link: node auras and wards go by the unit's race in the program too, so a regular unit gains nothing from them.
+- Difficulty: where the manual's table and the files differ, the files are taken.
+
+**Slips of the scripts that are not copied:**
+
+- `EcoUnrest.CAS` has the unrest of Master and Lunatic swapped (15% and 10%); here it is 10% and 15%, as the help says.
+- Divine Order: the script's test for summons (`SP<>SSummonHero %OR SP<>SSummonchampion`) holds for every spell, so everything
+  is dearer for the others.
+- `EcoFood.CAS` has the sign of a siege's part wrong, so a siege feeds the city; here it takes its part.
+
+**Different from the mod:**
+
+- A square changed under a unit's feet, at a Sorcery node, never becomes one it cannot stand on.
+- Spells cast in a battle while time stands still make the later ones dearer once the battle is over, not within it.
 - A mountain breaks open only where no city or site stands. The mod lifts the land of a volcanic world by 0 to 3 steps
-  of 10; ours has half again as many hills and twice the mountains, 15% of them volcanoes.
-- Idol of Divine Bull: a quarter more hit points, without the original's least of one.
-- Altar of the Moon: a Witchdoctor's poison value 100 is read as "no poison"; it steals life at -1.
-- Altar of Storm and Dragon Mound: a unit has one thrown or breath attack, so the breath replaces a thrown one.
-- Spirit Link: a regular unit has its wizard's global enchantment bonuses for creatures; node auras and the like
-  go by realm here, so it gains none of them.
-- A Necropolis under siege loses food by a formula with the wrong sign in `EcoFood.CAS`, and `EcoProd.CAS` takes a siege's
-  part of the land's production alone; here a siege takes its part of all food and production.
-- `EcoGrowth.CAS` halves the growth of neutral cities and ends it by level; not taken over (see the race players below).
+  of 10 in its own map generator; ours has half again as many hills and twice the mountains, 15% of them volcanoes.
+- `EcoGrowth.CAS` halves the growth of neutral cities and ends it by level, and the scripts give every player but the human the
+  difficulty's bonuses; here the neutral race players play like wizards, without either.
 - Planetary Mastery: the mod puts the wizard to aim the earthquake at once; here it is a free casting of Earthquake, lost
   if it is not used by the end of the turn. A wizard who does not know the spell has it for that long.
-- Vials: the mod prices one by the spell that has the number of its ability; ours are worth what they take off their lair. Its
-  computer player keeps a vial for a hero it favours; ours gives it at once to the one of the highest level that can learn it.
+- Vials: the mod's computer player keeps a vial for a hero it favours; ours gives it at once to the one of the highest level that can learn it.
 - Marionette: the mod takes the spell away while a Wanderer lives or six heroes serve; here it stays in the book and
   cannot be cast then.
 - Earth Elemental: a square of our battlefield counts as grass, water, ice, woods, rocks, sand or swamp by what stands on
   it and by the land the battle is on (`BattleMap::ground`); the area of a flying fortress is the original's clouds.
 - Tangling Roots: who is held cannot leave the square, teleporting included; the script only makes it a ship on land, and
   the help says it cannot move.
-- Difficulty (`warlord.md`): the manual's table and the mod's files differ (upkeep, casting cost, the top levels' bonuses); the
-  files are taken. `EcoUnrest.CAS` makes 15% more unhappy on Master and 10% on Lunatic, while the help says 10 and 15: the
-  script is taken, though it looks like a slip.
-- Difficulty: the bonuses the scripts give every player but the human go to the computer wizards only, not to the
-  neutral race players, who play like wizards here; so their cities have no limit of growth by level either.
 - Monsters: in the mod's code only the human's clock sends a party; here every wizard's does, the computers' at the slower
   pace its settings give them (`MonsterCounterKAI`), as the rules treat all wizards alike.
-- The parties a wizard friend of the wild calls out of nodes cost what those of lairs do; the mod has a formula of its own.
 - From Advanced the mod makes a computer wizard anew until it can get a strong late spell (`AIRerollDifficulty`,
-  `aireroll.ini`). Decided: not taken over; only the number of its spells has to be right.
-- Gospel of Evangelism: the 2% per rebel counts exactly; the
-  missionaries' power is not raised by what raises religious power.
+  `aireroll.ini`). Not taken over; only the number of its spells has to be right.
 
 ## Spells built in part
 

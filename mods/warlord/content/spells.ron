@@ -12,7 +12,7 @@
         (num: 216 /* construct_catapult */, realm: Arcane, cost: 90, of_units: true),
         (num: 200 /* magic_spirit */, research_cost: 200),
         (num: 217 /* great_lizard */, research_cost: 2200),
-        (num: 218 /* blizzard */, turns_land: Some((on: [Grassland, Desert, Swamp, Forest], becomes: Tundra)), research_cost: 3500, effects: [(when: OnCast, target: UnitsOnChosenSquare, effect: Damage(amount: 12, types: [Cold, Magic, NatureRealm], resistible: false, traits: (area: true, armor_piercing: true)))]),
+        (num: 218 /* blizzard */, echo_once_a_unit: true, turns_land: Some((on: [Grassland, Desert, Swamp, Forest], becomes: Tundra)), research_cost: 3500, effects: [(when: OnCast, target: UnitsOnChosenSquare, effect: Damage(amount: 12, types: [Cold, Magic, NatureRealm], resistible: false, traits: (area: true, armor_piercing: true)))]),
         (num: 219 /* aether_sparks */, research_cost: 240),
         (num: 220 /* water_elemental */, realm: Nature, contexts: [Battle], cost: 40, research_cost: 1600),
         (num: 221 /* exorcise */, cost: 18, research_cost: 700),

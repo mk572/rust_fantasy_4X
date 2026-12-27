@@ -1128,6 +1128,12 @@ pub enum UnitGift {
         stat: Stat,
         from: Stat,
     },
+    /// So many percent more of the stat than the unit starts with, rounded down, but at least `least`.
+    Share {
+        stat: Stat,
+        percent: i32,
+        least: i32,
+    },
     /// The gift, in a city that has the building.
     WithBuilding {
         building: BuildingId,
@@ -1886,6 +1892,9 @@ pub struct SpellDef {
     /// primary target without magic, at this percent of its strength.
     #[serde(default)]
     pub physical_echo: Option<u32>,
+    /// The blow without magic of `physical_echo` falls on each unit once, not on each of its figures.
+    #[serde(default)]
+    pub echo_once_a_unit: bool,
     /// The unit it is on is no fantastic creature to what aims at one, and a creature learns on this path; a unit
     /// that is none still has what its wizard gives creatures.
     #[serde(default)]
@@ -2971,6 +2980,9 @@ pub struct SpellEffectRules {
     pub doomsday_per_land_size: u32,
     pub sea_percent: u32,
     pub sanctify_power: i32,
+    /// A sanctified unit fights as one of the realm of Life.
+    #[serde(default)]
+    pub sanctified_are_of_life: bool,
     /// Sanctified clergy cast: the ability, and the mana for each point of resistance.
     #[serde(default)]
     pub sanctified_clergy: Option<(Ability, i32)>,
@@ -3535,7 +3547,7 @@ pub struct CityRules {
     #[serde(default)]
     pub idle_research_gold_percent: i32,
     /// Each neighbouring square with an enemy's units takes one share in this many of a city's
-    /// food, production and gold.
+    /// food and gold, and of the production its land adds.
     #[serde(default)]
     pub siege_squares: Option<u32>,
     /// What a unit gets that is trained while its city's food is short.
@@ -3955,6 +3967,22 @@ impl MonsterCap {
     }
 }
 
+/// What a node sends out against the others for a wizard friend of the wild.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeParty {
+    /// The chance each turn is one in so many.
+    pub one_in: u32,
+    /// Only a node with a city of another within so many squares stirs.
+    pub city_within: u32,
+    /// As `monster_budget`.
+    pub budget: (i32, i32, i32),
+    /// The rank counts so much more in `monster_cap`.
+    pub cap_rank_plus: u32,
+    /// The share of the budget and of the cap that is used.
+    pub share: (i32, i32),
+}
+
 /// Goes off at `limit / (cities + cities_plus)`, for a computer wizard at `computer_times` that, when at least
 /// `lairs_least` lairs lie within `near` squares of a city of the wizard's on the same land.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3996,6 +4024,9 @@ pub struct ClockRules {
     /// The most a single monster may cost.
     #[serde(default)]
     pub monster_cap: Option<MonsterCap>,
+    /// The parties of `Wild`; none: `node_raid_percent` and the parties of lairs.
+    #[serde(default)]
+    pub node_party: Option<NodeParty>,
     #[serde(default)]
     pub raider_ramp_turns: u32,
 }

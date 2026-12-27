@@ -734,7 +734,9 @@ impl World {
         if side == Side::Defender {
             self.garrison_effects(unit, def.kind, &mut sheet);
         }
-        let clergy = self.sanctified_clergy(unit, &mut sheet);
+        self.sanctified_clergy(unit, &mut sheet);
+        let of_life = rules.config.spell_effects.sanctified_are_of_life;
+        let sanctified = (of_life && view.unit_is_sanctified(unit)).then_some(Realm::Life);
         sheet.flags = flags;
         sheet.xp = view.unit_experience(unit);
         sheet.overland_moves = view.unit_max_moves(unit).floor();
@@ -773,7 +775,7 @@ impl World {
             hero_name: hero.as_ref().map(|h| h.name.clone()).unwrap_or_default(),
             casting,
             in_stasis: self.unit_in_stasis(unit),
-            realm: view.unit_realm(unit).or(clergy),
+            realm: view.unit_realm(unit).or(sanctified),
             undead: view.unit_counts_as_undead(unit),
             heroism: view.heroism_modifiers(unit),
             carrier: self
@@ -792,22 +794,22 @@ impl World {
         })
     }
 
-    /// Sanctified clergy fight as creatures of life and cast its spells, with mana by their resistance.
-    fn sanctified_clergy(&self, unit: hecs::Entity, sheet: &mut Sheet) -> Option<Realm> {
+    /// Sanctified clergy cast spells, with mana by their resistance.
+    fn sanctified_clergy(&self, unit: hecs::Entity, sheet: &mut Sheet) {
         let units = self.units();
-        let (ability, each) = self
-            .content()
-            .rules
-            .config
-            .spell_effects
-            .sanctified_clergy?;
+        let effects = &self.content().rules.config.spell_effects;
+        let Some((ability, each)) = effects.sanctified_clergy else {
+            return;
+        };
         if self.ecs.get::<&crate::hero::Hero>(unit).is_ok()
             || !units.unit_is_sanctified(unit)
             || !units.unit_has_flag(unit, UnitFlag::Purifies)
         {
-            return None;
+            return;
         }
-        let def = units.unit_def(unit)?;
+        let Some(def) = units.unit_def(unit) else {
+            return;
+        };
         let resistance = def.stats.get(&Stat::Resistance).map_or(0, |v| v.floor());
         sheet.modifiers.push(Modifier::new(
             Stat::CasterMana,
@@ -818,7 +820,6 @@ impl World {
         if !sheet.abilities.contains(&ability) {
             sheet.abilities.push(ability);
         }
-        Some(Realm::Life)
     }
 
     fn is_landlocked_ship(&self, unit: hecs::Entity) -> bool {

@@ -374,3 +374,52 @@ fn flame_blade_strengthens_a_thrown_weapon_by_its_own_number_and_no_breath() {
         );
     }
 }
+
+/// A storm's blow without magic may fall on a unit once: it takes no more than its strength, however many figures stand.
+#[test]
+fn a_blow_that_falls_once_a_unit_takes_no_more_than_its_strength() {
+    use f4x_battle::battlemagic::casting::damage_state_with_spell;
+    use f4x_def::rules::attack_nature::AttackNature;
+    use f4x_def::rules::effects::{DamageTraits, Effect};
+    let mut found = 0;
+    for (name, content) in contents() {
+        let rules = &content.rules;
+        for (_, def) in rules.spells.iter().filter(|(_, d)| d.echo_once_a_unit) {
+            let (strength, traits) = def
+                .effects
+                .iter()
+                .find_map(|e| match &e.effect {
+                    Effect::Damage { amount, traits, .. } => Some((*amount, *traits)),
+                    _ => None,
+                })
+                .expect("a storm");
+            let most = |once_a_unit| {
+                let traits = DamageTraits {
+                    once_a_unit,
+                    ..traits
+                };
+                let nature = AttackNature {
+                    types: vec![DamageType::Cold].into(),
+                    armor_piercing: false,
+                };
+                (0..200u64)
+                    .map(|seed| {
+                        let mut state = f4x_battle::testutil::target(8, 100, 0);
+                        let before = state.hit_points();
+                        let mut rng =
+                            <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(seed);
+                        damage_state_with_spell(
+                            rules, &mut state, strength, &traits, nature, &mut rng,
+                        );
+                        before - state.hit_points()
+                    })
+                    .max()
+                    .expect("throws")
+            };
+            assert!(most(true) <= strength, "{name}: {}", def.id);
+            assert!(most(false) > strength, "{name}: {}", def.id);
+            found += 1;
+        }
+    }
+    assert!(found > 0);
+}

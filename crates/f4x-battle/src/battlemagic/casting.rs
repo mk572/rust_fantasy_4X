@@ -55,7 +55,7 @@ pub fn damage_state_with_spell(
     {
         return None;
     }
-    let volley = if traits.area {
+    let volley = if traits.area && !traits.once_a_unit {
         Volley::Area
     } else if traits.decaying {
         Volley::Chain

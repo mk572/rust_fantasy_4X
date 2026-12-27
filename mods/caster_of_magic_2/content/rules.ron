@@ -62,7 +62,9 @@ Patch(
             monster_clock_each: Some((limit: 240, computer_times: 4, cities_plus: 2, near: 4, lairs_least: 3)),
             // What a party of monsters may cost, and the dearest monster in it.
             monster_budget: Some((1, -24, 20)), monster_budget_turn_percent: Some(90), monster_budget_least: 55,
-            monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65)),
+            monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65,
+            // `CallTheWild` of `Neutrals.pas`.
+            node_party: Some((one_in: 30, city_within: 8, budget: (2, -23, 20), cap_rank_plus: 2, share: (2, 3))))),
     // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
     // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
     wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,

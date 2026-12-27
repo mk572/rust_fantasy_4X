@@ -900,12 +900,13 @@ impl<'a> Economy<'a> {
                     Source::Other,
                 ));
             }
+            let missions = self.missions_of(city);
             let less = compute(Stat::ReligiousPowerPercent, 0, &mods).max(-100);
             if less != 0 {
                 mods.push(Modifier::new(
                     Stat::CityMana,
                     crate::rules::ModOp::Add,
-                    power * less / 100,
+                    (power + missions) * less / 100,
                     Source::Other,
                 ));
             }
@@ -929,7 +930,7 @@ impl<'a> Economy<'a> {
             });
             mods.extend(scaled);
             let percent = devout * factor / 100;
-            let religious = power * percent / 100;
+            let religious = power * percent / 100 + missions * devout / 100;
             if religious > power {
                 mods.push(Modifier::new(
                     Stat::CityMana,
@@ -1557,6 +1558,22 @@ impl<'a> Economy<'a> {
             .sum()
     }
 
+    /// The power of its wizard's missions, which comes to the city of the fortress as power of religion.
+    fn missions_of(&self, city: hecs::Entity) -> i32 {
+        let sends = |o: &PlayerId| {
+            self.wizard(*o).is_some_and(|w| {
+                let known = w.known();
+                known
+                    .iter()
+                    .any(|&s| self.content.rules.spells.get(s).mission.is_some())
+            })
+        };
+        match self.city_owner(city).filter(sends) {
+            Some(owner) if self.is_fortress_city(city) => self.mission_power(owner),
+            _ => 0,
+        }
+    }
+
     /// Power from each forest square of the world, for a wizard with Roots of Genesis.
     pub fn forest_power(&self, owner: PlayerId) -> i32 {
         let each = self.content.rules.config.spell_effects.roots_forest_power;
@@ -1845,7 +1862,10 @@ impl<'a> Economy<'a> {
                     })
                     .count() as u32,
             ),
-            CityCount::ReligiousPower(beyond) => Some((power.max(0) as u32).saturating_sub(beyond)),
+            CityCount::ReligiousPower(beyond) => {
+                let power = power + self.missions_of(city);
+                Some((power.max(0) as u32).saturating_sub(beyond))
+            }
             CityCount::ReligiousCalm => Some(calm.max(0) as u32),
             _ => None,
         }
@@ -2486,7 +2506,13 @@ impl<'a> Economy<'a> {
                 .retain(|m| m.stat != Stat::CityProduction || m.op != crate::rules::ModOp::Percent);
         }
         let production = compute_half(Stat::CityProduction, base_production, &production_mods);
-        let production = production - siege_loss(production, siege);
+        // A siege keeps the city from its land, not its people from their work.
+        let from_land = if drought {
+            HalfInt::ZERO
+        } else {
+            production - compute_half(Stat::CityProduction, base_production, &mods)
+        };
+        let production = production - siege_loss(from_land.max(HalfInt::ZERO), siege);
         let production =
             production - remote_loss(production, remote) + HalfInt::from_int(bonus.city_production);
         let production = crate::player::Cuts::left(bonus.cuts.production, production);
@@ -2553,7 +2579,8 @@ impl<'a> Economy<'a> {
         let drain = compute(Stat::PowerDrainPercent, 0, &mods);
         let least = compute(Stat::PowerDrainLeast, 0, &mods);
         let mana = if drain > 0 || least > 0 {
-            let other = mana - HalfInt::from_int(self.religion_of(&built).0);
+            let religion = self.religion_of(&built).0 + self.missions_of(city);
+            let other = mana - HalfInt::from_int(religion);
             let share = HalfInt::from_int((other.floor().max(0)) * drain / 100);
             mana - share.max(HalfInt::from_int(least))
         } else {

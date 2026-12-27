@@ -613,6 +613,9 @@ impl World {
         } = roster;
         let entity_of = |source: usize| sources.get(source).copied();
         let winner = outcome.winner;
+        if self.time_stopper().is_some() {
+            self.extras.time_stop_casts += outcome.casts;
+        }
         for side in [Side::Attacker, Side::Defender] {
             if let Some(mana) = outcome.mana[side.index()] {
                 if let Some(t) = self.treasury_mut(outcome.player_of(side)) {

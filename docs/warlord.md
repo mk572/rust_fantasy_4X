@@ -126,14 +126,15 @@ The score options (`game-settings.md` section 5.4) stand in the place of the cus
 - **Monsters and raiders** (`Neutrals.pas`, `threat.clocks`): raiders from turn 25, monsters from 28. Every wizard has a
   clock of monsters (`monster_clock_each`): it grows as before and goes off at 480 over one more than the wizard's cities, at three times that
   for a computer wizard; the party comes out of a lair within 4 squares of one of its cities, if there are at least three.
+  Under Call the Wild a node of others within 8 squares of another's city stirs one turn in 30, with a budget of its own (`node_party`).
 
 ## City economy
 
 In: racial unrest of 18 races, growth, farmer food, worker production, mana per citizen, food and unit upkeep,
 distance penalty from the fortress, trade caps, ore and start rules (volcano production, ore blocks, start
 food and ore limits), Dwarf and Klackon workers and taxes, Goblin tax avoidance (paid in full by the Goblin
-player). Each neighbouring square held by an enemy at war (or by monsters, but not the guards of a lair) takes an eighth of a city's food,
-production and gold (`siege_squares`). Nomad cities get food from their grassland, desert and tundra (their
+player). Each neighbouring square held by an enemy at war (or by monsters, but not the guards of a lair) takes an eighth of a city's food and
+gold and of the production its land adds (`siege_squares`). Nomad cities get food from their grassland, desert and tundra (their
 herds), and a wizard who researches nothing gets half of the research as gold.
 
 Read line by line against `Eco*.CAS` and `ProdCost.CAS`. The scripts count food in halves (a citizen eats 2, a soldier
@@ -196,7 +197,8 @@ From `UnitCalc.CAS`, `SpellCracksCall.CAS` and `EnterCombat.CAS`, each a setting
 - Cracks Call buries (`changes.burial`) and wounds for good, instead of killing outright;
 - what an enchantment gives only when it is cast in the battle has the condition `CastInBattle` (Flame Blade's breath);
 - Focus Magic: Stoning and Death Touch go with blows alone (`touches_in_melee_only`);
-- sanctified clergy cast life spells, with 2 mana for each point of resistance (`sanctified_clergy`);
+- a sanctified unit is of the realm of Life in battle (`sanctified_are_of_life`), and clergy also cast life spells, with 2 mana for
+  each point of resistance (`sanctified_clergy`);
 - an undead unit with the spell Healing casts Revenant (`undead_cast`);
 - energy cannons destroy, the save lowered by 1 for each 15% to hit (`shots_destroy_per`);
 - the Sacred Ancient is `rooted` in a battle unless it flies; great beasts are `ponderous` and never fly;
@@ -266,7 +268,9 @@ realms or kinds it touches, and the share of the price it moves. The rows are ap
 the last one left, after what the difficulty changes. A unit's own cast pays none of it.
 
 A storm on the map can strike twice: with Meteor Storm kept, a Fire Storm, Blizzard and the like strike again with three
-quarters of their strength (`second_strike`), and Magic-Fused Power adds its second, physical blow.
+quarters of their strength (`second_strike`), and Magical Physics adds its second blow without magic, which for a Blizzard
+falls on each unit once (`echo_once_a_unit`). The power of Gospel of Evangelism's missions comes to the fortress city as power of
+religion, so the moons and the Cult Leader raise it.
 
 Time Stop costs 50 mana more each turn and 250 more for each city taken, makes each spell 2% dearer than the last, and
 takes 3% of its keeper's casting skill on the map each turn, at most 90% (`time_stop_growth`, `time_stop_skill_loss`).

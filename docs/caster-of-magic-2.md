@@ -94,6 +94,8 @@ II started as a copy of I. What is not named above has not been compared with th
   differs is in `warlord-parity.md`, "Score options". II's own: Everything Nice bans 13 spells, Inverted Worlds weakens the tower
   guards to 80%, Race to the Unknown puts fewer picks on the other plane.
 
+- **Call the Wild**: the parties of the nodes are those of `Neutrals.pas` (`node_party` in `rules.ron`), as in Warlord.
+
 ## Found on the way
 
 - `ITEMS.INI` spells three powers otherwise than `itempow.ini` ("Lion Heart" in II, "Divine Protect" and "Pathfinding" in

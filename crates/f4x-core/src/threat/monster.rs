@@ -13,6 +13,13 @@ use f4x_def::half_int::HalfInt;
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
 
+/// Who sends the monsters out.
+#[derive(Clone, Copy)]
+enum Party {
+    OfLair { ai_land: bool },
+    OfNode(f4x_def::rules::defs::NodeParty),
+}
+
 impl World {
     fn guard_realm_of(&self, guards: &[(UnitId, u32)]) -> Option<Realm> {
         let rules = &self.content.rules;
@@ -104,7 +111,8 @@ impl World {
             }
             let lair = near[rng.roll(near.len() as u32) as usize - 1];
             if let Some(realm) = self.guard_realm_of(&lair.guards) {
-                events.extend(self.send_monsters(lair.pos, lair.site, realm, round, false, rng));
+                let party = Party::OfLair { ai_land: false };
+                events.extend(self.send_monsters(lair.pos, lair.site, realm, round, party, rng));
             }
         }
         events
@@ -182,7 +190,9 @@ impl World {
             zone.site,
             realm,
             round,
-            ai_here && !human_here,
+            Party::OfLair {
+                ai_land: ai_here && !human_here,
+            },
             rng,
         )
     }
@@ -194,7 +204,7 @@ impl World {
         site: f4x_def::map::FeatureId,
         realm: Realm,
         round: u32,
-        ai_land: bool,
+        party: Party,
         rng: &mut GameRng,
     ) -> Vec<Event> {
         let Some(exile_square) = self.adjacent_free_square(pos) else {
@@ -203,12 +213,24 @@ impl World {
         let d = u32::from(self.difficulty());
         let clocks = self.content.rules.config.threat.clocks.clone();
         let threat = &self.content.rules.config.threat;
+        // In hundredths.
+        let turns = round as i32 * clocks.monster_budget_turn_percent.unwrap_or(100);
+        let grown = |(level_plus, turn_plus, flat): (i32, i32, i32)| {
+            (d as i32 + level_plus) * (turns + (d as i32 + turn_plus) * 100) + flat * 100
+        };
+        if let Party::OfNode(node) = party {
+            let (part, whole) = (node.share.0, node.share.1.max(1));
+            let budget = grown(node.budget) * part / whole / 100;
+            let budget = budget.max(clocks.monster_budget_least);
+            let cap = clocks.monster_cap;
+            let cap = cap.map(|c| c.at(round, d + node.cap_rank_plus, 0) * part / whole);
+            let list = self.monster_list(budget, cap, realm, rng);
+            return self.monsters_appear(list, pos, exile_square, site);
+        }
         let mut budget = match clocks.monster_budget {
-            Some((level_plus, turn_plus, flat)) => {
-                let turns = round as i32 * clocks.monster_budget_turn_percent.unwrap_or(100);
-                let grown = (d as i32 + level_plus) * (turns + (d as i32 + turn_plus) * 100);
+            Some(by_turn) => {
                 let more = 100 + i32::from(self.settings.world.monster_strength_more_percent);
-                let budget = i64::from(grown + flat * 100) * i64::from(more) / 10_000;
+                let budget = i64::from(grown(by_turn)) * i64::from(more) / 10_000;
                 (budget as i32).max(clocks.monster_budget_least)
             }
             None => {
@@ -219,12 +241,22 @@ impl World {
         if let Some(percent) = self.option_rules().monster_budget_percent {
             budget = budget * i32::from(percent) / 100;
         }
-        if ai_land {
+        if matches!(party, Party::OfLair { ai_land: true }) {
             budget = budget * threat.ai_land_budget_percent / 100;
         }
         let more = self.settings.world.monster_cap_more_percent;
         let cap = clocks.monster_cap.map(|c| c.at(round, d, more));
         let list = self.monster_list(budget, cap, realm, rng);
+        self.monsters_appear(list, pos, exile_square, site)
+    }
+
+    fn monsters_appear(
+        &mut self,
+        list: Vec<UnitId>,
+        pos: Position,
+        exile_square: Position,
+        site: f4x_def::map::FeatureId,
+    ) -> Vec<Event> {
         if list.is_empty() {
             return Vec::new();
         }
@@ -245,6 +277,9 @@ impl World {
 
     /// The nodes a wizard friend of the wild does not hold stir.
     pub(super) fn node_raids(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+        if let Some(party) = self.content.rules.config.threat.clocks.node_party {
+            return self.node_parties(party, round, rng);
+        }
         let friends: Vec<_> = self
             .wizards()
             .into_iter()
@@ -267,7 +302,46 @@ impl World {
             let Some(site) = self.economy().lair_at(node.pos).map(|l| l.site) else {
                 continue;
             };
-            events.extend(self.send_monsters(node.pos, site, node.realm, round, false, rng));
+            let party = Party::OfLair { ai_land: false };
+            events.extend(self.send_monsters(node.pos, site, node.realm, round, party, rng));
+        }
+        events
+    }
+
+    /// For each friend of the wild, the nodes it does not hold that lie near a city of another.
+    fn node_parties(
+        &mut self,
+        party: f4x_def::rules::defs::NodeParty,
+        round: u32,
+        rng: &mut GameRng,
+    ) -> Vec<Event> {
+        let mut events = Vec::new();
+        for friend in self.wizards() {
+            if self.wild_of(friend).is_none() {
+                continue;
+            }
+            for node in self.economy().nodes() {
+                if node.owner == Some(friend) || rng.roll(party.one_in.max(1)) != 1 {
+                    continue;
+                }
+                let from = node.pos;
+                let near = self.map.as_ref().is_some_and(|map| {
+                    self.economy().cities().into_iter().any(|(_, c, at)| {
+                        let far = map
+                            .plane(at.plane)
+                            .chebyshev((from.x, from.y), (at.x, at.y));
+                        c.owner != friend && at.plane == from.plane && far <= party.city_within
+                    })
+                });
+                let Some(site) = self.economy().lair_at(node.pos).map(|l| l.site) else {
+                    continue;
+                };
+                if near {
+                    let party = Party::OfNode(party);
+                    events
+                        .extend(self.send_monsters(node.pos, site, node.realm, round, party, rng));
+                }
+            }
         }
         events
     }

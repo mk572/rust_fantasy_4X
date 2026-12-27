@@ -732,3 +732,10 @@ program loads it. And a unit too coarse for the data hides mistakes: to hit was 
 rounded away without a word; and a stat whose `floor` is 0 swallows every penalty (the old `BlockPercent`: Goblins never
 lost their 10% to block). `exe_routines.py dis` shows jump targets relative to the routine, but the targets of
 `call` as offsets in the overlay.
+
+## The `.CAS` scripts group to the right
+
+The interpreter of the Windows game (`Scripts.pas`, `EvaluateExpression`) knows no precedence: every operator takes all
+that follows it up to the closing bracket as its right side. `A-B+C` is `A-(B+C)`, `A*B+C` is `A*(B+C)`, `A %AND B %OR C` is
+`A %AND (B %OR C)`, and `X>0 %AND (Y>0)` is `X>(0 %AND (Y>0))`, so the test of `Y` counts for nothing. Few lines of Warlord depend
+on it, because its author sets brackets; read those few with this in mind.
