@@ -26,6 +26,7 @@ fn unit(number: u16, side: Side) -> UnitFacts {
         figures: built.figures_start,
         lost: 0,
         weapon_quality: 0,
+        race: None,
         hero_caster: false,
         hero_name: String::new(),
         casting: Default::default(),

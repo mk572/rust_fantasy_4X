@@ -132,7 +132,8 @@ fn an_enchantment_on_a_unit_resists_a_dispel_with_its_price_on_the_map() {
         let mut dearer = 0;
         for (id, def) in rules.spells.iter().filter(|(_, d)| d.is_on_unit()) {
             let price = def.overland_price(&rules.config);
-            assert_eq!(w.dispel_difficulty(id, None), price, "{m}: {}", def.id);
+            let resists = price * def.dispel_percent.unwrap_or(100) / 100;
+            assert_eq!(w.dispel_difficulty(id, None), resists, "{m}: {}", def.id);
             dearer += u32::from(price > def.cost);
         }
         assert!(dearer > 0, "{m}: no spell costs more on the map");

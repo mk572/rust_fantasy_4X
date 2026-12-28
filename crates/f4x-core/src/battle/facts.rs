@@ -484,12 +484,6 @@ impl World {
         if list.is_empty() || list.len() > 4 {
             return None;
         }
-        let lock_base = self
-            .content
-            .rules
-            .config
-            .spell_effects
-            .spell_lock_difficulty;
         let spells: Vec<OverlandSpell> = list
             .iter()
             .map(|&(spell, caster)| OverlandSpell {
@@ -497,9 +491,7 @@ impl World {
                 caster,
                 difficulty: self.dispel_difficulty(spell, Some(caster)),
                 lock_difficulty: if Some(spell) == lock {
-                    lock_base
-                        * self.dispel_percent(Some(crate::rules::Realm::Sorcery), Some(caster))
-                        / 100
+                    self.lock_difficulty(spell, caster)
                 } else {
                     0
                 },
@@ -785,6 +777,7 @@ impl World {
             figures,
             lost: hurt,
             weapon_quality: view.unit_weapon_quality(unit),
+            race: view.unit_race(unit),
             hero_caster: hero.as_ref().is_some_and(|h| h.casting_skill > 0),
             hero_name: hero.as_ref().map(|h| h.name.clone()).unwrap_or_default(),
             casting,

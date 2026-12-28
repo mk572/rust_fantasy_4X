@@ -47,6 +47,7 @@ impl StubWorld {
                 figures: u.figures_start,
                 lost: 0,
                 weapon_quality: u.weapon_quality,
+                race: u.race(),
                 hero_caster: u.hero_caster,
                 hero_name: u.hero_name.clone(),
                 casting: u.casting.clone(),

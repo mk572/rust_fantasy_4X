@@ -9,7 +9,7 @@
         (num: 616 /* abundance */, research_cost: 3600),
         // Philosopher's Stone: half as much again from the Monument and the Linking Towers.
         (num: 617 /* magic_perimeter */, cost: 100, research_cost: 1280, upkeep: 2, scaled: [(stat: CombatSkillPool, per: Building(36 /* monument */), times: Some(90)), (stat: CombatSkillPool, per: Building(37 /* linking_towers */), times: Some(600))], effects: [(effect: Modify(stat: CityCounterMagic, op: Add, value: 70))]),
-        (num: 618 /* darkest_hour */, research_cost: 15000, once: [], effects: [(target: AllEnemyCities, effect: Modify(stat: ReligiousPowerPercent, op: Add, value: -50)), (target: AllEnemyCities, effect: Modify(stat: BuildingResearchPercent, op: Add, value: -50)), (effect: Modify(stat: DispelMultiplier, op: Add, value: 1))]),
+        (num: 618 /* darkest_hour */, research_cost: 15000, once: [], effects: [(target: AllEnemyCities, effect: Modify(stat: ReligiousPowerPercent, op: Add, value: -50)), (target: AllEnemyCities, effect: Modify(stat: BuildingResearchPercent, op: Add, value: -50)), (condition: SpellIs(OnCity), effect: Modify(stat: DispelResistPercent, op: Add, value: 100))]),
         // Fate Mastery.
         (num: 619 /* dance_of_death */, realm: Chaos, rarity: Uncommon, cost: 250, research_cost: 1920, upkeep: 12),
         (num: 620 /* clairvoyance */, cost: 600, research_cost: 6000, upkeep: 15, effects: [(when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["clairvoyance"])), (target: AllOwnUnits, effect: GrantAbility(24 /* forester */))]),

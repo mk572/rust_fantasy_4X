@@ -981,7 +981,7 @@ fn a_new_game_has_a_neutral_player_for_each_race_that_is_on_and_for_no_other() {
 #[test]
 fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
     let (mut units, mut gifts_seen) = (0, 0);
-    for (name, mut w, _, _) in games() {
+    for (name, mut w, wizard, home) in games() {
         w.add_race_players();
         let content = w.content().clone();
         let rules = &content.rules;
@@ -993,6 +993,13 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
             .step_by(SITE_STEP)
             .collect::<Vec<_>>()
             .into_iter();
+        let mut trained = Vec::new();
+        let (foe_at, foe_kind) = (w.city_position(home).expect("a place"), {
+            let mut kinds = rules.units.iter();
+            let found = kinds.find(|(_, d)| d.kind.is_normal() && d.is_fighter());
+            found.expect("a fighter").0
+        });
+        let foe = make_unit(&mut w, wizard, foe_at, foe_kind);
         for (race, race_def) in rules.races.iter() {
             if race_def.generic_gifts.is_empty() {
                 continue;
@@ -1036,6 +1043,21 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                     .find(|e| !before.contains(e))
                     .expect("a new unit");
                 units += 1;
+                if rules.config.city.generic_units_take_race {
+                    let of = w.units().unit_race(made);
+                    assert_eq!(of, Some(race), "{name} {} {}", race_def.id, def.id);
+                    let facts = w.battle_facts(&[made], &[foe]).expect("facts");
+                    let fights =
+                        facts.attackers.units[0].build(f4x_battle::Side::Attacker, &content);
+                    assert_eq!(
+                        fights.race(),
+                        Some(race),
+                        "{name} {} {}",
+                        race_def.id,
+                        def.id
+                    );
+                    trained.push((w.units().serial_of(made), race));
+                }
                 let meant: Vec<_> = race_def
                     .generic_gifts
                     .iter()
@@ -1119,6 +1141,15 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                     }
                 }
             }
+        }
+        assert!(!trained.is_empty(), "{name}: no unit took a race");
+        let saved = w.snapshot().to_text().expect("it saves");
+        let back = Snapshot::from_text(&saved)
+            .and_then(|s| s.restore(w.content().clone()))
+            .expect("the save loads");
+        for (serial, race) in trained {
+            let unit = back.units().entity_of_serial(serial).expect("the unit");
+            assert_eq!(back.units().unit_race(unit), Some(race), "{name}");
         }
     }
     assert!(units > 0 && gifts_seen > 0, "{units} {gifts_seen}");
@@ -2134,6 +2165,179 @@ fn a_global_enchantment_that_multiplies_the_dispel_resistance_does_it_for_its_ca
             "{name}: a global enchantment that multiplies the resistance"
         );
     }
+}
+
+/// A lasting spell that is on, by what it is cast on.
+fn lasting_spell(w: &World, target: f4x_def::rules::SpellTarget) -> SpellId {
+    let rules = &w.content().rules;
+    let mut spells = rules.spells.iter();
+    let found = spells.find(|(_, d)| {
+        d.duration == f4x_def::rules::Duration::Permanent
+            && d.target == target
+            && !d.reform
+            && d.cost > 0
+            && d.dispel_percent.is_none()
+    });
+    found.expect("a lasting spell").0
+}
+
+#[test]
+fn a_kept_enchantment_that_adds_dispel_resistance_does_so_for_the_spells_it_names() {
+    use f4x_core::rules::exec::Target;
+    use f4x_def::rules::effects::{Condition, SpellTag};
+    use f4x_def::rules::SpellTarget as On;
+    for mod_name in ["caster_of_magic_2", "warlord"] {
+        let (mut of_cities, mut of_all) = (0, 0);
+        for (name, mut w) in mod_worlds(mod_name) {
+            let p = w.wizards()[0];
+            let content = w.shared_content();
+            let held = [On::OwnCity, On::EnemyCity, On::OwnUnit].map(|on| lasting_spell(&w, on));
+            for (spell, def) in content.rules.spells.iter().filter(|(_, d)| d.is_global()) {
+                for rule in &def.effects {
+                    let Effect::Modify {
+                        stat: Stat::DispelResistPercent,
+                        value,
+                        ..
+                    } = rule.effect
+                    else {
+                        continue;
+                    };
+                    let resist = |w: &World| held.map(|s| w.dispel_percent_of(s, Some(p)));
+                    let before = resist(&w);
+                    w.attach_enchantment(Target::Player(p), spell, p);
+                    let added = value.floor() as u32;
+                    let on_city = rule.condition == Condition::SpellIs(SpellTag::OnCity);
+                    let wanted = [added, added, if on_city { 0 } else { added }];
+                    let now = resist(&w);
+                    for i in 0..held.len() {
+                        assert_eq!(now[i], before[i] + wanted[i], "{name}: {} {i}", def.id);
+                    }
+                    if on_city {
+                        of_cities += 1;
+                    } else {
+                        of_all += 1;
+                    }
+                }
+            }
+        }
+        assert!(of_cities > 0 && of_all > 0, "{mod_name}");
+    }
+}
+
+#[test]
+fn the_global_enchantments_kept_wear_the_dispel_resistance_of_global_enchantments() {
+    use f4x_core::rules::exec::Target;
+    use f4x_def::rules::SpellTarget as On;
+    for (name, mut w, p, _) in games() {
+        let content = w.shared_content();
+        let spells = &content.rules.spells;
+        let (global, on_city) = (lasting_spell(&w, On::None), lasting_spell(&w, On::OwnCity));
+        let wearing: Vec<(SpellId, u32)> = spells
+            .iter()
+            .filter(|(_, d)| d.is_global() && d.wears_globals > 0)
+            .filter(|(_, d)| {
+                !d.effects.iter().any(|e| {
+                    matches!(
+                        e.effect,
+                        Effect::Modify {
+                            stat: Stat::DispelResistPercent | Stat::DispelMultiplier,
+                            ..
+                        }
+                    )
+                })
+            })
+            .map(|(s, d)| (s, d.wears_globals))
+            .collect();
+        assert!(
+            !wearing.is_empty(),
+            "{name}: a global that wears the others"
+        );
+        let rivals: Vec<_> = w.wizards().into_iter().filter(|&q| q != p).collect();
+        let resist = |w: &World| {
+            (
+                w.dispel_percent_of(global, Some(p)),
+                w.dispel_percent_of(on_city, Some(p)),
+            )
+        };
+        let (fresh, city) = resist(&w);
+        for &(spell, _) in &wearing {
+            w.attach_enchantment(Target::Player(p), spell, p);
+        }
+        let own: u32 = wearing.iter().map(|&(_, n)| n).sum();
+        assert_eq!(
+            resist(&w),
+            (fresh.saturating_sub(own).max(1), city),
+            "{name}"
+        );
+        for &(spell, _) in wearing.iter().take(1) {
+            for &q in &rivals {
+                w.attach_enchantment(Target::Player(q), spell, q);
+            }
+        }
+        // Every rival keeps the same one: shared out among them, it counts once.
+        let more = own + wearing[0].1;
+        assert_eq!(
+            resist(&w),
+            (fresh.saturating_sub(more).max(1), city),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_spell_may_resist_a_dispel_with_more_than_its_price() {
+    for (name, w, p, _) in games() {
+        let content = w.shared_content();
+        let mut tried = 0;
+        for (spell, def) in content.rules.spells.iter() {
+            let Some(percent) = def.dispel_percent else {
+                continue;
+            };
+            let extra = w.dispel_percent(Some(def.realm), Some(p)) - 100;
+            assert_eq!(
+                w.dispel_difficulty(spell, Some(p)),
+                def.overland_price(&content.rules.config) * (percent + extra) / 100,
+                "{name}: {}",
+                def.id
+            );
+            tried += 1;
+        }
+        assert!(tried > 0, "{name}");
+    }
+}
+
+#[test]
+fn the_city_curses_of_a_banished_wizard_resist_a_dispel_less() {
+    use f4x_def::rules::SpellTarget as On;
+    let mut banished = 0;
+    for (name, mut w, p, fortress_city) in games() {
+        let changes = &w.content().rules.config.spell_effects.changes;
+        let left = changes.banished_curse_percent.expect("a share left");
+        let Some(&taker) = w.wizards().iter().find(|&&q| q != p) else {
+            continue;
+        };
+        let (width, height) = w.map().map(|m| (m.width(), m.height())).expect("a map");
+        let fortress = w.city_position(fortress_city).expect("a place");
+        let Some(at) = (1..width)
+            .flat_map(|dx| (0..height).map(move |dy| (dx, dy)))
+            .find_map(|(dx, dy)| site_apart(&w, fortress, dx, dy))
+        else {
+            continue;
+        };
+        w.scenario_found_city(p, at, "Town", None, 6);
+        let held = [On::EnemyCity, On::OwnCity].map(|on| lasting_spell(&w, on));
+        let resist = |w: &World| held.map(|s| w.dispel_percent_of(s, Some(p)));
+        let before = resist(&w);
+        let need = w.content().rules.config.wizard.resign_below_skill;
+        w.scenario_set_casting_skill(p, need);
+        w.treasury_mut(p).expect("a treasury").mana = HalfInt::from_int(1000);
+        w.capture_city(fortress_city, taker);
+        if w.wizard(p).is_some_and(|m| m.is_banished()) {
+            assert_eq!(resist(&w), [before[0] * left / 100, before[1]], "{name}");
+            banished += 1;
+        }
+    }
+    assert!(banished > 0, "no wizard was banished");
 }
 
 fn battle_stat(unit: &f4x_battle::unit::BattleUnit, stat: Stat) -> i32 {

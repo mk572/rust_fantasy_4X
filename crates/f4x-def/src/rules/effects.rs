@@ -94,6 +94,8 @@ pub enum SpellTag {
     Crafting,
     /// Never written in `tags`: every spell of `duration: Permanent` is one.
     Enchantment,
+    /// Never written in `tags`: every spell cast on a city is one.
+    OnCity,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

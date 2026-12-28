@@ -239,7 +239,8 @@ impl BattleUnit {
     }
 
     pub fn race(&self) -> Option<f4x_def::rules::RaceId> {
-        self.rules().and_then(|r| self.def(r)).and_then(|d| d.race)
+        let of_kind = self.rules().and_then(|r| self.def(r)).and_then(|d| d.race);
+        of_kind.or(self.trained_race)
     }
 
     fn rules(&self) -> Option<&Rules> {
@@ -341,7 +342,7 @@ impl BattleUnit {
                     Side::Attacker => CombatRole::Attacker,
                     Side::Defender => CombatRole::Defender,
                 }),
-                of_home_race: w.home_race.is_some() && def.is_some_and(|d| d.race == w.home_race),
+                of_home_race: w.home_race.is_some() && self.race() == w.home_race,
                 at_city_of_home_race: city.is_some() && city == w.home_race,
                 at_city_of_held_race: city.is_some()
                     && (city == w.home_race || city.is_some_and(|c| w.races.contains(&c))),

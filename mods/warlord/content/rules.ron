@@ -12,7 +12,7 @@ Patch(
     // Razing gains fame; production above the cost is not lost; no cities by the poles.
     // A river mouth gives 2.5 food and a volcano's square its owner's cities 7 percent production and any other's none (`TERRAIN.INI`).
     // `CreateUnit.CAS`: a city that starves (less food than citizens; the script counts food in halves) trains weak units.
-    city: (idle_research_gold_percent: 50, siege_squares: Some(8), hungry_recruits: Some((food_per_citizen: 1, gifts: [Modify(stat: Melee, op: Add, value: -1), Modify(stat: Defense, op: Add, value: -2)])), volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
+    city: (idle_research_gold_percent: 50, siege_squares: Some(8), generic_units_take_race: true, hungry_recruits: Some((food_per_citizen: 1, gifts: [Modify(stat: Melee, op: Add, value: -1), Modify(stat: Defense, op: Add, value: -2)])), volcano_production: Some((owner: 7, other: 0)), river_mouth_food: 2.5, buy_factor: (2, 2, 2), razing_fame_percent: 100, keep_surplus: true, polar_rows: 3,
         // Housing goes by the land and helps young cities; of the buildings only the Granary raises the size.
         housing_formula: Some((scale: 170, offset: 8, divisor: 13, full: 13, full_divisor: 10, floor: 40)),
         food_buildings_raise_size: false,
@@ -209,7 +209,7 @@ Patch(
             volcano_power: 3, strikes_end_outposts: true, earthquake_spares_floating: true, volcano_collapse_percent: 5,
             // `OLSpell.CAS`: near a city of the caster a volcano without a mineral has three chances in ten of one.
             volcano_near_city: Some((squares: 2, out_of: 500, ores: [(23 /* orihalcon_ore */, 2), (2 /* adamantium_ore */, 8), (12 /* mithril_ore */, 10), (10 /* gold_ore */, 20), (19 /* silver_ore */, 20), (5 /* coal */, 20), (11 /* iron_ore */, 20), (9 /* gem */, 20), (17 /* quork */, 20), (6 /* crysx_crystal */, 10)])),
-            no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150),
+            no_volcano_on_rivers: true, drain: Some((180, 3)), disjunction_percent: Some(150), banished_curse_percent: Some(50),
             eternal_night: Some(50), evil_presence_calm: true, consecration_purifies: true,
             heavenly_light_power: 3, meteor_spares_own: true, evil_omens_spares_keeper: true, guardian_node_power: 3, earthquake_ignores_wards: true, earth_lore_shows_guards: true, dispel_squares: [(203 /* disenchant_area */, Own), (227 /* dispelling_wave */, Foreign)], holy_arms_ends_holy_weapons: true, warp_node_share: Some(50),
             time_stop_growth: Some((50, 250)), time_stop_skill_loss: Some((3, 90)), seismic_is_aimed: true, binding_copies: Some((12, 12, 5)))),

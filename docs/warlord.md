@@ -160,7 +160,8 @@ computer difficulty cut, held to a floor (40%, or 20% for a wizard with a cut of
 ## Races and units
 
 Four new races: Xuanyuan, Rakhshasa, Goblin (Myrran) and Hawkmen, with their own settlers, pictures and
-goblin specialists. A generic unit (catapult, ships) gets the building race's changes (`generic_gifts`).
+goblin specialists. A generic unit (catapult, ships) gets the building race's changes (`generic_gifts`)
+and is of that race from then on (`generic_units_take_race`, `UnitView::unit_race`): it counts in the Goblins' horde and as a unit of the home race.
 A race's own building, the Military Workshop, the Caravanserai and a starving city change newly trained units
 (`CreateUnit.CAS`). New units start at levels 2 to 4 with Barracks, War College or Altar of Battle, by starting experience.
 Children of the Mother and Survival Instinct give trained units lasting gifts (`trained`).

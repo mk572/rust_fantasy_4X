@@ -285,7 +285,7 @@ impl<'a> UnitView<'a> {
                 continue;
             }
             let home = magic.capital_race();
-            let of_home_race = home.is_some() && def.race == home;
+            let of_home_race = home.is_some() && self.unit_race(unit) == home;
             standing.extend(aimed.into_iter().map(|(s, r)| (s, r, of_home_race)));
         }
         if standing.is_empty() {
@@ -349,7 +349,7 @@ impl<'a> UnitView<'a> {
         let abilities = self.unit_abilities(unit);
         let mut facts = self.standing_facts(unit, def, owner, abilities.clone());
         let home = self.wizard(caster).and_then(|w| w.capital_race());
-        facts.of_home_race = home.is_some() && def.race == home;
+        facts.of_home_race = home.is_some() && self.unit_race(unit) == home;
         let sentient = self.sentient_path(unit).is_some();
         let sway: i32 = aimed
             .into_iter()

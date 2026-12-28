@@ -508,6 +508,9 @@ pub struct UnitSave {
     pub xp: u32,
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub weapon: u8,
+    /// The race that trained a unit of no race of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub race: Option<u16>,
     pub moves: HalfInt,
     #[serde(
         default,
@@ -1013,6 +1016,11 @@ impl World {
                     hurt: self.ecs.get::<&Hurt>(u).map_or(0, |h| h.0),
                     xp: self.ecs.get::<&Experience>(u).map_or(0, |x| x.0),
                     weapon: self.units().unit_weapon_quality(u),
+                    race: self
+                        .ecs
+                        .get::<&crate::unit::TrainedRace>(u)
+                        .ok()
+                        .map(|r| r.0.num()),
                     moves: self.units().unit_moves_left(u),
                     order: crate::unit::ledger::order_of(&self.ecs, u),
                     aboard: self
@@ -1703,6 +1711,11 @@ impl Snapshot {
             crate::unit::ledger::enlist(&world.ecs, entity);
             if u.weapon > 0 {
                 world.put(entity, crate::unit::WeaponQuality(u.weapon));
+            }
+            if let Some(num) = u.race {
+                let race = world.content.rules.races.id_numbered(num);
+                let race = race.ok_or_else(|| LoadError::UnknownId("race", num.to_string()))?;
+                world.put(entity, crate::unit::TrainedRace(race));
             }
             if let Some(ship) = u.aboard {
                 world.put(entity, crate::unit::transport::Aboard(Serial(ship)));

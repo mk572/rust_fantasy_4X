@@ -1079,8 +1079,15 @@ impl World {
                 givers.push((Source::Spell(s), def.trained.clone()));
             }
         }
+        let mut takes_race = None;
         if let (Some(def), Some(race)) = (self.units().unit_def(unit), self.city_race(city)) {
             if def.race.is_none() && !def.is_settler() {
+                takes_race = content
+                    .rules
+                    .config
+                    .city
+                    .generic_units_take_race
+                    .then_some(race);
                 let gifts: Vec<UnitGift> = content
                     .rules
                     .races
@@ -1098,6 +1105,9 @@ impl World {
                     .collect();
                 givers.push((Source::Race(race), gifts));
             }
+        }
+        if let Some(race) = takes_race {
+            self.put(unit, crate::unit::TrainedRace(race));
         }
         if let (Some(def), Some(wizard)) = (self.units().unit_def(unit), self.wizard(owner)) {
             for retort in wizard.retorts() {

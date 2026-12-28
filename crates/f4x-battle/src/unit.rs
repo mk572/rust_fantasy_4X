@@ -120,6 +120,9 @@ pub struct BattleUnit {
     pub sails: bool,
     pub swims: bool,
     pub weapon_quality: u8,
+    /// Of a unit whose kind has no race: the one that trained it.
+    #[serde(default)]
+    pub trained_race: Option<f4x_def::rules::RaceId>,
     #[serde(default)]
     pub in_stasis: bool,
     #[serde(default)]
@@ -442,6 +445,7 @@ impl BattleUnit {
             sails: false,
             swims: false,
             weapon_quality: 0,
+            trained_race: None,
             in_stasis: false,
             stasis_for_good: false,
             warp: None,

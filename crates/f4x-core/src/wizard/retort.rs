@@ -10,7 +10,7 @@ use crate::wizard::magic::Retort;
 use f4x_def::half_int::HalfInt;
 use strum::IntoEnumIterator;
 
-fn facts(def: &SpellDef, in_battle: bool) -> Facts {
+pub(crate) fn facts(def: &SpellDef, in_battle: bool) -> Facts {
     Facts {
         realm: Some(def.realm),
         spell: Some(SpellId::new(def.num)),

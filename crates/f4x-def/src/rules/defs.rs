@@ -1873,6 +1873,13 @@ pub struct SpellDef {
     /// Where its wizard knows it, those aboard a ship with this ability are not seen.
     #[serde(default)]
     pub hides_passengers: Option<crate::rules::Ability>,
+    /// The percent of its price its resistance to a dispel starts from, where that is not all of it.
+    #[serde(default)]
+    pub dispel_percent: Option<u32>,
+    /// How much this global enchantment, while it is kept, wears the resistance of every global
+    /// enchantment to a dispel: in full for its wizard's own, shared out among the rivals for the others'.
+    #[serde(default)]
+    pub wears_globals: u32,
     /// What a Subversion by this spell takes off the target's relations, where it is not the usual.
     #[serde(default)]
     pub relation_penalty: Option<i32>,
@@ -2922,6 +2929,8 @@ pub struct OverlandChanges {
     pub drain: Option<(i32, u32)>,
     pub warp_node_share: Option<i32>,
     pub disjunction_percent: Option<u32>,
+    /// The percent left of the dispel resistance of a banished wizard's city curses.
+    pub banished_curse_percent: Option<u32>,
     /// The percent of its religious power another's Eternal Night leaves a city.
     pub eternal_night: Option<u32>,
     pub evil_presence_calm: bool,
@@ -3598,6 +3607,9 @@ pub struct CityRules {
     /// What a unit gets that is trained while its city's food is short.
     #[serde(default)]
     pub hungry_recruits: Option<HungryRecruits>,
+    /// A machine or a ship is of the race of the city that trained it.
+    #[serde(default)]
+    pub generic_units_take_race: bool,
     #[serde(default)]
     pub polar_rows: u32,
     #[serde(default)]
@@ -4321,6 +4333,9 @@ impl SpellDef {
     pub fn is(&self, tag: SpellTag) -> bool {
         match tag {
             SpellTag::Enchantment => self.duration == Duration::Permanent,
+            SpellTag::OnCity => {
+                matches!(self.target, SpellTarget::OwnCity | SpellTarget::EnemyCity)
+            }
             tag => self.tags.contains(&tag),
         }
     }
@@ -4332,6 +4347,11 @@ impl SpellDef {
         }
         let factor = self.overland_factor;
         self.cost * factor.unwrap_or(config.wizard.overland_cost_factor).max(0) as u32
+    }
+
+    /// A global enchantment: it stands for its wizard, on nothing.
+    pub fn is_global(&self) -> bool {
+        self.duration == Duration::Permanent && self.target == SpellTarget::None && !self.reform
     }
 
     pub fn is_on_unit(&self) -> bool {

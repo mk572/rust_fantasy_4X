@@ -64,36 +64,103 @@ impl World {
         Ok(events)
     }
 
+    /// How strongly the enchantments of a realm resist a dispel, in percent of their price.
     pub fn dispel_percent(
         &self,
         realm: Option<crate::rules::Realm>,
         caster: Option<PlayerId>,
     ) -> u32 {
-        let Some(m) = caster.and_then(|c| self.wizard(c)) else {
-            return 100;
-        };
         let facts = crate::rules::exec::Facts {
             realm,
             ..Default::default()
         };
+        self.resistance(&facts, None, caster)
+    }
+
+    /// The same for one spell: some resist more by themselves, and some rules ask what it is cast on.
+    pub fn dispel_percent_of(&self, spell: SpellId, caster: Option<PlayerId>) -> u32 {
+        let def = self.content.rules.spells.get(spell);
+        self.resistance(&crate::wizard::retort::facts(def, false), Some(def), caster)
+    }
+
+    /// `DResist.CAS`: what adds up is added up, then what multiplies the whole.
+    fn resistance(
+        &self,
+        facts: &crate::rules::exec::Facts,
+        def: Option<&crate::rules::SpellDef>,
+        caster: Option<PlayerId>,
+    ) -> u32 {
+        use crate::rules::Stat;
+        use f4x_def::rules::stats::compute;
+        let rules = &self.content.rules;
+        let base = def.and_then(|d| d.dispel_percent).unwrap_or(100);
+        let Some((player, m)) = caster.and_then(|c| Some((c, self.wizard(c)?))) else {
+            return base;
+        };
+        let kept = f4x_def::rules::retort_stat::kept_modifiers(
+            rules,
+            m.global_instances().into_iter().map(|(s, _)| s),
+            facts,
+        );
+        let kept_extra = compute(Stat::DispelResistPercent, 0, &kept).max(0) as u32;
         let mut changes = f4x_def::rules::retort_stat::stat_modifiers(
-            &self.content.rules,
+            rules,
             m.retorts().iter().copied(),
             m.known().iter().copied(),
-            &facts,
+            facts,
         );
-        changes.extend(f4x_def::rules::retort_stat::kept_modifiers(
-            &self.content.rules,
-            m.global_instances().into_iter().map(|(s, _)| s),
-            &facts,
-        ));
-        let times =
-            f4x_def::rules::stats::compute(crate::rules::Stat::DispelMultiplier, 1, &changes);
-        let extra = m.dispel_resist_percent(&self.content.rules, realm)
-            + self
-                .events
-                .dispel_resist_percent(&self.content.rules.config.events);
-        u32::try_from(times).unwrap_or(1) * (100 + extra)
+        changes.extend(kept);
+        let times = u32::try_from(compute(Stat::DispelMultiplier, 1, &changes)).unwrap_or(1);
+        let extra = m.dispel_resist_percent(rules, facts.realm)
+            + kept_extra
+            + self.events.dispel_resist_percent(&rules.config.events);
+        let worn = if def.is_some_and(|d| d.is_global()) {
+            self.worn_by_globals(player)
+        } else {
+            0
+        };
+        let percent = times * (base + extra).saturating_sub(worn);
+        let is_curse = def.is_some_and(|d| d.target == crate::rules::SpellTarget::EnemyCity);
+        let left = rules.config.spell_effects.changes.banished_curse_percent;
+        let percent = match left.filter(|_| is_curse && m.is_banished()) {
+            Some(left) => percent * left / 100,
+            None => percent,
+        };
+        percent.max(1)
+    }
+
+    /// What the kept global enchantments take off the resistance of the player's own ones
+    /// (`SpellDef::wears_globals`): the player's in full, the others' divided by the rivals still in the game.
+    fn worn_by_globals(&self, player: PlayerId) -> u32 {
+        let spells = &self.content.rules.spells;
+        let mut own = 0;
+        let mut others = 0;
+        let mut rivals = 0;
+        for (p, m) in crate::wizard::entity::by_player(&self.ecs) {
+            let weight: u32 = m
+                .global_instances()
+                .into_iter()
+                .map(|(s, _)| spells.get(s).wears_globals)
+                .sum();
+            if p == player {
+                own += weight;
+            } else {
+                others += weight;
+                rivals += u32::from(!self.player(p).is_some_and(|x| x.is_defeated()));
+            }
+        }
+        own + others / rivals.max(1)
+    }
+
+    /// What a dispel must beat to take a Spell Lock, which then guards the rest.
+    pub(crate) fn lock_difficulty(&self, lock: SpellId, caster: PlayerId) -> u32 {
+        let rules = &self.content.rules;
+        if rules.spells.get(lock).dispel_percent.is_some() {
+            return self.dispel_difficulty(lock, Some(caster));
+        }
+        rules.config.spell_effects.spell_lock_difficulty
+            * self.dispel_percent(Some(crate::rules::Realm::Sorcery), Some(caster))
+            / 100
     }
 
     pub fn dispel_power(&self, player: PlayerId) -> u32 {
@@ -198,7 +265,7 @@ impl World {
         } else {
             def.cost
         };
-        base * self.dispel_percent(Some(def.realm), caster) / 100
+        base * self.dispel_percent_of(spell, caster) / 100
     }
 
     pub(crate) fn dispel_list(
@@ -211,15 +278,8 @@ impl World {
     ) -> (Spells, Spells) {
         let lock = UnitEffect::SpellLock.spell_in(&self.content.rules);
         if guarded_by_lock {
-            if let Some(&(_, caster)) = list.iter().find(|&&(s, c)| Some(s) == lock && c != by) {
-                let difficulty = self
-                    .content
-                    .rules
-                    .config
-                    .spell_effects
-                    .spell_lock_difficulty
-                    * self.dispel_percent(Some(crate::rules::Realm::Sorcery), Some(caster))
-                    / 100;
+            if let Some(&(held, caster)) = list.iter().find(|&&(s, c)| Some(s) == lock && c != by) {
+                let difficulty = self.lock_difficulty(held, caster);
                 if dispel_roll(&self.content.rules.battle, strength, difficulty, rng) {
                     let (gone, kept) = list.into_iter().partition(|&(s, _)| Some(s) == lock);
                     return (kept, gone);
@@ -584,12 +644,7 @@ impl World {
             })
             .collect();
         let difficulty = match cost {
-            Some(cost) => {
-                cost * self.dispel_percent(
-                    Some(self.content.rules.spells.get(spell).realm),
-                    Some(caster),
-                ) / 100
-            }
+            Some(cost) => cost * self.dispel_percent_of(spell, Some(caster)) / 100,
             None => self.dispel_difficulty(spell, Some(caster)),
         };
         for (holder, guard) in holders {

@@ -26,6 +26,8 @@ pub struct UnitFacts {
     pub figures: u32,
     pub lost: i32,
     pub weapon_quality: u8,
+    #[serde(default)]
+    pub race: Option<f4x_def::rules::RaceId>,
     pub hero_caster: bool,
     pub hero_name: String,
     pub casting: UnitCasting,
@@ -203,6 +205,7 @@ impl UnitFacts {
         built.unit_id = Some(self.unit_id);
         built.set_lost(self.lost);
         built.weapon_quality = self.weapon_quality;
+        built.trained_race = self.race;
         built.hero_caster = self.hero_caster;
         built.hero_name = self.hero_name.clone();
         built.casting = self.casting.clone();

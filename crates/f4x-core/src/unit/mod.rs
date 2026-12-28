@@ -46,6 +46,10 @@ pub struct Unit(pub UnitId);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Hurt(pub u32);
 
+/// The race of the city that trained a unit whose kind has none (`generic_units_take_race`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrainedRace(pub crate::rules::RaceId);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unpaid;
 
@@ -81,6 +85,12 @@ pub enum Standby {
 pub(crate) struct PatrolSeen(pub Vec<crate::world::serial::Serial>);
 
 impl UnitView<'_> {
+    /// The race of the unit's kind, or for a kind of none the one it was trained by, if the version keeps it.
+    pub fn unit_race(&self, unit: hecs::Entity) -> Option<crate::rules::RaceId> {
+        let of_kind = self.unit_def(unit).and_then(|d| d.race);
+        of_kind.or_else(|| self.ecs.get::<&TrainedRace>(unit).ok().map(|r| r.0))
+    }
+
     pub fn unit_standby(&self, unit: hecs::Entity) -> Option<Standby> {
         self.ecs.get::<&Standby>(unit).ok().map(|s| *s)
     }
@@ -1202,6 +1212,7 @@ pub(crate) fn strip_body(ecs: &mut hecs::World, entity: hecs::Entity) {
     strip_in::<Unpaid>(ecs, entity);
     strip_in::<Hiding>(ecs, entity);
     strip_in::<WeaponQuality>(ecs, entity);
+    strip_in::<TrainedRace>(ecs, entity);
     strip_in::<Standby>(ecs, entity);
     strip_in::<PatrolSeen>(ecs, entity);
     strip_in::<crate::spell::temp_effect::TempEffects>(ecs, entity);
