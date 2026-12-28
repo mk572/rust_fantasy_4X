@@ -1,7 +1,7 @@
 # Community patch 1.6
 
 What the mod `community_patch` takes from the programs (`MAGIC.EXE`, `WIZARDS.EXE` of the 1.6 folder), read in their
-code; the patch notes explain it but the program decides. The index of a level is 0 (Easy) to 4 (Impossible). The AI table
+code; the patch notes and the change history (`whatsnew.pdf`) explain it, but the program decides. The index of a level is 0 (Easy) to 4 (Impossible). The AI table
 and the other figures of the levels are explained in the mod's `rules_settings.ron`.
 
 - **Land sizes:** 300, 500, 800, 1200 and 1600 squares for both planes. **Magic:** the nodes at 0.5x to 2.5x.
@@ -19,8 +19,12 @@ garrisons and another order of buildings.
 
 ## Options the mod does not offer
 
-- "Revolting Raiders": two more in a party, its growth with the turn over 80, the raiders' clock set to 12.
-- "Monsters Gone Wild": monsters from turn 40, twice the budget, none of the halving on a computer wizard's land.
-- The option that raises the nodes' budgets by two steps of magic.
+"Patch features" of the program, chosen for a new game:
+
+- "Revolting Raiders": two more in a party, its growth with the turn over 80, the raiders' clock set to 12. Without it
+  raiders are those of 1.31.
+- "Monsters Gone Wild": monsters from turn 40, twice the budget, none of the halving on a computer wizard's land. Without
+  it monsters are those of 1.31.
+- "v1.51 Treasure" is here as the settings `stronger_lairs` and `treasure_patch_150`, off as 1.52 made it.
 
 Neutral cities also stop growing by level in the program; ours do not, because a neutral race plays to win.
