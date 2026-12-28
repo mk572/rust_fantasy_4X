@@ -858,7 +858,14 @@ impl Art {
 
     pub fn cycle_mask(&mut self, lbx: &str, entry: usize, frame: usize) -> Option<&Texture2D> {
         let base = picture_base(&self.placed, lbx, entry, frame);
-        self.texture(PathBuf::from(format!("{base}_cycle.png")))
+        let picture = PathBuf::from(format!("{base}.png"));
+        let (dir, mods) = (&self.dir, &self.mods);
+        self.textures
+            .entry(PathBuf::from(format!("{base}_cycle.png")))
+            .or_insert_with_key(|mask| {
+                read_mask_in(mods, dir, &picture, mask).map(|image| nearest_texture(&image))
+            })
+            .as_ref()
     }
 
     pub fn slide_frame(
@@ -1145,10 +1152,25 @@ fn read_image_at_one_scale_in(mods: &[PathBuf], dir: &Path, relative: &Path) -> 
         })
 }
 
-fn load_texture(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Texture2D> {
-    let tex = Texture2D::from_image(&read_image_in(mods, dir, relative)?);
+/// The mask of a picture, from the folder the picture itself comes from: a mask of the player's tree does not
+/// fit a picture that a mod draws anew.
+fn read_mask_in(mods: &[PathBuf], dir: &Path, picture: &Path, mask: &Path) -> Option<Image> {
+    let home = mods
+        .iter()
+        .map(PathBuf::as_path)
+        .chain([dir])
+        .find(|d| read_image_in(&[], d, picture).is_some())?;
+    read_image_in(&[], home, mask)
+}
+
+fn nearest_texture(image: &Image) -> Texture2D {
+    let tex = Texture2D::from_image(image);
     tex.set_filter(FilterMode::Nearest);
-    Some(tex)
+    tex
+}
+
+fn load_texture(mods: &[PathBuf], dir: &Path, relative: &Path) -> Option<Texture2D> {
+    Some(nearest_texture(&read_image_in(mods, dir, relative)?))
 }
 
 fn picture_path(
@@ -1291,6 +1313,29 @@ mod mod_layer_tests {
         assert_eq!(red("units/b.png"), Some(2), "the one mod");
         assert_eq!(red("units/c.png"), Some(3), "the last mod wins");
         assert_eq!(red("units/none.png"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_mask_comes_only_from_the_folder_of_its_picture() -> f4x_def::testdir::TestResult {
+        let root = f4x_def::testdir::TestDir::new("art-mod-masks");
+        let (own, changed) = (root.join("own"), root.join("mod"));
+        for name in ["plain", "redrawn", "remasked"] {
+            put(&own, &format!("units/{name}.png"), 1)?;
+            put(&own, &format!("units/{name}_cycle.png"), 1)?;
+        }
+        put(&changed, "units/redrawn.png", 2)?;
+        put(&changed, "units/remasked.png", 2)?;
+        put(&changed, "units/remasked_cycle.png", 2)?;
+        let mods = [changed];
+        let red = |name: &str| {
+            let picture = format!("units/{name}.png");
+            let mask = format!("units/{name}_cycle.png");
+            read_mask_in(&mods, &own, Path::new(&picture), Path::new(&mask)).map(|i| i.bytes[0])
+        };
+        assert_eq!(red("plain"), Some(1), "the mod leaves the picture alone");
+        assert_eq!(red("redrawn"), None, "the mod's picture has no mask");
+        assert_eq!(red("remasked"), Some(2), "the mod's picture has its own");
         Ok(())
     }
 }

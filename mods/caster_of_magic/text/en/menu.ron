@@ -1,0 +1,4 @@
+// The mod has no title picture of its own, so the start menu says in a line under the title which game this is.
+{
+    "menu.version_line": "Caster of Magic v6.08",
+}

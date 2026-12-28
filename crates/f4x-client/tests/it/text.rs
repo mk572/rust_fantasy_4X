@@ -96,12 +96,45 @@ fn a_file_holds_only_the_keys_of_its_area() -> TestResult {
     Ok(())
 }
 
+/// The keys only a mod writes: the code asks `has("key")` before it shows one, and a shipped mod has it.
+fn left_to_mods() -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let mut files = Vec::new();
+    sources(&root().join("crates/f4x-client/src"), &mut files)?;
+    let mut asked = BTreeSet::new();
+    for file in files {
+        let src = std::fs::read_to_string(&file)?;
+        for part in src.split(".has(\"").skip(1) {
+            asked.extend(part.split('"').next().map(str::to_string));
+        }
+    }
+    let mut written = BTreeSet::new();
+    for entry in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
+        let folder = entry?.path().join("text/en");
+        if !folder.is_dir() {
+            continue;
+        }
+        for file in std::fs::read_dir(folder)? {
+            let path = file?.path();
+            if path.extension().is_some_and(|e| e == "ron") {
+                let entries: std::collections::BTreeMap<String, ron::Value> =
+                    ron::from_str(&std::fs::read_to_string(path)?)?;
+                written.extend(entries.into_keys());
+            }
+        }
+    }
+    Ok(asked.intersection(&written).cloned().collect())
+}
+
 #[test]
 fn every_key_the_code_names_is_written() -> TestResult {
     let written = written()?;
     let areas: Vec<String> = written.iter().map(|(a, _)| a.clone()).collect();
     let keys: BTreeSet<String> = written.into_iter().flat_map(|(_, k)| k).collect();
-    let missing: Vec<_> = named_in_code(&areas)?.difference(&keys).cloned().collect();
+    let left_to_mods = left_to_mods()?;
+    let missing: Vec<_> = (named_in_code(&areas)?.difference(&keys))
+        .filter(|k| !left_to_mods.contains(*k))
+        .cloned()
+        .collect();
     assert!(
         missing.is_empty(),
         "keys the code names but no file has: {missing:?}"

@@ -222,6 +222,8 @@ impl Page for MainMenuPage {
             );
         }
 
+        app.draw_version_line(&lay);
+
         let mut chosen = None;
         let top = 141.0 + 12.0 * (5.0 - rows.len() as f32);
         for (i, &entry) in rows.iter().enumerate() {
