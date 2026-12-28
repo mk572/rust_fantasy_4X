@@ -388,3 +388,89 @@ fn an_outpost_counts_the_land_as_its_race_likes_it() {
         },
     );
 }
+
+#[test]
+fn the_retorts_of_the_computer_wizards_say_who_is_an_outlander() {
+    beside_plain(
+        |r| r.outlander_odds.is_some(),
+        |with, plain, option, of| {
+            let odds = option.rules.outlander_odds.as_ref().expect("asked for");
+            let rules = &with.content().rules;
+            let outlander = rules.config.wizard.outlander.expect("an Outlander");
+            let excludes = &rules.retorts.get(outlander).excludes;
+            let magic = |r: &_| excludes.contains(&rules.retorts.get(*r).num);
+            let all = computers(with);
+            let made: Vec<_> = (all.iter().copied())
+                .filter(|&p| with.wizard(p).expect("a wizard").has(outlander))
+                .collect();
+            assert!(!made.is_empty(), "{of}: nobody");
+            assert!(!with.wizard(HUMAN).expect("the human").has(outlander));
+            for p in made.iter().copied() {
+                let wizard = with.wizard(p).expect("a wizard");
+                assert_eq!(wizard.total_books(), 0, "{of}: {p:?}");
+                let mut held = wizard.retorts();
+                held.remove(&outlander);
+                let mut before = plain.wizard(p).expect("a wizard").retorts();
+                if made.len() == 1 && all.last() == Some(&p) {
+                    before.retain(|r| !magic(r));
+                    for &r in &odds.fills {
+                        if before.len() < odds.retorts_up_to {
+                            before.insert(r);
+                        }
+                    }
+                } else {
+                    assert!(!before.iter().any(magic), "{of}: {p:?}");
+                    let odd = |r: &_| rules.retorts.get(*r).outlander_odds;
+                    let sum: u32 = before.iter().map(odd).sum();
+                    assert!(sum >= odds.least, "{of}: {p:?} has {sum}");
+                }
+                assert_eq!(held, before, "{of}: {p:?}");
+            }
+        },
+    );
+}
+
+#[test]
+fn sure_odds_take_every_wizard_without_a_barred_retort_and_no_odds_only_the_last() {
+    let play = |least: u32, seed: u64| {
+        let mut content = with_mod("warlord").copy_to_change();
+        let mut options = content.settings.score_options.iter_mut();
+        let option = options.find(|o| o.rules.outlander_odds.is_some());
+        let option = option.expect("such an option");
+        let odds = option.rules.outlander_odds.as_mut().expect("its odds");
+        (odds.least, odds.die) = (least, 1);
+        let num = option.num;
+        let content = std::sync::Arc::new(content);
+        let game = |chosen: Vec<u8>| {
+            let mut spec = NewGame::with_wizards(5);
+            spec.seed = seed;
+            let mut settings = GameSettings::for_difficulty(&content.settings, 0);
+            settings.basic.opponents = 4;
+            let chosen = ChosenOptions::from(chosen);
+            spec.settings = content.settings.with_score_options(settings, chosen);
+            new_game(&content, &spec).expect("a game").0
+        };
+        let (with, plain) = (game(vec![num]), game(vec![]));
+        let rules = &with.content().rules;
+        let outlander = rules.config.wizard.outlander.expect("an Outlander");
+        let made: Vec<_> = (computers(&with).into_iter())
+            .filter(|&p| with.wizard(p).expect("a wizard").has(outlander))
+            .collect();
+        let excludes = &rules.retorts.get(outlander).excludes;
+        let barred = |r: &_| excludes.contains(&rules.retorts.get(*r).num);
+        let free: Vec<_> = (computers(&plain).into_iter())
+            .filter(|&p| {
+                let held = plain.wizard(p).expect("a wizard").retorts();
+                !held.iter().any(barred)
+            })
+            .collect();
+        (made, free, *computers(&with).last().expect("a computer"))
+    };
+    for seed in 1..7 {
+        let (made, free, last) = play(0, seed);
+        let expected = if free.is_empty() { vec![last] } else { free };
+        assert_eq!(made, expected, "seed {seed}: sure");
+        let (made, _, last) = play(u32::MAX, seed);
+        assert_eq!(made, [last], "seed {seed}: never");
+    }
+}

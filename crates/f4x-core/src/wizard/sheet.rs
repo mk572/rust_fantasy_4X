@@ -143,6 +143,14 @@ impl<'a> Wizard<'a> {
         )
     }
 
+    /// Power put into the casting skill raises it: some retorts ask for books first.
+    pub fn trains_skill(&self, rules: &crate::rules::Rules) -> bool {
+        let retorts = self.retorts();
+        let defs = retorts.iter().filter_map(|&r| rules.retorts.try_get(r));
+        let needed = defs.map(|d| i32::from(d.skill_books)).max().unwrap_or(0);
+        self.total_books() >= needed
+    }
+
     pub fn power_split(&self) -> PowerSplit {
         self.component::<PowerSplit>()
             .map(|s| *s)
@@ -1046,18 +1054,10 @@ impl<'a> WizardMut<'a> {
             .view()
             .stat(rules, crate::rules::Stat::SkillGainPercent, 100);
         self.add_research(research);
-        let books_needed = self
-            .view()
-            .retorts()
-            .iter()
-            .filter_map(|&r| rules.retorts.try_get(r))
-            .map(|d| i32::from(d.skill_books))
-            .max()
-            .unwrap_or(0);
-        let skill = if self.view().total_books() < books_needed {
-            0
-        } else {
+        let skill = if self.view().trains_skill(rules) {
             split.skill.max(0) * skill_times
+        } else {
+            0
         };
         self.get_mut::<Skill>().points += skill * percent / 100;
         split.mana.max(HalfInt::ZERO)

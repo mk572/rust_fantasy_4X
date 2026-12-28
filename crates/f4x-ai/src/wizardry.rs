@@ -482,6 +482,12 @@ fn shift(split: &mut [i32; 3], least: [i32; 3], from: usize, to: usize, amount: 
     split[to] += moved;
 }
 
+/// A wizard without casting skill casts nothing that costs mana.
+fn can_cast(view: &PlayerView) -> bool {
+    let rules = &view.content().rules;
+    view.wizard().is_some_and(|w| w.casting_skill(rules) > 0)
+}
+
 fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32) -> [i32; 3] {
     const MANA: usize = 0;
     const RESEARCH: usize = 1;
@@ -506,6 +512,15 @@ fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32
     let reserve = view.treasury().mana.floor();
     if reserve > levers.rich_reserve {
         shift(&mut t, least, MANA, RESEARCH, levers.rich_shift);
+    }
+    let rules = &view.content().rules;
+    if !view.wizard().is_some_and(|w| w.trains_skill(rules)) {
+        let skill = t[SKILL];
+        shift(&mut t, [0; 3], SKILL, RESEARCH, skill);
+        if !can_cast(view) {
+            let mana = t[MANA];
+            shift(&mut t, [0; 3], MANA, RESEARCH, mana);
+        }
     }
     t
 }
@@ -633,7 +648,9 @@ fn research_value(
         let near = turns <= view.levers().research.mastery_turns || ai.racing;
         return (if near { 0 } else { 2 }, 0.0);
     }
-    let worth = if k == Kind::Other {
+    let worth = if def.reform {
+        view.levers().research.reform
+    } else if k == Kind::Other {
         if battle_harm {
             crate::spellhelper::battle_spell_gain(view)
         } else {
@@ -649,7 +666,8 @@ fn research_value(
     } else {
         1.0
     };
-    (1, worth.max(0.0) / (cost * liked))
+    let of_use = def.reform || view.casting_cost(spell) == 0 || can_cast(view);
+    (if of_use { 1 } else { 2 }, worth.max(0.0) / (cost * liked))
 }
 
 fn liked(def: &SpellDef, kind: Kind, traits: &crate::objective::Traits) -> bool {
@@ -1625,7 +1643,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     s,
                 )
             })
-            .filter(|&(k, cost, _)| k != Kind::Other && cost > 0)
+            .filter(|&(k, ..)| k != Kind::Other)
             .filter(|&(_, _, s)| !time_stops(view.spell(s)))
             .collect();
         note_unmet(ai, &view, game.round(), &options);
@@ -1733,7 +1751,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 Kind::CityBuff => now && room && upkeep_ok(&view, def) && target.is_some(),
                 Kind::GlobalBuff => {
                     now && room
-                        && mana - cost >= view.levers().shared.mana_reserve
+                        && (cost == 0 || mana - cost >= view.levers().shared.mana_reserve)
                         && upkeep_ok(&view, def)
                         && !magic.has_global(spell)
                         && crate::intent::global_wanted(&view, def)

@@ -1141,3 +1141,52 @@ fn a_wizard_gives_its_vials_to_heroes_that_can_learn() -> TestResult {
     );
     Ok(())
 }
+
+/// Computer wizards who are all Outlanders, after so many rounds.
+fn outlanders_after(
+    rounds: u32,
+    seed: u64,
+) -> Result<f4x_master::Game, Box<dyn std::error::Error>> {
+    use f4x_newgame::setup::{new_game, NewGame};
+    let content = Arc::new(warlord()?);
+    let mut spec = NewGame::with_wizards(3);
+    spec.seed = seed;
+    spec.all_ai = true;
+    spec.settings.basic.opponents = 2;
+    spec.settings.wizards.outlanders.ai = 3;
+    let mut game = f4x_master::Game::from(new_game(&content, &spec).map_err(|e| e.to_string())?);
+    let mut ais = f4x_ai::computer_ais(&game);
+    for _ in 0..rounds {
+        f4x_ai::play_round(&mut game, &mut ais);
+    }
+    Ok(game)
+}
+
+#[test]
+fn a_computer_outlander_casts_its_free_spell_and_puts_its_power_into_technologies() -> TestResult {
+    use f4x_core::spell::global_enchantment::GlobalEffect;
+    for seed in 1..4 {
+        let game = outlanders_after(30, seed)?;
+        let rules = &game.content().rules;
+        let outlander = rules.config.wizard.outlander.ok_or("no Outlander")?;
+        let technology = |s: f4x_core::rules::SpellId| {
+            let def = rules.spells.get(s);
+            def.reform && def.retorts.contains(&outlander)
+        };
+        for p in game.wizards() {
+            let wizard = game.wizard(p).ok_or("a wizard")?;
+            if wizard.trains_skill(rules) || wizard.is_banished() {
+                continue;
+            }
+            let of = format!("seed {seed}, {p:?}");
+            assert!(
+                game.has_global_effect(p, GlobalEffect::BuildingTree),
+                "{of}"
+            );
+            assert_eq!(wizard.power_split().skill, 0, "{of}");
+            let mut studied = wizard.known().into_iter().chain(wizard.researching());
+            assert!(studied.any(technology), "{of}: no technology");
+        }
+    }
+    Ok(())
+}

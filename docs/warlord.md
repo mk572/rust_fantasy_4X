@@ -184,7 +184,8 @@ chance, 30 being the normal one, so `ToBlock` is what it is above or below 30 (`
 ## Item powers
 
 Warlord's costs, kinds, realms and books. New powers are in or tasked (1039 to 1041). `artifact_only` powers
-need Create Artifact; six have no item type (`found_only`).
+need Create Artifact. Six have no item type (`found_only`): the program neither offers them for crafting nor puts them on
+random items (`Item.pas`, `RenderUI.pas`); only ready-made items carry some of them.
 
 ## Unit and hero abilities
 
@@ -243,7 +244,9 @@ Conjurer's own creatures are never researched: Conjuring Pact, one of those spel
 on overland or battle. The ready-made wizards are Warlord's; Hadriex, whom it has in Horus's place, is a wizard of their own here (pictures: `scripts/warlord_mod_art.py --wizards`), and Horus stays as in Caster of Magic.
 
 **The Outlander:** a wizard with no books or spells but its retorts (`wizards.outlanders`); it researches
-technologies instead, some without effect yet, and the AI does not play it yet (task 1234). A technology acts
+technologies instead, some without effect yet. The option Among Us makes them by the sums of `outlander_odds` in
+`retorts.ron`, or the last computer wizard if the dice take none. The AI of one without books puts all its power into
+research, and spells it cannot cast come after the technologies (`research.reform`). A technology acts
 by passive rules (on the wizard, its units, the others' units or the cities), by `trained` gifts to the units
 built afterwards, or by a building's `reformed` effects.
 

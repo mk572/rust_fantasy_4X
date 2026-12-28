@@ -39,6 +39,7 @@ impl World {
         &mut self,
         player: PlayerId,
         drop: &[Retort],
+        more: &[Retort],
         rng: &mut GameRng,
     ) -> Result<bool, MagicError> {
         let Some(outlander) = self.content.rules.config.wizard.outlander else {
@@ -49,6 +50,7 @@ impl World {
             .ok_or(MagicError::UnknownPlayer)?
             .retorts();
         let mut retorts: Vec<Retort> = held.into_iter().filter(|r| !drop.contains(r)).collect();
+        retorts.extend(more);
         if !retorts.contains(&outlander) {
             retorts.push(outlander);
         }

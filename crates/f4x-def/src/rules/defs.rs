@@ -1306,6 +1306,9 @@ pub struct RetortDef {
     pub trained: Vec<GenericGift>,
     #[serde(default)]
     pub granted: bool,
+    /// Counts towards the sum by which a computer wizard becomes an Outlander (`OutlanderOdds` of a score option).
+    #[serde(default)]
+    pub outlander_odds: u32,
     #[serde(default)]
     pub closed_library: bool,
     #[serde(default)]

@@ -1,11 +1,12 @@
 // Caster of Magic's file, as Warlord is on top of it (docs/warlord.md, "On top of Caster of Magic").
 // Retorts: Caster of Magic's pick costs, without book requirements; then its own.
+// `outlander_odds`: the sums of the option Among Us (`EnterGame.CAS`).
 (
     change: [
         (num: 0 /* alchemy */, cost: 2, requires: []),
-        (num: 1 /* warlord */, cost: 2, requires: []),
-        (num: 7 /* sage_master */, cost: 1, requires: [], effects: [(condition: Always, effect: Modify(stat: ResearchIncome, op: Percent, value: 33))], research_per_turn: 15),
-        (num: 8 /* channeler */, cost: 2, requires: [], effects: [(effect: Modify(stat: SpellUpkeepPercent, op: Percent, value: -50)), (effect: Modify(stat: CastingDistance, op: Set, value: 2)), (condition: InBattle, effect: Modify(stat: SpellCostPercent, op: Add, value: -12))], library_favors: Some((spells: CombatOnly, weight: 4))),
+        (num: 1 /* warlord */, outlander_odds: 2, cost: 2, requires: []),
+        (num: 7 /* sage_master */, outlander_odds: 1, cost: 1, requires: [], effects: [(condition: Always, effect: Modify(stat: ResearchIncome, op: Percent, value: 33))], research_per_turn: 15),
+        (num: 8 /* channeler */, outlander_odds: 1, cost: 2, requires: [], effects: [(effect: Modify(stat: SpellUpkeepPercent, op: Percent, value: -50)), (effect: Modify(stat: CastingDistance, op: Set, value: 2)), (condition: InBattle, effect: Modify(stat: SpellCostPercent, op: Add, value: -12))], library_favors: Some((spells: CombatOnly, weight: 4))),
         (num: 9 /* myrran */, cost: 1, requires: []),
         (num: 10 /* archmage */, cost: 1, requires: [], effects: [(effect: Modify(stat: SkillGainPercent, op: Percent, value: 50)), (effect: Modify(stat: StartingSkill, op: Percent, value: 50))]),
         (num: 14 /* runemaster */, cost: 1, requires: [], effects: [(condition: RealmIs(Arcane), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: DispelPower, op: Add, value: 1)),
@@ -14,9 +15,9 @@
             (condition: All([Not(InBattle), RealmIs(Arcane), Not(SpellIs(Crafting)), Not(SpellIs(Summoning))]), effect: Modify(stat: SpellCostPercent, op: Add, value: -50)),
             (condition: All([InBattle, RealmIs(Arcane)]), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150, library_favors: Some((spells: GlobalEnchantments, weight: 4))),
         // Research takes 75% (`ConjurerResearchMultiplier`).
-        (num: 15 /* conjurer */, cost: 1, requires: [], effects: [(condition: SpellIs(Summoning), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)), (condition: SpellIs(Summoning), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: UnitManaUpkeepPercent, op: Percent, value: -25))]),
-        (num: 16 /* charismatic */, cost: 1, persuasion: 2, requires: [], effects: [(effect: Modify(stat: DiplomacyGainPercent, op: Percent, value: 100)), (effect: Modify(stat: DiplomacyLossPercent, op: Percent, value: -50)), (effect: Modify(stat: HireCostPercent, op: Percent, value: -50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))]),
-        (num: 17 /* artificer */, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))],
+        (num: 15 /* conjurer */, outlander_odds: 1, cost: 1, requires: [], effects: [(condition: SpellIs(Summoning), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)), (condition: SpellIs(Summoning), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: UnitManaUpkeepPercent, op: Percent, value: -25))]),
+        (num: 16 /* charismatic */, outlander_odds: 1, cost: 1, persuasion: 2, requires: [], effects: [(effect: Modify(stat: DiplomacyGainPercent, op: Percent, value: 100)), (effect: Modify(stat: DiplomacyLossPercent, op: Percent, value: -50)), (effect: Modify(stat: HireCostPercent, op: Percent, value: -50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))]),
+        (num: 17 /* artificer */, outlander_odds: 3, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))],
             // `CreateUnit.CAS`: the machines (Custom19 1, the `mechanical` ability) the wizard trains.
             trained: [
                 (gift: Modify(stat: Melee, op: Add, value: 1), with: Some(141 /* mechanical */)),
@@ -27,9 +28,10 @@
                 (gift: Grant(40 /* magical_weapon */), with: Some(141 /* mechanical */)),
             ]),
         // The seven retorts the DLC added (Warlord's manual and `retorts.ini`).
-        (num: 18 /* cult_leader */, effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 100)), (effect: Modify(stat: ReligiousPacifyPercent, op: Add, value: -50))]),
+        (num: 18 /* cult_leader */, outlander_odds: 1, effects: [(effect: Modify(stat: ReligiousPercent, op: Percent, value: 100)), (effect: Modify(stat: ReligiousPacifyPercent, op: Add, value: -50))]),
         (num: 20 /* astrologer */, cost: 2, node_power_per_step: 2),
-        (num: 22 /* tactician */, cost: 2, battle: [(units: All, defense: 1)], tactics: Some((
+        (num: 21 /* guardian */, outlander_odds: 2),
+        (num: 22 /* tactician */, outlander_odds: 2, cost: 2, battle: [(units: All, defense: 1)], tactics: Some((
             surprises: true, power_warns_above: Some(10), spells_warn: [629 /* apotheosis */],
             home_bonus: (hit_percent: 10, defense: 2), home_gives: [FirstStrike, NegatesFirstStrike],
             gives: [(Teleports, FirstStrike), (NonCorporeal, NegatesFirstStrike)]))),
@@ -41,10 +43,10 @@
         // Procurator, for Omniscient (`Eco*.CAS`, the manual): the penalties of distance and banishment a quarter less, and three
         // times the administrative skill (`rules.ron`), Sorcery's counted once more and
         // Chaos's raising the combat casting skill of the cities too (`EcoSkill.CAS`).
-        (num: 301, id: "procurator", help: Some(3900), cost: 1, requires: [], effects: [(effect: Modify(stat: RemotePenaltyPercent, op: Add, value: -25))], admin_skill: Some((times: 3, again: [Sorcery], casting: Some(Chaos)))),
+        (num: 301, id: "procurator", outlander_odds: 1, help: Some(3900), cost: 1, requires: [], effects: [(effect: Modify(stat: RemotePenaltyPercent, op: Add, value: -25))], admin_skill: Some((times: 3, again: [Sorcery], casting: Some(Chaos)))),
         // Benefactor, for Famous (`UnitCalcPre.CAS`, `Game.pas`, `MODDING.INI` `Famous*`): as Caster of Magic's Famous, with
         // merchants twice and mercenaries four times as often, mercenaries a level higher and heroes better in battle.
-        (num: 302, id: "benefactor", help: Some(3901), cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100)), (effect: Modify(stat: OfferLevels, op: Add, value: 1))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), takes_unknown_heroes: true, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hero_base_levels: 2, hire_level_free: true,
+        (num: 302, id: "benefactor", outlander_odds: 1, help: Some(3901), cost: 1, requires: [], effects: [(effect: Modify(stat: StartingFame, op: Add, value: 30)), (effect: Modify(stat: OfferChancePercent, op: Percent, value: 100)), (effect: Modify(stat: OfferLevels, op: Add, value: 1))], battle: [(units: Heroes, melee: 2, ranged: 2, defense: 1, resistance: 1)], mercenary_percent: Some(200), takes_unknown_heroes: true, hero_growth: Some((roll_min: 9, roll_max: 50, cap_base: 3, cap_turns: 75)), hero_base_levels: 2, hire_level_free: true,
             sure_offers: Some((hero: [1], item: [7], mercenaries: [4, 10]))),
         // Enchanter, for Spellweaver (`CCost.CAS`, `DResist.CAS`): every lasting spell a quarter cheaper and harder to dispel.
         (num: 303, id: "enchanter", help: Some(3902), cost: 2, requires: [], effects: [(condition: SpellIs(Enchantment), effect: Modify(stat: SpellCostPercent, op: Add, value: -25))], dispel_resist_percent: 150),

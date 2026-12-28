@@ -634,7 +634,10 @@ levers!(
 
 levers!(
     /// The choice of research.
-    ResearchLevers { mastery_turns: f32 }
+    ResearchLevers {
+        mastery_turns: f32,
+        reform: f32
+    }
 );
 
 levers!(

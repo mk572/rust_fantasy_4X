@@ -194,6 +194,20 @@ pub struct MasterWizard {
     pub retorts_up_to: usize,
 }
 
+/// Computer wizards become Outlanders by the sum of the `outlander_odds` of their retorts, but none with a retort the
+/// Outlander excludes; if there is no other, the last one is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutlanderOdds {
+    /// The sum it takes to have a chance.
+    pub least: u32,
+    /// The sum has to reach a number from 0 to one below this.
+    pub die: u32,
+    /// The last wizard gets these in place of the excluded ones, in this order, up to so many in all.
+    pub fills: Vec<Id<RetortDef>>,
+    pub retorts_up_to: usize,
+}
+
 /// What a wizard's fall gives of its spell books.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -337,6 +351,7 @@ pub struct OptionRules {
     pub human_knows_spells: bool,
     pub battle: BattleOptions,
     pub master_wizard: Option<MasterWizard>,
+    pub outlander_odds: Option<OutlanderOdds>,
     pub book_prize: Option<BookPrize>,
     pub outpost_land: Vec<RaceLand>,
 }
@@ -384,6 +399,7 @@ impl OptionRules {
         self.human_knows_spells |= more.human_knows_spells;
         self.battle.add(&more.battle);
         self.master_wizard = more.master_wizard.clone().or(self.master_wizard.take());
+        self.outlander_odds = more.outlander_odds.clone().or(self.outlander_odds.take());
         self.book_prize = more.book_prize.clone().or(self.book_prize.take());
         self.outpost_land.extend(more.outpost_land.iter().cloned());
     }

@@ -2656,7 +2656,7 @@ fn an_outlander_has_no_book_and_knows_only_what_its_retort_gives() {
     for (name, mut w, p, _) in games() {
         let outlander = outlander_of(&w);
         let rules = std::sync::Arc::clone(&w.shared_content());
-        assert_eq!(w.make_outlander(p, &[]), Ok(true), "{name}");
+        assert_eq!(w.make_outlander(p, &[], &[]), Ok(true), "{name}");
         let wizard = w.wizard(p).expect("a wizard");
         assert!(wizard.retorts().contains(&outlander), "{name}");
         assert_eq!(wizard.total_books(), 0, "{name}");
@@ -2863,7 +2863,7 @@ fn a_technology_is_a_reform_of_the_outlander_alone_and_a_wizard_of_none_has_it_o
             .map(|(s, _)| s)
             .collect();
         assert!(!techs.is_empty(), "{name}: the Outlander has technologies");
-        assert_eq!(w.make_outlander(p, &[]), Ok(true));
+        assert_eq!(w.make_outlander(p, &[], &[]), Ok(true));
         let wizard = w.wizard(p).expect("a wizard");
         for &t in &techs {
             let def = rules.rules.spells.get(t);
@@ -2991,7 +2991,7 @@ fn a_reform_that_cuts_the_price_of_units_cheapens_every_unit_the_cities_train() 
 fn an_outlander_with_no_skill_and_no_mana_casts_the_spell_it_casts_for_nothing() {
     for (name, mut w, p, _) in games() {
         let tree = tree(&w);
-        assert_eq!(w.make_outlander(p, &[]), Ok(true), "{name}");
+        assert_eq!(w.make_outlander(p, &[], &[]), Ok(true), "{name}");
         assert_eq!(
             w.wizard(p)
                 .expect("a wizard")
@@ -3028,7 +3028,7 @@ fn a_technology_that_needs_books_waits_for_them() {
             .map(|(s, _)| s)
             .collect();
         assert!(!booked.is_empty(), "{name}");
-        assert_eq!(w.make_outlander(p, &[]), Ok(true));
+        assert_eq!(w.make_outlander(p, &[], &[]), Ok(true));
         loop {
             let open: Vec<SpellId> = w
                 .wizard(p)

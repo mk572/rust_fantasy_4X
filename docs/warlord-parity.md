@@ -137,9 +137,8 @@ Savage Lairs (`score_options` of `rules_settings.ron`, texts in `text/en/score_o
   technologies go on and whose skill grows at half (the scripts give six technologies and no more, and the full skill);
   36 rolls in battles worked out at once too; with 30 the loser keeps the spell it is just researching.
 - Differences: the original keeps the land and changes the size of the plane for 9 and 23, ours keeps the size and
-  changes the land; 13 foretells every attack, not only those on lairs; 83 makes exactly one Outlander, the
-  original at least one and more by the dice. A spell banned by 20 leaves room for another one in the spell book, in
-  the original the place stays empty. The numbers of 27 and 28 are added to our own computer wizards' wish for war.
+  changes the land; 13 foretells every attack, not only those on lairs. A spell banned by 20 leaves room for another one in
+  the spell book, in the original the place stays empty. The numbers of 27 and 28 are added to our own computer wizards' wish for war.
   8 asks before a spell is wasted on an immune unit, the program refuses it. With 25 a wizard of one realm gets 6 to 8
   books, in the program 6 or 8, and the program's computer wizards hold lairs ten times as dear, ours do not. With 14 an
   item, a unit or gold can still be traded.

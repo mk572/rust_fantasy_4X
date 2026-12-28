@@ -1069,6 +1069,8 @@
     research: (
         // The Spell of Mastery is researched last while it takes more turns than this, unless a rival races for it.
         mastery_turns: 250.0,
+        // What a reform is worth, in spearmen: it works for the whole realm from the turn it is known (a placeholder).
+        reform: 30.0,
     ),
     // What a wizard feels about the others, -100 to 100 (opinion.rs, docs/diplomacy.md section 5). Overrides: AIS_OPINION_<NAME>; none reaches the lists.
     opinion: (

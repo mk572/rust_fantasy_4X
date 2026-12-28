@@ -283,7 +283,14 @@ Patch(
                 (Any, 10 /* archmage */), (Any, 0 /* alchemy */),
             ],
         )))),
-        (num: 83 /* Among Us... */, score_percent: 120, changes: {"outlanders_ai": Set(1)}),
+        // `EnterGame.CAS`: the sums are the `outlander_odds` in `retorts.ron`.
+        (num: 83 /* Among Us... */, score_percent: 120, rules: (outlander_odds: Some((
+            least: 4, die: 10, retorts_up_to: 5,
+            fills: [
+                1 /* warlord */, 22 /* tactician */, 21 /* guardian */, 18 /* cult_leader */, 302 /* benefactor */,
+                16 /* charismatic */,
+            ],
+        )))),
         (num: 82 /* Wizard of Oz */, score_percent: 120, changes: {"outlander_human": Set(true)}),
         (num: 34 /* Cosmic Chessboard */, score_percent: 125, rules: (battle: (creature_help: [
             (realm: Life, fields: [(7, 127 /* true_light */), (7, 679 /* eye_of_heaven */), (7, 139 /* prayer */)],
