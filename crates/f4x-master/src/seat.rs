@@ -44,6 +44,16 @@ impl<'g> Seat<'g> {
         self.game.apply(self.player, command)
     }
 
+    /// Whether the side whose turn it is casts no more spells in this battle.
+    pub fn spells_given_up(&self) -> bool {
+        self.game.spells_given_up()
+    }
+
+    /// The side whose turn it is had a spell refused. False if it had given up already.
+    pub fn give_up_spells(&mut self) -> bool {
+        self.game.give_up_spells()
+    }
+
     pub fn kept_turn<R>(&mut self, turn: impl FnOnce(&mut Self) -> R) -> R {
         self.game.keep_for_turn(self.player);
         let out = turn(self);

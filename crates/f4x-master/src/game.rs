@@ -51,6 +51,8 @@ pub struct Game {
     replaying: bool,
     defer_fights: bool,
     brain: Option<Box<dyn BattleBrain>>,
+    /// The sides whose computer player had a spell refused: they fight this battle out without spells.
+    without_spells: [bool; 2],
     state: save::GameState,
     recording: Option<replay::Recording>,
     history: undo::History,
@@ -58,6 +60,11 @@ pub struct Game {
 
 pub trait BattleBrain {
     fn command(&mut self, battle: &Battle) -> Option<BattleCommand>;
+
+    /// The order of a side that casts no more spells.
+    fn plain_command(&mut self, _battle: &Battle) -> Option<BattleCommand> {
+        None
+    }
 }
 
 impl Game {
@@ -70,6 +77,7 @@ impl Game {
             replaying: false,
             defer_fights: false,
             brain: None,
+            without_spells: [false; 2],
             state,
             recording: None,
             history: undo::History::default(),
@@ -230,6 +238,9 @@ impl Game {
             confirmed,
             &mut self.state.rng,
         );
+        if self.battle.is_none() {
+            self.without_spells = [false; 2];
+        }
         played.unwrap_or_else(|e| vec![Event::Rejected(Rejection::Battle(e))])
     }
 
@@ -239,7 +250,7 @@ impl Game {
             let Some(command) = self.next_battle_command() else {
                 break;
             };
-            if !self.send_battle(command, &mut events) {
+            if !self.send_computer(command, &mut events) {
                 break;
             }
         }
@@ -249,14 +260,42 @@ impl Game {
 
     pub fn play_battle_command(&mut self) -> Vec<Event> {
         let mut events = Vec::new();
-        let taken = match self.next_battle_command() {
-            Some(command) => self.send_battle(command, &mut events),
-            None => false,
-        };
+        let mut taken = false;
+        // A second time only after a refused spell.
+        for _ in 0..2 {
+            let given_up = self.spells_given_up();
+            taken = match self.next_battle_command() {
+                Some(command) => self.send_computer(command, &mut events),
+                None => false,
+            };
+            if given_up == self.spells_given_up() {
+                break;
+            }
+        }
         if !taken && self.in_battle() {
             self.send_battle(BattleCommand::Flee, &mut events);
         }
         events
+    }
+
+    /// A refused spell is no end of the fight, but the side casts no more.
+    fn send_computer(&mut self, command: BattleCommand, events: &mut Vec<Event>) -> bool {
+        let spell = command.is_spell();
+        self.send_battle(command, events) || (spell && self.give_up_spells())
+    }
+
+    /// Whether the side whose turn it is casts no more spells in this battle.
+    pub fn spells_given_up(&self) -> bool {
+        self.battle()
+            .is_some_and(|b| self.without_spells[b.active.index()])
+    }
+
+    /// The computer player of the side whose turn it is had a spell refused. False if it had given up already.
+    pub fn give_up_spells(&mut self) -> bool {
+        let Some(side) = self.battle().map(|b| b.active.index()) else {
+            return false;
+        };
+        !std::mem::replace(&mut self.without_spells[side], true)
     }
 
     fn send_battle(&mut self, command: BattleCommand, events: &mut Vec<Event>) -> bool {
@@ -298,7 +337,13 @@ impl Game {
 
     fn next_battle_command(&mut self) -> Option<BattleCommand> {
         let battle = &self.battle.as_ref()?.battle;
-        self.brain.as_mut()?.command(battle)
+        let plain = self.without_spells[battle.active.index()];
+        let brain = self.brain.as_mut()?;
+        if plain {
+            brain.plain_command(battle)
+        } else {
+            brain.command(battle)
+        }
     }
 }
 

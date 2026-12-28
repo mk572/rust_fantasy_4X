@@ -1144,12 +1144,6 @@ pub fn rows() -> Vec<Row> {
             |s| s.rules.combat_forecast.into(),
             |s, v| s.rules.combat_forecast = v != 0,
         ),
-        flag(
-            Tab::Battle,
-            "custom.immunity_warning",
-            |s| s.rules.immunity_warning.into(),
-            |s, v| s.rules.immunity_warning = v != 0,
-        ),
         num(
             Tab::Unit,
             "custom.trireme_capacity",

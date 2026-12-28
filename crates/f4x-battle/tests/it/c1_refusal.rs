@@ -645,15 +645,14 @@ fn every_refusal() -> Vec<Refusal> {
         },
         s(SpellError::AlreadyAble),
     ));
-    let mut warned = battle_of(
+    let immune = battle_of(
         &[(104 /* high_men_spearmen */, (5, 10))],
         &[(196 /* sky_drake */, (15, 10))],
         1,
     );
-    warned.warns_of_immunity = true;
     out.push(refusal(
-        "a fire bolt on a unit magic does not touch, where the game warns",
-        warned,
+        "a fire bolt on a unit magic does not touch",
+        immune,
         C::Cast {
             spell: spell(82 /* fire_bolt */),
             aim: SpellAim::Unit(1),

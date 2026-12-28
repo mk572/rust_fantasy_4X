@@ -285,3 +285,15 @@ fn the_content_as_loaded_is_the_one_a_game_keeps_beside_its_own() {
     assert!(std::ptr::eq(game.as_loaded(), &*original));
     assert!(!std::ptr::eq(game.as_loaded(), &game));
 }
+
+#[test]
+fn a_set_saved_with_a_setting_that_is_gone_still_loads() {
+    let dir = TestDir::new("c8-set-retired");
+    let set = SettingSet::from_settings("Old", &def().base_set().settings(def(), 1), def());
+    let mut old = set.clone();
+    let gone = f4x_def::settings::set::SetValue::Flag(true);
+    old.changes.insert("immunity_warning".into(), gone);
+    old.save(&dir).expect("saved");
+    let read = SettingSet::load(&SettingSet::path(&dir, "Old")).expect("it loads");
+    assert_eq!(read.changes, set.changes);
+}

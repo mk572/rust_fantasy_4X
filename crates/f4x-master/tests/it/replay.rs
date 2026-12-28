@@ -275,3 +275,69 @@ fn a_released_upkeep_names_its_unit_by_creation_number_and_plays_again() {
         assert_eq!(text(played.world()), text(game.world()), "{name}");
     }
 }
+
+/// Tries a spell that is refused each time it is asked.
+struct Stubborn {
+    tries: std::rc::Rc<std::cell::RefCell<Vec<PlayerId>>>,
+    waits: u32,
+}
+
+impl BattleBrain for Stubborn {
+    fn command(&mut self, battle: &f4x_battle::battle::Battle) -> Option<BattleCommand> {
+        self.tries
+            .borrow_mut()
+            .push(battle.player_of(battle.active));
+        let spell = battle
+            .content
+            .rules
+            .spells
+            .iter()
+            .map(|(id, _)| id)
+            .next()?;
+        Some(BattleCommand::Cast {
+            spell,
+            aim: f4x_battle::battlemagic::caster::SpellAim::Unit(usize::MAX),
+            mana: 0,
+        })
+    }
+
+    fn plain_command(&mut self, _: &f4x_battle::battle::Battle) -> Option<BattleCommand> {
+        let left = self.waits.checked_sub(1);
+        self.waits = left.unwrap_or(0);
+        Some(match left {
+            Some(_) => BattleCommand::EndTurn,
+            None => BattleCommand::Flee,
+        })
+    }
+}
+
+#[test]
+fn a_side_whose_spell_is_refused_fights_on_and_does_not_try_another() {
+    let mut f = field();
+    f.game.world_mut().set_human(None);
+    let tries = std::rc::Rc::default();
+    let waits = 9;
+    let brain = Stubborn {
+        tries: std::rc::Rc::clone(&tries),
+        waits,
+    };
+    f.game.set_battle_brain(Some(Box::new(brain)));
+    f.game.start_recording();
+    let attack = Command::AutoResolve {
+        attackers: f.attackers.clone(),
+        defenders: f.defenders.clone(),
+        mana_budget: None,
+    };
+    let events = f.game.apply(f.a, attack);
+    assert!(!f.game.in_battle(), "it was fought out");
+    let refused = events.iter().filter(|e| matches!(e, Event::Rejected(_)));
+    assert_eq!(refused.count(), 2, "one spell of each side");
+    let mut tried = tries.borrow().clone();
+    tried.sort_unstable();
+    let mut both = vec![f.a, f.b];
+    both.sort_unstable();
+    assert_eq!(
+        tried, both,
+        "each side tried once, then went on for its turns"
+    );
+}

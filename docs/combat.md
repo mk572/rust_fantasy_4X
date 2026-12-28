@@ -239,7 +239,7 @@ AI, lairs, diplomacy, the builder and the client weigh units by it. It says noth
 - A unit's strength (`unit_power`) is its level's rating x `carried_factor` for items (+0.15), friendly
   spells and curses (±0.10).
 - A group is the sum of its strongest `max_battle_side` ratings; the larger sum wins about 93% of fights.
-- **Immunity warning** (setting `immunity_warning`): the game asks before a battle spell is cast on a unit immune to it.
+- **Immunity warning**: the game asks before a battle spell is cast on a unit immune to it.
 - **Combat forecast** (setting `combat_forecast`): before an attack, seven bands of the two sums
   (`forecast.bands_pct` in `rules.ron`).
 - **Refit** after unit, ability, spell or battle changes: run the ladder (`scripts/ladder_run.py`), then

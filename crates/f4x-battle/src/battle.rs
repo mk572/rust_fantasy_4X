@@ -97,6 +97,13 @@ pub enum BattleCommand {
     Flee,
 }
 
+impl BattleCommand {
+    /// Whether a wizard or a unit casts.
+    pub fn is_spell(&self) -> bool {
+        matches!(self, Self::Cast { .. } | Self::UnitCast { .. })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BattleError {
     Over,
@@ -377,9 +384,6 @@ pub struct Battle {
     pub wall_of_fire: bool,
     #[serde(default)]
     pub fortress: bool,
-    /// A spell on a unit that is immune to it has to be confirmed (an option of the game).
-    #[serde(default)]
-    pub warns_of_immunity: bool,
     #[serde(default)]
     pub computer_difficulty: Option<u32>,
     #[serde(default)]
@@ -537,7 +541,6 @@ impl Battle {
             city_damage: 0,
             wall_of_fire: false,
             fortress: false,
-            warns_of_immunity: false,
             computer_difficulty: None,
             computer_turns_percent: None,
             wall_of_darkness: false,

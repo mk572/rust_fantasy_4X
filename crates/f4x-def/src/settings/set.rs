@@ -82,6 +82,9 @@ pub struct SettingSet {
     pub changes: BTreeMap<String, SetValue>,
 }
 
+/// Settings a saved set may still name.
+const RETIRED: &[&str] = &["immunity_warning"];
+
 impl SettingSet {
     pub fn settings(&self, def: &SettingsDef, difficulty: u8) -> GameSettings {
         let mut out = GameSettings::for_difficulty(def, difficulty);
@@ -135,10 +138,13 @@ impl SettingSet {
             .collect()
     }
 
+    /// A set saved with a setting that is gone still loads.
     pub fn load(path: &Path) -> Result<Self, String> {
         let failed = |why: String| format!("{}: {why}", path.display());
         let text = std::fs::read_to_string(path).map_err(|e| failed(e.to_string()))?;
         let mut set: Self = ron::from_str(&text).map_err(|e| failed(e.to_string()))?;
+        set.changes
+            .retain(|key, _| !RETIRED.contains(&key.as_str()));
         if let Some(issue) = set.validate().first() {
             return Err(failed(format!("{}: {}", issue.at, issue.detail.join(", "))));
         }

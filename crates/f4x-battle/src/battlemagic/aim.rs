@@ -267,7 +267,7 @@ impl Battle {
                 if !may_be_thrown_at(def, u) {
                     return Err(SpellError::Target(TargetError::NotAffected));
                 }
-                if self.warns_of_immunity && !self.confirmed && self.is_immune(u, def, kind) {
+                if !self.confirmed && self.is_immune(u, def, kind) {
                     return Err(SpellError::Immune);
                 }
                 if let SpellType::Slay {

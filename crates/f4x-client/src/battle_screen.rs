@@ -904,11 +904,17 @@ impl App {
         });
     }
 
-    fn battle_order(&mut self, ui: &mut BattleUi, order: BattleCommand) {
-        self.battle_order_as(ui, order, false);
+    /// Whether the order was refused.
+    fn battle_order(&mut self, ui: &mut BattleUi, order: BattleCommand) -> bool {
+        self.battle_order_as(ui, order, false)
     }
 
-    fn battle_order_as(&mut self, ui: &mut BattleUi, order: BattleCommand, confirmed: bool) {
+    fn battle_order_as(
+        &mut self,
+        ui: &mut BattleUi,
+        order: BattleCommand,
+        confirmed: bool,
+    ) -> bool {
         let before = self.game.battle().cloned();
         ui.cast_target = match (&order, &before) {
             (BattleCommand::Cast { aim, .. } | BattleCommand::UnitCast { aim, .. }, Some(b)) => {
@@ -930,6 +936,7 @@ impl App {
                 command
             },
         );
+        let refused = events.iter().any(|e| matches!(e, Event::Rejected(_)));
         self.record_combat_results(&events);
         if let Some(b) = self.game.battle() {
             if b.units.len() != ui.names.len() {
@@ -997,6 +1004,7 @@ impl App {
         if n > 30 {
             ui.log.drain(..n - 30);
         }
+        refused
     }
 
     fn animate(
@@ -1354,9 +1362,18 @@ impl App {
             && self.game.in_battle()
         {
             ui.ai_timer = AI_DELAY;
-            let order = f4x_ai::battle::cast::next_command(&battle)
-                .unwrap_or_else(|| next_command(&battle));
-            self.battle_order(ui, order);
+            let order = if self.game.spells_given_up() {
+                next_command(&battle)
+            } else {
+                f4x_ai::battle::cast::next_command(&battle).unwrap_or_else(|| next_command(&battle))
+            };
+            let spell = order.is_spell();
+            let refused = self.battle_order(ui, order);
+            if spell && refused {
+                // Nobody is asked about a spell of the computer: it goes on without.
+                ui.confirm_cast = None;
+                self.game.give_up_spells();
+            }
             self.select_next(ui, None);
             return self.draw_battle(ui, &battle, my_turn, None, input);
         }
