@@ -33,7 +33,15 @@ impl World {
             .find_map(|s| self.content.rules.spells.get(s).wild)
     }
 
+    fn wild_monsters(&self) -> Option<f4x_def::rules::defs::MonstersGoneWild> {
+        let on = self.settings.rules.monsters_gone_wild;
+        on.then_some(self.content.rules.config.threat.monsters_gone_wild)
+    }
+
     pub(crate) fn monster_first_turn(&self) -> u32 {
+        if let Some(wild) = self.wild_monsters() {
+            return wild.first_turn;
+        }
         if let Some(turn) = self.content.rules.config.threat.clocks.monster_first_turn {
             return turn;
         }
@@ -150,7 +158,8 @@ impl World {
         if self.threat.monster_clock < limit {
             return Vec::new();
         }
-        if clocks.clocks_keep_count && round < self.monster_first_turn() {
+        let keeps_count = clocks.clocks_keep_count || self.wild_monsters().is_some();
+        if keeps_count && round < self.monster_first_turn() {
             return Vec::new();
         }
         self.threat.monster_clock = 0;
@@ -227,6 +236,7 @@ impl World {
             let list = self.monster_list(budget, cap, realm, rng);
             return self.monsters_appear(list, pos, exile_square, site);
         }
+        let wild = self.wild_monsters();
         let mut budget = match clocks.monster_budget {
             Some(by_turn) => {
                 let more = 100 + i32::from(self.settings.world.monster_strength_more_percent);
@@ -234,15 +244,19 @@ impl World {
                 (budget as i32).max(clocks.monster_budget_least)
             }
             None => {
-                ((rng.roll(d + 1) + rng.roll(d + 1)) * round / threat.monster_budget_turns.max(1))
-                    as i32
+                let turns = wild.map_or(threat.monster_budget_turns, |w| w.budget_turns);
+                ((rng.roll(d + 1) + rng.roll(d + 1)) * round / turns.max(1)) as i32
             }
         };
         if let Some(percent) = self.option_rules().monster_budget_percent {
             budget = budget * i32::from(percent) / 100;
         }
+        if let Some(wild) = wild {
+            budget = budget * wild.budget_percent / 100;
+        }
         if matches!(party, Party::OfLair { ai_land: true }) {
-            budget = budget * threat.ai_land_budget_percent / 100;
+            let share = wild.map_or(threat.ai_land_budget_percent, |w| w.ai_land_budget_percent);
+            budget = budget * share / 100;
         }
         let more = self.settings.world.monster_cap_more_percent;
         let cap = clocks.monster_cap.map(|c| c.at(round, d, more));
@@ -360,10 +374,12 @@ impl World {
         if pool.is_empty() {
             return list;
         }
+        let cheapest = self.content.rules.config.threat.cheapest_monster;
+        let cheapest = self
+            .wild_monsters()
+            .map_or(cheapest, |w| w.cheapest_monster);
         for _ in 0..2000 {
-            if left < self.content.rules.config.threat.cheapest_monster
-                || list.len() >= self.max_battle_side()
-            {
+            if left < cheapest || list.len() >= self.max_battle_side() {
                 break;
             }
             let (id, cost) = &pool[rng.roll(pool.len() as u32) as usize - 1];

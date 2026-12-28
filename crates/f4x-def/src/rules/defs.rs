@@ -4006,10 +4006,35 @@ pub struct ThreatRules {
     pub myrror_raider_until: u32,
     pub myrror_raider_divisor: u32,
     pub raider_level_from: Vec<u32>,
+    pub revolting_raiders: RevoltingRaiders,
+    pub monsters_gone_wild: MonstersGoneWild,
     #[serde(default)]
     pub sea_raid: SeaRaidRules,
     #[serde(default)]
     pub clocks: ClockRules,
+}
+
+/// Raids of the setting `revolting_raiders`. Myrror has no smaller ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct RevoltingRaiders {
+    pub more: u32,
+    /// Until this turn a party has only its part of the turns.
+    pub ramp_turns: u32,
+    /// Where the clock starts again after a raid.
+    pub clock_from: u32,
+}
+
+/// Monsters of the setting `monsters_gone_wild`. Their clock keeps its count until the first turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct MonstersGoneWild {
+    pub first_turn: u32,
+    /// In place of `monster_budget_turns`, `ai_land_budget_percent` and `cheapest_monster`.
+    pub budget_turns: u32,
+    pub ai_land_budget_percent: i32,
+    pub cheapest_monster: i32,
+    pub budget_percent: i32,
 }
 
 /// `flat + (turn * turn_percent / 100 - turn_less) * rank * rank_percent / 100`.

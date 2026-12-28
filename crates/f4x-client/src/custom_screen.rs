@@ -114,7 +114,7 @@ fn heading_before(id: &str) -> Option<&'static str> {
 
 const SECOND_COLUMN: &[&str] = &[
     "ai_growth",
-    "nodes_arcanus",
+    "mineral_arcanus",
     "ai_way",
     "human_production_cut",
 ];
@@ -1273,7 +1273,13 @@ mod tests {
         s.world.lairs_enabled = false;
         assert_eq!(
             closed(&s),
-            ["strong_sites", "weak_sites", "monsters", "monster_start"]
+            [
+                "strong_sites",
+                "weak_sites",
+                "monsters",
+                "monster_start",
+                "monsters_gone_wild"
+            ]
         );
         assert!(s.world.monsters_enabled, "the setting is kept");
         assert_eq!(row("monsters").shown(&s), 0);

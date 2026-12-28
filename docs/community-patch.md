@@ -14,20 +14,23 @@ and the other figures of the levels are explained in the mod's `rules_settings.r
   picks if that was worth 2,000 or more; with the 1.51 rules two picks cost 1,600.
 - **Neutral cities:** 1 + Random(4) citizens at Easy; from Normal on 2 + Random(4), or for one in five
   1 + Random(10). Buildings and garrison are the original's.
-- **Raiders and monsters:** a raid is (index + 2) / 6 of the troops; monsters roam from turn 50.
+- **Raiders and monsters:** a raid is (index + 1) / 6 of the troops, two thirds of that on the land of a computer wizard's fortress; monsters roam from turn 50.
 
 The generator reads per-plane numbers from `WORLDGEN.SET`. The patch does not ship that file, so the mod follows the
 defaults in the program. Other values would switch on neutral cities that grow with the level, more ranged units in their
 garrisons and another order of buildings.
 
-## Options the mod does not offer
+## Options
 
-"Patch features" of the program, chosen for a new game:
+"Patch features" of the program, chosen for a new game on the Custom screen; off by default there and here:
 
-- "Revolting Raiders": two more in a party, its growth with the turn over 80, the raiders' clock set to 12. Without it
-  raiders are those of 1.31.
-- "Monsters Gone Wild": monsters from turn 40, twice the budget, none of the halving on a computer wizard's land. Without
-  it monsters are those of 1.31.
-- "v1.51 Treasure" is here as the settings `stronger_lairs` and `treasure_patch_150`, off as 1.52 made it.
+- "Revolting Raiders" (`revolting_raiders`): two more in a party, but until turn 80 only its part of 80 turns; no smaller parties on
+  Myrror before turn 200; after a raid the clock starts at 12. Without it raiders are those of 1.31.
+- "Monsters Gone Wild" (`monsters_gone_wild`): monsters from turn 40, and their clock keeps its count until then; two and a half times
+  the budget (doubled, and the turn over 4 and not 5), all of it on a computer wizard's land too; they are bought down to
+  a rest of 20. Without it monsters are those of 1.31.
+- "v1.51 Treasure" (`stronger_lairs` and `treasure_patch_150`).
+
+The numbers are in `threat` of the base's `rules.ron`.
 
 Neutral cities also stop growing by level in the program; ours do not, because a neutral race plays to win.

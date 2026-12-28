@@ -853,11 +853,23 @@ pub fn rows() -> Vec<Row> {
             |s| s.world.monster_start_turn.into(),
             |s, v| s.world.monster_start_turn = v as u8,
         )),
+        with_lairs(flag(
+            Tab::Map,
+            "custom.monsters_gone_wild",
+            |s| s.rules.monsters_gone_wild.into(),
+            |s, v| s.rules.monsters_gone_wild = v != 0,
+        )),
         flag(
             Tab::Map,
             "custom.raiders",
             |s| s.world.raiders_enabled.into(),
             |s, v| s.world.raiders_enabled = v != 0,
+        ),
+        flag(
+            Tab::Map,
+            "custom.revolting_raiders",
+            |s| s.rules.revolting_raiders.into(),
+            |s, v| s.rules.revolting_raiders = v != 0,
         ),
         flag(
             Tab::Map,

@@ -397,6 +397,12 @@ pub struct RuleSettings {
     pub stronger_lairs: bool,
     #[serde(default = "fb_treasure_patch_150")]
     pub treasure_patch_150: bool,
+    /// Raids by `threat.revolting_raiders` of the rules.
+    #[serde(default)]
+    pub revolting_raiders: bool,
+    /// Monsters by `threat.monsters_gone_wild` of the rules.
+    #[serde(default)]
+    pub monsters_gone_wild: bool,
     #[serde(default = "fb_suppress_spares_return")]
     pub suppress_spares_return: bool,
     #[serde(default = "fb_allied_trespass_penalty")]

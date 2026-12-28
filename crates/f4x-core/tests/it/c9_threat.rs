@@ -1172,3 +1172,98 @@ fn a_party_of_monsters_costs_what_the_level_and_the_turn_allow_and_no_monster_mo
         "no monsters came in {asked} games"
     );
 }
+
+fn first_raid_at(mut w: Table, round: u32, revolting: bool, name: &str) -> (usize, u32) {
+    w.scenario_change_settings(|g| g.rules.revolting_raiders = revolting);
+    let raid = next_raid(&mut w, round, name);
+    assert!(raid.round < round + 100, "{name}: the turn moved too far");
+    (raid.units.len(), w.threat().raider_clock)
+}
+
+#[test]
+fn revolting_raiders_come_in_larger_parties_once_grown_and_their_clock_starts_later() {
+    let rules = content().rules.config.threat.revolting_raiders;
+    assert!(rules.more > 0 && rules.clock_from > 0 && rules.ramp_turns > 0);
+    // Past the turn that Myrror's own cut ends, so that only the option tells the two apart.
+    let late = rules
+        .ramp_turns
+        .max(content().rules.config.threat.myrror_raider_until);
+    let tame = quiet(true, false);
+    let wild = quiet(true, false);
+    let mut tried = 0;
+    for ((name, a), (_, b)) in tame.into_iter().zip(wild) {
+        let (few, reset) = first_raid_at(a, late, false, &name);
+        let (many, from) = first_raid_at(b, late, true, &name);
+        assert_eq!((reset, from), (0, rules.clock_from), "{name}");
+        // The same dice pick the same city; a party has at least one, so the rise is at most `more`.
+        assert!(
+            many > few && many <= few + rules.more as usize,
+            "{name}: {few} and {many}"
+        );
+        tried += 1;
+    }
+    assert!(tried > 0);
+}
+
+#[test]
+fn revolting_raiders_are_few_while_the_game_is_young() {
+    let rules = content().rules.config.threat.revolting_raiders;
+    for (name, mut w) in quiet(true, false) {
+        w.scenario_change_settings(|g| g.rules.revolting_raiders = true);
+        let raid = next_raid(&mut w, 2, &name);
+        assert!(raid.round < rules.ramp_turns, "{name}: no early raid");
+        let side = w.max_battle_side() as u32 + rules.more;
+        let most = (side * raid.round / rules.ramp_turns).max(1);
+        assert!(raid.units.len() as u32 <= most, "{name}: {}", raid.round);
+    }
+}
+
+#[test]
+fn monsters_gone_wild_start_at_their_own_turn_with_a_full_clock() {
+    let rules = content().rules.config.threat.monsters_gone_wild;
+    let mut early = 0;
+    for (name, mut w) in quiet(false, true) {
+        let usual = first_turn(&w);
+        w.scenario_change_settings(|g| g.rules.monsters_gone_wild = true);
+        assert!(rules.first_turn < usual, "{name}: not earlier than {usual}");
+        let mut before = 0;
+        for round in 2..rules.first_turn {
+            let events = start_round(&mut w, round);
+            let raided = |e: &Event| matches!(e, Event::MonstersRaided { .. });
+            assert!(!events.iter().any(raided), "{name}: round {round}");
+            let now = w.threat().monster_clock;
+            assert!(now >= before, "{name}: the clock fell to {now}");
+            before = now;
+        }
+        for round in rules.first_turn..usual {
+            let events = start_round(&mut w, round);
+            let raided = |e: &&Event| matches!(e, Event::MonstersRaided { .. });
+            early += events.iter().filter(raided).count();
+        }
+    }
+    assert!(early > 0, "no monsters before their usual turn");
+}
+
+#[test]
+fn monsters_gone_wild_send_out_dearer_parties() {
+    let worth = |wild: bool| -> u32 {
+        let mut all = 0;
+        for (name, mut w) in quiet(false, true) {
+            w.scenario_change_settings(|g| g.rules.monsters_gone_wild = wild);
+            let from = first_turn(&w).max(100);
+            for round in from..from + sample(300, 120) as u32 {
+                let before = all_units(&w);
+                // The turn stands still, so that the budget is that of one turn.
+                start_round(&mut w, from);
+                for u in new_units(&w, &before) {
+                    assert_eq!(w.units().unit_owner(u), Some(MONSTERS), "{name}: {round}");
+                    let def = w.units().unit_def(u).expect("a unit");
+                    all += def.lair_cost.unwrap_or(def.cost);
+                }
+            }
+        }
+        all
+    };
+    let (tame, wild) = (worth(false), worth(true));
+    assert!(tame > 0 && wild > tame, "{tame} and {wild}");
+}

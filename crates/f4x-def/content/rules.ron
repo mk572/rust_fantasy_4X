@@ -132,6 +132,10 @@
         monster_setting_from_difficulty: 2, monster_first_turn: 50, monster_clock_base: 50, monster_clock_step: 5, monster_budget_turns: 5, ai_land_budget_percent: 50,
         ruins_die: 2, ruin_guard_kinds: 2, no_raider_monster_clock: 15, fortress_raiders: (2, 3), myrror_raider_until: 200, myrror_raider_divisor: 2,
         raider_level_from: [41, 121, 251],
+        // The settings `revolting_raiders` and `monsters_gone_wild`: two options of the community patch 1.60
+        // (`docs/community-patch.md`).
+        revolting_raiders: (more: 2, ramp_turns: 80, clock_from: 12),
+        monsters_gone_wild: (first_turn: 40, budget_turns: 4, ai_land_budget_percent: 100, cheapest_monster: 20, budget_percent: 200),
         // The raid from the sea (setting `sea_raids`): the ship by turn, the party's size and strength by turn.
         sea_raid: (chance_percent: 25, ships: [(0, 35 /* trireme */), (120, 36 /* galley */)], parties: [(0, 0, 2, 2), (121, 1, 2, 4), (251, 2, 3, 0)] /* (from turn, base, dice sides, pool of cheapest units; 0 = all): 1d2 of the 2 cheapest, 1d2+1 of the 4 cheapest, 1d3+2 of all */, coast_rolls: 4)),
     // (from this many figures, at least this many defenders)

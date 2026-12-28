@@ -204,6 +204,7 @@ Two clocks grow each turn (`raiders_enabled`, `monsters_enabled`).
 - **Monsters:** a lair with guards of a realm other than Life sends a stack bought from a growing budget. They
   attack cities, take empty stands (becoming guards again) and raid. A city they win loses people and buildings
   or is razed to ruins (half the time, never a fortress). Monsters never hold a city.
+- **Harsher:** the settings `revolting_raiders` and `monsters_gone_wild` (`community-patch.md`, numbers in `threat` of `rules.ron`).
 
 ## 13. Random events
 

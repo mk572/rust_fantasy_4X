@@ -67,17 +67,25 @@ impl World {
             let (part, whole) = threat.fortress_raiders;
             count = count * part / whole.max(1);
         }
-        if pos.plane == crate::map::Plane::Myrror && round < threat.myrror_raider_until {
+        let revolt = self.settings.rules.revolting_raiders;
+        let revolt = revolt.then_some(threat.revolting_raiders);
+        if revolt.is_none()
+            && pos.plane == crate::map::Plane::Myrror
+            && round < threat.myrror_raider_until
+        {
             count /= threat.myrror_raider_divisor.max(1);
         }
-        count += options.raiders_more;
-        let ramp = threat.clocks.raider_ramp_turns;
+        count += options.raiders_more + revolt.map_or(0, |r| r.more);
+        let ramp = revolt.map_or(threat.clocks.raider_ramp_turns, |r| r.ramp_turns);
         if ramp > 0 && round < ramp {
             count = count * round / ramp;
         }
         let count = count.max(1) as usize;
         let troops = source.troops.clone();
         let xp_level = raider_level(threat, round);
+        if let Some(r) = revolt {
+            self.threat.raider_clock = r.clock_from;
+        }
         let mut made = 0;
         for _ in 0..count {
             let kind = troops[rng.roll(troops.len() as u32) as usize - 1];
