@@ -8,7 +8,10 @@ and the other figures of the levels are explained in the mod's `rules_settings.r
   A new game starts at Normal, Small land and 1.0x.
 - **Lairs:** the guards' budget times (index + 2) / 4, the hoard times 4 / (index + 2). The first kind takes at most
   the budget over Random(6) and six creatures, the second what is left over Random(9 - number of the first). What a creature
-  costs is its `lair_cost`.
+  costs is its `lair_cost`. The kind with the dearer creature is named first, and is the one a scout sees.
+- **Hoards:** a tower's spell gets less rare until the hoard can pay it. A further spell in a hoard makes the first one rarer:
+  its price is given back, and the rarest that can be paid is taken. A book or retort takes the whole hoard and is two
+  picks if that was worth 2,000 or more; with the 1.51 rules two picks cost 1,600.
 - **Neutral cities:** 1 + Random(4) citizens at Easy; from Normal on 2 + Random(4), or for one in five
   1 + Random(10). Buildings and garrison are the original's.
 - **Raiders and monsters:** a raid is (index + 2) / 6 of the troops; monsters roam from turn 50.

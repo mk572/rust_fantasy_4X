@@ -103,6 +103,9 @@ pub struct Patch150Rules {
     pub special_cost: i32,
     pub special_discard_percent: i32,
     pub special_double_sure: i32,
+    /// What a reward of two picks costs where it is not `special_cost`.
+    #[serde(default)]
+    pub special_double_cost: Option<i32>,
 }
 
 /// So many lairs within `near` squares of the city, and at least `rim` rows from the edge of the map.
@@ -273,6 +276,9 @@ pub struct LairRules {
     /// Where given, a new world's hoards are handed out by it and not rolled lair by lair.
     #[serde(default)]
     pub treasure_plan: Option<TreasurePlan>,
+    /// The kind whose creature costs more is the first, the one a scout sees.
+    #[serde(default)]
+    pub dearer_guard_first: bool,
     pub second_share: i32,
     pub plane_loot: [Roll; 2],
     pub min_loot: i32,
@@ -291,6 +297,13 @@ pub struct LairRules {
     pub spell_cost: i32,
     pub spell_total: i32,
     pub tower_spell_refund: i32,
+    /// A tower's spell gets less rare until the hoard can pay it, and a further spell makes the first one rarer: what
+    /// that cost is given back, and the rarest the hoard can pay is taken.
+    #[serde(default)]
+    pub spells_fit_hoard: bool,
+    /// A book or retort takes all that is left, and is two picks where the whole hoard was `special_double_sure`.
+    #[serde(default)]
+    pub special_takes_all: bool,
     pub special_cost: i32,
     pub double_chance: i32,
     pub special_double_min: i32,

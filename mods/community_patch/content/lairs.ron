@@ -8,11 +8,16 @@ Patch(
     second_spread: 9,
     // The second kind counts in full for the hoard (`M779`).
     second_share: 100,
+    dearer_guard_first: true,
+    // `M780` and `M781`; and since 1.60 a book or retort is two picks whenever the hoard was worth it.
+    spells_fit_hoard: true,
+    special_takes_all: true,
     patch_150: (
         weak_budget: ((base: 50, rolls: 20, step: 30), (base: 50, rolls: 30, step: 30)),
         // What a creature costs is `lair_cost` of `units.ron` here, whichever lair rules are on.
         costs: [],
         bonus: 51,
         special_double_sure: 1600,
+        special_double_cost: Some(1600),
     ),
 )

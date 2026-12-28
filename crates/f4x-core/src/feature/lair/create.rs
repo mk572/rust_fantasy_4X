@@ -95,7 +95,7 @@ fn pick_guards(
     };
     let mut first_value = 0;
     let mut second_value = 0;
-    let mut first_count = 0;
+    let (mut first_count, mut first_cost) = (0, 0);
     if let Some((id, cost)) = draw(rng, budget, first_spread, None) {
         let mut count = budget / cost;
         if count > 1 && random(rng, 2) == 1 {
@@ -103,7 +103,7 @@ fn pick_guards(
         }
         count = count.min(max_first);
         budget -= cost * count;
-        first_count = count;
+        (first_count, first_cost) = (count, cost);
         first_value = cost * count;
         guards.push((id, count as u32));
     }
@@ -114,6 +114,10 @@ fn pick_guards(
             if count > 0 {
                 second_value = cost * count;
                 guards.push((id, count as u32));
+                if rules.dearer_guard_first && cost > first_cost {
+                    guards.swap(0, 1);
+                    (first_value, second_value) = (second_value, first_value);
+                }
             }
         }
     }
@@ -184,6 +188,30 @@ fn draw_pair(
     None
 }
 
+/// The rarest spell of at most `rarity` that `loot` can pay.
+fn payable(rarity: i32, loot: i32, price: impl Fn(i32) -> i32) -> i32 {
+    (1..=rarity)
+        .rev()
+        .find(|&r| price(r) <= loot)
+        .unwrap_or_default()
+}
+
+/// The rarity and what is left when a spell of `rolled` joins the one of rarity `held` (`spells_fit_hoard`).
+fn raise_spell(
+    held: i32,
+    rolled: i32,
+    most: i32,
+    loot: i32,
+    price: impl Fn(i32) -> i32,
+) -> (i32, i32) {
+    let whole = loot + price(held);
+    if held >= most || price(held + 1) > whole {
+        return (held, loot);
+    }
+    let rarity = payable((held + rolled).min(most), whole, &price);
+    (rarity, whole - price(rarity))
+}
+
 fn hoard_table(table: &[(HoardKind, u32)], style: LairStyle) -> Vec<(HoardKind, u32)> {
     table
         .iter()
@@ -221,10 +249,16 @@ fn fill_hoard(
     let plane_loot = rules.plane_loot[plane.index()];
     loot = loot * (plane_loot.base + random(rng, plane_loot.rolls)) / 100;
     loot = loot.max(rules.min_loot);
+    let whole = loot;
     let mut special = 0i32;
+    let spell_price = |rarity: i32| rarity * rarity * rules.spell_cost;
     if site == SiteType::Tower {
-        let rarity = random(rng, rules.spell_rarities);
-        loot -= rarity * rarity * rules.spell_cost - rules.tower_spell_refund;
+        let mut rarity = random(rng, rules.spell_rarities);
+        loot += rules.tower_spell_refund;
+        if rules.spells_fit_hoard {
+            rarity = payable(rarity, loot, spell_price);
+        }
+        loot -= spell_price(rarity);
         special = rarity;
     }
     let table = hoard_table(&rules.hoard, style);
@@ -272,9 +306,19 @@ fn fill_hoard(
             }
             Some(HoardKind::Spell) => {
                 let rarity = random(rng, rules.spell_rarities);
-                if rarity * rarity * rules.spell_cost <= loot && special < rules.spell_total {
-                    loot -= rarity * rarity * rules.spell_cost;
+                if rules.spells_fit_hoard {
+                    (special, loot) =
+                        raise_spell(special, rarity, rules.spell_total, loot, spell_price);
+                } else if spell_price(rarity) <= loot && special < rules.spell_total {
+                    loot -= spell_price(rarity);
                     special = (special + rarity).min(rules.spell_total);
+                }
+            }
+            Some(HoardKind::Special) if rules.special_takes_all => {
+                if loot >= rules.special_min {
+                    let double = whole >= rules.special_double_sure;
+                    special = if double { 6 } else { 5 };
+                    loot = 0;
                 }
             }
             Some(HoardKind::Special) => {
@@ -316,7 +360,11 @@ fn fill_hoard_150(
     let spell_price = |rarity: i32| rarity * rarity * p.spell_cost;
     if site == SiteType::Tower {
         let rarity = random(rng, rules.spell_rarities);
-        if spell_price(rarity) <= loot {
+        if rules.spells_fit_hoard {
+            loot += rules.tower_spell_refund;
+            special = payable(rarity, loot, spell_price);
+            loot -= spell_price(special);
+        } else if spell_price(rarity) <= loot {
             loot -= spell_price(rarity);
             special = rarity;
         }
@@ -364,7 +412,10 @@ fn fill_hoard_150(
             }
             Some(HoardKind::Spell) => {
                 let rarity = random(rng, rules.spell_rarities);
-                if special == 0 && spell_price(rarity) <= loot {
+                if rules.spells_fit_hoard {
+                    (special, loot) =
+                        raise_spell(special, rarity, rules.spell_total, loot, spell_price);
+                } else if special == 0 && spell_price(rarity) <= loot {
                     loot -= spell_price(rarity);
                     special = rarity;
                 }
@@ -374,8 +425,10 @@ fn fill_hoard_150(
                     continue;
                 }
                 if special <= rules.spell_total && loot >= p.special_cost {
-                    special = if loot >= p.special_double_sure { 6 } else { 5 };
-                    loot -= p.special_cost;
+                    let double = loot >= p.special_double_sure;
+                    special = if double { 6 } else { 5 };
+                    let dearer = p.special_double_cost.filter(|_| double);
+                    loot -= dearer.unwrap_or(p.special_cost);
                 }
             }
             None => {}

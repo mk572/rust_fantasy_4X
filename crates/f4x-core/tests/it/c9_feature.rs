@@ -1888,3 +1888,129 @@ fn a_hoard_is_made_of_coins_and_items_in_tens_and_each_item_is_worth_the_least_t
     }
     assert!(items > 0 && coins > 0, "{items} items, {coins} coin piles");
 }
+
+/// A site with its guards and what they cost.
+type Site = (f4x_core::feature::lair::Lair, Vec<(UnitId, u32)>, i32);
+
+/// The sites the rules of `mod_name` make from `budgets`.
+fn sites_of(mod_name: &str, site: SiteType, treasure: bool, budgets: &[i32]) -> Vec<Site> {
+    let content = f4x_def::testdir::modded(mod_name);
+    let style = LairStyle {
+        stronger: false,
+        treasure,
+        no_heroes: false,
+    };
+    let mut all = Vec::new();
+    for &budget in budgets {
+        for seed in 0..sample(400, 150) as u64 {
+            let mut rng = Pcg64Mcg::seed_from_u64(seed);
+            let plane = Plane::Arcanus;
+            let (lair, guards) = create(
+                &mut rng, &content, plane, site, None, budget, 100, 100, style,
+            );
+            let worth = guards
+                .iter()
+                .map(|&(u, n)| lair_cost(&content, u) * n as i32);
+            let worth = worth.sum();
+            all.push((lair, guards, worth));
+        }
+    }
+    all
+}
+
+fn lair_cost(content: &f4x_def::content::Content, unit: UnitId) -> i32 {
+    let def = content.rules.units.get(unit);
+    def.lair_cost.unwrap_or(def.cost) as i32
+}
+
+const PATCH: &str = "community_patch";
+const BUDGETS: [i32; 5] = [150, 400, 900, 2000, 4000];
+
+#[test]
+fn the_patch_names_the_dearer_kind_of_guard_first() {
+    let content = f4x_def::testdir::modded(PATCH);
+    assert!(content.rules.lairs.dearer_guard_first);
+    let mut pairs = 0;
+    for (_, guards, _) in sites_of(PATCH, SiteType::Wild, false, &BUDGETS) {
+        if let [(first, _), (second, _)] = guards[..] {
+            let (first, second) = (lair_cost(&content, first), lair_cost(&content, second));
+            assert!(first >= second, "{guards:?}: {first} before {second}");
+            pairs += 1;
+        }
+    }
+    assert!(pairs > 0, "no site had two kinds of guard");
+}
+
+#[test]
+fn the_patch_gives_a_tower_no_spell_its_hoard_cannot_pay() {
+    let content = f4x_def::testdir::modded(PATCH);
+    let rules = &content.rules.lairs;
+    assert!(rules.spells_fit_hoard);
+    let roll = rules.plane_loot[Plane::Arcanus.index()];
+    let (mut spells, mut lowered) = (0, 0);
+    for (lair, _, worth) in sites_of(PATCH, SiteType::Tower, false, &BUDGETS) {
+        let most = (worth * (roll.base + roll.rolls * roll.step) / 100).max(rules.min_loot);
+        let rarity = i32::from(lair.special);
+        assert!(rarity > 0, "a tower without a spell: {lair:?}");
+        if rarity <= rules.spell_total {
+            let price = rarity * rarity * rules.spell_cost;
+            let purse = most + rules.tower_spell_refund;
+            assert!(price <= purse, "{price} out of {purse}: {lair:?}");
+            spells += 1;
+            let dearest = rules.spell_rarities * rules.spell_rarities * rules.spell_cost;
+            lowered += usize::from(dearest > purse);
+        }
+    }
+    assert!(
+        spells > 0 && lowered > 0,
+        "{spells} spells, {lowered} poor towers"
+    );
+}
+
+#[test]
+fn the_patch_makes_a_book_or_retort_two_picks_where_the_whole_hoard_was_worth_it() {
+    let content = f4x_def::testdir::modded(PATCH);
+    let rules = &content.rules.lairs;
+    assert!(rules.special_takes_all);
+    let roll = rules.plane_loot[Plane::Arcanus.index()];
+    let (mut one, mut two) = (0, 0);
+    let budgets = [1200, 1800, 5000, 8000];
+    for (lair, _, worth) in sites_of(PATCH, SiteType::Wild, false, &budgets) {
+        let picks = i32::from(lair.special) - rules.spell_total;
+        if picks <= 0 {
+            continue;
+        }
+        let (least, most) = (roll.base + roll.step, roll.base + roll.rolls * roll.step);
+        if worth * least / 100 >= rules.special_double_sure {
+            assert_eq!(picks, 2, "guards worth {worth}: {lair:?}");
+            two += 1;
+        } else if worth * most / 100 < rules.special_double_sure {
+            assert_eq!(picks, 1, "guards worth {worth}: {lair:?}");
+            one += 1;
+        }
+    }
+    assert!(one > 0 && two > 0, "{one} of one pick, {two} of two");
+}
+
+#[test]
+fn under_the_newer_treasure_rules_of_the_patch_two_picks_are_paid_in_full() {
+    let content = f4x_def::testdir::modded(PATCH);
+    let rules = &content.rules.lairs;
+    let p = &rules.patch_150;
+    let price = p.special_double_cost.expect("a price of two picks");
+    let mut two = 0;
+    for (lair, _, worth) in sites_of(PATCH, SiteType::Wild, true, &[4000, 8000]) {
+        if i32::from(lair.special) != rules.spell_total + 2 {
+            continue;
+        }
+        let whole = worth * p.plane_loot_percent[Plane::Arcanus.index()] / 100 + p.bonus;
+        let items: u32 = lair.items.iter().sum();
+        let paid = (lair.gold + lair.mana) as i32 + items as i32 * 100 / p.item_max_percent;
+        assert!(
+            paid + price <= whole,
+            "{paid} and {price} of {whole}: {lair:?}"
+        );
+        two += 1;
+    }
+    assert!(two > 0, "no hoard of two picks");
+}
