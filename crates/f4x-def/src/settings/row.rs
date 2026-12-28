@@ -763,6 +763,15 @@ pub fn rows() -> Vec<Row> {
             |s| s.node_count(1).into(),
             |s, v| s.world.nodes_myrror = Some(v as u8),
         ),
+        Row {
+            only_if: Some(|rules| !rules.config.mineral_bonus.is_empty()),
+            ..flag(
+                Tab::Map,
+                "custom.mineral_bonus",
+                |s| s.world.mineral_bonus.into(),
+                |s, v| s.world.mineral_bonus = v != 0,
+            )
+        },
         num(
             Tab::Map,
             "custom.mineral_arcanus",

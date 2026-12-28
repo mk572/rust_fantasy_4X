@@ -74,7 +74,15 @@ pub fn place_features(
         let pp = params.planes[plane.index()];
         let grid = map.plane_mut(plane);
         if let Some(blocks) = &content.rules.config.ore_blocks {
-            roll_ore_blocks(rng, plane, level, blocks, content, grid, &mut placed);
+            roll_ore_blocks(
+                rng,
+                plane,
+                (level, params.mineral_bonus),
+                blocks,
+                content,
+                grid,
+                &mut placed,
+            );
             let climate = content.rules.config.climate(params.climate);
             place_tundra_game(rng, plane, blocks, &climate, content, grid, &mut placed);
             continue;
@@ -90,7 +98,7 @@ pub fn place_features(
         place_weighted(
             rng,
             plane,
-            (FeatureKind::Mineral, level),
+            (FeatureKind::Mineral, level, params.mineral_bonus),
             n,
             content,
             grid,
@@ -401,7 +409,7 @@ fn put_node_terrain(
 fn place_weighted(
     rng: &mut Pcg64Mcg,
     plane: Plane,
-    (kind, level): (FeatureKind, u8),
+    (kind, level, bonus): (FeatureKind, u8, bool),
     count: usize,
     content: &Content,
     grid: &mut Grid,
@@ -416,7 +424,9 @@ fn place_weighted(
         }
         if let Some(mut id) = pick(rng, &content.features.weighted(kind, class, plane, level)) {
             if kind == FeatureKind::Mineral {
-                id = bonus_mineral(rng, content, (class, plane, level)).unwrap_or(id);
+                id = bonus_mineral(rng, content, (class, plane, level))
+                    .filter(|_| bonus)
+                    .unwrap_or(id);
             }
             layer.set(plane, x, y, id);
             placed += 1;
@@ -442,7 +452,7 @@ fn pick_class(rng: &mut Pcg64Mcg, list: &[(TerrainClass, u32)]) -> Option<Terrai
 fn roll_ore_blocks(
     rng: &mut Pcg64Mcg,
     plane: Plane,
-    level: u8,
+    (level, bonus): (u8, bool),
     blocks: &f4x_def::rules::OreBlocks,
     content: &Content,
     grid: &mut Grid,
@@ -510,7 +520,9 @@ fn roll_ore_blocks(
                     .features
                     .weighted(FeatureKind::Mineral, class, plane, level);
                 if let Some(mut id) = pick(rng, &weights) {
-                    id = bonus_mineral(rng, content, (class, plane, level)).unwrap_or(id);
+                    id = bonus_mineral(rng, content, (class, plane, level))
+                        .filter(|_| bonus)
+                        .unwrap_or(id);
                     layer.set(plane, x, y, id);
                 }
             }

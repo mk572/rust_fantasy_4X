@@ -73,6 +73,7 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
         difficulty: settings.basic.difficulty,
         magic_strength: settings.basic.magic_strength,
         mineral_level: settings.world.mineral_level,
+        mineral_bonus: settings.world.mineral_bonus,
         climate: settings.world.climate,
         original_generator: settings.basic.original_map_generator,
         extend_tiny_islands: settings.rules.extend_tiny_islands,

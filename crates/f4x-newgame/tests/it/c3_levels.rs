@@ -250,3 +250,57 @@ fn a_new_world_has_wild_volcanoes_where_its_climate_has_them() {
     }
     assert!(seen > 0, "a climate with volcanoes");
 }
+
+#[test]
+fn the_bonus_minerals_can_be_switched_off_and_nothing_else_changes() {
+    for name in ["caster_of_magic", "caster_of_magic_2", "warlord"] {
+        let content = with_mod(name);
+        let config = &content.rules.config;
+        assert!(!config.mineral_bonus.is_empty(), "{name} has the rule");
+        let (count, _) = levels(&content);
+        let mut turned = 0;
+        for level in 0..count {
+            for seed in SEEDS {
+                let made = |bonus: bool| {
+                    let params = GenParams {
+                        mineral_level: level,
+                        mineral_bonus: bonus,
+                        original_generator: false,
+                        ..GenParams::default()
+                    };
+                    generate(seed, &params, &content).expect("a map")
+                };
+                let (with, without) = (made(true), made(false));
+                for plane in Plane::all() {
+                    let (a, b) = (with.map.plane(plane), without.map.plane(plane));
+                    for y in 0..a.height() as i32 {
+                        for x in 0..a.width() as i32 {
+                            let (new, old) = (a.mineral(x, y), b.mineral(x, y));
+                            assert_eq!(a.get(x, y), b.get(x, y));
+                            if new == old {
+                                continue;
+                            }
+                            turned += 1;
+                            let by_rule = config.mineral_bonus.iter().any(|r| {
+                                new.is_some_and(|f| f.num() == r.feature)
+                                    && r.planes.contains(&plane)
+                            });
+                            assert!(by_rule && old.is_some(), "{name}, seed {seed}: {new:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(turned > 0, "{name}: the bonus did nothing");
+    }
+}
+
+#[test]
+fn a_new_game_takes_the_bonus_minerals_from_its_setting() {
+    for bonus in [false, true] {
+        let mut settings = f4x_def::settings::GameSettings::default();
+        settings.world.mineral_bonus = bonus;
+        let params = f4x_newgame::setup::gen_params(&settings);
+        assert_eq!(params.mineral_bonus, bonus);
+    }
+}

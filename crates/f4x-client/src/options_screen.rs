@@ -34,6 +34,7 @@ const MINERAL_NAMES: &[&str] = &[
     "custom.mineral_fair",
     "custom.mineral_rich",
 ];
+const BONUS_NAMES: &[&str; 2] = &["options.mineral_bonus_off", "options.mineral_bonus_on"];
 const OPPONENT_NAMES: &[&str] = &[
     "options.one",
     "options.two",
@@ -54,6 +55,7 @@ pub(crate) struct OptionsState {
     pub magic: u8,
     pub minerals: u8,
     pub climate: u8,
+    pub mineral_bonus: bool,
     pub map: u8,
     pub original_generator: bool,
     pub custom: Option<f4x_core::world::setting::GameSettings>,
@@ -69,10 +71,14 @@ impl OptionsState {
             .unwrap_or(0);
         let world = settings
             .level(b.difficulty.min(settings.last_level()))
-            .map_or((1, 1), |l| (l.world.mineral_level, l.world.climate));
+            .map_or((1, 1, true), |l| {
+                let w = &l.world;
+                (w.mineral_level, w.climate, w.mineral_bonus)
+            });
         Self {
             minerals: world.0,
             climate: world.1,
+            mineral_bonus: world.2,
             difficulty: b.difficulty.min(settings.last_level()),
             opponents: b.opponents.clamp(1, settings.max_opponents),
             land: land as u8,
@@ -111,6 +117,7 @@ impl OptionsState {
         if settings.options_minerals_climate {
             s.world.mineral_level = self.minerals;
             s.world.climate = self.climate;
+            s.world.mineral_bonus = self.mineral_bonus;
         }
     }
 
@@ -125,6 +132,7 @@ impl OptionsState {
         match button {
             4 => self.minerals = next(self.minerals, mineral_levels),
             5 => self.climate = next(self.climate, climates),
+            6 => self.mineral_bonus = !self.mineral_bonus,
             _ => return,
         }
         self.changed_here(false, settings);
@@ -143,6 +151,7 @@ impl OptionsState {
         self.original_generator = b.original_map_generator;
         self.minerals = custom.world.mineral_level;
         self.climate = custom.world.climate;
+        self.mineral_bonus = custom.world.mineral_bonus;
         self.land = nearest.land;
         self.map = nearest.map;
         self.custom = Some(custom);
@@ -271,6 +280,11 @@ impl Page for OptionsPage {
             labels.push(app.text(&climates[usize::from(o.climate).min(climates.len() - 1)]));
             names.push(app.text("options.minerals"));
             names.push(app.text("options.climate"));
+            let config = &app.game.content().as_loaded().rules.config;
+            if !config.mineral_bonus.is_empty() {
+                labels.push(app.text(BONUS_NAMES[usize::from(o.mineral_bonus)]));
+                names.push(app.text("options.mineral_bonus"));
+            }
         }
         let game = app.text("options.game_name");
         app.draw_name_plaque(&lay, &game);
@@ -439,9 +453,11 @@ mod tests {
             let before = o.settings(&settings).world;
             o.click_terrain(4, &settings, minerals, climates);
             o.click_terrain(5, &settings, minerals, climates);
+            o.click_terrain(6, &settings, minerals, climates);
             let after = o.settings(&settings).world;
             assert_eq!(after.mineral_level != before.mineral_level, asked);
             assert_eq!(after.climate != before.climate, asked);
+            assert_eq!(after.mineral_bonus != before.mineral_bonus, asked);
         }
     }
 
@@ -479,6 +495,8 @@ mod tests {
                 keys.extend(MINERAL_NAMES.iter().map(|w| w.to_string()));
                 keys.extend(config.climate_keys());
                 keys.extend(["options.minerals".into(), "options.climate".into()]);
+                keys.push("options.mineral_bonus".into());
+                keys.extend(BONUS_NAMES.map(String::from));
             }
             for key in keys {
                 assert!(texts.has(&key), "{}: no text for {key}", dir.display());

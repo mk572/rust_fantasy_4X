@@ -30,7 +30,7 @@ with is split; rules of the world are one value. The AI group applies to compute
 | `wizards` | starting gold and mana, picks (split), book caps per realm and in all, Outlanders |
 | `human` | what a level takes from the human's cities (production, gold, food, research), adds to their unrest, or gives (production of each city, power of the fortress) |
 | `ai` | food of each city, casting skill, growth of rivals of the other plane; percents for growth, outpost growth, production, gold, mana, food, research, maintenance, unit upkeep and cost cut, spell cost, hero experience, fortress lightning; extra defenders; how computer wizards are made (4.8) |
-| `world` | lair guards and treasure, neutral city size, conquest toll, raiders, sea raids, monsters, their start turn and strength, raider size, heroes, lairs, nodes, minerals, climate, site counts, starting view radius |
+| `world` | lair guards and treasure, neutral city size, conquest toll, raiders, sea raids, monsters, their start turn and strength, raider size, heroes, lairs, nodes, minerals, the bonus minerals of `rules.mineral_bonus` (extra adamantium on Myrror), climate, site counts, starting view radius |
 | `rules` | rule switches and limits (4.3 to 4.7 and `divergences.md`) |
 | `events` | random events, pressure, frequency, start turn |
 | `scoring` | final score percent |

@@ -312,6 +312,9 @@ pub struct WorldSettings {
     pub mineral_percent_myrror: u8,
     #[serde(default = "fb_mineral_level")]
     pub mineral_level: u8,
+    /// The minerals of `mineral_bonus` of the rules (the extra adamantium of Myrror).
+    #[serde(default = "fb_mineral_bonus")]
+    pub mineral_bonus: bool,
     #[serde(default = "fb_climate")]
     pub climate: u8,
     #[serde(default)]
@@ -649,6 +652,10 @@ fn fb_event_start_turn() -> u8 {
 fn fb_mineral_arcanus() -> u8 {
     fallback("mineral_percent_arcanus", |g| {
         g.world.mineral_percent_arcanus
+fn fb_mineral_bonus() -> bool {
+    fallback("mineral_bonus", |g| g.world.mineral_bonus)
+}
+
     })
 }
 

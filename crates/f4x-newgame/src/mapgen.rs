@@ -37,6 +37,7 @@ pub struct GenParams {
     pub lair_style: f4x_core::rules::lair::LairStyle,
     pub magic_strength: u8,
     pub mineral_level: u8,
+    pub mineral_bonus: bool,
     pub climate: u8,
     pub original_generator: bool,
     pub extend_tiny_islands: bool,

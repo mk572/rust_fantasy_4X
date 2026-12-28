@@ -186,6 +186,8 @@ const FIRST_ROW: f32 = 39.0;
 const PICTURE_ROWS: usize = 4;
 const PICTURE_STEP: f32 = 27.0;
 const CLOSER_STEP: f32 = 23.0;
+/// The last row begins no lower than this, above the Cancel and OK buttons.
+const LAST_ROW: f32 = 154.0;
 /// Below the row boxes of the picture are only those of its two buttons.
 const PICTURE_FOOT: f32 = 160.0;
 /// The first box of the options picture.
@@ -203,7 +205,8 @@ pub(crate) fn option_row(i: usize, count: usize) -> f32 {
     } else {
         PICTURE_STEP
     };
-    FIRST_ROW + step * i as f32
+    let gaps = count.saturating_sub(1).max(1) as f32;
+    FIRST_ROW + step.min((LAST_ROW - FIRST_ROW) / gaps).floor() * i as f32
 }
 
 impl App {

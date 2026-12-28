@@ -50,6 +50,7 @@
     "custom.neutral_cities": "Neutral cities a plane, at most",
     "custom.nodes_arcanus": "Magic nodes on Arcanus",
     "custom.nodes_myrror": "Magic nodes on Myrror",
+    "custom.mineral_bonus": "Extra adamantium on Myrror",
     "custom.mineral_arcanus": "Arcanus minerals on ore land",
     "custom.mineral_myrror": "Myrror minerals on ore land",
     "custom.mineral_level": "Minerals",
