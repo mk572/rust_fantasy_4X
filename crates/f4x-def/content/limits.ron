@@ -44,6 +44,8 @@
     (files: ["abilities.ron", "battle.ron", "buildings.ron", "features.ron", "lairs.ron", "races.ron", "retorts.ron",
              "rules.ron", "spells.ron", "terrain.ron", "units.ron"],
      fields: ["**.*percent*", "**.*_pct"], min: 0, max: 1000),
+    // What a race takes off a generic unit, at most all of it.
+    (files: ["races.ron"], fields: ["generic_gifts.gift.Share.percent"], min: -100, max: 1000),
 
     // --- What is divided by, and dice: never nothing ---
     (files: ["abilities.ron", "battle.ron", "buildings.ron", "heroes.ron", "lairs.ron", "retorts.ron", "rules.ron",

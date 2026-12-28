@@ -119,12 +119,12 @@ const SECOND_COLUMN: &[&str] = &[
     "human_production_cut",
 ];
 
-pub(crate) fn columns(tab: Tab) -> Vec<Vec<Line>> {
+pub(crate) fn columns(tab: Tab, shown: impl Fn(&Row) -> bool) -> Vec<Vec<Line>> {
     let mut out = vec![Vec::new()];
     if tab == Tab::Difficulty {
         out[0].push(Line::Difficulty);
     }
-    for row in rows().into_iter().filter(|r| r.tab == tab) {
+    for row in rows().into_iter().filter(|r| r.tab == tab && shown(r)) {
         if SECOND_COLUMN.contains(&row.id) {
             out.push(Vec::new());
         }
@@ -568,7 +568,7 @@ impl App {
 
 impl CustomPage {
     fn draw_lines(&mut self, app: &mut App, at: &Place, own: &[&'static str], input: &Input) {
-        let all = columns(self.tab);
+        let all = columns(self.tab, |r| r.is_in(&app.game.content().as_loaded().rules));
         let width = at.width / all.len() as f32;
         let live = self.mode != Mode::Running && !self.open;
         let def = app.game.content().as_loaded().settings.clone();
@@ -1065,7 +1065,7 @@ mod tests {
     fn every_setting_is_on_exactly_one_tab_and_fits_its_column() {
         let mut seen = Vec::new();
         for tab in Tab::ALL {
-            let columns = columns(tab);
+            let columns = columns(tab, |_| true);
             assert!((1..=2).contains(&columns.len()), "{tab:?}");
             for column in columns {
                 assert!(column.len() <= COLUMN, "{tab:?} has {} lines", column.len());
@@ -1082,6 +1082,35 @@ mod tests {
         all.sort_unstable();
         assert_eq!(seen, all);
         assert!(rows().iter().filter(|r| r.tab == Tab::Version).count() <= 2);
+    }
+
+    #[test]
+    fn a_row_only_some_versions_have_is_left_out_of_the_others() {
+        let has = f4x_def::testdir::modded("warlord");
+        let lacks = f4x_def::testdir::shipped_base();
+        let on_screen = |rules: &f4x_def::rules::Rules| -> Vec<&'static str> {
+            Tab::ALL
+                .iter()
+                .flat_map(|&tab| columns(tab, |r| r.is_in(rules)))
+                .flatten()
+                .filter_map(|line| match line {
+                    Line::Row(r) => Some(r.id),
+                    _ => None,
+                })
+                .collect()
+        };
+        for content in [&has, lacks] {
+            let rules = &content.rules;
+            let shown = on_screen(rules);
+            for id in ["outlander_human", "outlanders_ai"] {
+                assert_eq!(
+                    shown.contains(&id),
+                    rules.config.wizard.outlander.is_some(),
+                    "{id}"
+                );
+            }
+        }
+        assert_ne!(on_screen(&has.rules), on_screen(&lacks.rules));
     }
 
     #[test]

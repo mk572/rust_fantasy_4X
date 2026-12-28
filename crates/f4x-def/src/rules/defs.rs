@@ -1128,11 +1128,13 @@ pub enum UnitGift {
         stat: Stat,
         from: Stat,
     },
-    /// So many percent more of the stat than the unit starts with, rounded down, but at least `least`.
+    /// So many percent more of the stat than the unit starts with, or less if below zero. What is added or taken off is
+    /// rounded toward zero, and is no lower than `least`.
     Share {
         stat: Stat,
         percent: i32,
-        least: i32,
+        #[serde(default)]
+        least: Option<i32>,
     },
     /// The gift, in a city that has the building.
     WithBuilding {

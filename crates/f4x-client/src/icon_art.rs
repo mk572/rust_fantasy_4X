@@ -27,7 +27,7 @@ pub struct IconArt {
     #[serde(default)]
     pub waterfront: Vec<u16>,
     #[serde(default)]
-    pub walls: BTreeMap<u16, usize>,
+    pub walls: BTreeMap<u16, (String, usize)>,
     #[serde(default)]
     pub missiles: Vec<Missile>,
     #[serde(default)]

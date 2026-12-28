@@ -27,7 +27,7 @@
         ]),
         (num: 51 /* idol_of_divine_bull */, trained: [
             Grant(221 /* local_tradition */),
-            Share(stat: MaxHp, percent: 25, least: 1),
+            Share(stat: MaxHp, percent: 25, least: Some(1)),
         ]),
         (num: 52 /* tree_of_magic */, trained: [
             PerStat(stat: CasterMana, from: Resistance),

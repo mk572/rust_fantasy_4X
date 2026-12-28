@@ -543,7 +543,8 @@ fn a_unit_trained_where_a_building_gives_gifts_has_them_for_good() {
                                 percent,
                                 least,
                             } => {
-                                let more = (own(stat) * percent / 100).max(least);
+                                let more =
+                                    (own(stat) * percent / 100).max(least.unwrap_or(i32::MIN));
                                 assert_eq!(
                                     w.units().unit_stat(made, stat),
                                     own(stat) + more,
@@ -1089,6 +1090,14 @@ fn a_generic_unit_has_the_changes_of_the_race_of_the_city_that_builds_it() {
                             UnitGift::Modify {
                                 stat: s, op, value, ..
                             } if *s == stat => Some((*op, value.floor())),
+                            UnitGift::Share {
+                                stat: s,
+                                percent,
+                                least,
+                            } if *s == stat => Some((
+                                ModOp::Add,
+                                (own * percent / 100).max(least.unwrap_or(i32::MIN)),
+                            )),
                             UnitGift::Cast { charges, .. } if stat == Stat::Charges => {
                                 Some((ModOp::Add, *charges))
                             }

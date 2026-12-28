@@ -1,6 +1,6 @@
 // The pictures of the units Warlord has that the game lacks (placeholders), copied from Warlord's own
-// `Units` folder into the base's `assets-local/` by `scripts/warlord_mod_art.py`. The Refugees of the original
-// races have none in Warlord's files.
+// `Units` folder, and from the Windows game's where Warlord has no file, into the base's `assets-local/` by
+// `scripts/warlord_mod_art.py`.
 [
     (num: 1208 /* coatl */, picture: Some("art/units/coatl/picture"), figure: Some("art/units/coatl/figure"), portrait: None),
     (num: 1211 /* ethereal_knight */, picture: Some("art/units/ethereal_knight/picture"), figure: Some("art/units/ethereal_knight/figure"), portrait: None),
@@ -42,10 +42,10 @@
     (num: 1363 /* clockwork_tinmen */, picture: Some("art/units/clockwork_tinmen/picture"), figure: Some("art/units/clockwork_tinmen/figure"), portrait: None),
     (num: 1364 /* aerial_support_drones */, picture: Some("art/units/aerial_support_drones/picture"), figure: Some("art/units/aerial_support_drones/figure"), portrait: None),
     (num: 1233 /* nomad_monks */, picture: Some("art/units/nomad_monks/picture"), figure: Some("art/units/nomad_monks/figure"), portrait: None),
-    // Warlord has no picture for these five.
-    (num: 1053 /* beastmen_refugees */, picture: None, figure: None, portrait: None),
-    (num: 1073 /* draconian_refugees */, picture: None, figure: None, portrait: None),
-    (num: 1100 /* high_elf_refugees */, picture: None, figure: None, portrait: None),
-    (num: 1125 /* lizardmen_refugees */, picture: None, figure: None, portrait: None),
-    (num: 1151 /* troll_refugees */, picture: None, figure: None, portrait: None),
+    // Warlord renames the Settlers of the Windows game to these five and draws them no other way.
+    (num: 1053 /* beastmen_refugees */, picture: Some("art/units/beastmen_refugees/picture"), figure: Some("art/units/beastmen_refugees/figure"), portrait: None),
+    (num: 1073 /* draconian_refugees */, picture: Some("art/units/draconian_refugees/picture"), figure: Some("art/units/draconian_refugees/figure"), portrait: None),
+    (num: 1100 /* high_elf_refugees */, picture: Some("art/units/high_elf_refugees/picture"), figure: Some("art/units/high_elf_refugees/figure"), portrait: None),
+    (num: 1125 /* lizardmen_refugees */, picture: Some("art/units/lizardmen_refugees/picture"), figure: Some("art/units/lizardmen_refugees/figure"), portrait: None),
+    (num: 1151 /* troll_refugees */, picture: Some("art/units/troll_refugees/picture"), figure: Some("art/units/troll_refugees/figure"), portrait: None),
 ]

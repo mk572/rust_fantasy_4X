@@ -1159,21 +1159,27 @@ impl App {
                 }
             }
         }
-        let walls = self.game.city_buildings(city).iter().find_map(|&id| {
-            let entry = *self.art.icons().walls.get(&id.num())?;
-            Some((id.num(), entry))
+        // A city keeps the building another one replaces: the wall that is seen is the one nothing replaces.
+        let held = self.game.city_buildings(city);
+        let content = self.game.content();
+        let replaced = |id| {
+            held.iter()
+                .any(|&b| content.rules.buildings.get(b).replaces == Some(id))
+        };
+        let walls = held.iter().find_map(|&id| {
+            if replaced(id) {
+                return None;
+            }
+            let wall = self.art.icons().walls.get(&id.num())?;
+            Some((id.num(), wall.clone()))
         });
-        if let Some((num, entry)) = walls {
+        if let Some((num, (source, entry))) = walls {
             match fades(cs::Cell::Building(num)) {
-                Some(percent) => self.city_pic_fading(
-                    lay,
-                    ("cityscap", entry, 0),
-                    (x0, y0 + 82.0),
-                    percent,
-                    draws,
-                ),
+                Some(percent) => {
+                    self.city_pic_fading(lay, (&source, entry, 0), (x0, y0 + 82.0), percent, draws)
+                }
                 None => {
-                    self.city_pic(lay, "cityscap", entry, 0, x0, y0 + 82.0);
+                    self.city_pic(lay, &source, entry, 0, x0, y0 + 82.0);
                 }
             }
         }

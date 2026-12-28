@@ -633,6 +633,8 @@
         30 /* mechanicians_guild */: "screens/city_screen/cityscape/cityscap_074",
         31 /* miners_guild */: "screens/city_screen/cityscape/cityscap_075",
         32 /* city_walls */: "screens/city_screen/cityscape/cityscap_114",
+        // Warlord draws it only as the strip of `walls`; where one building is shown it borrows the City Walls' picture.
+        38 /* fortification */: "screens/city_screen/cityscape/cityscap_114",
         49 /* academy */: "buildings/academy",
         55 /* altar_of_storm */: "buildings/altar_of_storm",
         58 /* altar_of_the_moon */: "buildings/altar_of_the_moon",
@@ -807,8 +809,8 @@
     // Buildings that stand by the water in the city picture, the lowest first: the last one a city
     // has is the one shown.
     waterfront: [9 /* ship_wrights_guild */, 10 /* ship_yard */, 11 /* maritime_guild */],
-    // Buildings drawn as walls along the front of the city picture: the entry of `cityscap.lbx`.
-    walls: {32 /* city_walls */: 76},
+    // Buildings drawn as walls along the front of the city picture: the file and the position in it.
+    walls: {32 /* city_walls */: ("cityscap", 76), 38 /* fortification */: ("buildings/fortification", 0)},
     // The missile a ranged ability throws (a set of eight pictures of `cmbmagic.lbx`); the first
     // row whose ability the unit has counts.
     missiles: [

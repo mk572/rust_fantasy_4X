@@ -77,9 +77,15 @@ pub struct Row {
     pub levels_by: Option<fn(&crate::rules::Rules) -> usize>,
     pub closed_value: i32,
     pub names_by: Option<fn(&crate::rules::Rules) -> Vec<String>>,
+    /// A row of something only some contents have is left out of the screen for the others.
+    pub only_if: Option<fn(&crate::rules::Rules) -> bool>,
 }
 
 impl Row {
+    pub fn is_in(&self, rules: &crate::rules::Rules) -> bool {
+        self.only_if.is_none_or(|has| has(rules))
+    }
+
     pub fn closed_in(&self, rules: &crate::rules::Rules) -> bool {
         self.levels_by.is_some_and(|levels| levels(rules) <= 1)
     }
@@ -210,6 +216,14 @@ fn row(
         levels_by: None,
         closed_value: 0,
         names_by: None,
+        only_if: None,
+    }
+}
+
+fn with_outlander(row: Row) -> Row {
+    Row {
+        only_if: Some(|rules| rules.config.wizard.outlander.is_some()),
+        ..row
     }
 }
 
@@ -504,20 +518,20 @@ pub fn rows() -> Vec<Row> {
             |s| s.wizards.max_books_total.into(),
             |s, v| s.wizards.max_books_total = v as u8,
         ),
-        flag(
+        with_outlander(flag(
             Tab::Wizard,
             "custom.outlander_human",
             |s| s.wizards.outlanders.human.into(),
             |s, v| s.wizards.outlanders.human = u8::from(v != 0),
-        ),
-        num(
+        )),
+        with_outlander(num(
             Tab::Wizard,
             "custom.outlanders_ai",
             limits("wizards.outlanders.ai", 1),
             "",
             |s| s.wizards.outlanders.ai.into(),
             |s, v| s.wizards.outlanders.ai = v as u8,
-        ),
+        )),
         flag(
             Tab::Wizard,
             "custom.ban_life_and_death",

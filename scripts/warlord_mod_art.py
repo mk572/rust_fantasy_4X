@@ -3,7 +3,7 @@
 pictures of the Warlord mod's folder, and from the author's copy of the DOS Caster of Magic DLC the two buildings
 Warlord takes over from Caster of Magic (runs `f4x-extract`). The base's `icon_art.ron` and `unit_art.ron` name the files;
 this script touches no settings. Monument and Linking Towers come from Caster of Magic for Windows
-(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; `--wizards` makes the new wizard Hadriex's alone; `--units` the placeholder units' alone; `--music` makes the ogg files of the mod's `Music` folder alone (needs `oggenc`); Fortification has no picture in any source. A unit's figures and map picture get a mask of
+(`--windows`), and so does the Carrack's picture and the renamed heroes'; `--heroes` copies the heroes' pictures alone; `--wizards` makes the new wizard Hadriex's alone; `--units` the placeholder units' alone; `--music` makes the ogg files of the mod's `Music` folder alone (needs `oggenc`). Fortification's is the strip of its wall. A unit's figures and map picture get a mask of
 their player-colour pixels (`_banner` files). Needs Pillow (`.venv`).
 
     .venv/bin/python -I scripts/warlord_mod_art.py [--mod-source DIR] [--game DIR] [--windows DIR] [--heroes] [--units] [--redrawn] [--townsfolk] [--wizards]
@@ -30,7 +30,7 @@ WARLORD = {
     "witches_convent": 52, "academy": 53, "military_workshop": 54, "idol_of_divine_bull": 55,
     "tree_of_magic": 56, "pool_of_repentance": 57, "dragon_mound": 58, "altar_of_storm": 59,
     "ludus_agoge": 60, "altar_of_the_sun": 61, "altar_of_the_moon": 62, "frost_club_hall": 63,
-    "sancta_basilica": 64, "mother_fungus": 65,
+    "sancta_basilica": 64, "mother_fungus": 65, "fortification": 41,
 }
 # Caster of Magic's building slot (`cityscap.lbx` entry 42 + slot), and who else borrows the picture.
 DLC = {13: ["magic_market"], 23: ["amplifying_tower"]}
@@ -149,6 +149,12 @@ PLACEHOLDER_UNITS = {
     "fire_drake": 329,
     "arch_liches": 330,
     "sea_serpent": 331,
+    # The Settlers of the Windows game, renamed by Warlord, which has no files for them.
+    "beastmen_refugees": 53,
+    "draconian_refugees": 73,
+    "high_elf_refugees": 100,
+    "lizardmen_refugees": 125,
+    "troll_refugees": 151,
     "barbarian_refugees": 333,
     "dark_elf_refugees": 334,
     "dwarf_refugees": 335,
@@ -206,28 +212,24 @@ def with_banner(source, target):
     mask.save(target.with_name(f"{target.stem}_banner.png"))
 
 
-def copy_units(source, assets, units=None):
-    """The figures and the map picture of each unit of `units` (name: number). Where Warlord draws only some of the eight facings
-    (the Phoenix has three), a missing one takes the nearest drawn; where it has no map picture, the first frame of a figure is it."""
+def copy_units(sources, assets, units=None):
+    """The figures and the map picture of each unit of `units` (name: number), each file from the first folder of `sources` that has
+    it. Warlord's folder lies over the Windows game's in the original too: the mod draws the Phoenix in three facings and one frame
+    of the dark elf Spearmen, and has no file for the Refugees that were Settlers; the rest shows the game's own."""
     count = 0
     for name, number in (UNITS if units is None else units).items():
+        def find(*names):
+            found = next((s / n for s in sources for n in names if (s / n).exists()), None)
+            if found is None:
+                raise SystemExit(f"no picture {names[0]} ({name}) in {', '.join(map(str, sources))}")
+            return found
         target = assets / "art/units" / name
         target.mkdir(parents=True, exist_ok=True)
-        # Warlord draws some units in part (a Magister in frame 3 only, a Spearman in one facing): a missing frame or facing takes
-        # the nearest that is drawn.
-        files = {(f, k): source / f"Units/u{number}x{f + 1}_{k}.png" for f in range(8) for k in range(4)}
-        files = {key: path for key, path in files.items() if path.exists()}
-        drawn = sorted({f for f, _ in files})
         for facing in range(8):
-            own = min(drawn, key=lambda d: (min((d - facing) % 8, (facing - d) % 8), d))
-            frames = sorted(k for f, k in files if f == own)
             for frame in range(4):
-                near = min(frames, key=lambda k: (abs(k - frame), k))
-                with_banner(files[(own, near)], target / f"figure_{facing}_{frame:02}.png")
+                with_banner(find(f"Units/u{number}x{facing + 1}_{frame}.png"), target / f"figure_{facing}_{frame:02}.png")
                 count += 1
-        picture = next((p for p in (source / f"ui{number}.png", source / f"Units/ui{number}.png")
-                        if p.exists()), None)
-        with_banner(picture or files[min(files)], target / "picture_00.png")
+        with_banner(find(f"ui{number}.png", f"Units/ui{number}.png"), target / "picture_00.png")
         count += 1
     return count
 
@@ -244,15 +246,15 @@ def copy_portraits(source, assets, portraits):
 def copy_heroes(source, windows):
     """The pictures of the heroes only: the new twelve from the mod's folder, the seven renamed from Windows' Data folder."""
     new = {name: number for name, (number, _) in NEW_HEROES.items()}
-    count = copy_units(source, BASE, new) + copy_units(windows, BASE, RENAMED_HEROES)
+    count = copy_units([source, windows], BASE, new) + copy_units([windows], BASE, RENAMED_HEROES)
     count += copy_portraits(source, BASE, {name: portrait for name, (_, portrait) in NEW_HEROES.items()})
     count += copy_portraits(windows, BASE, RENAMED_HEROES)
     return count + copy_portraits(source, MOD / "assets-local", REDRAWN_PORTRAITS)
 
 
-def copy_redrawn(source):
+def copy_redrawn(source, windows):
     """The units of the game that Warlord draws anew, under their own names in the mod's folder (which the lookup tries first)."""
-    return copy_units(source, MOD / "assets-local", REDRAWN_UNITS)
+    return copy_units([source, windows], MOD / "assets-local", REDRAWN_UNITS)
 
 
 def framed(source, target):
@@ -415,7 +417,7 @@ def copy_art(source, game_dir, windows):
             shutil.copyfile(path, buildings / f"{name}_{frame:02}.png")
             count += 1
     framed(source / "ux207.png", spell / "global_00.png")
-    count += 1 + copy_townsfolk(source, assets) + copy_units(source, assets) + copy_units(windows, assets, WINDOWS_UNITS) + copy_heroes(source, windows) + copy_redrawn(source)
+    count += 1 + copy_townsfolk(source, assets) + copy_units([source, windows], assets) + copy_units([windows], assets, WINDOWS_UNITS) + copy_heroes(source, windows) + copy_redrawn(source, windows)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(["cargo", "run", "--quiet", "--release", "-p", "f4x-extract", "--", "art",
@@ -491,10 +493,10 @@ def main():
         print(f"made {copy_wizards(args.mod_source, args.game)} wizard pictures in {MOD / 'assets-local'}")
         return
     if args.redrawn:
-        print(f"copied {copy_redrawn(args.mod_source)} unit pictures to {MOD / 'assets-local'}")
+        print(f"copied {copy_redrawn(args.mod_source, args.windows)} unit pictures to {MOD / 'assets-local'}")
         return
     if args.units:
-        print(f"copied {copy_units(args.mod_source, BASE, PLACEHOLDER_UNITS)} unit pictures to {BASE}")
+        print(f"copied {copy_units([args.mod_source, args.windows], BASE, PLACEHOLDER_UNITS)} unit pictures to {BASE}")
         return
     if args.townsfolk:
         print(f"copied {copy_townsfolk(args.mod_source, BASE)} townsfolk pictures to {BASE}")
