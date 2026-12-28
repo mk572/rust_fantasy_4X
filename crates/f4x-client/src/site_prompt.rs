@@ -413,7 +413,19 @@ impl App {
         y: f32,
         line: f32,
     ) {
-        let style = Style::inked(4, Ink::Set(font_ramp::NOTIFY_TEXT))
+        self.draw_box_text_in(4, view, lines, x, y, line);
+    }
+
+    pub(crate) fn draw_box_text_in(
+        &mut self,
+        font: usize,
+        view: (f32, f32, f32),
+        lines: &[(f32, String)],
+        x: f32,
+        y: f32,
+        line: f32,
+    ) {
+        let style = Style::inked(font, Ink::Set(font_ramp::NOTIFY_TEXT))
             .shadow()
             .edge(rgb(0, 0, 0));
         for (i, (indent, text)) in lines.iter().enumerate() {

@@ -114,7 +114,7 @@ one. The settlers of a race have none where the mod has one Settlers unit for al
 | Mod | What |
 |---|---|
 | `original_1_3` | Master of Magic 1.31 (version mod) |
-| `community_patch` | community patch 1.6 (version mod) |
+| `community_patch` | community patch 1.6 (version mod), see `community-patch.md` |
 | `caster_of_magic` | Caster of Magic I: the DOS mod, 6.08 (version mod); art from `scripts/com_mod_art.py` |
 | `caster_of_magic_2` | Caster of Magic II: Caster of Magic for Windows, 1.5.12 (version mod), see `caster-of-magic-2.md` |
 | `warlord` | Warlord (version mod), see `warlord.md` |

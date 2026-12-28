@@ -1,0 +1,18 @@
+// The guards and hoards of `MAGIC.EXE` 1.6, overlay 51 (`docs/community-patch.md`). The budgets are the original's, or
+// with the setting `stronger_lairs` those of `patch_150`.
+Patch(
+    // The first kind of guard: at most the budget over Random(6), and six of them; the second: what is left over
+    // Random(9 - number of the first).
+    max_first_guards: 6,
+    first_spread: 6,
+    second_spread: 9,
+    // The second kind counts in full for the hoard (`M779`).
+    second_share: 100,
+    patch_150: (
+        weak_budget: ((base: 50, rolls: 20, step: 30), (base: 50, rolls: 30, step: 30)),
+        // What a creature costs is `lair_cost` of `units.ron` here, whichever lair rules are on.
+        costs: [],
+        bonus: 51,
+        special_double_sure: 1600,
+    ),
+)

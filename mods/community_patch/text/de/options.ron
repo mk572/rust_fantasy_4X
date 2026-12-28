@@ -1,0 +1,10 @@
+// The land sizes and strengths of magic the patch has and the base has not.
+{
+    "options.land_tiny": "Winzig",
+    "options.land_fair": "Mäßig",
+    "options.magic_half": "0,5x",
+    "options.magic_single": "1,0x",
+    "options.magic_one_half": "1,5x",
+    "options.magic_double": "2,0x",
+    "options.magic_two_half": "2,5x",
+}

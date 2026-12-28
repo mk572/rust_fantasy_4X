@@ -414,3 +414,76 @@ fn a_blow_that_falls_once_a_unit_takes_no_more_than_its_strength() {
     }
     assert!(found > 0);
 }
+
+/// The share of `tries` seeds in which Whispering Echo turned and in which it confused the only enemy.
+fn echo(content: &Arc<Content>, set: impl Fn(&mut Battle)) -> (u32, u32) {
+    use f4x_battle::battlemagic::caster::SpellAim;
+    use f4x_battle::battlemagic::spell::Cast;
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    let (spell, def) = (content.rules.spells.iter())
+        .find(|(id, d)| matches!(SpellType::of(*id, d), Some(SpellType::WhisperingEcho)))
+        .expect("Whispering Echo");
+    let confusion = f4x_def::rules::unit_effect::UnitEffect::Confusion
+        .spell_in(&content.rules)
+        .expect("Confusion");
+    let plain = fighter(content);
+    let mut b = duel(content, &plain, &plain);
+    set(&mut b);
+    let (mut turned, mut confused) = (0, 0);
+    for seed in 0..2000 {
+        let mut one = reseeded(&b, seed);
+        let player = one.attacker;
+        one.apply_spell(&Cast {
+            spell,
+            def,
+            kind: SpellType::WhisperingEcho,
+            side: Side::Attacker,
+            player,
+            aim: SpellAim::None,
+            pool: def.cost as i32,
+        });
+        let came_over = one.units[1].side == Side::Attacker;
+        let muddled = one.units[1].enchantments.contains(&confusion);
+        assert!(!(came_over && muddled), "a unit that came over is confused");
+        turned += u32::from(came_over);
+        confused += u32::from(muddled);
+    }
+    (turned, confused)
+}
+
+#[test]
+fn whispering_echo_is_harder_to_resist_from_a_charismatic_and_magic_immunity_is_no_help() {
+    use f4x_def::rules::Ability;
+    let content = f4x_def::testdir::modded("warlord");
+    let (retort, _) = (content.rules.retorts.iter())
+        .find(|(_, r)| r.persuasion > 0)
+        .expect("a persuasive retort");
+    let (charm, _) = (content.rules.abilities.iter())
+        .find(|(_, a)| a.persuasion > 0)
+        .expect("a persuasive ability");
+    let plain = echo(&content, |_| {});
+    assert!(plain.0 > 0 && plain.1 > 0, "{plain:?}");
+    let charismatic = echo(&content, |b| b.wizards[0].retorts.push(retort));
+    assert!(charismatic.0 > plain.0, "{charismatic:?} {plain:?}");
+    let with_hero = |abilities: Vec<Ability>| {
+        echo(&content, |b| {
+            b.wizards[0].retorts.push(retort);
+            b.spell_caster = Some(0);
+            let mut sheet = b.units[0].sheet().clone();
+            sheet.abilities.extend(abilities.iter().copied());
+            b.units[0].set_sheet(sheet);
+        })
+    };
+    assert_eq!(
+        with_hero(vec![]),
+        plain,
+        "the hero has not the wizard's charm"
+    );
+    assert_eq!(with_hero(vec![charm]), charismatic);
+    let immune = echo(&content, |b| {
+        let mut sheet = b.units[1].sheet().clone();
+        sheet.abilities.push(Ability::new(39 /* magic_immunity */));
+        b.units[1].set_sheet(sheet);
+    });
+    assert_eq!(immune, plain);
+}

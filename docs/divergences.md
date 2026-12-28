@@ -266,8 +266,8 @@ The mod differs from the original mod in: Aura of Majesty and Altar of Peace (no
 Fairy Ring rolls, a shared hero pool, one Runemaster draw, Phantom Beast at sea.
 
 ## 59. Community patch difficulty levels
-The mod's six levels carry the patch program's AI table and a `rank` for the original's formulas. Not copied:
-the raiders' turn ramp, lair rewrite, extra land sizes and magic strengths.
+The mod's levels carry the patch program's AI table and a `rank` for the original's formulas. What else is taken from
+the program, and what is not, is in `community-patch.md`.
 
 ## 60. Settlers of each race
 - Both Casters of Magic and Warlord have one Settlers unit for every race, which frees unit numbers the original

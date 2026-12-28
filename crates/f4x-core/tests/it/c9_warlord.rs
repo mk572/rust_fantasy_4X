@@ -6484,3 +6484,32 @@ fn roots_of_genesis_spares_its_keepers_volcanoes_and_takes_those_of_others() {
     );
     assert!(most_own > 0, "{name}: the keeper had no volcano to spare");
 }
+
+#[test]
+fn denouncement_tells_its_own_numbers_against_the_wizard_it_names() {
+    use f4x_core::diplomacy::DiplomacyEvent;
+    use f4x_core::rules::exec::Target;
+    let spell = SpellId::new(357 /* denoucement */);
+    for (name, mut w, p, _) in games_with_retort_spells() {
+        let victim = w.wizards()[1];
+        w.make_contact(p, victim);
+        w.make_contact(victim, p);
+        let def = w.content().rules.spells.get(spell).clone();
+        assert!(def.relation_penalty.is_some() && def.reputation_penalty.is_some());
+        w.cheat_learn_spell(p, spell);
+        w.scenario_casting_with(p, spell, 0, 0);
+        let target = Target::Player(victim);
+        let events = w.apply(Command::ResolveCast { player: p, target });
+        let told = events.iter().find_map(|e| match e {
+            Event::Diplomacy(DiplomacyEvent::Subverted {
+                caster,
+                target,
+                penalty,
+                reputation,
+            }) => Some((*caster, *target, *penalty, *reputation)),
+            _ => None,
+        });
+        let own = (p, victim, def.relation_penalty, def.reputation_penalty);
+        assert_eq!(told, Some(own), "{name}: {events:?}");
+    }
+}

@@ -410,7 +410,7 @@ impl Battle {
             (SpellType::Rust, SpellAim::Unit(t)) => self.rust(spell, def, t, player),
             (SpellType::IceComet, SpellAim::Unit(t)) => self.ice_comet(side, t),
             (SpellType::AetherSurge, _) => self.aether_surge(side),
-            (SpellType::WhisperingEcho, _) => self.whispering_echo(spell, def, side, cast.player),
+            (SpellType::WhisperingEcho, _) => self.whispering_echo(spell, side, cast.player),
             (SpellType::ConjuringPact, SpellAim::Unit(t)) => {
                 self.conjuring_pact(spell, def, t, side, player)
             }
@@ -1052,29 +1052,55 @@ impl Battle {
         events
     }
 
-    /// Every unit of the other side that fails its save changes sides.
+    fn persuasion(&self, side: Side) -> i32 {
+        let rules = &self.content.rules;
+        match self.spell_caster {
+            Some(unit) => {
+                let sheet = self.units[unit].sheet();
+                let mut has = sheet.abilities.clone();
+                has.extend(sheet.hero.iter().flat_map(|h| h.abilities.ids()));
+                has.sort_unstable();
+                has.dedup();
+                has.iter()
+                    .filter_map(|&a| rules.abilities.try_get(a))
+                    .map(|d| d.persuasion)
+                    .sum()
+            }
+            None => self.wizards[side.index()]
+                .retorts
+                .iter()
+                .filter_map(|&r| rules.retorts.try_get(r))
+                .map(|d| d.persuasion)
+                .sum(),
+        }
+    }
+
+    /// Every unit of the other side that fails its save changes sides; one that keeps it saves again or is confused.
+    /// Magic Immunity is no help (`COSpell.CAS` "NOTPERSUASIVE").
     fn whispering_echo(
         &mut self,
         spell: SpellId,
-        def: &SpellDef,
         side: Side,
         player: PlayerId,
     ) -> Vec<BattleEvent> {
         let mut events = Vec::new();
+        let persuasion = self.persuasion(side);
         let (turn, confuse) = {
             let fields = &self.rules().fields;
-            (fields.echo_modifier, fields.echo_confusion_modifier)
+            (
+                fields.echo_modifier - persuasion,
+                fields.echo_confusion_modifier - persuasion,
+            )
         };
         for target in self.enemies_of(side) {
-            if self.resist_fails(target, Some(def.realm), confuse) {
-                self.confuse(target, player);
-            }
-            if self.resist_fails(target, Some(def.realm), turn) {
+            if self.resist_fails(target, None, turn) {
                 self.change_sides(target, side);
                 events.push(BattleEvent::SpellEnchanted {
                     unit: target,
                     spell,
                 });
+            } else if self.resist_fails(target, None, confuse) {
+                self.confuse(target, player);
             }
         }
         events

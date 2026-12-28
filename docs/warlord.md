@@ -175,7 +175,8 @@ What a city gives its units (`CreateUnit.CAS`, `OverlandEndTurn.CAS`; tests in `
 - Moves that count on the map alone (Caravan Logistic, the Nomads' Wayfaring) are an ability's `map_moves`.
 - Under Doom Mastery (`every_change_under`) Chaos Channels and Chaos' Blessing give all three changes, heroes with one get the rest, and Warp Creature does all three harms.
 - A volcano raised near a city of its caster draws a second time for a mineral (`volcano_near_city`). The script's own test for the city is turned round and can never hold; the game does what the help text says.
-- The Midget Submarine is submerged at sea, without a body, or under Ruler of Underworld (ability 224). A Tree of Life halves what unrest is left for a wizard whose home race is the city's (`home_unrest_percent`).
+- The Midget Submarine is submerged at sea, without a body, or under Ruler of Underworld (ability 224). Where it cannot submerge, its torpedo is a thrown attack of the same strength without ammunition (`shots_need_it`).
+- Whispering Echo asks each enemy unit for two saves, to turn and then to be confused; the caster's `persuasion` (Charismatic, or a hero's Charmed) makes both harder, and Magic Immunity does not help. A Tree of Life halves what unrest is left for a wizard whose home race is the city's (`home_unrest_percent`).
 
 A unit may have two ranged attacks (`combat.md`); Poison is its own stat; `ToDefend` of its `UNITS.INI` is the whole
 chance, 30 being the normal one, so `ToBlock` is what it is above or below 30 (`ToDefend=20` is `ToBlock: -10`), as with `Hit`.

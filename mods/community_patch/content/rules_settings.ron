@@ -26,7 +26,17 @@ Patch(
     ],
 
     // A new game starts at Normal, the second level (the original's Normal was the third: Intro is gone).
-    new_game: (difficulty: 1),
+    // Small land and 1.0x magic are the program's own first choice too.
+    new_game: (difficulty: 1, land_percent: 10, magic_strength: 1),
+    // Tiny, Small, Fair, Large and Huge ask for 300, 500, 800, 1200 and 1600 squares of the 4800 of both planes
+    // (`MAGIC.EXE`, the words at 0x5f2 of its first segment; overlay 51 halves them for a plane).
+    land_sizes: [
+        (id: "tiny", land_percent: 6),
+        (id: "small", land_percent: 10),
+        (id: "fair", land_percent: 17),
+        (id: "large", land_percent: 25),
+        (id: "huge", land_percent: 33),
+    ],
     // The levels of the program (`MAGIC.EXE`, `WIZARDS.EXE` of the 1.6 folder, `docs/divergences.md` section 59)
     // Easy, Normal, Hard, Extreme and Impossible; the original's Intro
     // is gone and Extreme is new. The ranks are the ones the original's formulas read (`rank` of the base's
@@ -38,8 +48,9 @@ Patch(
     // Myrran rule (from Hard), the human's gold (125 down to 25, 25 a level by index), the raiders'
     // party (`(rank + 1) / 6` of the troops), the score (50, 75, 100, 200, 300 percent, a switch by index), the
     // event pressure (50, 66, 75, 80, 100, by index) and the safe flee (Easy only).
-    // Taken from the base's list by name, not read yet: the lair guards and treasure, the stronger
-    // guards, the size bonus of the neutral cities, the monsters' start turn.
+    // From overlay 51 of `MAGIC.EXE`: the lairs' guards ((index + 2) / 4 of the budget, whichever lair rules are on),
+    // their treasure (4 / (index + 2)), the neutral cities' size (one more from Normal on). From overlay 164 of
+    // `WIZARDS.EXE`: monsters roam from turn 50.
     levels: [
         // 0: Easy
         (
@@ -236,8 +247,8 @@ Patch(
                 ),
             ),
             world: (
-                lair_guard_percent: 110,
-                lair_treasure_percent: 100,
+                lair_guard_percent: 125,
+                lair_treasure_percent: 80,
                 neutral_city_size_bonus: 1,
                 conquest_toll_percent: 10,
                 raiders_enabled: true,
@@ -289,8 +300,8 @@ Patch(
                 ),
             ),
             world: (
-                lair_guard_percent: 125,
-                lair_treasure_percent: 100,
+                lair_guard_percent: 150,
+                lair_treasure_percent: 67,
                 neutral_city_size_bonus: 1,
                 conquest_toll_percent: 10,
                 raiders_enabled: true,

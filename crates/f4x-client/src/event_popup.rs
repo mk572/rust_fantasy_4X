@@ -34,6 +34,13 @@ const REALMS: &[Realm] = &[
 ];
 const WIDTH: f32 = 175.0;
 const TOP: f32 = 70.0;
+/// Between the golden edges of the box, from its top.
+const INSIDE: (f32, f32) = (5.0, 51.0);
+const FIRST_LINE: f32 = 8.0;
+/// The letters of the text, the wanted ones first.
+const BOX_FONTS: &[usize] = &[4, 2, 1];
+/// What a line may cover of the one above it: the tails of its letters.
+const LETTERS_OVERLAP: f32 = 1.0;
 pub(crate) const GREEN: usize = 40;
 const RED: usize = 43;
 const FIZZLE_TOP: f32 = 80.0;
@@ -64,6 +71,24 @@ fn mascot_of(books: &[i32]) -> usize {
         }
     }
     best
+}
+
+struct BoxText {
+    font: usize,
+    lines: Vec<String>,
+    first: f32,
+    line: f32,
+}
+
+/// Where the first of so many lines stands in the box, and how far they are apart.
+fn box_lines(height: f32, count: usize) -> (f32, f32) {
+    let gaps = count.saturating_sub(1) as f32;
+    let wanted = height + 2.0;
+    if FIRST_LINE + gaps * wanted + height <= INSIDE.1 {
+        return (FIRST_LINE, wanted);
+    }
+    let room = INSIDE.1 - INSIDE.0 - height;
+    (INSIDE.0, (room / gaps.max(1.0)).min(wanted).floor())
 }
 
 fn strip_at(realm: usize, widest: f32) -> (f32, f32) {
@@ -174,11 +199,15 @@ impl App {
     ) -> bool {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let realm = self.mascot_realm();
-        let line = self.art.text_height(4) + 2.0;
-        let lines = self.bm_wrap(4, text, WIDTH);
+        let BoxText {
+            font,
+            lines,
+            first,
+            line,
+        } = self.box_text(text);
         let widest = lines
             .iter()
-            .map(|l| self.art.text_width(4, l))
+            .map(|l| self.art.text_width(font, l))
             .fold(0.0f32, f32::max)
             .ceil();
         let (mascot_x, mascot_y) = MASCOT[realm];
@@ -202,8 +231,34 @@ impl App {
         self.draw_pic(lay, "resource", strip + 2, 0, right + 1.0, top);
         pictures(self, lay, right + 7.0);
         let lines: Vec<(f32, String)> = lines.into_iter().map(|l| (0.0, l)).collect();
-        self.draw_box_text(view, &lines, x + TEXT_X[realm], top + 8.0, line);
+        self.draw_box_text_in(font, view, &lines, x + TEXT_X[realm], top + first, line);
         input.dismisses()
+    }
+
+    /// The text as it fits into the box: closed up when it has many lines, in a smaller letter when that is not enough.
+    fn box_text(&self, text: &str) -> BoxText {
+        let laid = |font: usize| {
+            let height = self.art.text_height(font);
+            let lines = self.bm_wrap(font, text, WIDTH);
+            let (first, line) = box_lines(height, lines.len());
+            (
+                line >= height - LETTERS_OVERLAP,
+                BoxText {
+                    font,
+                    lines,
+                    first,
+                    line,
+                },
+            )
+        };
+        let mut last = laid(BOX_FONTS[0]);
+        for &font in &BOX_FONTS[1..] {
+            if last.0 {
+                break;
+            }
+            last = laid(font);
+        }
+        last.1
     }
 
     pub(crate) fn fizzle_text(
@@ -457,6 +512,7 @@ impl App {
 mod tests {
     use super::*;
     use f4x_def::testdir::TestResult;
+    use std::path::Path;
 
     fn spell(app: &App, id: u16) -> Result<f4x_def::rules::SpellId, String> {
         app.game
@@ -487,6 +543,44 @@ mod tests {
         assert_eq!(MASCOT[life].0, -22.0);
         assert_eq!(strip_at(life, 100.0), (28.0, TEXT_X[life] + 28.0 + 100.0));
         assert_eq!(strip_at(chaos, 0.0).0, 6.0 + 2.0);
+    }
+
+    #[test]
+    fn every_event_text_fits_in_its_box_in_every_language() -> TestResult {
+        let app = App::for_test();
+        let languages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-lang/content/text");
+        let mut read = 0;
+        for language in std::fs::read_dir(languages)? {
+            for told in crate::event_message::load(&language?.path().join("message"))? {
+                let long = filled(&told.text);
+                let BoxText {
+                    font,
+                    lines,
+                    first,
+                    line,
+                } = app.box_text(&long);
+                let height = app.art.text_height(font);
+                let end = first + line * (lines.len() - 1) as f32 + height;
+                assert!(end <= INSIDE.1, "{end}: {lines:?}");
+                assert!(line >= height - LETTERS_OVERLAP, "{line}: {lines:?}");
+                read += 1;
+            }
+        }
+        assert!(read > 0, "no event texts");
+        Ok(())
+    }
+
+    /// Each placeholder as a word of a usual length.
+    fn filled(text: &str) -> String {
+        let mut out = String::new();
+        for (i, part) in text.split(['{', '}']).enumerate() {
+            match (i % 2, part.ends_with("_s")) {
+                (0, _) => out.push_str(part),
+                (_, true) => out.push('s'),
+                _ => out.push_str("Ironbridge"),
+            }
+        }
+        out
     }
 
     #[test]

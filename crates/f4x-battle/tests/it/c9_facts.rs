@@ -724,3 +724,61 @@ fn a_unit_whose_ability_is_taken_away_loses_its_flags_too() {
     }
     assert!(taken > 0);
 }
+
+#[test]
+fn a_shot_that_needs_the_ground_is_thrown_without_ammunition_elsewhere() {
+    use f4x_def::rules::damage_type::RangedKind;
+    use f4x_def::rules::{Ability, Stat};
+    let c = warlord();
+    let (mark, gift) = (c.rules.abilities.iter())
+        .find_map(|(a, d)| {
+            Some((
+                a,
+                d.on_ground.clone().filter(|g| g.shots_need_it.is_some())?,
+            ))
+        })
+        .expect("an ability whose shots need the ground");
+    let def = (c.rules.units.defs().iter())
+        .find(|u| u.abilities.contains(&mark))
+        .expect("a unit with it");
+    let fight = |sea: bool, more: Option<Ability>| {
+        let mut f = facts(&[numbers()[0]], &[numbers()[2]]);
+        f.content = c.clone();
+        for (i, side) in [&mut f.attackers, &mut f.defenders].into_iter().enumerate() {
+            let which = if i == 0 {
+                Side::Attacker
+            } else {
+                Side::Defender
+            };
+            let id = c.rules.units.id_numbered(def.num).expect("the unit");
+            let built = f4x_battle::BattleUnit::from_def(&c.rules, id, which);
+            side.units[0].unit_id = id;
+            side.units[0].figures = built.figures_start;
+            side.units[0].sheet = built.sheet().clone();
+            side.units[0].sheet.abilities.extend(more);
+            side.units[0].fights_at_sea = true;
+        }
+        if sea {
+            f.ground.terrain = Some(TerrainClass::Ocean);
+        }
+        Battle::from_facts(&f).battle.units[0].clone()
+    };
+    let shot = def.stat(Stat::Ranged) as i32;
+    assert!(shot > 0);
+    let with = Ability::new(gift.with[0].num());
+    for under_water in [fight(true, None), fight(false, Some(with))] {
+        assert_ne!(under_water.ranged_kind, RangedKind::None);
+        assert_eq!(under_water.sheet().number(Stat::Ranged), shot);
+        assert!(under_water.ammo > 0);
+    }
+    let above = fight(false, None);
+    assert_eq!(above.ranged_kind, RangedKind::None);
+    assert_eq!((above.own_ranged, above.ammo), (0, 0));
+    assert_eq!(
+        above.sheet().number(Stat::Thrown),
+        def.stat(Stat::Thrown) as i32 + shot
+    );
+    assert!(above
+        .thrown_combatant(&c.rules, false, f4x_battle::FieldBonus::default())
+        .is_some());
+}

@@ -39,6 +39,9 @@ pub struct GroundGift {
     /// On any ground, for a bearer whose wizard keeps this global enchantment.
     #[serde(default)]
     pub under: Option<SpellId>,
+    /// Where the gift does not reach, the unit's shot is a thrown attack of this kind, without ammunition.
+    #[serde(default)]
+    pub shots_need_it: Option<Id<AbilityDef>>,
     pub effects: Vec<EffectRule>,
 }
 
@@ -540,6 +543,9 @@ impl UnitDef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityDef {
+    /// Taken off the saves against a spell of persuasion its bearer casts.
+    #[serde(default)]
+    pub persuasion: i32,
     #[serde(default)]
     pub regeneration_heals: Option<i32>,
     /// Its bearer cannot be healed in a battle.
@@ -1240,6 +1246,9 @@ pub enum RetortNeed {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetortDef {
+    /// Taken off the saves against a spell of persuasion its wizard casts.
+    #[serde(default)]
+    pub persuasion: i32,
     #[serde(default)]
     pub needs_heroes: bool,
     pub num: u16,
