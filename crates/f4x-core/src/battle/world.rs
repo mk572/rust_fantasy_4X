@@ -707,6 +707,9 @@ impl World {
             if let Some(mutation) = u.mutation {
                 self.apply_mutation(entity, mutation);
             }
+            for &kept in &u.keeps {
+                self.keep_gift(entity, kept);
+            }
             if u.pacted && u.status != Status::Dead && outcome.winner == Some(u.side) {
                 self.learn_by_pact(outcome.player_of(u.side), entity);
             }
@@ -778,6 +781,18 @@ impl World {
             events.extend(self.finish_site_battle(index, winner, &attackers, &guards, rng));
         }
         events
+    }
+
+    fn keep_gift(&mut self, unit: hecs::Entity, kept: f4x_battle::unit::Kept) {
+        use f4x_battle::unit::Kept;
+        match kept {
+            Kept::Weapons(quality) => self.arm_unit(unit, quality, &[]),
+            Kept::Armor(armor) => self.arm_unit(unit, 0, &[armor]),
+            Kept::Change(change) => {
+                self.apply_mutation(unit, change);
+            }
+            Kept::Enchant(spell, caster) => self.add_unit_enchantment(unit, spell, caster),
+        }
     }
 
     fn undead_creator(&self, outcome: &BattleOutcome, sources: &[hecs::Entity]) -> Option<UnitId> {

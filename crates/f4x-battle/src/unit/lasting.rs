@@ -22,7 +22,23 @@ pub struct LastingCurse {
     pub warps: Vec<super::WarpKind>,
 }
 
+/// What a battle gave a unit for good.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Kept {
+    Weapons(u8),
+    Armor(Ability),
+    Change(f4x_def::rules::mutation::Mutation),
+    Enchant(SpellId, PlayerId),
+}
+
 impl BattleUnit {
+    /// What it takes home of the gifts of the battle: an enchantment only if nothing took it off again.
+    pub fn takes_home(&self) -> Vec<Kept> {
+        let mut kept = self.keeps.clone();
+        kept.retain(|k| !matches!(k, Kept::Enchant(s, _) if !self.enchantments.contains(s)));
+        kept
+    }
+
     pub fn web_closes(&mut self, web_hits: i32) {
         self.web_hits = web_hits;
         self.end_moves();

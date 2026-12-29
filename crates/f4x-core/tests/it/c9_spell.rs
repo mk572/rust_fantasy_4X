@@ -1018,12 +1018,12 @@ fn the_strength_against_a_global_spell_is_the_mana_times_the_spells_factor_and_a
             );
             w.cheat_set_retort(p, runemaster, true);
             let power = match effect {
-                CounterEffect::SpellBinding => 1,
-                _ => w.dispel_power(p),
+                CounterEffect::SpellBinding => 100,
+                _ => w.dispel_power_percent(p),
             };
             assert_eq!(
                 w.global_attack_strength(p, spell, extra),
-                Some(plain * power),
+                Some(plain * power / 100),
                 "{name}"
             );
         }

@@ -119,13 +119,17 @@ Patch(
         warp_never_repeats: true),
     // Life Drain takes no extra mana, and a wizard gets none back from it.
     spells: (life_drain_mana_per_penalty: 0, life_drain_mana_per_point: 0, mud_radius: 3,
+        // `SpellMysticSurge.CAS`; the last number draws nothing.
+        mystic_surge: (again_percent: 77, outcomes: 46, healable: true, pool: [1 /* resist_elements */, 69 /* haste */, 7 /* water_walking */, 163 /* cloak_of_fear */, 20 /* elemental_armor */, 23 /* iron_skin */, 678 /* divine_protection */, 30 /* regeneration */, 43 /* guardian_wind */, 53 /* spell_lock */, 55 /* flight */, 68 /* magic_immunity */, 180 /* wraith_form */, 98 /* immolation */, 122 /* endurance */, 125 /* holy_armor */, 123 /* holy_weapon */, 129 /* heroism */, 130 /* true_sight */, 140 /* lionheart */, 142 /* invulnerability */, 416 /* nature_link */, 93 /* flame_blade */, 251 /* blood_lust */, 250 /* focus_magic */, 120 /* bless */, 671 /* discipline */, 262 /* zeal */, 644 /* venom */, 646 /* colossal_strength */, 652 /* insulation */, 653 /* blaze_of_glory */, 655 /* shadow_strike */, 665 /* planewalking */, 40 /* resist_magic */, 178 /* berserk */],
+            gifts: [Change(Breath), Change(Armor), Change(Wings), Weapons(2), Weapons(3), Armor(147 /* orihalcon_armor */), Enchant(spell: 344 /* spirit_link */, heroes: true), Enchant(spell: 338 /* rebuild */, heroes: false), Enchant(spell: 657 /* vampirism */, heroes: true)],
+            arms_become: Some((weapons: 3, armor: 147 /* orihalcon_armor */, spell: 664 /* transmute_equipment */))),
         warp_creature: (defense_percent: -66)),
     // Fleeing goes by the speeds: see `FleeRules`.
     flee: (by_speed: Some((50, 50, 34, 25))),
     // Invisibility is a chance to miss (`abilities.ron`), not a penalty by distance.
     // From 4 squares on a shot loses 10 percent, and 3 more for each further square; heroes lose nothing.
     to_hit: (far: Some((from: 4, first: 10, more: 3)), heroes_ignore_distance: true, range_penalty_squares: 4, invisibility_penalty_per_square: 0, blur_penalty: 0,
-        blur_miss_percent: 20, blur_invisible_miss_percent: 30),
+        blur_miss_percent: 20, blur_invisible_miss_percent: 40),
     // Warlord's units' Exorcise has a strength of its own (the special level), so `exorcise_by_level` is the base's.
     touches: (given_life_steal_penalty: 2),
 )

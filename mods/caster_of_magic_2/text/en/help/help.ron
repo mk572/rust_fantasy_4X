@@ -75,6 +75,7 @@
     (index: 1049, title: "Path Finding", text: "The unit and every unit stacked with it cross any land square for one move, as if on a road."),
     (index: 698, title: "Conjurer", text: "Summoning spells cost 25% less to cast, and are researched 33% faster."),
     (index: 3046, title: "Specialist", text: "In the realm of which you have the most books: research is 14% faster, spells cost 12% less and are 50% harder to dispel."),
+    (index: 3038, title: "Mystic Surge", text: "The unit gains +3 movement and +2 defense, strikes past shields more often, loses 2 resistance and takes random enchantments. Fine weapons, orihalcon armor and a breath of fire stay with it after the battle. It cannot be healed, and ends the battle with 1 hit point."),
     (index: 3031, title: "Power Link", text: "Every overland spell another wizard casts fills a pool of magic, by four times its price, but by no more than 500 less that price. The pool holds up to 7500, and each turn 34% of it is power for you. The pool stays when the link ends."),
     (index: 2047, title: "Counter Magic", text: "Raises a reserve of 70 against the enemy wizard's spells in this battle. A spell gets through as often as its cost is a share of the reserve; each spell stopped takes 10 from it."),
     (index: 2075, title: "Spell Binding", text: "Copies an overland enchantment another wizard knows; you can cast it from then on. After each use you have to wait 12 turns, and 5 enchantments are the most you can bind."),

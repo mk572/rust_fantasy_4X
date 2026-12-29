@@ -142,6 +142,8 @@ pub struct DamageTraits {
     pub burst: bool,
     /// A unit with this ability that it strikes is destroyed for good.
     pub destroys: Option<Id<AbilityDef>>,
+    /// The chance in a hundred that a unit it strikes freezes for its next turn.
+    pub freeze_percent: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

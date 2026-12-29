@@ -1191,3 +1191,38 @@ fn a_computer_outlander_casts_its_free_spell_and_puts_its_power_into_technologie
     }
     Ok(())
 }
+
+#[test]
+fn a_blow_of_frost_freezes_as_often_as_its_spell_says_and_only_what_can_freeze() -> TestResult {
+    use f4x_battle::battlemagic::spell_type::SpellType;
+    let content = Arc::new(warlord()?);
+    let (types, traits) = (content.rules.spells.iter())
+        .find_map(|(s, d)| match SpellType::of(s, d) {
+            Some(SpellType::Damage { types, traits, .. }) if traits.freeze_percent > 0 => {
+                Some((types, traits))
+            }
+            _ => None,
+        })
+        .ok_or("no spell freezes")?;
+    let ghostly = (content.rules.abilities.defs().iter())
+        .find(|a| a.id == "non_corporeal")
+        .map(|a| Ability::new(a.num))
+        .ok_or("no such ability")?;
+    let battle = playing(face_to_face(104 /* high_men_spearmen */, 104, 1), &content);
+    let frozen = |ghost: bool| {
+        (0..1000)
+            .filter(|&seed| {
+                let mut fight = reseeded(&battle, seed);
+                if ghost {
+                    fight.units[1].grant(ghostly);
+                }
+                fight.strike(Side::Attacker, &[1], 0, types, &traits);
+                fight.units[1].frozen > 0
+            })
+            .count()
+    };
+    let expected = traits.freeze_percent as usize * 10;
+    assert!(frozen(false).abs_diff(expected) < 60, "{}", frozen(false));
+    assert_eq!(frozen(true), 0);
+    Ok(())
+}

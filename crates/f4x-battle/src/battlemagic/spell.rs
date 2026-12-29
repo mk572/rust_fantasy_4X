@@ -142,8 +142,23 @@ impl Battle {
             }
             let dmg = dmg.map(|d| self.amplified_damage(side, t, d));
             events.extend(self.spell_events_for_damage(t, dmg, nature.types));
+            if traits.freeze_percent > 0
+                && self.can_freeze(&self.units[t])
+                && self.roll(100) <= traits.freeze_percent
+            {
+                let turns = self.rules().fields.freeze_turns;
+                self.units[t].freeze(turns);
+            }
         }
         events
+    }
+
+    /// Frost holds the unit: nothing keeps the cold off it, and it has a body that does not burn.
+    pub fn can_freeze(&self, unit: &BattleUnit) -> bool {
+        unit.is_active()
+            && !unit.is_immune_to(&[DamageType::Cold], &self.content.rules)
+            && !unit.flag(UnitFlag::NonCorporeal)
+            && !unit.flag(UnitFlag::Immolates)
     }
 
     fn echo_percent(&self, side: Side) -> Option<u32> {
@@ -164,7 +179,11 @@ impl Battle {
         match self.echo_percent(side) {
             Some(percent) if types.is_partly_mundane() => {
                 let strength = strength * percent as i32 / 100;
-                self.strike(side, targets, strength, types.mundane(), traits)
+                let traits = DamageTraits {
+                    freeze_percent: 0,
+                    ..*traits
+                };
+                self.strike(side, targets, strength, types.mundane(), &traits)
             }
             _ => Vec::new(),
         }
@@ -378,8 +397,9 @@ impl Battle {
                 },
                 aim,
             ) => {
-                let strength =
-                    pool as u32 * strength / cost * self.magic[side.index()].dispel_power;
+                let strength = pool as u32 * strength / cost
+                    * self.magic[side.index()].dispel_power_percent
+                    / 100;
                 match aim {
                     SpellAim::Unit(t) if !all => {
                         let mut events = self.dispel_unit(t, strength, player);
@@ -964,18 +984,13 @@ impl Battle {
     fn ice_comet(&mut self, side: Side, target: usize) -> Vec<BattleEvent> {
         let (strength, turns) = {
             let fields = &self.rules().fields;
-            (fields.comet_strength, fields.comet_freeze_turns)
+            (fields.comet_strength, fields.freeze_turns)
         };
         let at = self.units[target].cell;
         let held: Vec<usize> = self
             .units
             .iter()
-            .filter(|u| u.is_active() && crate::map::distance(at, u.cell) <= 1)
-            .filter(|u| {
-                !u.is_immune_to(&[DamageType::Cold], &self.content.rules)
-                    && !u.flag(UnitFlag::NonCorporeal)
-                    && !u.flag(UnitFlag::Immolates)
-            })
+            .filter(|u| crate::map::distance(at, u.cell) <= 1 && self.can_freeze(u))
             .map(|u| u.id)
             .collect();
         let events = self.strike(
@@ -1191,6 +1206,19 @@ impl Battle {
             unit: target,
             spell,
         }]
+    }
+
+    pub(crate) fn warp_in_one_way(
+        &mut self,
+        target: usize,
+        spell: SpellId,
+        player: PlayerId,
+        kind: WarpKind,
+    ) {
+        let mods: Vec<Modifier> = warp_mods(kind, spell, self.rules()).into_iter().collect();
+        self.enchant_unit(target, spell, player, &mods, &[]);
+        self.units[target].warp = Some(kind);
+        self.units[target].warped.push(kind);
     }
 }
 

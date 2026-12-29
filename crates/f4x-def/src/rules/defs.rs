@@ -3102,7 +3102,13 @@ pub struct SpellEffectRules {
     pub drought_shrink: i32,
     pub dark_ritual_percent: i32,
     pub enlightenment_research: i32,
-    pub aether_dispel_power: u32,
+    /// What Aether Binding and Power Link add to its wizard's dispels.
+    pub aether_dispel_percent: u32,
+    #[serde(default)]
+    pub power_link_dispel_percent: u32,
+    /// These and a retort's part add up on the spell's own strength, and do not multiply.
+    #[serde(default)]
+    pub dispel_bonuses_add: bool,
     pub seismic_cast_cost: u32,
     pub seismic_node_power: i32,
     pub fairy_ring_cast_cost: u32,

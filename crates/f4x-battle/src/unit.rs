@@ -24,7 +24,7 @@ pub mod sheet;
 pub mod stats;
 
 pub use field_bonus::{FieldBonus, UnitNow};
-pub use lasting::{Lasting, LastingCurse};
+pub use lasting::{Kept, Lasting, LastingCurse};
 pub use sheet::{Headquarters, HeroSheet, Sheet, WizardSheet};
 use stats::Memo;
 pub use stats::{Ground, Stats};
@@ -90,6 +90,8 @@ pub struct BattleUnit {
     pub surged: bool,
     #[serde(default)]
     pub mutation: Option<f4x_def::rules::mutation::Mutation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keeps: Vec<Kept>,
     /// A spell of this battle made it Undead for good.
     pub made_undead: bool,
     /// A pact turned it to the other side.
@@ -434,6 +436,7 @@ impl BattleUnit {
             resurrected: None,
             surged: false,
             mutation: None,
+            keeps: Vec::new(),
             made_undead: false,
             pacted: false,
             mends: false,
@@ -636,7 +639,7 @@ impl BattleUnit {
     }
 
     pub fn healable(&self) -> i32 {
-        if self.surged {
+        if self.unhealable {
             return 0;
         }
         (self.lost - self.damage_kinds[2]).max(0)

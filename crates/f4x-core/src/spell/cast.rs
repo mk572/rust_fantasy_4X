@@ -391,7 +391,7 @@ impl EffectHost for WorldHost<'_> {
 
 impl WorldHost<'_> {
     fn dispel(&mut self, who: Target, strength: u32, by: PlayerId) -> u32 {
-        let strength = (strength + self.boost) * self.world.dispel_power(by);
+        let strength = (strength + self.boost) * self.world.dispel_power_percent(by) / 100;
         let mut gone = Vec::new();
         let removed = self
             .world
@@ -446,7 +446,8 @@ impl WorldHost<'_> {
                 }
                 Some(CityStrike::Disillusion) => {
                     let def = self.world.content.rules.spells.get(spell);
-                    let strength = (def.cost + self.extra) * self.world.dispel_power(player);
+                    let strength =
+                        (def.cost + self.extra) * self.world.dispel_power_percent(player) / 100;
                     self.world
                         .disillusion(city, player, strength, &mut *self.rng);
                     Vec::new()

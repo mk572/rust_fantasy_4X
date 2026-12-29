@@ -496,3 +496,102 @@ fn a_vial_teaches_a_hero_until_it_can_learn_no_more() {
     }
     assert!(learned > 0 && refused > 0);
 }
+
+/// Mystic Surge under each set of settings that gives more with it than enchantments: what it gives for good
+/// goes home with the unit, and the rest is gone with the battle.
+#[test]
+fn what_a_surge_gives_for_good_goes_home_with_the_unit() {
+    use f4x_battle::unit::Kept;
+    use f4x_def::rules::battle_number::SurgeGift;
+    for m in ["warlord", "caster_of_magic_2"] {
+        let (name, mut w) = mod_worlds(m).remove(0);
+        let (p, foe) = (w.wizards()[0], w.wizards()[1]);
+        let at = w.economy().cities_of(p)[0].1;
+        let content = w.content().clone();
+        let numbers = &content.rules.battle.spells.mystic_surge;
+        let effect = UnitEffect::MysticSurge;
+        let surge = effect.spell_in(&content.rules).expect("the spell");
+        let kind = regular(&w);
+        let enemy = w.spawn_unit(foe, at, kind);
+        let mut seen: Vec<Kept> = Vec::new();
+        for seed in 0..60 * u64::from(numbers.outcomes) {
+            let unit = w.spawn_unit(p, at, kind);
+            let mut b = fight(&w, &[unit], &[enemy]);
+            b.rng = GameRng::new(seed);
+            let id = first(&b, Side::Attacker).id;
+            b.enchant_unit(id, surge, p, &[], &[]);
+            assert_eq!(b.units[id].unhealable, !numbers.healable, "{name}");
+            let kept = b.units[id].takes_home();
+            if kept.iter().all(|k| seen.contains(k)) {
+                w.scenario_remove_unit(unit);
+                continue;
+            }
+            b.winner = Some(Side::Attacker);
+            let outcome = b.outcome(&content.rules);
+            let roster = Roster {
+                sources: vec![unit, enemy],
+                lair: None,
+                left_out: Vec::new(),
+                benched: Vec::new(),
+            };
+            w.apply_battle_outcome(&outcome, roster, &mut GameRng::new(1));
+            let units = w.units();
+            let mutation = &content.rules.config.abilities.mutation;
+            for k in &kept {
+                let has = match *k {
+                    Kept::Weapons(q) => units.unit_weapon_quality(unit) >= q,
+                    Kept::Armor(a) => units.unit_has_ability(unit, a),
+                    Kept::Change(c) => units.unit_has_ability(unit, c.marker(mutation)),
+                    Kept::Enchant(s, _) => units.unit_enchantments(unit).iter().any(|e| e.0 == s),
+                };
+                assert!(has, "{name}: {k:?}");
+            }
+            let laid = units.unit_enchantments(unit).len();
+            let enchantments = kept.iter().filter(|k| matches!(k, Kept::Enchant(..)));
+            assert_eq!(laid, enchantments.count(), "{name}: the others are gone");
+            seen.extend(kept);
+        }
+        let lasting = numbers.gifts.iter().filter_map(|g| match *g {
+            SurgeGift::Weapons(q) => Some(Kept::Weapons(q)),
+            SurgeGift::Armor(a) => Some(Kept::Armor(a)),
+            SurgeGift::Change(c) => Some(Kept::Change(c)),
+            SurgeGift::Enchant { spell, .. } => Some(Kept::Enchant(spell, p)),
+            SurgeGift::WarpResistance { .. } | SurgeGift::Animated => None,
+        });
+        for gift in lasting {
+            assert!(seen.contains(&gift), "{name}: never drew {gift:?}");
+        }
+    }
+}
+
+#[test]
+fn a_surge_under_doom_mastery_makes_one_change_all_three() {
+    let mut checked = 0;
+    for Site {
+        name,
+        mut w,
+        p,
+        foe,
+        at,
+    } in sites()
+    {
+        let content = w.content().clone();
+        let mutation = &content.rules.config.abilities.mutation;
+        let surge = UnitEffect::MysticSurge.spell_in(&content.rules);
+        let surge = surge.expect("the spell");
+        w.scenario_add_global(p, mutation.every_change_under.expect("the setting"));
+        let kind = regular(&w);
+        let (unit, enemy) = (w.spawn_unit(p, at, kind), w.spawn_unit(foe, at, kind));
+        for seed in 0..200 {
+            let mut b = fight(&w, &[unit], &[enemy]);
+            b.rng = GameRng::new(seed);
+            let id = first(&b, Side::Attacker).id;
+            b.enchant_unit(id, surge, p, &[], &[]);
+            let has = [Mutation::Armor, Mutation::Wings, Mutation::Breath]
+                .map(|c| b.units[id].has(c.marker(mutation)));
+            assert!(has == [true; 3] || has == [false; 3], "{name}: {has:?}");
+            checked += usize::from(has[0]);
+        }
+    }
+    assert!(checked > 0);
+}

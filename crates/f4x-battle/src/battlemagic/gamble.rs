@@ -1,16 +1,19 @@
 //! Apocalypse and Mystic Surge: the spells that draw what they do.
 
 use f4x_def::id::PlayerId;
+use f4x_def::rules::battle_number::SurgeGift;
 use f4x_def::rules::damage_type::RangedKind;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::effects::Trigger;
+use f4x_def::rules::mutation::Mutation;
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
 use f4x_def::rules::weapon::{focus_turns_thrown, has_magic_or_breath};
-use f4x_def::rules::{Realm, SpellId, SpellSave};
+use f4x_def::rules::{Realm, SpellId, SpellSave, UnitKind};
 
 use crate::battle::{Battle, BattleEvent, Side};
 use crate::battlemagic::spell_type::SpellType;
+use crate::unit::{Kept, WarpKind};
 
 const CHAOS_PICTURE: [u8; 8] = [1, 2, 3, 6, 5, 4, 0, 7];
 
@@ -98,8 +101,9 @@ impl Battle {
     }
 
     pub(crate) fn surge(&mut self, target: usize, caster: PlayerId) {
-        self.units[target].surged = true;
         let numbers = self.content.rules.battle.spells.mystic_surge.clone();
+        self.units[target].surged = true;
+        self.units[target].unhealable |= !numbers.healable;
         for _ in 0..numbers.outcomes {
             let drawn = self.roll(numbers.outcomes) as usize - 1;
             let spells = &self.content.rules.spells;
@@ -107,8 +111,91 @@ impl Battle {
             if let Some(spell) = spell.filter(|s| !spells.is_off(s.num())) {
                 self.lay_enchantment(target, spell, caster);
             }
+            let gift = drawn.checked_sub(numbers.pool.len());
+            if let Some(&gift) = gift.and_then(|at| numbers.gifts.get(at)) {
+                self.surge_gift(target, caster, gift);
+            }
             if self.roll(100) > numbers.again_percent {
                 break;
+            }
+        }
+        if let Some(arms) = numbers.arms_become {
+            let unit = &self.units[target];
+            if unit.weapon_quality >= arms.weapons && unit.has(arms.armor) {
+                self.enchant_for_good(target, arms.spell, caster);
+            }
+        }
+        self.finish_changes(target);
+    }
+
+    fn surge_gift(&mut self, target: usize, caster: PlayerId, gift: SurgeGift) {
+        let content = self.content.arc();
+        match gift {
+            SurgeGift::Weapons(quality) => {
+                let unit = &mut self.units[target];
+                if unit.weapon_quality < quality {
+                    unit.weapon_quality = quality;
+                    unit.keeps.push(Kept::Weapons(quality));
+                }
+            }
+            SurgeGift::Armor(armor) => {
+                let unit = &mut self.units[target];
+                if !unit.has(armor) {
+                    unit.confer(&content.rules, armor);
+                    unit.keeps.push(Kept::Armor(armor));
+                }
+            }
+            SurgeGift::Change(change) => self.change_for_good(target, change),
+            SurgeGift::Enchant { spell, heroes } => {
+                if heroes
+                    || self.source_kind(&self.units[target]).map(|k| k.0) != Some(UnitKind::Hero)
+                {
+                    self.enchant_for_good(target, spell, caster);
+                }
+            }
+            SurgeGift::WarpResistance { percent } => {
+                let had = self.units[target].warped.contains(&WarpKind::Resistance);
+                let warp = UnitEffect::WarpCreature.spell_in(&content.rules);
+                if let Some(warp) = warp.filter(|_| !had) {
+                    if self.roll(100) <= percent {
+                        self.warp_in_one_way(target, warp, caster, WarpKind::Resistance);
+                    }
+                }
+            }
+            SurgeGift::Animated => {
+                if let Some(bonus) = content.rules.battle.changes.animate_bonus {
+                    self.animate_unit(target, bonus);
+                    self.units[target].realm = Some(Realm::Death);
+                }
+            }
+        }
+    }
+
+    /// Lays an enchantment that stays with the unit after the battle.
+    fn enchant_for_good(&mut self, target: usize, spell: SpellId, caster: PlayerId) {
+        let off = self.content.rules.spells.is_off(spell.num());
+        if !off && !self.units[target].enchantments.contains(&spell) {
+            self.lay_enchantment(target, spell, caster);
+            self.units[target].keeps.push(Kept::Enchant(spell, caster));
+        }
+    }
+
+    fn change_for_good(&mut self, target: usize, change: Mutation) {
+        if self.change_unit(target, change) {
+            self.units[target].keeps.push(Kept::Change(change));
+        }
+    }
+
+    /// Doom Mastery makes one change of its wizard's unit all three.
+    fn finish_changes(&mut self, target: usize) {
+        let rules = self.content.rules.config.abilities.mutation.clone();
+        let owner = self.player_of(self.units[target].side);
+        let every = rules
+            .every_change_under
+            .is_some_and(|spell| self.caster_has_global(owner, spell));
+        if every && self.units[target].has(rules.mutated) {
+            for change in [Mutation::Armor, Mutation::Wings, Mutation::Breath] {
+                self.change_for_good(target, change);
             }
         }
     }

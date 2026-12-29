@@ -1277,7 +1277,7 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
         ("call_chaos", chaos.strikes.to_vec()),
         ("apocalypse", vec![apocalypse.warp, apocalypse.confusion]),
         ("apocalypse", apocalypse.strikes.to_vec()),
-        ("mystic_surge", r.battle.spells.mystic_surge.pool.clone()),
+        ("mystic_surge", r.battle.spells.mystic_surge.spells()),
     ];
     for (field, spells) in drawn {
         // `by_num` knows one a mod switched off.

@@ -139,3 +139,39 @@ fn an_enchantment_on_a_unit_resists_a_dispel_with_its_price_on_the_map() {
         assert!(dearer > 0, "{m}: no spell costs more on the map");
     }
 }
+
+/// Each bonus to a wizard's dispels comes to the others or multiplies them, as the settings say.
+#[test]
+fn what_strengthens_a_dispel_adds_up_where_the_settings_say_so() {
+    use f4x_core::wizard::magic::Retort;
+    use f4x_def::rules::global_effect::GlobalEffect;
+    let mut added = 0;
+    for m in MODS {
+        let rules = &with_mod(m).rules;
+        let numbers = &rules.config.spell_effects;
+        let mut w = world(m);
+        let p = w.wizards()[0];
+        let runemaster = Retort::new(14 /* runemaster */);
+        w.cheat_set_retort(p, runemaster, false);
+        assert_eq!(w.dispel_power_percent(p), 100, "{m}: nothing");
+        w.cheat_set_retort(p, runemaster, true);
+        let own = w.dispel_power_percent(p);
+        assert!(own > 100, "{m}: the retort");
+        let mut kept = 0;
+        for (effect, percent) in [
+            (GlobalEffect::AetherBinding, numbers.aether_dispel_percent),
+            (GlobalEffect::PowerLink, numbers.power_link_dispel_percent),
+        ] {
+            w.scenario_add_global(p, effect.spell_in(rules).expect("the spell"));
+            kept += percent;
+            let want = if numbers.dispel_bonuses_add {
+                own + kept
+            } else {
+                own * (100 + kept) / 100
+            };
+            assert_eq!(w.dispel_power_percent(p), want, "{m}: {effect:?}");
+        }
+        added += usize::from(numbers.dispel_bonuses_add);
+    }
+    assert!(added > 0);
+}

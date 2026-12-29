@@ -25,7 +25,7 @@ pub struct KnownSpell {
 pub struct WizardMagic {
     pub spells: Vec<KnownSpell>,
     pub dispel_percent: [u32; 6],
-    pub dispel_power: u32,
+    pub dispel_power_percent: u32,
     pub node_mastery: bool,
     #[serde(default)]
     pub researched_mastery: bool,
@@ -47,7 +47,7 @@ impl Default for WizardMagic {
         Self {
             spells: Vec::new(),
             dispel_percent: [100; 6],
-            dispel_power: 1,
+            dispel_power_percent: 100,
             node_mastery: false,
             researched_mastery: false,
             time_stopped: None,

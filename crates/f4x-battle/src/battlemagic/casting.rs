@@ -183,31 +183,33 @@ impl Battle {
             return Vec::new();
         }
         if let Some(bonus) = self.content.rules.battle.changes.animate_bonus {
-            let lasting = self.units[id].lasting().to_vec();
-            let mut sheet = self.units[id].sheet().clone();
-            let spell =
-                crate::battlemagic::spell_type::BattleEffect::Animate.spell_in(&self.content.rules);
-            if let Some(spell) = spell {
-                let plus = self.content.rules.battle.combat_die.plus_percent;
-                for (stat, bonus) in [
-                    (Stat::Melee, bonus),
-                    (Stat::Defense, bonus),
-                    (Stat::ToHit, bonus * plus),
-                ] {
-                    sheet.modifiers.push(Modifier::new(
-                        stat,
-                        ModOp::Add,
-                        bonus,
-                        Source::Spell(spell),
-                    ));
-                }
-            }
-            sheet.abilities.push(Ability::new(71 /* weapon_immunity */));
-            self.rebuild_unit(id, sheet, lasting);
+            self.animate_unit(id, bonus);
             self.units[id].animated_enemy = enemy;
         }
         self.units[id].resurrected = Some(Resurrection::Animated);
         vec![BattleEvent::Raised { unit: id }]
+    }
+
+    /// What Animate Dead adds to a unit for the battle.
+    pub(crate) fn animate_unit(&mut self, id: usize, bonus: i32) {
+        let lasting = self.units[id].lasting().to_vec();
+        let mut sheet = self.units[id].sheet().clone();
+        let spell =
+            crate::battlemagic::spell_type::BattleEffect::Animate.spell_in(&self.content.rules);
+        if let Some(spell) = spell {
+            let plus = self.content.rules.battle.combat_die.plus_percent;
+            for (stat, bonus) in [
+                (Stat::Melee, bonus),
+                (Stat::Defense, bonus),
+                (Stat::ToHit, bonus * plus),
+            ] {
+                sheet
+                    .modifiers
+                    .push(Modifier::new(stat, ModOp::Add, bonus, Source::Spell(spell)));
+            }
+        }
+        sheet.abilities.push(Ability::new(71 /* weapon_immunity */));
+        self.rebuild_unit(id, sheet, lasting);
     }
 
     fn revive(&mut self, side: Side, id: usize, animated: bool) -> bool {

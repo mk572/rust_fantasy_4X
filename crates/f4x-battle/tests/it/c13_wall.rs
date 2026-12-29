@@ -664,7 +664,7 @@ fn a_dispel_finds_a_wall_the_city_had_before_the_battle_harder_in_the_mod() {
                     cost,
                     cut: 0,
                 }];
-                b.magic[Side::Attacker.index()].dispel_power = 15;
+                b.magic[Side::Attacker.index()].dispel_power_percent = 1500;
                 b.cast(dispel, SpellAim::Unit(1), 0).expect("the cast");
                 !b.wall_of_fire
             })

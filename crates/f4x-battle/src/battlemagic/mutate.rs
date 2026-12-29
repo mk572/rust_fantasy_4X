@@ -37,12 +37,22 @@ impl Battle {
         }
         let options = self.mutations_for(id);
         let pick = options[self.roll(options.len() as u32) as usize - 1];
+        self.change_unit(id, pick);
+        self.units[id].mutation = Some(pick);
+        true
+    }
+
+    /// Gives a unit one change of Chaos Channels; false if it has it.
+    pub(crate) fn change_unit(&mut self, id: usize, pick: Mutation) -> bool {
+        let marker = pick.marker(&self.content.rules.config.abilities.mutation);
+        if self.units[id].has(marker) {
+            return false;
+        }
         let mut sheet = self.units[id].sheet().clone();
         self.mutate_sheet(&mut sheet, pick);
         let lasting = self.units[id].lasting().to_vec();
         self.rebuild_unit(id, sheet, lasting);
         self.units[id].realm = Some(Realm::Chaos);
-        self.units[id].mutation = Some(pick);
         self.note_invisibility();
         true
     }

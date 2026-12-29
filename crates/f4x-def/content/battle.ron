@@ -71,7 +71,7 @@
         echo_modifier: 0,
         echo_confusion_modifier: -1,
         comet_strength: 21,
-        comet_freeze_turns: 1,
+        freeze_turns: 1,
         tabula_rasa_percent: 33,
         surge_mana: 10,
         surge_regain: 5,

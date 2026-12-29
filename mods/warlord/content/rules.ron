@@ -178,8 +178,10 @@ Patch(
         (gain: Ability(95 /* noble */)),
     ],
     spell_effects: (
+        // `DPower.CAS`.
+        aether_dispel_percent: 50, power_link_dispel_percent: 100, dispel_bonuses_add: true,
         // `UnitCalc.CAS`: Focus Magic's touches go with blows alone, and sanctified clergy cast.
-        focus_magic: (ranged: 3, least: 3, ammo: 3, bolt: Some(59 /* sorcery_bolt */), casting: Some(129 /* focused_casting */), touches_in_melee_only: true),
+        focus_magic: (ranged: 3, least: 3, ammo: 4, bolt: Some(59 /* sorcery_bolt */), casting: Some(129 /* focused_casting */), touches_in_melee_only: true),
         sanctified_clergy: Some((60 /* spellcaster */, 2)), sanctified_are_of_life: true,
         roots_squares: 2, roots_width_divisor: 20, roots_forest_power: 1,
         rune_per_cost: 4, rune_cost_cap: 500, rune_most: 5000, rune_share: 3,

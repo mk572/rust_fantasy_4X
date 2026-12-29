@@ -3,7 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::half_int::HalfInt;
-use crate::rules::SpellId;
+use crate::rules::mutation::Mutation;
+use crate::rules::{Ability, SpellId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -198,9 +199,9 @@ pub struct FieldRules {
     pub gloom_block_percent: i32,
     #[serde(default)]
     pub rust: RustRules,
-    /// Turns a comet's frost holds the units it reaches.
+    /// Turns the frost of a spell holds the units it reaches.
     #[serde(default)]
-    pub comet_freeze_turns: u32,
+    pub freeze_turns: u32,
     #[serde(default)]
     pub echo_modifier: i32,
     pub echo_confusion_modifier: i32,
@@ -336,6 +337,53 @@ pub struct MysticSurge {
     pub again_percent: u32,
     pub outcomes: u32,
     pub pool: Vec<SpellId>,
+    /// Drawn like the spells of `pool`, by the numbers after theirs.
+    #[serde(default)]
+    pub gifts: Vec<SurgeGift>,
+    #[serde(default)]
+    pub arms_become: Option<ArmsBecome>,
+    /// The unit can still be healed in the battle.
+    #[serde(default)]
+    pub healable: bool,
+}
+
+impl MysticSurge {
+    /// Every spell it can lay on a unit.
+    pub fn spells(&self) -> Vec<SpellId> {
+        let kept = self.gifts.iter().filter_map(|gift| match gift {
+            SurgeGift::Enchant { spell, .. } => Some(*spell),
+            _ => None,
+        });
+        let arms = self.arms_become.map(|a| a.spell);
+        self.pool.iter().copied().chain(kept).chain(arms).collect()
+    }
+}
+
+/// What a surge can give beside the enchantments of its battle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum SurgeGift {
+    /// Weapons of this quality, for good.
+    Weapons(u8),
+    /// The ability of a fine armor, for good.
+    Armor(Ability),
+    /// A change of Chaos Channels, for good.
+    Change(Mutation),
+    /// An enchantment that stays after the battle.
+    Enchant { spell: SpellId, heroes: bool },
+    /// Less resistance in this battle, this often.
+    WarpResistance { percent: u32 },
+    /// What Animate Dead gives those it raises, in this battle.
+    Animated,
+}
+
+/// Weapons of this quality and this armor together are the work of a spell, which the unit then bears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmsBecome {
+    pub weapons: u8,
+    pub armor: Ability,
+    pub spell: SpellId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]

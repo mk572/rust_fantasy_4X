@@ -621,9 +621,9 @@ fn aether_binding_makes_dispels_stronger_and_adds_casting_skill() -> TestResult 
     let (mut w, player, _) = home_game()?;
     let binding = added_spell(w.content(), "aether_binding")?;
     w.start_round(3);
-    let before = (w.dispel_power(player), w.income(player).split.skill);
+    let before = (w.dispel_power_percent(player), w.income(player).split.skill);
     w.scenario_add_global(player, binding);
-    let after = (w.dispel_power(player), w.income(player).split.skill);
+    let after = (w.dispel_power_percent(player), w.income(player).split.skill);
     assert!(after.0 > before.0, "{before:?} to {after:?}");
     assert!(after.1 > before.1, "{before:?} to {after:?}");
     Ok(())

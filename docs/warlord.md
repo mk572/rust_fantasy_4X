@@ -165,7 +165,7 @@ computer difficulty cut, held to a floor (40%, or 20% for a wizard with a cut of
 ## Races and units
 
 Four new races: Xuanyuan, Rakhshasa, Goblin (Myrran) and Hawkmen, with their own settlers, pictures and
-goblin specialists. A generic unit (catapult, ships) gets the building race's changes (`generic_gifts`)
+goblin specialists. What the settlers of a race have of their own is that of `settler.CAS`. A generic unit (catapult, ships) gets the building race's changes (`generic_gifts`)
 and is of that race from then on (`generic_units_take_race`, `UnitView::unit_race`): it counts in the Goblins' horde and as a unit of the home race.
 A race's own building, the Military Workshop, the Caravanserai and a starving city change newly trained units
 (`CreateUnit.CAS`). New units start at levels 2 to 4 with Barracks, War College or Altar of Battle, by starting experience.
@@ -204,7 +204,13 @@ From `UnitCalc.CAS`, `SpellCracksCall.CAS` and `EnterCombat.CAS`, each a setting
 - Cloud of Shadow gives the attackers -10% to defend (`gloom`); True Sight gives shots +5% to hit (`ShotToHit`);
 - Cracks Call buries (`changes.burial`) and wounds for good, instead of killing outright;
 - what an enchantment gives only when it is cast in the battle has the condition `CastInBattle` (Flame Blade's breath);
-- Focus Magic: Stoning and Death Touch go with blows alone (`touches_in_melee_only`);
+- Focus Magic: Stoning and Death Touch go with blows alone (`touches_in_melee_only`), and a unit without shots gets 4;
+- Mystic Surge draws from the mod's own list (`mystic_surge` in `battle.ron`), and draws again 77 times in 100. Its last nine
+  outcomes stay after the battle (`gifts`): the three changes of chaos, magic weapons, adamant, orihalcon, Spirit Link, Rebuild and
+  Vampirism; adamant and orihalcon together become Transmute Equipment (`arms_become`). The unit can be healed in the battle;
+- the bonuses to a wizard's dispels add up on the spell's own strength (`dispel_bonuses_add`): Runemaster and Power Link 100%,
+  AEther Binding 50%;
+- Fairy Dust freezes one unit in three (`freeze_percent`), and Blur strengthens an Invisibility to 40% misses;
 - a sanctified unit is of the realm of Life in battle (`sanctified_are_of_life`), and clergy also cast life spells, with 2 mana for
   each point of resistance (`sanctified_clergy`);
 - an undead unit with the spell Healing casts Revenant (`undead_cast`);
@@ -218,7 +224,7 @@ From `UnitCalc.CAS`, `SpellCracksCall.CAS` and `EnterCombat.CAS`, each a setting
 - a mutated unit is of the home race for Blood and Iron and a creature for Great Unbinding; a Spirit Link protects from the latter;
 - the wards, Chaos Boon and Death Ascension of heroes give spells, abilities, a realm or changes of chaos by level (`grants_by_level`);
 - the Planewalker takes its stack to the other plane (`carries_between_planes`);
-- a defender of a walled city without a spell of its own can cast Disrupt once (`defenders_cast`).
+- a defender of a walled city without a spell of its own can cast the mod's Disrupt, our Sapping Wall, once (`defenders_cast`).
 
 ### Spell charges
 `UnitDef::cast` (spell, charges, recharge) gives units casts for no mana; a spent charge returns after

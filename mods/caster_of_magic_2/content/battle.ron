@@ -28,6 +28,9 @@ Patch(
         warp_never_repeats: true),
     // Life Drain takes no extra mana, and a wizard gets none back from it.
     spells: (life_drain_mana_per_penalty: 0, life_drain_mana_per_point: 0, mud_radius: 3,
+        // `SpellMysticSurge.CAS`; the last two numbers draw nothing.
+        mystic_surge: (outcomes: 33, pool: [69 /* haste */, 7 /* water_walking */, 249 /* land_linking */, 20 /* elemental_armor */, 23 /* iron_skin */, 30 /* regeneration */, 40 /* resist_magic */, 43 /* guardian_wind */, 53 /* spell_lock */, 55 /* flight */, 68 /* magic_immunity */, 93 /* flame_blade */, 98 /* immolation */, 122 /* endurance */, 125 /* holy_armor */, 123 /* holy_weapon */, 129 /* heroism */, 130 /* true_sight */, 140 /* lionheart */, 142 /* invulnerability */, 163 /* cloak_of_fear */, 180 /* wraith_form */, 251 /* blood_lust */, 250 /* focus_magic */, 120 /* bless */],
+            gifts: [Weapons(2), Weapons(3), Armor(147 /* orihalcon_armor */), Change(Breath), WarpResistance(percent: 50), Animated]),
         warp_creature: (defense_percent: -66)),
     // `[CombatMovement]`: who does not know the woods, rocks or swamp goes slower there.
     movement: (woods: Some(2), rocks: Some(2), swamp: Some(3), river: Some(3)),

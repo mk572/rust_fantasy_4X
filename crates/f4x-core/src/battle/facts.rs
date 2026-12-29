@@ -533,7 +533,7 @@ impl World {
                 })
                 .collect(),
             dispel_percent,
-            dispel_power: self.dispel_power(player),
+            dispel_power_percent: self.dispel_power_percent(player),
             node_mastery: magic.stat(rules, Stat::NodeImmunity, 0) > 0
                 || self.has_global_effect(
                     player,

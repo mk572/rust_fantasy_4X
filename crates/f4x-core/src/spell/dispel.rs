@@ -163,9 +163,10 @@ impl World {
             / 100
     }
 
-    pub fn dispel_power(&self, player: PlayerId) -> u32 {
+    /// How strong the wizard's dispels are, in percent of their own strength.
+    pub fn dispel_power_percent(&self, player: PlayerId) -> u32 {
         let Some(m) = self.wizard(player) else {
-            return 1;
+            return 100;
         };
         let times = crate::wizard::retort::stat_with(
             &self.content.rules,
@@ -175,23 +176,32 @@ impl World {
             1,
             &crate::rules::exec::Facts::default(),
         );
-        let bound = if self.has_global_effect(player, GlobalEffect::AetherBinding) {
-            self.content.rules.config.spell_effects.aether_dispel_power
+        let own = u32::try_from(times).unwrap_or(1).max(1) * 100;
+        let numbers = &self.content.rules.config.spell_effects;
+        let kept: u32 = [
+            (GlobalEffect::AetherBinding, numbers.aether_dispel_percent),
+            (GlobalEffect::PowerLink, numbers.power_link_dispel_percent),
+        ]
+        .into_iter()
+        .filter(|&(effect, percent)| percent > 0 && self.has_global_effect(player, effect))
+        .map(|(_, percent)| percent)
+        .sum();
+        if numbers.dispel_bonuses_add {
+            own + kept
         } else {
-            1
-        };
-        u32::try_from(times).unwrap_or(1).max(1) * bound
+            own * (100 + kept) / 100
+        }
     }
 
     pub fn global_attack_strength(&self, by: PlayerId, spell: SpellId, extra: u32) -> Option<u32> {
         let def = self.content.rules.spells.get(spell);
         let (effect, number) = CounterEffect::of(def)?;
         let power = match effect {
-            CounterEffect::Disjunction => self.dispel_power(by),
-            CounterEffect::SpellBinding => 1,
+            CounterEffect::Disjunction => self.dispel_power_percent(by),
+            CounterEffect::SpellBinding => 100,
             CounterEffect::Dispel | CounterEffect::CounterMagic => return None,
         };
-        Some((def.cost + extra) * number.max(1) * power)
+        Some((def.cost + extra) * number.max(1) * power / 100)
     }
 
     pub(crate) fn dispel_boost(def: &crate::rules::SpellDef, extra: u32) -> u32 {
@@ -205,7 +215,8 @@ impl World {
         let def = self.content.rules.spells.get(spell);
         match CounterEffect::of(def)? {
             (CounterEffect::Dispel, number) => {
-                Some((number + Self::dispel_boost(def, extra)) * self.dispel_power(by))
+                let strength = number + Self::dispel_boost(def, extra);
+                Some(strength * self.dispel_power_percent(by) / 100)
             }
             (CounterEffect::CounterMagic, _) => None,
             _ => self.global_attack_strength(by, spell, extra),

@@ -13,10 +13,12 @@ number. `scripts/mod_sources.py warlord` lists the stats that differ.
 
 Open as of 2026-12-29. Parity is with the mod, so an effect that is rare or random is still to be built.
 
-1. Audit the scripts the table below marks as not checked or partly checked.
-2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
+1. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
-3. Look on screen at the Resurrection of the Wanderer, which was only tested in code.
+2. Look on screen at the Resurrection of the Wanderer, which was only tested in code.
+3. The ground of a battle: both Windows games lay it out by `CombatTerrain.pas` with the numbers of `[CombatTerrain]` in
+   `MODDING.INI`; ours uses the original's generator in every version, so that table is not in use. Theirs has dense woods with
+   clearings, blocks of mountain only units without a body cross, half a swamp under water, and bare grassland and desert.
 
 ## Scripts, checked one by one
 
@@ -30,10 +32,11 @@ Open as of 2026-12-29. Parity is with the mod, so an effect that is rare or rand
 | `EndofCombat.CAS` | checked: but for a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
 | `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line |
-| `OverlandEndTurn.CAS` | the land of the world and the score options are in |
-| `OLSpell.CAS`, `COSpell.CAS` | read; the second resistance roll under Dance of Death counts for every spell that asks for one, Divine Judgement too |
+| `OverlandEndTurn.CAS` | checked |
+| `DResist.CAS`, `DPower.CAS`, `TreaSpell.CAS`, `SpellCracksCall.CAS`, `SpellMysticSurge.CAS`, `settler.CAS` | checked |
+| `OLSpell.CAS`, `COSpell.CAS` | checked; the second resistance roll under Dance of Death counts for every spell that asks for one, Divine Judgement too |
 | `DisInfo.CAS` | checked: its lines are the `battle_lines` of `client/icon_art.ron`, without those for ores, events and score options |
-| `EnterGame.CAS` | read: the wild game on tundra is in; the rest are score options and repairs of old saves |
+| `EnterGame.CAS` | checked: the wild game on tundra, the retorts' spells and the score options are in; the rest are repairs of old saves and lines for debugging |
 | `MASTER.CAS` | only the names of numbers |
 
 ## Diplomacy
@@ -72,6 +75,9 @@ dice, which our wizards decide from their feelings; and a curse on land beside a
   difficulty's bonuses; here the neutral race players play like wizards, without either.
 - Dispels: `DResist.CAS` gives the global enchantments of every computer wizard a tenth of their resistance, so that the human can
   always take them. Not taken over: the rules treat all wizards alike.
+- Dispels, too: `DPower.CAS` makes the Disjunction of a computer wizard ten times as strong. Not taken over, for the same reason.
+- Budding: `COSpell.CAS` gives a unit budded by a wizard's own cast a level, magic weapons and a change of chaos. Only units can cast the
+  Buddings here, so there is no such cast.
 - Vials: the mod's computer player keeps a vial for a hero it favours; ours gives it at once to the one of the highest level that can learn it.
 - Marionette: the mod takes the spell away while a Wanderer lives or six heroes serve; here it stays in the book and
   cannot be cast then.
