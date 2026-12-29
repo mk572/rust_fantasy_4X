@@ -440,12 +440,12 @@ def copy_art(source, game_dir, windows):
 # The mod's `Music/NNN.wav` (the Windows program's music numbers, task 1026) and the file of ours it is, under
 # `mods/warlord/assets-local/audio/`. 13, 14, 15: the three overland tracks (`Sound.OverlandBGM` of `Caster.exe` plays 13 when
 # the wizard's power is under 42% of the best other's, 15 when it is over 110%, else 14), so they take the place of
-# our `Bkgrnd_Negative`, `Bkgrnd_Neutral`, `Bkrgnd_Good`. 123: the bad diplomacy piece of the wizard in row 7 of the
-# program's table (Sss'ra's, Druk'gyalpo in the mod); its good piece 50 is the program's own and not in the mod's
-# files. 124 to 128: the scenes of added global enchantments (`CustomSound` in `spells.ini`), named by `sound.ron`.
+# our `Bkgrnd_Negative`, `Bkgrnd_Neutral`, `Bkrgnd_Good`. 123: the bad diplomacy piece of Horus (Hadriex in the mod), the eighth wizard
+# of the program's own order (`Wizardnames.txt`); the good piece, 50, is among the
+# mod's files but is the program's own unchanged. 124 to 128: the scenes of added global enchantments (`CustomSound` in `spells.ini`), named by `sound.ron`.
 MUSIC = {
     13: "music/101_bkgrnd_negative", 14: "music/100_bkgrnd_neutral", 15: "music/099_bkrgnd_good",
-    123: "music/056_sssra_bad",
+    123: "music/062_horus_bad",
     124: "warlord/124", 125: "warlord/125", 126: "warlord/126", 127: "warlord/127", 128: "warlord/128",
 }
 

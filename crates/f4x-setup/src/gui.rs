@@ -121,7 +121,7 @@ enum Progress {
     Finished(Result<String, String>),
 }
 
-pub fn run(say: Say, roots: Roots) -> Result<(), String> {
+pub fn run(say: Say, roots: Roots, windows: Option<PathBuf>) -> Result<(), String> {
     let (folder, plan) = {
         let mut ui = Dialogs { say: &say };
         let folder = match flow::choose_original(&mut ui, &say, &roots.data, None) {
@@ -134,6 +134,7 @@ pub fn run(say: Say, roots: Roots) -> Result<(), String> {
         };
         (folder, plan)
     };
+    let windows = flow::choose_windows(&say, &folder, windows)?;
     let (sender, receiver) = mpsc::channel();
     let work_say = Say::load(&roots.game)?;
     let (data, game) = (roots.data.clone(), roots.game);
@@ -145,6 +146,7 @@ pub fn run(say: Say, roots: Roots) -> Result<(), String> {
             data: &data,
             game: &game,
             music: plan,
+            windows: windows.as_deref(),
             fetch: &Http,
             exe: &exe,
         };

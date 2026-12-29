@@ -18,7 +18,7 @@ use std::process::ExitCode;
 
 use f4x_extract::{
     art, audio, font_tool, pack_build, paths, refile, screens, spell_art, symbol_font, unit_art,
-    wizard_art,
+    windows_sound, wizard_art,
 };
 
 type TableSet = (
@@ -33,6 +33,9 @@ const USAGE: &str = "usage:
                                           leave them as PNG files; default out: assets-local/art)
   f4x-extract audio <game-dir> [out-dir]  the original's effects as OGG, its music
                                           as XMI (default out: assets-local/audio)
+  f4x-extract windows-audio <game-dir> [out-dir]
+                                          the songs and effects of Caster of Magic for Windows as OGG,
+                                          under the original's names (default out: assets-local/audio-windows)
   f4x-extract pack [root] [--keep] [--only FOLDER]
                                           put the loose pictures under root (default: assets-local) into
                                           sprite packs, one per folder (units by race), and write packs.tsv;
@@ -82,6 +85,16 @@ fn main() -> ExitCode {
         }
         Some("audio") => match args.get(1) {
             Some(game) => audio::extract(&PathBuf::from(game), &dir(2, "assets-local/audio")),
+            None => Err(USAGE.to_string()),
+        },
+        Some("windows-audio") => match args.get(1) {
+            Some(game) => {
+                let out = dir(2, "assets-local/audio-windows");
+                let game = PathBuf::from(game);
+                let folder = windows_sound::find(&game).unwrap_or(game);
+                windows_sound::extract(&folder, &out, &mut |_, _| {})
+                    .map(|n| println!("{n} songs and effects -> {}", out.display()))
+            }
             None => Err(USAGE.to_string()),
         },
         Some("pack") => {

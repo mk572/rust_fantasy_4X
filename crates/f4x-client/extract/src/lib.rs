@@ -48,4 +48,6 @@ pub mod symbol_font;
 #[cfg(test)]
 mod testutil;
 pub mod unit_art;
+#[cfg(feature = "extract")]
+pub mod windows_sound;
 pub mod wizard_art;

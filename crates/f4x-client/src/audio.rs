@@ -172,7 +172,7 @@ fn ready<F: Future>(future: F) -> Option<F::Output> {
 type Files = HashMap<Key, PathBuf>;
 
 /// The folder of the Windows version's recordings, beside that of the original's: the same songs and effects
-/// under the same names (`scripts/windows_sound.py`).
+/// under the same names (`f4x-extract windows-audio`).
 fn windows_dir(own: &Path) -> PathBuf {
     let mut name = own.file_name().unwrap_or_default().to_os_string();
     name.push("-windows");

@@ -63,15 +63,9 @@ pub fn megabytes(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }
 
-pub fn run(
-    say: &Say,
-    roots: &Roots,
-    given: Option<PathBuf>,
-    music: Option<MusicChoice>,
-    check_only: bool,
-) -> Result<(), String> {
+pub fn run(say: &Say, roots: &Roots, args: crate::Args_) -> Result<(), String> {
     let mut ui = Terminal { say };
-    let folder = match flow::choose_original(&mut ui, say, &roots.data, given) {
+    let folder = match flow::choose_original(&mut ui, say, &roots.data, args.game) {
         Ok(folder) => folder,
         Err(Stopped::Cancelled) => return Err(say.plain("setup.no_folder")),
         Err(Stopped::Declined(_)) => return Err(String::new()),
@@ -84,10 +78,11 @@ pub fn run(
         )
     );
     println!("{}", say.plain("setup.complete"));
-    if check_only {
+    if args.check_only {
         return Ok(());
     }
-    let plan = match flow::choose_music(&mut ui, say, &roots.data, music) {
+    let windows = flow::choose_windows(say, &folder, args.windows)?;
+    let plan = match flow::choose_music(&mut ui, say, &roots.data, args.music) {
         Ok(plan) => plan,
         Err(Stopped::Cancelled) => return Err(say.plain("setup.no_folder")),
         Err(Stopped::Declined(_)) => return Err(String::new()),
@@ -107,6 +102,7 @@ pub fn run(
         data: &roots.data,
         game: &roots.game,
         music: plan,
+        windows: windows.as_deref(),
         fetch: &Http,
         exe: &exe,
     };

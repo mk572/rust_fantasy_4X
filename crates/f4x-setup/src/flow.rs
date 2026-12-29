@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use f4x_extract::windows_sound;
 use f4x_lang::text::Args;
 
 use crate::install::{self, InstallError, Stage, Summary};
@@ -106,12 +107,30 @@ pub fn choose_music(
     }
 }
 
+/// The copy of Caster of Magic for Windows to take sounds from: the one given, else one that lies beside the original.
+pub fn choose_windows(
+    say: &Say,
+    original: &Path,
+    given: Option<PathBuf>,
+) -> Result<Option<PathBuf>, String> {
+    match given {
+        Some(folder) => windows_sound::find(&folder).map(Some).ok_or_else(|| {
+            say.get(
+                "setup.err_no_windows",
+                &Args::new().text("path", folder.display().to_string()),
+            )
+        }),
+        None => Ok(original.parent().and_then(windows_sound::find)),
+    }
+}
+
 pub struct Job<'a> {
     pub say: &'a Say,
     pub original: &'a Path,
     pub data: &'a Path,
     pub game: &'a Path,
     pub music: MusicPlan,
+    pub windows: Option<&'a Path>,
     pub fetch: &'a dyn Fetch,
     pub exe: &'a Path,
 }
@@ -137,6 +156,21 @@ pub fn run(job: &Job, report: &mut dyn FnMut(&str)) -> Result<String, String> {
         ),
         say.get("setup.done_sounds", &Args::new().count("n", effects)),
     ];
+    if let Some(windows) = job.windows {
+        let made = sound::install_windows(windows, job.data, &mut |done, total| {
+            report(&say.get(
+                "setup.stage_windows",
+                &Args::new().count("done", done).count("total", total),
+            ));
+        });
+        lines.push(match made {
+            Ok(n) => say.get("setup.done_windows", &Args::new().count("n", n)),
+            Err(error) => say.get(
+                "setup.err_windows_failed",
+                &Args::new().text("why", explain(error)),
+            ),
+        });
+    }
     match make_music(job, report) {
         Ok(Some(songs)) => lines.push(say.get("setup.done_music", &Args::new().count("n", songs))),
         Ok(None) => lines.push(say.plain("setup.done_no_music")),
@@ -324,6 +358,32 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_windows_version_is_taken_from_beside_the_original_or_from_the_folder_given() {
+        let store = temp("windows");
+        let original = store.join("original");
+        fs::create_dir_all(&original).unwrap();
+        let say = test_say();
+        assert_eq!(choose_windows(&say, &original, None), Ok(None));
+        let problem = choose_windows(&say, &original, Some(original.clone())).unwrap_err();
+        assert!(
+            problem.contains(&original.display().to_string()),
+            "{problem}"
+        );
+        let windows = store.join("windows");
+        for folder in ["Music", "Sound"] {
+            fs::create_dir_all(windows.join("Data").join(folder)).unwrap();
+        }
+        assert_eq!(
+            choose_windows(&say, &original, None),
+            Ok(Some(windows.clone()))
+        );
+        assert_eq!(
+            choose_windows(&say, Path::new("/x/y"), Some(windows.clone())),
+            Ok(Some(windows))
+        );
+    }
+
     struct NoNetwork;
     impl Fetch for NoNetwork {
         fn get(&self, _: &str, _: u64, _: &mut dyn FnMut(u64)) -> Result<Vec<u8>, String> {
@@ -343,6 +403,7 @@ mod tests {
             data: &data,
             game: Path::new("/y"),
             music: MusicPlan::Skip,
+            windows: None,
             fetch: &NoNetwork,
             exe: Path::new("/z"),
         };

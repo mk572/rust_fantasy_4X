@@ -1,6 +1,6 @@
 // The scenes of the global enchantments whose piece in the Windows version (`CustomSound` in its `spells.ini`) is another one than
 // `crates/f4x-client/content/sound.ron` gives them. The pieces are the original's songs, under the original's numbers; the
-// Windows version numbers the same songs otherwise (`SONGS` in `scripts/windows_sound.py`).
+// Windows version numbers the same songs otherwise (`crates/f4x-client/extract/tables/windows_song.tsv`).
 (
     global_music: {
         74 /* great_unsummoning */: "music/040",

@@ -46,10 +46,12 @@ The client does not link the import code.
 2. Extract pictures and audio in staging folders that replace the old ones only when finished; refuse to write
    through a symlink.
 3. Music (optional): ROMs from `data/roms` or a download, then `f4x-music`.
-4. Report what was done and what failed.
+4. The sounds of Caster of Magic for Windows (optional): from `--windows DIR`, else from a folder that lies beside the
+   original's (as Steam puts them), without a question. A failure is reported and stops nothing.
+5. Report what was done and what failed.
 
 ### 6.4 Command line
-`f4x-setup [--cli] [--game DIR] [--data DIR] [--check] [--roms DIR] [--download-roms] [--no-music]`
+`f4x-setup [--cli] [--game DIR] [--data DIR] [--check] [--roms DIR] [--download-roms] [--no-music] [--windows DIR]`
 
 ### 6.5 Packaging
 | Platform | Script | Artifact |

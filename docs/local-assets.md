@@ -28,7 +28,7 @@ race, spell sheets per spell under their realm.
 
 `cargo run --release -p f4x-extract -- audio "<original folder>"` writes effects as OGG, music as XMI (rendered
 to OGG by `tools/xmi-play`), timbre banks and `index.tsv`. `sound.ron` maps spells and units to entries
-(`scripts/sound_table.py`). `python3 -I scripts/windows_sound.py` writes the Windows version's recordings to
+(`scripts/sound_table.py`). `f4x-extract windows-audio "<Windows folder>"` writes the Windows version's recordings to
 `assets-local/audio-windows/` (`sound.md`). Client options: `--audio DIR`, `--mute`, `--hear soundfx:2`.
 
 ## Mac app

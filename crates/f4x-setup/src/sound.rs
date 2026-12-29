@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use f4x_extract::audio;
+use f4x_extract::{audio, windows_sound};
 
 use crate::install::{checked_assets, InstallError};
 
 const AUDIO: &str = "audio";
+/// The folder the game looks in beside [`AUDIO`].
+const AUDIO_WINDOWS: &str = "audio-windows";
 const STAGING: &str = ".audio.new";
 const SONGS: &str = "MUSIC";
 pub const MUSIC_TOOL: &str = "f4x-music";
@@ -47,6 +49,19 @@ pub fn install_effects(original: &Path, data: &Path) -> Result<usize, InstallErr
     }
     crate::install::clear_up(&staging);
     Ok(report.written)
+}
+
+pub fn install_windows(
+    windows: &Path,
+    data: &Path,
+    progress: &mut dyn FnMut(usize, usize),
+) -> Result<usize, InstallError> {
+    let assets = checked_assets(data)?;
+    let staging = data.join(STAGING);
+    fresh(&staging)?;
+    let written = windows_sound::extract(windows, &staging, progress)?;
+    replace(&staging, &assets.join(AUDIO_WINDOWS))?;
+    Ok(written)
 }
 
 pub fn locate_music_tool(exe: &Path, game: &Path) -> Result<PathBuf, String> {
