@@ -47,15 +47,13 @@ pub(crate) fn with_mod() -> Result<Arc<Content>, Box<dyn std::error::Error>> {
     }
     let list = ModList::load(&[mods_dir().join("caster_of_magic")], GAME_VERSION)?;
     let layers = list.layers(Part::Content);
-    let ai = list.layers(Part::Ai);
-    let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
     let shipped = shipped_dir();
     let dirs: Vec<&std::path::Path> = layers
         .iter()
         .map(|p| p.as_path())
         .chain([shipped.as_path()])
         .collect();
-    let mut content = f4x_ai::setting::load_game(&dirs, &ai)?;
+    let mut content = f4x_ai::setting::load_game(&dirs, &f4x_ai::setting::layers(&list))?;
     content.mods = list.records();
     Ok(kept.insert(Arc::new(content)).clone())
 }

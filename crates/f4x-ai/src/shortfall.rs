@@ -8,6 +8,7 @@ use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
 use std::cmp::Reverse;
 
+use crate::lever::Levered;
 use crate::Ai;
 use f4x_master::Seat;
 
@@ -65,6 +66,7 @@ fn sell_for_gold(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
 
 fn next_sale(view: &PlayerView) -> Option<(hecs::Entity, f4x_def::rules::BuildingId)> {
     let rules = &view.content().rules;
+    let order = &view.levers().economy.sell_order;
     view.my_cities()
         .into_iter()
         .filter(|&(city, _)| !view.sold_this_turn(city))
@@ -74,8 +76,8 @@ fn next_sale(view: &PlayerView) -> Option<(hecs::Entity, f4x_def::rules::Buildin
                 .map(move |building| (city, building))
         })
         .filter_map(|(city, building)| {
-            let def = rules.buildings.get(building);
-            let rank = def.ai_sale_rank.filter(|_| def.upkeep_gold > 0)?;
+            let paid_for = rules.buildings.get(building).upkeep_gold > 0;
+            let rank = order.iter().position(|&b| b == building && paid_for)?;
             view.sale_price(city, building).ok()?;
             Some((rank, (city, building)))
         })

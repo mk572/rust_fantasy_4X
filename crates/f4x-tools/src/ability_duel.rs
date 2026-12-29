@@ -34,9 +34,8 @@ fn load(mod_dir: Option<&Path>) -> Result<Content, String> {
         .map(PathBuf::as_path)
         .chain([shipped])
         .collect();
-    let ai = list.layers(Part::Ai);
-    let ai: Vec<&Path> = ai.iter().map(PathBuf::as_path).collect();
-    let mut content = f4x_ai::setting::load_game(&dirs, &ai).map_err(|e| e.to_string())?;
+    let mut content = f4x_ai::setting::load_game(&dirs, &f4x_ai::setting::layers(&list))
+        .map_err(|e| e.to_string())?;
     content.mods = list.records();
     Ok(content)
 }

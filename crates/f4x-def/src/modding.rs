@@ -227,6 +227,7 @@ impl ModList {
         let path = Path::new(file);
         self.0.iter().rev().find(|m| {
             path.starts_with(&m.dir)
+                || built_in_for(path, m.id())
                 || (path.is_relative()
                     && [Part::Content, Part::Ai]
                         .into_iter()
@@ -234,6 +235,15 @@ impl ModList {
                         .any(|d| d.join(file).is_file()))
         })
     }
+}
+
+/// Whether a file built into the program (the AI's settings of a mod of the game) is about this mod: it is in a folder
+/// `mods/<mod id>` of its crate.
+fn built_in_for(file: &Path, id: &str) -> bool {
+    file.is_relative()
+        && file
+            .parent()
+            .is_some_and(|dir| dir.ends_with(Path::new("mods").join(id)))
 }
 
 fn read_manifest(dir: &Path, game: Version) -> Result<Mod, ContentError> {

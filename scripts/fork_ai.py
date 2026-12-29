@@ -3,7 +3,9 @@
 
 Copies `crates/f4x-ai` to `crates/f4x-ai-ref` (an existing reference is only replaced with
 `--replace`: it is the baseline of the battles and costly to rebuild), renames the
-package, and turns off its own tests (the live crate's tests already cover the same code). Edit
+package, and turns off its own tests (the live crate's tests already cover the same code). The settings
+go with it, those of the mods too (`mods/<mod id>/` of the crate): the build puts them into the
+reference, which reads none of the live AI's. Edit
 `f4x-ai` afterwards; the reference keeps the old behaviour, and plays the neutral cities and
 monsters in every versus game.
 
@@ -11,7 +13,8 @@ monsters in every versus game.
     python3 scripts/fork_ai.py --mark-stale [REASON]
     python3 scripts/fork_ai.py --is-stale
 
-`--from REF` freezes the AI as it was at a git ref (a commit or tag) instead of the working tree.
+`--from REF` freezes the AI as it was at a git ref (a commit or tag) instead of the working tree. A ref
+from before the mods' AI settings were in the crate (29 December 2026) is refused.
 
 The reference is outside the workspace (`exclude` in the root `Cargo.toml`), so a change to the
 core never breaks `cargo build/test --workspace`. When a change does break it, mark it stale and
@@ -33,52 +36,43 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE = ROOT / "crates" / "f4x-ai"
 REFERENCE = ROOT / "crates" / "f4x-ai-ref"
 MARKER = REFERENCE / "STALE"
-# The sources and the settings: the reference keeps the levers it was frozen with, those of the mods (`mods/*/ai`) too.
-PARTS = ("src", "content")
+# The sources and the settings: the reference keeps the levers it was frozen with, those of the mods too.
+PARTS = ("src", "content", "mods")
+FILES = ("Cargo.toml", "build.rs")
 
-BUILD_SCRIPT = """\
-// Written by scripts/fork_ai.py. A stale reference is not built: fork it again.
-fn main() {
+# Put at the start of the copy's `main` in `build.rs`: a stale reference is not built.
+STALE_CHECK = """\
     println!("cargo:rerun-if-changed=STALE");
-    if std::path::Path::new("STALE").exists() {
-        panic!(
-            "f4x-ai-ref is stale (crates/f4x-ai-ref/STALE): run `python3 scripts/ai_battle.py ...` \
-             or `python3 scripts/fork_ai.py`"
-        );
-    }
-}
+    assert!(
+        !std::path::Path::new("STALE").exists(),
+        "f4x-ai-ref is stale (crates/f4x-ai-ref/STALE): repair it or run `python3 scripts/fork_ai.py --replace`"
+    );
 """
+MAIN = "fn main() {\n"
 
 
 def copy_tree(ref: str | None) -> None:
     """Put a copy of the live crate's manifest and sources in the reference folder."""
+    if ref is not None:
+        wanted = [f"crates/f4x-ai/{name}" for name in (*FILES, *PARTS)]
+        packed = subprocess.run(["git", "archive", ref, *wanted], cwd=ROOT, capture_output=True)
+        if packed.returncode:
+            sys.exit(f"fork_ai: {ref} cannot be frozen; nothing was changed. {packed.stderr.decode().strip()}")
     if REFERENCE.exists():
         shutil.rmtree(REFERENCE)
     REFERENCE.mkdir(parents=True)
     if ref is None:
-        shutil.copy(LIVE / "Cargo.toml", REFERENCE / "Cargo.toml")
+        for name in FILES:
+            shutil.copy(LIVE / name, REFERENCE / name)
         for part in PARTS:
             shutil.copytree(LIVE / part, REFERENCE / part, copy_function=shutil.copy)  # new mtimes, or cargo keeps a stale build
-        for folder in ROOT.glob("mods/*/ai"):
-            shutil.copytree(folder, REFERENCE / folder.relative_to(ROOT))
         return
-    archive = subprocess.run(
-        ["git", "archive", ref, "crates/f4x-ai/Cargo.toml", *(f"crates/f4x-ai/{part}" for part in PARTS)],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-    ).stdout
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+    with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as tar:
         for member in tar.getmembers():
-            member.name = member.name.removeprefix("crates/f4x-ai/")
-            if member.name:
+            inside = member.name.removeprefix("crates/f4x-ai/")
+            if inside != member.name and inside:
+                member.name = inside
                 tar.extract(member, REFERENCE, filter="data")
-    names = subprocess.run(["git", "ls-tree", "-r", "--name-only", ref, "mods"], cwd=ROOT, check=True, capture_output=True, text=True)
-    for name in names.stdout.splitlines():
-        if Path(name).parts[2:3] == ("ai",):
-            text = subprocess.run(["git", "show", f"{ref}:{name}"], cwd=ROOT, check=True, capture_output=True).stdout
-            (REFERENCE / name).parent.mkdir(parents=True, exist_ok=True)
-            (REFERENCE / name).write_bytes(text)
 
 
 def own_overrides() -> None:
@@ -149,7 +143,11 @@ def rewrite_manifest() -> None:
                 inherited = isinstance(spec, dict) and spec.get("workspace") or spec == {"workspace": True}
                 lines.append(dependency_line(name, spec, shared) if inherited else f"{name} = {toml_value(spec)}")
     manifest.write_text("\n".join(lines) + "\n")
-    (REFERENCE / "build.rs").write_text(BUILD_SCRIPT)
+    script = REFERENCE / "build.rs"
+    text = script.read_text()
+    if text.count(MAIN) != 1:
+        sys.exit(f"fork_ai: build.rs has no single `{MAIN.strip()}` to put the check of STALE in")
+    script.write_text(text.replace(MAIN, MAIN + STALE_CHECK))
 
 
 def main() -> int:

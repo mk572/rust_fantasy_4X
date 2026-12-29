@@ -10,7 +10,7 @@ primitive for. Files and hooks: [`modding-reference.md`](modding-reference.md). 
 mods/<mod id>/
     mod.ron            manifest
     content/           patches of the content
-    ai/                patches of the AI's settings
+    ai/                patches of the AI's settings, only in a mod made elsewhere (see below)
     client/            client data (hotkeys, art tables, sound, colours)
     text/<lang>/       text and names; a new folder is a new language
     assets/            own art and audio, committed
@@ -27,6 +27,12 @@ mods/<mod id>/
     version_of: Some("Master of Magic 1.31"),   // only for version mods
 )
 ```
+
+**The AI's settings of a mod.** A mod that needs the computer players to play otherwise says so in the AI's crate, not in
+its own folder: `crates/f4x-ai/mods/<mod id>/ai_strategy.ron` and `ai_battle.ron`, as `Patch(...)`. Every future mod
+of the game does it there. The files are built into the program (build it again after a change), and a frozen reference
+AI keeps its own copy of them. Only a mod made elsewhere, which cannot add to the crate, brings them in its folder
+`ai/`; `soak-versus` refuses such a mod, as the reference has no copy of them.
 
 ## Load order and compatibility
 
@@ -73,8 +79,8 @@ and `num` cannot change. Unknown fields, ids or duplicate rows are issues naming
 - Patchable tables: `races`, `units`, `abilities`, `buildings`, `spells`, `items`, `item_powers`,
   `level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` is keyed by `unit` and `realms.ron`
   by `realm` (rows can be changed, not added or removed). A new hero needs a unit row and a template row.
-- **Record files** (`rules`, `battle`, `lairs`, `rules_settings`, `unit_estimate`, and `ai_strategy` and `ai_battle` in
-  `ai/`) take `Patch(field: value, ...)`: values replaced whole, structs merged field by field. A file without
+- **Record files** (`rules`, `battle`, `lairs`, `rules_settings`, `unit_estimate`, and the AI's `ai_strategy`
+  and `ai_battle`) take `Patch(field: value, ...)`: values replaced whole, structs merged field by field. A file without
   `Patch` replaces the record.
 
 ## Numbers

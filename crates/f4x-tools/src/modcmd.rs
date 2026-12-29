@@ -1,5 +1,6 @@
 //! Tools for mod makers: `validate` and `mod new` (`docs/modding.md`).
 
+use f4x_ai::setting::Layer;
 use std::path::{Path, PathBuf};
 
 use f4x_def::modding::{untested, ModList, Part, GAME_VERSION, MANIFEST};
@@ -24,21 +25,25 @@ pub fn parse_validate(args: &[String]) -> Result<(Option<String>, Vec<PathBuf>, 
     Ok((content, mods, anyway))
 }
 
-/// The game's content with a folder over it: a mod's `content/` (its `ai/` beside it counts too), or a folder of changed
-/// files, the AI's among them.
+/// The game's content with a folder over it: a mod's `content/` (the AI's settings of the mod count too), or a folder of
+/// changed files, the AI's among them.
 pub fn content_with(dir: &Path) -> Result<f4x_def::content::Content, f4x_def::issue::ContentError> {
-    let ai = ai_layer(dir);
-    f4x_ai::setting::load_game(&[dir, Path::new(f4x_def::SHIPPED_CONTENT)], &[&ai])
+    f4x_ai::setting::load_game(&[dir, Path::new(f4x_def::SHIPPED_CONTENT)], &ai_layers(dir))
 }
 
-/// Where the AI's files of a content folder are.
-pub fn ai_layer(content: &Path) -> PathBuf {
-    let beside = content.with_file_name("ai");
-    let is_mod = content.file_name().is_some_and(|n| n == "content") && beside.is_dir();
-    if is_mod {
-        beside
-    } else {
-        content.to_path_buf()
+/// Where the AI's settings of a content folder are, the first on top.
+pub fn ai_layers(content: &Path) -> Vec<Layer> {
+    let of_mod = content.parent().and_then(Path::file_name);
+    match of_mod.filter(|_| content.ends_with("content")) {
+        Some(id) => {
+            let brought = content.with_file_name("ai");
+            let brought = if brought.is_dir() { &brought } else { content };
+            vec![
+                Layer::folder(brought),
+                Layer::Own(id.to_string_lossy().into_owned()),
+            ]
+        }
+        None => vec![Layer::folder(content)],
     }
 }
 
@@ -56,9 +61,8 @@ pub fn validate_mods(
         .map(PathBuf::as_path)
         .chain([base.as_path()])
         .collect();
-    let ai = list.layers(Part::Ai);
-    let ai: Vec<&Path> = ai.iter().map(PathBuf::as_path).collect();
-    let c = f4x_ai::setting::load_game(&dirs, &ai).map_err(|e| e.to_string())?;
+    let c = f4x_ai::setting::load_game(&dirs, &f4x_ai::setting::layers(&list))
+        .map_err(|e| e.to_string())?;
     let mut out = String::new();
     for m in list.mods() {
         out.push_str(&format!("mod {} {}: ok\n", m.id(), m.version));

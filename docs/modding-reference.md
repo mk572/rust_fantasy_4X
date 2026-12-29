@@ -125,10 +125,11 @@ spell_of_return: no arguments
 wall: one of: stone, fire, darkness
 ```
 
-## The AI's files (`ai/`)
+## The AI's files (`crates/f4x-ai/mods/<mod id>/`)
 
-The AI's settings are its own, not rules of the game: `crates/f4x-ai/content/`. A mod changes them in its folder `ai/`, with
-`Patch(...)` as for the records of the content; one of these files in `content/` is refused. They are no part of what a save compares, so a
+The AI's settings are its own, not rules of the game: `crates/f4x-ai/content/`. A mod of the game changes them in
+`crates/f4x-ai/mods/<mod id>/`, one made elsewhere in its folder `ai/`, with `Patch(...)` as for the records of the
+content; one of these files in `content/` is refused. They are no part of what a save compares, so a
 save loads after they change.
 
 | File | Holds | Struct |

@@ -2383,15 +2383,17 @@ mod tests {
         use f4x_def::modding::{ModList, Part, GAME_VERSION};
         let warlord = f4x_def::testdir::mods_dir().join("warlord");
         let list = ModList::load(&[warlord], GAME_VERSION)?;
-        let (layers, ai) = (list.layers(Part::Content), list.layers(Part::Ai));
-        let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
+        let layers = list.layers(Part::Content);
         let base = f4x_def::testdir::shipped_dir();
         let dirs: Vec<&std::path::Path> = layers
             .iter()
             .map(|p| p.as_path())
             .chain([base.as_path()])
             .collect();
-        let content = std::sync::Arc::new(crate::setting::load_game(&dirs, &ai)?);
+        let content = std::sync::Arc::new(crate::setting::load_game(
+            &dirs,
+            &crate::setting::layers(&list),
+        )?);
         let spearmen = [UnitId::new(104 /* high_men_spearmen */); 3];
         let fight = sample(&content, &spearmen, &spearmen);
         let mut judged = 0;

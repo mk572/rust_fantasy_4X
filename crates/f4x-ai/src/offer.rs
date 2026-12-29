@@ -1,9 +1,10 @@
 //! Hero and mercenary offers (`AI_Accept_Hero`, `AI_Accept_Mercenaries`).
 
 use crate::lever::Levered;
+use crate::setting::strategy::ItemLevers;
 use f4x_core::item::armory::ItemSpot;
 use f4x_core::item::Item;
-use f4x_core::player::offer::{ai_accepts_hero, ai_accepts_item, ai_accepts_mercenaries, Offer};
+use f4x_core::player::offer::Offer;
 use f4x_core::player::view::PlayerView;
 use f4x_core::world::{Command, Event};
 use f4x_def::half_int::HalfInt;
@@ -164,12 +165,31 @@ fn scrap(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
+/// Whether a price is at most a share (percent) of the gold there is.
+fn within_share(price: i32, gold: HalfInt, percent: i32) -> bool {
+    i64::from(HalfInt::from_int(price).raw()) * 100 <= i64::from(gold.raw()) * i64::from(percent)
+}
+
+/// `AI_Accept_Hero`: we follow its comment, not its arithmetic.
+fn accepts_hero(levers: &ItemLevers, price: i32, gold: HalfInt) -> bool {
+    within_share(price, gold, levers.hero_gold_percent)
+}
+
+/// Computer wizards meet the merchant too (`divergences.md` 11).
+fn accepts_item(levers: &ItemLevers, price: i32, gold: HalfInt, heroes: usize) -> bool {
+    heroes > 0 && within_share(price, gold, levers.item_gold_percent)
+}
+
+fn accepts_mercenaries(levers: &ItemLevers, turn: u32, price: i32, gold: HalfInt) -> bool {
+    turn >= levers.mercenary_turn && within_share(price, gold, levers.mercenary_gold_percent)
+}
+
 fn item_wanted(view: &PlayerView, item: &Item, price: i32, gold: HalfInt) -> bool {
     let heroes = view.my_heroes().len();
-    let rules = &view.content().rules.config.offer;
-    let markup = rules.item_price_markup as i32;
-    ai_accepts_item(rules, price, gold, heroes)
-        && view.item_worth(item) * markup * 100 >= price * view.levers().items.worth_percent
+    let levers = &view.levers().items;
+    let markup = view.content().rules.config.offer.item_price_markup as i32;
+    accepts_item(levers, price, gold, heroes)
+        && view.item_worth(item) * markup * 100 >= price * levers.worth_percent
 }
 
 pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
@@ -183,12 +203,10 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             (offer, view.treasury().gold, game.round())
         };
         let accept = match &offer {
-            Offer::Hero { price, .. } => {
-                ai_accepts_hero(&game.content().rules.config.offer, *price, gold)
-            }
+            Offer::Hero { price, .. } => accepts_hero(&game.levers().items, *price, gold),
             Offer::Summoned { .. } => true,
             Offer::Mercenaries { price, .. } => {
-                ai_accepts_mercenaries(&game.content().rules.config.offer, turn, *price, gold)
+                accepts_mercenaries(&game.levers().items, turn, *price, gold)
             }
             Offer::Item { item, price } | Offer::Resale { item, price, .. } => {
                 item_wanted(&game.view(), item, *price, gold)
@@ -330,11 +348,21 @@ mod tests {
     }
 
     #[test]
+    fn a_company_is_hired_from_its_turn_on_for_its_share_of_the_gold() {
+        let items = &levers().items;
+        let (first, gold) = (items.mercenary_turn, HalfInt::from_int(1000));
+        let most = 10 * items.mercenary_gold_percent;
+        assert!(accepts_mercenaries(items, first, most, gold));
+        assert!(!accepts_mercenaries(items, first, most + 1, gold));
+        assert!(!accepts_mercenaries(items, first - 1, most, gold));
+    }
+
+    #[test]
     fn mercenaries_wait_for_the_first_mercenary_turn() -> TestResult {
         let mut w = game()?;
         let ai = Ai::new(P1);
         set_gold(&mut w, P1, 100_000)?;
-        let first = w.content().rules.config.offer.ai_first_turn;
+        let first = levers().items.mercenary_turn;
         w.set_round(first - 10);
         let mut got = 0;
         for _ in 0..50 {

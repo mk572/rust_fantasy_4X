@@ -671,22 +671,28 @@ pub(super) fn read_record(
         );
         return Err(ContentError::new(issues.into_vec()));
     }
-    lay_over(text, &layers[1..], name, check, parse_error)
+    let layers: Vec<(PathBuf, Option<&str>)> =
+        layers[1..].iter().map(|p| (p.clone(), None)).collect();
+    lay_over(text, &layers, name, check, parse_error)
 }
 
 /// The text of a record with layers over it, the lowest first: each a patch of some fields or a whole new record.
+/// A layer is a file, or a name and the text built into the program.
 pub(super) fn lay_over(
     mut text: String,
-    layers: &[PathBuf],
+    layers: &[(PathBuf, Option<&str>)],
     name: &str,
     check: impl Fn(&str) -> Result<(), ron::error::SpannedError>,
     parse_error: impl Fn(&str, &str, &ron::error::SpannedError) -> ContentError,
 ) -> Result<String, ContentError> {
     let mut issues = Issues::new();
     let mut last: HashMap<(String, String), String> = HashMap::new();
-    for path in layers {
+    for (path, built_in) in layers {
         let file = path.display().to_string();
-        let read = std::fs::read_to_string(path).map_err(|e| ContentError::io(path, &e));
+        let read = match built_in {
+            Some(text) => Ok((*text).to_string()),
+            None => std::fs::read_to_string(path).map_err(|e| ContentError::io(path, &e)),
+        };
         let layer = match read {
             Ok(l) => l,
             Err(e) => {

@@ -260,6 +260,14 @@
         army_fierce: 1,
         // and the fighters a peaceful one takes off it.
         army_peaceful: 1,
+        // What a wizard short of gold sells, the first first, as far as it has an upkeep; what is not here is never sold.
+        sell_order: [
+            41 /* lava_smelter */, 50 /* military_workshop */, 56 /* ludus_agoge */, 35 /* amplifying_tower */,
+            49 /* academy */, 59 /* frost_club_hall */, 37 /* linking_towers */, 39 /* hangar */,
+            17 /* university */, 14 /* sages_guild */, 13 /* library */, 1 /* armory */,
+            5 /* smithy */, 12 /* sawmill */, 28 /* foresters_guild */, 31 /* miners_guild */,
+            24 /* bank */,
+        ],
     ),
     // What the cities build.
     building: (
@@ -537,6 +545,14 @@
     ),
     // Items: crafting, buying and handing them out.
     items: (
+        // A wizard takes a hero that costs at most this percent of its gold,
+        hero_gold_percent: 90,
+        // and a merchant's item, if it has a hero to carry it, at most this.
+        item_gold_percent: 50,
+        // Mercenaries are hired from this turn on,
+        mercenary_turn: 50,
+        // for at most this percent of the gold.
+        mercenary_gold_percent: 50,
         // The most an item the wizard crafts is worth, whatever the mana.
         craft_max_value: 800,
         // Powers on one crafted item.

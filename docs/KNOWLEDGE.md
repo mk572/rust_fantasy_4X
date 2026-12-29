@@ -758,3 +758,12 @@ on it, because its author sets brackets; read those few with this in mind.
   same AI without it on the maps of the second: 20:21. Research is lower after 100 turns (2199 against 2620) and no
   longer after 200 (15007 against 14254). Warlord has it; the base game was not tried.
 - Over 200 turns (30 new maps, two wizards) 16:10, with more production, power and research than the old AI.
+
+## An AI and its frozen copy share whatever is outside the crate (29 December 2026)
+
+- The settings of the mods were in `mods/*/ai` and some choices of the AI (what to sell first, what to pay for heroes,
+  items and mercenaries) in the rules, so a change of them could reach the reference as well. Now all of it is in
+  `crates/f4x-ai` and built into it. Still shared on purpose: the rules of the game, and the build ranking
+  (`autobuild_rank`), which the player's auto-builder uses too.
+- To show that a change of structure leaves the play alone, play the same seeds with the build before and after it and
+  compare the logs line by line.

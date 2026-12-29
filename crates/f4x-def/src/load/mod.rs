@@ -213,19 +213,32 @@ fn read_list<T: serde::de::DeserializeOwned>(path: Option<&Path>) -> Result<Vec<
     ron::from_str(&text).map_err(|e| ContentError::parse(&path.display().to_string(), &text, &e))
 }
 
-/// Reads a record file of a crate above this one: `base` is the game's own text, and the folders (the first on top)
+/// What lies over a record file of a crate above this one.
+#[derive(Debug, Clone)]
+pub enum RecordLayer<'a> {
+    /// A folder that may have the file.
+    Folder(&'a Path),
+    /// A text built into the program, and the file it came from.
+    BuiltIn(std::path::PathBuf, &'a str),
+}
+
+/// Reads a record file of a crate above this one: `base` is the game's own text, and the layers (the first on top)
 /// may each patch it or replace it. Adds a note for each field two of them set.
 pub fn read_over<T: serde::de::DeserializeOwned>(
     base: &str,
-    dirs: &[&Path],
+    layers: &[RecordLayer],
     name: &str,
     notes: &mut Vec<ContentNote>,
 ) -> Result<T, ContentError> {
-    let layers: Vec<std::path::PathBuf> = dirs
+    let layers: Vec<(std::path::PathBuf, Option<&str>)> = layers
         .iter()
         .rev()
-        .map(|d| d.join(name))
-        .filter(|p| rules::is_there(p))
+        .filter_map(|layer| match layer {
+            RecordLayer::Folder(d) => {
+                Some((d.join(name), None)).filter(|(p, _)| rules::is_there(p))
+            }
+            RecordLayer::BuiltIn(file, text) => Some((file.clone(), Some(*text))),
+        })
         .collect();
     patch::clear_notes();
     let check = |t: &str| ron::from_str::<T>(t).map(|_| ());

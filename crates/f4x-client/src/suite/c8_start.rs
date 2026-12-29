@@ -240,23 +240,20 @@ fn the_same_mods_applied_twice_leave_the_same_game() -> Result<(), Box<dyn std::
     Ok(())
 }
 
-/// The AI's settings are a folder of their own; the client must hand it over, or a mod's AI plays as the game's.
+/// The AI's settings of a mod are in the AI's crate; the client must ask for them, or a mod's AI plays as the game's.
 #[test]
 fn a_mod_with_files_for_the_ai_changes_the_ai_the_client_plays_against(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut seen = 0;
-    for m in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
-        let dir = m?.path();
-        if !dir.join("ai").is_dir() {
-            continue;
-        }
+    for id in f4x_ai::setting::mods() {
+        let dir = f4x_def::testdir::mods_dir().join(id);
         let mut app = app();
         app.apply_mods(vec![dir.clone()])?;
         let played = f4x_ai::setting::of(app.game.content());
         assert_ne!(played, f4x_ai::setting::shipped(), "{}", dir.display());
         seen += 1;
     }
-    assert!(seen > 0, "no mod of the game has files for the AI");
+    assert!(seen > 0, "the AI has settings for no mod of the game");
     Ok(())
 }
 

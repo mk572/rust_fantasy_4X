@@ -37,7 +37,7 @@ pub fn taxes(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 fn ships_wanted(ai: &Ai, view: &PlayerView) -> usize {
-    let levers = view.levers().economy;
+    let levers = &view.levers().economy;
     let base = levers.ships;
     let landings = ai.landings().len();
     if landings == 0 {
@@ -488,7 +488,7 @@ fn plan_for(
         .into_iter()
         .filter(|&u| is_fighter(view, u))
         .count();
-    let levers = view.levers().economy;
+    let levers = &view.levers().economy;
     let treasury_ok = empire.net >= 1 && spare_food >= HalfInt::from_int(1);
     let strike = war_force
         .unwrap_or_else(|| traits.strike_base.max(1) + all / levers.cities_per_strike_fighter);
@@ -504,7 +504,7 @@ fn plan_for(
             && treasury_ok
     };
     let expanding = all + *settlers_planned < traits.cities_wanted
-        || (room && *settlers_planned < more_settlers(&levers, wide));
+        || (room && *settlers_planned < more_settlers(levers, wide));
     let rival_near = known.iter().any(|&(_, o, p)| {
         view.is_diplomat(o)
             && view
@@ -573,7 +573,7 @@ fn plan_for(
 
 pub(crate) fn gold_reserve(view: &PlayerView) -> i32 {
     let net = view.budget().net_gold().floor().max(0);
-    let levers = view.levers().economy;
+    let levers = &view.levers().economy;
     levers.gold_reserve_base + levers.gold_reserve_income * net
 }
 

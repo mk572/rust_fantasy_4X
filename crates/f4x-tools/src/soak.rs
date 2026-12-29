@@ -201,19 +201,15 @@ impl Options {
         let mut dirs: Vec<&Path> = layers.iter().map(PathBuf::as_path).collect();
         dirs.push(&self.dir);
         dirs.push(Path::new(f4x_def::SHIPPED_CONTENT));
-        let own = crate::modcmd::ai_layer(&self.dir);
-        let ai = list.layers(Part::Ai);
-        let ai: Vec<&Path> = ai
-            .iter()
-            .map(PathBuf::as_path)
-            .chain([own.as_path()])
-            .collect();
+        let of_mods = f4x_ai::setting::layers(&list);
+        let mut ai = of_mods.clone();
+        ai.extend(crate::modcmd::ai_layers(&self.dir));
         let mut content = f4x_ai::setting::load_game(&dirs, &ai).map_err(|e| e.to_string())?;
         #[cfg(feature = "reference")]
         {
-            // The mods' AI settings as they were when the reference was frozen (`scripts/fork_ai.py`).
-            let frozen: Vec<PathBuf> = ai.iter().map(|d| Path::new(REFERENCE).join(d)).collect();
-            let frozen: Vec<&Path> = frozen.iter().map(PathBuf::as_path).collect();
+            // The reference has the settings of the mods it was frozen with (`scripts/fork_ai.py`), built into its crate.
+            all_frozen(&of_mods, &f4x_ai_ref::setting::mods())?;
+            let frozen = f4x_ai_ref::setting::layers(&list);
             f4x_ai_ref::setting::attach(&mut content, &frozen).map_err(|e| e.to_string())?;
         }
         content.mods = list.records();
@@ -221,8 +217,27 @@ impl Options {
     }
 }
 
-#[cfg(feature = "reference")]
-const REFERENCE: &str = "crates/f4x-ai-ref";
+/// Refuses a mod whose AI settings the live AI has and the reference has not: the reference would play it with the
+/// settings of the game without the mod.
+#[cfg(any(test, feature = "reference"))]
+fn all_frozen(of_mods: &[f4x_ai::setting::Layer], frozen: &[&str]) -> Result<(), String> {
+    use f4x_ai::setting::Layer;
+    let live = f4x_ai::setting::mods();
+    for layer in of_mods {
+        let missing = match layer {
+            Layer::Own(id) if live.contains(&id.as_str()) && !frozen.contains(&id.as_str()) => {
+                id.clone()
+            }
+            Layer::Folder(dir) => dir.display().to_string(),
+            Layer::Own(_) => continue,
+        };
+        return Err(format!(
+            "the reference AI has no settings of its own for the mod {missing}: freeze it again \
+             (scripts/fork_ai.py), with the settings in crates/f4x-ai/mods/"
+        ));
+    }
+    Ok(())
+}
 
 pub struct Roster {
     pub versions: Vec<Version>,
@@ -1801,5 +1816,17 @@ mod tests {
         assert_eq!(last("straight")?, last("resumed")?);
         std::fs::remove_dir_all(&dir)?;
         Ok(())
+    }
+
+    #[test]
+    fn a_reference_without_the_settings_of_a_mod_the_live_ai_has_is_refused() {
+        use f4x_ai::setting::Layer;
+        let live = f4x_ai::setting::mods();
+        let id = live.first().expect("a mod with settings");
+        let layers = [Layer::Own(id.to_string()), Layer::Own("no mod".into())];
+        assert_eq!(all_frozen(&layers, &live), Ok(()));
+        assert!(all_frozen(&layers, &[]).is_err_and(|e| e.contains(id)));
+        let brought = [Layer::folder("somewhere/ai")];
+        assert!(all_frozen(&brought, &live).is_err_and(|e| e.contains("somewhere")));
     }
 }

@@ -933,9 +933,6 @@ pub struct BuildingDef {
     pub neutral_from: Option<u32>,
     #[serde(default)]
     pub autobuild_rank: Option<u32>,
-    /// The AI short of gold sells the building of the lowest rank first, and never one without a rank.
-    #[serde(default)]
-    pub ai_sale_rank: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3433,9 +3430,6 @@ pub struct ItemOfferValue {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct OfferRules {
-    /// A computer wizard takes a hero, or an item, that costs at most this share of its gold.
-    pub ai_hero_gold_percent: u32,
-    pub ai_item_gold_percent: u32,
     /// The first turn mercenaries come; heroes and merchants have their own.
     pub first_turn: u32,
     #[serde(default)]
@@ -3462,7 +3456,6 @@ pub struct OfferRules {
     /// A company too dear for the purse comes with as many as it pays for.
     #[serde(default)]
     pub mercenaries_to_purse: bool,
-    pub ai_first_turn: u32,
     pub max_chance: i32,
     pub ai_bonus: i32,
     pub item_price_markup: u32,

@@ -154,25 +154,6 @@ pub fn item_price(rules: &OfferRules, cost: u32, percent: i32) -> i32 {
     price * percent / 100
 }
 
-/// `AI_Accept_Hero`: we follow its comment, not its arithmetic.
-pub fn ai_accepts_hero(rules: &OfferRules, price: i32, gold: HalfInt) -> bool {
-    within_share(price, gold, rules.ai_hero_gold_percent)
-}
-
-/// Whether a price is at most a share (percent) of the gold there is.
-fn within_share(price: i32, gold: HalfInt, percent: u32) -> bool {
-    HalfInt::from_int(price).raw() as i64 * 100 <= i64::from(gold.raw()) * i64::from(percent)
-}
-
-/// Computer wizards meet the merchant too (`divergences.md` 11).
-pub fn ai_accepts_item(rules: &OfferRules, price: i32, gold: HalfInt, heroes: usize) -> bool {
-    heroes > 0 && within_share(price, gold, rules.ai_item_gold_percent)
-}
-
-pub fn ai_accepts_mercenaries(rules: &OfferRules, turn: u32, price: i32, gold: HalfInt) -> bool {
-    turn >= rules.ai_first_turn && HalfInt::from_int(price) * 2 <= gold
-}
-
 pub fn mercenary_pool(rules: &Rules, arcanus: bool, myrror: bool) -> Vec<&UnitDef> {
     rules
         .units

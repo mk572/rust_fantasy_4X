@@ -1,10 +1,11 @@
-//! The AI's settings: the levers, their overrides, and how a mod's folder `ai/` changes them.
+//! The AI's settings: the levers, their overrides, and how a mod changes them.
 
-use f4x_ai::setting::{self, AiSettings};
+use f4x_ai::setting::{self, AiSettings, Layer};
 use f4x_def::issue::{ContentError, IssueKind};
 use f4x_def::load::load_content;
+use f4x_def::modding::{ModList, GAME_VERSION};
 use f4x_def::rules::Id;
-use f4x_def::testdir::{shipped_dir, TestDir, TestResult};
+use f4x_def::testdir::{mods_dir, shipped_dir, TestDir, TestResult};
 
 const NOWHERE: u16 = 60_000;
 
@@ -12,7 +13,7 @@ const NOWHERE: u16 = 60_000;
 fn with(file: &str, text: &str) -> Result<AiSettings, ContentError> {
     let dir = TestDir::new("ai-setting");
     std::fs::write(dir.join(file), text).expect("written");
-    let content = setting::load_game(&[&shipped_dir()], &[&dir])?;
+    let content = setting::load_game(&[&shipped_dir()], &[Layer::folder(&*dir)])?;
     Ok(setting::of(&content).clone())
 }
 
@@ -49,7 +50,7 @@ fn a_copy_of_a_content_keeps_the_settings_that_were_put_on_it() -> TestResult {
     let more = setting::shipped().battle.orders.shooter_threat + 1.0;
     let text = format!("Patch(orders: (shooter_threat: {more:?}))");
     std::fs::write(dir.join(setting::BATTLE), text)?;
-    let content = setting::load_game(&[&shipped_dir()], &[&dir])?;
+    let content = setting::load_game(&[&shipped_dir()], &[Layer::folder(&*dir)])?;
     let copy = content.copy_to_change();
     assert_eq!(setting::of(&copy).battle.orders.shooter_threat, more);
     assert_eq!(copy, content);
@@ -81,7 +82,55 @@ fn a_file_of_the_ai_among_the_content_of_a_mod_is_refused_and_not_passed_over() 
     std::fs::write(dir.join(setting::STRATEGY), "Patch()")?;
     let e = setting::load_game(&[&dir, &shipped_dir()], &[]).expect_err("misplaced");
     assert!(e.mentions(setting::STRATEGY), "{e}");
-    assert!(setting::load_game(&[&dir, &shipped_dir()], &[&dir]).is_ok());
+    assert!(setting::load_game(&[&dir, &shipped_dir()], &[Layer::folder(&*dir)]).is_ok());
+    Ok(())
+}
+
+/// The frozen reference is a copy of the crate: what the AI reads elsewhere, both would share.
+#[test]
+fn the_mods_of_the_game_have_their_ai_settings_in_this_crate_and_nowhere_else() -> TestResult {
+    let mut mods = Vec::new();
+    for m in std::fs::read_dir(mods_dir())? {
+        let dir = m?.path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let list = ModList::load(std::slice::from_ref(&dir), GAME_VERSION)?;
+        let id = list.mods()[0].id().to_string();
+        assert_eq!(
+            setting::layers(&list),
+            [Layer::Own(id.clone())],
+            "{}: its folder ai/ belongs in crates/f4x-ai/mods/{id}/",
+            dir.display()
+        );
+        mods.push(id);
+    }
+    assert!(!setting::mods().is_empty());
+    for id in setting::mods() {
+        assert!(
+            mods.iter().any(|m| m == id),
+            "crates/f4x-ai/mods/{id}: no such mod"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_mod_that_brings_ai_files_lays_them_over_those_the_crate_has_for_it() -> TestResult {
+    let id = *setting::mods().first().ok_or("a mod with settings")?;
+    let own = Layer::Own(id.to_string());
+    let content = [mods_dir().join(id).join("content"), shipped_dir()];
+    let content: Vec<_> = content.iter().map(|d| d.as_path()).collect();
+    let alone = setting::load_game(&content, std::slice::from_ref(&own))?;
+    assert_ne!(setting::of(&alone), setting::shipped());
+    let dir = TestDir::new("ai-setting-over");
+    let more = setting::of(&alone).strategy.attack.attack_force + 1.0;
+    let text = format!("Patch(attack: (attack_force: {more:?}))");
+    std::fs::write(dir.join(setting::STRATEGY), text)?;
+    let both = setting::load_game(&content, &[Layer::folder(&*dir), own])?;
+    let mut want = setting::of(&alone).clone();
+    want.strategy.attack.attack_force = more;
+    assert_eq!(setting::of(&both), &want);
     Ok(())
 }
 
@@ -116,6 +165,7 @@ fn the_races_retorts_and_spells_a_lever_names_must_be_there() {
     refuse("race", |s| s.width.tall_races.push(Id::new(NOWHERE)));
     refuse("retort", |s| s.width.wide_retorts.push(Id::new(NOWHERE)));
     refuse("retort", |s| s.width.tall_retorts.push(Id::new(NOWHERE)));
+    refuse("building", |s| s.economy.sell_order.push(Id::new(NOWHERE)));
     refuse("spell", |s| {
         s.opinion.enchantments[0].spell = Id::new(NOWHERE)
     });

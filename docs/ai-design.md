@@ -119,8 +119,8 @@ there; `attack.rs` **when**.
 - **Taxes and split** (`economy.rs`, `phase.rs`): the lowest tax with a small surplus; the smallest mana share
   covering upkeep, the rest research, a fifth skill; on the way to the Spell of Mastery see section 7.
 - **Shortfall**: chooses what to give up (what costs most of the missing resource, then cheapest to replace);
-  for gold, first sells buildings with an upkeep, in the order of `ai_sale_rank` in `buildings.ron`; one without a
-  rank is kept.
+  for gold, first sells buildings with an upkeep, in the order of `economy.sell_order`; one not
+  in it is kept.
 - **Heroes, items, mercenaries** (`offer.rs`, `craft.rs`): offers by the original's rules; an item is bought
   when worth its price; a hero takes the most useful item; Enchant Item and Create Artifact fill empty slots.
 - **Neutral players** (`alchemy.rs`) turn all mana into gold.
@@ -184,7 +184,8 @@ turn it casts if the wizard may, then orders units (`battle/order.rs`).
 
 Both lever files are complete; a missing value is an error. `AIS_<NAME>`/`AIK_<NAME>` override for one run
 (`overrides.rs`, `lever.rs`). Their types and loading are in `src/setting/`; their limits in `content/limits.ron`; a mod
-changes them in its folder `ai/`. They are the AI's own: `f4x-def` and `f4x-core` know nothing of them. A loaded
+of the game changes them in `crates/f4x-ai/mods/<mod id>/`, built into the crate too (`build.rs`; a mod made elsewhere
+in its folder `ai/`). They are the AI's own: `f4x-def` and `f4x-core` know nothing of them. A loaded
 `Content` carries them (`Content::attach`), put there by `f4x_ai::setting::load_game`, which every host that plays with
 mods uses. The learned battle AI uses the scripted one as baseline and expert.
 
@@ -194,7 +195,8 @@ mods uses. The learned battle AI uses the scripted one as baseline and expert.
   orders, dropped plans, failed settlers, units adrift, spells cast. `--grant-mastery`, `--mastery off`,
   `--from SAVE`, `soak-diff`. Long runs go through `scripts/cool_run.sh`.
 - **New against old** (`soak-versus`, `scripts/ai_battle.py`): `scripts/fork_ai.py` freezes the AI as
-  `crates/f4x-ai-ref` (git-ignored) with the AI files of the mods; the tool never forks it itself, so a run never
+  `crates/f4x-ai-ref` (git-ignored) with all its settings, those of the mods too; a run with a mod whose AI settings
+  only the live AI has is refused. The tool never forks it itself, so a run never
   compares the AI to itself. Each side fights its battles with its own battle AI. `AIS_`/`AIK_` change the live AI alone;
   the reference reads `AIRS_`/`AIRK_`.
 - **Battle strength**: the scripted AI against `baseline`, both sides of the same armies.

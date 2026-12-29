@@ -10,14 +10,11 @@ use std::collections::HashSet;
 fn every_lever_is_inside_its_limits_and_every_limit_is_about_a_lever() -> TestResult {
     let limits = setting::limits();
     let mut all = vec![setting::shipped().clone()];
-    for m in std::fs::read_dir(mods_dir())? {
-        let dir = m?.path();
-        if dir.join("ai").is_dir() {
-            let layers = [dir.join("content"), shipped_dir()];
-            let layers: Vec<_> = layers.iter().map(|d| d.as_path()).collect();
-            let content = setting::load_game(&layers, &[&dir.join("ai")])?;
-            all.push(setting::of(&content).clone());
-        }
+    for id in setting::mods() {
+        let layers = [mods_dir().join(id).join("content"), shipped_dir()];
+        let layers: Vec<_> = layers.iter().map(|d| d.as_path()).collect();
+        let content = setting::load_game(&layers, &[setting::Layer::Own(id.to_string())])?;
+        all.push(setting::of(&content).clone());
     }
     let mut levers = HashSet::new();
     for setting::AiSettings { strategy, battle } in &all {

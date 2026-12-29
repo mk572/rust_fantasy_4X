@@ -94,8 +94,6 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
         .map(PathBuf::as_path)
         .chain([env.content.as_path()])
         .collect();
-    let mod_ai = mods.layers(Part::Ai);
-    let ai_dirs: Vec<&Path> = mod_ai.iter().map(PathBuf::as_path).collect();
     let mod_assets = mods.layers(Part::Assets);
     let mod_art: Vec<PathBuf> = mod_assets.iter().map(|d| d.join("art")).collect();
     let client_dirs: Vec<PathBuf> = mods
@@ -120,11 +118,12 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
     );
     let texts = crate::text::load_texts(&lang_layers, &language)
         .map_err(|e| Failed::other(base, "content_issue.mod_texts_failed", e))?;
-    let mut content = f4x_ai::setting::load_game(&content_dirs, &ai_dirs).map_err(|e| {
-        Failed::refused(issue_screen::rows(&e.issues, &texts, |file| {
-            issue_screen::layer_name(file, &mods, &texts)
-        }))
-    })?;
+    let mut content = f4x_ai::setting::load_game(&content_dirs, &f4x_ai::setting::layers(&mods))
+        .map_err(|e| {
+            Failed::refused(issue_screen::rows(&e.issues, &texts, |file| {
+                issue_screen::layer_name(file, &mods, &texts)
+            }))
+        })?;
     content.mods = mods.records();
     let (help, help_left_out) =
         f4x_def::load::load_help_checked(&[&lang_layers[..], &layers[..]].concat(), &language)

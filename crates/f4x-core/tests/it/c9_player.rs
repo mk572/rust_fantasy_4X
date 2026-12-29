@@ -508,9 +508,7 @@ fn the_income_at_a_power_split_is_the_income_once_that_split_is_set_and_asking_c
 #[test]
 fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_its_size_and_level_set(
 ) {
-    use f4x_core::player::offer::{
-        ai_accepts_mercenaries, mercenary_level, mercenary_pool, mercenary_price, OfferKind,
-    };
+    use f4x_core::player::offer::{mercenary_level, mercenary_pool, mercenary_price, OfferKind};
     use f4x_core::rules::Stat;
     for (name, mut w) in worlds() {
         let p = wizards(&w)[0];
@@ -602,16 +600,6 @@ fn a_company_offered_is_drawn_from_the_races_of_the_wizards_planes_at_the_price_
                 "{name}"
             );
         }
-        let ai_first = offer_rules.ai_first_turn;
-        let gold = HalfInt::from_int(200);
-        assert!(ai_accepts_mercenaries(&offer_rules, ai_first, 100, gold));
-        assert!(!ai_accepts_mercenaries(&offer_rules, ai_first, 101, gold));
-        assert!(!ai_accepts_mercenaries(
-            &offer_rules,
-            ai_first - 1,
-            100,
-            gold
-        ));
     }
 }
 

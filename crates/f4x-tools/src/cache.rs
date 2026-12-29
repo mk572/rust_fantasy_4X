@@ -14,6 +14,7 @@ const SOURCES: &[&str] = &[
     "crates/f4x-newgame/src",
     "crates/f4x-ai-ref/src",
     "crates/f4x-ai-ref/content",
+    "crates/f4x-ai-ref/mods",
     "crates/f4x-tools/src",
     "Cargo.lock",
     "crates/f4x-def/content",

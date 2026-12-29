@@ -56,7 +56,7 @@
     // company's level and size (one more from each roll-plus-fame reached); a mercenary's price, a hero's
     // price for each level, and the fame a hero needs ((cost - base) / per below the fame), in tries.
     // A computer wizard takes a hero or an item that costs at most a share of its gold.
-    offer: (ai_hero_gold_percent: 90, ai_item_gold_percent: 50, first_turn: 30, ai_first_turn: 50, max_chance: 10, ai_bonus: 10, item_price_markup: 3,
+    offer: (first_turn: 30, max_chance: 10, ai_bonus: 10, item_price_markup: 3,
         item_chance: (base: 2, fame_per: 25), mercenary_chance: (base: 1, fame_per: 20), hero_chance: (base: 3, fame_per: 25),
         mercenary_level_from: [61, 91], mercenary_count_from: [61, 91], mercenary_price_percent: 150, mercenary_level_percent: 50,
         hero_level_percent: 25, hero_fame_base: 100, hero_fame_per: 10, hero_tries: 10, hero_one_in: [], hero_fame_weight: 0),

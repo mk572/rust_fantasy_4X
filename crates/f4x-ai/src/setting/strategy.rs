@@ -3,7 +3,7 @@
 use f4x_def::issue::Issues;
 use f4x_def::map::TerrainClass;
 use f4x_def::rules::focus::Focus;
-use f4x_def::rules::{Id, RaceDef, Realm, RetortDef, Rules, SpellDef};
+use f4x_def::rules::{BuildingId, Id, RaceDef, Realm, RetortDef, Rules, SpellDef};
 use serde::{Deserialize, Serialize};
 
 use super::lever::{allows, levers, Lever, OverrideError};
@@ -123,7 +123,8 @@ levers!(
     }
 );
 
-levers!(EconomyLevers {
+levers!(
+    EconomyLevers {
     max_tax_rate: u8,
     net: i32,
     ships: usize,
@@ -145,6 +146,9 @@ levers!(EconomyLevers {
     army_maniacal: i32,
     army_fierce: i32,
     army_peaceful: i32,
+}
+lists {
+    sell_order: Vec<BuildingId>,
 });
 
 levers!(BuildingLevers {
@@ -238,6 +242,10 @@ levers!(SplitLevers {
 });
 
 levers!(ItemLevers {
+    hero_gold_percent: i32,
+    item_gold_percent: i32,
+    mercenary_turn: u32,
+    mercenary_gold_percent: i32,
     craft_max_value: i32,
     craft_powers: usize,
     use_suits_percent: i32,
@@ -826,7 +834,12 @@ impl StrategyAiRules {
         o.threat_favors.retain(|(s, _)| !off(s.num()));
     }
 
-    /// Tells of each race, retort and spell it names that the content does not have.
+    /// Leaves out the buildings that are switched off.
+    pub(super) fn forget_buildings(&mut self, off: impl Fn(u16) -> bool) {
+        self.economy.sell_order.retain(|b| !off(b.num()));
+    }
+
+    /// Tells of each race, retort, building and spell it names that the content does not have.
     pub(super) fn check_names(&self, r: &Rules, p: &mut Issues) {
         const F: &str = super::STRATEGY;
         let w = &self.width;
@@ -859,6 +872,11 @@ impl StrategyAiRules {
         for &n in self.research.late.iter() {
             if r.spells.try_get(n).is_none() {
                 p.dangling(F, "research", "late", "spell", n);
+            }
+        }
+        for &n in self.economy.sell_order.iter() {
+            if r.buildings.try_get(n).is_none() {
+                p.dangling(F, "economy", "sell_order", "building", n);
             }
         }
         let v = &self.spell_value;
