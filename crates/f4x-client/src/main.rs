@@ -738,7 +738,6 @@ async fn main() {
         client: client_content.clone(),
         lang: lang_content.clone(),
         content: shipped_content.clone(),
-        audio: options.audio.clone(),
         player: PathBuf::from("."),
     };
     let loaded = match startup::load(&env, &mod_dirs, &texts) {

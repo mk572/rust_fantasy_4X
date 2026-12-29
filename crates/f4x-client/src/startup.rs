@@ -17,7 +17,6 @@ pub(crate) struct Env {
     pub client: PathBuf,
     pub lang: PathBuf,
     pub content: PathBuf,
-    pub audio: PathBuf,
     pub player: PathBuf,
     pub accepted: Vec<Pair>,
 }
@@ -147,11 +146,7 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
         .map_err(|e| Failed::other(&texts, "content_issue.tables_failed", e))?;
     let event_texts = crate::event_message::load_layers(&lang_layers, &language)
         .map_err(|e| Failed::other(&texts, "content_issue.event_texts_failed", e))?;
-    let sound_dirs: Vec<PathBuf> = mod_assets
-        .iter()
-        .map(|d| d.join("audio"))
-        .chain([env.audio.clone()])
-        .collect();
+    let sound_dirs: Vec<PathBuf> = mod_assets.iter().map(|d| d.join("audio")).collect();
     Ok(Loaded {
         mods,
         content: std::sync::Arc::new(content),
@@ -174,7 +169,6 @@ impl App {
             client: self.client_dir.clone(),
             lang: self.lang_dir.clone(),
             content: self.content_dir.clone(),
-            audio: self.audio_dir.clone(),
             player: self.player_dir.clone(),
             accepted: self.accepted_mods.clone(),
         }
@@ -248,7 +242,7 @@ impl App {
             .with_mods(mod_art);
         }
         if self.sound_on {
-            self.audio = crate::audio::Audio::scan(&sound_dirs, tables.sounds);
+            self.audio = crate::audio::Audio::scan(&sound_dirs, &self.audio_dir, tables.sounds);
         }
         let own_keys = self.player_dir.join(crate::player_files::FOLDER);
         let key_folders: Vec<&Path> = layers

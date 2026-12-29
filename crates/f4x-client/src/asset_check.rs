@@ -79,9 +79,8 @@ pub fn missing_assets(
         .layers(Part::Assets)
         .iter()
         .map(|d| d.join("audio"))
-        .chain([audio_dir.to_path_buf()])
         .collect();
-    let sounds = Audio::scan(&audio_dirs, SoundTable::default());
+    let sounds = Audio::scan(&audio_dirs, audio_dir, SoundTable::default());
     let mut issues = Vec::new();
     let mut missing = |file: &Path, at: String, what: String| {
         issues.push(

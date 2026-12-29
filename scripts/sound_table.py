@@ -7,7 +7,7 @@ author's own copy of the game, and the units' sound bytes (high nibble the move 
 melee sound) from the ReMoM clone (`NEXTTURN.c`, which sets them at start-up). The numbers come from the
 committed `crates/f4x-def/content/spells.ron` and `crates/f4x-def/content/units.ron`. A spell added after the
 original takes the cast sound of the Caster of Magic DLC's row of the same name (`--dlc`; the DLC adds no unit
-sounds); Warlord's Tree of Knowledge has no row there and stays silent. What plays when is `docs/sound.md`.
+sounds), and an added global enchantment that row's music; Warlord's Tree of Knowledge has no row there and stays silent. What plays when is `docs/sound.md`.
 
 Usage:
     python3 -I scripts/sound_table.py [--game DIR] [--dlc DIR] [--remom DIR] [--out FILE]
@@ -46,6 +46,16 @@ GLOBAL_SPELLS = [
     "crusade",
     "just_cause",
     "holy_arms",
+]
+# Global enchantments added after the original: their music is in the same byte of the DLC's row of the same name.
+ADDED_GLOBAL_SPELLS = [
+    "aether_binding",
+    "seismic_mastery",
+    "fairy_ring",
+    "power_link",
+    "doomsday",
+    "divine_order",
+    "enlightenment",
 ]
 # The heroes a later version remakes sound like the hero they are made from, whose pictures they have too.
 REMADE_HEROES = {
@@ -128,7 +138,7 @@ def main(argv):
     unit_nums = [n for n, _ in unit_rows]
     spell_names, unit_names = dict(spell_rows), dict(unit_rows)
     spell_by_id = {name: n for n, name in spell_rows}
-    unknown = [i for i in GLOBAL_SPELLS + list(BORROWED) if i not in spell_by_id]
+    unknown = [i for i in GLOBAL_SPELLS + ADDED_GLOBAL_SPELLS + list(BORROWED) if i not in spell_by_id]
     if unknown:
         sys.exit(f"not in spells.ron: {unknown}")
     global_nums = {spell_by_id[i] for i in GLOBAL_SPELLS}
@@ -150,15 +160,19 @@ def main(argv):
     # compared without regard to case; the DLC lacks Tree of Knowledge (Warlord's), which stays silent.
     dlc_entry = read_lbx(args.dlc / "SPELLDAT.LBX")[0]
     dlc_count, dlc_size = struct.unpack_from("<HH", dlc_entry, 0)
-    dlc_sound = {}
+    dlc_sound, dlc_music = {}, {}
     for i in range(dlc_count):
         row = dlc_entry[4 + i * dlc_size:4 + (i + 1) * dlc_size]
-        dlc_sound[row[:19].split(b"\0")[0].decode("latin1").lower()] = struct.unpack_from("<b", row, 30)[0]
+        name = row[:19].split(b"\0")[0].decode("latin1").lower()
+        dlc_sound[name] = struct.unpack_from("<b", row, 30)[0]
+        dlc_music[name] = 19 + row[32]
     names = spell_name_texts()
     for n in spell_nums[count - 1:]:
         sound = dlc_sound.get(names.get(n, "").lower(), 0)
         if sound:
             spells[n] = sound
+    for spell in ADDED_GLOBAL_SPELLS:
+        music[spell_by_id[spell]] = dlc_music[names[spell_by_id[spell]].lower()]
     for spell, entry_no in BORROWED.items():
         music[spell_by_id[spell]] = entry_no
     missing = [s for s in global_nums if s not in music]

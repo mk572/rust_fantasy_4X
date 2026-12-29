@@ -1,16 +1,38 @@
 // The scenes of the global enchantments that Warlord gives a piece of music of its own (`CustomSound` in `spells.ini`; the file
 // is `Music/NNN.wav` of the mod, made into `assets-local/audio/warlord/NNN.ogg` by `scripts/warlord_mod_art.py --music`).
-// The other pieces the mod's spells name are the Windows program's own. The spells of 302 and up are placeholders
+// The other pieces the mod's spells name are the Windows program's own, which are the original's songs under other numbers
+// (`SONGS` in `scripts/windows_sound.py`): `music/NNN` is the original's number. The spells of 302 and up are placeholders
 // that hold their numbers for now; the Windows-only ones below 300 are numbered the script's + 400.
 (
     global_music: {
         74 /* great_unsummoning */: "warlord/125",
+        159 /* charm_of_life */: "music/070",
+        197 /* evil_omens */: "music/016",
         228 /* survival_instinct */: "warlord/124",
+        233 /* final_wave */: "music/027",
+        245 /* power_link */: "music/010",
+        301 /* death_reckoning */: "music/027",
         302 /* great_unbinding */: "warlord/125",
         303 /* ice_age */: "warlord/126",
+        319 /* arcane_conference */: "music/034",
+        348 /* domain_of_enchanter */: "music/011",
         356 /* divine_judgement */: "warlord/127",
         357 /* denoucement */: "warlord/128",
+        434 /* planetary_mastery */: "music/027",
+        479 /* rune_formation_array */: "music/010",
+        618 /* darkest_hour */: "music/018",
+        619 /* dance_of_death */: "music/027",
         623 /* nature_embrace */: "warlord/124",
+        625 /* ruler_of_underworld */: "music/002",
+        627 /* chaos_embrace */: "music/015",
+        628 /* inner_power */: "music/029",
+        641 /* spirit_of_community */: "music/013",
+        642 /* heart_of_solidarity */: "music/004",
+        648 /* mariner_mastery */: "music/011",
+        649 /* magocracy */: "music/038",
         659 /* natural_selection */: "warlord/124",
+        661 /* angelic_guardians */: "music/013",
+        667 /* blood_and_iron */: "music/006",
+        669 /* state_of_rot */: "music/020",
     },
 )

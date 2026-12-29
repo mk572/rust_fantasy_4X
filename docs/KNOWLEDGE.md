@@ -758,6 +758,10 @@ on it, because its author sets brackets; read those few with this in mind.
   same AI without it on the maps of the second: 20:21. Research is lower after 100 turns (2199 against 2620) and no
   longer after 200 (15007 against 14254). Warlord has it; the base game was not tried.
 - Over 200 turns (30 new maps, two wizards) 16:10, with more production, power and research than the old AI.
+- No gain (Warlord, 60 maps of 100 turns, games won new : reference): calling creatures for the capital at once while a
+  neighbour is stronger, whatever the mana share and the reserve, 19:18; with 20 more of the power moved to mana for it,
+  17:18; with it and upkeep spells allowed up to 80 instead of 55 percent of the power on mana (`most_mana_share`), 19:18.
+  Not in the game.
 
 ## An AI and its frozen copy share whatever is outside the crate (29 December 2026)
 

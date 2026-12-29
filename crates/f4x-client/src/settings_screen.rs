@@ -16,8 +16,9 @@ use crate::view::{App, Screen};
 
 const ROWS: &[(Pref, f32, f32)] = &[
     (Pref::SoundEffects, 31.0, 52.0),
-    (Pref::BackgroundMusic, 31.0, 63.0),
-    (Pref::EventMusic, 31.0, 74.0),
+    (Pref::BackgroundMusic, 31.0, 61.0),
+    (Pref::EventMusic, 31.0, 70.0),
+    (Pref::WindowsSounds, 31.0, 79.0),
     (Pref::CitySpellEvents, 31.0, 101.0),
     (Pref::OverlandSpellEvents, 31.0, 112.0),
     (Pref::SummoningEvents, 31.0, 123.0),
@@ -44,6 +45,7 @@ pub(crate) fn help_topic(pref: Pref) -> u16 {
         Pref::SoundEffects => 675,
         Pref::BackgroundMusic => 676,
         Pref::EventMusic => 677,
+        Pref::WindowsSounds => 813,
         Pref::CitySpellEvents => 678,
         Pref::OverlandSpellEvents => 679,
         Pref::SummoningEvents => 680,

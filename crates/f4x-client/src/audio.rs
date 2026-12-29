@@ -169,8 +169,21 @@ fn ready<F: Future>(future: F) -> Option<F::Output> {
     }
 }
 
+type Files = HashMap<Key, PathBuf>;
+
+/// The folder of the Windows version's recordings, beside that of the original's: the same songs and effects
+/// under the same names (`scripts/windows_sound.py`).
+fn windows_dir(own: &Path) -> PathBuf {
+    let mut name = own.file_name().unwrap_or_default().to_os_string();
+    name.push("-windows");
+    own.with_file_name(name)
+}
+
 pub(crate) struct Audio {
-    files: HashMap<String, PathBuf>,
+    of_mods: Files,
+    original: Files,
+    windows: Files,
+    windows_first: bool,
     loaded: HashMap<Key, Option<Sound>>,
     playing: Option<(Track, Option<Sound>)>,
     pub battle_track: Option<(PlayerId, Track)>,
@@ -187,7 +200,10 @@ pub(crate) struct Audio {
 impl Audio {
     pub fn silent() -> Self {
         Self {
-            files: HashMap::new(),
+            of_mods: Files::new(),
+            original: Files::new(),
+            windows: Files::new(),
+            windows_first: false,
             loaded: HashMap::new(),
             playing: None,
             battle_track: None,
@@ -213,20 +229,18 @@ impl Audio {
         opened
     }
 
-    pub fn scan(dirs: &[PathBuf], table: SoundTable) -> Self {
+    pub fn scan(mod_dirs: &[PathBuf], own: &Path, table: SoundTable) -> Self {
         let mut audio = Self::silent();
         audio.table = table;
-        for dir in dirs.iter().rev() {
-            audio.scan_one(dir);
+        for dir in mod_dirs.iter().rev() {
+            Self::scan_folder(&mut audio.of_mods, dir, "");
         }
+        Self::scan_folder(&mut audio.original, own, "");
+        Self::scan_folder(&mut audio.windows, &windows_dir(own), "");
         audio
     }
 
-    fn scan_one(&mut self, dir: &Path) {
-        self.scan_folder(dir, "");
-    }
-
-    fn scan_folder(&mut self, folder: &Path, relative: &str) {
+    fn scan_folder(files: &mut Files, folder: &Path, relative: &str) {
         let Ok(entries) = std::fs::read_dir(folder) else {
             return;
         };
@@ -240,7 +254,7 @@ impl Audio {
                 continue;
             };
             if path.is_dir() {
-                self.scan_folder(&path, &format!("{relative}{name}/"));
+                Self::scan_folder(files, &path, &format!("{relative}{name}/"));
                 continue;
             }
             let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("");
@@ -251,30 +265,57 @@ impl Audio {
             if relative.is_empty() {
                 continue;
             }
-            self.files.insert(format!("{relative}{stem}"), path.clone());
+            files.insert(format!("{relative}{stem}"), path.clone());
             let digits: String = stem.chars().take_while(char::is_ascii_digit).collect();
             if !digits.is_empty()
                 && digits.len() < stem.len()
                 && stem[digits.len()..].starts_with('_')
             {
-                self.files.insert(format!("{relative}{digits}"), path);
+                files.insert(format!("{relative}{digits}"), path);
             }
         }
     }
 
     pub fn has_sound(&self, key: &str) -> bool {
-        self.files.contains_key(key)
+        self.file(key).is_some()
+    }
+
+    /// A mod's file, else the chosen version's, else the other version's.
+    fn file(&self, key: &str) -> Option<&PathBuf> {
+        let (first, second) = if self.windows_first {
+            (&self.windows, &self.original)
+        } else {
+            (&self.original, &self.windows)
+        };
+        [&self.of_mods, first, second]
+            .into_iter()
+            .find_map(|files| files.get(key))
+    }
+
+    /// Chooses the version whose recordings come first; the running piece starts again in it.
+    pub fn prefer_windows(&mut self, windows: bool) {
+        if self.windows_first == windows {
+            return;
+        }
+        self.windows_first = windows;
+        for sound in self.loaded.drain().filter_map(|(_, sound)| sound) {
+            stop_sound(&sound);
+        }
+        if let Some((_, Some(sound))) = self.playing.take() {
+            stop_sound(&sound);
+        }
     }
 
     pub fn has_files(&self) -> bool {
-        !self.files.is_empty()
+        [&self.of_mods, &self.original, &self.windows]
+            .iter()
+            .any(|files| !files.is_empty())
     }
 
     fn load(&mut self, key: Key) -> Option<&Sound> {
         if !self.loaded.contains_key(&key) {
             let sound = self
-                .files
-                .get(&key)
+                .file(&key)
                 .and_then(|p| std::fs::read(p).ok())
                 .and_then(|bytes| ready(load_sound_from_bytes(&bytes)))
                 .and_then(Result::ok);
@@ -337,8 +378,7 @@ impl Audio {
         }
         let Some(track) = allowed else { return };
         let sound = self
-            .files
-            .get(&track.key())
+            .file(&track.key())
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|bytes| ready(load_sound_from_bytes(&bytes)))
             .and_then(Result::ok);
@@ -394,6 +434,8 @@ impl App {
     pub(crate) fn update_audio(&mut self, input: &Input) {
         self.audio
             .set_volumes(self.prefs.music_volume, self.prefs.effects_volume);
+        self.audio
+            .prefer_windows(self.prefs.get(Pref::WindowsSounds));
         self.audio.effects_on = self.prefs.get(Pref::SoundEffects);
         self.audio.music_on = self.prefs.get(Pref::BackgroundMusic);
         self.audio.event_music_on = self.prefs.get(Pref::EventMusic);
@@ -634,16 +676,16 @@ mod tests {
         std::fs::write(dir.join("soundfx/readme.txt"), b"x")?;
         std::fs::write(dir.join("music/104_main_menu.ogg"), b"x")?;
         std::fs::write(dir.join("music/104_main_menu.xmi"), b"x")?;
-        let a = Audio::scan(&[dir.to_path_buf()], SoundTable::default());
+        let a = Audio::scan(&[], &dir, SoundTable::default());
         assert!(a.has_sound(&fx(2)));
         assert!(a.has_sound("soundfx/002_left_btn_clk"));
         assert!(a.has_sound(&Archive::Music.key(104)));
-        assert_eq!(a.files.len(), 4);
+        assert_eq!(a.original.len(), 4);
         std::fs::create_dir_all(dir.join("mymod/deep"))?;
         std::fs::write(dir.join("mymod/deep/zap.wav"), b"x")?;
-        let a = Audio::scan(&[dir.to_path_buf()], SoundTable::default());
+        let a = Audio::scan(&[], &dir, SoundTable::default());
         assert!(a.has_sound("mymod/deep/zap"));
-        assert!(!Audio::scan(&[dir.join("none")], SoundTable::default()).has_files());
+        assert!(!Audio::scan(&[], &dir.join("none"), SoundTable::default()).has_files());
         Ok(())
     }
 
@@ -657,15 +699,51 @@ mod tests {
         std::fs::write(own.join("soundfx/002_click.ogg"), b"x")?;
         std::fs::write(own.join("soundfx/003_other.ogg"), b"x")?;
         std::fs::write(high.join("soundfx/002_mine.ogg"), b"x")?;
-        let a = Audio::scan(&[high.clone(), own.clone()], SoundTable::default());
-        assert_eq!(
-            a.files.get(&fx(2)),
-            Some(&high.join("soundfx/002_mine.ogg"))
-        );
-        assert_eq!(
-            a.files.get(&fx(3)),
-            Some(&own.join("soundfx/003_other.ogg"))
-        );
+        let a = Audio::scan(std::slice::from_ref(&high), &own, SoundTable::default());
+        assert_eq!(a.file(&fx(2)), Some(&high.join("soundfx/002_mine.ogg")));
+        assert_eq!(a.file(&fx(3)), Some(&own.join("soundfx/003_other.ogg")));
         Ok(())
+    }
+
+    #[test]
+    fn the_chosen_versions_recording_plays_and_the_other_versions_fills_its_gaps(
+    ) -> f4x_def::testdir::TestResult {
+        let root = f4x_def::testdir::TestDir::new("audio-versions");
+        let own = root.join("audio");
+        let windows = windows_dir(&own);
+        for (dir, name) in [
+            (&own, "001_a"),
+            (&own, "002"),
+            (&windows, "002"),
+            (&windows, "003"),
+        ] {
+            std::fs::create_dir_all(dir.join("soundfx"))?;
+            std::fs::write(dir.join(format!("soundfx/{name}.ogg")), b"x")?;
+        }
+        let mut a = Audio::scan(&[], &own, SoundTable::default());
+        for (windows_first, both) in [(false, &own), (true, &windows)] {
+            a.prefer_windows(windows_first);
+            assert_eq!(a.file(&fx(1)), Some(&own.join("soundfx/001_a.ogg")));
+            assert_eq!(a.file(&fx(2)), Some(&both.join("soundfx/002.ogg")));
+            assert_eq!(a.file(&fx(3)), Some(&windows.join("soundfx/003.ogg")));
+        }
+        std::fs::remove_dir_all(&own)?;
+        let a = Audio::scan(&[], &own, SoundTable::default());
+        assert!(a.has_files() && a.has_sound(&fx(2)));
+        Ok(())
+    }
+
+    #[test]
+    fn changing_the_version_starts_the_running_piece_again() {
+        let mut a = Audio::silent();
+        a.music_on = true;
+        let track = Track::looping(music::MAIN_MENU);
+        a.music(Some(track));
+        a.prefer_windows(false);
+        assert_eq!(a.current(), Some(track));
+        a.prefer_windows(true);
+        assert_eq!(a.current(), None);
+        a.music(Some(track));
+        assert_eq!(a.current(), Some(track));
     }
 }

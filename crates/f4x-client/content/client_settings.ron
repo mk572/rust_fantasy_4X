@@ -18,6 +18,7 @@
         "sound_effects": true,
         "background_music": true,
         "event_music": true,
+        "windows_sounds": false,    // true: the recordings of the Windows version play; false: those of the original; a file one version lacks is taken from the other
         "city_spell_events": true,
         "overland_spell_events": true,
         "summoning_events": true,
