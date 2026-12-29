@@ -231,6 +231,8 @@ a table in `World` (`world_event/`); events have no timers.
   still works.
 - **Score:** spells known 1, citizens / 2, 50 per wizard defeated, 2 per fame, `2000 - 2 x turn` while the
   fortress stands and no rival cast Mastery, 250 for Mastery; scaled by `scoring.score_percent`.
+  With `score.flat` in the rules (both mods for Windows) none of that counts: a base times the world's size, the level and the
+  options, and who loses keeps a percent that grows with the turns.
 - The client plays the original's scenes (`end_scene.rs`), then the score screen (new game, look at map, quit).
 
 ## 15. What a player knows

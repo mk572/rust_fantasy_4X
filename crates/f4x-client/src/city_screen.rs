@@ -293,13 +293,19 @@ impl App {
         Some((self.art.building_file(num)?.to_string(), 0))
     }
 
-    fn city_sprite(&self, cell: crate::cityscape::Cell) -> Option<(String, usize, f32)> {
+    fn city_sprite(&mut self, cell: crate::cityscape::Cell) -> Option<(String, usize, f32)> {
         use crate::cityscape::Cell;
         let magic = |entry| ("cityscap".to_string(), entry);
         let ((source, entry), up) = match cell {
             Cell::Building(num) => (self.building_picture(num)?, 32.0),
             Cell::Circle(entry) | Cell::Magic(entry) => (magic(entry), 32.0),
             Cell::Fortress(entry) => (magic(entry), 47.0),
+            Cell::Spell(num) => {
+                let (file, entry) = self.art.spell_picture(num, &Role::City)?;
+                let tex = self.art.picture(&file, entry, 0)?;
+                let height = crate::resolution::logical_size(tex).y;
+                ((file, entry), height - 1.0)
+            }
             _ => return None,
         };
         Some((source, entry, up))
@@ -907,6 +913,9 @@ impl App {
                 Show::Building { entry, shape } if enchanted(c.spell) => {
                     magic.push((cs::Cell::Magic(entry), shape));
                 }
+                Show::Picture { shape } if enchanted(c.spell) => {
+                    magic.push((cs::Cell::Spell(c.spell), shape));
+                }
                 _ => {}
             }
         }
@@ -994,8 +1003,15 @@ impl App {
             .unwrap_or((4, false));
         let r = lay.rect(x0, y0, 205.0, 96.0);
         let dpi = screen_dpi_scale();
-        let _ = dpi;
-        if !self.city_pic(lay, "cityscap", if myrror { 8 } else { 0 }, frame, x0, y0) {
+        let own_ground = shows
+            .iter()
+            .filter(|&&(_, show)| show == Show::OwnGround && !flies)
+            .find_map(|&(spell, _)| self.art.spell_picture(spell, &Role::CityGround));
+        let ground = match &own_ground {
+            Some((file, entry)) => self.city_pic(lay, file, *entry, usize::from(myrror), x0, y0),
+            None => self.city_pic(lay, "cityscap", if myrror { 8 } else { 0 }, frame, x0, y0),
+        };
+        if !ground {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.35, 0.5, 0.3, 1.0));
         }
         let (mut river, mut ocean, mut mountain, mut hills) = (false, false, false, false);
@@ -1122,6 +1138,16 @@ impl App {
                         let frames = self.art.frames(&source, entry);
                         let frame = cs::looped_frame(building_counter, frames);
                         let fade = fades(idx);
+                        // A tall picture in the back row would stand out over the frame.
+                        let tall = sy - up < y0;
+                        if tall {
+                            clip(Some((
+                                (r.x * dpi) as i32,
+                                (r.y * dpi) as i32,
+                                (r.w * dpi) as i32,
+                                (r.h * dpi) as i32,
+                            )));
+                        }
                         match fade {
                             Some(percent) => self.city_pic_fading(
                                 lay,
@@ -1133,6 +1159,9 @@ impl App {
                             None => {
                                 self.city_pic(lay, &source, entry, frame, sx, sy - up);
                             }
+                        }
+                        if tall {
+                            clip(None);
                         }
                         let rules = &self.game.content().rules;
                         let darkened = matches!(idx, cs::Cell::Building(n) if rules.buildings.iter().any(|(b, d)| b.num() == n && d.tags.contains(&f4x_def::rules::BuildingTag::Religious)));

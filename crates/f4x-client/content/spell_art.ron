@@ -1,7 +1,8 @@
 // The pictures of each spell by their use (`role`): files under the asset root, without `_NN.png`; a
 // file's frames animate. `shared` are pictures of no one spell. `Icon` is a lasting spell's picture in a
 // unit's list, `Curse` the animation over a cursed unit in a battle, `CityIcon` and `Ward` the pictures along
-// the bottom of a city, `FieldIcon` the one in the battle's strip. Read by the client.
+// the bottom of a city, `City` what stands in it, `CityGround` its ground (frame 0 on Arcanus, 1 on Myrror),
+// `FieldIcon` the one in the battle's strip. Read by the client.
 (
     shared: [
         (file: "screens/city_screen/cityscape/cityscap_094", role: Ward("death")),
@@ -184,8 +185,8 @@
         244 /* fairy_ring */: [(file: "spells/fairy_ring/specfx_022", role: Global)],
         245 /* power_link */: [(file: "spells/power_link/specfx_020", role: Global)],
         246 /* divine_order */: [(file: "spells/divine_order/specfx_035", role: Global)],
-        247 /* altar_of_peace */: [(file: "spells/altar_of_peace/cityscap_085", role: CityIcon)],
-        248 /* uranus_blessing */: [(file: "screens/city_screen/cityscape/cityscap_101", role: CityIcon)],
+        247 /* altar_of_peace */: [(file: "spells/altar_of_peace/cityscap_085", role: City)],
+        248 /* uranus_blessing */: [(file: "spells/uranus_blessing/ground", role: CityGround)],
         254 /* supreme_light */: [(file: "spells/supreme_light/compix_005", role: FieldIcon)],
         249 /* land_linking */: [(file: "spells/land_linking/ability_070", role: Icon)],
         250 /* focus_magic */: [(file: "spells/focus_magic/ability_074", role: Icon)],
@@ -208,6 +209,11 @@
         (spell: 189 /* cursed_lands */, show: Ground(frame: 0)),
         (spell: 188 /* famine */, show: Ground(frame: 2)),
         (spell: 28 /* gaias_blessing */, show: Ground(frame: 3)),
+        // Caster of Magic's.
+        (spell: 235 /* drought */, show: Ground(frame: 2)),
+        (spell: 236 /* dark_ritual */, show: Building(entry: 81, shape: 1)),
+        (spell: 247 /* altar_of_peace */, show: Picture(shape: 1)),
+        (spell: 248 /* uranus_blessing */, show: OwnGround),
         (spell: 184 /* cloud_of_shadow */, show: Sky(arcanus: 91, myrror: 111)),
         (spell: 138 /* heavenly_light */, show: Sky(arcanus: 93, myrror: 113)),
         (spell: 109 /* chaos_rift */, show: Sky(arcanus: 92, myrror: 112)),

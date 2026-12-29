@@ -34,6 +34,7 @@ struct Args_ {
     check_only: bool,
     music: Option<MusicChoice>,
     windows: Option<PathBuf>,
+    warlord: Option<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -51,6 +52,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args_, CommandLine> {
         check_only: false,
         music: None,
         windows: None,
+        warlord: None,
     };
     let mut args = args;
     while let Some(arg) = args.next() {
@@ -59,12 +61,13 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args_, CommandLine> {
             "--check" => parsed.check_only = true,
             "--no-music" => parsed.music = Some(MusicChoice::Skip),
             "--download-roms" => parsed.music = Some(MusicChoice::Download),
-            "--game" | "--data" | "--roms" | "--windows" => {
+            "--game" | "--data" | "--roms" | "--windows" | "--warlord" => {
                 let folder = args.next().ok_or(CommandLine::NeedsFolder(arg.clone()))?;
                 match arg.as_str() {
                     "--game" => parsed.game = Some(folder.into()),
                     "--data" => parsed.data = Some(folder.into()),
                     "--windows" => parsed.windows = Some(folder.into()),
+                    "--warlord" => parsed.warlord = Some(folder.into()),
                     _ => parsed.music = Some(MusicChoice::Folder(folder.into())),
                 }
             }
@@ -111,7 +114,7 @@ fn run() -> Result<(), String> {
     if args.cli || args.game.is_some() || args.check_only {
         terminal::run(&say, &roots, args)
     } else {
-        gui::run(say, roots, args.windows)
+        gui::run(say, roots, args.windows, args.warlord)
     }
 }
 
@@ -182,7 +185,7 @@ mod tests {
 
     #[test]
     fn a_folder_option_without_its_folder_is_named() {
-        for option in ["--game", "--data", "--roms", "--windows"] {
+        for option in ["--game", "--data", "--roms", "--windows", "--warlord"] {
             match parsed(&[option]) {
                 Err(CommandLine::NeedsFolder(o)) => assert_eq!(o, option),
                 _ => panic!("{option} with no folder must name the option"),

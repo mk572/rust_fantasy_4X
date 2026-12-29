@@ -10,13 +10,14 @@ pub enum Bolt {
     Fireball,
     Ice,
     Doom,
+    Comet,
 }
 
 impl Bolt {
     pub fn frames(self) -> usize {
         match self {
             Bolt::Fire | Bolt::Ice => 11,
-            Bolt::Fireball => 16,
+            Bolt::Fireball | Bolt::Comet => 16,
             Bolt::Doom => 13,
         }
     }
@@ -27,6 +28,7 @@ impl Bolt {
             Bolt::Fireball => ((-14.0, -21.0), (110.0, -66.0), (-10.0, 6.0)),
             Bolt::Ice => ((-12.0, -20.0), (-110.0, -66.0), (10.0, 6.0)),
             Bolt::Doom => ((-14.0, -25.0), (0.0, -72.0), (0.0, 6.0)),
+            Bolt::Comet => ((-19.0, -36.0), (88.0, -96.0), (-8.0, 8.0)),
         }
     }
 }

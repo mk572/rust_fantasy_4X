@@ -68,11 +68,17 @@ pub enum Show {
         entry: usize,
         shape: u8,
     },
+    /// The spell's own picture (`Role::City`), among the buildings.
+    Picture {
+        shape: u8,
+    },
     Ground {
         frame: usize,
         #[serde(default)]
         flies: bool,
     },
+    /// The spell's own picture of the ground (`Role::CityGround`).
+    OwnGround,
     Sky {
         arcanus: usize,
         myrror: usize,

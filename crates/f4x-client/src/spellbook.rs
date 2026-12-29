@@ -800,6 +800,17 @@ impl BookUi {
         };
         let shown = app.names.spell(def.num).to_string();
         app.draw_styled(view, &style, &shown, x, y);
+        if def.reform {
+            // It is in force once it is researched, and is never cast.
+            app.draw_styled(
+                view,
+                &style.right(),
+                &app.text("spell.reform"),
+                x + 121.0,
+                y,
+            );
+            return;
+        }
         app.draw_styled(
             view,
             &style.right(),

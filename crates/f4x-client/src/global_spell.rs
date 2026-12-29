@@ -1,4 +1,4 @@
-//! The animation of a global enchantment being cast (`WIZ_GlobalSpellAnim`, `OVL_DrawGlobalAnim`,
+//! The animation of a global enchantment being cast, and of a prize from a conquered wizard's books (`WIZ_GlobalSpellAnim`, `OVL_DrawGlobalAnim`,
 //! `Spells137.c`): the caster's face in the diplomacy mirror, a swirl clearing the glass, then the
 //! face dissolving into the spell's own picture, over the map.
 
@@ -8,6 +8,8 @@ use crate::input::Input;
 use crate::spell_art::Role;
 use crate::text::Args;
 use f4x_core::player::PlayerId;
+use f4x_core::rules::Realm;
+use f4x_core::wizard::magic::Retort;
 use f4x_def::rules::SpellId;
 use macroquad::prelude::*;
 
@@ -24,7 +26,9 @@ const STAGES: usize = 120;
 #[derive(Debug, Clone)]
 pub(crate) struct GlobalCast {
     player: PlayerId,
-    spell: SpellId,
+    /// What is said over the caster's face, and the name under the picture.
+    words: String,
+    name: String,
     picture: (String, usize),
     music: Option<Track>,
     started: Option<f64>,
@@ -62,13 +66,55 @@ impl App {
             .global_music
             .get(&num)
             .map(|file| Track::piece_file(file));
+        let words = if player == crate::view::HUMAN {
+            self.text("spell.you_completed")
+        } else {
+            let args = self.wizard_arg(Args::new(), "wizard", player);
+            self.text_with("spell.rival_cast", &args)
+        };
         self.modals.enqueue(GlobalCast {
             player,
-            spell,
+            words,
+            name: self.names.spell(num).to_string(),
             picture,
             music,
             started,
         });
+    }
+
+    /// The human player's prize from a wizard's books, where the game has a picture of it.
+    pub(crate) fn announce_prize(&mut self, realm: Option<Realm>, retort: Option<Retort>) {
+        let (role, name) = match (realm, retort) {
+            (Some(realm), _) => {
+                let args = Args::new().term("realm", self.names.realm_term(realm));
+                (
+                    Role::BookWon(self.realm_alias(realm)),
+                    self.text_with("spell.book_won", &args),
+                )
+            }
+            (None, Some(retort)) => (Role::RetortWon, self.names.retort(retort.num()).to_string()),
+            (None, None) => return,
+        };
+        let Some(picture) = self.art.shared_picture(&role) else {
+            return;
+        };
+        self.modals.enqueue(GlobalCast {
+            player: crate::view::HUMAN,
+            words: self.text("spell.prize_won"),
+            name,
+            picture,
+            music: None,
+            started: None,
+        });
+    }
+
+    pub fn open_test_prize(&mut self, kind: &str) {
+        let retort = self.game.content().rules.config.renown.book_prize.as_ref();
+        let retort = retort.map(|p| p.retort);
+        match Realm::from_alias(kind) {
+            Some(realm) => self.announce_prize(Some(realm), None),
+            None => self.announce_prize(None, retort),
+        }
     }
 
     pub fn open_test_global(&mut self, id: u16, by: u8, seconds: f64) {
@@ -100,13 +146,7 @@ impl App {
         let (x, y) = MIRROR;
         let slot = self.game.wizard(cast.player).map_or(0, |w| w.portrait());
         let face = self.art.wizard(slot).mirror;
-        let words = if cast.player == crate::view::HUMAN {
-            self.text("spell.you_completed")
-        } else {
-            let args = self.wizard_arg(Args::new(), "wizard", cast.player);
-            self.text_with("spell.rival_cast", &args)
-        };
-        let name = self.names.spell(cast.spell.num()).to_string();
+        let (words, name) = (cast.words.clone(), cast.name.clone());
         let line = (x + 62.0, y + 133.0);
         if !animated {
             self.draw_styled(
@@ -252,6 +292,32 @@ mod tests {
         );
         app.announce_global_cast(HUMAN, spell);
         assert!(app.modals.has(kind::GLOBAL_CAST), "your own cast does not");
+        Ok(())
+    }
+
+    #[test]
+    fn a_book_taken_from_a_wizard_has_a_scene_where_there_is_a_picture_of_it() -> TestResult {
+        let mut app = App::for_test();
+        let retort = app
+            .game
+            .content()
+            .rules
+            .retorts
+            .iter()
+            .next()
+            .map(|(id, _)| id);
+        for (realm, retort, role) in [
+            (
+                Some(Realm::Nature),
+                None,
+                Role::BookWon(Realm::Nature.alias().to_string()),
+            ),
+            (None, retort, Role::RetortWon),
+        ] {
+            let pictured = app.art.shared_picture(&role).is_some();
+            app.announce_prize(realm, retort);
+            assert_eq!(app.modals.has(kind::GLOBAL_CAST), pictured, "{role:?}");
+        }
         Ok(())
     }
 

@@ -73,49 +73,50 @@ fn damage_bar(u: &BattleUnit) -> Option<(i32, &'static str)> {
     Some((length, colour))
 }
 
-fn enchantment_icons(battle: &Battle, side: Side) -> Vec<(&'static str, &'static str)> {
+/// The spell that raised the enchantment, and the hook and its argument that find a spell of the kind.
+type EnchantmentIcon = (Option<f4x_def::rules::SpellId>, &'static str, &'static str);
+
+fn enchantment_icons(battle: &Battle, side: Side) -> Vec<EnchantmentIcon> {
     use f4x_battle::battlemagic::field::{Field, BATTLEFIELD};
-    let mut icons: Vec<(usize, &str, &str)> = battle
+    let mut icons: Vec<(usize, EnchantmentIcon)> = battle
         .fields()
         .filter(|&(s, _, _)| s == side)
-        .map(|(_, field, _)| match field {
-            Field::TrueLight => (0, BATTLEFIELD, field.name()),
-            Field::Darkness => (1, BATTLEFIELD, field.name()),
-            Field::WarpReality => (2, BATTLEFIELD, field.name()),
-            Field::BlackPrayer => (3, BATTLEFIELD, field.name()),
-            Field::Wrack | Field::GateOfHades => (4, BATTLEFIELD, field.name()),
-            Field::MetalFires | Field::BlazingMarch => (5, BATTLEFIELD, field.name()),
-            Field::Prayer => (6, BATTLEFIELD, field.name()),
-            Field::HighPrayer => (7, BATTLEFIELD, field.name()),
-            Field::SupremeLight => (7, BATTLEFIELD, field.name()),
-            Field::Terror => (8, BATTLEFIELD, field.name()),
-            Field::CallLightning
-            | Field::LightningStorm
-            | Field::Hurricane
-            | Field::FreezingRain
-            | Field::TabulaRasa => (9, BATTLEFIELD, field.name()),
-            Field::Rally | Field::Breakthrough | Field::BeatOfSwiftness => {
-                (6, BATTLEFIELD, field.name())
-            }
-            Field::TemporalTwist => (12, BATTLEFIELD, field.name()),
-            Field::MassInvisibility => (11, BATTLEFIELD, field.name()),
-            Field::Entangle => (12, BATTLEFIELD, field.name()),
-            // These have no picture of their own: Wrack's is shown.
-            Field::Gloom => (4, BATTLEFIELD, Field::Darkness.name()),
-            Field::Plague => (4, BATTLEFIELD, Field::Wrack.name()),
-            Field::DeathReckoning => (4, BATTLEFIELD, Field::Wrack.name()),
-            Field::ManaLeak => (13, BATTLEFIELD, field.name()),
-            Field::Blur => (14, BATTLEFIELD, field.name()),
+        .map(|(_, field, spell)| {
+            let (order, name) = match field {
+                Field::TrueLight => (0, field.name()),
+                Field::Darkness => (1, field.name()),
+                Field::WarpReality => (2, field.name()),
+                Field::BlackPrayer => (3, field.name()),
+                Field::Wrack | Field::GateOfHades => (4, field.name()),
+                Field::MetalFires | Field::BlazingMarch => (5, field.name()),
+                Field::Prayer => (6, field.name()),
+                Field::HighPrayer => (7, field.name()),
+                Field::SupremeLight => (7, field.name()),
+                Field::Terror => (8, field.name()),
+                Field::CallLightning
+                | Field::LightningStorm
+                | Field::Hurricane
+                | Field::FreezingRain
+                | Field::TabulaRasa => (9, field.name()),
+                Field::Rally | Field::Breakthrough | Field::BeatOfSwiftness => (6, field.name()),
+                Field::TemporalTwist => (12, field.name()),
+                Field::MassInvisibility => (11, field.name()),
+                Field::Entangle => (12, field.name()),
+                Field::Gloom => (4, Field::Darkness.name()),
+                // Where the spell that raised these has no picture, Wrack's is shown.
+                Field::Plague => (4, Field::Wrack.name()),
+                Field::DeathReckoning => (4, Field::Wrack.name()),
+                Field::ManaLeak => (13, field.name()),
+                Field::Blur => (14, field.name()),
+            };
+            (order, (Some(spell), BATTLEFIELD, name))
         })
         .collect();
     if battle.counter_magic[side.index()] > 0 {
-        icons.push((10, "counter_effect", "counter_magic"));
+        icons.push((10, (None, "counter_effect", "counter_magic")));
     }
     icons.sort();
-    icons
-        .into_iter()
-        .map(|(_, hook, arg)| (hook, arg))
-        .collect()
+    icons.into_iter().map(|(_, icon)| icon).collect()
 }
 
 fn range_text(tenths: i32) -> String {
@@ -237,14 +238,18 @@ impl App {
         }
 
         for (side, left) in [(mine.other(), 8.0), (mine, 247.0)] {
-            for (i, (hook, arg)) in enchantment_icons(battle, side)
+            let lasting = ui.lasting.iter().filter(|l| l.0 == side);
+            for (i, (raised_by, hook, arg)) in enchantment_icons(battle, side)
                 .into_iter()
+                .chain(lasting.map(|l| (Some(l.1), "", "")))
                 .take(4)
                 .enumerate()
             {
                 let rules = &self.game.content().rules;
-                let icon = spell_of(rules, hook, Some(arg))
-                    .and_then(|num| self.art.spell_picture(num, &Role::FieldIcon));
+                let icon_of = |num| self.art.spell_picture(num, &Role::FieldIcon);
+                let icon = raised_by
+                    .and_then(|s| icon_of(s.num()))
+                    .or_else(|| spell_of(rules, hook, Some(arg)).and_then(icon_of));
                 if let Some((file, at)) = icon {
                     self.draw_pic(&lay, &file, at, 0, left + 17.0 * i as f32, 179.0);
                 }
@@ -322,15 +327,13 @@ impl App {
             self.open_slots(false);
             return;
         }
-        let has_info = self
-            .game
-            .battle_info(HUMAN)
-            .is_some_and(|info| !info.is_empty());
+        let has_info = !self.battle_info_pages().is_empty();
         if (self.battle_button(&lay, "battle.button_info", (lx, row(1.0)), has_info, input)
             || (has_info && input.key_pressed(KeyCode::U)))
             && !ui.info_open
         {
             ui.info_open = true;
+            ui.info_page = 0;
             return;
         }
         if self.battle_button(&lay, "battle.button_flee", (lx, row(2.0)), my_turn, input)

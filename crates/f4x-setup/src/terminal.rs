@@ -82,6 +82,7 @@ pub fn run(say: &Say, roots: &Roots, args: crate::Args_) -> Result<(), String> {
         return Ok(());
     }
     let windows = flow::choose_windows(say, &folder, args.windows)?;
+    let warlord = flow::choose_warlord(say, windows.as_deref(), args.warlord)?;
     let plan = match flow::choose_music(&mut ui, say, &roots.data, args.music) {
         Ok(plan) => plan,
         Err(Stopped::Cancelled) => return Err(say.plain("setup.no_folder")),
@@ -103,6 +104,7 @@ pub fn run(say: &Say, roots: &Roots, args: crate::Args_) -> Result<(), String> {
         game: &roots.game,
         music: plan,
         windows: windows.as_deref(),
+        warlord: warlord.as_deref(),
         fetch: &Http,
         exe: &exe,
     };

@@ -76,7 +76,9 @@ impl World {
             self.settings.events.start_turn,
         );
         let rules = self.content.rules.config.events.clone();
-        if !fires(pressure, rng.roll(rules.pressure_die)) {
+        if self.turn_progress(round) < rules.first_turn
+            || !fires(pressure, rng.roll(rules.pressure_die))
+        {
             return None;
         }
         for _ in 0..rules.draw_tries {

@@ -73,6 +73,7 @@ impl App {
                 Show::SummoningCircle(entry) => Some(Cell::Circle(entry)),
                 Show::Fortress(entry) => Some(Cell::Fortress(entry)),
                 Show::Building { entry, .. } => Some(Cell::Magic(entry)),
+                Show::Picture { .. } => Some(Cell::Spell(c.spell)),
                 _ => None,
             })
     }

@@ -44,6 +44,7 @@ pub(crate) enum ItemIcon {
     Held(String),
     Empty(&'static str),
     Power(&'static str),
+    Note(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -778,7 +779,18 @@ impl App {
                 }),
                 card: item.clone(),
             });
-        specials.splice(0..0, lines);
+        // What the hero is to its wizard comes first after its items.
+        let notes = self.game.maker_notes(unit).into_iter().map(|note| Special {
+            name: (self.help.topic(note)).map_or_else(String::new, |t| t.title.clone()),
+            icon: None,
+            ability: None,
+            spell: None,
+            removable: false,
+            help: Some(note),
+            item: (self.art.icons().notes.get(&note)).map(|p| ItemIcon::Note(p.clone())),
+            card: None,
+        });
+        specials.splice(0..0, lines.chain(notes));
         Some(HeroView {
             portrait: self.art.hero_portrait(def.num).unwrap_or(usize::MAX),
             name: units.hero_name(unit).unwrap_or_default(),

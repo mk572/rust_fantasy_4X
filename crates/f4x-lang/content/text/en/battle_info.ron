@@ -15,4 +15,6 @@
     "battle_info.chaos_surge": "Chaos Surge",
     "battle_info.eternal_night": "Eternal Night",
     "battle_info.evil_omens": "Evil Omens",
+    "battle_info.times": "{name} x{n}",
+    "battle_info.retort_of_realm": "{realm} {retort}",
 }

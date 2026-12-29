@@ -187,6 +187,8 @@ impl App {
                 "bigbook.research_cost",
                 &Args::new().count("cost", cost).count("turns", turns),
             )
+        } else if def.reform {
+            self.text("spell.reform")
         } else {
             let cost = self.game.casting_cost(HUMAN, spell, false);
             let limit = self

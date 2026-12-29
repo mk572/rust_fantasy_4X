@@ -134,7 +134,7 @@
     (index: 3811, title: "Blood and Iron", text: "In combat the wizard's regular units of its own race, and the mutated ones of any race, have +1 to hit, +1 to defend and +1 resistance, those of other races -1 attack, armor and resistance. Cities of the home race make 30% more production, cities of other races suffer 3 rebels more."),
     (index: 3812, title: "Natural Selection", text: "Units trained while it lasts gain from the ores around their city: +1 melee attack for each coal, +1 armor for each iron, +1 ranged attack for each wild game and +1 resistance for each nightshade."),
     (index: 3813, title: "Strategic Recall", text: "A unit of the caster is brought at once from anywhere to the city with the fortress. It can move again at once."),
-    (index: 3814, title: "Town Portal", text: "A gate in a city of the caster: friendly units pass between it and the other cities of the wizard with such a gate or an Earth Gate on the same plane."),
+    (index: 3814, title: "Town Portal", text: "A gate in a city of the caster: friendly units pass between it and the other cities of the wizard with such a gate on the same plane."),
     (index: 3815, title: "Lucky Star", text: "A unit of the caster is lucky until the battle ends, and as long as it stands every unit of its side has +1 attack, armor and resistance. More of these stars add nothing."),
     (index: 3816, title: "Rust", text: "An enemy regular unit loses its thrown attack and large shield. It saves at -3 or its weapons lose what made them magical, and again at -5 or it has -3 melee and ranged attack. What made its weapons magical, and its permanent enchantments, are lost for good."),
     (index: 3818, title: "Hierophany", text: "An enemy unit saves with half its resistance or loses half its armor, its immunities, lightning resistance, Negate First Strike and its special ways of moving until the battle ends. The undead save with a third of their resistance. It cannot be dispelled."),
@@ -292,4 +292,7 @@
     (index: 3016, title: "Blazing March", text: "Your units in this battle strike, shoot and throw with flaming weapons: +3 attack strength."),
     (index: 3534, title: "Bloodsucker", text: "A blow that hurts the enemy deals 2 damage more, which no armor blocks, and gives this unit back 2 hit points."),
     (index: 1124, title: "Pandora's Box", text: "At the start of each of its turns the carrier calls a random summoned creature. A battle has a budget of casting cost for this, larger for a more experienced carrier, from 100 to 1000."),
+    (index: 3875, title: "Channeler's Puppet", text: "This hero is a doll that moves by the will of the Channeler who made it. It gains +1 melee and ranged attack for every 30 points of the wizard's casting skill and +1 armor for every 50. Its spell, the number of times it casts it and its abilities follow from the wizard's spell books."),
+    (index: 3876, title: "Ascended Puppet", text: "This hero has grown a will of its own and stays loyal to the wizard who made it. Its abilities are stronger, and follow from the wizard's spell books and retorts."),
+    (index: 3877, title: "Strayed Puppet", text: "This hero has lost its maker, a Channeler of long ago, and moves by its own will. It has none of the powers a Channeler lends, only what its maker left it."),
 ]

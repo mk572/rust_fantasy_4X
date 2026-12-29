@@ -33,6 +33,8 @@ pub mod lbx;
 #[cfg(feature = "extract")]
 pub mod map_art;
 #[cfg(feature = "extract")]
+pub mod mod_art;
+#[cfg(feature = "extract")]
 pub mod ogg;
 pub mod pack;
 #[cfg(feature = "extract")]

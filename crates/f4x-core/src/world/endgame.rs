@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::map::Plane;
 use crate::player::PlayerId;
 use crate::world::{Event, World};
 
@@ -21,6 +22,16 @@ pub struct Score {
     pub time: i32,
     pub mastery: i32,
     pub percent: i32,
+    /// Where the rules count none of the above (`FlatScore`).
+    pub flat: Option<FlatTotal>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FlatTotal {
+    pub base: i32,
+    pub size_percent: i32,
+    /// Only for who has lost.
+    pub lost_percent: Option<i32>,
 }
 
 impl Default for Score {
@@ -34,12 +45,18 @@ impl Default for Score {
             time: 0,
             mastery: 0,
             percent: 100,
+            flat: None,
         }
     }
 }
 
 impl Score {
     pub fn total(&self) -> i32 {
+        if let Some(flat) = self.flat {
+            let of = |n: i32, percent: i32| n * percent / 100;
+            let kept = of(flat.base, flat.lost_percent.unwrap_or(100));
+            return of(of(kept, flat.size_percent), self.percent);
+        }
         let sum =
             self.spells + self.townsfolk + self.conquests + self.fame + self.time + self.mastery;
         sum * self.percent / 100
@@ -108,6 +125,23 @@ impl World {
                 0
             },
             percent: self.content.settings.score_percent(&self.settings),
+            flat: score.flat.map(|flat| {
+                let squares: u32 = self.map().map_or(0, |m| {
+                    [Plane::Arcanus, Plane::Myrror]
+                        .into_iter()
+                        .map(|p| m.plane(p).width() * m.plane(p).height())
+                        .sum()
+                });
+                let lost = self.player(player).is_some_and(|p| p.is_defeated())
+                    || mastery_by.is_some_and(|by| by != player);
+                FlatTotal {
+                    base: flat.base,
+                    size_percent: (squares * 100 / flat.squares.max(1)) as i32,
+                    lost_percent: lost.then(|| {
+                        (round / flat.lost_turns_per_percent.max(1)).min(flat.lost_most) as i32
+                    }),
+                }
+            }),
         }
     }
 

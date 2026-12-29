@@ -49,7 +49,7 @@ fn row_step(rows: usize) -> f32 {
 }
 
 /// A percent of the score as the factor the player reads: 125 is 1.25.
-fn factor(texts: &Texts, percent: i32) -> String {
+pub(crate) fn factor(texts: &Texts, percent: i32) -> String {
     let n = format!("{}.{:02}", percent / 100, percent % 100);
     texts.get("options.score_times", &Args::new().text("n", n))
 }

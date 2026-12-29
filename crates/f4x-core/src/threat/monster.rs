@@ -2,7 +2,7 @@
 
 use crate::feature::def::FeatureKind;
 use crate::feature::entity::{LairInfo, Placement};
-use crate::feature::lair::{candidates, create, Lair};
+use crate::feature::lair::{create, roamers, Lair};
 use crate::map::Position;
 use crate::player::MONSTERS;
 use crate::rules::{Realm, UnitId};
@@ -367,7 +367,7 @@ impl World {
         realm: Realm,
         rng: &mut GameRng,
     ) -> Vec<UnitId> {
-        let mut pool = candidates(&self.content, realm);
+        let mut pool = roamers(&self.content, realm);
         pool.retain(|(_, cost)| cap.is_none_or(|most| *cost <= most));
         let mut left = budget.max(0);
         let mut list = Vec::new();

@@ -18,7 +18,14 @@ pub(crate) struct Env {
     pub lang: PathBuf,
     pub content: PathBuf,
     pub player: PathBuf,
+    /// The player's pictures and sounds.
+    pub assets: PathBuf,
     pub accepted: Vec<Pair>,
+}
+
+/// The folder that holds the `art` folder.
+pub(crate) fn above(art: &Path) -> PathBuf {
+    art.parent().unwrap_or(Path::new("")).to_path_buf()
 }
 
 pub(crate) struct Failed {
@@ -93,7 +100,7 @@ pub(crate) fn load(env: &Env, mod_dirs: &[PathBuf], base: &Texts) -> Result<Load
         .map(PathBuf::as_path)
         .chain([env.content.as_path()])
         .collect();
-    let mod_assets = mods.layers(Part::Assets);
+    let mod_assets = crate::asset_check::mod_layers(&mods, &env.assets);
     let mod_art: Vec<PathBuf> = mod_assets.iter().map(|d| d.join("art")).collect();
     let client_dirs: Vec<PathBuf> = mods
         .layers(Part::Client)
@@ -170,6 +177,7 @@ impl App {
             lang: self.lang_dir.clone(),
             content: self.content_dir.clone(),
             player: self.player_dir.clone(),
+            assets: crate::startup::above(self.art.dir()),
             accepted: self.accepted_mods.clone(),
         }
     }

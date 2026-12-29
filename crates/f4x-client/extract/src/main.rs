@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use f4x_extract::{
-    art, audio, font_tool, pack_build, paths, refile, screens, spell_art, symbol_font, unit_art,
-    windows_sound, wizard_art,
+    art, audio, font_tool, mod_art, pack_build, paths, refile, screens, spell_art, symbol_font,
+    unit_art, windows_sound, wizard_art,
 };
 
 type TableSet = (
@@ -36,6 +36,10 @@ const USAGE: &str = "usage:
   f4x-extract windows-audio <game-dir> [out-dir]
                                           the songs and effects of Caster of Magic for Windows as OGG,
                                           under the original's names (default out: assets-local/audio-windows)
+  f4x-extract mod-art <game-dir> [warlord-dir] [mods-dir]
+                                          the pictures of spells of Caster of Magic for Windows and of the
+                                          Warlord mod, into the assets-local folder of each mod (default
+                                          mods-dir: mods)
   f4x-extract pack [root] [--keep] [--only FOLDER]
                                           put the loose pictures under root (default: assets-local) into
                                           sprite packs, one per folder (units by race), and write packs.tsv;
@@ -94,6 +98,18 @@ fn main() -> ExitCode {
                 let folder = windows_sound::find(&game).unwrap_or(game);
                 windows_sound::extract(&folder, &out, &mut |_, _| {})
                     .map(|n| println!("{n} songs and effects -> {}", out.display()))
+            }
+            None => Err(USAGE.to_string()),
+        },
+        Some("mod-art") => match args.get(1) {
+            Some(game) => {
+                let game = PathBuf::from(game);
+                let windows = windows_sound::find(&game);
+                let warlord = mod_art::find_warlord(&dir(2, "."));
+                let mods = dir(3, "mods");
+                let home = |of_mod: &str| mods.join(of_mod).join("assets-local");
+                mod_art::extract(windows.as_deref(), warlord.as_deref(), &home)
+                    .map(|n| println!("{n} pictures -> {}", mods.display()))
             }
             None => Err(USAGE.to_string()),
         },

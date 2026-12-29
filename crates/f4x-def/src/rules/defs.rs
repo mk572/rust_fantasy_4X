@@ -247,6 +247,9 @@ pub struct GuardTraits {
     /// Does not count as company for such a one.
     #[serde(default)]
     pub no_company: bool,
+    /// Not among the monsters that leave their lairs.
+    #[serde(default)]
+    pub never_roams: bool,
     /// Outside towers only where the budget is at least this.
     #[serde(default)]
     pub least_budget: i32,
@@ -324,6 +327,11 @@ pub struct Maker {
     /// The base once the wizard knows the technology.
     #[serde(default)]
     pub ascension: Option<(Id<SpellDef>, u32)>,
+    /// The help entry whose title is a line of the hero's sheet, and that of one that has ascended.
+    #[serde(default)]
+    pub note: Option<u16>,
+    #[serde(default)]
+    pub ascended_note: Option<u16>,
     /// Each row whose needs are all met gives; a later spell replaces an earlier one.
     #[serde(default)]
     pub gifts: Vec<MakerGift>,
@@ -339,6 +347,9 @@ pub struct Strayed {
     pub without: Id<super::RetortDef>,
     /// The summonings that may bring the hero to a wizard, as if it were of this class.
     pub summoned_as: HeroClass,
+    /// The line of its sheet, in place of the maker's.
+    #[serde(default)]
+    pub note: Option<u16>,
     /// What a strayed one gets, in place of the maker's gifts.
     #[serde(default)]
     pub gifts: Vec<MakerGift>,
@@ -3831,6 +3842,18 @@ pub struct AutoBuildRules {
     pub roll_sharpness: i32,
 }
 
+/// A score that counts nothing the wizard has: `base`, times the size of the world, the level of difficulty and the options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct FlatScore {
+    pub base: i32,
+    /// The squares of both planes that count once.
+    pub squares: u32,
+    /// Who loses keeps a percent for each so many turns played, and at most `lost_most`.
+    pub lost_turns_per_percent: u32,
+    pub lost_most: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreRules {
@@ -3842,12 +3865,17 @@ pub struct ScoreRules {
     pub time_per_turn: i32,
     /// The score the hall of fame shows as 100%.
     pub best_possible: i32,
+    #[serde(default)]
+    pub flat: Option<FlatScore>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct EventRules {
     pub pressure_die: u32,
+    /// No event is drawn before this turn; the pressure builds up all the same.
+    #[serde(default)]
+    pub first_turn: u32,
     pub draw_tries: u32,
     pub good_weight_from: i32,
     pub weight_most: i32,

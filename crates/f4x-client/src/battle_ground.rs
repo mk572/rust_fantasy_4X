@@ -536,12 +536,16 @@ impl App {
     ) -> Vec<(i32, Piece)> {
         let mut out = Vec::new();
         if let Some(look) = battle.map.look() {
-            for (i, t) in look.trees.iter().enumerate() {
+            // What stood on a square is under the water of a moat.
+            let dry = |&(_, p): &(usize, &layout::Prop)| {
+                !battle.map.is_flooded(core_pos(p.cell.0, p.cell.1))
+            };
+            for (i, t) in look.trees.iter().enumerate().filter(dry) {
                 let sub = turn.sub((i32::from(t.sub.0), i32::from(t.sub.1)));
                 let (px, py) = point(turn, t.cell.0, t.cell.1, sub);
                 out.push((order_of((px - 5.0, py)), Piece::Tree(i)));
             }
-            for (i, r) in look.rocks.iter().enumerate() {
+            for (i, r) in look.rocks.iter().enumerate().filter(dry) {
                 let sub = turn.sub((i32::from(r.sub.0), i32::from(r.sub.1)));
                 let (px, py) = point(turn, r.cell.0, r.cell.1, sub);
                 out.push((order_of((px - 5.0, py)), Piece::Rock(i)));

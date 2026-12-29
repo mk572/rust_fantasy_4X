@@ -10,6 +10,10 @@ pub enum Role {
     Cast,
     Vortex,
     Global,
+    /// The scene of a spell book of the realm that was taken from a wizard.
+    BookWon(String),
+    /// The scene of a retort learned from a wizard's books.
+    RetortWon,
     Chaos(u8),
     Realm(String),
     Summon,
@@ -24,6 +28,10 @@ pub enum Role {
     Icon,
     Curse,
     CityIcon,
+    /// It stands in the city as a building does; the frames of one picture.
+    City,
+    /// The ground of the city: frame 0 on Arcanus, frame 1 on Myrror.
+    CityGround,
     FieldIcon,
     Ward(String),
 }

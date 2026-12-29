@@ -11,7 +11,7 @@ use f4x_def::content::Content;
 use f4x_def::rules::Rules;
 use f4x_extract::sound::{self, SoundTable};
 
-use crate::icon_art::{self, IconArt};
+use crate::icon_art::{self, IconArt, InfoOf};
 use crate::names::Names;
 use crate::race_art::{self, RaceArt};
 
@@ -61,6 +61,18 @@ pub fn load_tables(
     }
 }
 
+/// The folders with the mods' pictures and sounds, the last mod's first: each mod's own, and the one the setup program
+/// fills in the player's files (`assets-local/mods/<mod>`).
+pub fn mod_layers(mods: &f4x_def::modding::ModList, assets: &Path) -> Vec<std::path::PathBuf> {
+    (mods.mods().iter().rev())
+        .flat_map(|m| {
+            m.part_dirs(f4x_def::modding::Part::Assets)
+                .chain([assets.join("mods").join(m.id())])
+        })
+        .filter(|d| d.is_dir())
+        .collect()
+}
+
 pub fn missing_assets(
     mods: &f4x_def::modding::ModList,
     art: &crate::art::Art,
@@ -68,18 +80,10 @@ pub fn missing_assets(
 ) -> Vec<f4x_def::load::ContentIssue> {
     use crate::audio::Audio;
     use f4x_def::load::{ContentIssue, IssueKind};
-    use f4x_def::modding::Part;
     use std::path::PathBuf;
-    let art_dirs: Vec<PathBuf> = mods
-        .layers(Part::Assets)
-        .iter()
-        .map(|d| d.join("art"))
-        .collect();
-    let audio_dirs: Vec<PathBuf> = mods
-        .layers(Part::Assets)
-        .iter()
-        .map(|d| d.join("audio"))
-        .collect();
+    let layers = mod_layers(mods, art.dir().parent().unwrap_or(Path::new("")));
+    let art_dirs: Vec<PathBuf> = layers.iter().map(|d| d.join("art")).collect();
+    let audio_dirs: Vec<PathBuf> = layers.iter().map(|d| d.join("audio")).collect();
     let sounds = Audio::scan(&audio_dirs, audio_dir, SoundTable::default());
     let mut issues = Vec::new();
     let mut missing = |file: &Path, at: String, what: String| {
@@ -170,7 +174,7 @@ pub fn check_spell_art(art: &SpellArt, rules: &Rules) -> Vec<String> {
         }
     }
     for p in &art.shared {
-        if let Role::Realm(realm) = &p.role {
+        if let Role::Realm(realm) | Role::BookWon(realm) = &p.role {
             if f4x_core::rules::Realm::from_alias(realm).is_none() {
                 problems.push(format!("spell_art: unknown realm \"{realm}\""));
             }
@@ -251,6 +255,18 @@ pub fn check_icon_art(art: &IconArt, rules: &Rules) -> Vec<String> {
         .keys()
         .copied()
         .chain(art.missiles.iter().map(|m| m.ability));
+    for line in &art.battle_lines {
+        let (known, what, num) = match line.of {
+            InfoOf::Spell(n) => (rules.spells.id_numbered(n).is_some(), "spell", n),
+            InfoOf::Retort(n) | InfoOf::RetortOfRealm(n) => {
+                (rules.retorts.id_numbered(n).is_some(), "retort", n)
+            }
+            InfoOf::Building(n) => (rules.buildings.id_numbered(n).is_some(), "building", n),
+        };
+        if !known {
+            problems.push(format!("icon_art: battle line of unknown {what} {num}"));
+        }
+    }
     for num in abilities.filter(|&n| rules.abilities.id_numbered(n).is_none()) {
         problems.push(format!("icon_art: unknown ability {num}"));
     }
@@ -389,6 +405,15 @@ mod asset_tests {
         }));
         let silent = missing_assets(&mods, &art, &root.join("none"));
         assert_eq!(silent.len(), 1, "{silent:?}");
+        // The setup program puts pictures of the mods beside the player's own.
+        let assets = root.join("assets-local");
+        write(
+            &assets,
+            "mods/m/art/units/a/portrait_00.png",
+            &f4x_extract::pack_build::encode_png(1, 1, &[1, 0, 0, 255], None)?,
+        )?;
+        let art = crate::App::for_test_with_art_dir(assets.join("art")).art;
+        assert!(missing_assets(&mods, &art, &root.join("none")).is_empty());
         Ok(())
     }
 

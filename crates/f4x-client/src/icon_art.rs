@@ -17,6 +17,11 @@ pub struct IconArt {
     pub items: Vec<ItemArt>,
     pub battle_info: BTreeMap<String, String>,
     #[serde(default)]
+    pub battle_lines: Vec<InfoLine>,
+    /// The picture of a line of a hero's sheet, by the number of its help entry.
+    #[serde(default)]
+    pub notes: BTreeMap<u16, String>,
+    #[serde(default)]
     pub item_pictures: BTreeMap<u16, String>,
     #[serde(default)]
     pub abilities: BTreeMap<u16, (String, usize)>,
@@ -34,6 +39,45 @@ pub struct IconArt {
     pub minerals: BTreeMap<u16, (String, usize)>,
     #[serde(default)]
     pub sites: BTreeMap<u16, Site>,
+}
+
+/// What a line of the battle information window tells of.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+pub enum InfoOf {
+    /// A global enchantment in force, a reform its wizard knows, or an enchantment of the city.
+    Spell(u16),
+    Retort(u16),
+    /// A retort that is named with the realm of most of the wizard's books.
+    RetortOfRealm(u16),
+    Building(u16),
+}
+
+/// Where a line stands, and when.
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub enum InfoWhere {
+    /// Under each wizard that has it.
+    #[default]
+    Side,
+    /// Under a wizard whose army is attacked.
+    Defender,
+    /// Under a wizard whose city is attacked.
+    CityDefender,
+    /// Under a wizard that attacks a city of its home race or of a race it has a city of.
+    Liberator,
+    /// Above, for both sides, whichever wizard has it, with how many do.
+    Both,
+    /// Above, for both sides, where the city has it.
+    City,
+}
+
+/// A line of the battle information window beside those the game itself knows.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct InfoLine {
+    pub of: InfoOf,
+    #[serde(default)]
+    pub at: InfoWhere,
+    #[serde(default)]
+    pub picture: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
@@ -112,6 +156,11 @@ pub fn load_icon_art(dirs: &[&Path]) -> Result<IconArt, String> {
                 all.waterfront.push(b);
             }
         }
+        for line in layer.battle_lines {
+            all.battle_lines.retain(|l| l.of != line.of);
+            all.battle_lines.push(line);
+        }
+        all.notes.extend(layer.notes);
         all.battle_info.extend(layer.battle_info);
         all.abilities.extend(layer.abilities);
         all.lines.extend(layer.lines);

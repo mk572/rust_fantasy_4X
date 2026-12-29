@@ -1112,6 +1112,17 @@ fn score(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         None => ctx.session.player,
     };
     let s = ctx.game.score(who, ctx.game.round());
+    if let Some(flat) = s.flat {
+        ctx.say(format!(
+            "base {}, world size {}%, lost {}%, scale {}%; total {}",
+            flat.base,
+            flat.size_percent,
+            flat.lost_percent.unwrap_or(100),
+            s.percent,
+            s.total()
+        ));
+        return Ok(());
+    }
     ctx.say(format!(
         "spells {}, townsfolk {}, wizards defeated {}, fame {}, time {}, mastery {}; scale {}%; total {}",
         s.spells,

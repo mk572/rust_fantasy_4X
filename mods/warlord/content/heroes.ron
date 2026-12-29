@@ -49,7 +49,7 @@
         (unit: 1362 /* wanderer */, picks: 0, paths: [Warrior, Mage, Leader], abilities: [], casting_skill: 0, spells: [], gender: Feminine, class: Each, maker: Some((
             // A wizard without Channeler gets a strayed one, by a champion's summoning only
             // (`UnitCalcPre.CAS`; `AIProduction` 999 is its fame in `UNITS.INI`).
-            strayed: Some((without: 8 /* channeler */, summoned_as: Champion, gifts: [
+            strayed: Some((without: 8 /* channeler */, summoned_as: Champion, note: Some(3877 /* Strayed Puppet */), gifts: [
                 (give: Enchant(664 /* transmute_equipment */)),
                 (give: Enchant(338 /* rebuild */)),
                 (give: Enchant(53 /* spell_lock */)),
@@ -61,6 +61,7 @@
             ])),
             per_skill: [(Melee, 30), (Ranged, 30), (Defense, 50)],
             charge_base: 1, books_per_charge: 2, ascension: Some((330 /* marionette_ascension */, 0)),
+            note: Some(3875 /* Channeler's Puppet */), ascended_note: Some(3876 /* Ascended Puppet */),
             gifts: [
                 // Archmage: casting mana, a fifth of the casting skill.
                 (needs: [Retort(10 /* archmage */)], give: SkillMana(5)),

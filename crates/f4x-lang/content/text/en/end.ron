@@ -34,5 +34,9 @@
     "end.fame": "{n} Fame: {points}",
     "end.year": "Year {year}: {points}",
     "end.mastery": "Spell Of Mastery: {points}",
+    "end.base": "Base: {n}",
+    "end.lost": "Lost Game: {times}",
+    "end.size": "World Size: {times}",
+    "end.level": "Difficulty and Options: {times}",
     "end.final_score": "Final Score: {n}",
 }

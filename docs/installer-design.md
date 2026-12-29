@@ -48,10 +48,15 @@ The client does not link the import code.
 3. Music (optional): ROMs from `data/roms` or a download, then `f4x-music`.
 4. The sounds of Caster of Magic for Windows (optional): from `--windows DIR`, else from a folder that lies beside the
    original's (as Steam puts them), without a question. A failure is reported and stops nothing.
-5. Report what was done and what failed.
+5. The pictures of the spells of the mods for Windows (optional), into `<data>/assets-local/mods/<mod>/`: from the folder
+   of step 4 and from Warlord's (`--warlord DIR`, else a folder beside the program's files or the original's). Which file is
+   which picture is in `f4x-client/extract/tables/mod_art.tsv`; in a checkout `f4x-extract mod-art WINDOWS [WARLORD]`
+   writes them into `mods/<mod>/assets-local/`. The mods' other pictures (units, buildings, heroes, wizards) still come only
+   from the scripts in `scripts.md`.
+6. Report what was done and what failed.
 
 ### 6.4 Command line
-`f4x-setup [--cli] [--game DIR] [--data DIR] [--check] [--roms DIR] [--download-roms] [--no-music] [--windows DIR]`
+`f4x-setup [--cli] [--game DIR] [--data DIR] [--check] [--roms DIR] [--download-roms] [--no-music] [--windows DIR] [--warlord DIR]`
 
 ### 6.5 Packaging
 | Platform | Script | Artifact |

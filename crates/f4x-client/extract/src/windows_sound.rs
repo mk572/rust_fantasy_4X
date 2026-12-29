@@ -21,7 +21,7 @@ fn songs() -> impl Iterator<Item = (u16, u16)> {
         })
 }
 
-fn child(dir: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn child(dir: &Path, name: &str) -> Option<PathBuf> {
     let entries = fs::read_dir(dir).ok()?;
     entries.flatten().map(|e| e.path()).find(|p| {
         p.is_dir()

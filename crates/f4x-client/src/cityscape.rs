@@ -23,6 +23,8 @@ pub enum Cell {
     Building(u16),
     Circle(usize),
     Magic(usize),
+    /// The picture of a spell's own.
+    Spell(u16),
     Fortress(usize),
 }
 

@@ -243,6 +243,7 @@ struct Options {
     unit_list: bool,
     site: Option<String>,
     battle_site: Option<String>,
+    battle_building: Option<String>,
     battle_field: Option<String>,
     enemy_city: bool,
     score: bool,
@@ -279,6 +280,7 @@ struct Options {
     wrath: bool,
     level_up: bool,
     dispelled: Option<String>,
+    prize: Option<String>,
     results: Option<String>,
     sheet: Option<usize>,
     sheet_spell: Option<String>,
@@ -365,6 +367,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
         unit_list: false,
         site: None,
         battle_site: None,
+        battle_building: None,
         battle_field: None,
         enemy_city: false,
         score: false,
@@ -396,6 +399,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
         wrath: false,
         level_up: false,
         dispelled: None,
+        prize: None,
         results: None,
         upkeep: false,
         extra_mana: false,
@@ -480,6 +484,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--capital-name" => o.capital_name = true,
             "--unit-list" => o.unit_list = true,
             "--battle-site" => o.battle_site = Some(value("--battle-site")?),
+            "--battle-building" => o.battle_building = Some(value("--battle-building")?),
             "--battle-field" => o.battle_field = Some(value("--battle-field")?),
             "--site" => o.site = Some(value("--site")?),
             "--outpost" => o.outpost = Some(false),
@@ -491,6 +496,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--global-pick" => o.global_pick = true,
             "--offer" => o.offer = Some(value("--offer")?),
             "--event" => o.event = Some(value("--event")?),
+            "--prize" => o.prize = Some(value("--prize")?),
             "--dispelled" => o.dispelled = Some(value("--dispelled")?),
             "--fizzle" => o.fizzle = true,
             "--wrath" => o.wrath = true,
@@ -675,7 +681,7 @@ async fn main() {
     let options = match parse_args(std::env::args().skip(1)) {
         Ok(o) => o,
         Err(e) => {
-            eprintln!("{e}\nusage: f4x-client [--data DIR] [--mod DIR]... [--assets DIR] [--audio DIR] [--mute] [--art-scale 1|2|4] [--hear ARCHIVE:ENTRY] [--seed N] [--load FILE] [--save FILE] [--shot FILE [--city [--autobuild|--sell|--choose|--choose-unit] [--city-fx LIST]] [--warp-nodes] [--scene win|lose|mastery_lost|conquest|conquest_by_wizard|return|parade] [--shot-after SECONDS] [--mouse X,Y [--mouse-down]] [--magic] [--diplomacy] [--astrologer] [--alchemy] [--wizard N] [--talk MENU [--mood N]] [--spells [--spells-view all|known|overland|battle[,cost]]] [--apprentice] [--research] [--create] [--create-step wizard|portrait|name|picks|spells|race|banner|custom-NAME] [--options] [--custom | --game-settings [--custom-tab TAB|load|save]] [--menu] [--slots] [--settings] [--advisor N [--survey-at X,Y]] [--scroll|--scroll-long] [--quick] [--select] [--armies] [--cities] [--outpost|--outpost-new] [--capital-name] [--unit-list] [--site ask|found|treasure] [--battle-site FEATURE] [--enemy-city] [--score] [--items] [--hall] [--hall-demo] [--warn-box] [--craft enchant|artifact] [--offer KIND] [--event KIND] [--fizzle] [--wrath [--global-by N] [--global-at SECONDS]] [--mastery [--global-by N] [--global-at SECONDS]] [--level-up] [--dispelled city|unit|battle|field] [--built ID] [--learn SPELL [--learn-at SECONDS]] [--turn forward|back [--turn-at SECONDS]] [--global SPELL [--global-by N] [--global-at SECONDS]] [--summon SPELL [--global-by N] [--global-at SECONDS]] [--undead zombies|undead [--global-at SECONDS]] [--square SPELL [--global-at SECONDS]] [--wizard-spell SPELL [--global-by N] [--global-at SECONDS]] [--city-scroll SPELL [--global-by N] [--global-at SECONDS]] [--results won|lost|fled|exhausted|rampage|ruins|raiders|city|raze] [--upkeep] [--extra-mana] [--breakdown food|production|gold|power|research (with --city)] [--wizard-pick] [--global-pick] [--attack-box] [--pick-box] [--crowd (with --city: fourteen units in the city, list scrolled one row)] [--sheet N [--sheet-spell ID [--sheet-ask]]] [--turns N]]");
+            eprintln!("{e}\nusage: f4x-client [--data DIR] [--mod DIR]... [--assets DIR] [--audio DIR] [--mute] [--art-scale 1|2|4] [--hear ARCHIVE:ENTRY] [--seed N] [--load FILE] [--save FILE] [--shot FILE [--city [--autobuild|--sell|--choose|--choose-unit] [--city-fx LIST]] [--warp-nodes] [--scene win|lose|mastery_lost|conquest|conquest_by_wizard|return|parade] [--shot-after SECONDS] [--mouse X,Y [--mouse-down]] [--magic] [--diplomacy] [--astrologer] [--alchemy] [--wizard N] [--talk MENU [--mood N]] [--spells [--spells-view all|known|overland|battle[,cost]]] [--apprentice] [--research] [--create] [--create-step wizard|portrait|name|picks|spells|race|banner|custom-NAME] [--options] [--custom | --game-settings [--custom-tab TAB|load|save]] [--menu] [--slots] [--settings] [--advisor N [--survey-at X,Y]] [--scroll|--scroll-long] [--quick] [--select] [--armies] [--cities] [--outpost|--outpost-new] [--capital-name] [--unit-list] [--site ask|found|treasure] [--battle-site FEATURE] [--enemy-city] [--score] [--items] [--hall] [--hall-demo] [--warn-box] [--craft enchant|artifact] [--offer KIND] [--event KIND] [--fizzle] [--wrath [--global-by N] [--global-at SECONDS]] [--mastery [--global-by N] [--global-at SECONDS]] [--level-up] [--dispelled city|unit|battle|field] [--prize REALM|retort] [--built ID] [--learn SPELL [--learn-at SECONDS]] [--turn forward|back [--turn-at SECONDS]] [--global SPELL [--global-by N] [--global-at SECONDS]] [--summon SPELL [--global-by N] [--global-at SECONDS]] [--undead zombies|undead [--global-at SECONDS]] [--square SPELL [--global-at SECONDS]] [--wizard-spell SPELL [--global-by N] [--global-at SECONDS]] [--city-scroll SPELL [--global-by N] [--global-at SECONDS]] [--results won|lost|fled|exhausted|rampage|ruins|raiders|city|raze] [--upkeep] [--extra-mana] [--breakdown food|production|gold|power|research (with --city)] [--wizard-pick] [--global-pick] [--attack-box] [--pick-box] [--crowd (with --city: fourteen units in the city, list scrolled one row)] [--sheet N [--sheet-spell ID [--sheet-ask]]] [--turns N]]");
             std::process::exit(2);
         }
     };
@@ -739,6 +745,7 @@ async fn main() {
         lang: lang_content.clone(),
         content: shipped_content.clone(),
         player: PathBuf::from("."),
+        assets: startup::above(&options.assets),
     };
     let loaded = match startup::load(&env, &mod_dirs, &texts) {
         Ok(l) => l,
@@ -909,6 +916,9 @@ async fn main() {
     if let Some(way) = &options.turn {
         app.open_test_page_turn(way == "forward", options.turn_at);
     }
+    if let Some(ids) = &options.battle_building {
+        app.add_test_buildings(ids);
+    }
     if let Some(id) = &options.battle_site {
         app.set_test_feature(id);
     }
@@ -986,6 +996,9 @@ async fn main() {
     }
     if let Some(kind) = &options.event {
         app.open_test_event(kind);
+    }
+    if let Some(kind) = &options.prize {
+        app.open_test_prize(kind);
     }
     if let Some(kind) = &options.dispelled {
         app.open_test_dispelled(match kind.as_str() {

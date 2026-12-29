@@ -106,6 +106,18 @@ impl App {
                     return;
                 }
             }
+        } else if spell == Some("own-hero") {
+            // The hero its wizard makes.
+            let kind =
+                (self.game.content().rules.hero_templates.iter()).position(|t| t.maker.is_some());
+            let (Some(at), Some(kind)) = (self.game.units().unit_position(unit), kind) else {
+                return;
+            };
+            let world = self.game.world_mut();
+            match world.scenario_spawn_own_hero(crate::view::HUMAN, at, kind) {
+                Some(hero) => hero,
+                None => return,
+            }
         } else {
             unit
         };
@@ -314,6 +326,9 @@ impl App {
                 }
                 (Some(ItemIcon::Empty(key) | ItemIcon::Power(key)), _) => {
                     self.draw_line_picture(lay, key, x, y);
+                }
+                (Some(ItemIcon::Note(file)), _) => {
+                    self.draw_pic(lay, &file, 0, 0, x, y);
                 }
                 (None, icon) => {
                     self.draw_special_icon(lay, (special.ability, special.spell), icon, x, y);

@@ -9,6 +9,7 @@ use crate::input::Input;
 use crate::page::Page;
 use crate::text::{Args, Texts};
 use f4x_core::world::endgame::EndKind;
+use f4x_core::world::endgame::{FlatTotal, Score};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
@@ -37,6 +38,119 @@ pub(crate) fn bar_width(score: i32) -> i32 {
 }
 
 impl App {
+    /// The factors of a score that counts nothing the wizard has.
+    fn draw_flat_score(&mut self, view: (f32, f32, f32), flat: FlatTotal, percent: i32) {
+        let mut lines = vec![self.text_with("end.base", &Args::new().count("n", flat.base))];
+        for (key, percent) in [
+            ("end.lost", flat.lost_percent),
+            ("end.size", Some(flat.size_percent)),
+            ("end.level", Some(percent)),
+        ] {
+            if let Some(percent) = percent {
+                let times = crate::score_option_screen::factor(self.texts(), percent);
+                lines.push(self.text_with(key, &Args::new().text("times", times)));
+            }
+        }
+        for (i, line) in lines.iter().enumerate() {
+            self.draw_styled(view, &score_style(2), line, X, 25.0 + 12.0 * i as f32);
+        }
+    }
+
+    fn draw_counted_score(&mut self, lay: &Layout, score: &Score, race_icon: usize, turn: u32) {
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        self.draw_styled(
+            view,
+            &score_style(2),
+            &self.text_with(
+                "end.spells",
+                &Args::new()
+                    .count("n", score.spells)
+                    .count("points", score.spells),
+            ),
+            X,
+            15.0,
+        );
+        let (mut x, mut y) = (X, 25.0);
+        for i in 0..score.spells.min(50) {
+            self.draw_pic(lay, "halofam", 30, 0, x, y);
+            x += 8.0;
+            if i == 24 {
+                (x, y) = (X + 4.0, y + 3.0);
+            }
+        }
+        self.draw_styled(
+            view,
+            &score_style(2),
+            &self.text_with(
+                "end.townsfolk",
+                &Args::new()
+                    .count("n", score.people)
+                    .count("points", score.townsfolk),
+            ),
+            X,
+            37.0,
+        );
+        let (mut x, mut y) = (X, 46.0);
+        for i in 0..score.townsfolk.min(100) {
+            self.draw_pic(lay, "halofam", race_icon, 0, x, y);
+            x += 9.0;
+            if i > 0 && (i + 1) % 25 == 0 {
+                x = if matches!((i + 1) / 25, 1 | 3) {
+                    X + 4.0
+                } else {
+                    X
+                };
+                y += 5.0;
+            }
+        }
+        let banished = self.game.banished_wizards(HUMAN);
+        let count = banished.len();
+        let args = Args::new()
+            .count("n", count)
+            .count("points", score.conquests);
+        self.draw_styled(
+            view,
+            &score_style(2),
+            &self.text_with("end.banished", &args),
+            X,
+            78.0,
+        );
+        for (i, id) in banished.iter().take(4).enumerate() {
+            let slot = self.game.wizard(*id).map_or(0, |w| w.portrait());
+            let hall = self.art.wizard(slot).hall;
+            self.draw_pic(lay, &hall, 0, 0, X + 35.0 * i as f32, 87.0);
+        }
+        self.draw_pic(lay, "halofam", 31, 0, X, 123.0);
+        let fame = self.game.fame(HUMAN);
+        self.draw_styled(
+            view,
+            &score_style(2),
+            &self.text_with(
+                "end.fame",
+                &Args::new().count("n", fame).count("points", score.fame),
+            ),
+            X + 18.0,
+            128.0,
+        );
+        self.draw_pic(lay, "halofam", 29, 0, X, 142.0);
+        let sign = if score.time >= 0 { "+" } else { "" };
+        let time = self.text_with(
+            "end.year",
+            &Args::new()
+                .count("year", self.date(turn).1)
+                .text("points", format!("{sign}{}", score.time)),
+        );
+        self.draw_styled(view, &score_style(2), &time, X + 18.0, 147.0);
+        self.draw_pic(lay, "halofam", 32, 0, X, 161.0);
+        self.draw_styled(
+            view,
+            &score_style(2),
+            &self.text_with("end.mastery", &Args::new().count("points", score.mastery)),
+            X + 18.0,
+            166.0,
+        );
+    }
+
     pub fn open_test_game_over(&mut self) {
         self.game.world_mut().complete_mastery(HUMAN);
         self.game.check_end();
@@ -67,97 +181,10 @@ impl Page for GameOverPage {
         app.draw_styled(view, &score_style(3).center(), &name, 160.0, 3.0);
         let score = app.game.score(HUMAN, app.game.round());
 
-        app.draw_styled(
-            view,
-            &score_style(2),
-            &app.text_with(
-                "end.spells",
-                &Args::new()
-                    .count("n", score.spells)
-                    .count("points", score.spells),
-            ),
-            X,
-            15.0,
-        );
-        let (mut x, mut y) = (X, 25.0);
-        for i in 0..score.spells.min(50) {
-            app.draw_pic(&lay, "halofam", 30, 0, x, y);
-            x += 8.0;
-            if i == 24 {
-                (x, y) = (X + 4.0, y + 3.0);
-            }
+        match score.flat {
+            Some(flat) => app.draw_flat_score(view, flat, score.percent),
+            None => app.draw_counted_score(&lay, &score, race_icon, over.turn),
         }
-        app.draw_styled(
-            view,
-            &score_style(2),
-            &app.text_with(
-                "end.townsfolk",
-                &Args::new()
-                    .count("n", score.people)
-                    .count("points", score.townsfolk),
-            ),
-            X,
-            37.0,
-        );
-        let (mut x, mut y) = (X, 46.0);
-        for i in 0..score.townsfolk.min(100) {
-            app.draw_pic(&lay, "halofam", race_icon, 0, x, y);
-            x += 9.0;
-            if i > 0 && (i + 1) % 25 == 0 {
-                x = if matches!((i + 1) / 25, 1 | 3) {
-                    X + 4.0
-                } else {
-                    X
-                };
-                y += 5.0;
-            }
-        }
-        let banished = app.game.banished_wizards(HUMAN);
-        let count = banished.len();
-        let args = Args::new()
-            .count("n", count)
-            .count("points", score.conquests);
-        app.draw_styled(
-            view,
-            &score_style(2),
-            &app.text_with("end.banished", &args),
-            X,
-            78.0,
-        );
-        for (i, id) in banished.iter().take(4).enumerate() {
-            let slot = app.game.wizard(*id).map_or(0, |w| w.portrait());
-            let hall = app.art.wizard(slot).hall;
-            app.draw_pic(&lay, &hall, 0, 0, X + 35.0 * i as f32, 87.0);
-        }
-        app.draw_pic(&lay, "halofam", 31, 0, X, 123.0);
-        let fame = app.game.fame(HUMAN);
-        app.draw_styled(
-            view,
-            &score_style(2),
-            &app.text_with(
-                "end.fame",
-                &Args::new().count("n", fame).count("points", score.fame),
-            ),
-            X + 18.0,
-            128.0,
-        );
-        app.draw_pic(&lay, "halofam", 29, 0, X, 142.0);
-        let sign = if score.time >= 0 { "+" } else { "" };
-        let time = app.text_with(
-            "end.year",
-            &Args::new()
-                .count("year", app.date(over.turn).1)
-                .text("points", format!("{sign}{}", score.time)),
-        );
-        app.draw_styled(view, &score_style(2), &time, X + 18.0, 147.0);
-        app.draw_pic(&lay, "halofam", 32, 0, X, 161.0);
-        app.draw_styled(
-            view,
-            &score_style(2),
-            &app.text_with("end.mastery", &Args::new().count("points", score.mastery)),
-            X + 18.0,
-            166.0,
-        );
         let total = score.total();
         app.draw_styled(
             view,

@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use f4x_extract::{art, pack_build, paths, spell_art, unit_art, wizard_art};
+use f4x_extract::{art, mod_art, pack_build, paths, spell_art, unit_art, wizard_art};
 use f4x_lang::text::Args;
 
 use crate::say::Say;
@@ -139,6 +139,18 @@ pub fn install_art(
         packs: packed.packs,
         folder: assets,
     })
+}
+
+/// The pictures the mods show, into a folder for each mod. Those of an earlier run stay where this one has none.
+pub fn install_mod_art(
+    windows: Option<&Path>,
+    warlord: Option<&Path>,
+    data: &Path,
+) -> Result<usize, InstallError> {
+    let mods = checked_assets(data)?.join("mods");
+    Ok(mod_art::extract(windows, warlord, &|of_mod| {
+        mods.join(of_mod)
+    })?)
 }
 
 #[cfg(test)]

@@ -407,3 +407,29 @@ fn an_island_rises_from_the_open_sea_with_guarded_sites_that_hold_what_the_rules
     }
     assert!(rose > 0, "no world had the sea for an island");
 }
+
+#[test]
+fn no_event_is_drawn_before_the_first_turn_for_events() {
+    for m in WITH_RUNNING_EVENTS {
+        let first = with_mod(m).rules.config.events.first_turn;
+        assert!(first > 1, "{m}: events have no first turn");
+        for (name, mut w) in mod_worlds(m) {
+            w.scenario_change_settings(|g| {
+                g.events.random_events = true;
+                g.world.raiders_enabled = false;
+                g.world.monsters_enabled = false;
+            });
+            let quiet = w.events().last_event();
+            let mut drawn = false;
+            for round in 1..first * 10 {
+                let before = w.turn_progress(round) < first;
+                let (world, rng) = w.world_and_rng();
+                world.advance(|world| world.start_round(round, rng));
+                let now = w.events().last_event();
+                assert!(!before || now == quiet, "{name}: an event in round {round}");
+                drawn |= now != quiet;
+            }
+            assert!(drawn, "{name}: no event at all");
+        }
+    }
+}

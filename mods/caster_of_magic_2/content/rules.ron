@@ -1,6 +1,9 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     first_year: 1500,
+    // `ShowScoring` of `RenderUI.pas`: 1000 times the world's size, the level and the options; who loses keeps a percent for
+    // every 5 turns, 50 at most. The size is ours: once for two planes of 60 by 40.
+    score: (best_possible: 4000, flat: Some((base: 1000, squares: 4800, lost_turns_per_percent: 5, lost_most: 50))),
     // `MODDING.INI`: a fallen foe is worth a point of experience and one for each 32 it cost, a neutral one half; fame is
     // won by a battle worth 12, and by the fall of a unit that cost 500.
     renown: (by_cost: Some((xp_each: 1, cost_per_xp: 32, neutral_divisor: 2, fame_from_xp: 12, dear_unit_cost: 500))),
@@ -155,7 +158,8 @@ Patch(
     // conjunctions do more.
     // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana
     // Short were.
-    events: (table: [
+    // `FirstEventTurn` of `MODDING.INI`.
+    events: (first_turn: 50, table: [
             (event: great_meteor, weight: 1, from_turn: 150),
             (event: gift, weight: 1, from_turn: 80),
             (event: stroke_of_genius, weight: 1),

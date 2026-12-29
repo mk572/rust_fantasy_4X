@@ -94,23 +94,7 @@ impl App {
             }
             None => ui.cast_target.into_iter().map(|c| (c, 0)).collect(),
         };
-        let frames = match fx {
-            SpellFx::Cell { ref lbx, entry, .. } | SpellFx::Ground { ref lbx, entry } => {
-                self.art.frames(lbx, entry).max(1)
-            }
-            SpellFx::Chaos => {
-                let effects: Vec<_> = (1..8)
-                    .filter_map(|n| spell_fx::chaos_effect(self.art.spells(), n))
-                    .collect();
-                effects
-                    .iter()
-                    .map(|(lbx, entry, _)| self.art.frames(lbx, *entry))
-                    .max()
-                    .unwrap_or(1)
-            }
-            SpellFx::Bolt { bolt, .. } => bolt.frames(),
-            SpellFx::Lightning | SpellFx::Tint { .. } => 1,
-        };
+        let frames = self.frames_of(&fx);
         let plays = matches!(fx, SpellFx::Tint { .. }) || !cells.is_empty();
         Some(Anim::Spell {
             fx: if plays {
@@ -134,11 +118,33 @@ impl App {
         )
     }
 
+    /// How many frames the effect plays.
+    fn frames_of(&mut self, fx: &SpellFx) -> usize {
+        match *fx {
+            SpellFx::Cell { ref lbx, entry, .. } | SpellFx::Ground { ref lbx, entry } => {
+                self.art.frames(lbx, entry).max(1)
+            }
+            SpellFx::Chaos => {
+                let effects: Vec<_> = (1..8)
+                    .filter_map(|n| spell_fx::chaos_effect(self.art.spells(), n))
+                    .collect();
+                effects
+                    .iter()
+                    .map(|(lbx, entry, _)| self.art.frames(lbx, *entry))
+                    .max()
+                    .unwrap_or(1)
+            }
+            SpellFx::Bolt { bolt, .. } => bolt.frames(),
+            SpellFx::Lightning | SpellFx::Tint { .. } => 1,
+        }
+    }
+
     /// A spell striking a cell that no one cast it at.
-    pub(super) fn strike_of(&self, spell: SpellId, cell: Pos) -> Vec<Anim> {
+    pub(super) fn strike_of(&mut self, spell: SpellId, cell: Pos) -> Vec<Anim> {
         let def = self.game.content().rules.spells.get(spell);
         let fx = spell_fx::fx_for(self.art.spells(), def.num, def.realm.alias(), false, false);
         let cast = self.audio.table.spells.get(&def.num).cloned();
+        let frames = self.frames_of(&fx);
         let mut out: Vec<Anim> = cast
             .clone()
             .map(|cast| Anim::Sound { cast })
@@ -146,7 +152,7 @@ impl App {
             .collect();
         out.push(Anim::Spell {
             fx,
-            frames: 1,
+            frames,
             cells: vec![(cell, 0)],
             outcomes: Vec::new(),
             line: String::new(),
@@ -271,7 +277,7 @@ impl App {
                     return;
                 }
                 let picture = match bolt {
-                    spell_fx::Bolt::Fireball => frame_num,
+                    spell_fx::Bolt::Fireball | spell_fx::Bolt::Comet => frame_num,
                     spell_fx::Bolt::Doom => frame_num / 4,
                     _ if frame_num == frames - 1 => 3,
                     _ => frame_num % 3,

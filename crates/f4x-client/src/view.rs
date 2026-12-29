@@ -859,6 +859,9 @@ impl App {
                     retort,
                 } if winner == HUMAN || loser == HUMAN => {
                     let other = if winner == HUMAN { loser } else { winner };
+                    if winner == HUMAN {
+                        self.announce_prize(realm, retort);
+                    }
                     let args = self.wizard_arg(Args::new(), "wizard", other);
                     match (realm, retort) {
                         (Some(r), _) => {

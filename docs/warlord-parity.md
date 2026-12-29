@@ -11,15 +11,12 @@ number. `scripts/mod_sources.py warlord` lists the stats that differ.
 
 ## Outstanding tasks
 
-Open as of 2026-12-27. Parity is with the mod, so an effect that is rare or random is still to be built.
+Open as of 2026-12-29. Parity is with the mod, so an effect that is rare or random is still to be built.
 
 1. Audit the scripts the table below marks as not checked or partly checked.
 2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
-3. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
-4. The areas under "Other areas" at the end.
-5. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
-   Wanderer.
+3. Look on screen at the Resurrection of the Wanderer, which was only tested in code.
 
 ## Scripts, checked one by one
 
@@ -28,14 +25,14 @@ Open as of 2026-12-27. Parity is with the mod, so an effect that is rare or rand
 | `CreateUnit.CAS` | checked line by line |
 | `UnitCalcPre.CAS` | checked line by line |
 | `UnitCalc.CAS` | checked: the battle ground and the smaller rules are in (`warlord.md`, "Small rules of units") |
-| `DisAbil.CAS` | checked: it only draws the lines of a unit's sheet; the Wanderer's line is open |
+| `DisAbil.CAS` | checked: it only draws the lines of a unit's sheet |
 | `EnterCombat.CAS`, `CombatEndTurn.CAS` | checked: ground, storms, surprise, siege curses, Time Stop, springs (`warlord.md`, "The battle ground") |
 | `EndofCombat.CAS` | checked: but for a nearly beaten wizard's wish for peace, which is the AI's own decision here |
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
 | `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line |
 | `OverlandEndTurn.CAS` | the land of the world and the score options are in |
 | `OLSpell.CAS`, `COSpell.CAS` | read; the second resistance roll under Dance of Death counts for every spell that asks for one, Divine Judgement too |
-| `DisInfo.CAS` | checked: it only draws |
+| `DisInfo.CAS` | checked: its lines are the `battle_lines` of `client/icon_art.ron`, without those for ores, events and score options |
 | `EnterGame.CAS` | read: the wild game on tundra is in; the rest are score options and repairs of old saves |
 | `MASTER.CAS` | only the names of numbers |
 
@@ -145,7 +142,12 @@ Savage Lairs (`score_options` of `rules_settings.ron`, texts in `text/en/score_o
 - Open in the built ones: 22 is a must on the easy levels of the original; with 4, 21 and 24 its computer wizards hurry to
   the towers and to Plane Shift.
 
-## Other areas (the old "Deferred" list)
+## Other areas
 
-Book picks and starting power, retort extras, the realms' spell lists,
-rampaging lords, new summons, score; world events.
+Compared with the tables and the program's source on 29 December 2026: picks, starting retorts and the fortress's
+power, retorts and their costs, the spells of the realms (which are on, realm, rarity, costs), summoned units and lair costs, the
+creatures that roam, world events with their first turn, and the score. What is left that differs:
+
+- The size of the world in the score: the program goes by the land it plans, which grows with the number of wizards; ours by the
+  squares of the map, once for two planes of 60 by 40.
+- The spells only units cast keep the rarity of the base content; no wizard can learn them.

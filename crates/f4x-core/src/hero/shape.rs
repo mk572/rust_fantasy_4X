@@ -18,6 +18,23 @@ fn primary(books: impl Fn(Realm) -> i32) -> Option<Realm> {
 }
 
 impl World {
+    /// The help entries that say on a hero's sheet what it is to the wizard it serves.
+    pub fn maker_notes(&self, hero: hecs::Entity) -> Vec<u16> {
+        let Ok((kind, of)) = self.ecs.get::<&Hero>(hero).map(|h| (h.kind, h.of)) else {
+            return Vec::new();
+        };
+        let template = self.content.rules.hero_templates.get(kind);
+        let maker = template.and_then(|t| t.maker.as_ref());
+        let (Some(maker), Some(wizard)) = (maker, of.and_then(|p| self.wizard(p))) else {
+            return Vec::new();
+        };
+        let strayed = (maker.strayed.as_ref()).filter(|s| !wizard.has(s.without));
+        let ascended = maker.ascension.is_some_and(|(s, _)| wizard.knows(s));
+        (strayed.map_or(maker.note, |s| s.note).into_iter())
+            .chain(maker.ascended_note.filter(|_| ascended))
+            .collect()
+    }
+
     /// Gives each hero of the player's own what its wizard is now.
     pub(crate) fn shape_own_heroes(&mut self, player: PlayerId) {
         for hero in self.units().all_heroes() {

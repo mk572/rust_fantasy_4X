@@ -148,8 +148,11 @@ cleared, the treasure given and the survivors move in (`game-flow.md`, lairs); e
 field and figures (`battle_ground.rs`), plays the events as animations (`battle_anim.rs`) while input waits,
 and keeps the original's draw order (by row, column, then offset). Click a unit, then a blue square or enemy;
 Space or D done, Tab next, Enter or E end turn, R / Shift+R turn the view (four views; only a view, the field
-keeps its coordinates). Game menu saves and loads. The other side is the battle AI (`ai-design.md` section 9).
-Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N`, `--shot-after S`, `--mouse X,Y` (where the mouse is, in
+keeps its coordinates). The information window lists what the rules name (`f4x-battle/src/battle/info.rs`) and the `battle_lines` of
+`icon_art.ron`, by which a mod shows its enchantments, reforms, retorts and buildings; a click turns the page. Game menu saves and loads. The other side is the battle AI (`ai-design.md` section 9).
+Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N` (`raise-A+B` raises the battle enchantments A and B, `fx-SPELL` plays
+a spell's effect, `strike-SPELL` one that no one cast, such as a meteor, `info-all` opens the information window with every line),
+`--battle-building A,B` (the city has these buildings), `--shot-after S`, `--mouse X,Y` (where the mouse is, in
 the pixels of the original's screen; with `--mouse-down` its button is held).
 
 ## 7. City sieges

@@ -30,5 +30,9 @@
     "end.fame": "{n} Ruhm: {points}",
     "end.year": "Jahr {year}: {points}",
     "end.mastery": "Zauber der Meisterschaft: {points}",
+    "end.base": "Grundwert: {n}",
+    "end.lost": "Verlorenes Spiel: {times}",
+    "end.size": "Weltgröße: {times}",
+    "end.level": "Schwierigkeit und Optionen: {times}",
     "end.final_score": "Endpunktzahl: {n}",
 }

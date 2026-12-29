@@ -64,6 +64,8 @@ SPELL_PICTURES = {
     "mystic_surge": "screens/unit_statistics/ability_084",
     "blood_lust": "screens/unit_statistics/ability_127",
 }
+# The blue ground of a city under Uranus' Blessing, on Arcanus and on Myrror: the pictures of the extractor's city ground.
+GROUND = ("screens/city_screen/cityscape/cityscap_000_00", "screens/city_screen/cityscape/cityscap_008_00")
 
 
 # Caster of Magic's new map picture of the Orihalcon ore: its entry of `mapback.lbx`, which
@@ -107,6 +109,11 @@ def copy_art(game_dir):
             for path in source.parent.glob(f"{source.name}_??.png"):
                 shutil.copyfile(path, assets.parent / "spells" / spell / path.name)
                 count += 1
+        ground = assets.parent / "spells/uranus_blessing"
+        ground.mkdir(parents=True, exist_ok=True)
+        for plane, picture in enumerate(GROUND):
+            shutil.copyfile(root / f"{picture}.png", ground / f"ground_{plane:02}.png")
+            count += 1
         placed = dict(
             (int(entry), place)
             for lbx, entry, place in (line.split("\t") for line in (root / "index.tsv").read_text().splitlines())

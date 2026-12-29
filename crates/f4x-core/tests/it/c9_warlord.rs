@@ -5604,6 +5604,20 @@ fn a_champion_summoned_without_the_maker_retort_may_be_a_strayed_hero() {
             .scenario_spawn_own_hero(p, at, kind)
             .expect("the strayed hero");
         assert!(w.units().unit_cast(unit).is_none(), "{name}");
+        // Its sheet says what it is to its wizard.
+        let own = rules.hero_templates[kind].maker.as_ref().expect("a maker");
+        assert_eq!(
+            w.maker_notes(unit),
+            strayed.note.into_iter().collect::<Vec<_>>(),
+            "{name}"
+        );
+        w.cheat_set_retort(p, maker, true);
+        assert_eq!(
+            w.maker_notes(unit),
+            own.note.into_iter().collect::<Vec<_>>(),
+            "{name}"
+        );
+        w.cheat_set_retort(p, maker, false);
         for gift in &strayed.gifts {
             if let f4x_def::rules::MakerGive::Enchant(s) = gift.give {
                 assert!(
@@ -6578,4 +6592,23 @@ fn a_retort_that_raises_the_level_raises_it_beyond_what_experience_gives() {
             .expect("a wizard");
         assert_eq!(w.units().unit_level(unit), most.len(), "{name}");
     }
+}
+
+#[test]
+fn a_creature_that_never_roams_guards_lairs_but_leaves_none() {
+    use f4x_core::feature::lair::{candidates, roamers};
+    let mut kept = 0;
+    for (name, w, ..) in games() {
+        let content = w.content();
+        for realm in f4x_core::rules::Realm::ALL {
+            let guards = candidates(content, realm);
+            let free = roamers(content, realm);
+            for guard in &guards {
+                let stays = content.rules.units.get(guard.0).guard.never_roams;
+                assert_eq!(free.contains(guard), !stays, "{name}: {guard:?}");
+                kept += usize::from(stays);
+            }
+        }
+    }
+    assert!(kept > 0, "no creature stays in its lair");
 }

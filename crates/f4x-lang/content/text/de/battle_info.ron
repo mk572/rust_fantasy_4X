@@ -15,4 +15,6 @@
     "battle_info.chaos_surge": "Chaoswoge",
     "battle_info.eternal_night": "Ewige Nacht",
     "battle_info.evil_omens": "Böse Vorzeichen",
+    "battle_info.times": "{name} x{n}",
+    "battle_info.retort_of_realm": "{retort}: {realm}",
 }

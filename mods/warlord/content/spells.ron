@@ -92,7 +92,6 @@
         (num: 32 /* entangle */, research_cost: 22000),
         (num: 34 /* call_lightning */, research_cost: 15000, harm_types: [Magic]),
         (num: 35 /* colossus */, cost: 500, research_cost: 20000),
-        (num: 36 /* earth_gate */, upkeep: 1, cost: 125, research_cost: 6000),
         (num: 37 /* herb_mastery */, wears_globals: 4, upkeep: 12, research_cost: 15000, effects: [(target: AllOwnCities, effect: Modify(stat: CityGrowthPercent, op: Add, value: 33)), (target: AllOwnCities, effect: Modify(stat: CityShrinkPercent, op: Add, value: -50)), (when: OnCast, target: Chosen, effect: Custom(name: "global_effect", args: ["herb_mastery"]))]),
         (num: 38 /* great_wyrm */, cost: 450, research_cost: 14000),
         (num: 40 /* resist_magic */, sealable: true, upkeep: 0, cost: 8, research_cost: 280),
@@ -463,7 +462,7 @@
         24 /* ice_storm */, 27 /* move_fortress */, 33 /* nature_awareness */, 39 /* natures_wrath */,
         41 /* dispel_magic_true */, 46 /* word_of_recall */, 51 /* disenchant_true */, 54 /* enchant_road */,
         60 /* disjunction_true */, 78 /* suppress_magic */, 85 /* eldritch_weapon */,
-        101 /* metal_fires */, 113 /* great_wasting */, 114 /* call_chaos */, 127 /* true_light */,
+        101 /* metal_fires */, 113 /* great_wasting */, 114 /* call_chaos */,
         133 /* dispel_evil */, 134 /* planar_seal */, 137 /* planar_travel */, 143 /* righteousness */,
         152 /* astral_gate */, 156 /* tranquility */, 162 /* dark_rituals */, 174 /* black_channels */,
         176 /* subversion */, 181 /* wrack */, 186 /* black_wind */, 188 /* famine */,
@@ -471,7 +470,7 @@
         198 /* death_wish */, 204 /* recall_hero */, 208 /* awareness */,
     // Caster of Magic's spells that the mod made into others or took from the wizards (`spells.ini`): Nature's Witness, Lightning
     // Storm, Demon, Planetary Mastery, Altar of Duality and Nature Link stand in the places of 11, 34, 226, 243, 247 and 249.
-        11 /* natures_eye */, 34 /* call_lightning */, 74 /* great_unsummoning */, 80 /* warp_wood */, 223 /* call_to_arms */,
+        11 /* natures_eye */, 36 /* earth_gate */, 34 /* call_lightning */, 74 /* great_unsummoning */, 80 /* warp_wood */, 223 /* call_to_arms */,
         226 /* summon_demon */, 233 /* final_wave */, 243 /* seismic_mastery */, 247 /* altar_of_peace */, 249 /* land_linking */,
     // The placeholders above: rows that only hold a number, and spells built for a unit that is not yet in (Sabotage).
         340 /* sabotage */,

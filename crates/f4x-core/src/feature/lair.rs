@@ -26,6 +26,13 @@ pub fn candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
         .collect()
 }
 
+/// The creatures of a realm that may leave a lair, with what each costs.
+pub fn roamers(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
+    let mut all = candidates(content, realm);
+    all.retain(|&(id, _)| !content.rules.units.get(id).guard.never_roams);
+    all
+}
+
 /// The creatures of a realm with what each takes of a lair's budget.
 pub(crate) fn guard_candidates(content: &Content, realm: Realm) -> Vec<(UnitId, i32)> {
     creatures(content, realm)

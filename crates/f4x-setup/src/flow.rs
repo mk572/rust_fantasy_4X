@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use f4x_extract::windows_sound;
+use f4x_extract::{mod_art, windows_sound};
 use f4x_lang::text::Args;
 
 use crate::install::{self, InstallError, Stage, Summary};
@@ -124,6 +124,23 @@ pub fn choose_windows(
     }
 }
 
+/// The folder of the Warlord mod to take pictures from: the one given, else one inside Caster of Magic for Windows.
+pub fn choose_warlord(
+    say: &Say,
+    windows: Option<&Path>,
+    given: Option<PathBuf>,
+) -> Result<Option<PathBuf>, String> {
+    match given {
+        Some(folder) => mod_art::find_warlord(&folder).map(Some).ok_or_else(|| {
+            say.get(
+                "setup.err_no_warlord",
+                &Args::new().text("path", folder.display().to_string()),
+            )
+        }),
+        None => Ok(windows.and_then(mod_art::find_warlord)),
+    }
+}
+
 pub struct Job<'a> {
     pub say: &'a Say,
     pub original: &'a Path,
@@ -131,6 +148,7 @@ pub struct Job<'a> {
     pub game: &'a Path,
     pub music: MusicPlan,
     pub windows: Option<&'a Path>,
+    pub warlord: Option<&'a Path>,
     pub fetch: &'a dyn Fetch,
     pub exe: &'a Path,
 }
@@ -170,6 +188,18 @@ pub fn run(job: &Job, report: &mut dyn FnMut(&str)) -> Result<String, String> {
                 &Args::new().text("why", explain(error)),
             ),
         });
+    }
+    if job.windows.is_some() || job.warlord.is_some() {
+        report(&say.plain("setup.stage_mods"));
+        lines.push(
+            match install::install_mod_art(job.windows, job.warlord, job.data) {
+                Ok(n) => say.get("setup.done_mods", &Args::new().count("n", n)),
+                Err(error) => say.get(
+                    "setup.err_mods_failed",
+                    &Args::new().text("why", explain(error)),
+                ),
+            },
+        );
     }
     match make_music(job, report) {
         Ok(Some(songs)) => lines.push(say.get("setup.done_music", &Args::new().count("n", songs))),
@@ -380,7 +410,20 @@ mod tests {
         );
         assert_eq!(
             choose_windows(&say, Path::new("/x/y"), Some(windows.clone())),
-            Ok(Some(windows))
+            Ok(Some(windows.clone()))
+        );
+        assert_eq!(choose_warlord(&say, Some(&windows), None), Ok(None));
+        let warlord = windows.join("WARLORD");
+        fs::create_dir_all(&warlord).unwrap();
+        let problem = choose_warlord(&say, None, Some(warlord.clone())).unwrap_err();
+        assert!(
+            problem.contains(&warlord.display().to_string()),
+            "{problem}"
+        );
+        fs::write(warlord.join("CusEn1_0.png"), "").unwrap();
+        assert_eq!(
+            choose_warlord(&say, Some(&windows), None),
+            Ok(Some(warlord))
         );
     }
 
@@ -404,6 +447,7 @@ mod tests {
             game: Path::new("/y"),
             music: MusicPlan::Skip,
             windows: None,
+            warlord: None,
             fetch: &NoNetwork,
             exe: Path::new("/z"),
         };

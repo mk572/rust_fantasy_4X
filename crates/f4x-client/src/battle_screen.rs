@@ -122,7 +122,10 @@ pub(crate) struct BattleUi {
     steering: Option<usize>,
     placing: Option<usize>,
     info_open: bool,
+    info_page: usize,
     turn: Turn,
+    /// Spells that last for the whole battle and change its units, not the field: only their icon tells of them.
+    lasting: Vec<(Side, SpellId)>,
 }
 
 struct CircleAsk {
@@ -563,6 +566,28 @@ impl App {
         self.note(rest);
     }
 
+    fn note_lasting(&self, ui: &mut BattleUi, events: &[Event]) {
+        for event in events {
+            match event {
+                Event::Battle(BattleEvent::SpellCast { side, spell, .. }) => {
+                    let def = self.game.content().rules.spells.get(*spell);
+                    let raises = f4x_battle::battlemagic::field::Field::of(def).is_some()
+                        || def.hook_args("counter_effect").is_some();
+                    let icon = self
+                        .art
+                        .spell_picture(def.num, &crate::spell_art::Role::FieldIcon);
+                    if icon.is_some() && !raises && !ui.lasting.contains(&(*side, *spell)) {
+                        ui.lasting.push((*side, *spell));
+                    }
+                }
+                Event::Battle(BattleEvent::SpellCountered { side, spell }) => {
+                    ui.lasting.retain(|l| l != &(*side, *spell));
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn new_battle_page(&self) -> BattleUi {
         let mut ui = BattleUi::default();
         if let Some(battle) = self.game.battle() {
@@ -696,7 +721,9 @@ impl App {
         }
         if kind.starts_with("fx-")
             || kind.starts_with("sheet-")
-            || matches!(kind, "spell-book" | "shot")
+            || kind.starts_with("raise-")
+            || kind.starts_with("strike-")
+            || matches!(kind, "spell-book" | "shot" | "info-all")
         {
             self.with_page(|page, app| page.test_effect(app, kind));
             return;
@@ -862,6 +889,18 @@ impl App {
         }
     }
 
+    /// The buildings, by their names in the content, in the cities of the player.
+    pub fn add_test_buildings(&mut self, ids: &str) {
+        for (city, _, _) in self.game.economy().cities() {
+            for id in ids.split(',') {
+                match crate::alias::id_of(&self.game.content().rules.buildings, id) {
+                    Some(b) => _ = self.game.world_mut().cheat_add_building(city, b),
+                    None => eprintln!("no building {id}"),
+                }
+            }
+        }
+    }
+
     pub fn open_test_battle(&mut self) {
         let mine = self.game.units().player_units(HUMAN);
         let Some(pos) = mine
@@ -952,6 +991,7 @@ impl App {
                 _ => None,
             })
             .collect();
+        self.note_lasting(ui, &events);
         let names = ui.names.clone();
         let mut anims = Vec::new();
         for event in &events {
@@ -1401,12 +1441,14 @@ impl App {
         self.draw_battle(ui, &battle, my_turn, hovered, input);
         self.draw_battle_pointer(ui, &battle, my_turn && !ui.info_open, hovered, input);
         if ui.info_open {
-            if let Some(info) = self.game.battle_info(HUMAN) {
-                if self.draw_battle_info(&info, input) {
-                    ui.info_open = false;
-                }
-            } else {
+            let pages = self.battle_info_pages();
+            let Some(page) = pages.get(ui.info_page) else {
                 ui.info_open = false;
+                return;
+            };
+            if self.draw_battle_info(page, input) {
+                ui.info_page += 1;
+                ui.info_open = ui.info_page < pages.len();
             }
         }
     }
@@ -2747,6 +2789,15 @@ impl Page for BattleUi {
     }
 
     fn test_effect(&mut self, app: &mut App, kind: &str) {
+        if let Some(alias) = kind.strip_prefix("strike-") {
+            let spell = crate::alias::id_of(&app.game.content().rules.spells, alias);
+            let cell = (app.game.battle()).and_then(|b| Some(b.units.last()?.cell));
+            if let (Some(spell), Some(cell)) = (spell, cell) {
+                self.queue.extend(app.strike_of(spell, cell));
+                self.shown = app.game.battle().cloned();
+            }
+            return;
+        }
         if let Some(alias) = kind.strip_prefix("fx-") {
             let num = {
                 let spells = &app.game.content().rules.spells;
@@ -2757,6 +2808,24 @@ impl Page for BattleUi {
             };
             if let Some(num) = num {
                 app.test_spell_fx(self, num);
+            }
+            return;
+        }
+        if let Some(list) = kind.strip_prefix("raise-") {
+            for alias in list.split('+') {
+                let rules = &app.game.content().rules;
+                let Some(spell) = crate::alias::id_of(&rules.spells, alias) else {
+                    eprintln!("unknown spell {alias}");
+                    continue;
+                };
+                let side = Side::Attacker;
+                let field = f4x_battle::battlemagic::field::Field::of(rules.spells.get(spell));
+                match (field, app.game.battle_mut()) {
+                    (Some(field), Some(battle)) => {
+                        battle.raise_field(side, field, spell);
+                    }
+                    _ => self.lasting.push((side, spell)),
+                }
             }
             return;
         }
@@ -2776,6 +2845,26 @@ impl Page for BattleUi {
         match kind {
             "spell-book" => self.spell_list = true,
             "info" => self.info_open = true,
+            "info-all" => {
+                for line in app.art.icons().battle_lines.clone() {
+                    let rules = &app.game.content().rules;
+                    match line.of {
+                        crate::icon_art::InfoOf::Spell(n) => {
+                            if let Some(spell) = rules.spells.id_numbered(n) {
+                                app.game.world_mut().cheat_learn_spell(HUMAN, spell);
+                            }
+                        }
+                        crate::icon_art::InfoOf::Retort(n)
+                        | crate::icon_art::InfoOf::RetortOfRealm(n) => {
+                            if let Some(retort) = rules.retorts.id_numbered(n) {
+                                app.game.world_mut().cheat_set_retort(HUMAN, retort, true);
+                            }
+                        }
+                        crate::icon_art::InfoOf::Building(_) => {}
+                    }
+                }
+                self.info_open = true;
+            }
             "shot" => {
                 let Some(battle) = app.game.battle() else {
                     return;

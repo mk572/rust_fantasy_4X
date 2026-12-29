@@ -1,5 +1,5 @@
 // The pictures of the scenes of the global enchantments the DOS game has not, from the Windows version (`GE*.png`), copied by
-// `scripts/scene_art.py`.
+// `f4x-extract mod-art`.
 (
     spells: {
         75 /* spell_binding */: [(file: "spells/spell_binding/global", role: Global)],

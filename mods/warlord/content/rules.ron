@@ -2,6 +2,9 @@
 // Production is bought at 2 gold a point, spare food sells one for one, a noble hero brings 20 gold, and the auto-builder knows the new buildings.
 Patch(
     first_year: 1500,
+    // `ShowScoring` of `RenderUI.pas`: 1000 times the world's size, the level and the options; who loses keeps a percent for
+    // every 5 turns, 50 at most. The size is ours: once for two planes of 60 by 40.
+    score: (best_possible: 4000, flat: Some((base: 1000, squares: 4800, lost_turns_per_percent: 5, lost_most: 50))),
     // `MODDING.INI`: a fallen foe is worth a point of experience and one for each 32 it cost, a neutral one half; fame is
     // won by a battle worth 12, and by the fall of a unit that cost 500.
     renown: (by_cost: Some((xp_each: 1, cost_per_xp: 32, neutral_divisor: 2, fame_from_xp: 12, dear_unit_cost: 500))),
@@ -60,9 +63,9 @@ Patch(
             monster_cap: Some((flat: 60, turn_percent: 125, turn_less: 33, rank_percent: 40)), raider_ramp_turns: 65,
             // `CallTheWild` of `Neutrals.pas`.
             node_party: Some((one_in: 30, city_within: 8, budget: (2, -23, 20), cap_rank_plus: 2, share: (2, 3))))),
-    // A wizard is made with 12 picks and at most 4 retorts; more can still be found, up to 6.
+    // A wizard is made with 12 picks and at most 6 retorts (`MaximalStartingRetorts`); 6 is also the most with those found.
     // A start feeds 8, 10 or 12 food on a dry, normal or wet climate and its minerals are worth 10 at most (`TERRAIN.INI` `MinFood*` and `MaxOreQuality`).
-    wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 4,
+    wizard: (start_food: [8, 10, 12, 8, 8], start_ore_max: Some(10), noble_hero_gold: 20, food_per_gold: 1, creation_picks: 12, max_chosen_retorts: 6,
         // Cost cuts multiply; the computer wizards get 13 and 14 picks on Lunatic and Phantasm.
         cost_cuts_multiply: true,
         // `CCost.CAS` and `BookResearchMultiplier`: each book beyond six takes 3% off the price in its realm, each beyond five
@@ -217,7 +220,8 @@ Patch(
     // conjunctions do more.
     // The draw of `WIZARDS.EXE`: Stroke of Genius and AEther Flux where Disjunction and Mana
     // Short were.
-    events: (plague_siege_spell: Some(195 /* pestilence */), table: [
+    // `FirstEventTurn` of `MODDING.INI`.
+    events: (first_turn: 50, plague_siege_spell: Some(195 /* pestilence */), table: [
             (event: great_meteor, weight: 1, from_turn: 150),
             (event: gift, weight: 1, from_turn: 80),
             (event: stroke_of_genius, weight: 1),
