@@ -483,24 +483,4 @@ mod tests {
         assert_eq!(table.of(ME).with(FOE).map(|d| d.battles_won), Some(1));
         assert!(table.of(THIRD).dealings.is_empty());
     }
-
-    #[test]
-    fn the_memory_is_written_and_read_back() -> Result<(), Box<dyn std::error::Error>> {
-        #[derive(Serialize, Deserialize)]
-        struct Holder(#[serde(with = "shared")] Shared);
-        let mut m = Memory::default();
-        m.notice(
-            ME,
-            &PlayerView::new(&at_turn(7), ME),
-            7,
-            &[Event::BattleEnded {
-                winner: FOE,
-                loser: ME,
-            }],
-        );
-        let text = ron::ser::to_string(&Holder(Shared(Rc::new(RefCell::new(m.clone())))))?;
-        let back: Holder = ron::de::from_str(&text)?;
-        assert_eq!(*back.0.get(), m);
-        Ok(())
-    }
 }

@@ -447,11 +447,13 @@ impl Battle {
     }
 
     pub fn change_sides(&mut self, target: usize, to: Side) {
+        let for_good = self.taken_units_die;
         let u = &mut self.units[target];
         if u.side == to {
             return;
         }
         u.bound_from.get_or_insert(u.side);
+        u.loses_for_good = for_good;
         u.side = to;
         u.end_moves();
         u.attacked = true;
@@ -461,6 +463,7 @@ impl Battle {
         let u = &mut self.units[target];
         if let Some(owner) = u.bound_from.take() {
             u.turned_from = None;
+            u.loses_for_good = false;
             u.side = owner;
             u.end_moves();
             u.attacked = true;

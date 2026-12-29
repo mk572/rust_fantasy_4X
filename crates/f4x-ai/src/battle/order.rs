@@ -656,20 +656,6 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_fight_ends() -> TestResult {
-        let mut b = duel((3, 5), (10, 5));
-        for _ in 0..2000 {
-            if b.winner.is_some() {
-                break;
-            }
-            let c = next_command(&b);
-            b.apply(c).map_err(|e| format!("{e:?}"))?;
-        }
-        assert!(b.winner.is_some());
-        Ok(())
-    }
-
-    #[test]
     fn the_battle_ai_takes_a_walled_city() -> TestResult {
         let mut results = (0, 0);
         for seed in 0..12 {

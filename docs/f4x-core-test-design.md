@@ -175,10 +175,16 @@ Each change is checked to be unseen first. The exceptions decided by the user ar
 whole strength from the tally (4 December 2026), and an unseen lair's stored apparent strength (until task 851).
 A query added to `PlayerView` is added to the test's list of queries, or the test fails, naming it.
 
+The test is `c10_view`. The quick run asks one player of each world for each change, a deep run every player. What it
+found when it was written (29 December 2026): the orders, destination and remaining moves of an enemy in sight; that
+an unseen square holds a tower, takes a road or has one; and that a spell can be aimed at an unseen square. The view
+now answers these as for a square or unit it knows nothing of.
+
 ## Structure
 
 `crates/f4x-core/tests/it/`, one binary: `main.rs` lists a module per class and subsystem (`c1_refusal`,
-`c2_invariant`, `c4_persist`, `c5_input`, `c6_setting`, `c6_tile`, `c8_drift`, then a `c9_` module per subsystem, `c9_warlord` for the Warlord mod), and
+`c2_invariant`, `c4_persist`, `c5_input`, `c6_setting`, `c6_tile`, `c8_drift`, then a `c9_` module per subsystem, `c9_warlord` for the Warlord mod,
+and `c10_view`), and
 `support` holds the world loader and the matrix of fresh saves. The checkers (`world_problems`, the digest) and the
 command sweep live in core itself behind the `testutil` feature.
 

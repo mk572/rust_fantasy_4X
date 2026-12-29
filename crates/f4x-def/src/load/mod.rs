@@ -173,9 +173,20 @@ pub fn load_help_checked(
             .filter(|p| rules::is_there(p))
             .collect()
     };
-    let mut topic_files = layers(&format!("text/{lang}/help/help.ron"));
-    if topic_files.is_empty() {
-        topic_files = layers(&format!("text/{FALLBACK_LANGUAGE}/help/help.ron"));
+    // Folder by folder from the bottom up, and in each the English topics below those of the language: a topic
+    // the language lacks shows in English, and a mod's English topic still stands over the base's German one.
+    let mut topic_files: Vec<std::path::PathBuf> = Vec::new();
+    for dir in dirs.iter().rev() {
+        let mut languages = vec![FALLBACK_LANGUAGE];
+        if lang != FALLBACK_LANGUAGE {
+            languages.push(lang);
+        }
+        for language in languages {
+            let file = dir.join(format!("text/{language}/help/help.ron"));
+            if rules::is_there(&file) {
+                topic_files.push(file);
+            }
+        }
     }
     let mut topics: Vec<crate::help::HelpTopic> = Vec::new();
     for file in &topic_files {

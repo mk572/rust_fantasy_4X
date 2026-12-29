@@ -1,8 +1,8 @@
 # The Warlord mod
 
 `mods/warlord` follows Caster of Magic for Windows: Warlord 1.5.12.9. It is a version mod (`modding.md`): the
-base content already holds Warlord's rows (`crates/f4x-def/content/`, pictures in `assets-local/` via
-`scripts/warlord_mod_art.py`, which needs Pillow), and the mod makes the game Warlord.
+base content already holds Warlord's rows (`crates/f4x-def/content/`; pictures and music come from the player's copies through the setup program, `installer-design.md`
+6.2, or `f4x-extract mod-art`), and the mod makes the game Warlord.
 
 Sources, not in the repository: `reference/CoM2ModWarlord1.5.12.9.1/` (manual; `WARLORD/` `.ini` tables and
 `.CAS` scripts; `CoMWin1511/` patch files). Where manual and tables differ, the tables win. Our own AI is used;
@@ -246,7 +246,7 @@ the owner sees it.
 18 retorts with Warlord's pick costs and effects (seven of the base are off). Each grants its starting spells.
 The signature spells of a retort are only in a game with the score option More Than Retort (`optional` in `spells.ron`), and the
 Conjurer's own creatures are never researched: Conjuring Pact, one of those spells, teaches them (`by_pact`). Reforms are researched spells with passive effects. Casting cost cuts depend
-on overland or battle. The ready-made wizards are Warlord's; Hadriex, whom it has in Horus's place, is a wizard of their own here (pictures: `scripts/warlord_mod_art.py --wizards`), and Horus stays as in Caster of Magic.
+on overland or battle. The ready-made wizards are Warlord's; Hadriex, whom it has in Horus's place, is a wizard of their own here (pictures: `mod_wizard.rs` of the importer), and Horus stays as in Caster of Magic.
 
 **The Outlander:** a wizard with no books or spells but its retorts (`wizards.outlanders`); it researches
 technologies instead, some without effect yet. The option Among Us makes them by the sums of `outlander_odds` in

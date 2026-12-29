@@ -27,6 +27,7 @@ fn tab_key(tab: Tab) -> &'static str {
         Tab::Wizard => "custom.tab_wizard",
         Tab::Race => "custom.tab_race",
         Tab::Map => "custom.tab_map",
+        Tab::Lair => "custom.tab_lair",
         Tab::Economy => "custom.tab_economy",
         Tab::Magic => "custom.tab_magic",
         Tab::Battle => "custom.tab_battle",
@@ -114,7 +115,8 @@ fn heading_before(id: &str) -> Option<&'static str> {
 
 const SECOND_COLUMN: &[&str] = &[
     "ai_growth",
-    "mineral_arcanus",
+    "towers",
+    "monsters",
     "ai_way",
     "human_production_cut",
 ];
@@ -403,6 +405,8 @@ pub(crate) const TAB_WIDTH: f32 = 70.0;
 pub(crate) const TAB_GAP: f32 = 2.0;
 const MARGIN: f32 = 3.0;
 const TAB_HEIGHT: f32 = 17.0;
+/// The width of the original's page; the screen is two of them wide.
+const PAGE: f32 = 186.0;
 pub(crate) const COLUMN: usize = 15;
 const ROW: f32 = 9.0;
 const TOP: f32 = 17.0;
@@ -814,7 +818,7 @@ impl Page for CustomPage {
         clear_background(Color::new(0.03, 0.03, 0.05, 1.0));
         let bw = app
             .art_picture("resource", 0, 0)
-            .map_or(186.0, |t| crate::resolution::logical_w(&t));
+            .map_or(PAGE, |t| crate::resolution::logical_w(&t));
         let width = 2.0 * bw;
         let at = Place {
             lay: Layout::with_width(MARGIN + TAB_WIDTH + TAB_GAP + width + MARGIN),
@@ -1062,6 +1066,53 @@ mod tests {
     }
 
     #[test]
+    fn no_label_runs_into_its_value_in_any_language() -> Result<(), Box<dyn std::error::Error>> {
+        let app = crate::App::for_test();
+        let rules = &app.game.content().as_loaded().rules;
+        let lang = std::path::Path::new(crate::test_app::LANG_CONTENT);
+        let mut long = Vec::new();
+        for language in ["en", "de"] {
+            let texts = crate::text::load_texts(&[lang], language)?;
+            for tab in Tab::ALL.into_iter().filter(|&t| t != Tab::Version) {
+                let columns = columns(tab, |_| true);
+                let room = 2.0 * PAGE / columns.len() as f32 - 18.0;
+                for line in columns.into_iter().flatten() {
+                    if let Line::Heading(key) = line {
+                        let heading = texts.get(key, &Args::new());
+                        if app.art.text_width(1, &heading) > room {
+                            long.push(format!("{language} {tab:?}: {heading}"));
+                        }
+                    }
+                    let Line::Row(row) = line else { continue };
+                    let values: Vec<String> = match (row.names_by, row.kind_in(rules)) {
+                        (Some(names), _) => (names(rules).into_iter())
+                            .map(|k| texts.get(&k, &Args::new()))
+                            .collect(),
+                        (None, kind) => match kind {
+                            Kind::Flag => vec![0, 1],
+                            Kind::Num { min, max, .. } | Kind::Half { min, max } => vec![min, max],
+                            Kind::Choice(words) => (0..).take(words.keys.len()).collect(),
+                        }
+                        .into_iter()
+                        .map(|v| value_text(&texts, kind, v))
+                        .collect(),
+                    };
+                    let label = texts.get(row.label, &Args::new());
+                    let width = |s: &str| app.art.text_width(1, s);
+                    for value in values {
+                        let over = width(&label) + width(" ") + width(&value) - room;
+                        if over > 0.0 {
+                            long.push(format!("{language} {tab:?} {over}: {label} | {value}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(long.is_empty(), "{}", long.join("\n"));
+        Ok(())
+    }
+
+    #[test]
     fn every_setting_is_on_exactly_one_tab_and_fits_its_column() {
         let mut seen = Vec::new();
         for tab in Tab::ALL {
@@ -1276,6 +1327,8 @@ mod tests {
             [
                 "strong_sites",
                 "weak_sites",
+                "strong_guards",
+                "weak_guards",
                 "monsters",
                 "monster_start",
                 "monsters_gone_wild"

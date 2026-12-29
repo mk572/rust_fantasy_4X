@@ -74,16 +74,23 @@ pub fn gen_params(settings: &GameSettings) -> GenParams {
         magic_strength: settings.basic.magic_strength,
         mineral_level: settings.world.mineral_level,
         mineral_bonus: settings.world.mineral_bonus,
-        climate: settings.world.climate,
+        climates: [Plane::Arcanus, Plane::Myrror].map(|p| settings.climate_of(p)),
+        single_continent: settings.world.single_continent,
+        max_continent_percent: settings.world.max_continent_percent,
+        inland_lakes: settings.world.inland_lakes,
+        polar_caps: settings.world.polar_caps,
         original_generator: settings.basic.original_map_generator,
         extend_tiny_islands: settings.rules.extend_tiny_islands,
         lair_guard_percent: settings.world.lair_guard_percent,
         lair_treasure_percent: settings.world.lair_treasure_percent,
-        tower_guard_percent: 100,
+        tower_guard_percent: settings.world.tower_guard_percent,
+        strong_guard_percent: settings.world.strong_guard_percent,
+        weak_guard_percent: settings.world.weak_guard_percent,
         lair_style: f4x_core::rules::lair::LairStyle {
             stronger: settings.rules.stronger_lairs,
             treasure: settings.rules.treasure_patch_150,
             no_heroes: !settings.world.heroes_enabled,
+            realms_off: settings.world.lair_realms_off,
         },
         tower_count: settings.basic.tower_count(),
         strong_sites: settings.strong_site_count(),
@@ -142,7 +149,10 @@ pub fn new_game(
     let wizards = settings.basic.opponents + 1;
     let options = content.settings.option_rules(&settings);
     let mut params = gen_params(&settings);
-    params.tower_guard_percent = options.tower_guard_percent.unwrap_or(100);
+    if let Some(percent) = options.tower_guard_percent {
+        let whole = u32::from(params.tower_guard_percent) * u32::from(percent) / 100;
+        params.tower_guard_percent = u16::try_from(whole).unwrap_or(u16::MAX);
+    }
     let mut changed = content.copy_to_change();
     let rank = content.settings.rank(settings.basic.difficulty);
     f4x_core::world::option_effect::change_content(&mut changed, &options, rank);
@@ -671,7 +681,7 @@ fn start_player(
         .filter(|f| f.plane == plane)
         .collect();
     let wizard_rules = &world.content().rules.config.wizard;
-    let climate = usize::from(world.settings().world.climate);
+    let climate = usize::from(world.settings().climate_of(plane));
     let need = wizard_rules
         .start_food
         .get(climate)

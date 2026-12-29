@@ -1,0 +1,13 @@
+{
+    "mods.title": "Mods",
+    "mods.none": "Im Ordner mods wurden keine Mods gefunden.",
+    "mods.on": "[an]  ",
+    "mods.off": "[aus]",
+    "mods.by": "Von {author}",
+    "mods.restart": "OK spielt mit den Mods wie aufgelistet und beginnt ein neues Spiel; das verlassene Spiel liegt im automatischen Spielstand. Mods weiter unten in der Liste haben Vorrang.",
+    "mods.up": "Hoch",
+    "mods.down": "Runter",
+    "mods.switch": "An / aus",
+    "mods.untested": "Diese Mods wurden nicht dafür geschrieben, zusammen zu laufen: {mods}. Trotzdem laden?",
+    "mods.note": "{file}, {at}: gesetzt von {earlier} und von {later}, das Vorrang hat",
+}

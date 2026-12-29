@@ -162,23 +162,27 @@ impl World {
         use f4x_def::rules::LandResult;
         use rand::RngExt as _;
         let content = self.content.clone();
-        let climate = self.settings.world.climate;
-        let changes: Vec<&crate::rules::LandChange> = (content.rules.config.land_changes.iter())
-            .filter(|c| match (c.climates.is_empty(), c.or_spell) {
-                (true, None) => true,
-                (_, spell) => {
-                    c.climates.contains(&climate) || spell.is_some_and(|s| self.keeps_anywhere(s))
-                }
-            })
-            .collect();
+        let changes_on = |plane| -> Vec<&crate::rules::LandChange> {
+            let climate = self.settings.climate_of(plane);
+            (content.rules.config.land_changes.iter())
+                .filter(|c| match (c.climates.is_empty(), c.or_spell) {
+                    (true, None) => true,
+                    (_, spell) => {
+                        c.climates.contains(&climate)
+                            || spell.is_some_and(|s| self.keeps_anywhere(s))
+                    }
+                })
+                .collect()
+        };
+        let of_planes = [Plane::Arcanus, Plane::Myrror].map(|p| (p, changes_on(p)));
         let mut events = Vec::new();
-        if changes.is_empty() {
-            return events;
-        }
         let Some((w, h)) = self.map.as_ref().map(|m| (m.width(), m.height())) else {
             return events;
         };
-        for plane in Plane::all() {
+        for (plane, changes) in of_planes {
+            if changes.is_empty() {
+                continue;
+            }
             for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
                 let at = Position { plane, x, y };
                 let Some(class) = self.economy().terrain_class_at(at) else {
@@ -235,14 +239,14 @@ impl World {
     /// The volcanoes a new world of this climate has.
     pub fn raise_wild_volcanoes(&mut self, rng: &mut GameRng) {
         use rand::RngExt as _;
-        let percent = self.climate().volcano_percent;
         let Some((w, h)) = self.map.as_ref().map(|m| (m.width(), m.height())) else {
             return;
         };
-        if percent == 0 {
-            return;
-        }
         for plane in Plane::all() {
+            let percent = self.climate(plane).volcano_percent;
+            if percent == 0 {
+                continue;
+            }
             for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
                 let at = Position { plane, x, y };
                 if self.economy().terrain_class_at(at)
@@ -259,12 +263,14 @@ impl World {
     pub(crate) fn climate_curses(&mut self, turn: u32, rng: &mut GameRng) {
         use rand::RngExt as _;
         let content = self.content.clone();
-        let climate = self.settings.world.climate;
         for curse in &content.rules.config.climate_curses {
-            if turn < curse.from_turn || !curse.climates.contains(&climate) {
+            if turn < curse.from_turn {
                 continue;
             }
             for (city, c, at) in self.economy().cities() {
+                if !curse.climates.contains(&self.settings.climate_of(at.plane)) {
+                    continue;
+                }
                 let held = (self.economy().city_spells(city).into_iter())
                     .find(|&(s, _)| s == curse.spell)
                     .map(|(_, by)| by);

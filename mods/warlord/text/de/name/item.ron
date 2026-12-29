@@ -1,0 +1,7 @@
+// The German names of what this mod renames or adds, by number (docs/text.md).
+{
+    1007: (text: "Meisterschwert", gender: Neuter, def: "das Meisterschwert", def_acc: "das Meisterschwert", def_dat: "dem Meisterschwert", def_gen: "des Meisterschwerts", a: "ein Meisterschwert", a_acc: "ein Meisterschwert", a_dat: "einem Meisterschwert", a_gen: "eines Meisterschwerts"),  // master_sword
+    1025: (text: "Sense des Schnitters", gender: Feminine, def: "die Sense des Schnitters", def_acc: "die Sense des Schnitters", def_dat: "der Sense des Schnitters", def_gen: "der Sense des Schnitters", a: "eine Sense des Schnitters", a_acc: "eine Sense des Schnitters", a_dat: "einer Sense des Schnitters", a_gen: "einer Sense des Schnitters"),  // scyth_of_the_reaper
+    1032: (text: "Feuerlöscher", gender: Masculine, def: "der Feuerlöscher", def_acc: "den Feuerlöscher", def_dat: "dem Feuerlöscher", def_gen: "des Feuerlöschers", a: "ein Feuerlöscher", a_acc: "einen Feuerlöscher", a_dat: "einem Feuerlöscher", a_gen: "eines Feuerlöschers"),  // fire_extinguisher
+    1246: (text: "Gungnir", gender: Masculine, def: "der Gungnir", def_acc: "den Gungnir", def_dat: "dem Gungnir", def_gen: "des Gungnirs", a: "ein Gungnir", a_acc: "einen Gungnir", a_dat: "einem Gungnir", a_gen: "eines Gungnirs"),  // gungnir
+}

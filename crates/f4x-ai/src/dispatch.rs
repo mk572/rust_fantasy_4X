@@ -526,6 +526,34 @@ mod tests {
     }
 
     #[test]
+    fn a_settler_keeps_a_site_it_can_reach_in_the_round_the_sites_are_looked_over() {
+        use crate::roles::Role;
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.reveal_map(P0);
+        let settler = spawn(&mut w, P0, at(9, 7), 111 /* high_men_settlers */, 1)[0];
+        let mut ai = Ai::new(P0);
+        crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+        let round = Seat::new(&mut w, P0).round();
+        let view = f4x_core::player::view::PlayerView::new(&w, P0);
+        let site = (ai.sites.refreshed(&view, round).iter())
+            .find(|s| s.reach == crate::city_site::Reach::Land)
+            .expect("a site on the land")
+            .at;
+        let serial = view.serial_of(settler);
+        assert!(ai.sites.rebuilt_on(round));
+        ai.write(&mut Seat::new(&mut w, P0))
+            .claim(serial, Role::Settle, Some(site))
+            .expect("a free settler");
+        let given_up = revalidate(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+        assert_eq!(given_up, 0);
+        assert_eq!(
+            ai.tasks(&w).roles.target_of(serial, Role::Settle),
+            Some(site)
+        );
+        assert!(ai.settler_failures().iter().all(|&(_, n)| n == 0));
+    }
+
+    #[test]
     fn a_settler_whose_site_a_rival_settled_first_is_given_up_for_that_reason() {
         use crate::roles::Role;
         let mut w = game(COAST_CITY, 8 /* high_men */);

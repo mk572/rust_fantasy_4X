@@ -362,6 +362,84 @@ fn merged_and_lent_units_at_an_end_made_by_hand_are_settled_too() {
     }
 }
 
+#[test]
+fn where_taken_units_die_they_die_for_good_whoever_wins() {
+    let spearmen = 104 /* high_men_spearmen */;
+    for dies in [true, false] {
+        let taken = || {
+            let (mut b, _) =
+                f4x_battle::testutil::Case::new(&[spearmen; 2], &[spearmen; 3], 3).build();
+            b.taken_units_die = dies;
+            b.change_sides(2, Side::Attacker);
+            b
+        };
+        let fall = |b: &mut Battle, id: usize| {
+            b.units[id].kill();
+            b.units[id].status = Status::Dead;
+        };
+        let mut won = taken();
+        fall(&mut won, 3);
+        fall(&mut won, 4);
+        won.check_winner();
+        let mut late = taken();
+        late.turn = late.rules().turn_limit + 1;
+        late.check_winner();
+        let mut fled = taken();
+        fled.active = Side::Attacker;
+        fled.apply(f4x_battle::battle::BattleCommand::Flee)
+            .expect("a side may always flee");
+        for (what, b, winner) in [
+            ("its taker won", &won, Side::Attacker),
+            ("the turns ran out", &late, Side::Defender),
+            ("its taker fled", &fled, Side::Defender),
+        ] {
+            assert_eq!(b.winner, Some(winner), "{what}");
+            let u = &b.units[2];
+            assert_eq!(u.side, Side::Defender, "{what}: it is its owner's again");
+            let dead = dies || winner == Side::Attacker;
+            assert_eq!(u.status == Status::Dead, dead, "{what}, dies {dies}");
+            if dead {
+                assert_eq!(u.fate(), Fate::Gone, "{what}, dies {dies}");
+            }
+        }
+        let mut hurt = taken();
+        let wound = f4x_battle::attack::Damage {
+            points: 1,
+            ..Default::default()
+        };
+        hurt.units[2].record(wound);
+        hurt.units[2].set_lost(1);
+        assert_eq!(
+            hurt.units[2].healable() == 0,
+            dies,
+            "a wound of a taken unit"
+        );
+    }
+}
+
+#[test]
+fn a_wounded_unit_that_dies_confused_does_not_come_back() {
+    let content = f4x_def::testdir::modded("caster_of_magic");
+    assert!(content.rules.battle.changes.confused_desert);
+    let mut b = battle_of(
+        &[(104 /* high_men_spearmen */, (3, 5))],
+        &[(104, (9, 5))],
+        3,
+    );
+    b.content = f4x_battle::battle::content_ref::ContentRef::new(content.clone());
+    let confusion = (b.content.rules.spells.iter())
+        .find(|(_, d)| f4x_def::rules::unit_effect::UnitEffect::Confusion.is_in(d))
+        .expect("a spell that confuses")
+        .0;
+    let player = b.player_of(Side::Attacker);
+    b.enchant_unit(1, confusion, player, &[], &[]);
+    b.units[1].damage_kinds[0] = 5;
+    b.turn = b.rules().turn_limit + 1;
+    b.check_winner();
+    let u = &b.units[1];
+    assert_eq!((u.status, u.fate()), (Status::Dead, Fate::Gone));
+}
+
 fn won_against(ours: &[u16], theirs: &[u16]) -> Battle {
     let at = |side: i32, k: usize| (if side == 0 { 5 } else { 15 }, 6 + 2 * k as i32);
     let ours: Vec<_> = ours

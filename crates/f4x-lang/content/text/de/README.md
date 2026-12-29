@@ -1,14 +1,13 @@
 # Deutsch (Entwurf)
 
-Work in progress, **not reviewed**: the first German texts, written to exercise the language
-support (`docs/text.md`). A key or a name this folder lacks is shown in English. Done so far: the
-start menu, the common words (`name/word.ron`) and the names of races, realms, terrain, map
-features, retorts and buildings. Every noun carries its gender (`Masculine`, `Feminine`,
-`Neuter`) so a message can choose its article; case forms (`dat`, `gen`, ...) are added to a name
-when a German message asks for one. To be read by a native speaker before it counts as finished.
+**Not reviewed** by a native speaker yet; that is needed before it counts as finished.
 
-Update: the nouns that sit in sentences (units, buildings, retorts, terrain, features, city sizes) carry the article and case forms (`def`, `def_acc`, `def_dat`, `def_gen`, `a`, ...) and the sentences use them. All message files, the name tables for units, spells, items, item powers, abilities,
-races, realms, terrain, features, retorts, buildings and experience levels, the event sentences
-and the common words are in German. Still English (falls back by file or number): the help text
-(`help/help.ron`, 565 topics) and the proper names (wizards, rivals, heroes, cities).
-Progress report: `cargo test -p f4x-lang --lib german_has_every -- --ignored`.
+- Whole: every message, name, event sentence and help topic of the game and of its mods has its German
+  (`crates/f4x-lang/tests/it/german.rs` checks it, and that marks and numbers are those of the English). A new
+  English text needs its German in the same change.
+- Every noun carries its gender (`Masculine`, `Feminine`, `Neuter`) or `plural: true`, and the article and case forms
+  (`def`, `def_acc`, `def_dat`, `def_gen`, `a`, ...) the sentences ask for.
+- The proper names (wizards, rivals, heroes, cities) have no German file: they are the same in every language.
+- A base name that a version mod changes stands in the mod's own `text/de/name/`, as in English.
+- Style: the player is "du". Bereich = realm, Kraft = power, Feld = square, Runde = turn, Fabelwesen = fantastic
+  creature, Trupp = stack, Wahlpunkte = picks, Talent = retort, Hort = lair, Volk = race. Decimals have a comma.

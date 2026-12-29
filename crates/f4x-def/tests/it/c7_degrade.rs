@@ -265,6 +265,30 @@ mod help {
     }
 
     #[test]
+    fn a_topic_the_language_lacks_is_english_and_a_mods_english_stands_over_the_base() {
+        let base = TestDir::new("c7-help-base");
+        let own = TestDir::new("c7-help-mod");
+        for (dir, lang, topics) in [
+            (
+                &base,
+                "en",
+                vec![topic(1, "one"), topic(2, "two"), topic(3, "three")],
+            ),
+            (&base, "xx", vec![topic(1, "eins"), topic(2, "zwei")]),
+            (&own, "en", vec![topic(2, "the mod's two")]),
+        ] {
+            let folder = dir.join(format!("text/{lang}/help"));
+            std::fs::create_dir_all(&folder).expect("folder");
+            let text = ron::to_string(&topics).expect("ron");
+            std::fs::write(folder.join("help.ron"), text).expect("written");
+        }
+        let (h, issues) = load_help_checked(&[&own, &base], "xx").expect("loads");
+        assert!(issues.is_empty(), "{issues:?}");
+        let texts: Vec<&str> = h.topics.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(texts, ["eins", "the mod's two", "three"]);
+    }
+
+    #[test]
     fn a_help_file_with_bad_topics_loads_with_the_issues_a_file_that_is_not_ron_refuses() {
         let dir = TestDir::new("c7-help");
         let rows = vec![topic(1, "a"), topic(1, "again"), topic(2, "b")];

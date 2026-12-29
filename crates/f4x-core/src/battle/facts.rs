@@ -75,6 +75,7 @@ impl World {
             ],
             sky: self.events.sky(&self.content.rules.config.events),
             attackers_flee_safely: false,
+            taken_units_die: self.settings.rules.taken_units_die,
             computer_difficulty: (!self.human().is_some_and(|h| h == d_owner))
                 .then(|| u32::from(self.difficulty())),
             computer_turns_percent: (!self.human().is_some_and(|h| h == d_owner))
@@ -327,11 +328,11 @@ impl World {
                 && economy.node_at(site).is_some_and(|n| n.guardian),
             volcano: economy.volcano_at(site).is_some(),
             corrupted: self.is_corrupted(site),
-            frozen: self.is_land_frozen(),
+            frozen: self.is_land_frozen(site.plane),
             frozen_by_owner: city_entity
                 .and_then(|c| economy.city_owner(c))
                 .is_some_and(|p| self.freezes_land(p)),
-            climate: self.settings.world.climate,
+            climate: self.settings.climate_of(site.plane),
         };
         (ground.node_aura, ground.node_site) = self.node_realms_at(site, city_entity.is_none());
         if let Some(map) = self.map() {

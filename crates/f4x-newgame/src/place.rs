@@ -83,7 +83,7 @@ pub fn place_features(
                 grid,
                 &mut placed,
             );
-            let climate = content.rules.config.climate(params.climate);
+            let climate = content.rules.config.climate(params.climate(plane));
             place_tundra_game(rng, plane, blocks, &climate, content, grid, &mut placed);
             continue;
         }

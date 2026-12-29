@@ -194,7 +194,9 @@ Each side with a wizard has a caster; neutral races and monsters have none.
   dispelled; a unit left without hit points when one goes dies.
 - **Haste** doubles moves and attacks within one exchange. **Confusion:** each turn a quarter each to idle,
   wander, serve the enemy, or act; losing all units at once loses. **Possession / Creature Binding:** the
-  unit fights for the taker; at the end it dies if the taker won, else returns.
+  unit fights for the taker; at the end it dies if the taker won, else returns. With the setting
+  `taken_units_die` (on in the three Caster of Magic mods) it dies for good whoever wins, and what it loses
+  while taken does not heal. A unit confused at the end dies for good in those mods too.
 - **Web** (12 hit points): holds the unit, grounds flyers until dispelled; the unit spends its turns hitting
   the web.
 - **Summons** appear on the caster's half, ready, and leave with the battle.

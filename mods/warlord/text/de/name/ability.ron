@@ -1,0 +1,34 @@
+// The German names of what this mod renames or adds, by number (docs/text.md).
+{
+    189: "Kraftmaschine",
+    190: "Panzerung",
+    191: "Schwarzpulverwaffe",
+    192: "Energiewaffen",
+    193: "Energiekanone",
+    194: "Kampfpanzer",
+    195: "Selbstreparatur",
+    197: "Kolossale Kraft",  // colossal_power
+    198: "Chaosleiter",  // chaos_conduit
+    199: "Auge des Sturms",  // eye_of_storm
+    200: "Geheiligt",  // sacred
+    201: "Seefahrtsmeisterschaft",  // mariner_mastery
+    204: "Regeneration 4",  // regeneration_4
+    205: "Regeneration 6",  // regeneration_6
+    206: "Fäulnisgebunden",  // rot_bound
+    207: "Bindung",  // binding
+    208: "Seuchenfürst",  // plague_lord
+    209: "Seuche",  // plagued
+    212: "Behütete Austreibung",  // guarded_exorcism
+    213: "Behütete Austreibung",  // guarded_life_exorcism
+    214: "Behütete Austreibung",  // lent_exorcism
+    216: "Verschlingende Wurzeln",  // tangling_roots
+    217: "Verwurzelt",  // rooted
+    218: "Schwerfällig",  // ponderous
+    219: "Karawanenlogistik",  // caravan_logistic
+    220: "Wanderschaft",  // wayfaring
+    221: "Örtliche Tradition",  // local_tradition
+    222: "Schüler des Erzmagiers",  // archmages_pupil
+    224: "Abtauchen",  // submerge
+    225: "Ebenenführer",  // plane_guide
+    223: "Meisterseefahrer",  // master_mariners
+}

@@ -35,6 +35,10 @@ pub mod map_art;
 #[cfg(feature = "extract")]
 pub mod mod_art;
 #[cfg(feature = "extract")]
+mod mod_picture;
+#[cfg(feature = "extract")]
+mod mod_wizard;
+#[cfg(feature = "extract")]
 pub mod ogg;
 pub mod pack;
 #[cfg(feature = "extract")]

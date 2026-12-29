@@ -20,6 +20,8 @@ pub enum Variant {
     NoBanLifeAndDeath,
     RandomisedAiWizards,
     PlainAiWizards,
+    OneContinent,
+    SmallContinents,
 }
 
 pub const VARIANTS: &[Variant] = &[
@@ -36,6 +38,8 @@ pub const VARIANTS: &[Variant] = &[
     Variant::NoBanLifeAndDeath,
     Variant::RandomisedAiWizards,
     Variant::PlainAiWizards,
+    Variant::OneContinent,
+    Variant::SmallContinents,
 ];
 
 impl Variant {
@@ -54,6 +58,15 @@ impl Variant {
             Variant::NoBanLifeAndDeath => s.rules.ban_life_and_death = false,
             Variant::RandomisedAiWizards => s.ai.wizards.randomise = true,
             Variant::PlainAiWizards => s.ai.wizards.randomise = false,
+            Variant::OneContinent => {
+                s.world.single_continent = true;
+                s.world.inland_lakes = false;
+            }
+            Variant::SmallContinents => {
+                s.world.max_continent_percent =
+                    *GameSettings::range_of::<u8>("world.max_continent_percent").start();
+                s.world.polar_caps = false;
+            }
         }
     }
 }

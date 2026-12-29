@@ -65,7 +65,7 @@ impl World {
         })
     }
 
-    pub fn roads_to_enchant(&self, at: Position) -> usize {
+    pub fn roads_to_enchant(&self, at: Position, known: impl Fn(Position) -> bool) -> usize {
         let Some(map) = self
             .map
             .as_ref()
@@ -76,6 +76,7 @@ impl World {
         let grid = map.plane(at.plane);
         self.roads_within(at, self.enchant_road_radius())
             .filter(|&(x, y)| !grid.has_enchanted_road(x as i32, y as i32))
+            .filter(|&(x, y)| known(Position { x, y, ..at }))
             .count()
     }
 }

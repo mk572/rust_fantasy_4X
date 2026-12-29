@@ -135,7 +135,65 @@
     132: "Regeneration 7",  // regeneration_7
     133: "Regeneration 0",  // regeneration_0
     134: "Regeneration 2",  // regeneration_2
+    135: "Mystische Kraft",  // mystic_power
+    136: "Blitzresistenz",  // lightning_resistance
+    137: "Naturband",  // nature_link
+    138: "Heimlichkeit",  // stealth
+    139: "Blutsauger",  // bloodsucker
+    140: "Heilaura",  // healing_aura
+    141: "Mechanisch",  // mechanical
+    142: "Maschinenexperte",  // mechanical_expert
+    143: "Urfürst",  // primal_lord
+    144: "Kraft erzeugen 7",  // create_power_7
+    145: "Kraft erzeugen 12",  // create_power_12
+    146: "Kraft erzeugen 24",  // create_power_24
+    147: "Orihalkonrüstung",  // orihalcon_armor
     148: "Elementeresistenz",  // resist_elements
+    149: "Kraftschuss",  // powershot
+    150: "Mächtiger Kraftschuss",  // super_powershot
+    151: "Wüten",  // rampage
+    152: "Mächtiges Wüten",  // super_rampage
+    153: "Auserwählter Gaias",  // chosen_of_gaia
+    154: "Hoher Auserwählter Gaias",  // super_chosen_of_gaia
+    155: "Auserwählter des Äthers",  // chosen_of_aether
+    156: "Hoher Auserwählter des Äthers",  // super_chosen_of_aether
+    157: "Auserwählter des Chaos",  // chosen_of_chaos
+    158: "Hoher Auserwählter des Chaos",  // super_chosen_of_chaos
+    159: "Auserwählter des Lebens",  // chosen_of_life
+    160: "Hoher Auserwählter des Lebens",  // super_chosen_of_life
+    161: "Auserwählter des Todes",  // chosen_of_death
+    162: "Hoher Auserwählter des Todes",  // super_chosen_of_death
+    163: "Maschinenmeister",  // mechanical_master
+    164: "Mächtiger Maschinenmeister",  // super_mechanical_master
+    165: "Elementarmeister",  // elemental_master
+    166: "Mächtiger Elementarmeister",  // super_elemental_master
+    167: "Unaufhaltsamer Sturmangriff",  // irresistible_charge
+    168: "Mächtiger Sturmangriff",  // super_irresistible_charge
+    169: "Schutz der Gerechten",  // righteous_ward
+    170: "Mächtiger Schutz der Gerechten",  // super_righteous_ward
+    171: "Arkaner Schutz",  // arcane_ward
+    172: "Mächtiger arkaner Schutz",  // super_arcane_ward
+    173: "Chaosgabe",  // chaos_boon
+    174: "Aufstieg des Todes",  // death_ascension
+    175: "Elementar",  // elemental
+    176: "Goblinhorde",  // goblin_horde
+    177: "Pockenwirt",  // pox_host
+    178: "Nachtsicht",  // night_vision
+    179: "Zorn",  // rage
+    180: "Schrottreparatur",  // junk_repair
+    181: "Pakte missachten",  // ignore_pact
+    182: "Seefahrer",  // mariner
+    183: "Echo der Tiefe",  // echo_of_the_deep
+    184: "Herr des Sturms",  // lord_of_storm
+    185: "Vereitelungsimmunität",  // counter_immunity
+    186: "Fallenimmunität",  // trap_immunity
+    187: "Regeneration 5",  // regeneration_5
+    188: "Verstärker",  // amplifier
     215: "Mächtige Logistik",  // super_logistics
     226: "Mächtiges Leitfeuer",  // super_guiding_beacon
+    210: "Schutz der Unterwelt",  // underworld_ward
+    211: "Stumpfe Waffen",  // dulled_weapons
+    196: "Nachladen",  // recharge
+    202: "Egoismus",  // egoism
+    203: "Dunkle Macht",  // dark_force
 }

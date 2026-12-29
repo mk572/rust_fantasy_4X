@@ -13,6 +13,7 @@ mod c4_score_option;
 mod c4_start;
 mod c4_start_units;
 mod c4_without;
+mod c4_world_option;
 mod c5_algorithms;
 mod c6_coupling;
 mod c7_drift;

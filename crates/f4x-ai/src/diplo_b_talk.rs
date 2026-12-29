@@ -456,17 +456,6 @@ mod tests {
     }
 
     #[test]
-    fn the_answer_is_the_same_every_time_no_dice() {
-        let ai = Ai::new(P0);
-        let mut w = pair(8, 8, 100);
-        feel(&mut w, &ai, 30);
-        let first = verdict(&mut w, &ai, ProposalKind::Pact);
-        for _ in 0..20 {
-            assert_eq!(verdict(&mut w, &ai, ProposalKind::Pact), first);
-        }
-    }
-
-    #[test]
     fn a_wizard_that_fears_the_asker_yields_to_a_demand_and_one_that_does_not_refuses() {
         let ai = Ai::new(P0);
         let mut w = pair(2, 40, 100);

@@ -2,4 +2,5 @@
 
 mod content_hash;
 mod core_text;
+mod german;
 mod render;

@@ -408,6 +408,9 @@ pub struct Battle {
     pub sky: f4x_def::rules::EventSky,
     #[serde(default)]
     pub attackers_flee_safely: bool,
+    /// A taken unit dies for good at the end whoever wins, and what it loses while taken is lost for good.
+    #[serde(default)]
+    pub taken_units_die: bool,
     #[serde(default)]
     pub illusion_immunity_protects: bool,
     #[serde(skip)]
@@ -552,6 +555,7 @@ impl Battle {
             evil_omens: [false; 2],
             sky: Default::default(),
             attackers_flee_safely: false,
+            taken_units_die: false,
             revival: Default::default(),
             overland: Default::default(),
             illusion_immunity_protects: false,
@@ -948,8 +952,12 @@ impl Battle {
                 if let Some(owner) = u.turned_from.take() {
                     u.side = owner;
                 }
+                if self.taken_units_die {
+                    if u.bound_from.is_some() && u.lose_for_good() {
+                        died.push(u.id);
+                    }
                 // ReMoM `End_Of_Combat`.
-                if u.is_active() && u.bound_from.is_some() && winner == Some(u.side) {
+                } else if u.is_active() && u.bound_from.is_some() && winner == Some(u.side) {
                     u.kill();
                     u.status = Status::Dead;
                     u.damage_kinds[2] = u.damage_kinds[2].max(1);
@@ -967,7 +975,11 @@ impl Battle {
                 let deserts = changes.confused_desert
                     && u.effects(&content.rules).contains(UnitEffect::Confusion);
                 let returns_to_death = changes.animate_bonus.is_some() && u.animated_enemy;
-                if u.is_active() && (deserts || returns_to_death) {
+                if deserts {
+                    if u.lose_for_good() {
+                        died.push(u.id);
+                    }
+                } else if u.is_active() && returns_to_death {
                     u.kill();
                     u.status = Status::Dead;
                     u.damage_kinds[2] = u.damage_kinds[2].max(1);

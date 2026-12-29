@@ -1,0 +1,7 @@
+// This mod's messages in German.
+{
+    "create.retort.7": "Deine Forschung ist 25% schneller, dazu 15 mehr je Runde.",
+    "create.retort.10": "50% mehr Zauberfertigkeit zu Beginn, und sie wächst 50% schneller.",
+    "create.retort.14": "Arkane Zauber erforschst du doppelt so schnell, deine Bannzauber sind doppelt so stark und deine Zauber schwer zu bannen.",
+    "create.retort.17": "Magische Gegenstände herzustellen kostet die Hälfte, andere arkane Zauber 25% weniger.",
+}

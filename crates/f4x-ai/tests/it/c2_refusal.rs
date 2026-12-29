@@ -42,6 +42,10 @@ const MAY_MEET: &[(&str, &str)] = &[
          keeps off foreign-held squares it sees, its last square excepted; task 932)",
     ),
     (
+        "Refused(Treaty)",
+        "the same on the first steps of a raid's march: the raid leaves the site alone for a while",
+    ),
+    (
         "Site(NoSite)",
         "the probe of a site whose guards cannot be seen from outside (`assault.rs`): a site with \
          none left refuses, and the stack walks onto it",

@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use f4x_extract::mod_art::Copies;
 use f4x_extract::{mod_art, windows_sound};
 use f4x_lang::text::Args;
 
@@ -141,14 +142,47 @@ pub fn choose_warlord(
     }
 }
 
+/// The folder of the Caster of Magic DLC (for DOS): the one given, else one that lies beside the original or the Windows version.
+pub fn choose_dlc(
+    say: &Say,
+    original: &Path,
+    windows: Option<&Path>,
+    given: Option<PathBuf>,
+) -> Result<Option<PathBuf>, String> {
+    match given {
+        Some(folder) => mod_art::find_dlc(&folder).map(Some).ok_or_else(|| {
+            say.get(
+                "setup.err_no_dlc",
+                &Args::new().text("path", folder.display().to_string()),
+            )
+        }),
+        None => Ok([Some(original), windows]
+            .into_iter()
+            .flatten()
+            .filter_map(Path::parent)
+            .find_map(mod_art::find_dlc)),
+    }
+}
+
+/// The copies the mods' pictures and sounds come from: those given, else those that are found.
+pub fn choose_copies(say: &Say, original: &Path, given: Copies) -> Result<Copies, String> {
+    let windows = choose_windows(say, original, given.windows)?;
+    let warlord = choose_warlord(say, windows.as_deref(), given.warlord)?;
+    let dlc = choose_dlc(say, original, windows.as_deref(), given.dlc)?;
+    Ok(Copies {
+        windows,
+        warlord,
+        dlc,
+    })
+}
+
 pub struct Job<'a> {
     pub say: &'a Say,
     pub original: &'a Path,
     pub data: &'a Path,
     pub game: &'a Path,
     pub music: MusicPlan,
-    pub windows: Option<&'a Path>,
-    pub warlord: Option<&'a Path>,
+    pub copies: &'a Copies,
     pub fetch: &'a dyn Fetch,
     pub exe: &'a Path,
 }
@@ -174,7 +208,7 @@ pub fn run(job: &Job, report: &mut dyn FnMut(&str)) -> Result<String, String> {
         ),
         say.get("setup.done_sounds", &Args::new().count("n", effects)),
     ];
-    if let Some(windows) = job.windows {
+    if let Some(windows) = &job.copies.windows {
         let made = sound::install_windows(windows, job.data, &mut |done, total| {
             report(&say.get(
                 "setup.stage_windows",
@@ -189,10 +223,10 @@ pub fn run(job: &Job, report: &mut dyn FnMut(&str)) -> Result<String, String> {
             ),
         });
     }
-    if job.windows.is_some() || job.warlord.is_some() {
+    if !job.copies.is_empty() {
         report(&say.plain("setup.stage_mods"));
         lines.push(
-            match install::install_mod_art(job.windows, job.warlord, job.data) {
+            match install::install_mod_art(job.copies, job.original, job.data) {
                 Ok(n) => say.get("setup.done_mods", &Args::new().count("n", n)),
                 Err(error) => say.get(
                     "setup.err_mods_failed",
@@ -423,7 +457,28 @@ mod tests {
         fs::write(warlord.join("CusEn1_0.png"), "").unwrap();
         assert_eq!(
             choose_warlord(&say, Some(&windows), None),
-            Ok(Some(warlord))
+            Ok(Some(warlord.clone()))
+        );
+        assert_eq!(choose_dlc(&say, &original, Some(&windows), None), Ok(None));
+        let dlc = store.join("dos");
+        fs::create_dir_all(&dlc).unwrap();
+        let problem = choose_dlc(&say, &original, None, Some(dlc.clone())).unwrap_err();
+        assert!(problem.contains(&dlc.display().to_string()), "{problem}");
+        for file in ["FONTS.LBX", "CASTEROFMAGIC.HTML"] {
+            fs::write(dlc.join(file), "").unwrap();
+        }
+        let found = Copies {
+            windows: Some(windows),
+            warlord: Some(warlord),
+            dlc: Some(dlc),
+        };
+        assert_eq!(
+            choose_copies(&say, &original, Copies::default()),
+            Ok(found.clone())
+        );
+        assert_eq!(
+            choose_copies(&say, Path::new("/x/y"), found.clone()),
+            Ok(found)
         );
     }
 
@@ -446,8 +501,7 @@ mod tests {
             data: &data,
             game: Path::new("/y"),
             music: MusicPlan::Skip,
-            windows: None,
-            warlord: None,
+            copies: &Copies::default(),
             fetch: &NoNetwork,
             exe: Path::new("/z"),
         };

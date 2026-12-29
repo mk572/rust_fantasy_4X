@@ -120,7 +120,13 @@ pub fn generate_lairs(
         flags
     };
     for (i, &(plane, x, y, def)) in sites.iter().enumerate() {
-        let budget = create::site_budget(rng, content, plane, strong[i], style);
+        let percent = if strong[i] {
+            params.strong_guard_percent
+        } else {
+            params.weak_guard_percent
+        };
+        let budget =
+            create::site_budget(rng, content, plane, strong[i], style) * i32::from(percent) / 100;
         let (lair, guards) = create::create(
             rng,
             content,
@@ -225,6 +231,7 @@ mod tests {
                 stronger: true,
                 treasure: false,
                 no_heroes: false,
+                ..Default::default()
             },
             25,
             100,
@@ -240,6 +247,7 @@ mod tests {
                     stronger: true,
                     treasure: false,
                     no_heroes: false,
+                    ..Default::default()
                 },
                 300,
                 100
@@ -251,6 +259,7 @@ mod tests {
                 stronger: false,
                 treasure: true,
                 no_heroes: false,
+                ..Default::default()
             },
             100,
             100,
@@ -262,6 +271,7 @@ mod tests {
                     stronger: false,
                     treasure: true,
                     no_heroes: false,
+                    ..Default::default()
                 },
                 100,
                 400

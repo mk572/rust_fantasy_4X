@@ -94,6 +94,10 @@ impl World {
         if d >= size.big_from_difficulty && (below == 0 || d < below) {
             population += size.big_level_bonus;
         }
+        let world = &self.settings.world;
+        population = population
+            .min(world.neutral_city_most.into())
+            .max(world.neutral_city_least.into());
         population = population.min(self.economy().site_max_size(pos).max(1));
         let name = self.unused_city_name(race);
         let owner = self.race_player(race);
@@ -115,7 +119,7 @@ impl World {
         };
         let mut built: Vec<crate::rules::BuildingId> = list
             .iter()
-            .filter(|&&(from, _)| level >= from)
+            .filter(|&&(from, _)| level >= from || self.settings.world.neutral_advanced_buildings)
             .map(|&(_, id)| id)
             .filter(|&b| {
                 let def = rules.buildings.get(b);

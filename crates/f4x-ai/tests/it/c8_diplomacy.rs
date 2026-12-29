@@ -119,37 +119,52 @@ fn waiting(game: &Game, from: PlayerId, to: PlayerId) -> Vec<ProposalKind> {
         .collect()
 }
 
+/// Every pair of every game that `of` finds, each asked on its own thread with the game loaded anew.
+fn each_pair(ask: impl Fn(&str, &Game, &[Ai], (PlayerId, PlayerId)) -> usize + Sync) -> usize {
+    let cases: Vec<(usize, (PlayerId, PlayerId))> = (played().iter().enumerate())
+        .flat_map(|(n, game)| {
+            pairs(&at_end(game).0)
+                .into_iter()
+                .map(move |pair| (n, pair))
+        })
+        .collect();
+    let asked = f4x_def::testdir::par_map(&cases, |&(n, pair)| {
+        let game = &played()[n];
+        let (end, ais) = at_end(game);
+        ask(&game.name, &end, &ais, pair)
+    });
+    asked.into_iter().sum()
+}
+
 #[test]
 fn every_proposal_is_answered_in_the_call_the_same_way_each_time() {
-    let mut asked = 0;
-    for game in played() {
-        let (end, ais) = at_end(game);
-        for (from, to) in pairs(&end) {
-            for kind in kinds(&end, from, to) {
-                let Some(before) = proposed(&end, from, to, kind) else {
-                    continue;
-                };
-                asked += 1;
-                let what = format!("{}: {kind:?} from {from:?} to {to:?}", game.name);
-                let (mut first, mut again) = (copy(&before), copy(&before));
-                let (events, refused) = answer(&mut ai_of(&ais, to), &mut first);
-                assert!(refused.is_empty(), "{what}: refused {refused:#?}");
-                assert!(
-                    !events.iter().any(|e| matches!(e, Event::Rejected(_))),
-                    "{what}: {events:?}"
-                );
-                assert_eq!(waiting(&first, from, to), [], "{what}: not answered");
-                let saved = ai_of(&ais, to);
-                let mut loaded = Ai::from_text(&saved.to_text().expect("the plans write"))
-                    .expect("the plans read back");
-                answer(&mut loaded, &mut again);
-                assert!(
-                    end_text(&first) == end_text(&again),
-                    "{what}: the same state answered another way"
-                );
-            }
+    let asked = each_pair(|name, end, ais, (from, to)| {
+        let mut asked = 0;
+        for kind in kinds(end, from, to) {
+            let Some(mut first) = proposed(end, from, to, kind) else {
+                continue;
+            };
+            asked += 1;
+            let what = format!("{name}: {kind:?} from {from:?} to {to:?}");
+            let mut again = copy(&first);
+            let (events, refused) = answer(&mut ai_of(ais, to), &mut first);
+            assert!(refused.is_empty(), "{what}: refused {refused:#?}");
+            assert!(
+                !events.iter().any(|e| matches!(e, Event::Rejected(_))),
+                "{what}: {events:?}"
+            );
+            assert_eq!(waiting(&first, from, to), [], "{what}: not answered");
+            let saved = ai_of(ais, to);
+            let mut loaded = Ai::from_text(&saved.to_text().expect("the plans write"))
+                .expect("the plans read back");
+            answer(&mut loaded, &mut again);
+            assert!(
+                end_text(&first) == end_text(&again),
+                "{what}: the same state answered another way"
+            );
         }
-    }
+        asked
+    });
     assert!(asked > 0, "no wizards of the cut met: nothing was asked");
 }
 
@@ -174,8 +189,7 @@ fn a_defeated_wizard_is_never_answered_nor_approached() {
         let refused: Vec<_> = game.refused.iter().filter(|r| r.why() == why).collect();
         assert!(refused.is_empty(), "{}: {refused:#?}", game.name);
     }
-    let mut tried = 0;
-    for game in played() {
+    let tried = f4x_def::testdir::par_map(played(), |game| {
         let (end, ais) = at_end(game);
         for (from, to) in pairs(&end) {
             let Some(mut asked) = proposed(&end, from, to, ProposalKind::Pact) else {
@@ -188,7 +202,6 @@ fn a_defeated_wizard_is_never_answered_nor_approached() {
             if asked.game_over().is_some() {
                 continue;
             }
-            tried += 1;
             let what = format!("{}: {from:?} defeated, asked {to:?}", game.name);
             let (_, refused) = answer(&mut ai_of(&ais, to), &mut asked);
             assert!(refused.is_empty(), "{what}: answered {refused:#?}");
@@ -207,10 +220,14 @@ fn a_defeated_wizard_is_never_answered_nor_approached() {
                     .collect();
                 assert!(approached.is_empty(), "{what}: {player:?} {approached:#?}");
             }
-            break;
+            return true;
         }
-    }
-    assert!(tried > 0, "no wizards of the cut met: nobody was defeated");
+        false
+    });
+    assert!(
+        tried.contains(&true),
+        "no wizards of the cut met: nobody was defeated"
+    );
 }
 
 #[test]

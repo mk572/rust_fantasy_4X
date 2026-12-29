@@ -155,6 +155,7 @@ pub struct BattleFacts {
     pub evil_omens_sides: [bool; 2],
     pub sky: f4x_def::rules::EventSky,
     pub attackers_flee_safely: bool,
+    pub taken_units_die: bool,
     pub computer_difficulty: Option<u32>,
     pub computer_turns_percent: Option<u32>,
     pub attackers: SideFacts,
@@ -457,6 +458,7 @@ impl Battle {
         battle.evil_omens = facts.evil_omens_sides;
         battle.sky = facts.sky;
         battle.attackers_flee_safely = facts.attackers_flee_safely;
+        battle.taken_units_die = facts.taken_units_die;
         battle.revival = revival;
         battle.overland = overland;
         battle.magic = [facts.attackers.magic.clone(), facts.defenders.magic.clone()];

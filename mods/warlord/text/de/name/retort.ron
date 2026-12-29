@@ -1,0 +1,7 @@
+// The German names of what this mod renames or adds, by number (docs/text.md).
+{
+    300: (text: "Außenseiter", gender: Masculine, def: "der Außenseiter", def_acc: "den Außenseiter", def_dat: "dem Außenseiter", def_gen: "des Außenseiters", a: "ein Außenseiter", a_acc: "einen Außenseiter", a_dat: "einem Außenseiter", a_gen: "eines Außenseiters"),  // outlander
+    301: (text: "Prokurator", gender: Masculine, def: "der Prokurator", def_acc: "den Prokurator", def_dat: "dem Prokurator", def_gen: "des Prokurators", a: "ein Prokurator", a_acc: "einen Prokurator", a_dat: "einem Prokurator", a_gen: "eines Prokurators"),  // procurator
+    302: (text: "Wohltäter", gender: Masculine, def: "der Wohltäter", def_acc: "den Wohltäter", def_dat: "dem Wohltäter", def_gen: "des Wohltäters", a: "ein Wohltäter", a_acc: "einen Wohltäter", a_dat: "einem Wohltäter", a_gen: "eines Wohltäters"),  // benefactor
+    303: (text: "Verzauberer", gender: Masculine, def: "der Verzauberer", def_acc: "den Verzauberer", def_dat: "dem Verzauberer", def_gen: "des Verzauberers", a: "ein Verzauberer", a_acc: "einen Verzauberer", a_dat: "einem Verzauberer", a_gen: "eines Verzauberers"),  // enchanter
+}

@@ -112,6 +112,7 @@ pub(crate) fn facts(attackers: &[u16], defenders: &[u16]) -> BattleFacts {
         evil_omens_sides: [false; 2],
         sky: Default::default(),
         attackers_flee_safely: false,
+        taken_units_die: false,
         attackers: side(A, Side::Attacker, attackers),
         defenders: side(D, Side::Defender, defenders),
     }

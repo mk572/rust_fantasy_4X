@@ -87,7 +87,11 @@ pub fn thrown_slot<'a>(
     let mut strong = 0;
     let mut out = Vec::new();
     for &a in abilities {
-        let Some(attack) = rules.abilities.get(a).thrown_attack.as_ref() else {
+        let Some(attack) = rules
+            .abilities
+            .try_get(a)
+            .and_then(|d| d.thrown_attack.as_ref())
+        else {
             continue;
         };
         if attack.gaze {

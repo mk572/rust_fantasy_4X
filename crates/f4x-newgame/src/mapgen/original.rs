@@ -14,7 +14,7 @@ use f4x_def::content::Content;
 
 use f4x_def::settings::MapCounts;
 
-use super::{place_lakes, place_rivers, GenParams};
+use super::{place_lakes, place_rivers, shape, GenParams};
 use f4x_core::map::{Grid, TerrainId};
 use f4x_def::rules::{Climate, MapRules};
 
@@ -197,7 +197,18 @@ pub fn generate_plane(
     numbers: &MapRules,
 ) -> Grid {
     let (w, h) = (params.width, params.height);
-    let hits = create_lands(rng, w as i32, h as i32, params.land_percent);
+    let mut hits = create_lands(rng, w as i32, h as i32, params.land_percent);
+    let wanted = hits.iter().filter(|&&n| n > 0).count();
+    if let Some(asked) = params.shape(wanted, numbers) {
+        // Land drawn as often is as high; the draw between the steps tells it apart.
+        let height = hits.map(|&n| i32::from(n) * 40 + random(rng, 40));
+        let size = Size::new(w, h);
+        let open = params.open_to_land(size);
+        let shaped = shape::shape(&hits.map(|&n| n > 0), &open, &height, size, wanted, asked);
+        for at in size.all() {
+            hits[at] = if shaped[at] { hits[at].max(1) } else { 0 };
+        }
+    }
     let mut grid = Grid::new(w, h, t.ocean);
     for y in 0..h {
         for x in 0..w {
@@ -212,7 +223,7 @@ pub fn generate_plane(
             grid.set(x, y, terrain);
         }
     }
-    for x in 0..w {
+    for x in 0..if params.polar_caps { w } else { 0 } {
         grid.set(x, 0, t.tundra);
         grid.set(x, h - 1, t.tundra);
         for row in [1, h - 2] {
@@ -250,10 +261,12 @@ pub fn generate_plane(
         &is_land,
         [t.hills, t.mountains],
         t.ocean,
-        (rng, weather.river_percent),
+        (rng, weather.river_percent, params.inland_lakes),
         numbers,
     );
-    place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], rng, numbers);
+    if params.inland_lakes {
+        place_lakes(&mut grid, t.ocean, [t.hills, t.mountains], rng, numbers);
+    }
     grid
 }
 

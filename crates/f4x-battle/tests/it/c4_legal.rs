@@ -67,9 +67,9 @@ fn list_problems(b: &Battle, rng: &mut Pcg64Mcg, all: bool) -> Vec<String> {
         }
     }
     let mut listed = legal.clone();
-    if !all && !f4x_def::testdir::deep() {
+    if !all {
         listed.shuffle(rng);
-        listed.truncate(6);
+        listed.truncate(f4x_def::testdir::sample(24, 6));
     }
     for c in &listed {
         if let Err(e) = b.clone().apply(c.clone()) {
@@ -87,10 +87,16 @@ fn list_problems(b: &Battle, rng: &mut Pcg64Mcg, all: bool) -> Vec<String> {
             .filter(|c| !legal.contains(c))
             .collect()
     };
+    // A refused command changes nothing, so all are tried on one copy, which is the battle still at the end.
+    let mut copy = b.clone();
     for c in others {
-        if b.clone().apply(c.clone()).is_ok() {
+        if copy.apply(c.clone()).is_ok() {
             out.push(format!("{c:?} is accepted and not listed"));
+            copy = b.clone();
         }
+    }
+    if copy != *b {
+        out.push("a refused command changed the battle".to_string());
     }
     out
 }

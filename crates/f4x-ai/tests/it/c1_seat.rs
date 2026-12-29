@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use f4x_def::testdir::shipped;
 
-use crate::support::{end_text, played};
+use crate::support::{digest, end_text, played, Played, Stretch};
 
 pub(crate) fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -29,20 +29,23 @@ pub(crate) fn sources(dir: &Path) -> Vec<PathBuf> {
 
 #[test]
 fn the_games_are_their_commands() {
-    f4x_def::testdir::par_map(played(), |game| {
-        let replay = game.replay.as_ref().unwrap_or_else(|| {
-            panic!(
-                "{}: the record broke (a command that cannot be written)",
-                game.name
-            )
+    let mut stretches: Vec<(&Played, usize, &Stretch)> = played()
+        .iter()
+        .flat_map(|g| g.stretches.iter().enumerate().map(move |(n, s)| (g, n, s)))
+        .collect();
+    // The last rounds of a game are the longest to play: they go first, so that none is left over at the end.
+    stretches.sort_by_key(|&(_, n, _)| std::cmp::Reverse(n));
+    f4x_def::testdir::par_map(&stretches, |(game, n, stretch)| {
+        let name = &game.name;
+        let replay = stretch.replay.as_ref().unwrap_or_else(|| {
+            panic!("{name}, stretch {n}: the record broke (a command that cannot be written)")
         });
         let (again, _) = replay
             .play(shipped().clone(), usize::MAX)
-            .unwrap_or_else(|e| panic!("{}: the record plays again: {e:?}", game.name));
+            .unwrap_or_else(|e| panic!("{name}, stretch {n}: the record plays again: {e:?}"));
         assert!(
-            end_text(&again) == game.end,
-            "{}: the game played again from its commands differs from the game played",
-            game.name
+            digest(&end_text(&again)) == stretch.end,
+            "{name}, stretch {n}: the rounds played again from their commands differ from those played"
         );
     });
 }

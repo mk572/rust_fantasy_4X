@@ -157,6 +157,9 @@ pub struct BattleUnit {
     #[serde(default)]
     pub unhealable: bool,
     pub bound_from: Option<Side>,
+    /// Taken where a taken unit dies in the end: its wounds do not heal.
+    #[serde(default)]
+    pub loses_for_good: bool,
     #[serde(default)]
     pub web_hits: i32,
     #[serde(default)]
@@ -476,6 +479,7 @@ impl BattleUnit {
             animated_enemy: false,
             unhealable: false,
             bound_from: None,
+            loses_for_good: false,
             web_hits: 0,
             trapped: 0,
             lost_in_woods: false,
@@ -605,9 +609,22 @@ impl BattleUnit {
     }
 
     pub fn record(&mut self, d: attack::Damage) {
+        if self.loses_for_good {
+            self.damage_kinds[2] += d.points;
+            return;
+        }
         self.damage_kinds[0] += d.points - d.drained - d.gone;
         self.damage_kinds[1] += d.drained;
         self.damage_kinds[2] += d.gone;
+    }
+
+    /// The unit is dead, and nothing brings it back. Says whether it was alive.
+    pub fn lose_for_good(&mut self) -> bool {
+        let lived = self.status != Status::Dead;
+        self.kill();
+        self.status = Status::Dead;
+        self.damage_kinds = [0, 0, self.damage_kinds.iter().sum::<i32>().max(1)];
+        lived
     }
 
     pub fn heal_kinds(&mut self, amount: i32) {

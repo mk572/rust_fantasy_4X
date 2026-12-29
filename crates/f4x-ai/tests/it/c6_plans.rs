@@ -94,6 +94,10 @@ struct Owned {
     in_city: bool,
     at: Option<Position>,
     stays: bool,
+    /// A square within its reach has room for it: what a unit on a full square needs to leave.
+    room: bool,
+    /// An enemy city is within its reach: what a soldier has to do in a war.
+    prey: bool,
 }
 
 struct Facts<'a> {
@@ -183,7 +187,8 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
             .owned
             .get(serial)
             .is_some_and(|o| !o.settler && !o.in_city);
-        if held.role == Role::AwaitingOrders && afield && waited > facts.plan_timeout {
+        let prey = facts.owned.get(serial).is_some_and(|o| o.prey);
+        if held.role == Role::AwaitingOrders && afield && prey && waited > facts.plan_timeout {
             found.push(format!(
                 "player {who}: unit {} (type {}) has waited for orders {waited} rounds",
                 serial.0,
@@ -206,7 +211,7 @@ fn check(plans: &Plans, tasks: &Tasks, facts: &Facts) -> Vec<String> {
                 .map
                 .get(serial)
                 .is_some_and(|a| a.role == Role::AwaitingOrders)
-                && facts.owned.get(serial).is_some_and(|o| o.stays);
+                && facts.owned.get(serial).is_some_and(|o| o.stays && o.room);
             if idle {
                 found.push(format!(
                     "player {who}: unit {} awaits orders on a full square {square:?}",
@@ -230,22 +235,65 @@ pub(crate) fn problems_of(text: &str, game: &Game) -> Vec<String> {
     let planning = &f4x_ai::setting::of(game.content()).strategy.planning;
     let explored = |at| view.explored(at);
     let tasks_now = view.tasks();
+    let mut on: BTreeMap<(u8, i32, i32), usize> = BTreeMap::new();
+    let key = |p: Position| (p.plane as u8, p.y as i32, p.x as i32);
+    for at in view
+        .my_units()
+        .into_iter()
+        .filter_map(|u| view.own_position(u))
+    {
+        *on.entry(key(at)).or_default() += 1;
+    }
+    let foes = view.foes_at_war();
+    let prey: Vec<Position> = view
+        .known_cities()
+        .into_iter()
+        .filter(|(_, o, _)| foes.contains(o))
+        .map(|(_, _, at)| at)
+        .collect();
+    // Read for the units that wait only: the reach is dear.
+    let within_reach = |u| -> (bool, bool) {
+        let waits = tasks
+            .roles
+            .map
+            .get(&game.units().serial_of(u))
+            .is_some_and(|a| a.role == Role::AwaitingOrders);
+        let Some(here) = view.own_position(u).filter(|_| waits) else {
+            return (false, false);
+        };
+        let reach = view.reachable(&[u]);
+        let room = reach.iter().any(|&q| {
+            q != here
+                && on.get(&key(q)).copied().unwrap_or(0) + 1 < view.max_tile()
+                && view.city_at(q).is_none()
+                && !view.has_lair(q)
+                && view
+                    .terrain_class(q)
+                    .is_some_and(|c| c != f4x_core::map::terrain::TerrainClass::Ocean)
+        });
+        let near = |&p: &Position| {
+            reach
+                .iter()
+                .any(|&q| view.distance(p, q).is_some_and(|d| d <= 1))
+        };
+        (room, prey.iter().any(near))
+    };
     let facts = Facts {
         round: game.round(),
         max_tile: view.max_tile(),
-        at_war: {
-            let foes = view.foes_at_war();
-            view.known_cities().iter().any(|(_, o, _)| foes.contains(o))
-        },
+        at_war: { view.known_cities().iter().any(|(_, o, _)| foes.contains(o)) },
         plan_timeout: planning.plan_timeout_turns,
         scout_timeout: planning.scout_timeout_turns,
         owned: view
             .my_units()
             .into_iter()
             .map(|u| {
+                let (room, prey) = within_reach(u);
                 (
                     game.units().serial_of(u),
                     Owned {
+                        room,
+                        prey,
                         kind: format!("{:?}", game.units().unit_kind_id(u)),
                         settler: view.unit_is_settler(u),
                         in_city: view
@@ -284,9 +332,34 @@ fn read(text: &str, game: &Game) -> (Plans, Tasks) {
     (plans, tasks)
 }
 
+/// The lines without the waits that ended soon: a soldier's clock also runs while it has nothing to do, so an enemy
+/// city that comes within its reach late finds it waiting. It has as many rounds to be sent as a scout's plan stands.
+fn lasting(lines: &[String], grace: u32) -> Vec<&String> {
+    let unit = |line: &str| -> Option<String> {
+        let (who, _) = line.split_once(" has waited")?;
+        let (game, rest) = who.split_once(", round ")?;
+        Some(format!("{game}{}", rest.split_once(": ")?.1))
+    };
+    let mut rounds: BTreeMap<String, u32> = BTreeMap::new();
+    for who in lines.iter().filter_map(|l| unit(l)) {
+        *rounds.entry(who).or_default() += 1;
+    }
+    lines
+        .iter()
+        .filter(|l| unit(l).is_none_or(|who| rounds[&who] > grace))
+        .collect()
+}
+
 #[test]
 fn the_plans_are_sound_after_every_turn() {
-    let found: Vec<&String> = played().iter().flat_map(|g| &g.plan_problems).collect();
+    let grace = f4x_ai::setting::of(f4x_def::testdir::shipped())
+        .strategy
+        .planning
+        .scout_timeout_turns;
+    let found: Vec<&String> = played()
+        .iter()
+        .flat_map(|g| lasting(&g.plan_problems, grace))
+        .collect();
     let mut first: Vec<&String> = Vec::new();
     for &line in &found {
         let (game, rest) = line.split_once(", round ").unwrap_or(("", line));
@@ -344,7 +417,16 @@ mod negative {
             at_war: true,
             plan_timeout: 20,
             scout_timeout: 10,
-            owned: [(Serial(1), Owned::default()), (Serial(2), Owned::default())].into(),
+            owned: [Serial(1), Serial(2)]
+                .map(|s| {
+                    let owned = Owned {
+                        room: true,
+                        prey: true,
+                        ..Owned::default()
+                    };
+                    (s, owned)
+                })
+                .into(),
             explored,
             own_cities: vec![at(1, 1)],
             cities: vec![at(1, 1), at(5, 5)],
@@ -491,6 +573,30 @@ mod negative {
             &all,
         );
         assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
+        let found = broken(
+            |_, _, f| {
+                f.round = 99 + 21;
+                f.owned.get_mut(&Serial(2)).unwrap().prey = false;
+            },
+            &all,
+        );
+        assert!(!found.iter().any(|l| l.contains("waited")), "{found:?}");
+    }
+
+    #[test]
+    fn a_wait_that_ends_soon_is_no_problem_and_a_long_one_is() {
+        let lines = |rounds: u32| -> Vec<String> {
+            let wait = |r| {
+                format!(
+                    "a game, round {r}: player 1: unit 2 (type x) has waited for orders {r} rounds"
+                )
+            };
+            let mut all: Vec<String> = (100..100 + rounds).map(wait).collect();
+            all.push("a game, round 100: player 1: another problem".into());
+            all
+        };
+        assert_eq!(lasting(&lines(5), 5).len(), 1);
+        assert_eq!(lasting(&lines(6), 5).len(), 7);
     }
 
     #[test]
@@ -513,6 +619,17 @@ mod negative {
         );
         assert!(
             !found.iter().any(|l| l.contains("unit 1 awaits")),
+            "{found:?}"
+        );
+        let found = broken(
+            |p, t, f| {
+                crowd(true)(p, t, f);
+                f.owned.get_mut(&Serial(2)).unwrap().room = false;
+            },
+            &all,
+        );
+        assert!(
+            !found.iter().any(|l| l.contains("full square")),
             "{found:?}"
         );
         let found = broken(crowd(false), &all);

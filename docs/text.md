@@ -51,6 +51,14 @@ output are not player-facing.
 
 `help/help.ron`, one topic per index. A screen area names its topic in `help_screens.ron`; a rules row names
 its own with `help: Some(index)`. A test keeps every link pointing at a topic with text. Units have none.
+Folder by folder from the game up to the last mod, the English topics are read and then the language's: a topic the
+language lacks shows in English, and a mod's English topic stands over the game's German one.
+
+## German
+
+Whole for the game and every mod (`crates/f4x-lang/content/text/de/README.md`, `mods/<name>/text/de`). A new English
+message, name or topic needs its German in the same change: `f4x-lang/tests/it/german.rs` fails without it, and when
+the marks or numbers of a topic differ.
 
 **Buildings**: the topic holds the flavor (one short sentence, no numbers) and, after a `\n`, only what no number of
 the rules says. What the building gives (`effect.ron`) and requires (`production.ron`) is written from the rules in play

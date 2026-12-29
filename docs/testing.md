@@ -109,7 +109,9 @@ when the AI changes). The learning tool's (`cargo test --manifest-path tools/f4x
 
 ## The deep run's time
 
-About 45 minutes (`scripts/test_deep.sh`). Keep it short: independent sweep cases use
+About 20 minutes on a cool machine with nothing beside it (`scripts/test_deep.sh`; the last whole run took 1151 s). The
+longest are the replay of the shared games (`c1_seat::the_games_are_their_commands`), the play with every mod and the
+client's `c1_control`. Keep it short: independent sweep cases use
 `f4x_def::testdir::par_map`; long tests get a priority in `.config/nextest.toml`.
 
 ## Soaks and AI comparisons

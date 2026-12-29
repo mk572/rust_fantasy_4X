@@ -28,6 +28,7 @@ pub struct PlaneWeight {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GroundGift {
     #[serde(default)]
     pub sea: bool,
@@ -46,6 +47,7 @@ pub struct GroundGift {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RoomBonus {
     pub percent: u32,
     pub least: u32,
@@ -507,6 +509,7 @@ pub struct UnitDef {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UnitCast {
     pub spell: Id<SpellDef>,
     pub charges: u32,
@@ -1064,6 +1067,7 @@ pub enum UnitCut {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct OreLeft {
     pub ores: Vec<crate::map::FeatureId>,
     pub percent: i32,
@@ -3769,6 +3773,8 @@ pub struct MapRules {
     /// A river rises above that height (of 255).
     pub river_source_height: i32,
     pub squares_per_lake: u32,
+    /// Water inside the land up to that many squares counts as a lake in a world without them.
+    pub lake_most_squares: usize,
     pub start_road_range: u32,
     pub shares: LandShares,
     /// Percent of the way from the equator to a pole where deserts gather, and how strongly (in tenths).
@@ -4019,6 +4025,7 @@ pub struct EventUnits {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EventSky {
     pub resistance_loss: i32,
     pub creature_bonus: i32,

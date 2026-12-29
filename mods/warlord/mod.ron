@@ -4,6 +4,6 @@
     version: "0.1.0",
     game: ">=0.1.0",
     author: "After the mod by Suppanut (version 1.5.12.9)",
-    description: "Warlord is Caster of Magic with more: it has the Caster of Magic mod's rules, spells, retorts, heroes and items, and Warlord's own units, buildings, races and item powers. Pictures: run scripts/warlord_mod_art.py.",
+    description: "Warlord is Caster of Magic with more: it has the Caster of Magic mod's rules, spells, retorts, heroes and items, and Warlord's own units, buildings, races and item powers. Its pictures and music come from your own copy of the mod, through the setup program.",
     version_of: Some("Caster of Magic: Warlord"),
 )

@@ -7,7 +7,8 @@ use f4x_core::world::save::Snapshot;
 use f4x_core::world::testutil::sweep::commands;
 use f4x_core::world::testutil::Table;
 use f4x_core::world::Event;
-use f4x_def::testdir::{deep, sample};
+use f4x_def::settings::GameSettings;
+use f4x_def::testdir::{deep, evenly, sample};
 use f4x_master::Game;
 
 const DEEP_VALUES: usize = 10;
@@ -101,24 +102,40 @@ fn others(value: &str, choices: &[Vec<String>]) -> Vec<String> {
         .filter(|c| **c != v)
         .map(|c| c.to_string())
         .collect(),
-        v if v.parse::<f64>().is_ok() => {
-            let tried: Vec<u32> = if deep() {
-                (0..=100).chain([255]).collect()
-            } else {
-                vec![0, 1, 3, 6, 9, 20, 255]
-            };
-            tried
-                .iter()
-                .map(|n| n.to_string())
-                .filter(|n| n != v)
-                .collect()
-        }
         v => choices
             .iter()
             .find(|c| c.iter().any(|x| x == v))
             .map(|c| c.iter().filter(|x| *x != v).cloned().collect())
             .unwrap_or_default(),
     }
+}
+
+/// Whole numbers the game takes for the setting, the two ends first tried from its limits; where the loader asks for
+/// less than the limits, the end is searched for between them and the value in use.
+fn numbers(name: &str, value: i64, loads: impl Fn(&str) -> bool) -> Vec<String> {
+    let range = GameSettings::range_of::<i32>(&format!("rules.{name}"));
+    let end = |far: i64| {
+        let (mut good, mut bad) = (value, far);
+        if loads(&far.to_string()) {
+            return far;
+        }
+        while (good - bad).abs() > 1 {
+            let middle = (good + bad) / 2;
+            if loads(&middle.to_string()) {
+                good = middle;
+            } else {
+                bad = middle;
+            }
+        }
+        good
+    };
+    let least = end(i64::from(*range.start()));
+    let most = end(i64::from(*range.end()));
+    let all: Vec<String> = (least..=most)
+        .filter(|&n| n != value)
+        .map(|n| n.to_string())
+        .collect();
+    evenly(&all, if deep() { DEEP_VALUES } else { 2 })
 }
 
 fn refused(events: &[Event]) -> bool {
@@ -140,18 +157,20 @@ fn play(w: Table, at: &str) {
         let bad = world_problems(&w);
         assert!(bad.is_empty(), "{at}, after round {round}: {bad:#?}");
     }
+    // The state after a refusal is the one before the next command.
+    let mut known = None;
     for command in commands(&w)
         .into_iter()
         .step_by(if deep() { 2 } else { 25 })
     {
         let label: String = format!("{command:?}").chars().take(100).collect();
-        let (before, was) = (state(&w), w.snapshot());
+        let before = known.take().unwrap_or_else(|| state(&w));
         let events = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.command(command)))
             .unwrap_or_else(|_| panic!("{at}: {label} panicked"));
         if refused(&events) {
             let after = state(&w);
             if after != before {
-                let (was, is) = (was.to_text(), w.snapshot().to_text());
+                let (was, is) = (before.save().to_text(), after.save().to_text());
                 let (was, is) = (was.expect("writes"), is.expect("writes"));
                 for (x, y) in was.lines().zip(is.lines()).filter(|(x, y)| x != y).take(8) {
                     println!("DIFF\n- {x}\n+ {y}");
@@ -162,6 +181,7 @@ fn play(w: Table, at: &str) {
                 after == before,
                 "{at}: {label} was refused and changed the game"
             );
+            known = Some(after);
         }
     }
     let bad = world_problems(&w);
@@ -180,10 +200,6 @@ fn the_game_holds_under_every_value_of_every_rule_setting() {
     let (line, pairs) = rule_pairs(&full);
     assert!(pairs.len() > 30, "only {} settings were read", pairs.len());
     let choices = choices();
-    let tried: Vec<(String, Vec<String>)> = pairs
-        .iter()
-        .map(|(name, value)| (name.clone(), others(value, &choices)))
-        .collect();
     let edit = |name: &str, other: &str| {
         let value = &pairs.iter().find(|(n, _)| n == name).expect("a setting").1;
         let edited_line =
@@ -195,33 +211,30 @@ fn the_game_holds_under_every_value_of_every_rule_setting() {
         std::panic::catch_unwind(|| Snapshot::from_text(&edited).and_then(|s| s.restore(content())))
             .unwrap_or_else(|_| panic!("loading panicked with {name}: {other}"))
     };
-    let each: Vec<(String, String)> = tried
-        .iter()
-        .flat_map(|(name, others)| others.iter().map(|o| (name.clone(), o.clone())))
-        .collect();
-    let loads = f4x_def::testdir::par_map(&each, |(name, other)| load(name, other).is_ok());
+    let tried = f4x_def::testdir::par_map(&pairs, |(name, value)| {
+        let loads = |other: &str| load(name, other).is_ok();
+        if let Ok(number) = value.parse::<i64>() {
+            let found = numbers(name, number, loads);
+            for other in &found {
+                assert!(
+                    loads(other),
+                    "{name}: {other} is refused between two values that load"
+                );
+            }
+            return found;
+        }
+        let ok: Vec<String> = (others(value, &choices).into_iter())
+            .filter(|other| loads(other))
+            .collect();
+        evenly(&ok, if deep() { DEEP_VALUES } else { 2 })
+    });
     let mut without_value = Vec::new();
     let mut to_play = Vec::new();
-    let mut at = 0;
-    for (name, others) in &tried {
-        let ok: Vec<&String> = others
-            .iter()
-            .zip(&loads[at..at + others.len()])
-            .filter(|(_, &loaded)| loaded)
-            .map(|(o, _)| o)
-            .collect();
-        at += others.len();
-        let picked = if deep() {
-            f4x_def::testdir::evenly(&ok, DEEP_VALUES)
-        } else {
-            f4x_def::testdir::evenly(&ok, 2)
-        };
-        for other in picked {
-            to_play.push((name.clone(), other.clone()));
-        }
-        if ok.is_empty() {
+    for ((name, _), others) in pairs.iter().zip(tried) {
+        if others.is_empty() {
             without_value.push(name.clone());
         }
+        to_play.extend(others.into_iter().map(|other| (name.clone(), other)));
     }
     let played = to_play.len();
     f4x_def::testdir::par_map(&to_play, |(name, other)| {

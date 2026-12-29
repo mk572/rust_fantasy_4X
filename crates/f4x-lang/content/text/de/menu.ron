@@ -25,4 +25,6 @@
     "menu.could_not_continue": "Fortsetzen nicht möglich: {why}",
     "menu.could_not_load": "Laden nicht möglich: {why}",
     "menu.could_not_save": "Das Spiel konnte nicht gespeichert werden",
+    "menu.mods": "Mods",
+    "menu.sandbox": "Sandkasten: Keine Versions-Mod ist an, also enthält das Spiel die Inhalte aller Versionen zugleich. Schalte unter Mods eine an.",
 }

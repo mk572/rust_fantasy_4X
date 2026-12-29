@@ -136,8 +136,9 @@ The soaks, the replays, `soak-versus` and the saved plans rely on this (`ai-desi
 
 **Guard:**
 
-- **Determinism.** Two AIs made the same way on two clones of a game send the same commands for a whole game of the
-  cut (each `HashMap` has its own random hasher, so an iteration order that reaches a choice shows).
+- **Determinism.** The play that is saved and loaded at every round (below) is a second play of the same game, with
+  new hashers, and equals the straight play command for command: an iteration order that reaches a choice shows. A
+  plain second play proves nothing more and is not made.
 - **Plans in a save.** At every round the AI is written with `to_text` and read back, and the game is saved and
   loaded by the game's own path; the play that follows equals the straight play, command for command. The text of
   the same plans is the same every time (`persist::sorted`).
@@ -178,7 +179,8 @@ The army ledger, the war plan, the sites, the naval plan and the campaign are ke
 - no plan is older than its limit on the plan clock;
 - a site in the site book is not a city (only while the book agrees with the world on the number of cities);
 - a city marked threatened is the player's;
-- a soldier in the field awaiting orders waits no longer than `plan_timeout_turns` (a soldier in a city of its own is
+- a soldier in the field awaiting orders with an enemy city within its reach waits no longer than
+  `plan_timeout_turns`, and one on a full square that can reach a square with room leaves it (a soldier in a city of its own is
   the spare the city keeps on purpose; settlers and magic spirits may wait longer).
 
 It reads the plans as the text a save keeps, has a negative test per rule, and runs at the end of each player's own
@@ -240,7 +242,15 @@ that nobody raises it without meaning to.
 
 One module, one situation, one choice: a city with an enemy stack near calls in its troops; a curse is not cast on a
 neighbour at peace; a ship parks in the strait as a bridge. These are the bulk of the crate's tests, mostly inline on
-`testworld`. A decision test that classes 2, 4, 6 or 7 replace for every game or every spell is removed.
+`testworld`. A decision test that classes 2, 4, 6 or 7 replace for every game or every spell is removed. Removed so far:
+
+| Removed test | Replaced by |
+|---|---|
+| `diplo_b_talk`: the answer is the same every time | class 8, `every_proposal_is_answered_in_the_call_the_same_way_each_time` |
+| `memory`: the memory is written and read back | class 8, `the_memory_goes_through_a_save_unchanged`; class 4 |
+| `lib`: the memory is saved with the plans and comes back | class 4, the save and load at every round |
+| `battle/order`: a whole fight ends | class 5, every case of the matrix played to its end |
+| `battle/cast`: death is one way, no live unit without hit points | class 5, by the battle checker (`died`, `came back`, `hit points`) |
 
 ## What a test here may not do
 

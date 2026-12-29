@@ -258,6 +258,14 @@ fn damages(original: &str) -> Vec<(&'static str, Vec<u8>)> {
     v
 }
 
+/// The text without its `//` comments: damage to a comment alone is none.
+fn without_comments(text: &str) -> String {
+    text.lines()
+        .map(|line| line.split_once("//").map_or(line, |(code, _)| code))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 const DAMAGE_EVERY: usize = 6;
 
 #[test]
@@ -285,7 +293,8 @@ fn every_file_damaged_in_every_way_is_refused_without_a_panic_and_the_error_name
                 Outcome::Loaded(c) if !c.rules.degraded.is_empty() => {}
                 Outcome::Loaded(_) => {
                     let may_be_empty = file == "items.ron" && what == "an empty list";
-                    let unchanged = bytes == original.as_bytes();
+                    let unchanged = std::str::from_utf8(&bytes)
+                        .is_ok_and(|b| without_comments(b) == without_comments(&original));
                     if REQUIRED.contains(&file.as_str())
                         && !may_be_empty
                         && !unchanged

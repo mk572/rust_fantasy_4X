@@ -73,4 +73,7 @@
     "refuse_target.nothing_to_dispel": "In diesem Gebiet gibt es nichts zu bannen.",
     "refuse_target.non_corporeal": "Ein Netz kann eine unkörperliche Einheit nicht halten.",
     "refuse_target.nothing_to_hit": "Auf dem Schlachtfeld gibt es nichts, worauf dieser Zauber wirken kann.",
+    "refuse_target.not_hero": "Nur Helden können für diesen Zauber gewählt werden.",
+    "refuse_target.construct": "Dieser Zauber kann nicht auf ein Konstrukt gewirkt werden.",
+    "refuse_target.wrong_kind": "Dieser Zauber kann nicht auf eine Einheit dieser Art gewirkt werden.",
 }

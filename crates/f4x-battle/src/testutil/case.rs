@@ -254,7 +254,10 @@ impl Case {
                         || passes
                         || u.flag(UnitFlag::WaterWalking)
                         || matches!(def.movement, MovementType::Flying | MovementType::Swimming);
-                    if sea {
+                    if self.ground == Ground::Islands {
+                        // Both sides start on an island, which no ship can stand on.
+                        at_sea && (!ship || passes)
+                    } else if sea {
                         at_sea || self.ground == Ground::Sea
                     } else {
                         !ship || passes

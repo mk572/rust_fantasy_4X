@@ -1,0 +1,9 @@
+// The German names of what this mod renames or adds, by number (docs/text.md).
+{
+    9: (text: "Schiffsbauergilde", gender: Feminine, def: "die Schiffsbauergilde", def_acc: "die Schiffsbauergilde", def_dat: "der Schiffsbauergilde", def_gen: "der Schiffsbauergilde", a: "eine Schiffsbauergilde", a_acc: "eine Schiffsbauergilde", a_dat: "einer Schiffsbauergilde", a_gen: "einer Schiffsbauergilde"),  // ship_wrights_guild
+    10: (text: "Werft", gender: Feminine, def: "die Werft", def_acc: "die Werft", def_dat: "der Werft", def_gen: "der Werft", a: "eine Werft", a_acc: "eine Werft", a_dat: "einer Werft", a_gen: "einer Werft"),  // ship_yard
+    12: (text: "Sägewerk", gender: Neuter, def: "das Sägewerk", def_acc: "das Sägewerk", def_dat: "dem Sägewerk", def_gen: "des Sägewerks", a: "ein Sägewerk", a_acc: "ein Sägewerk", a_dat: "einem Sägewerk", a_gen: "eines Sägewerks"),  // sawmill
+    21: (text: "Parthenon", gender: Masculine, def: "der Parthenon", def_acc: "den Parthenon", def_dat: "dem Parthenon", def_gen: "des Parthenons", a: "ein Parthenon", a_acc: "einen Parthenon", a_dat: "einem Parthenon", a_gen: "eines Parthenons"),  // parthenon
+    29: (text: "Baumeisterhalle", gender: Feminine, def: "die Baumeisterhalle", def_acc: "die Baumeisterhalle", def_dat: "der Baumeisterhalle", def_gen: "der Baumeisterhalle", a: "eine Baumeisterhalle", a_acc: "eine Baumeisterhalle", a_dat: "einer Baumeisterhalle", a_gen: "einer Baumeisterhalle"),  // builders_hall
+    33: (text: "Kolosseum", gender: Neuter, def: "das Kolosseum", def_acc: "das Kolosseum", def_dat: "dem Kolosseum", def_gen: "des Kolosseums", a: "ein Kolosseum", a_acc: "ein Kolosseum", a_dat: "einem Kolosseum", a_gen: "eines Kolosseums"),  // colosseum
+}

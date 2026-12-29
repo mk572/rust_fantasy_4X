@@ -51,4 +51,5 @@
     "options.score_total": "Wertung: {times}",
     "options.score_excludes": "Nicht zusammen mit: {others}.",
     "options.score_unbuilt": "Noch nicht im Spiel.",
+    "options.sandbox": "Sandkasten: die Inhalte aller Versionen zugleich. Für ein normales Spiel schalte eine Versions-Mod an (Mods, Startmenü).",
 }

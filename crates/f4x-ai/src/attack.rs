@@ -352,9 +352,10 @@ fn assault_site(
         (band, serials, strength, storm)
     };
     let before = events.len();
-    if let Some(ours) = assault(ai, game, &band, site, storm, events) {
+    if assault(ai, game, &band, site, storm, events).is_some() {
+        // The strength `lost_before` compares, spells included: without them the band comes back every round.
         ai.site_losses.retain(|&(p, _)| p != site);
-        ai.site_losses.push((site, ours));
+        ai.site_losses.push((site, strength));
         return Went::No;
     }
     let after = After::Assault {
@@ -847,6 +848,59 @@ mod tests {
         strike(&mut w, &mut ai);
         assert_eq!(ai.site_losses.len(), 1, "{:?}", ai.site_losses);
         assert_eq!(ai.site_losses[0].0, site);
+        Ok(())
+    }
+
+    #[test]
+    fn a_declined_assault_is_not_tried_again_by_the_same_band() -> TestResult {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let party = spawn(&mut w, P0, at(6, 3), 104 /* high_men_spearmen */, 3);
+        let site = at(7, 3);
+        spawn_site(&mut w, site, Vec::new(), Vec::new())?;
+        spawn(
+            &mut w,
+            f4x_core::player::MONSTERS,
+            site,
+            167, /* night_stalker */
+            3,
+        );
+        let battle_spell = w
+            .content()
+            .rules
+            .spells
+            .iter()
+            .find(|(_, s)| s.contexts.contains(&f4x_def::rules::CastContext::Battle))
+            .ok_or("no battle spell")?
+            .0;
+        w.scenario_learn(P0, battle_spell);
+        w.scenario_set_casting_skill(P0, 200);
+        w.treasury_mut(P0).ok_or("a treasury")?.mana = HalfInt::from_int(1_000);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        tag(&mut ai, &mut w, &party, Role::Raid, site);
+        assert!(crate::spellhelper::spell_power(&PlayerView::new(&w, P0)) > 0.0);
+        assert!(matches!(
+            assault_site(
+                &mut ai,
+                &mut Seat::new(&mut w, P0),
+                &party,
+                site,
+                &mut Vec::new()
+            ),
+            Went::No
+        ));
+        assert!(!ai.take_refusals().is_empty(), "it was tried");
+        assert!(matches!(
+            assault_site(
+                &mut ai,
+                &mut Seat::new(&mut w, P0),
+                &party,
+                site,
+                &mut Vec::new()
+            ),
+            Went::No
+        ));
+        assert!(ai.take_refusals().is_empty(), "and not again");
         Ok(())
     }
 

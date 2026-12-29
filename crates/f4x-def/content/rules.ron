@@ -157,7 +157,7 @@
     // original's own generator); the least land of a wizard's island, and around its city.
     map: (shares: (mountain: 165, hill: 165, desert: 110, swamp: 57, forest: 320),
         desert_belt: 40, desert_pull: 30, land_lattice: 6, tundra_reach: 3,
-        river_source_height: 150, squares_per_lake: 450, start_road_range: 10, tower_spacing: 10, node_spacing: 4, site_spacing: 2, pole_margin: 3, site_margin: 2, city_margin: 4,
+        river_source_height: 150, squares_per_lake: 450, lake_most_squares: 20, start_road_range: 10, tower_spacing: 10, node_spacing: 4, site_spacing: 2, pole_margin: 3, site_margin: 2, city_margin: 4,
         node_aura_reach: 2, neutral_city_least_size: 5,
         neutral_city_clearance: (fortress: 6, site: 5, city: 6), original_city_clearance: (fortress: 5, site: 4),
         start_land: 12, start_land_near: 4),
@@ -246,6 +246,14 @@
     ),
     // iron ore, coal, silver ore, gold ore, gem, mithril ore, adamantium ore, quork crystal, crysx crystal
     event_ores: [11, 5, 19, 10, 9, 12, 2, 17, 6],
+    // Poor, fair and rich minerals: percent of what a plane has.
+    mineral_amount_percent: [40, 100, 160],
+    // The climates of a new world, by number; the numbers are those of Caster of Magic II (`docs/caster-of-magic-2.md`).
+    climates: [(id: "dry", desert_percent: 300, swamp_percent: 25, river_percent: 30), (id: "normal", desert_percent: 100, swamp_percent: 100, river_percent: 100), (id: "wet", desert_percent: 13, swamp_percent: 300, river_percent: 229),
+        // The land of a volcanic world is lifted by 0 to 3 steps of 10, and the tundra of a frozen one reaches over 35 percent of the
+        // map's height from each pole instead of 7 (`MODDING.INI`).
+        (id: "volcanic", desert_percent: 63, swamp_percent: 63, river_percent: 100, more_hills_percent: 50, more_mountains_percent: 100, volcano_percent: 15),
+        (id: "frozen", desert_percent: 100, swamp_percent: 50, river_percent: 100, tundra_reach_percent: 28, frozen: true)],
     // Every player starts with 100 gold (a wizard's then follows the settings); a Noble hero brings 10 gold a
     // turn, and the empire's spare food sells at 2 for a gold. The capital starts with 4 citizens (3 farm) and a smithy, barracks and builders hall; a spell cast
     // overland costs 5 times its battle price; each book beyond the 7th takes 10 percent off a cost; Evil

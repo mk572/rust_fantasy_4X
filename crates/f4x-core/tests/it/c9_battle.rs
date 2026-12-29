@@ -632,6 +632,22 @@ fn a_survivor_keeps_the_damage_it_took_in_the_fight() {
 }
 
 #[test]
+fn a_battle_knows_whether_the_game_lets_taken_units_die() {
+    for dies in [true, false] {
+        for mut f in faceoffs() {
+            f.w.scenario_change_settings(|s| s.rules.taken_units_die = dies);
+            let events = f.w.apply(Command::BeginBattle {
+                attackers: vec![f.attacker],
+                defenders: vec![f.defender],
+            });
+            assert_eq!(refusal(&events), None, "{}", f.name);
+            let battle = f.w.battle().expect("a battle");
+            assert_eq!(battle.taken_units_die, dies, "{}", f.name);
+        }
+    }
+}
+
+#[test]
 fn units_that_flee_may_be_lost_unless_the_flight_is_safe() {
     for safe in [true, false] {
         let (mut tried, mut lost_all) = (0, 0);

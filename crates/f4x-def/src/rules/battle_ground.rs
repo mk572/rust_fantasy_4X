@@ -10,6 +10,7 @@ use crate::map::TerrainClass;
 /// The square of the map a battle is fought on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
+#[serde(deny_unknown_fields)]
 pub struct SiteLand {
     pub class: Option<TerrainClass>,
     pub volcano: bool,

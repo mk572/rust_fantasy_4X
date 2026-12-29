@@ -1,0 +1,10 @@
+// The German names of what this mod renames or adds, by number (docs/text.md).
+{
+    1079: "Heilaura",  // healing_aura
+    1081: "Binder",  // binder
+    1082: "Geheiligt",  // sacred
+    1083: "Kolossale Kraft",  // colossal_power
+    1084: "Chaosleiter",  // chaos_conduit
+    1085: "Seuchenfürst",  // plague_lord
+    1086: "Auge des Sturms",  // eye_of_storm
+}

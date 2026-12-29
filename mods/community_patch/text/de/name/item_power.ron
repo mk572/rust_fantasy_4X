@@ -1,0 +1,4 @@
+// The German names of what this mod renames or adds, by number (docs/text.md).
+{
+    61: (text: "Pfadfinden", of: "des Pfadfindens"),  // pathfinding
+}

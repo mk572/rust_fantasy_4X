@@ -28,9 +28,15 @@ pub fn site_type(def: &crate::feature::def::FeatureDef) -> SiteType {
     }
 }
 
-fn guard_realm(rng: &mut Pcg64Mcg, site: SiteType, content: &Content) -> Option<Realm> {
+fn guard_realm(
+    rng: &mut Pcg64Mcg,
+    site: SiteType,
+    content: &Content,
+    realms_off: crate::rules::lair::RealmsOff,
+) -> Option<Realm> {
     let rules = &content.rules.lairs;
     let table = |rng: &mut Pcg64Mcg, weights| {
+        let weights = &realms_off.of(weights);
         LairRules::realm_for(
             weights,
             random(rng, LairRules::total(weights) as i32) as u32,
@@ -496,7 +502,7 @@ pub fn create(
     let rules = &content.rules.lairs;
     let budget = budget * guard_percent / 100;
     let mut list = realm
-        .or_else(|| guard_realm(rng, site, content))
+        .or_else(|| guard_realm(rng, site, content, style.realms_off))
         .map_or_else(Vec::new, |realm| super::guard_candidates(content, realm));
     if style.stronger {
         for (id, cost) in &mut list {

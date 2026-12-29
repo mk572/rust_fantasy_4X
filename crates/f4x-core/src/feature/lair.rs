@@ -411,6 +411,7 @@ impl World {
             stronger: self.settings.rules.stronger_lairs,
             treasure: self.settings.rules.treasure_patch_150,
             no_heroes: !self.settings.world.heroes_enabled,
+            realms_off: self.settings.world.lair_realms_off,
         }
     }
 

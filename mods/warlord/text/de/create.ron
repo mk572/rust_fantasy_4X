@@ -1,0 +1,15 @@
+// This mod's messages in German.
+{
+    "create.retort.7": "Deine Forschung ist 33% schneller, dazu 15 mehr je Runde.",
+    "create.retort.8": "Zauber in der Schlacht kosten 12% weniger und fern der Heimat nicht mehr, und der Unterhalt deiner Zauber ist halbiert.",
+    "create.retort.10": "50% mehr Zauberfertigkeit zu Beginn, und sie wächst 50% schneller.",
+    "create.retort.14": "Arkane Zauber sind auf der Karte viel billiger und die meisten anderen 25% billiger, und deine Bannzauber sind doppelt so stark.",
+    "create.retort.15": "Beschwörungen und der Mana-Unterhalt von Einheiten kosten 25% weniger.",
+    "create.retort.16": "Helden, Söldner und Gegenstände kosten die Hälfte, und jede deiner Städte hat 1 Unruhe weniger.",
+    "create.retort.17": "Magische Gegenstände herzustellen kostet die Hälfte, und deine ausgebildeten Maschinen sind besser.",
+    "create.retort.18": "Deine religiösen Gebäude erzeugen die doppelte Kraft und beruhigen mehr Unruhe.",
+    "create.retort.22": "Deine Einheiten haben +1 Verteidigung und kämpfen auf heimischem Boden besser.",
+    "create.retort.301": "Die Entfernung kostet deine Städte ein Viertel weniger, und deine Verwaltungsfertigkeit zählt dreifach.",
+    "create.retort.302": "30 Ruhm zu Beginn, bessere Helden und mehr Angebote von Helden, Händlern und Söldnern.",
+    "create.retort.303": "Verzauberungen und Flüche sind 25% billiger und viel schwerer zu bannen.",
+}

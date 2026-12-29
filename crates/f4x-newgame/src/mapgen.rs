@@ -5,6 +5,7 @@ use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 mod original;
+pub mod shape;
 
 use crate::place;
 use f4x_core::feature::def::FeatureKind;
@@ -13,7 +14,7 @@ use f4x_core::map::layer::{Layer, Size};
 use f4x_core::map::terrain::{TerrainClass, Terrains, REQUIRED_CLASSES};
 use f4x_core::map::{Grid, Map, Plane, Position, TerrainId};
 use f4x_def::content::Content;
-use f4x_def::rules::{Climate, MapRules};
+use f4x_def::rules::MapRules;
 use f4x_def::settings::GameSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,11 +35,18 @@ pub struct GenParams {
     pub lair_guard_percent: u16,
     pub lair_treasure_percent: u16,
     pub tower_guard_percent: u16,
+    pub strong_guard_percent: u16,
+    pub weak_guard_percent: u16,
     pub lair_style: f4x_core::rules::lair::LairStyle,
     pub magic_strength: u8,
     pub mineral_level: u8,
     pub mineral_bonus: bool,
-    pub climate: u8,
+    /// By plane.
+    pub climates: [u8; 2],
+    pub single_continent: bool,
+    pub max_continent_percent: u8,
+    pub inland_lakes: bool,
+    pub polar_caps: bool,
     pub original_generator: bool,
     pub extend_tiny_islands: bool,
     pub planes: [PlaneParams; 2],
@@ -75,6 +83,36 @@ impl GenParams {
             ],
             ..d
         }
+    }
+}
+
+impl GenParams {
+    pub fn climate(&self, plane: Plane) -> u8 {
+        self.climates[plane.index()]
+    }
+
+    /// The shape the land is brought into; none where it stays as it was drawn.
+    fn shape(&self, wanted: usize, numbers: &MapRules) -> Option<shape::Shape> {
+        let limited = self.max_continent_percent < 100;
+        (self.single_continent || limited || !self.inland_lakes).then(|| shape::Shape {
+            single: self.single_continent,
+            most: limited.then(|| wanted * usize::from(self.max_continent_percent) / 100),
+            fill: if self.inland_lakes {
+                0
+            } else {
+                numbers.lake_most_squares
+            },
+        })
+    }
+
+    /// Where shaped land may lie: clear of the caps, which would join the continents.
+    fn open_to_land(&self, size: Size) -> Layer<bool> {
+        let margin = if self.polar_caps { 3 } else { 1 };
+        let mut open = Layer::new(size, false);
+        for (x, y) in size.all() {
+            open[(x, y)] = y >= margin && y + margin < size.height;
+        }
+        open
     }
 }
 
@@ -118,9 +156,8 @@ pub fn generate(seed: u64, params: &GenParams, content: &Content) -> Result<Gene
     // One stream for the whole map; the order of the draws matters.
     let mut rng = Pcg64Mcg::seed_from_u64(seed);
     let rng = &mut rng;
-    let climate = content.rules.config.climate(params.climate);
-    let arcanus = generate_plane(rng, Plane::Arcanus, params, content, &climate)?;
-    let myrror = generate_plane(rng, Plane::Myrror, params, content, &climate)?;
+    let arcanus = generate_plane(rng, Plane::Arcanus, params, content)?;
+    let myrror = generate_plane(rng, Plane::Myrror, params, content)?;
     let mut map = Map::new(arcanus, myrror);
     let placed = place::place_features(rng, params, content, &mut map)?;
     let nodes = crate::node::generate_nodes(rng, &map, &placed, content);
@@ -187,8 +224,8 @@ fn generate_plane(
     plane: Plane,
     params: &GenParams,
     content: &Content,
-    climate: &Climate,
 ) -> Result<Grid, GenError> {
+    let climate = &content.rules.config.climate(params.climate(plane));
     let pick = |class| {
         content
             .terrains
@@ -241,7 +278,7 @@ fn generate_plane(
 
     // The polar caps come on top of `land_percent`, as in the original.
     let mut cap = Layer::new(size, false);
-    for x in 0..w {
+    for x in 0..if params.polar_caps { w } else { 0 } {
         for row in [0, h - 1] {
             cap[(x, row)] = true;
         }
@@ -264,6 +301,10 @@ fn generate_plane(
         100 - (wanted * 100 / open_sea.len().max(1)).min(99),
     );
     let mut is_land = elevation.map(|&e| e >= sea_level);
+    if let Some(asked) = params.shape(wanted, numbers) {
+        let open = params.open_to_land(size);
+        is_land = shape::shape(&is_land, &open, &elevation, size, wanted, asked);
+    }
     for (land, &c) in is_land.iter_mut().zip(&cap) {
         *land |= c;
     }
@@ -328,10 +369,12 @@ fn generate_plane(
         &is_land,
         [hills, mountains],
         ocean,
-        (rng, climate.river_percent),
+        (rng, climate.river_percent, params.inland_lakes),
         numbers,
     );
-    place_lakes(&mut grid, ocean, [hills, mountains], rng, numbers);
+    if params.inland_lakes {
+        place_lakes(&mut grid, ocean, [hills, mountains], rng, numbers);
+    }
     Ok(grid)
 }
 
@@ -341,7 +384,7 @@ fn place_rivers(
     is_land: &Layer<bool>,
     steep: [TerrainId; 2],
     ocean: TerrainId,
-    (rng, river_percent): (&mut Pcg64Mcg, u32),
+    (rng, river_percent, lakes): (&mut Pcg64Mcg, u32, bool),
     numbers: &MapRules,
 ) {
     let (w, h) = (grid.width(), grid.height());
@@ -394,8 +437,10 @@ fn place_rivers(
                         && y >= 2
                         && y + 2 < h =>
                 {
-                    lake_at = Some((x, y));
-                    reached_water = true;
+                    if lakes {
+                        lake_at = Some((x, y));
+                        reached_water = true;
+                    }
                     break;
                 }
                 Some(p) => (x, y) = p,

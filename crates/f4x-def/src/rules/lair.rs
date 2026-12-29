@@ -69,11 +69,59 @@ pub enum HoardKind {
 
 pub type RealmWeights = Vec<(super::Realm, u32)>;
 
+/// Whose creatures stay out of the lairs and towers of a new world. Nodes keep their own realm.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RealmsOff {
+    pub nature: bool,
+    pub sorcery: bool,
+    pub chaos: bool,
+    pub life: bool,
+    pub death: bool,
+}
+
+impl RealmsOff {
+    pub fn allows(self, realm: super::Realm) -> bool {
+        match realm {
+            super::Realm::Nature => !self.nature,
+            super::Realm::Sorcery => !self.sorcery,
+            super::Realm::Chaos => !self.chaos,
+            super::Realm::Life => !self.life,
+            super::Realm::Death => !self.death,
+            super::Realm::Arcane => false,
+        }
+    }
+
+    /// The table with the allowed realms only. Where it has none of them they come in equal parts; with none
+    /// allowed the table stands.
+    pub fn of(self, weights: &RealmWeights) -> RealmWeights {
+        let kept: RealmWeights = weights
+            .iter()
+            .copied()
+            .filter(|&(r, w)| w > 0 && self.allows(r))
+            .collect();
+        if !kept.is_empty() {
+            return kept;
+        }
+        let allowed: RealmWeights = super::Realm::BOOKS
+            .into_iter()
+            .filter(|&r| self.allows(r))
+            .map(|r| (r, 1))
+            .collect();
+        if allowed.is_empty() {
+            weights.clone()
+        } else {
+            allowed
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LairStyle {
     pub stronger: bool,
     pub treasure: bool,
     pub no_heroes: bool,
+    pub realms_off: RealmsOff,
 }
 
 /// The wiki's Encounter Zone ranges fix these; the budget steps are fitted to them.

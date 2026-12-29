@@ -48,15 +48,17 @@ The client does not link the import code.
 3. Music (optional): ROMs from `data/roms` or a download, then `f4x-music`.
 4. The sounds of Caster of Magic for Windows (optional): from `--windows DIR`, else from a folder that lies beside the
    original's (as Steam puts them), without a question. A failure is reported and stops nothing.
-5. The pictures of the spells of the mods for Windows (optional), into `<data>/assets-local/mods/<mod>/`: from the folder
-   of step 4 and from Warlord's (`--warlord DIR`, else a folder beside the program's files or the original's). Which file is
-   which picture is in `f4x-client/extract/tables/mod_art.tsv`; in a checkout `f4x-extract mod-art WINDOWS [WARLORD]`
-   writes them into `mods/<mod>/assets-local/`. The mods' other pictures (units, buildings, heroes, wizards) still come only
-   from the scripts in `scripts.md`.
+5. The pictures and music of the two Casters of Magic and of Warlord (optional), into `<data>/assets-local/mods/<mod>/`, a
+   folder for each mod, so that a later run without the copies keeps them. They come from the folder of step 4, from
+   Warlord's (`--warlord DIR`, else a folder inside the Windows version's) and from the Caster of Magic DLC for DOS (`--dlc DIR`,
+   else a folder beside the original or the Windows version, known by its `CASTEROFMAGIC.HTML`). Which file is which picture
+   or song is in `f4x-client/extract/tables/mod_art.tsv` and, for the DLC, `dlc_art.tsv`. The scenes Warlord has no picture
+   of its wizard for are composed in the shape of an original wizard's (`mod_wizard.rs`). In a checkout
+   `f4x-extract mod-art FOLDER...` writes the same into `mods/<mod>/assets-local/`.
 6. Report what was done and what failed.
 
 ### 6.4 Command line
-`f4x-setup [--cli] [--game DIR] [--data DIR] [--check] [--roms DIR] [--download-roms] [--no-music] [--windows DIR] [--warlord DIR]`
+`f4x-setup [--cli] [--game DIR] [--data DIR] [--check] [--roms DIR] [--download-roms] [--no-music] [--windows DIR] [--warlord DIR] [--dlc DIR]`
 
 ### 6.5 Packaging
 | Platform | Script | Artifact |

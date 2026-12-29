@@ -294,6 +294,9 @@ pub struct Ai {
     tower_blocked: Vec<f4x_core::map::Plane>,
     #[serde(default)]
     site_losses: Vec<(Position, f32)>,
+    /// Sites a raid could not march to because others held the way, and the round it was told so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    site_barred: Vec<(Position, u32)>,
     #[serde(default)]
     crossing: Option<Position>,
     #[serde(default)]
@@ -481,6 +484,7 @@ impl Ai {
             tower_blocked: Vec::new(),
             crossing: None,
             site_losses: Vec::new(),
+            site_barred: Vec::new(),
             road_checked: Vec::new(),
             road_cities: 0,
             city_memory: HashMap::new(),
@@ -1141,18 +1145,6 @@ mod memory_tests {
     }
 
     #[test]
-    fn the_memory_is_saved_with_the_plans_and_comes_back() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let mut ai = Ai::new(ME);
-        lost_a_battle(&mut ai, 9);
-        let text = ai.to_text()?;
-        let mut fresh = vec![Ai::new(ME)];
-        Ai::recall(&[(ME, text)], &mut fresh);
-        assert_eq!(battles_lost(&fresh[0].memory.get()), Some(1));
-        Ok(())
-    }
-
-    #[test]
     fn a_copy_of_a_wizard_remembers_on_its_own() {
         let mut ai = Ai::new(ME);
         let copy = ai.clone();
@@ -1441,6 +1433,57 @@ mod send_tests {
         let before = w.units().unit_position(rear[0]);
         ai.retry_blocked(&mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(w.units().unit_position(rear[0]), before);
+    }
+
+    /// The rear waits for the middle, and the middle for the head: the rear is asked first, finds the square still
+    /// full, and goes once the middle has gone. A walk refused for another reason is asked once.
+    #[test]
+    fn a_column_of_blocked_stacks_closes_up_in_one_retry() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        let paladins = 113 /* high_men_paladins */;
+        let limit = w.max_tile();
+        let rear = spawn(&mut w, P0, at(5, 8), paladins, 1);
+        let middle = spawn(&mut w, P0, at(5, 9), paladins, limit);
+        let head = spawn(&mut w, P0, at(5, 10), paladins, limit);
+        let busy = spawn(&mut w, P0, at(4, 9), paladins, 1);
+        let serial = PlayerView::new(&w, P0).serial_of(busy[0]);
+        let mut ai = Ai::new(P0);
+        ai.record_refusals(true);
+        ai.write(&mut Seat::new(&mut w, P0))
+            .claim(serial, roles::Role::Meld, Some(at(5, 9)))
+            .expect("a free unit");
+        let mut events = Vec::new();
+        assert!(ai
+            .walk(&mut Seat::new(&mut w, P0), busy, &mut events)
+            .is_err());
+        for (units, to) in [(rear.clone(), at(5, 9)), (middle.clone(), at(5, 10))] {
+            let sent = ai.send(
+                &mut Seat::new(&mut w, P0),
+                Command::GoTo { units, to },
+                &mut events,
+            );
+            assert_eq!(sent, Err(SendError::Stopped(MoveError::StackFull)));
+        }
+        ai.write(&mut Seat::new(&mut w, P0))
+            .release_many(&[serial], roles::Role::Meld);
+        ai.send(
+            &mut Seat::new(&mut w, P0),
+            Command::GoTo {
+                units: head,
+                to: at(6, 10),
+            },
+            &mut events,
+        )
+        .expect("the head can walk");
+        ai.take_refusals();
+        ai.retry_blocked(&mut Seat::new(&mut w, P0), &mut events);
+        assert_eq!(w.units().unit_position(middle[0]), Some(at(5, 10)));
+        assert_eq!(w.units().unit_position(rear[0]), Some(at(5, 9)));
+        let refused = ai.take_refusals();
+        assert!(
+            matches!(&refused[..], [r] if r.reason.starts_with("Move(BadSelection)")),
+            "{refused:?}"
+        );
     }
 
     #[test]

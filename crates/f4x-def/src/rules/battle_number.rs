@@ -421,6 +421,7 @@ pub struct MovementRules {
 
 /// The two saves against rust: the first costs the fine weapons, the second the edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RustRules {
     pub first_modifier: i32,
     pub second_modifier: i32,

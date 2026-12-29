@@ -21,6 +21,7 @@ mod terminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use f4x_extract::mod_art::Copies;
 use f4x_extract::paths;
 use f4x_lang::text::Args;
 use f4x_setup::flow::MusicChoice;
@@ -33,8 +34,7 @@ struct Args_ {
     data: Option<PathBuf>,
     check_only: bool,
     music: Option<MusicChoice>,
-    windows: Option<PathBuf>,
-    warlord: Option<PathBuf>,
+    copies: Copies,
 }
 
 #[derive(Debug)]
@@ -51,8 +51,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args_, CommandLine> {
         data: None,
         check_only: false,
         music: None,
-        windows: None,
-        warlord: None,
+        copies: Copies::default(),
     };
     let mut args = args;
     while let Some(arg) = args.next() {
@@ -61,13 +60,14 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args_, CommandLine> {
             "--check" => parsed.check_only = true,
             "--no-music" => parsed.music = Some(MusicChoice::Skip),
             "--download-roms" => parsed.music = Some(MusicChoice::Download),
-            "--game" | "--data" | "--roms" | "--windows" | "--warlord" => {
+            "--game" | "--data" | "--roms" | "--windows" | "--warlord" | "--dlc" => {
                 let folder = args.next().ok_or(CommandLine::NeedsFolder(arg.clone()))?;
                 match arg.as_str() {
                     "--game" => parsed.game = Some(folder.into()),
                     "--data" => parsed.data = Some(folder.into()),
-                    "--windows" => parsed.windows = Some(folder.into()),
-                    "--warlord" => parsed.warlord = Some(folder.into()),
+                    "--windows" => parsed.copies.windows = Some(folder.into()),
+                    "--warlord" => parsed.copies.warlord = Some(folder.into()),
+                    "--dlc" => parsed.copies.dlc = Some(folder.into()),
                     _ => parsed.music = Some(MusicChoice::Folder(folder.into())),
                 }
             }
@@ -114,7 +114,7 @@ fn run() -> Result<(), String> {
     if args.cli || args.game.is_some() || args.check_only {
         terminal::run(&say, &roots, args)
     } else {
-        gui::run(say, roots, args.windows, args.warlord)
+        gui::run(say, roots, args.copies)
     }
 }
 
@@ -169,9 +169,9 @@ mod tests {
         assert!(a.game.is_none() && a.music.is_none());
         let a = parsed(&["--roms", "r"]).expect("--roms");
         assert_eq!(a.music, Some(MusicChoice::Folder(PathBuf::from("r"))));
-        assert!(a.game.is_none() && a.data.is_none() && a.windows.is_none());
+        assert!(a.game.is_none() && a.data.is_none() && a.copies.windows.is_none());
         let a = parsed(&["--windows", "w"]).expect("--windows");
-        assert_eq!(a.windows, Some(PathBuf::from("w")));
+        assert_eq!(a.copies.windows, Some(PathBuf::from("w")));
         assert!(a.game.is_none() && a.data.is_none() && a.music.is_none());
     }
 
@@ -185,7 +185,14 @@ mod tests {
 
     #[test]
     fn a_folder_option_without_its_folder_is_named() {
-        for option in ["--game", "--data", "--roms", "--windows", "--warlord"] {
+        for option in [
+            "--game",
+            "--data",
+            "--roms",
+            "--windows",
+            "--warlord",
+            "--dlc",
+        ] {
             match parsed(&[option]) {
                 Err(CommandLine::NeedsFolder(o)) => assert_eq!(o, option),
                 _ => panic!("{option} with no folder must name the option"),

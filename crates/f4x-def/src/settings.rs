@@ -315,8 +315,38 @@ pub struct WorldSettings {
     /// The minerals of `mineral_bonus` of the rules (the extra adamantium of Myrror).
     #[serde(default = "fb_mineral_bonus")]
     pub mineral_bonus: bool,
+    /// The climate of Arcanus, and of Myrror unless `climate_myrror` names another.
     #[serde(default = "fb_climate")]
     pub climate: u8,
+    #[serde(default)]
+    pub climate_myrror: Option<u8>,
+    /// Each plane has one continent; `max_continent_percent` is not read then.
+    #[serde(default)]
+    pub single_continent: bool,
+    /// The most a continent may have of the land its plane is to have, in percent.
+    #[serde(default = "fb_max_continent_percent")]
+    pub max_continent_percent: u8,
+    #[serde(default = "fb_inland_lakes")]
+    pub inland_lakes: bool,
+    #[serde(default = "fb_polar_caps")]
+    pub polar_caps: bool,
+    /// The budget of the guards of towers, of strong and of weak sites, on top of `lair_guard_percent`.
+    #[serde(default = "fb_tower_guard_percent")]
+    pub tower_guard_percent: u16,
+    #[serde(default = "fb_strong_guard_percent")]
+    pub strong_guard_percent: u16,
+    #[serde(default = "fb_weak_guard_percent")]
+    pub weak_guard_percent: u16,
+    #[serde(default)]
+    pub lair_realms_off: crate::rules::lair::RealmsOff,
+    /// The population of a neutral city at the start is brought into these two; where they cross, the least holds.
+    #[serde(default = "fb_neutral_city_least")]
+    pub neutral_city_least: u8,
+    #[serde(default = "fb_neutral_city_most")]
+    pub neutral_city_most: u8,
+    /// Neutral cities start with every building of their list, whatever their size.
+    #[serde(default)]
+    pub neutral_advanced_buildings: bool,
     #[serde(default)]
     pub strong_sites: Option<u8>,
     #[serde(default)]
@@ -403,6 +433,9 @@ pub struct RuleSettings {
     /// Monsters by `threat.monsters_gone_wild` of the rules.
     #[serde(default)]
     pub monsters_gone_wild: bool,
+    /// A unit taken by Possession or Creature Binding dies for good at the end of the battle, whoever wins.
+    #[serde(default = "fb_taken_units_die")]
+    pub taken_units_die: bool,
     #[serde(default = "fb_suppress_spares_return")]
     pub suppress_spares_return: bool,
     #[serde(default = "fb_allied_trespass_penalty")]
@@ -626,6 +659,10 @@ fn fb_expanded_diplomacy() -> bool {
     fallback("expanded_diplomacy", |g| g.rules.expanded_diplomacy)
 }
 
+fn fb_taken_units_die() -> bool {
+    fallback("taken_units_die", |g| g.rules.taken_units_die)
+}
+
 fn fb_suppress_spares_return() -> bool {
     fallback("suppress_spares_return", |g| g.rules.suppress_spares_return)
 }
@@ -658,6 +695,38 @@ fn fb_mineral_bonus() -> bool {
 
 fn fb_mineral_level() -> u8 {
     fallback("mineral_level", |g| g.world.mineral_level)
+}
+
+fn fb_max_continent_percent() -> u8 {
+    fallback("max_continent_percent", |g| g.world.max_continent_percent)
+}
+
+fn fb_inland_lakes() -> bool {
+    fallback("inland_lakes", |g| g.world.inland_lakes)
+}
+
+fn fb_polar_caps() -> bool {
+    fallback("polar_caps", |g| g.world.polar_caps)
+}
+
+fn fb_tower_guard_percent() -> u16 {
+    fallback("tower_guard_percent", |g| g.world.tower_guard_percent)
+}
+
+fn fb_strong_guard_percent() -> u16 {
+    fallback("strong_guard_percent", |g| g.world.strong_guard_percent)
+}
+
+fn fb_weak_guard_percent() -> u16 {
+    fallback("weak_guard_percent", |g| g.world.weak_guard_percent)
+}
+
+fn fb_neutral_city_least() -> u8 {
+    fallback("neutral_city_least", |g| g.world.neutral_city_least)
+}
+
+fn fb_neutral_city_most() -> u8 {
+    fallback("neutral_city_most", |g| g.world.neutral_city_most)
 }
 
 fn fb_climate() -> u8 {
@@ -1223,6 +1292,13 @@ impl GameSettings {
         p.into_vec()
     }
 
+    pub fn climate_of(&self, plane: crate::map::Plane) -> u8 {
+        match plane {
+            crate::map::Plane::Arcanus => self.world.climate,
+            crate::map::Plane::Myrror => self.world.climate_myrror.unwrap_or(self.world.climate),
+        }
+    }
+
     /// The settings with every number brought inside its limits (`limits.ron`).
     pub fn normalised(mut self) -> Self {
         macro_rules! bring_in {
@@ -1253,7 +1329,9 @@ impl GameSettings {
             basic.counts.nodes[1], basic.counts.strong_sites, basic.counts.weak_sites,
             basic.counts.squares_per_wizard,
             world.monster_start_turn, world.mineral_percent_arcanus, world.mineral_percent_myrror,
-            world.mineral_level, world.climate, world.nodes_arcanus, world.nodes_myrror,
+            world.mineral_level, world.climate, world.climate_myrror,
+            world.max_continent_percent, world.tower_guard_percent, world.strong_guard_percent,
+            world.weak_guard_percent, world.neutral_city_least, world.neutral_city_most, world.nodes_arcanus, world.nodes_myrror,
             world.strong_sites, world.weak_sites,
             rules.trireme_capacity, rules.galley_capacity, rules.max_battle_side, rules.max_tile,
             rules.max_city_size, rules.min_city_distance,

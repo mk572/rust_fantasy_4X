@@ -5,7 +5,7 @@ use f4x_core::world::save::ContentCheck;
 use f4x_def::testdir::shipped;
 use f4x_master::SaveFile;
 
-use crate::support::{cut, play, play_all, played, Played};
+use crate::support::{cut, play_all, play_to_compare, played, Played};
 
 fn beside(other: impl Fn(&crate::support::Spec) -> Played + Sync) -> Vec<Played> {
     std::thread::scope(|s| {
@@ -15,38 +15,12 @@ fn beside(other: impl Fn(&crate::support::Spec) -> Played + Sync) -> Vec<Played>
     })
 }
 
-#[test]
-fn the_same_game_played_again_is_the_same_game() {
-    // In the normal run the game saved and loaded every round and the pinned games show a play that differs.
-    if !f4x_def::testdir::deep() {
-        eprintln!("SKIPPED: a deep run (F4X_DEEP=1) plays the games again");
-        return;
-    }
-    let again = beside(|spec| play(spec, |_, _| {}));
-    for ((spec, first), again) in cut().iter().zip(played()).zip(&again) {
-        let entries = |p: &Played| {
-            p.replay
-                .as_ref()
-                .map(|r| r.entries.clone())
-                .unwrap_or_else(|| panic!("{}: a record", p.name))
-        };
-        let (a, b) = (entries(first), entries(again));
-        if let Some(i) = (0..a.len().min(b.len())).find(|&i| a[i] != b[i]) {
-            panic!(
-                "{}: the plays part at entry {i}:\n first {:?}\n again {:?}",
-                spec.name, a[i], b[i]
-            );
-        }
-        assert_eq!(a.len(), b.len(), "{}: one play sent more", spec.name);
-        assert!(first.end == again.end, "{}: the games end apart", spec.name);
-        assert_eq!(first.plans, again.plans, "{}: the plans", spec.name);
-    }
-}
-
+// This also shows that the same game played again is the same game: the straight play was made by another process
+// or thread, with other hashers.
 #[test]
 fn a_game_saved_and_loaded_every_round_plays_as_the_straight_one() {
     let reloaded = beside(|spec| {
-        play(spec, |game, ais| {
+        play_to_compare(spec, |game, ais| {
             let plans = Ai::plans_of(ais);
             let text = game.save_file(plans).to_text().expect("the game saves");
             let restored = SaveFile::from_text(&text)
@@ -61,12 +35,19 @@ fn a_game_saved_and_loaded_every_round_plays_as_the_straight_one() {
         })
     });
     for ((spec, straight), reloaded) in cut().iter().zip(played()).zip(&reloaded) {
-        assert!(
-            straight.end == reloaded.end,
-            "{}: the game saved and loaded every round ends apart from the straight one",
-            spec.name
-        );
-        assert_eq!(straight.plans, reloaded.plans, "{}: the plans", spec.name);
+        if straight.end == reloaded.end && straight.plans == reloaded.plans {
+            continue;
+        }
+        let again = play_to_compare(spec, |_, _| {});
+        let why = if again.end == straight.end && again.plans == straight.plans {
+            "the save or the load changes the play"
+        } else {
+            "the play is not the same twice, saved or not"
+        };
+        let parted = (straight.end.lines().zip(reloaded.end.lines())).find(|(a, b)| a != b);
+        let cut = |s: &str| s.chars().take(300).collect::<String>();
+        let parted = parted.map(|(a, b)| (cut(a), cut(b)));
+        panic!("{}: {why}; the ends part at {parted:?}", spec.name);
     }
 }
 

@@ -394,27 +394,6 @@ fn german_messages_name_english_keys_and_use_the_same_arguments() -> TestResult 
     Ok(())
 }
 
-/// A progress report: fails only with `--ignored`.
-#[test]
-#[ignore = "progress report of the German translation"]
-fn german_has_every_english_message() -> TestResult {
-    let en = language_files("en")?;
-    let de = language_files("de")?;
-    let missing: Vec<_> = en.keys().filter(|k| !de.contains_key(*k)).collect();
-    assert!(
-        missing.is_empty(),
-        "{} of {} keys missing:\n{}",
-        missing.len(),
-        en.len(),
-        missing
-            .iter()
-            .map(|k| k.as_str())
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-    Ok(())
-}
-
 #[test]
 fn a_case_form_is_chosen_by_name_and_a_capital_starts_a_sentence() -> TestResult {
     let library: Term = ron::from_str(

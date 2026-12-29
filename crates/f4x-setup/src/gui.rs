@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use crate::net::Http;
+use f4x_extract::mod_art::Copies;
 use f4x_extract::paths::Roots;
 use f4x_lang::text::Args;
 use f4x_setup::flow::{self, Job, MusicChoice, MusicPlan, Stopped, Ui};
@@ -121,12 +122,7 @@ enum Progress {
     Finished(Result<String, String>),
 }
 
-pub fn run(
-    say: Say,
-    roots: Roots,
-    windows: Option<PathBuf>,
-    warlord: Option<PathBuf>,
-) -> Result<(), String> {
+pub fn run(say: Say, roots: Roots, copies: Copies) -> Result<(), String> {
     let (folder, plan) = {
         let mut ui = Dialogs { say: &say };
         let folder = match flow::choose_original(&mut ui, &say, &roots.data, None) {
@@ -139,8 +135,7 @@ pub fn run(
         };
         (folder, plan)
     };
-    let windows = flow::choose_windows(&say, &folder, windows)?;
-    let warlord = flow::choose_warlord(&say, windows.as_deref(), warlord)?;
+    let copies = flow::choose_copies(&say, &folder, copies)?;
     let (sender, receiver) = mpsc::channel();
     let work_say = Say::load(&roots.game)?;
     let (data, game) = (roots.data.clone(), roots.game);
@@ -152,8 +147,7 @@ pub fn run(
             data: &data,
             game: &game,
             music: plan,
-            windows: windows.as_deref(),
-            warlord: warlord.as_deref(),
+            copies: &copies,
             fetch: &Http,
             exe: &exe,
         };

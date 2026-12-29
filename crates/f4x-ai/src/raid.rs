@@ -12,6 +12,7 @@ use crate::roles::{MusterKind, Role};
 use crate::site::{expected_vs, lost_before, unarmed_share};
 use crate::view::{distance, party, stack_strength, unit_strength};
 use crate::Ai;
+use f4x_core::unit::movement::MoveError;
 use f4x_core::unit::travel::Travel;
 use f4x_master::Seat;
 
@@ -89,6 +90,15 @@ fn worth(ai: &Ai, view: &PlayerView, units: &[hecs::Entity], site: Position) -> 
         )
 }
 
+/// Whether the way to `site` was held a short while ago, by a stack of a treaty partner that may not be seen or by
+/// stacks on every square around it: the next march would end the same.
+fn barred(ai: &Ai, view: &PlayerView, round: u32, site: Position) -> bool {
+    let turns = view.levers().attack.unreachable_turns;
+    ai.site_barred
+        .iter()
+        .any(|&(p, since)| p == site && round.saturating_sub(since) <= turns)
+}
+
 fn set_off(
     ai: &mut Ai,
     game: &mut Seat,
@@ -123,7 +133,9 @@ fn set_off_why(
             if near.is_empty()
                 && !matches!(
                     why,
-                    assembly::MarchError::Unreachable | assembly::MarchError::NoWay
+                    assembly::MarchError::Unreachable
+                        | assembly::MarchError::NoWay
+                        | assembly::MarchError::NoOpenSquare
                 )
             {
                 let detail = matches!(why, assembly::MarchError::Refused(_))
@@ -135,6 +147,14 @@ fn set_off_why(
                 );
             }
             if near.is_empty() {
+                if matches!(
+                    why,
+                    assembly::MarchError::Refused(MoveError::Treaty)
+                        | assembly::MarchError::NoOpenSquare
+                ) {
+                    ai.site_barred.retain(|&(p, _)| p != site);
+                    ai.site_barred.push((site, game.round()));
+                }
                 Err(why)
             } else {
                 Ok(())
@@ -173,7 +193,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
             .collect();
         let mut sites: Vec<(u32, Position)> = crate::site::known_sites(&view, &ai.tower_blocked)
             .into_iter()
-            .filter(|site| !taken.contains(site))
+            .filter(|site| !taken.contains(site) && !barred(ai, &view, game.round(), *site))
             .filter_map(|site| {
                 let nearest = free
                     .iter()
@@ -769,6 +789,30 @@ mod tests {
             "{:?}",
             ai.tasks(&w).roles
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_site_whose_way_a_treaty_stopped_is_left_alone_for_a_while() -> TestResult {
+        let site = at(8, 6);
+        for stopped in [false, true] {
+            let guards = vec![(f4x_def::rules::UnitId::new(174 /* zombies */), 1)];
+            let mut w = world(6, guards, false)?;
+            let mut ai = Ai::new(P0);
+            if stopped {
+                ai.site_barred.push((site, w.round()));
+            }
+            crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
+            run(&mut ai, &mut Seat::new(&mut w, P0), &mut Vec::new());
+            let raided = ai.tasks(&w).roles.any(crate::roles::Role::Raid);
+            assert_eq!(raided, !stopped);
+            if stopped {
+                let view = PlayerView::new(&w, P0);
+                let last = w.round() + view.levers().attack.unreachable_turns;
+                assert!(barred(&ai, &view, last, site));
+                assert!(!barred(&ai, &view, last + 1, site));
+            }
+        }
         Ok(())
     }
 

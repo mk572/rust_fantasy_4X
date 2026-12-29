@@ -22,4 +22,5 @@
     20: (text: "Zauberknoten", gender: Masculine, def: "der Zauberknoten", def_acc: "den Zauberknoten", def_dat: "dem Zauberknoten", def_gen: "des Zauberknotens", a: "ein Zauberknoten", a_acc: "einen Zauberknoten", a_dat: "einem Zauberknoten", a_gen: "eines Zauberknotens"),  // sorcery_node
     21: (text: "Turm", gender: Masculine, def: "der Turm", def_acc: "den Turm", def_dat: "dem Turm", def_gen: "des Turms", a: "ein Turm", a_acc: "einen Turm", a_dat: "einem Turm", a_gen: "eines Turms"),  // tower
     22: (text: "Wild", gender: Neuter, def: "das Wild", def_acc: "das Wild", def_dat: "dem Wild", def_gen: "des Wilds", a: "ein Wild", a_acc: "ein Wild", a_dat: "einem Wild", a_gen: "eines Wilds"),  // wild_game
+    23: (text: "Orihalkonerz", gender: Neuter, def: "das Orihalkonerz", def_acc: "das Orihalkonerz", def_dat: "dem Orihalkonerz", def_gen: "des Orihalkonerzes", a: "ein Orihalkonerz", a_acc: "ein Orihalkonerz", a_dat: "einem Orihalkonerz", a_gen: "eines Orihalkonerzes"),  // orihalcon_ore
 }

@@ -20,7 +20,7 @@ fn levels(content: &Content) -> (u8, u8) {
 fn make(content: &Content, seed: u64, mineral: u8, climate: u8, original: bool) -> Generated {
     let params = GenParams {
         mineral_level: mineral,
-        climate,
+        climates: [climate; 2],
         original_generator: original,
         ..GenParams::default()
     };
@@ -173,13 +173,11 @@ fn the_climate_setting_changes_the_deserts_the_swamps_and_the_rivers() {
 
 #[test]
 fn a_content_with_one_level_leaves_the_settings_without_effect() {
-    let content = f4x_def::testdir::shipped();
-    let (minerals_n, climates_n) = levels(content);
-    assert_eq!(
-        (minerals_n, climates_n),
-        (1, 1),
-        "the shipped game has no choice"
-    );
+    let mut content = f4x_def::testdir::shipped().copy_to_change();
+    content.rules.config.mineral_amount_percent.clear();
+    content.rules.config.climates.clear();
+    let content = &content;
+    assert_eq!(levels(content), (1, 1));
     for seed in SEEDS {
         let fair = make(content, seed, 1, 1, false);
         let other = make(content, seed, 2, 0, false);
@@ -242,7 +240,12 @@ fn a_new_world_has_wild_volcanoes_where_its_climate_has_them() {
             "{}",
             climate.id
         );
-        assert_eq!(world.is_land_frozen(), climate.frozen, "{}", climate.id);
+        assert_eq!(
+            world.is_land_frozen(f4x_core::map::Plane::Arcanus),
+            climate.frozen,
+            "{}",
+            climate.id
+        );
         for (_, owner) in volcanoes {
             assert!(world.wizard(owner).is_none(), "a wild volcano has a wizard");
             seen += 1;

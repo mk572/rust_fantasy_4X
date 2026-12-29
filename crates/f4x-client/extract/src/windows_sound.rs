@@ -143,17 +143,17 @@ pub fn extract(
         )
     })?;
     let (music, sound) = (numbered(&music)?, numbered(&sound)?);
-    let mut jobs: Vec<(&PathBuf, PathBuf)> = Vec::new();
+    let mut jobs: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (number, ours) in songs() {
         if let Some(wav) = music.get(&number) {
-            jobs.push((wav, out.join(format!("music/{ours:03}.ogg"))));
+            jobs.push((wav.clone(), out.join(format!("music/{ours:03}.ogg"))));
         }
     }
     let mut first = 0;
     for (folder, count) in EFFECTS {
         for entry in 0..count {
             if let Some(wav) = sound.get(&(first + entry)) {
-                jobs.push((wav, out.join(format!("{folder}/{entry:03}.ogg"))));
+                jobs.push((wav.clone(), out.join(format!("{folder}/{entry:03}.ogg"))));
             }
         }
         first += count;
@@ -161,9 +161,17 @@ pub fn extract(
     if jobs.is_empty() {
         return Err(format!("{} has no sounds", windows.display()));
     }
-    for folder in ["music"].into_iter().chain(EFFECTS.map(|e| e.0)) {
-        let dir = out.join(folder);
-        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    convert_all(&jobs, progress)
+}
+
+/// Writes each wav file as OGG, several at a time. Returns how many.
+pub(crate) fn convert_all(
+    jobs: &[(PathBuf, PathBuf)],
+    progress: &mut dyn FnMut(usize, usize),
+) -> Result<usize, String> {
+    for (_, target) in jobs {
+        let dir = target.parent().unwrap_or(Path::new(""));
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
     let problem: Mutex<Option<String>> = Mutex::new(None);

@@ -1554,7 +1554,7 @@ fn a_road_is_possible_where_the_work_is_and_never_on_water() {
                 let possible = view.road_possible(at);
                 assert_eq!(
                     possible,
-                    w.turns_to_build_road(at).is_some(),
+                    view.explored(at) && w.turns_to_build_road(at).is_some(),
                     "{name}: {at:?}"
                 );
                 if !dry(&w, at) {

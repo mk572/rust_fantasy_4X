@@ -21,7 +21,9 @@ use f4x_def::content::Content;
 use crate::player::finance::Budget;
 
 use crate::rules::{Realm, SpellDef, SpellId, Stat, UnitDef, UnitId};
+use crate::spell::target_error::TargetError;
 use crate::unit::pathing::grid::{Known, Unexplored};
+use crate::wizard::magic::MagicError;
 use crate::world::World;
 
 /// As the original's `Enemy_City_Screen`.
@@ -236,7 +238,37 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn can_aim(&self, spell: SpellId, target: Option<crate::rules::exec::Target>) -> bool {
-        self.world.check_target(self.me, spell, target).is_ok()
+        if let Some(crate::rules::exec::Target::Tile(at)) = target {
+            if !self.knows_square_for(spell, at) {
+                return false;
+            }
+        }
+        match self.world.check_target(self.me, spell, target) {
+            Ok(()) => true,
+            // An enemy out of sight is not known to be in the way.
+            Err(MagicError::Target(TargetError::EnemyOnSquare)) => match target {
+                Some(crate::rules::exec::Target::Tile(at)) => !self.sees(at),
+                _ => false,
+            },
+            Err(_) => false,
+        }
+    }
+
+    /// Whether the player knows enough of the square to say if the spell can be cast on it.
+    fn knows_square_for(&self, spell: SpellId, at: Position) -> bool {
+        use crate::spell::dispel::CounterEffect;
+        use crate::spell::terraform::TerrainEffect;
+        let def = self.world.content.rules.spells.get(spell);
+        if self.world.is_square_spell(spell) {
+            return self.known_army_at(at).iter().any(|&u| !self.is_my_unit(u));
+        }
+        if matches!(CounterEffect::of(def), Some((CounterEffect::Dispel, _))) {
+            return self.sees(at);
+        }
+        match TerrainEffect::of(def) {
+            None | Some(TerrainEffect::EarthLore) => true,
+            Some(_) => self.explored(at),
+        }
     }
 
     pub fn hero_to_summon(&self, spell: SpellId) -> bool {
@@ -504,6 +536,9 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn unit_moves_left(&self, unit: hecs::Entity) -> HalfInt {
+        if !self.is_my_unit(unit) {
+            return HalfInt::ZERO;
+        }
         self.world.units().unit_moves_left(unit)
     }
 
@@ -599,11 +634,14 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn unit_has_order(&self, unit: hecs::Entity) -> bool {
-        self.world.unit_has_order(unit)
+        self.is_my_unit(unit) && self.world.unit_has_order(unit)
     }
 
     pub fn unit_destination(&self, unit: hecs::Entity) -> Option<Position> {
-        self.world.unit_destination(unit)
+        (self
+            .is_my_unit(unit)
+            .then(|| self.world.unit_destination(unit)))
+        .flatten()
     }
 
     pub fn nodes(&self) -> Vec<crate::feature::entity::NodeInfo> {
@@ -616,15 +654,15 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn unit_builds_road(&self, unit: hecs::Entity) -> bool {
-        self.world.unit_building_road(unit)
+        self.is_my_unit(unit) && self.world.unit_building_road(unit)
     }
 
     pub fn unit_order(&self, unit: hecs::Entity) -> Option<crate::unit::Order> {
-        self.world.unit_order(unit)
+        (self.is_my_unit(unit).then(|| self.world.unit_order(unit))).flatten()
     }
 
     pub fn road_possible(&self, at: Position) -> bool {
-        self.world.turns_to_build_road(at).is_some()
+        self.explored(at) && self.world.turns_to_build_road(at).is_some()
     }
 
     pub fn has_road(&self, at: Position) -> bool {
@@ -1063,11 +1101,10 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn roads_to_enchant(&self, at: Position) -> usize {
-        if self.explored(at) {
-            self.world.roads_to_enchant(at)
-        } else {
-            0
+        if !self.explored(at) {
+            return 0;
         }
+        self.world.roads_to_enchant(at, |p| self.explored(p))
     }
 
     pub fn strike_preview(
@@ -1219,6 +1256,9 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn tile_limit(&self, at: crate::map::Position) -> usize {
+        if !self.explored(at) {
+            return self.max_tile();
+        }
         self.world.tile_limit(at)
     }
 

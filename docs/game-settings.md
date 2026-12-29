@@ -30,7 +30,7 @@ with is split; rules of the world are one value. The AI group applies to compute
 | `wizards` | starting gold and mana, picks (split), book caps per realm and in all, Outlanders |
 | `human` | what a level takes from the human's cities (production, gold, food, research), adds to their unrest, or gives (production of each city, power of the fortress) |
 | `ai` | food of each city, casting skill, growth of rivals of the other plane; percents for growth, outpost growth, production, gold, mana, food, research, maintenance, unit upkeep and cost cut, spell cost, hero experience, fortress lightning; extra defenders; how computer wizards are made (4.8) |
-| `world` | lair guards and treasure, neutral city size, conquest toll, raiders, sea raids, monsters, their start turn and strength, raider size, heroes, lairs, nodes, minerals, the bonus minerals of `rules.mineral_bonus` (extra adamantium on Myrror), climate, site counts, starting view radius |
+| `world` | lair guards and treasure, neutral city size, conquest toll, raiders, sea raids, monsters, their start turn and strength, raider size, heroes, lairs, nodes, minerals, the bonus minerals of `rules.mineral_bonus` (extra adamantium on Myrror), climate of each plane, site counts, starting view radius, the shape of the land, guards and creatures of lairs, the start of neutral cities (4.12) |
 | `rules` | rule switches and limits (4.3 to 4.7 and `divergences.md`) |
 | `events` | random events, pressure, frequency, start turn |
 | `scoring` | final score percent |
@@ -115,6 +115,29 @@ client and AI must treat one plane as normal.
 ### 4.10 Hardcore mode (planned, task 790)
 No undo, `spell_of_return = off`, and one continuously written save that cannot be reloaded from earlier.
 
+### 4.11 Taken units
+`taken_units_die`: a unit taken by Possession or Creature Binding dies for good when the battle ends, whoever
+wins, and its wounds are permanent. Off in the original game and the Community Patch, where the unit dies only
+if its taker wins and else goes back; on in Caster of Magic I, II and Warlord, as those have it.
+
+### 4.12 The shape of a new world (`world`)
+Every version has them; with the values of the levels a world is the one it was without them.
+
+- **Climate** (`climate`, `climate_myrror`): one of the content's `climates`, for each plane. Myrror has that of Arcanus
+  until its own is chosen. It also counts in play (land that changes, droughts, frozen battlefields), by plane.
+- **Minerals** (`mineral_level`): poor, fair, rich.
+- **Land**: `single_continent` makes one continent of all the land of a plane; else `max_continent_percent` is the most a
+  continent may have of the land the plane is to have (100: no limit). Small limits leave less land than asked for,
+  since the channels need room. Islands still grow round nodes, towers and starting cities.
+- **Water**: without `inland_lakes` no lake is placed, no river ends in one, and water inside the land of up to
+  `map.lake_most_squares` squares becomes land. Without `polar_caps` the edges of the map are open sea.
+- **Guards**: `tower_guard_percent`, `strong_guard_percent` and `weak_guard_percent` multiply the budget of the guards,
+  on top of `lair_guard_percent`. Nodes keep the general percent.
+- **Creatures** (`lair_realms_off`): realms whose creatures stay out of lairs and towers. A site whose table has none of them
+  takes them in equal parts; with none switched on the rules stand. Nodes keep their own realm.
+- **Neutral cities**: the starting population is brought between `neutral_city_least` and `neutral_city_most` (and never
+  above what the site feeds; where the two cross, the least holds); with `neutral_advanced_buildings` they start with every building of their list.
+
 ## 5. The screens
 
 ### 5.1 Options step
@@ -123,7 +146,8 @@ difficulty keeps the changes made by hand.
 
 ### 5.2 Custom screen
 `custom_screen.rs` shows every row of `f4x_def::settings::row::rows` in tabs (Version, Difficulty, Wizards,
-Races, Map, Economy, Magic, Battle, Units, Diplomacy and events). Click steps a value on, right click back.
+Races, Map, Lairs and raids, Economy, Magic, Battle, Units, Diplomacy and events). Click steps a value on, right
+click back. A label has to fit beside each of its values in every language (a test measures it).
 It serves the next game, the default settings and, read-only, a running game. The Version tab of the next
 game has the map seed (digits; empty is random; same seed, settings and wizard give the same game).
 

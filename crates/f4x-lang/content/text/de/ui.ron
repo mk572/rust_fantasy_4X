@@ -48,4 +48,5 @@
     "ui.cancel": "Abbrechen",
     "ui.amount_half": "½",
     "ui.amount_whole_and_half": "{n}½",
+    "ui.button_ok": "OK",
 }

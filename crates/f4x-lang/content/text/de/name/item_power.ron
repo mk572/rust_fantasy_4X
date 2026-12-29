@@ -61,9 +61,32 @@
     58: (text: "Löwenherz", of: "des Löwenherzens"),  // lion_heart
     59: (text: "Wasserwandeln", of: "des Wasserwandelns"),  // water_walking
     60: (text: "Regeneration", of: "der Regeneration"),  // regeneration
-    61: (text: "Pfadfinden", of: "des Pfadfindens"),  // pathfinding
+    61: "Naturband",  // pathfinding
     62: (text: "Verschmelzung", of: "der Verschmelzung"),  // merging
     63: (text: "Flug", of: "des Fluges"),  // flight
     64: (text: "Unsichtbarkeit", of: "der Unsichtbarkeit"),  // invisibility
     65: (text: "Zauberladungen", of: "der Zauberladungen"),  // spell_charges
+    66: "+1 Leben",  // health_1
+    67: "+2 Leben",  // health_2
+    68: "+3 Leben",  // health_3
+    69: "+4 Leben",  // health_4
+    70: "+5 Leben",  // health_5
+    71: "+6 Leben",  // health_6
+    72: "Verdammnis",  // doom
+    73: "Göttlicher Schutz",  // divine_protection
+    74: "Exorzist",  // exorcist
+    75: "Büchse der Pandora",  // pandoras_box
+    76: "Schattendurchdringung",  // shadow
+    77: "Teleportation",  // teleportation
+    78: "Totenbeschwörung",  // necromancy
+    79: "Flammenaura",  // immolation
+    80: "Isolierung",  // insulation
+    81: "Eifer",  // zeal
+    82: "Mystische Kraft",  // mystic_power
+    83: "Inneres Feuer",  // inner_fire
+    1069: "Nachladen",  // recharge
+    1070: "Egoismus",  // egoism
+    1071: "Dunkle Macht",  // dark_force
+    1072: "Verstärker",  // amplifier
+    1073: "Heimlichkeit",  // stealth
 }

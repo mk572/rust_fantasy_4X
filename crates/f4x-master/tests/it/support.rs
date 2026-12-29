@@ -63,6 +63,12 @@ pub struct State {
     draws: u64,
 }
 
+impl State {
+    pub fn save(&self) -> &f4x_core::world::save::Snapshot {
+        &self.game
+    }
+}
+
 pub fn state(game: &Game) -> State {
     State {
         game: game.snapshot(),

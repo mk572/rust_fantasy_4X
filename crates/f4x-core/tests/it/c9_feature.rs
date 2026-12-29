@@ -285,6 +285,7 @@ fn guards_drawn_in_pairs_are_worth_the_budget_and_keep_the_traits_of_the_creatur
                 stronger: false,
                 treasure: false,
                 no_heroes: false,
+                ..Default::default()
             };
             let (_, guards) = create(
                 &mut rng,
@@ -354,6 +355,7 @@ fn a_node_is_guarded_by_its_own_realm_or_the_one_that_stands_in() {
         stronger: false,
         treasure: false,
         no_heroes: false,
+        ..Default::default()
     };
     let nodes: Vec<Realm> = content
         .features
@@ -482,6 +484,7 @@ fn a_version_that_reads_the_node_size_gives_a_budget_the_magic_level_does_not_mo
                 stronger: false,
                 treasure: false,
                 no_heroes: false,
+                ..Default::default()
             },
         );
         assert!(
@@ -501,6 +504,7 @@ fn an_encounter_budget_stays_in_the_range_of_its_plane_and_strength() {
             stronger,
             treasure: false,
             no_heroes: false,
+            ..Default::default()
         };
         for plane in Plane::all() {
             for strong in [false, true] {
@@ -1899,6 +1903,7 @@ fn sites_of(mod_name: &str, site: SiteType, treasure: bool, budgets: &[i32]) -> 
         stronger: false,
         treasure,
         no_heroes: false,
+        ..Default::default()
     };
     let mut all = Vec::new();
     for &budget in budgets {

@@ -268,6 +268,12 @@ fn events_that_do_not_tell_what_happened_are_found() {
         rules.contains(&"died") && rules.contains(&"hit points"),
         "{rules:?}"
     );
+    let done = BattleCommand::Done { unit: 0 };
+    let rules = step(&after, &before, done.clone(), vec![]);
+    assert!(rules.contains(&"came back"), "{rules:?}");
+    let raised = vec![BattleEvent::Raised { unit: 3 }];
+    let rules = step(&after, &before, done, raised);
+    assert!(!rules.contains(&"came back"), "{rules:?}");
     let rules = step(
         &before,
         &before,

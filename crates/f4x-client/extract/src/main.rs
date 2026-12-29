@@ -36,7 +36,7 @@ const USAGE: &str = "usage:
   f4x-extract windows-audio <game-dir> [out-dir]
                                           the songs and effects of Caster of Magic for Windows as OGG,
                                           under the original's names (default out: assets-local/audio-windows)
-  f4x-extract mod-art <game-dir> [warlord-dir] [mods-dir]
+  f4x-extract mod-art <folder>...  (Caster of Magic for Windows, Warlord, the Caster of Magic DLC, or folders with them)
                                           the pictures of spells of Caster of Magic for Windows and of the
                                           Warlord mod, into the assets-local folder of each mod (default
                                           mods-dir: mods)
@@ -101,18 +101,19 @@ fn main() -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
-        Some("mod-art") => match args.get(1) {
-            Some(game) => {
-                let game = PathBuf::from(game);
-                let windows = windows_sound::find(&game);
-                let warlord = mod_art::find_warlord(&dir(2, "."));
-                let mods = dir(3, "mods");
-                let home = |of_mod: &str| mods.join(of_mod).join("assets-local");
-                mod_art::extract(windows.as_deref(), warlord.as_deref(), &home)
-                    .map(|n| println!("{n} pictures -> {}", mods.display()))
-            }
-            None => Err(USAGE.to_string()),
-        },
+        Some("mod-art") if args.len() > 1 => {
+            let given: Vec<PathBuf> = args.iter().skip(1).map(PathBuf::from).collect();
+            let first =
+                |find: &dyn Fn(&Path) -> Option<PathBuf>| given.iter().find_map(|g| find(g));
+            let copies = mod_art::Copies {
+                windows: first(&windows_sound::find),
+                warlord: first(&mod_art::find_warlord),
+                dlc: first(&mod_art::find_dlc),
+            };
+            let home = |of_mod: &str| Path::new("mods").join(of_mod).join("assets-local");
+            mod_art::import(&copies, None, Path::new("assets-local/.mods.new"), &home)
+                .map(|n| println!("{n} pictures and songs -> mods"))
+        }
         Some("pack") => {
             let at = args.iter().position(|a| a == "--only");
             let only = at.and_then(|i| args.get(i + 1)).map(String::as_str);

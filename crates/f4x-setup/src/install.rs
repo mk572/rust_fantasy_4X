@@ -9,6 +9,7 @@ use crate::say::Say;
 pub const ASSETS: &str = "assets-local";
 /// The staging folder replaces the old pictures only when all is done.
 const STAGING: &str = ".assets-local.new";
+const STAGING_MODS: &str = ".mods.new";
 const PARTS: [&str; 4] = ["art", "screens", "index.tsv", "packs.tsv"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,16 +142,16 @@ pub fn install_art(
     })
 }
 
-/// The pictures the mods show, into a folder for each mod. Those of an earlier run stay where this one has none.
+/// What the mods bring, into a folder for each mod. That of an earlier run stays where the copies have none.
 pub fn install_mod_art(
-    windows: Option<&Path>,
-    warlord: Option<&Path>,
+    copies: &mod_art::Copies,
+    original: &Path,
     data: &Path,
 ) -> Result<usize, InstallError> {
     let mods = checked_assets(data)?.join("mods");
-    Ok(mod_art::extract(windows, warlord, &|of_mod| {
-        mods.join(of_mod)
-    })?)
+    let home = |of_mod: &str| mods.join(of_mod);
+    let staging = data.join(STAGING_MODS);
+    Ok(mod_art::import(copies, Some(original), &staging, &home)?)
 }
 
 #[cfg(test)]

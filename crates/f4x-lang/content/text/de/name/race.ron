@@ -14,4 +14,8 @@
     11: ((text: "Nomade", gender: Masculine), "Nomaden", "nomadisch"),  // nomad
     12: ((text: "Ork", gender: Masculine), "Orks", "orkisch"),  // orc
     13: ((text: "Troll", gender: Masculine), "Trolle", "trollisch"),  // troll
+    14: ((text: "Xuanyuan", gender: Masculine), "Xuanyuan", "xuanyuanisch"),  // xuanyuan
+    15: ((text: "Rakhshasa", gender: Masculine), "Rakhshasas", "rakhshasisch"),  // rakhshasa
+    16: ((text: "Falkenmensch", gender: Masculine), "Falkenmenschen", "falkenmenschlich"),  // hawkmen
+    17: ((text: "Goblin", gender: Masculine), "Goblins", "goblinisch"),  // goblin
 }

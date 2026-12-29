@@ -409,6 +409,22 @@ fn event_problems(
             format!("{command:?}: UnitDied for {died:?}, dead now {turned_dead:?}"),
         );
     }
+    for u in after.units.iter().filter(|u| u.status != Status::Dead) {
+        let was_dead = (before.units.get(u.id)).is_some_and(|w| w.status == Status::Dead);
+        let raised = events
+            .iter()
+            .any(|e| matches!(e, BattleEvent::Raised { unit } if *unit == u.id));
+        if was_dead && !raised {
+            problem(
+                out,
+                "came back",
+                format!(
+                    "{command:?}: unit {} was dead and is {:?} untold",
+                    u.id, u.status
+                ),
+            );
+        }
+    }
     for u in &after.units[before.units.len().min(after.units.len())..] {
         let told = events.iter().any(|e| {
             matches!(e, BattleEvent::Summoned { unit } | BattleEvent::Raised { unit } if *unit == u.id)
@@ -472,7 +488,11 @@ fn moved_problems(
             ),
         );
     }
-    if was.moves_instantly() {
+    let mut where_it_was = now.clone();
+    where_it_was.cell = was.cell;
+    // A unit is put aside for nothing when it may no longer stand where it was: a wall rises there, or a spell
+    // takes its wings over the water.
+    if was.moves_instantly() || !after.is_well_placed(&where_it_was) {
         return;
     }
     let mut at = was.cell;
