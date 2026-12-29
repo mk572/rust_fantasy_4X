@@ -345,7 +345,7 @@ impl BattleMap {
         }
         match self.laid(pos) {
             Some(Laid::Bog) => return G::Swamp,
-            Some(Laid::Rocks | Laid::Berg) => return G::Rocks,
+            Some(Laid::Rocks | Laid::Berg | Laid::Peak) => return G::Rocks,
             Some(Laid::Ice) => return G::Ice,
             Some(Laid::Sand) => return G::Sand,
             Some(Laid::Fumes) => return G::Air,
@@ -365,9 +365,20 @@ impl BattleMap {
             Set::Water => G::Water,
             Set::Tundra => G::Ice,
             Set::Desert => G::Sand,
-            _ if terrain == Some(TerrainClass::Swamp) => G::Swamp,
+            // Where the wet squares are laid out one by one, the others are dry.
+            _ if terrain == Some(TerrainClass::Swamp) && self.laid.is_empty() => G::Swamp,
             _ => G::Grass,
         }
+    }
+
+    /// Whether only units without a body can cross the square: a mountain, a cliff or an iceberg.
+    pub fn is_steep(&self, pos: Pos) -> bool {
+        self.is_cliff(pos) || self.laid(pos).is_some_and(Laid::is_steep)
+    }
+
+    /// Whether the straight way across the field may be shut.
+    pub fn has_steep_ground(&self) -> bool {
+        self.cliff.contains(&true) || self.laid.iter().flatten().any(|l| l.is_steep())
     }
 
     pub fn laid(&self, pos: Pos) -> Option<Laid> {
@@ -425,7 +436,7 @@ impl BattleMap {
         price.map(|p| if known { self.movement.open } else { p })
     }
 
-    /// Whether the square is one the land's rules may change: no road, deck, cliff or mud.
+    /// Whether the square is one the land's rules may change: no road, deck, steep ground or mud.
     pub fn may_be_laid(&self, pos: Pos) -> bool {
         let (cgx, cgy) = cg_of(pos);
         let road = self
@@ -434,7 +445,7 @@ impl BattleMap {
         self.is_playable(pos)
             && !road
             && !self.is_ship_deck(pos)
-            && !self.is_cliff(pos)
+            && !self.is_steep(pos)
             && !self.is_mud(pos)
     }
 
@@ -474,7 +485,7 @@ impl BattleMap {
             Laid::Bog => self
                 .hard_cost(Hard::Swamp, mover)
                 .or(Some(self.movement.rough)),
-            Laid::Well | Laid::Berg => None,
+            Laid::Well | Laid::Berg | Laid::Peak => None,
         }
     }
 
@@ -623,6 +634,16 @@ impl BattleMap {
             }
         }
         map.hard = Self::hard_squares(&layout.look, &layout.movement);
+        for (cell, laid) in layout.laid {
+            let i = Self::index(pos_of_cg(cell));
+            if map.laid.is_empty() {
+                map.laid = vec![None; map.cells.len()];
+            }
+            map.laid[i] = Some(laid);
+            if laid.is_steep() {
+                (map.cells[i], map.costs[i], map.sail[i]) = (Cell::Blocked, None, None);
+            }
+        }
         map.look = Some(Box::new(layout.look));
         map
     }
@@ -684,6 +705,7 @@ impl BattleMap {
     pub fn enter_cost(&self, pos: Pos, flying: bool) -> Option<HalfInt> {
         match (self.get(pos)?, flying) {
             (Cell::Void, _) => None,
+            _ if self.is_steep(pos) => None,
             (_, true) => Some(self.movement.flying),
             _ if self.laid(pos).is_some() => self
                 .laid(pos)
@@ -698,6 +720,9 @@ impl BattleMap {
         if cell == Cell::Void {
             return None;
         }
+        if self.is_steep(pos) {
+            return mover.passes_rock.then_some(self.movement.open);
+        }
         if mover.flying {
             return Some(self.movement.flying);
         }
@@ -705,9 +730,6 @@ impl BattleMap {
             return self.laid_cost(laid, mover);
         }
         let i = Self::index(pos);
-        if self.is_cliff(pos) {
-            return mover.passes_rock.then_some(self.movement.open);
-        }
         let (walk, sail) = (self.costs[i], self.sail[i]);
         let walk = walk.map(|c| {
             self.hard(pos)

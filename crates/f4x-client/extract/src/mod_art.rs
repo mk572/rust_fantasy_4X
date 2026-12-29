@@ -43,6 +43,7 @@ enum Use {
     Building,
     Townsfolk,
     Wizard,
+    Peak,
     Song,
 }
 
@@ -73,6 +74,7 @@ fn rows() -> impl Iterator<Item = Row> {
                     "building" => Use::Building,
                     "townsfolk" => Use::Townsfolk,
                     "wizard" => Use::Wizard,
+                    "peak" => Use::Peak,
                     "song" => Use::Song,
                     _ => return None,
                 },
@@ -282,6 +284,10 @@ fn files(row: &Row) -> (Change, Vec<(String, String)>) {
                 Change::Nothing,
                 ["farmer", "worker", "rebel"].map(of).into(),
             )
+        }
+        Use::Peak => {
+            let of = |f| (format!("CMount{}.png", f + 1), format!("{folder}_{f:02}"));
+            (Change::CutOut, (0..usize::from(n)).map(of).collect())
         }
         // Those with a number of files that is not known, or with more to do.
         Use::Building | Use::Wizard | Use::Song => (Change::Nothing, Vec::new()),

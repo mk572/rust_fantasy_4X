@@ -16,9 +16,6 @@ Open as of 2026-12-29. Parity is with the mod, so an effect that is rare or rand
 1. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
 2. Look on screen at the Resurrection of the Wanderer, which was only tested in code.
-3. The ground of a battle: both Windows games lay it out by `CombatTerrain.pas` with the numbers of `[CombatTerrain]` in
-   `MODDING.INI`; ours uses the original's generator in every version, so that table is not in use. Theirs has dense woods with
-   clearings, blocks of mountain only units without a body cross, half a swamp under water, and bare grassland and desert.
 
 ## Scripts, checked one by one
 

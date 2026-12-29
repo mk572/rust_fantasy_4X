@@ -61,7 +61,9 @@ Warlord's Hold; towers adding casting skill.
 
 ### The battle ground
 `ground` in `battle.ron` (engine: `crates/f4x-battle/src/battle/land.rs`), from `EnterCombat.CAS`, `UnitCalc.CAS`
-and `CombatEndTurn.CAS`. The base game and Caster of Magic have no such rows, so nothing changes there.
+and `CombatEndTurn.CAS`. The base game and the Casters of Magic have no such rows, so nothing changes there.
+- **`scenery.lands`**: how a field is laid out before anything changes it, as in Caster of Magic II (`caster-of-magic-2.md`), but
+  with thinner woods (55%) and more rough rock in the mountains (35%). A Hillfort's cliffs stop fliers as peaks do.
 - **`turns`**, once at the start, by the overland square: more rocks on hills, swamp by rivers and in wet
   climates, smog on volcanoes and Chaos nodes, sand and wasteland on corrupted land, and ice under an Ice Age
   (`freezes_land`), where a sea has floes and bergs and moats freeze, except those of the Ice Age's own wizard.

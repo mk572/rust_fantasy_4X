@@ -503,6 +503,7 @@ fn can_shoot(battle: &Battle, u: &BattleUnit) -> bool {
 
 mod bar;
 mod pointer;
+mod preview;
 mod specials;
 mod spell_anim;
 
@@ -648,7 +649,10 @@ impl App {
             return;
         };
         let kind = kind.split_once('@').map_or(kind, |(k, _)| k);
-        if !matches!(kind, "river" | "river-myrror" | "sea") {
+        let land = kind
+            .strip_prefix("land-")
+            .and_then(|n| self.game.content().terrains.id_numbered(n.parse().ok()?));
+        if land.is_none() && !matches!(kind, "river" | "river-myrror" | "sea") {
             return;
         }
         let mut to = f4x_core::map::Position {
@@ -661,7 +665,9 @@ impl App {
         for unit in self.game.units().player_units(HUMAN) {
             self.game.world_mut().cheat_move_unit(unit, to);
         }
-        if kind.starts_with("river") {
+        if let Some(land) = land {
+            self.game.world_mut().cheat_set_terrain(to, land);
+        } else if kind.starts_with("river") {
             let grass = self.game.content().terrains.id_numbered(4 /* grassland */);
             if let Some(t) = grass {
                 self.game.world_mut().cheat_set_terrain(to, t);
@@ -722,6 +728,7 @@ impl App {
         if kind.starts_with("fx-")
             || kind.starts_with("sheet-")
             || kind.starts_with("raise-")
+            || kind.starts_with("meet-")
             || kind.starts_with("strike-")
             || matches!(kind, "spell-book" | "shot" | "info-all")
         {
@@ -2808,6 +2815,24 @@ impl Page for BattleUi {
             };
             if let Some(num) = num {
                 app.test_spell_fx(self, num);
+            }
+            return;
+        }
+        if let Some(n) = kind.strip_prefix("meet-").and_then(|n| n.parse().ok()) {
+            let content = app.game.content().clone();
+            let Some(battle) = app.game.battle_mut() else {
+                return;
+            };
+            let ours = battle.active_units(battle.active).next();
+            let place = ours.map(|u| (u.cell.0 - 1, u.cell.1));
+            let theirs = battle.active_units(battle.active.other()).next();
+            let id = content.rules.units.id_numbered(n);
+            if let (Some(cell), Some(unit), Some(id)) = (place, theirs.map(|u| u.id), id) {
+                let old = &battle.units[unit];
+                let mut met = BattleUnit::from_def(&content.rules, id, old.side).at(cell);
+                met.bind(&content);
+                met.id = unit;
+                battle.units[unit] = met;
             }
             return;
         }

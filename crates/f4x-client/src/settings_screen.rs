@@ -65,6 +65,8 @@ pub(crate) fn help_topic(pref: Pref) -> u16 {
         Pref::EdgeScrolling => 810,
         Pref::OpenFinishedCities => 811,
         Pref::CityBorders => 812,
+        Pref::AttackPreview => 814,
+        Pref::AbilityBox => 815,
     }
 }
 

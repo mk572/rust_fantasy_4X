@@ -136,11 +136,12 @@ pub fn expected_damage(
 ) -> f32 {
     let preview = battle.attack_preview(attacker, target, ranged);
     if preview.wasted {
-        return 0.0;
+        return preview.dealt.damage;
     }
-    preview
+    let dealt = preview.dealt;
+    dealt
         .damage
-        .max(preview.hits * levers(&battle.content).orders.least_hit_share)
+        .max(dealt.hits * levers(&battle.content).orders.least_hit_share)
 }
 
 fn attack_value(battle: &Battle, attacker: &BattleUnit, target: &BattleUnit, ranged: bool) -> f32 {
@@ -354,6 +355,9 @@ fn approach(battle: &Battle, unit: &BattleUnit, goal: &BattleUnit) -> Option<Pos
             .into_iter()
             .rfind(|p| reach.contains_key(p));
     }
+    if battle.map.has_steep_ground() {
+        return way_round(battle, unit, goal.cell);
+    }
     let here = distance(unit.cell, goal.cell);
     battle
         .reachable(unit.id)
@@ -361,6 +365,21 @@ fn approach(battle: &Battle, unit: &BattleUnit, goal: &BattleUnit) -> Option<Pos
         .min_by_key(|&(p, cost)| (distance(p, goal.cell), cost, p))
         .filter(|&(p, _)| distance(p, goal.cell) < here)
         .map(|(p, _)| p)
+}
+
+/// The next stretch of the shortest way to the goal, or to the square nearest to it that can be reached at all.
+fn way_round(battle: &Battle, unit: &BattleUnit, goal: Pos) -> Option<Pos> {
+    let far = HalfInt::from_int(5_000);
+    let all = battle
+        .map
+        .reachable_as(unit.cell, far, unit.mover(), &|_| false);
+    let (end, _) = all
+        .entries()
+        .min_by_key(|&(p, (cost, _))| (distance(p, goal), cost, p))?;
+    let reach = battle.reachable(unit.id);
+    route(battle, unit, end)
+        .into_iter()
+        .rfind(|p| reach.contains_key(p))
 }
 
 #[cfg(test)]
@@ -410,10 +429,10 @@ mod tests {
     #[test]
     fn a_unit_does_not_spend_its_attack_on_overkill() {
         let mut b = real_battle(
-            &[(105 /* high_men_swordsmen */, (5, 5))],
+            &[(113 /* high_men_paladins */, (5, 5))],
             &[
-                (113 /* high_men_paladins */, (6, 5)),
-                (113 /* high_men_paladins */, (6, 6)),
+                (105 /* high_men_swordsmen */, (6, 5)),
+                (105 /* high_men_swordsmen */, (6, 6)),
             ],
             1,
         );
@@ -555,7 +574,7 @@ mod tests {
     }
 
     #[test]
-    fn expected_damage_falls_with_defence_and_is_nothing_against_an_immunity() {
+    fn expected_damage_falls_with_defence_and_with_an_immunity_the_weapon_meets() {
         let b = real_battle(
             &[(113 /* high_men_paladins */, (3, 5))],
             &[
@@ -568,11 +587,11 @@ mod tests {
         let (a, soft, hard, stone) = (&b.units[0], &b.units[1], &b.units[2], &b.units[3]);
         assert!(soft.own_defense < hard.own_defense);
         assert!(expected_damage(&b, a, soft, false) > expected_damage(&b, a, hard, false));
-        assert_eq!(expected_damage(&b, a, stone, false), 0.0);
+        let blunt = expected_damage(&b, a, stone, false);
         let mut armed = b.clone();
         armed.units[0].put_flag(UnitFlag::MagicalWeapon);
         let (magic, stone) = (&armed.units[0], &armed.units[3]);
-        assert!(expected_damage(&armed, magic, stone, false) > 0.0);
+        assert!(expected_damage(&armed, magic, stone, false) > blunt);
     }
 
     #[test]
@@ -825,5 +844,33 @@ mod tests {
         }
         assert!(results.0 > 0, "the attackers never get in: {results:?}");
         Ok(())
+    }
+
+    #[test]
+    fn a_unit_walks_round_a_mountain_and_does_not_stop_before_it() {
+        use f4x_def::rules::battle_ground::Laid;
+        let (from, to) = ((4, 10), (12, 10));
+        let mut b = duel(from, to);
+        // A bay that opens towards the unit, with the enemy right behind its end.
+        for y in 7..=13 {
+            b.map.lay((10, y), Some(Laid::Peak));
+        }
+        for x in 7..10 {
+            b.map.lay((x, 7), Some(Laid::Peak));
+            b.map.lay((x, 13), Some(Laid::Peak));
+        }
+        assert!(b.map.has_steep_ground());
+        for _ in 0..200 {
+            if distance(b.units[0].cell, to) == 1 {
+                return;
+            }
+            if b.active == Side::Defender {
+                b.apply(BattleCommand::EndTurn).expect("the turn ends");
+                continue;
+            }
+            let order = next_command(&b);
+            b.apply(order).expect("an order the battle takes");
+        }
+        panic!("it still stands at {:?}", b.units[0].cell);
     }
 }

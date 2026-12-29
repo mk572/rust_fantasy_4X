@@ -13,6 +13,7 @@ use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
 use crate::icon_art::{InfoOf, InfoWhere};
+use crate::preferences::{Pref, BATTLE_PREFS};
 use crate::view::{App, HUMAN};
 
 const LEFT: f32 = 50.0;
@@ -22,6 +23,8 @@ const TEXT_STYLE: usize = 2;
 /// The picture of the window's middle, and how far down it only its plain part is left.
 const MIDDLE: usize = 57;
 const BELOW_HEADING: f32 = 30.0;
+/// How far down the picture of the window's top its edge ends; below it nothing divides it.
+const BELOW_EDGE: f32 = 9.0;
 
 fn text_style() -> Style {
     Style::inked(TEXT_STYLE, Ink::Set(font_ramp::flat(177)))
@@ -30,7 +33,10 @@ fn text_style() -> Style {
 }
 
 /// The most rows of cells the window has room for between the top and the bottom of the screen.
-const MOST_ROWS: usize = 8;
+const MOST_ROWS: usize = 6;
+/// A switch of the window, and the room under the last one.
+const SWITCH_ROW: f32 = 11.0;
+const SWITCHES_END: f32 = 3.0;
 
 /// A line of the window: its name and the picture before it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,8 +80,27 @@ impl InfoPage {
                 viewer_name: self.viewer_name.clone(),
             });
         }
+        if pages.is_empty() {
+            pages.push(self);
+        }
         pages
     }
+}
+
+fn switches_height() -> f32 {
+    BATTLE_PREFS.len() as f32 * SWITCH_ROW + SWITCHES_END
+}
+
+/// The switch a click of this mouse button is on.
+fn clicked_switch(
+    lay: &Layout,
+    view: (f32, f32, f32),
+    button: MouseButton,
+    input: &Input,
+) -> Option<Pref> {
+    let (x, y) = input.mouse_position();
+    let at = ((x - view.0) / view.2, (y - view.1) / view.2);
+    lay.switch_at(at).filter(|_| input.mouse_pressed(button))
 }
 
 struct Layout {
@@ -94,7 +119,11 @@ impl Layout {
         } else {
             4.0
         };
-        let height = 10.0 + rows as f32 * 20.0 + base + if rows > 0 { 21.0 } else { 0.0 };
+        let height = 10.0
+            + rows as f32 * 20.0
+            + base
+            + if rows > 0 { 21.0 } else { 0.0 }
+            + switches_height();
         Layout {
             items,
             rows,
@@ -118,6 +147,23 @@ impl Layout {
             } else {
                 0.0
             }
+    }
+
+    fn end(&self) -> f32 {
+        self.mid_end() + switches_height()
+    }
+
+    fn switch_top(&self, i: usize) -> f32 {
+        self.mid_end() + 1.0 + i as f32 * SWITCH_ROW
+    }
+
+    fn switch_at(&self, (x, y): (f32, f32)) -> Option<Pref> {
+        let across = (LEFT..LEFT + WIDTH).contains(&x);
+        let on = |&(i, _): &(usize, &Pref)| {
+            let top = self.switch_top(i);
+            across && y >= top && y < top + SWITCH_ROW
+        };
+        BATTLE_PREFS.iter().enumerate().find(on).map(|(_, &p)| p)
     }
 
     fn cell(&self, idx: usize) -> (f32, f32) {
@@ -282,13 +328,13 @@ impl App {
         let at = |x: f32, y: f32| (ox + x * s, oy + y * s);
         let lay = Layout::new(info);
 
-        let strip = |app: &mut App, entry: usize, y: f32, height: f32| {
+        let strip = |app: &mut App, entry: usize, y: f32, height: f32, start: f32| {
             let Some(tex) = app.art.picture("compix", entry, 0).cloned() else {
                 return;
             };
             let whole = crate::resolution::logical_h(&tex);
             // Where the picture is too short, its part below the heading's line goes on.
-            let (mut done, mut from) = (0.0, 0.0);
+            let (mut done, mut from) = (0.0, start);
             while done < height && from < whole {
                 let part = (height - done).min(whole - from);
                 let (px, py) = at(LEFT, y + done);
@@ -314,30 +360,32 @@ impl App {
         };
         if app_has_art(self) {
             let top_end = lay.top_end();
-            strip(self, 58, lay.top, top_end - lay.top);
+            strip(self, 58, lay.top, top_end - lay.top, 0.0);
             let top_h = self
                 .art
                 .picture("compix", 58, 0)
                 .map_or(0.0, crate::resolution::logical_h);
             if top_end - lay.top > top_h {
-                strip(self, MIDDLE, lay.top + top_h, top_end - lay.top - top_h);
+                let height = top_end - lay.top - top_h;
+                strip(self, MIDDLE, lay.top + top_h, height, 0.0);
             }
-            strip(self, MIDDLE, top_end, lay.mid_end() - top_end);
-            strip(self, 56, lay.mid_end() - 2.0, 8.0);
+            strip(self, MIDDLE, top_end, lay.mid_end() - top_end, 0.0);
+            strip(self, 58, lay.mid_end(), switches_height(), BELOW_EDGE);
+            strip(self, 56, lay.end() - 2.0, 8.0, 0.0);
         } else {
             let (px, py) = at(LEFT, lay.top);
             draw_rectangle(
                 px,
                 py,
                 WIDTH * s,
-                (lay.mid_end() + 6.0 - lay.top) * s,
+                (lay.end() + 6.0 - lay.top) * s,
                 Color::new(0.12, 0.09, 0.07, 0.95),
             );
             draw_rectangle_lines(
                 px,
                 py,
                 WIDTH * s,
-                (lay.mid_end() + 6.0 - lay.top) * s,
+                (lay.end() + 6.0 - lay.top) * s,
                 2.0,
                 GRAY,
             );
@@ -413,6 +461,35 @@ impl App {
             self.draw_styled(view, &text_style(), &item.name, x + 20.0, y + 5.0);
         }
 
+        for (i, &pref) in BATTLE_PREFS.iter().enumerate() {
+            let (x, y) = (LEFT + 11.0, lay.switch_top(i));
+            let entry = if self.prefs.get(pref) { 13 } else { 16 } + i % 3;
+            if let Some(tex) = self.art.picture("load", entry, 0).cloned() {
+                let (px, py) = at(x, y);
+                let size = crate::resolution::logical_size(&tex) * s;
+                let params = DrawTextureParams {
+                    dest_size: Some(size),
+                    ..Default::default()
+                };
+                draw_texture_ex(&tex, px, py, WHITE, params);
+            }
+            let label = self.text(pref.label());
+            self.draw_styled(view, &text_style(), &label, x + 16.0, y + 2.0);
+        }
+        if let Some(pref) = clicked_switch(&lay, view, MouseButton::Right, input) {
+            let (x, y) = input.mouse_position();
+            self.help_ui.request = Some(crate::help_popup::HelpRequest {
+                topic: crate::settings_screen::help_topic(pref),
+                extra: None,
+                from: ((x - ox) / s - 2.0, (y - oy) / s - 2.0, 4.0, 4.0),
+            });
+            return false;
+        }
+        if let Some(pref) = clicked_switch(&lay, view, MouseButton::Left, input) {
+            self.prefs.toggle(pref);
+            self.save_preferences();
+            return false;
+        }
         input.key_pressed(KeyCode::Escape)
             || input.key_pressed(KeyCode::Enter)
             || input.key_pressed(KeyCode::Space)
@@ -446,7 +523,8 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(lay.items, 2);
-        assert_eq!(lay.top, 100.0 - 19.0);
+        assert_eq!(lay.top, 100.0 - ((38.0 + switches_height()) / 2.0).floor());
+        assert!(lay.end() < crate::resolution::DESIGN_H);
         assert_eq!(lay.cell(0), (61.0, lay.top + 10.0));
         assert_eq!(lay.cell(1), (173.0, lay.top + 10.0));
     }
@@ -480,9 +558,28 @@ mod tests {
             assert_eq!(sum(|p| p.viewer.len()), viewer);
             assert!(pages.iter().all(|p| {
                 let lay = Layout::new(p);
-                lay.top >= 0.0 && lay.mid_end() <= crate::resolution::DESIGN_H
+                lay.top >= 0.0 && lay.end() <= crate::resolution::DESIGN_H
             }));
         }
+    }
+
+    #[test]
+    fn with_nothing_to_list_the_window_still_has_its_switches_and_a_click_finds_each() {
+        let pages = InfoPage::default().split();
+        assert_eq!(pages.len(), 1);
+        let lay = Layout::new(&pages[0]);
+        let view = (7.0, 3.0, 2.0);
+        for (i, &pref) in BATTLE_PREFS.iter().enumerate() {
+            let y = lay.switch_top(i) + SWITCH_ROW / 2.0;
+            let at = (7.0 + (LEFT + 20.0) * 2.0, 3.0 + y * 2.0);
+            let click = Input::click(MouseButton::Left, at.0, at.1);
+            assert_eq!(
+                clicked_switch(&lay, view, MouseButton::Left, &click),
+                Some(pref)
+            );
+        }
+        let above = Input::click(MouseButton::Left, 7.0 + LEFT * 2.0, 3.0 + lay.top * 2.0);
+        assert_eq!(clicked_switch(&lay, view, MouseButton::Left, &above), None);
     }
 
     #[test]

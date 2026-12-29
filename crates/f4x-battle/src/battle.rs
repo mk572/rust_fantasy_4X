@@ -753,7 +753,11 @@ impl Battle {
             .collect();
         let mut events: Vec<BattleEvent> = astray
             .into_iter()
-            .filter_map(|id| self.move_aside(id, 1))
+            .filter_map(|id| {
+                // Nobody could ever leave the middle of a mountain on foot.
+                let steep = self.map.is_steep(self.units[id].cell);
+                self.move_aside(id, if steep { u32::MAX } else { 1 })
+            })
             .collect();
         events.extend(self.check_winner());
         events
@@ -1199,14 +1203,31 @@ impl Battle {
         !u.flag(UnitFlag::Flies) && !u.moves_instantly()
     }
 
+    /// The wall of fire burns who strikes into the city from outside it.
+    pub(crate) fn burns_before_striking(&self, unit: usize, target: usize) -> bool {
+        self.wall_of_fire
+            && self.burns_at_the_wall(unit)
+            && !self.map.in_city_area(self.units[unit].cell)
+            && self.map.in_city_area(self.units[target].cell)
+    }
+
+    pub(crate) fn wall_fire(&self) -> attack::Combatant {
+        attack::Combatant {
+            strength: self.rules().wall_of_fire_strength,
+            mode: Mode::Ranged,
+            nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
+            ..attack::Combatant::default()
+        }
+    }
+
     pub fn burn(&mut self, unit: usize) -> Vec<BattleEvent> {
         let traits = f4x_def::rules::effects::DamageTraits {
             area: true,
             ..Default::default()
         };
-        let nature = AttackNature::magical(Realm::Chaos, &[DamageType::Fire]);
-        let dmg = self.spell_damage(unit, self.rules().wall_of_fire_strength, &traits, nature);
-        self.spell_events_for_damage(unit, dmg, nature.types)
+        let fire = self.wall_fire();
+        let dmg = self.spell_damage(unit, fire.strength, &traits, fire.nature);
+        self.spell_events_for_damage(unit, dmg, fire.nature.types)
     }
 
     /// The original's code forgets the innate immunity; its help text allows it, and so do we.
@@ -1312,11 +1333,7 @@ impl Battle {
                 if distance(u.cell, t.cell) != 1 {
                     return Err(BattleError::NotAdjacent);
                 }
-                if self.wall_of_fire
-                    && self.burns_at_the_wall(unit)
-                    && !self.map.in_city_area(u.cell)
-                    && self.map.in_city_area(t.cell)
-                {
+                if self.burns_before_striking(unit, target) {
                     events.extend(self.burn(unit));
                 }
                 if self.units[unit].is_active() {

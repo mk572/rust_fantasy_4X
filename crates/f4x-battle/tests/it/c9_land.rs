@@ -5,11 +5,14 @@ use std::sync::{Arc, OnceLock};
 use f4x_battle::battle::facts::{BattleFacts, CityFacts};
 use f4x_battle::battle::{Battle, BattleCommand};
 use f4x_battle::battlemagic::field::Field;
-use f4x_battle::map::{Pos, GRID_H, GRID_W, STRUCTURE};
+use f4x_battle::map::{Mover, Pos, GRID_H, GRID_W, STRUCTURE};
 use f4x_battle::{BattleUnit, Side};
 use f4x_def::content::Content;
+use f4x_def::half_int::HalfInt;
 use f4x_def::map::TerrainClass;
-use f4x_def::rules::battle_ground::{GroundRules, Harm, Laid, SiteIs, SiteLand, Spares};
+use f4x_def::rules::battle_ground::{
+    GroundRules, Harm, Laid, LandScenery, Scenery, SceneryLay, SiteIs, SiteLand, Spares,
+};
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{BattleGround, CityGround, GroundKind, UnitId, UnitKind};
 use strum::IntoEnumIterator;
@@ -573,5 +576,136 @@ fn the_ground_of_a_shifting_land_changes_from_turn_to_turn() {
         }
         assert_ne!(laid(&b), before, "{shift:?}");
         assert!(b.units.iter().all(|u| b.is_well_placed(u)));
+    }
+}
+
+/// The contents of the mods that lay out fields of their own, and the lands they do it for.
+fn laid_out() -> Vec<(Arc<Content>, LandScenery)> {
+    let both = [content(), f4x_def::testdir::modded("caster_of_magic_2")];
+    both.into_iter()
+        .flat_map(|c| {
+            let lands = c.rules.battle.scenery.lands.clone();
+            lands.into_iter().map(move |l| (c.clone(), l))
+        })
+        .collect()
+}
+
+/// Battles on this land at different places, without what the land's rules turn later.
+fn fields(content: &Arc<Content>, class: TerrainClass) -> impl Iterator<Item = Battle> {
+    let mut bare = content.copy_to_change();
+    bare.rules.battle.ground = GroundRules::default();
+    let bare = Arc::new(bare);
+    (0..40).map(move |n| {
+        let mut f = on(
+            SiteLand {
+                class: Some(class),
+                ..SiteLand::default()
+            },
+            1,
+        );
+        f.content = bare.clone();
+        (f.site.x, f.site.y) = (n + 1, 2 * n + 3);
+        Battle::from_facts(&f).battle
+    })
+}
+
+#[test]
+fn a_field_is_laid_out_as_its_land_says() {
+    let lands = laid_out();
+    assert!(!lands.is_empty());
+    for (content, land) in lands {
+        for &class in &land.class {
+            let made = |what: Scenery| {
+                land.lays.iter().any(|l| match l {
+                    SceneryLay::Squares { what: w, percent } => *w == what && *percent > 0,
+                    SceneryLay::Blocks { what: w, .. } => *w == Some(what),
+                })
+            };
+            let mut seen = [0usize; 4];
+            let mut all = 0;
+            for b in fields(&content, class) {
+                all += squares().count();
+                for p in squares() {
+                    let look = b.map.look().expect("a look");
+                    let on_it = |props: &[f4x_battle::map::layout::Prop]| {
+                        props.iter().any(|x| x.cell == f4x_battle::map::cg_of(p))
+                    };
+                    seen[0] += usize::from(on_it(&look.trees));
+                    seen[1] += usize::from(on_it(&look.rocks));
+                    seen[2] += usize::from(b.map.laid(p) == Some(Laid::Bog));
+                    seen[3] += usize::from(b.map.laid(p) == Some(Laid::Peak));
+                }
+            }
+            let kinds = [
+                Scenery::Woods,
+                Scenery::Rocks,
+                Scenery::Swamp,
+                Scenery::Peaks,
+            ];
+            for (kind, seen) in kinds.into_iter().zip(seen) {
+                assert_eq!(
+                    seen > 0,
+                    made(kind),
+                    "{class:?}: {kind:?} on {seen} squares"
+                );
+            }
+            if let [SceneryLay::Squares { percent, .. }] = land.lays[..] {
+                let share = seen.iter().sum::<usize>() as f32 * 100.0 / all as f32;
+                assert!((share - percent as f32).abs() < 4.0, "{class:?}: {share}");
+            }
+        }
+    }
+}
+
+#[test]
+fn mountains_never_part_the_armies_and_shut_out_all_but_the_bodiless() {
+    let mut peaks = 0;
+    for (content, land) in laid_out() {
+        for &class in &land.class {
+            for b in fields(&content, class) {
+                let (from, to) = (b.units[0].cell, b.units[1].cell);
+                let far = HalfInt::from_int(5_000);
+                let ways = b.map.reachable_as(from, far, Mover::walker(), &|_| false);
+                assert!(ways.contains_key(&to), "{class:?}: no way across");
+                let flier = Mover {
+                    flying: true,
+                    ..Mover::default()
+                };
+                let ghost = Mover {
+                    passes_rock: true,
+                    ..Mover::default()
+                };
+                let peak = |p: &Pos| b.map.laid(*p) == Some(Laid::Peak) && b.map.is_playable(*p);
+                for p in squares().filter(peak) {
+                    peaks += 1;
+                    assert_eq!(b.map.enter_cost_as(p, flier), None);
+                    assert_eq!(b.map.enter_cost_as(p, Mover::walker()), None);
+                    assert_eq!(b.map.enter_cost_as(p, ghost), Some(b.map.movement().open));
+                    assert!(b.free_squares().iter().all(|&free| free != p));
+                }
+            }
+        }
+    }
+    assert!(peaks > 0);
+}
+
+#[test]
+fn a_unit_that_gets_its_body_back_on_a_mountain_comes_down() {
+    let (content, land) = laid_out()
+        .into_iter()
+        .find(|(_, l)| {
+            let peaks = Some(Scenery::Peaks);
+            let blocks =
+                |l: &SceneryLay| matches!(l, SceneryLay::Blocks { what, .. } if *what == peaks);
+            l.lays.iter().any(blocks)
+        })
+        .expect("a land with mountains");
+    for mut b in fields(&content, land.class[0]) {
+        let Some(peak) = squares().find(|&p| b.map.laid(p) == Some(Laid::Peak)) else {
+            continue;
+        };
+        b.units[0].cell = peak;
+        b.settle();
+        assert!(b.is_well_placed(&b.units[0]));
     }
 }

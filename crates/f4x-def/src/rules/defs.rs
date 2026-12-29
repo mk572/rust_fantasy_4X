@@ -3547,11 +3547,14 @@ pub struct OfferChance {
     pub max: Option<i32>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SceneryRules {
     pub forest_trees_percent: u32,
     pub mountain_rocks_percent: u32,
+    /// Lands whose fields are laid out by these rows and not as the original does.
+    #[serde(default)]
+    pub lands: Vec<super::battle_ground::LandScenery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

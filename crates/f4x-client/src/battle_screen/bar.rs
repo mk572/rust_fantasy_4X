@@ -327,9 +327,8 @@ impl App {
             self.open_slots(false);
             return;
         }
-        let has_info = !self.battle_info_pages().is_empty();
-        if (self.battle_button(&lay, "battle.button_info", (lx, row(1.0)), has_info, input)
-            || (has_info && input.key_pressed(KeyCode::U)))
+        if (self.battle_button(&lay, "battle.button_info", (lx, row(1.0)), true, input)
+            || input.key_pressed(KeyCode::U))
             && !ui.info_open
         {
             ui.info_open = true;
@@ -369,6 +368,7 @@ impl App {
             self.draw_styled(view, &Style::flat(1, LIGHTGRAY).shadow(), text, at.0, at.1);
         }
         self.draw_scanned_unit(battle, hovered, view);
+        self.draw_attack_preview(ui, battle, my_turn, hovered, input);
         self.draw_unit_specials(ui, battle, my_turn, input);
         if let Some(u) = ui.placing.and_then(|p| battle.unit(p)) {
             let hint = self.text_with(

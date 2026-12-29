@@ -70,10 +70,63 @@ pub enum Laid {
     Sand,
     /// A hole only flyers cross.
     Well,
-    /// Ice too steep to climb.
+    /// Ice too steep to climb or to fly over.
     Berg,
+    /// A mountain, as steep.
+    Peak,
 }
 
+impl Laid {
+    /// Whether only units without a body can cross it.
+    pub fn is_steep(self) -> bool {
+        matches!(self, Laid::Berg | Laid::Peak)
+    }
+}
+
+/// What may stand on a square of a field from the start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Scenery {
+    Woods,
+    Rocks,
+    Swamp,
+    /// Mountains only units without a body can cross; none where the armies start, nor on the row between them.
+    Peaks,
+}
+
+/// One step of laying out a field. A later one goes over an earlier one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum SceneryLay {
+    /// Each square by itself.
+    Squares { what: Scenery, percent: u32 },
+    /// Blocks of squares. All of a field lie the same way.
+    Blocks {
+        /// None clears the squares.
+        what: Option<Scenery>,
+        /// The least and the most of them, on a field of `LandScenery::squares`.
+        count: (u32, u32),
+        /// The most is drawn first, up to so many more.
+        #[serde(default)]
+        count_more: u32,
+        across: (u32, u32),
+        along: (u32, u32),
+        /// Each row of a block has a length of its own.
+        #[serde(default)]
+        ragged: bool,
+        /// Of the squares of a block.
+        percent: u32,
+    },
+}
+
+/// How the field of a battle on these lands is laid out; without a step it is bare.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandScenery {
+    pub class: Vec<TerrainClass>,
+    /// The size of the field the counts of blocks are for: ours gets as many for its own size.
+    pub squares: u32,
+    pub lays: Vec<SceneryLay>,
+}
 /// As a battle begins, squares of the open field turn into something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -54,6 +54,9 @@ and the program's source), and `reference/com-windows/Master of Magic Caster Win
 - **Events**: one ends from its sixth turn on, by 3 percent more each turn (`end_chance`), and pirates take 30 to 79
   percent. What the moons and conjunctions do while they last is in `running` and `spell_prices`: nodes and temples are left
   alone, units, cities and spells change. Gifts come from turn 80, plagues from 100, rebellions from 120.
+- **Battlefields** are laid out as in `CombatTerrain.pas` with the numbers of `[CombatTerrain]` (`scenery.lands` in `battle.ron`):
+  dense woods with clearings, bands of woods on hills, half a swamp wet, bare grassland and desert, and on mountains and at Chaos
+  nodes blocks of peaks that stop fliers too. Its field has 29 by 29 squares; ours gets as many blocks for its own size.
 - **Mystic Surge** draws from II's own list (`SpellMysticSurge.CAS`, `mystic_surge` in `battle.ron`): fine weapons, orihalcon and a
   breath of fire stay after the battle, a warped resistance and what Animate Dead gives do not. The bonuses to a wizard's dispels add
   up (`DPower.CAS`, `dispel_bonuses_add`): a Runemaster with AEther Binding dispels three times as strongly, in I four times.
@@ -87,7 +90,7 @@ II started as a copy of I. What is not named above has not been compared with th
   right. Its monsters choose their goal as all roaming monsters here do, the program's go for the wizard they came to.
 - **Otherwise by design**: the program halves the growth of neutral cities and ends it by level; ours grow like a wizard's,
   because the race players play like wizards. Compared and found alike: taxes, ready-made wizards, city growth, unrest between races, retorts, events, terrain, minerals, heroes, libraries and upkeep.
-- **The numbers of `MODDING.INI`** but for `[CombatTerrain]` (`warlord-parity.md`, "Outstanding tasks") were compared one by one, for II and Warlord each with its own value (`battle.ron`, `rules.ron`,
+- **The numbers of `MODDING.INI`** were compared one by one, for II and Warlord each with its own value (`battle.ron`, `rules.ron`,
   `spells.ron`, `abilities.ron`). What needed a rule of its own is a setting only these two mods switch on: the growing penalty
   of a far shot (`to_hit.far`), the reserve of Counter Magic and of the nodes, the tearing of a web (`web_burn`), poison's
   modifier, experience and fame by the cost of the fallen (`renown.by_cost`), towers under a pact. I (DOS) keeps its own.

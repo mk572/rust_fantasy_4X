@@ -9,6 +9,7 @@
 # portrait: a hero's `Hero<number>.png`, under `art/units/<folder>`
 # building: `Building<number>_<frame>.png` (`buildings.ini`), as `buildings/<folder>`
 # townsfolk: a race's `farmer<number>.png`, `worker<number>.png` and `rebel<number>.png`, as `townsfolk/<folder>_<job>`
+# peak: the mountains of a battlefield, `CMount<n>.png` from 1, as `<folder>`; the number is how many there are
 # wizard: the pictures in `Wizard/` with the number in their names, under `art/wizards/<folder>`
 # song: `Music/<number>.wav`, as `audio/<folder>.ogg`; which song of the original it stands for is in the name
 # mod	use	folder	number
@@ -431,3 +432,5 @@ warlord	song	warlord/125	125
 warlord	song	warlord/126	126
 warlord	song	warlord/127	127
 warlord	song	warlord/128	128
+caster_of_magic_2	peak	battle/peak	5
+warlord	peak	battle/peak	5

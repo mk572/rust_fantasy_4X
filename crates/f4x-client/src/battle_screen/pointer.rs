@@ -88,19 +88,19 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::view::HUMAN;
     use f4x_battle::battle::RangedKind;
     use f4x_def::testdir::TestResult;
 
-    struct Fight {
-        app: App,
-        battle: Battle,
-        ours: usize,
+    pub struct Fight {
+        pub app: App,
+        pub battle: Battle,
+        pub ours: usize,
     }
 
-    fn fight() -> Result<Fight, Box<dyn std::error::Error>> {
+    pub fn fight() -> Result<Fight, Box<dyn std::error::Error>> {
         let mut app = App::for_test();
         let attackers = app.game.units().player_units(HUMAN);
         let pos = attackers

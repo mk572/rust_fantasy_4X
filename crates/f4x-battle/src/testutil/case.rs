@@ -170,7 +170,7 @@ impl Case {
             Ground::Sea | Ground::Islands => Set::Water,
         };
         let mut spec = Spec::open(set, rules.movement);
-        spec.scenery = rules.scenery;
+        spec.scenery = rules.scenery.clone();
         spec.ship_decks = deck_cells.iter().map(|&(x, y)| (20 - x, y)).collect();
         if let Ground::City {
             walled, fortress, ..

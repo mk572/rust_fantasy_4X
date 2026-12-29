@@ -21,6 +21,17 @@ const CELL_H: f32 = 16.0;
 const CITY_BASE: usize = 0;
 const DIRT_TILE: usize = 1;
 const HOUSES: usize = 2;
+/// The rocks in the file of a ground.
+const ROCKS: usize = 53;
+/// The mountains of the mods, five pictures, drawn as wide as their square.
+const PEAK: &str = "battle/peak";
+const PEAKS: i32 = 5;
+const PEAK_SIZE: f32 = 32.0;
+const PEAK_FOOT: f32 = 14.0;
+
+fn peak_of((x, y): Pos) -> usize {
+    ((x * 7 + y * 3) % PEAKS) as usize
+}
 const FORTRESS: usize = 17;
 const OUTPOST: usize = 18;
 const CAVE: usize = 19;
@@ -60,6 +71,8 @@ pub(crate) const STONE: u8 = 2;
 pub(crate) enum Piece {
     Tree(usize),
     Rock(usize),
+    /// A mountain on the square, by which of its pictures.
+    Peak(Pos, usize),
     House(usize),
     Structure,
     Wall(Pos),
@@ -114,13 +127,21 @@ pub(crate) fn ground_file(set: Set, plane: Plane) -> &'static str {
     }
 }
 
+/// The file with the rocks of a ground: that of the mountains has empty pictures in their place.
+fn rock_file(set: Set, plane: Plane) -> &'static str {
+    match set {
+        Set::Mountains => file_grass(plane),
+        _ => ground_file(set, plane),
+    }
+}
+
 /// The colour laid over a square of the ground, for what no picture of the game shows.
 fn laid_tint(laid: Laid) -> Option<Color> {
     match laid {
         Laid::Bog => Some(Color::new(0.16, 0.22, 0.08, 0.55)),
         Laid::Fumes => Some(Color::new(0.62, 0.66, 0.12, 0.45)),
         Laid::Well => Some(Color::new(0.25, 0.10, 0.45, 0.75)),
-        Laid::Rocks | Laid::Ice | Laid::Sand | Laid::Berg => None,
+        Laid::Rocks | Laid::Ice | Laid::Sand | Laid::Berg | Laid::Peak => None,
     }
 }
 
@@ -550,6 +571,15 @@ impl App {
                 let (px, py) = point(turn, r.cell.0, r.cell.1, sub);
                 out.push((order_of((px - 5.0, py)), Piece::Rock(i)));
             }
+            for cgy in 0..GRID_H {
+                for cgx in -layout::EXTRA_X..W {
+                    let pos = core_pos(cgx, cgy);
+                    if battle.map.laid(pos) == Some(Laid::Peak) {
+                        let (px, py) = point(turn, cgx, cgy, (0, 0));
+                        out.push((order_of((px, py + 2.0)), Piece::Peak(pos, peak_of(pos))));
+                    }
+                }
+            }
             for (i, h) in look.houses.iter().enumerate() {
                 let (px, py) = point(turn, h.cell.0, h.cell.1, (0, 0));
                 out.push((order_of((px, py + 2.0)), Piece::House(i)));
@@ -630,6 +660,32 @@ impl App {
             return;
         };
         let file = ground_file(look.set, plane);
+        if let Piece::Peak(pos, variant) = piece {
+            let (cgx, cgy) = cg_of(pos);
+            let (px, py) = point(turn, cgx, cgy, (0, 0));
+            // Without the mods' own pictures the largest rocks of the game stand for them.
+            let tex = match self.art.file_picture(PEAK, variant).cloned() {
+                Some(tex) => Some(tex),
+                None => {
+                    let rocks = rock_file(look.set, plane);
+                    self.art.picture(rocks, ROCKS + variant, 0).cloned()
+                }
+            };
+            if let Some(tex) = tex {
+                let at = vec2(px + 2.0 - PEAK_SIZE / 2.0, py + PEAK_FOOT - PEAK_SIZE);
+                draw_texture_ex(
+                    &tex,
+                    ox + at.x * scale,
+                    oy + at.y * scale,
+                    WHITE,
+                    DrawTextureParams {
+                        dest_size: Some(vec2(PEAK_SIZE, PEAK_SIZE) * scale),
+                        ..Default::default()
+                    },
+                );
+            }
+            return;
+        }
         let (lbx, entry, frame, (x, y)): (&str, usize, usize, (f32, f32)) = match piece {
             Piece::Tree(i) => {
                 let t = look.trees[i];
@@ -647,8 +703,8 @@ impl App {
                 let sub = turn.sub((i32::from(r.sub.0), i32::from(r.sub.1)));
                 let (px, py) = point(turn, r.cell.0, r.cell.1, sub);
                 (
-                    file,
-                    53 + usize::from(r.variant),
+                    rock_file(look.set, plane),
+                    ROCKS + usize::from(r.variant),
                     0,
                     (px - 5.0 - 6.0, py - 12.0),
                 )
@@ -766,7 +822,7 @@ impl App {
                     (px + dx - hang_x.unwrap_or(size.x / 2.0), py + dy - hang_y),
                 )
             }
-            Piece::Figure(..) => return,
+            Piece::Figure(..) | Piece::Peak(..) => return,
         };
         if let Piece::RisingStone(_, step) = piece {
             let shown = (step + 1) as f32 / crate::battle_anim::STONE_RISE_FRAMES as f32;

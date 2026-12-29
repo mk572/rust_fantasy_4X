@@ -8,6 +8,7 @@ mod c13_battle;
 mod c13_casting;
 mod c13_fields;
 mod c13_map;
+mod c13_preview;
 mod c13_wall;
 mod c14_cast;
 mod c15_bud;

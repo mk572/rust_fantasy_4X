@@ -595,7 +595,13 @@ fn the_ground_of_a_city_is_turned_by_the_buildings_that_say_so() {
                     for &p in &ring {
                         if shut(p) {
                             assert_eq!(walk(p), None, "{} {p:?}", def.id);
-                            assert!(map.enter_cost_as(p, flying).is_some(), "{} {p:?}", def.id);
+                            // A cliff is as steep as a mountain.
+                            assert_eq!(
+                                map.enter_cost_as(p, flying).is_some(),
+                                g.kind == GroundKind::Water,
+                                "{} {p:?}",
+                                def.id
+                            );
                             assert!(map.enter_cost_as(p, ghost).is_some(), "{} {p:?}", def.id);
                             assert_eq!(
                                 map.enter_cost_as(p, swimmer).is_some(),

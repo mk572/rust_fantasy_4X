@@ -97,10 +97,29 @@ winner gets it as undead (not Death creatures or heroes), even past the stack li
 the site as neutral units. Destruction and slaying spells make it `Gone`. Animate Dead raises one of the
 caster's own dead.
 
+### 2.3 What an attack is expected to do
+
+`Battle::attack_preview` gives, for a melee attack or a shot, what each side may expect: the chances of a die to
+hit and to be blocked, the mean damage and figures lost, and the chance to be destroyed; `attack_effects` gives the
+chance that each special attack (a touch, a gaze, poison, power drain, fear) takes hold at least once. They are
+worked out exactly, not sampled, in the order of section 2 (`f4x-battle/src/odds.rs`): the wall of fire, gazes,
+throws, first strike, the reply, fear, haste. Only healing from life steal goes in as its mean, and what a throw or
+gaze did counts for the reply through the figures it leaves. The saves against touches, gazes and fear are listed
+once, in `attack.rs`, for the attack and the odds alike; `tests/it/c13_preview.rs` plays attacks of every game and
+mod many times and compares.
+
+The battle AI chooses its attacks by these numbers, and the battle screen shows the same ones, so the player and
+the AI know the same.
+
 ## 3. Field and turn
 
 - **Grid** 24 by 24; the inner 21 by 22 is generated as in the original, the rest mirrored from it with more
   scenery. The field is seeded from the square, so one square always gives the same ground.
+- **Lands with a field of their own** (`scenery.lands` in `battle.ron`; Caster of Magic II and Warlord): woods, rocks, swamp
+  and mountains are laid by rows of `Squares` and `Blocks` in place of the original's scenery (`lay_land` in `layout.rs`).
+- **Steep ground** (`BattleMap::is_steep`: a mountain, a cliff, an iceberg) can be crossed by non-corporeal units only, not by
+  fliers. No mountain shuts the squares where the armies start, a city or the row between the armies. On such a field the AI
+  walks the shortest way round (`way_round` in `order.rs`).
 - **Movement** in 8 directions, costs in half moves: open 1, rough 2, road half, blocked closed to walkers;
   flyers pay 1. A diagonal step costs half a move more. A unit with any move left may take one more step.
 - **Teleporting** units jump to any free unblocked square for 1 move. **Merging** units may sink (half a
@@ -148,9 +167,9 @@ cleared, the treasure given and the survivors move in (`game-flow.md`, lairs); e
 field and figures (`battle_ground.rs`), plays the events as animations (`battle_anim.rs`) while input waits,
 and keeps the original's draw order (by row, column, then offset). Click a unit, then a blue square or enemy;
 Space or D done, Tab next, Enter or E end turn, R / Shift+R turn the view (four views; only a view, the field
-keeps its coordinates). The information window lists what the rules name (`f4x-battle/src/battle/info.rs`) and the `battle_lines` of
-`icon_art.ron`, by which a mod shows its enchantments, reforms, retorts and buildings; a click turns the page. Game menu saves and loads. The other side is the battle AI (`ai-design.md` section 9).
-Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N` (`raise-A+B` raises the battle enchantments A and B, `fx-SPELL` plays
+keeps its coordinates). With a unit selected that can attack now, pointing at an enemy shows what the attack is expected to do to either side (section 2.3, `battle_screen/preview.rs`). The information window lists what the rules name (`f4x-battle/src/battle/info.rs`) and the `battle_lines` of
+`icon_art.ron`, by which a mod shows its enchantments, reforms, retorts and buildings; a click turns the page. Below the list stand the switches of the enemy box, the attack preview and the ability box (`BATTLE_PREFS`), kept as preferences. Game menu saves and loads. The other side is the battle AI (`ai-design.md` section 9).
+Screenshot options: `--battle --shot FILE`, `--battle-field KIND@N` (`land-N` fights on the terrain of that number, `raise-A+B` raises the battle enchantments A and B, `meet-N` puts an enemy of unit number N beside our first unit, `fx-SPELL` plays
 a spell's effect, `strike-SPELL` one that no one cast, such as a meteor, `info-all` opens the information window with every line),
 `--battle-building A,B` (the city has these buildings), `--shot-after S`, `--mouse X,Y` (where the mouse is, in
 the pixels of the original's screen; with `--mouse-down` its button is held).

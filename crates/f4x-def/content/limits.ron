@@ -121,6 +121,10 @@
              "spells.raise_dead_figures_percent"], min: 0, max: 100),
     (files: ["battle.ron"], fields: ["ground.**.percent", "ground.**.out_percent", "ground.storms.spells.1"],
      min: 0, max: 100),
+    (files: ["battle.ron"], fields: ["scenery.lands.**.percent"], min: 0, max: 100),
+    // The size of a field, and the sides of a block of scenery on it.
+    (files: ["battle.ron"], fields: ["scenery.lands.squares"], min: 1, max: 10000),
+    (files: ["battle.ron"], fields: ["scenery.lands.**.across.*", "scenery.lands.**.along.*"], min: 1, max: 100),
     (files: ["buildings.ron"], fields: ["siege_curses.curses.percent"], min: 0, max: 100),
     (files: ["battle.ron"], fields: ["changes.burial.percent_per_defense", "changes.burial.roll_percent",
         "fields.hurricane.both.sailing_moves_percent"], min: 0, max: 100),

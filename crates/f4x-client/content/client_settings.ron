@@ -12,7 +12,7 @@
     effects_volume: 100,
     art_scale: 1,
 
-    // The switches of the Settings screen (client preferences, kept in `settings/preferences.txt`
+    // The switches of the Settings screen and of the battle's Info window (client preferences, kept in `settings/preferences.txt`
     // once the player changes them): the state of each before that.
     preferences: {
         "sound_effects": true,
@@ -38,5 +38,7 @@
         "open_finished_cities": true, // true: at the start of the turn the screen of each city that finished its production opens, with the message over it; false: only the log says so
         "dim_behind_boxes": true,   // true: the screen under a question or notice is dimmed (the original does not); false: it stays as it is
         "city_borders": true,       // true: the map shows a dashed line round the land of each city, in its owner's colour
+        "attack_preview": true,     // true: in battle, pointing at an enemy shows what the selected unit's attack is expected to do
+        "ability_box": true,        // true: in battle, a box lists the abilities of the selected unit; what it can cast or do is listed either way
     },
 )

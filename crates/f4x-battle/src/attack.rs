@@ -7,8 +7,7 @@ use f4x_def::rules::damage_type::{DamageType, DamageTypes};
 use f4x_def::rules::immunity::{effective_defense, effective_resistance, Immunities};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::{UnitEffect, UnitEffects};
-use f4x_def::rules::SpellId;
-use f4x_def::rules::{BattleRules, CombatDie};
+use f4x_def::rules::{Ability, BattleRules, CombatDie, SpellId};
 use rand::{Rng, RngExt};
 
 use crate::special::SpecialAttacks;
@@ -75,13 +74,13 @@ impl DefenderState {
 }
 
 impl DefenderState {
-    fn takes_doom(&self, attacker: &Combatant) -> bool {
+    pub(crate) fn takes_doom(&self, attacker: &Combatant) -> bool {
         self.immunities
             .convert(attacker.types())
             .contains(DamageType::Doom)
     }
 
-    fn defense_versus(&self, attacker: &Combatant, rules: &BattleRules) -> Option<i32> {
+    pub(crate) fn defense_versus(&self, attacker: &Combatant, rules: &BattleRules) -> Option<i32> {
         let types = self.immunities.convert(attacker.types());
         let defense = if self.effects.contains(UnitEffect::Berserk) {
             0
@@ -125,7 +124,7 @@ impl DefenderState {
         }
     }
 
-    fn block_percent_against(&self, attacker: &Combatant, rules: &BattleRules) -> i32 {
+    pub(crate) fn block_percent_against(&self, attacker: &Combatant, rules: &BattleRules) -> i32 {
         let eldritch = if attacker.eldritch {
             rules.to_hit.eldritch_block_penalty
         } else {
@@ -134,7 +133,7 @@ impl DefenderState {
         self.to_block - eldritch - attacker.block_penalty
     }
 
-    fn block_dice(&self, defense: i32, rules: &BattleRules) -> (i32, i32) {
+    pub(crate) fn block_dice(&self, defense: i32, rules: &BattleRules) -> (i32, i32) {
         match rules.changes.block_bonus_dice {
             Some(cap) => (defense.min(cap.max(0)), (defense - cap.max(0)).max(0)),
             None => (defense, 0),
@@ -159,7 +158,7 @@ impl DefenderState {
         resistance_failure(rules, resistance, modifier, rng)
     }
 
-    fn luck_against(&self, rules: &BattleRules) -> i32 {
+    pub(crate) fn luck_against(&self, rules: &BattleRules) -> i32 {
         if self.lucky {
             rules.lucky.attacker_to_hit
         } else {
@@ -286,280 +285,138 @@ impl std::ops::AddAssign for Damage {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct AttackPreview {
-    pub hits: f32,
-    pub blocked: f32,
-    pub damage: f32,
-    pub kills: f32,
-    pub wasted: bool,
+/// A save against an attacker's touch or gaze. One that fails kills a figure, or gives up the
+/// hit points it fails by to one that `steals`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Touch {
+    pub ability: Ability,
+    pub realm: Realm,
+    pub modifier: i32,
+    pub steals: bool,
+    /// Leaves nothing to raise.
+    pub gone: bool,
 }
 
-impl AttackPreview {
-    pub fn times(self, times: u32, figures: u32, hit_points: i32) -> AttackPreview {
-        let t = times as f32;
-        AttackPreview {
-            hits: self.hits * t,
-            blocked: self.blocked * t,
-            damage: (self.damage * t).min(hit_points.max(0) as f32),
-            kills: (self.kills * t).min(figures as f32),
-            wasted: self.wasted,
-        }
-    }
-
-    pub fn plus(self, other: AttackPreview, figures: u32, hit_points: i32) -> AttackPreview {
-        AttackPreview {
-            hits: self.hits + other.hits,
-            blocked: self.blocked + other.blocked,
-            damage: (self.damage + other.damage).min(hit_points.max(0) as f32),
-            kills: (self.kills + other.kills).min(figures as f32),
-            wasted: self.wasted && other.wasted,
+impl Touch {
+    fn new(ability: u16, realm: Realm, modifier: i32) -> Touch {
+        Touch {
+            ability: Ability::new(ability),
+            realm,
+            modifier,
+            steals: false,
+            gone: true,
         }
     }
 }
 
-fn successes_pmf(dice: i32, p: f32) -> Vec<f32> {
-    let mut pmf = vec![1.0];
-    for _ in 0..dice.max(0) {
-        let mut next = vec![0.0; pmf.len() + 1];
-        for (k, &q) in pmf.iter().enumerate() {
-            next[k] += q * (1.0 - p);
-            next[k + 1] += q * p;
-        }
-        pmf = next;
-    }
-    pmf
-}
-
-fn convolve(a: &[f32], b: &[f32]) -> Vec<f32> {
-    let mut out = vec![0.0; a.len() + b.len() - 1];
-    for (i, &qa) in a.iter().enumerate() {
-        for (j, &qb) in b.iter().enumerate() {
-            out[i + j] += qa * qb;
-        }
-    }
-    out
-}
-
-fn mean_of(pmf: &[f32]) -> f32 {
-    pmf.iter().enumerate().map(|(k, &q)| k as f32 * q).sum()
-}
-
-struct Tally {
-    standing: f32,
-    points: f32,
-    kills: f32,
-    hits_of: f32,
-}
-
-impl Tally {
-    fn kill(&mut self, times: f32, p: f32) {
-        let removed = (times * p).min(self.standing);
-        self.standing -= removed;
-        self.kills += removed;
-        self.points += removed * self.hits_of;
-    }
-}
-
-struct Swing {
-    net: Vec<f32>,
-    hits: f32,
-    blocks: f32,
-}
-
-fn swing(
-    rules: &BattleRules,
-    attacker: &Combatant,
-    def: &DefenderState,
-    defense: i32,
-    strength: i32,
-) -> Swing {
-    if def.takes_doom(attacker) {
-        let mut net = vec![0.0; strength.max(0) as usize + 1];
-        net[strength.max(0) as usize] = 1.0;
-        return Swing {
-            net,
-            hits: strength as f32,
-            blocks: 0.0,
-        };
-    }
-    let die = rules.combat_die;
-    let p_hit = die.hit_odds(attacker.hit_percent(def.luck_against(rules)))
-        * (1.0 - attacker.miss_percent.clamp(0, 100) as f32 / 100.0);
-    let (bonus_dice, base_dice) = def.block_dice(defense, rules);
-    let (p_bonus, p_base) = (
-        die.block_odds(def.block_percent_against(attacker, rules)),
-        die.block_odds(0),
-    );
-    let free = if def.effects.contains(UnitEffect::Invulnerability) {
-        rules.invulnerability_block
-    } else {
-        0
-    };
-    let hits_pmf = successes_pmf(strength, p_hit);
-    let blocks_pmf = convolve(
-        &successes_pmf(bonus_dice, p_bonus),
-        &successes_pmf(base_dice, p_base),
-    );
-    let mut net = vec![0.0; hits_pmf.len()];
-    for (h, &qh) in hits_pmf.iter().enumerate() {
-        for (b, &qb) in blocks_pmf.iter().enumerate() {
-            net[(h as i32 - b as i32 - free).max(0) as usize] += qh * qb;
-        }
-    }
-    Swing {
-        net,
-        hits: mean_of(&hits_pmf),
-        blocks: mean_of(&blocks_pmf) + free as f32,
-    }
-}
-
-/// The preview is the roll's mean within a fifth; Power Drain is not counted.
-pub fn preview_attack(
-    rules: &BattleRules,
-    attacker: &Combatant,
-    figures: u32,
-    def: &DefenderState,
-) -> AttackPreview {
-    let wasted = def.immunities.meets(attacker.types());
-    let mut out = AttackPreview {
-        wasted,
-        ..Default::default()
-    };
-    if def.figures == 0 {
+/// The parts of its gaze that each figure of the target must resist once.
+pub(crate) fn gazes(attacker: &Combatant, def: &DefenderState) -> Vec<Touch> {
+    let sp = &attacker.special;
+    let mut out = Vec::new();
+    if attacker.mode != Mode::ThrownOrBreath || def.immunities.has(DamageType::Magic) {
         return out;
     }
-    let sp = &attacker.special;
-    let hits_of = def.hits.max(1) as f32;
-    let touchable = !def.immunities.has(DamageType::Magic);
-    let n = figures as f32;
-    let mut t = Tally {
-        standing: def.figures as f32,
-        points: 0.0,
-        kills: 0.0,
-        hits_of,
-    };
-    let fails = |realm: Option<Realm>, modifier: i32| {
-        f4x_def::rules::resistance::failure_chance(
-            rules,
-            effective_resistance(def.resistance, &def.immunities, realm),
-            modifier,
-        )
-    };
-    if attacker.immolation && attacker.mode == Mode::Melee && touchable {
-        let fire = Combatant {
-            strength: rules.immolation_strength,
-            mode: Mode::Ranged,
-            nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
-            ..Combatant::default()
-        };
-        let strength = fire.strength_against(&def.immunities);
-        if let Some(defense) = def.defense_versus(&fire, rules).filter(|_| strength > 0) {
-            let one = swing(rules, &fire, def, defense, strength);
-            let per_figure = |cap: f32| {
-                one.net
-                    .iter()
-                    .enumerate()
-                    .map(|(d, &q)| q * (d as f32).min(cap))
-                    .sum::<f32>()
-            };
-            let dies: f32 = one
-                .net
-                .iter()
-                .enumerate()
-                .filter(|(d, _)| *d as f32 >= hits_of)
-                .map(|(_, &q)| q)
-                .sum();
-            t.points += t.standing * per_figure(hits_of);
-            t.kills += t.standing * dies;
-            t.standing -= t.standing * dies;
-        }
+    if sp.stoning_gaze && !def.immunities.has(DamageType::Stoning) {
+        out.push(Touch::new(
+            63, /* stoning_gaze */
+            Realm::Nature,
+            -sp.penalty,
+        ));
     }
-    if attacker.mode == Mode::ThrownOrBreath && sp.has_gaze() && touchable {
-        let gazed = def.figures as f32;
-        if sp.stoning_gaze && !def.immunities.has(DamageType::Stoning) {
-            t.kill(gazed, fails(Some(Realm::Nature), -sp.penalty));
-        }
-        if sp.death_gaze && !def.immunities.has(DamageType::Death) {
-            t.kill(gazed, fails(Some(Realm::Death), -sp.penalty));
-        }
+    if sp.death_gaze && !def.immunities.has(DamageType::Death) {
+        out.push(Touch {
+            gone: false,
+            ..Touch::new(14 /* death_gaze */, Realm::Death, -sp.penalty)
+        });
     }
-    if touchable {
-        if sp.dispel_evil && matches!(def.realm, Some(Realm::Chaos | Realm::Death)) {
-            let modifier = if def.undead {
-                rules.touches.dispel_evil_undead_modifier
-            } else {
-                rules.touches.dispel_evil_modifier
-            };
-            t.kill(n, fails(Some(Realm::Life), modifier - sp.dispel_more));
-        }
-        if sp.exorcise && (def.realm.is_some() || def.undead) {
-            let mut modifier = if rules.touches.exorcise_by_level && sp.penalty > 0 {
-                -sp.penalty
-            } else {
-                rules.touches.exorcise_modifier
-            };
-            if def.undead {
-                modifier += rules.touches.exorcise_undead_modifier;
-            }
-            t.kill(n, fails(Some(Realm::Life), modifier));
-        }
-        if sp.stoning_touch && !def.immunities.has(DamageType::Stoning) {
-            let modifier = -sp.penalty - sp.stoning_extra(rules);
-            t.kill(n, fails(Some(Realm::Nature), modifier));
-        }
-        if sp.death_touch && !def.immunities.has(DamageType::Death) {
-            let modifier = -sp.penalty - sp.death_extra(rules);
-            t.kill(n, fails(Some(Realm::Death), modifier));
-        }
-        if sp.life_steal && !def.immunities.has(DamageType::Death) {
-            let resistance =
-                effective_resistance(def.resistance, &def.immunities, Some(Realm::Death));
-            let stolen = n * f4x_def::rules::resistance::mean_failure(
-                rules,
-                resistance,
-                -sp.steal_penalty(rules),
-            );
-            let taken = stolen.min(t.standing * hits_of);
-            t.points += taken;
-            t.kills += taken / hits_of;
-            t.standing -= taken / hits_of;
-        }
-        if sp.destruction {
-            t.kill(n, fails(Some(Realm::Chaos), -sp.destroy_penalty));
-        }
-    }
-    let strength = attacker.strength_against(&def.immunities);
-    let defense = def.defense_versus(attacker, rules).filter(|_| strength > 0);
-    if let (Some(defense), true) = (defense, t.standing > 0.0) {
-        let one = swing(rules, attacker, def, defense, strength);
-        let mut all = vec![1.0];
-        for _ in 0..figures {
-            all = convolve(&all, &one.net);
-        }
-        let left = (t.standing * hits_of - def.front_damage.max(0) as f32).max(0.0);
-        let front = def.front_damage.max(0) as f32;
-        let (mut dealt, mut killed) = (0.0, 0.0);
-        for (d, &q) in all.iter().enumerate() {
-            let d = d as f32;
-            dealt += q * d.min(left);
-            killed += q * ((front + d) / hits_of).floor().min(t.standing);
-        }
-        t.points += dealt;
-        t.kills += killed;
-        out.hits = n * one.hits;
-        out.blocked = n.min(def.figures as f32) * one.blocks;
-    }
-    if sp.poison > 0 && !def.immunities.has(DamageType::Poison) {
-        let each = fails(None, rules.changes.poison_modifier);
-        let taken =
-            (n * sp.poison as f32 * each).min((def.hit_points() as f32 - t.points).max(0.0));
-        t.points += taken;
-        t.kills += taken / hits_of;
-    }
-    out.damage = t.points.min(def.hit_points() as f32);
-    out.kills = t.kills.min(def.figures as f32);
     out
+}
+
+/// What each striking figure brings upon the target before its blow, in the order it is rolled.
+/// Magic immunity stops them all.
+pub(crate) fn touches(
+    rules: &BattleRules,
+    attacker: &Combatant,
+    def: &DefenderState,
+) -> Vec<Touch> {
+    let sp = &attacker.special;
+    let mut out = Vec::new();
+    if def.immunities.has(DamageType::Magic) {
+        return out;
+    }
+    if sp.dispel_evil && matches!(def.realm, Some(Realm::Chaos | Realm::Death)) {
+        let modifier = if def.undead {
+            rules.touches.dispel_evil_undead_modifier
+        } else {
+            rules.touches.dispel_evil_modifier
+        };
+        out.push(Touch::new(
+            16, /* dispel_evil */
+            Realm::Life,
+            modifier - sp.dispel_more,
+        ));
+    }
+    if sp.exorcise && (def.realm.is_some() || def.undead) {
+        let mut modifier = if rules.touches.exorcise_by_level && sp.penalty > 0 {
+            -sp.penalty
+        } else {
+            rules.touches.exorcise_modifier
+        };
+        if def.undead {
+            modifier += rules.touches.exorcise_undead_modifier;
+        }
+        out.push(Touch::new(120 /* exorcise */, Realm::Life, modifier));
+    }
+    if sp.stoning_touch && !def.immunities.has(DamageType::Stoning) {
+        let modifier = -sp.penalty - sp.stoning_extra(rules);
+        out.push(Touch::new(
+            65, /* stoning_touch */
+            Realm::Nature,
+            modifier,
+        ));
+    }
+    if sp.death_touch && !def.immunities.has(DamageType::Death) {
+        let modifier = -sp.penalty - sp.death_extra(rules);
+        out.push(Touch {
+            gone: false,
+            ..Touch::new(98 /* death_touch */, Realm::Death, modifier)
+        });
+    }
+    if sp.life_steal && !def.immunities.has(DamageType::Death) {
+        out.push(Touch {
+            steals: true,
+            gone: false,
+            ..Touch::new(
+                34, /* life_steal */
+                Realm::Death,
+                -sp.steal_penalty(rules),
+            )
+        });
+    }
+    if sp.destruction {
+        out.push(Touch::new(
+            99, /* destruction */
+            Realm::Chaos,
+            -sp.destroy_penalty,
+        ));
+    }
+    out
+}
+
+pub(crate) fn immolation_fire(
+    rules: &BattleRules,
+    attacker: &Combatant,
+    def: &DefenderState,
+) -> Option<Combatant> {
+    let burns = attacker.immolation
+        && attacker.mode == Mode::Melee
+        && !def.immunities.has(DamageType::Magic);
+    burns.then(|| Combatant {
+        strength: rules.immolation_strength,
+        mode: Mode::Ranged,
+        nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
+        ..Combatant::default()
+    })
 }
 
 /// Order as in the original: a gaze once, then per figure the touches, blows and poison.
@@ -574,30 +431,13 @@ pub fn process_attack(
     let sp = &attacker.special;
     // As in the original, magic immunity stops melee touches and gazes, not thrown, poison touch or doom.
     let touchable = !def.immunities.has(DamageType::Magic);
-    if attacker.immolation && attacker.mode == Mode::Melee && touchable && def.figures > 0 {
-        let fire = Combatant {
-            strength: rules.immolation_strength,
-            mode: Mode::Ranged,
-            nature: AttackNature::magical(Realm::Chaos, &[DamageType::Fire]),
-            ..Combatant::default()
-        };
+    if let Some(fire) = immolation_fire(rules, attacker, def).filter(|_| def.figures > 0) {
         total += spell_attack(rules, &fire, Volley::Area, def, rng);
     }
-    if attacker.mode == Mode::ThrownOrBreath && sp.has_gaze() && touchable {
-        let gazed = def.figures;
-        if sp.stoning_gaze && !def.immunities.has(DamageType::Stoning) {
-            for _ in 0..gazed {
-                if def.resistance_failure(rules, Some(Realm::Nature), -sp.penalty, rng) > 0 {
-                    total += kill_figure(def).all_gone();
-                }
-            }
-        }
-        if sp.death_gaze && !def.immunities.has(DamageType::Death) {
-            for _ in 0..gazed {
-                if def.resistance_failure(rules, Some(Realm::Death), -sp.penalty, rng) > 0 {
-                    total += kill_figure(def);
-                }
-            }
+    let gazed = def.figures;
+    for gaze in gazes(attacker, def) {
+        for _ in 0..gazed {
+            total += touched(rules, &gaze, def, rng);
         }
     }
     let strength = attacker.strength_against(&def.immunities);
@@ -605,71 +445,13 @@ pub fn process_attack(
         return total;
     }
     let defense = def.defense_versus(attacker, rules);
+    let touches = touches(rules, attacker, def);
     for _ in 0..figures {
         if def.figures == 0 {
             break;
         }
-        if touchable {
-            if sp.dispel_evil && matches!(def.realm, Some(Realm::Chaos | Realm::Death)) {
-                let modifier = if def.undead {
-                    rules.touches.dispel_evil_undead_modifier
-                } else {
-                    rules.touches.dispel_evil_modifier
-                };
-                if def.resistance_failure(rules, Some(Realm::Life), modifier, rng) > 0 {
-                    total += kill_figure(def).all_gone();
-                }
-            }
-            if sp.exorcise && (def.realm.is_some() || def.undead) {
-                let mut modifier = if rules.touches.exorcise_by_level && sp.penalty > 0 {
-                    -sp.penalty
-                } else {
-                    rules.touches.exorcise_modifier
-                };
-                if def.undead {
-                    modifier += rules.touches.exorcise_undead_modifier;
-                }
-                if def.resistance_failure(rules, Some(Realm::Life), modifier, rng) > 0 {
-                    total += kill_figure(def).all_gone();
-                }
-            }
-            if sp.stoning_touch
-                && !def.immunities.has(DamageType::Stoning)
-                && def.resistance_failure(
-                    rules,
-                    Some(Realm::Nature),
-                    -sp.penalty - sp.stoning_extra(rules),
-                    rng,
-                ) > 0
-            {
-                total += kill_figure(def).all_gone();
-            }
-            if sp.death_touch
-                && !def.immunities.has(DamageType::Death)
-                && def.resistance_failure(
-                    rules,
-                    Some(Realm::Death),
-                    -sp.penalty - sp.death_extra(rules),
-                    rng,
-                ) > 0
-            {
-                total += kill_figure(def);
-            }
-            if sp.life_steal && !def.immunities.has(DamageType::Death) {
-                let stolen = def.resistance_failure(
-                    rules,
-                    Some(Realm::Death),
-                    -sp.steal_penalty(rules),
-                    rng,
-                );
-                total += unblockable(def, stolen).all_drained();
-                total.healed += stolen;
-            }
-            if sp.destruction
-                && def.resistance_failure(rules, Some(Realm::Chaos), -sp.destroy_penalty, rng) > 0
-            {
-                total += kill_figure(def).all_gone();
-            }
+        for touch in &touches {
+            total += touched(rules, touch, def, rng);
         }
         if def.figures == 0 {
             break;
@@ -743,6 +525,30 @@ pub fn process_attack(
         total.drained = total.points - total.gone;
     }
     total
+}
+
+fn touched(
+    rules: &BattleRules,
+    touch: &Touch,
+    def: &mut DefenderState,
+    rng: &mut dyn Rng,
+) -> Damage {
+    let failed = def.resistance_failure(rules, Some(touch.realm), touch.modifier, rng);
+    if touch.steals {
+        return Damage {
+            healed: failed,
+            ..unblockable(def, failed).all_drained()
+        };
+    }
+    if failed <= 0 {
+        return Damage::default();
+    }
+    let killed = kill_figure(def);
+    if touch.gone {
+        killed.all_gone()
+    } else {
+        killed
+    }
 }
 
 fn landed(hits: i32, miss_percent: i32, rng: &mut dyn Rng) -> i32 {
@@ -885,7 +691,7 @@ pub fn melee_exchange(
     let mut def_feared = None;
     let first_strike = att.first_strike && !def.negate_first_strike;
     let mut late = 0;
-    if first_strike && def.state.figures > 0 {
+    if first_strike && att.state.figures > 0 && def.state.figures > 0 {
         let figures = att.state.figures.saturating_sub(feared_once(
             rules,
             &mut att_feared,
@@ -938,7 +744,7 @@ pub fn melee_exchange(
             att.state.heal_overflow(d.healed);
             out.dealt += d;
         }
-    } else if first_strike && att.hasted && def.state.figures > 0 {
+    } else if first_strike && att.hasted && before_counter > 0 && def.state.figures > 0 {
         let figures = before_counter.saturating_sub(feared_once(
             rules,
             &mut att_feared,
@@ -969,12 +775,22 @@ fn feared_figures(
     def: &DefenderState,
     rng: &mut dyn Rng,
 ) -> u32 {
-    if !attacker.fear || def.immunities.has(DamageType::Death) {
+    let Some((realm, modifier)) = fear_modifier(rules, attacker, def) else {
         return 0;
-    }
+    };
     (0..def.figures)
-        .filter(|_| def.resistance_failure(rules, Some(Realm::Death), rules.fear_modifier, rng) > 0)
+        .filter(|_| def.resistance_failure(rules, Some(realm), modifier, rng) > 0)
         .count() as u32
+}
+
+/// The save each figure must make to strike at a unit that frightens it.
+pub(crate) fn fear_modifier(
+    rules: &BattleRules,
+    attacker: &Combatant,
+    def: &DefenderState,
+) -> Option<(Realm, i32)> {
+    let afraid = attacker.fear && !def.immunities.has(DamageType::Death);
+    afraid.then_some((Realm::Death, rules.fear_modifier))
 }
 
 pub fn ranged_attack(

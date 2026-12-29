@@ -35,9 +35,9 @@ const GROW_SECONDS: f64 = 0.25;
 
 #[derive(Debug, Clone)]
 pub(crate) struct HelpRequest {
-    topic: u16,
-    extra: Option<u16>,
-    from: (f32, f32, f32, f32),
+    pub topic: u16,
+    pub extra: Option<u16>,
+    pub from: (f32, f32, f32, f32),
 }
 
 pub(crate) struct HelpPopup {

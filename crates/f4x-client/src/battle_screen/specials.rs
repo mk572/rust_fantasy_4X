@@ -210,6 +210,9 @@ impl App {
                 }
             }
         }
+        if !self.prefs.get(crate::preferences::Pref::AbilityBox) {
+            rows.retain(|row| !matches!(row, Row::Ability(..)));
+        }
         rows.truncate(MOST_ROWS);
         if rows.is_empty() {
             return;
@@ -267,7 +270,15 @@ impl App {
             let drawn = self.draw_special_icon(&lay, picture.0, picture.1, x, y + 1.0);
             let text_x = if drawn { x + 19.0 } else { x + 2.0 };
             let colour = if clickable && !usable { dim } else { colour };
-            self.draw_styled(view, &Style::nearest(1, colour), &text, text_x, y + 6.0);
+            let room = LEFT + WIDTH - SIDE - text_x;
+            let lines =
+                crate::console_screen::wrap_by(&text, |part| self.art.text_width(1, part) <= room);
+            let step = self.art.text_height(1) + 1.0;
+            let first = y + 6.0 - step * (lines.len() - 1) as f32 / 2.0;
+            for (n, line) in lines.iter().enumerate() {
+                let at = first + step * n as f32;
+                self.draw_styled(view, &Style::nearest(1, colour), line, text_x, at);
+            }
             if hover && input.mouse_pressed(MouseButton::Left) {
                 match row {
                     Row::Spell(spell, _) => cast = Some(*spell),

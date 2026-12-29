@@ -287,6 +287,30 @@ impl BattleFacts {
         }
     }
 
+    /// The squares (of the layout) that no mountain may shut: where the armies start, the city and what lies round it, and
+    /// the row that joins the armies.
+    fn ways_kept_open(&self) -> Vec<(i32, i32)> {
+        let rules = &self.content.rules.battle;
+        let deploy = &rules.deployment;
+        let blocks = [
+            &deploy.attacker,
+            &deploy.defender,
+            &deploy.city_attacker,
+            &deploy.city_defender,
+        ];
+        let mut open: Vec<Pos> = blocks.iter().flat_map(|b| b.squares()).collect();
+        for &(_, row) in &deploy.attacker.squares()[..1] {
+            open.extend((0..crate::map::GRID_W).map(|x| (x, row)));
+        }
+        if self.ground.city.is_some() {
+            let (x0, y0, size) = crate::map::city_bounds(rules.city_wall.ring);
+            open.extend(
+                (y0 - 1..=y0 + size).flat_map(|y| (x0 - 1..=x0 + size).map(move |x| (x, y))),
+            );
+        }
+        open.into_iter().map(crate::map::cg_of).collect()
+    }
+
     /// `Build_Battlefield`.
     fn field(&self, ship_cells: &[Pos]) -> BattleMap {
         use layout::{Site, Spec};
@@ -324,7 +348,11 @@ impl BattleFacts {
         spec.enchanted_roads = ground.enchanted_roads;
         let place = i64::from(site.x) * i64::from(site.y) * (site.plane.index() as i64 + 5) + 10039;
         let mut rng = <rand_pcg::Pcg64Mcg as rand::SeedableRng>::seed_from_u64(place as u64);
-        spec.scenery = rules.scenery;
+        spec.scenery = rules.scenery.clone();
+        let class = ground.terrain.unwrap_or(TerrainClass::Ocean);
+        let lands = &rules.scenery.lands;
+        spec.land = lands.iter().find(|l| l.class.contains(&class)).cloned();
+        spec.clear = self.ways_kept_open();
         BattleMap::from_layout(layout::generate(&spec, &mut rng))
     }
 }

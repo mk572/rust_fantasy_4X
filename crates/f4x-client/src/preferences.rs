@@ -29,6 +29,8 @@ pub(crate) enum Pref {
     EdgeScrolling,
     OpenFinishedCities,
     CityBorders,
+    AttackPreview,
+    AbilityBox,
 }
 
 pub(crate) const PREFS: &[Pref] = &[
@@ -55,6 +57,15 @@ pub(crate) const PREFS: &[Pref] = &[
     Pref::EdgeScrolling,
     Pref::OpenFinishedCities,
     Pref::CityBorders,
+    Pref::AttackPreview,
+    Pref::AbilityBox,
+];
+
+/// The switches in the battle's information window.
+pub(crate) const BATTLE_PREFS: &[Pref] = &[
+    Pref::AutoUnitInformation,
+    Pref::AttackPreview,
+    Pref::AbilityBox,
 ];
 
 impl Pref {
@@ -83,6 +94,8 @@ impl Pref {
             Pref::EdgeScrolling => "edge_scrolling",
             Pref::OpenFinishedCities => "open_finished_cities",
             Pref::CityBorders => "city_borders",
+            Pref::AttackPreview => "attack_preview",
+            Pref::AbilityBox => "ability_box",
         }
     }
 
@@ -111,6 +124,8 @@ impl Pref {
             Pref::EdgeScrolling => "preferences.edge_scrolling",
             Pref::OpenFinishedCities => "preferences.open_finished_cities",
             Pref::CityBorders => "preferences.city_borders",
+            Pref::AttackPreview => "preferences.attack_preview",
+            Pref::AbilityBox => "preferences.ability_box",
         }
     }
 }

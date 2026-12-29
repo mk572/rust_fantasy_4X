@@ -17,6 +17,7 @@ pub mod attack;
 pub mod battle;
 pub mod battlemagic;
 pub mod map;
+pub mod odds;
 pub mod preview;
 pub mod side;
 pub mod special;

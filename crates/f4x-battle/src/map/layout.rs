@@ -4,6 +4,7 @@
 use super::{GRID_H, GRID_W};
 use f4x_def::half_int::HalfInt;
 use f4x_def::rng::random;
+use f4x_def::rules::battle_ground::{Laid, LandScenery, Scenery, SceneryLay};
 use f4x_def::rules::battle_number::MovementRules;
 use f4x_def::rules::SceneryRules;
 use rand::{RngExt, SeedableRng};
@@ -117,6 +118,10 @@ pub struct Spec {
     pub defender_island: bool,
     pub ship_decks: Vec<(i32, i32)>,
     pub scenery: SceneryRules,
+    /// Lays the field out in the place of the original's scenery.
+    pub land: Option<LandScenery>,
+    /// Squares no mountain may shut, besides those of a city.
+    pub clear: Vec<(i32, i32)>,
     pub movement: MovementRules,
 }
 
@@ -143,7 +148,10 @@ impl Spec {
             scenery: SceneryRules {
                 forest_trees_percent: 100,
                 mountain_rocks_percent: 100,
+                lands: Vec::new(),
             },
+            land: None,
+            clear: Vec::new(),
             movement,
         }
     }
@@ -180,6 +188,8 @@ pub struct Layout {
     pub look: Look,
     pub cost: Vec<Option<HalfInt>>,
     pub sail: Vec<Option<HalfInt>>,
+    /// Squares made into something else than ground, woods or rocks.
+    pub laid: Vec<((i32, i32), Laid)>,
     pub movement: MovementRules,
 }
 
@@ -1358,6 +1368,7 @@ fn generate_original(spec: &Spec, rng: &mut impl RngExt) -> (Layout, Vec<u8>) {
             },
             cost,
             sail,
+            laid: Vec::new(),
             movement: spec.movement,
         };
         return (layout, group);
@@ -1371,6 +1382,7 @@ fn generate_original(spec: &Spec, rng: &mut impl RngExt) -> (Layout, Vec<u8>) {
         Set::Mountains => 30,
         Set::Water => 0,
     };
+    let rough = if spec.land.is_some() { 0 } else { rough };
     scatter_patches(&mut group, ROUGH, rough, 8, 3, rng);
     scatter_patches(&mut group, DIRT, 8, 4, 0, rng);
     if spec.set == Set::Plains {
@@ -1399,12 +1411,18 @@ fn generate_original(spec: &Spec, rng: &mut impl RngExt) -> (Layout, Vec<u8>) {
         &spec.movement,
     );
     let movement = &spec.movement;
-    let trees = scatter_trees(
-        spec.set, spec.site, &group, &roads, &mut cost, movement, rng,
-    );
-    let rocks = scatter_rocks(
-        spec.set, spec.site, &group, &roads, &mut cost, movement, rng,
-    );
+    let (trees, rocks) = if spec.land.is_some() {
+        (Vec::new(), Vec::new())
+    } else {
+        (
+            scatter_trees(
+                spec.set, spec.site, &group, &roads, &mut cost, movement, rng,
+            ),
+            scatter_rocks(
+                spec.set, spec.site, &group, &roads, &mut cost, movement, rng,
+            ),
+        )
+    };
     let layout = Layout {
         look: Look {
             set: spec.set,
@@ -1419,6 +1437,7 @@ fn generate_original(spec: &Spec, rng: &mut impl RngExt) -> (Layout, Vec<u8>) {
         },
         cost,
         sail,
+        laid: Vec::new(),
         movement: spec.movement,
     };
     (layout, group)
@@ -1427,7 +1446,113 @@ fn generate_original(spec: &Spec, rng: &mut impl RngExt) -> (Layout, Vec<u8>) {
 /// The original's cells keep their draws; the rest comes from a second stream, so `rng` is untouched.
 pub fn generate(spec: &Spec, rng: &mut impl RngExt) -> Layout {
     let (original, group) = generate_original(spec, rng);
-    expand(spec, original, &group)
+    let mut layout = expand(spec, original, &group);
+    if let Some(land) = spec.land.as_ref().filter(|_| spec.set != Set::Water) {
+        lay_land(spec, land, &mut layout, rng);
+    }
+    layout
+}
+
+fn between((least, most): (u32, u32), rng: &mut impl RngExt) -> i32 {
+    rng.random_range(least..=most.max(least)) as i32
+}
+
+fn percent(chance: u32, rng: &mut impl RngExt) -> bool {
+    rng.random_range(0..100) < chance
+}
+
+/// Draws the steps of the land over each other.
+fn draw_scenery(spec: &Spec, land: &LandScenery, rng: &mut impl RngExt) -> Vec<Option<Scenery>> {
+    let mut drawn = vec![None; Grid::FIELD.cells()];
+    let may_be = |what: Option<Scenery>, at: (i32, i32)| {
+        what != Some(Scenery::Peaks) || !spec.clear.contains(&at)
+    };
+    let along_x = rng.random_bool(0.5);
+    for lay in &land.lays {
+        match *lay {
+            SceneryLay::Squares {
+                what,
+                percent: chance,
+            } => {
+                for y in 0..GRID_H {
+                    for x in -EXTRA_X..W {
+                        if percent(chance, rng) && may_be(Some(what), (x, y)) {
+                            drawn[cell(x, y)] = Some(what);
+                        }
+                    }
+                }
+            }
+            SceneryLay::Blocks {
+                what,
+                count,
+                count_more,
+                across,
+                along,
+                ragged,
+                percent: chance,
+            } => {
+                let most = count.1 + rng.random_range(0..=count_more);
+                let blocks = between((count.0, most), rng) as u32;
+                let size = land.squares.max(1);
+                let blocks = (blocks * Grid::FIELD.cells() as u32 + size / 2) / size;
+                for _ in 0..blocks {
+                    let (x0, y0) = (rng.random_range(-EXTRA_X..W), rng.random_range(0..GRID_H));
+                    let mut length = between(along, rng);
+                    for row in 0..between(across, rng) {
+                        if ragged {
+                            length = between(along, rng);
+                        }
+                        for step in 0..length {
+                            let (dx, dy) = if along_x { (step, row) } else { (row, step) };
+                            let at = (x0 + dx, y0 + dy);
+                            if in_field(at.0, at.1) && percent(chance, rng) && may_be(what, at) {
+                                drawn[cell(at.0, at.1)] = what;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    drawn
+}
+
+/// Puts the land's scenery on the squares that are neither a road, a river, a city nor shut.
+fn lay_land(spec: &Spec, land: &LandScenery, layout: &mut Layout, rng: &mut impl RngExt) {
+    let drawn = draw_scenery(spec, land, rng);
+    let city = |x: i32, y: i32| spec.site == Site::City && in_wall_area(spec.wall_ring, x, y);
+    for y in 0..GRID_H {
+        for x in -EXTRA_X..W {
+            let i = cell(x, y);
+            let bare = layout.look.roads[i] == 0
+                && layout.look.tiles[i] < RIVER_TILE
+                && layout.cost[i].is_some()
+                && !city(x, y);
+            let Some(what) = drawn[i].filter(|_| bare) else {
+                continue;
+            };
+            // Two pictures to a square, one in each half of it.
+            let mut props = |low: u8, high: u8| {
+                [0, 3].map(|half| Prop {
+                    cell: (x, y),
+                    sub: (half + rng.random_range(1..=3), rng.random_range(low..=high)),
+                    variant: rng.random_range(0..5),
+                })
+            };
+            match what {
+                Scenery::Woods => {
+                    layout.look.trees.extend(props(1, 6));
+                    dearer(&mut layout.cost[i], &spec.movement);
+                }
+                Scenery::Rocks => {
+                    layout.look.rocks.extend(props(2, 5));
+                    dearer(&mut layout.cost[i], &spec.movement);
+                }
+                Scenery::Swamp => layout.laid.push(((x, y), Laid::Bog)),
+                Scenery::Peaks => layout.laid.push(((x, y), Laid::Peak)),
+            }
+        }
+    }
 }
 
 fn mirrored_source(x: i32, y: i32) -> (i32, i32) {
@@ -1585,6 +1710,7 @@ fn expand(spec: &Spec, original: Layout, group: &[u8]) -> Layout {
         },
         cost,
         sail,
+        laid: Vec::new(),
         movement: spec.movement,
     }
 }
