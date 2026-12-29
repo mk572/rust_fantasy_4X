@@ -281,6 +281,23 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_that_runs_out_leaves_the_clocks_of_the_others_and_may_be_made_afresh() {
+        let levers = planning();
+        let time = PlanKind::Campaign.timeout(&levers);
+        let (old, young) = (square(at(9, 9)), square(at(8, 8)));
+        let mut clock = PlanClock::default();
+        let both = [old, young];
+        let mut tick = |kind, now, standing: &[Key]| clock.tick(&levers, kind, now, standing);
+        assert!(tick(PlanKind::Campaign, 0, &[old]).is_empty());
+        assert!(tick(PlanKind::Landing, 1, &[old]).is_empty());
+        assert!(tick(PlanKind::Campaign, 1, &both).is_empty());
+        assert_eq!(tick(PlanKind::Campaign, time, &both), [old]);
+        assert_eq!(tick(PlanKind::Campaign, time + 1, &both), [young]);
+        assert_eq!(tick(PlanKind::Landing, time + 1, &[old]), [old]);
+        assert_eq!(tick(PlanKind::Campaign, 2 * time + 1, &both), [old]);
+    }
+
+    #[test]
     fn a_new_plan_starts_its_own_clock() {
         let (mut w, mut ai, turn) = ai_at(10);
         ai.campaign = Some(at(9, 9));

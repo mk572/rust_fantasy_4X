@@ -410,6 +410,36 @@ mod tests {
     }
 
     #[test]
+    fn a_ship_under_way_is_no_free_transport() {
+        let mut w = game(COAST_CITY, 8 /* high_men */);
+        w.reveal_map(P0);
+        let sea = at(27, 9);
+        let ship = spawn(&mut w, P0, sea, 36 /* galley */, 1)[0];
+        crate::testworld::set_moves(&mut w, &[ship], 1);
+        let ai = Ai::new(P0);
+        let to = PlayerView::new(&w, P0)
+            .my_cities()
+            .first()
+            .expect("a city on the coast")
+            .1;
+        ai.send(
+            &mut Seat::new(&mut w, P0),
+            Command::GoTo {
+                units: vec![ship],
+                to,
+            },
+            &mut Vec::new(),
+        )
+        .expect("the ship can sail home");
+        let view = PlayerView::new(&w, P0);
+        assert!(view.unit_has_order(ship), "still on its way");
+        let role = (bases(&view, 1).into_iter())
+            .find(|b| b.0 == ship)
+            .map(|b| (b.3, b.4));
+        assert_eq!(role, Some((Role::MoveTo, view.unit_destination(ship))));
+    }
+
+    #[test]
     fn every_unit_has_an_explicit_role_with_its_target() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);

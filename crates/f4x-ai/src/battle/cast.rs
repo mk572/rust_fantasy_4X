@@ -1173,6 +1173,102 @@ mod tests {
     }
 
     #[test]
+    fn a_vortex_is_steered_onto_an_enemy_on_any_side_of_it_and_never_onto_a_forbidden_square() {
+        let mut b = crate::testworld::real_battle(
+            &[(105 /* high_men_swordsmen */, (3, 4))],
+            &[(105, (10, 10))],
+            5,
+        );
+        let around = |c: Pos, far: u32| {
+            let r = far as i32;
+            (-r..=r)
+                .flat_map(move |dy| (-r..=r).map(move |dx| (c.0 + dx, c.1 + dy)))
+                .filter(move |&p| map::distance(c, p) == far)
+        };
+        let from = (9, 10);
+        b.make_vortex(Side::Attacker, from);
+        for cell in around(from, 1) {
+            b.units[1].cell = cell;
+            let onto = Some(BattleCommand::MoveVortex { index: 0, to: cell });
+            assert_eq!(steer_choice(&b), onto);
+        }
+        let mut edges = 0;
+        for y in 0..map::GRID_H {
+            for x in 0..map::GRID_W {
+                if !b.map.is_playable((x, y)) {
+                    continue;
+                }
+                b.vortices[0].cell = (x, y);
+                edges += usize::from(around((x, y), 1).any(|p| !b.map.is_playable(p)));
+                for foe in around((x, y), 2).filter(|&p| b.map.is_playable(p)) {
+                    b.units[1].cell = foe;
+                    if let Some(BattleCommand::MoveVortex { to, .. }) = steer_choice(&b) {
+                        assert!(b.map.is_playable(to), "{to:?} is off the field");
+                        assert_eq!(map::distance((x, y), to), 1);
+                    }
+                }
+            }
+        }
+        assert!(edges > 0, "no square at the edge");
+        b.vortices[0].cell = from;
+        b.units[1].cell = (10, 10);
+        b.make_vortex(Side::Defender, (10, 10));
+        let to = match steer_choice(&b) {
+            Some(BattleCommand::MoveVortex { index: 0, to }) => to,
+            other => panic!("{other:?}"),
+        };
+        assert_ne!(to, (10, 10), "another vortex is there");
+    }
+
+    #[test]
+    fn a_vortex_goes_round_a_unit_of_its_own_side() {
+        let mut b = crate::testworld::real_battle(
+            &[(104 /* high_men_spearmen */, (10, 10))],
+            &[(113 /* high_men_paladins */, (11, 10))],
+            5,
+        );
+        assert!(worth(&b, &b.units[1]) > worth(&b, &b.units[0]));
+        b.make_vortex(Side::Attacker, (9, 10));
+        let Some(BattleCommand::MoveVortex { to, .. }) = steer_choice(&b) else {
+            panic!("the enemy is worth a move");
+        };
+        assert_ne!(to, (10, 10));
+    }
+
+    #[test]
+    fn only_units_that_strike_with_plain_weapons_are_stopped_by_an_immunity_to_them() -> TestResult
+    {
+        let immune = unit_with_ability(71 /* weapon_immunity */)?.num();
+        let swordsmen = 105 /* high_men_swordsmen */;
+        let blocked = |foe: u16| {
+            let mut b = crate::testworld::real_battle(
+                &[
+                    (swordsmen, (3, 10)),
+                    (swordsmen, (3, 11)),
+                    (111 /* high_men_settlers */, (3, 12)),
+                ],
+                &[(foe, (10, 10))],
+                5,
+            );
+            b.units[1].put_flag(UnitFlag::MagicalWeapon);
+            assert!(b.units[1].flag(UnitFlag::MagicalWeapon));
+            assert_eq!(b.now_of(&b.units[2]).melee(), 0);
+            let friends: Vec<_> = b.active_units(Side::Attacker).collect();
+            let enemies: Vec<_> = b.active_units(Side::Defender).collect();
+            let scene = Scene {
+                battle: &b,
+                side: Side::Attacker,
+                friends: &friends,
+                enemies: &enemies,
+            };
+            scene.blocked().iter().map(|u| u.id).collect::<Vec<_>>()
+        };
+        assert_eq!(blocked(immune), [0]);
+        assert_eq!(blocked(swordsmen), Vec::<usize>::new());
+        Ok(())
+    }
+
+    #[test]
     fn the_scripted_wizard_with_no_mana_to_spare_moves_its_units_instead() -> TestResult {
         let w = spell_duel(82 /* fire_bolt */, 2, 0, 50)?;
         assert!(!matches!(
@@ -1368,11 +1464,18 @@ mod tests {
             attackers: vec![ours],
             defenders: vec![theirs],
         });
-        let chosen = unit_cast_choice(w.battle().ok_or("no battle")?);
-        assert!(
-            matches!(chosen, Some(BattleCommand::UnitCast { spell, aim: SpellAim::Unit(1), .. }) if spell == fireball),
-            "{chosen:?}"
-        );
+        let mut battle = w.battle().ok_or("no battle")?.clone();
+        let reach = levers(&battle.content).ground_spells.trap_reach as i32;
+        for gap in [1, reach + 2] {
+            let from = battle.units[0].cell;
+            battle.units[1].cell = (from.0 + gap, from.1);
+            assert!(battle.map.is_playable(battle.units[1].cell));
+            let chosen = unit_cast_choice(&battle);
+            assert!(
+                matches!(chosen, Some(BattleCommand::UnitCast { spell, aim: SpellAim::Unit(1), .. }) if spell == fireball),
+                "{gap} squares away: {chosen:?}"
+            );
+        }
         Ok(())
     }
 
@@ -1423,6 +1526,57 @@ mod tests {
             );
             assert_eq!(cast, sets, "an enemy {gap} squares away: {chosen:?}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_unit_with_two_spells_judges_each_by_its_own_worth() -> TestResult {
+        use f4x_battle::testutil::{open_map, A, D};
+        use f4x_battle::unit::AbilityCast;
+        let content = f4x_def::testdir::shipped_base().clone();
+        let rules = &content.rules;
+        let walker = rules
+            .units
+            .id_numbered(105 /* high_men_swordsmen */)
+            .ok_or("no swordsmen")?;
+        let chosen = |spells: &[u16]| -> Result<Option<SpellId>, Box<dyn std::error::Error>> {
+            let make = |side, cell| {
+                let mut u = BattleUnit::from_def(rules, walker, side);
+                u.bind(&content);
+                u.at(cell)
+            };
+            let mut ours = make(Side::Attacker, (4, 10));
+            for &num in spells {
+                ours.casting.abilities.push(AbilityCast {
+                    spell: rules.spells.id_numbered(num).ok_or("no such spell")?,
+                    max: 1,
+                    left: 1,
+                    recharge: 0,
+                    counter: 0,
+                });
+            }
+            let units = vec![ours, make(Side::Defender, (12, 10))];
+            let mut battle = Battle::new(content.clone(), A, D, open_map(), units, 3);
+            let _ = battle.start();
+            Ok(match unit_cast_choice(&battle) {
+                Some(BattleCommand::UnitCast { spell, .. }) => Some(spell),
+                _ => None,
+            })
+        };
+        let mut worth_casting = Vec::new();
+        for def in rules.spells.defs() {
+            if chosen(&[def.num])?.is_some() {
+                worth_casting.push(def.num);
+            }
+        }
+        assert!(worth_casting.len() > 1, "{worth_casting:?}");
+        // Two of equal worth go to the one listed first; a better one is chosen from either place.
+        let mut better = 0;
+        for pair in worth_casting.windows(2) {
+            let (one, two) = (pair[0], pair[1]);
+            better += u32::from(chosen(&[one, two])? == chosen(&[two, one])?);
+        }
+        assert!(better > 0, "the first listed is always taken");
         Ok(())
     }
 

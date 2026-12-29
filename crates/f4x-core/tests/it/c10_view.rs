@@ -254,7 +254,7 @@ fn queries() -> &'static [(&'static str, Query)] {
         proposals_to_me: |v, _| plain(v.proposals_to_me()),
         my_heroes: |v, _| plain(v.my_heroes()),
         hero_level: |v, d| each(&d.units, |u| v.hero_level(u)),
-        hero_can_learn: |v, d| each(&d.units, |u| v.hero_can_learn(u, f4x_core::rules::Ability::new(0))),
+        hero_can_learn: |v, d| each(&d.units, |u| v.hero_can_learn(u, f4x_core::rules::Ability::new(0 /* armor_piercing */))),
         armory: |v, _| plain(v.armory()),
         hero_free_slots: |v, d| each(&d.units, |u| v.hero_free_slots(u)),
         fortress: |v, _| plain(v.fortress()),

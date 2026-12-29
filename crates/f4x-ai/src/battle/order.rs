@@ -475,6 +475,10 @@ mod tests {
             next_command(&b),
             BattleCommand::Shoot { unit: 0, target: 1 }
         );
+        let mut spent = b.clone();
+        spent.units[0].attacked = true;
+        assert!(spent.units[0].moves_left > 0);
+        assert_eq!(next_command(&spent), BattleCommand::Done { unit: 0 });
         b.apply(BattleCommand::Shoot { unit: 0, target: 1 })
             .map_err(|e| format!("{e:?}"))?;
         assert_eq!(next_command(&b), BattleCommand::EndTurn);
@@ -643,6 +647,137 @@ mod tests {
             return Err("no surfacing".into());
         };
         assert_eq!(distance(to, (6, 5)), 1, "{to:?}");
+        Ok(())
+    }
+
+    /// A walled city, the unit given at `cell` as its attacker, and a defender inside.
+    fn before_the_walls(unit: u16, cell: Pos) -> Battle {
+        let mut b = real_battle(
+            &[(unit, cell)],
+            &[(104 /* high_men_spearmen */, (13, 11))],
+            1,
+        );
+        let rules = &b.content.rules.battle;
+        b.map = BattleMap::open(rules.movement).with_city(true, rules.city_wall);
+        b
+    }
+
+    fn order_at_the_walls(b: &Battle) -> Option<BattleCommand> {
+        wall_order(b, &b.units[0], &b.units[1])
+    }
+
+    #[test]
+    fn a_wall_crusher_walks_to_the_wall_and_breaks_it() -> TestResult {
+        let crusher = 110 /* high_men_engineers */;
+        let near_wall =
+            |b: &Battle, p: Pos| b.map.standing_walls().iter().any(|&w| distance(p, w) == 1);
+        let mut b = before_the_walls(crusher, (3, 12));
+        assert!(!near_wall(&b, (3, 12)));
+        let mut walked = 0;
+        while !near_wall(&b, b.units[0].cell) {
+            let Some(BattleCommand::Move { unit: 0, to }) = order_at_the_walls(&b) else {
+                b.units[0].cell.0 += 1;
+                walked += 1;
+                assert!(walked < 10, "never in reach of the wall");
+                continue;
+            };
+            assert!(near_wall(&b, to), "{to:?} is beside no wall");
+            b.units[0].cell = to;
+        }
+        let from = b.units[0].cell;
+        let Some(BattleCommand::AttackWall { unit: 0, cell }) = order_at_the_walls(&b) else {
+            return Err("no blow at the wall".into());
+        };
+        assert_eq!(distance(from, cell), 1);
+        assert!(b.map.standing_walls().contains(&cell));
+
+        b.units[0].attacked = true;
+        assert_eq!(order_at_the_walls(&b), None, "its attack is spent");
+        b.units[0].attacked = false;
+        let inside = b.units[1].cell;
+        b.units[1].cell = (from.0, from.1 + 1);
+        assert_eq!(order_at_the_walls(&b), None, "an enemy stands beside it");
+        b.units[1].cell = inside;
+        b.map.break_wall(cell);
+        assert!(!b.map.standing_walls().is_empty());
+        assert_eq!(order_at_the_walls(&b), None, "there is a breach");
+
+        let b = before_the_walls(105 /* high_men_swordsmen */, from);
+        assert_eq!(order_at_the_walls(&b), None, "it breaks no wall");
+        Ok(())
+    }
+
+    #[test]
+    fn a_merging_unit_goes_under_only_when_hurt_and_threatened() {
+        let wyrm = 189 /* great_wyrm */;
+        let spearmen = 104 /* high_men_spearmen */;
+        let with = |friends: usize, foe: Pos, limit: f32, below: bool| {
+            let ours: Vec<_> = [(wyrm, (5, 5)), (spearmen, (2, 2))]
+                .into_iter()
+                .take(1 + friends)
+                .collect();
+            let mut b = real_battle(&ours, &[(113 /* high_men_paladins */, foe)], 1);
+            let unit = &mut b.units[0];
+            let least = (limit * unit.max_hit_points() as f32).ceil() as i32;
+            let points = least - i32::from(below);
+            unit.set_figures(1);
+            unit.set_front_damage(unit.per_figure() - points);
+            assert_eq!(unit.health() < limit, below, "{points} hit points");
+            merge_order(&b).is_some()
+        };
+        let b = duel((5, 5), (6, 5));
+        let orders = f4x_ai::setting::of(&b.content).battle.orders;
+        let reach = orders.merge_reach as i32;
+        let (near, far) = ((5 + reach, 5), (6 + reach, 5));
+        let (dying, hurt) = (orders.merge_dying_health, orders.merge_hurt_health);
+        assert!(dying < hurt);
+        assert!(with(1, near, hurt, true), "hurt, with a friend to fight on");
+        assert!(!with(1, near, hurt, false), "hardly hurt");
+        assert!(!with(0, near, hurt, true), "hurt, but alone on the field");
+        assert!(with(0, near, dying, true), "dying");
+        assert!(!with(0, near, dying, false), "not yet dying");
+        assert!(!with(1, far, dying, true), "no enemy in reach");
+    }
+
+    #[test]
+    fn a_unit_under_ground_comes_up_beside_the_enemy_its_blow_is_worth_most_against() -> TestResult
+    {
+        let up_beside = |foes: &[(u16, Pos)]| -> Result<(Battle, Pos), Box<dyn std::error::Error>> {
+            let ours = [
+                (189 /* great_wyrm */, (5, 5)),
+                (104 /* high_men_spearmen */, (2, 2)),
+            ];
+            let mut b = real_battle(&ours, foes, 1);
+            for c in [
+                BattleCommand::Merge { unit: 0 },
+                BattleCommand::EndTurn,
+                BattleCommand::EndTurn,
+            ] {
+                b.apply(c).map_err(|e| format!("{e:?}"))?;
+            }
+            match surface_order(&b) {
+                Some(BattleCommand::Surface { unit: 0, to }) => Ok((b, to)),
+                other => Err(format!("{other:?}").into()),
+            }
+        };
+        let (paladins, spearmen) = (
+            113, /* high_men_paladins */
+            104, /* high_men_spearmen */
+        );
+        for foes in [
+            [(paladins, (4, 14)), (spearmen, (14, 12))],
+            [(spearmen, (4, 14)), (paladins, (14, 12))],
+        ] {
+            let (b, to) = up_beside(&foes)?;
+            let blow = |e: &BattleUnit| attack_value(&b, &b.units[0], e, false);
+            let (one, two) = (&b.units[2], &b.units[3]);
+            assert_ne!(blow(one), blow(two));
+            let best = if blow(one) > blow(two) { one } else { two };
+            assert_eq!(distance(to, best.cell), 1, "{to:?}");
+        }
+        let (b, to) = up_beside(&[(196 /* sky_drake */, (14, 12))])?;
+        assert_eq!(attack_value(&b, &b.units[0], &b.units[2], false), 0.0);
+        assert_eq!(distance(to, b.units[2].cell), 1, "beside the flier: {to:?}");
         Ok(())
     }
 

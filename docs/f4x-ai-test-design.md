@@ -288,3 +288,14 @@ A mutation pass (`scripts/test_deep.sh --mutants f4x-ai FILE...`, `docs/testing.
 guards (`lib.rs` `order`, `send`, `retry_blocked`; `plan_clock.rs`; `roles.rs`; `dispatch.rs` `revalidate`) and on
 `battle/order.rs` and `battle/cast.rs`. A survivor in a weight or a score is expected (the soaks measure those);
 only survivors in the guards count.
+
+The pass of 29 December 2026 put 298 faults into these places. What it found unwatched in the guards has a test now
+(retried walks, a settler's site, the clock of a plan, a ship under way, walls, merging, vortices, weapon immunity, a
+unit's second spell). The survivors that are left are no findings:
+
+- **Reports only:** `PlanKind::name`, `plans_dropped`, the early return of `roles::audit`, the count in `revalidate`.
+- **The same behaviour:** `|` and `^` in `square`; the ship check in `roles::bases` (a sailing unit is no fighter); the
+  moves left in `wall_order` (`can_attack` asks for them); the signs of the steps in `steer_choice` (both are tried).
+- **Weights and ties:** the scores and floors of `cast.rs`, `>` against `>=` at a limit, blow against shot,
+  `worth_running`, `sallies`, and in `cast_choice` how much spare mana a spell is judged with (what is cast stays
+  within the reserve by a check of its own).
