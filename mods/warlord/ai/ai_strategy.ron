@@ -8,6 +8,9 @@ Patch(
     garrison: (neighbour_fortress: 1.0, neighbour_city: 0.3),
     // An army for conquest is raised from the start, not only once the wizard has the cities it wants.
     planning: (early_turn: 1),
+    // More of the power goes to mana than in the base game (30, 40, 30), for summons and spells: it wins about twice
+    // as many games as that split (docs/KNOWLEDGE.md, 29 December 2026).
+    split: (base_mana: 50, base_research: 30, base_skill: 20),
     // Aura of Majesty costs 200 mana and 12 a turn here, more than a young wizard has.
     research: (late: [202 /* summoning_circle */, 205 /* detect_magic */, 58 /* aura_of_majesty */]),
     width: (wide_retorts: [1 /* warlord */, 302 /* benefactor */, 16 /* charismatic */, 15 /* conjurer */]),

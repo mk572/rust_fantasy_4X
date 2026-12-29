@@ -753,4 +753,8 @@ on it, because its author sets brackets; read those few with this in mind.
   together: 35:20 and, on maps not used for choosing, 35:21; with four wizards (15 maps) 17:8. Warlord has both.
 - No gain: a larger guard (2.0), a smaller one (0.5), and a value for every further battle spell in research (27:21 on the
   maps it was chosen on, 26:26 on new ones).
+- The power split 50 mana, 30 research, 20 skill (`AIS_BASE_MANA` and its like) against 30, 40, 30, games won (new :
+  reference), each on its own maps: 27:17 and 23:11 over 100 turns (60 maps each), 22:10 over 200 turns (40 maps). The
+  same AI without it on the maps of the second: 20:21. Research is lower after 100 turns (2199 against 2620) and no
+  longer after 200 (15007 against 14254). Warlord has it; the base game was not tried.
 - Over 200 turns (30 new maps, two wizards) 16:10, with more production, power and research than the old AI.
