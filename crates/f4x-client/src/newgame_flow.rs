@@ -18,11 +18,6 @@ use crate::create_screen::{CreateState, Step};
 use crate::frame::Layout;
 use crate::view::{App, Screen};
 
-const LEFT: (f32, f32) = (168.0, 26.0);
-const RIGHT: (f32, f32) = (244.0, 26.0);
-const ROW_STEP: f32 = 22.0;
-// The button pictures of the list: `newgame` 9 on, this many for the left column and one more for the right.
-const PLATES: usize = 7;
 pub(crate) fn ng_ink(font: usize, colour: u8) -> Style {
     Style::inked(font, Ink::Set(crate::font_ramp::flat(colour)))
 }
@@ -53,7 +48,7 @@ pub(crate) fn retort_key(num: u16) -> String {
 
 const FLAG_BANNERS: &[u8] = &[1, 0, 3, 2, 4, 5, 6, 7, 8, 9];
 
-const SHELF_ORDER: &[Realm] = &[
+pub(crate) const SHELF_ORDER: &[Realm] = &[
     Realm::Life,
     Realm::Sorcery,
     Realm::Nature,
@@ -86,7 +81,8 @@ impl CreateState {
             build: Default::default(),
             step: Step::Wizard,
             custom: false,
-            hover: 0,
+            wizard: None,
+            first_row: 0,
             shelf: random_books(),
             rows: random_books(),
             warn: None,
@@ -122,7 +118,7 @@ impl App {
         (races.iter().map(|(id, _)| id)).partition(|&r| !races.get(r).myrror)
     }
 
-    fn dark_box(lay: &Layout, area: (f32, f32, f32, f32)) {
+    pub(crate) fn dark_box(lay: &Layout, area: (f32, f32, f32, f32)) {
         let r = lay.rect(area);
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.07, 0.05, 0.75));
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.35, 0.25, 0.15, 1.0));
@@ -161,7 +157,7 @@ impl App {
         out
     }
 
-    fn draw_retort_help(&mut self, lay: &Layout, retorts: &[Retort]) {
+    pub(crate) fn draw_retort_help(&mut self, lay: &Layout, retorts: &[Retort]) {
         let lines = self.retort_lines(retorts);
         if lines.is_empty() {
             return;
@@ -373,7 +369,7 @@ impl CreateState {
         let left = if matches!(self.step, Step::Race | Step::Banner) {
             248.0
         } else {
-            165.0
+            crate::wizard_list::BACK_X
         };
         let r = lay.rect((left, 182.0, 30.0, 14.0));
         let state = ui::hit(r, self.ng_input(), input);
@@ -411,119 +407,6 @@ impl CreateState {
 
     pub(crate) fn ng_input(&self) -> bool {
         self.warn.is_none()
-    }
-
-    fn step_wizard(&mut self, app: &mut App, lay: &Layout, picture: bool, input: &Input) {
-        let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let defs: Vec<(u16, String)> = app
-            .game
-            .content()
-            .rules
-            .wizards
-            .defs()
-            .iter()
-            .map(|w| (w.num, app.names.wizard(w.num).to_string()))
-            .collect();
-        let intro = app.options.difficulty == 0;
-        // The wizards and, after them, the custom button, in two columns; the right one takes the odd one.
-        let total = defs.len() + usize::from(!(picture || intro));
-        let right_count = total.div_ceil(2);
-        let left_count = total - right_count;
-        // Under the left column is Back: a longer list than the plates were drawn for moves closer together.
-        let step = ROW_STEP * (PLATES - 1) as f32 / (left_count.max(PLATES) - 1) as f32;
-        app.draw_pic(lay, "newgame", 39, 0, 165.0, 17.0);
-        let title = app.text(if picture {
-            "create.select_picture"
-        } else {
-            "create.select_wizard"
-        });
-        app.draw_styled(view, &ng_title().center(), &title, 242.0, 1.0);
-        let mut chosen = None;
-        let mut over = None;
-        let mut look = ui::Hit::None;
-        for i in 0..total {
-            let (col, row) = if i < left_count {
-                (LEFT, i)
-            } else {
-                (RIGHT, i - left_count)
-            };
-            let y = col.1 + step * row as f32;
-            let state = ui::hit(lay.rect((col.0, y, 70.0, 17.0)), self.ng_input(), input);
-            if state.hovered() {
-                (over, look) = (Some(i), state);
-                if state.clicked() {
-                    chosen = Some(i);
-                }
-            }
-        }
-        if let Some(i) = over {
-            self.hover = i;
-        }
-        for i in 0..total {
-            let (x0, row, plate) = if i < left_count {
-                (169.0, i, i.min(PLATES - 1))
-            } else {
-                (245.0, i - left_count, PLATES + (i - left_count).min(PLATES))
-            };
-            let state = if over == Some(i) { look } else { ui::Hit::None };
-            let shift = state.push();
-            let y = 27.0 + step * row as f32;
-            app.draw_pic(lay, "newgame", 9 + plate, 0, x0 + shift, y + shift);
-            app.light_pic(
-                lay,
-                ("newgame", 9 + plate, 0),
-                (x0 + shift, y + shift),
-                state,
-            );
-            let name = defs
-                .get(i)
-                .map_or_else(|| app.text("create.custom"), |d| d.1.clone());
-            let (cx, cy) = (x0 + 33.0 + shift, y + 3.0 + shift);
-            app.draw_styled(view, &ng_ink(3, 31).center(), &name, cx + 1.0, cy + 1.0);
-            app.draw_styled(view, &ng_ink(3, 187).center(), &name, cx, cy);
-        }
-        let shown = self.hover;
-        if shown < defs.len() {
-            let entry = app
-                .art
-                .wizard(f4x_core::wizard::entity::portrait_of(defs[shown].0))
-                .portrait;
-            app.draw_pic(lay, &entry, 0, 0, 24.0, 10.0);
-            app.ng_name(lay, &defs[shown].1);
-            if !picture {
-                if let Some(build) = app.game.preset_build(defs[shown].0) {
-                    let shelf: Vec<Realm> = SHELF_ORDER
-                        .iter()
-                        .copied()
-                        .filter(|&r| build.books_in(r) > 0)
-                        .collect();
-                    self.ng_shelf(app, lay, &shelf, &|r| build.books_in(r));
-                    let retorts: Vec<Retort> = build.retorts.iter().copied().collect();
-                    app.draw_retort_help(lay, &retorts);
-                }
-            }
-        }
-        if let Some(i) = chosen {
-            if i < defs.len() {
-                if picture {
-                    self.build.portrait = Some(f4x_core::wizard::entity::portrait_of(defs[i].0));
-                    self.build.name = defs[i].1.clone();
-                    self.step = Step::Name;
-                } else {
-                    self.pick_preset(app, Some(defs[i].0));
-                    self.custom = false;
-                    self.step = Step::Name;
-                }
-            } else {
-                self.pick_preset(app, None);
-                self.custom = true;
-                self.step = Step::Portrait;
-                self.hover = 0;
-            }
-        }
-        if input.key_pressed(KeyCode::Escape) && self.ng_input() {
-            self.create_back(app);
-        }
     }
 
     fn step_name(&mut self, app: &mut App, lay: &Layout, input: &Input) {
@@ -768,7 +651,6 @@ impl CreateState {
             self.pick_preset(app, Some(first));
             self.custom = false;
         }
-        self.hover = 4;
         self.step = match name {
             "portrait" => Step::Portrait,
             "name" => Step::Name,
@@ -792,7 +674,7 @@ fn race_summary_key(num: u16) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -848,7 +730,7 @@ mod tests {
     }
 
     /// Every mod of a game version with the shipped rules, and the app that plays it.
-    fn every_version() -> Vec<(String, App)> {
+    pub(crate) fn every_version() -> Vec<(String, App)> {
         use f4x_def::modding::{ModList, Part, GAME_VERSION};
         let mut dirs = vec![Vec::new()];
         for entry in std::fs::read_dir(f4x_def::testdir::mods_dir()).expect("the mods") {
@@ -872,6 +754,7 @@ mod tests {
                 let lang: Vec<_> = lang.iter().map(|p| p.as_path()).collect();
                 let mut app = App::for_test_with(content);
                 app.texts = crate::text::load_texts(&lang, "en").expect("the texts");
+                app.names = crate::names::Names::load(&lang, "en").expect("the names");
                 (name, app)
             })
             .collect()

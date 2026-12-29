@@ -163,6 +163,7 @@ mod upkeep_prompt;
 mod view;
 mod wizard_anim;
 mod wizard_art;
+mod wizard_list;
 mod wizard_pick;
 mod wizard_screen;
 mod wood_button_art;

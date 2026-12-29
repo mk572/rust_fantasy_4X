@@ -21,7 +21,9 @@ pub(crate) struct CreateState {
     pub build: WizardBuild,
     pub step: Step,
     pub custom: bool,
-    pub hover: usize,
+    /// The row picked in the list of wizards or of pictures, by the wizard's number.
+    pub wizard: Option<u16>,
+    pub first_row: usize,
     pub shelf: [u8; 11],
     pub rows: [u8; 11],
     pub warn: Option<String>,
