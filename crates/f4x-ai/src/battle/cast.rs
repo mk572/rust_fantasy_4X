@@ -4,15 +4,18 @@ use super::lever::levers;
 use super::order::{self as ai, worth};
 use crate::setting::battle::BattleAiRules;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
-use f4x_battle::battlemagic::caster::SpellAim;
+use f4x_battle::battlemagic::caster::{range_percent, BattleCaster, SpellAim};
 use f4x_battle::battlemagic::field::Field;
 use f4x_battle::map::{self, Pos};
 use f4x_battle::{BattleUnit, Side};
 use f4x_core::battle::spell::{slay_allows, BattleEffect, SpellType};
+use f4x_core::rules::damage_type::DamageType;
 use f4x_core::rules::effects::{Effect, EffectRule, TargetSel};
 use f4x_core::rules::unit_flag::UnitFlag;
-use f4x_core::rules::{ModOp, SpellDef, SpellId};
+use f4x_core::rules::{ModOp, SpellDef, SpellId, SpellTarget, UnitId};
 use f4x_core::spell::unit_effect::UnitEffect;
+use f4x_def::half_int::HalfInt;
+use f4x_def::id::PlayerId;
 use f4x_def::rules::immunity::Immunities;
 use f4x_def::rules::realm::Realm;
 
@@ -151,6 +154,52 @@ pub fn cast_choice(battle: &Battle) -> Option<BattleCommand> {
         }
     }
     best.map(|(_, _, c)| c)
+}
+
+/// A fight of these units on open ground, with a wizard of ample mana on each side, to judge spells in.
+pub(crate) fn sample(
+    content: &std::sync::Arc<f4x_def::content::Content>,
+    ours: &[UnitId],
+    theirs: &[UnitId],
+) -> Battle {
+    let rules = &content.rules;
+    let mut units = Vec::new();
+    for (side, x, kinds) in [(Side::Attacker, 9, ours), (Side::Defender, 12, theirs)] {
+        for (i, &kind) in kinds.iter().enumerate() {
+            let mut unit = BattleUnit::from_def(rules, kind, side);
+            unit.bind(content);
+            unit.cell = (x, 7 + i as i32);
+            units.push(unit);
+        }
+    }
+    let map = map::BattleMap::open(rules.battle.movement);
+    let mut battle = Battle::new(content.clone(), PlayerId(0), PlayerId(1), map, units, 0);
+    let range = range_percent(&rules.config.casting_range, None, |d| d);
+    for side in [Side::Attacker, Side::Defender] {
+        let ample = HalfInt::from_int(i32::from(i16::MAX));
+        battle.set_caster(side, BattleCaster::with_mana(ample.floor(), ample, range));
+    }
+    battle
+}
+
+/// What the best cast of the spell is worth to the attacker of the battle, in unit worth.
+pub(crate) fn best_cast(battle: &Battle, spell: SpellId) -> f32 {
+    let friends: Vec<&BattleUnit> = battle.active_units(Side::Attacker).collect();
+    let enemies: Vec<&BattleUnit> = battle.active_units(Side::Defender).collect();
+    let scene = Scene {
+        battle,
+        side: Side::Attacker,
+        friends: &friends,
+        enemies: &enemies,
+    };
+    let def = battle.content.rules.spells.get(spell);
+    let aims = battle
+        .units
+        .iter()
+        .flat_map(|u| [SpellAim::Unit(u.id), SpellAim::Tile(u.cell)])
+        .chain([SpellAim::None]);
+    aims.map(|aim| scene.judge(spell, def, aim, def.cost, def.cost).value)
+        .fold(0.0, f32::max)
 }
 
 struct Scene<'a> {
@@ -381,6 +430,28 @@ impl Scene<'_> {
         }
     }
 
+    /// The blow of an Ice Comet, and the turns lost by the units it freezes round its target.
+    fn comet_value(&self, target: &BattleUnit) -> f32 {
+        let rules = &self.battle.content.rules;
+        let blow = rules.battle.fields.comet_strength as f32 * rules.battle.combat_die.hit_odds(0);
+        let left = target.hit_points().max(1) as f32;
+        let share = self.levers().unit_spells.lasting_share;
+        let frozen = |units: &[&BattleUnit]| {
+            self.sum(units, |u| {
+                map::distance(target.cell, u.cell) <= 1
+                    && !u.is_immune_to(&[DamageType::Cold], rules)
+                    && !u.flag(UnitFlag::NonCorporeal)
+                    && !u.flag(UnitFlag::Immolates)
+            })
+        };
+        let struck = if target.is_immune_to(&[DamageType::Cold], rules) {
+            0.0
+        } else {
+            blow.min(left) / left * worth(self.battle, target)
+        };
+        struck + share * (frozen(self.enemies) - frozen(self.friends))
+    }
+
     fn trap_judged(&self, unit: usize, mana: u32) -> Judged {
         let g = self.levers().ground_spells;
         let value = self.unit(unit).map_or(0.0, |u| {
@@ -492,6 +563,24 @@ impl Scene<'_> {
             out.value +=
                 aimed.map_or(0.0, |u| spells.lasting_share * worth(self.battle, u)) * landing;
         }
+        // A spell of several others is worth what they are.
+        for &part in &def.casts {
+            let part_def = self.battle.content.rules.spells.get(part);
+            let on_units = part_def.battle_target() == SpellTarget::OwnUnit;
+            let judged = match aim {
+                SpellAim::None if on_units => self
+                    .friends
+                    .iter()
+                    .map(|u| self.judge(part, part_def, SpellAim::Unit(u.id), least, least))
+                    .fold((0.0, 0.0), |sum, j| (sum.0 + j.value, sum.1 + j.harm)),
+                _ => {
+                    let j = self.judge(part, part_def, aim, least, least);
+                    (j.value, j.harm)
+                }
+            };
+            out.value += judged.0;
+            out.harm += judged.1;
+        }
         for rule in &def.effects {
             let (value, harm) = match &rule.effect {
                 Effect::Damage { .. } => {
@@ -511,7 +600,12 @@ impl Scene<'_> {
                     }
                     (sum, sum)
                 }
-                Effect::Custom { .. } if own == Some(BattleEffect::CallChaos) => {
+                Effect::Custom { .. }
+                    if matches!(
+                        own,
+                        Some(BattleEffect::CallChaos | BattleEffect::Apocalypse)
+                    ) =>
+                {
                     let v = self
                         .enemies
                         .iter()
@@ -572,6 +666,61 @@ impl Scene<'_> {
                         .map_or(0.0, |u| spells.warp_wood_share * worth(self.battle, u));
                     (v, v)
                 }
+                Effect::Custom { .. } if own == Some(BattleEffect::Rust) => {
+                    let modifier = self.battle.content.rules.battle.fields.rust.first_modifier;
+                    let v = aimed
+                        .filter(|u| {
+                            u.side != self.side
+                                && !u.is_immune_to(
+                                    &[DamageType::ChaosRealm],
+                                    &self.battle.content.rules,
+                                )
+                        })
+                        .map_or(0.0, |u| {
+                            let chance =
+                                self.battle.failure_chance(u.id, Some(def.realm), modifier);
+                            spells.lasting_share * worth(self.battle, u) * chance
+                        });
+                    (v, v)
+                }
+                Effect::Custom { .. } if own == Some(BattleEffect::IceComet) => {
+                    let v = aimed
+                        .filter(|u| u.side != self.side)
+                        .map_or(0.0, |u| self.comet_value(u));
+                    (v, v.max(0.0))
+                }
+                Effect::Custom { .. } if own == Some(BattleEffect::WhisperingEcho) => {
+                    let fields = &self.battle.content.rules.battle.fields;
+                    let fails = |u: &BattleUnit, by| self.battle.failure_chance(u.id, None, by);
+                    let v = self
+                        .enemies
+                        .iter()
+                        .map(|u| {
+                            let turned = fails(u, fields.echo_modifier);
+                            let confused =
+                                (1.0 - turned) * fails(u, fields.echo_confusion_modifier);
+                            (spells.steal_share * turned + spells.hold_share * confused)
+                                * worth(self.battle, u)
+                        })
+                        .sum();
+                    (v, v)
+                }
+                Effect::Custom { .. } if own == Some(BattleEffect::ConjuringPact) => {
+                    let v = aimed.filter(|u| u.side != self.side).map_or(0.0, |u| {
+                        let share = if u.is_fantastic() {
+                            spells.steal_share
+                        } else {
+                            spells.lasting_share
+                        };
+                        let chance = self.battle.failure_chance(u.id, Some(def.realm), 0);
+                        share * chance * worth(self.battle, u)
+                    });
+                    (v, v)
+                }
+                Effect::Custom { .. } if own == Some(BattleEffect::AetherSurge) => {
+                    let casters = |u: &BattleUnit| u.mana > 0;
+                    (spells.lasting_share * self.sum(self.friends, casters), 0.0)
+                }
                 Effect::Custom { name, .. } if name == "battlefield" => {
                     if matches!(
                         Field::of(def),
@@ -630,7 +779,9 @@ impl Scene<'_> {
                         _ => (0.0, 0.0),
                     }
                 }
-                Effect::Custom { name, .. } if name == "recall" => {
+                Effect::Custom { name, .. }
+                    if name == "recall" || own == Some(BattleEffect::TacticalRecall) =>
+                {
                     let v = aimed.filter(|u| u.side == self.side).map_or(0.0, |u| {
                         let left = u.health();
                         if left < spells.recall_health {
@@ -2224,6 +2375,43 @@ mod tests {
             }
         }
         assert!(orders > 500, "the fights were too short: {orders} orders");
+        Ok(())
+    }
+
+    #[test]
+    fn the_battle_spells_warlord_adds_are_worth_something_in_a_fight() -> TestResult {
+        use f4x_def::modding::{ModList, Part, GAME_VERSION};
+        let warlord = f4x_def::testdir::mods_dir().join("warlord");
+        let list = ModList::load(&[warlord], GAME_VERSION)?;
+        let (layers, ai) = (list.layers(Part::Content), list.layers(Part::Ai));
+        let ai: Vec<&std::path::Path> = ai.iter().map(|p| p.as_path()).collect();
+        let base = f4x_def::testdir::shipped_dir();
+        let dirs: Vec<&std::path::Path> = layers
+            .iter()
+            .map(|p| p.as_path())
+            .chain([base.as_path()])
+            .collect();
+        let content = std::sync::Arc::new(crate::setting::load_game(&dirs, &ai)?);
+        let spearmen = [UnitId::new(104 /* high_men_spearmen */); 3];
+        let fight = sample(&content, &spearmen, &spearmen);
+        let mut judged = 0;
+        for (id, def) in content.rules.spells.iter() {
+            let own = matches!(
+                BattleEffect::of(def),
+                Some(
+                    BattleEffect::Rust
+                        | BattleEffect::IceComet
+                        | BattleEffect::Apocalypse
+                        | BattleEffect::WhisperingEcho
+                        | BattleEffect::ConjuringPact
+                )
+            );
+            if own || !def.casts.is_empty() {
+                assert!(best_cast(&fight, id) > 0.0, "{}", def.id);
+                judged += 1;
+            }
+        }
+        assert!(judged > 0, "Warlord has such spells");
         Ok(())
     }
 }

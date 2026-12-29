@@ -8,6 +8,8 @@ Patch(
     garrison: (neighbour_fortress: 1.0, neighbour_city: 0.3),
     // An army for conquest is raised from the start, not only once the wizard has the cities it wants.
     planning: (early_turn: 1),
+    // Aura of Majesty costs 200 mana and 12 a turn here, more than a young wizard has.
+    research: (late: [202 /* summoning_circle */, 205 /* detect_magic */, 58 /* aura_of_majesty */]),
     width: (wide_retorts: [1 /* warlord */, 302 /* benefactor */, 16 /* charismatic */, 15 /* conjurer */]),
     opinion: (
         contrast_factor: 1,

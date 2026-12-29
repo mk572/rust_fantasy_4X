@@ -174,13 +174,15 @@ levers!(MagicLevers {
     hero_prospect: f32,
     mana_per_soldier: f32,
     most_soldiers: f32,
+    sample_side: usize,
+    battle_casts: f32,
+    more_battle_spells: f32,
+    least_battle_share: f32,
     mana_wanted_percent: i32,
     most_paying_turns: i32,
     dear_spell: i32,
     max_casting_turns: i32,
     saving_turns: i32,
-    army_cap_base: usize,
-    army_cap_city: usize,
     explore_floor: u32,
     cure_percent: u32,
     recall_distance: u32,
@@ -638,7 +640,11 @@ levers!(
     /// The choice of research.
     ResearchLevers {
         mastery_turns: f32,
-        reform: f32
+        reform: f32,
+        late_turn: u32,
+    }
+    lists {
+        late: Vec<Id<SpellDef>>,
     }
 );
 
@@ -812,6 +818,7 @@ impl StrategyAiRules {
         let v = &mut self.spell_value;
         v.army_spells.retain(|s| !off(s.spell.num()));
         v.defence_spells.retain(|s| !off(s.spell.num()));
+        self.research.late.retain(|s| !off(s.num()));
         let o = &mut self.opinion;
         o.enchantments.retain(|s| !off(s.spell.num()));
         o.city_spells.retain(|(s, _)| !off(s.num()));
@@ -847,6 +854,11 @@ impl StrategyAiRules {
         for (what, n) in spells {
             if r.spells.try_get(n).is_none() {
                 p.dangling(F, "opinion", what, "spell", n);
+            }
+        }
+        for &n in self.research.late.iter() {
+            if r.spells.try_get(n).is_none() {
+                p.dangling(F, "research", "late", "spell", n);
             }
         }
         let v = &self.spell_value;

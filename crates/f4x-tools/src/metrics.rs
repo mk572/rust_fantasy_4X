@@ -1662,14 +1662,14 @@ mod tests {
 
     #[test]
     fn founded_cities_account_for_the_cities_a_wizard_ends_with() -> TestResult {
-        let mut world = f4x_master::Game::from(new_game(
-            shipped(),
-            &NewGame {
-                seed: 4,
-                all_ai: true,
-                ..NewGame::with_wizards(2)
-            },
-        )?);
+        let mut spec = NewGame {
+            seed: 4,
+            all_ai: true,
+            ..NewGame::with_wizards(2)
+        };
+        // A rebellion or a marriage moves a city, and only a human is told of it.
+        spec.settings.events.random_events = false;
+        let mut world = f4x_master::Game::from(new_game(shipped(), &spec)?);
         let players = [PlayerId(0), PlayerId(1)];
         let start: Vec<usize> = players
             .iter()

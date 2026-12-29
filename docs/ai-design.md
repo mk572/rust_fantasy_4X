@@ -129,10 +129,17 @@ there; `attack.rs` **when**.
 ## 6. Overland magic
 
 - **Research** (`wizardry::research_value`): the spell worth most per research point (its worth now for one
-  cast; a liked sort `like_share` cheaper; a battle spell only by what it adds with a first battle spell). The
-  Spell of Mastery comes first within `mastery_turns` or when racing, last before.
+  cast; a liked sort `like_share` cheaper). The Spell of Mastery comes first within `mastery_turns` or when racing,
+  last before. The spells of `research.late` are worth nothing before `late_turn` and lose every tie.
+- **Battle spells in research** (`spellhelper::BattleWorth`): the battle AI judges the spell's best cast in a sample
+  fight of the wizard's strongest fighters against the strongest enemies it sees; that, times the casts the skill pays
+  for (at most `battle_casts`), counts by what it is better than the best battle spell known, and at least by
+  `more_battle_spells` of itself. A spell without a use in that fight is worth `least_battle_share` of a fighter. So a
+  battle spell the battle AI cannot judge is never cast and hardly researched: teach it in `battle/cast.rs`.
 - **Casting** (`wizardry.rs`, `spellhelper.rs`, `intent.rs`): one score for every spell (section 14). It saves
-  up for summons, keeps a share of the reserve, and aims a finished spell (`resolve_paid`) or cancels it.
+  up for summons, keeps a share of the reserve, and aims a finished spell (`resolve_paid`) or cancels it. While it saves
+  for a creature it calls no lesser one. No size of army stops the summons, only a mana income that does not pay for the
+  creature. A spirit that joins nodes is called when one has work, never as a fighter.
 - **Intents are read from the effect**, not the spell number: the match over hooks has no catch-all, so a new
   effect needs a use before the code builds. Spells cast by other code are listed in `LEFT_ALONE`, checked by
   a test.

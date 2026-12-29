@@ -2,6 +2,7 @@
 
 use crate::rank::Rank;
 use crate::setting::strategy::{SplitLevers, StrategyAiRules};
+use f4x_def::half_int::HalfInt;
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::Rules;
 
@@ -318,11 +319,11 @@ fn liking(view: &PlayerView, k: Kind, traits: &crate::objective::Traits) -> f32 
     1.0 + boost.max(0) as f32 * view.levers().spell_value.boost_step
 }
 
-fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, thin: bool) -> bool {
+fn in_need(view: &PlayerView, a: &Appraised, spirit: bool, at_war: bool) -> bool {
     let def = view.spell(a.spell);
     match a.kind {
         Kind::Summon if spirit && summons_melder(view, def) => true,
-        Kind::Summon | Kind::SummonHero | Kind::Resurrection => thin,
+        Kind::Summon | Kind::SummonHero | Kind::Resurrection => at_war,
         Kind::Cross
         | Kind::Cure
         | Kind::Recall
@@ -623,25 +624,17 @@ fn set_split(player: f4x_core::player::PlayerId, (mana, research, skill): (u8, u
     }
 }
 
-fn category(rules: &Rules, def: &SpellDef) -> (Kind, bool) {
-    let battle_harm = def.contexts.contains(&CastContext::Battle)
-        && def
-            .effects
-            .iter()
-            .any(|r| matches!(r.effect, Effect::Damage { .. } | Effect::Slay { .. }));
-    (kind(rules, def), battle_harm)
-}
-
 fn research_value(
     ai: &Ai,
     view: &PlayerView,
     spell: SpellId,
     income: i32,
     traits: &crate::objective::Traits,
+    battle: &crate::spellhelper::BattleWorth,
 ) -> (u8, f32) {
     let def = view.spell(spell);
     let rules = &view.content().rules;
-    let (k, battle_harm) = category(rules, def);
+    let k = kind(rules, def);
     let cost = view.research_cost(spell).max(1) as f32;
     if k == Kind::Mastery {
         let turns = cost / income.max(1) as f32;
@@ -651,8 +644,8 @@ fn research_value(
     let worth = if def.reform {
         view.levers().research.reform
     } else if k == Kind::Other {
-        if battle_harm {
-            crate::spellhelper::battle_spell_gain(view)
+        if def.contexts.contains(&CastContext::Battle) {
+            battle.of_new(view, spell)
         } else {
             0.0
         }
@@ -701,12 +694,18 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         }
         let income = view.income().research;
         let traits = crate::objective::traits(&view);
-        let mut valued: Vec<((u8, f32), i32, SpellId)> = view
+        let battle = crate::spellhelper::BattleWorth::of(&view);
+        let levers = &view.levers().research;
+        let early = game.round() < levers.late_turn;
+        let mut valued: Vec<((u8, f32), bool, i32, SpellId)> = view
             .research_choices()
             .into_iter()
             .map(|s| {
+                let (class, worth) = research_value(ai, &view, s, income, &traits, &battle);
+                let late = levers.late.contains(&s);
                 (
-                    research_value(ai, &view, s, income, &traits),
+                    (class, if late && early { 0.0 } else { worth }),
+                    late,
                     view.research_cost(s),
                     s,
                 )
@@ -718,6 +717,7 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .then(b.0 .1.rank_cmp(&a.0 .1))
                 .then(a.1.cmp(&b.1))
                 .then(a.2.cmp(&b.2))
+                .then(a.3.cmp(&b.3))
         });
         valued.first().map(|&(.., s)| s)
     };
@@ -1274,11 +1274,6 @@ fn threat_square(view: &PlayerView) -> Option<Position> {
     best.map(|(_, square)| square)
 }
 
-fn army_cap(view: &PlayerView) -> usize {
-    let magic = view.levers().magic;
-    magic.army_cap_base + magic.army_cap_city * view.my_cities().len()
-}
-
 fn quick_enough(levers: &StrategyAiRules, cost: i32, power: i32) -> bool {
     let magic = levers.magic;
     cost <= magic.dear_spell || cost <= magic.max_casting_turns * power
@@ -1430,6 +1425,16 @@ fn recall_target(view: &PlayerView, unit: hecs::Entity) -> Target {
 fn upkeep_ok(view: &PlayerView, def: &SpellDef) -> bool {
     let income = view.income();
     income.split.mana - income.mana_upkeep - def.upkeep as i32 >= 0
+}
+
+/// The mana income pays for what the summoned creature costs each turn.
+fn creature_upkeep_ok(view: &PlayerView, spell: SpellId) -> bool {
+    let income = view.income();
+    let creature = view
+        .spell_facts(spell)
+        .and_then(|f| f.creature_upkeep)
+        .unwrap_or(HalfInt::ZERO);
+    income.split.mana - income.mana_upkeep >= creature
 }
 
 fn time_stops(def: &SpellDef) -> bool {
@@ -1650,12 +1655,12 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let traits = crate::objective::traits(&view);
         let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
-        let thin = !view.foes_at_war().is_empty() && fighters < army_cap(&view);
+        let at_war = !view.foes_at_war().is_empty();
         let need = view.levers().spell_value.need_multiplier;
         let mut keyed: Vec<(bool, f32, Appraised)> = appraise(ai, &view, &options, mana)
             .into_iter()
             .map(|a| {
-                let needed = if in_need(&view, &a, spirit, thin) {
+                let needed = if in_need(&view, &a, spirit, at_war) {
                     need
                 } else {
                     1.0
@@ -1683,9 +1688,11 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         {
             let def = view.spell(spell);
             if saving
+                && !priority_spirit(spell)
                 && matches!(
                     k,
-                    Kind::UnitBuff
+                    Kind::Summon
+                        | Kind::UnitBuff
                         | Kind::Cross
                         | Kind::CityBuff
                         | Kind::GlobalBuff
@@ -1716,8 +1723,9 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                     let conquering = crate::phase::phase(&view, game.round())
                         == crate::phase::Phase::Win
                         && crate::phase::goal(&view) == crate::phase::Goal::Conquest;
-                    now && (room || conquering)
-                        && (fighters < army_cap(&view) || (conquering && upkeep_ok(&view, def)))
+                    now && !summons_melder(&view, def)
+                        && (room || conquering)
+                        && creature_upkeep_ok(&view, spell)
                         && view.can_aim(spell, target)
                 }
                 Kind::SummonHero => {
@@ -1803,12 +1811,13 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             };
             if !wanted
                 && matches!(k, Kind::Summon | Kind::SummonHero)
+                && !summons_melder(&view, def)
                 && mana_before(view.levers(), cost) > mana
                 && mana_before(view.levers(), cost)
                     <= mana + view.levers().magic.saving_turns * net.max(0)
                 && room
                 && view.can_aim(spell, target)
-                && (k == Kind::SummonHero || fighters < army_cap(&view))
+                && (k == Kind::SummonHero || creature_upkeep_ok(&view, spell))
             {
                 saving = true;
             }
@@ -2142,13 +2151,69 @@ mod tests {
     }
 
     #[test]
+    fn a_large_army_does_not_stop_the_summons_but_unpaid_upkeep_does() -> TestResult {
+        let begun = |army: usize, upkeep_paid: bool| -> Result<bool, Box<dyn std::error::Error>> {
+            let (mut w, wanted) = summoner(0, 0)?;
+            let home = PlayerView::new(&w, P1).fortress().ok_or("a fortress")?;
+            spawn(&mut w, P1, home, 104 /* high_men_spearmen */, army);
+            // It has its spirit for the nodes, so the next summon is a fighter.
+            spawn(&mut w, P1, home, 154 /* magic_spirit */, 1);
+            treasury(&mut w, P1)?.mana = HalfInt::from_int(wanted + 500);
+            let share = if upkeep_paid {
+                (50, 50, 0)
+            } else {
+                (0, 100, 0)
+            };
+            w.command(set_split(P1, share));
+            cast(
+                &mut Ai::new(P1),
+                &mut Seat::new(&mut w, P1),
+                &mut Vec::new(),
+            );
+            Ok(w.wizard(P1).ok_or("a wizard")?.casting().is_some_and(|c| {
+                let def = shipped().rules.spells.get(c.spell);
+                // A spirit that joins nodes is called for its own reasons.
+                kind(&shipped().rules, def) == Kind::Summon
+                    && !summons_melder(&PlayerView::new(&w, P1), def)
+            }))
+        };
+        assert!(begun(1, true)?, "a small army");
+        assert!(begun(60, true)?, "a large army");
+        assert!(!begun(1, false)?, "no mana income for the creature");
+        Ok(())
+    }
+
+    #[test]
+    fn a_spell_for_the_late_game_is_researched_after_the_others() -> TestResult {
+        let mut w = fresh_game()?;
+        let late = levers().research.late.clone();
+        let choices = PlayerView::new(&w, P1).research_choices();
+        assert!(choices.iter().any(|s| !late.contains(s)), "another spell");
+        w.set_round(1);
+        research(&Ai::new(P1), &mut Seat::new(&mut w, P1), &mut Vec::new());
+        let taken = w
+            .wizard(P1)
+            .and_then(|m| m.researching())
+            .ok_or("research")?;
+        assert!(!late.contains(&taken), "{taken:?}");
+        Ok(())
+    }
+
+    #[test]
     fn research_is_valued_by_what_the_spell_would_do_now() -> TestResult {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         let ai = Ai::new(P0);
         let traits = |w: &World| crate::objective::traits(&PlayerView::new(w, P0));
         let value = |w: &World, s| {
             let view = PlayerView::new(w, P0);
-            research_value(&ai, &view, s, view.income().research, &traits(w))
+            research_value(
+                &ai,
+                &view,
+                s,
+                view.income().research,
+                &traits(w),
+                &crate::spellhelper::BattleWorth::of(&view),
+            )
         };
         let area = spell(203 /* disenchant_area */)?;
         let calm = value(&w, area);

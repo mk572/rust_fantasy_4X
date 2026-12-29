@@ -310,6 +310,16 @@
         mana_per_soldier: 20.0,
         // The most soldiers the spells of one battle are counted for.
         most_soldiers: 6.0,
+        // What a battle spell is worth in research: the battle AI judges it in a sample fight of the wizard's strongest
+        // fighters against the strongest enemies it sees, this many on each side (above 0).
+        sample_side: 4,
+        // A battle has room for this many casts of one spell, as far as the casting skill pays for them.
+        battle_casts: 3.0,
+        // A spell no better than the best battle spell known is still worth this share of its worth: it serves where the
+        // other does not.
+        more_battle_spells: 0.3,
+        // A battle spell that does nothing in the sample fight (a cure, a dispel) is worth this share of an average fighter.
+        least_battle_share: 0.1,
         // The mana wanted before a spell is begun, in percent of its cost.
         mana_wanted_percent: 150,
         // A spell that takes longer than this to pay for is not begun (above 0).
@@ -320,10 +330,6 @@
         max_casting_turns: 5,
         // A summon that this many turns of net mana income pay for is saved for.
         saving_turns: 15,
-        // The army up to which the AI summons: this many fighters,
-        army_cap_base: 12,
-        // and this many more per city.
-        army_cap_city: 2,
         // Unexplored squares a block must hold to be worth Earth Lore.
         explore_floor: 70,
         // Share of a stack's hit points (percent) that must be gone to be worth Nature's Cures.
@@ -1076,6 +1082,10 @@
         mastery_turns: 250.0,
         // What a reform is worth, in spearmen: it works for the whole realm from the turn it is known (a placeholder).
         reform: 30.0,
+        // Spells of use late in the game: worth nothing before this turn, and never taken before another spell of the
+        // same worth.
+        late_turn: 150,
+        late: [202 /* summoning_circle */, 205 /* detect_magic */],
     ),
     // What a wizard feels about the others, -100 to 100 (opinion.rs, docs/diplomacy.md section 5). Overrides: AIS_OPINION_<NAME>; none reaches the lists.
     opinion: (

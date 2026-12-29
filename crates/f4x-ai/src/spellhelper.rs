@@ -11,7 +11,7 @@ use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
 use f4x_def::rules::effects::Effect;
 use f4x_def::rules::unit_flag::UnitFlag;
-use f4x_def::rules::{CastContext, SpellDef, SpellId};
+use f4x_def::rules::{CastContext, Duration, SpellDef, SpellId, SpellTarget, UnitId};
 
 use crate::wizardry::Kind;
 
@@ -1125,12 +1125,15 @@ pub(crate) fn worth_at(
         Kind::Resurrection => target.map_or(0.0, |_| resurrection_worth(view, spell)),
         Kind::Mastery | Kind::Other => cost / (1.0 + upkeep),
     };
-    let affinity = view.wizard().map_or(1.0, |w| {
+    base * affinity(view, def)
+}
+
+fn affinity(view: &PlayerView, def: &SpellDef) -> f32 {
+    view.wizard().map_or(1.0, |w| {
         let total = w.total_books().max(1) as f32;
         let books = w.books_in(def.realm) as f32 / total;
         1.0 + view.levers().magic.rate_affinity * books
-    });
-    base * affinity
+    })
 }
 
 fn has_battle_spell(view: &PlayerView) -> bool {
@@ -1161,12 +1164,88 @@ fn mana_soldiers(view: &PlayerView) -> f32 {
     (usable_mana(view) / levers.mana_per_soldier).min(levers.most_soldiers) * average_strength(view)
 }
 
-pub(crate) fn battle_spell_gain(view: &PlayerView) -> f32 {
-    if has_battle_spell(view) {
-        0.0
-    } else {
-        mana_soldiers(view)
+/// What battle spells are worth to the wizard in a fight like those it has before it.
+pub(crate) struct BattleWorth {
+    sample: Option<f4x_battle::battle::Battle>,
+    best_known: f32,
+}
+
+impl BattleWorth {
+    pub(crate) fn of(view: &PlayerView) -> Self {
+        let mut worth = Self {
+            sample: sample_fight(view),
+            best_known: 0.0,
+        };
+        let known = view.wizard().map(|w| w.known()).unwrap_or_default();
+        worth.best_known = known
+            .iter()
+            .filter(|&&s| view.spell(s).contexts.contains(&CastContext::Battle))
+            .map(|&s| worth.alone(view, s))
+            .fold(0.0, f32::max);
+        worth
     }
+
+    /// The worth of a battle spell the wizard does not know yet, beside the best it knows.
+    pub(crate) fn of_new(&self, view: &PlayerView, spell: SpellId) -> f32 {
+        let alone = self.alone(view, spell);
+        let share = view.levers().magic.more_battle_spells;
+        (alone - self.best_known).max(alone * share) * affinity(view, view.spell(spell))
+    }
+
+    fn alone(&self, view: &PlayerView, spell: SpellId) -> f32 {
+        let levers = view.levers().magic;
+        let least = levers.least_battle_share * average_strength(view);
+        let once = (self.sample.as_ref())
+            .map_or(0.0, |b| crate::battle::cast::best_cast(b, spell))
+            .max(least);
+        let cost = view
+            .spell_facts(spell)
+            .and_then(|f| f.battle_cost)
+            .map_or(1, |c| c.max(1));
+        let skill = view
+            .wizard()
+            .map_or(0, |w| w.casting_skill(&view.content().rules));
+        // A spell over the whole field is cast once a battle.
+        let most = if view.spell(spell).battle_target() == SpellTarget::Battlefield
+            && view.spell(spell).duration != Duration::Instant
+        {
+            1.0
+        } else {
+            levers.battle_casts
+        };
+        once * (skill.max(1) as f32 / cost as f32).min(most)
+    }
+}
+
+/// The strongest fighters of the wizard against the strongest enemies it sees; with none of one side seen, the
+/// other side fights its like.
+fn sample_fight(view: &PlayerView) -> Option<f4x_battle::battle::Battle> {
+    let side = view.levers().magic.sample_side;
+    let strongest = |units: Vec<hecs::Entity>| -> Vec<UnitId> {
+        let mut rated: Vec<(f32, UnitId)> = units
+            .into_iter()
+            .filter(|&u| is_fighter(view, u))
+            .filter_map(|u| Some((view.unit_power(u), UnitId::new(view.unit_def(u)?.num))))
+            .collect();
+        rated.sort_by(|a, b| b.0.rank_cmp(&a.0).then(a.1.num().cmp(&b.1.num())));
+        rated.into_iter().take(side).map(|(_, id)| id).collect()
+    };
+    let mut foes = view.foes_at_war();
+    if foes.is_empty() {
+        foes = view.known_cities().into_iter().map(|(_, o, _)| o).collect();
+        foes.retain(|&p| p != view.me());
+        foes.sort_unstable();
+        foes.dedup();
+    }
+    let ours = strongest(view.my_units());
+    let theirs = strongest(foes.iter().flat_map(|&p| view.seen_units_of(p)).collect());
+    let (ours, theirs) = match (ours.is_empty(), theirs.is_empty()) {
+        (true, true) => return None,
+        (true, false) => (theirs.clone(), theirs),
+        (false, true) => (ours.clone(), ours),
+        (false, false) => (ours, theirs),
+    };
+    Some(crate::battle::cast::sample(view.content(), &ours, &theirs))
 }
 
 pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
@@ -1972,6 +2051,35 @@ mod tests {
             * most_gain;
         let worth = trained_worth(&view, city, altar);
         assert!(worth > 0.0 && worth <= bound, "{worth} {bound}");
+        Ok(())
+    }
+
+    #[test]
+    fn every_battle_spell_is_worth_research_and_a_known_one_makes_its_like_worth_less() -> TestResult
+    {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let home = at(INLAND_CITY.0, INLAND_CITY.1);
+        spawn(&mut w, P0, home, 104 /* high_men_spearmen */, 4);
+        let bolt = SpellId::new(82 /* fire_bolt */);
+        let before = {
+            let view = PlayerView::new(&w, P0);
+            let worth = BattleWorth::of(&view);
+            let nothing: Vec<&str> = view
+                .content()
+                .rules
+                .spells
+                .iter()
+                .filter(|(_, d)| d.contexts.contains(&CastContext::Battle))
+                .filter(|&(id, _)| worth.of_new(&view, id) <= 0.0)
+                .map(|(_, d)| d.id.as_str())
+                .collect();
+            assert!(nothing.is_empty(), "worth nothing: {nothing:?}");
+            worth.of_new(&view, bolt)
+        };
+        assert!(w.cheat_learn_spell(P0, bolt));
+        let view = PlayerView::new(&w, P0);
+        let after = BattleWorth::of(&view).of_new(&view, bolt);
+        assert!(after < before && after > 0.0, "{after} {before}");
         Ok(())
     }
 }
