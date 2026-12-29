@@ -2,6 +2,7 @@
 //! global modifiers in one sum, lasting spells, life steal hits, battlefield spells.
 
 use f4x_def::rules::standing::{aimed_at_units, holds, Whose};
+use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use f4x_def::content::Content;
@@ -17,10 +18,11 @@ use f4x_def::rules::stats::{
 };
 use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use f4x_def::rules::{
-    shared_hits, Ability, Id, LevelPathDef, MovementType, Rules, SpellId, UnitDef, UnitKind,
+    shared_hits, Ability, GroundGift, Id, LevelPathDef, MovementType, Rules, SpellId, UnitDef,
+    UnitKind,
 };
 
-use super::sheet::WizardSheet;
+use super::sheet::{Sheet, WizardSheet};
 use super::BattleUnit;
 use crate::Side;
 use f4x_def::rules::weapon::{caster_mana_of, caster_mana_with, ranged_kind_of, weapon_shot_of};
@@ -69,6 +71,75 @@ pub struct Stats {
     /// Saving rolls a spell asks of the unit beyond the first, all of which must succeed.
     pub save_rolls: i32,
     pub thrown_plus: i32,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Ground {
+    pub sea: bool,
+    pub node: Option<f4x_def::rules::Realm>,
+}
+
+/// The gifts of the ground a unit has where it stands, and the thrown attacks its shots are where it lacks them.
+#[derive(Default)]
+struct OfGround<'a> {
+    gifts: Vec<(Ability, &'a GroundGift)>,
+    throws: Vec<Ability>,
+}
+
+impl OfGround<'_> {
+    fn lost(&self) -> impl Iterator<Item = Ability> + '_ {
+        let effects = self.gifts.iter().flat_map(|(_, g)| &g.effects);
+        effects.filter_map(|rule| match rule.effect {
+            Effect::RevokeAbility(a) => Some(a),
+            _ => None,
+        })
+    }
+
+    fn on<'s>(&self, sheet: &'s Sheet, rules: &Rules) -> Cow<'s, Sheet> {
+        if self.gifts.is_empty() && self.throws.is_empty() {
+            return Cow::Borrowed(sheet);
+        }
+        let mut sheet = sheet.clone();
+        for &thrown in &self.throws {
+            throw_the_shots(&mut sheet, thrown, rules);
+        }
+        for (ability, gift) in &self.gifts {
+            let given =
+                f4x_def::rules::stats::passive_modifiers(&gift.effects, Source::Ability(*ability));
+            sheet.modifiers.extend(given);
+            for rule in &gift.effects {
+                if let Effect::GrantAbility(granted) = rule.effect {
+                    if !sheet.abilities.contains(&granted) {
+                        sheet.abilities.push(granted);
+                    }
+                }
+            }
+        }
+        for lost in self.lost() {
+            sheet.abilities.retain(|&a| a != lost);
+            for &flag in &rules.abilities.get(lost).flags {
+                sheet.flags = sheet.flags.without(flag);
+            }
+        }
+        Cow::Owned(sheet)
+    }
+}
+
+fn throw_the_shots(sheet: &mut Sheet, thrown: Ability, rules: &Rules) {
+    use f4x_def::rules::damage_type::Delivery;
+    let Some(shot) = sheet.base.remove(&Stat::Ranged) else {
+        return;
+    };
+    *sheet.base.entry(Stat::Thrown).or_insert(HalfInt::ZERO) += shot;
+    sheet.base.remove(&Stat::Ammo);
+    sheet.ranged_kind = RangedKind::None;
+    sheet.abilities.retain(|&a| {
+        let attack = rules.abilities.try_get(a).and_then(|d| d.attack.as_ref());
+        attack.is_none_or(|attack| attack.delivery != Delivery::Ranged)
+    });
+    if !sheet.abilities.contains(&thrown) {
+        sheet.abilities.push(thrown);
+    }
 }
 
 /// What the global enchantments and reforms of both sides do to a unit.
@@ -412,9 +483,52 @@ impl BattleUnit {
         }
     }
 
+    /// Worked out from what the unit is now: a spell of the battle can take it under and bring it up again.
+    fn of_ground<'a>(&self, rules: &'a Rules) -> OfGround<'a> {
+        let Some(ground) = self.ground else {
+            return OfGround::default();
+        };
+        let bound: Vec<(Ability, &GroundGift)> = (self.sheet.abilities.iter())
+            .filter_map(|&a| Some((a, rules.abilities.try_get(a)?.on_ground.as_ref()?)))
+            .collect();
+        if bound.is_empty() {
+            return OfGround::default();
+        }
+        let mut has = self.sheet.abilities.clone();
+        for l in &self.lasting {
+            has.extend(l.grants.iter().copied());
+            for rule in &rules.spells.get(l.spell).effects {
+                if let Effect::RevokeAbility(lost) = rule.effect {
+                    has.retain(|&a| a != lost);
+                }
+            }
+        }
+        let kept = &self.owner().globals;
+        let (gifts, missed): (Vec<_>, Vec<_>) = bound.into_iter().partition(|(_, g)| {
+            (g.sea && ground.sea)
+                || (g.node.is_some() && g.node == ground.node)
+                || g.with.iter().any(|a| has.contains(a))
+                || g.under.is_some_and(|s| kept.contains(&s))
+        });
+        OfGround {
+            gifts,
+            throws: missed.iter().filter_map(|(_, g)| g.shots_need_it).collect(),
+        }
+    }
+
+    /// The sheet with what the ground gives the unit and takes from it now.
+    pub fn standing_sheet(&self) -> Cow<'_, Sheet> {
+        match self.rules() {
+            Some(rules) => self.of_ground(rules).on(&self.sheet, rules),
+            None => Cow::Borrowed(&self.sheet),
+        }
+    }
+
     fn derive(&self) -> Stats {
-        let sheet = &self.sheet;
         let rules = self.rules();
+        let of_ground = rules.map_or_else(OfGround::default, |r| self.of_ground(r));
+        let standing = rules.map_or(Cow::Borrowed(&self.sheet), |r| of_ground.on(&self.sheet, r));
+        let sheet: &Sheet = &standing;
         let def = rules.and_then(|r| self.def(r));
         let mut mods = sheet.modifiers.clone();
         let mut level = 0;
@@ -628,6 +742,9 @@ impl BattleUnit {
             }
         }
         s.abilities.retain(|a| !of_globals.lost.contains(a));
+        for lost in of_ground.lost() {
+            s.abilities.retain(|&a| a != lost);
+        }
         s.save_rolls = compute(Stat::SaveRolls, 0, &mods).max(0);
         s.thrown_plus = compute(Stat::ThrownToHit, 0, &mods);
         let by_figures = compute(Stat::ThrownByFigures, 0, &mods);

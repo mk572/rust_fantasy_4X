@@ -160,6 +160,7 @@ levers!(BuildingLevers {
     horizon: f32,
     spare_production: f32,
     first_gain: f32,
+    arms_reform: f32,
 });
 
 levers!(ForgeLevers {

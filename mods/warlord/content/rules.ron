@@ -283,6 +283,15 @@ Patch(
             (retort: 303, holding: [8]),
             (retort: 301, fewer_realms_than: 3),
         ],
+        // `AICustomWizard.CAS`, from the level Advanced on: who is made again, the Specialist for one of more than eight books
+        // of one realm, and the Procurator for a book of the main realm (`RND(60 / realms) < 12`: 60, 80 and 100 percent).
+        // The script's last line takes its "made again" back (`REROLL=0`); here it counts, as its comments say.
+        finish: Some((
+            over: 2,
+            never_focused: [(1 /* warlord */, Death), (18 /* cult_leader */, Sorcery), (15 /* conjurer */, Life)],
+            focused_retort: Some((retort: 23 /* specialist */, books_over: 8, other_books: 1)),
+            many_realms: Some((retort: 301 /* procurator */, realms: 3, percent_a_realm: 20)),
+        )),
         // How many of the others are Myrran, with a human who is not and one who is (`MinimalMyrranWizards` and
         // `MaximalMyrranWizards`): most start on the plane of the human.
         myrran: [

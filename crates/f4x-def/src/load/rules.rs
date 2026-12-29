@@ -474,6 +474,11 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     for step in &mut sw.rank_steps {
         step.lottery_more.retain(on);
     }
+    if let Some(finish) = &mut sw.finish {
+        finish.never_focused.retain(|(r, _)| on(r));
+        finish.focused_retort = finish.focused_retort.take().filter(|f| on(&f.retort));
+        finish.many_realms = finish.many_realms.take().filter(|m| on(&m.retort));
+    }
     sw.vetoes.retain(|v| on(&v.retort));
     sw.vetoes.retain_mut(|v| {
         let asked = !v.holding.is_empty();
@@ -917,7 +922,14 @@ fn check_config(r: &Rules, p: &mut Issues) {
             sw.vetoes
                 .iter()
                 .flat_map(|v| std::iter::once(v.retort).chain(v.holding.iter().copied())),
-        );
+        )
+        .chain(sw.finish.iter().flat_map(|f| {
+            f.never_focused
+                .iter()
+                .map(|(r, _)| *r)
+                .chain(f.focused_retort.iter().map(|r| r.retort))
+                .chain(f.many_realms.iter().map(|r| r.retort))
+        }));
     for n in named {
         if r.retorts.try_get(n).is_none() {
             p.dangling(F, "", "scratch_wizards", "retort", n.num());

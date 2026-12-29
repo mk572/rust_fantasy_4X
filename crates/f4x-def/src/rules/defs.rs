@@ -1299,6 +1299,9 @@ pub struct RetortDef {
     pub hero_growth: Option<HeroGrowth>,
     #[serde(default)]
     pub library_favors: Option<LibraryFavor>,
+    /// Spells its wizard can research whatever its library, and always has among the ones to choose from.
+    #[serde(default)]
+    pub always_offered: Vec<SpellId>,
     #[serde(default)]
     pub trained: Vec<GenericGift>,
     #[serde(default)]
@@ -1542,6 +1545,8 @@ pub struct ScratchWizardRules {
     #[serde(default)]
     pub vetoes: Vec<ScratchVeto>,
     #[serde(default)]
+    pub finish: Option<ScratchFinish>,
+    #[serde(default)]
     pub myrran: Vec<ScratchMyrran>,
     /// The share of `myrran` holds for the ready-made wizards too: wizards are made Myrran, or ordinary, until it
     /// fits, where without this the whole set is drawn again.
@@ -1586,6 +1591,41 @@ pub struct ScratchRankStep {
     pub lead_percent_more: u8,
     #[serde(default)]
     pub lottery_more: Vec<Id<RetortDef>>,
+}
+
+/// A last look at each wizard made from nothing on the ranks above `over`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScratchFinish {
+    pub over: u8,
+    /// A wizard of one realm (`focused`) with this retort is made again.
+    #[serde(default)]
+    pub never_focused: Vec<(Id<RetortDef>, Realm)>,
+    #[serde(default)]
+    pub focused_retort: Option<FocusedRetort>,
+    #[serde(default)]
+    pub many_realms: Option<ManyRealmsRetort>,
+}
+
+/// The retort of the wizards of one realm.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FocusedRetort {
+    pub retort: Id<RetortDef>,
+    /// Who has more books than this, all of one realm, gets it for one of them.
+    pub books_over: u8,
+    /// Who has it and more books than this of other realms, or is made of two realms, is made again.
+    pub other_books: u8,
+}
+
+/// The retort of the wizards of many realms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManyRealmsRetort {
+    pub retort: Id<RetortDef>,
+    pub realms: u8,
+    /// The chance, for each realm it has books of, to get it for a book of its main realm.
+    pub percent_a_realm: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

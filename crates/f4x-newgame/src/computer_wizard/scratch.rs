@@ -1,7 +1,7 @@
 //! Computer wizards made from nothing (`WizardWay::Scratch`), after Caster of Magic (`MAGIC.EXE`
 //! overlay 56, near 0x1164; `docs/game-settings.md` 4.8).
 
-use f4x_core::rules::{Realm, ScratchShape, ScratchWizardRules, WizardDef};
+use f4x_core::rules::{Realm, ScratchFinish, ScratchShape, ScratchWizardRules, WizardDef};
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::{
     preset_build_of, retort_available, retort_excluded, retort_in_game, WizardBuild,
@@ -56,7 +56,14 @@ impl Maker<'_> {
         b.books.insert(realm, n);
     }
 
-    fn shaped(&self, b: &mut WizardBuild, shape: &ScratchShape, lead: u32, rng: &mut GameRng) {
+    /// Returns the realms the wizard is made of.
+    fn shaped<'s>(
+        &self,
+        b: &mut WizardBuild,
+        shape: &'s ScratchShape,
+        lead: u32,
+        rng: &mut GameRng,
+    ) -> &'s [Realm] {
         let option = loop {
             let o = &shape.options[rng.roll(shape.options.len() as u32) as usize - 1];
             if !(self.ban && o.realms.contains(&Realm::Life) && o.realms.contains(&Realm::Death)) {
@@ -82,6 +89,70 @@ impl Maker<'_> {
                 self.give(b, r);
             }
         }
+        &option.realms
+    }
+
+    /// Gives the retort for a book of the main realm.
+    fn trade(&self, b: &mut WizardBuild, retort: Retort, realms: &[Realm]) {
+        let main = realms.iter().copied().max_by_key(|&r| b.books_in(r));
+        let Some(books) = main.and_then(|r| b.books.get_mut(&r)).filter(|n| **n > 1) else {
+            return;
+        };
+        *books -= 1;
+        self.give(b, retort);
+        if !b.retorts.contains(&retort) {
+            if let Some(books) = main.and_then(|r| b.books.get_mut(&r)) {
+                *books += 1;
+            }
+        }
+    }
+
+    /// Whether the wizard may stay as it is; otherwise it is made again.
+    pub(super) fn finished(
+        &self,
+        b: &mut WizardBuild,
+        finish: &ScratchFinish,
+        realms: &[Realm],
+        rng: &mut GameRng,
+    ) -> bool {
+        let focused = match realms {
+            [one] => Some(*one),
+            _ => None,
+        };
+        let refused = |(retort, realm): &(Retort, Realm)| {
+            focused == Some(*realm) && b.retorts.contains(retort)
+        };
+        if finish.never_focused.iter().any(refused) {
+            return false;
+        }
+        if let Some(f) = &finish.focused_retort {
+            let others = |b: &WizardBuild, realm| {
+                b.books
+                    .values()
+                    .sum::<u8>()
+                    .saturating_sub(b.books_in(realm))
+            };
+            if let Some(realm) = focused {
+                let alone = others(b, realm) == 0 && b.books_in(realm) > f.books_over;
+                if alone && !b.retorts.contains(&f.retort) {
+                    self.trade(b, f.retort, realms);
+                }
+            }
+            let fits = focused.is_some_and(|realm| others(b, realm) <= f.other_books);
+            if b.retorts.contains(&f.retort) && !fits {
+                return false;
+            }
+        }
+        if let Some(m) = &finish.many_realms {
+            let held = b.books.values().filter(|&&n| n > 0).count() as u32;
+            if held >= u32::from(m.realms)
+                && !b.retorts.contains(&m.retort)
+                && Self::chance(rng, held * u32::from(m.percent_a_realm))
+            {
+                self.trade(b, m.retort, realms);
+            }
+        }
+        true
     }
 
     pub(super) fn vetoed(&self, b: &WizardBuild, retort: Retort) -> bool {
@@ -112,7 +183,7 @@ impl Maker<'_> {
             preset: true,
         };
         let focused = Self::chance(rng, u32::from(sw.focused_percent));
-        self.shaped(
+        let realms = self.shaped(
             &mut b,
             if focused { &sw.focused } else { &sw.paired },
             lead,
@@ -148,6 +219,10 @@ impl Maker<'_> {
                 }
                 self.give(&mut b, r);
             }
+        }
+        let finish = sw.finish.as_ref().filter(|f| rank > f.over);
+        if finish.is_some_and(|f| !self.finished(&mut b, f, realms, rng)) {
+            return None;
         }
         Some(b)
     }

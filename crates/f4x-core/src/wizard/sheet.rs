@@ -563,6 +563,17 @@ pub fn casting_cost(
     cost
 }
 
+fn always_offered<'a>(
+    content: &'a Content,
+    retorts: &'a BTreeSet<Retort>,
+) -> impl Iterator<Item = SpellId> + 'a {
+    let held = retorts
+        .iter()
+        .filter_map(|&r| content.rules.retorts.try_get(r));
+    held.flat_map(|d| d.always_offered.iter().copied())
+        .filter(|s| content.rules.spells.is_on(s.num()))
+}
+
 pub struct WizardMut<'a> {
     ecs: &'a mut hecs::World,
     entity: hecs::Entity,
@@ -767,6 +778,9 @@ impl<'a> WizardMut<'a> {
                 })
                 .map(|(id, _)| id),
         );
+        let always: Vec<SpellId> = always_offered(content, &retorts).collect();
+        available.extend(always.iter().copied());
+        offered.splice(0..0, always);
         let given = library
             .always_known
             .iter()
@@ -780,6 +794,7 @@ impl<'a> WizardMut<'a> {
                     .flat_map(|(_, spells)| spells.iter().copied()),
             );
         known.extend(given);
+        offered.retain(|s| !known.contains(s));
         *self.get_mut::<KnownSpells>() = KnownSpells {
             researchable: available.difference(&known).copied().collect(),
             starting: known.clone(),
@@ -965,6 +980,13 @@ impl<'a> WizardMut<'a> {
             .into_iter()
             .filter(|s| researchable.contains(s) && content.rules.spells.is_on(s.num()))
             .collect();
+        let retorts = self.view().retorts();
+        for spell in always_offered(content, &retorts) {
+            let open = researchable.contains(&spell) && !candidates.contains(&spell);
+            if open && candidates.len() < slots {
+                candidates.push(spell);
+            }
+        }
         *self.get_mut::<Candidates>() = Candidates(candidates.clone());
         while candidates.len() < slots {
             let pool = self.view().research_pool(content);

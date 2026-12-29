@@ -6513,3 +6513,69 @@ fn denouncement_tells_its_own_numbers_against_the_wizard_it_names() {
         assert_eq!(told, Some(own), "{name}: {events:?}");
     }
 }
+
+#[test]
+fn a_spell_a_retort_always_offers_is_among_the_choices_until_it_is_known() {
+    for (name, mut w, p, _) in games() {
+        let outlander = outlander_of(&w);
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let offers: Vec<(Retort, Vec<SpellId>)> = (rules.rules.retorts.iter())
+            .filter(|(_, d)| !d.always_offered.is_empty())
+            .map(|(r, d)| (r, d.always_offered.clone()))
+            .collect();
+        assert!(!offers.is_empty(), "{name}: a retort that offers a spell");
+        for (retort, spells) in offers {
+            for (books, retorts) in [
+                (one_book(), vec![retort]),
+                (Vec::new(), vec![retort, outlander]),
+            ] {
+                w.init_wizard(p, &books, &retorts, None).expect("a wizard");
+                w.world.refill_research(p, &mut w.rng);
+                let offered = w.wizard(p).expect("a wizard").candidates();
+                for &spell in &spells {
+                    let times = offered.iter().filter(|&&s| s == spell).count();
+                    assert_eq!(times, 1, "{name}: {retorts:?} is offered {offered:?}");
+                }
+            }
+            w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
+            assert!(w.wizard(p).is_some(), "{name}");
+        }
+    }
+}
+
+/// The manual: a Warlord's units "exceed their normal veterancy limit by one level".
+#[test]
+fn a_retort_that_raises_the_level_raises_it_beyond_what_experience_gives() {
+    for (name, mut w, p, city) in games() {
+        let rules = std::sync::Arc::clone(&w.shared_content());
+        let plus = |d: &RetortDef| {
+            (d.effects.iter()).any(|r| {
+                matches!(
+                    r.effect,
+                    Effect::Modify {
+                        stat: Stat::UnitLevels,
+                        ..
+                    }
+                )
+            })
+        };
+        let (retort, _) = (rules.rules.retorts.iter())
+            .find(|(_, d)| plus(d))
+            .expect("a retort that raises levels");
+        let (kind, most) = (rules.rules.units.iter())
+            .find_map(|(u, d)| {
+                let path = rules.rules.level_paths.get(d.level_path?);
+                (!path.bonus.is_empty()).then(|| (u, path.levels.clone()))
+            })
+            .expect("a unit with levels");
+        let at = w.city_position(city).expect("a place");
+        let unit = w.spawn_unit(p, at, kind);
+        let top = most.iter().map(|l| l.xp).max().expect("a level");
+        w.scenario_set_experience(unit, top);
+        w.init_wizard(p, &one_book(), &[], None).expect("a wizard");
+        assert_eq!(w.units().unit_level(unit), most.len() - 1, "{name}");
+        w.init_wizard(p, &one_book(), &[retort], None)
+            .expect("a wizard");
+        assert_eq!(w.units().unit_level(unit), most.len(), "{name}");
+    }
+}

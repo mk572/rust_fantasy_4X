@@ -17,7 +17,7 @@
         // Research takes 75% (`ConjurerResearchMultiplier`).
         (num: 15 /* conjurer */, outlander_odds: 1, cost: 1, requires: [], effects: [(condition: SpellIs(Summoning), effect: Modify(stat: SpellCostPercent, op: Add, value: -25)), (condition: SpellIs(Summoning), effect: Modify(stat: ResearchIncome, op: Percent, value: 33)), (effect: Modify(stat: UnitManaUpkeepPercent, op: Percent, value: -25))]),
         (num: 16 /* charismatic */, outlander_odds: 1, cost: 1, persuasion: 2, requires: [], effects: [(effect: Modify(stat: DiplomacyGainPercent, op: Percent, value: 100)), (effect: Modify(stat: DiplomacyLossPercent, op: Percent, value: -50)), (effect: Modify(stat: HireCostPercent, op: Percent, value: -50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))]),
-        (num: 17 /* artificer */, outlander_odds: 3, cost: 1, requires: [], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))],
+        (num: 17 /* artificer */, outlander_odds: 3, cost: 1, requires: [], always_offered: [210 /* create_artifact */], effects: [(condition: SpellIs(Crafting), effect: Modify(stat: SpellCostPercent, op: Add, value: -50))],
             // `CreateUnit.CAS`: the machines (Custom19 1, the `mechanical` ability) the wizard trains.
             trained: [
                 (gift: Modify(stat: Melee, op: Add, value: 1), with: Some(141 /* mechanical */)),

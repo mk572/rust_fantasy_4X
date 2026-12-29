@@ -287,6 +287,8 @@
         spare_production: 0.5,
         // A building goes before soldiers when it brings this much for each production within the horizon.
         first_gain: 1.0,
+        // Each technology it knows that makes its soldiers better raises that by this share, so that they come sooner.
+        arms_reform: 0.25,
     ),
     // The forge cities and the dismissal of cheap units late in the game.
     forge: (

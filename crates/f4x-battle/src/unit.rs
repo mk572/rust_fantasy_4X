@@ -27,7 +27,7 @@ pub use field_bonus::{FieldBonus, UnitNow};
 pub use lasting::{Lasting, LastingCurse};
 pub use sheet::{Headquarters, HeroSheet, Sheet, WizardSheet};
 use stats::Memo;
-pub use stats::Stats;
+pub use stats::{Ground, Stats};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
     Active,
@@ -72,6 +72,10 @@ pub struct BattleUnit {
     /// What its wizard's tactics give it where it stands.
     #[serde(default)]
     pub given_by_ground: f4x_def::rules::unit_flag::UnitFlags,
+    /// The ground of the battle, for the abilities that work on one kind of it (`AbilityDef::on_ground`); none before
+    /// it is in one.
+    #[serde(default)]
+    ground: Option<Ground>,
     /// Turns of its side that frost still holds it.
     #[serde(default)]
     pub frozen: u32,
@@ -407,6 +411,11 @@ impl BattleUnit {
             || (effects.contains(UnitEffect::Holds) && (!webbed || self.held_by_web(rules)))
     }
 
+    pub(crate) fn stand_on(&mut self, ground: Ground) {
+        self.ground = Some(ground);
+        self.memo.clear();
+    }
+
     pub fn from_sheet(side: Side, sheet: Sheet, figures: u32) -> Self {
         Self {
             id: 0,
@@ -415,6 +424,7 @@ impl BattleUnit {
             heroism: Vec::new(),
             lost_to_fields: Default::default(),
             given_by_ground: Default::default(),
+            ground: None,
             frozen: 0,
             surge_mana: 0,
             surge_regain: 0,

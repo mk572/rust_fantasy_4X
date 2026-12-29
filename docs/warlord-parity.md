@@ -34,7 +34,7 @@ Open as of 2026-12-27. Parity is with the mod, so an effect that is rare or rand
 | `CCost.CAS` | checked: `spell_prices` (`warlord.md`, "Prices of spells") |
 | `Eco*.CAS`, `ProdCost.CAS` | the economy rules in `warlord.md` ("City economy"), read line by line |
 | `OverlandEndTurn.CAS` | the land of the world and the score options are in |
-| `OLSpell.CAS`, `COSpell.CAS` | read; open: the resistance rolls of Hierophany and Rust under Fate Mastery |
+| `OLSpell.CAS`, `COSpell.CAS` | read; the second resistance roll under Dance of Death counts for every spell that asks for one, Divine Judgement too |
 | `DisInfo.CAS` | checked: it only draws |
 | `EnterGame.CAS` | read: the wild game on tundra is in; the rest are score options and repairs of old saves |
 | `MASTER.CAS` | only the names of numbers |

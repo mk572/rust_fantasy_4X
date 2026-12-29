@@ -238,67 +238,6 @@ impl BattleFacts {
         }
     }
 
-    fn give_ground_gifts(&self, unit: &mut BattleUnit, ocean: bool) {
-        use f4x_def::rules::effects::Effect;
-        use f4x_def::rules::stats::{passive_modifiers, Source};
-        let abilities = &self.content.rules.abilities;
-        let kept = &self.side(unit.side).wizard.globals;
-        let has = |a: &f4x_def::rules::Id<f4x_def::rules::AbilityDef>| {
-            unit.has(f4x_def::rules::Ability::new(a.num()))
-        };
-        let (gifts, missed): (Vec<_>, Vec<_>) = unit
-            .sheet()
-            .abilities
-            .iter()
-            .filter_map(|&a| Some((a, abilities.try_get(a)?.on_ground.clone()?)))
-            .partition(|(_, g)| {
-                (g.sea && ocean)
-                    || (g.node.is_some() && g.node == self.ground.node_site)
-                    || g.with.iter().any(has)
-                    || g.under.is_some_and(|s| kept.contains(&s))
-            });
-        for thrown in missed.iter().filter_map(|(_, g)| g.shots_need_it) {
-            self.throw_the_shots(unit, f4x_def::rules::Ability::new(thrown.num()));
-        }
-        if gifts.is_empty() {
-            return;
-        }
-        let sheet = unit.sheet_mut();
-        for (a, gift) in gifts {
-            sheet
-                .modifiers
-                .extend(passive_modifiers(&gift.effects, Source::Ability(a)));
-            for rule in &gift.effects {
-                if let Effect::GrantAbility(granted) = rule.effect {
-                    let granted = f4x_def::rules::Ability::new(granted.num());
-                    if !sheet.abilities.contains(&granted) {
-                        sheet.abilities.push(granted);
-                    }
-                }
-            }
-        }
-    }
-
-    fn throw_the_shots(&self, unit: &mut BattleUnit, thrown: f4x_def::rules::Ability) {
-        use f4x_def::rules::damage_type::{Delivery, RangedKind};
-        use f4x_def::rules::stats::Stat;
-        let abilities = &self.content.rules.abilities;
-        let sheet = unit.sheet_mut();
-        let Some(shot) = sheet.base.remove(&Stat::Ranged) else {
-            return;
-        };
-        *sheet.base.entry(Stat::Thrown).or_insert(HalfInt::ZERO) += shot;
-        sheet.base.remove(&Stat::Ammo);
-        sheet.ranged_kind = RangedKind::None;
-        sheet.abilities.retain(|&a| {
-            let attack = abilities.try_get(a).and_then(|d| d.attack.as_ref());
-            attack.is_none_or(|attack| attack.delivery != Delivery::Ranged)
-        });
-        if !sheet.abilities.contains(&thrown) {
-            sheet.abilities.push(thrown);
-        }
-    }
-
     fn give_city_cover(&self, unit: &mut BattleUnit) {
         let Some(city) = &self.ground.city else {
             return;
@@ -439,7 +378,10 @@ impl Battle {
                 .iter()
                 .map(|&i| {
                     let mut bu = group[i].build(side, &facts.content);
-                    facts.give_ground_gifts(&mut bu, ocean);
+                    bu.stand_on(crate::unit::Ground {
+                        sea: ocean,
+                        node: facts.ground.node_site,
+                    });
                     if side == Side::Defender {
                         facts.give_city_cover(&mut bu);
                     }

@@ -99,7 +99,8 @@ there; `attack.rs` **when**.
 ## 5. Economy and growth
 
 - **Production** (`builder.rs`): for a city with nothing, Housing or Trade Goods: garrison first, then settlers,
-  the first building of the build order if it brings `first_gain`, the way to the race's strongest unit in a
+  the first building of the build order if it brings `first_gain` (more with each known technology that makes
+  soldiers better, `arms_reform`), the way to the race's strongest unit in a
   military city, the rest of the build order.
   A city in danger (`Ai::threatened`) drops a building or settlers for soldiers at once and plans no settlers.
   Gold (`economy.rs::spend_gold`) buys settlers first, then soldiers for a city that is empty or in danger, at any

@@ -613,3 +613,72 @@ fn the_lottery_will_not_give_a_retort_its_veto_holds_against_and_gives_it_otherw
         );
     }
 }
+
+#[test]
+fn the_last_look_at_a_wizard_from_nothing_trades_books_for_retorts_and_refuses_some() {
+    let mut w = Table::empty(1);
+    w.set_content(f4x_def::testdir::modded("warlord"));
+    let content = w.world.content().clone();
+    let sw = &content.rules.config.scratch_wizards;
+    let finish = sw.finish.as_ref().expect("Warlord takes a last look");
+    let maker = scratch::Maker {
+        world: &w.world,
+        rules: sw,
+        picks: picks(),
+        cap: u8::MAX,
+        total: u8::MAX,
+        ban: false,
+        heroes: true,
+    };
+    let rng = &mut w.rng;
+    for &(retort, realm) in &finish.never_focused {
+        let mut b = build(&[(realm, 4)], &[retort]);
+        assert!(!maker.finished(&mut b, finish, &[realm], rng));
+        let other = sw
+            .focused
+            .options
+            .iter()
+            .find(|o| !o.realms.contains(&realm));
+        let other = other.expect("another realm").realms[0];
+        let mut b = build(&[(other, 4)], &[retort]);
+        assert!(maker.finished(&mut b, finish, &[other], rng));
+    }
+    let f = finish
+        .focused_retort
+        .as_ref()
+        .expect("a retort of one realm");
+    let realm = sw.focused.options[0].realms[0];
+    let other = sw.focused.options[1].realms[0];
+    for (books, gets) in [(f.books_over + 1, true), (f.books_over, false)] {
+        let mut b = build(&[(realm, books)], &[]);
+        assert!(maker.finished(&mut b, finish, &[realm], rng));
+        assert_eq!(b.retorts.contains(&f.retort), gets, "{books} books");
+        assert_eq!(b.books_in(realm), books - u8::from(gets));
+    }
+    let mut b = build(&[(realm, 4), (other, f.other_books + 1)], &[f.retort]);
+    assert!(!maker.finished(&mut b, finish, &[realm], rng));
+    let mut b = build(&[(realm, 4), (other, 4)], &[f.retort]);
+    assert!(!maker.finished(&mut b, finish, &[realm, other], rng));
+
+    let m = finish
+        .many_realms
+        .as_ref()
+        .expect("a retort of many realms");
+    let realms: Vec<Realm> = sw.focused.options.iter().map(|o| o.realms[0]).collect();
+    let held = usize::from(m.realms);
+    let (mut got, mut not) = (false, false);
+    for _ in 0..200 {
+        let mut books: Vec<(Realm, u8)> = realms[..held].iter().map(|&r| (r, 1)).collect();
+        books[1].1 = 3;
+        let mut b = build(&books, &[]);
+        assert!(maker.finished(&mut b, finish, &realms[..2], rng));
+        let has = b.retorts.contains(&m.retort);
+        assert_eq!(b.books_in(realms[1]), 3 - u8::from(has));
+        got |= has;
+        not |= !has;
+        let mut b = build(&books[..held - 1], &[]);
+        assert!(maker.finished(&mut b, finish, &realms[..2], rng));
+        assert!(!b.retorts.contains(&m.retort));
+    }
+    assert!(got && not);
+}

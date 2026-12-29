@@ -435,7 +435,9 @@ impl WorldHost<'_> {
                     let Some(victim) = self.world.economy().city_owner(city) else {
                         return;
                     };
-                    let count = self.world.divine_judgement(victim, spell, &mut *self.rng);
+                    let count = self
+                        .world
+                        .divine_judgement(player, victim, spell, &mut *self.rng);
                     vec![Event::UnitsSlain {
                         player,
                         spell,

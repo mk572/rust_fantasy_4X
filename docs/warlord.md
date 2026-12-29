@@ -100,6 +100,11 @@ The score options (`game-settings.md` section 5.4) stand in the place of the cus
   fliers on roads, Gaia's Blessing on swamps, and research that shortens the Spell of Mastery. Warlord's own numbers: half
   a move along any road, 4 to 10 turns to build one, 3% off the price for each book beyond six and 6% more research for
   each beyond five; its moons still act on temples.
+- **A last look at the computer wizards** (`scratch_wizards.finish` in `rules.ron`, `AICustomWizard.CAS`), from the level Advanced
+  on: no Warlord of Death alone, no Cult Leader of Sorcery alone, no Conjurer of Life alone; nine or more books of one realm
+  become one fewer and Specialist, and a Specialist of two realms is made again; a wizard of three or more realms often
+  gives a book for Procurator. The script's last line takes its own "made again" back; here it counts, as its comments say.
+- **The Artificer** can always research Create Artifact (`RetortDef::always_offered`), an Outlander too.
 - **Who starts where** (`scratch_wizards.myrran` in `rules.ron`): most of the others start on the human's plane; with four
   others or more at least one starts on the other plane. Wizards are made Myrran or ordinary until that fits.
 - **Starting spells** (`spell_library` in `rules_settings.ron`, from `spells.ini` `[SpellsInBooks]`): the numbers of spells
@@ -175,7 +180,7 @@ What a city gives its units (`CreateUnit.CAS`, `OverlandEndTurn.CAS`; tests in `
 - Moves that count on the map alone (Caravan Logistic, the Nomads' Wayfaring) are an ability's `map_moves`.
 - Under Doom Mastery (`every_change_under`) Chaos Channels and Chaos' Blessing give all three changes, heroes with one get the rest, and Warp Creature does all three harms.
 - A volcano raised near a city of its caster draws a second time for a mineral (`volcano_near_city`). The script's own test for the city is turned round and can never hold; the game does what the help text says.
-- The Midget Submarine is submerged at sea, without a body, or under Ruler of Underworld (ability 224). Where it cannot submerge, its torpedo is a thrown attack of the same strength without ammunition (`shots_need_it`).
+- The Midget Submarine is submerged at sea, without a body (also under Wraith Form, even one cast in the battle), or under Ruler of Underworld (ability 224). A submerged unit does not fly. Where it cannot submerge, its torpedo is a thrown attack of the same strength without ammunition (`shots_need_it`).
 - Whispering Echo asks each enemy unit for two saves, to turn and then to be confused; the caster's `persuasion` (Charismatic, or a hero's Charmed) makes both harder, and Magic Immunity does not help. A Tree of Life halves what unrest is left for a wizard whose home race is the city's (`home_unrest_percent`).
 
 A unit may have two ranged attacks (`combat.md`); Poison is its own stat; `ToDefend` of its `UNITS.INI` is the whole

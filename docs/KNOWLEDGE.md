@@ -771,3 +771,16 @@ on it, because its author sets brackets; read those few with this in mind.
   (`autobuild_rank`), which the player's auto-builder uses too.
 - To show that a change of structure leaves the play alone, play the same seeds with the build before and after it and
   compare the logs line by line.
+
+## An Outlander's technologies hardly move its choice of soldiers (29 December 2026)
+
+- `building.arms_reform` (each known technology that makes soldiers better raises `first_gain`) at 0.1, 0.25 and 0.6, games
+  of two Outlanders against the reference on 40 maps over 150 turns: 7 won to 8, 8 to 7 and 7 to 8, 65 of 80 open. No
+  strength stands out; 0.25 stays because it plays as the mod's script asks, not because it wins.
+- A soak plays Outlanders only with `--difficulty N` and `outlanders: (human: 0, ai: 2)` in the settings of that level: without
+  the option it takes the game's own settings and leaves the mod's row out.
+
+## A scene without a picture is not shown at all (29 December 2026)
+
+- `enqueue_global_cast` returns without a word when a spell has no picture of the role `Global`, so its music is never heard
+  either. A new global enchantment needs a row in `spell_art.ron` as well as one in `sound.ron`.

@@ -105,6 +105,28 @@ fn listed_buildings(view: &PlayerView, city: hecs::Entity, need: Need) -> Vec<Bu
     v
 }
 
+/// The known technologies that make the soldiers of the realm better.
+fn arms_reforms(view: &PlayerView) -> usize {
+    let spells = &view.content().rules.spells;
+    let known = view.wizard().map(|w| w.known()).unwrap_or_default();
+    known
+        .into_iter()
+        .map(|s| spells.get(s))
+        .filter(|d| d.reform)
+        .filter(|d| {
+            let arms = |r: &f4x_def::rules::effects::EffectRule| {
+                r.target == f4x_def::rules::effects::TargetSel::AllOwnUnits
+            };
+            !d.trained.is_empty() || d.effects.iter().any(arms)
+        })
+        .count()
+}
+
+fn first_gain(view: &PlayerView) -> f32 {
+    let levers = view.levers().building;
+    levers.first_gain * (1.0 + levers.arms_reform * arms_reforms(view) as f32)
+}
+
 pub fn next_item(
     view: &PlayerView,
     city: hecs::Entity,
@@ -153,7 +175,7 @@ pub fn next_item(
         }
     }
 
-    if let Some(p) = first.filter(|p| p.gain >= view.levers().building.first_gain) {
+    if let Some(p) = first.filter(|p| p.gain >= first_gain(view)) {
         return build(p);
     }
 

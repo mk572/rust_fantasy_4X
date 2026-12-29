@@ -8,8 +8,10 @@ use crate::wizard::magic::{base_casting_skill, skill_points_for};
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 use f4x_def::half_int::HalfInt;
+use f4x_def::rules::effects::{Effect, TargetSel};
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::resistance::resistance_failure;
+use f4x_def::rules::stats::Stat;
 use f4x_def::rules::unit_effect::UnitEffect;
 
 pub const WIZARD_EFFECT: &str = "wizard_effect";
@@ -304,14 +306,37 @@ impl World {
 
     /// Every unit of the player that fails its save takes a blow as large as itself; only what
     /// blunts damage keeps it alive.
+    /// The saving rolls beyond the first that this wizard's enchantments ask of the units of others.
+    fn more_saves_against(&self, caster: PlayerId) -> i32 {
+        let rules = &self.content.rules;
+        let kept = rules
+            .spells
+            .iter()
+            .filter(|&(s, _)| self.has_global(caster, s));
+        kept.flat_map(|(_, d)| &d.effects)
+            .filter(|r| r.target == TargetSel::AllEnemyUnits)
+            .filter_map(|r| match r.effect {
+                Effect::Modify {
+                    stat: Stat::SaveRolls,
+                    value,
+                    ..
+                } => Some(value.floor()),
+                _ => None,
+            })
+            .sum::<i32>()
+            .max(0)
+    }
+
     pub(crate) fn divine_judgement(
         &mut self,
+        caster: PlayerId,
         victim: PlayerId,
         spell: crate::rules::SpellId,
         rng: &mut GameRng,
     ) -> u32 {
         let modifier = self.content.rules.config.spell_effects.judgement_modifier;
         let blocked = self.content.rules.battle.invulnerability_block.max(0) as u32;
+        let rolls = 1 + self.more_saves_against(caster);
         let mut slain = 0;
         for (unit, owner) in self.all_units_with_owner() {
             if owner != victim
@@ -327,7 +352,8 @@ impl World {
                     .contains(f4x_def::rules::unit_effect::UnitEffect::Invulnerability)
             });
             let (left, whole) = units.unit_hits(unit);
-            if resistance_failure(&self.content.rules.battle, resistance, modifier, rng) == 0 {
+            let battle = &self.content.rules.battle;
+            if !(0..rolls).any(|_| resistance_failure(battle, resistance, modifier, rng) > 0) {
                 continue;
             }
             let blow = whole.saturating_sub(if invulnerable { blocked } else { 0 });

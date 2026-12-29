@@ -467,6 +467,83 @@ fn evil_omens_raises_what_a_unit_pays_only_for_the_sides_the_facts_name() {
     assert!(b.unit_spell_cost(def, Side::Defender) > def.cost as i32);
 }
 
+#[test]
+fn a_unit_that_goes_under_in_the_battle_gets_the_gift_and_loses_its_wings() {
+    use f4x_def::rules::effects::Effect;
+    use f4x_def::rules::unit_flag::UnitFlag;
+    use f4x_def::rules::Ability;
+    let c = warlord();
+    let (mark, gift, lost) = (c.rules.abilities.iter())
+        .find_map(|(a, d)| {
+            let gift = d.on_ground.clone()?;
+            let lost = gift.effects.iter().find_map(|r| match r.effect {
+                Effect::RevokeAbility(lost) => Some(lost),
+                _ => None,
+            })?;
+            Some((a, gift, lost))
+        })
+        .expect("a gift that takes an ability");
+    let given: Vec<Ability> = (gift.effects.iter())
+        .filter_map(|r| match r.effect {
+            Effect::GrantAbility(a) => Some(a),
+            _ => None,
+        })
+        .collect();
+    let spell = (c.rules.spells.iter())
+        .find(|(_, d)| {
+            (d.effects.iter())
+                .any(|r| matches!(r.effect, Effect::GrantAbility(a) if gift.with.contains(&a)))
+        })
+        .map(|(s, _)| s)
+        .expect("a spell that takes a unit under");
+    let mut f = facts(&[numbers()[0]], &[numbers()[2]]);
+    f.content = c.clone();
+    f.attackers.units[0].sheet.abilities.extend([mark, lost]);
+    let mut battle = Battle::from_facts(&f).battle;
+    assert!(battle.units[0].has(lost));
+    assert!(battle.units[0].flags.contains(UnitFlag::Flies));
+    battle.enchant_unit(0, spell, f4x_def::id::PlayerId(0), &[], &gift.with);
+    let under = &battle.units[0];
+    assert!(!under.has(lost) && !under.flags.contains(UnitFlag::Flies));
+    assert!(given.iter().all(|&a| under.has(a)));
+    battle.units[0].lasting_mut().clear();
+    assert!(battle.units[0].has(lost), "it comes up again");
+}
+
+#[test]
+fn a_fate_that_asks_for_more_saves_makes_every_resistance_roll_harder() {
+    use f4x_def::rules::effects::Effect;
+    use f4x_def::rules::stats::Stat;
+    let c = warlord();
+    let fate = (c.rules.spells.iter())
+        .find(|(_, d)| {
+            (d.effects.iter()).any(|r| {
+                matches!(
+                    r.effect,
+                    Effect::Modify {
+                        stat: Stat::SaveRolls,
+                        ..
+                    }
+                )
+            })
+        })
+        .map(|(s, _)| s)
+        .expect("a spell that asks for more saves");
+    let failures = |kept: bool| {
+        let mut f = facts(&[numbers()[0]], &[numbers()[2]]);
+        f.content = c.clone();
+        if kept {
+            f.attackers.wizard.globals.push(fate);
+        }
+        let mut battle = Battle::from_facts(&f).battle;
+        let even = c.rules.battle.resistance_die / 2 - battle.units[1].own_resistance;
+        (0..2000)
+            .filter(|_| battle.resist_fails(1, None, even))
+            .count()
+    };
+    assert!(failures(true) > failures(false) * 5 / 4);
+}
+
 fn gift_of(
     ability: &f4x_def::rules::AbilityDef,
 ) -> (Vec<f4x_def::rules::stats::Modifier>, Vec<u16>) {
@@ -510,7 +587,7 @@ fn an_ability_with_a_ground_gift_gives_it_on_that_ground_only() {
             }
             f.ground.node_site = node;
             let built = Battle::from_facts(&f);
-            built.battle.units[0].sheet().clone()
+            built.battle.units[0].standing_sheet().into_owned()
         };
         let plain = fight(false, None);
         let gets = |sheet: &f4x_battle::Sheet| {
@@ -768,14 +845,14 @@ fn a_shot_that_needs_the_ground_is_thrown_without_ammunition_elsewhere() {
     let with = Ability::new(gift.with[0].num());
     for under_water in [fight(true, None), fight(false, Some(with))] {
         assert_ne!(under_water.ranged_kind, RangedKind::None);
-        assert_eq!(under_water.sheet().number(Stat::Ranged), shot);
+        assert_eq!(under_water.standing_sheet().number(Stat::Ranged), shot);
         assert!(under_water.ammo > 0);
     }
     let above = fight(false, None);
     assert_eq!(above.ranged_kind, RangedKind::None);
     assert_eq!((above.own_ranged, above.ammo), (0, 0));
     assert_eq!(
-        above.sheet().number(Stat::Thrown),
+        above.standing_sheet().number(Stat::Thrown),
         def.stat(Stat::Thrown) as i32 + shot
     );
     assert!(above
