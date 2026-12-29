@@ -454,7 +454,7 @@ mod tests {
             problem.contains(&warlord.display().to_string()),
             "{problem}"
         );
-        fs::write(warlord.join("CusEn1_0.png"), "").unwrap();
+        fs::write(warlord.join(mod_art::MARK), "").unwrap();
         assert_eq!(
             choose_warlord(&say, Some(&windows), None),
             Ok(Some(warlord.clone()))

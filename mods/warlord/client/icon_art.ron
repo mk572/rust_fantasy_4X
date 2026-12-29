@@ -1,4 +1,4 @@
-// The pictures of Warlord's new premade items (their icons in `ITEMS.INI`), and the picture Warlord has that the game lacks (copied by `scripts/warlord_mod_art.py`).
+// The pictures of Warlord's new premade items (their icons in `ITEMS.INI`), and the picture Warlord has that the game lacks (copied by `f4x-extract mod-art`).
 (
     items: [
         (num: 1007 /* master_sword */, picture: "art/items/008"),

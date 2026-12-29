@@ -1,6 +1,6 @@
 // The pictures of the units Warlord has that the game lacks (placeholders), copied from Warlord's own
 // `Units` folder, and from the Windows game's where Warlord has no file, into the base's `assets-local/` by
-// `scripts/warlord_mod_art.py`.
+// `f4x-extract mod-art`.
 [
     (num: 1208 /* coatl */, picture: Some("art/units/coatl/picture"), figure: Some("art/units/coatl/figure"), portrait: None),
     (num: 1211 /* ethereal_knight */, picture: Some("art/units/ethereal_knight/picture"), figure: Some("art/units/ethereal_knight/figure"), portrait: None),

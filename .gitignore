@@ -2,8 +2,8 @@
 /crates/f4x-ai-ref
 /assets-local
 /assets-unused
-# Pictures and sounds a mod's script imports from the player's copy of a game (com_mod_art.py,
-# warlord_mod_art.py); a mod's own art is in its `assets/`
+# Pictures and sounds the setup program or `f4x-extract mod-art` imports from the player's copy of a game;
+# a mod's own art is in its `assets/`
 /mods/*/assets-local
 *.lbx
 *.LBX

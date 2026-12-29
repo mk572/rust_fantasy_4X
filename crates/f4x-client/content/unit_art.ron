@@ -346,7 +346,7 @@
     (num: 334 /* wild_boars */, picture: Some("art/units/wild_boars/picture"), figure: Some("art/units/wild_boars/figure"), portrait: None),
     (num: 335 /* water_elemental */, picture: Some("art/units/water_elemental/picture"), figure: Some("art/units/water_elemental/figure"), portrait: None),
     (num: 336 /* great_lizard */, picture: Some("art/units/great_lizard/picture"), figure: Some("art/units/great_lizard/figure"), portrait: None),
-    // Warlord's heroes: the seven renames (Caster of Magic for Windows' pictures) and its twelve new ones (`scripts/warlord_mod_art.py --heroes`).
+    // Warlord's heroes: the seven renames (Caster of Magic for Windows' pictures) and its twelve new ones (`f4x-extract mod-art`).
     (num: 343 /* master_engineer */, picture: Some("art/units/master_engineer/picture"), figure: Some("art/units/master_engineer/figure"), portrait: Some("art/units/master_engineer/portrait")),
     (num: 344 /* berserker */, picture: Some("art/units/berserker/picture"), figure: Some("art/units/berserker/figure"), portrait: Some("art/units/berserker/portrait")),
     (num: 345 /* centurion */, picture: Some("art/units/centurion/picture"), figure: Some("art/units/centurion/figure"), portrait: Some("art/units/centurion/portrait")),

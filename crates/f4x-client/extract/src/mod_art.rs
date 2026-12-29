@@ -10,8 +10,9 @@ use crate::windows_sound::{child, convert_all};
 
 const TABLE: &str = include_str!("../tables/mod_art.tsv");
 const DLC_TABLE: &str = include_str!("../tables/dlc_art.tsv");
-/// Only in the Warlord mod's folder.
-const MARK: &str = "cusen1_0.png";
+/// Only in the Warlord mod's folder: the portrait of the Wanderer, a hero that Caster of Magic for Windows does not have. Most
+/// other names are in the program's `Data` too.
+pub const MARK: &str = "Hero47.png";
 /// The mod whose own files go before the program's.
 const WARLORD: &str = "warlord";
 /// Caster of Magic for Windows itself.
@@ -537,13 +538,15 @@ mod tests {
         let file = format!("GE{}.png", both.number);
         put(&data.join(&file), [1, 1, 1, 255]);
         put(&own.join(file.to_lowercase()), [2, 2, 2, 255]);
+        put(&own.join(MARK), [3, 3, 3, 255]);
+        put(&data.join("CusEn1_0.png"), [3, 3, 3, 255]);
         put(&own.join("CusEn1_0.png"), [3, 3, 3, 255]);
         let game = root.join("game");
         assert_eq!(find_warlord(&game), Some(own.clone()));
         assert_eq!(find_warlord(&data), None);
         let home = |of_mod: &str| root.join("out").join(of_mod);
         let written = extract(&sources(Some(&game), Some(&own)), &home).unwrap();
-        assert_eq!(written, 3);
+        assert_eq!(written, 4, "two scenes, a city picture and the portrait");
         for (of_mod, shade) in [(WARLORD, 2), (both.of_mod, 1)] {
             let made = home(of_mod).join("spells").join(both.folder);
             let picture = Picture::read(&made.join("global_00.png")).unwrap();
