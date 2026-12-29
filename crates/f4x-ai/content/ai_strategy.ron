@@ -118,6 +118,11 @@
         garrison_war_fortress: 3,
         // The share of that defence a wizard keeps while it builds up, in a city with no enemy near.
         build_garrison: 0.6,
+        // The fortress city is held as strongly as this share of the army of the strongest neighbour that is bound by no
+        // treaty (a wizard or a race with a known city within rival_range), at most a full stack.
+        neighbour_fortress: 0.0,
+        // The same for any other city.
+        neighbour_city: 0.0,
         // Fighters a city keeps in the late game beyond what it wants.
         late_spare: 1,
         // Moves from which a unit is fast: it serves the scouting and the war better than a city's defence.

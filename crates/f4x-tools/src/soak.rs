@@ -210,11 +210,19 @@ impl Options {
             .collect();
         let mut content = f4x_ai::setting::load_game(&dirs, &ai).map_err(|e| e.to_string())?;
         #[cfg(feature = "reference")]
-        f4x_ai_ref::setting::attach(&mut content, &ai).map_err(|e| e.to_string())?;
+        {
+            // The mods' AI settings as they were when the reference was frozen (`scripts/fork_ai.py`).
+            let frozen: Vec<PathBuf> = ai.iter().map(|d| Path::new(REFERENCE).join(d)).collect();
+            let frozen: Vec<&Path> = frozen.iter().map(PathBuf::as_path).collect();
+            f4x_ai_ref::setting::attach(&mut content, &frozen).map_err(|e| e.to_string())?;
+        }
         content.mods = list.records();
         Ok(std::sync::Arc::new(content))
     }
 }
+
+#[cfg(feature = "reference")]
+const REFERENCE: &str = "crates/f4x-ai-ref";
 
 pub struct Roster {
     pub versions: Vec<Version>,
@@ -479,7 +487,7 @@ pub fn game(
             }
         }
     };
-    game.set_battle_brain(Some(f4x_ai::battle::brain()));
+    game.set_battle_brain(Some(contestant::brains(&roster.versions, roster.neutrals)));
     // A loaded game has its own seed.
     let seed = game.seed();
     let tag = if label.is_empty() {

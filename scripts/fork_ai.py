@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE = ROOT / "crates" / "f4x-ai"
 REFERENCE = ROOT / "crates" / "f4x-ai-ref"
 MARKER = REFERENCE / "STALE"
-# The sources and the settings: the reference keeps the levers it was frozen with.
+# The sources and the settings: the reference keeps the levers it was frozen with, those of the mods (`mods/*/ai`) too.
 PARTS = ("src", "content")
 
 BUILD_SCRIPT = """\
@@ -59,6 +59,8 @@ def copy_tree(ref: str | None) -> None:
         shutil.copy(LIVE / "Cargo.toml", REFERENCE / "Cargo.toml")
         for part in PARTS:
             shutil.copytree(LIVE / part, REFERENCE / part, copy_function=shutil.copy)  # new mtimes, or cargo keeps a stale build
+        for folder in ROOT.glob("mods/*/ai"):
+            shutil.copytree(folder, REFERENCE / folder.relative_to(ROOT))
         return
     archive = subprocess.run(
         ["git", "archive", ref, "crates/f4x-ai/Cargo.toml", *(f"crates/f4x-ai/{part}" for part in PARTS)],
@@ -71,6 +73,23 @@ def copy_tree(ref: str | None) -> None:
             member.name = member.name.removeprefix("crates/f4x-ai/")
             if member.name:
                 tar.extract(member, REFERENCE, filter="data")
+    names = subprocess.run(["git", "ls-tree", "-r", "--name-only", ref, "mods"], cwd=ROOT, check=True, capture_output=True, text=True)
+    for name in names.stdout.splitlines():
+        if Path(name).parts[2:3] == ("ai",):
+            text = subprocess.run(["git", "show", f"{ref}:{name}"], cwd=ROOT, check=True, capture_output=True).stdout
+            (REFERENCE / name).parent.mkdir(parents=True, exist_ok=True)
+            (REFERENCE / name).write_bytes(text)
+
+
+def own_overrides() -> None:
+    """The reference reads its levers from `AIRS_`/`AIRK_`, so that `AIS_`/`AIK_` change the live AI alone."""
+    path = REFERENCE / "src" / "overrides.rs"
+    text = path.read_text()
+    for live, own in (('prefix: "AIS_"', 'prefix: "AIRS_"'), ('prefix: "AIK_"', 'prefix: "AIRK_"')):
+        if live not in text:
+            sys.exit(f"fork_ai: {live} is not in {path.name}; the reference would share the live AI's overrides")
+        text = text.replace(live, own)
+    path.write_text(text)
 
 
 def workspace_settings() -> tuple[dict, dict]:
@@ -156,6 +175,7 @@ def main() -> int:
         )
         return 1
     copy_tree(args.ref)
+    own_overrides()
     rewrite_manifest()
     source = f"git ref {args.ref}" if args.ref else "the working tree"
     print(f"crates/f4x-ai-ref is now a copy of f4x-ai from {source}")

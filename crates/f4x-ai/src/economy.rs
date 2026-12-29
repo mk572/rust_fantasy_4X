@@ -350,6 +350,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                                 net_gold: empire.net,
                                 rival_near,
                                 garrison_cap: quiet_cap(&view, pos, game.round()),
+                                weak: crate::garrison::is_weak(&view, pos),
                                 settler_first: empire.cities <= 1,
                                 spare_food: empire.spare_food - queued_food,
                             },
@@ -589,7 +590,9 @@ fn spend_gold(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let Some(item) = view.city_production(city).item else {
                 continue;
             };
-            let bare = view.garrison(pos).is_empty() || ai.threatened.contains(&pos);
+            let bare = view.garrison(pos).is_empty()
+                || ai.threatened.contains(&pos)
+                || crate::garrison::is_weak(&view, pos);
             let rank = match item {
                 ProductionItem::Unit(u) if is_settler_def(&view, u) => 0,
                 ProductionItem::Unit(_) if bare => 1,

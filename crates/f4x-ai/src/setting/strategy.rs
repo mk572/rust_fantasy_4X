@@ -68,6 +68,8 @@ levers!(GarrisonLevers {
     garrison_front_city: usize,
     garrison_war_fortress: usize,
     build_garrison: f32,
+    neighbour_fortress: f32,
+    neighbour_city: f32,
     late_spare: usize,
     fast_moves: i32,
 });

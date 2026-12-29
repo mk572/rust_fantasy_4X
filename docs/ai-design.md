@@ -57,8 +57,10 @@ open jobs once a turn in a fixed order and gives each the free units it needs:
 5. raiding parties for lairs, towers and nodes (`raid.rs`, `site.rs`);
 6. transport: ships, landings, pickups, bridges (`naval.rs`, `pickup.rs`, `bridge.rs`).
 
-A city's base defenders hold `Garrison` (`garrison.rs`); soldiers beyond that are in the pool. Wounded units
-rest (`recover.rs`). Idle units never fill a square (`crowd.rs`).
+A city is held as strongly as a share of the army of the strongest neighbour no treaty binds (`neighbour_guard`), and
+builds or buys soldiers until it is; the shares are levers, 0 (off) except in Warlord. A city's base defenders hold
+`Garrison` (`garrison.rs`); soldiers beyond that are in the pool. Wounded units rest (`recover.rs`). Idle units never
+fill a square (`crowd.rs`).
 
 ## 4. War
 
@@ -185,7 +187,9 @@ mods uses. The learned battle AI uses the scripted one as baseline and expert.
   orders, dropped plans, failed settlers, units adrift, spells cast. `--grant-mastery`, `--mastery off`,
   `--from SAVE`, `soak-diff`. Long runs go through `scripts/cool_run.sh`.
 - **New against old** (`soak-versus`, `scripts/ai_battle.py`): `scripts/fork_ai.py` freezes the AI as
-  `crates/f4x-ai-ref` (git-ignored); the tool never forks it itself, so a run never compares the AI to itself.
+  `crates/f4x-ai-ref` (git-ignored) with the AI files of the mods; the tool never forks it itself, so a run never
+  compares the AI to itself. Each side fights its battles with its own battle AI. `AIS_`/`AIK_` change the live AI alone;
+  the reference reads `AIRS_`/`AIRK_`.
 - **Battle strength**: the scripted AI against `baseline`, both sides of the same armies.
 - **Refused orders** are logged (`--refused-log`, `scripts/refused_summary.py`).
 

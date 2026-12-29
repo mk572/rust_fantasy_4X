@@ -739,3 +739,18 @@ The interpreter of the Windows game (`Scripts.pas`, `EvaluateExpression`) knows 
 that follows it up to the closing bracket as its right side. `A-B+C` is `A-(B+C)`, `A*B+C` is `A*(B+C)`, `A %AND B %OR C` is
 `A %AND (B %OR C)`, and `X>0 %AND (Y>0)` is `X>(0 %AND (Y>0))`, so the test of `Y` counts for nothing. Few lines of Warlord depend
 on it, because its author sets brackets; read those few with this in mind.
+
+## A reference game compares only what is kept apart (29 December 2026)
+
+- Until now both sides of `soak-versus` fought with the live battle AI, read the same AI files of a mod and took the same
+  `AIS_` overrides, so a change of any of these showed a gain of exactly 0. A gain of 0.0 +-0.0 on every line means that
+  the two sides are the same, not that the change does nothing. Play a null test after each fork, and one with a lever
+  changed: the first must be zero, the second not.
+- Two Warlord wizards, 100 turns: a quarter of the wizards are wiped out, nearly all by an independent race next door
+  (most between turns 20 and 60), which starts with a bigger city than theirs.
+- Against the AI of 28 December, 60 maps of 100 turns each, wizards wiped out (reference : new). `neighbour_fortress` 1.0
+  with `neighbour_city` 0.3: 29:24 and 25:24, no proof alone. `early_turn` 1 alone: 29:23, at the price of research. Both
+  together: 35:20 and, on maps not used for choosing, 35:21; with four wizards (15 maps) 17:8. Warlord has both.
+- No gain: a larger guard (2.0), a smaller one (0.5), and a value for every further battle spell in research (27:21 on the
+  maps it was chosen on, 26:26 on new ones).
+- Over 200 turns (30 new maps, two wizards) 16:10, with more production, power and research than the old AI.

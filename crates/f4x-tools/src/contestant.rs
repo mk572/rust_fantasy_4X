@@ -1,10 +1,11 @@
 //! The live AI (`f4x-ai`) and the frozen reference (`f4x-ai-ref`, `scripts/fork_ai.py`) behind one
 //! surface for the soak.
 
+use f4x_battle::battle::{Battle, BattleCommand};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Event, World};
-use f4x_master::{Controller, Game, Master, PlayerSeat, Seat, Status, Until};
+use f4x_master::{BattleBrain, Controller, Game, Master, PlayerSeat, Seat, Status, Until};
 use std::cell::RefCell;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,6 +194,48 @@ pub fn make(version: Version, player: PlayerId) -> Box<dyn Contestant> {
         #[cfg(not(feature = "reference"))]
         Version::Reference => without_reference(),
     }
+}
+
+/// Fights every battle, each side with the battle AI of its player's version.
+struct Brains {
+    live: Box<dyn BattleBrain>,
+    reference: Option<Box<dyn BattleBrain>>,
+    versions: Vec<Version>,
+    neutrals: Version,
+}
+
+impl Brains {
+    fn of(&mut self, battle: &Battle) -> &mut dyn BattleBrain {
+        let player = usize::from(battle.player_of(battle.active).0);
+        let version = self.versions.get(player).copied();
+        match (version.unwrap_or(self.neutrals), &mut self.reference) {
+            (Version::Reference, Some(reference)) => reference.as_mut(),
+            _ => self.live.as_mut(),
+        }
+    }
+}
+
+impl BattleBrain for Brains {
+    fn command(&mut self, battle: &Battle) -> Option<BattleCommand> {
+        self.of(battle).command(battle)
+    }
+
+    fn plain_command(&mut self, battle: &Battle) -> Option<BattleCommand> {
+        self.of(battle).plain_command(battle)
+    }
+}
+
+pub fn brains(versions: &[Version], neutrals: Version) -> Box<dyn BattleBrain> {
+    #[cfg(feature = "reference")]
+    let reference = Some(f4x_ai_ref::battle::brain());
+    #[cfg(not(feature = "reference"))]
+    let reference = None;
+    Box::new(Brains {
+        live: f4x_ai::battle::brain(),
+        reference,
+        versions: versions.to_vec(),
+        neutrals,
+    })
 }
 
 pub struct Neutrals {

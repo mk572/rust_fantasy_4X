@@ -13,6 +13,7 @@ pub struct Need {
     pub net_gold: HalfInt,
     pub rival_near: bool,
     pub garrison_cap: u32,
+    pub weak: bool,
     pub settler_first: bool,
     pub spare_food: HalfInt,
 }
@@ -126,7 +127,7 @@ pub fn next_item(
             _ => {}
         }
     }
-    if units_ok && defenders < minimum {
+    if units_ok && (defenders < minimum || need.weak) {
         if let Some(u) = best_garrison_soldier(view, &pool) {
             return ProductionItem::Unit(u);
         }
@@ -280,6 +281,7 @@ mod tests {
                     net_gold: HalfInt::from_int(5),
                     rival_near: false,
                     garrison_cap: u32::MAX,
+                    weak: false,
                     settler_first: false,
                     spare_food: spare,
                 },
@@ -312,6 +314,7 @@ mod tests {
             net_gold: HalfInt::from_int(5),
             rival_near: false,
             garrison_cap: u32::MAX,
+            weak: false,
             settler_first: false,
             spare_food: HalfInt::from_int(10),
         };
@@ -358,6 +361,7 @@ mod tests {
                 net_gold: HalfInt::from_int(5),
                 rival_near: false,
                 garrison_cap: u32::MAX,
+                weak: false,
                 settler_first: false,
                 spare_food: HalfInt::from_int(10),
             },
@@ -383,6 +387,7 @@ mod tests {
             net_gold: HalfInt::from_int(10),
             rival_near: false,
             garrison_cap: u32::MAX,
+            weak: false,
             settler_first: false,
             spare_food: HalfInt::from_int(10),
         };

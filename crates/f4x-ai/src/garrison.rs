@@ -35,7 +35,61 @@ fn phase_factor(view: &PlayerView, phase: crate::phase::Phase) -> f32 {
 }
 
 pub fn wanted_strength(view: &PlayerView, at: Position, round: u32) -> f32 {
-    wanted_share(view, at, round) * typical_strength(view)
+    let usual = wanted_share(view, at, round) * typical_strength(view);
+    usual.max(neighbour_guard(view, at))
+}
+
+/// What a city needs to stand against the strongest neighbour that no treaty holds back.
+pub fn neighbour_guard(view: &PlayerView, at: Position) -> f32 {
+    let levers = view.levers().garrison;
+    let share = if view.fortress() == Some(at) {
+        levers.neighbour_fortress
+    } else {
+        levers.neighbour_city
+    };
+    if share <= 0.0 {
+        return 0.0;
+    }
+    strongest_neighbour(view, at) * share
+}
+
+/// The strength a city needs to match the whole army of its strongest free neighbour, at most a full stack.
+fn strongest_neighbour(view: &PlayerView, at: Position) -> f32 {
+    let range = view.levers().shared.rival_range;
+    let known = view.known_cities();
+    let mut near: Vec<f4x_core::player::PlayerId> = known
+        .iter()
+        .filter(|&&(_, owner, p)| {
+            view.is_diplomat(owner)
+                && !view.bound_by_treaty(owner)
+                && view.distance(at, p).is_some_and(|d| d <= range)
+        })
+        .map(|&(_, owner, _)| owner)
+        .collect();
+    near.sort();
+    near.dedup();
+    let army = near
+        .into_iter()
+        .filter_map(|p| view.strength_of(p))
+        .map(|s| s.army())
+        .fold(0.0, f32::max);
+    let full = typical_strength(view) * view.max_battle_side() as f32;
+    (army / view.levers().shared.city_defence_factor).min(full)
+}
+
+/// Whether the soldiers in the city are too weak for its neighbours.
+pub fn is_weak(view: &PlayerView, at: Position) -> bool {
+    let wanted = neighbour_guard(view, at);
+    wanted > 0.0 && held_by_less(view, at, wanted)
+}
+
+fn held_by_less(view: &PlayerView, at: Position, wanted: f32) -> bool {
+    let home: Vec<hecs::Entity> = view
+        .garrison(at)
+        .into_iter()
+        .filter(|&u| is_fighter(view, u))
+        .collect();
+    crate::view::fighting_strength(view, &home) < wanted
 }
 
 pub fn wanted_share(view: &PlayerView, at: Position, round: u32) -> f32 {
@@ -274,5 +328,29 @@ mod tests {
         };
         assert!(building < settled, "{building} against {settled}");
         Ok(())
+    }
+
+    #[test]
+    fn a_city_is_weak_beside_a_strong_neighbour_until_a_treaty_or_soldiers_make_it_safe() {
+        use crate::testworld::P1;
+        use f4x_core::diplomacy::Treaty;
+        let weak = |army: usize, treaty: Option<Treaty>| {
+            let mut w = crate::diplo_b_stance::tests::pair(1, 8, 20);
+            if let Some(treaty) = treaty {
+                w.start_treaty(P0, P1, treaty);
+            }
+            let home = at(COAST_CITY.0, COAST_CITY.1);
+            spawn(&mut w, P0, home, 95 /* high_elf_spearmen */, army);
+            w.set_round(21);
+            let view = PlayerView::new(&w, P0);
+            assert!(
+                wanted_strength(&view, home, 21) >= neighbour_guard(&view, home),
+                "soldiers the city needs do not leave it"
+            );
+            held_by_less(&view, home, strongest_neighbour(&view, home))
+        };
+        assert!(weak(0, None), "one soldier against eight");
+        assert!(!weak(8, None), "as many as the neighbour");
+        assert!(!weak(0, Some(Treaty::Pact)), "a pact holds it back");
     }
 }

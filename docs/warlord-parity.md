@@ -17,7 +17,7 @@ Open as of 2026-12-27. Parity is with the mod, so an effect that is rare or rand
 2. Make these spells act as in the mod (none rechecked since parity was set as the measure):
    - 626 `roots_of_genesis`: the AI rates it like any enchantment; see what `AI*.CAS` does with it.
 3. Show the Wanderer's sheet line: "Channeler's Puppet", "Strayed Puppet" or "Ascended Puppet" (`DisAbil.CAS`).
-4. The areas under "Other areas" at the end, with the AI playing the Outlander (task 1234).
+4. The areas under "Other areas" at the end.
 5. Look on screen at what was only tested in code: the meteor strikes, Tactical Recall, Resurrection of the
    Wanderer.
 
@@ -148,4 +148,4 @@ Savage Lairs (`score_options` of `rules_settings.ron`, texts in `text/en/score_o
 ## Other areas (the old "Deferred" list)
 
 Book picks and starting power, retort extras, the realms' spell lists,
-rampaging lords, new summons, score; world events; the computer wizards playing the Outlander (task 1234).
+rampaging lords, new summons, score; world events.

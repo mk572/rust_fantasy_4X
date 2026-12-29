@@ -3,6 +3,11 @@
 // counts less, in steps of 20 points); a first feeling is 2 for each shared book less 3 for each point the alignments
 // are more than 4 apart; an agreed trade is worth 7; breaking a treaty does not cost the regard of the other wizards.
 Patch(
+    // The independent races of Warlord start with bigger cities than a wizard and take its capital early: it is held as
+    // strongly as the strongest of them (docs/KNOWLEDGE.md, 29 December 2026).
+    garrison: (neighbour_fortress: 1.0, neighbour_city: 0.3),
+    // An army for conquest is raised from the start, not only once the wizard has the cities it wants.
+    planning: (early_turn: 1),
     width: (wide_retorts: [1 /* warlord */, 302 /* benefactor */, 16 /* charismatic */, 15 /* conjurer */]),
     opinion: (
         contrast_factor: 1,
