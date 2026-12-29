@@ -1,0 +1,19 @@
+// The pictures of the scenes of the global enchantments the DOS game has not, from the Windows version (`GE*.png`), copied by
+// `scripts/scene_art.py`.
+(
+    spells: {
+        75 /* spell_binding */: [(file: "spells/spell_binding/global", role: Global)],
+        214 /* tree_of_knowledge */: [(file: "spells/tree_of_knowledge/global", role: Global)],
+        434 /* planetary_mastery */: [(file: "spells/planetary_mastery/global", role: Global)],
+        618 /* darkest_hour */: [(file: "spells/darkest_hour/global", role: Global)],
+        619 /* dance_of_death */: [(file: "spells/dance_of_death/global", role: Global)],
+        620 /* clairvoyance */: [(file: "spells/clairvoyance/global", role: Global)],
+        623 /* nature_embrace */: [(file: "spells/nature_embrace/global", role: Global)],
+        624 /* reinforce_magic */: [(file: "spells/reinforce_magic/global", role: Global)],
+        625 /* ruler_of_underworld */: [(file: "spells/ruler_of_underworld/global", role: Global)],
+        626 /* roots_of_genesis */: [(file: "spells/roots_of_genesis/global", role: Global)],
+        627 /* chaos_embrace */: [(file: "spells/chaos_embrace/global", role: Global)],
+        628 /* inner_power */: [(file: "spells/inner_power/global", role: Global)],
+        634 /* ruler_of_heaven */: [(file: "spells/ruler_of_heaven/global", role: Global)],
+    },
+)

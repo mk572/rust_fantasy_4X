@@ -1,7 +1,7 @@
-// The scenes of the global enchantments that Warlord gives a piece of music of its own (`CustomSound` in `spells.ini`; the file
+// The scenes of the global enchantments and city spells that Warlord gives a piece of music of its own (`CustomSound` in `spells.ini`; the file
 // is `Music/NNN.wav` of the mod, made into `assets-local/audio/warlord/NNN.ogg` by `scripts/warlord_mod_art.py --music`).
 // The other pieces the mod's spells name are the Windows program's own, which are the original's songs under other numbers
-// (`SONGS` in `scripts/windows_sound.py`): `music/NNN` is the original's number. The spells of 302 and up are placeholders
+// (`crates/f4x-client/extract/tables/windows_song.tsv`): `music/NNN` is the original's number. The spells of 302 and up are placeholders
 // that hold their numbers for now; the Windows-only ones below 300 are numbered the script's + 400.
 (
     global_music: {
@@ -30,9 +30,14 @@
         642 /* heart_of_solidarity */: "music/004",
         648 /* mariner_mastery */: "music/011",
         649 /* magocracy */: "music/038",
+        651 /* aether_sink */: "music/023",
+        658 /* chaos_blessing */: "music/014",
         659 /* natural_selection */: "warlord/124",
         661 /* angelic_guardians */: "music/013",
+        662 /* inquisition */: "music/009",
         667 /* blood_and_iron */: "music/006",
         669 /* state_of_rot */: "music/020",
+        677 /* pillar_of_faith */: "music/041",
+        699 /* necropolis */: "music/041",
     },
 )

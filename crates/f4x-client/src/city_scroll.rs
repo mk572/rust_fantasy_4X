@@ -1,6 +1,6 @@
 //! The scroll of a city spell (`Cast_Spell_City_Enchantment_Animation_1`, `Spells137.c`): the
 //! city's cityscape in a framed window, "<size> of <city>" above it and "You cast <spell>" (or
-//! "<wizard> casts <spell>") below it, with the realm's good or bad music.
+//! "<wizard> casts <spell>") below it, with its own piece of music or the realm's good or bad one.
 
 use crate::audio::Track;
 use crate::font::{rgb, Effect, Style};
@@ -113,7 +113,10 @@ impl App {
             player,
             spell,
             city,
-            music: Track::piece(GOOD_MUSIC[realm_slot(Some(def.realm))] + bad),
+            music: match self.audio.table.global_music.get(&def.num) {
+                Some(file) => Track::piece_file(file),
+                None => Track::piece(GOOD_MUSIC[realm_slot(Some(def.realm))] + bad),
+            },
             shakes: f4x_core::spell::wizard::CityStrike::Earthquake.is_in(def),
             appears: self.appearing_building(def.num),
             started,
@@ -210,6 +213,22 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_city_spell_with_a_piece_of_its_own_plays_that_one() {
+        let mut app = App::for_test();
+        let city = app.game.economy().cities()[0].0;
+        let num = 25 /* earthquake */;
+        let spell = app.game.content().rules.spells.id_numbered(num);
+        let spell = spell.expect("spell");
+        let table = &mut app.audio.table.global_music;
+        table.insert(num, "own/piece".into());
+        let scroll = app.city_scroll_for(HUMAN, spell, city, None);
+        assert_eq!(
+            scroll.expect("a city spell").music,
+            Track::piece_file("own/piece")
+        );
+    }
 
     #[test]
     fn a_curse_on_an_enemy_city_gets_the_bad_tune_of_its_realm() {

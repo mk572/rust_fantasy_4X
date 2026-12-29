@@ -5,7 +5,7 @@
 //   spells:       the cast sound of a spell: a file under the audio folder, without its extension
 //                 (`soundfx/093` is `soundfx/093_name.ogg`, a mod's own `mymod/zap` its `zap.ogg`); no entry is silent.
 //   units:        the file of a unit's move sound (each square it walks) and of its melee sound; a missing one is silent.
-//   global_music: the file of a global enchantment's scene.
+//   global_music: the file of the scene of a global enchantment, or of a city spell with a piece other than its realm's.
 (
     spells: {
         0 /* earth_to_mud */: "soundfx/069",
