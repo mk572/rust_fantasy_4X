@@ -31,6 +31,10 @@ to OGG by `tools/xmi-play`), timbre banks and `index.tsv`. `sound.ron` maps spel
 (`scripts/sound_table.py`). `f4x-extract windows-audio "<Windows folder>"` writes the Windows version's recordings to
 `assets-local/audio-windows/` (`sound.md`). Client options: `--audio DIR`, `--mute`, `--hear soundfx:2`.
 
+A mod can list its own pictures in `import.tsv` in its folder (use, folder and number, as in
+`crates/f4x-client/extract/tables/mod_art.tsv`): `f4x-extract mod-art --mod mods/<mod> FOLDER` writes them into that mod's
+`assets-local/` and nowhere else.
+
 ## Mac app
 
 `scripts/make_app.sh [--dist] [--link-assets] [--mod-art] [--open]` builds `Fantasy4X.app` and the setup program; it

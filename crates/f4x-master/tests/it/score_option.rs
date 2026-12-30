@@ -9,7 +9,7 @@ use f4x_def::content::Content;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
 use f4x_def::settings::score_option::{ChosenOptions, OptionRules};
 use f4x_def::settings::GameSettings;
-use f4x_def::testdir::{mods_dir, shipped_dir};
+use f4x_def::testdir::{mods_dir, shipped_dir, with_required};
 use f4x_master::{Game, SaveFile};
 use f4x_newgame::setup::{new_game, NewGame};
 
@@ -19,7 +19,8 @@ fn mods() -> Vec<Arc<Content>> {
     let dirs = std::fs::read_dir(mods_dir()).expect("the mods");
     let dirs = dirs.filter_map(|d| Some(d.ok()?.path()).filter(|p| p.is_dir()));
     dirs.map(|dir| {
-        let list = ModList::load(&[dir], GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
+        let list =
+            ModList::load(&with_required(&dir), GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
         let mut layers = list.layers(Part::Content);
         layers.push(shipped_dir());
         let layers: Vec<_> = layers.iter().map(|p| p.as_path()).collect();

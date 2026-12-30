@@ -1,0 +1,6 @@
+// The German names of the abilities More Stuff adds, by number.
+{
+    2001: "Kuss des Todes",  // kiss_of_death
+    2002: "Berserkerwut",  // berserk_fury
+    2003: "Steinkraft",  // stone_strength
+}

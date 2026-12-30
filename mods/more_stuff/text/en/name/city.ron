@@ -1,0 +1,4 @@
+// The names of the cities of the races More Stuff adds, by the number of the race: real places of the Viking age.
+{
+    24: ["Uppsala", "Birka", "Hedeby", "Kaupang", "Ribe", "Jelling", "Roskilde", "Lejre", "Trondheim", "Borre", "Avaldsnes", "Visby", "Sigtuna", "Lund", "Aarhus", "Aalborg", "Viborg", "Odense", "Skara", "Bergen", "Oseberg", "Gokstad", "Tune", "Stavanger", "Reykjavik", "Thingvellir", "Holar", "Skalholt", "Oddi", "Jorvik", "Dublin", "Limerick", "Kirkwall", "Lerwick", "Torshavn", "Brattahlid", "Gardar", "Ladoga", "Truso", "Wolin"],
+}

@@ -429,11 +429,12 @@ mod tests {
     #[test]
     fn life_force_is_wanted_at_peace_where_it_feeds_the_casters_cities() -> TestResult {
         let id = spell(155 /* life_force */)?;
-        let base = f4x_def::testdir::shipped_dir();
         let mut feeding = 0;
         for version in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
-            let dir = version?.path().join("content");
-            let content = f4x_def::load::load_content_layers(&[&dir, &base])?;
+            let dir = version?.path();
+            let layers = f4x_def::testdir::content_layers_of(&dir);
+            let layers: Vec<_> = layers.iter().map(|d| d.as_path()).collect();
+            let content = f4x_def::load::load_content_layers(&layers)?;
             let rules = &content.rules;
             if rules
                 .config

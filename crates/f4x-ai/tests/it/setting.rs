@@ -5,7 +5,7 @@ use f4x_def::issue::{ContentError, IssueKind};
 use f4x_def::load::load_content;
 use f4x_def::modding::{ModList, GAME_VERSION};
 use f4x_def::rules::Id;
-use f4x_def::testdir::{mods_dir, shipped_dir, TestDir, TestResult};
+use f4x_def::testdir::{mods_dir, shipped_dir, with_required, TestDir, TestResult};
 
 const NOWHERE: u16 = 60_000;
 
@@ -95,11 +95,13 @@ fn the_mods_of_the_game_have_their_ai_settings_in_this_crate_and_nowhere_else() 
         if !dir.is_dir() {
             continue;
         }
-        let list = ModList::load(std::slice::from_ref(&dir), GAME_VERSION)?;
-        let id = list.mods()[0].id().to_string();
-        assert_eq!(
-            setting::layers(&list),
-            [Layer::Own(id.clone())],
+        let list = ModList::load(&with_required(&dir), GAME_VERSION)?;
+        let ids: Vec<String> = list.mods().iter().map(|m| m.id().to_string()).collect();
+        let id = ids.last().ok_or("a mod")?.clone();
+        let layers = setting::layers(&list);
+        assert!(
+            layers.len() == ids.len()
+                && ids.iter().all(|i| layers.contains(&Layer::Own(i.clone()))),
             "{}: its folder ai/ belongs in crates/f4x-ai/mods/{id}/",
             dir.display()
         );

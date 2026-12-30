@@ -3,7 +3,7 @@
 use f4x_ai::{computer_ais, play_round};
 use f4x_core::check::world_problems;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
-use f4x_def::testdir::{mods_dir, sample, shipped_dir, TestResult};
+use f4x_def::testdir::{mods_dir, sample, shipped_dir, with_required, TestResult};
 use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ fn mod_sets() -> Result<Vec<Vec<PathBuf>>, Box<dyn std::error::Error>> {
     dirs.sort();
     let goes = |set: &[PathBuf], dir: &PathBuf| {
         let mut with = set.to_vec();
-        with.push(dir.clone());
+        with.extend(with_required(dir).into_iter().filter(|d| !set.contains(d)));
         ModList::load(&with, GAME_VERSION).is_ok()
     };
     let mut sets: Vec<Vec<PathBuf>> = Vec::new();
@@ -23,7 +23,7 @@ fn mod_sets() -> Result<Vec<Vec<PathBuf>>, Box<dyn std::error::Error>> {
         .iter()
         .find(|d| !sets.iter().any(|set| set.contains(d)))
     {
-        let mut set = vec![first.clone()];
+        let mut set = with_required(first);
         for dir in &dirs {
             if !set.contains(dir) && goes(&set, dir) {
                 set.push(dir.clone());

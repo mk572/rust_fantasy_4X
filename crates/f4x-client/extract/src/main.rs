@@ -40,6 +40,9 @@ const USAGE: &str = "usage:
                                           the pictures of spells of Caster of Magic for Windows and of the
                                           Warlord mod, into the assets-local folder of each mod (default
                                           mods-dir: mods)
+  f4x-extract mod-art --mod MOD-FOLDER FOLDER
+                                          the pictures a mod's own table (import.tsv) lists, from the folder of a
+                                          copy of the mod it is made after, into the mod's assets-local
   f4x-extract pack [root] [--keep] [--only FOLDER]
                                           put the loose pictures under root (default: assets-local) into
                                           sprite packs, one per folder (units by race), and write packs.tsv;
@@ -56,8 +59,76 @@ const USAGE: &str = "usage:
                                           as a BMFont (run one without arguments for its usage; docs/fonts.md)
 Which element each picture belongs to is read from the extractor's own tables (crates/f4x-client/extract/tables/).";
 
+/// What a command takes besides its name.
+struct Takes {
+    command: &'static str,
+    /// Each option, and whether a value follows it.
+    options: &'static [(&'static str, bool)],
+    /// The most folders it takes; `None` is any number.
+    folders: Option<usize>,
+}
+
+const fn takes(
+    command: &'static str,
+    options: &'static [(&'static str, bool)],
+    folders: Option<usize>,
+) -> Takes {
+    Takes {
+        command,
+        options,
+        folders,
+    }
+}
+
+/// Every command that writes files. The `font-` commands read their own options (`font_tool`).
+const COMMANDS: [Takes; 9] = [
+    takes("art", &[("--loose", false)], Some(2)),
+    takes("audio", &[], Some(2)),
+    takes("windows-audio", &[], Some(2)),
+    takes("mod-art", &[("--mod", true)], None),
+    takes("pack", &[("--keep", false), ("--only", true)], Some(1)),
+    takes("unpack", &[], Some(1)),
+    takes("symbol-font", &[], Some(1)),
+    takes("refile", &[], Some(1)),
+    takes("help", &[], Some(0)),
+];
+
+/// What is wrong with the arguments of a command, before it writes anything: a mistyped option is never taken for a folder.
+fn wrong_arguments(args: &[String]) -> Option<String> {
+    let (command, rest) = args.split_first()?;
+    let takes = COMMANDS.iter().find(|c| c.command == command)?;
+    let mut folders = 0;
+    let mut rest = rest.iter();
+    while let Some(arg) = rest.next() {
+        if !arg.starts_with('-') {
+            folders += 1;
+            if takes.folders.is_some_and(|most| folders > most) {
+                return Some(format!("{command} takes no further argument: {arg}"));
+            }
+            continue;
+        }
+        match takes.options.iter().find(|(name, _)| name == arg) {
+            None => return Some(format!("{command} has no option {arg}")),
+            Some((_, true)) if rest.next().is_none_or(|v| v.starts_with('-')) => {
+                return Some(format!("{arg} needs a value"));
+            }
+            Some(_) => {}
+        }
+    }
+    None
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") || args.first().is_some_and(|a| a == "help")
+    {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    if let Some(wrong) = wrong_arguments(&args) {
+        eprintln!("{wrong} (see --help)");
+        return ExitCode::from(2);
+    }
     let dir = |i: usize, default: &str| {
         args.get(i)
             .map_or_else(|| PathBuf::from(default), PathBuf::from)
@@ -101,6 +172,14 @@ fn main() -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
+        Some("mod-art") if args.get(1).is_some_and(|a| a == "--mod") => {
+            let (Some(of_mod), Some(from)) = (args.get(2), args.get(3)) else {
+                eprintln!("{USAGE}");
+                return ExitCode::FAILURE;
+            };
+            mod_art::import_own(Path::new(of_mod), Path::new(from))
+                .map(|n| println!("{n} pictures -> {of_mod}/assets-local"))
+        }
         Some("mod-art") if args.len() > 1 => {
             let given: Vec<PathBuf> = args.iter().skip(1).map(PathBuf::from).collect();
             let first =
@@ -170,4 +249,37 @@ fn tables() -> Result<TableSet, String> {
         spell_art::shipped()?,
         wizard_art::shipped()?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wrong(line: &str) -> Option<String> {
+        let args: Vec<String> = line.split(' ').map(String::from).collect();
+        wrong_arguments(&args)
+    }
+
+    #[test]
+    fn no_command_takes_an_option_it_does_not_know_or_a_folder_too_many() {
+        for takes in &COMMANDS {
+            let command = takes.command;
+            let unknown = wrong(&format!("{command} --no-such-option"));
+            assert!(
+                unknown.is_some_and(|w| w.contains("--no-such-option")),
+                "{command}"
+            );
+            if let Some(most) = takes.folders {
+                let line = format!("{command}{}", " folder".repeat(most + 1));
+                assert!(wrong(&line).is_some(), "{command}");
+            }
+            for (option, value) in takes.options {
+                assert!(USAGE.contains(option), "{command} {option}");
+                assert_eq!(wrong(&format!("{command} {option}")).is_some(), *value);
+            }
+            assert!(command == "help" || USAGE.contains(&format!("f4x-extract {command}")));
+        }
+        assert_eq!(wrong("mod-art --mod mods/some from"), None);
+        assert_eq!(wrong("pack root --only units --keep"), None);
+    }
 }

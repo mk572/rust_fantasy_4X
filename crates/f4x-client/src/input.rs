@@ -114,6 +114,14 @@ impl Input {
         }
     }
 
+    pub(crate) fn wheel(by: f32, x: f32, y: f32) -> Input {
+        Input {
+            wheel: (0.0, by),
+            mouse: (x, y),
+            ..Input::default()
+        }
+    }
+
     pub(crate) fn click(button: MouseButton, x: f32, y: f32) -> Input {
         Input {
             mouse: (x, y),

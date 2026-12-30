@@ -1360,3 +1360,43 @@ fn a_spell_that_is_switched_off_leaves_the_spell_library() {
         assert!(c.rules.spells.is_on(s.num()), "{} is off", s.num());
     }
 }
+
+/// A race of the shipped rules with one thing said of it.
+fn race_saying(root: &TestDir, name: &str, num: u16, says: &str) -> PathBuf {
+    let text = format!("(change: [(num: {num}, {says})])");
+    layer(root, name, &[("races.ron", &text)])
+}
+
+#[test]
+fn a_race_names_the_buildings_it_builds_and_the_buildings_know_it() {
+    let root = TestDir::new("c10-race-builds");
+    let rules = &shipped().rules;
+    let (race, building) = (rules.races.iter())
+        .find_map(|(r, _)| {
+            let closed = rules.buildings.iter().find(|(_, b)| !b.races.contains(&r));
+            Some((r, closed?.0))
+        })
+        .expect("a race with a building it cannot build");
+    let says = format!("builds: [{}]", building.num());
+    let content = load(&[&race_saying(&root, "a", race.num(), &says)]).expect("loads");
+    assert!(content.rules.buildings.get(building).races.contains(&race));
+    let nowhere = race_saying(&root, "b", race.num(), "builds: [65000]");
+    assert!(!issues(load(&[&nowhere])).is_empty());
+}
+
+#[test]
+fn a_race_does_without_a_unit_of_everybody_but_not_of_another_race() {
+    let root = TestDir::new("c10-race-without");
+    let rules = &shipped().rules;
+    let race = rules.races.defs()[0].num;
+    let of_all = (rules.units.defs().iter())
+        .find(|u| u.kind == f4x_def::rules::UnitKind::Ship && u.race.is_none())
+        .expect("a ship of everybody");
+    let says = format!("without: [{}]", of_all.num);
+    assert!(load(&[&race_saying(&root, "a", race, &says)]).is_ok());
+    let of_other = (rules.units.defs().iter())
+        .find(|u| u.race.is_some())
+        .expect("a unit of a race");
+    let says = format!("without: [{}]", of_other.num);
+    assert!(!issues(load(&[&race_saying(&root, "b", race, &says)])).is_empty());
+}

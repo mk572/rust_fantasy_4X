@@ -56,6 +56,10 @@ names the file and the field. Rows refer to other rows by number, with the name 
 that holds the numbers of the shipped rows keeps them (`units: [76, 77, "my_unit"]`). A race lists its units, so a new unit of a
 race is also a `change` of that race's `units` (see `mods/warlord/content/races.ron`).
 
+A race a mod adds says all of its own in its row, without a `change` of the others: `builds` (the buildings it may build
+besides those whose `races` name it), `without` (ships and machines of everybody that it does not build) and `unrest` (for each
+other race, `under_us` in that race's cities and `under_them` in its own). A race that does not say it has no unrest with it.
+
 ### The vocabulary of effects
 
 What an ability, building, spell or item does is a list of `EffectRule` (`f4x-def/src/rules/effects.rs`): `when`

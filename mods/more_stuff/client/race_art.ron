@@ -1,0 +1,4 @@
+// The pictures of the races More Stuff adds: the townsfolk are the mod's, the neutral player's are the Barbarians'.
+[
+    (num: 24 /* viking */, citizens: Some("townsfolk/viking"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/barbarian/portrait"), gem: Some("neutral/barbarian/gem"), hall: Some("neutral/barbarian/hall")),
+]

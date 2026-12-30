@@ -1,0 +1,7 @@
+// The spells More Stuff adds, from `spells.ini` of the mod: a spell's number is 2000 and the one it has there.
+(
+    add: [
+        (num: 2237, id: "stone_strength", help: Some(20101), realm: Nature, rarity: Common, cost: 5, research_cost: 280, contexts: [Battle], target: OwnUnit, duration: Permanent, effects: [(effect: GrantAbility(2003 /* stone_strength */))]),
+        (num: 2252, id: "kiss_of_death", help: Some(20102), realm: Death, rarity: Common, cost: 17, research_cost: 480, contexts: [Battle], target: EnemyUnit, duration: Permanent, save: Some((modifier: -13, types: [Death])), effects: [(effect: GrantAbility(2001 /* kiss_of_death */))]),
+    ],
+)

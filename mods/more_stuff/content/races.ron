@@ -1,0 +1,15 @@
+// The races More Stuff adds, from `races.ini` of the mod: a race's number is the one it has there.
+(
+    add: [
+        (num: 24, id: "viking", help: Some(20024),
+            units: [2231 /* viking_spearmen */, 2232 /* viking_swordsmen */, 2233 /* viking_huskarls */, 2234 /* viking_bowmen */, 2235 /* viking_cavalry */, 2236 /* viking_shaman */, 2237 /* viking_witches */, 2238 /* viking_ulfhethnar */, 2239 /* viking_valkyries */, 2240 /* viking_longship */, 2287 /* viking_mud_maker */, 2345 /* viking_settlers */],
+            without: [35 /* trireme */, 36 /* galley */, 37 /* catapult */, 38 /* warship */],
+            start_army: [2231 /* viking_spearmen */, 2232 /* viking_swordsmen */],
+            buildings: [],
+            builds: [2048 /* ms_brewery */, 2060 /* witchhouse */, 0 /* barracks */, 1 /* armory */, 2 /* fighters_guild */, 3 /* armorers_guild */, 4 /* war_college */, 5 /* smithy */, 6 /* stables */, 7 /* animists_guild */, 8 /* fantastic_stable */, 9 /* ship_wrights_guild */, 11 /* maritime_guild */, 12 /* sawmill */, 13 /* library */, 16 /* alchemists_guild */, 17 /* university */, 18 /* wizards_guild */, 19 /* shrine */, 20 /* temple */, 23 /* marketplace */, 24 /* bank */, 25 /* merchants_guild */, 26 /* granary */, 27 /* farmers_market */, 28 /* foresters_guild */, 29 /* builders_hall */, 30 /* mechanicians_guild */, 31 /* miners_guild */, 32 /* city_walls */, 34 /* magic_market */, 35 /* amplifying_tower */, 36 /* monument */, 37 /* linking_towers */],
+            neutral_buildings: [(1, 5 /* smithy */), (2, 12 /* sawmill */), (3, 6 /* stables */), (4, 19 /* shrine */), (5, 32 /* city_walls */), (7, 0 /* barracks */), (8, 18 /* wizards_guild */), (9, 4 /* war_college */)],
+            unrest: [(race: 1 /* beastmen */, under_us: 1, under_them: 1), (race: 2 /* dark_elf */, under_us: 3, under_them: 3), (race: 3 /* draconian */, under_us: 3), (race: 6 /* halfling */, under_us: 1), (race: 7 /* high_elf */, under_us: 2, under_them: 3), (race: 8 /* high_men */, under_us: 3, under_them: 1), (race: 9 /* klackon */, under_us: 1, under_them: 2), (race: 11 /* nomad */, under_us: 1, under_them: 1), (race: 13 /* troll */, under_us: 2)],
+            home_terrain: [Tundra], neutral_weight: (arcanus: 8, myrror: 2),
+            effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 90))], outpost_growth: 30, house_type: 0, myrror: false),
+    ],
+)

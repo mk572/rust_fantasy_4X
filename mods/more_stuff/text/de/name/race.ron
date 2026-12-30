@@ -1,0 +1,4 @@
+// The German names of the races More Stuff adds: one, many, and as an adjective.
+{
+    24: ((text: "Wikinger", gender: Masculine), "Wikinger", "wikingisch"),  // viking
+}

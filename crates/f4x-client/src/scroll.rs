@@ -1,6 +1,17 @@
 //! A window of rows over a longer list, for the spell screens that choose among the other wizards
 //! (`wizard_pick.rs`, `global_pick.rs`).
 
+use crate::frame::Layout;
+use crate::gfx::draw_rectangle;
+use crate::input::Input;
+use crate::ui;
+use macroquad::prelude::Color;
+
+/// A list on the screen, with its bar inside it at the right.
+pub(crate) type ListBox = (f32, f32, f32, f32);
+
+pub(crate) const BAR_WIDTH: f32 = 4.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Window {
     pub(crate) first: usize,
@@ -59,9 +70,55 @@ pub(crate) fn step(wheel_y: f32, up_key: bool, down_key: bool) -> i32 {
     by_wheel - i32::from(up_key) + i32::from(down_key)
 }
 
+/// Where the handle of the bar is, and how long.
+fn handle(list: ListBox, window: &Window) -> (f32, f32) {
+    let total = window.total.max(1) as f32;
+    let length = (list.3 * window.shown as f32 / total).min(list.3);
+    (list.1 + list.3 * window.first as f32 / total, length)
+}
+
+/// The first row when the bar is held at this height.
+fn row_at_handle(list: ListBox, window: &Window, y: f32) -> usize {
+    let part = ((y - list.1) / list.3).clamp(0.0, 1.0);
+    (part * window.total as f32 - window.shown as f32 / 2.0)
+        .round()
+        .max(0.0) as usize
+}
+
+/// The window where the mouse holds its bar, if it does.
+pub(crate) fn dragged(lay: &Layout, list: ListBox, window: Window, input: &Input) -> Window {
+    let bar = (list.0 + list.2 - BAR_WIDTH, list.1, BAR_WIDTH, list.3);
+    if !window.scrolls() || !ui::hit(lay.rect(bar), true, input).held() {
+        return window;
+    }
+    let y = (input.mouse_position().1 - lay.origin.y) / lay.scale;
+    Window::new(row_at_handle(list, &window, y), window.shown, window.total)
+}
+
+pub(crate) fn draw_bar(lay: &Layout, list: ListBox, window: &Window) {
+    let left = list.0 + list.2 - BAR_WIDTH;
+    let track = lay.rect((left, list.1, BAR_WIDTH, list.3));
+    let dark = Color::new(0.0, 0.0, 0.0, 0.5);
+    draw_rectangle(track.x, track.y, track.w, track.h, dark);
+    let (top, length) = handle(list, window);
+    let r = lay.rect((left, top, BAR_WIDTH, length));
+    draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.75, 0.6, 0.35, 1.0));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bar_reaches_both_ends_of_its_list() {
+        let list = (10.0, 20.0, 50.0, 90.0);
+        let w = Window::new(0, 9, 29);
+        assert_eq!(row_at_handle(list, &w, list.1), 0);
+        let end = Window::new(row_at_handle(list, &w, list.1 + list.3), w.shown, w.total);
+        assert!(!end.can_down());
+        let (top, length) = handle(list, &end);
+        assert!((top + length - list.1 - list.3).abs() < 0.01);
+    }
 
     #[test]
     fn a_list_that_fits_does_not_scroll() {

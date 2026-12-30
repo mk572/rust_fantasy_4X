@@ -1,0 +1,5 @@
+// The German names of the spells More Stuff adds, by number (docs/text.md).
+{
+    2237: (text: "Steinkraft", gender: Feminine, def: "die Steinkraft", def_acc: "die Steinkraft", def_dat: "der Steinkraft", def_gen: "der Steinkraft", a: "eine Steinkraft", a_acc: "eine Steinkraft", a_dat: "einer Steinkraft", a_gen: "einer Steinkraft"),  // stone_strength
+    2252: (text: "Kuss des Todes", gender: Masculine, def: "der Kuss des Todes", def_acc: "den Kuss des Todes", def_dat: "dem Kuss des Todes", def_gen: "des Kusses des Todes", a: "ein Kuss des Todes", a_acc: "einen Kuss des Todes", a_dat: "einem Kuss des Todes", a_gen: "eines Kusses des Todes"),  // kiss_of_death
+}

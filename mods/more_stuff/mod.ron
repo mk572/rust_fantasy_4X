@@ -1,0 +1,9 @@
+(
+    id: "more_stuff",
+    name: "More Stuff",
+    version: "0.1.0",
+    game: ">=0.1.0",
+    author: "After the mod by Slingers (version of 22 May 2026)",
+    description: "More races, units, spells, buildings and heroes on top of Caster of Magic II. So far: the Vikings. Its pictures come from your own copy of the mod, through the extraction program.",
+    requires: [("caster_of_magic_2", ">=0.1.0")],
+)

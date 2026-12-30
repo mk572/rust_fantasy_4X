@@ -6,7 +6,7 @@ use f4x_def::rules::battle_ground::{
 };
 use f4x_def::rules::realm::Realm;
 use f4x_def::rules::unit_effect::UnitEffect;
-use f4x_def::rules::unit_flag::UnitFlags;
+use f4x_def::rules::unit_flag::{UnitFlag, UnitFlags};
 use f4x_def::rules::{BattleGround, SpellId, UnitKind};
 use rand::Rng;
 
@@ -302,7 +302,12 @@ impl Battle {
                         .types
                         .iter()
                         .all(|&t| u.is_immune_to(&[t], &content.rules));
-                if !proof && !(hero && curse.spares_heroes) {
+                let spared = curse
+                    .resistance_below
+                    .is_some_and(|r| u.own_resistance >= r)
+                    || (curse.only_flying && !u.flag(UnitFlag::Flies))
+                    || (curse.spares_fantastic && u.is_fantastic());
+                if !proof && !spared && !(hero && curse.spares_heroes) {
                     self.lay_curse(id, curse.kind);
                 }
                 break;

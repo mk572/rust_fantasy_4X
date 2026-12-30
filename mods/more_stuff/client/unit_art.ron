@@ -1,0 +1,15 @@
+// The pictures of the units More Stuff adds, imported from the mod into `assets-local/` (`import.tsv`).
+[
+    (num: 2231 /* viking_spearmen */, picture: Some("art/units/viking_spearmen/picture"), figure: Some("art/units/viking_spearmen/figure"), portrait: None),
+    (num: 2232 /* viking_swordsmen */, picture: Some("art/units/viking_swordsmen/picture"), figure: Some("art/units/viking_swordsmen/figure"), portrait: None),
+    (num: 2233 /* viking_huskarls */, picture: Some("art/units/viking_huskarls/picture"), figure: Some("art/units/viking_huskarls/figure"), portrait: None),
+    (num: 2234 /* viking_bowmen */, picture: Some("art/units/viking_bowmen/picture"), figure: Some("art/units/viking_bowmen/figure"), portrait: None),
+    (num: 2235 /* viking_cavalry */, picture: Some("art/units/viking_cavalry/picture"), figure: Some("art/units/viking_cavalry/figure"), portrait: None),
+    (num: 2236 /* viking_shaman */, picture: Some("art/units/viking_shaman/picture"), figure: Some("art/units/viking_shaman/figure"), portrait: None),
+    (num: 2237 /* viking_witches */, picture: Some("art/units/viking_witches/picture"), figure: Some("art/units/viking_witches/figure"), portrait: None),
+    (num: 2238 /* viking_ulfhethnar */, picture: Some("art/units/viking_ulfhethnar/picture"), figure: Some("art/units/viking_ulfhethnar/figure"), portrait: None),
+    (num: 2239 /* viking_valkyries */, picture: Some("art/units/viking_valkyries/picture"), figure: Some("art/units/viking_valkyries/figure"), portrait: None),
+    (num: 2240 /* viking_longship */, picture: Some("art/units/viking_longship/picture"), figure: Some("art/units/viking_longship/figure"), portrait: None),
+    (num: 2287 /* viking_mud_maker */, picture: Some("art/units/viking_mud_maker/picture"), figure: Some("art/units/viking_mud_maker/figure"), portrait: None),
+    (num: 2345 /* viking_settlers */, picture: Some("art/units/viking_settlers/picture"), figure: Some("art/units/viking_settlers/figure"), portrait: None),
+]

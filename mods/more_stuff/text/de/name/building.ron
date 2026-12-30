@@ -1,0 +1,5 @@
+// The German names of the buildings More Stuff adds, by number (docs/text.md).
+{
+    2048: (text: "Brauerei", gender: Feminine, def: "die Brauerei", def_acc: "die Brauerei", def_dat: "der Brauerei", def_gen: "der Brauerei", a: "eine Brauerei", a_acc: "eine Brauerei", a_dat: "einer Brauerei", a_gen: "einer Brauerei"),  // ms_brewery
+    2060: (text: "Hexenhaus", gender: Neuter, def: "das Hexenhaus", def_acc: "das Hexenhaus", def_dat: "dem Hexenhaus", def_gen: "des Hexenhauses", a: "ein Hexenhaus", a_acc: "ein Hexenhaus", a_dat: "einem Hexenhaus", a_gen: "eines Hexenhauses"),  // witchhouse
+}

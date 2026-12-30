@@ -340,17 +340,18 @@ mod tests {
         names.sort();
         for name in &names {
             let dir = std::path::Path::new(crate::test_app::MODS).join(name);
-            let dirs: Vec<_> = (!name.is_empty())
-                .then_some(dir.clone())
-                .into_iter()
-                .collect();
+            let dirs = if name.is_empty() {
+                Vec::new()
+            } else {
+                f4x_def::testdir::with_required(&dir)
+            };
             let mods = f4x_def::modding::ModList::load(&dirs, f4x_def::modding::GAME_VERSION)?;
             let layers = mods.layers(f4x_def::modding::Part::Content);
             let mut all: Vec<&std::path::Path> =
                 layers.iter().map(std::path::PathBuf::as_path).collect();
             all.push(game);
             let content = f4x_def::load::load_content_layers(&all)?;
-            let mut text: Vec<&std::path::Path> = dirs.iter().map(|d| d.as_path()).collect();
+            let mut text: Vec<&std::path::Path> = dirs.iter().rev().map(|d| d.as_path()).collect();
             text.push(lang);
             let help = f4x_def::load::load_help(&text, "en")?;
             let mut judge = |kind: &str, id: &str, topic: Option<u16>, effects: &[EffectRule]| {

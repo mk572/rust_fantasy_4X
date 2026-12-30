@@ -1,0 +1,18 @@
+# What `f4x-extract mod-art --mod mods/more_stuff FOLDER` takes from a copy of the mod into `assets-local/`: the use, the
+# folder and the number in the file's name, as `crates/f4x-client/extract/tables/mod_art.tsv` explains them.
+# use	folder	number
+unit	viking_spearmen	231
+unit	viking_swordsmen	232
+unit	viking_huskarls	233
+unit	viking_bowmen	234
+unit	viking_cavalry	235
+unit	viking_shaman	236
+unit	viking_witches	237
+unit	viking_ulfhethnar	238
+unit	viking_valkyries	239
+unit	viking_longship	240
+unit	viking_mud_maker	287
+unit	viking_settlers	345
+townsfolk	viking	24
+building	ms_brewery	48
+building	witchhouse	60

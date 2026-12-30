@@ -344,6 +344,8 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
         r.units.retain(|u| !units.contains(&u.num()));
         r.start_army.retain(|u| !units.contains(&u.num()));
         r.buildings.retain(|b| !buildings.contains(&b.num()));
+        r.builds.retain(|b| !buildings.contains(&b.num()));
+        r.without.retain(|u| !units.contains(&u.num()));
         r.neutral_buildings
             .retain(|(_, b)| !buildings.contains(&b.num()));
         if had > 0 && r.units.is_empty() {
@@ -579,6 +581,44 @@ fn cascade(p: &mut Parts) -> Vec<ContentIssue> {
     problems.into_vec()
 }
 
+/// Puts what a race says of itself (`builds`, `unrest`) into the tables the rules read.
+fn join_races(p: &mut Parts) {
+    let off = p.off.get("races.ron").cloned().unwrap_or_default();
+    let on: Vec<&RaceDef> = p.races.iter().filter(|r| !off.contains(&r.num)).collect();
+    for race in &on {
+        let this = crate::rules::RaceId::new(race.num);
+        for b in &mut p.buildings {
+            if race.builds.iter().any(|n| n.num() == b.num) && !b.races.contains(&this) {
+                b.races.push(this);
+            }
+        }
+    }
+    let table = &mut p.config.racial_unrest;
+    if table.is_empty() {
+        return;
+    }
+    let is_on = |num: u16| on.iter().any(|r| r.num == num);
+    let newcomers: Vec<u16> = (on.iter().map(|r| r.num))
+        .filter(|n| !table.contains_key(n))
+        .collect();
+    let mut fill = |capital: u16, city: u16, unrest: i8| {
+        let row = table.entry(capital).or_default();
+        row.entry(city).or_insert(unrest);
+    };
+    for race in &on {
+        for u in race.unrest.iter().filter(|u| is_on(u.race.num())) {
+            fill(race.num, u.race.num(), u.under_us);
+            fill(u.race.num(), race.num, u.under_them);
+        }
+    }
+    for &new in &newcomers {
+        for other in &on {
+            fill(new, other.num, 0);
+            fill(other.num, new, 0);
+        }
+    }
+}
+
 fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
     let mut dropped: BTreeSet<(Element, u16)> = BTreeSet::new();
     let mut degraded: Vec<ContentIssue> = Vec::new();
@@ -600,6 +640,7 @@ fn assemble(mut parts: Parts) -> Result<Rules, ContentError> {
     if !cascaded.is_empty() {
         return Err(ContentError::new(cascaded));
     }
+    join_races(&mut parts);
     let parts = &parts;
     let rules = build(parts, &dropped)?;
     let found = validate_rules(&rules);
@@ -1493,6 +1534,30 @@ fn check_races(r: &Rules, p: &mut Issues) {
         for &(_, b) in &race.neutral_buildings {
             if r.buildings.try_get(b).is_none() {
                 p.dangling(F, &at, "neutral_buildings", "building", b.num());
+            }
+        }
+        for &b in &race.builds {
+            if r.buildings.try_get(b).is_none() {
+                p.dangling(F, &at, "builds", "building", b.num());
+            }
+        }
+        for &u in &race.without {
+            match r.units.try_get(u) {
+                None => p.dangling(F, &at, "without", "unit", u.num()),
+                Some(unit) if unit.race.is_some() => p.conflict(
+                    F,
+                    &at,
+                    format!(
+                        "it does without {:?}, which only another race builds",
+                        unit.id
+                    ),
+                ),
+                Some(_) => {}
+            }
+        }
+        for u in &race.unrest {
+            if r.races.try_get(u.race).is_none() {
+                p.dangling(F, &at, "unrest", "race", u.race.num());
             }
         }
         if race.start_army.len() != 2 || race.start_army.iter().any(|u| !race.units.contains(u)) {

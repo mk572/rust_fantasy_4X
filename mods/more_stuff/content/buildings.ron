@@ -1,0 +1,17 @@
+// The buildings More Stuff adds, from `buildings.ini` and the scripts of the mod: a building's number is 2000 and the one it has
+// there. So far those of the Vikings.
+(
+    add: [
+        // `EcoGrowth.CAS`, `EcoUnrest.CAS`, `EnterCombat.CAS`. Not in: the attackers who are too drunk to fight.
+        (num: 2048, id: "ms_brewery", help: Some(20148), cost: 500, upkeep_gold: 5, requires: [27 /* farmers_market */], replaces: Some(27 /* farmers_market */), races: [], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], trained: [Enchant(2237 /* stone_strength */)], cover: [(grant: 2003 /* stone_strength */, unless: Some(2003 /* stone_strength */))], shape: 0, coastal: false, terrain: [], focus: (0, 0, 0, 1, 0, 0, 2)),
+        // `EcoRes.CAS`, `CreateUnit.CAS`, `EnterCombat.CAS`: one of fourteen for each curse. Not in: Frozen, and the ammunition
+        // that is gone. It is free there; the least a building costs here is 1.
+        (num: 2060, id: "witchhouse", help: Some(20160), cost: 1, upkeep_gold: 0, requires: [], replaces: None, races: [], effects: [(effect: Modify(stat: CityResearch, op: Add, value: 6))], trained: [Only(units: [2237 /* viking_witches */], gift: Grant(23 /* flying */))], siege_curses: Some((magic_immune_spared: false, curses: [
+            (percent: 7, kind: Spell(87 /* shatter */), resistance_below: Some(12), spares_fantastic: true),
+            (percent: 7, kind: Spell(45 /* confusion */), types: [Illusion], resistance_below: Some(12)),
+            (percent: 7, kind: Spell(161 /* weakness */), resistance_below: Some(17)),
+            (percent: 7, kind: Spell(4 /* web */), only_flying: true),
+            (percent: 7, kind: Spell(630 /* liability */), types: [Death], resistance_below: Some(10), spares_fantastic: true),
+        ])), shape: 3, coastal: false, terrain: [Tundra, Swamp], focus: (0, 0, 1, 1, 0, 0, 0)),
+    ],
+)

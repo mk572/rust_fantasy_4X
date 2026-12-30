@@ -5,19 +5,21 @@ use std::path::PathBuf;
 use f4x_def::content::Content;
 use f4x_def::load::load_content_layers;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
-use f4x_def::testdir::{mods_dir, shipped_dir};
+use f4x_def::testdir::{mods_dir, shipped_dir, with_required};
 
 const HALF_UPKEEP: &str = "half_upkeep";
 const ABILITIES: &str = "cavalry_halberdier_abilities";
 
 fn with(ids: &[&str]) -> Content {
-    let dirs: Vec<PathBuf> = ids.iter().map(|id| mods_dir().join(id)).collect();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for id in ids {
+        dirs.extend(with_required(&mods_dir().join(id)));
+    }
     let list = ModList::load(&dirs, GAME_VERSION).unwrap_or_else(|e| panic!("{e}"));
     let content = list.layers(Part::Content);
     let shipped = shipped_dir();
-    let a_version = ids.iter().any(|id| {
-        std::fs::read_to_string(mods_dir().join(id).join("mod.ron"))
-            .is_ok_and(|t| t.contains("version_of: Some"))
+    let a_version = dirs.iter().any(|dir| {
+        std::fs::read_to_string(dir.join("mod.ron")).is_ok_and(|t| t.contains("version_of: Some"))
     });
     let version = f4x_def::testdir::shipped_version_dir();
     let mut all: Vec<&std::path::Path> = content.iter().map(PathBuf::as_path).collect();

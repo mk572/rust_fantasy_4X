@@ -28,6 +28,8 @@ pub(crate) struct CreateState {
     pub rows: [u8; 11],
     pub warn: Option<String>,
     pub ignore_drag: bool,
+    /// The first race that shows in each of the two columns.
+    pub first_race: [usize; 2],
     pub race_pick: Option<f4x_core::rules::RaceId>,
 }
 

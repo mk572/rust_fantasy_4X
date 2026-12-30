@@ -91,6 +91,15 @@ const USAGE: &str = "usage:
   f4x-tools world-methods                      methods on World per file of f4x-core, and the files over the guideline
                                               (a report, not a test)";
 
+/// Refuses an option, and any argument after the first `most`, for a command that has no options.
+fn no_more(args: &[String], most: usize) -> Result<(), String> {
+    let wrong = |(i, a): &(usize, &String)| *i >= most || (*i > 0 && a.starts_with('-'));
+    match args.iter().enumerate().find(wrong) {
+        Some((_, a)) => Err(format!("unknown option {a:?}")),
+        None => Ok(()),
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
@@ -99,13 +108,13 @@ fn main() -> ExitCode {
                 .and_then(|(c, mods, anyway)| modcmd::validate_mods(c.as_deref(), &mods, anyway))
                 .map(|said| print!("{said}"))
         }
-        Some("validate") => validate(args.get(1)),
+        Some("validate") => no_more(&args, 2).and_then(|()| validate(args.get(1))),
         Some("mod") => mod_command(&args[1..]),
         Some("mapgen") => mapgen(&args[1..]),
         Some("mapgen-stats") => mapgen_stats(&args[1..]),
         Some("start-stats") => start_stats(&args[1..]),
         Some("console") => console_cmd::run(&args[1..]),
-        Some("world-methods") => world_methods::run(&args[1..]),
+        Some("world-methods") => no_more(&args, 1).and_then(|()| world_methods::run()),
         Some("soak") => soak::run(&args[1..]),
         Some("queries") => queries::run(&args[1..]),
         Some("spell-values") => spell_values::run(&args[1..]),

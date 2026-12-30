@@ -1,0 +1,17 @@
+// The sounds of the units More Stuff adds: those of the units most like them.
+(
+    units: {
+        2231 /* viking_spearmen */: (move: "soundfx/005", melee: "cmbtsnd/006"),
+        2232 /* viking_swordsmen */: (move: "soundfx/005", melee: "cmbtsnd/006"),
+        2233 /* viking_huskarls */: (move: "soundfx/005", melee: "cmbtsnd/006"),
+        2234 /* viking_bowmen */: (move: "soundfx/005", melee: "cmbtsnd/006"),
+        2235 /* viking_cavalry */: (move: "soundfx/006", melee: "cmbtsnd/006"),
+        2236 /* viking_shaman */: (move: "soundfx/009", melee: "cmbtsnd/007"),
+        2237 /* viking_witches */: (move: "soundfx/009", melee: "cmbtsnd/007"),
+        2238 /* viking_ulfhethnar */: (move: "soundfx/005", melee: "cmbtsnd/006"),
+        2239 /* viking_valkyries */: (move: "soundfx/008", melee: "cmbtsnd/006"),
+        2240 /* viking_longship */: (move: "soundfx/008", melee: "cmbtsnd/006"),
+        2287 /* viking_mud_maker */: (move: "soundfx/008", melee: "cmbtsnd/006"),
+        2345 /* viking_settlers */: (move: "soundfx/009", melee: "cmbtsnd/006"),
+    },
+)

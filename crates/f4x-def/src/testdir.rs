@@ -67,6 +67,32 @@ pub fn shipped_base() -> &'static std::sync::Arc<crate::content::Content> {
     })
 }
 
+/// The folder of a shipped mod after those of the mods it requires: the least that can be switched on with it.
+pub fn with_required(dir: &Path) -> Vec<PathBuf> {
+    let text = std::fs::read_to_string(dir.join("mod.ron")).expect("a manifest");
+    let manifest: crate::modding::ModManifest = ron::from_str(&text).expect("it reads");
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for (id, _) in &manifest.requires {
+        for needed in with_required(&mods_dir().join(id)) {
+            if !dirs.contains(&needed) {
+                dirs.push(needed);
+            }
+        }
+    }
+    dirs.push(dir.to_path_buf());
+    dirs
+}
+
+/// The content folders of a shipped mod over the base content, the topmost first (`load_content_layers`).
+pub fn content_layers_of(dir: &Path) -> Vec<PathBuf> {
+    let mut layers: Vec<PathBuf> = (with_required(dir).iter().rev())
+        .map(|d| d.join("content"))
+        .filter(|d| d.is_dir())
+        .collect();
+    layers.push(shipped_dir());
+    layers
+}
+
 /// The shipped game under a mod of `mods/`, read once a process. A test that changes it takes `copy_to_change()`.
 pub fn modded(name: &str) -> std::sync::Arc<crate::content::Content> {
     use crate::modding::{ModList, Part, GAME_VERSION};
@@ -74,7 +100,7 @@ pub fn modded(name: &str) -> std::sync::Arc<crate::content::Content> {
     static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept::new());
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     let read = || {
-        let list = ModList::load(&[mods_dir().join(name)], GAME_VERSION)
+        let list = ModList::load(&with_required(&mods_dir().join(name)), GAME_VERSION)
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         let layers = list.layers(Part::Content);
         let shipped = shipped_dir();

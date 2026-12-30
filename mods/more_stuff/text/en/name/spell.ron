@@ -1,0 +1,5 @@
+// The names of the spells More Stuff adds, by number.
+{
+    2237: "Stone Strength",  // stone_strength
+    2252: "Kiss of Death",  // kiss_of_death
+}

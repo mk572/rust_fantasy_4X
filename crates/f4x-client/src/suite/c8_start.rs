@@ -114,7 +114,7 @@ fn every_mod_at_hand_loads() {
         "the example and the shipped mods: {mods:?}"
     );
     for m in &mods {
-        let got = run(&env_of(&app), std::slice::from_ref(m), &app);
+        let got = run(&env_of(&app), &f4x_def::testdir::with_required(m), &app);
         assert!(got.is_ok(), "{}: {got:?}", m.display());
     }
     let got = run(&env_of(&app), &mods, &app);

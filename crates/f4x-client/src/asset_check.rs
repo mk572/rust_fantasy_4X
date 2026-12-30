@@ -422,7 +422,7 @@ mod asset_tests {
     ) -> TestResult {
         use f4x_def::load::load_content_layers;
         use f4x_def::modding::Part;
-        use f4x_def::testdir::{mods_dir, shipped_dir};
+        use f4x_def::testdir::{mods_dir, shipped_dir, with_required};
         let mut seen = 0;
         for entry in std::fs::read_dir(mods_dir())? {
             let dir = entry?.path();
@@ -435,7 +435,7 @@ mod asset_tests {
                 "{}",
                 dir.display()
             );
-            let list = ModList::load(std::slice::from_ref(&dir), GAME_VERSION)?;
+            let list = ModList::load(&with_required(&dir), GAME_VERSION)?;
             let layers = list.layers(Part::Content);
             let shipped = shipped_dir();
             let dirs: Vec<&Path> = layers

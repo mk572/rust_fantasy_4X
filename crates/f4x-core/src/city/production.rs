@@ -216,11 +216,13 @@ impl Economy<'_> {
     ) -> Result<(), ProductionError> {
         let rules = &self.content.rules;
         let def = rules.units.get(u);
+        let of_race = rules.races.get(race);
         let allowed = match def.kind {
-            UnitKind::Normal => rules.races.get(race).units.contains(&u),
-            UnitKind::Construct | UnitKind::Ship => def
-                .race
-                .is_none_or(|_| rules.races.get(race).units.contains(&u)),
+            UnitKind::Normal => of_race.units.contains(&u),
+            UnitKind::Construct | UnitKind::Ship => match def.race {
+                Some(_) => of_race.units.contains(&u),
+                None => !of_race.without.contains(&u),
+            },
             UnitKind::Hero | UnitKind::Summoned | UnitKind::Undead => false,
         };
         if !allowed {

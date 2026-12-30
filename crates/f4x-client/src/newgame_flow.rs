@@ -16,6 +16,7 @@ use macroquad::prelude::*;
 
 use crate::create_screen::{CreateState, Step};
 use crate::frame::Layout;
+use crate::scroll::{self, Window};
 use crate::view::{App, Screen};
 
 pub(crate) fn ng_ink(font: usize, colour: u8) -> Style {
@@ -27,6 +28,8 @@ const RACE_COLUMNS: [f32; 2] = [167.0, 243.0];
 const RACE_WIDTH: f32 = 73.0;
 const RACE_TOP: f32 = 38.0;
 const RACE_ROW: f32 = 8.0;
+/// The rows of a longer list stand this close at the most; what does not fit then scrolls.
+const RACE_ROW_LEAST: f32 = 7.0;
 /// Below them is what is told about a race, down to the buttons.
 const RACE_HELP_FOOT: f32 = 179.0;
 const RACE_HELP_ROOM: f32 = 56.0;
@@ -35,11 +38,24 @@ const RETORT_HELP: (f32, f32, f32) = (7.0, 199.0, 148.0);
 #[cfg(test)]
 const RETORT_HELP_LINES: usize = 6;
 
-/// How far apart the rows are when the longer column has so many, and where the text below them begins.
-fn race_places(rows: usize) -> (f32, f32) {
+/// How the races stand when the longer column has so many.
+struct RacePlaces {
+    /// The rows that show at once, and how far apart they are.
+    shown: usize,
+    step: f32,
+    /// Where the text below them begins.
+    help_top: f32,
+}
+
+fn race_places(rows: usize) -> RacePlaces {
     let room = RACE_HELP_FOOT - RACE_HELP_ROOM - RACE_TOP;
-    let step = (room / rows.max(1) as f32).min(RACE_ROW);
-    (step, RACE_TOP + step * rows as f32 + 3.0)
+    let shown = rows.min((room / RACE_ROW_LEAST) as usize);
+    let step = (room / shown.max(1) as f32).min(RACE_ROW);
+    RacePlaces {
+        shown,
+        step,
+        help_top: RACE_TOP + step * shown as f32 + 3.0,
+    }
 }
 
 pub(crate) fn retort_key(num: u16) -> String {
@@ -87,6 +103,7 @@ impl CreateState {
             rows: random_books(),
             warn: None,
             ignore_drag: false,
+            first_race: [0; 2],
             race_pick: None,
         }
     }
@@ -498,7 +515,11 @@ impl CreateState {
         let retort = app.game.content().rules.config.targets.myrran_retort;
         let myrran = self.build.retorts.contains(&retort);
         let (arcanian, myrran_list) = app.race_lists();
-        let (step, help_top) = race_places(arcanian.len().max(myrran_list.len()));
+        let RacePlaces {
+            shown,
+            step,
+            help_top,
+        } = race_places(arcanian.len().max(myrran_list.len()));
         let myrror: std::collections::BTreeSet<u16> =
             (app.game.content().rules.races.defs().iter())
                 .filter(|r| r.myrror)
@@ -515,16 +536,32 @@ impl CreateState {
         let mut chosen = None;
         let mut refused = None;
         let mut hovered = None;
-        for (title, list, left) in columns {
+        for (column, (title, list, left)) in columns.into_iter().enumerate() {
             let title = app.text(title);
             let style = ng_ink(3, 180).shadow().edge(Color::new(0.0, 0.0, 0.0, 1.0));
             app.draw_styled(view, &style.center(), &title, left + RACE_WIDTH / 2.0, 25.0);
             let height = help_top - RACE_TOP + 1.0;
             App::dark_box(lay, (left, RACE_TOP - 3.0, RACE_WIDTH, height));
-            for (i, &race) in list.iter().enumerate() {
+            let area = (left, RACE_TOP, RACE_WIDTH, step * shown as f32);
+            let mut window = Window::new(self.first_race[column], shown, list.len());
+            if live {
+                if ui::hit(lay.rect(area), true, input).hovered() {
+                    window = window.moved(scroll::step(input.mouse_wheel().1, false, false));
+                }
+                window = scroll::dragged(lay, area, window, input);
+            }
+            self.first_race[column] = window.first;
+            let bar = if window.scrolls() {
+                scroll::draw_bar(lay, area, &window);
+                scroll::BAR_WIDTH
+            } else {
+                0.0
+            };
+            for (row, n) in window.rows().enumerate() {
+                let race = list[n];
                 let allowed = on_myrror(race) == myrran;
-                let y = RACE_TOP + step * i as f32;
-                let cell = lay.rect((left, y, RACE_WIDTH, step));
+                let y = RACE_TOP + step * row as f32;
+                let cell = lay.rect((left, y, RACE_WIDTH - bar, step));
                 let hot = ui::hit(cell, live, input).hovered();
                 if hot {
                     hovered = Some(race);
@@ -698,26 +735,29 @@ pub(crate) mod tests {
     #[test]
     fn a_mods_races_have_their_summaries_in_its_text() {
         use f4x_def::modding::{ModList, Part, GAME_VERSION};
-        let dirs = [f4x_def::testdir::mods_dir().join("warlord")];
-        let mods = ModList::load(&dirs, GAME_VERSION).expect("the mod");
-        let shipped = f4x_def::testdir::shipped_dir();
-        let mut content: Vec<_> = mods.layers(Part::Content);
-        content.push(shipped);
-        let content: Vec<_> = content.iter().map(std::path::PathBuf::as_path).collect();
-        let content = f4x_def::load::load_content_layers(&content).expect("the content");
-        let mut lang: Vec<_> = (mods.layers(Part::Text).iter())
-            .filter_map(|d| d.parent().map(std::path::Path::to_path_buf))
-            .collect();
-        lang.push(crate::test_app::LANG_CONTENT.into());
-        let lang: Vec<_> = lang.iter().map(std::path::PathBuf::as_path).collect();
-        for language in ["en", "de"] {
-            let texts = crate::text::load_texts(&lang, language).expect("the texts");
-            for race in content.rules.races.defs() {
-                assert!(
-                    texts.has(&race_summary_key(race.num)),
-                    "no {language} summary for {}",
-                    race.id
-                );
+        for of_mod in ["warlord", "more_stuff"] {
+            let dir = f4x_def::testdir::mods_dir().join(of_mod);
+            let dirs = f4x_def::testdir::with_required(&dir);
+            let mods = ModList::load(&dirs, GAME_VERSION).expect("the mod");
+            let shipped = f4x_def::testdir::shipped_dir();
+            let mut content: Vec<_> = mods.layers(Part::Content);
+            content.push(shipped);
+            let content: Vec<_> = content.iter().map(std::path::PathBuf::as_path).collect();
+            let content = f4x_def::load::load_content_layers(&content).expect("the content");
+            let mut lang: Vec<_> = (mods.layers(Part::Text).iter())
+                .filter_map(|d| d.parent().map(std::path::Path::to_path_buf))
+                .collect();
+            lang.push(crate::test_app::LANG_CONTENT.into());
+            let lang: Vec<_> = lang.iter().map(std::path::PathBuf::as_path).collect();
+            for language in ["en", "de"] {
+                let texts = crate::text::load_texts(&lang, language).expect("the texts");
+                for race in content.rules.races.defs() {
+                    assert!(
+                        texts.has(&race_summary_key(race.num)),
+                        "no {language} summary for {}",
+                        race.id
+                    );
+                }
             }
         }
     }
@@ -736,7 +776,7 @@ pub(crate) mod tests {
         for entry in std::fs::read_dir(f4x_def::testdir::mods_dir()).expect("the mods") {
             let dir = entry.expect("an entry").path();
             if dir.join("mod.ron").exists() {
-                dirs.push(vec![dir]);
+                dirs.push(f4x_def::testdir::with_required(&dir));
             }
         }
         (dirs.into_iter())
@@ -781,11 +821,53 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn any_number_of_races_leaves_the_text_its_room() {
+        for rows in 1..60 {
+            let places = race_places(rows);
+            assert!(places.step >= RACE_ROW_LEAST, "{rows} rows are too close");
+            assert!(places.help_top <= RACE_HELP_FOOT - RACE_HELP_ROOM + 3.0);
+            assert!(places.shown == rows || places.step < RACE_ROW);
+        }
+    }
+
+    #[test]
+    fn the_wheel_brings_the_last_race_of_a_long_column_into_reach() {
+        use f4x_def::rules::Registry;
+        let lay = Layout::new();
+        let mut content = crate::test_app::shipped::content().copy_to_change();
+        let mut races = content.rules.races.defs().to_vec();
+        let model = races
+            .iter()
+            .find(|r| !r.myrror)
+            .expect("an Arcanus race")
+            .clone();
+        let next = races.iter().map(|r| r.num).max().unwrap_or(0) + 1;
+        races.extend((0..30).map(|i| f4x_def::rules::RaceDef {
+            num: next + i,
+            id: format!("more_{i}"),
+            ..model.clone()
+        }));
+        content.rules.races = Registry::new(races);
+        let mut app = App::for_test_with(content);
+        let (list, _) = app.race_lists();
+        let places = race_places(list.len());
+        assert!(places.shown < list.len());
+        let mut state = CreateState::empty();
+        let last = RACE_TOP + places.step * (places.shown as f32 - 0.5);
+        let at = lay.rect((RACE_COLUMNS[0] + 20.0, last, 0.0, 0.0));
+        for _ in 0..list.len() {
+            state.step_race(&mut app, &lay, &Input::wheel(-1.0, at.x, at.y));
+        }
+        assert_eq!(state.first_race, [list.len() - places.shown, 0]);
+        state.step_race(&mut app, &lay, &Input::click(MouseButton::Left, at.x, at.y));
+        assert_eq!(state.race_pick, list.last().copied());
+    }
+
+    #[test]
     fn the_races_and_what_is_told_about_them_fit_the_race_step() {
         for (version, app) in every_version() {
             let (arcanian, myrran) = app.race_lists();
-            let (step, top) = race_places(arcanian.len().max(myrran.len()));
-            assert!(step >= 7.0, "{version}: the rows are too close");
+            let top = race_places(arcanian.len().max(myrran.len())).help_top;
             let width = RACE_COLUMNS[1] + RACE_WIDTH - RACE_COLUMNS[0] - 8.0;
             for race in app.game.content().rules.races.defs() {
                 let text = app.text(&race_summary_key(race.num));

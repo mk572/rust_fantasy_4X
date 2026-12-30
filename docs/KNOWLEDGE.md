@@ -784,3 +784,10 @@ on it, because its author sets brackets; read those few with this in mind.
 
 - `enqueue_global_cast` returns without a word when a spell has no picture of the role `Global`, so its music is never heard
   either. A new global enchantment needs a row in `spell_art.ron` as well as one in `sound.ron`.
+
+## The import of pictures writes into the mods, so it must refuse what it does not know (30 December 2026)
+
+- `f4x-extract mod-art` once took any argument for a folder. Run with an option that did not exist yet, it took a copy of More
+  Stuff for Warlord and wrote 11,583 files into `mods/warlord/assets-local/`, which git does not know. Its commands now check
+  their arguments before anything else (`COMMANDS` in `extract/src/main.rs`); a new command needs its row there.
+- What the import wrote is told from what was there by the files' time of birth; the pictures come back the same from a new import.

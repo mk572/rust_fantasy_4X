@@ -66,6 +66,17 @@ pub struct RaceDef {
     #[serde(default)]
     pub start_army: Vec<Id<UnitDef>>,
     pub buildings: Vec<Id<BuildingDef>>,
+    /// Buildings the race may build besides those whose own `races` name it: the race of a mod names them here, so that
+    /// it need not change the rows of the buildings. Loading puts the race into their `races`.
+    #[serde(default)]
+    pub builds: Vec<Id<BuildingDef>>,
+    /// Units every race builds that this one does not.
+    #[serde(default)]
+    pub without: Vec<Id<UnitDef>>,
+    /// The unrest between this race and others where `racial_unrest` has none: loading fills it in there. A race that
+    /// is in neither is at ease with this one.
+    #[serde(default)]
+    pub unrest: Vec<RaceUnrest>,
     #[serde(default)]
     pub neutral_buildings: Vec<(u32, Id<BuildingDef>)>,
     #[serde(default)]
@@ -105,6 +116,18 @@ pub struct RaceDef {
     pub house_type: u8,
     #[serde(default)]
     pub myrror: bool,
+}
+
+/// The unrest between a race and another, in tens of percent as in `racial_unrest`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RaceUnrest {
+    pub race: Id<RaceDef>,
+    /// In the other race's cities, with this race in the capital.
+    #[serde(default)]
+    pub under_us: i8,
+    /// In this race's cities, with the other race in the capital.
+    #[serde(default)]
+    pub under_them: i8,
 }
 
 impl RaceDef {
@@ -595,6 +618,9 @@ pub struct AbilityDef {
     /// The bearer loses this many hit points as each of its turns begins.
     #[serde(default)]
     pub turn_wound: u32,
+    /// The percent chance that it loses them, each turn anew; always when not given.
+    #[serde(default)]
+    pub turn_wound_percent: Option<u32>,
     /// The enchantments on the bearer's side cannot be dispelled.
     #[serde(default)]
     pub binds_enchantments: bool,
@@ -663,6 +689,9 @@ pub struct AbilityDef {
     pub night_vision: i32,
     #[serde(default)]
     pub rage: bool,
+    /// While the bearer is wounded, its own melee and ranged attack count twice.
+    #[serde(default)]
+    pub wounded_fury: bool,
     #[serde(default)]
     pub repair: Option<Repair>,
     #[serde(default)]

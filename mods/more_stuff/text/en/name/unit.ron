@@ -1,0 +1,15 @@
+// The names of the units More Stuff adds, by number.
+{
+    2231: (text: "Viking Spearmen", plural: true, short: "Spearmen"),  // viking_spearmen
+    2232: (text: "Viking Swordsmen", plural: true, short: "Swordsmen"),  // viking_swordsmen
+    2233: (text: "Viking Huskarls", plural: true, short: "Huskarls"),  // viking_huskarls
+    2234: (text: "Viking Bowmen", plural: true, short: "Bowmen"),  // viking_bowmen
+    2235: (text: "Viking Cavalry", plural: true, short: "Cavalry"),  // viking_cavalry
+    2236: (text: "Viking Shamans", plural: true, short: "Shamans"),  // viking_shaman
+    2237: (text: "Viking Witches", plural: true, short: "Witches"),  // viking_witches
+    2238: (text: "Viking Ulfhethnar", plural: true, short: "Ulfhethnar"),  // viking_ulfhethnar
+    2239: (text: "Viking Valkyries", plural: true, short: "Valkyries"),  // viking_valkyries
+    2345: (text: "Viking Settlers", plural: true, short: "Settlers"),  // viking_settlers
+    2240: "Longship",  // viking_longship
+    2287: "Mud Maker",  // viking_mud_maker
+}

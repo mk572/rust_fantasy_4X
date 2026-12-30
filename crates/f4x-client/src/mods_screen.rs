@@ -592,7 +592,12 @@ mod tests {
         let found = discover(Path::new(crate::test_app::MODS));
         let ids: Vec<String> = found
             .iter()
-            .filter(|f| f.manifest.as_ref().is_ok_and(|m| m.version_of.is_none()))
+            .filter(|f| {
+                let own = |m: &f4x_def::modding::ModManifest| {
+                    m.version_of.is_none() && m.requires.is_empty()
+                };
+                f.manifest.as_ref().is_ok_and(own)
+            })
             .map(|f| f.id.clone())
             .collect();
         let dirs = dirs_of(&found, &ids);

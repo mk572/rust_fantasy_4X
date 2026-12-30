@@ -14,6 +14,7 @@ mod c9_capability;
 mod content_hash;
 mod limit;
 mod mod_caster_of_magic;
+mod mod_more_stuff;
 mod mod_small;
 mod mod_warlord;
 mod mods;

@@ -1,0 +1,5 @@
+// The names of the buildings More Stuff adds, by number.
+{
+    2048: "Brewery",  // ms_brewery
+    2060: "Witchhouse",  // witchhouse
+}

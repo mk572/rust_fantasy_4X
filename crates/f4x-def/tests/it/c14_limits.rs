@@ -7,16 +7,17 @@ use f4x_def::content::Content;
 use f4x_def::load::limit::{each_number, each_setting, Limits};
 use f4x_def::load::load_content_layers;
 use f4x_def::settings::{GameSettings, TILE_SANITY_LIMIT};
-use f4x_def::testdir::{mods_dir, shipped, shipped_base, shipped_dir};
+use f4x_def::testdir::{content_layers_of, mods_dir, shipped, shipped_base};
 
 /// The game with each mod that comes with it; loading one refuses what is outside its limits.
 fn with_each_mod() -> Vec<Content> {
     let mods = std::fs::read_dir(mods_dir()).expect("the mods");
-    mods.map(|m| m.expect("a mod").path().join("content"))
-        .filter(|m| m.is_dir())
+    mods.map(|m| m.expect("a mod").path())
+        .filter(|m| m.join("content").is_dir())
         .map(|m| {
-            load_content_layers(&[&m, &shipped_dir()])
-                .unwrap_or_else(|e| panic!("{}: {e}", m.display()))
+            let layers = content_layers_of(&m);
+            let layers: Vec<_> = layers.iter().map(|d| d.as_path()).collect();
+            load_content_layers(&layers).unwrap_or_else(|e| panic!("{}: {e}", m.display()))
         })
         .collect()
 }

@@ -47,14 +47,37 @@ enum Use {
     Song,
 }
 
-struct Row {
-    of_mod: &'static str,
+struct Row<'a> {
+    of_mod: &'a str,
     shown: Use,
-    folder: &'static str,
+    folder: &'a str,
     number: u16,
 }
 
-fn rows() -> impl Iterator<Item = Row> {
+impl Use {
+    fn named(name: &str) -> Option<Use> {
+        Some(match name {
+            "global" => Use::Global,
+            "city" => Use::City,
+            "field" => Use::Field,
+            "info" => Use::Info,
+            "cast" => Use::Cast,
+            "unit" => Use::Unit,
+            "portrait" => Use::Portrait,
+            "building" => Use::Building,
+            "townsfolk" => Use::Townsfolk,
+            "wizard" => Use::Wizard,
+            "peak" => Use::Peak,
+            "song" => Use::Song,
+            _ => return None,
+        })
+    }
+}
+
+/// The table of a mod that lists its own pictures, in the mod's folder: the lines of `tables/mod_art.tsv` without the mod.
+pub const OWN_TABLE: &str = "import.tsv";
+
+fn rows() -> impl Iterator<Item = Row<'static>> {
     TABLE
         .lines()
         .filter(|l| !l.starts_with('#'))
@@ -63,21 +86,7 @@ fn rows() -> impl Iterator<Item = Row> {
             let (of_mod, shown) = (cells.next()?, cells.next()?);
             Some(Row {
                 of_mod,
-                shown: match shown {
-                    "global" => Use::Global,
-                    "city" => Use::City,
-                    "field" => Use::Field,
-                    "info" => Use::Info,
-                    "cast" => Use::Cast,
-                    "unit" => Use::Unit,
-                    "portrait" => Use::Portrait,
-                    "building" => Use::Building,
-                    "townsfolk" => Use::Townsfolk,
-                    "wizard" => Use::Wizard,
-                    "peak" => Use::Peak,
-                    "song" => Use::Song,
-                    _ => return None,
-                },
+                shown: Use::named(shown)?,
                 folder: cells.next()?,
                 number: cells.next()?.parse().ok()?,
             })
@@ -294,6 +303,75 @@ fn files(row: &Row) -> (Change, Vec<(String, String)>) {
     }
 }
 
+/// The frames of a building, as many as `there` knows.
+fn building_files(row: &Row, there: &dyn Fn(&str) -> bool) -> Vec<(String, String)> {
+    let (n, folder) = (row.number, row.folder);
+    (0..)
+        .map(|f| (format!("Building{n}_{f}.png"), f))
+        .take_while(|(name, _)| there(name))
+        .map(|(name, f)| (name, format!("buildings/{folder}_{f:02}")))
+        .collect()
+}
+
+/// Writes one picture as `<home>/<place>.png`, changed on the way.
+fn bring(file: &Path, change: Change, home: &Path, place: &str) -> Result<(), String> {
+    let mut picture = Picture::read(file)?;
+    match change {
+        Change::Nothing => {}
+        Change::Oval => picture.cut_to_oval(),
+        Change::CutOut => picture.cut_out(),
+        Change::Banner => {
+            let mask = home.join(format!("{place}_banner.png"));
+            write(&picture.banner(), &mask)?;
+        }
+    }
+    write(&picture, &home.join(format!("{place}.png")))
+}
+
+/// Writes what the table in a mod's own folder ([`OWN_TABLE`]) lists, from the folder `from` of the player's copy, into the
+/// mod's `assets-local/`. Returns how many pictures were written; one that is not there is refused by its name.
+pub fn import_own(of_mod: &Path, from: &Path) -> Result<usize, String> {
+    let table = of_mod.join(OWN_TABLE);
+    let text = fs::read_to_string(&table).map_err(|e| format!("{}: {e}", table.display()))?;
+    let source = Folder::read(from);
+    let home = of_mod.join("assets-local");
+    let mut written = 0;
+    for (i, line) in text.lines().enumerate() {
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        let wrong = || format!("{}: line {} cannot be read", table.display(), i + 1);
+        let cells: Vec<&str> = line.split('\t').collect();
+        let &[shown, folder, number] = cells.as_slice() else {
+            return Err(wrong());
+        };
+        let row = Row {
+            of_mod: "",
+            shown: Use::named(shown).ok_or_else(wrong)?,
+            folder,
+            number: number.parse().map_err(|_| wrong())?,
+        };
+        let (change, mut pictures) = files(&row);
+        if row.shown == Use::Building {
+            pictures = building_files(&row, &|name| source.get(name).is_some());
+        }
+        if pictures.is_empty() {
+            return Err(wrong());
+        }
+        for (name, place) in pictures {
+            let missing = || format!("{} has no {name}", from.display());
+            bring(
+                source.get(&name).ok_or_else(missing)?,
+                change,
+                &home,
+                &place,
+            )?;
+            written += 1;
+        }
+    }
+    Ok(written)
+}
+
 /// Writes the pictures and songs for each mod under `home(mod)`. Returns how many were written.
 fn extract(sources: &Sources, home: &dyn Fn(&str) -> PathBuf) -> Result<usize, String> {
     let program = sources
@@ -314,11 +392,7 @@ fn extract(sources: &Sources, home: &dyn Fn(&str) -> PathBuf) -> Result<usize, S
         let (change, mut pictures) = files(&row);
         let (n, folder, home) = (row.number, row.folder, home(row.of_mod));
         match row.shown {
-            Use::Building => {
-                let names = (0..).map(|f| (format!("Building{n}_{f}.png"), f));
-                let there = names.take_while(|(name, _)| find(name).is_some());
-                pictures.extend(there.map(|(f, i)| (f, format!("buildings/{folder}_{i:02}"))));
-            }
+            Use::Building => pictures = building_files(&row, &|name| find(name).is_some()),
             Use::Song => {
                 let wav = songs.as_ref().and_then(|s| s.get(&format!("{n}.wav")));
                 let ogg = home.join("audio").join(format!("{folder}.ogg"));
@@ -343,21 +417,10 @@ fn extract(sources: &Sources, home: &dyn Fn(&str) -> PathBuf) -> Result<usize, S
             _ => {}
         }
         for (name, place) in pictures {
-            let Some(file) = find(&name) else {
-                continue;
-            };
-            let mut picture = Picture::read(file)?;
-            match change {
-                Change::Nothing => {}
-                Change::Oval => picture.cut_to_oval(),
-                Change::CutOut => picture.cut_out(),
-                Change::Banner => {
-                    let mask = home.join(format!("{place}_banner.png"));
-                    write(&picture.banner(), &mask)?;
-                }
+            if let Some(file) = find(&name) {
+                bring(file, change, &home, &place)?;
+                written += 1;
             }
-            write(&picture, &home.join(format!("{place}.png")))?;
-            written += 1;
         }
     }
     written += menus(sources, warlord.as_ref(), home)?;
@@ -514,6 +577,28 @@ mod tests {
     fn number(of_mod: &str, shown: Use) -> (&'static str, u16) {
         let row = rows().find(|r| r.of_mod == of_mod && r.shown == shown);
         row.map(|r| (r.folder, r.number)).unwrap()
+    }
+
+    #[test]
+    fn a_mods_own_table_brings_its_pictures_into_its_own_folder() {
+        let from = temp("own-from");
+        let of_mod = temp("own-mod");
+        fs::create_dir_all(&of_mod).unwrap();
+        for job in ["farmer", "worker", "rebel"] {
+            put(&from.join(format!("{job}9.png")), [9, 9, 9, 255]);
+        }
+        put(&from.join("Building7_0.png"), [1, 2, 3, 255]);
+        let table = |text: &str| fs::write(of_mod.join(OWN_TABLE), text).unwrap();
+        table("# use\tfolder\tnumber\ntownsfolk\tsome\t9\nbuilding\thut\t7\n");
+        assert_eq!(import_own(&of_mod, &from), Ok(4));
+        let home = of_mod.join("assets-local");
+        assert!(home.join("townsfolk/some_worker_00.png").exists());
+        assert!(home.join("buildings/hut_00.png").exists());
+        table("townsfolk\tsome\t8\n");
+        let refused = import_own(&of_mod, &from).unwrap_err();
+        assert!(refused.contains("farmer8.png"), "{refused}");
+        table("nothing\tsome\t8\n");
+        assert!(import_own(&of_mod, &from).unwrap_err().contains("line 1"));
     }
 
     #[test]

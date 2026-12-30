@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 const GUIDELINE: usize = 12;
 
-pub fn run(_args: &[String]) -> Result<(), String> {
+pub fn run() -> Result<(), String> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../f4x-core/src");
     let counts = counts(&src)?;
     let mut ranked: Vec<_> = counts.iter().collect();

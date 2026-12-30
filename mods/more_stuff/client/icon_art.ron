@@ -1,0 +1,9 @@
+// The pictures of the buildings More Stuff adds, imported from the mod.
+(
+    items: [],
+    battle_info: {},
+    buildings: {
+        2048 /* ms_brewery */: "buildings/ms_brewery",
+        2060 /* witchhouse */: "buildings/witchhouse",
+    },
+)

@@ -2955,7 +2955,7 @@ mod tests {
             if !dir.join("content/spells.ron").is_file() {
                 continue;
             }
-            let list = ModList::load(std::slice::from_ref(&dir), GAME_VERSION)?;
+            let list = ModList::load(&f4x_def::testdir::with_required(&dir), GAME_VERSION)?;
             let layers = list.layers(Part::Content);
             let base = f4x_def::testdir::shipped_dir();
             let dirs: Vec<&std::path::Path> = layers

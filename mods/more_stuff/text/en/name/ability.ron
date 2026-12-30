@@ -1,0 +1,6 @@
+// The names of the abilities More Stuff adds, by number.
+{
+    2001: "Kiss of Death",  // kiss_of_death
+    2002: "Berserk Fury",  // berserk_fury
+    2003: "Stone Strength",  // stone_strength
+}

@@ -304,6 +304,14 @@ pub struct SiegeCurse {
     /// A unit proof against all of these is spared.
     #[serde(default)]
     pub types: Vec<DamageType>,
+    /// Only a unit with less resistance than this can get it.
+    #[serde(default)]
+    pub resistance_below: Option<i32>,
+    #[serde(default)]
+    pub only_flying: bool,
+    /// Creatures of the realms are spared.
+    #[serde(default)]
+    pub spares_fantastic: bool,
 }
 
 /// One roll for each attacker decides which curse it gets, if any.

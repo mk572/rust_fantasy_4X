@@ -263,12 +263,19 @@ impl Battle {
 
     /// The hit points a unit's own dark power takes as its turn begins.
     fn turn_wound(&mut self, id: usize) {
-        let wound: u32 = self.units[id]
+        let wounds: Vec<(u32, Option<u32>)> = self.units[id]
             .abilities
             .iter()
             .filter_map(|&a| self.content.rules.abilities.try_get(a))
-            .map(|d| d.turn_wound)
-            .sum();
+            .filter(|d| d.turn_wound > 0)
+            .map(|d| (d.turn_wound, d.turn_wound_percent))
+            .collect();
+        let mut wound = 0;
+        for (points, percent) in wounds {
+            if percent.is_none_or(|p| self.roll(100) <= p) {
+                wound += points;
+            }
+        }
         if wound == 0 {
             return;
         }
@@ -521,6 +528,17 @@ impl Battle {
                     if u.has_ranged_attack() {
                         b.ranged += lost;
                     }
+                }
+            }
+            let wounded = u.figures < u.figures_start || u.front_damage > 0;
+            let fury = |a| {
+                (rules.abilities.try_get(a))
+                    .is_some_and(|d: &f4x_def::rules::AbilityDef| d.wounded_fury)
+            };
+            if wounded && u.abilities.iter().any(|&a| fury(a)) {
+                b.melee += u.own_melee;
+                if u.has_ranged_attack() {
+                    b.ranged += u.own_ranged;
                 }
             }
         }

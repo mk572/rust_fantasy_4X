@@ -8,7 +8,7 @@ use crate::gfx::{draw_rectangle, draw_rectangle_lines, draw_texture_ex};
 use crate::input::Input;
 use crate::newgame_button_art::Board;
 use crate::newgame_flow::{ng_ink, ng_title, SHELF_ORDER};
-use crate::scroll::{self, Window};
+use crate::scroll::{self, Window, BAR_WIDTH};
 use crate::ui;
 use crate::view::App;
 use f4x_core::wizard::entity::portrait_of;
@@ -18,7 +18,6 @@ use macroquad::prelude::*;
 
 /// The list, and in it the bar at its right.
 const LIST: (f32, f32, f32, f32) = (165.0, 17.0, 151.0, 162.0);
-const BAR_WIDTH: f32 = 4.0;
 const ROW: f32 = 18.0;
 const ROWS: usize = 9;
 const FACE: (f32, f32) = (17.0, 16.0);
@@ -51,21 +50,6 @@ fn showing(window: Window, row: usize) -> Window {
     let below = (row + 1).saturating_sub(window.first + window.shown);
     let above = window.first.saturating_sub(row);
     window.moved(below as i32 - above as i32)
-}
-
-/// Where the handle of the bar is, and how long.
-fn handle(window: &Window) -> (f32, f32) {
-    let total = window.total.max(1) as f32;
-    let length = (LIST.3 * window.shown as f32 / total).min(LIST.3);
-    (LIST.1 + LIST.3 * window.first as f32 / total, length)
-}
-
-/// The first row when the bar is held at this height.
-fn row_at_handle(window: &Window, y: f32) -> usize {
-    let part = ((y - LIST.1) / LIST.3).clamp(0.0, 1.0);
-    (part * window.total as f32 - window.shown as f32 / 2.0)
-        .round()
-        .max(0.0) as usize
 }
 
 impl App {
@@ -138,21 +122,6 @@ impl App {
             self.draw_styled(view, &ng_ink(0, ink), line, x, y);
         }
     }
-
-    fn draw_list_bar(&mut self, lay: &Layout, window: &Window) {
-        let left = LIST.0 + LIST.2 - BAR_WIDTH;
-        let track = lay.rect((left, LIST.1, BAR_WIDTH, LIST.3));
-        draw_rectangle(
-            track.x,
-            track.y,
-            track.w,
-            track.h,
-            Color::new(0.0, 0.0, 0.0, 0.5),
-        );
-        let (top, length) = handle(window);
-        let r = lay.rect((left, top, BAR_WIDTH, length));
-        draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.75, 0.6, 0.35, 1.0));
-    }
 }
 
 impl CreateState {
@@ -188,11 +157,7 @@ impl CreateState {
                 window = showing(window, picked);
             }
             window = window.moved(scroll::step(input.mouse_wheel().1, false, false));
-            let bar = (LIST.0 + LIST.2 - BAR_WIDTH, LIST.1, BAR_WIDTH, LIST.3);
-            if window.scrolls() && ui::hit(lay.rect(bar), true, input).held() {
-                let y = (input.mouse_position().1 - lay.origin.y) / lay.scale;
-                window = Window::new(row_at_handle(&window, y), ROWS, rows.len());
-            }
+            window = scroll::dragged(lay, LIST, window, input);
         }
 
         App::dark_box(lay, LIST);
@@ -223,7 +188,7 @@ impl CreateState {
             app.draw_wizard_row(lay, &rows[n], top, ink, picture);
         }
         if window.scrolls() {
-            app.draw_list_bar(lay, &window);
+            scroll::draw_bar(lay, LIST, &window);
         }
         self.first_row = window.first;
         self.wizard = rows.get(picked).map(|r| r.num);
@@ -329,17 +294,12 @@ mod tests {
     }
 
     #[test]
-    fn the_window_follows_the_row_and_the_bar_reaches_both_ends() {
+    fn the_window_follows_the_row() {
         let w = Window::new(0, ROWS, ROWS + 20);
         assert_eq!(showing(w, 3), w);
         let down = showing(w, ROWS + 2);
         assert_eq!(down.first, 3);
         assert_eq!(showing(down, 1).first, 1);
-        assert_eq!(row_at_handle(&w, LIST.1), 0);
-        let end = Window::new(row_at_handle(&w, LIST.1 + LIST.3), ROWS, w.total);
-        assert!(!end.can_down());
-        let (top, length) = handle(&end);
-        assert!((top + length - LIST.1 - LIST.3).abs() < 0.01);
     }
 
     #[test]
