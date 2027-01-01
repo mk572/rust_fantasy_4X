@@ -890,7 +890,7 @@ impl Ai {
             Command::GoTo { .. } | Command::MoveStack { .. } | Command::WalkTasks { .. }
         )
         .then(|| command.clone());
-        let out = gateway::send(game, game.player(), command);
+        let out = gateway::send(game, command);
         let answered = keep == Keep::AllButAnswers
             && out.iter().any(|e| {
                 matches!(

@@ -119,7 +119,6 @@ fn yields_to_threat(
         return pay <= 0
             || !crate::gateway::send(
                 game,
-                judge,
                 Command::Diplomacy(DiplomacyCommand::GiveGold {
                     from: judge,
                     to: asker,
@@ -135,7 +134,6 @@ fn yields_to_threat(
     if far_stronger {
         crate::gateway::send(
             game,
-            judge,
             Command::Diplomacy(DiplomacyCommand::DeclareWar {
                 player: judge,
                 on: asker,

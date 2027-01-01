@@ -70,7 +70,7 @@ impl Writer<'_, '_> {
             player: self.ai.player,
             change,
         };
-        let events = crate::gateway::send(self.game, self.ai.player, command);
+        let events = crate::gateway::send(self.game, command);
         if let Some(why) = events.iter().find_map(|e| match e {
             Event::Rejected(why) => Some(why),
             _ => None,

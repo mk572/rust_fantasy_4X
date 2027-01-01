@@ -6,8 +6,8 @@ section 8; diplomacy is `diplomacy.md`; tests are in `f4x-ai-test-design.md`; th
 ## 1. Rules
 
 1. **The AI plays like a human.** It reads only `PlayerView` (fog, remembered cities, known guards) and
-   acts only through `Command`s. The one door is `gateway.rs`: nothing else calls `Game::apply` or
-   `Seat::game_mut` (`clippy.toml` refuses them).
+   acts only through `Command`s. The one door is `gateway.rs`, which sends as the seat's own player:
+   nothing in the AI calls `Game::apply` or `Seat::game_mut` (`clippy.toml` refuses them).
 2. **Every computer player has an `Ai` and a seat** (`controller.rs`, `f4x-master`): wizards, the neutral race
    players (they play to win; only their magic differs) and the monsters (`monster.rs`, simple jobs).
 3. **Deterministic.** No random numbers: every choice is a function of what the AI sees. Ties are broken by

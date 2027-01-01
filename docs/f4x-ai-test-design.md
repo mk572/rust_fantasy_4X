@@ -24,15 +24,14 @@ The game may one day run as a server, with each computer player a client of it. 
 `Game`: it has what its player is told and a channel to send commands. So the AI uses only that interface:
 
 - **Reads:** through `PlayerView`, which answers from what the player knows (core's class 10 tests that it does).
-- **Writes:** through `Seat::send`, by way of `gateway.rs`, the one caller of `Game::apply`. A few sends are as
-  another player (the answer to a threat); `gateway.rs` lists them.
+- **Writes:** through `Seat::send`, by way of `gateway.rs`, always as the seat's own player.
 - **The battle AI** reads the `Battle` alone, and each AI seat plays its own side through `Controller::fight`.
 - **Each AI keeps its own memory** and answers only for its own player; a proposal waits for the player asked until
   the master asks it (`Controller::react`).
 - **Types and lint:** nothing hands the AI a `World` or a `Game`; `crates/f4x-ai/clippy.toml` lists `World`,
   `Game`, `Game::apply` and `Seat::game_mut` as disallowed, so `cargo clippy --workspace --all-targets` fails where one
-  comes back. The allowances are the test modules (a test builds the world, then hands the AI a `Seat` over it),
-  the host's side (`controller.rs`) and the battle AI's sender.
+  comes back. The allowances are the test modules (a test builds the world, then hands the AI a `Seat` over it) and
+  the host's side (`controller.rs`).
 - **Where the view still answers beyond the player's knowledge:** paths over unexplored squares, the positions of
   unseen units, and every event to `notice` (tasks 951 to 953).
 
