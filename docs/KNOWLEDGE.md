@@ -51,7 +51,8 @@ Non-obvious findings, one rule up front in bold. General lessons (shell, tools) 
   (`MONSTERS`, 255) have no `WizardLink`, and their `PlayerKind` says what they are (task 908); the monsters' player is in no player list
   (`World::has_player` is false; `World::player_ids` leaves it out). Whatever goes over every player who plays
   (seats, a round's turns) takes `Game::turn_players`, which has it; task 908 first seated from `player_ids`, and
-  the monsters silently stopped roaming. Handles answer for a missing wizard (`banner` is `NEUTRAL_BANNER`,
+  the monsters silently stopped roaming, and task 829 did so again until 1 January 2027 (a test in the client now
+  compares the seats with the order of the turns). Handles answer for a missing wizard (`banner` is `NEUTRAL_BANNER`,
   `portrait` 0, `treasury` 0/0). Keep a fallback wherever an id might be unknown (console input, a
   defeated neutral player).
 - **A handle borrows the `World`.** A `Player<'_>` or `Wizard<'_>` held across a `&mut self` call does

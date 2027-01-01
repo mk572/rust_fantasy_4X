@@ -244,9 +244,11 @@ pub struct Neutrals {
 
 impl Neutrals {
     pub fn new(version: Version, game: &Game) -> Self {
+        // Not `player_ids`, which leaves the monsters out.
         let ais = game
-            .player_ids()
-            .into_iter()
+            .turn_players()
+            .iter()
+            .copied()
             .filter(|&p| game.race_of_player(p).is_some() || p == f4x_core::player::MONSTERS)
             .map(|p| make(version, p))
             .collect();

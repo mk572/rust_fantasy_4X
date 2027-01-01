@@ -1382,8 +1382,7 @@ impl App {
         let human = State {
             phase: Phase::Acting(HUMAN),
         };
-        let seated =
-            |p: PlayerId| p == f4x_core::player::MONSTERS || seats.iter().any(|s| s.player() == p);
+        let seated = |p: PlayerId| seats.iter().any(|s| s.player() == p);
         let state = self
             .game
             .phase()
@@ -3011,6 +3010,15 @@ mod tests {
     }
 
     #[test]
+    fn every_player_in_the_order_of_the_turns_has_a_seat_the_monsters_too() {
+        let app = App::for_test();
+        let order = app.game.turn_players();
+        assert!(order.contains(&f4x_core::player::MONSTERS));
+        let seated: Vec<_> = app.master.seats().iter().map(|s| s.player()).collect();
+        assert_eq!(seated, order);
+    }
+
+    #[test]
     fn a_save_keeps_the_plans_of_every_computer_player_the_independent_ones_too(
     ) -> Result<(), Box<dyn std::error::Error>> {
         use f4x_core::world::save::ContentCheck;
@@ -3036,9 +3044,10 @@ mod tests {
         let first = saved(&mut app)?;
         let computer: Vec<PlayerId> = app
             .game
-            .player_ids()
-            .into_iter()
-            .filter(|&p| p != HUMAN && p != f4x_core::player::MONSTERS)
+            .turn_players()
+            .iter()
+            .copied()
+            .filter(|&p| p != HUMAN)
             .collect();
         let planned: Vec<PlayerId> = first.iter().map(|(p, _)| *p).collect();
         assert_eq!(planned, computer);

@@ -179,8 +179,9 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow {
         }
         ai.turn.dispatch = 4;
     }
-    crate::roles::audit(ai, game, events);
+    // Monsters have no roles: the audit would count every guard of a site as adrift.
     if ai.player != f4x_core::player::MONSTERS {
+        crate::roles::audit(ai, game, events);
         crate::crowd::run(ai, game, events);
     }
     ai.turn.dispatch = 0;

@@ -69,8 +69,10 @@ impl<A: BorrowMut<Ai>> Controller for AiController<A> {
 }
 
 pub fn computer_players(game: &Game) -> Vec<PlayerId> {
-    game.player_ids()
-        .into_iter()
+    // Not `player_ids`, which leaves the monsters out.
+    game.turn_players()
+        .iter()
+        .copied()
         .filter(|&p| Some(p) != game.human())
         .filter(|&p| p == MONSTERS || game.is_wizard(p) || game.race_of_player(p).is_some())
         .collect()

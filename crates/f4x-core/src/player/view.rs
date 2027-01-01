@@ -1401,7 +1401,16 @@ impl<'a> PlayerView<'a> {
     }
 
     pub fn has_lair(&self, at: Position) -> bool {
-        self.explored(at) && self.world.economy().lair_at(at).is_some()
+        self.world.economy().lair_at(at).is_some() && (self.explored(at) || self.stands_at(at))
+    }
+
+    /// The guards of a site stand on a square their player may never have explored.
+    fn stands_at(&self, at: Position) -> bool {
+        let units = self.world.units();
+        units
+            .units_at(at)
+            .iter()
+            .any(|&u| units.unit_owner(u) == Some(self.me))
     }
 
     pub fn lair_sites(&self) -> Vec<Position> {

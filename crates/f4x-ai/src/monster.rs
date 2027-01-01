@@ -244,6 +244,23 @@ mod tests {
     }
 
     #[test]
+    fn a_round_of_the_computer_players_has_the_monsters_turn_in_it() {
+        let mut w = game(INLAND_CITY, 8 /* high_men */);
+        let city = at(INLAND_CITY.0, INLAND_CITY.1);
+        let camp = at(INLAND_CITY.0, INLAND_CITY.1 - 1);
+        let band = spawn(&mut w, MONSTERS, camp, 174 /* zombies */, 2);
+        know(&mut w, city);
+        let mut ais = crate::computer_ais(&w);
+        ais.retain(|ai| ai.player == MONSTERS);
+        crate::play_round(&mut w, &mut ais);
+        assert!(
+            band.iter()
+                .all(|&u| w.units().unit_position(u) != Some(camp)),
+            "the band left its camp"
+        );
+    }
+
+    #[test]
     fn monsters_next_to_an_empty_city_walk_in_and_wreck_it() {
         let mut w = game(INLAND_CITY, 8 /* high_men */);
         let city = at(INLAND_CITY.0, INLAND_CITY.1);
@@ -388,7 +405,10 @@ mod tests {
         let lair_at = at(5, 9);
         crate::testworld::spawn_site(&mut w, lair_at, Vec::new(), Vec::new())?;
         let garrison = spawn(&mut w, MONSTERS, lair_at, 174 /* zombies */, 2);
-        know(&mut w, lair_at);
+        assert!(
+            !PlayerView::new(&w, MONSTERS).explored(lair_at),
+            "never seen"
+        );
         end_turn(&mut w);
         standard(&mut w);
         for u in garrison {
