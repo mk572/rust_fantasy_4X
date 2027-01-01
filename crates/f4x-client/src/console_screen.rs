@@ -87,6 +87,11 @@ impl App {
                     std::iter::once(s.title.clone()).chain(s.lines.iter().map(|l| format!("  {l}")))
                 });
                 self.console.lines.extend(news);
+                // A turn that waits for an answer goes on over the map.
+                if self.turn_events.is_none() {
+                    let now = format!("turn {}", self.game.round());
+                    self.console.lines.push(now);
+                }
                 // What the turn asks is shown over the map, not over the console.
                 if !self.modals.is_empty() || self.game.in_battle() {
                     self.screen = Screen::Map;
@@ -301,6 +306,8 @@ mod tests {
         type_line(&mut typed, "end");
         clicked.end_turn();
         assert!(typed.game.round() > 1, "a round went by");
+        let now = format!("turn {}", typed.game.round());
+        assert_eq!(typed.console.lines.last(), Some(&now));
         assert_eq!(typed.game.snapshot(), clicked.game.snapshot());
         assert_eq!(
             typed.master.plans(),
