@@ -354,7 +354,7 @@ fn assault_site(
         force: serials,
         strength,
     };
-    if game.view().in_battle() {
+    if game.fight_is_open() {
         ai.turn.fought = Fought::default();
         ai.turn.after.push(after);
         return Went::Fighting;
@@ -522,7 +522,7 @@ fn fight(
             lent: lent.iter().map(|&u| view.serial_of(u)).collect(),
         }
     };
-    if game.view().in_battle() {
+    if game.fight_is_open() {
         ai.turn.fought = Fought::default();
         ai.turn.after.push(after);
         return Went::Fighting;
@@ -626,6 +626,33 @@ mod tests {
         assert_eq!(attack.defenders, theirs, "{events:?}");
         assert_eq!(attack.attackers.len(), ours.len());
         assert!(whole(&w, &theirs), "nothing was fought");
+        Ok(())
+    }
+
+    #[test]
+    fn the_next_attack_on_the_human_comes_after_the_first_is_fought() -> TestResult {
+        let (mut w, _, theirs) = field(true);
+        spawn(&mut w, P0, at(6, 8), 105 /* high_men_swordsmen */, 6);
+        let others = spawn(&mut w, P1, at(7, 8), 104 /* high_men_spearmen */, 1);
+        w.set_human(Some(P1));
+        let mut ai = Ai::new(P0);
+        let mut asked = Vec::new();
+        loop {
+            let mut events = Vec::new();
+            let flow = run(&mut ai, &mut Seat::new(&mut w, P0), &mut events);
+            let Some(attack) = w.waiting_attack() else {
+                assert!(flow == Flow::Done, "nothing holds the turn");
+                break;
+            };
+            assert!(flow == Flow::Fighting, "the turn waits");
+            assert!(asked.len() < 2, "two stacks, two attacks");
+            asked.push(attack.defenders.clone());
+            w.leave_attack(&attack);
+        }
+        asked.sort();
+        let mut want = vec![theirs, others];
+        want.sort();
+        assert_eq!(asked, want);
         Ok(())
     }
 

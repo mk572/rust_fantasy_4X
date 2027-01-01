@@ -57,7 +57,7 @@ fn no_such_attack() -> [Event; 1] {
 }
 
 #[test]
-fn an_attack_on_the_human_is_held_and_its_attackers_stay() {
+fn an_attack_on_the_human_is_held() {
     let mut f = field();
     let command = f.attack();
     let events = takes(&mut f.game, f.a, command);
@@ -67,9 +67,24 @@ fn an_attack_on_the_human_is_held_and_its_attackers_stay() {
         (attack.attackers, attack.defenders, attack.defender),
         (f.attackers.clone(), f.defenders.clone(), f.b)
     );
-    for &u in &f.attackers {
-        assert_eq!(f.game.units().unit_moves_left(u), 0);
-    }
+}
+
+#[test]
+fn an_attack_costs_the_same_moves_whoever_is_attacked() {
+    let moves = |human: bool| {
+        let mut f = field();
+        let defender = f.b;
+        f.game.world_mut().set_human(human.then_some(defender));
+        let command = f.attack();
+        takes(&mut f.game, f.a, command);
+        if let Some(attack) = f.game.waiting_attack() {
+            f.game.leave_attack(&attack);
+        }
+        let units = f.game.units();
+        let of = |&u: &hecs::Entity| units.unit_owner(u).map(|_| units.unit_moves_left(u));
+        f.attackers.iter().map(of).collect::<Vec<_>>()
+    };
+    assert_eq!(moves(true), moves(false));
 }
 
 #[test]
@@ -280,4 +295,53 @@ fn a_battle_nobody_takes_is_played_by_the_master_command_by_command() {
         "the master played a command: {:?}",
         progress.events
     );
+}
+
+/// Attacks once, and ends its turn when it has seen how the fight went.
+struct Attacker {
+    send: Option<Command>,
+    log: Rc<RefCell<Vec<&'static str>>>,
+}
+
+impl Controller for Attacker {
+    fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
+        let player = seat.player();
+        let Some(command) = self.send.take() else {
+            assert!(!seat.fight_is_open(), "the fight is over");
+            self.log.borrow_mut().push("goes on");
+            return Status::Done;
+        };
+        self.log.borrow_mut().push("attacks");
+        events.extend(takes(seat.game_mut(), player, command));
+        let other = Command::BalanceFarmers { player };
+        let why = Rejection::BattleStart(BattleStartError::InProgress);
+        assert_eq!(seat.send(other), [Event::Rejected(why)], "the attack first");
+        Status::Waiting
+    }
+}
+
+#[test]
+fn an_attack_is_fought_in_the_attackers_turn_which_then_goes_on() {
+    let mut f = field();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let attacker = Attacker {
+        send: Some(f.attack()),
+        log: log.clone(),
+    };
+    let answer = Rc::new(RefCell::new(Answer::Wait));
+    let defender = Sides { send: None, answer };
+    let mut master = Master::new(vec![
+        PlayerSeat::new(f.a, Box::new(attacker)),
+        PlayerSeat::new(f.b, Box::new(defender)),
+    ]);
+    let progress = master.run(&mut f.game, Until::Waiting);
+    assert_eq!(progress.stopped, Stopped::Waiting(f.b));
+    assert_eq!(master.state().phase, Phase::Acting(f.a), "still their turn");
+    assert_eq!(*log.borrow(), ["attacks"]);
+
+    let command = f.defend(&f.defenders, true);
+    assert!(fought(&takes(&mut f.game, f.b, command)));
+    master.step(&mut f.game);
+    assert_eq!(*log.borrow(), ["attacks", "goes on"]);
+    assert_eq!(master.state().phase, Phase::TurnEnd(f.a));
 }

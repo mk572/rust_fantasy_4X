@@ -468,12 +468,6 @@ impl World {
         self.battle_sides(attackers, defenders).map(|_| ())
     }
 
-    pub fn commit_attackers(&mut self, attackers: &[hecs::Entity]) {
-        for &u in attackers {
-            self.put(u, crate::unit::MovesLeft(HalfInt::ZERO));
-        }
-    }
-
     pub fn start_battle(
         &mut self,
         slot: &mut Option<ActiveBattle>,

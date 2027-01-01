@@ -313,9 +313,9 @@ The game does not take a sender's word that something is a reaction. An event th
 
 **Built (27 November 2026): the attack as a request** (`game/attack.rs`):
 
-- Only the human answers an attack. `BeginBattle` or `AutoResolve` of another player against the human's units is not fought but held (`Game::waiting_attack`), saved by the creation numbers of the units, if the stacks are next to each other and can fight (`World::check_attack`); else it is refused. The attackers move no further that turn, so that they are still there when the answer comes. An attack on a computer player is fought as it is sent.
+- Only the human answers an attack. `BeginBattle` or `AutoResolve` of another player against the human's units is not fought but held (`Game::waiting_attack`), saved by the creation numbers of the units, if the stacks are next to each other and can fight (`World::check_attack`); else it is refused. While it waits the attacker gives no other command (`BattleStartError::InProgress`). It costs the attackers the same moves as any attack. An attack on a computer player is fought as it is sent.
 - The defender answers with `Command::Defend`: who fights, and in person or left to the computer, with its own limit of mana. A computer attacker's limit is not kept: the one limit is the defender's.
-- The master asks the defender's controller before the attacker's turn ends, and holds the turn while a battle is fought: it asks the controller of each side to take the fight (`Controller::fight`, the defender first; a human's screen answers `Waiting`), and when neither does, plays the next battle command with the battle AI itself (`Game::play_battle_command`), one step at a time. An attack that is left is fought by the computer. A controller that `defers_fights` (the AI) has the battle of its own attack left open: its `play` returns `Waiting`, the master fights the battle and calls `play` again in the same turn (task 942). The console, which cannot ask, has an attack it causes fought at once.
+- **An attack is fought in the attacker's turn, whoever attacks and whoever is attacked** (1 January 2027; before, one on a human waited for the end of the turn). The master asks the defender's controller at once and holds the turn while the battle is fought: it asks the controller of each side to take the fight (`Controller::fight`, the defender first; a human's screen answers `Waiting`), and when neither does, plays the next battle command with the battle AI itself (`Game::play_battle_command`), one step at a time. An attack that is left is fought by the computer. A controller that `defers_fights` (the AI) has the battle of its own attack left open: its `play` returns `Waiting` (`Seat::fight_is_open`), the master has the attack answered and fought and calls `play` again in the same turn (task 942). The console, which cannot ask, has an attack it causes fought at once.
 - The AI sends every attack the same way (`military::engage`) and knows nothing of who answers in person.
 
 ### 10.5 Game, master and the save (decided 26 November 2026)
@@ -407,7 +407,7 @@ names each.
 - The game is over when every human has fallen. Until then it goes on with the others.
 - The options that set the computers against the human set them against each human. What two humans agree between
   themselves is theirs, in the Final War too.
-- An attack on a human waits for their answer at the end of the attacker's turn (10.4), whoever attacks.
+- An attack on a human is answered and fought at once, in the attacker's turn (10.4), whoever attacks.
 - **Mail:** what happens to a human while another plays waits in the `Game` (`game/mail.rs`), filtered by what they
   may know, until `Game::take_mail`. Nobody finds there what they did or a battle they led. It is not saved: who loads
   a game in the middle of a round misses the news of that round.
@@ -420,4 +420,6 @@ names each.
   somebody has to answer an attack or a proposal on another's turn.
 - A battle between two people is led by the one whose side moves, with no page between: both are at the screen. Each
   sees the other's mana and spells there.
+- Who attacks another person hands them the screen for the answer, gets it back after the fight, reads the result and
+  plays on.
 - There is no undo: the mail names units and cities, which an undo makes anew.

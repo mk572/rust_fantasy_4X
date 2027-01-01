@@ -353,6 +353,21 @@ impl<'a> Master<'a> {
         None
     }
 
+    /// Goes on with an attack or its battle. Returns who has to act first.
+    fn fight_on(&mut self, game: &mut Game, events: &mut Vec<Event>) -> Option<PlayerId> {
+        if game.in_battle() {
+            return self.fought_by(game, events);
+        }
+        let attack = game.waiting_attack()?;
+        if self.ask(game, attack.defender, events) == Status::Waiting {
+            return Some(attack.defender);
+        }
+        if !game.in_battle() && game.waiting_attack().as_ref() == Some(&attack) {
+            events.extend(game.leave_attack(&attack));
+        }
+        None
+    }
+
     fn held_by(
         &mut self,
         game: &mut Game,
@@ -360,17 +375,9 @@ impl<'a> Master<'a> {
         events: &mut Vec<Event>,
     ) -> Option<PlayerId> {
         loop {
-            if game.in_battle() {
-                if let Some(player) = self.fought_by(game, events) {
+            if game.fight_is_open() {
+                if let Some(player) = self.fight_on(game, events) {
                     return Some(player);
-                }
-                continue;
-            } else if let Some(attack) = game.waiting_attack() {
-                if self.ask(game, attack.defender, events) == Status::Waiting {
-                    return Some(attack.defender);
-                }
-                if !game.in_battle() && game.waiting_attack().as_ref() == Some(&attack) {
-                    events.extend(game.leave_attack(&attack));
                 }
                 continue;
             }
@@ -412,8 +419,8 @@ impl<'a> Master<'a> {
                     self.state.phase = self.next_turn(game, Some(player));
                 }
             }
-            Phase::Acting(_) if game.in_battle() => {
-                if let Some(other) = self.fought_by(game, &mut events) {
+            Phase::Acting(_) if game.fight_is_open() => {
+                if let Some(other) = self.fight_on(game, &mut events) {
                     stopped = Stopped::Waiting(other);
                 }
             }
@@ -430,7 +437,7 @@ impl<'a> Master<'a> {
                 });
                 match status {
                     Status::Done => self.state.phase = Phase::TurnEnd(player),
-                    Status::Waiting if game.in_battle() => {}
+                    Status::Waiting if game.fight_is_open() => {}
                     Status::Waiting => stopped = Stopped::Waiting(player),
                 }
             }

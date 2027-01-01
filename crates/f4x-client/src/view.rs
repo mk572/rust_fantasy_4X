@@ -147,6 +147,8 @@ pub struct App {
     /// The other humans of a game of several (`hotseat.rs`), and the one the screen waits for.
     pub(crate) chairs: std::collections::BTreeMap<PlayerId, crate::hotseat::Chair>,
     pub(crate) hand_over: Option<PlayerId>,
+    /// Whose turn was interrupted by their attack on another human.
+    pub(crate) mid_turn: Option<PlayerId>,
     /// Each human names their capital as they first sit down.
     pub(crate) names_capitals: bool,
     /// Runs the turns and holds the computer players.
@@ -324,6 +326,7 @@ impl App {
             me,
             chairs: Default::default(),
             hand_over: None,
+            mid_turn: None,
             names_capitals: false,
             game: crate::revised::Revised::new(game),
             art,
@@ -430,7 +433,8 @@ impl App {
     /// Who sits at this screen: the human whose turn it is, else the first one, or the first player where the game
     /// has none.
     fn player_here(game: &Game) -> PlayerId {
-        game.turn()
+        (game.waiting_attack().map(|a| a.defender))
+            .or_else(|| game.turn())
             .filter(|&p| game.is_human(p))
             .or_else(|| game.human())
             .or_else(|| game.turn_players().first().copied())
@@ -1351,6 +1355,7 @@ impl App {
             self.log.push(self.text("log.save_edited"));
         }
         if self.master.state().phase != f4x_master::Phase::Acting(self.me) {
+            self.mid_turn = self.master.active_player();
             self.turn_events = Some(Vec::new());
             self.resume_turn();
         }
@@ -1427,6 +1432,7 @@ impl App {
     fn seat_players(&mut self, plans: &f4x_master::Plans) {
         use f4x_master::{Master, Phase, State};
         self.turn_events = None;
+        self.mid_turn = None;
         self.seating = Default::default();
         let seats = self.seats();
         let human = State {
@@ -1487,6 +1493,11 @@ impl App {
         }
         let waits = matches!(progress.stopped, f4x_master::Stopped::Waiting(_));
         let own_turn = self.master.state().phase == f4x_master::Phase::Acting(self.me);
+        if waits && own_turn && self.mid_turn.take() == Some(self.me) {
+            self.game.set_undo(undo);
+            self.back_to_turn();
+            return;
+        }
         let helped = if waits && own_turn {
             self.check_unit_tasks()
         } else {

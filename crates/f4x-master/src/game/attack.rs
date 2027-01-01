@@ -26,6 +26,11 @@ impl Game {
         self.state.attacks.iter().find_map(|a| self.standing(a))
     }
 
+    /// An attack waits for its answer, or its battle is being fought.
+    pub fn fight_is_open(&self) -> bool {
+        self.in_battle() || self.waiting_attack().is_some()
+    }
+
     fn standing(&self, held: &HeldAttack) -> Option<Attack> {
         let units = self.world.units();
         let find = |serials: &[Serial]| -> Option<Vec<hecs::Entity>> {
@@ -82,7 +87,6 @@ impl Game {
         if !self.state.attacks.contains(&held) {
             self.state.attacks.push(held);
         }
-        self.world.commit_attackers(attackers);
         Ok(())
     }
 

@@ -4,7 +4,6 @@
     "hotseat.answer": "The turn of another wizard waits for {wizard}.",
     "hotseat.player": "Player {n}",
     "hotseat.banner_taken": "Another player has this banner.",
-    "hotseat.attack_waits": "Your attack waits for {wizard} to answer, at the end of your turn.",
     "hotseat.offer_waits": "Your message will reach {wizard} at the end of your turn.",
     "hotseat.offer_accepted": "{wizard} has accepted your offer.",
     "hotseat.offer_refused": "{wizard} has refused your offer.",

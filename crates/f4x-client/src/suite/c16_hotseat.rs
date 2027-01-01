@@ -218,15 +218,12 @@ fn every_screen_opens_for_the_second_person() {
 }
 
 #[test]
-fn an_attack_on_another_person_is_answered_by_them_at_the_end_of_the_turn() {
+fn an_attack_on_another_person_is_fought_at_once_and_the_turn_goes_on() {
     let (mut app, a, b) = two();
+    let round = app.game.round();
     let (attacker, defender) = face_off(&mut app, a, b);
     attack(&mut app, attacker, defender);
-    assert!(!app.game.in_battle());
-    assert!(app.modals.has("hotseat_notice"), "the attacker is told");
-    app.modals = Default::default();
-    app.end_turn();
-    assert_eq!(app.hand_over, Some(b));
+    assert_eq!(app.hand_over, Some(b), "the defender is called");
     frame(&mut app, &Input::key(KeyCode::Enter));
     app.resume_turn();
     assert!(app.modals.has(kind::ATTACK), "the defender is asked");
@@ -236,16 +233,15 @@ fn an_attack_on_another_person_is_answered_by_them_at_the_end_of_the_turn() {
     assert!(app.combat_results.is_some(), "the defender sees the result");
     app.combat_results = None;
     app.resume_turn();
-    assert!(app.turn_events.is_none());
-    assert_eq!(app.me, b, "and goes on with their own turn");
-    app.modals = Default::default();
-    app.end_turn();
+    assert_eq!(app.hand_over, Some(a), "back to the attacker");
     frame(&mut app, &Input::key(KeyCode::Enter));
-    while app.turn_events.is_some() && app.hand_over.is_none() {
-        app.resume_turn();
-    }
-    assert_eq!(app.me, a);
+    app.resume_turn();
+    assert_eq!((app.me, app.game.round()), (a, round));
+    assert_eq!(app.master.active_player(), Some(a), "still their turn");
+    assert!(app.turn_events.is_none(), "they may play on");
     assert!(app.modals.has(kind::COMBAT_RESULT), "the attacker reads it");
+    assert!(!app.modals.has(kind::CHANCELLOR), "no new turn began");
+    assert_eq!(pass(&mut app), b, "then the other has a turn");
 }
 
 #[test]
@@ -253,8 +249,6 @@ fn a_battle_of_two_people_is_led_by_the_one_whose_side_moves() {
     let (mut app, a, b) = two();
     let (attacker, defender) = face_off(&mut app, a, b);
     attack(&mut app, attacker, defender);
-    app.modals = Default::default();
-    app.end_turn();
     sit(&mut app);
     app.begin_battle(Command::Defend {
         attackers: vec![attacker],
@@ -277,6 +271,16 @@ fn a_battle_of_two_people_is_led_by_the_one_whose_side_moves() {
     }
     assert!(!app.game.in_battle(), "the battle ended");
     assert_eq!(led.into_iter().collect::<Vec<_>>(), [a, b]);
+    for _ in 0..200 {
+        app.modals = Default::default();
+        app.combat_results = None;
+        frame(&mut app, &Input::key(KeyCode::Enter));
+        if app.me == a && app.hand_over.is_none() && app.turn_events.is_none() {
+            break;
+        }
+    }
+    assert_eq!(app.me, a, "the attacker plays on");
+    assert_eq!(app.master.active_player(), Some(a));
 }
 
 #[test]

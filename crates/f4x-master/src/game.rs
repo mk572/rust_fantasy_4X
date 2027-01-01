@@ -361,6 +361,11 @@ impl Game {
             && !self.is_reaction(player, command)
         {
             Some(Rejection::NotYourTurn)
+        } else if self.turn() == Some(player)
+            && !self.in_battle()
+            && self.waiting_attack().is_some()
+        {
+            Some(Rejection::BattleStart(BattleStartError::InProgress))
         } else if matches!(command, Command::Defend { .. })
             && self.answered_attack(command).is_none()
         {

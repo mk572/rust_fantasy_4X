@@ -24,6 +24,10 @@ impl<'g> Seat<'g> {
         self.game.battle()
     }
 
+    pub fn fight_is_open(&self) -> bool {
+        self.game.fight_is_open()
+    }
+
     pub fn game_over(&self) -> Option<crate::GameOver> {
         self.game.game_over()
     }

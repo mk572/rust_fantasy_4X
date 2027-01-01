@@ -248,16 +248,21 @@ impl App {
         }
     }
 
-    /// Says that an attack just sent waits for the human attacked.
-    pub(crate) fn tell_of_held_attack(&mut self) {
-        let Some(attack) = self.game.waiting_attack().filter(|_| self.is_hotseat()) else {
-            return;
-        };
-        let first = attack.attackers.first();
-        if first.and_then(|&u| self.game.units().unit_owner(u)) == Some(self.me) {
-            let args = Args::new().text("wizard", self.diplo_name(attack.defender));
-            self.notice("hotseat.attack_waits", &args);
+    /// Has the human attacked come and answer an attack just sent. The turn goes on after the fight.
+    pub(crate) fn call_defender(&mut self) {
+        let attack = self.game.waiting_attack();
+        if let Some(attack) = attack.filter(|a| a.defender != self.me && self.is_hotseat()) {
+            self.mid_turn = Some(self.me);
+            self.turn_events = Some(Vec::new());
+            self.hand_over(attack.defender);
         }
+    }
+
+    /// The attacker is back at the screen, and their turn goes on.
+    pub(crate) fn back_to_turn(&mut self) {
+        let news = self.news_of_others();
+        let fight = |e: &Event| matches!(e, Event::Battle(_) | Event::BattleEnded { .. });
+        self.note(news.into_iter().filter(|e| !fight(e)).collect());
     }
 
     fn notice(&mut self, key: &str, args: &Args) {
@@ -308,7 +313,7 @@ impl App {
             }
             self.record_combat_results(fight);
             if let Some(results) = self.combat_results.take() {
-                self.modals.enqueue(results.told_later());
+                self.modals.enqueue(results);
             }
         }
     }

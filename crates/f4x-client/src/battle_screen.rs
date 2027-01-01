@@ -541,7 +541,7 @@ impl App {
         let sender = self.battle_sender(&command);
         let events = self.game.apply(sender, command);
         self.note(events);
-        self.tell_of_held_attack();
+        self.call_defender();
         if self.game.in_battle() {
             self.open_battle_screen();
         }
@@ -550,7 +550,7 @@ impl App {
     pub(crate) fn auto_battle(&mut self, command: Command) {
         let sender = self.battle_sender(&command);
         let events = self.game.apply(sender, command);
-        self.tell_of_held_attack();
+        self.call_defender();
         self.record_combat_results(&events);
         let won = events.iter().find_map(|e| match e {
             Event::BattleEnded { winner, .. } => Some(*winner == self.me),
