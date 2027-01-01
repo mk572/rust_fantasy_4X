@@ -2,9 +2,11 @@
 """Summarise `f4x-tools soak` logs: results, the full counters, and how races and realms do.
 
 Each log is one soak run (one player count and rule setting). The report has, for every log, the
-games and their results; the sum of every counter over all wizards; and the wizards grouped by
-race, by their strongest realm and by retort, with how many won, how many were still alive at the
-end and what they averaged. Needs the `profile` and `stats` lines the soak prints.
+games and their results and the sum of every counter over all wizards. Over all logs it has the
+wizards grouped by starting plane, race, realm, retort, personality, objective and number of wizards,
+with how many won, how many wins chance would give them, how many were still alive at the end and what
+they averaged; the units trained and standing; the summons; and the spells cast on the map and in
+battle. Needs the `profile`, `stats`, `made` and `units` lines the soak prints.
 
     scripts/soak_report.py soak-out/a-p2.log soak-out/a-p3.log > report.md
     scripts/soak_report.py -h
@@ -35,6 +37,8 @@ PROFILE = re.compile(
 DEFEATS = re.compile(r"^seed (?P<seed>\d+): defeats: (?P<body>.*)$")
 FAR = re.compile(r"^seed (?P<seed>\d+): far captures: (?P<body>.*)$")
 DEFEAT = re.compile(r"p(?P<loser>\d+) by (?P<killer>.+?) \(turn (?P<turn>\d+)\)")
+MADE = re.compile(r"^seed (?P<seed>\d+): made p(?P<id>\d+): (?P<what>[a-z ]+): (?P<body>.*)$")
+STANDING = re.compile(r"^seed (?P<seed>\d+): units p(?P<id>\d+): [^\[]*\[(?P<body>[^\]]*)\]")
 STATS = re.compile(r"^seed (?P<seed>\d+): stats p(?P<id>\d+): (?P<body>.*)$")
 
 # The counters averaged in the race, realm and retort tables.
@@ -60,7 +64,16 @@ class Wizard:
     game: tuple[str, int]
     slot: int
     race: str = "?"
+    plane: str = "?"
+    personality: str = "?"
+    objective: str = "?"
     realm: str = "?"
+    books: dict[str, int] = field(default_factory=dict)
+    # Of the game it played in: the number of wizards, and whether anyone won.
+    rivals: int = 0
+    decided: bool = False
+    # By what the `made` lines count (`trained`, `map casts`, ...) and `standing`: numbers by name.
+    made: dict[str, dict[str, int]] = field(default_factory=dict)
     retorts: list[str] = field(default_factory=list)
     cities: int = 0
     units: int = 0
@@ -85,18 +98,18 @@ class Game:
     far: str = "none"
 
 
-def strongest_realm(books: str) -> str:
+def counts(body: str) -> dict[str, int]:
+    """`name 3, other 1` as numbers by name."""
+    found = (part.strip().rsplit(" ", 1) for part in body.split(",") if part.strip())
+    return {name: int(number) for name, number in found}
+
+
+def strongest_realm(books: dict[str, int]) -> str:
     """The realm with the most books; two realms with the same count are written `a/b`."""
-    counts: dict[str, int] = {}
-    for part in books.split(","):
-        part = part.strip()
-        if part:
-            name, number = part.rsplit(" ", 1)
-            counts[name] = int(number)
-    if not counts:
+    if not books:
         return "none"
-    top = max(counts.values())
-    return "/".join(sorted(name for name, n in counts.items() if n == top))
+    top = max(books.values())
+    return "/".join(sorted(name for name, n in books.items() if n == top))
 
 
 def parse(path: Path) -> tuple[list[Game], list[Wizard]]:
@@ -121,7 +134,11 @@ def parse(path: Path) -> tuple[list[Game], list[Wizard]]:
         elif m := PROFILE.match(line):
             wizard = wizards.setdefault((int(m["seed"]), int(m["id"])), Wizard((log, int(m["seed"])), int(m["id"])))
             wizard.race = m["race"]
-            wizard.realm = strongest_realm(m["books"])
+            wizard.plane = m["plane"]
+            wizard.personality = m["personality"]
+            wizard.objective = m["objective"]
+            wizard.books = counts(m["books"])
+            wizard.realm = strongest_realm(wizard.books)
             wizard.retorts = [r.strip() for r in m["retorts"].split(",") if r.strip()]
         elif m := DEFEATS.match(line):
             for game in games:
@@ -136,6 +153,14 @@ def parse(path: Path) -> tuple[list[Game], list[Wizard]]:
             for item in m["body"].split("; "):
                 label, _, value = item.rpartition(" = ")
                 wizard.stats[label] = int(value)
+        elif m := MADE.match(line):
+            wizards[(int(m["seed"]), int(m["id"]))].made[m["what"]] = counts(m["body"])
+        elif m := STANDING.match(line):
+            wizards[(int(m["seed"]), int(m["id"]))].made["standing"] = counts(m["body"])
+    decided = {g.seed for g in games if g.winner is not None}
+    for w in wizards.values():
+        w.rivals = sum(seed == w.game[1] for seed, _ in wizards)
+        w.decided = w.game[1] in decided
     return games, list(wizards.values())
 
 
@@ -202,13 +227,58 @@ def totals(wizards: list[Wizard]) -> str:
     return "\n".join(lines)
 
 
+def by_chance(members: list[Wizard]) -> str:
+    """The wins a group would have if every wizard of a decided game were as likely to win, +- two standard errors."""
+    odds = [1 / w.rivals for w in members if w.decided]
+    spread = 2 * sum(p * (1 - p) for p in odds) ** 0.5
+    return f"{sum(odds):.1f} +-{spread:.1f}"
+
+
+def made_table(title: str, wizards: list[Wizard], whats: list[str]) -> str:
+    """Everything the wizards made of these kinds: how many, by how many wizards, and how many of those won."""
+    names: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    makers: dict[str, list[Wizard]] = defaultdict(list)
+    for w in wizards:
+        for name in {name for what in whats for name in w.made.get(what, {})}:
+            makers[name].append(w)
+            for what in whats:
+                names[name][what] += w.made.get(what, {}).get(name, 0)
+    sums = {what: max(sum(n[what] for n in names.values()), 1) for what in whats}
+    head = [h for what in whats for h in (what, "share")] + ["wizards", "of them won", "by chance"]
+    lines = [f"| {title} | " + " | ".join(head) + " |", "|---|" + "---|" * len(head)]
+    for name, n in sorted(names.items(), key=lambda kv: (-sum(kv[1].values()), kv[0])):
+        cells = [c for what in whats for c in (str(n[what]), f"{100 * n[what] / sums[what]:.1f}%")]
+        cells += [str(len(makers[name])), str(sum(w.won for w in makers[name])), by_chance(makers[name])]
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def casting_table(wizards: list[Wizard]) -> str:
+    """Casts a wizard by strongest realm."""
+    lines = [
+        "| Realm | wizards | map casts | battle casts | summons | different spells cast | never cast a spell |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    groups: dict[str, list[Wizard]] = defaultdict(list)
+    for w in wizards:
+        for realm in ["all", *w.realm.split("/")]:
+            groups[realm].append(w)
+    for realm, members in sorted(groups.items()):
+        n = len(members)
+        per = [sum(sum(w.made.get(k, {}).values()) for w in members) / n for k in ("map casts", "battle casts", "summons")]
+        spells = [set(w.made.get("map casts", {})) | set(w.made.get("battle casts", {})) for w in members]
+        cells = [str(n), *(f"{x:.1f}" for x in per), f"{sum(map(len, spells)) / n:.1f}", str(sum(not s for s in spells))]
+        lines.append(f"| {realm} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 def table(title: str, wizards: list[Wizard], key) -> str:
     """Wizards grouped by `key` (a function giving one or more group names for a wizard)."""
     groups: dict[str, list[Wizard]] = defaultdict(list)
     for w in wizards:
         for name in key(w):
             groups[name].append(w)
-    head = ["wizards", "won", "alive", "cities", "units"] + AVERAGED
+    head = ["wizards", "won", "by chance", "alive", "cities", "units"] + AVERAGED
     lines = [
         f"| {title} | " + " | ".join(head) + " |",
         "|---|" + "---|" * len(head),
@@ -220,6 +290,7 @@ def table(title: str, wizards: list[Wizard], key) -> str:
         cells = [
             str(n),
             f"{won} ({100 * won / n:.0f}%)",
+            by_chance(members),
             f"{100 * alive / n:.0f}%",
             f"{sum(w.cities for w in members) / n:.1f}",
             f"{sum(w.units for w in members) / n:.0f}",
@@ -237,20 +308,35 @@ def report(paths: list[Path]) -> str:
         games, wizards = parse(path)
         every += wizards
         out += [summary(path.name, games), "", "Counters, all wizards:", "", totals(wizards), ""]
+    groups = [
+        ("Starting plane", "Plane", lambda w: [w.plane]),
+        ("Races", "Race", lambda w: [w.race]),
+        ("Realms (strongest realm; a tie counts in both)", "Realm", lambda w: w.realm.split("/")),
+        ("Realms (any book of the realm)", "Realm", lambda w: list(w.books) or ["none"]),
+        ("Number of realms", "Realms", lambda w: [str(len(w.books))]),
+        ("Retorts", "Retort", lambda w: w.retorts or ["none"]),
+        ("Personalities", "Personality", lambda w: [w.personality]),
+        ("Objectives", "Objective", lambda w: [w.objective]),
+        ("Number of wizards", "Wizards", lambda w: [str(w.rivals)]),
+    ]
     out += [
-        "## Races (all logs)",
+        "# All logs",
         "",
-        table("Race", every, lambda w: [w.race]),
-        "",
-        "## Realms (strongest realm; a tie counts in both)",
-        "",
-        table("Realm", every, lambda w: w.realm.split("/")),
-        "",
-        "## Retorts",
-        "",
-        table("Retort", every, lambda w: w.retorts or ["none"]),
+        "`by chance` is the wins a group would have if every wizard of a game that somebody won were as likely to win as",
+        "its rivals, with two standard errors: a number of wins outside it is a sign, one of many rows by luck too.",
         "",
     ]
+    for heading, title, key in groups:
+        out += [f"## {heading}", "", table(title, every, key), ""]
+    makes = [
+        ("Units trained, by type", "Type", ["trained types"]),
+        ("Units trained, and units standing at the end (summoned and hired ones too)", "Unit", ["trained", "standing"]),
+        ("Summoning spells cast (map and battle)", "Spell", ["summons"]),
+        ("Spells cast by wizards", "Spell", ["map casts", "battle casts"]),
+    ]
+    out += ["## Spellcasting", "", casting_table(every), ""]
+    for heading, title, whats in makes:
+        out += [f"## {heading}", "", made_table(title, every, whats), ""]
     return "\n".join(out)
 
 

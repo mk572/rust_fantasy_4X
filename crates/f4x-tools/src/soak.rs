@@ -748,6 +748,20 @@ pub fn game(
                 .join("; ")
         );
     }
+    for p in game.player_ids() {
+        let Some(made) = tally.made(p).filter(|_| game.wizard(p).is_some()) else {
+            continue;
+        };
+        for (what, counts) in [
+            ("trained", &made.trained),
+            ("trained types", &made.trained_types),
+            ("map casts", &made.map_casts),
+            ("battle casts", &made.battle_casts),
+            ("summons", &made.summons),
+        ] {
+            logln!(log, "made p{}: {what}: {}", p.0, casts_line(counts));
+        }
+    }
     let races = game.content().rules.races.iter().count();
     for race in 0..races {
         let race = f4x_core::rules::RaceId::new(race as u16);

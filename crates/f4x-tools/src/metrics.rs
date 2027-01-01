@@ -9,7 +9,8 @@ use f4x_core::diplomacy::{Deal, DiplomacyEvent, Proposal, ProposalKind, Treaty};
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Event, World};
-use f4x_def::rules::{CastContext, MovementType, Rules, Stat, UnitDef};
+use f4x_def::rules::effects::{Effect, SpellTag};
+use f4x_def::rules::{CastContext, MovementType, Rules, SpellDef, SpellId, Stat, UnitDef};
 use serde::{Deserialize, Serialize};
 
 fn is_ship(def: &UnitDef) -> bool {
@@ -683,9 +684,41 @@ impl AddAssign for Metrics {
     }
 }
 
+/// What one player made and cast, each by its name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Made {
+    /// Units its cities trained.
+    pub trained: BTreeMap<String, u32>,
+    /// The same with the race left out of the name.
+    pub trained_types: BTreeMap<String, u32>,
+    pub map_casts: BTreeMap<String, u32>,
+    /// By the wizard, not by units.
+    pub battle_casts: BTreeMap<String, u32>,
+    /// The casts of both kinds that bring creatures.
+    pub summons: BTreeMap<String, u32>,
+}
+
+fn type_of(rules: &Rules, unit: &UnitDef) -> String {
+    let of_race = unit.race.and_then(|race| {
+        unit.id
+            .strip_prefix(&format!("{}_", rules.races.get(race).id))
+    });
+    of_race.unwrap_or(&unit.id).to_string()
+}
+
+fn brings_creatures(spell: &SpellDef) -> bool {
+    spell
+        .effects
+        .iter()
+        .any(|r| matches!(r.effect, Effect::Summon { .. }))
+        || spell.is(SpellTag::Summoning)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Tally {
     players: Vec<Metrics>,
+    #[serde(default)]
+    made: BTreeMap<u8, Made>,
     ships_at_start: Vec<u32>,
     landed_on: Vec<BTreeSet<(usize, u32)>>,
     #[serde(default)]
@@ -758,6 +791,7 @@ impl Tally {
             .max(races);
         let mut tally = Self {
             players: vec![Metrics::default(); count + 1],
+            made: BTreeMap::new(),
             ships_at_start: vec![0; count + 1],
             landed_on: vec![BTreeSet::new(); count + 1],
             casts: BTreeMap::new(),
@@ -1136,6 +1170,24 @@ impl Tally {
             .or_default() += 1;
     }
 
+    pub fn made(&self, player: PlayerId) -> Option<&Made> {
+        self.made.get(&player.0)
+    }
+
+    fn note_cast(&mut self, world: &World, player: PlayerId, spell: SpellId, in_battle: bool) {
+        let def = world.content().rules.spells.get(spell);
+        let made = self.made.entry(player.0).or_default();
+        let casts = if in_battle {
+            &mut made.battle_casts
+        } else {
+            &mut made.map_casts
+        };
+        *casts.entry(def.id.clone()).or_default() += 1;
+        if brings_creatures(def) {
+            *made.summons.entry(def.id.clone()).or_default() += 1;
+        }
+    }
+
     pub fn battle_casts(&self) -> &BTreeMap<String, u32> {
         &self.battle_casts
     }
@@ -1275,6 +1327,13 @@ impl Tally {
                     }
                 }
                 Event::ProductionCompleted { city, item } => {
+                    if let (Some(p), ProductionItem::Unit(unit)) = (owner(*city), item) {
+                        let rules = &world.content().rules;
+                        let def = rules.units.get(*unit);
+                        let made = self.made.entry(p.0).or_default();
+                        *made.trained.entry(def.id.clone()).or_default() += 1;
+                        *made.trained_types.entry(type_of(rules, def)).or_default() += 1;
+                    }
                     let Some(m) = owner(*city).and_then(|p| self.at(p)) else {
                         continue;
                     };
@@ -1401,6 +1460,7 @@ impl Tally {
                     let id = world.content().rules.spells.get(*spell).id.clone();
                     self.cast_by.insert((player.0, id.clone()));
                     *self.casts.entry(id).or_default() += 1;
+                    self.note_cast(world, *player, *spell, false);
                     self.bump(*player, |m| m.spells_cast += 1)
                 }
                 Event::Battle(BattleEvent::SpellCast {
@@ -1409,9 +1469,10 @@ impl Tally {
                     let id = world.content().rules.spells.get(*spell).id.clone();
                     if let Some((attacker, defender, _)) = &self.open_battle {
                         let caster = match side {
-                            f4x_battle::side::Side::Attacker => attacker,
-                            f4x_battle::side::Side::Defender => defender,
+                            f4x_battle::side::Side::Attacker => *attacker,
+                            f4x_battle::side::Side::Defender => *defender,
                         };
+                        self.note_cast(world, caster, *spell, true);
                         self.cast_by.insert((caster.0, id.clone()));
                     }
                     *self.battle_mana.entry(id.clone()).or_default() += mana.floor() as i64;
@@ -2200,6 +2261,15 @@ mod tests {
             &world,
             None,
             &[
+                Event::BattleStarted {
+                    attacker: PlayerId(0),
+                    defender: PlayerId(1),
+                    site: f4x_core::map::Position {
+                        plane: f4x_core::map::Plane::Arcanus,
+                        x: 0,
+                        y: 0,
+                    },
+                },
                 Event::Battle(BattleEvent::SpellCast {
                     side,
                     spell: bolt,
@@ -2221,6 +2291,13 @@ mod tests {
         );
         assert_eq!(tally.battle_casts()["fire_bolt"], 2);
         assert_eq!(tally.battle_casts()["web"], 1);
+        let made = tally.made(PlayerId(0)).expect("the attacker cast");
+        assert_eq!(made.battle_casts["fire_bolt"], 2);
+        assert_eq!(
+            made.battle_casts.len(),
+            1,
+            "a unit's cast is not its wizard's"
+        );
         assert!(tally.casts().is_empty(), "a battle cast is not a map cast");
         tally.record(
             &world,
@@ -2230,6 +2307,9 @@ mod tests {
                 spell: bolt,
             }],
         );
+        let made = tally.made(PlayerId(1)).expect("the wizard cast");
+        assert_eq!(made.map_casts["fire_bolt"], 1);
+        assert!(made.summons.is_empty(), "a bolt brings nobody");
         tally.note_known(&world);
         let rows = tally.spell_rows();
         let of = |id: &str| rows.get(id).copied().unwrap_or_default();
@@ -2238,7 +2318,7 @@ mod tests {
             (1, 2)
         );
         assert_eq!(of("fire_bolt").unit_casts, 0);
-        assert_eq!(of("fire_bolt").casters, 1);
+        assert_eq!(of("fire_bolt").casters, 2, "one in battle, one on the map");
         assert_eq!((of("web").battle_casts, of("web").unit_casts), (0, 1));
         let table = spell_table(rules, rows);
         assert_eq!(
