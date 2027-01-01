@@ -29,7 +29,7 @@ enum Place {
 }
 
 /// Both sides get the same ones, so that neither flees at once. Units that fight and walk or fly, spread over the content's list so that every kind takes part.
-fn fighters() -> Vec<u16> {
+pub(crate) fn fighters() -> Vec<u16> {
     let content = content();
     let units = content.rules.units.iter();
     let mut set: Vec<u16> = units

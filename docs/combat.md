@@ -284,6 +284,7 @@ battle AI on open ground, checking the battle invariants after every command.
 | `heroes` | hero against hero, rolled per seed, best of three |
 | `abilities` | what an ability the ladder never saw multiplies a unit's exchange rate by: its carriers against units of like worth, with and without it (`--ability`, `--mod`); the factors go into `fixed` of `unit_estimate.ron` |
 | `spells` | a reference unit against every other with and without a spell (`--level`, `--balance`, `--hurt`, `--count`, `--trace`) |
+| `orders` | the live AI's orders against the frozen reference's, sides swapped, on fields with and without obstacles (run through `scripts/ai_battle.py`) |
 | `speed` | how long an order takes as the sides grow (9 to 60 units a side; open, walls, wizards with every battle spell); its result number changes when a battle goes another way |
 
 Fights without winner after 100 turns are stalemates. It exits 1 on a fight that never ends, a refused AI

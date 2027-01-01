@@ -11,6 +11,7 @@ levers!(OrderLevers {
     sally_strength_ratio: f32,
     shooter_threat: f32,
     least_hit_share: f32,
+    own_loss_share: f32,
     merge_reach: u32,
     merge_hurt_health: f32,
     merge_dying_health: f32,

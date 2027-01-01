@@ -791,3 +791,13 @@ on it, because its author sets brackets; read those few with this in mind.
   Stuff for Warlord and wrote 11,583 files into `mods/warlord/assets-local/`, which git does not know. Its commands now check
   their arguments before anything else (`COMMANDS` in `extract/src/main.rs`); a new command needs its row there.
 - What the import wrote is told from what was there by the files' time of birth; the pictures come back the same from a new import.
+
+## What the battle orders gain from (2 January 2027)
+
+- `duel orders`, 400 pairs on each field. Counting what an attack costs the attacker is the gain: about 10 hundredths of
+  an army on every kind of field, 60% of the fights. Weights of 1, 1.5 and 2 for the own loss play alike, 0.5 is worse. An extra
+  value for the chance to destroy a unit outright gave nothing and is not in the game.
+- Finding the way round obstacles alone (own loss at 0) wins no more fights between equal armies, but the attacker no
+  longer stands before a wall or a chasm until time runs out: 8 of 250 walled cities against 74.
+- Whole games (`soak-versus --mixed-only`, 6 seeds of 4 wizards, 150 turns), a wizard with the new orders against the
+  old in the same seat: cities +1.7 +-0.4, battles won +8.5 +-1.8, units lost in battle -10.4 +-4.8. No game was over by then.

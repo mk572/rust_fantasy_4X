@@ -23,6 +23,7 @@ mod hero_duel;
 mod ladder;
 mod metrics;
 mod modcmd;
+mod order_duel;
 mod queries;
 mod reference;
 mod report;
@@ -84,6 +85,8 @@ const USAGE: &str = "usage:
                                               rules' invariants checked and the win rate of each unit (task 655)
   f4x-tools duel speed [--sizes N,..] [--battles N] [--turns N]
                                               the time of a battle order as the sides grow
+  f4x-tools duel orders [--battles N] [--most N] [--seed N]
+                                              the battle orders of the AI under work against the frozen reference's
   f4x-tools soak-diff SNAPSHOT_A SNAPSHOT_B   show how two saved games differ
   f4x-tools world-methods                      methods on World per file of f4x-core, and the files over the guideline
                                               (a report, not a test)";

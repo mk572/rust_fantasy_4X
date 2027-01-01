@@ -46,10 +46,10 @@ pub struct GroupFight {
     pub winner: Option<Side>,
 }
 
-struct Lcg(u64);
+pub(crate) struct Lcg(pub(crate) u64);
 
 impl Lcg {
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         self.0 = self
             .0
             .wrapping_mul(6364136223846793005)
@@ -71,6 +71,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     if mode == "speed" {
         return crate::battle_speed::run(&args[1..]);
+    }
+    if mode == "orders" {
+        return crate::order_duel::run(&args[1..]);
     }
     if mode == "heroes" {
         return crate::hero_duel::run(&args[1..]);

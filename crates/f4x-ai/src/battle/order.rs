@@ -3,7 +3,9 @@
 use super::lever::levers;
 use crate::rank::Rank;
 use f4x_battle::battle::{Battle, BattleCommand, RangedKind};
+use f4x_battle::map::squares::Squares;
 use f4x_battle::map::{distance, Pos};
+use f4x_battle::odds::AttackPreview;
 use f4x_battle::{BattleUnit, Side};
 use f4x_def::half_int::HalfInt;
 
@@ -134,25 +136,71 @@ pub fn expected_damage(
     target: &BattleUnit,
     ranged: bool,
 ) -> f32 {
-    let preview = battle.attack_preview(attacker, target, ranged);
-    if preview.wasted {
-        return preview.dealt.damage;
-    }
+    likely_damage(battle, &battle.attack_preview(attacker, target, ranged))
+}
+
+fn likely_damage(battle: &Battle, preview: &AttackPreview) -> f32 {
     let dealt = preview.dealt;
+    if preview.wasted {
+        return dealt.damage;
+    }
     dealt
         .damage
         .max(dealt.hits * levers(&battle.content).orders.least_hit_share)
 }
 
-fn attack_value(battle: &Battle, attacker: &BattleUnit, target: &BattleUnit, ranged: bool) -> f32 {
-    let left = target.hit_points().max(1) as f32;
-    let taken = (expected_damage(battle, attacker, target, ranged) / left).min(1.0);
-    let threat = if can_shoot(battle, target) {
+/// What a unit counts for as a target or as a loss: one that shoots does its harm from afar.
+fn stake(battle: &Battle, unit: &BattleUnit) -> f32 {
+    let threat = if can_shoot(battle, unit) {
         levers(&battle.content).orders.shooter_threat
     } else {
         1.0
     };
-    taken * worth(battle, target) * threat
+    worth(battle, unit) * threat
+}
+
+fn share_of(damage: f32, unit: &BattleUnit) -> f32 {
+    (damage / unit.hit_points().max(1) as f32).min(1.0)
+}
+
+fn attack_value(battle: &Battle, attacker: &BattleUnit, target: &BattleUnit, ranged: bool) -> f32 {
+    let damage = expected_damage(battle, attacker, target, ranged);
+    share_of(damage, target) * stake(battle, target)
+}
+
+/// What an attack does to the enemy, less what it costs the attacker.
+#[derive(Debug, Clone, Copy)]
+struct Exchange {
+    harm: f32,
+    net: f32,
+}
+
+fn exchange(battle: &Battle, by: &BattleUnit, on: &BattleUnit, ranged: bool) -> Exchange {
+    let preview = battle.attack_preview(by, on, ranged);
+    let harm = share_of(likely_damage(battle, &preview), on) * stake(battle, on);
+    let cost = share_of(preview.taken.damage, by) * stake(battle, by);
+    Exchange {
+        harm,
+        net: harm - cost * levers(&battle.content).orders.own_loss_share,
+    }
+}
+
+/// Whether striking now is better than letting the enemies beside the unit strike it. An enemy that would not strike
+/// either is left alone by a defender; an attacker has only so many turns.
+fn better_strike(battle: &Battle, unit: &BattleUnit, beside: &[&BattleUnit], net: f32) -> bool {
+    if net >= 0.0 {
+        return true;
+    }
+    let theirs = beside
+        .iter()
+        .filter(|e| !can_shoot(battle, e))
+        .map(|e| exchange(battle, e, unit, false).net)
+        .fold(0.0, f32::max);
+    if theirs > 0.0 {
+        net >= -theirs
+    } else {
+        unit.side == Side::Attacker
+    }
 }
 
 fn field_worth(battle: &Battle, side: Side) -> f32 {
@@ -280,16 +328,20 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         let shooter = can_shoot(battle, unit);
         let adjacent = enemies.iter().any(|e| distance(unit.cell, e.cell) == 1);
         if unit.can_attack() {
-            let melee = enemies
+            let beside: Vec<&BattleUnit> = enemies
                 .iter()
+                .copied()
                 .filter(|e| distance(unit.cell, e.cell) == 1)
-                .map(|e| (attack_value(battle, unit, e, false), e.id))
+                .collect();
+            let melee = beside
+                .iter()
+                .map(|e| (exchange(battle, unit, e, false).net, e.id))
                 .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.cmp(&a.1)));
             let shot = if shooter {
                 enemies
                     .iter()
                     .filter(|e| !battle.blocked_by_darkness(unit.id, e.id))
-                    .map(|e| (attack_value(battle, unit, e, true), e.id))
+                    .map(|e| (exchange(battle, unit, e, true).net, e.id))
                     .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.cmp(&a.1)))
             } else {
                 None
@@ -307,10 +359,14 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
                         target,
                     }
                 }
-                (Some((_, target)), None) => {
-                    return BattleCommand::Attack {
-                        unit: unit.id,
-                        target,
+                (Some((m, target)), None) => {
+                    return if better_strike(battle, unit, &beside, m) {
+                        BattleCommand::Attack {
+                            unit: unit.id,
+                            target,
+                        }
+                    } else {
+                        BattleCommand::Done { unit: unit.id }
                     }
                 }
                 (None, None) => {}
@@ -328,19 +384,34 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
         if unit.moves_left == 0 || (has_shot && !adjacent) || behind_walls {
             return BattleCommand::Done { unit: unit.id };
         }
-        let harm = |e: &BattleUnit| attack_value(battle, unit, e, false);
-        let blows: Vec<(f32, &BattleUnit)> = enemies.iter().map(|&e| (harm(e), e)).collect();
-        if !blows.iter().any(|&(harm, _)| harm > 0.0)
+        let blows: Vec<(Exchange, &BattleUnit)> = enemies
+            .iter()
+            .map(|&e| (exchange(battle, unit, e, false), e))
+            .collect();
+        if !blows.iter().any(|(blow, _)| blow.harm > 0.0)
             && field_worth(battle, side.other()) > field_worth(battle, side)
         {
             return BattleCommand::Done { unit: unit.id };
         }
+        let ways = Ways::of(battle, unit);
         let goal = blows
             .iter()
-            .map(|&(harm, e)| (harm / (1.0 + distance(unit.cell, e.cell) as f32), e))
-            .max_by(|a, b| a.0.rank_cmp(&b.0).then(b.1.id.cmp(&a.1.id)))
+            .map(|&(blow, e)| {
+                let way = ways.to(e.cell);
+                // A loss does not shrink with the way to it.
+                let score = if blow.net > 0.0 {
+                    blow.net / (1.0 + way.unwrap_or(distance(unit.cell, e.cell) as f32))
+                } else {
+                    blow.net
+                };
+                ((way.is_some(), score), e)
+            })
+            .max_by(|(a, e), (b, f)| {
+                let order = a.0.cmp(&b.0).then(a.1.rank_cmp(&b.1));
+                order.then(f.id.cmp(&e.id))
+            })
             .map_or(nearest, |(_, e)| e);
-        if let Some(to) = approach(battle, unit, goal) {
+        if let Some(to) = ways.approach(battle, unit, goal.cell) {
             return BattleCommand::Move { unit: unit.id, to };
         }
         return BattleCommand::Done { unit: unit.id };
@@ -348,38 +419,79 @@ pub fn next_command(battle: &Battle) -> BattleCommand {
     BattleCommand::EndTurn
 }
 
-fn approach(battle: &Battle, unit: &BattleUnit, goal: &BattleUnit) -> Option<Pos> {
-    if battle.map.is_walled() {
-        let reach = battle.reachable(unit.id);
-        return route(battle, unit, goal.cell)
-            .into_iter()
-            .rfind(|p| reach.contains_key(p));
-    }
-    if battle.map.has_steep_ground() {
-        return way_round(battle, unit, goal.cell);
-    }
-    let here = distance(unit.cell, goal.cell);
-    battle
-        .reachable(unit.id)
-        .entries()
-        .min_by_key(|&(p, cost)| (distance(p, goal.cell), cost, p))
-        .filter(|&(p, _)| distance(p, goal.cell) < here)
-        .map(|(p, _)| p)
+type Search = Squares<(HalfInt, Pos)>;
+
+/// Every way over the field for a unit, round whatever it cannot cross.
+struct Ways {
+    /// As if no unit stood in the way; none for a unit that needs no way.
+    bare: Option<Search>,
 }
 
-/// The next stretch of the shortest way to the goal, or to the square nearest to it that can be reached at all.
-fn way_round(battle: &Battle, unit: &BattleUnit, goal: Pos) -> Option<Pos> {
-    let far = HalfInt::from_int(5_000);
-    let all = battle
-        .map
-        .reachable_as(unit.cell, far, unit.mover(), &|_| false);
-    let (end, _) = all
-        .entries()
-        .min_by_key(|&(p, (cost, _))| (distance(p, goal), cost, p))?;
-    let reach = battle.reachable(unit.id);
-    route(battle, unit, end)
-        .into_iter()
-        .rfind(|p| reach.contains_key(p))
+impl Ways {
+    fn search(battle: &Battle, unit: &BattleUnit, occupied: &dyn Fn(Pos) -> bool) -> Search {
+        let far = HalfInt::from_int(5_000);
+        battle
+            .map
+            .reachable_as(unit.cell, far, unit.mover(), occupied)
+    }
+
+    fn of(battle: &Battle, unit: &BattleUnit) -> Ways {
+        Ways {
+            bare: (!unit.moves_instantly()).then(|| Ways::search(battle, unit, &|_| false)),
+        }
+    }
+
+    /// The square beside the goal that is the shortest way off, with the moves it takes.
+    fn beside(search: &Search, goal: Pos) -> Option<(HalfInt, Pos)> {
+        (-1..=1)
+            .flat_map(|dy| (-1..=1).map(move |dx| (goal.0 + dx, goal.1 + dy)))
+            .filter(|&p| p != goal)
+            .filter_map(|p| search.get(&p).map(|&(cost, _)| (cost, p)))
+            .min()
+    }
+
+    /// The moves it takes to stand beside the goal; none where no way leads there.
+    fn to(&self, goal: Pos) -> Option<f32> {
+        match &self.bare {
+            Some(bare) => Ways::beside(bare, goal).map(|(cost, _)| cost.as_f32()),
+            None => Some(0.0),
+        }
+    }
+
+    /// The square to walk to in this turn.
+    fn approach(&self, battle: &Battle, unit: &BattleUnit, goal: Pos) -> Option<Pos> {
+        let reach = battle.reachable(unit.id);
+        let Some(bare) = &self.bare else {
+            return reach
+                .entries()
+                .min_by_key(|&(p, cost)| (distance(p, goal), cost, p))
+                .filter(|&(p, _)| distance(p, goal) < distance(unit.cell, goal))
+                .map(|(p, _)| p);
+        };
+        let along = |search: &Search, end: Pos| {
+            let mut at = end;
+            while at != unit.cell {
+                if reach.contains_key(&at) {
+                    return Some(at);
+                }
+                at = search.get(&at)?.1;
+            }
+            None
+        };
+        let Some((cost, end)) = Ways::beside(bare, goal) else {
+            let (end, _) = bare
+                .entries()
+                .min_by_key(|&(p, (cost, _))| (distance(p, goal), cost, p))?;
+            return along(bare, end);
+        };
+        // Units move on, so the way round them is taken only if it costs no more than a turn.
+        let taken = battle.taken_squares();
+        let round = Ways::search(battle, unit, &|p| taken.contains_key(&p));
+        match Ways::beside(&round, goal) {
+            Some((more, end)) if more <= cost + unit.moves_left => along(&round, end),
+            other => along(bare, end).or_else(|| along(&round, other?.1)),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -847,19 +959,24 @@ mod tests {
     }
 
     #[test]
-    fn a_unit_walks_round_a_mountain_and_does_not_stop_before_it() {
+    fn a_unit_walks_round_what_it_cannot_cross_and_does_not_stop_before_it() {
         use f4x_def::rules::battle_ground::Laid;
+        for laid in [Laid::Peak, Laid::Well] {
+            walks_round_a_bay_of(laid);
+        }
+    }
+
+    fn walks_round_a_bay_of(laid: f4x_def::rules::battle_ground::Laid) {
         let (from, to) = ((4, 10), (12, 10));
         let mut b = duel(from, to);
         // A bay that opens towards the unit, with the enemy right behind its end.
         for y in 7..=13 {
-            b.map.lay((10, y), Some(Laid::Peak));
+            b.map.lay((10, y), Some(laid));
         }
         for x in 7..10 {
-            b.map.lay((x, 7), Some(Laid::Peak));
-            b.map.lay((x, 13), Some(Laid::Peak));
+            b.map.lay((x, 7), Some(laid));
+            b.map.lay((x, 13), Some(laid));
         }
-        assert!(b.map.has_steep_ground());
         for _ in 0..200 {
             if distance(b.units[0].cell, to) == 1 {
                 return;
@@ -871,6 +988,131 @@ mod tests {
             let order = next_command(&b);
             b.apply(order).expect("an order the battle takes");
         }
-        panic!("it still stands at {:?}", b.units[0].cell);
+        panic!("{laid:?}: it still stands at {:?}", b.units[0].cell);
+    }
+
+    /// A wall of holes from edge to edge, but for the squares given.
+    fn chasm(b: &mut Battle, x: i32, gaps: &[i32]) {
+        use f4x_battle::map::GRID_H;
+        use f4x_def::rules::battle_ground::Laid;
+        for y in (0..GRID_H).filter(|y| !gaps.contains(y)) {
+            b.map.lay((x, y), Some(Laid::Well));
+        }
+    }
+
+    #[test]
+    fn a_unit_goes_for_the_enemy_it_can_get_at_before_a_nearer_one_it_cannot() -> TestResult {
+        let spearmen = 104 /* high_men_spearmen */;
+        let mut b = real_battle(
+            &[(105 /* high_men_swordsmen */, (8, 10))],
+            &[(spearmen, (12, 10)), (spearmen, (1, 10))],
+            1,
+        );
+        chasm(&mut b, 10, &[]);
+        let Some(BattleCommand::Move { unit: 0, to }) = Some(next_command(&b)) else {
+            return Err("it stays".into());
+        };
+        assert!(distance(to, (1, 10)) < distance((8, 10), (1, 10)), "{to:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_unit_takes_another_gap_when_a_friend_stands_in_the_first() -> TestResult {
+        let swordsmen = 105 /* high_men_swordsmen */;
+        let mut b = real_battle(
+            &[(swordsmen, (9, 10)), (swordsmen, (10, 10))],
+            &[(104 /* high_men_spearmen */, (13, 10))],
+            1,
+        );
+        chasm(&mut b, 10, &[10, 12]);
+        // The friend has nothing left to do this turn, or any other.
+        for _ in 0..50 {
+            if b.units[0].cell.0 > 10 {
+                return Ok(());
+            }
+            let order = match b.active {
+                Side::Defender => BattleCommand::EndTurn,
+                Side::Attacker => {
+                    b.units[1].end_moves();
+                    next_command(&b)
+                }
+            };
+            b.apply(order).map_err(|e| format!("{e:?}"))?;
+        }
+        Err(format!("it still stands at {:?}", b.units[0].cell).into())
+    }
+
+    #[test]
+    fn a_unit_counts_what_an_attack_costs_it() -> TestResult {
+        let content = crate::testworld::content();
+        let mut soldiers: Vec<u16> = content
+            .rules
+            .units
+            .iter()
+            .filter(|(_, u)| {
+                u.kind == f4x_def::rules::UnitKind::Normal
+                    && u.movement != f4x_core::rules::MovementType::Sailing
+            })
+            .map(|(id, _)| id.num())
+            .collect();
+        soldiers.sort_unstable();
+        // Two enemies of which the one worth the harder blow strikes back so hard that the other is the better target.
+        for pair in soldiers.windows(2) {
+            let b = real_battle(
+                &[(113 /* high_men_paladins */, (5, 5))],
+                &[(pair[0], (6, 5)), (pair[1], (6, 6))],
+                1,
+            );
+            let of = |i: usize| {
+                let (by, on) = (&b.units[0], &b.units[i]);
+                let taken = b.attack_preview(by, on, false).taken.damage;
+                (
+                    attack_value(&b, by, on, false),
+                    taken,
+                    exchange(&b, by, on, false).net,
+                )
+            };
+            let (one, two) = (of(1), of(2));
+            let (dear, cheap, target) = if one.0 > two.0 {
+                (one, two, 2)
+            } else {
+                (two, one, 1)
+            };
+            if dear.1 > cheap.1 && cheap.2 > dear.2 && cheap.2 > 0.0 {
+                assert_eq!(next_command(&b), BattleCommand::Attack { unit: 0, target });
+                return Ok(());
+            }
+        }
+        Err("no two enemies show it".into())
+    }
+
+    #[test]
+    fn a_defender_lets_be_an_enemy_that_would_only_beat_it_back() -> TestResult {
+        let b = real_battle(
+            &[(113 /* high_men_paladins */, (5, 5))],
+            &[(104 /* high_men_spearmen */, (6, 5))],
+            1,
+        );
+        let (ours, theirs) = (&b.units[0], &b.units[1]);
+        assert!(better_strike(&b, theirs, &[ours], 0.0), "nothing to lose");
+        let blow = exchange(&b, ours, theirs, false).net;
+        assert!(blow > 0.0, "the paladins would strike the spearmen");
+        assert!(
+            better_strike(&b, theirs, &[ours], -blow / 2.0),
+            "waiting costs more"
+        );
+        assert!(
+            !better_strike(&b, theirs, &[ours], -blow * 2.0),
+            "waiting costs less"
+        );
+        assert!(
+            !better_strike(&b, theirs, &[], -1.0),
+            "nobody comes: it waits"
+        );
+        assert!(
+            better_strike(&b, ours, &[], -1.0),
+            "an attacker has no time to wait"
+        );
+        Ok(())
     }
 }

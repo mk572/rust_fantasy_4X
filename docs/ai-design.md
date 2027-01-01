@@ -175,10 +175,16 @@ turn it casts if the wizard may, then orders units (`battle/order.rs`).
 
 - **Spells**: every legal cast is scored by value removed or added per mana and the best affordable one is
   cast (section 15). Limits outside the score: casting skill, reserve less overland upkeep, the battle budget.
-- **Units**: target value (damage dealt less taken, threat bonus for shooters, stickiness), shooters focus
-  fire, melee takes the most valuable, no stepping where hit by more than it hits, shooters keep distance,
-  fliers go round walls, wall crushers go for walls. A defender holds the walls unless `sally_strength_ratio`
-  times as strong; a much weaker side (`flee_strength_ratio`) flees when enough of its worth gets away.
+- **Units**: an attack is worth the share of the target it is expected to destroy less the share of itself the unit
+  loses by it (`attack_preview`, both sides; `own_loss_share`), each times the worth of the unit as it stands, wounds
+  included, with a bonus for shooters. A unit strikes or shoots what is worth most. A blow that costs more than it
+  brings is struck only if waiting for the enemy's own blow costs more, or by an attacker whom nobody would strike: its
+  turns are limited.
+- **Ways** (`Ways`): one search over the whole field gives the moves to every enemy round mountains, water, holes and
+  walls. The goal is the best exchange for the moves it takes, an enemy that can be reached before one that cannot.
+  Units in the way are walked round if that costs no more than a turn, else the unit queues behind them.
+- Wall crushers go for walls. A defender holds the walls unless `sally_strength_ratio` times as strong; a much weaker
+  side (`flee_strength_ratio`) flees when enough of its worth gets away.
 - `ai::baseline` is the fixed yardstick.
 
 ## 10. Levers
@@ -200,6 +206,9 @@ mods uses. The learned battle AI uses the scripted one as baseline and expert.
   only the live AI has is refused. The tool never forks it itself, so a run never
   compares the AI to itself. Each side fights its battles with its own battle AI. `AIS_`/`AIK_` change the live AI alone;
   the reference reads `AIRS_`/`AIRK_`.
+- **Battle orders, new against old** (`python3 scripts/ai_battle.py duel orders`): the same fights twice, the two AIs
+  changing sides, on open ground, hills, round a ridge or a chasm, and at a city with and without walls. About a minute
+  with the build; a null test gives 0 on every line.
 - **Battle strength**: the scripted AI against `baseline`, both sides of the same armies.
 - **Refused orders** are logged (`--refused-log`, `scripts/refused_summary.py`).
 

@@ -18,6 +18,8 @@
         // The damage expected of an attack is at least this share of the hits expected, however
         // high the target's defence.
         least_hit_share: 0.1,
+        // The harm an attack is expected to bring upon the attacker counts this much against the harm it does.
+        own_loss_share: 1.0,
         // A unit with Merging sinks into the ground only with an enemy that can hurt it this near
         // (squares), and a health below merge_hurt_health; the last unit of its side on the field
         // only below merge_dying_health.
