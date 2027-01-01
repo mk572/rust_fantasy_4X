@@ -715,6 +715,11 @@ impl BattleUnit {
         let kind = def.map(|d| d.kind);
         for l in &self.lasting {
             s.enchantments.push(l.spell);
+            let of_grants: Vec<Modifier> = rules.map_or_else(Vec::new, |r| {
+                let new = l.grants.iter().filter(|a| !s.abilities.contains(a));
+                new.flat_map(|&a| f4x_def::rules::weapon::ability_modifiers(a, &s.abilities, r))
+                    .collect()
+            });
             match rules.map(|r| (r, r.spells.get(l.spell))) {
                 Some((rules, def)) if def.arms_only => {
                     let mut mods = l.mods.clone();
@@ -734,6 +739,9 @@ impl BattleUnit {
                     s.revoke(def);
                 }
                 _ => s.apply(&l.mods, &l.grants, figures),
+            }
+            if !of_grants.is_empty() {
+                s.apply(&of_grants, &[], figures);
             }
         }
         for &a in &of_globals.gained {

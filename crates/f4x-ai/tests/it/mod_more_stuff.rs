@@ -6,11 +6,14 @@ use f4x_ai::{computer_ais, play_round, Ai};
 use f4x_battle::battle::content_ref::ContentRef;
 use f4x_battle::battle::{Battle, Side};
 use f4x_battle::testutil::face_to_face;
+use f4x_battle::unit::{BattleUnit, Lasting};
 use f4x_core::check::world_problems;
 use f4x_core::city::production::{ProductionError, ProductionItem};
+use f4x_core::player::PlayerId;
 use f4x_def::content::Content;
 use f4x_def::modding::{ModList, Part, GAME_VERSION};
-use f4x_def::rules::{Ability, BuildingId, RaceDef, UnitKind};
+use f4x_def::rules::stats::{compute, passive_modifiers, Source, Stat};
+use f4x_def::rules::{Ability, BuildingId, RaceDef, SpellId, UnitId, UnitKind};
 use f4x_def::testdir::{mods_dir, sample, shipped_dir};
 use f4x_master::Game;
 use f4x_newgame::setup::{new_game, NewGame};
@@ -169,5 +172,91 @@ fn fury_doubles_the_attack_of_a_wounded_unit_only() -> TestResult {
     let own = hurt.units[0].own_melee;
     assert!(own > 0);
     assert_eq!(melee(&hurt), Some(whole + own));
+    Ok(())
+}
+
+/// A unit that throws and one that does not.
+const THROWS: u16 = 45 /* barbarian_berserkers */;
+const THROWS_NOT: u16 = 104 /* high_men_spearmen */;
+
+/// What the ability adds to the melee, the defense and the thrown attack of a unit that has all three.
+fn gifts(content: &Content, ability: u16) -> [i32; 3] {
+    let def = content.rules.abilities.get(Ability::new(ability));
+    let mods = passive_modifiers(&def.effects, Source::Ability(Ability::new(ability)));
+    [Stat::Melee, Stat::Defense, Stat::Thrown].map(|s| compute(s, 0, &mods))
+}
+
+fn own(unit: &BattleUnit) -> [i32; 3] {
+    [unit.own_melee, unit.own_defense, unit.own_thrown]
+}
+
+/// The gifts for a unit: the one to the thrown attack is for a unit that has one.
+fn gained(before: [i32; 3], [melee, defense, thrown]: [i32; 3]) -> [i32; 3] {
+    let thrown = if before[2] > 0 { thrown } else { 0 };
+    [before[0] + melee, before[1] + defense, before[2] + thrown]
+}
+
+#[test]
+fn stone_strength_cast_in_battle_gives_all_that_its_ability_says() -> TestResult {
+    let content = more_stuff()?;
+    let rules = &content.rules;
+    let stone = 2003 /* stone_strength */;
+    let spell = SpellId::new(2237 /* stone_strength */);
+    let gifts = gifts(&content, stone);
+    assert!(gifts.iter().all(|&g| g > 0), "{gifts:?}");
+    for num in [THROWS, THROWS_NOT] {
+        let mut unit = BattleUnit::from_def(rules, UnitId::new(num), Side::Attacker);
+        unit.bind(&content);
+        let before = own(&unit);
+        assert_eq!(before[2] > 0, num == THROWS);
+        unit.lasting_mut().push(Lasting {
+            spell,
+            caster: PlayerId(0),
+            mods: Vec::new(),
+            grants: vec![Ability::new(stone)],
+        });
+        assert_eq!(own(&unit), gained(before, gifts), "unit {num}");
+        let once = own(&unit);
+        let again = unit.lasting()[0].clone();
+        unit.lasting_mut().push(again);
+        assert_eq!(own(&unit), once, "it does not add up");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_ability_conferred_in_battle_gives_its_numbers_once() -> TestResult {
+    let content = more_stuff()?;
+    let stone = Ability::new(2003 /* stone_strength */);
+    let gifts = gifts(&content, stone.num());
+    for num in [THROWS, THROWS_NOT] {
+        let mut unit = BattleUnit::from_def(&content.rules, UnitId::new(num), Side::Defender);
+        unit.bind(&content);
+        let before = own(&unit);
+        unit.confer(&content.rules, stone);
+        unit.confer(&content.rules, stone);
+        assert_eq!(own(&unit), gained(before, gifts), "unit {num}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_units_the_mod_names_have_the_fury_and_keep_what_they_had() -> TestResult {
+    let (below, content) = (with(&["caster_of_magic_2"])?, more_stuff()?);
+    let fury = Ability::new(2002 /* berserk_fury */);
+    for num in [
+        1,   /* barbarian */
+        45,  /* barbarian_berserkers */
+        168, /* werewolves */
+    ] {
+        let id = UnitId::new(num);
+        let mut expected = below.rules.units.get(id).abilities.clone();
+        expected.push(fury);
+        assert_eq!(
+            content.rules.units.get(id).abilities,
+            expected,
+            "unit {num}"
+        );
+    }
     Ok(())
 }

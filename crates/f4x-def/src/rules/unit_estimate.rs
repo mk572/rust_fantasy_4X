@@ -296,9 +296,7 @@ impl Rules {
             }
         }
         for &id in &unit.abilities {
-            if let Some(def) = self.abilities.try_get(id) {
-                mods.extend(passive_modifiers(&def.effects, Source::Ability(id)));
-            }
+            mods.extend(super::weapon::ability_modifiers(id, &unit.abilities, self));
         }
         let magic_ranged = unit.abilities.iter().any(|&id| {
             self.abilities.try_get(id).is_some_and(|d| {

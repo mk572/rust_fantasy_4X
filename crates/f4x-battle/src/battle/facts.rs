@@ -252,7 +252,7 @@ impl BattleFacts {
             }
             let granted = f4x_def::rules::Ability::new(c.grant.num());
             if !unit.sheet().abilities.contains(&granted) {
-                unit.sheet_mut().abilities.push(granted);
+                unit.confer(&self.content.rules, granted);
             }
         }
     }

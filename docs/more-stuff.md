@@ -18,7 +18,7 @@ A race keeps the number it has in the mod (22 to 28). Units, spells, buildings a
 
 - **The Vikings** (24): the race with its growth, unrest and start; its twelve units with the Longship and the Mud Maker in
   place of the ships and the Catapult of everybody; the Brewery and the Witchhouse; the spells Stone Strength and Kiss of
-  Death; the fury of the Ulfhethnar.
+  Death; the fury of the Ulfhethnar, which the Barbarian, the Berserkers and the Werewolves have too.
 
 ## Not in
 
@@ -30,3 +30,21 @@ A race keeps the number it has in the mod (22 to 28). Units, spells, buildings a
   retorts, two changed wizards, and the settings of the AI.
 - Warlord: not possible yet, since the mod requires Caster of Magic II; Warlord's buildings ask for others that the Vikings
   cannot build (`merchants_guild`, `wizards_guild`).
+
+## What Warlord has too
+
+Compared by name and values with Warlord 1.5.12.9.1. Decide for each, before it is built, whether the row or the engine's
+rule for it can be shared. Numbers are those of the two mods' own files (More Stuff / Warlord).
+
+- **Nearly the same unit:** Griffin Riders (136 / 136), Mantises (228 / 220), Crossbowmen of the Orcs (353 / 244) and of the
+  High Men (354 / 243).
+- **The same idea, other values:** Maiden Queens (229 / 205), Hobgoblins (301 / 349), Spider Riders (303 / 351), Marauders
+  (373 / 222), Ballista (306 / 218), Druids (329 / 99), Rock Throwers (286 / 248), War Monks (315 / 297), Huskarls (233 / 245),
+  Longship (240 / 256), Antlion (230 / 204).
+- **The same name only:** Valkyries, Thunderbird, Ghost Ship, Harpies, Sirens, Sea Serpent, Tinmen.
+- **Spells:** Install Trap (261 / 283), Astral Gate (268 / 327), Sea Serpent (286 / 293; another creature), Nautic Mastery
+  (251 / Mariner Mastery 248), Recall (255 / Tactical Recall 328), Word of Recall (315 / Strategic Recall 349), the five book
+  spells (310 to 314 / 350 to 354). Wall of Stone (238 / 325) is in the base game as well. More Stuff has
+  a Berserk (247 / 280) that its scripts mark as not used.
+- **Buildings:** Shipyard, Hangar, Monastery, Mercenary Camp, Brewery, Caravanserai; the Witchhouse is like the Witches' Convent.
+- **Races:** both have Goblins (27 / 25) and a bird people (Birdmen 25 / Hawkmen 24). Bug units resemble Warlord's Klackon.

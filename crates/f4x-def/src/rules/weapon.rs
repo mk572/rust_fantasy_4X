@@ -1,6 +1,7 @@
 //! What a unit's abilities make of its weapon and casting.
 
 use crate::rules::damage_type::{AbilityAttack, DamageType, Delivery, RangedKind};
+use crate::rules::stats::{passive_modifiers, Modifier, Source, Stat};
 use crate::rules::{Ability, Rules};
 
 pub fn weapon_shot_of(abilities: &[Ability], rules: &Rules) -> Option<RangedKind> {
@@ -124,6 +125,18 @@ pub fn thrown_second_of<'a>(abilities: &[Ability], rules: &'a Rules) -> Option<&
 pub fn thrown_is_weapon(abilities: &[Ability], rules: &Rules) -> bool {
     thrown_attack_of(abilities, rules)
         .is_some_and(|attack| attack.types.contains(&DamageType::MundaneWeapon))
+}
+
+/// What an ability changes of the values of a unit that has the abilities `bearer`.
+pub fn ability_modifiers(ability: Ability, bearer: &[Ability], rules: &Rules) -> Vec<Modifier> {
+    let Some(def) = rules.abilities.try_get(ability) else {
+        return Vec::new();
+    };
+    let mut mods = passive_modifiers(&def.effects, Source::Ability(ability));
+    if def.throwers_only && !thrown_is_weapon(bearer, rules) {
+        mods.retain(|m| m.stat != Stat::Thrown);
+    }
+    mods
 }
 
 pub fn caster_mana_of(abilities: &[Ability], rules: &Rules) -> i32 {

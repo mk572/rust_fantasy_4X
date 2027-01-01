@@ -1,5 +1,11 @@
 // The units of the races More Stuff adds, from `UNITS.INI` of the mod: a unit's number is 2000 and the one it has there.
 (
+    change: [
+        // Those of Caster of Magic II that the mod's `UnitCalc.CAS` gives the fury of the Ulfhethnar; the rest of the list is theirs.
+        (num: 1 /* barbarian */, abilities: [8 /* cavalry */, 68 /* thrown */, 9 /* cold_immunity */, 2002 /* berserk_fury */]),
+        (num: 45 /* barbarian_berserkers */, abilities: [68 /* thrown */, 24 /* forester */, 44 /* mountaineer */, 2002 /* berserk_fury */]),
+        (num: 168 /* werewolves */, abilities: [9 /* cold_immunity */, 15 /* death_immunity */, 71 /* weapon_immunity */, 54 /* regeneration */, 133 /* regeneration_0 */, 2002 /* berserk_fury */]),
+    ],
     add: [
         (num: 2231, id: "viking_spearmen", kind: Normal, hireable: true, race: Some(24), cost: 10, upkeep: (gold: 0, food: 0.5), stats: {Melee: 2, Defense: 1, Resistance: 3, MaxHp: 1, Figures: 6, Moves: 2, Sight: 1.5, ToHit: 5}, movement: Walking, abilities: [20 /* fire_immunity */], requires: [], level_path: Some(1)),
         (num: 2232, id: "viking_swordsmen", kind: Normal, hireable: true, race: Some(24), cost: 25, upkeep: (gold: 1, food: 0.5), stats: {Melee: 3, Defense: 3, Resistance: 4, MaxHp: 1, Figures: 6, Moves: 2, Sight: 1.5, ToHit: 5}, movement: Walking, abilities: [20 /* fire_immunity */, 33 /* large_shield */], requires: [5 /* smithy */], level_path: Some(1)),

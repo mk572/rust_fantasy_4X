@@ -10,6 +10,19 @@ use f4x_def::testdir::{mods_dir, shipped_dir, with_required};
 const HALF_UPKEEP: &str = "half_upkeep";
 const ABILITIES: &str = "cavalry_halberdier_abilities";
 
+/// Whether the mod of the file `later` requires the one of the file `earlier`: it changes that mod's rows on purpose.
+fn is_built_on(later: &str, earlier: &str) -> bool {
+    let mod_of = |file: &str| {
+        let mods = mods_dir();
+        let inside = std::path::Path::new(file).strip_prefix(&mods).ok()?;
+        Some(mods.join(inside.components().next()?))
+    };
+    match (mod_of(later), mod_of(earlier)) {
+        (Some(later), Some(earlier)) => with_required(&later).contains(&earlier),
+        _ => false,
+    }
+}
+
 fn with(ids: &[&str]) -> Content {
     let mut dirs: Vec<PathBuf> = Vec::new();
     for id in ids {
@@ -32,6 +45,7 @@ fn with(ids: &[&str]) -> Content {
         .notes
         .iter()
         .filter(|n| !n.earlier.starts_with(&*version.to_string_lossy()))
+        .filter(|n| !is_built_on(&n.later, &n.earlier))
         .collect();
     assert!(notes.is_empty(), "{notes:?}");
     loaded

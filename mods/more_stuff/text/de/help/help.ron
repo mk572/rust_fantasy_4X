@@ -1,9 +1,9 @@
 // Die Hilfe zu dem, was More Stuff hinzufügt: Ihre Themen sind 20000 und mehr, die kein anderer Inhalt benutzt.
 [
     (index: 20024, title: "Bürger: Wikinger", text: "Städte der Wikinger wachsen schnell (+90 Einwohner je Runde), ihre Außenposten ebenso. Alle ihre Soldaten und Schiffe sind immun gegen Feuer und treffen um 5% öfter. Statt Trireme, Galeere und Kriegsschiff bauen sie Langschiffe, statt des Katapults Schlammwerfer. Sie können nicht bauen: Kolosseum, Weisengilde, Orakel, Parthenon und Kathedrale."),
-    (index: 20101, title: "Steinkraft", text: "Eine Einheit in der Schlacht erhält +1 Nahkampf und +1 Rüstung."),
+    (index: 20101, title: "Steinkraft", text: "Eine Einheit in der Schlacht erhält +1 Nahkampf und +1 Rüstung, dazu +1 Wurfangriff, wenn sie einen hat."),
     (index: 20102, title: "Kuss des Todes", text: "Eine feindliche Einheit, die mit -13 nicht widersteht, verliert jede Runde mit einer Chance von 66% einen Lebenspunkt."),
-    (index: 20103, title: "Berserkerwut", text: "Solange die Einheit verwundet ist, zählen ihr eigener Nahkampf und Fernangriff doppelt."),
+    (index: 20103, title: "Berserkerzorn", text: "Solange die Einheit verwundet ist, zählen ihr eigener Nahkampf und Fernangriff doppelt."),
     (index: 20148, title: "Brauerei", text: "Dunkles Bier für Krieger und Bauern."),
     (index: 20160, title: "Hexenhaus", text: "Eine Hütte, um die Fremde besser einen Bogen machen."),
 ]

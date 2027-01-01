@@ -6,7 +6,7 @@ use f4x_def::rules::{MovementType, Rules, UnitId};
 
 use super::{BattleUnit, Sheet, UnitCasting};
 use crate::side::Side;
-use f4x_def::rules::weapon::ranged_kind_of;
+use f4x_def::rules::weapon::{ability_modifiers, ranged_kind_of};
 
 impl BattleUnit {
     pub fn from_def(rules: &Rules, unit: UnitId, side: Side) -> Self {
@@ -14,10 +14,7 @@ impl BattleUnit {
         let abilities = def.abilities.clone();
         let mut modifiers: Vec<Modifier> = Vec::new();
         for &a in &abilities {
-            modifiers.extend(passive_modifiers(
-                &rules.abilities.get(a).effects,
-                Source::Ability(a),
-            ));
+            modifiers.extend(ability_modifiers(a, &abilities, rules));
         }
         let mut flags = UnitFlags::NONE;
         if def.movement == MovementType::Flying {

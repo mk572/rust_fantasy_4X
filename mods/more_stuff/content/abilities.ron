@@ -6,6 +6,6 @@
         // `UnitCalc.CAS`, "Rage against the machine".
         (num: 2002, id: "berserk_fury", help: Some(20103), description: "While it is wounded, its own melee and ranged attack count twice.", unmeasured: true, wounded_fury: true, effects: []),
         // `UnitCalc.CAS`, `EncStoneStrength`.
-        (num: 2003, id: "stone_strength", help: Some(20101), description: "+1 melee attack and +1 armor.", unmeasured: true, effects: [(effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1))]),
+        (num: 2003, id: "stone_strength", help: Some(20101), description: "+1 melee attack, thrown attack and armor.", unmeasured: true, throwers_only: true, effects: [(effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Thrown, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1))]),
     ],
 )

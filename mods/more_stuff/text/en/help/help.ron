@@ -1,7 +1,7 @@
 // The help of what More Stuff adds: its topics are 20000 and more, which no other content uses.
 [
     (index: 20024, title: "Viking townsfolk", text: "Viking cities grow fast (+90 people a turn), and so do their outposts. Every soldier and ship of theirs is immune to fire and hits 5% more often. They build Longships in place of the Trireme, the Galley and the Warship, and Mud Makers in place of the Catapult. They cannot build a Colosseum, a Sages Guild, an Oracle, a Parthenon or a Cathedral."),
-    (index: 20101, title: "Stone Strength", text: "A unit in battle gains +1 melee attack and +1 armor."),
+    (index: 20101, title: "Stone Strength", text: "A unit in battle gains +1 melee attack and +1 armor, and +1 thrown attack if it has one."),
     (index: 20102, title: "Kiss of Death", text: "An enemy unit that fails to resist at -13 loses a hit point each turn with a chance of 66%."),
     (index: 20103, title: "Berserk Fury", text: "While the unit is wounded, its own melee and ranged attack count twice."),
     (index: 20148, title: "Brewery", text: "Dark beer for warriors and farmers alike."),

@@ -2,7 +2,7 @@
 
 use crate::rules::effects::{Condition, Effect, Trigger};
 use crate::rules::exec::Target;
-use crate::rules::stats::passive_modifiers;
+use crate::rules::weapon::ability_modifiers;
 use crate::rules::SpellId;
 use crate::rules::{Ability, ModOp, Modifier, Source, Stat};
 use crate::unit::UnitView;
@@ -371,7 +371,7 @@ impl<'a> UnitView<'a> {
         let mut mods = Vec::new();
         for &id in abilities {
             let def = rules.abilities.get(id);
-            mods.extend(passive_modifiers(&def.effects, Source::Ability(id)));
+            mods.extend(ability_modifiers(id, abilities, rules));
             if def.magic_ranged_bonus != 0
                 && crate::battle::world::ranged_kind_of(abilities, rules)
                     == crate::battle::RangedKind::Magic

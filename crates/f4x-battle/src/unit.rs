@@ -319,14 +319,9 @@ impl BattleUnit {
 
     /// Gives the unit an ability for the battle, with what it changes of its values.
     pub fn confer(&mut self, rules: &Rules, ability: Ability) {
-        let Some(def) = rules.abilities.try_get(ability) else {
-            return;
-        };
-        if !self.has(ability) {
-            let changes = f4x_def::rules::stats::passive_modifiers(
-                &def.effects,
-                f4x_def::rules::stats::Source::Ability(ability),
-            );
+        if rules.abilities.try_get(ability).is_some() && !self.has(ability) {
+            let bearer = &self.sheet.abilities;
+            let changes = f4x_def::rules::weapon::ability_modifiers(ability, bearer, rules);
             let sheet = self.sheet_mut();
             sheet.abilities.push(ability);
             sheet.modifiers.extend(changes);

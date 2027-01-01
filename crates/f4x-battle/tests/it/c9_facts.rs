@@ -860,3 +860,43 @@ fn a_shot_that_needs_the_ground_is_thrown_without_ammunition_elsewhere() {
         .thrown_combatant(&c.rules, false, f4x_battle::FieldBonus::default())
         .is_some());
 }
+
+#[test]
+fn a_cover_of_a_city_brings_the_numbers_of_its_ability_too() {
+    use f4x_def::rules::stats::{compute, Stat};
+    use f4x_def::rules::weapon::ability_modifiers;
+    use f4x_def::rules::Ability;
+    let content = f4x_def::testdir::modded("more_stuff").clone();
+    let rules = &content.rules;
+    let throws = 45 /* barbarian_berserkers */;
+    let throws_not = 104 /* high_men_spearmen */;
+    let of = |cover: Vec<_>, unit: u16| {
+        let mut f = facts(&[throws_not], &[unit]);
+        f.content = content.clone();
+        f.ground.city = Some(CityFacts { cover, ..city() });
+        let b = Battle::from_facts(&f).battle;
+        let u = b.units.iter().find(|u| u.side == Side::Defender);
+        let u = u.expect("the defender");
+        [u.own_melee, u.own_defense, u.own_thrown]
+    };
+    let mut seen = 0;
+    for (_, def) in rules.buildings.iter() {
+        for cover in def.cover.iter().filter(|c| !c.inside) {
+            let granted = Ability::new(cover.grant.num());
+            for unit in [throws, throws_not] {
+                let bearer = &rules.units.by_num(unit).expect("it is there").abilities;
+                let mods = ability_modifiers(granted, bearer, rules);
+                seen += mods.len();
+                let mut expected = of(Vec::new(), unit);
+                for (n, stat) in expected
+                    .iter_mut()
+                    .zip([Stat::Melee, Stat::Defense, Stat::Thrown])
+                {
+                    *n += compute(stat, 0, &mods);
+                }
+                assert_eq!(of(vec![cover.clone()], unit), expected, "{} {unit}", def.id);
+            }
+        }
+    }
+    assert!(seen > 0, "a cover with numbers");
+}

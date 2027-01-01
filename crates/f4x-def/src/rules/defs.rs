@@ -732,6 +732,9 @@ pub struct AbilityDef {
     pub own_ammo: bool,
     #[serde(default)]
     pub thrown_percent: i32,
+    /// What it adds to the thrown attack is for a bearer that has a thrown weapon already.
+    #[serde(default)]
+    pub throwers_only: bool,
     #[serde(default)]
     pub raises_own_per_level: i32,
     #[serde(default)]
