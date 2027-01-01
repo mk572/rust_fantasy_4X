@@ -175,6 +175,27 @@ impl Game {
         self.state.rng.draws()
     }
 
+    pub fn is_cheating(&self, player: PlayerId) -> bool {
+        self.world.player(player).is_some_and(|p| p.is_cheating())
+    }
+
+    /// Switches a player's cheats on, which marks the game for good, or off. False where the game allows none.
+    /// Nothing before a switch can be undone: that would take the mark away.
+    pub fn set_cheating(&mut self, player: PlayerId, on: bool) -> bool {
+        if on && !self.world.settings().console_cheats {
+            return false;
+        }
+        if on != self.is_cheating(player) {
+            self.world.set_cheating(player, on);
+            if on {
+                let entry = format!("turn {}: mode override", self.world.round());
+                self.world.record_override(&entry);
+            }
+            self.forget_history();
+        }
+        true
+    }
+
     /// An attack on the human is held until answered (`game/attack.rs`): such a command has no events.
     pub fn apply(&mut self, player: PlayerId, command: Command) -> Vec<Event> {
         if let Some(why) = self.refusal(player, &command) {

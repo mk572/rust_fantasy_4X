@@ -27,7 +27,7 @@ fn override_commands_need_the_override_mode() {
     let gold = w.player(HUMAN).expect("a player").treasury().gold;
 
     assert!(c.execute(&mut w, "mode override").ok);
-    assert_eq!(c.session.mode, Mode::Override);
+    assert_eq!(c.mode(&w), Mode::Override);
     assert!(c.execute(&mut w, "give gold 500").ok);
     assert_eq!(
         w.player(HUMAN).expect("a player").treasury().gold,
@@ -71,7 +71,7 @@ fn the_setting_console_cheats_decides_whether_the_override_mode_can_be_switched_
         let (mut w, mut c) = (game_with_cheats(allowed), console());
         let on = c.execute(&mut w, "mode override");
         assert_eq!(on.ok, allowed, "{on:?}");
-        assert_eq!(c.session.mode == Mode::Override, allowed);
+        assert_eq!(c.mode(&w) == Mode::Override, allowed);
         assert_eq!(w.cheated(), allowed, "a refusal marks nothing");
         assert_eq!(c.execute(&mut w, "give gold 1").ok, allowed);
         if !allowed {
@@ -114,7 +114,7 @@ fn a_console_in_the_cheat_mode_leaves_it_when_the_game_it_gets_does_not_allow_it
         "{}",
         loaded.text()
     );
-    assert_eq!(c.session.mode, Mode::Legal);
+    assert_eq!(c.mode(&w), Mode::Legal);
     assert_eq!(c.session.player, HUMAN);
     assert!(!w.cheated());
     remove_save(&c, name);
@@ -159,11 +159,50 @@ fn a_game_that_entered_the_cheat_mode_is_marked_for_good_and_stays_so_in_a_save(
 }
 
 #[test]
+fn the_cheats_belong_to_the_game_and_come_back_with_its_save() {
+    let name = "cheats_of_the_game";
+    let (mut w, mut c) = (game(), console());
+    assert!(c.execute(&mut w, "mode override").ok);
+    assert!(c.execute(&mut w, &format!("save {name}")).ok);
+    let (mut other, mut fresh) = (game(), console());
+    assert_eq!(c.mode(&other), Mode::Legal, "another game has its own");
+    assert!(!c.execute(&mut other, "give gold 1").ok);
+    assert!(!other.cheated());
+    assert!(fresh.execute(&mut other, &format!("load {name}")).ok);
+    assert_eq!(fresh.mode(&other), Mode::Override);
+    assert!(fresh.execute(&mut other, "give gold 1").ok);
+    remove_save(&c, name);
+}
+
+#[test]
+fn without_cheats_the_console_is_its_own_players_again() {
+    let (mut w, mut c) = (game(), console());
+    c.execute(&mut w, "mode override");
+    assert!(c.execute(&mut w, "as 1").ok);
+    assert!(c.execute(&mut w, "status").ok);
+    assert_eq!(c.session.player, PlayerId(1), "cheats are still on");
+    c.execute(&mut w, "mode legal");
+    let next = c.execute(&mut w, "status");
+    assert!(next.text().contains("cheats are off"), "{}", next.text());
+    assert_eq!(c.session.player, HUMAN);
+}
+
+#[test]
+fn an_undo_does_not_take_the_mark_of_the_cheats_away() {
+    let (mut w, mut c) = (game(), console());
+    assert!(c.execute(&mut w, "vizier on").ok);
+    assert!(w.can_undo());
+    c.execute(&mut w, "mode override");
+    assert!(!c.execute(&mut w, "undo").ok);
+    assert!(w.cheated() && w.is_cheating(HUMAN));
+}
+
+#[test]
 fn cheats_are_completed_only_in_the_override_mode() {
     let (mut w, mut c) = (game(), console());
-    assert!(!c.complete("sp").contains(&"spawn"));
+    assert!(!c.complete(&w, "sp").contains(&"spawn"));
     c.execute(&mut w, "mode override");
-    assert!(c.complete("sp").contains(&"spawn"));
+    assert!(c.complete(&w, "sp").contains(&"spawn"));
 }
 
 #[test]

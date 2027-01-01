@@ -30,6 +30,14 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// The mode is the player's own: whether they have their cheats on, which the game saves.
+    pub fn of(game: &Game, player: PlayerId) -> Mode {
+        match game.is_cheating(player) {
+            true => Mode::Override,
+            false => Mode::Legal,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Mode::Legal => "legal",
@@ -139,9 +147,9 @@ pub struct CommandDef {
 
 #[derive(Debug, Clone)]
 pub struct Session {
+    /// Whom the commands are for: the one at the console, or whom they play with `as`.
     pub player: PlayerId,
     pub home: PlayerId,
-    pub mode: Mode,
     pub saves_dir: PathBuf,
 }
 
@@ -174,26 +182,31 @@ impl Console {
             session: Session {
                 player,
                 home: player,
-                mode: Mode::Legal,
                 saves_dir: PathBuf::from("saves"),
             },
             history: Vec::new(),
         }
     }
 
-    pub fn complete(&self, prefix: &str) -> Vec<&'static str> {
+    pub fn mode(&self, game: &Game) -> Mode {
+        self.session.mode(game)
+    }
+
+    pub fn complete(&self, game: &Game, prefix: &str) -> Vec<&'static str> {
         commands()
             .into_iter()
-            .filter(|c| self.permitted(c.kind).is_ok() && c.name.starts_with(prefix))
+            .filter(|c| self.permitted(game, c.kind).is_ok() && c.name.starts_with(prefix))
             .map(|c| c.name)
             .collect()
     }
 
-    fn permitted(&self, kind: Kind) -> Result<(), ConsoleError> {
-        let s = &self.session;
+    fn permitted(&self, game: &Game, kind: Kind) -> Result<(), ConsoleError> {
         match kind {
             Kind::Query | Kind::Legal => Ok(()),
-            Kind::Override if s.mode != Mode::Override => Err(ConsoleError::NotAllowed(
+            Kind::Override if !game.settings().console_cheats => {
+                Err(ConsoleError::NotAllowed(NO_CHEATS.into()))
+            }
+            Kind::Override if self.mode(game) != Mode::Override => Err(ConsoleError::NotAllowed(
                 "override command: switch on override mode first (`mode override`)".into(),
             )),
             Kind::Override => Ok(()),
@@ -238,9 +251,9 @@ impl Console {
         };
         let def =
             find(&name.to_lowercase()).ok_or_else(|| fail(ConsoleError::Unknown(name.clone())))?;
-        // The front end may have replaced the game: leave the cheat mode before judging the line.
+        // The front end may have replaced the game.
         let left = Vec::from_iter(self.session.sync(game));
-        self.permitted(def.kind)
+        self.permitted(game, def.kind)
             .map_err(|e| (left.clone(), Vec::new(), e))?;
         let mut ctx = Ctx {
             game,
@@ -275,17 +288,22 @@ impl Console {
 }
 
 impl Session {
+    fn mode(&self, game: &Game) -> Mode {
+        Mode::of(game, self.home)
+    }
+
+    /// Only a cheat plays another player: without cheats the console is its own player's again.
     fn sync(&mut self, game: &Game) -> Option<String> {
-        if game.settings().console_cheats
-            || (self.mode != Mode::Override && self.player == self.home)
-        {
+        if self.player == self.home || self.mode(game) == Mode::Override {
             return None;
         }
-        if self.mode == Mode::Override {
-            self.mode = Mode::Legal;
-        }
         self.player = self.home;
-        Some(format!("mode {}: {NO_CHEATS}", self.mode.name()))
+        let why = match game.settings().console_cheats {
+            true => "cheats are off",
+            false => NO_CHEATS,
+        };
+        let me = describe::player(game, self.home);
+        Some(format!("now playing {me}: {why}"))
     }
 }
 
@@ -297,7 +315,7 @@ impl Ctx<'_> {
     }
 
     pub fn overriding(&self) -> bool {
-        self.session.mode == Mode::Override
+        self.session.mode(self.game) == Mode::Override
     }
 
     pub fn cheat(&mut self, command: Command) -> Result<(), ConsoleError> {

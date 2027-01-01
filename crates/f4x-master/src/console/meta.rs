@@ -109,7 +109,7 @@ fn help(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     }
     ctx.say(format!(
         "Mode: {}. A query reads the game; a legal command plays it. `help <command>` gives the usage and the full description.",
-        ctx.session.mode.name()
+        ctx.session.mode(ctx.game).name()
     ));
     for def in commands() {
         ctx.say(format!(
@@ -148,23 +148,19 @@ fn list(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
 
 fn mode(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let Some(word) = a.get(0) else {
-        ctx.say(format!("mode {}", ctx.session.mode.name()));
+        ctx.say(format!("mode {}", ctx.session.mode(ctx.game).name()));
         return Ok(());
     };
     let wanted = Mode::parse(word)
         .ok_or_else(|| ConsoleError::Usage(format!("mode is legal or override, not {word:?}")))?;
-    if wanted == Mode::Override && !ctx.game.settings().console_cheats {
+    let home = ctx.session.home;
+    if !ctx.game.set_cheating(home, wanted == Mode::Override) {
         return Err(ConsoleError::NotAllowed(format!(
             "{} mode is off: {}",
             wanted.name(),
             crate::console::NO_CHEATS
         )));
     }
-    if wanted == Mode::Override && ctx.session.mode != Mode::Override {
-        let entry = format!("turn {}: mode override", ctx.game.round());
-        ctx.game.world_mut().record_override(&entry);
-    }
-    ctx.session.mode = wanted;
     ctx.say(match wanted {
         Mode::Legal => "mode legal".to_string(),
         Mode::Override => "mode override: cheats are on, logged in the game, and this game no longer enters the Hall of Fame".to_string(),

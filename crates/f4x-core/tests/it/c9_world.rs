@@ -164,12 +164,16 @@ fn a_battle_order_is_for_the_side_whose_turn_it_is() {
 fn an_override_marks_the_game_for_good_and_is_saved() -> Result<(), Box<dyn std::error::Error>> {
     for (name, mut w) in worlds() {
         assert!(!w.cheated() && w.override_log().is_empty(), "{name}");
+        let p = w.player_ids()[0];
+        let cheating = |w: &World| w.player(p).is_some_and(|p| p.is_cheating());
+        assert!(!cheating(&w), "{name}");
+        w.set_cheating(p, true);
         w.record_override("first");
         w.record_override("second");
         assert!(w.cheated(), "{name}");
         assert_eq!(w.override_log(), ["first", "second"], "{name}");
         let back = Snapshot::from_text(&text(&w))?.restore(content())?;
-        assert!(back.cheated(), "{name}");
+        assert!(back.cheated() && cheating(&back), "{name}");
         assert_eq!(back.override_log(), w.override_log(), "{name}");
     }
     Ok(())

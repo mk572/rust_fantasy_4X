@@ -58,7 +58,7 @@ Everything with a `Serial` can be named in a save and command log. Definitions a
 
 ### 3.2 Player and wizard
 
-Two entities: the **player** is who plays (treasury, offers, units, cities, defeat); the **wizard** is what
+Two entities: the **player** is who plays (treasury, offers, units, cities, defeat, cheats on or off); the **wizard** is what
 creation makes and what follows (spells, research, skill, fame, fortress, banishment). A player may have no
 wizard: each race's neutral player and the monsters' player. What a player is comes from `PlayerKind`, never
 from an id range. Fame is the wizard's; offers and the armory are the player's.

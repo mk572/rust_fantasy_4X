@@ -169,7 +169,7 @@ fn status(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
         "turn {}, playing {}, mode {}",
         ctx.game.round(),
         describe::player(ctx.game, me),
-        ctx.session.mode.name()
+        ctx.session.mode(ctx.game).name()
     ));
     let game = &*ctx.game;
     let mut lines = Vec::new();

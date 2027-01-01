@@ -287,6 +287,8 @@ pub struct PlayerSave {
     pub mana: HalfInt,
     pub tax_rate: u8,
     pub grand_vizier: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cheating: bool,
     pub kind: KindSave,
     pub history: Vec<u8>,
     pub offers: Vec<crate::player::offer::Offer>,
@@ -985,6 +987,7 @@ impl World {
                     .map_or(HalfInt::ZERO, |p| p.treasury().mana),
                 tax_rate: self.player_component::<Tax>(*id).map_or(0, |t| t.0),
                 grand_vizier: self.player(*id).is_some_and(|p| p.has_grand_vizier()),
+                cheating: self.player(*id).is_some_and(|p| p.is_cheating()),
                 kind: match self.player_kind(*id) {
                     Some(crate::player::PlayerKind::Race(race)) => KindSave::Race(race.num()),
                     _ => KindSave::Wizard,
@@ -1531,6 +1534,7 @@ impl Snapshot {
                 world.wizard_set(id, CapitalRace(capital_race));
             }
             world.set_grand_vizier(id, p.grand_vizier);
+            world.set_cheating(id, p.cheating);
             if p.defeated {
                 world.put(
                     entity,

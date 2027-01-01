@@ -56,7 +56,7 @@ impl App {
         if line.trim().is_empty() {
             return;
         }
-        let prompt = match self.console.console.session.mode {
+        let prompt = match self.console.console.mode(&self.game) {
             Mode::Override => "override>",
             Mode::Legal => "legal>",
         };
@@ -188,7 +188,7 @@ impl Page for ConsolePage {
         if input.key_pressed(KeyCode::Tab) {
             let prefix = app.console.input.clone();
             if !prefix.contains(' ') {
-                let hits = app.console.console.complete(&prefix);
+                let hits = app.console.console.complete(&app.game, &prefix);
                 match hits.as_slice() {
                     [one] => app.console.input = format!("{one} "),
                     [] => {}
@@ -257,7 +257,7 @@ impl Page for ConsolePage {
                 GRAY,
             );
         }
-        let (prompt, color) = match app.console.console.session.mode {
+        let (prompt, color) = match app.console.console.mode(&app.game) {
             Mode::Override => ("[OVERRIDE]>", Color::new(1.0, 0.4, 0.35, 1.0)),
             Mode::Legal => ("[legal]>", Color::new(0.5, 0.9, 0.5, 1.0)),
         };

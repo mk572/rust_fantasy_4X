@@ -58,8 +58,10 @@ Units and cities by creation number (stable across saves and undo).
 
 ### Override commands
 
-`mode override` (refused when the game's setting `console_cheats` is off, and a console in
-it drops back when it gets such a game). Cheats are not player commands: not recorded in replays or undo.
+`mode override` switches the player's cheats on and `mode legal` off. That is a flag of the player in the game
+(`Player::is_cheating`), saved with it: a loaded game has the mode it was saved in, a new one starts legal. It is
+refused when the game's setting `console_cheats` is off. Cheats are not player commands: not recorded in replays
+or undo, and nothing before a switch of the mode can be undone. Without cheats, `as` ends.
 
 | Area | Commands |
 |---|---|

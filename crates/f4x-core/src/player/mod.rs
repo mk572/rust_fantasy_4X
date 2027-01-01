@@ -80,6 +80,10 @@ pub struct History(pub Vec<u8>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GrandVizier;
 
+/// The player has the console's cheats switched on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cheating;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Offers(pub Vec<crate::player::offer::Offer>);
 

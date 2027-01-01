@@ -1,7 +1,8 @@
 //! The read handle on a player.
 
 use crate::player::{
-    Defeat, GrandVizier, History, PlayerId, PlayerKind, Treasury, WizardLink, NEUTRAL_BANNER,
+    Cheating, Defeat, GrandVizier, History, PlayerId, PlayerKind, Treasury, WizardLink,
+    NEUTRAL_BANNER,
 };
 use crate::wizard::entity::Wizard;
 use f4x_def::half_int::HalfInt;
@@ -72,6 +73,10 @@ impl<'a> Player<'a> {
 
     pub fn has_grand_vizier(&self) -> bool {
         self.component::<GrandVizier>().is_some()
+    }
+
+    pub fn is_cheating(&self) -> bool {
+        self.component::<Cheating>().is_some()
     }
 
     pub fn is_defeated(&self) -> bool {

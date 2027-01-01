@@ -17,6 +17,17 @@ impl World {
         self.override_log.push(line.to_string());
     }
 
+    pub fn set_cheating(&mut self, id: PlayerId, on: bool) {
+        let Some(e) = self.player_entity(id) else {
+            return;
+        };
+        if on {
+            self.put(e, crate::player::Cheating);
+        } else {
+            self.strip::<crate::player::Cheating>(e);
+        }
+    }
+
     pub fn cheated(&self) -> bool {
         !self.override_log.is_empty()
     }
