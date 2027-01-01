@@ -446,6 +446,9 @@ impl Battle {
             }
             (SpellType::Field(field), _) => {
                 self.raise_field(side, *field, spell);
+                if *field == crate::battlemagic::field::Field::Snowstorm {
+                    self.freeze_in_snow(side);
+                }
                 vec![BattleEvent::FieldRaised { side, spell }]
             }
             (SpellType::Vortex, SpellAim::Tile(cell)) => vec![self.make_vortex(side, cell)],
@@ -480,6 +483,19 @@ impl Battle {
                 self.units[unit].status = Status::Retreated;
                 self.units[unit].mends = true;
                 vec![BattleEvent::Retreated { unit }]
+            }
+            (SpellType::Rocks, SpellAim::Unit(unit)) => {
+                self.map.raise_rocks(self.units[unit].cell);
+                Vec::new()
+            }
+            (SpellType::Puddle, SpellAim::Unit(unit)) => {
+                self.map.flood_around(self.units[unit].cell);
+                Vec::new()
+            }
+            (SpellType::Shrapnel, SpellAim::Unit(unit)) => self.shrapnel(self.units[unit].cell),
+            (SpellType::Teleport, SpellAim::Unit(unit)) => {
+                self.units[unit].teleports_now = true;
+                Vec::new()
             }
             (SpellType::BigRedButton, _) => match self.spell_caster {
                 Some(unit) => self.self_destruct(unit),
@@ -1029,25 +1045,35 @@ impl Battle {
         let mut events = Vec::new();
         for &part in &cast.def.casts {
             let def = self.content.rules.spells.get(part).clone();
-            let on_units = matches!(def.target, f4x_def::rules::SpellTarget::OwnUnit)
-                && def.duration != f4x_def::rules::Duration::Instant;
-            let kind = SpellType::of(part, &def);
-            if on_units && matches!(kind, None | Some(SpellType::Enchant { .. })) {
-                let targets = match cast.aim {
-                    SpellAim::Unit(t) => vec![t],
-                    _ => self.active_units(cast.side).map(|u| u.id).collect(),
-                };
-                for target in targets {
+            let on = self.laid_on(cast.side, cast.def, part);
+            let own = def.target == f4x_def::rules::SpellTarget::OwnUnit;
+            let aims = match (on, cast.aim) {
+                (Some(_), SpellAim::Unit(target)) if own => {
                     self.lay_enchantment(target, part, cast.player);
+                    continue;
                 }
-            } else if let Some(kind) = kind {
+                (Some(targets), _) if own => {
+                    for target in targets {
+                        self.lay_enchantment(target, part, cast.player);
+                    }
+                    continue;
+                }
+                (Some(targets), SpellAim::None) => {
+                    targets.into_iter().map(SpellAim::Unit).collect()
+                }
+                _ => vec![cast.aim],
+            };
+            let Some(kind) = SpellType::of(part, &def) else {
+                continue;
+            };
+            for aim in aims {
                 events.extend(self.apply_spell(&Cast {
                     spell: part,
                     def: &def,
-                    kind,
+                    kind: kind.clone(),
                     side: cast.side,
                     player: cast.player,
-                    aim: cast.aim,
+                    aim,
                     pool: def.cost as i32,
                 }));
             }

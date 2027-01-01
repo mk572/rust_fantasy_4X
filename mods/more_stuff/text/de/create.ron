@@ -1,4 +1,10 @@
 // Was der Schritt der Rassen eines neuen Spiels von den Rassen von More Stuff sagt (`create.race.NUM`).
 {
     "create.race.24": "Seefahrer von Arcanus, denen Feuer nichts anhat. Sie wachsen schnell, fahren früh in schnellen Langschiffen und treffen etwas besser als andere. Walküren krönen ein schlichtes, zähes Heer.", // viking
+    "create.race.22": "Kleines Volk von Myrror, das kaum jemand zu Gesicht bekommt: Alle Einheiten sind verstohlen und widerstehen Magie gut. Jeder Gnom bringt Macht und Forschung, jeder Bauer mehr Nahrung, doch ihre Städte wachsen langsamer als alle anderen.", // gnome
+    "create.race.23": "Riesige Insekten von Myrror in harten Panzern. Sie vermehren sich rasch, arbeiten um die Hälfte mehr als andere und holen doppelten Nutzen aus Erzen. Nur die Klackonen halten es mit ihnen aus.", // bug
+    "create.race.25": "Gefiedertes Volk von Arcanus, das nicht fliegen kann und kein Glück hat: Es trifft und pariert seltener als andere. Doch es heilt sich am Blut der Erschlagenen, und mächtige Donnervögel kommen zu seinen Altären.", // birdman
+    "create.race.26": "Die ruhelosen Toten von Myrror. Die meisten ihrer Soldaten wollen weder Sold noch Nahrung und stehlen Leben, doch ihre Wunden schließen sich nie. Sie arbeiten und ackern schlecht, und ihre Städte zehren Macht. Schwer zu führen, spät im Spiel furchtbar.", // draugr
+    "create.race.27": "Ein Schwarm aus Arcanus mit vergifteten Klingen. Sie schlagen schwach zu, aber sie sind viele, und sie zahlen um die Hälfte mehr Steuern als andere. Wenig Gelehrsamkeit, wenig Religion.", // ms_goblin
+    "create.race.28": "Die Erben eines versunkenen Reiches auf Arcanus. Jede Einheit ist besser als die der anderen und kostet das Doppelte an Gold, Nahrung und Arbeit. Ihre Städte wachsen langsam, ihre Flotten und Drachenfürsten sind gefürchtet.", // atlantean
 }

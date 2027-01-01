@@ -80,8 +80,8 @@ and `num` cannot change. Unknown fields, ids or duplicate rows are issues naming
   `level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` is keyed by `unit` and `realms.ron`
   by `realm` (rows can be changed, not added or removed). A new hero needs a unit row and a template row.
 - **Record files** (`rules`, `battle`, `lairs`, `rules_settings`, `unit_estimate`, and the AI's `ai_strategy`
-  and `ai_battle`) take `Patch(field: value, ...)`: values replaced whole, structs merged field by field. A file without
-  `Patch` replaces the record.
+  and `ai_battle`) take `Patch(field: value, ...)`: values replaced whole, structs merged field by field. `More([...])` as the
+  value of a list adds to its end. A file without `Patch` replaces the record.
 
 ## Numbers
 
@@ -124,7 +124,7 @@ one. The settlers of a race have none where the mod has one Settlers unit for al
 | `caster_of_magic` | Caster of Magic I: the DOS mod, 6.08 (version mod); art from the setup program or `f4x-extract mod-art` |
 | `caster_of_magic_2` | Caster of Magic II: Caster of Magic for Windows, 1.5.12 (version mod), see `caster-of-magic-2.md` |
 | `warlord` | Warlord (version mod), see `warlord.md` |
-| `more_stuff` | More Stuff on top of `caster_of_magic_2`: so far the Vikings, see `more-stuff.md` |
+| `more_stuff` | More Stuff on top of `caster_of_magic_2`: seven races, units, buildings, heroes, creatures, spells and score options, see `more-stuff.md` |
 | `half_upkeep` | half upkeep for spearmen and swordsmen |
 | `cavalry_halberdier_abilities` | First Strike and Negate First Strike for the rows that lack them |
 | `large_city_walls` | 6 by 6 city walls in battle |

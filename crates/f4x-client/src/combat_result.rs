@@ -151,16 +151,18 @@ impl App {
             (None, Some(_)) => Outcome::Won,
             (None, None) => return,
         };
-        let mut fame = 0;
+        let (mut fame, mut booty) = (0, 0);
         for e in events {
             if let Event::BattleSpoils {
                 player,
                 fame: won,
                 loser_fame,
+                gold,
                 ..
             } = e
             {
                 fame += if *player == HUMAN { *won } else { *loser_fame };
+                booty += if *player == HUMAN { *gold } else { 0 };
             }
         }
         let mut results = CombatResults {
@@ -169,7 +171,7 @@ impl App {
             city: None,
             city_name: String::new(),
             fame,
-            gold: 0,
+            gold: booty,
             killed: 0,
             buildings: Vec::new(),
             razed: false,
@@ -186,7 +188,7 @@ impl App {
         }
         if let Some((city, gold, killed, lost, fame_lost, fame_gained)) = looted {
             let rules = &self.game.content().rules;
-            results.gold = gold;
+            results.gold += gold;
             results.killed = killed;
             results.buildings = lost
                 .iter()
@@ -503,6 +505,7 @@ mod tests {
             experience: 0,
             fame,
             loser_fame,
+            gold: 0,
         }
     }
 

@@ -1,4 +1,10 @@
 // The German names of the races More Stuff adds: one, many, and as an adjective.
 {
     24: ((text: "Wikinger", gender: Masculine), "Wikinger", "wikingisch"),  // viking
+    22: ((text: "Gnom", gender: Masculine), "Gnome", "gnomisch"),  // gnome
+    23: ((text: "Insektoid", gender: Masculine), "Insektoiden", "insektoid"),  // bug
+    25: ((text: "Vogelmensch", gender: Masculine), "Vogelmenschen", "vogelmenschlich"),  // birdman
+    26: ((text: "Draugr", gender: Masculine), "Draugr", "draugisch"),  // draugr
+    27: ((text: "Goblin", gender: Masculine), "Goblins", "goblinisch"),  // ms_goblin
+    28: ((text: "Atlanter", gender: Masculine), "Atlanter", "atlantisch"),  // atlantean
 }

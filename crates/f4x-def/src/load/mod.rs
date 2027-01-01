@@ -506,7 +506,7 @@ pub fn load_settings(dirs: &[&Path]) -> Result<SettingsDef, ContentError> {
         ContentError::parse,
     )?;
     let (read, gaps) = crate::settings::collecting_gaps(|| ron::from_str::<SettingsDef>(&text));
-    let settings = read.map_err(|e| ContentError::parse("rules_settings.ron", &text, &e))?;
+    let mut settings = read.map_err(|e| ContentError::parse("rules_settings.ron", &text, &e))?;
     if !gaps.is_empty() {
         return Err(ContentError::new(
             gaps.into_iter()
@@ -528,6 +528,7 @@ pub fn load_settings(dirs: &[&Path]) -> Result<SettingsDef, ContentError> {
                 .collect(),
         ));
     }
+    settings.place_score_options();
     let problems = settings.validate();
     if problems.is_empty() {
         Ok(settings)

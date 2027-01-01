@@ -447,6 +447,7 @@ pub fn new_game(
     // Heroes' abilities are rolled last, so the map and start stay as they were.
     init_heroes(&mut world, &mut rng);
     world.start_with_options(&mut rng);
+    world.start_relations();
     world.turn_all_against_human();
     Ok((world, rng))
 }

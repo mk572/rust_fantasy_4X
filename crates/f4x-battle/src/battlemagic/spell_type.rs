@@ -102,6 +102,14 @@ pub enum SpellType {
     CracksCall,
     InstallTrap,
     Bud(UnitId),
+    /// Rocks where a unit of the caster stands; it steps aside.
+    Rocks,
+    /// Water under the target and around it.
+    Puddle,
+    /// Random damage that nothing blocks to the target and every unit next to it.
+    Shrapnel,
+    /// The unit moves at once to any square until its turn ends.
+    Teleport,
     Stasis,
     Disrupt,
     TacticalRetreat,
@@ -349,6 +357,10 @@ f4x_def::effect_enum! {
     AetherSurge = "aether_surge",
     WhisperingEcho = "whispering_echo",
     ConjuringPact = "conjuring_pact",
+    Rocks = "rocks",
+    Puddle = "puddle",
+    Shrapnel = "shrapnel",
+    Teleport = "teleport",
 }
 
 impl BattleEffect {
@@ -383,6 +395,10 @@ impl BattleEffect {
             BattleEffect::AetherSurge => SpellType::AetherSurge,
             BattleEffect::WhisperingEcho => SpellType::WhisperingEcho,
             BattleEffect::ConjuringPact => SpellType::ConjuringPact,
+            BattleEffect::Rocks => SpellType::Rocks,
+            BattleEffect::Puddle => SpellType::Puddle,
+            BattleEffect::Shrapnel => SpellType::Shrapnel,
+            BattleEffect::Teleport => SpellType::Teleport,
         })
     }
 }

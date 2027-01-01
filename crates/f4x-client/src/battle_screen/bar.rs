@@ -97,6 +97,7 @@ fn enchantment_icons(battle: &Battle, side: Side) -> Vec<EnchantmentIcon> {
                 | Field::LightningStorm
                 | Field::Hurricane
                 | Field::FreezingRain
+                | Field::Snowstorm
                 | Field::TabulaRasa => (9, field.name()),
                 Field::Rally | Field::Breakthrough | Field::BeatOfSwiftness => (6, field.name()),
                 Field::TemporalTwist => (12, field.name()),

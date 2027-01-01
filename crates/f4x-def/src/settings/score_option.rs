@@ -169,6 +169,14 @@ pub struct FinalWar {
 pub enum FortressOf {
     Human,
     Computers,
+    All,
+}
+
+/// What the human and the computer wizards are to each other as the game starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StartRelations {
+    Allied,
+    AtWar,
 }
 
 /// When a master wizard with room for another retort takes one.
@@ -209,9 +217,12 @@ pub struct OutlanderOdds {
 }
 
 /// What a wizard's fall gives of its spell books.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct BookPrize {
+    /// One number of so many is drawn, and the first ones stand for the realms: a book of the realm goes over if the
+    /// loser has one. Then only `spells` counts of the rest, and the loser can still research what it could.
+    pub one_in: Option<u32>,
     /// While the loser has a city left there are twice as many tries as one die shows more than another.
     pub die: u32,
     pub percent: u32,
@@ -219,7 +230,7 @@ pub struct BookPrize {
     pub total_below: i32,
     pub realm_below: i32,
     /// With the retort; who lacks it and has `realm_below` books gets it in place of the book.
-    pub retort: Id<RetortDef>,
+    pub retort: Option<Id<RetortDef>>,
     pub realm_below_with_retort: i32,
     /// The spells of each rarity that come with the first, second... book of a realm; the last row is for all above.
     pub spells: Vec<[u8; 4]>,
@@ -260,6 +271,17 @@ pub struct FortressGift {
     pub free_buildings: Vec<BuildingId>,
     #[serde(default)]
     pub buildings: Vec<BuildingId>,
+    /// For a city of the race.
+    #[serde(default)]
+    pub race_buildings: Vec<(RaceId, BuildingId)>,
+    /// Each turn, as long as the fortress stands.
+    #[serde(default)]
+    pub gold: i32,
+    #[serde(default)]
+    pub power: i32,
+    /// Casting skill, on the map and in battle.
+    #[serde(default)]
+    pub skill: i32,
     /// Below it, or beside it where something else is in the ground.
     #[serde(default)]
     pub ore: Option<FeatureId>,
@@ -275,7 +297,11 @@ pub struct FortressGift {
 
 impl FortressGift {
     pub fn is_for(&self, human: bool) -> bool {
-        human == (self.of == FortressOf::Human)
+        match self.of {
+            FortressOf::Human => human,
+            FortressOf::Computers => !human,
+            FortressOf::All => true,
+        }
     }
 }
 
@@ -335,6 +361,10 @@ pub struct OptionRules {
     pub tribute_peace: Option<TributePeace>,
     /// All other wizards are allied and at war with the human from the start, and there is no diplomacy.
     pub all_against_human: bool,
+    /// All wizards know each other from the start and are this to each other; what they make of it is theirs.
+    pub start_relations: Option<StartRelations>,
+    /// The hero who serves the human from the start, by the race of the first city.
+    pub human_start_hero: Vec<(RaceId, crate::rules::UnitId)>,
     pub final_war: Option<FinalWar>,
     pub fortress: Vec<FortressGift>,
     /// Each square of land is corrupted at the start with so many percent for each level of difficulty.
@@ -388,6 +418,8 @@ impl OptionRules {
         self.no_spell_trade |= more.no_spell_trade;
         self.tribute_peace = more.tribute_peace.or(self.tribute_peace);
         self.all_against_human |= more.all_against_human;
+        self.start_relations = more.start_relations.or(self.start_relations);
+        self.human_start_hero.extend(&more.human_start_hero);
         self.final_war = more.final_war.or(self.final_war);
         self.fortress.extend(more.fortress.iter().cloned());
         self.corrupted_percent_per_level += more.corrupted_percent_per_level;
@@ -411,6 +443,9 @@ pub struct ScoreOption {
     pub num: u8,
     /// The score of the game is so many percent.
     pub score_percent: u16,
+    /// Shown on this tab, after the options the tab names itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab: Option<u8>,
     /// The numbers of the options it cannot be chosen with; naming it in one of the two is enough.
     #[serde(default)]
     pub excludes: Vec<u8>,
@@ -440,6 +475,16 @@ impl ScoreOption {
 impl SettingsDef {
     pub fn offers_score_options(&self) -> bool {
         !self.score_options.is_empty()
+    }
+
+    /// The options that name their tab take their places on it.
+    pub(crate) fn place_score_options(&mut self) {
+        for option in &self.score_options {
+            let tab = (self.score_option_tabs.iter_mut()).find(|t| Some(t.num) == option.tab);
+            if let Some(tab) = tab.filter(|t| !t.options.contains(&option.num)) {
+                tab.options.push(option.num);
+            }
+        }
     }
 
     pub fn score_option(&self, num: u8) -> Option<&ScoreOption> {

@@ -1,0 +1,10 @@
+// The settings of More Stuff that differ from those of Caster of Magic II (`MODDING.INI`).
+Patch(
+    // `EndofCombat.CAS`, "Defenders get equipment".
+    city: (arms_victors: true),
+    // `OMArcanusRoad`, `OMMyrranRoad`.
+    step: (road: 0.5, enchanted_road: 0.5),
+    wizard: (max_chosen_retorts: 6),
+    // `HeroOfferChance0` to `7`: the sixth hero calls at the last chance, and then no other.
+    offer: (hero_one_in: [10, 20, 25, 33, 50, 100], hero_most: 6),
+)

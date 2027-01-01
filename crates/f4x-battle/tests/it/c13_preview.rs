@@ -191,7 +191,7 @@ fn the_preview_follows_haste_fear_wounds_and_the_order_of_the_blows() -> TestRes
     let mut fights = Vec::new();
     for (name, content) in &games {
         for (ours, theirs) in pairs {
-            fights.extend((0..6).map(|change| (name, content, ours, theirs, change)));
+            fights.extend((0..7).map(|change| (name, content, ours, theirs, change)));
         }
     }
     let wrong: Vec<String> = par_map(&fights, |&(name, content, ours, theirs, change)| {
@@ -208,6 +208,11 @@ fn the_preview_follows_haste_fear_wounds_and_the_order_of_the_blows() -> TestRes
                 b.units[0].put_flag(UnitFlag::Hasted);
                 b.units[0].put_flag(UnitFlag::FirstStrike);
                 give(&mut b, 1, 7 /* cause_fear */);
+            }
+            5 => {
+                // Healing past full health makes every figure of a weak unit tougher.
+                give(&mut b, 0, 34 /* life_steal */);
+                give(&mut b, 1, 34 /* life_steal */);
             }
             _ => {
                 for unit in &mut b.units {

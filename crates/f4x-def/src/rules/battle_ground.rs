@@ -175,7 +175,10 @@ pub struct HomeGround {
 #[serde(deny_unknown_fields, default)]
 pub struct HomeBonus {
     pub hit_percent: i32,
+    pub block_percent: i32,
     pub defense: i32,
+    /// Only for units that do not fly.
+    pub on_foot: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -249,7 +252,14 @@ pub struct SpringGround {
 #[serde(deny_unknown_fields, default)]
 pub struct GroundRules {
     pub home: Vec<HomeGround>,
+    /// Units of the race are at home there too.
+    pub home_races: Vec<(crate::rules::RaceId, Vec<BattleGround>)>,
+    pub home_units: Vec<(crate::rules::UnitId, Vec<BattleGround>)>,
     pub home_bonus: HomeBonus,
+    /// What creatures have at home, whoever leads them.
+    pub home_creatures: Option<HomeBonus>,
+    /// Who has a bonus at home shoots so many percent better from such ground.
+    pub vantage: Option<(BattleGround, i32)>,
     pub turns: Vec<GroundTurn>,
     pub shifts: Vec<GroundShift>,
     pub hazards: Vec<GroundHazard>,
@@ -292,6 +302,10 @@ pub enum CurseKind {
     WarpDefense,
     WarpResistance,
     Stasis,
+    /// Held fast for so many turns.
+    Frozen(u32),
+    /// Its ammunition is lost.
+    NoAmmo,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,14 +326,20 @@ pub struct SiegeCurse {
     /// Creatures of the realms are spared.
     #[serde(default)]
     pub spares_fantastic: bool,
+    #[serde(default)]
+    pub spares_abilities: Vec<crate::rules::Ability>,
+    #[serde(default)]
+    pub spares_races: Vec<crate::rules::RaceId>,
 }
 
-/// One roll for each attacker decides which curse it gets, if any.
+/// One roll for each attacker decides which curse it gets, if any, or one for all of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SiegeCurses {
     /// A unit proof against magic is spared all of them.
     pub magic_immune_spared: bool,
+    #[serde(default)]
+    pub one_roll: bool,
     pub curses: Vec<SiegeCurse>,
 }
 
@@ -342,6 +362,8 @@ pub struct BattleOptions {
     pub neutral_retorts: Vec<crate::rules::Id<crate::rules::RetortDef>>,
     /// Creatures without a wizard that do not regenerate have these abilities.
     pub neutral_creatures_heal: Vec<crate::rules::Ability>,
+    /// These units have the ability, whoever leads them.
+    pub unit_gifts: Vec<(crate::rules::UnitId, crate::rules::Ability)>,
     /// For every unit that meets the human's.
     pub against_human: Option<crate::rules::battle_number::StatBonus>,
     /// Each unit's resistance for the battle: so many percent of them have so much more or less.
@@ -357,6 +379,7 @@ impl BattleOptions {
         self.neutral_retorts.extend(&more.neutral_retorts);
         self.neutral_creatures_heal
             .extend(&more.neutral_creatures_heal);
+        self.unit_gifts.extend(&more.unit_gifts);
         self.against_human = more.against_human.or(self.against_human);
         self.resistance_dice.extend(&more.resistance_dice);
         self.node_help.extend(more.node_help.iter().cloned());

@@ -108,6 +108,22 @@ fn effect_problems(
                 }
             }
         }
+        SpellType::Shrapnel => {
+            for u in units {
+                let (was, now) = (hp(before, u), hp(after, u));
+                if now > was {
+                    fail(format!("unit {u} gained {} hit points", now - was));
+                }
+            }
+        }
+        // They change the ground or how a unit moves, and hurt nobody.
+        SpellType::Rocks | SpellType::Puddle | SpellType::Teleport => {
+            for u in units {
+                if hp(after, u) != hp(before, u) && !ended_taken(u) {
+                    fail(format!("unit {u} was hurt"));
+                }
+            }
+        }
         SpellType::Heal { all, .. } => {
             for u in units {
                 let (was, now) = (hp(before, u), hp(after, u));

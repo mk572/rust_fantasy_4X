@@ -428,6 +428,7 @@ pub fn event(world: &World, e: &Event) -> String {
             player: p,
             experience,
             fame,
+            gold,
             ..
         } => {
             let fame = if *fame > 0 {
@@ -435,8 +436,13 @@ pub fn event(world: &World, e: &Event) -> String {
             } else {
                 String::new()
             };
+            let gold = if *gold > 0 {
+                format!(" and {gold} gold")
+            } else {
+                String::new()
+            };
             format!(
-                "{}'s survivors gain {experience} experience{fame}",
+                "{}'s survivors gain {experience} experience{fame}{gold}",
                 player(world, *p)
             )
         }

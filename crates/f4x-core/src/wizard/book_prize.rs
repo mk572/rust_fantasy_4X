@@ -10,7 +10,7 @@ use crate::world::{Event, World};
 
 enum Prize {
     Book(Realm),
-    Retort,
+    Retort(crate::wizard::magic::Retort),
 }
 
 impl World {
@@ -32,12 +32,12 @@ impl World {
                 self.move_book(&rule, winner, loser, realm, rng);
                 (Some(realm), None)
             }
-            Some(Prize::Retort) => {
+            Some(Prize::Retort(retort)) => {
                 if let Some(mut w) = self.wizard_mut(winner) {
-                    w.get_mut::<Retorts>().0.insert(rule.retort);
+                    w.get_mut::<Retorts>().0.insert(retort);
                 }
-                self.grant_retort_spells(winner, rule.retort);
-                (None, Some(rule.retort))
+                self.grant_retort_spells(winner, retort);
+                (None, Some(retort))
             }
         };
         self.refill_research(winner, rng);
@@ -57,15 +57,21 @@ impl World {
         rng: &mut GameRng,
     ) -> Option<Prize> {
         let (taker, giver) = (self.wizard(winner)?, self.wizard(loser)?);
+        if let Some(numbers) = rule.one_in {
+            let drawn = rng.roll(numbers) as usize - 1;
+            let realm = *BOOK_REALMS.get(drawn)?;
+            return (giver.books_in(realm) > 0).then_some(Prize::Book(realm));
+        }
         if giver.total_books() == 0 || taker.total_books() >= rule.total_below {
             return None;
         }
         let prize = |realm: Realm| {
             let have = taker.books_in(realm);
-            match taker.has(rule.retort) {
+            match rule.retort {
                 _ if have < rule.realm_below => Some(Prize::Book(realm)),
-                false => Some(Prize::Retort),
-                true => (have < rule.realm_below_with_retort).then_some(Prize::Book(realm)),
+                Some(retort) if !taker.has(retort) => Some(Prize::Retort(retort)),
+                Some(_) => (have < rule.realm_below_with_retort).then_some(Prize::Book(realm)),
+                None => None,
             }
         };
         let held: Vec<Realm> = (BOOK_REALMS.iter().copied())
@@ -77,7 +83,7 @@ impl World {
         let more = i64::from(rng.roll(rule.die)) - i64::from(rng.roll(rule.die));
         for _ in 0..(2 * more).max(0) {
             let drawn = prize(held[rng.roll(held.len() as u32) as usize - 1]);
-            if matches!(drawn, Some(Prize::Retort)) {
+            if matches!(drawn, Some(Prize::Retort(_))) {
                 return drawn;
             }
             if drawn.is_some() && rng.roll(100) <= rule.percent {
@@ -123,6 +129,7 @@ impl World {
             for _ in 0..count {
                 // What the loser was still to research goes over first.
                 let theirs: Vec<SpellId> = (open.iter().copied())
+                    .filter(|_| rule.one_in.is_none())
                     .filter(|&s| self.wizard(loser).is_some_and(|w| w.can_research(s)))
                     .collect();
                 let pool = if theirs.is_empty() { &open } else { &theirs };
@@ -131,7 +138,7 @@ impl World {
                 }
                 let spell = pool[rng.roll(pool.len() as u32) as usize - 1];
                 open.retain(|&s| s != spell);
-                if let Some(mut w) = self.wizard_mut(loser) {
+                if let Some(mut w) = self.wizard_mut(loser).filter(|_| rule.one_in.is_none()) {
                     if w.view().researching() != Some(spell) {
                         w.get_mut::<KnownSpells>().researchable.remove(&spell);
                     }

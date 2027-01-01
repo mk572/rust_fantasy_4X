@@ -75,6 +75,7 @@ pub fn matrix() -> Vec<Case> {
                     | Field::DeathReckoning
                     | Field::Plague
                     | Field::Gloom
+                    | Field::Snowstorm
             )
         })
         .enumerate()

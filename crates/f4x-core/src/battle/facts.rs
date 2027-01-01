@@ -172,7 +172,16 @@ impl World {
             return;
         }
         for (spell, _) in economy.city_spells(city) {
-            for rule in &self.content.rules.spells.get(spell).garrison {
+            let def = self.content.rules.spells.get(spell);
+            if let Some(turns) = def.garrison_mana_turns {
+                sheet.modifiers.push(f4x_def::rules::stats::Modifier::new(
+                    Stat::CasterMana,
+                    ModOp::Add,
+                    (self.round.get() / turns.max(1)) as i32,
+                    f4x_def::rules::Source::Spell(spell),
+                ));
+            }
+            for rule in &def.garrison {
                 let facts = f4x_def::rules::facts::Facts {
                     abilities: sheet.abilities.clone(),
                     kind: Some(kind),
@@ -678,6 +687,7 @@ impl World {
                     (Stat::Resistance, bonus.resistance),
                     (Stat::ToHit, bonus.to_hit),
                     (Stat::ToBlock, bonus.to_block),
+                    (Stat::MaxHp, bonus.max_hp),
                 ] {
                     let attack = matches!(stat, Stat::Melee | Stat::Ranged);
                     if value != 0 && (!attack || has(stat)) {
@@ -728,6 +738,7 @@ impl World {
         sheet.modifiers.extend(self.event_modifiers(def));
         sheet.granted = view.unit_granted_abilities(unit);
         sheet.granted.extend(view.neutral_healing(unit));
+        sheet.granted.extend(view.option_gifts(unit));
         sheet.weapon_bound = view.unit_weapon_abilities(unit);
         sheet.enchantments = view.unit_enchantment_ids(unit);
         sheet.curses = self
@@ -755,7 +766,7 @@ impl World {
                 .rules
                 .hero_templates
                 .get(h.kind)
-                .map_or(0, |t| t.mana_base as i32)
+                .map_or(0, |t| t.mana_base)
                 + h.shape.mana,
             item_spell_skill: view
                 .items()

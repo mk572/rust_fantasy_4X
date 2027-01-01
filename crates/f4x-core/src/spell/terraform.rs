@@ -384,6 +384,45 @@ impl World {
         }
     }
 
+    /// Turns the land of a city, as the spell says all of it or what is next to the city, but not where others stand
+    /// if it becomes sea.
+    pub(crate) fn turn_city_land(
+        &mut self,
+        turn: &crate::rules::LandTurn,
+        city: hecs::Entity,
+        rng: &mut crate::world::rng::GameRng,
+    ) -> Vec<Event> {
+        let Some(center) = self.city_position(city) else {
+            return Vec::new();
+        };
+        let floods = turn.becomes == f4x_def::map::TerrainClass::Ocean;
+        let squares: Vec<Position> = {
+            let economy = self.economy();
+            let Some(map) = self.map.as_ref() else {
+                return Vec::new();
+            };
+            let grid = map.plane(center.plane);
+            economy
+                .city_area(center)
+                .into_iter()
+                .map(|(at, _)| at)
+                .filter(|&at| at != center)
+                .filter(|at| {
+                    !turn.next_to_city || grid.chebyshev((center.x, center.y), (at.x, at.y)) <= 1
+                })
+                .filter(|at| !turn.bare || grid.mineral(at.x as i32, at.y as i32).is_none())
+                .filter(|&at| {
+                    !floods
+                        || (economy.city_at(at).is_none() && self.units().units_at(at).is_empty())
+                })
+                .collect()
+        };
+        squares
+            .into_iter()
+            .filter_map(|at| self.turn_land(turn, at, rng))
+            .collect()
+    }
+
     pub(crate) fn turn_land(
         &mut self,
         turn: &crate::rules::LandTurn,

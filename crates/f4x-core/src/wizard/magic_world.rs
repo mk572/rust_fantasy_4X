@@ -340,6 +340,7 @@ impl World {
         let economy = self.economy();
         economy.building_total(player, crate::rules::Stat::OverlandSkill)
             + economy.building_total(player, crate::rules::Stat::CastingSkill)
+            + economy.gifts_of(player).map(|g| g.skill).sum::<i32>()
     }
 
     pub fn combat_casting_skill(&self, player: PlayerId) -> i32 {
@@ -354,7 +355,8 @@ impl World {
         let pool = pool * (100 + more) / 100;
         let built = self
             .economy()
-            .building_total(player, crate::rules::Stat::CastingSkill);
+            .building_total(player, crate::rules::Stat::CastingSkill)
+            + (self.economy().gifts_of(player).map(|g| g.skill)).sum::<i32>();
         base_casting_skill(
             wizard.skill_points().saturating_add(pool),
             wizard.stat(rules, crate::rules::Stat::CastingSkill, 0),

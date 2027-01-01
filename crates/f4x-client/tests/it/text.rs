@@ -163,10 +163,10 @@ fn every_key_that_is_written_is_used() -> TestResult {
     by_row.extend(rules.config.magic_keys());
     // The base texts name the climates of the versions.
     for entry in std::fs::read_dir(f4x_def::testdir::mods_dir())? {
-        let dir = entry?.path().join("content");
-        if dir.join("rules.ron").exists() {
-            let base = f4x_def::testdir::shipped_dir();
-            let layers = [dir.as_path(), base.as_path()];
+        let dir = entry?.path();
+        if dir.join("content/rules.ron").exists() {
+            let layers = f4x_def::testdir::content_layers_of(&dir);
+            let layers: Vec<&Path> = layers.iter().map(PathBuf::as_path).collect();
             let loaded = f4x_def::load::load_content_layers(&layers)?;
             by_row.extend(loaded.rules.config.climate_keys());
         }

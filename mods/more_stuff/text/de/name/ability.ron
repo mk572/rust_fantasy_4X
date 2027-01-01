@@ -3,4 +3,13 @@
     2001: "Kuss des Todes",  // kiss_of_death
     2002: "Berserkerzorn",  // berserk_fury
     2003: "Steinkraft",  // stone_strength
+    2004: "Resistenz für alle",  // side_resistance
+    2005: "Keine Heilung",  // no_healing
+    2006: "Taucht",  // dives
+    2007: "Segnung",  // blessing
+    2008: "Löwenherz",  // lionhearted
+    2009: "Verschanzen",  // fortifies
+    2010: "Resistenz für alle",  // side_resistance_two
+    2011: "Piraterie",  // piracy
+    2012: "Kopfgeldjäger",  // bounty_hunter
 }

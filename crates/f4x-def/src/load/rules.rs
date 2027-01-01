@@ -1966,6 +1966,31 @@ fn reform_excluded(stat: Stat) -> bool {
     )
 }
 
+fn check_trained(r: &Rules, gift: &crate::rules::UnitGift, who: &str, p: &mut Issues) {
+    use crate::rules::UnitGift as G;
+    const F: &str = "spells.ron";
+    match gift {
+        G::When { gift, .. }
+        | G::Chance { gift, .. }
+        | G::WithBuilding { gift, .. }
+        | G::AtFortress(gift)
+        | G::IfUndead(gift)
+        | G::Afloat(gift) => check_trained(r, gift, who, p),
+        G::OneOf(choices) => {
+            for gift in choices.iter().flatten() {
+                check_trained(r, gift, who, p);
+            }
+        }
+        G::Enchant(s) if r.spells.try_get(*s).is_none() => {
+            p.dangling(F, who, "trained", "spell", s.num());
+        }
+        G::Grant(a) if r.abilities.try_get(*a).is_none() => {
+            p.dangling(F, who, "trained", "ability", a.num());
+        }
+        _ => {}
+    }
+}
+
 fn check_summon_gifts(r: &Rules, s: &SpellDef, who: &str, p: &mut Issues) {
     use crate::rules::{MakerGive, MakerNeed};
     const F: &str = "spells.ron";
@@ -2026,26 +2051,7 @@ fn check_spells(r: &Rules, p: &mut Issues) {
             }
         }
         for gift in &s.trained {
-            let mut gift = gift;
-            while let crate::rules::UnitGift::When { gift: inner, .. }
-            | crate::rules::UnitGift::Chance { gift: inner, .. }
-            | crate::rules::UnitGift::WithBuilding { gift: inner, .. }
-            | crate::rules::UnitGift::AtFortress(inner)
-            | crate::rules::UnitGift::IfUndead(inner)
-            | crate::rules::UnitGift::Afloat(inner) = gift
-            {
-                gift = inner;
-            }
-            if let crate::rules::UnitGift::Enchant(s) = gift {
-                if r.spells.try_get(*s).is_none() {
-                    p.dangling(F, &who, "trained", "spell", s.num());
-                }
-            }
-            if let crate::rules::UnitGift::Grant(a) = gift {
-                if r.abilities.try_get(*a).is_none() {
-                    p.dangling(F, &who, "trained", "ability", a.num());
-                }
-            }
+            check_trained(r, gift, &who, p);
         }
         for need in &s.needs {
             if let crate::rules::SpellNeed::Known(other) = need {

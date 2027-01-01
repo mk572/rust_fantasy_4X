@@ -68,6 +68,10 @@ fn check_gift(w: &World, p: PlayerId, gift: &FortressGift, of: &str) {
     for &b in gift.free_buildings.iter().chain(&gift.buildings) {
         assert!(economy.city_has_building(city, b), "{of}: {b:?}");
     }
+    let race = w.city_race(city);
+    for &(_, b) in gift.race_buildings.iter().filter(|(r, _)| Some(*r) == race) {
+        assert!(economy.city_has_building(city, b), "{of}: {b:?}");
+    }
     if let Some(ore) = gift.ore {
         let map = w.map().expect("a map");
         let mineral = |p: Position| map.plane(p.plane).mineral(p.x as i32, p.y as i32);
@@ -351,7 +355,10 @@ fn the_last_city_of_a_wizard_gives_a_book_and_spells_to_research() {
                 Event::ConquestBook { realm, retort, .. } => Some((*realm, *retort)),
                 _ => None,
             });
-            if theirs == 0 || mine >= rule.total_below {
+            if rule.one_in.is_some() && prize.is_none() {
+                return;
+            }
+            if rule.one_in.is_none() && (theirs == 0 || mine >= rule.total_below) {
                 assert_eq!(prize, None, "{of}");
                 return;
             }
@@ -473,4 +480,87 @@ fn sure_odds_take_every_wizard_without_a_barred_retort_and_no_odds_only_the_last
         let (made, _, last) = play(u32::MAX, seed);
         assert_eq!(made, [last], "seed {seed}: never");
     }
+}
+
+#[test]
+fn a_book_drawn_by_lot_goes_over_sometimes_and_only_if_the_loser_has_it() {
+    let (won, lost) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
+    games(
+        |r| r.book_prize.as_ref().is_some_and(|p| p.one_in.is_some()),
+        &[2],
+        |w, _, _| {
+            let loser = computers(w)[0];
+            let books = |w: &World, p| w.wizard(p).map_or(0, |w| w.total_books());
+            let all = books(w, HUMAN) + books(w, loser);
+            let theirs = books(w, loser);
+            let (_, city) = fortress(w, loser);
+            let _ = w.capture_city(city, HUMAN, &mut GameRng::new(theirs as u64));
+            assert_eq!(books(w, HUMAN) + books(w, loser), all);
+            let count = if books(w, loser) < theirs {
+                &won
+            } else {
+                &lost
+            };
+            count.set(count.get() + 1);
+        },
+    );
+    assert!(won.get() + lost.get() > 0);
+}
+
+#[test]
+fn a_fortress_gives_the_gold_the_power_and_the_skill_of_the_option() {
+    beside_plain(
+        |r| (r.fortress.iter()).any(|g| g.gold != 0 || g.power != 0 || g.skill != 0),
+        |with, plain, option, of| {
+            let sum = |human, of: fn(&FortressGift) -> i32| -> i32 {
+                let gifts = option.rules.fortress.iter();
+                gifts.filter(|g| g.is_for(human)).map(of).sum()
+            };
+            for p in with.wizards() {
+                let human = p == HUMAN;
+                let more = |of: &dyn Fn(&World) -> i32| of(with) - of(plain);
+                let gold = more(&|w| {
+                    let (_, city) = fortress(w, p);
+                    w.economy().city_economy(city).expect("a city").gold.floor()
+                });
+                assert_eq!(gold, sum(human, |g| g.gold), "{of}: gold of {p:?}");
+                let power = more(&|w| w.income(p).power_base.floor());
+                assert_eq!(power, sum(human, |g| g.power), "{of}: power of {p:?}");
+                for skill in [
+                    more(&|w| w.overland_building_skill(p)),
+                    more(&|w| w.combat_casting_skill(p)),
+                ] {
+                    assert_eq!(skill, sum(human, |g| g.skill), "{of}: skill of {p:?}");
+                }
+            }
+        },
+    );
+}
+
+#[test]
+fn the_human_starts_with_the_hero_of_its_race_and_nobody_else_does() {
+    games(
+        |r| !r.human_start_hero.is_empty(),
+        &[3],
+        |w, option, of| {
+            let (at, city) = fortress(w, HUMAN);
+            let race = w.city_race(city);
+            let wanted = option.rules.human_start_hero.iter();
+            let wanted: Vec<_> = (wanted.filter(|(r, _)| Some(*r) == race))
+                .map(|(_, u)| u.num())
+                .collect();
+            let units = w.units();
+            let heroes = units.hero_units(HUMAN);
+            let have: Vec<_> = (heroes.iter())
+                .map(|&h| units.unit_def(h).expect("a hero").num)
+                .collect();
+            assert_eq!(have, wanted, "{of}");
+            for h in heroes {
+                assert_eq!(units.unit_position(h), Some(at), "{of}");
+            }
+            for p in computers(w) {
+                assert!(w.units().hero_units(p).is_empty(), "{of}: {p:?}");
+            }
+        },
+    );
 }

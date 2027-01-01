@@ -1,17 +1,78 @@
 // The buildings More Stuff adds, from `buildings.ini` and the scripts of the mod: a building's number is 2000 and the one it has
-// there. So far those of the Vikings.
+// there.
 (
+    enable: [20 /* temple */],
+    change: [
+        // `EnterCombat.CAS`: defenders who cast nothing else can break the wall, to get out.
+        (num: 32 /* city_walls */, defenders_cast: Some((spell: 81 /* disrupt */, charges: 1))),
+        // What the mod changes of the buildings of Caster of Magic II (`buildings.ini`, `races.ini`).
+        (num: 20 /* temple */, cost: 300, upkeep_gold: 2, requires: [19 /* shrine */], races: [0, 1, 2, 3, 4, 5, 10, 11, 12, 13], effects: [(effect: Modify(stat: CityMana, op: Add, value: 5)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], scaled: [(stat: CityMana, per: Mineral(16), times: Some(2), needs: Some(16 /* alchemists_guild */)), (stat: CityUnrest, per: Mineral(16), times: Some(-1), needs: Some(16 /* alchemists_guild */))]),
+        (num: 3 /* armorers_guild */, races: [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13]),
+        (num: 6 /* stables */, races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]),
+        (num: 9 /* ship_wrights_guild */, races: [0, 1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13]),
+        (num: 11 /* maritime_guild */, requires: [2040 /* shipyard */], needs_building_tree: true, races: [0, 4, 8, 12, 13]),
+        (num: 18 /* wizards_guild */, needs_building_tree: true),
+        (num: 22 /* cathedral */, races: [6, 7, 8]),
+        (num: 25 /* merchants_guild */, requires: [9 /* ship_wrights_guild */, 24 /* bank */], races: [1, 2, 6, 7, 8, 11, 12]),
+        (num: 30 /* mechanicians_guild */, races: [1, 2, 3, 4, 7, 8, 9, 11, 12]),
+        (num: 31 /* miners_guild */, terrain: [Hills, Mountains]),
+    ],
     add: [
         // `EcoGrowth.CAS`, `EcoUnrest.CAS`, `EnterCombat.CAS`. Not in: the attackers who are too drunk to fight.
-        (num: 2048, id: "ms_brewery", help: Some(20148), cost: 500, upkeep_gold: 5, requires: [27 /* farmers_market */], replaces: Some(27 /* farmers_market */), races: [], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], trained: [Enchant(2237 /* stone_strength */)], cover: [(grant: 2003 /* stone_strength */, unless: Some(2003 /* stone_strength */))], shape: 0, coastal: false, terrain: [], focus: (0, 0, 0, 1, 0, 0, 2)),
+        (num: 2048, id: "ms_brewery", help: Some(20148), cost: 500, upkeep_gold: 5, requires: [27 /* farmers_market */], replaces: Some(27 /* farmers_market */), races: [0, 4, 6, 12], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 50)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], trained: [Enchant(2237 /* stone_strength */)], cover: [(grant: 2003 /* stone_strength */, unless: Some(2003 /* stone_strength */))], siege_curses: Some((magic_immune_spared: false, one_roll: true, curses: [
+            // `EnterCombat.CAS`: once in 33 battles they have all been to the Brewery first; who has a Brewery at home holds it better.
+            (percent: 3, kind: Spell(45 /* confusion */), spares_fantastic: true, spares_races: [0 /* barbarian */, 4 /* dwarven */, 6 /* halfling */, 12 /* orc */, 24 /* viking */]),
+        ])), shape: 0, coastal: false, terrain: [], focus: (0, 0, 0, 1, 0, 0, 2)),
         // `EcoRes.CAS`, `CreateUnit.CAS`, `EnterCombat.CAS`: one of fourteen for each curse. Not in: Frozen, and the ammunition
         // that is gone. It is free there; the least a building costs here is 1.
-        (num: 2060, id: "witchhouse", help: Some(20160), cost: 1, upkeep_gold: 0, requires: [], replaces: None, races: [], effects: [(effect: Modify(stat: CityResearch, op: Add, value: 6))], trained: [Only(units: [2237 /* viking_witches */], gift: Grant(23 /* flying */))], siege_curses: Some((magic_immune_spared: false, curses: [
+        (num: 2060, id: "witchhouse", help: Some(20160), cost: 1, upkeep_gold: 0, requires: [], replaces: None, races: [13], effects: [(effect: Modify(stat: CityResearch, op: Add, value: 6))], trained: [Only(units: [2237 /* viking_witches */, 333 /* troll_magicians */], gift: Grant(23 /* flying */)), Only(units: [153 /* troll_war_mammoths */], gift: Grant(54 /* regeneration */)), Only(units: [153 /* troll_war_mammoths */], gift: Grant(130 /* regeneration_1 */)), Only(units: [2295 /* ms_goblin_spearmen */, 2296 /* ms_goblin_swordsmen */, 2297 /* ms_goblin_poison_archers */, 2298 /* ms_goblin_shamans */, 2299 /* ms_goblin_magicians */, 2300 /* ms_goblin_engineers */, 2301 /* ms_goblin_hobgoblins */, 2303 /* ms_goblin_spider_riders */, 2304 /* ms_goblin_boat */, 2305 /* ms_goblin_galley */, 2306 /* ms_goblin_ballista */, 2348 /* ms_goblin_settlers */], gift: Modify(stat: Poison, op: Add, value: 1))], siege_curses: Some((magic_immune_spared: false, curses: [
             (percent: 7, kind: Spell(87 /* shatter */), resistance_below: Some(12), spares_fantastic: true),
             (percent: 7, kind: Spell(45 /* confusion */), types: [Illusion], resistance_below: Some(12)),
             (percent: 7, kind: Spell(161 /* weakness */), resistance_below: Some(17)),
-            (percent: 7, kind: Spell(4 /* web */), only_flying: true),
+            (percent: 7, kind: Spell(4 /* web */), only_flying: true, spares_abilities: [48 /* non_corporeal */, 42 /* merging */]),
             (percent: 7, kind: Spell(630 /* liability */), types: [Death], resistance_below: Some(10), spares_fantastic: true),
-        ])), shape: 3, coastal: false, terrain: [Tundra, Swamp], focus: (0, 0, 1, 1, 0, 0, 0)),
+            (percent: 7, kind: Frozen(1), types: [Cold], spares_abilities: [48 /* non_corporeal */, 31 /* immolation */]),
+            (percent: 7, kind: NoAmmo),
+        ])), lasts: true, shape: 3, coastal: false, terrain: [Tundra, Swamp], focus: (0, 0, 1, 1, 0, 0, 0)),
+        // `CreateUnit.CAS`, `EnterCombat.CAS`.
+        (num: 2039, id: "moldy_walls", help: Some(20139), cost: 300, upkeep_gold: 2, requires: [2058 /* moat */], replaces: Some(2058 /* moat */), races: [10], effects: [(effect: Modify(stat: CitySight, op: Min, value: 3.5))], terrain: [Swamp], trained: [Enchant(1 /* resist_elements */)], cover: [(grant: 148 /* resist_elements */)], shape: 0, focus: (0, 0, 0, 3, 0, 0, 0)),
+        (num: 2040, id: "shipyard", help: Some(20140), cost: 100, upkeep_gold: 3, requires: [9 /* ship_wrights_guild */], replaces: Some(9 /* ship_wrights_guild */), races: [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 13], effects: [], coastal: true, terrain: [Forest, NatureNode], shape: 2, focus: (0, 0, 0, 0, 0, 3, 1)),
+        (num: 2041, id: "ms_hangar", help: Some(20141), cost: 400, upkeep_gold: 5, requires: [30 /* mechanicians_guild */], replaces: None, races: [3], effects: [], needs_building_tree: true, shape: 0, focus: (0, 0, 0, 2, 0, 0, 0)),
+        (num: 2042, id: "golden_walls", help: Some(20142), cost: 450, upkeep_gold: 2, requires: [2045 /* monastery */, 2058 /* moat */], replaces: Some(2058 /* moat */), races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 5.5))], trained: [Enchant(120 /* bless */)], cover: [(grant: 2007 /* blessing */)], shape: 0, focus: (0, 0, 0, 3, 0, 0, 0)),
+        // Nobody can build it, and no city has it: the units that ask for it are only for hire.
+        (num: 2044, id: "mercenary_camp", help: Some(20144), cost: 10, upkeep_gold: 0, requires: [], replaces: None, races: [], effects: [], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        // `EcoFood.CAS`, `EcoProd.CAS`, `EcoPower.CAS`, `EcoRes.CAS`, `EcoUnrest.CAS`: 6 food there is 3 here.
+        (num: 2045, id: "monastery", help: Some(20145), cost: 400, upkeep_gold: 5, requires: [14 /* sages_guild */], replaces: Some(14 /* sages_guild */), races: [8], effects: [(effect: Modify(stat: CityFoodFlat, op: Add, value: 3)), (effect: Modify(stat: CityProduction, op: Add, value: 6)), (effect: Modify(stat: CityMana, op: Add, value: 6)), (effect: Modify(stat: CityResearch, op: Add, value: 6)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], needs_building_tree: true, trained: [WithOres(ores: [16 /* nightshade */], gift: WithBuilding(building: 16 /* alchemists_guild */, gift: Enchant(40 /* resist_magic */)))], tags: [Religious], shape: 1, focus: (3, 2, 2, 0, 0, 0, 1)),
+        (num: 2046, id: "golden_calf", help: Some(20146), cost: 500, upkeep_gold: 5, requires: [27 /* farmers_market */], replaces: Some(27 /* farmers_market */), races: [1], effects: [(effect: Modify(stat: CityGrowth, op: Add, value: 50)), (effect: Modify(stat: CityMaxSize, op: Add, value: 5))], needs_building_tree: true, trained: [Enchant(234 /* sanctify */)], shape: 0, focus: (0, 0, 0, 0, 2, 0, 2)),
+        // Only old neutral cities have it: nobody can build it (`races.ini`, `NeutralStartingBuilding0`).
+        (num: 2047, id: "tree_of_light", help: Some(20147), cost: 500, upkeep_gold: 0, requires: [], replaces: None, races: [], effects: [(effect: Modify(stat: CityMana, op: Add, value: 10)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], trained: [Enchant(130 /* true_sight */)], cover: [(grant: 30 /* illusion_immunity */)], tags: [Religious], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        (num: 2049, id: "hellmouth", help: Some(20149), cost: 500, upkeep_gold: 5, requires: [31 /* miners_guild */, 29 /* builders_hall */], replaces: Some(29 /* builders_hall */), races: [], effects: [], needs_building_tree: true, trained: [Grant(48 /* non_corporeal */)], shape: 0, focus: (0, 0, 0, 3, 0, 0, 0)),
+        // Only old neutral cities have it. It is free there; the least a building costs here is 1.
+        (num: 2050, id: "broken_device", help: Some(20150), cost: 1, upkeep_gold: 0, requires: [], replaces: None, races: [], effects: [], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        (num: 2051, id: "astral_hangar", help: Some(20151), cost: 500, upkeep_gold: 5, requires: [2068 /* damaged_device */], replaces: None, races: [9], effects: [], needs_building_tree: true, shape: 0, focus: (0, 0, 0, 2, 0, 0, 0)),
+        (num: 2052, id: "tunnels", help: Some(20152), cost: 500, upkeep_gold: 5, requires: [31 /* miners_guild */, 29 /* builders_hall */], replaces: None, races: [], effects: [], needs_building_tree: true, trained: [Except(units: [2228 /* bug_mantises */, 2229 /* bug_maiden_queens */], gift: Grant(42 /* merging */))], cover: [(grant: 42 /* merging */)], shape: 0, focus: (0, 0, 0, 3, 0, 0, 0)),
+        (num: 2053, id: "altar_of_fire", help: Some(20153), cost: 250, upkeep_gold: 5, requires: [31 /* miners_guild */, 29 /* builders_hall */], replaces: Some(29 /* builders_hall */), races: [3], effects: [(effect: Modify(stat: CityMana, op: Add, value: 10)), (effect: Modify(stat: CityUnrest, op: Add, value: -1))], needs_building_tree: true, trained: [PerCount(stat: Thrown, per: Volcanoes, value: 1, needs: Some(Thrown))], tags: [Religious], shape: 0, focus: (3, 2, 0, 1, 0, 0, 0)),
+        // Only old neutral cities have it.
+        (num: 2054, id: "dragon_hoard", help: Some(20154), cost: 33, upkeep_gold: 0, requires: [], replaces: None, races: [], effects: [(effect: Modify(stat: CityMana, op: Add, value: 2))], trained: [WithBuilding(building: 16 /* alchemists_guild */, gift: Weapons(3))], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        // `EcoFood.CAS`, "Happy Rain God".
+        (num: 2056, id: "sacrificial_altar", help: Some(20156), cost: 500, upkeep_gold: 5, requires: [15 /* oracle */], replaces: None, races: [], effects: [(effect: Modify(stat: CityMana, op: Add, value: 10)), (effect: Modify(stat: CityUnrest, op: Add, value: -1)), (effect: Modify(stat: FarmerFood, op: Add, value: 0.5))], tags: [Religious], shape: 3, focus: (3, 2, 0, 0, 0, 0, 1)),
+        (num: 2057, id: "ms_fighters_guild", help: Some(20157), cost: 220, upkeep_gold: 2, requires: [2 /* fighters_guild */], replaces: None, races: [4, 5, 9], effects: [], garrison_xp: 4, shape: 1, focus: (0, 0, 0, 2, 0, 0, 0)),
+        // `UnitCalcPre.CAS`, "Moat Defender": water around the walls, with a way over it at the gate and behind.
+        (num: 2058, id: "moat", help: Some(20158), cost: 150, upkeep_gold: 1, requires: [32 /* city_walls */], replaces: Some(32 /* city_walls */), races: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], effects: [(effect: Modify(stat: CitySight, op: Min, value: 3.5))], ground: [(kind: Water, shape: Ring(layer: 0, gaps: [Gate, Opposite]))], shape: 0, focus: (0, 0, 0, 3, 0, 0, 0)),
+        // `UnitCalcPre.CAS`, "Labyrinth Defender". Only old neutral cities have it.
+        (num: 2059, id: "labyrinth", help: Some(20159), cost: 500, upkeep_gold: 5, requires: [], replaces: Some(32 /* city_walls */), races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 3.5))], ground: [(kind: Cliff, shape: Ring(layer: 0, gaps: [Opposite])), (kind: Cliff, shape: Ring(layer: 1, gaps: [Gate]))], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        // Only old neutral cities have it.
+        (num: 2062, id: "dark_castle", help: Some(20162), cost: 600, upkeep_gold: 5, requires: [], replaces: None, races: [], effects: [(effect: Modify(stat: CityResearch, op: Add, value: 13))], trained: [Only(units: [64 /* dark_elf_warlocks */], gift: Modify(stat: CasterMana, op: Set, value: 20)), Only(units: [64 /* dark_elf_warlocks */], gift: Grant(60 /* spellcaster */))], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        (num: 2063, id: "bazaar", help: Some(20163), cost: 130, upkeep_gold: 0, requires: [23 /* marketplace */], replaces: Some(23 /* marketplace */), races: [11], effects: [(effect: Modify(stat: CityGold, op: Add, value: 13))], shape: 0, focus: (0, 0, 0, 0, 3, 0, 0)),
+        // `EcoFood.CAS`: 10 food there is 5 here.
+        (num: 2064, id: "ms_caravanserai", help: Some(20164), cost: 400, upkeep_gold: 3, requires: [2063 /* bazaar */], replaces: None, races: [11], effects: [(effect: Modify(stat: CityFoodFlat, op: Add, value: 5))], terrain: [Desert], shape: 0, focus: (0, 0, 0, 0, 0, 0, 3)),
+        // `UnitCalcPre.CAS`, "Sea Maze Defender", and `EnterCombat.CAS`. Not in: the wings of the ships in the city.
+        (num: 2065, id: "sea_maze", help: Some(20165), cost: 500, upkeep_gold: 5, requires: [2042 /* golden_walls */, 11 /* maritime_guild */], replaces: Some(2042 /* golden_walls */), races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 5.5))], ground: [(kind: Water, shape: Ring(layer: 2, gaps: [Opposite]))], cover: [(grant: 70 /* water_walking */)], shape: 0, focus: (0, 0, 0, 3, 0, 0, 0)),
+        (num: 2068, id: "damaged_device", help: Some(20168), cost: 1, upkeep_gold: 0, requires: [], replaces: None, races: [9], effects: [], needs_building_tree: true, all_terrain: [Desert, Tundra], shape: 0, focus: (0, 0, 0, 0, 0, 0, 0)),
+        (num: 2069, id: "tomb", help: Some(20169), cost: 330, upkeep_gold: 4, requires: [15 /* oracle */], replaces: Some(15 /* oracle */), races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5))], river: true, shape: 0, focus: (0, 0, 0, 2, 0, 0, 0)),
+        (num: 2070, id: "burial_mounds", help: Some(20170), cost: 1000, upkeep_gold: 13, requires: [2069 /* tomb */], replaces: Some(2069 /* tomb */), races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5))], needs_building_tree: true, coastal: true, shape: 0, focus: (0, 0, 0, 2, 0, 0, 0)),
+        (num: 2071, id: "pyramid", help: Some(20171), cost: 1000, upkeep_gold: 13, requires: [2069 /* tomb */], replaces: None, races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 5.5))], terrain: [Desert], shape: 0, focus: (0, 0, 0, 2, 0, 0, 0)),
+        (num: 2072, id: "dungeon", help: Some(20172), cost: 450, upkeep_gold: 5, requires: [30 /* mechanicians_guild */, 4 /* war_college */], replaces: Some(4 /* war_college */), races: [1, 3, 12], effects: [], needs_building_tree: true, garrison_hall: Some((share: 0)), cover: [(grant: 7 /* cause_fear */)], shape: 0, focus: (0, 3, 0, 1, 0, 0, 0)),
+        (num: 2073, id: "haunted_mountain", help: Some(20173), cost: 1000, upkeep_gold: 13, requires: [2069 /* tomb */], replaces: None, races: [], effects: [(effect: Modify(stat: CitySight, op: Min, value: 4.5))], needs_building_tree: true, terrain: [Hills, Mountains], shape: 0, focus: (0, 0, 0, 2, 0, 0, 0)),
     ],
 )

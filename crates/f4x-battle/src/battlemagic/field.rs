@@ -55,6 +55,7 @@ pub enum Field {
     Plague,
     /// Shadow in the eyes of the other side.
     Gloom,
+    Snowstorm,
 }
 
 impl Field {
@@ -83,6 +84,7 @@ impl Field {
         "temporal_twist",
         "hurricane",
         "freezing_rain",
+        "snowstorm",
         "tabula_rasa",
         "death_reckoning",
         "plague",
@@ -115,6 +117,7 @@ impl Field {
             Field::TemporalTwist => "temporal_twist",
             Field::Hurricane => "hurricane",
             Field::FreezingRain => "freezing_rain",
+            Field::Snowstorm => "snowstorm",
             Field::TabulaRasa => "tabula_rasa",
             Field::DeathReckoning => "death_reckoning",
             Field::Plague => "plague",
@@ -148,6 +151,7 @@ impl Field {
             "temporal_twist" => Some(Field::TemporalTwist),
             "hurricane" => Some(Field::Hurricane),
             "freezing_rain" => Some(Field::FreezingRain),
+            "snowstorm" => Some(Field::Snowstorm),
             "tabula_rasa" => Some(Field::TabulaRasa),
             "death_reckoning" => Some(Field::DeathReckoning),
             "plague" => Some(Field::Plague),
@@ -599,8 +603,12 @@ impl Battle {
         }
         if let Some(home) = self.home_bonus(u) {
             b.to_hit += home.hit_percent;
+            b.to_block += home.block_percent;
             b.defense += home.defense;
         }
+        let vantage = self.vantage(u);
+        b.shot_to_hit += vantage;
+        b.breath_to_hit += vantage;
         if own(Field::Plague) {
             b.add(fields.plague, u.own_melee > 0, u.has_ranged_attack());
         }
@@ -627,6 +635,13 @@ impl Battle {
                 b.shot_to_hit += two.shot_percent;
                 b.breath_to_hit += two.breath_percent;
             }
+        }
+        if self.has_field_either(Field::Snowstorm) {
+            b.shot_to_hit += fields.snowstorm.shot_to_hit;
+            b.breath_to_hit += fields.snowstorm.breath_to_hit;
+        }
+        if u.side == Side::Defender && !self.map.is_city() {
+            b.defense += auras.defense_afield;
         }
         if self.has_field(u.side.other(), Field::Gloom) {
             b.to_block += fields.gloom_block_percent;
@@ -670,8 +685,12 @@ impl Battle {
     }
 
     /// The abilities the enchantments take from a unit while they are up.
-    fn lost_to_fields(&self, side: Side) -> UnitFlags {
+    fn lost_to_fields(&self, unit: &BattleUnit) -> UnitFlags {
+        let side = unit.side;
         let mut lost = UnitFlags::NONE;
+        if self.has_field_either(Field::Snowstorm) && self.snow_touches(unit) {
+            lost.insert(UnitFlag::Flies);
+        }
         if self.has_field_either(Field::Hurricane) && !self.side_weathers_hurricane(side) {
             lost.insert(UnitFlag::Flies);
         }
@@ -688,7 +707,7 @@ impl Battle {
     /// Brings what each unit shows up to date with the enchantments: what it loses and whether it is seen.
     pub fn note_invisibility(&mut self) {
         for i in 0..self.units.len() {
-            let lost = self.lost_to_fields(self.units[i].side);
+            let lost = self.lost_to_fields(&self.units[i]);
             self.units[i].lost_to_fields = lost;
             self.units[i].given_by_ground = self.given_by_ground(&self.units[i]);
         }
@@ -835,6 +854,37 @@ impl Battle {
             let left = self.units[id].moves_left.percent(kept);
             self.units[id].set_moves_left(left);
         }
+    }
+
+    /// Whether a snowstorm brings the unit down and can freeze it.
+    fn snow_touches(&self, unit: &BattleUnit) -> bool {
+        let spares = &self.rules().fields.snowstorm.spares;
+        !unit.flag(UnitFlag::NonCorporeal) && !unit.unit_id.is_some_and(|id| spares.contains(&id))
+    }
+
+    /// As its storm begins, the other side of `caster` freezes.
+    pub(crate) fn freeze_in_snow(&mut self, caster: Side) {
+        let turns = self.rules().fields.snowstorm.freeze_turns;
+        let caught: Vec<usize> = self
+            .active_units(caster.other())
+            .filter(|u| {
+                self.snow_touches(u) && !u.is_immune_to(&[DamageType::Cold], &self.content.rules)
+            })
+            .map(|u| u.id)
+            .collect();
+        for id in caught {
+            self.units[id].freeze(turns);
+        }
+    }
+
+    /// A unit that walks and stands in water it cannot leave loses hit points.
+    fn drown(&mut self, id: usize) -> Vec<BattleEvent> {
+        let wound = self.rules().flooded_wound;
+        let u = &self.units[id];
+        if wound == 0 || !self.map.is_flooded(u.cell) || self.is_well_placed(u) {
+            return Vec::new();
+        }
+        self.wound_unblocked(id, wound as i32)
     }
 
     /// The rain of `caster` on one unit of the other side: a cold blow, and a chance to be frozen for the turn.
@@ -1159,6 +1209,7 @@ impl Battle {
                 events.extend(self.freezing_rain(side.other(), id));
             }
             self.turn_wound(id);
+            events.extend(self.drown(id));
             events.extend(self.regenerate(id));
             events.extend(self.herbal_healing(id));
             if self.units[id]

@@ -2,6 +2,7 @@
 //!
 //! Two worlds that differ only in what one player cannot see give that player's view the same answers to every query.
 
+use f4x_core::rules::CityCount;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 
@@ -181,6 +182,32 @@ fn features(v: &PlayerView) -> Vec<f4x_core::map::FeatureId> {
     v.content().features.iter().map(|(id, _)| id).collect()
 }
 
+/// What a city can be counted by: of each sort those the content has.
+fn counts(v: &PlayerView) -> Vec<CityCount> {
+    use CityCount::*;
+    let rules = &v.content().rules;
+    let mut counts = vec![
+        Farmers,
+        Workers,
+        Citizens,
+        NonFarmers,
+        MaxSize,
+        WaterSquares,
+        ShoreSquares,
+        City,
+        Volcanoes,
+        Rebels,
+        ReligiousBuildings,
+        ReligiousPower(0),
+        ReligiousCalm,
+        SurplusFood,
+    ];
+    counts.extend(features(v).iter().map(|f| Mineral(f.num())));
+    counts.extend(rules.buildings.iter().map(|(id, _)| Building(id)));
+    counts.extend(rules.retorts.iter().map(|(id, _)| RetortCitizens(id)));
+    counts
+}
+
 fn goods() -> Vec<Goods> {
     vec![Goods::gold(1), Goods::gold(1000)]
 }
@@ -290,6 +317,7 @@ fn queries() -> &'static [(&'static str, Query)] {
         global_sway: |v, d| two(&d.units, &some(&d.spells, 40), |u, s| v.global_sway(u, s, v.me())),
         city_ore_veins: |v, d| two(&d.cities, &features(v), |c, f| v.city_ore_veins(c, f)),
         city_ore_halves: |v, d| two(&d.cities, &features(v), |c, f| v.city_ore_halves(c, f)),
+        count_in_city: |v, d| two(&d.cities, &counts(v), |c, k| v.count_in_city(c, k)),
         unit_has_order: |v, d| each(&d.units, |u| v.unit_has_order(u)),
         unit_destination: |v, d| each(&d.units, |u| v.unit_destination(u)),
         nodes: |v, _| plain(v.nodes()),

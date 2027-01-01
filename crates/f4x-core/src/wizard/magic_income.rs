@@ -227,6 +227,12 @@ impl IncomeView for WorldIncome<'_> {
     fn fortress_gift(&self, player: PlayerId) -> i32 {
         crate::player::component::<crate::player::Bonus>(&self.0.ecs, player)
             .map_or(0, |b| b.fortress_power)
+            + self
+                .0
+                .economy()
+                .gifts_of(player)
+                .map(|g| g.power)
+                .sum::<i32>()
     }
 
     fn research_partners(&self, player: PlayerId) -> Vec<PlayerId> {

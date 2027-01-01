@@ -334,6 +334,14 @@ impl Scene<'_> {
             Field::Plague | Field::Gloom => (0.0, 0.0),
             // Worth what it may wipe away of theirs.
             Field::TabulaRasa => (0.0, f.entangle_share * self.sum(foe, all)),
+            Field::Snowstorm => {
+                // Both sides shoot worse and come down; the others lose a turn as well.
+                let hit =
+                    |u: &BattleUnit| u.ranged_kind != RangedKind::None || u.flag(UnitFlag::Flies);
+                let foes =
+                    f.blur_share * self.sum(foe, hit) + f.entangle_share * self.sum(foe, all);
+                (foes - f.blur_share * self.sum(own, hit), foes)
+            }
             Field::FreezingRain => (0.0, f.lightning_share * self.sum(foe, |u| !spared(u))),
             Field::LightningStorm => {
                 // The same storm as Call Lightning, worth as much less as its bolts are weaker.
@@ -566,12 +574,15 @@ impl Scene<'_> {
         // A spell of several others is worth what they are.
         for &part in &def.casts {
             let part_def = self.battle.content.rules.spells.get(part);
-            let on_units = part_def.battle_target() == SpellTarget::OwnUnit;
-            let judged = match aim {
-                SpellAim::None if on_units => self
-                    .friends
-                    .iter()
-                    .map(|u| self.judge(part, part_def, SpellAim::Unit(u.id), least, least))
+            let laid_on = match part_def.battle_target() {
+                SpellTarget::OwnUnit => Some(self.friends.iter().map(|u| u.id).collect()),
+                SpellTarget::EnemyUnit => self.battle.laid_on(self.side, def, part),
+                _ => None,
+            };
+            let judged = match (aim, laid_on) {
+                (SpellAim::None, Some(on)) => on
+                    .into_iter()
+                    .map(|u| self.judge(part, part_def, SpellAim::Unit(u), least, least))
                     .fold((0.0, 0.0), |sum, j| (sum.0 + j.value, sum.1 + j.harm)),
                 _ => {
                     let j = self.judge(part, part_def, aim, least, least);
@@ -791,6 +802,48 @@ impl Scene<'_> {
                         }
                     });
                     (v, 0.0)
+                }
+                Effect::Custom { .. } if own == Some(BattleEffect::Teleport) => {
+                    // For a fighter that no enemy is next to.
+                    let v = aimed.filter(|u| u.side == self.side).map_or(0.0, |u| {
+                        let engaged = self
+                            .enemies
+                            .iter()
+                            .any(|e| map::distance(e.cell, u.cell) <= 1);
+                        let fights = u.own_melee > 0 && u.ranged_kind == RangedKind::None;
+                        if fights
+                            && !engaged
+                            && !u.moves_instantly()
+                            && u.moves_left > f4x_def::half_int::HalfInt::ZERO
+                        {
+                            spells.lasting_share * worth(self.battle, u)
+                        } else {
+                            0.0
+                        }
+                    });
+                    (v, 0.0)
+                }
+                Effect::Custom { .. }
+                    if matches!(own, Some(BattleEffect::Shrapnel | BattleEffect::Puddle)) =>
+                {
+                    let Some(center) = aimed.map(|u| u.cell) else {
+                        continue;
+                    };
+                    let share = |u: &BattleUnit| match own {
+                        // On average half the hit points of one figure.
+                        Some(BattleEffect::Shrapnel) => 0.5 / u.figures.max(1) as f32,
+                        _ if u.on_the_ground() => self.levers().ground_spells.mud_share,
+                        _ => 0.0,
+                    };
+                    let near = |units: &[&BattleUnit]| -> f32 {
+                        units
+                            .iter()
+                            .filter(|u| map::distance(u.cell, center) <= 1)
+                            .map(|u| share(u) * worth(self.battle, u))
+                            .sum()
+                    };
+                    let foes = near(self.enemies);
+                    (foes - near(self.friends), foes)
                 }
                 Effect::Custom { .. } if own == Some(BattleEffect::LifeDrain) => {
                     let v = aimed
@@ -1013,7 +1066,7 @@ fn rule_value(
         }
         Effect::GrantAbility(a) => on
             .iter()
-            .filter(|u| ours(u) && !u.has(*a))
+            .filter(|u| ours(u) != battle.content.rules.abilities.get(*a).is_curse() && !u.has(*a))
             .map(|u| spells.lasting_share * worth(battle, u))
             .sum(),
         _ => 0.0,
@@ -2434,11 +2487,12 @@ mod tests {
         assert!(j(20.0, 0.0, false).tier(wound_from) > j(5.0, 5.0, false).tier(wound_from));
     }
 
-    #[test]
-    fn the_battle_spells_warlord_adds_are_worth_something_in_a_fight() -> TestResult {
+    fn with_mods(
+        mods: &[&str],
+    ) -> Result<std::sync::Arc<f4x_def::content::Content>, Box<dyn std::error::Error>> {
         use f4x_def::modding::{ModList, Part, GAME_VERSION};
-        let warlord = f4x_def::testdir::mods_dir().join("warlord");
-        let list = ModList::load(&[warlord], GAME_VERSION)?;
+        let dir = |m: &&str| f4x_def::testdir::mods_dir().join(m);
+        let list = ModList::load(&mods.iter().map(dir).collect::<Vec<_>>(), GAME_VERSION)?;
         let layers = list.layers(Part::Content);
         let base = f4x_def::testdir::shipped_dir();
         let dirs: Vec<&std::path::Path> = layers
@@ -2446,10 +2500,38 @@ mod tests {
             .map(|p| p.as_path())
             .chain([base.as_path()])
             .collect();
-        let content = std::sync::Arc::new(crate::setting::load_game(
+        Ok(std::sync::Arc::new(crate::setting::load_game(
             &dirs,
             &crate::setting::layers(&list),
-        )?);
+        )?))
+    }
+
+    #[test]
+    fn every_enchantment_and_curse_more_stuff_adds_is_worth_something_in_a_fight() -> TestResult {
+        let below = with_mods(&["caster_of_magic_2"])?;
+        let content = with_mods(&["caster_of_magic_2", "more_stuff"])?;
+        let spearmen = [UnitId::new(104 /* high_men_spearmen */); 3];
+        let fight = sample(&content, &spearmen, &spearmen);
+        let battle = f4x_core::rules::CastContext::Battle;
+        let mut judged = 0;
+        for (id, def) in content.rules.spells.iter() {
+            let new = below.rules.spells.try_get(id).is_none();
+            let harm = def
+                .effects
+                .iter()
+                .any(|r| r.when == f4x_def::rules::effects::Trigger::Passive);
+            if new && def.contexts.contains(&battle) && (harm || !def.casts.is_empty()) {
+                assert!(best_cast(&fight, id) > 0.0, "{}", def.id);
+                judged += 1;
+            }
+        }
+        assert!(judged > 0);
+        Ok(())
+    }
+
+    #[test]
+    fn the_battle_spells_warlord_adds_are_worth_something_in_a_fight() -> TestResult {
+        let content = with_mods(&["warlord"])?;
         let spearmen = [UnitId::new(104 /* high_men_spearmen */); 3];
         let fight = sample(&content, &spearmen, &spearmen);
         let mut judged = 0;

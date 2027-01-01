@@ -1,0 +1,6 @@
+// The ready-made wizards More Stuff changes (`wizards.ini`).
+(
+    change: [
+        (num: 6 /* rjak */, retorts: [19 /* spellweaver */, 16 /* charismatic */]),
+    ],
+)

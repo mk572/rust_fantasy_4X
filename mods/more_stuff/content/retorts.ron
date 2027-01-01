@@ -1,0 +1,16 @@
+// What More Stuff changes in the retorts (`MODDING.INI`, `retorts.ini`, `UnitCalc.CAS`). The spells some of them know from
+// the start are in `rules_settings.ron`.
+(
+    change: [
+        // `SageMasterFlatRP`.
+        (num: 7 /* sage_master */, research_per_turn: 25, help: Some(20292)),
+        (num: 14 /* runemaster */, help: Some(20293)),
+        (num: 15 /* conjurer */, help: Some(20294)),
+        (num: 18 /* cult_leader */, help: Some(20295)),
+        (num: 19 /* spellweaver */, cost: 1, excludes: [], overland_cost_cut: 25, help: Some(20296)),
+        (num: 22 /* tactician */, excludes: [], help: Some(20297), battle: [(units: Heroes, melee: 1, ranged: 1, defense: 1, resistance: 1, max_hp: 1)], tactics: Some((
+            surprises: false, home_bonus: (hit_percent: 10, block_percent: 10, on_foot: true), home_gives: [],
+            gives: [(Teleports, FirstStrike), (NonCorporeal, NegatesFirstStrike)],
+        ))),
+    ],
+)

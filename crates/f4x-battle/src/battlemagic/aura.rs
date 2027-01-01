@@ -23,6 +23,8 @@ pub(crate) struct Auras {
     pub beacon: i32,
     pub barrier: i32,
     pub linker: i32,
+    /// Armor for a side that defends outside a city.
+    pub defense_afield: i32,
     pub side_skills: Vec<SideSkill>,
     /// The most a horde of the race gives in percent.
     pub hordes: Vec<(RaceId, i32)>,
@@ -51,7 +53,7 @@ impl Auras {
         let holy_bonus = Ability::new(27 /* holy_bonus */);
         let to_all = Ability::new(55 /* resist_all */);
         let mut out = Auras::default();
-        let [mut holy, mut resist_all, mut prayer, mut leadership, mut beacon, mut barrier, mut linker] =
+        let [mut holy, mut resist_all, mut prayer, mut leadership, mut beacon, mut barrier, mut linker, mut afield] =
             std::array::from_fn(|_| Highest::default());
         for u in battle.active_units(side) {
             let effects = u.effects(rules);
@@ -74,6 +76,8 @@ impl Auras {
                     continue;
                 };
                 out.weathers_hurricane |= def.weathers_hurricane;
+                resist_all.see(def.side_resistance);
+                afield.see(def.side_defense_afield);
                 out.side_skills.extend(def.side_skill);
                 if let Some(pox) = def.pox {
                     out.poxes.push((u.race(), pox));
@@ -104,6 +108,7 @@ impl Auras {
         out.beacon = beacon.get();
         out.barrier = barrier.get();
         out.linker = linker.get();
+        out.defense_afield = afield.get();
         out
     }
 }

@@ -280,6 +280,7 @@ impl Battle {
     }
 
     pub(crate) fn curse_attackers(&mut self, rows: &SiegeCurses) {
+        let shared = rows.one_roll.then(|| self.roll(100));
         for id in self.enemies_of(Side::Defender) {
             let content = self.content.clone();
             let u = &self.units[id];
@@ -287,7 +288,7 @@ impl Battle {
             if rows.magic_immune_spared && proof(f4x_def::rules::damage_type::DamageType::Magic) {
                 continue;
             }
-            let mut roll = self.roll(100);
+            let mut roll = shared.unwrap_or_else(|| self.roll(100));
             for curse in &rows.curses {
                 if roll > curse.percent {
                     roll -= curse.percent;
@@ -306,7 +307,9 @@ impl Battle {
                     .resistance_below
                     .is_some_and(|r| u.own_resistance >= r)
                     || (curse.only_flying && !u.flag(UnitFlag::Flies))
-                    || (curse.spares_fantastic && u.is_fantastic());
+                    || (curse.spares_fantastic && u.is_fantastic())
+                    || curse.spares_abilities.iter().any(|&a| u.has(a))
+                    || u.race().is_some_and(|r| curse.spares_races.contains(&r));
                 if !proof && !spared && !(hero && curse.spares_heroes) {
                     self.lay_curse(id, curse.kind);
                 }
@@ -336,6 +339,8 @@ impl Battle {
             CurseKind::WarpDefense => warp(self, WarpKind::Defense),
             CurseKind::WarpResistance => warp(self, WarpKind::Resistance),
             CurseKind::Stasis => self.put_in_stasis(id),
+            CurseKind::Frozen(turns) => self.units[id].freeze(turns),
+            CurseKind::NoAmmo => self.units[id].set_ammo(0),
         }
     }
 
@@ -357,20 +362,51 @@ impl Battle {
 
     fn is_at_home(&self, u: &BattleUnit) -> bool {
         let home = &self.rules().ground.home;
-        let flagged: Vec<_> = home.iter().filter(|h| u.flag(h.flag)).collect();
-        if flagged.is_empty() {
+        let race = u.race();
+        let of_race = (self.rules().ground.home_races.iter())
+            .filter(|(r, _)| Some(*r) == race)
+            .map(|(_, on)| on);
+        let of_unit = (self.rules().ground.home_units.iter())
+            .filter(|(n, _)| Some(*n) == u.unit_id)
+            .map(|(_, on)| on);
+        let mut grounds = (home.iter().filter(|h| u.flag(h.flag)).map(|h| &h.on))
+            .chain(of_race)
+            .chain(of_unit)
+            .peekable();
+        if grounds.peek().is_none() {
             return false;
         }
         let ground = self.ground_at(u.cell);
-        flagged.iter().any(|h| h.on.contains(&ground))
+        grounds.any(|on| on.contains(&ground))
     }
 
     /// What a unit that knows the ground it stands on fights better by.
     pub(crate) fn home_bonus(&self, u: &BattleUnit) -> Option<HomeBonus> {
-        self.is_at_home(u).then(|| {
+        let bonus = self.bonus_at_home(u);
+        (self.is_at_home(u) && !(bonus.on_foot && u.flag(UnitFlag::Flies))).then_some(bonus)
+    }
+
+    fn bonus_at_home(&self, u: &BattleUnit) -> HomeBonus {
+        let ground = &self.rules().ground;
+        let creature = ground.home_creatures.filter(|_| u.is_fantastic());
+        creature.unwrap_or_else(|| {
             self.tactics(u.side)
-                .map_or(self.rules().ground.home_bonus, |t| t.home_bonus)
+                .filter(|_| ground.home_creatures.is_none() || !u.is_fantastic())
+                .map_or(ground.home_bonus, |t| t.home_bonus)
         })
+    }
+
+    /// What a unit that fights better at home shoots better by from higher ground.
+    pub(crate) fn vantage(&self, u: &BattleUnit) -> i32 {
+        let Some((ground, percent)) = self.rules().ground.vantage else {
+            return 0;
+        };
+        let knows = self.bonus_at_home(u) != HomeBonus::default();
+        if knows && u.has_ranged_attack() && self.ground_at(u.cell) == ground {
+            percent
+        } else {
+            0
+        }
     }
 
     pub(crate) fn given_by_ground(&self, u: &BattleUnit) -> UnitFlags {

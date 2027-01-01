@@ -1183,8 +1183,11 @@ impl World {
         } = host;
 
         let turned = match (&def.turns_land, target) {
-            (Some(turn), Some(Target::Tile(at))) => self.turn_land(turn, at, rng),
-            _ => None,
+            (Some(turn), Some(Target::Tile(at))) => {
+                self.turn_land(turn, at, rng).into_iter().collect()
+            }
+            (Some(turn), Some(Target::City(city))) => self.turn_city_land(turn, city, rng),
+            _ => Vec::new(),
         };
         self.store_runes(player, spell);
         let mut events = vec![Event::SpellCast { player, spell }];

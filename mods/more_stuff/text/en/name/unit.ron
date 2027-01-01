@@ -12,4 +12,161 @@
     2345: (text: "Viking Settlers", plural: true, short: "Settlers"),  // viking_settlers
     2240: "Longship",  // viking_longship
     2287: "Mud Maker",  // viking_mud_maker
+    2217: (text: "Rakemen", plural: true),  // gnome_rakemen
+    2218: (text: "Cucumbermen", plural: true),  // gnome_cucumbermen
+    2219: (text: "Pitchforkmen", plural: true),  // gnome_pitchforkmen
+    2220: (text: "Gnome Shamans", plural: true, short: "Shamans"),  // gnome_shamans
+    2221: (text: "Gnome Magicians", plural: true, short: "Magicians"),  // gnome_magicians
+    2222: "Scarecrow",  // gnome_scarecrow
+    2223: "Hot Air Balloon",  // gnome_hot_air_balloon
+    2224: (text: "Bug Spearmen", plural: true, short: "Spearmen"),  // bug_spearmen
+    2225: (text: "Bug Swordsmen", plural: true, short: "Swordsmen"),  // bug_swordsmen
+    2226: (text: "Bug Halberdiers", plural: true, short: "Halberdiers"),  // bug_halberdiers
+    2227: (text: "Bug Engineers", plural: true, short: "Engineers"),  // bug_engineers
+    2228: (text: "Mantises", plural: true),  // bug_mantises
+    2229: (text: "Maiden Queens", plural: true),  // bug_maiden_queens
+    2230: "Antlion",  // bug_antlion
+    2241: (text: "Birdman Spearmen", plural: true, short: "Spearmen"),  // birdman_spearmen
+    2242: (text: "Birdman Swordsmen", plural: true, short: "Swordsmen"),  // birdman_swordsmen
+    2243: (text: "Slingers", plural: true),  // birdman_slingers
+    2244: (text: "Birdman Bowmen", plural: true, short: "Bowmen"),  // birdman_bowmen
+    2245: (text: "Horsebowmen", plural: true),  // birdman_horsebowmen
+    2246: (text: "Medicine Men", plural: true),  // birdman_medicine_men
+    2247: (text: "Birdman Engineers", plural: true, short: "Engineers"),  // birdman_engineers
+    2248: "Thunderbird",  // birdman_thunderbird
+    2249: (text: "Canoes", plural: true),  // birdman_canoes
+    2264: "Ferryboat",  // gnome_ferryboat
+    2265: "Floating Hive",  // bug_floating_hive
+    2288: (text: "Draugr Spearmen", plural: true, short: "Spearmen"),  // draugr_spearmen
+    2289: (text: "Draugr Swordsmen", plural: true, short: "Swordsmen"),  // draugr_swordsmen
+    2290: (text: "Draugr Bowmen", plural: true, short: "Bowmen"),  // draugr_bowmen
+    2291: (text: "Voodoo Priests", plural: true),  // draugr_voodoo_priests
+    2292: (text: "Necromancers", plural: true),  // draugr_necromancers
+    2293: "Lich King",  // draugr_lich_king
+    2294: (text: "Mummies", plural: true),  // draugr_mummies
+    2295: (text: "Goblin Spearmen", plural: true, short: "Spearmen"),  // ms_goblin_spearmen
+    2296: (text: "Goblin Swordsmen", plural: true, short: "Swordsmen"),  // ms_goblin_swordsmen
+    2297: (text: "Poison Archers", plural: true),  // ms_goblin_poison_archers
+    2298: (text: "Goblin Shamans", plural: true, short: "Shamans"),  // ms_goblin_shamans
+    2299: (text: "Goblin Magicians", plural: true, short: "Magicians"),  // ms_goblin_magicians
+    2300: (text: "Goblin Engineers", plural: true, short: "Engineers"),  // ms_goblin_engineers
+    2301: (text: "Hobgoblins", plural: true),  // ms_goblin_hobgoblins
+    2302: (text: "Ogres", plural: true),  // ms_goblin_ogres
+    2303: (text: "Spider Riders", plural: true),  // ms_goblin_spider_riders
+    2304: (text: "Goblin Boat", short: "Boat"),  // ms_goblin_boat
+    2305: (text: "Goblin Galley", short: "Galley"),  // ms_goblin_galley
+    2306: "Ballista",  // ms_goblin_ballista
+    2307: (text: "Atlantean Halberdiers", plural: true, short: "Halberdiers"),  // atlantean_halberdiers
+    2308: (text: "Atlantean Spearmen", plural: true, short: "Spearmen"),  // atlantean_spearmen
+    2309: (text: "Atlantean Swordsmen", plural: true, short: "Swordsmen"),  // atlantean_swordsmen
+    2310: (text: "Atlantean Archers", plural: true, short: "Archers"),  // atlantean_archers
+    2311: (text: "Atlantean Cavalry", plural: true, short: "Cavalry"),  // atlantean_cavalry
+    2312: (text: "Atlantean Priests", plural: true, short: "Priests"),  // atlantean_priests
+    2313: (text: "Atlantean Magicians", plural: true, short: "Magicians"),  // atlantean_magicians
+    2314: (text: "Atlantean Engineers", plural: true, short: "Engineers"),  // atlantean_engineers
+    2315: (text: "Atlantean War Monks", plural: true, short: "War Monks"),  // atlantean_war_monks
+    2316: "Dragon Lord",  // atlantean_dragon_lord
+    2317: (text: "Atlantean Barge", short: "Barge"),  // atlantean_barge
+    2318: "Submarine",  // atlantean_submarine
+    2319: "Battle Barge",  // atlantean_battle_barge
+    2320: "Zeppelin",  // atlantean_zeppelin
+    2321: "Fire Catapult",  // atlantean_fire_catapult
+    2332: (text: "Ninjas", plural: true),  // atlantean_ninjas
+    2337: "Lich",  // draugr_lich
+    2338: (text: "Oathbreakers", plural: true),  // draugr_oathbreakers
+    2339: "Ghost Ship",  // draugr_ghost_ship
+    2343: (text: "Gnome Settlers", plural: true, short: "Settlers"),  // gnome_settlers
+    2344: (text: "Bug Settlers", plural: true, short: "Settlers"),  // bug_settlers
+    2346: (text: "Birdman Settlers", plural: true, short: "Settlers"),  // birdman_settlers
+    2347: (text: "Draugr Settlers", plural: true, short: "Settlers"),  // draugr_settlers
+    2348: (text: "Goblin Settlers", plural: true, short: "Settlers"),  // ms_goblin_settlers
+    2349: (text: "Atlantean Settlers", plural: true, short: "Settlers"),  // atlantean_settlers
+    2365: (text: "Fox Riders", plural: true),  // gnome_fox_riders
+    2324: "Little Dragon",  // little_dragon
+    2251: (text: "Oathbreakers", plural: true),  // oathbreakers
+    2252: "Awakened Tree",  // awakened_tree
+    2322: "Lobster",  // lobster
+    2323: (text: "Hornets", plural: true),  // hornets
+    2325: (text: "Flying Bulls", plural: true),  // flying_bulls
+    2326: "Lich",  // lich
+    2327: "Lich King",  // lich_king
+    2328: (text: "Mummies", plural: true),  // mummies
+    2351: (text: "Wolves", plural: true),  // wolves
+    2356: (text: "Griffins", plural: true),  // griffins
+    2357: (text: "Mammoths", plural: true),  // mammoths
+    2358: "Old Willow",  // old_willow
+    2359: "Sprout",  // sprout
+    2360: (text: "Harpies", plural: true),  // harpies
+    2361: (text: "Winged Monkeys", plural: true),  // winged_monkeys
+    2362: (text: "Sirens", plural: true),  // sirens
+    2366: "Sea Serpent",  // sea_serpent
+    2367: (text: "Imps", plural: true),  // imps
+    2368: (text: "Tinmen", plural: true),  // tinmen
+    2369: "Wizard Eye",  // wizard_eye
+    2216: (text: "Halfling Adventurers", plural: true, short: "Adventurers"),  // halfling_adventurers
+    2253: (text: "Barbarian Cog", short: "Cog"),  // barbarian_cog
+    2254: (text: "Beastmen Dromon", short: "Dromon"),  // beastmen_dromon
+    2255: (text: "Dark Elven Barque", short: "Barque"),  // dark_elf_barc
+    2256: (text: "Dwarven Steamboat", short: "Steamboat"),  // dwarven_steamboat
+    2257: (text: "Gnoll Trireme", short: "Trireme"),  // gnoll_trireme
+    2258: (text: "Halfling Ferryboat", short: "Ferryboat"),  // halfling_ferryboat
+    2259: (text: "High Elven Barque", short: "Barque"),  // high_elf_barc
+    2260: (text: "High Men Caravel", short: "Caravel"),  // high_men_caravel
+    2261: (text: "Klackon Beetleship", short: "Beetleship"),  // klackon_beetleship
+    2262: (text: "Nomad Dhow", short: "Dhow"),  // nomad_dhow
+    2263: (text: "Troll Hulk", short: "Hulk"),  // troll_hulk
+    2266: (text: "Barbarian Galley", short: "Galley"),  // barbarian_galley
+    2267: (text: "Beastmen Galley", short: "Galley"),  // beastmen_galley
+    2268: (text: "Dark Elven Galley", short: "Galley"),  // dark_elf_galley
+    2269: (text: "Dwarven Galley", short: "Galley"),  // dwarven_galley
+    2270: (text: "Gnoll Galley", short: "Galley"),  // gnoll_galley
+    2271: (text: "High Elven Galley", short: "Galley"),  // high_elf_galley
+    2272: (text: "High Men Galley", short: "Galley"),  // high_men_galley
+    2273: (text: "Klackon Galley", short: "Galley"),  // klackon_galley
+    2274: (text: "Nomad Galley", short: "Galley"),  // nomad_galley
+    2275: (text: "Troll Galley", short: "Galley"),  // troll_galley
+    2277: (text: "Barbarian Warship", short: "Warship"),  // barbarian_warship
+    2278: (text: "Dwarven Warship", short: "Warship"),  // dwarven_warship
+    2279: (text: "High Men Warship", short: "Warship"),  // high_men_warship
+    2280: (text: "Troll Warship", short: "Warship"),  // troll_warship
+    2281: (text: "Beastmen Onager", short: "Onager"),  // beastmen_onager
+    2282: (text: "Dark Elven Dryad", short: "Dryad"),  // dark_elf_dryad
+    2283: (text: "High Elven Dryad", short: "Dryad"),  // high_elf_dryad
+    2284: (text: "High Men Warwolf", short: "Warwolf"),  // high_men_warwolf
+    2285: (text: "Nomad Trebuchet", short: "Trebuchet"),  // nomad_trebuchet
+    2286: (text: "Troll Rock Throwers", short: "Rock Throwers"),  // ms_troll_rock_throwers
+    2329: (text: "High Elven Druids", plural: true, short: "Druids"),  // high_elf_druids
+    2331: (text: "Klackon Space Beetle", short: "Space Beetle"),  // klackon_space_beetle
+    2333: (text: "Orcish Trireme", short: "Trireme"),  // orc_trireme
+    2334: (text: "Orcish Galley", short: "Galley"),  // orc_galley
+    2335: (text: "Orcish Warship", short: "Warship"),  // orc_warship
+    2336: (text: "Orcish Catapult", short: "Catapult"),  // orc_catapult
+    2350: (text: "Nomad Camel Riders", plural: true, short: "Camel Riders"),  // nomad_camel_riders
+    2352: (text: "Halfling Boar Riders", plural: true, short: "Boar Riders"),  // halfling_boar_riders
+    2353: (text: "Orcish Crossbowmen", plural: true, short: "Crossbowmen"),  // ms_orc_crossbowmen
+    2354: (text: "High Men Crossbowmen", plural: true, short: "Crossbowmen"),  // ms_high_men_crossbowmen
+    2363: (text: "Klackon Sacred Scarab", short: "Sacred Scarab"),  // klackon_sacred_scarab
+    2364: (text: "Klackon Flamethrowers", plural: true, short: "Flamethrowers"),  // klackon_flamethrowers
+    2373: (text: "Gnoll Marauders", plural: true, short: "Marauders"),  // ms_gnoll_marauders
+    2374: (text: "Dwarven Goat Riders", plural: true, short: "Goat Riders"),  // dwarven_goat_riders
+    2213: "Spider Queen",  // spider_queen
+    2214: "Moose Lord",  // moose_lord
+    2215: "Centaur",  // centaur
+    2330: "Impostor",  // impostor
+    2355: "Pirate",  // pirate
+    2370: "Mammoth Rider",  // mammoth_rider
+    2371: "Beast",  // beast
+    2372: "Apprentice",  // apprentice
+    2201: "Snow Queen",  // snow_queen
+    2202: "Hag",  // hag
+    2203: "Pack Leader",  // pack_leader
+    2204: "Burglar",  // burglar
+    2205: "Engineer",  // ms_engineer
+    2206: "Shadow Dancer",  // shadow_dancer
+    2207: "Tamer",  // tamer
+    2208: "Vamp",  // vamp
+    2209: "Viking",  // viking_hero
+    2210: "Pilgrim",  // pilgrim
+    2211: "Voodoo Priestess",  // voodoo_priestess
+    2212: "Archer",  // ms_archer
 }

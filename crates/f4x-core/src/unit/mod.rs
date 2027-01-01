@@ -342,6 +342,14 @@ impl<'a> UnitView<'a> {
         }
     }
 
+    /// What an option of the game gives units of this kind.
+    pub(crate) fn option_gifts(&self, unit: hecs::Entity) -> impl Iterator<Item = Ability> + 'a {
+        let id = self.unit_def(unit).map(|d| d.num);
+        (self.content.rules.battle.options.unit_gifts.iter())
+            .filter(move |(u, _)| Some(u.num()) == id)
+            .map(|&(_, a)| a)
+    }
+
     pub fn unit_is_stealthy(&self, unit: hecs::Entity) -> bool {
         self.hidden_by_carrier(unit) || self.stealthy_by_itself(unit)
     }

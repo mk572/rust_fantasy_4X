@@ -168,5 +168,24 @@ impl World {
             })
             .collect();
         process(&mut self.ecs, &self.content, Some(player), &enlightened);
+        self.drill_garrisons(player);
+    }
+
+    fn drill_garrisons(&mut self, player: crate::player::PlayerId) {
+        for city in self.player_cities(player) {
+            let drill: u32 = self
+                .city_buildings(city)
+                .into_iter()
+                .map(|b| self.content.rules.buildings.get(b).garrison_xp)
+                .sum();
+            let Some(at) = self.city_position(city).filter(|_| drill > 0) else {
+                continue;
+            };
+            for unit in self.units().units_at(at) {
+                if self.units().unit_owner(unit) == Some(player) {
+                    self.gain_xp(unit, drill);
+                }
+            }
+        }
     }
 }

@@ -1,0 +1,52 @@
+// The settings of a new game that More Stuff changes, and the score options it adds (`Scoring.ini`).
+Patch(
+    // `HELP.TXT`, the retorts.
+    spell_library: (retort_known: {
+        14 /* runemaster */: [201 /* dispel_magic */], 15 /* conjurer */: [202 /* summoning_circle */],
+        19 /* spellweaver */: [205 /* detect_magic */], 22 /* tactician */: [207 /* summon_hero */],
+    }),
+    score_options: More([
+        // `EnterCombat.CAS`: the units that can also be called in battle.
+        (num: 30 /* Sticky Lair Monsters */, score_percent: 120, tab: Some(8), rules: (battle: (unit_gifts: [
+            (152 /* troll_war_trolls */, 133 /* regeneration_0 */), (153 /* troll_war_mammoths */, 133), (174 /* zombies */, 133),
+            (187 /* earth_elemental */, 133), (191 /* phantom_beast */, 133), (192 /* phantom_warriors */, 133),
+            (194 /* air_elemental */, 133), (2251 /* oathbreakers */, 133), (2252 /* awakened_tree */, 133), (2324 /* little_dragon */, 133),
+        ]))),
+        // `EnterGame.CAS`, to the option Paradise.
+        (num: 31 /* Adamantium First */, score_percent: 10, tab: Some(3), rules: (fortress: [(of: Human, ore: Some(2 /* adamantium_ore */))])),
+        (num: 32 /* Hoardmaster */, score_percent: 90, tab: Some(3), rules: (fortress: [(of: All, buildings: [2054 /* dragon_hoard */])])),
+        (num: 33 /* Ancient Culture */, score_percent: 90, tab: Some(3), rules: (fortress: [(of: All, race_buildings: [
+            (0 /* barbarian */, 2048 /* ms_brewery */), (1 /* beastmen */, 2059 /* labyrinth */),
+            (2 /* dark_elf */, 2062 /* dark_castle */), (3 /* draconian */, 2053 /* altar_of_fire */),
+            (4 /* dwarven */, 2054 /* dragon_hoard */), (5 /* gnoll */, 2057 /* ms_fighters_guild */),
+            (6 /* halfling */, 2048 /* ms_brewery */), (7 /* high_elf */, 2047 /* tree_of_light */),
+            (8 /* high_men */, 2045 /* monastery */), (9 /* klackon */, 2050 /* broken_device */),
+            (10 /* lizardman */, 2039 /* moldy_walls */), (11 /* nomad */, 2064 /* ms_caravanserai */),
+            (12 /* orc */, 2048 /* ms_brewery */), (13 /* troll */, 2060 /* witchhouse */),
+            (22 /* gnome */, 2039 /* moldy_walls */), (23 /* bug */, 2052 /* tunnels */),
+            (24 /* viking */, 2060 /* witchhouse */), (25 /* birdman */, 2056 /* sacrificial_altar */),
+            (26 /* draugr */, 2069 /* tomb */), (27 /* ms_goblin */, 2060 /* witchhouse */),
+            (28 /* atlantean */, 2065 /* sea_maze */),
+        ])])),
+        (num: 34 /* Start With Hero */, score_percent: 90, tab: Some(6), rules: (human_start_hero: [
+            (0 /* barbarian */, 1 /* barbarian */), (1 /* beastmen */, 2371 /* beast */),
+            (2 /* dark_elf */, 2372 /* apprentice */), (3 /* draconian */, 17 /* draconian */),
+            (4 /* dwarven */, 0 /* dwarf */), (5 /* gnoll */, 2203 /* pack_leader */),
+            (6 /* halfling */, 5 /* bard */), (7 /* high_elf */, 10 /* druid */), (8 /* high_men */, 7 /* healer */),
+            (9 /* klackon */, 21 /* rogue */), (10 /* lizardman */, 2355 /* pirate */),
+            (11 /* nomad */, 3 /* dervish */), (12 /* orc */, 338 /* orc_archer */),
+            (13 /* troll */, 2370 /* mammoth_rider */), (22 /* gnome */, 2 /* sage */), (23 /* bug */, 21 /* rogue */),
+            (24 /* viking */, 8 /* huntress */), (25 /* birdman */, 2330 /* impostor */),
+            (26 /* draugr */, 18 /* witch */), (27 /* ms_goblin */, 2355 /* pirate */),
+            (28 /* atlantean */, 11 /* war_monk */),
+        ])),
+        // `EcoGold.CAS`, `EcoPower.CAS`, `EcoSkill.CAS`.
+        (num: 35 /* Aristocrat */, score_percent: 1, tab: Some(6), rules: (fortress: [(of: Human, gold: 100)])),
+        (num: 36 /* Power Outlet */, score_percent: 1, tab: Some(5), rules: (fortress: [(of: Human, power: 100)])),
+        (num: 37 /* Skilled Wizard */, score_percent: 1, tab: Some(5), rules: (fortress: [(of: Human, skill: 100)])),
+        // `EndofCombat.CAS`.
+        (num: 38 /* Bookworm */, score_percent: 75, tab: Some(6), rules: (book_prize: Some((one_in: Some(5), spells: [(3, 1, 0, 0), (1, 1, 1, 0), (1, 1, 1, 1)])))),
+        (num: 39 /* Paradise */, score_percent: 100, tab: Some(7), rules: (start_relations: Some(Allied))),
+        (num: 40 /* World of Hate */, score_percent: 100, tab: Some(7), excludes: [39], rules: (start_relations: Some(AtWar))),
+    ]),
+)

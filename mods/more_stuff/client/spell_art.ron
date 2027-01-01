@@ -1,0 +1,17 @@
+// The pictures of the spells More Stuff adds, copied from the mod by `f4x-extract mod-art`.
+(
+    spells: {
+        2250 /* gold_rush */: [(file: "spells/gold_rush/global", role: Global)],
+        2251 /* nautic_mastery */: [(file: "spells/nautic_mastery/global", role: Global)],
+        2258 /* wheel_of_fortune */: [(file: "spells/wheel_of_fortune/global", role: Global)],
+        2270 /* planar_mastery */: [(file: "spells/planar_mastery/global", role: Global)],
+        2271 /* equality */: [(file: "spells/equality/global", role: Global)],
+        2242 /* sanctuary */: [(file: "spells/sanctuary/city", role: City)],
+        2256 /* retreat */: [(file: "spells/retreat/city", role: City)],
+        2262 /* mockery */: [(file: "spells/mockery/city", role: City)],
+        2268 /* arcane_gate */: [(file: "spells/arcane_gate/city", role: City)],
+        2289 /* magic_mushrooms */: [(file: "spells/magic_mushrooms/city", role: City)],
+        2291 /* lagoon */: [(file: "spells/lagoon/city", role: City)],
+        2239 /* snowstorm */: [(file: "spells/snowstorm/field", role: FieldIcon)],
+    },
+)

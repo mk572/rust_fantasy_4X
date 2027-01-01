@@ -79,6 +79,9 @@ pub struct BattleUnit {
     /// Turns of its side that frost still holds it.
     #[serde(default)]
     pub frozen: u32,
+    /// A spell lets it teleport until its turn ends.
+    #[serde(default)]
+    pub teleports_now: bool,
     /// Casting skill and the mana it gets back each turn, from an aether surge.
     #[serde(default)]
     pub surge_mana: i32,
@@ -426,6 +429,7 @@ impl BattleUnit {
             given_by_ground: Default::default(),
             ground: None,
             frozen: 0,
+            teleports_now: false,
             surge_mana: 0,
             surge_regain: 0,
             resurrected: None,
@@ -698,7 +702,7 @@ impl BattleUnit {
     }
 
     pub fn moves_instantly(&self) -> bool {
-        self.flag(UnitFlag::Teleports)
+        self.teleports_now || self.flag(UnitFlag::Teleports)
     }
 
     pub fn on_the_ground(&self) -> bool {

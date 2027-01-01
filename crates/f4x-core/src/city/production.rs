@@ -178,6 +178,7 @@ impl Economy<'_> {
                     return Err(ProductionError::NotCoastal);
                 }
                 if !self.city_has_terrain(city, &def.terrain)
+                    || !self.city_has_each_terrain(city, &def.all_terrain)
                     || (def.river && !self.city_has_river(city))
                 {
                     return Err(ProductionError::WrongTerrain);
@@ -344,6 +345,12 @@ impl Economy<'_> {
             .is_ok_and(|at| self.site_has_terrain(*at, classes))
     }
 
+    pub fn city_has_each_terrain(&self, city: hecs::Entity, classes: &[TerrainClass]) -> bool {
+        classes
+            .iter()
+            .all(|c| self.city_has_terrain(city, std::slice::from_ref(c)))
+    }
+
     fn site_has_terrain(&self, at: Position, classes: &[TerrainClass]) -> bool {
         let Some(map) = self.map else {
             return false;
@@ -457,7 +464,11 @@ impl Economy<'_> {
             ProductionItem::Building(b) => {
                 let def = rules.buildings.get(b);
                 let cut = self.building_discount(city, &def.discounts);
-                def.cost * (100 - cut.min(100)) / 100
+                let more = self
+                    .city_race(city)
+                    .map_or(0, |r| rules.races.get(r).building_cost_percent);
+                let percent = (100 + more - cut.min(100) as i32).max(0) as u32;
+                def.cost * percent / 100
             }
             ProductionItem::Unit(u) => {
                 let def = rules.units.get(u);
@@ -1427,11 +1438,20 @@ impl World {
             .is_some_and(|d| d.movement == crate::rules::MovementType::Sailing);
         'gifts: for mut gift in gifts {
             loop {
+                if let UnitGift::OneOf(choices) = gift {
+                    if let Some(one) = (!choices.is_empty())
+                        .then(|| &choices[rng.roll(choices.len() as u32) as usize - 1])
+                    {
+                        self.apply_gifts(city, unit, owner, from, one, own, rng);
+                    }
+                    continue 'gifts;
+                }
                 let (holds, inner) = match gift {
                     UnitGift::When { condition, gift } => {
                         let facts = f4x_def::rules::facts::Facts {
                             abilities: self.units().unit_abilities(unit),
                             kind: self.units().unit_def(unit).map(|d| d.kind),
+                            owner_keeps: self.wizard(owner).map(|w| w.global()).unwrap_or_default(),
                             ..Default::default()
                         };
                         (f4x_def::rules::facts::eval(condition, &facts), gift)
@@ -1467,6 +1487,7 @@ impl World {
                 // Unwrapped above.
                 UnitGift::When { .. }
                 | UnitGift::Chance { .. }
+                | UnitGift::OneOf(_)
                 | UnitGift::WithBuilding { .. }
                 | UnitGift::Only { .. }
                 | UnitGift::Except { .. }
@@ -1568,6 +1589,19 @@ impl World {
                             .is_some_and(|stats| stats.get(&n).is_some_and(|v| v.floor() > 0))
                     });
                     has.then(|| (*stat, *op, value.floor()))
+                }
+                UnitGift::PerCount {
+                    stat,
+                    per,
+                    value,
+                    needs,
+                } => {
+                    let has = needs.is_none_or(|n| {
+                        own.and_then(|stats| stats.get(&n))
+                            .is_some_and(|v| v.floor() > 0)
+                    });
+                    let amount = value * self.economy().count_in_city(city, *per) as i32;
+                    (has && amount != 0).then_some((*stat, ModOp::Add, amount))
                 }
                 UnitGift::ByOre {
                     stat,

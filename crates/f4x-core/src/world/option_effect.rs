@@ -4,7 +4,7 @@ use crate::diplomacy::Treaty;
 use crate::player::PlayerId;
 use crate::world::{Event, World};
 use f4x_def::content::Content;
-use f4x_def::settings::score_option::{FinalWar, OptionRules, TributePeace};
+use f4x_def::settings::score_option::{FinalWar, OptionRules, StartRelations, TributePeace};
 
 /// The changes that are changes of the content; `rank` is that of the level the game is played on.
 pub fn change_content(content: &mut Content, options: &OptionRules, rank: u8) {
@@ -84,6 +84,25 @@ impl World {
     pub fn turn_all_against_human(&mut self) {
         if self.option_rules().all_against_human {
             self.fix_diplomacy();
+        }
+    }
+
+    /// The start of a game in which all wizards know each other, as allies or as enemies.
+    pub fn start_relations(&mut self) {
+        let Some(relations) = self.option_rules().start_relations else {
+            return;
+        };
+        let wizards: Vec<PlayerId> = (crate::diplomacy::wizards(self).into_iter())
+            .filter(|&p| !self.out_of_diplomacy(p))
+            .collect();
+        for (i, &a) in wizards.iter().enumerate() {
+            for &b in &wizards[i + 1..] {
+                self.make_contact(a, b);
+                match relations {
+                    StartRelations::Allied => self.start_treaty(a, b, Treaty::Alliance),
+                    StartRelations::AtWar => self.declare_war(a, b),
+                }
+            }
         }
     }
 

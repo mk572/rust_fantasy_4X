@@ -1,4 +1,10 @@
 // The pictures of the races More Stuff adds: the townsfolk are the mod's, the neutral player's are the Barbarians'.
 [
     (num: 24 /* viking */, citizens: Some("townsfolk/viking"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/barbarian/portrait"), gem: Some("neutral/barbarian/gem"), hall: Some("neutral/barbarian/hall")),
+    (num: 22 /* gnome */, citizens: Some("townsfolk/gnome"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/halfling/portrait"), gem: Some("neutral/halfling/gem"), hall: Some("neutral/halfling/hall")),
+    (num: 23 /* bug */, citizens: Some("townsfolk/bug"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/klackon/portrait"), gem: Some("neutral/klackon/gem"), hall: Some("neutral/klackon/hall")),
+    (num: 25 /* birdman */, citizens: Some("townsfolk/birdman"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/nomad/portrait"), gem: Some("neutral/nomad/gem"), hall: Some("neutral/nomad/hall")),
+    (num: 26 /* draugr */, citizens: Some("townsfolk/draugr"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/troll/portrait"), gem: Some("neutral/troll/gem"), hall: Some("neutral/troll/hall")),
+    (num: 27 /* ms_goblin */, citizens: Some("townsfolk/ms_goblin"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/orc/portrait"), gem: Some("neutral/orc/gem"), hall: Some("neutral/orc/hall")),
+    (num: 28 /* atlantean */, citizens: Some("townsfolk/atlantean"), townsfolk: 0, score_icon: Some(15), portrait: Some("neutral/high_men/portrait"), gem: Some("neutral/high_men/gem"), hall: Some("neutral/high_men/hall")),
 ]

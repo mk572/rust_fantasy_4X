@@ -110,7 +110,7 @@ impl App {
 
     pub fn open_test_prize(&mut self, kind: &str) {
         let retort = self.game.content().rules.config.renown.book_prize.as_ref();
-        let retort = retort.map(|p| p.retort);
+        let retort = retort.and_then(|p| p.retort);
         match Realm::from_alias(kind) {
             Some(realm) => self.announce_prize(Some(realm), None),
             None => self.announce_prize(None, retort),

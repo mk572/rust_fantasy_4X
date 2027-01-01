@@ -106,6 +106,9 @@ pub struct RaceDef {
     pub research_per_citizen: i32,
     #[serde(default)]
     pub trade_percent: i32,
+    /// So many percent more for each building in a city of the race.
+    #[serde(default)]
+    pub building_cost_percent: i32,
     /// Eighths of a citizen a square.
     #[serde(default)]
     pub room_per_terrain: Vec<(crate::map::TerrainClass, u32)>,
@@ -315,7 +318,7 @@ pub struct HeroTemplate {
     pub abilities: Vec<Id<AbilityDef>>,
     pub casting_skill: u32,
     #[serde(default)]
-    pub mana_base: u32,
+    pub mana_base: i32,
     pub spells: Vec<Id<SpellDef>>,
     #[serde(default)]
     pub gender: crate::text::Gender,
@@ -434,6 +437,12 @@ pub enum BattleGround {
 pub struct LandTurn {
     pub on: Vec<crate::map::TerrainClass>,
     pub becomes: crate::map::TerrainClass,
+    /// Cast on a city, only the squares next to it; otherwise all its land.
+    #[serde(default)]
+    pub next_to_city: bool,
+    /// Only where nothing lies.
+    #[serde(default)]
+    pub bare: bool,
     /// What the changed land may bring to light, where nothing lies yet, and how many times in a hundred.
     #[serde(default)]
     pub deposit: Option<(crate::map::FeatureId, u32)>,
@@ -566,8 +575,12 @@ impl UnitDef {
         self.flags.contains(UnitFlag::Settles)
     }
 
+    pub fn founds_or_paves(&self) -> bool {
+        self.is_settler() || self.stat(Stat::Construction) > 0.0
+    }
+
     pub fn is_worker(&self) -> bool {
-        self.is_settler() || self.stat(Stat::Construction) > 0.0 || self.can_meld()
+        self.founds_or_paves() || self.can_meld()
     }
 
     pub fn is_fighter(&self) -> bool {
@@ -575,6 +588,15 @@ impl UnitDef {
             && !self.is_worker()
             && self.movement != MovementType::Sailing
     }
+}
+
+/// What those who live by spoils are paid for. Several of them on a side get no more than one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Booty {
+    /// Up to so much gold, by one roll, for each enemy ship lost.
+    Ships(u32),
+    /// So much gold for each level of a killed enemy hero.
+    HeroLevels(u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -669,6 +691,15 @@ pub struct AbilityDef {
     pub wound: Option<Wound>,
     #[serde(default)]
     pub side_healing: i32,
+    /// Resistance for every unit of its side, like Resistance to All, without the level that other abilities share.
+    #[serde(default)]
+    pub side_resistance: i32,
+    /// The gold its wizard gets when a battle is won in which the bearer lives to the end.
+    #[serde(default)]
+    pub booty: Option<Booty>,
+    /// Armor for every unit of the bearer's side while it defends outside a city; only the highest counts.
+    #[serde(default)]
+    pub side_defense_afield: i32,
     #[serde(default)]
     pub amplifies_spells: bool,
     #[serde(default)]
@@ -748,6 +779,13 @@ pub struct AbilityDef {
     #[serde(default)]
     pub flags: Vec<super::unit_flag::UnitFlag>,
     pub effects: Vec<EffectRule>,
+}
+
+impl AbilityDef {
+    /// It does nothing but wound its bearer.
+    pub fn is_curse(&self) -> bool {
+        self.turn_wound > 0 && self.effects.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -923,8 +961,12 @@ pub struct BuildingDef {
     pub shape: u8,
     #[serde(default)]
     pub coastal: bool,
+    /// Any one of these in the city's land.
     #[serde(default)]
     pub terrain: Vec<crate::map::TerrainClass>,
+    /// Every one of these in the city's land.
+    #[serde(default)]
+    pub all_terrain: Vec<crate::map::TerrainClass>,
     #[serde(default)]
     pub river: bool,
     #[serde(default)]
@@ -962,6 +1004,9 @@ pub struct BuildingDef {
     /// The curses the attackers of its city may come under as a battle begins.
     #[serde(default)]
     pub siege_curses: Option<super::battle_ground::SiegeCurses>,
+    /// Nothing but the end of its city takes it down.
+    #[serde(default)]
+    pub lasts: bool,
     #[serde(default)]
     pub cover: Vec<SiegeCover>,
     #[serde(default)]
@@ -975,6 +1020,9 @@ pub struct BuildingDef {
     pub housing_percent: i32,
     #[serde(default)]
     pub heal_divisor: u32,
+    /// Experience its wizard's units in the city gain each turn, above what every unit gains.
+    #[serde(default)]
+    pub garrison_xp: u32,
     #[serde(default)]
     pub neutral_from: Option<u32>,
     #[serde(default)]
@@ -1196,6 +1244,8 @@ pub enum UnitGift {
         percent: u32,
         gift: Box<UnitGift>,
     },
+    /// The gifts of one of these, each as likely as the others.
+    OneOf(Vec<Vec<UnitGift>>),
     /// The city smiths the weapons of the finest ore in reach, as an alchemists' guild does.
     OreWeapons,
     /// Weapons this much finer than the unit would start with.
@@ -1229,6 +1279,14 @@ pub enum UnitGift {
     Cast {
         spell: Id<SpellDef>,
         charges: i32,
+    },
+    /// So much of the stat for each of something the city has.
+    PerCount {
+        stat: Stat,
+        per: CityCount,
+        value: i32,
+        #[serde(default)]
+        needs: Option<Stat>,
     },
     ByOre {
         stat: Stat,
@@ -1483,6 +1541,8 @@ pub struct RetortBattle {
     pub resistance: i32,
     pub to_hit: i32,
     pub to_block: i32,
+    /// Hit points of each figure.
+    pub max_hp: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1824,7 +1884,8 @@ pub struct SpellDef {
     #[serde(default)]
     pub needs: Vec<SpellNeed>,
     /// The battle spells this one casts together: on its target, on the field, or (for one aimed
-    /// at a unit of the caster's, cast on none) on every unit of the caster. An ability its row
+    /// at a unit, cast on none) on every unit of the caster, or every enemy it may be cast on
+    /// that `unit_only` of this one names. An ability its row
     /// takes away is then taken from every unit of the other side.
     #[serde(default)]
     pub casts: Vec<Id<SpellDef>>,
@@ -1993,6 +2054,12 @@ pub struct SpellDef {
     pub land_work: Vec<LandWork>,
     #[serde(default)]
     pub turns_land: Option<LandTurn>,
+    /// The chance each turn that everybody in the city it lies on rebels until the next.
+    #[serde(default)]
+    pub riot_percent: u32,
+    /// The casters who defend the city it lies on have 1 more mana for each so many turns of the game.
+    #[serde(default)]
+    pub garrison_mana_turns: Option<u32>,
     /// Cast by a wizard who keeps this global enchantment, the harm stays on the unit for good: a Stasis
     /// never ends, a curse outlasts its battle, and neither can be dispelled.
     #[serde(default)]
@@ -2757,6 +2824,9 @@ pub struct BattleRules {
     pub wall_defence: i32,
     pub city_defence: i32,
     pub call_lightning_strength: i32,
+    /// Hit points a turn lost by a unit that stands in water it cannot cross.
+    #[serde(default)]
+    pub flooded_wound: u32,
     pub wall_of_fire_strength: i32,
     pub node_counter_strength: u32,
     pub node_aura_bonus: i32,
@@ -3360,11 +3430,11 @@ impl WizardRules {
         if skill <= 0 {
             return 0;
         }
-        (skill + self.hero_mana_skill_add)
+        let of_skill = (skill + self.hero_mana_skill_add)
             * (level + self.hero_mana_level_add)
             * self.hero_mana_percent
-            / 100
-            + mana_base
+            / 100;
+        (of_skill + mana_base).max(0)
     }
 }
 
@@ -3690,6 +3760,9 @@ pub struct HungryRecruits {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct CityRules {
+    /// Units that hold a city take up the weapons it makes, if those are better than their own.
+    #[serde(default)]
+    pub arms_victors: bool,
     /// Those of the game's score options (`World::option_rules`), no part of the file.
     #[serde(skip)]
     pub fortress_gifts: Vec<crate::settings::score_option::FortressGift>,

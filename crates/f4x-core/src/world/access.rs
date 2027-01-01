@@ -306,6 +306,18 @@ impl World {
         self.add_city_enchantment(city, spell, caster);
     }
 
+    /// The spell takes effect on the city, without its price.
+    pub fn scenario_cast_on_city(
+        &mut self,
+        player: PlayerId,
+        spell: SpellId,
+        city: hecs::Entity,
+        rng: &mut crate::world::rng::GameRng,
+    ) -> Vec<crate::world::Event> {
+        let target = crate::rules::exec::Target::City(city);
+        self.resolve_cast(player, spell, Some(target), rng)
+    }
+
     /// A wizard begins the game with a global enchantment known and cast.
     pub fn start_with_global(&mut self, player: PlayerId, spell: SpellId) {
         let content = std::sync::Arc::clone(&self.content);

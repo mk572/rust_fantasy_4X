@@ -128,7 +128,7 @@ impl UnitView<'_> {
             .rules
             .hero_templates
             .get(hero.kind)
-            .map_or(0, |t| t.mana_base as i32);
+            .map_or(0, |t| t.mana_base);
         let base = self.content.rules.config.wizard.hero_mana(
             i32::from(hero.casting_skill),
             self.unit_level(unit) as i32,

@@ -774,6 +774,7 @@ impl Battle {
             u.merged_this_turn = false;
         }
         for u in &mut self.units {
+            u.teleports_now = false;
             if let Some(owner) = u.turned_from.take() {
                 u.side = owner;
             }

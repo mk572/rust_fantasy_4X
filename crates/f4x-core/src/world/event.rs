@@ -391,6 +391,7 @@ pub enum Event {
         experience: u32,
         fame: i32,
         loser_fame: i32,
+        gold: i32,
     },
     BattleEnded {
         winner: player::PlayerId,

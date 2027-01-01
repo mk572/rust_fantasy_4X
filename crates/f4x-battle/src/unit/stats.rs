@@ -151,13 +151,23 @@ struct OfGlobals {
 }
 
 impl Stats {
-    fn revoke(&mut self, def: &f4x_def::rules::SpellDef) {
+    /// Takes the abilities the spell takes, and gives back the flags the unit has without them.
+    fn revoke(
+        &mut self,
+        def: &f4x_def::rules::SpellDef,
+        mut own_flags: UnitFlags,
+        rules: &Rules,
+    ) -> UnitFlags {
         for rule in &def.effects {
             if let f4x_def::rules::effects::Effect::RevokeAbility(a) = rule.effect {
                 self.abilities.retain(|own| *own != a);
                 self.weapon_bound.retain(|b| b.ability != a);
+                for &flag in &rules.abilities.get(a).flags {
+                    own_flags = own_flags.without(flag);
+                }
             }
         }
+        own_flags
     }
 
     /// A blaze of glory: the armor goes into the attack and the shot into a throw.
@@ -419,6 +429,7 @@ impl BattleUnit {
                     && (city == w.home_race || city.is_some_and(|c| w.races.contains(&c))),
                 sails: def.is_some_and(|d| d.movement == MovementType::Sailing),
                 swims: def.is_some_and(|d| d.movement == MovementType::Swimming),
+                works: def.is_some_and(UnitDef::founds_or_paves),
                 of_wizard: owner.is_wizard,
                 owner_keeps: owner.globals.clone(),
                 ..Facts::default()
@@ -729,14 +740,14 @@ impl BattleUnit {
                     def.fit_to_arms(&mut mods, s.own_melee > 0, shot, throws);
                     s.apply(&mods, &l.grants, figures);
                     s.apply_of_battle(l.spell, def, rules, (level, figures));
-                    s.revoke(def);
+                    own_flags = s.revoke(def, own_flags, rules);
                 }
                 Some((rules, def)) => {
                     let mut mods = l.mods.clone();
                     mods.extend(def.unit_modifiers(l.spell, level, kind));
                     s.apply(&mods, &l.grants, figures);
                     s.apply_of_battle(l.spell, def, rules, (level, figures));
-                    s.revoke(def);
+                    own_flags = s.revoke(def, own_flags, rules);
                 }
                 _ => s.apply(&l.mods, &l.grants, figures),
             }

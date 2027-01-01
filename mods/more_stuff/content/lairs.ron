@@ -1,0 +1,6 @@
+// What More Stuff changes in the lairs (`MODDING.INI`).
+Patch(
+    // `TowerBudgetMin`, `TowerBudgetMax`.
+    tower_budget: (base: 3349, rolls: 1001, step: 1),
+    found_book_limit: Some(39),
+)

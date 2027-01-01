@@ -619,6 +619,7 @@ impl World {
                     && race.is_some_and(|r| d.buildable_by(r))
                     && (!d.coastal || coastal)
                     && eco.city_has_terrain(city, &d.terrain)
+                    && eco.city_has_each_terrain(city, &d.all_terrain)
                     && (!d.river || eco.city_has_river(city))
             })
             .map(|(id, _)| id)

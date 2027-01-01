@@ -44,6 +44,8 @@
     (files: ["abilities.ron", "battle.ron", "buildings.ron", "features.ron", "lairs.ron", "races.ron", "retorts.ron",
              "rules.ron", "spells.ron", "terrain.ron", "units.ron"],
      fields: ["**.*percent*", "**.*_pct"], min: 0, max: 1000),
+    // What citizens make, or cost; the rows of `racial_unrest` that a race brings.
+    (files: ["races.ron"], fields: ["mana_per_citizen", "unrest.under_*"], min: -100, max: 100),
     // What a race takes off a generic unit, at most all of it.
     (files: ["races.ron"], fields: ["generic_gifts.gift.Share.percent"], min: -100, max: 1000),
 
@@ -103,6 +105,7 @@
     (files: ["spells.ron"], fields: ["turns_land.deposit.1"], min: 0, max: 100),
     (files: ["spells.ron"], fields: ["**.Damage.amount", "**.Heal", "**.Exalt"], min: 1, max: 1000),
     (files: ["spells.ron"], fields: ["save.modifier"], min: -1000, max: 1000),
+    (files: ["spells.ron"], fields: ["trained.**.Share.percent"], min: -100, max: 1000),
 
     // --- items.ron ---
     (files: ["items.ron"], fields: ["spell_skill", "spell_save"], min: 0, max: 1000),
@@ -232,8 +235,13 @@
     (files: ["rules_settings.ron"], fields: ["levels.events.start_turn", "event_start_turn"], min: 1, max: 50),
     (files: ["rules_settings.ron"], fields: ["levels.events.pressure_percent", "event_pressure_percent"],
      min: 10, max: 200),
-    (files: ["rules_settings.ron"], fields: ["levels.scoring.score_percent", "score_options.score_percent"],
-     min: 10, max: 500),
+    (files: ["rules_settings.ron"], fields: ["levels.scoring.score_percent"], min: 10, max: 500),
+    (files: ["rules_settings.ron"], fields: ["score_options.score_percent"], min: 1, max: 500),
+    // Numbers of units and buildings.
+    (files: ["rules_settings.ron"], fields: ["score_options.rules.battle.unit_gifts.0", "score_options.rules.human_start_hero.1",
+                                             "score_options.rules.fortress.*buildings", "score_options.rules.fortress.race_buildings.1"],
+     min: 0, max: 65534),
+    (files: ["rules_settings.ron"], fields: ["score_options.rules.book_prize.one_in"], min: 1, max: 1000),
     (files: ["rules_settings.ron"], fields: ["score_options.num"], min: 1, max: 127),
     (files: ["rules_settings.ron"], fields: ["score_options.rules.treasure.what.**"], min: 0, max: 10000),
     (files: ["rules_settings.ron"], fields: ["score_options.rules.*_percent", "score_options.rules.final_war.*_percent"],
@@ -296,4 +304,6 @@
     (files: ["rules.ron"], fields: ["**.time_stop_skill_loss.0"], min: 1, max: 99),
     (files: ["rules.ron"], fields: ["**.time_stop_skill_loss.1"], min: 1, max: 99),
     (files: ["spells.ron"], fields: ["second_strike.percent"], min: 1, max: 1000),
+    // Mana a hero has beside what its skill gives, or lacks.
+    (files: ["heroes.ron"], fields: ["mana_base"], min: -100, max: 10000),
 ]

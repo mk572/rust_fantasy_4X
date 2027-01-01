@@ -79,6 +79,11 @@ pub(crate) fn requirements(
         needs.push(texts.get("production.needs_land", &Args::new().text("land", land)));
     }
 
+    for &land in &def.all_terrain {
+        let land = text(land_key(land));
+        needs.push(texts.get("production.needs_land", &Args::new().text("land", land)));
+    }
+
     let mut said = Vec::new();
     if !needs.is_empty() {
         said.push(texts.get("production.requires", &Args::new().list("needs", needs)));
@@ -310,6 +315,10 @@ pub(crate) fn effects(rules: &Rules, names: &Names, texts: &Texts, building: Bui
     if let Some(percent) = 100_u32.checked_div(def.heal_divisor) {
         let args = Args::new().count("n", percent);
         parts.push(texts.get("effect.healing", &args));
+    }
+    if def.garrison_xp > 0 {
+        let args = Args::new().count("n", def.garrison_xp);
+        parts.push(texts.get("effect.garrison_xp", &args));
     }
     for &spell in &def.siege_spells {
         let spell = names.spell_term(rules.spells.get(spell).num);

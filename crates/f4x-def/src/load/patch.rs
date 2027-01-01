@@ -723,7 +723,7 @@ pub(super) fn lay_over(
                 Some(o) => merge_value(o, value, key, &mut set),
                 None => {
                     set.push(key.to_string());
-                    value.to_string()
+                    first_value(value)
                 }
             };
             let mut kept: Vec<(&str, String)> =
@@ -761,7 +761,32 @@ fn is_record_patch(text: &str) -> bool {
             .is_none_or(|c| !c.is_ascii_alphanumeric() && *c != b'_')
 }
 
+/// `More([...])`: what it holds comes after what the list has.
+fn longer_list(base: &str, patch: &str) -> Option<String> {
+    let ("More", added) = elements(patch).ok()? else {
+        return None;
+    };
+    let &[added] = added.as_slice() else {
+        return None;
+    };
+    let is_list = |t: &str| t[skip_trivia(t.as_bytes(), 0)..].starts_with('[');
+    if !is_list(base) || !is_list(added) {
+        return None;
+    }
+    let mut all = elements(base).ok()?.1;
+    all.extend(elements(added).ok()?.1);
+    Some(format!("[{}]", all.join(", ")))
+}
+
+/// The value of a field that no layer below gives: `More([...])` is then the whole list.
+fn first_value(patch: &str) -> String {
+    longer_list("[]", patch).unwrap_or_else(|| patch.to_string())
+}
+
 fn merge_value(base: &str, patch: &str, path: &str, set: &mut Vec<String>) -> String {
+    if let Some(list) = longer_list(base, patch) {
+        return list;
+    }
     let (Ok((bn, bf)), Ok((pn, pf))) = (fields(base), fields(patch)) else {
         set.push(path.to_string());
         return patch.to_string();
@@ -776,7 +801,7 @@ fn merge_value(base: &str, patch: &str, path: &str, set: &mut Vec<String>) -> St
             Some(slot) => slot.1 = merge_value(&slot.1, value, &format!("{path}.{key}"), set),
             None => {
                 set.push(format!("{path}.{key}"));
-                out.push((key, value.to_string()))
+                out.push((key, first_value(value)))
             }
         }
     }

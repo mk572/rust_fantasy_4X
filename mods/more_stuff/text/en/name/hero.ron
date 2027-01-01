@@ -1,0 +1,23 @@
+// The names of the heroes More Stuff adds, from `Heronames.INI` of the mod.
+{
+    2213: ["Arachne", "Leggy", "Miss Venom", "Aragag", "Black Widow", "Edderkop", "Spindel", "Pauk", "Octavia", "Tarantula", "Penelope", "Lolth", "Itsy", "Arana"],  // spider_queen
+    2214: ["Sirri", "Bruce", "Rackman", "Speedy", "Nubbin", "Honk", "Lumpy", "Elko", "Maximoose", "Latonka", "Grumpy", "Alaska", "Rodeo", "Zorro"],  // moose_lord
+    2215: ["Forrest Jump", "Woody", "Lumber", "Hoover", "Trotter", "Woodruff", "Clearing", "Woodcock", "Arwood", "Atwood", "Dagwood", "Silvanus", "Sherwood", "Griswold"],  // centaur
+    2330: ["Goodwin", "Jim", "Dottle", "Phadrig", "Lemmy", "Bob", "Fuzzy", "Billy", "Ambroise", "Ozzy", "Fizzle", "Dolittle", "Willow", "Rubeus"],  // impostor
+    2355: ["Blackbeard", "Captain Lobster", "Captain Jack", "Sir Stinkalot", "Cotton Eye Joe", "Captain Morgan", "Long John Silver", "Fisherman", "Captain Drake", "Captain Flint", "Captain Hook", "Sandokan", "Captain Red", "Captain Kidd"],  // pirate
+    2370: ["Nook", "Fart", "Stonk", "Doth", "Volg", "Mug", "Wupp", "Rag", "Gris", "Spit", "Burp", "Lurk", "Barf", "Splat"],  // mammoth_rider
+    2371: ["Asterion", "Rhadamanthys", "Minos", "Baal", "Enkidu", "Sarpedon", "Apis", "Gopatshah", "Tarvos", "Marduk", "Tarhunt", "Taurus", "Minyas", "Buffalo Bill"],  // beast
+    2372: ["Drakasha", "Keira", "Xynthera", "Nimue", "Vhaidra", "Liriel", "Xyndra", "Eclavdra", "Nerthila", "Calithra", "Talindra", "Klithra", "Maura", "Velmora"],  // apprentice
+    2201: ["Aurora", "Sambala", "Lumi", "Elva", "Jadis", "Isolde", "Mohini", "Coca", "Guinevere", "Irma", "Aneira", "Smilla", "Eirwen", "Nivea"],  // snow_queen
+    2202: ["Baba Yaga", "Baba Roga", "Baba Korizma", "Vasorru", "Jedza", "Jezibaba", "Baba Cloanta", "Baba Ruta", "Baba Pehtra", "Jadwiga", "Baba Iagaia", "Gvozdenzuba", "Gorska Maika", "Hexe"],  // hag
+    2203: ["Golz", "Gnarl", "Gronz", "Brex", "Zonk", "Lurz", "Spike", "Flash", "Rage", "Jax", "Brut", "Gnorr", "Fass", "Boss"],  // pack_leader
+    2204: ["Old Tobi", "Pall", "Lucky", "Gaulo", "Piping", "Boro", "Buffalo", "Che", "Ducal", "Dunhill", "Manitou", "Winston", "Morley", "Magnum"],  // burglar
+    2205: ["Scotty", "Zephram", "Geordi", "Otto", "Zero Of Nine", "Leonardo", "Seti", "Jules", "Neil", "Nemo", "Rocky", "Jet", "Miles", "James"],  // ms_engineer
+    2206: ["Cookie", "Salome", "Lulu", "Mata Hari", "Lola", "Laetitia", "Laila", "Luna", "Lorelei", "Circe", "Demenzia", "Mia", "Moona", "Amaris"],  // shadow_dancer
+    2207: ["Gulp", "Gila", "Gecko", "Skink", "Agama", "Tegus", "Xantus", "Quaff", "Dram", "Mop", "Guzzle", "Gobble", "Slug", "Basil"],  // tamer
+    2208: ["Theodosia", "Morticia", "Iphigenie", "Samara", "Velvet", "Lucretia", "Lilith", "Elvira", "Cordelia", "Desdemona", "Ambrosia", "Delora", "Ophelia", "Laura"],  // vamp
+    2209: ["Ludde", "Ragnar", "Einar", "Gorm", "Anund", "Arngrim", "Kalle", "Bosse", "Borka", "Olaf", "Sten", "Svend", "Ulf", "Knut"],  // viking_hero
+    2210: ["White Crow", "Hooded Crow", "Smoking Crow", "White Sparrow", "Fire Maker", "White Fox", "Deep Water", "Silent Hill", "Crowfoot", "Long Path", "Old Bark", "White Sun", "White Stone", "Messenger"],  // pilgrim
+    2211: ["Kukla", "Mamba", "Simbi", "Mami Wata", "Mawu", "Nana", "Kalindah", "Ayida", "Erzulie", "Rada", "Gina", "Dolly", "Marinette", "Kokou"],  // voodoo_priestess
+    2212: ["Arash", "Farrukh", "Ivor", "Odysseus", "Paris", "Apollo", "Howard", "Udo", "Hawkeye", "Cupid", "Sagittarius", "Egil", "Peng Meng", "Hayk"],  // ms_archer
+}

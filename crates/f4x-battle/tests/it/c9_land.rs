@@ -11,7 +11,8 @@ use f4x_def::content::Content;
 use f4x_def::half_int::HalfInt;
 use f4x_def::map::TerrainClass;
 use f4x_def::rules::battle_ground::{
-    GroundRules, Harm, Laid, LandScenery, Scenery, SceneryLay, SiteIs, SiteLand, Spares,
+    CurseKind, GroundRules, Harm, Laid, LandScenery, Scenery, SceneryLay, SiegeCurse, SiegeCurses,
+    SiteIs, SiteLand, Spares,
 };
 use f4x_def::rules::unit_flag::UnitFlag;
 use f4x_def::rules::{BattleGround, CityGround, GroundKind, UnitId, UnitKind};
@@ -708,4 +709,67 @@ fn a_unit_that_gets_its_body_back_on_a_mountain_comes_down() {
         b.settle();
         assert!(b.is_well_placed(&b.units[0]));
     }
+}
+
+/// The battle of six units of a kind against one in a city with these curses.
+fn cursed(number: u16, curse: SiegeCurse, one_roll: bool, seed: u64) -> Battle {
+    let mut f = warlord_facts(&[number; 6], &[number]);
+    f.seed = seed;
+    let curses = vec![SiegeCurses {
+        magic_immune_spared: false,
+        one_roll,
+        curses: vec![curse],
+    }];
+    f.ground.city = Some(CityFacts { curses, ..city() });
+    Battle::from_facts(&f).battle
+}
+
+fn curse(percent: u32, kind: CurseKind) -> SiegeCurse {
+    SiegeCurse {
+        percent,
+        kind,
+        spares_heroes: false,
+        types: Vec::new(),
+        resistance_below: None,
+        only_flying: false,
+        spares_fantastic: false,
+        spares_abilities: Vec::new(),
+        spares_races: Vec::new(),
+    }
+}
+
+#[test]
+fn a_city_can_freeze_its_attackers_or_take_their_ammunition() {
+    let shooter = units(|u| u.has_ranged_attack() && u.ammo > 0)[0];
+    for (kind, struck) in [
+        (
+            CurseKind::Frozen(1),
+            (|u| u.frozen > 0) as fn(&BattleUnit) -> bool,
+        ),
+        (CurseKind::NoAmmo, |u| u.ammo == 0),
+    ] {
+        let b = cursed(shooter, curse(100, kind), false, 1);
+        for u in &b.units {
+            assert_eq!(struck(u), u.side == Side::Attacker, "{kind:?}");
+        }
+        let of = &b.units[0];
+        let mut spared = curse(100, kind);
+        spared.spares_races.extend(of.race());
+        if of.race().is_some() {
+            let b = cursed(shooter, spared, false, 1);
+            assert!(!b.units.iter().any(struck), "{kind:?} spares the race");
+        }
+    }
+}
+
+#[test]
+fn one_roll_curses_all_attackers_or_none() {
+    let shooter = units(|u| u.has_ranged_attack() && u.ammo > 0)[0];
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..40 {
+        let b = cursed(shooter, curse(50, CurseKind::NoAmmo), true, seed);
+        let out = b.units.iter().filter(|u| u.ammo == 0).count();
+        seen.insert(out);
+    }
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), [0, 6]);
 }

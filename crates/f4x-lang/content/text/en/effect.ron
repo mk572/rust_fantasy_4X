@@ -28,6 +28,7 @@
     "effect.siege_spell": "{spell} for the defender in a battle at the city",
     "effect.cover": "defenders of the city have {ability}",
     "effect.cover_inside": "defenders inside the city have {ability}",
+    "effect.garrison_xp": "units in the city gain {n} more experience each turn",
     "effect.siege_curses": "each attacker of the city has a {n}% chance to start the battle cursed",
     "effect.scaled": "{gain} for {count}",
     "effect.rounded_up": "{gain} (rounded up)",

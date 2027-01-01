@@ -228,6 +228,13 @@ fn gift_chance(view: &PlayerView, city: hecs::Entity, gift: &f4x_def::rules::Uni
         G::Chance { percent, gift } => {
             gift_chance(view, city, gift) * (*percent as f32 / 100.0).min(1.0)
         }
+        G::OneOf(choices) => {
+            let of_one = |gifts: &Vec<G>| -> f32 {
+                let all = gifts.iter().map(|g| gift_chance(view, city, g));
+                all.fold(0.0, f32::max)
+            };
+            choices.iter().map(of_one).sum::<f32>() / choices.len().max(1) as f32
+        }
         G::WithBuilding { building, gift } => {
             when(view.city_buildings(city).contains(building), gift)
         }
@@ -246,6 +253,7 @@ fn gift_chance(view: &PlayerView, city: hecs::Entity, gift: &f4x_def::rules::Uni
                 0.0
             }
         }
+        G::PerCount { per, .. } => f32::from(u8::from(view.count_in_city(city, *per) > 0)),
         G::PerReligiousBuilding { .. } => {
             let religious = view.city_buildings(city).into_iter().any(|b| {
                 view.content()

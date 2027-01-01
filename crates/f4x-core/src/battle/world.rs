@@ -651,6 +651,7 @@ impl World {
                 .map(|(player, units)| Event::BattleCasualties { player, units }),
         );
         self.battle_loss_relations(outcome);
+        let booty = self.booty(outcome, &sources, rng);
         let survivors: Vec<hecs::Entity> = outcome
             .units
             .iter()
@@ -743,7 +744,10 @@ impl World {
                 loser: outcome.player_of(side.other()),
             });
         }
-        events.extend(self.give_spoils(outcome, &survivors));
+        events.extend(self.give_spoils(outcome, &survivors, booty));
+        if winner == Some(Side::Defender) {
+            self.arm_victors(outcome, &survivors);
+        }
         if lair.is_none() {
             if let (Some(Side::Defender), Some(pos)) = (winner, outcome.site) {
                 if let Some(city) = self.economy().city_at(pos) {

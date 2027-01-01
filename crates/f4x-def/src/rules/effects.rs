@@ -28,6 +28,8 @@ pub enum Condition {
     Sails,
     /// The unit swims.
     Swims,
+    /// The unit founds cities or builds roads.
+    Works,
     /// An enchantment made the unit sentient (`sentient` of the spell).
     Sentient,
     /// The unit is a wizard's, not a raider's or a race player's.

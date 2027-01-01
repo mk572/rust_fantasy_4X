@@ -1,7 +1,9 @@
 //! The odds of an attack, worked out in the order the dice of `attack` are rolled. A unit is a
 //! spread over its hit points: the chance of each number it may have left.
 
-use f4x_def::rules::resistance::{failure_chance, mean_failure};
+use std::borrow::Cow;
+
+use f4x_def::rules::resistance::failure_chance;
 use f4x_def::rules::{Ability, BattleRules};
 
 use crate::attack::{
@@ -74,6 +76,37 @@ fn total(spread: &[f32]) -> f32 {
 
 fn mean(spread: &[f32]) -> f32 {
     spread.iter().enumerate().map(|(k, &q)| k as f32 * q).sum()
+}
+
+/// The spread of the unit struck for each number of hit points its attacker has healed by it.
+type Rows = Vec<Vec<f32>>;
+
+fn put_row(to: &mut Rows, healed: usize, spread: &[f32], share: f32) {
+    if to.len() <= healed {
+        to.resize(healed + 1, Vec::new());
+    }
+    put(&mut to[healed], spread, share);
+}
+
+/// The spread whatever was healed.
+fn merged(rows: &[Vec<f32>], len: usize) -> Vec<f32> {
+    let mut out = vec![0.0; len];
+    rows.iter().for_each(|row| add(&mut out, row, 1.0));
+    out
+}
+
+/// The odds of each amount healed.
+fn amounts(rows: &[Vec<f32>]) -> Vec<f32> {
+    let whole: f32 = rows.iter().map(|r| total(r)).sum();
+    rows.iter().map(|r| total(r) / whole.max(NEVER)).collect()
+}
+
+/// As `add`, where the sum may be longer.
+fn put(to: &mut Vec<f32>, what: &[f32], share: f32) {
+    if to.len() < what.len() {
+        to.resize(what.len(), 0.0);
+    }
+    add(to, what, share);
 }
 
 fn add(to: &mut [f32], what: &[f32], share: f32) {
@@ -306,62 +339,71 @@ impl<'a> Attack<'a> {
         effective_resistance(self.on.resistance, &self.on.immunities, Some(touch.realm))
     }
 
-    fn touch(&self, touch: &Touch, spread: &mut [f32]) -> f32 {
+    /// What a touch leaves of the unit, by what the attacker heals: one that steals heals it.
+    fn touch(&self, touch: &Touch, mut spread: Vec<f32>) -> Rows {
         let kept = self.dropped != Some(touch.ability);
         if !touch.steals {
-            lose(spread, self.hits(), self.fails(touch), kept);
-            return 0.0;
+            lose(&mut spread, self.hits(), self.fails(touch), kept);
+            return vec![spread];
         }
         let die = self.rules.resistance_die.max(1);
         let against = self.resistance(touch).saturating_add(touch.modifier);
-        let before = spread.to_vec();
-        let alive = total(&before[1..]);
-        spread[1..].fill(0.0);
+        let mut rows = Rows::new();
         for roll in 1..=die {
             let stolen = roll.saturating_sub(against).max(0) as usize;
-            if stolen > 0 && !kept {
-                continue;
+            let mut left = vec![0.0; spread.len()];
+            for h in (1..spread.len()).filter(|_| stolen == 0 || kept) {
+                left[h.saturating_sub(stolen)] += spread[h];
             }
-            for h in 1..before.len() {
-                spread[h.saturating_sub(stolen)] += before[h] / die as f32;
-            }
+            put_row(&mut rows, stolen, &left, 1.0 / die as f32);
         }
-        alive * mean_failure(self.rules, self.resistance(touch), touch.modifier)
+        rows[0].resize(spread.len(), 0.0);
+        rows[0][0] += spread[0];
+        rows
     }
 
     fn hits(&self) -> usize {
         self.on.hits.max(1) as usize
     }
 
-    fn figure(&mut self, spread: &mut Vec<f32>) -> f32 {
-        let mut healed = 0.0;
-        for touch in std::mem::take(&mut self.touches) {
-            healed += self.touch(&touch, spread);
-            self.touches.push(touch);
+    fn mean_hits(&self) -> f32 {
+        self.dice.as_ref().map_or(0.0, |d| d.mean_hits)
+    }
+
+    fn figure(&mut self, rows: &mut Rows) {
+        for touch in &self.touches {
+            let mut after = Rows::new();
+            for (healed, row) in rows.drain(..).enumerate().filter(|(_, r)| !r.is_empty()) {
+                for (more, left) in self.touch(touch, row).iter().enumerate() {
+                    put_row(&mut after, healed + more, left, 1.0);
+                }
+            }
+            *rows = after;
         }
         let hits = self.hits();
-        if let Some(dice) = &self.dice {
-            let mut out = vec![0.0; spread.len()];
-            out[0] = spread[0];
-            for h in 1..spread.len() {
-                let share = spread[h];
-                if share <= 0.0 {
-                    continue;
+        for spread in rows.iter_mut().filter(|r| !r.is_empty()) {
+            if let Some(dice) = &self.dice {
+                let mut out = vec![0.0; spread.len()];
+                out[0] = spread[0];
+                for h in 1..spread.len() {
+                    let share = spread[h];
+                    if share <= 0.0 {
+                        continue;
+                    }
+                    let front = (h - 1) % hits + 1;
+                    let taken = self.by_front[front].get_or_insert_with(|| dice.taken(front, hits));
+                    for (d, &q) in taken.iter().enumerate() {
+                        out[h.saturating_sub(d)] += share * q;
+                    }
                 }
-                let front = (h - 1) % hits + 1;
-                let taken = self.by_front[front].get_or_insert_with(|| dice.taken(front, hits));
-                for (d, &q) in taken.iter().enumerate() {
-                    out[h.saturating_sub(d)] += share * q;
+                *spread = out;
+            }
+            if self.poison > 0.0 {
+                for _ in 0..self.by.special.poison {
+                    lose(spread, 1, self.poison, self.dropped != Some(POISON));
                 }
             }
-            *spread = out;
         }
-        if self.poison > 0.0 {
-            for _ in 0..self.by.special.poison {
-                lose(spread, 1, self.poison, self.dropped != Some(POISON));
-            }
-        }
-        healed
     }
 
     fn gaze(&self, spread: &[f32]) -> Vec<f32> {
@@ -378,7 +420,7 @@ impl<'a> Attack<'a> {
             }
             for gaze in &self.gazes {
                 for _ in 0..figures {
-                    self.touch(gaze, &mut some);
+                    some = merged(&self.touch(gaze, some), spread.len());
                 }
             }
             add(&mut out, &some, 1.0);
@@ -386,31 +428,30 @@ impl<'a> Attack<'a> {
         out
     }
 
-    /// The unit after an attack by each number of figures at the chance `crew` gives it, and the
-    /// mean the attacker heals.
-    fn pass(&mut self, crew: &[f32], spread: &[f32]) -> (Vec<f32>, f32) {
+    /// The unit after an attack by each number of figures at the chance `crew` gives it.
+    fn pass(&mut self, crew: &[f32], spread: &[f32]) -> Rows {
         let after = self.by.special.wound.is_some() || self.drain > 0.0;
         if !after || spread.iter().filter(|q| **q > 0.0).count() < 2 {
             return self.pass_from(crew, spread);
         }
         // What follows a wound asks whether this attack made one, so each start is taken alone.
-        let (mut out, mut healed) = (vec![0.0; spread.len()], 0.0);
+        let mut out = vec![vec![0.0; spread.len()]];
         for h in 0..spread.len() {
             if spread[h] > 0.0 {
                 let mut one = vec![0.0; spread.len()];
                 one[h] = spread[h];
-                let (to, by) = self.pass_from(crew, &one);
-                add(&mut out, &to, 1.0);
-                healed += by;
+                for (healed, row) in self.pass_from(crew, &one).iter().enumerate() {
+                    put_row(&mut out, healed, row, 1.0);
+                }
             }
         }
-        (out, healed)
+        out
     }
 
-    fn pass_from(&mut self, crew: &[f32], spread: &[f32]) -> (Vec<f32>, f32) {
-        let mut out: Vec<f32> = spread.iter().map(|q| q * absent(crew)).collect();
+    fn pass_from(&mut self, crew: &[f32], spread: &[f32]) -> Rows {
+        let mut out: Rows = vec![spread.iter().map(|q| q * absent(crew)).collect()];
         let Some(last) = crew.iter().rposition(|q| *q > 0.0) else {
-            return (out, 0.0);
+            return out;
         };
         let start = spread.iter().rposition(|q| *q > 0.0).unwrap_or(0);
         let mut now = match &self.fire {
@@ -420,24 +461,31 @@ impl<'a> Attack<'a> {
         if !self.gazes.is_empty() {
             now = self.gaze(&now);
         }
-        let (mut own, mut healed) = (0.0, 0.0);
+        let mut now: Rows = vec![now];
         for (figures, &share) in crew[..=last].iter().enumerate() {
-            if figures > 0 && self.strikes && total(&now[1..]) > NEVER {
-                own += self.figure(&mut now);
+            let alive = |row: &Vec<f32>| row.iter().skip(1).sum::<f32>();
+            if figures > 0 && self.strikes && now.iter().map(alive).sum::<f32>() > NEVER {
+                self.figure(&mut now);
             }
-            if share > 0.0 {
-                let (done, more) = self.afterwards(&now, start);
-                add(&mut out, &done, share);
-                healed += share * (own + more);
+            if share <= 0.0 {
+                continue;
+            }
+            for (healed, row) in now.iter().enumerate().filter(|(_, r)| !r.is_empty()) {
+                let (whole, hurt, more) = self.afterwards(row, start);
+                put_row(&mut out, healed, &whole, share);
+                if let Some(hurt) = hurt {
+                    put_row(&mut out, healed + more, &hurt, share);
+                }
             }
         }
-        (out, healed)
+        out
     }
 
-    fn afterwards(&self, spread: &[f32], start: usize) -> (Vec<f32>, f32) {
+    /// The unit after what follows a wound: unhurt, and hurt if its attacker then heals `.2`.
+    fn afterwards(&self, spread: &[f32], start: usize) -> (Vec<f32>, Option<Vec<f32>>, usize) {
         let mut done = spread.to_vec();
         if !self.strikes {
-            return (done, 0.0);
+            return (done, None, 0);
         }
         if self.dropped == Some(DRAIN) && self.drain > 0.0 {
             for q in &mut done[..start] {
@@ -445,21 +493,26 @@ impl<'a> Attack<'a> {
             }
         }
         let Some(wound) = self.by.special.wound else {
-            return (done, 0.0);
+            return (done, None, 0);
         };
-        let struck = total(&done[..start]);
         let more = wound.damage.max(0) as usize;
-        for h in 1..start {
-            let q = std::mem::take(&mut done[h]);
-            done[h.saturating_sub(more)] += q;
+        let mut hurt = vec![0.0; done.len()];
+        for h in 0..start {
+            hurt[h.saturating_sub(more)] += std::mem::take(&mut done[h]);
         }
-        (done, struck * wound.heals as f32)
+        (done, Some(hurt), wound.heals.max(0) as usize)
     }
+}
+
+/// The share of the cases in which healing past full health gave each figure `extra` hit points.
+struct Layer {
+    extra: i32,
+    spread: Vec<f32>,
 }
 
 struct Body<'a> {
     state: &'a DefenderState,
-    spread: Vec<f32>,
+    layers: Vec<Layer>,
     toll: Toll,
 }
 
@@ -471,55 +524,114 @@ impl<'a> Body<'a> {
         spread[now] = 1.0;
         Body {
             state,
-            spread,
+            layers: vec![Layer { extra: 0, spread }],
             toll: Toll::default(),
         }
     }
 
-    fn figures_at(&self, hit_points: usize) -> usize {
-        hit_points.div_ceil(self.state.hits.max(1) as usize)
+    fn state_of(&self, layer: usize) -> Cow<'a, DefenderState> {
+        let extra = self.layers[layer].extra;
+        if extra == 0 {
+            return Cow::Borrowed(self.state);
+        }
+        let mut state = self.state.clone();
+        state.hits += extra;
+        Cow::Owned(state)
+    }
+
+    fn hits(&self, layer: &Layer) -> usize {
+        (self.state.hits + layer.extra).max(1) as usize
+    }
+
+    /// Each number of figures with its chance.
+    fn standing(&self) -> impl Iterator<Item = (usize, f32)> + '_ {
+        self.layers.iter().flat_map(|l| {
+            let hits = self.hits(l);
+            let of = move |(h, &q): (usize, &f32)| (h.div_ceil(hits), q);
+            l.spread.iter().enumerate().map(of)
+        })
+    }
+
+    fn whole(&self) -> f32 {
+        self.layers.iter().map(|l| total(&l.spread)).sum()
+    }
+
+    fn gone(&self) -> f32 {
+        self.layers.iter().map(|l| l.spread[0]).sum::<f32>() / self.whole().max(NEVER)
     }
 
     fn alive(&self) -> f32 {
-        total(&self.spread[1..]) / total(&self.spread).max(NEVER)
+        let alive: f32 = self.layers.iter().map(|l| total(&l.spread[1..])).sum();
+        alive / self.whole().max(NEVER)
     }
 
-    fn figures(&self) -> f32 {
-        let at = |(h, q): (usize, &f32)| self.figures_at(h) as f32 * q;
-        self.spread.iter().enumerate().map(at).sum()
-    }
-
-    fn becomes(&mut self, spread: Vec<f32>) {
-        let (points, figures) = (mean(&self.spread), self.figures());
-        self.spread = spread;
-        self.toll.damage += (points - mean(&self.spread)).max(0.0);
-        self.toll.kills += (figures - self.figures()).max(0.0);
+    fn becomes(&mut self, layer: usize, spread: Vec<f32>) {
+        let hits = self.hits(&self.layers[layer]);
+        let figures = |spread: &[f32]| -> f32 {
+            let at = |(h, q): (usize, &f32)| h.div_ceil(hits) as f32 * q;
+            spread.iter().enumerate().map(at).sum()
+        };
+        let before = std::mem::replace(&mut self.layers[layer].spread, spread);
+        let now = &self.layers[layer].spread;
+        self.toll.damage += (mean(&before) - mean(now)).max(0.0);
+        self.toll.kills += (figures(&before) - figures(now)).max(0.0);
     }
 
     /// The chance of each number of figures, less those that `fear` holds.
     fn crew(&self, fear: f32) -> Vec<f32> {
-        let whole = total(&self.spread).max(NEVER);
+        let whole = self.whole().max(NEVER);
         let mut crew = Vec::new();
-        for (h, &q) in self.spread.iter().enumerate() {
-            let figures = self.figures_at(h);
+        for (figures, q) in self.standing() {
             stand(&mut crew, figures, figures, fear, q / whole);
         }
         crew
     }
 
-    fn heal(&mut self, amount: f32) {
-        if amount <= 0.0 {
+    /// As `heal_overflow`.
+    fn heal(&mut self, amount: usize) {
+        self.heal_by(&alone(amount));
+    }
+
+    /// By each amount at its chance.
+    fn heal_by(&mut self, amounts: &[f32]) {
+        let most = self.state.figures_max as usize;
+        if amounts.len() < 2 || most == 0 {
             return;
         }
-        let whole = self.state.figures_max as usize * self.state.hits.max(1) as usize;
-        let (least, part) = (amount.floor() as usize, amount.fract());
-        let mut out = vec![0.0; self.spread.len()];
-        out[0] = self.spread[0];
-        for (h, &q) in self.spread.iter().enumerate().skip(1) {
-            out[(h + least).min(whole).max(h)] += q * (1.0 - part);
-            out[(h + least + 1).min(whole).max(h)] += q * part;
+        let mut layers: Vec<Layer> = Vec::new();
+        for old in &self.layers {
+            let whole = most * self.hits(old);
+            for (h, &q) in old.spread.iter().enumerate().filter(|(_, q)| **q > 0.0) {
+                for (amount, &p) in amounts.iter().enumerate().filter(|(_, p)| **p > 0.0) {
+                    let to = if h == 0 { 0 } else { h + amount };
+                    let grown = to.saturating_sub(whole.max(h)) / most;
+                    let extra = old.extra + grown as i32;
+                    let to = to.min((whole + grown * most).max(h));
+                    let at = layers.iter().position(|l| l.extra == extra);
+                    let at = at.unwrap_or_else(|| {
+                        let spread = vec![0.0; whole + grown * most + 1];
+                        layers.push(Layer { extra, spread });
+                        layers.len() - 1
+                    });
+                    let spread = &mut layers[at].spread;
+                    if spread.len() <= to {
+                        spread.resize(to + 1, 0.0);
+                    }
+                    spread[to] += q * p;
+                }
+            }
         }
-        self.spread = out;
+        self.layers = layers;
+    }
+
+    fn heal_from(&mut self, struck: &[Rows]) {
+        let mut all = Vec::new();
+        for (rows, share) in struck.iter().map(|r| (r, r.iter().map(|r| total(r)).sum())) {
+            put(&mut all, &amounts(rows), share);
+        }
+        let whole = total(&all).max(NEVER);
+        all.iter_mut().for_each(|q| *q /= whole);
+        self.heal_by(&all);
     }
 }
 
@@ -557,12 +669,10 @@ fn fear_of(rules: &BattleRules, of: &Combatant, on: &DefenderState) -> f32 {
 fn any_afraid(body: &Body, fear: f32) -> f32 {
     let bold = 1.0 - fear;
     let brave: f32 = body
-        .spread
-        .iter()
-        .enumerate()
-        .map(|(h, q)| q * bold.powi(body.figures_at(h) as i32))
+        .standing()
+        .map(|(figures, q)| q * bold.powi(figures as i32))
         .sum();
-    1.0 - brave / total(&body.spread).max(NEVER)
+    1.0 - brave / body.whole().max(NEVER)
 }
 
 fn alone(figures: usize) -> Vec<f32> {
@@ -601,37 +711,114 @@ impl<'a> Reckoning<'a> {
             .map(|w| w.ability)
     }
 
-    fn blow(&self, by: &Combatant, crew: &[f32], on: &mut Body, on_target: bool) -> f32 {
-        let state = on.state;
-        let mut attack = Attack::new(self.rules, by, state, self.dropped(on_target));
-        on.toll.hits += attack.dice.as_ref().map_or(0.0, |d| d.mean_hits) * mean(crew);
-        let (spread, healed) = attack.pass(crew, &on.spread);
-        on.becomes(spread);
-        healed
+    /// Strikes each layer, and gives what is left of each by what the striker heals.
+    fn blow(&self, by: &Combatant, crew: &[f32], on: &mut Body, onto: bool) -> Vec<Rows> {
+        self.blows(by, crew, 1, on, onto)
     }
 
     /// `times` blows by the same figures.
-    fn blows(&self, by: &Combatant, crew: &[f32], times: u32, on: &mut Body, onto: bool) -> f32 {
-        if times <= 1 {
-            return self.blow(by, crew, on, onto);
+    fn blows(
+        &self,
+        by: &Combatant,
+        crew: &[f32],
+        times: u32,
+        on: &mut Body,
+        onto: bool,
+    ) -> Vec<Rows> {
+        let whole = on.whole().max(NEVER);
+        let mut after = Vec::new();
+        for l in 0..on.layers.len() {
+            let state = on.state_of(l);
+            let mut attack = Attack::new(self.rules, by, &state, self.dropped(onto));
+            let before = on.layers[l].spread.clone();
+            let share = total(&before) / whole;
+            on.toll.hits += share * attack.mean_hits() * mean(crew) * times as f32;
+            let out = if times <= 1 {
+                attack.pass(crew, &before)
+            } else {
+                let mut out: Rows = vec![before.iter().map(|q| q * absent(crew)).collect()];
+                for (figures, &q) in crew.iter().enumerate().filter(|(_, q)| **q > 0.0) {
+                    let mut rows: Rows = vec![before.clone()];
+                    for _ in 0..times {
+                        let mut next = Rows::new();
+                        for (healed, row) in rows.iter().enumerate().filter(|(_, r)| !r.is_empty())
+                        {
+                            for (more, left) in attack.pass(&alone(figures), row).iter().enumerate()
+                            {
+                                put_row(&mut next, healed + more, left, 1.0);
+                            }
+                        }
+                        rows = next;
+                    }
+                    for (healed, row) in rows.iter().enumerate() {
+                        put_row(&mut out, healed, row, q);
+                    }
+                }
+                out
+            };
+            on.becomes(l, merged(&out, before.len()));
+            after.push(out);
         }
-        let state = on.state;
-        let mut attack = Attack::new(self.rules, by, state, self.dropped(onto));
-        on.toll.hits +=
-            attack.dice.as_ref().map_or(0.0, |d| d.mean_hits) * mean(crew) * times as f32;
-        let mut out: Vec<f32> = on.spread.iter().map(|q| q * absent(crew)).collect();
-        let mut healed = 0.0;
-        for (figures, &q) in crew.iter().enumerate().filter(|(_, q)| **q > 0.0) {
-            let mut spread = on.spread.clone();
-            for _ in 0..times {
-                let (next, more) = attack.pass(&alone(figures), &spread);
-                spread = next;
-                healed += q * more;
+        after
+    }
+
+    /// The defender heals by what its reply took and is struck by what that left of the attacker:
+    /// the more it stole, the fewer strike it. `replied` is the attacker by what was healed.
+    fn strike_healed(
+        &self,
+        by: (&Combatant, f32, u32),
+        att: &Body,
+        replied: Vec<Rows>,
+        def: &mut Body,
+    ) {
+        let (melee, fear, times) = by;
+        let whole = att.whole().max(NEVER);
+        let most = replied.iter().map(Vec::len).max().unwrap_or(0);
+        let mut after = Vec::new();
+        for healed in 0..most {
+            let of = |(l, rows): (&Layer, &Rows)| Layer {
+                extra: l.extra,
+                spread: rows.get(healed).cloned().unwrap_or_default(),
+            };
+            let left = Body {
+                state: att.state,
+                layers: (att.layers.iter().zip(&replied))
+                    .map(of)
+                    .filter(|l| !l.spread.is_empty())
+                    .collect(),
+                toll: Toll::default(),
+            };
+            let chance = left.whole() / whole;
+            if chance <= NEVER {
+                continue;
             }
-            add(&mut out, &spread, q);
+            let layers = def.layers.iter().map(|l| Layer {
+                extra: l.extra,
+                spread: l.spread.iter().map(|q| q * chance).collect(),
+            });
+            let mut body = Body {
+                state: def.state,
+                layers: layers.collect(),
+                toll: Toll::default(),
+            };
+            body.heal(healed);
+            self.blows(melee, &left.crew(fear), times, &mut body, true);
+            def.toll.hits += chance * body.toll.hits;
+            def.toll.damage += body.toll.damage;
+            def.toll.kills += body.toll.kills;
+            for layer in body.layers {
+                match after
+                    .iter_mut()
+                    .find(|l: &&mut Layer| l.extra == layer.extra)
+                {
+                    Some(same) => put(&mut same.spread, &layer.spread, 1.0),
+                    None => after.push(layer),
+                }
+            }
         }
-        on.becomes(out);
-        healed
+        if !after.is_empty() {
+            def.layers = after;
+        }
     }
 
     /// `melee_exchange`, step by step. What a gaze or a throw did to one side counts for the
@@ -641,60 +828,66 @@ impl<'a> Reckoning<'a> {
         let (mut att, mut def) = (Body::new(&a.state), Body::new(&d.state));
         if let Some(each) = wall.and_then(|w| area_fire(rules, w, &a.state)) {
             let hits = a.state.hits.max(1) as usize;
-            let after = burnt(&att.spread, &each, hits);
-            att.becomes(after);
+            let after = burnt(&att.layers[0].spread, &each, hits);
+            att.becomes(0, after);
         }
         if let Some(gaze) = &a.gaze {
-            let healed = self.blow(gaze, &gazing(gaze, &att.crew(0.0)), &mut def, true);
-            att.heal(healed);
+            let struck = self.blow(gaze, &gazing(gaze, &att.crew(0.0)), &mut def, true);
+            att.heal_from(&struck);
         }
         let twice = if a.hasted { 2 } else { 1 };
         for thrown in [&a.thrown, &a.thrown_second].into_iter().flatten() {
             for _ in 0..twice {
-                let healed = self.blow(thrown, &att.crew(0.0), &mut def, true);
-                att.heal(healed);
+                let struck = self.blow(thrown, &att.crew(0.0), &mut def, true);
+                att.heal_from(&struck);
             }
         }
         if let Some(gaze) = &d.gaze {
-            let healed = self.blow(gaze, &gazing(gaze, &def.crew(0.0)), &mut att, false);
-            def.heal(healed);
+            let struck = self.blow(gaze, &gazing(gaze, &def.crew(0.0)), &mut att, false);
+            def.heal_from(&struck);
         }
         let att_fear = fear_of(rules, &d.melee, &a.state);
         let def_fear = fear_of(rules, &a.melee, &d.state);
         let first = a.first_strike && !d.negate_first_strike;
         let mut reply = Vec::new();
-        let mut begun: Vec<(usize, f32, Vec<f32>)> = Vec::new();
+        let mut begun: Vec<Vec<(usize, f32, Vec<f32>)>> = Vec::new();
         if first {
             self.fears[0] = any_afraid(&att, att_fear) * def.alive();
             let crew = att.crew(att_fear);
-            let mut strike = Attack::new(rules, &a.melee, &d.state, self.dropped(true));
-            def.toll.hits += strike.dice.as_ref().map_or(0.0, |d| d.mean_hits) * mean(&crew);
-            let mut healed = 0.0;
-            for (figures, &q) in crew.iter().enumerate().filter(|(_, q)| **q > 0.0) {
-                let mut left = vec![0.0; def.spread.len()];
-                for (h, one) in starts(&def.spread, a.first_strike_most > 0) {
-                    let (to, more) = strike.pass(&alone(figures), &one);
-                    healed += q * more;
-                    for (l, &chance) in to.iter().enumerate().filter(|(_, q)| **q > 0.0) {
-                        let now = def.figures_at(l);
-                        let most = a.first_strike_most.max(0) as usize;
-                        let late = match h {
-                            Some(h) if h - l > most => def.figures_at(h - most),
-                            _ => 0,
-                        };
-                        stand(&mut reply, now.max(late), now, def_fear, q * chance);
+            let whole = def.whole().max(NEVER);
+            let mut healed = vec![absent(&crew)];
+            for layer in 0..def.layers.len() {
+                let state = def.state_of(layer);
+                let hits = def.hits(&def.layers[layer]);
+                let before = def.layers[layer].spread.clone();
+                let mut strike = Attack::new(rules, &a.melee, &state, self.dropped(true));
+                def.toll.hits += total(&before) / whole * strike.mean_hits() * mean(&crew);
+                let mut after: Vec<f32> = before.iter().map(|q| q * absent(&crew)).collect();
+                let mut of_layer = Vec::new();
+                for (figures, &q) in crew.iter().enumerate().filter(|(_, q)| **q > 0.0) {
+                    let mut left = vec![0.0; before.len()];
+                    for (h, one) in starts(&before, a.first_strike_most > 0) {
+                        let rows = strike.pass(&alone(figures), &one);
+                        put(&mut healed, &amounts(&rows), q * total(&one) / whole);
+                        let to = merged(&rows, one.len());
+                        for (l, &chance) in to.iter().enumerate().filter(|(_, q)| **q > 0.0) {
+                            let now = l.div_ceil(hits);
+                            let most = a.first_strike_most.max(0) as usize;
+                            let late = match h {
+                                Some(h) if h - l > most => (h - most).div_ceil(hits),
+                                _ => 0,
+                            };
+                            stand(&mut reply, now.max(late), now, def_fear, q * chance);
+                        }
+                        add(&mut left, &to, 1.0);
                     }
-                    add(&mut left, &to, 1.0);
+                    add(&mut after, &left, q);
+                    of_layer.push((figures, q, left));
                 }
-                begun.push((figures, q, left));
+                def.becomes(layer, after);
+                begun.push(of_layer);
             }
-            let mut after: Vec<f32> = def.spread.iter().map(|q| q * absent(&crew)).collect();
-            let whole = total(&def.spread).max(NEVER);
-            for (_, q, left) in &begun {
-                add(&mut after, left, *q);
-            }
-            def.becomes(after);
-            att.heal(healed);
+            att.heal_by(&healed);
             reply.iter_mut().for_each(|q| *q /= whole);
         } else {
             reply = def.crew(def_fear);
@@ -705,27 +898,30 @@ impl<'a> Reckoning<'a> {
         } else {
             1
         };
-        let healed = self.blows(&d.melee, &reply, counters, &mut att, false);
+        let replied = self.blows(&d.melee, &reply, counters, &mut att, false);
         if !first {
-            def.heal(healed);
             self.fears[0] = any_afraid(&att, att_fear) * def.alive() * att.alive();
-            let crew = att.crew(att_fear);
-            self.blows(&a.melee, &crew, twice, &mut def, true);
+            self.strike_healed((&a.melee, att_fear, twice), &att, replied, &mut def);
         } else if a.hasted {
-            let mut again = Attack::new(rules, &a.melee, &d.state, self.dropped(true));
-            let shares: Vec<f32> = begun.iter().map(|(_, q, _)| *q).collect();
-            let mut after: Vec<f32> = def.spread.iter().map(|q| q * absent(&shares)).collect();
-            for (figures, q, left) in &begun {
-                let (to, _) = again.pass(&alone(*figures), left);
-                add(&mut after, &to, *q);
-                def.toll.hits +=
-                    q * *figures as f32 * again.dice.as_ref().map_or(0.0, |d| d.mean_hits);
+            let whole = def.whole().max(NEVER);
+            for (layer, begun) in begun.iter().enumerate() {
+                let state = def.state_of(layer);
+                let mut again = Attack::new(rules, &a.melee, &state, self.dropped(true));
+                let shares: Vec<f32> = begun.iter().map(|(_, q, _)| *q).collect();
+                let before = &def.layers[layer].spread;
+                let share = total(before) / whole;
+                let mut after: Vec<f32> = before.iter().map(|q| q * absent(&shares)).collect();
+                for (figures, q, left) in begun {
+                    let to = merged(&again.pass(&alone(*figures), left), left.len());
+                    add(&mut after, &to, *q);
+                    def.toll.hits += share * q * *figures as f32 * again.mean_hits();
+                }
+                def.becomes(layer, after);
             }
-            def.becomes(after);
         }
         def.finish(rules, &a.melee);
         att.finish(rules, &d.melee);
-        let kept = total(&def.spread) * total(&att.spread);
+        let kept = def.whole() * att.whole();
         (def.toll, att.toll, kept)
     }
 
@@ -733,7 +929,7 @@ impl<'a> Reckoning<'a> {
         let mut def = Body::new(on);
         self.blows(by, &alone(figures as usize), volleys, &mut def, true);
         def.finish(self.rules, by);
-        (def.toll, total(&def.spread))
+        (def.toll, def.whole())
     }
 }
 
@@ -753,7 +949,7 @@ fn starts(spread: &[f32], apart: bool) -> Vec<(Option<usize>, Vec<f32>)> {
 
 impl Body<'_> {
     fn finish(&mut self, rules: &BattleRules, by: &Combatant) {
-        self.toll.dies = self.spread[0] / total(&self.spread).max(NEVER);
+        self.toll.dies = self.gone();
         self.toll.hit_chance = hit_chance(rules, by, self.state);
         self.toll.block_chance = block_chance(rules, by, self.state);
     }

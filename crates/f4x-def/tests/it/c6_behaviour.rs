@@ -135,6 +135,7 @@ fn a_condition_is_true_of_the_facts_it_names() {
         level: Some(2),
         sails: false,
         swims: false,
+        works: false,
         of_wizard: true,
         sentient: true,
         owner_keeps: vec![kept],

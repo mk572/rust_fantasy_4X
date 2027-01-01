@@ -8,6 +8,7 @@ use f4x_core::rules::{Ability, UnitId, UnitKind};
 use f4x_core::world::rng::GameRng;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::half_int::HalfInt;
+use f4x_def::settings::score_option::StartRelations;
 
 use crate::c4_score_option::{computers, games, HUMAN};
 
@@ -244,6 +245,51 @@ fn creatures_without_a_wizard_heal_after_a_battle() {
             assert!(regenerates(w, &creature.granted), "{of}");
             assert!(heals.iter().all(|a| creature.granted.contains(a)), "{of}");
             assert!(!heals.iter().any(|a| own.granted.contains(a)), "{of}");
+        },
+    );
+}
+
+#[test]
+fn all_wizards_start_as_allies_or_at_war_and_still_talk() {
+    games(
+        |r| r.start_relations.is_some(),
+        &[2, 5],
+        |w, option, of| {
+            let wanted = match option.rules.start_relations.expect("asked for") {
+                StartRelations::Allied => Treaty::Alliance,
+                StartRelations::AtWar => Treaty::War,
+            };
+            let all = w.wizards();
+            for (i, &a) in all.iter().enumerate() {
+                for &b in &all[i + 1..] {
+                    assert!(w.diplomacy.have_met(a, b), "{of}: {a:?} and {b:?}");
+                    assert_eq!(w.diplomacy.treaty(a, b), wanted, "{of}: {a:?} and {b:?}");
+                }
+            }
+            assert!(!w.diplomacy_is_over(), "{of}");
+        },
+    );
+}
+
+#[test]
+fn the_units_an_option_names_have_its_ability_whoever_leads_them() {
+    games(
+        |r| !r.battle.unit_gifts.is_empty(),
+        &[2],
+        |w, option, of| {
+            for &(unit, ability) in &option.rules.battle.unit_gifts {
+                let [_, theirs] = meet(w, |_, u| u == unit);
+                let ours = w.units().player_units(HUMAN)[0];
+                let at = w.units().unit_position(ours).expect("a place");
+                let ours = w.spawn_unit(HUMAN, at, unit);
+                let facts = w.battle_facts(&[theirs], &[ours]).expect("facts");
+                for side in [&facts.attackers, &facts.defenders] {
+                    assert!(
+                        side.units[0].sheet.granted.contains(&ability),
+                        "{of}: {unit:?}"
+                    );
+                }
+            }
         },
     );
 }

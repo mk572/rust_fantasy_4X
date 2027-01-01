@@ -2,4 +2,32 @@
 {
     2048: "Brewery",  // ms_brewery
     2060: "Witchhouse",  // witchhouse
+    2039: (text: "Moldy Walls", plural: true),  // moldy_walls
+    2040: "Shipyard",  // shipyard
+    2041: "Hangar",  // ms_hangar
+    2042: (text: "Golden Walls", plural: true),  // golden_walls
+    2045: "Monastery",  // monastery
+    2046: "Golden Calf",  // golden_calf
+    2047: "Tree of Light",  // tree_of_light
+    2049: "Hellmouth",  // hellmouth
+    2050: "Broken Device",  // broken_device
+    2051: "Astral Hangar",  // astral_hangar
+    2052: (text: "Tunnels", plural: true),  // tunnels
+    2053: "Altar of Fire",  // altar_of_fire
+    2054: "Dragon Hoard",  // dragon_hoard
+    2056: "Sacrificial Altar",  // sacrificial_altar
+    2057: "Warriors Lodge",  // ms_fighters_guild
+    2058: "Moat",  // moat
+    2059: "Labyrinth",  // labyrinth
+    2062: "Dark Castle",  // dark_castle
+    2063: "Bazaar",  // bazaar
+    2064: "Caravanserai",  // ms_caravanserai
+    2065: "Sea Maze",  // sea_maze
+    2068: "Damaged Device",  // damaged_device
+    2069: "Tomb",  // tomb
+    2070: (text: "Burial Mounds", plural: true),  // burial_mounds
+    2071: "Pyramid",  // pyramid
+    2072: "Dungeon",  // dungeon
+    2073: "Haunted Mountain",  // haunted_mountain
+    2044: "Mercenary Camp",  // mercenary_camp
 }

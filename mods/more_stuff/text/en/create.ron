@@ -1,4 +1,10 @@
 // What the race step of a new game says of the races More Stuff adds (`create.race.NUM`).
 {
     "create.race.24": "Seafarers of Arcanus whom fire cannot harm. They grow fast, sail early in fast longships and hit a little better than others. Valkyries crown an army of plain, sturdy troops. No magic of the temples.", // viking
+    "create.race.22": "Small folk of Myrror whom few ever see: all their units are stealthy and resist magic well. Every gnome gives power and research, every farmer feeds more, but their cities grow slower than any other.", // gnome
+    "create.race.23": "Giant insects of Myrror in hard shells. They multiply quickly, work half as much again as others and draw twice the use from ore. Only the Klackons can bear to live with them.", // bug
+    "create.race.25": "Feathered people of Arcanus who cannot fly and have no luck: they hit and block less often than others. But they heal on the blood of those they slay, and mighty Thunderbirds come to their altars.", // birdman
+    "create.race.26": "The restless dead of Myrror. Most of their soldiers want neither pay nor food and steal life, but their wounds never close. They work and farm badly, and their cities eat power. Hard to lead, terrible late in the game.", // draugr
+    "create.race.27": "A swarm of Arcanus with poisoned blades. They hit softly, but there are many of them, and they pay half as much tax again as others. Little learning and little religion.", // ms_goblin
+    "create.race.28": "The heirs of a sunken empire on Arcanus. Every unit is better than that of others and costs twice as much, in gold, food and work. Their cities are slow to grow, their fleets and Dragon Lords feared.", // atlantean
 }

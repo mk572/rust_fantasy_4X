@@ -28,6 +28,7 @@
     "effect.siege_spell": "{spell} für den Verteidiger im Kampf um die Stadt",
     "effect.cover": "Verteidiger der Stadt haben {ability}",
     "effect.cover_inside": "Verteidiger innerhalb der Stadt haben {ability}",
+    "effect.garrison_xp": "Einheiten in der Stadt erhalten jede Runde {n} Erfahrung mehr",
     "effect.siege_curses": "jeder Angreifer der Stadt beginnt den Kampf mit {n}% Wahrscheinlichkeit verflucht",
     "effect.scaled": "{gain} {count}",
     "effect.rounded_up": "{gain} (aufgerundet)",

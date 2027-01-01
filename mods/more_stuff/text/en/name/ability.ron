@@ -3,4 +3,13 @@
     2001: "Kiss of Death",  // kiss_of_death
     2002: "Berserk Fury",  // berserk_fury
     2003: "Stone Strength",  // stone_strength
+    2004: "Resistance to All",  // side_resistance
+    2005: "No Healing",  // no_healing
+    2006: "Dives",  // dives
+    2007: "Blessing",  // blessing
+    2008: "Lionheart",  // lionhearted
+    2009: "Fortify",  // fortifies
+    2010: "Resistance to All",  // side_resistance_two
+    2011: "Piracy",  // piracy
+    2012: "Bounty Hunter",  // bounty_hunter
 }

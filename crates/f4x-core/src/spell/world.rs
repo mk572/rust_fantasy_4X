@@ -18,6 +18,7 @@ use crate::world::{Event, World};
 impl World {
     pub(crate) fn process_world_enchantments(&mut self, rng: &mut GameRng) -> Vec<Event> {
         self.raise_again();
+        self.stir_riots(rng);
         let mut events = Vec::new();
         let players: Vec<PlayerId> = crate::player::ids(&self.ecs);
         for player in players {
@@ -303,6 +304,39 @@ impl World {
     pub(crate) fn raises(&self, spell: crate::rules::SpellId) -> Option<crate::rules::BuildingId> {
         let built = self.content.rules.spells.get(spell).builds?;
         Some(crate::rules::BuildingId::new(built.num()))
+    }
+
+    /// Where a spell may turn everybody in a city against its wizard, the riot of the last turn ends and one may begin.
+    fn stir_riots(&mut self, rng: &mut GameRng) {
+        use crate::rules::exec::Target;
+        use f4x_def::rules::{ModOp, Modifier, Source, Stat};
+        let content = self.shared_content();
+        let riots = |s| content.rules.spells.get(s).riot_percent;
+        if content
+            .rules
+            .spells
+            .iter()
+            .all(|(_, d)| d.riot_percent == 0)
+        {
+            return;
+        }
+        let cities: Vec<hecs::Entity> = self.economy().cities().into_iter().map(|c| c.0).collect();
+        for city in cities {
+            self.end_temp_modifiers(
+                city,
+                |from| matches!(from, Some(Source::Spell(s)) if riots(s) > 0),
+            );
+            for (spell, _) in self.economy().city_spells(city) {
+                let chance = riots(spell);
+                if chance > 0 && rng.roll(100) <= chance {
+                    let all = self.economy().citizens(city) as i32;
+                    self.add_temp_modifier(
+                        Target::City(city),
+                        Modifier::new(Stat::CityUnrest, ModOp::Add, all, Source::Spell(spell)),
+                    );
+                }
+            }
+        }
     }
 
     /// A building an enchantment raised stands again after others destroyed it.

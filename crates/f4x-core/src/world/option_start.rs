@@ -35,6 +35,7 @@ impl World {
                 self.open_bookless_spell(player, *realm, spells, rng);
             }
         }
+        self.start_with_hero(&options.human_start_hero);
         if let Some(master) = &options.master_wizard {
             self.make_master(master, rng);
         }
@@ -50,6 +51,21 @@ impl World {
             }
             self.refill_research(human, rng);
         }
+    }
+
+    fn start_with_hero(&mut self, heroes: &[(crate::rules::RaceId, crate::rules::UnitId)]) {
+        let Some(human) = self.human().filter(|_| !heroes.is_empty()) else {
+            return;
+        };
+        let Some(at) = self.wizard(human).and_then(|w| w.fortress()) else {
+            return;
+        };
+        let race = (self.economy().city_at(at)).and_then(|c| self.economy().city_race(c));
+        let hero = heroes.iter().find(|(r, _)| Some(*r) == race);
+        let kind =
+            hero.and_then(|&(_, unit)| crate::hero::kind::kind_of(&self.content.rules, unit));
+        // A hero the game has switched off stays away.
+        let _started = kind.map(|kind| self.spawn_hero(human, at, kind));
     }
 
     fn scar_the_land(&mut self, per_level: u32, rng: &mut GameRng) {
@@ -112,8 +128,16 @@ impl World {
             self.lay_fortress_ground(player, at, gift, rng);
         }
         for gift in gifts {
-            let built = gift.free_buildings.iter();
-            for &b in built.chain(gift.buildings.iter().filter(|_| !returned)) {
+            let race = self.economy().city_race(city);
+            let of_race = (gift.race_buildings.iter())
+                .filter(|(r, _)| race == Some(*r))
+                .map(|(_, b)| b);
+            let once = gift.buildings.iter().chain(of_race);
+            let built: Vec<_> = (gift.free_buildings.iter())
+                .chain(once.filter(|_| !returned))
+                .copied()
+                .collect();
+            for b in built {
                 self.scenario_set_building(city, b, true);
             }
             if returned {

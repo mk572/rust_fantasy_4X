@@ -241,14 +241,7 @@ impl Battle {
                     }
                 }
                 if matches!(kind, SpellType::Enchant { .. }) {
-                    let (mut unit_kind, undead) =
-                        self.source_kind(u).unwrap_or((UnitKind::Summoned, false));
-                    if unit_kind == UnitKind::Summoned && !u.is_fantastic() {
-                        unit_kind = UnitKind::Normal;
-                    }
-                    if let Some(why) =
-                        unit_only_refusal(&def.unit_only, unit_kind, undead || u.undead)
-                    {
+                    if let Some(why) = self.kind_refusal(def, u) {
                         return Err(SpellError::Target(why));
                     }
                     self.check_stacking(self.player_of(side), spell, def, u)?;
@@ -281,6 +274,40 @@ impl Battle {
                 Ok(())
             }
             _ => Err(SpellError::Target(TargetError::WrongTarget)),
+        }
+    }
+
+    fn kind_refusal(&self, def: &SpellDef, u: &BattleUnit) -> Option<TargetError> {
+        let (mut unit_kind, undead) = self.source_kind(u).unwrap_or((UnitKind::Summoned, false));
+        if unit_kind == UnitKind::Summoned && !u.is_fantastic() {
+            unit_kind = UnitKind::Normal;
+        }
+        unit_only_refusal(&def.unit_only, unit_kind, undead || u.undead)
+    }
+
+    /// The units that `part`, one of the spells `whole` casts, is laid on when `whole` is aimed at none:
+    /// for an enchantment all of the caster's side, for a curse every enemy it may be cast on.
+    pub fn laid_on(&self, side: Side, whole: &SpellDef, part: SpellId) -> Option<Vec<usize>> {
+        let def = self.content.rules.spells.get(part);
+        if def.duration == f4x_def::rules::Duration::Instant {
+            return None;
+        }
+        let kind = SpellType::of(part, def);
+        if !matches!(kind, None | Some(SpellType::Enchant { .. })) {
+            return None;
+        }
+        match (def.target, kind) {
+            (SpellTarget::OwnUnit, _) => Some(self.active_units(side).map(|u| u.id).collect()),
+            (SpellTarget::EnemyUnit, Some(kind)) => {
+                let mut foes = self.enemies_of(side);
+                foes.retain(|&id| {
+                    let aim = SpellAim::Unit(id);
+                    self.kind_refusal(whole, &self.units[id]).is_none()
+                        && self.check_aim(side, part, def, &kind, aim).is_ok()
+                });
+                Some(foes)
+            }
+            _ => None,
         }
     }
 

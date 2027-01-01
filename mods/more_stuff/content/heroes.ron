@@ -1,0 +1,25 @@
+// The heroes More Stuff adds, from `herodata.ini` of the mod.
+(
+    add: [
+        (unit: 2213 /* spider_queen */, picks: 5, paths: [Warrior, Mage, Leader], abilities: [96 /* female */], casting_skill: 0, spells: [], gender: Feminine, class: Champion),
+        (unit: 2214 /* moose_lord */, picks: 4, paths: [Warrior, Mage, Leader], abilities: [118 /* super_battlemage */], casting_skill: 10, spells: [3 /* giant_strength */, 47 /* counter_magic */, 481 /* animate_ammo */, 140 /* lionheart */], gender: Masculine, class: Champion, mana_base: 10),
+        (unit: 2215 /* centaur */, picks: 5, paths: [Warrior], abilities: [149 /* powershot */], casting_skill: 0, spells: [], gender: Masculine, class: Champion),
+        (unit: 2330 /* impostor */, picks: 0, paths: [Mage], abilities: [95 /* noble */], casting_skill: 5, spells: [4 /* web */, 2237 /* stone_strength */], gender: Masculine, class: Hero, mana_base: -5),
+        (unit: 2355 /* pirate */, picks: 3, paths: [Warrior, Leader], abilities: [], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+        (unit: 2370 /* mammoth_rider */, picks: 0, paths: [Warrior], abilities: [82 /* constitution */], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+        (unit: 2371 /* beast */, picks: 0, paths: [Warrior], abilities: [92 /* agility */], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+        (unit: 2372 /* apprentice */, picks: 0, paths: [Mage], abilities: [96 /* female */], casting_skill: 6, spells: [481 /* animate_ammo */, 81 /* disrupt */, 87 /* shatter */, 2266 /* red_dawn */], gender: Feminine, class: Hero, mana_base: 6),
+        (unit: 2201 /* snow_queen */, picks: 3, paths: [Mage], abilities: [76 /* legendary */, 94 /* charmed */, 127 /* super_aether_master */, 96 /* female */], casting_skill: 10, spells: [12 /* ice_bolt */, 59 /* phantom_beast */, 65 /* air_elemental */, 2239 /* snowstorm */], gender: Feminine, class: Champion, mana_base: 10),
+        (unit: 2202 /* hag */, picks: 4, paths: [Mage], abilities: [76 /* legendary */, 87 /* super_arcane_power */, 96 /* female */], casting_skill: 10, spells: [2012 /* awaken_tree */, 29 /* earth_elemental */, 171 /* possession */, 194 /* animate_dead */], gender: Feminine, class: Champion, mana_base: 10),
+        (unit: 2203 /* pack_leader */, picks: 1, paths: [Warrior, Leader], abilities: [85 /* super_might */, 74 /* leadership */], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+        (unit: 2204 /* burglar */, picks: 2, paths: [Warrior, Mage, Leader], abilities: [82 /* constitution */], casting_skill: 0, spells: [], gender: Masculine, class: Hero),
+        (unit: 2205 /* ms_engineer */, picks: 3, paths: [Warrior, Mage, Leader], abilities: [83 /* super_constitution */], casting_skill: 0, spells: [], gender: Masculine, class: Champion),
+        (unit: 2206 /* shadow_dancer */, picks: 2, paths: [Mage, Leader], abilities: [92 /* agility */, 96 /* female */], casting_skill: 10, spells: [], gender: Feminine, class: Champion),
+        (unit: 2207 /* tamer */, picks: 2, paths: [Mage, Leader], abilities: [111 /* super_soul_linker */, 96 /* female */], casting_skill: 10, spells: [0 /* earth_to_mud */, 23 /* iron_skin */, 30 /* regeneration */, 72 /* creature_binding */], gender: Feminine, class: Champion, mana_base: 10),
+        (unit: 2208 /* vamp */, picks: 0, paths: [Warrior, Mage], abilities: [96 /* female */], casting_skill: 10, spells: [481 /* animate_ammo */, 93 /* flame_blade */, 173 /* black_prayer */, 186 /* black_wind */], gender: Feminine, class: Champion, mana_base: 10),
+        (unit: 2209 /* viking_hero */, picks: 1, paths: [Warrior], abilities: [83 /* super_constitution */], casting_skill: 0, spells: [], gender: Masculine, class: Champion),
+        (unit: 2210 /* pilgrim */, picks: 0, paths: [Mage, Leader], abilities: [95 /* noble */, 77 /* super_legendary */, 108 /* divine_barrier */, 91 /* super_prayermaster */], casting_skill: 10, spells: [130 /* true_sight */, 222 /* exaltation */, 151 /* inspirations */, 50 /* blur */], gender: Masculine, class: Champion, mana_base: 10),
+        (unit: 2211 /* voodoo_priestess */, picks: 1, paths: [Mage], abilities: [86 /* arcane_power */, 115 /* capacity */, 96 /* female */], casting_skill: 10, spells: [166 /* life_drain */, 224 /* zombies */, 174 /* black_channels */, 124 /* healing */], gender: Feminine, class: Champion, mana_base: 10),
+        (unit: 2212 /* ms_archer */, picks: 2, paths: [Warrior, Leader], abilities: [149 /* powershot */, 115 /* capacity */, 114 /* supply_commander */, 112 /* guiding_beacon */], casting_skill: 0, spells: [], gender: Masculine, class: Champion),
+    ],
+)

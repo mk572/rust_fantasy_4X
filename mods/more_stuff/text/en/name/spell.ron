@@ -2,4 +2,71 @@
 {
     2237: "Stone Strength",  // stone_strength
     2252: "Kiss of Death",  // kiss_of_death
+    2253: "Recharge",  // recharge
+    2265: "Little Dragon",  // little_dragon
+    2269: "Magic Missile",  // magic_missile
+    2012: "Awaken Tree",  // awaken_tree
+    2153: "Call Oathbreakers",  // call_oathbreakers
+    2259: (text: "Flying Bulls", plural: true),  // flying_bulls
+    2263: "Hedge of Thorns",  // hedge_of_thorns
+    2264: "Siren Song",  // siren_song
+    2272: (text: "Mammoths", plural: true),  // mammoths
+    2273: "Lobster",  // lobster
+    2274: (text: "Sirens", plural: true),  // sirens
+    2275: (text: "Imps", plural: true),  // imps
+    2276: (text: "Tinmen", plural: true),  // tinmen
+    2277: (text: "Griffins", plural: true),  // griffins
+    2278: (text: "Hornets", plural: true),  // hornets
+    2279: (text: "Wolves", plural: true),  // wolves
+    2280: "Wizard Eye",  // wizard_eye
+    2281: (text: "Winged Monkeys", plural: true),  // winged_monkeys
+    2282: (text: "Harpies", plural: true),  // harpies
+    2283: "Lich",  // lich
+    2284: "Lich King",  // lich_king
+    2285: (text: "Mummies", plural: true),  // mummies
+    2286: "Sea Serpent",  // sea_serpent
+    2123: (text: "Endurance", an: true),  // battle_endurance
+    2161: "Skeletons",  // raise_skeletons
+    2166: "Ghouls",  // raise_ghouls
+    2238: "Wall of Stone",  // instant_wall
+    2241: "Light of Life",  // light_of_life
+    2242: "Sanctuary",  // sanctuary
+    2245: "Funeral March",  // funeral_march
+    2246: "Decay",  // decay
+    2250: "Gold Rush",  // gold_rush
+    2251: "Nautic Mastery",  // nautic_mastery
+    2255: "Recall",  // recall
+    2266: "Red Dawn",  // red_dawn
+    2267: "Planar Travel",  // plane_walker
+    2268: (text: "Astral Gate", an: true),  // arcane_gate
+    2270: "Planar Mastery",  // planar_mastery
+    2271: "Equality",  // equality
+    2288: "Shield",  // shield_wall
+    2290: (text: "Altar of Fire", an: true),  // raise_altar_of_fire
+    2315: "Word of Recall",  // call_home
+    2401: "Light of Life",  // light_of_life_each
+    2402: "Funeral March",  // funeral_march_each
+    2403: "Decay",  // decay_each
+    2404: "Red Dawn",  // red_dawn_each
+    2405: "Shield",  // shield_wall_each
+    2239: "Snowstorm",  // snowstorm
+    2240: "Create Rocks",  // create_rocks
+    2243: "Waterball",  // waterball
+    2248: "Fortify",  // fortify
+    2254: "Teleport",  // teleport_unit
+    2256: "Retreat",  // retreat
+    2258: "Wheel of Fortune",  // wheel_of_fortune
+    2262: "Mockery",  // mockery
+    2287: (text: "Oblivion", an: true),  // oblivion
+    2289: "Magic Mushrooms",  // magic_mushrooms
+    2291: "Lagoon",  // lagoon
+    2406: "Waterball",  // waterball_blow
+    2407: "Waterball",  // waterball_puddle
+    2408: "Magic Missile",  // magic_missile_blow
+    2409: "Magic Missile",  // magic_missile_shrapnel
+    2410: "Phoenix",  // phoenix_call
+    2411: "Giant Spiders",  // giant_spiders_call
+    2412: "War Bears",  // war_bears_call
+    2413: "Hell Hounds",  // hell_hounds_call
+    2414: "Unicorns",  // unicorns_call
 }

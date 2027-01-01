@@ -1022,7 +1022,7 @@ fn a_heros_mana_follows_the_formula_and_the_base_of_its_type_in_every_version() 
             with_base += usize::from(template.mana_base > 0);
             assert_eq!(
                 mana,
-                rule.hero_mana(skill, level, 0) + template.mana_base as i32,
+                rule.hero_mana(skill, level, 0) + template.mana_base,
                 "{name}: hero {kind}, skill {skill}, level {level}"
             );
         }

@@ -58,12 +58,23 @@ pub(crate) fn healing(
         {
             continue;
         }
+        let unhealing = units.unit_abilities(unit).iter().any(|&a| {
+            let abilities = &economy.content.rules.abilities;
+            abilities.try_get(a).is_some_and(|d| d.no_healing)
+        });
+        if unhealing {
+            continue;
+        }
         let undead = units.unit_is_undead(unit);
         let regenerates = units
             .content
             .rules
             .regenerates(&units.unit_abilities(unit), undead)
-            || !units.neutral_healing(unit).is_empty();
+            || !units.neutral_healing(unit).is_empty()
+            || units
+                .content
+                .rules
+                .regenerates(&units.option_gifts(unit).collect::<Vec<_>>(), false);
         if regenerates {
             out.push((unit, 0));
             continue;

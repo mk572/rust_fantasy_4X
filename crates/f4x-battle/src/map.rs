@@ -295,6 +295,28 @@ impl BattleMap {
         }
     }
 
+    /// The open ground of the square and around it turns to water; a city stays dry.
+    pub(crate) fn flood_around(&mut self, center: Pos) {
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let at = (center.0 + dx, center.1 + dy);
+                if !(self.is_city() && self.in_city_area(at))
+                    && self.laid(at).is_none()
+                    && !self.is_ship_deck(at)
+                {
+                    self.flood(at);
+                }
+            }
+        }
+    }
+
+    /// Rocks rise on the square; only what flies or has no body gets past.
+    pub(crate) fn raise_rocks(&mut self, pos: Pos) {
+        if !self.is_ship_deck(pos) {
+            self.turn_ground(pos, f4x_def::rules::GroundKind::Cliff);
+        }
+    }
+
     fn turn_ground(&mut self, pos: Pos, kind: f4x_def::rules::GroundKind) {
         use f4x_def::rules::GroundKind;
         if !self.is_playable(pos) {

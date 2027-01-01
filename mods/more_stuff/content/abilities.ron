@@ -7,5 +7,21 @@
         (num: 2002, id: "berserk_fury", help: Some(20103), description: "While it is wounded, its own melee and ranged attack count twice.", unmeasured: true, wounded_fury: true, effects: []),
         // `UnitCalc.CAS`, `EncStoneStrength`.
         (num: 2003, id: "stone_strength", help: Some(20101), description: "+1 melee attack, thrown attack and armor.", unmeasured: true, throwers_only: true, effects: [(effect: Modify(stat: Melee, op: Add, value: 1)), (effect: Modify(stat: Thrown, op: Add, value: 1)), (effect: Modify(stat: Defense, op: Add, value: 1))]),
+        // Resistance To All beside another ability that uses the same level (`UNITS.INI`: the Oathbreakers' Life Steal).
+        (num: 2010, id: "side_resistance_two", help: Some(1055), description: "Gives its side +2 resistance.", side_resistance: 2, unmeasured: true, effects: []),
+        (num: 2004, id: "side_resistance", help: Some(1055), description: "Gives its side +1 resistance.", side_resistance: 1, unmeasured: true, effects: []),
+        // `NoHealing` in `UNITS.INI`.
+        (num: 2005, id: "no_healing", help: Some(20104), description: "It never heals by itself and cannot be healed.", no_healing: true, unmeasured: true, effects: []),
+        // `UnitCalc.CAS`, "non-flying Submarines and Lobster on sea tiles are invisible".
+        (num: 2006, id: "dives", help: Some(20105), description: "Invisible in battles at sea.", unmeasured: true, on_ground: Some((sea: true, effects: [(effect: GrantAbility(32 /* invisibility */))])), effects: []),
+        // What the Golden Walls give: the spell Bless, as the defenders of a city have it.
+        (num: 2007, id: "blessing", help: Some(2120), description: "+3 armor and resistance against Chaos and Death.", unmeasured: true, defence: [(against: [ChaosRealm, DeathRealm], effect: DefenceBonus(3)), (against: [ChaosRealm, DeathRealm], effect: ResistanceBonus(3))], effects: []),
+        // EnterCombat.CAS lays the spell Lionheart on the Tinmen as they fight.
+        (num: 2008, id: "lionhearted", help: Some(2140), description: "Has the strength the spell Lionheart gives.", effects: [(effect: Modify(stat: Melee, op: Add, value: 3)), (effect: Modify(stat: Resistance, op: Add, value: 3)), (effect: Modify(stat: UnitHits, op: Add, value: 8))]),
+        // `UnitCalc.CAS`, `EncFortify`.
+        (num: 2009, id: "fortifies", help: Some(20283), description: "While it defends outside a city, its side has +2 armor.", side_defense_afield: 2, unmeasured: true, effects: []),
+        // `EndofCombat.CAS`.
+        (num: 2011, id: "piracy", help: Some(20298), description: "Brings gold for every enemy ship sunk.", booty: Some(Ships(99)), unmeasured: true, effects: []),
+        (num: 2012, id: "bounty_hunter", help: Some(20299), description: "Brings gold for every enemy hero killed.", booty: Some(HeroLevels(100)), unmeasured: true, effects: []),
     ],
 )

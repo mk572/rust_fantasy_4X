@@ -393,6 +393,25 @@ impl World {
         add_modifier(&mut self.ecs, who, m);
     }
 
+    /// Takes away the modifiers that come from what `gone` names.
+    pub(crate) fn end_temp_modifiers(
+        &mut self,
+        e: hecs::Entity,
+        gone: impl Fn(Option<Source>) -> bool,
+    ) {
+        let empty = match self.ecs.get::<&mut TempEffects>(e) {
+            Ok(mut list) => {
+                list.0
+                    .retain(|t| !matches!(t.kind, TempKind::Modifier { from, .. } if gone(from)));
+                list.0.is_empty()
+            }
+            Err(_) => return,
+        };
+        if empty {
+            self.strip::<TempEffects>(e);
+        }
+    }
+
     pub fn grant_temp_cast(&mut self, who: Target, spell: f4x_def::rules::SpellId) {
         push_temp(&mut self.ecs, who, TempKind::Cast(spell));
     }

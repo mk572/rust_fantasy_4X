@@ -177,14 +177,14 @@ the settings of a running game open `score_option_screen.rs` instead of the Cust
   the human, spells every wizard starts with cast, banned and changed spells, what lairs hold, a poorer start, a later
   clock, stronger monsters and raiders, what computer wizards leave alone, and wars and peace that the scenario sets;
   what fortresses start with, corrupted land, the spells of retorts, a master wizard, books taken from a fallen wizard,
-  how outposts like their land, and changes of the battles (`BattleOptions`).
+  how outposts like their land, treaties at the start, a hero of the human, and changes of the battles (`BattleOptions`).
   Each field is explained in `score_option.rs`. `World::option_rules` puts those of the chosen options together; what
   is a change of the content is made once, when the game is set up or loaded (`option_effect::change_content`), and what
   changes the new world once it stands (`World::start_with_options`).
 - Against The Worlds and Final War set treaties by rule, which the game otherwise never does (`design.md` section 8):
   the player chose the scenario.
 - An option without `changes` and `rules` is not built yet: it is shown greyed out and cannot be chosen.
-- `score_option_tabs` sorts them into the tabs of the screen, each option in one tab; a tab's name is `options.score_tab.NUM`.
+- `score_option_tabs` sorts them into the tabs of the screen, each option in one tab; an option that a mod adds names its tab itself (`tab`). A tab's name is `options.score_tab.NUM`.
 - The texts are `options.score.NUM` and `options.score_help.NUM` in the mod's `text`.
 - The chosen numbers are in `GameSettings::score_options`; `SettingsDef::score_percent` multiplies their factors
   into the score of the level.

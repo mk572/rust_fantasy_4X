@@ -174,6 +174,8 @@ pub struct FieldRules {
     pub hurricane: HurricaneRules,
     pub freezing_rain: RainRules,
     #[serde(default)]
+    pub snowstorm: SnowstormRules,
+    #[serde(default)]
     pub fortress_lightning: Option<FortressLightningRules>,
     #[serde(default)]
     pub death_reckoning: Option<ReckoningRules>,
@@ -263,6 +265,18 @@ pub struct TwoHurricanes {
     pub shot_percent: i32,
     pub breath_percent: i32,
     pub sailing_moves_percent: i32,
+}
+
+/// Snowstorm, which both sides suffer: the to-hit of shots, thrown weapons and breath, and the turns the other side's
+/// units freeze as it begins. Fliers with a body come down and can freeze, but for these units.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SnowstormRules {
+    pub shot_to_hit: i32,
+    pub breath_to_hit: i32,
+    pub freeze_turns: u32,
+    #[serde(default)]
+    pub spares: Vec<crate::rules::UnitId>,
 }
 
 /// Freezing Rain: the cold blow on each unit of the other side and the chance it is frozen for its turn.

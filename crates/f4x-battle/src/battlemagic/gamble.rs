@@ -3,8 +3,7 @@
 use f4x_def::id::PlayerId;
 use f4x_def::rules::battle_number::SurgeGift;
 use f4x_def::rules::damage_type::RangedKind;
-use f4x_def::rules::effects::Effect;
-use f4x_def::rules::effects::Trigger;
+use f4x_def::rules::effects::{Effect, EffectRule, Trigger};
 use f4x_def::rules::mutation::Mutation;
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
@@ -13,12 +12,12 @@ use f4x_def::rules::{Realm, SpellId, SpellSave, UnitKind};
 
 use crate::battle::{Battle, BattleEvent, Side};
 use crate::battlemagic::spell_type::SpellType;
-use crate::unit::{Kept, WarpKind};
+use crate::unit::{BattleUnit, Kept, WarpKind};
 
 const CHAOS_PICTURE: [u8; 8] = [1, 2, 3, 6, 5, 4, 0, 7];
 
 impl Battle {
-    pub(crate) fn lay_enchantment(&mut self, target: usize, spell: SpellId, caster: PlayerId) {
+    pub fn lay_enchantment(&mut self, target: usize, spell: SpellId, caster: PlayerId) {
         if self.units[target].enchantments.contains(&spell) {
             return;
         }
@@ -28,7 +27,11 @@ impl Battle {
             _ => {
                 let mut mods = Vec::new();
                 let mut grants = Vec::new();
-                for r in def.effects.iter().filter(|r| r.when == Trigger::Passive) {
+                let facts = self.facts_of(&self.units[target]);
+                let holds = |r: &&EffectRule| {
+                    r.when == Trigger::Passive && f4x_def::rules::facts::eval(&r.condition, &facts)
+                };
+                for r in def.effects.iter().filter(holds) {
                     match &r.effect {
                         Effect::Modify {
                             stat, op, value, ..
@@ -50,6 +53,23 @@ impl Battle {
         }
         mods.extend(self.extra_mods(spell, target));
         self.enchant_unit(target, spell, caster, &mods, &grants);
+    }
+
+    /// What the conditions of an enchantment are asked of.
+    fn facts_of(&self, unit: &BattleUnit) -> f4x_def::rules::facts::Facts {
+        let kind = match self.source_kind(unit) {
+            _ if unit.undead => Some(UnitKind::Undead),
+            Some((kind, _)) => Some(kind),
+            None => unit.unit_id.map(|id| self.content.rules.units.get(id).kind),
+        };
+        f4x_def::rules::facts::Facts {
+            abilities: unit.abilities.clone(),
+            realm: unit.realm,
+            kind,
+            in_battle: true,
+            level: Some(unit.level()),
+            ..Default::default()
+        }
     }
 
     fn focus_mods(&mut self, spell: SpellId, target: usize) -> Vec<Modifier> {

@@ -1,4 +1,10 @@
 // The names of the races More Stuff adds: one, many, and as an adjective.
 {
     24: ("Viking", "Vikings", "Viking"),  // viking
+    22: ("Gnome", "Gnomes", "Gnome"),  // gnome
+    23: ("Bug", "Bugs", "Bug"),  // bug
+    25: ("Birdman", "Birdmen", "Birdmen"),  // birdman
+    26: ("Draugr", "Draugr", "Draugr"),  // draugr
+    27: ("Goblin", "Goblins", "Goblin"),  // ms_goblin
+    28: ("Atlantean", "Atlanteans", "Atlantean"),  // atlantean
 }

@@ -325,6 +325,7 @@ impl<'a> UnitView<'a> {
             abilities,
             sails: def.movement == crate::rules::MovementType::Sailing,
             swims: def.movement == crate::rules::MovementType::Swimming,
+            works: def.founds_or_paves(),
             of_wizard: self.wizard(owner).is_some(),
             owner_keeps: self.wizard(owner).map(|w| w.global()).unwrap_or_default(),
             ..Facts::default()

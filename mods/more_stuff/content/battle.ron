@@ -1,0 +1,21 @@
+// The numbers of the battle spells More Stuff adds.
+Patch(
+    // `CombatEndTurn.CAS`: who stands in water and cannot leave it drowns slowly.
+    flooded_wound: 1,
+    // `MODDING.INI`: the vortex, and heroes shoot no farther than others (`HeroNoRangePenalty`).
+    vortex_crush_damage: 6, vortex_bolt_strength: 9, vortex_city_damage: 3,
+    to_hit: (heroes_ignore_distance: false),
+    // `UnitCalc.CAS`: the units of a Tactician and every creature fight better on the ground they know.
+    ground: (
+        home: [(flag: Forester, on: [Woods]), (flag: Mountaineer, on: [Rocks]), (flag: WaterWalking, on: [Swamp])],
+        home_races: [(13 /* troll */, [Ice]), (11 /* nomad */, [Sand])],
+        home_units: [(2201 /* snow_queen */, [Ice]), (2357 /* mammoths */, [Ice])],
+        home_creatures: Some((hit_percent: 10, block_percent: 10, on_foot: true)),
+        vantage: Some((Rocks, 10)),
+    ),
+    // `UnitCalc.CAS` and `COSpell.CAS`, Snowstorm, and the units it does not bring down.
+    fields: (snowstorm: (shot_to_hit: -20, breath_to_hit: -20, freeze_turns: 1, spares: [
+        17 /* draconian */, 74 /* draconian_doom_drakes */, 164 /* great_drake */, 173 /* demon_lord */,
+        178 /* arch_angel */, 196 /* sky_drake */, 2248 /* birdman_thunderbird */, 2324 /* little_dragon */,
+    ])),
+)

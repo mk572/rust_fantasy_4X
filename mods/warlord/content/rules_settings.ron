@@ -255,7 +255,7 @@ Patch(
             (Death, [160 /* skeletons */, 161 /* weakness */, 224 /* zombies */, 163 /* cloak_of_fear */, 164 /* black_sleep */, 165 /* ghouls */, 166 /* life_drain */, 180 /* wraith_form */, 168 /* darkness */, 630 /* liability */]),
         ])),
         (num: 87 /* Accelerated Race */, score_percent: 120, rules: (rare_spells_at_once: true)),
-        (num: 30 /* Book Collectors */, score_percent: 75, rules: (book_prize: Some((die: 7, percent: 50, total_below: 30, realm_below: 10, retort: 23 /* specialist */, realm_below_with_retort: 12, spells: [(3, 1, 0, 0), (1, 3, 1, 0), (1, 1, 3, 1), (1, 1, 1, 3), (1, 1, 1, 1), (1, 1, 1, 1), (2, 1, 1, 1), (0, 2, 1, 1), (0, 2, 2, 1), (0, 0, 2, 2), (0, 0, 2, 2), (0, 0, 2, 0)])))),
+        (num: 30 /* Book Collectors */, score_percent: 75, rules: (book_prize: Some((die: 7, percent: 50, total_below: 30, realm_below: 10, retort: Some(23 /* specialist */), realm_below_with_retort: 12, spells: [(3, 1, 0, 0), (1, 3, 1, 0), (1, 1, 3, 1), (1, 1, 1, 3), (1, 1, 1, 1), (1, 1, 1, 1), (2, 1, 1, 1), (0, 2, 1, 1), (0, 2, 2, 1), (0, 0, 2, 2), (0, 0, 2, 2), (0, 0, 2, 0)])))),
         (num: 27 /* Minor Paranoia */, score_percent: 120, excludes: [28], rules: (ai_never: [Peaceful], ai_war_on_human: 12)),
         (num: 28 /* Major Hostility */, score_percent: 150, rules: (ai_never: [Peaceful, Lawful], ai_war_on_human: 24)),
         (num: 2 /* Against The Worlds */, score_percent: 200, excludes: [11, 14, 27, 28, 29], rules: (all_against_human: true)),

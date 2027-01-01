@@ -364,9 +364,24 @@ impl Rules {
                 self.hero_value(name, tier, level)
             })
         };
+        let side_resistance = unit
+            .abilities
+            .iter()
+            .filter_map(|&a| self.abilities.try_get(a))
+            .map(|d| d.side_resistance)
+            .max()
+            .unwrap_or(0);
+        // It counts half: a unit does not always defend, nor always outside a city.
+        let afield = (unit.abilities.iter())
+            .filter_map(|&a| self.abilities.try_get(a))
+            .map(|d| d.side_defense_afield)
+            .max()
+            .unwrap_or(0) as f32
+            / 2.0;
         let own = SideBonus {
             holy: if has(27 /* holy_bonus */) { special } else { 0 },
             resist_all: (if has(55 /* resist_all */) { special } else { 0 })
+                .max(side_resistance)
                 .max(level_of("prayermaster")),
             leadership: level_of("leadership"),
         };
@@ -394,6 +409,9 @@ impl Rules {
                 Stat::Resistance => gain.resistance,
                 _ => 0,
             } as f32;
+            if *k == Stat::Defense {
+                *v += afield;
+            }
         }
         stats
     }

@@ -406,6 +406,18 @@ fn a_list_in_a_record_patch_is_replaced_whole() {
 }
 
 #[test]
+fn a_record_patch_can_add_to_the_end_of_a_list() {
+    let root = TestDir::new("c10-record-more");
+    let mut beyond = shipped().rules.config.casting_range.beyond.clone();
+    let next = beyond.last().map_or(1, |n| n + 1);
+    let patch = format!("Patch(casting_range: (beyond: More([{next}])))");
+    let m = layer(&root, "m", &[("rules.ron", &patch)]);
+    let c = load(&[&m]).expect("loads");
+    beyond.push(next);
+    assert_eq!(c.rules.config.casting_range.beyond, beyond);
+}
+
+#[test]
 fn the_other_record_files_are_patched_too() {
     let root = TestDir::new("c10-records");
     let s = shipped();

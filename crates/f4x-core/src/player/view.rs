@@ -626,6 +626,13 @@ impl<'a> PlayerView<'a> {
         self.world.economy().city_ore_veins(city, ore)
     }
 
+    pub fn count_in_city(&self, city: hecs::Entity, per: f4x_def::rules::CityCount) -> u32 {
+        if !self.is_my_city(city) {
+            return 0;
+        }
+        self.world.economy().count_in_city(city, per)
+    }
+
     pub fn city_ore_halves(&self, city: hecs::Entity, ore: f4x_def::map::FeatureId) -> i32 {
         if !self.is_my_city(city) {
             return 0;

@@ -89,6 +89,7 @@ pub enum DestroyError {
     NeededBy(BuildingId),
     NotBuilt,
     NotACity,
+    Lasts,
 }
 
 pub(crate) fn destroy_building(
@@ -102,6 +103,9 @@ pub(crate) fn destroy_building(
         Err(_) => return Err(DestroyError::NotACity),
         Ok(b) if !b.0.contains(&building) => return Err(DestroyError::NotBuilt),
         Ok(_) => {}
+    }
+    if content.rules.buildings.get(building).lasts {
+        return Err(DestroyError::Lasts);
     }
     if let Some(by) = Economy::new(ecs, map, content).first_dependant(city, building) {
         return Err(DestroyError::NeededBy(by));

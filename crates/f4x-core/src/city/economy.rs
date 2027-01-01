@@ -1871,6 +1871,21 @@ impl<'a> Economy<'a> {
         }
     }
 
+    /// How many of it the city has; a square of land that two cities work is whole for each.
+    pub fn count_in_city(&self, city: hecs::Entity, per: CityCount) -> u32 {
+        let Some(built) = self.built(city) else {
+            return 0;
+        };
+        let count = self
+            .held_count(city, &built, self.religion_of(&built), per)
+            .unwrap_or(0);
+        if per.in_half_squares() {
+            count.div_ceil(2)
+        } else {
+            count
+        }
+    }
+
     /// Power of the city's religious buildings and the rebels they calm.
     fn religion_of(&self, built: &[crate::rules::BuildingId]) -> (i32, i32) {
         let (mut power, mut calm) = (0, 0);
@@ -2184,16 +2199,20 @@ impl<'a> Economy<'a> {
     fn police_order(&self, city: hecs::Entity, owner: PlayerId, police: i32) -> i32 {
         let rules = &self.content.rules;
         let per_rebel = rules.config.city.police_per_rebel.max(1);
-        let Some((hall, def)) = rules
+        let halls: Vec<_> = rules
             .buildings
             .iter()
-            .find_map(|(id, d)| d.garrison_hall.as_ref().map(|h| (id, h)))
-        else {
-            return police / per_rebel;
-        };
-        if self.city_has_building(city, hall) {
+            .filter_map(|(id, d)| d.garrison_hall.as_ref().map(|h| (id, h)))
+            .collect();
+        if halls
+            .iter()
+            .any(|&(hall, _)| self.city_has_building(city, hall))
+        {
             return police * 2 / per_rebel;
         }
+        let Some(&(hall, def)) = halls.iter().find(|(_, h)| h.share > 0) else {
+            return police / per_rebel;
+        };
         let shared = self
             .capital_race(owner)
             .is_some_and(|r| def.races.contains(&r))
@@ -2608,7 +2627,9 @@ impl<'a> Economy<'a> {
 
         let gold_upkeep = HalfInt::from_int(self.city_building_upkeep(city) as i32);
         let citizen_mana = race.map_or(HalfInt::ZERO, |r| r.mana_per_citizen) * figures as i32;
-        let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(HalfInt::ZERO);
+        // A race whose people cost power may cost more than its city makes.
+        let least = citizen_mana.min(HalfInt::ZERO);
+        let mana = compute_half(Stat::CityMana, citizen_mana + mine_mana, &mods).max(least);
         let mana = mana - remote_loss(mana, self.remote_penalty_on(city, Resource::Power));
         let mana = mana + made;
         // A sink takes its share of what religion does not give, past nothing if need be.
@@ -2726,7 +2747,8 @@ impl<'a> Economy<'a> {
             max_size,
             food: crate::player::Bonus::of_half(bonus.food, food),
             production: crate::player::Bonus::of_half(bonus.production, production),
-            gold: crate::player::Bonus::of_half(bonus.gold, gold),
+            gold: crate::player::Bonus::of_half(bonus.gold, gold)
+                + HalfInt::from_int(self.fortress_gifts(city).map(|g| g.gold).sum()),
             gold_upkeep: crate::player::Bonus::of_half(bonus.maintenance, gold_upkeep),
             research: of(bonus.research, research),
             mana: crate::player::Bonus::of_half(bonus.mana, mana),
@@ -2811,6 +2833,32 @@ impl<'a> Economy<'a> {
         rules.trade_cap_percent + rules.trade_pact_cap_percent * pacts as i32
     }
 
+    /// What the options of the game give this city, if it is a fortress.
+    fn fortress_gifts(
+        &self,
+        city: hecs::Entity,
+    ) -> impl Iterator<Item = &f4x_def::settings::score_option::FortressGift> {
+        let gifts = &self.content.rules.config.city.fortress_gifts;
+        let owner = (!gifts.is_empty() && self.is_fortress_city(city))
+            .then(|| self.city_owner(city))
+            .flatten();
+        let kind = owner.and_then(|o| {
+            crate::player::component::<crate::player::PlayerKind>(self.ecs, o).map(|k| *k)
+        });
+        let human = kind == Some(crate::player::PlayerKind::Wizard { human: true });
+        (gifts.iter()).filter(move |g| owner.is_some() && g.is_for(human))
+    }
+
+    /// The same of a player's fortress.
+    pub fn gifts_of(
+        &self,
+        player: PlayerId,
+    ) -> impl Iterator<Item = &f4x_def::settings::score_option::FortressGift> {
+        let none = self.content.rules.config.city.fortress_gifts.is_empty();
+        let city = (!none).then(|| self.fortress_city(player)).flatten();
+        city.into_iter().flat_map(|c| self.fortress_gifts(c))
+    }
+
     pub fn city_building_upkeep(&self, city: hecs::Entity) -> u32 {
         let rules = &self.content.rules;
         let Some(buildings) = self.built(city) else {
@@ -2825,15 +2873,10 @@ impl<'a> Economy<'a> {
                 .into_iter()
                 .filter_map(|(s, _)| rules.spells.get(s).keeps_up),
         );
-        let gifts = &rules.config.city.fortress_gifts;
-        if !gifts.is_empty() && self.is_fortress_city(city) {
-            let kind = self.city_owner(city).and_then(|o| {
-                crate::player::component::<crate::player::PlayerKind>(self.ecs, o).map(|k| *k)
-            });
-            let human = kind == Some(crate::player::PlayerKind::Wizard { human: true });
-            let given = gifts.iter().filter(|g| g.is_for(human));
-            free.extend(given.flat_map(|g| g.free_buildings.iter().copied()));
-        }
+        free.extend(
+            self.fortress_gifts(city)
+                .flat_map(|g| g.free_buildings.iter().copied()),
+        );
         buildings
             .iter()
             .filter(|b| !free.contains(b))
