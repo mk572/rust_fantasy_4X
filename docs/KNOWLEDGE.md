@@ -804,7 +804,7 @@ on it, because its author sets brackets; read those few with this in mind.
 
 ## What 400 games of the AI look like (2 January 2027)
 
-Commit `9668beb4`, seeds 1 to 100 with each of 2 to 5 wizards, 1000 turns, no mods (`f4x-tools soak`, `soak_report.py`). "Chance" is
+Commit `9668beb4`, seeds 1 to 100 with each of 2 to 5 wizards, 1000 turns, rules of 1.31 (`original_1_3`, the default of `f4x-tools soak`; `soak_report.py`). "Chance" is
 the wins of a group if all wizards of a game were alike, +- two standard errors.
 
 - Every game was won, the last on turn 715. Two wizards: 75 of 100 by conquest. Three or more: 268 of 300 by the Spell of Mastery.
@@ -812,5 +812,16 @@ the wins of a group if all wizards of a game were alike, +- two standard errors.
 - Race decides most: barbarians, halflings and lizardmen win 45 to 50%, high elves 9% (chance 30%), trolls 1 of 88 (chance 22).
 - Warlord (45 wins, chance 28 +-9) and Alchemy (34, chance 25 +-8) are the strong retorts. The realm of magic makes no difference.
 - Independent cities took the last city of 186 of the 563 defeated wizards, 58 of them before turn 100 (rival wizards: 3 by then).
-- 48 of the original's 214 spells were never cast, Sprites and Mana Leak among the common ones. Web is a fifth of all battle casts.
+- 48 of the original's 214 spells were never cast by a wizard, Sprites and Mana Leak among the common ones. Web is a fifth of all battle casts.
 - Winners also train and cast more of nearly everything, because they live longer: a unit's or spell's share of wins shows nothing about its worth.
+
+### The same with Caster of Magic II
+
+`--rules caster_of_magic_2`, same seeds and build.
+
+- Every game was won, the last on turn 954, 219 of 400 by conquest (1.31: 107).
+- Independent cities took out 265 wizards, 125 of them by turn 50 (1.31: 14) and 60 by turn 24, before raiders may come: a neighbour's first
+  soldiers take the only city. Look here first; it blurs every other win rate.
+- Chaos wins 40% (137, chance 96 +-16), Nature 20% (66, chance 92 +-16); under 1.31 realms were level. Warlord 54%, Astrologer and
+  Channeler 44%. High elves are the weakest race again (19%). Myrror is an advantage here (43 wins, chance 28 +-9).
+- For each turn alive a wizard casts twice the map spells and three times the battle spells of 1.31, and builds twice the units.
