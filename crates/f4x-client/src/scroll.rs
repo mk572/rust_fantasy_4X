@@ -1,11 +1,11 @@
-//! A window of rows over a longer list, for the spell screens that choose among the other wizards
-//! (`wizard_pick.rs`, `global_pick.rs`).
+//! A window of rows over a longer list, for the screens that choose among the other wizards
+//! (`wizard_pick.rs`, `global_pick.rs`), the wizards of a new game and the screens of settings.
 
 use crate::frame::Layout;
 use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::ui;
-use macroquad::prelude::Color;
+use macroquad::prelude::{Color, KeyCode};
 
 /// A list on the screen, with its bar inside it at the right.
 pub(crate) type ListBox = (f32, f32, f32, f32);
@@ -48,6 +48,13 @@ impl Window {
             first: first as usize,
             ..self
         }
+    }
+
+    /// The window moved so that the row is in it.
+    pub(crate) fn showing(self, row: usize) -> Self {
+        let below = (row + 1).saturating_sub(self.first + self.shown);
+        let above = self.first.saturating_sub(row);
+        self.moved(below as i32 - above as i32)
     }
 
     pub(crate) fn rows(&self) -> std::ops::Range<usize> {
@@ -93,6 +100,24 @@ pub(crate) fn dragged(lay: &Layout, list: ListBox, window: Window, input: &Input
     }
     let y = (input.mouse_position().1 - lay.origin.y) / lay.scale;
     Window::new(row_at_handle(list, &window, y), window.shown, window.total)
+}
+
+/// The window after the wheel over its list and the mouse on its bar.
+pub(crate) fn by_mouse(lay: &Layout, list: ListBox, window: Window, input: &Input) -> Window {
+    let over = ui::hit(lay.rect(list), true, input).hovered();
+    let rows = if over {
+        step(input.mouse_wheel().1, false, false)
+    } else {
+        0
+    };
+    dragged(lay, list, window.moved(rows), input)
+}
+
+/// The window after Page Up and Page Down, which move it by what it shows.
+pub(crate) fn by_page(window: Window, input: &Input) -> Window {
+    let pages = i32::from(input.key_pressed(KeyCode::PageDown))
+        - i32::from(input.key_pressed(KeyCode::PageUp));
+    window.moved(pages * window.shown as i32)
 }
 
 pub(crate) fn draw_bar(lay: &Layout, list: ListBox, window: &Window) {
@@ -141,6 +166,25 @@ mod tests {
         assert_eq!((w.first, w.can_down(), w.can_up()), (3, false, true));
         assert_eq!(w.rows(), 3..5);
         assert_eq!(w.moved(-10).first, 0);
+    }
+
+    #[test]
+    fn the_page_keys_move_by_what_is_shown_and_reach_every_row() {
+        let w = Window::new(0, 4, 10);
+        let down = by_page(w, &Input::key(KeyCode::PageDown));
+        assert_eq!(down.rows(), 4..8);
+        let end = by_page(down, &Input::key(KeyCode::PageDown));
+        assert_eq!(end.rows(), 6..10);
+        assert_eq!(by_page(down, &Input::key(KeyCode::PageUp)), w);
+    }
+
+    #[test]
+    fn the_window_follows_the_row() {
+        let w = Window::new(0, 9, 29);
+        assert_eq!(w.showing(3), w);
+        let down = w.showing(11);
+        assert_eq!(down.first, 3);
+        assert_eq!(down.showing(1).first, 1);
     }
 
     #[test]

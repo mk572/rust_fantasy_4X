@@ -30,6 +30,7 @@ The client follows the original's keys; **extra** marks our additions. Letter ke
 | Advisors, information screens | N next, C close, Esc |
 | Chancellor's scroll | Esc, Enter or click closes; arrows, U, D, wheel scroll |
 | Settings | click to flip; O, Enter or Esc save and leave |
+| Custom settings, score options | arrows change the tab; the wheel, Page Up and Page Down scroll a long list; Enter takes, Esc goes back |
 | Hire, after a city, lair, main menu | H or A; R raze, N keep; Y, N; C, L, N, H, Q |
 | Battle | S spell, W wait, D or Space done, U info, A auto, F flee, Esc cancel; Tab next unit, E or Enter end turn (**extra**) |
 

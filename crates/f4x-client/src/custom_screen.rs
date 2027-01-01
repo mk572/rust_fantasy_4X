@@ -10,6 +10,7 @@ use crate::frame::Layout;
 use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::page::Page;
+use crate::scroll::{self, Window, BAR_WIDTH};
 use crate::setting_set_box::{Answer, SetBox};
 use crate::text::{Args, Texts};
 use crate::ui;
@@ -170,6 +171,8 @@ pub(crate) struct CustomPage {
     pub(crate) dir: PathBuf,
     pub(crate) seed: String,
     seed_focus: bool,
+    first_line: usize,
+    first_set: usize,
 }
 
 const SEED_DIGITS: usize = 18;
@@ -202,6 +205,8 @@ impl CustomPage {
             dir: PathBuf::from(SETS_DIR),
             seed: String::new(),
             seed_focus: false,
+            first_line: 0,
+            first_set: 0,
         };
         page.select(def, &page.active.clone());
         page
@@ -218,7 +223,10 @@ impl CustomPage {
     }
 
     fn select(&mut self, def: &SettingsDef, set: &SettingSet) {
-        self.selected = self.sets(def).iter().position(|s| s == set).unwrap_or(0);
+        let sets = self.sets(def);
+        self.selected = sets.iter().position(|s| s == set).unwrap_or(0);
+        let window = Window::new(self.first_set, SETS_SHOWN, sets.len());
+        self.first_set = window.showing(self.selected).first;
     }
 
     pub(crate) fn offer(&mut self, set: SettingSet, def: &SettingsDef) {
@@ -413,6 +421,27 @@ const TOP: f32 = 17.0;
 const BOX_HEIGHT: f32 = TOP + COLUMN as f32 * ROW + 4.0 + 12.0 + 14.0;
 const HEADLINE_Y: f32 = 1.0;
 const ENTRY: f32 = 11.0;
+/// The setting sets stand between their heading and the count of the player's changes.
+const SETS_TOP: f32 = TOP + ROW + 2.0;
+const SETS_SHOWN: usize = ((TOP + 9.0 * ROW - SETS_TOP) / ENTRY) as usize;
+/// The bar of the lines stands inside the edge of the box.
+const BOX_EDGE: f32 = 7.0;
+
+/// The lines of a tab's longest column that are shown.
+fn line_window(first: usize, columns: &[Vec<Line>]) -> Window {
+    let longest = columns.iter().map(Vec::len).max().unwrap_or(0);
+    Window::new(first, COLUMN, longest)
+}
+
+/// How wide each column is: lines that scroll leave room for their bar.
+fn column_width(width: f32, columns: &[Vec<Line>]) -> f32 {
+    let bar = if line_window(0, columns).scrolls() {
+        BAR_WIDTH
+    } else {
+        0.0
+    };
+    (width - bar) / columns.len().max(1) as f32
+}
 
 #[derive(Clone, Copy)]
 struct Place {
@@ -573,14 +602,30 @@ impl App {
 impl CustomPage {
     fn draw_lines(&mut self, app: &mut App, at: &Place, own: &[&'static str], input: &Input) {
         let all = columns(self.tab, |r| r.is_in(&app.game.content().as_loaded().rules));
-        let width = at.width / all.len() as f32;
+        let width = column_width(at.width, &all);
+        let list = (
+            at.x,
+            at.y + TOP - 1.0,
+            at.width - BOX_EDGE,
+            COLUMN as f32 * ROW,
+        );
+        let mut window = line_window(self.first_line, &all);
+        // The open list of difficulties hangs from its line.
+        if !self.open {
+            window = scroll::by_page(scroll::by_mouse(&at.lay, list, window, input), input);
+        }
+        self.first_line = window.first;
+        if window.scrolls() {
+            scroll::draw_bar(&at.lay, list, &window);
+        }
         let live = self.mode != Mode::Running && !self.open;
         let def = app.game.content().as_loaded().settings.clone();
         let mut dropdown = None;
         let mut clicked = None;
         for (c, column) in all.iter().enumerate() {
             let x = at.x + c as f32 * width;
-            for (n, line) in column.iter().enumerate() {
+            let shown = column.iter().skip(window.first).take(window.shown);
+            for (n, line) in shown.enumerate() {
                 let y = at.y + TOP + n as f32 * ROW;
                 match line {
                     Line::Difficulty => dropdown = Some((x + 9.0, y - 3.0, width - 18.0)),
@@ -675,13 +720,29 @@ impl CustomPage {
             let heading = app.text("custom.sets");
             app.stone_text(view, 1, gold, &heading, at.x + 9.0, at.y + TOP, Align::Left);
             let sets = self.sets(&def);
-            for (i, set) in sets.iter().enumerate() {
-                let y = at.y + TOP + ROW + 2.0 + i as f32 * ENTRY;
+            let list = (
+                at.x + 9.0,
+                at.y + SETS_TOP,
+                half - 12.0,
+                SETS_SHOWN as f32 * ENTRY,
+            );
+            let mut window = Window::new(self.first_set, SETS_SHOWN, sets.len());
+            window = scroll::by_page(scroll::by_mouse(&at.lay, list, window, input), input);
+            self.first_set = window.first;
+            let bar = if window.scrolls() {
+                scroll::draw_bar(&at.lay, list, &window);
+                BAR_WIDTH
+            } else {
+                0.0
+            };
+            for (n, i) in window.rows().enumerate() {
+                let set = &sets[i];
+                let y = list.1 + n as f32 * ENTRY;
                 let mut name = set_name(app.texts(), set);
                 if *set == self.active {
                     name = app.text_with("custom.applied", &Args::new().text("set", name));
                 }
-                let place = (at.x + 9.0, y, half - 12.0);
+                let place = (list.0, y, list.2 - bar);
                 if app.list_entry(at, place, &name, i == self.selected, input) {
                     self.selected = i;
                 }
@@ -783,6 +844,7 @@ impl CustomPage {
     fn show(&mut self, tab: Tab) {
         self.tab = tab;
         self.open = false;
+        self.first_line = 0;
     }
 
     fn keep(&self, app: &mut App) {
@@ -1075,7 +1137,7 @@ mod tests {
             let texts = crate::text::load_texts(&[lang], language)?;
             for tab in Tab::ALL.into_iter().filter(|&t| t != Tab::Version) {
                 let columns = columns(tab, |_| true);
-                let room = 2.0 * PAGE / columns.len() as f32 - 18.0;
+                let room = column_width(2.0 * PAGE, &columns) - 18.0;
                 for line in columns.into_iter().flatten() {
                     if let Line::Heading(key) = line {
                         let heading = texts.get(key, &Args::new());
@@ -1113,13 +1175,12 @@ mod tests {
     }
 
     #[test]
-    fn every_setting_is_on_exactly_one_tab_and_fits_its_column() {
+    fn every_setting_is_on_exactly_one_tab() {
         let mut seen = Vec::new();
         for tab in Tab::ALL {
             let columns = columns(tab, |_| true);
             assert!((1..=2).contains(&columns.len()), "{tab:?}");
             for column in columns {
-                assert!(column.len() <= COLUMN, "{tab:?} has {} lines", column.len());
                 for line in column {
                     if let Line::Row(r) = line {
                         assert_eq!(r.tab, tab);
@@ -1133,6 +1194,34 @@ mod tests {
         all.sort_unstable();
         assert_eq!(seen, all);
         assert!(rows().iter().filter(|r| r.tab == Tab::Version).count() <= 2);
+    }
+
+    #[test]
+    fn a_long_tab_scrolls_to_its_last_line_and_makes_room_for_the_bar() {
+        let fits = vec![vec![Line::Difficulty; COLUMN]; 2];
+        assert!(!line_window(0, &fits).scrolls());
+        assert_eq!(column_width(PAGE, &fits), PAGE / 2.0);
+        let long = vec![vec![Line::Difficulty], vec![Line::Difficulty; COLUMN + 3]];
+        let end = line_window(usize::MAX, &long);
+        assert_eq!(end.rows().end, COLUMN + 3);
+        assert!(column_width(PAGE, &long) < PAGE / 2.0);
+    }
+
+    #[test]
+    fn the_applied_set_is_in_view_however_many_there_are() {
+        let mut many = def().clone();
+        for n in 0..SETS_SHOWN + 3 {
+            let mut set = def().base_set().clone();
+            set.name = format!("Set {n}");
+            many.setting_sets.push(set);
+        }
+        let last = many.setting_sets.last().expect("a set").clone();
+        let mut p = page();
+        p.select(&many, &last);
+        let window = Window::new(p.first_set, SETS_SHOWN, many.setting_sets.len());
+        assert!(window.scrolls() && window.rows().contains(&p.selected));
+        p.select(&many, def().base_set());
+        assert_eq!(p.first_set, 0);
     }
 
     #[test]

@@ -8,6 +8,7 @@ use crate::frame::{Align, Layout};
 use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
 use crate::input::Input;
 use crate::page::Page;
+use crate::scroll::{self, Window, BAR_WIDTH};
 use crate::text::{Args, Texts};
 use crate::ui;
 use crate::view::{App, Screen};
@@ -21,8 +22,6 @@ const HOVER: Color = Color::new(0.5, 0.38, 0.26, 1.0);
 
 const MARGIN: f32 = 3.0;
 const TOP: f32 = 10.0;
-/// The rows of a long tab move closer together, but no closer than this.
-const LEAST_ROW: f32 = 7.0;
 /// The lower edge of the box, where the buttons are.
 const FOOT: f32 = 27.0;
 const ROW: f32 = 9.0;
@@ -42,10 +41,12 @@ pub(crate) fn tab_key(num: u8) -> String {
     format!("options.score_tab.{num}")
 }
 
-/// How far apart the rows of a tab are.
-fn row_step(rows: usize) -> f32 {
-    let room = HEIGHT - TOP - FOOT;
-    (room / rows.max(1) as f32).clamp(LEAST_ROW, ROW)
+/// How many rows of a list, or lines of a help text, are shown at once.
+const SHOWN: usize = ((HEIGHT - TOP - FOOT) / ROW) as usize;
+
+/// The box of a list whose bar stands right of its rows.
+fn list_box((x, y, width): (f32, f32, f32)) -> scroll::ListBox {
+    (x, y - 1.0, width + 1.0 + BAR_WIDTH, SHOWN as f32 * ROW)
 }
 
 /// A percent of the score as the factor the player reads: 125 is 1.25.
@@ -60,6 +61,8 @@ pub(crate) struct ScoreOptionPage {
     tab: usize,
     /// The option whose help is shown: the last one under the mouse, at first the first of the tab.
     told: Option<u8>,
+    first_row: usize,
+    first_line: usize,
 }
 
 impl ScoreOptionPage {
@@ -69,6 +72,8 @@ impl ScoreOptionPage {
             mode,
             tab: 0,
             told: None,
+            first_row: 0,
+            first_line: 0,
         }
     }
 
@@ -80,6 +85,15 @@ impl ScoreOptionPage {
     fn show(&mut self, tab: usize) {
         self.tab = tab;
         self.told = None;
+        self.first_row = 0;
+        self.first_line = 0;
+    }
+
+    fn tell(&mut self, num: u8) {
+        if self.told != Some(num) {
+            self.told = Some(num);
+            self.first_line = 0;
+        }
     }
 
     pub(crate) fn click(&mut self, def: &SettingsDef, num: u8) {
@@ -120,14 +134,20 @@ impl ScoreOptionPage {
     ) -> Option<u8> {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let light = Ink::Set(font_ramp::DIALOG_TEXT);
-        let step = row_step(options.len());
+        let mut window = Window::new(self.first_row, SHOWN, options.len());
+        let list = list_box((x, y, width));
+        window = scroll::by_page(scroll::by_mouse(lay, list, window, input), input);
+        self.first_row = window.first;
+        if window.scrolls() {
+            scroll::draw_bar(lay, list, &window);
+        }
         let mut clicked = None;
-        for (i, option) in options.iter().enumerate() {
-            let y = y + i as f32 * step;
-            let r = lay.rect((x, y - 1.0, width, step));
+        for (i, option) in options[window.rows()].iter().enumerate() {
+            let y = y + i as f32 * ROW;
+            let r = lay.rect((x, y - 1.0, width, ROW));
             let state = ui::hit(r, true, input);
             if state.hovered() {
-                self.told = Some(option.num);
+                self.tell(option.num);
                 if option.is_built() && self.mode != Mode::Running {
                     draw_rectangle(r.x, r.y, r.w, r.h, HOVER);
                 }
@@ -153,11 +173,12 @@ impl ScoreOptionPage {
     }
 
     fn draw_help(
-        &self,
+        &mut self,
         app: &mut App,
         lay: &Layout,
         (x, y, width): (f32, f32, f32),
         def: &SettingsDef,
+        input: &Input,
     ) {
         let Some(option) = self.told.and_then(|n| def.score_option(n)) else {
             return;
@@ -182,7 +203,14 @@ impl ScoreOptionPage {
         if !option.is_built() {
             add(Ink::Flat(GREY), &app.text("options.score_unbuilt"));
         }
-        for (i, (ink, line)) in lines.iter().enumerate() {
+        let list = list_box((x, y, width));
+        let window = Window::new(self.first_line, SHOWN, lines.len());
+        let window = scroll::by_mouse(lay, list, window, input);
+        self.first_line = window.first;
+        if window.scrolls() {
+            scroll::draw_bar(lay, list, &window);
+        }
+        for (i, (ink, line)) in lines[window.rows()].iter().enumerate() {
             let y = y + i as f32 * ROW;
             app.stone_text(view, 1, *ink, line, x, y, Align::Left);
         }
@@ -242,7 +270,7 @@ impl Page for ScoreOptionPage {
             self.click(def, num);
         }
         let help = (middle + 10.0, top + TOP, width / 2.0 - EDGE - 12.0);
-        self.draw_help(app, &lay, help, def);
+        self.draw_help(app, &lay, help, def, input);
 
         let game = app.options.settings(def);
         let level = if self.mode == Mode::Running {
@@ -287,17 +315,19 @@ mod tests {
 
     /// The settings of every mod that has score options, with its texts.
     fn with_options() -> Vec<(String, f4x_def::content::Content, Texts)> {
-        use crate::test_app::{CONTENT, LANG_CONTENT, MODS};
+        use crate::test_app::{LANG_CONTENT, MODS};
         let mut out = Vec::new();
         for entry in std::fs::read_dir(MODS).expect("the mods") {
             let dir = entry.expect("an entry").path();
-            let content = dir.join("content");
-            let layers = [content.as_path(), std::path::Path::new(CONTENT)];
+            let layers = f4x_def::testdir::content_layers_of(&dir);
+            let layers: Vec<_> = layers.iter().map(|l| l.as_path()).collect();
             let Ok(loaded) = f4x_def::load::load_content_layers(&layers) else {
                 continue;
             };
             if loaded.settings.offers_score_options() {
-                let dirs = [dir.as_path(), std::path::Path::new(LANG_CONTENT)];
+                let required = f4x_def::testdir::with_required(&dir);
+                let mut dirs: Vec<_> = required.iter().rev().map(|d| d.as_path()).collect();
+                dirs.push(std::path::Path::new(LANG_CONTENT));
                 let texts = crate::text::load_texts(&dirs, "en").expect("the texts load");
                 out.push((dir.display().to_string(), loaded, texts));
             }
@@ -317,14 +347,54 @@ mod tests {
             for tab in &content.settings.score_option_tabs {
                 let key = tab_key(tab.num);
                 assert!(texts.has(&key), "{dir}: no text for {key}");
-                let rows = tab.options.len() as f32;
-                let room = HEIGHT - TOP - FOOT;
-                assert!(
-                    rows * row_step(tab.options.len()) <= room,
-                    "{dir}: {key} is too long"
-                );
             }
         }
+    }
+
+    #[test]
+    fn every_option_of_a_tab_can_be_scrolled_to_and_clicked() {
+        let mut scrolled = false;
+        for (dir, content, _) in with_options() {
+            let def = content.settings.clone();
+            let mut app = App::for_test_with(content);
+            let lay = Layout::new();
+            let (at, width) = ((20.0, 20.0), 120.0);
+            for (n, tab) in def.score_option_tabs.iter().enumerate() {
+                let mut page = ScoreOptionPage::new(Mode::NewGame, ChosenOptions::default());
+                page.show(n);
+                let options = def.options_of_tab(tab);
+                let middle = |row: usize| {
+                    let y = at.1 + ROW * (row as f32 + 0.3);
+                    let r = lay.rect((at.0 + 30.0, y, 0.0, 0.0));
+                    (r.x, r.y)
+                };
+                let mut seen = Vec::new();
+                loop {
+                    let shown = options.len().min(SHOWN);
+                    for row in 0..shown {
+                        let (x, y) = middle(row);
+                        let click = Input::click(MouseButton::Left, x, y);
+                        let place = (at.0, at.1, width);
+                        seen.extend(page.draw_list(&mut app, &lay, place, &options, &click));
+                    }
+                    let first = page.first_row;
+                    let (x, y) = middle(0);
+                    let wheel = Input::wheel(-1.0, x, y);
+                    let place = (at.0, at.1, width);
+                    page.draw_list(&mut app, &lay, place, &options, &wheel);
+                    if page.first_row == first {
+                        break;
+                    }
+                    scrolled = true;
+                }
+                for option in &options {
+                    assert!(seen.contains(&option.num), "{dir}: {}", option.num);
+                }
+                page.show(n);
+                assert_eq!(page.first_row, 0, "another tab starts at its top");
+            }
+        }
+        assert!(scrolled, "some tab is longer than the screen");
     }
 
     #[test]

@@ -185,6 +185,8 @@ the settings of a running game open `score_option_screen.rs` instead of the Cust
   the player chose the scenario.
 - An option without `changes` and `rules` is not built yet: it is shown greyed out and cannot be chosen.
 - `score_option_tabs` sorts them into the tabs of the screen, each option in one tab; an option that a mod adds names its tab itself (`tab`). A tab's name is `options.score_tab.NUM`.
+- A tab may hold any number of options: a list longer than the screen scrolls, and so does a long help text. The rows
+  and the setting sets of the Custom screen scroll the same way (`scroll.rs`).
 - The texts are `options.score.NUM` and `options.score_help.NUM` in the mod's `text`.
 - The chosen numbers are in `GameSettings::score_options`; `SettingsDef::score_percent` multiplies their factors
   into the score of the level.

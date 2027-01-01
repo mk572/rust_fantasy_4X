@@ -45,13 +45,6 @@ fn row_top(shown: usize) -> f32 {
     LIST.1 + ROW * shown as f32
 }
 
-/// The window moved so that the row is in it.
-fn showing(window: Window, row: usize) -> Window {
-    let below = (row + 1).saturating_sub(window.first + window.shown);
-    let above = window.first.saturating_sub(row);
-    window.moved(below as i32 - above as i32)
-}
-
 impl App {
     fn wizard_rows(&self) -> Vec<Row> {
         let defs = self.game.content().rules.wizards.defs();
@@ -154,7 +147,7 @@ impl CreateState {
             if by != 0 {
                 let last = rows.len().saturating_sub(1) as i32;
                 picked = (picked as i32 + by).clamp(0, last) as usize;
-                window = showing(window, picked);
+                window = window.showing(picked);
             }
             window = window.moved(scroll::step(input.mouse_wheel().1, false, false));
             window = scroll::dragged(lay, LIST, window, input);
@@ -291,15 +284,6 @@ mod tests {
                 assert!(!cut, "{version}: {} {cell:?}", row.name);
             }
         }
-    }
-
-    #[test]
-    fn the_window_follows_the_row() {
-        let w = Window::new(0, ROWS, ROWS + 20);
-        assert_eq!(showing(w, 3), w);
-        let down = showing(w, ROWS + 2);
-        assert_eq!(down.first, 3);
-        assert_eq!(showing(down, 1).first, 1);
     }
 
     #[test]
